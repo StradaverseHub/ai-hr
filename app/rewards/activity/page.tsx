@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {getLocale,getTranslations} from 'next-intl/server';
-import {getSession} from '@/lib/session';
+import {scopedSession} from '@/lib/scope';
 import {requireModule} from '@/lib/authz';
 import {dateTimeFormatter} from '@/lib/date-time-formatter';
 import {formatMoney} from '@/lib/money';
@@ -20,7 +20,7 @@ const CHIPS=['submission','approval','return','override','configuration','access
  */
 export default async function RewardActivityPage({searchParams}:{searchParams:Promise<RewardActivityParams>}){
  await requireModule('rewards');
- const s=await getSession(),sp=await searchParams,filter=rewardActivityFilter(sp);
+ const {s}=await scopedSession(),sp=await searchParams,filter=rewardActivityFilter(sp);
  const t=await getTranslations('rewardActivity'),roles=await getTranslations('rewardHome'),locale=await getLocale();
  const data=await rewardActivity(s,filter);
  if(!data.allowed)return <div className="space-y-3"><h1 className="text-2xl font-semibold">{t('title')}</h1><p role="status">{t('noAccess')}</p></div>;
