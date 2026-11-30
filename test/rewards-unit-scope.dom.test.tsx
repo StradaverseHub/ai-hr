@@ -10,8 +10,9 @@ import viMessages from '../messages/vi.json';
 vi.mock('../app/rewards/actions', () => ({ lumpAction: vi.fn(), previewRewardLumpAction: vi.fn(() => new Promise(() => {})) }));
 import { rewardReviewTitle } from '../app/rewards/[unitId]/unit-scope';
 import { UnitLumpSum } from '../app/rewards/[unitId]/lump-sum';
+import {typedCatalogues} from './helpers/message-catalogues';
 
-const catalogues = { en, ms, zh, ta, th, vi: viMessages };
+const catalogues = typedCatalogues({ en, ms, zh, ta, th, vi: viMessages });
 afterEach(cleanup);
 describe('9070acae unit scope on the review', () => {
   it('titles the review with its company and business unit', () => {

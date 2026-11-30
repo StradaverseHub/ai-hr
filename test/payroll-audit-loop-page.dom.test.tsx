@@ -22,7 +22,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as typeof en & {payrollAudit:Record<string,any>};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as string[],access:[] as unknown[],companies:1,auditor:false}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
@@ -100,6 +100,7 @@ vi.mock('../core/payroll-audit/status',()=>({AuditViewRefused:fx.AuditViewRefuse
  auditLoopDetail:async(_s:unknown,input:{payPeriod:string;companyIds?:string[]})=>{state.reads.push(`detail:${input.payPeriod}:${(input.companyIds??[]).join(',')}`);return fx.detail(state.companies);}}));
 import AuditLoopPage from '../app/control-tower/loops/loop_payroll_audit/page';
 import {AuditLoopColumn} from '../components/payroll-audit/audit-loop-column';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const TENANT='00000000-0000-4000-8000-0000000000a1';
 const SESSIONS={

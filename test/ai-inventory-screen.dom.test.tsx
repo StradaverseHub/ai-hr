@@ -15,7 +15,7 @@ import th from '../messages/th.json';
 import ta from '../messages/ta.json';
 import {aiInventoryComponents,registryRow,AI_DATA_REGISTER} from '../lib/ai/ai-inventory';
 import {AI_FEATURES} from '../lib/ai/features';
-const copies={en,ms,zh,vi:viCopy,th,ta};
+const copies=typedCatalogues({en,ms,zh,vi:viCopy,th,ta});
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'th'|'ta',group:true,alertsUnavailable:false}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:any)=>createTranslator({locale:state.locale,messages:withAiCentre(state.locale,copies[state.locale] as any),namespace}),getFormatter:async()=>createFormatter({locale:state.locale,timeZone:'Asia/Kuala_Lumpur'})}));
@@ -45,6 +45,7 @@ vi.mock('../core/ai-inventory',async()=>{
  };
 });
 import {AiManagementScreen} from '../app/control-tower/agents/screen';
+import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(()=>{cleanup();state.group=true;state.alertsUnavailable=false;});
 const session={tenantId:'fictional',userId:'fictional',roles:['hr_admin']} as never;
 const renderPage=async(locale:keyof typeof copies,section:'features'|'runs',searchParams={})=>{

@@ -9,7 +9,7 @@ import th from '../messages/th.json';
 import viCopy from '../messages/vi.json';
 import type {PersonnelPosting} from '../packs/personnel-postings/service';
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi',rows:[] as PersonnelPosting[],waiting:{} as Record<string,{names:string[];total:number}>}));
-const copies={en,ms,zh,ta,th,vi:viCopy};
+const copies=typedCatalogues({en,ms,zh,ta,th,vi:viCopy});
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace: 'offboardingPostings'|'personnelPostings')=>createTranslator({locale:state.locale,messages:copies[state.locale],namespace,onError:error=>{throw error;}})}));
 vi.mock('../lib/scoped-lifecycle-page',()=>({requireScopedLifecycleModule:async()=>({tenantId:'fictional-tenant',userId:'fictional-viewer'})}));
 const reads=vi.hoisted(()=>({list:vi.fn(),names:vi.fn()}));
@@ -17,6 +17,7 @@ vi.mock('../packs/personnel-postings/service',()=>({listPersonnelPostings:reads.
 vi.mock('../app/lifecycle/offboarding/postings/actions',()=>({approveOffboardingPostingAction:vi.fn(),rejectOffboardingPostingAction:vi.fn(),retryOffboardingPostingAction:vi.fn()}));
 vi.mock('next/link',()=>({default:({href,children,...rest}:{href:string;children:import('react').ReactNode})=><a href={href} {...rest}>{children}</a>}));
 import Page from '../app/lifecycle/offboarding/postings/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 const row=(over:Partial<PersonnelPosting>={}):PersonnelPosting=>({id:'00000000-0000-4000-8000-000000001043',number:1043,label:'PP-1043',employmentId:'fictional-employment',companyId:'fictional-company',employeeName:'Fictional employee',employeeCode:'F-43',source:'offboarding',sourceRef:'fictional-resignation',eventType:'promotion',proposed:{effectiveDate:'2026-11-17',basicSalary:'5500'},edited:null,applied:null,current:{effectiveDate:'2026-11-17',basicSalary:'5500'},baseline:{basicSalary:'5000',currency:'SGD'},editedBy:null,editedAt:null,approverGroupId:'fictional-group',approverGroupName:'Configured People Ops',status:'pending',displayStatus:'pending',approvedBy:null,approvedAt:null,movementId:null,createdAt:'2026-11-17T00:00:00Z',revision:1,dueOn:null,rejectionReason:null,canRetry:false,canApprove:false,canEdit:false,...over});
 beforeEach(()=>{state.locale='en';state.rows=[row()];state.waiting={[state.rows[0].id]:{names:['Fictional Aina','Fictional Bala','Fictional Chen'],total:5}};reads.list.mockImplementation(async()=>({rows:state.rows,offset:0,limit:50,hasMore:false}));reads.names.mockImplementation(async()=>state.waiting);});
 afterEach(()=>{cleanup();vi.clearAllMocks();});
