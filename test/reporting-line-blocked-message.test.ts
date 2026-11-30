@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {createTranslator,type AbstractIntlMessages} from 'next-intl';
-import {reportingLineBlockerKind,type ReportingLineSetEvent} from '../core/reporting-line-blocker';
+import {reportingLineBlockerKind,type ReportingLineBlocker,type ReportingLineSetEvent} from '../core/reporting-line-blocker';
 import {ReportingLineAfterTerminationError} from '../core/org';
 import {movementWriterRefusalCode} from '../core/movement-import';
 import {movementImportIssueText} from '../lib/movement-import-issues';
@@ -21,9 +21,9 @@ const translator=(locale:string,messages:unknown)=>createTranslator({locale,mess
 const DMY:Record<string,string>={'2026-11-13':'13-Nov-2026','2026-11-16':'16-Nov-2026','2026-11-18':'18-Nov-2026','2026-11-20':'20-Nov-2026'};
 const dmy=(d:string)=>DMY[d]??d;
 const SUBORDINATE='5d1b2c3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d',ROW='7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d';
-const reports=(over:Partial<BlockedReportingLine>={}):BlockedReportingLine=>({role:'reports',kind:'hire',effectiveDate:'2026-11-16',otherEmploymentId:SUBORDINATE,
+const reports=(over:Partial<BlockedReportingLine>={}):ReportingLineBlocker=>({lineId:'fixture-line-reports',role:'reports',kind:'hire',effectiveDate:'2026-11-16',otherEmploymentId:SUBORDINATE,
  otherCode:'FX0101',otherName:'SAMPLE JOINER',otherVisible:true,movementId:null,...over});
-const own=(over:Partial<BlockedReportingLine>={}):BlockedReportingLine=>({role:'own',kind:'directSuperiorChange',effectiveDate:'2026-11-18',otherEmploymentId:null,
+const own=(over:Partial<BlockedReportingLine>={}):ReportingLineBlocker=>({lineId:'fixture-line-own',role:'own',kind:'directSuperiorChange',effectiveDate:'2026-11-18',otherEmploymentId:null,
  otherCode:null,otherName:null,otherVisible:true,movementId:ROW,...over});
 const hidden=reports({otherEmploymentId:null,otherCode:null,otherName:null,otherVisible:false,effectiveDate:'2026-11-20'});
 
