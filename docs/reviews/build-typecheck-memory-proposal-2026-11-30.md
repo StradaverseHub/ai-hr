@@ -260,12 +260,28 @@ That is a change for later, not part of this one.
 Stages 2–5 now build in under 4 minutes, against 838–1,173 s with the in-build checker, with no heap OOM, inside the
 unchanged floor, heap, RSS budget and runner class.
 
-**Not yet measured on hosted runners:** the canonical `alpha-staging.yml` wrapper (`next-application-cache.mjs`) under
-delegation, and `verify`'s generated-types equality step. Only a canonical run exercises them: a `build_only` or full
-gate dispatched from this branch. A `build_only` dispatch from the measurement branch was refused by this session's
-permission mode, and the coordinator decides whether to run one before merge. The same contract code
-(`type-authority.mjs`) and the delegated log and config were proven by the focused runs above, and the controller tests
-cover the wrapper's contract and the build recovery cases.
+### Canonical wrapper: `build_only` on this branch
+
+The coordinator dispatched [46465870354](https://github.com/StradaverseHub/ai-hr/actions/runs/46465870354) (`alpha-staging.yml`, `build_only`, controller and candidate `6e826d12`): **success**.
+- `resolve` ran the complete CI controller test list on Linux and passed, including `type-authority.test.mjs` and `build-recovery.test.mjs`.
+- The build step received `AIHR_CI_APP_TYPECHECK_DELEGATED` set to the candidate SHA. The wrapper reported
+  `delegated (ADR-0184)`. Generated route types `339f7ab8…` equal `next typegen` and equal the focused typecheck
+  runs of the same tree.
+- The application graph lookup was skipped, nothing was restored or published, and owned cleanup succeeded.
+- The typecheck handoff stayed `not_observed`, because no `tsc` ran.
+- `canonical-build` took **291 s** of the 720 s command timeout (main's builds took 501–658 s with the in-build checker). The whole step took 294 s.
+- Peak RSS was 10.47 GiB (`warn`, as on every build) and minimum MemAvailable was **2.49 GiB**: `within` the 1.5 GiB floor.
+- `production-build-v1` was published.
+- As designed, `typecheck`, `verify` and every other gate job were skipped (`deployment-hold` passed with deployment disabled).
+
+**Condition 3 in `build_only`:** the run does not itself run or demand a typecheck. Its packet is not installable on
+its own: the release verifier refuses any run whose `typecheck` job was skipped, and any controller other than main or
+alpha. A `build_only` packet becomes installable only through build recovery, which now explicitly requires the original
+gate's same-SHA `typecheck` success.
+
+**Still not exercised on hosted runners:** `verify`'s generated-types equality step. It runs only in a full gate. Its logic is
+covered by `type-authority.test.mjs`, and both of its inputs were produced on hosted runners: the canonical
+`339f7ab8…` here, and the typecheck job's `339f7ab8…` in 46458090419.
 
 ### Follow-up (c): first hosted trace
 
