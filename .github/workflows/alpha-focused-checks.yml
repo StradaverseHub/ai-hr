@@ -1,5 +1,5 @@
 name: alpha-focused-checks
-run-name: Focused only · ${{ inputs.candidate_ref }}
+run-name: ${{ inputs.test_clock && 'Focused clock sweep' || 'Focused only' }} · ${{ inputs.candidate_ref }}
 on:
   workflow_dispatch:
     inputs:
@@ -23,6 +23,11 @@ on:
         description: Opt-in reset/seed/template timing when the candidate implements test/profile.ts
         default: false
         type: boolean
+      test_clock:
+        description: Opt-in fake test clock (YYYY-MM-DD) moving the Node and PostgreSQL clocks to this Kuala Lumpur day (test/fake-clock.ts); empty uses the real date
+        required: false
+        default: ''
+        type: string
       duration_order:
         description: Opt-in observed-duration file scheduling; cases and resources remain unchanged
         required: false
@@ -133,6 +138,7 @@ jobs:
       AIHR_CI_HEAD: ${{ needs.resolve.outputs.sha }}
       AIHR_FOCUSED_TESTS: ${{ needs.resolve.outputs.tests }}
       AIHR_FOCUSED_SUITE_CAPACITY: 'true'
+      AIHR_TEST_FAKE_TODAY: ${{ inputs.test_clock }}
       AIHR_QUALIFY_RESTRICTED_PORT: ${{ inputs.qualify_restricted_port_prerequisites }}
       AIHR_RESTRICTED_PORT_TYPECHECK: ${{ inputs.run_typecheck }}
       AIHR_EVAL_OPENROUTER_KEY: ${{ inputs.model_eval != '' && secrets.OPENROUTER_API_KEY || '' }}

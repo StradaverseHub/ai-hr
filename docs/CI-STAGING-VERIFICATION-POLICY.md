@@ -205,6 +205,19 @@ equality between the build's and the typecheck job's generated route types. A `b
 original gate's same-SHA `typecheck` success. A focused build is evidence of compilation and bundling only, never of
 types. Heap 8192, runner class, the RSS budget and the 1.5 GiB floor are unchanged.
 
+## Opt-in test clock sweep (diagnostic, 1 December 2026)
+
+On 1 December 2026 `test/delegation-org-scope.test.ts` failed on every branch because a hard-coded "active today" window expired. To find every such fixture before it costs a gate, the suite can run as if today were another Kuala Lumpur day. `AIHR_TEST_FAKE_TODAY=YYYY-MM-DD` moves the Node clock in each test worker (`test/fake-clock.ts`, installed from `test/env.ts` and `test/dom-setup.ts`) and the PostgreSQL clock (the owned CI server runs the pinned image plus Debian `libfaketime`, shifted by the same whole number of days). Time of day and clock rate stay real. `postgres.sh` and `test/global-setup.ts` both refuse to run tests unless PostgreSQL reports the target day.
+
+Use it only as a diagnostic:
+
+```bash
+gh workflow run alpha-staging.yml --repo StradaverseHub/ai-hr --ref <controller-branch> \
+  -f candidate_ref=<branch> -f expected_sha=<sha> -f test_clock=2027-01-02
+```
+
+The run is titled `Clock sweep · <branch>`. It runs resolution, the plan and every Node/DOM/DB unit. It skips the compiler, migrations, controller tests, build, browsers and `verify`, so no gate receipt exists. Each unit report carries `testClock` and `releaseAuthorized:false`, and `verify-shards.mjs` refuses such reports, so a recovery route cannot reuse them. Focused reruns take the same `test_clock` input (`Focused clock sweep · <branch>`). The mode is off by default. `run-unit.mjs` and `postgres.sh` refuse it outside `workflow_dispatch`, and `scripts/gate.sh` refuses it locally. Fix an expiring fixture by deriving its dates from `todayInKualaLumpur()`, not by choosing a later literal.
+
 ## Change control
 
 The final controller is frozen before the fresh whole pilot. A repair to verification or orchestration requires a new reviewed controller and whole validation witness; successful phases from older runs are not substituted. Changes to the policy's acceptance guarantees require an explicit version change. Candidate application source remains unchanged by CI setup or the operator adapter. Automatic staging and main deployment switches remain false throughout this pilot.

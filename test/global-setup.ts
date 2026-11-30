@@ -33,6 +33,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { seedCatalogs } from '../scripts/seed-catalogs';
 import {ensureDraftDiscardTestRoles,DRAFT_DISCARD_ROLE_FIXTURE_FINGERPRINT_INPUT} from './helpers/personnel-draft-discard-ci-role-fixture';
+import { FAKE_TODAY_ENV, fakeTodayFromEnv } from './fake-clock';
 
 /** Swap the database name on a postgres:// URL, preserving credentials, host, port and params. */
 export function withDatabase(url: string, dbName: string): string {
@@ -216,6 +217,24 @@ async function setupImpl({ provide }: { provide?: (k: string, v: unknown) => voi
   // called rather than imported as constants. Bound to locals so every statement below uses one value.
   const templateName = templateDb();
   const workerPrefix = workerDbPrefix();
+
+  // Opt-in clock sweep (test/fake-clock.ts): each worker moves the Node clock itself, but the database clock
+  // can only be moved from outside (PostgreSQL under libfaketime). Refuse to run unless the server really
+  // reports the requested Kuala Lumpur day — a moved Node clock beside a real `current_date` would make every
+  // result meaningless while looking like a pass or a product bug.
+  const fakeToday = fakeTodayFromEnv();
+  if (fakeToday !== null) {
+    const [row] = (await adminSql(adminUrl, (sql) =>
+      sql.unsafe(`SELECT to_char(now() AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') AS today`),
+    )) as unknown as { today: string }[];
+    if (row?.today !== fakeToday) {
+      throw new Error(
+        `${FAKE_TODAY_ENV}=${fakeToday} moves the Node clock, but PostgreSQL reports ${row?.today ?? 'nothing'} in Asia/Kuala_Lumpur. ` +
+          'Run the database under libfaketime with the same day offset (see .github/ci/postgres.sh), or unset the variable.',
+      );
+    }
+    console.log(`[global-setup] FAKE TEST CLOCK: Node and PostgreSQL both report ${fakeToday} (Asia/Kuala_Lumpur)`);
+  }
 
   // Cluster roles are not cloned with a database or covered by its saved fingerprint. Validate
   // the exact disposable role graph before EVERY cache decision, including reuse. No live bootstrap.

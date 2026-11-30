@@ -3,6 +3,8 @@
 set -uo pipefail
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/.." || exit 1
+# The opt-in test clock sweep (test/fake-clock.ts) is a diagnostic; a gate result must use the real calendar.
+[ -z "${AIHR_TEST_FAKE_TODAY:-}" ] || { echo 'gate.sh refuses AIHR_TEST_FAKE_TODAY: clock sweeps never produce gate evidence' >&2; exit 2; }
 . scripts/gate-lib.sh
 gate_export_locale
 # devdb-lock exports its own slot directory; never mistake it for the two test slots.
