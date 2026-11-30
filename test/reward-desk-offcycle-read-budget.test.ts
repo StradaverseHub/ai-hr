@@ -35,7 +35,7 @@ vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof
 vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
  getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
 
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import RewardOffcyclePage from '../app/rewards/offcycle/page';
 import {listOffcycleCandidatesAction,previewOffcycleAction} from '../app/rewards/offcycle/actions';
@@ -173,13 +173,13 @@ describe('606b13aa: Reward Desk Off-Cycle at group scale',()=>{
   expect(preview.result.ok).toBe(true);
   const candidates=await measure('candidates','multi','all',()=>listOffcycleCandidatesAction(company,'adhoc'));
   if(!candidates.result.length){
-   // Diagnostic: which condition of the person list excluded the company's entries for this persona.
-   const [why]=await owner.db.execute(sql`select count(*)::int as entries,count(*) filter(where e.facts->>'reviewed'='true')::int as reviewed,
-    count(*) filter(where e.source->>'leftOn' is null and coalesce((e.source->>'notice')::boolean,false)=false)::int as active,
-    count(*) filter(where e.facts->>'confidentiality'='standard')::int as standard,
-    count(*) filter(where e.employment_id in (select app.reward_group_ec_direct_reports(u.id)))::int as "ecReports"
-    from reward_unit u join reward_entry e on e.unit_id=u.id where u.company_id=${company}::uuid and u.kind='annual'`).catch((e:unknown)=>[{error:String(e)}]);
-   console.log('RD42_OFFCYCLE_CANDIDATES_DIAGNOSTIC '+JSON.stringify(why));
+   // Diagnostic, as the persona: the annual reviews of the company with the viewer's roles, raise capability and entries.
+   const rows=await withTenant(personaCtx('multi'),tx=>tx.execute(sql`select u.id::text as id,u.status,array(select app.reward_roles(u.id))::text[] as roles,
+    app.reward_capability(u.id,'offcycle.raise') as raise,(select count(*)::int from reward_entry e where e.unit_id=u.id) as entries,
+    (select count(*)::int from unnest(array(select app.reward_group_ec_direct_reports(u.id))) x) as "ecReports",
+    exists(select 1 from reward_offcycle_year o where o.cycle_id=u.cycle_id) as "openYear"
+    from reward_unit u where u.company_id=${company}::uuid and u.kind='annual'`)).catch((e:unknown)=>[{error:String(e)}]);
+   console.log('RD42_OFFCYCLE_CANDIDATES_DIAGNOSTIC '+JSON.stringify({company,person,personId:personaCtx('multi').personId,rows}));
   }
   expect(candidates.result.length).toBeGreaterThan(0);
  },300_000);

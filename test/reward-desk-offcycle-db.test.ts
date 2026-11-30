@@ -40,8 +40,8 @@ const why='Fictional competing offer for the payroll lead of two companies';
 /** Recorded statement budgets of the page's server actions on this fixture (budgets only go down; raising one needs an
  * ADR note). Measured on the CI runner. */
 // Measured on the CI runner (alpha-focused-checks run 46392360641): preview 1/3, person list 1/2, save to the mid-year set
-// 1/33, remove from set 1/14. Withdraw (decide) is recorded from the next run.
-const ACTION_BUDGETS={preview:{transactions:1,statements:3},candidates:{transactions:1,statements:2},save:{transactions:1,statements:33},decide:{transactions:1,statements:40},remove:{transactions:1,statements:14}};
+// 1/33, remove from set 1/14; withdraw (decide) 1/23 (run 46400048883).
+const ACTION_BUDGETS={preview:{transactions:1,statements:3},candidates:{transactions:1,statements:2},save:{transactions:1,statements:33},decide:{transactions:1,statements:23},remove:{transactions:1,statements:14}};
 
 describe('Reward Desk Off-Cycle (606b13aa)',()=>{
  let b:Base,admin:SessionContext,unitId:string,cycleId:string,employments:string[]=[];
