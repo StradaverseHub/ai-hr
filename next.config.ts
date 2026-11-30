@@ -9,10 +9,24 @@ import { systemTestingNextCompileEnvironment } from './scripts/improve/system-te
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
+/**
+ * ADR-0184 (owner, 30 Nov 2026): the CI gate's whole-repository typecheck job is the application's type authority.
+ * Only the CI controller may delegate, by passing this exact candidate SHA (AIHR_CI_HEAD) in
+ * AIHR_CI_APP_TYPECHECK_DELEGATED; .github/ci/type-authority.mjs then proves coverage, generated route types and
+ * a same-SHA passing typecheck. Every other `next build` (developers, the staging box fallback, walkthroughs)
+ * still type-checks the application itself. Never set ignoreBuildErrors any other way.
+ */
+const delegatedTypeCheck = process.env.AIHR_CI_APP_TYPECHECK_DELEGATED;
+const typeCheckDelegatedToCi = typeof delegatedTypeCheck === 'string' && /^[a-f0-9]{40}$/.test(delegatedTypeCheck)
+  && delegatedTypeCheck === process.env.AIHR_CI_HEAD;
+
 const nextConfig: NextConfig = {
-  // The release checks the complete repository first. Next checks all application code
-  // again, without loading development-only test/CLI programs into the small server build.
-  typescript: { tsconfigPath: process.env.NODE_ENV === 'production' ? 'tsconfig.build.json' : 'tsconfig.json' },
+  // The release checks the complete repository first. Next checks all application code again, without loading
+  // development-only test/CLI programs into the small server build, unless the CI controller delegated (above).
+  typescript: {
+    tsconfigPath: process.env.NODE_ENV === 'production' ? 'tsconfig.build.json' : 'tsconfig.json',
+    ignoreBuildErrors: typeCheckDelegatedToCi,
+  },
 
   /**
    * 5b2a7f0f — `fontkit` IS REQUIRED AT RUNTIME, NOT BUNDLED, AND THAT IS NOT A PREFERENCE.
@@ -49,6 +63,11 @@ const nextConfig: NextConfig = {
     // The public careers form (Recruitment slice 8) refuses bodies above CAREERS_BODY_MAX_BYTES itself; one byte more is
     // retained so an allowed body is never truncated before the handler counts it.
     proxyClientMaxBodySize:Math.max(NOTICE_UPLOAD_PROXY_MAX_BYTES,PROFILE_ATTACHMENT_ACTION_BODY_LIMIT+1,CAREERS_BODY_MAX_BYTES+1),
+    // ADR-0184: without the in-build type check, page-data workers start the moment compilation ends, while `next`
+    // still holds its ~10.5 GiB compile peak. Three default workers (~2 GiB each) took a hosted 16 GB runner to
+    // 1.17 GiB available (run 46447325412), under the owner's 1.5 GiB floor. Delegated CI builds use one worker; it
+    // changes no output, only page-data/static-generation parallelism. Turbopack compilation does not read it.
+    ...(typeCheckDelegatedToCi && { cpus: 1 }),
   },
 
   /**

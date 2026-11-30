@@ -1,5 +1,7 @@
 # Canonical Next application compiler-state diagnostic
 
+> **30 November 2026, [ADR-0184](adr/0184-application-type-authority.md):** canonical builds now delegate the application type check to the whole typecheck job, so they neither restore nor publish this application compiler graph. The record below describes builds that type-checked in-process; a candidate that predates delegation still does.
+
 This isolated manual diagnostic prepares the next release-efficiency measurement. The first genuine canonical build passed, but its post-build collector failed as recorded below. Application compiler-state recovery and the first fresh-runner warm canonical build are now independently verified; normal release adoption is still unfinished. It does not change the normal release workflow, authorize a deployment or waive any required test/compiler/build/migration/arrival check.
 
 The installed Next16.3.8 documentation identifies persistent compiler data under .next/cache. Both actual installed application type-check implementations write .next/cache/.tsbuildinfo; the current normal cache preserves only .next/cache/turbopack. Application build TypeScript is separate from the complete repository compiler and uses the unchanged strict tsconfig.build.json.

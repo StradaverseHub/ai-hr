@@ -13,6 +13,7 @@ import {measuredCommand} from './diagnostics/compiler-incremental.mjs';
 import {cacheArtifactCandidates} from './cache-artifact-discovery.mjs';
 import {createTypecheckHandoff,HANDOFF_POLL_MS} from './build-typecheck-handoff.mjs';
 import {assertBuildHeapEnvironment,parseMaxRssKiB,parseMemAvailableKiB,buildMemoryBudget,buildMemoryVerdict,BUILD_RSS_WARN_KIB} from './build-heap.mjs';
+import {TYPE_AUTHORITY_DECISION,buildTypeAuthority,delegationToken,generatedTypesDigest,sameGeneratedTypes} from './type-authority.mjs';
 const ROOT=fileURLToPath(new URL('../../',import.meta.url));
 const REPO='StradaverseHub/ai-hr';
 const save=(path,value)=>writeFileSync(path,JSON.stringify(value,null,2)+'\n',{flag:'wx',mode:0o600});
@@ -83,6 +84,8 @@ export async function managedApplicationBuild(){
  const e=process.env,event=e.GITHUB_EVENT_PATH?JSON.parse(readFileSync(e.GITHUB_EVENT_PATH,'utf8')):{};
  const admission=assertManagedNextInvocation(e,event),source=realpathSync(process.cwd());
  const heapMb=assertBuildHeapEnvironment(e),memoryBudget=buildMemoryBudget(heapMb);
+ // ADR-0184: the exact candidate token delegates the application type check to the gate's typecheck job.
+ const delegation=delegationToken(e);
  assertNextBuildSource(source,e);
  const temp=realpathSync(e.RUNNER_TEMP),out=join(temp,'normal-next-application-cache'),output=join(temp,'production-build');
  mkdirSync(out,{mode:0o700});
@@ -124,10 +127,12 @@ export async function managedApplicationBuild(){
   // Real generated types are part of applicability, not a substitute for compilation.
   await command('application-typegen','pnpm',['exec','next','typegen'],120000);
   nextIdentity=owned(join(source,'.next'));
+  report.typeAuthority={decision:TYPE_AUTHORITY_DECISION,delegationRequested:delegation!==null,typegenTypes:generatedTypesDigest(join(source,'.next'))};
   try{context=nextBuildContext(source);}catch(error){report.unsupportedCacheContext=String(error);}
   if(context){
    report.context=context;
-   const start=Date.now(),restored=restoreManagedNextState({source,out,e,context,report});report.restoreMs=Date.now()-start;
+   // A delegated build never runs the application checker, so an application compiler graph has no use.
+   const start=Date.now(),restored=delegation===null?restoreManagedNextState({source,out,e,context,report}):(report.lookup.push({skipped:'application type check delegated ('+TYPE_AUTHORITY_DECISION+')'}),null);report.restoreMs=Date.now()-start;
    if(restored){
     const cache=join(source,'.next/cache');if(!existsSync(cache))mkdirSync(cache,{mode:0o700});owned(cache);
     writeFileSync(graph,restored.bytes,{flag:'wx',mode:0o600});report.cacheHit=true;report.origin=restored.origin;report.changedFiles=restored.changedFiles;
@@ -146,23 +151,33 @@ export async function managedApplicationBuild(){
   if(report.memory.verdict==='warn')console.log(`::warning::Canonical next build peak RSS ${report.memory.peakRssKiB} KiB exceeds the ${BUILD_RSS_WARN_KIB} KiB warning budget`);
   assert(report.memory.availableMemoryVerdict!=='fail','Canonical next build sampled available memory missing or below reviewed floor');
   assert(report.memory.verdict!=='fail','Canonical next build peak RSS exceeds the '+memoryBudget.rssFailKiB+' KiB budget');
-  assert(/\bCompiled successfully in /.test(logText)&&/Finished TypeScript in /.test(logText)
-   &&!/Skipping validation of types|Finished TypeScript config validation|\berror TS\d+:/.test(logText),'Actual canonical application compiler must run');
+  const config=JSON.parse(bounded(join(source,'.next/required-server-files.json')));
+  // Either the build type-checked (candidate predates delegation) or it delegated with the exact token; the
+  // compiled config and the compiler output must agree. A delegated build must have generated exactly the
+  // route types `next typegen` wrote, which is the tree the typecheck job checks.
+  const mode=buildTypeAuthority({logText,config,environment:e}),builtTypes=generatedTypesDigest(join(source,'.next'));
+  if(mode==='delegated')sameGeneratedTypes(report.typeAuthority.typegenTypes,builtTypes);
+  Object.assign(report.typeAuthority,{mode,buildTypes:builtTypes});
+  const authorityLine=mode==='delegated'
+   ?`next build type authority: delegated (${TYPE_AUTHORITY_DECISION}); this build did not type-check the application; the typecheck job is the authority; generated route types sha256=${builtTypes.sha256} equal next typegen`
+   :`next build type authority: in-build (candidate predates delegation); generated route types sha256=${builtTypes.sha256}`;
+  console.log(authorityLine);if(e.GITHUB_STEP_SUMMARY)try{appendFileSync(e.GITHUB_STEP_SUMMARY,authorityLine+'\n');}catch{}
   report.buildLogSha256=hash(Buffer.from(logText));recordIdentity=owned(recordDir);
   build=JSON.parse(bounded(join(output,'build-provenance.json')));
-  const prepared=JSON.parse(bounded(join(output,'system-testing.json'))),config=JSON.parse(bounded(join(source,'.next/required-server-files.json')));
+  const prepared=JSON.parse(bounded(join(output,'system-testing.json')));
   const imported=await import(pathToFileURL(join(source,'scripts/improve/system-testing-manifest.ts')).href),testing={...(imported.default??{}),...imported};
   for(const [key,value]of Object.entries(testing.systemTestingCompileEnvironment(prepared)))assert(config.config?.env?.[key]===value,'Fresh compiled System Testing identity differs');
-  assert(config.config.typescript.ignoreBuildErrors!==true&&config.config.experimental.useTypeScriptCli===true&&config.config.typescript.tsconfigPath==='tsconfig.build.json','Production application compiler contract differs');
   if(report.origin)assert(build.nextBuildId!==report.origin.nextBuildId&&build.buildRecordId!==report.origin.buildRecordId,'A new build and owned record remain mandatory');
-  if(context){
-   assert(isDeepStrictEqual(nextBuildContext(source),context),'Application compiler context changed during build');
+  if(context)assert(isDeepStrictEqual(nextBuildContext(source),context),'Application compiler context changed during build');
+  if(mode==='delegated')assert(!existsSync(graph),'A delegated build must not leave an application compiler graph');
+  else if(context){
    stateBytes=bounded(graph,64*1024**2);const state=JSON.parse(stateBytes);
    envelope={kind:'NEXT_APPLICATION_COMPILER_STATE_BUILD_MUST_RUN',releaseAuthorized:false,source:e.AIHR_CI_HEAD,controller:e.AIHR_CI_CONTROL_HEAD,runId:e.GITHUB_RUN_ID,attempt:'1',context,
     completedCommand:'canonical-build',completedCommandExit:0,completedAt:actual.row.endedAt,bytes:stateBytes.length,sha256:hash(stateBytes),files:state.fileNames.length,nextBuildId:build.nextBuildId,buildRecordId:build.buildRecordId};
    validateNextState(stateBytes,envelope,e.AIHR_CI_HEAD,context);report.graph={files:state.fileNames.length,bytes:stateBytes.length,sha256:hash(stateBytes)};
   }
   assertNextBuildSource(source,e);report.exitCode=0;
+  if(e.GITHUB_OUTPUT)appendFileSync(e.GITHUB_OUTPUT,`type_authority=${mode}\ngenerated_types_sha256=${builtTypes.sha256}\n`);
  }catch(error){report.error=String(error);console.error(error);throw error;}
  finally{
   clearInterval(timer);

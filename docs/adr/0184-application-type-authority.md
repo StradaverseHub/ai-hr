@@ -1,0 +1,99 @@
+# ADR-0184 — The whole-repository typecheck job is the application's type authority
+
+> Decision record at its recorded date; implementation/status observations are historical. Verify current source and later amendments. [Branch/release policy](../REPOSITORY-AND-ENVIRONMENTS.md) governs operations.
+
+- **Date:** 2026-11-30
+- **Status:** Accepted. The owner's words, relayed verbatim by the release coordinator on 30 November 2026 for
+  [PR 375](https://github.com/StradaverseHub/ai-hr/pull/375): **"Approve (b) and (c)"**. Route (b) and the (c)
+  follow-up investigation are approved. The (a2) fallback is **not** approved.
+- **Proposal:** [build-typecheck-memory-proposal-2026-11-30.md](../reviews/build-typecheck-memory-proposal-2026-11-30.md)
+  (evidence, alternatives and owner questions).
+- **Supersedes:** the 18 November 2026 capacity decision ([build-capacity-8192-proposal.md](../reviews/build-capacity-8192-proposal.md))
+  **for the in-build checker only**. The 8192 MB build heap, standard hosted 16 GB Linux runner class, 12.5 GiB RSS
+  budget and 1.5 GiB available-memory floor all stay unchanged for `next build`.
+- **Not:** production authority, a release PASS, a staging install or a compiler upgrade.
+
+## Context
+
+`next build` (Next 16.4.1) starts its own `tsc --project tsconfig.build.json --noEmit` child, which inherits the
+build's 8192 MB heap. Rewards v42 stages 2–5 run that checker out of heap (runs 46408959338 and 46412102725) while
+the runner still has memory available. Stage 1 already reaches the same 8.6 GiB plateau. The gate's separate
+`typecheck` job checks a superset of the same files with the same compiler options at 12288 MB, and passes in about
+4–5 minutes. Every release gate type-checked the application twice, and the second check is the one that no longer fits.
+
+## Decision
+
+1. **Authority.** The gate's whole-repository `typecheck` job is the single type authority for the application.
+   The canonical `next build` (and the focused `linux-build`) skips its second application type check only when the
+   controller passes the exact candidate SHA in `AIHR_CI_APP_TYPECHECK_DELEGATED`, equal to `AIHR_CI_HEAD`. The
+   candidate's `next.config.ts` turns exactly that token into `typescript.ignoreBuildErrors`. Every other `next build`
+   still type-checks itself: developer builds, the staging-box fallback in `deploy/deploy.sh`, the walkthrough
+   workflows and the diagnostics workflow.
+2. **Conditions, enforced by CI code and tests** (`.github/ci/type-authority.mjs`, `type-authority.test.mjs`):
+   1. *Coverage.* After `next typegen`, the typecheck job proves that every file in the `tsc -p tsconfig.build.json`
+      program is also in the `tsc -p tsconfig.json` program (`--listFilesOnly`), that both programs contain the
+      generated `.next/types` route validators, and that the resolved `compilerOptions` (`--showConfig`) are identical.
+   2. *Generated types.* The canonical build hashes `.next/types` after `next typegen` and again after `next build`.
+      A delegated build refuses unless the trees are identical. The gate's `verify` job then requires the build's
+      digest to equal the digest the typecheck job checked.
+   3. *Same-SHA authority.* Release verification already requires the `typecheck` job to succeed for the same
+      candidate (`release-policy.mjs`). A `build_only` replacement (`build-recovery-policy.mjs`) is admitted only if the
+      original gate's same-SHA `typecheck` job succeeded; the policy now asserts this explicitly. The staging installer
+      admits a delegated compiled config because an installation grant exists only for such evidence.
+   4. *Negative control.* Every typecheck job compiles a deliberate `TS2322` under the build's exact compiler options
+      (a `tsconfig` extending `tsconfig.build.json`) and refuses unless it fails with exactly that error. One hosted
+      run with an injected application type error is recorded below.
+   5. *Focused builds.* `alpha-focused-checks.yml` refuses `run_build` without `run_typecheck`. The build summary says
+      the build did not type-check and names the typecheck job as the authority.
+3. **One consistent mode.** Every consumer accepts a build only when the compiled config and the compiler output agree:
+   either `Finished TypeScript in` with `ignoreBuildErrors` unset (in-build), or `Skipping validation of types` plus
+   `Finished TypeScript config validation in` with `ignoreBuildErrors: true` and the exact token (delegated). Mixed or
+   failed output refuses. This lets a candidate that predates this change still build, and type-check in-build, under
+   the new controller.
+4. **Implementation setting: one page-data worker under delegation.** This setting is required to keep the
+   unchanged 1.5 GiB floor; it is not one of the four protected limits. **Owner-accepted:** asked "Is limiting
+   Next.js to one page-data worker during CI builds OK?", the owner answered "Yes, that's fine" (relayed verbatim by
+   the release coordinator, 1 December 2026). Without the in-build checker, Next's page-data workers start within 0.5 s of compile end, while
+   `next` still holds its ~10.5 GiB compile peak. With Next's default of three workers (about 2.0–2.6 GiB each), hosted
+   runs reached 0.45, 1.17 and 0.37 GiB minimum available memory (46447318941, 46447325412, 46447333276), and the
+   floor refused all three. Delegated CI builds therefore set `experimental.cpus: 1`. It changes only page-data and
+   static-generation parallelism: Turbopack compilation does not read it, and static generation of 653–666 pages still
+   takes 2–4 s. With one worker (2.9–3.0 GiB), the minimum was 2.13, 3.81 and 1.87 GiB (round 2), then 2.02, 3.92 and
+   2.74 GiB (round 3, 46458077058, 46458083742, 46458090419). The main-based margin is the thinnest at 0.37–1.24 GiB.
+   If it is ever breached, the next lever is to hold the worker until `next` releases memory, as
+   `build-typecheck-handoff.mjs` held `tsc`.
+5. **No application compiler graph under delegation.** A delegated build never runs the checker, so it neither
+   restores nor publishes the optional `next-application-state-v1` graph.
+
+## Why coverage is equal
+
+`tsconfig.build.json` only `extends` `tsconfig.json` and lengthens `exclude`. The coverage proof checks this
+mechanically on every gate instead of trusting it. Next's type pass is `tsc` over that program plus the generated
+route validators. `next typegen` writes the same four files (`routes.d.ts`, `validator.ts`, `cache-life.d.ts`,
+`root-params.d.ts`) through the same functions (`build/index.js`, `cli/next-typegen.js`), and condition 2 proves
+equality on every build. Client/server boundary errors (`'use client'`, `server-only`) are Turbopack compile errors,
+and Turbopack still compiles every delegated build. The earlier `deploy.sh` note that "the build's type pass catches
+RSC boundary errors that tsc alone does not" described a `tsc` run *without* the generated validators. The typecheck
+job always runs `next typegen` first.
+
+## Consequences
+
+- The 8.6 GiB checker and its compile-to-typecheck overlap leave the build. The compile-to-typecheck handoff
+  (`build-typecheck-handoff.mjs`) becomes inert for delegated builds and stays for in-build ones; retiring it is a
+  separate change.
+- The typecheck job's own capacity (12288 MB heap; test project about 11.0 GiB RSS) is now the limit to watch.
+  Follow-up (c) investigates it, starting with a hosted trace. A compiler upgrade (for example TypeScript 7) needs its
+  own owner decision.
+- `next-build-cache.mjs`, `next-state-recovery.mjs` and `next-app-typecheck-probe.mjs` are diagnostics-workflow tools
+  that measure the in-build checker. They are unchanged and never receive the token.
+- **Rollback:** remove the token from the two workflow steps, or revert the implementing commits. Builds then type-check
+  in-process again, and stages 2–5 fail again at 8192. Packets built while delegated stay valid, because their same-SHA
+  typecheck evidence exists.
+- **Merge timing:** this changes the release controller. Merge only between release batches, when the coordinator
+  says the queue is clear. A candidate gated by the old controller and installed by new staging code (or the reverse)
+  stays consistent, because each guard accepts either agreeing mode.
+
+## Adoption measurements
+
+All runs use `alpha-focused-checks.yml` on standard GitHub-hosted runners, dispatched from the implementing branches.
+Results are recorded in the [proposal](../reviews/build-typecheck-memory-proposal-2026-11-30.md#adoption-measurements-30-november-2026).
