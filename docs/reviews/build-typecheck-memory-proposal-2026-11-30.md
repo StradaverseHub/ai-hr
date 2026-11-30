@@ -248,6 +248,25 @@ compile memory after the single worker starts, and that varies between runs (1.8
 next lever is to hold the page-data worker until `next` releases, the way `build-typecheck-handoff.mjs` held `tsc`.
 That is a change for later, not part of this one.
 
+### Round 3: all conditions end to end (one worker, token on the build-check step)
+
+| Run | Candidate | Typecheck job | Build | Result |
+|---|---|---|---|---|
+| [46458077058](https://github.com/StradaverseHub/ai-hr/actions/runs/46458077058) | stages 2–5 | success. Coverage 8,168 ⊆ 8,591, identical options, negative control `TS2322`. Whole 3:27 / 9.99 GB, test project 9:49 / 11.0 GB | 227 s step, compiled 3.0 min, delegated, generated types `81a41815…` equal `next typegen` and equal the typecheck job's. Min MemAvailable **2.02 GiB**, peak 10.45 GiB | **success** |
+| [46458090419](https://github.com/StradaverseHub/ai-hr/actions/runs/46458090419) | this branch (main-based) | success. Coverage 8,090 ⊆ 8,514. Whole 4:41 / 10.1 GB, test project 11:51 / 11.0 GB | 223 s step, delegated, types `339f7ab8…` equal on both sides. Min MemAvailable **2.74 GiB** | **success** |
+| [46458083742](https://github.com/StradaverseHub/ai-hr/actions/runs/46458083742) | negative control | **failure, as required**: `lib/roster-selection.ts(19,14): error TS2322` | 224 s, delegated, success: the build alone does not catch the error | failure, as required |
+| [46458116595](https://github.com/StradaverseHub/ai-hr/actions/runs/46458116595) | `run_build` without `run_typecheck` | not run | not run | **resolve refused, as required** (condition 5) |
+
+Stages 2–5 now build in under 4 minutes, against 838–1,173 s with the in-build checker, with no heap OOM, inside the
+unchanged floor, heap, RSS budget and runner class.
+
+**Not yet measured on hosted runners:** the canonical `alpha-staging.yml` wrapper (`next-application-cache.mjs`) under
+delegation, and `verify`'s generated-types equality step. Only a canonical run exercises them: a `build_only` or full
+gate dispatched from this branch. A `build_only` dispatch from the measurement branch was refused by this session's
+permission mode, and the coordinator decides whether to run one before merge. The same contract code
+(`type-authority.mjs`) and the delegated log and config were proven by the focused runs above, and the controller tests
+cover the wrapper's contract and the build recovery cases.
+
 ### Follow-up (c): first hosted trace
 
 Run 46447318941 `type-trace`, TypeScript 5.9.3, stages 2–5, `--incremental false`, 12288 MB heap:
