@@ -1,5 +1,5 @@
-// ADR-0184 follow-up (c): pure contracts of the test-project split. No compiler runs here; the hosted typecheck job
-// runs the real proof with the installed TypeScript.
+// ADR-0184 follow-up (c): pure contracts of the test-project split. No compiler runs here; the hosted (c)
+// measurement ran the real proof with the installed TypeScript (docs/reviews/typecheck-footprint-follow-up-c-2026-12-01.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {partition,shardConfig,proveRoots,provePrograms} from './test-shards.mjs';

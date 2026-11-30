@@ -10,7 +10,9 @@
  *      changes the global scope) is in every shard;
  *   4. programs: every shard program lies inside the original program (same declarations, nothing extra), and
  *      contains every original file that changes the global scope (scripts, ambient and global augmentations).
- * Pure functions are unit-tested in test-shards.test.mjs; the hosted typecheck job runs the real proof.
+ * Pure functions are unit-tested in test-shards.test.mjs. NOT WIRED into any gate yet: the hosted (c) measurement
+ * proved coverage, but shards still disagree with the single project on order-dependent TS2589
+ * (docs/reviews/typecheck-footprint-follow-up-c-2026-12-01.md).
  */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
