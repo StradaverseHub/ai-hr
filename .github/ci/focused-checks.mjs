@@ -60,14 +60,14 @@ export function verifyFocusedResult(result, files, cwd) {
   return assertions;
 }
 
-function runnerOnly() {
+export function runnerOnly() {
   if (process.env.GITHUB_ACTIONS !== 'true' || process.env.CI !== 'true' || process.platform !== 'linux'
     || process.env.RUNNER_ENVIRONMENT !== 'github-hosted' || process.env.GITHUB_REPOSITORY !== 'StradaverseHub/ai-hr'
     || !/^\d+$/.test(process.env.GITHUB_RUN_ID ?? '') || !/^\d+$/.test(process.env.GITHUB_RUN_ATTEMPT ?? ''))
     throw Error('Disposable standard GitHub runners only');
 }
 
-function assertCandidate(cwd, sha) {
+export function assertCandidate(cwd, sha) {
   if (!/^[0-9a-f]{40}$/.test(sha ?? '') || git(cwd, 'rev-parse', 'HEAD') !== sha
     || git(cwd, 'status', '--porcelain')) throw Error('Candidate is not the requested clean exact SHA');
 }
@@ -85,7 +85,7 @@ function checkedTrackedFiles(cwd, files) {
   }
 }
 
-function testEnvironment(kind, profileDirectory) {
+export function testEnvironment(kind, profileDirectory) {
   const env = {...process.env, VITEST_MAX_WORKERS: '2', VITEST_MAX_WORKERS_NODB: '2', TEST_DB_NAMESPACE: 'aifocus'};
   const urls = [
     'postgres://ai_hr_app@127.0.0.1:5433/ai_hr_dev', 'postgres://postgres@127.0.0.1:5433/ai_hr_dev',

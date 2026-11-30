@@ -205,6 +205,24 @@ equality between the build's and the typecheck job's generated route types. A `b
 original gate's same-SHA `typecheck` success. A focused build is evidence of compilation and bundling only, never of
 types. Heap 8192, runner class, the RSS budget and the 1.5 GiB floor are unchanged.
 
+## Focused inventory guard — 1 December 2026
+
+Every `alpha-focused-checks.yml` run now also runs a fixed set of inventory tests after the selected files, even when
+those fail. These tests sweep pages, routes, navigation, labels, capabilities and packs, so a change elsewhere can break
+them. Combined Rewards gate `46449361526` (30 November) lost an hour to five of them that no focused run had selected.
+`.github/ci/focused-inventory.mjs` owns the set: 28 named tests, every `*pack-drift` test, and `company-referrers` when
+the candidate's diff since its alpha/main merge-base touches `db/` or `core/company*.ts` (or that diff is unknown).
+Membership comes from the candidate's tracked files. A named test the candidate lacks is a warning, never invented.
+The candidate classifier splits the set into no-DB and DB phases, and the DB phase uses its own container (`db-2`).
+
+The guard keeps its report and its migration receipt outside the uploaded `focused-development-evidence`. It adds no
+job, artifact, batch or `focused.json` field, so the focused, DB-unit and repair recovery verifiers see an unchanged
+packet. Its result and timings are in the job log and step summary. Measured on standard runners: main passed in
+`46472114453` (+120 s, 37 files); a deliberately unclassified page failed in `46472122621` (`r394-route-loading`,
+`setup-copilot-destinations`); a `db/` change ran `company-referrers` in `46472130135` (+272 s). The same unclassified
+page passed under the previous controller (`46468897842`). Like every focused result, a pass is development evidence
+only.
+
 ## Opt-in test clock sweep (diagnostic, 1 December 2026)
 
 On 1 December 2026 `test/delegation-org-scope.test.ts` failed on every branch because a hard-coded "active today" window expired. To find every such fixture before it costs a gate, the suite can run as if today were another Kuala Lumpur day. `AIHR_TEST_FAKE_TODAY=YYYY-MM-DD` moves the Node clock in each test worker (`test/fake-clock.ts`, installed from `test/env.ts` and `test/dom-setup.ts`) and the PostgreSQL clock (the owned CI server runs the pinned image plus Debian `libfaketime`, shifted by the same whole number of days). Time of day and clock rate stay real. `postgres.sh` and `test/global-setup.ts` both refuse to run tests unless PostgreSQL reports the target day.

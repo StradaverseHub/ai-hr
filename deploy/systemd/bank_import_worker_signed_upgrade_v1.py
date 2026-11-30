@@ -1,0 +1,364 @@
+"""Staging-only passwordless worker upgrade (ADR-0185, deploy/systemd/BANK-IMPORT.md).
+
+Installed once by the owner as a root-owned, hash-pinned self-contained bundle at
+/usr/local/sbin/aihr-worker-upgrade (scripts/aihr-worker-upgrade-bundle.py). One sudoers line lets the deploy
+user run exactly `aihr-worker-upgrade check` and `aihr-worker-upgrade upgrade`, nothing else.
+
+The caller chooses only the mode. Everything else is either:
+- root-owned configuration the owner installed (installation pins, the workflow's public key), or
+- untrusted inbox bytes in /var/tmp/aihr-worker-upgrade, admitted only through the workflow signature.
+
+It never accepts a caller-supplied hash, path, unit, environment or command. It installs a package only when
+the signing key of the protected `staging-worker-signing` Actions environment signed a statement that the
+reviewed workflow on main or alpha built exactly these bytes from exactly the web source staging runs now,
+and the caller holds the shared staging lease for that source. The update itself is the unchanged reviewed
+staging flow in bank_import_worker_upgrade_v1.py: observed-unit and receipt checks, graceful drain (no SIGKILL),
+activation, three stable observations and the worker-install-v2 receipt. /etc/aihr/import-worker.env is only
+read (hashed), never written. No executable from deploy-user-writable state runs as root: the lease check runs
+the native coordinator as the deploy user, the signature check runs the root-owned /usr/bin/ssh-keygen.
+Production refuses: the installation must match the root-pinned staging machine identity and layout.
+No entry point or source imports here; the bundle supplies fmt, base, update and stmt.
+"""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import selectors
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+MODES = ('check', 'upgrade')
+CONFIG = Path('/etc/aihr/worker-upgrade')
+INSTALLATION = CONFIG / 'installation.json'
+ALLOWED_SIGNERS = CONFIG / 'allowed_signers'
+INSTALLATION_KIND = 'aihr-staging-worker-upgrade-installation/v1'
+INSTALLATION_FIELDS = {'format', 'kind', 'target', 'machineId', 'deployUser', 'deployUid'}
+MACHINE_ID = Path('/etc/machine-id')
+# The customer production layout (bank_import_worker_production_v1.py) keeps the web environment here.
+PRODUCTION_MARKERS = (Path('/etc/aihr/runtime.env'),)
+STATE = Path('/var/tmp/aihr-deploy')
+QUEUE = STATE / 'staging-release-queue'
+COORDINATOR = QUEUE / 'coordinator.py'
+OPERATIONS_LOCK = QUEUE / 'operations.lock'
+INBOX = Path('/var/tmp/aihr-worker-upgrade')
+INBOX_FILES = {'archive': 'worker-package.zip', 'statement': 'worker-statement.json',
+               'signature': 'worker-statement.json.sig', 'lease': 'lease.json'}
+SSH_KEYGEN = Path('/usr/bin/ssh-keygen')
+PYTHON = Path('/usr/bin/python3')
+QUEUE_PROTOCOL = 'aihr-staging-queue/v1'
+# Lease phases in which a worker change belongs to the held window. accepting/capturing would invalidate
+# acceptance evidence already being collected, so they refuse.
+LEASE_PHASES = ('claimed', 'installing', 'arrived')
+RESUMABLE_DRAIN = {'authenticated-worker.zip', 'release', 'drained.json'}
+SIGNER_LINE = re.compile(r'([A-Za-z0-9._-]+) namespaces="([a-z0-9-]+)" ssh-ed25519 ([A-Za-z0-9+/]+={0,2})( [ -~]{0,200})?\n')
+MAX_CHILD_OUTPUT = 65536
+
+
+def refuse(base, ok, message):
+    base.check(ok, 'signed staging upgrade: ' + message)
+
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def parse_mode(base, argv):
+    refuse(base, len(argv) == 1 and argv[0] in MODES, 'exactly one fixed mode (check or upgrade) is accepted')
+    return argv[0]
+
+
+def load_json(base, path, limit, what):
+    raw = base.read_bounded(path, limit)
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        value = None
+    refuse(base, isinstance(value, dict), what + ' is not a JSON object')
+    return raw, value
+
+
+def installation(base):
+    """Root-owned pins written once by the owner. Never derived from the caller or the deploy user's files."""
+    base.root_protected(INSTALLATION, regular=True)
+    _, pins = load_json(base, INSTALLATION, 4096, 'installation pins')
+    refuse(base, set(pins) == INSTALLATION_FIELDS and pins['format'] == 1 and pins['kind'] == INSTALLATION_KIND,
+           'installation pins differ from the reviewed schema')
+    refuse(base, pins['target'] == 'alpha-staging', 'this installation is not the staging target')
+    refuse(base, isinstance(pins['machineId'], str) and re.fullmatch('[a-f0-9]{32}', pins['machineId']),
+           'pinned machine identity required')
+    refuse(base, isinstance(pins['deployUser'], str) and re.fullmatch('[a-z_][a-z0-9_-]{0,31}', pins['deployUser']) and
+           type(pins['deployUid']) is int and pins['deployUid'] > 0, 'pinned deploy identity required')
+    return pins
+
+
+def staging_host(base, pins):
+    """Refuse on production or any other host: machine identity, production layout and web identity."""
+    base.root_protected(MACHINE_ID, regular=True)
+    refuse(base, base.read_bounded(MACHINE_ID, 64).decode('ascii', 'replace').strip() == pins['machineId'],
+           'host machine identity is not the pinned staging host (production and other hosts refuse)')
+    for marker in PRODUCTION_MARKERS:
+        refuse(base, not os.path.lexists(marker), 'production installation layout detected')
+    try:
+        account = pwd.getpwnam(pins['deployUser'])
+    except KeyError:
+        account = None
+    refuse(base, account is not None and account.pw_uid == pins['deployUid'], 'pinned deploy identity is absent')
+    web = base.command(['/usr/bin/systemctl', 'show', 'aihr.service', '--no-pager', '--property=User',
+                        '--property=WorkingDirectory']).stdout
+    web = dict(line.split('=', 1) for line in web.splitlines() if '=' in line)
+    refuse(base, web.get('User') == pins['deployUser'] and web.get('WorkingDirectory') == str(base.SOURCE),
+           'web service is not the staging layout')
+    info = STATE.lstat()
+    refuse(base, stat.S_ISDIR(info.st_mode) and info.st_uid == pins['deployUid'], 'staging deployment records are absent')
+    return account
+
+
+def trust_root(base, stmt):
+    """Exactly one Ed25519 key for the one principal and namespace; no certificate authority or other option."""
+    base.root_protected(ALLOWED_SIGNERS, regular=True)
+    raw = base.read_bounded(ALLOWED_SIGNERS, 4096)
+    try:
+        text = raw.decode('ascii')
+    except UnicodeDecodeError:
+        text = ''
+    match = SIGNER_LINE.fullmatch(text)
+    refuse(base, match is not None and match.group(1) == stmt.PRINCIPAL and match.group(2) == stmt.NAMESPACE,
+           'root-pinned workflow key differs from the reviewed single-key format')
+    return digest(raw)
+
+
+def deploy_owned_directory(base, path, uid):
+    info = path.lstat()
+    refuse(base, stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode) and info.st_uid == uid and
+           stat.S_IMODE(info.st_mode) == 0o700, str(path) + ' must be a private directory of the deploy user')
+    for parent in path.parents:
+        p = parent.lstat()
+        sticky = parent in (Path('/var/tmp'), Path('/tmp')) and p.st_uid == 0 and bool(p.st_mode & stat.S_ISVTX)
+        refuse(base, stat.S_ISDIR(p.st_mode) and not stat.S_ISLNK(p.st_mode) and p.st_uid in (0, uid) and
+               (not p.st_mode & 0o022 or sticky), 'unreviewed writable ancestor of ' + str(path))
+
+
+class QueueLock:
+    """Shared native operation lock, held for the whole run, so handback/abort/recover cannot complete mid-upgrade."""
+
+    def __init__(self, base, uid):
+        deploy_owned_directory(base, QUEUE, uid)
+        self.fd = os.open(OPERATIONS_LOCK, os.O_RDWR | os.O_NOFOLLOW)  # Existing native file only; never create.
+        try:
+            info = os.fstat(self.fd)
+            refuse(base, stat.S_ISREG(info.st_mode) and info.st_uid == uid and info.st_nlink == 1 and
+                   stat.S_IMODE(info.st_mode) == 0o600, 'native operation lock identity differs')
+            try:
+                fcntl.flock(self.fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                refuse(base, False, 'staging queue operation in progress (exclusive lock held)')
+        except BaseException:
+            os.close(self.fd)
+            raise
+
+    def close(self):
+        os.close(self.fd)
+
+
+def bounded_child(base, argv, account, request, timeout=15):
+    """Run as the deploy user with cleared groups and a fixed environment; bounded output and time."""
+    environment = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': account.pw_dir, 'USER': account.pw_name,
+                   'LOGNAME': account.pw_name, 'PYTHONNOUSERSITE': '1', 'PYTHONSAFEPATH': '1'}
+    # Root drops to the deploy user with no supplementary groups before exec; never runs this file as root.
+    kwargs = {} if os.getuid() == account.pw_uid else {'user': account.pw_uid, 'group': account.pw_gid, 'extra_groups': []}
+    process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               cwd='/', env=environment, start_new_session=True, close_fds=True, **kwargs)
+    deadline = time.monotonic() + timeout
+    chunks = []
+    size = 0
+    try:
+        process.stdin.write(request)
+        process.stdin.close()
+        with selectors.DefaultSelector() as streams:
+            streams.register(process.stdout, selectors.EVENT_READ)
+            while streams.get_map():
+                remaining = deadline - time.monotonic()
+                refuse(base, remaining > 0, 'lease check timed out')
+                for key, _ in streams.select(min(remaining, 0.25)):
+                    block = os.read(key.fd, 65536)
+                    if not block:
+                        streams.unregister(key.fileobj)
+                        continue
+                    size += len(block)
+                    refuse(base, size <= MAX_CHILD_OUTPUT, 'lease check output exceeds bound')
+                    chunks.append(block)
+        code = process.wait(timeout=max(0.001, deadline - time.monotonic()))
+    except BaseException:
+        process.kill()
+        process.wait()
+        raise
+    finally:
+        process.stdout.close()
+    refuse(base, code == 0, 'the shared staging lease is not held by this caller')
+    return b''.join(chunks)
+
+
+def held_lease(base, lease, account, source):
+    """Coordination check, not a security boundary: the queue belongs to the deploy user. It stops a session
+    from upgrading the worker outside its own window for the running source."""
+    request = json.dumps({'protocol': QUEUE_PROTOCOL, 'action': 'assert', 'actor': 'root-signed-worker-upgrade',
+                          **{key: lease[key] for key in ('batch', 'epoch', 'candidate', 'token')}}).encode()
+    raw = bounded_child(base, [str(PYTHON), '-I', '-B', str(COORDINATOR)], account, request)
+    try:
+        held = json.loads(raw)
+    except ValueError:
+        held = None
+    refuse(base, isinstance(held, dict) and held.get('protocol') == QUEUE_PROTOCOL and held.get('releaseAuthorized') is False and
+           held.get('batch') == lease['batch'] and held.get('epoch') == lease['epoch'] and held.get('candidate') == source,
+           'the shared staging lease is not held for the running source')
+    refuse(base, held.get('phase') in LEASE_PHASES, 'the held lease phase does not admit a worker change')
+    return held['phase']
+
+
+def inbox(base, uid):
+    deploy_owned_directory(base, INBOX, uid)
+    return {key: INBOX / name for key, name in INBOX_FILES.items()}
+
+
+def lease_credential(base, path):
+    _, lease = load_json(base, path, 4096, 'lease credential')
+    refuse(base, set(lease) == {'protocol', 'batch', 'epoch', 'candidate', 'token', 'releaseAuthorized'} and
+           lease['protocol'] == QUEUE_PROTOCOL and lease['releaseAuthorized'] is False and
+           isinstance(lease['batch'], str) and type(lease['epoch']) is int and isinstance(lease['token'], str) and
+           isinstance(lease['candidate'], str), 'held lease credential has an unreviewed format')
+    return lease
+
+
+def verify_signature(base, stmt, private, statement_raw, signature_raw):
+    """ssh-keygen -Y verify over the exact statement bytes, under the pinned principal and namespace only."""
+    base.root_protected(SSH_KEYGEN, regular=True)
+    signature = private / 'statement.sig'
+    base.write_new(signature, signature_raw, 0o400)
+    result = base.command([str(SSH_KEYGEN), '-Y', 'verify', '-f', str(ALLOWED_SIGNERS), '-I', stmt.PRINCIPAL,
+                           '-n', stmt.NAMESPACE, '-s', str(signature)],
+                          input=statement_raw.decode('ascii'), allow_failure=True)
+    refuse(base, result.returncode == 0, 'package statement is not signed by the pinned workflow key')
+
+
+def running_web(base):
+    """The exact healthy web source/build now running (the reviewed staging deployment-record check)."""
+    records = {}
+    for name in ('current', 'last-ok'):
+        raw = base.read_bounded(STATE / name, 65536)
+        records[name] = dict(line.split('=', 1) for line in raw.decode().splitlines() if '=' in line)
+    source, build = records['last-ok'].get('ref'), records['last-ok'].get('build_id')
+    refuse(base, isinstance(source, str) and re.fullmatch('[a-f0-9]{40}', source) and
+           isinstance(build, str) and re.fullmatch('[A-Za-z0-9_-]{1,160}', build), 'exact running web identity required')
+    return source, build
+
+
+def installed_worker(base):
+    """Prior worker source, unit and environment digests are read by root from root-owned files, never supplied."""
+    base.root_protected(base.UNIT, regular=True)
+    base.root_protected(base.ENV, regular=True)
+    unit = base.read_bounded(base.UNIT, 65536)
+    found = re.findall(rb'^WorkingDirectory=/opt/aihr-import/releases/([a-f0-9]{40})$', unit, re.M)
+    refuse(base, len(found) == 1, 'installed worker unit has no single managed release')
+    return found[0].decode(), digest(unit), digest(base.read_bounded(base.ENV, 1024**2))
+
+
+def managed_arguments(identity, phase):
+    names = ('previous-web-source', 'previous-web-build', 'previous-worker-source', 'source', 'build-id', 'archive',
+             'archive-sha256', 'lock-sha256', 'package-sha256', 'unit-sha256', 'worker-env-sha256')
+    return [phase, *[part for name in names for part in ('--' + name, identity[name])]]
+
+
+def existing_attempt(base, source):
+    """None for a fresh update; 'activate' only for this tool's own complete drain awaiting activation."""
+    operation = base.ROOT / 'upgrades' / source
+    if not os.path.lexists(operation):
+        return None
+    base.root_protected(operation)
+    refuse(base, {item.name for item in operation.iterdir()} == RESUMABLE_DRAIN,
+           'an existing update attempt for this source needs administrator recovery (BANK-IMPORT.md)')
+    return 'activate'
+
+
+def run(argv, fmt, base, update, stmt, now=time.time):
+    mode = parse_mode(base, argv)
+    refuse(base, os.geteuid() == 0, 'runs only through the reviewed sudoers line')
+    base.root_protected(Path(sys.argv[0]), regular=True)
+    pins = installation(base)
+    account = staging_host(base, pins)
+    key_sha256 = trust_root(base, stmt)
+    lock = QueueLock(base, pins['deployUid'])
+    private = None
+    try:
+        paths = inbox(base, pins['deployUid'])
+        statement_raw = base.read_bounded(paths['statement'], stmt.MAX_STATEMENT)
+        signature_raw = base.read_bounded(paths['signature'], 16384)
+        lease = lease_credential(base, paths['lease'])
+        base.root_protected(base.ROOT)
+        work = base.ROOT / 'signed-upgrade-work'
+        if not os.path.lexists(work):
+            work.mkdir(mode=0o700)
+        base.root_protected(work)
+        private = Path(tempfile.mkdtemp(prefix='check-', dir=work))
+        os.chmod(private, 0o700)
+        verify_signature(base, stmt, private, statement_raw, signature_raw)
+        statement = stmt.validate(statement_raw, now=now())
+        source = statement['source']
+        web_source, web_build = running_web(base)
+        refuse(base, web_source == source, 'the signed source is not the web source staging runs now')
+        state = update.healthy_web_state(base, web_source, web_build)
+        refuse(base, lease['candidate'] == source, 'the held lease is for a different source')
+        phase = held_lease(base, lease, account, source)
+        # Untrusted archive: authenticate a root-private snapshot, then inspect its closed manifest. Equal archive
+        # bytes imply an equal manifest, so the drain's own later snapshot is bound to this inspection.
+        snapshot = private / 'worker-package.zip'
+        base.snapshot_archive(paths['archive'], snapshot, statement['archiveSha256'], fmt.MAX_ARCHIVE)
+        manifest = fmt.inspect_archive(snapshot, source, statement['lockSha256'], statement['packageSha256'])
+        refuse(base, fmt.digest(fmt.canonical(manifest)) == statement['manifestSha256'], 'signed manifest differs from the package')
+        previous, unit_sha256, env_sha256 = installed_worker(base)
+        refuse(base, previous != source, 'the worker already runs the signed source')
+        resume = existing_attempt(base, source)
+        if resume is None:
+            try:
+                update.validate_existing(base, previous, unit_sha256, env_sha256)
+            except ValueError as error:
+                if 'receipt differs' in str(error):
+                    refuse(base, False, 'the worker environment changed after its last activation; use the reviewed '
+                           '--previous-worker-env-sha256 route with the owner (BANK-IMPORT.md)')
+                raise
+        identity = {'previous-web-source': source, 'previous-web-build': web_build, 'previous-worker-source': previous,
+                    'source': source, 'build-id': web_build, 'archive': str(paths['archive']),
+                    'archive-sha256': statement['archiveSha256'], 'lock-sha256': statement['lockSha256'],
+                    'package-sha256': statement['packageSha256'], 'unit-sha256': unit_sha256, 'worker-env-sha256': env_sha256}
+        summary = {'kind': 'AIHR_SIGNED_STAGING_WORKER_UPGRADE', 'mode': mode, 'source': source, 'webBuildId': web_build,
+                   'previousWorkerSource': previous, 'statementSha256': digest(statement_raw),
+                   'signatureSha256': digest(signature_raw), 'trustRootSha256': key_sha256, 'workflowRef': statement['workflowRef'],
+                   'runId': statement['runId'], 'runAttempt': statement['runAttempt'], 'leaseBatch': lease['batch'],
+                   'leaseEpoch': lease['epoch'], 'leasePhase': phase, 'resume': resume, 'journeyVerified': False,
+                   'releaseAuthorized': False}
+        refuse(base, update.healthy_web_state(base, web_source, web_build) == state, 'web changed during verification')
+        if mode == 'check':
+            print(json.dumps({**summary, 'admitted': True}, sort_keys=True))
+            return summary
+        shutil.rmtree(private)
+        private = None
+        if resume is None:
+            held_lease(base, lease, account, source)
+            update.upgrade(managed_arguments(identity, 'drain'), fmt, base)
+        held_lease(base, lease, account, source)
+        update.upgrade(managed_arguments(identity, 'activate'), fmt, base)
+        operation = base.ROOT / 'upgrades' / source
+        record = {**summary, 'statement': json.loads(statement_raw), 'signature': signature_raw.decode('ascii', 'replace')}
+        base.write_new(operation / 'signed-upgrade.json', fmt.canonical(record), 0o400)
+        print(json.dumps({**summary, 'activated': True}, sort_keys=True))
+        return summary
+    finally:
+        if private is not None:
+            shutil.rmtree(private, ignore_errors=True)
+        lock.close()
