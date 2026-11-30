@@ -7035,6 +7035,21 @@
       "fieldNotes": "备注（选填）",
       "notesPlaceholder": "例如：依据 2027 年预算案，EPF 员工缴费率恢复至 11%",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "EPF 缴款取整方法",
+      "epfRoundingIntro": "选择当缴款按录入的百分比计算时 EPF 的取整方式。每家公司各自申报 EPF，因此按公司分别设置。",
+      "epfRoundingCompany": "公司",
+      "epfRoundingTable": "按表取整",
+      "epfRoundingTableHint": "采用适用的 EPF 缴款表取整方法，包括相关的 RM20 和 RM100 工资档规则。",
+      "epfRoundingNextRinggit": "向上取整至下一令吉",
+      "epfRoundingNextRinggitHint": "将计算出的 EPF 缴款向上取整至下一个整 RM1。",
+      "epfRoundingAppliesTo": "适用于：手动（按百分比）、追加缴纳（现有百分比选项）和半自动（仅雇员比率）。",
+      "epfRoundingNotAffected": "自动（法定）不受影响。已关闭和已发布的薪资绝不会重新计算；此选择在处理或重新处理尚未关闭的薪资时生效。",
+      "epfRoundingSave": "保存取整方法",
+      "epfRoundingSaved": "EPF 取整方法已保存",
+      "epfRoundingNoCompany": "当前公司选择中没有您管理的马来西亚公司。",
+      "epfRoundingErrorForbidden": "只有该公司的管理员才能更改其 EPF 取整方法。",
+      "epfRoundingErrorNotMy": "EPF 取整方法仅适用于马来西亚公司。",
+      "epfRoundingErrorInvalid": "请选择“按表取整”或“向上取整至下一令吉”。",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — 所得税",
@@ -9343,6 +9358,10 @@
       "epfActualWage": "公积金实际计缴工资",
       "epfRoundingIncrement": "工资取整步长",
       "epfRoundedWage": "按录入比例计算时使用的取整工资",
+      "epfRoundingMethod": "EPF 缴款取整方法",
+      "epfRoundingTable": "按表取整",
+      "epfRoundingNextRinggit": "向上取整至下一令吉",
+      "epfRateFormula": "按百分比计算（缴款向上取整至整令吉）",
       "epfEmployeeMethod": "员工缴纳方式",
       "epfEmployeeRate": "员工缴纳比例",
       "epfCalculatedEmployee": "计算出的员工缴款",
@@ -13162,6 +13181,27 @@
         "resend": "重新发送邀请",
         "resendHelp": "重新发送会用新邀请替换此邀请并再次发送邮件。撤销会取消该邀请。",
         "resent": "邀请已重新发送。",
+        "emailEdit": {
+          "title": "更正电子邮件地址",
+          "help": "在此外部用户激活前更正错误的电子邮件地址。在您发送邀请之前不会发送任何内容。",
+          "helpInvited": "在此外部用户激活前更正错误的电子邮件地址。已发送的邀请将失效，新邀请会发送到更正后的地址。",
+          "email": "电子邮件地址",
+          "reason": "原因",
+          "save": "保存电子邮件地址",
+          "working": "处理中…",
+          "saved": "电子邮件地址已更正。",
+          "savedResent": "电子邮件地址已更正，新邀请已发送到该地址。",
+          "savedResendFailed": "电子邮件地址已更正，但新邀请邮件未能发送。请使用重新发送邀请。",
+          "error": {
+            "forbidden": "无法在此更改此人。",
+            "invalid": "请输入有效的电子邮件地址和 5 至 500 个字符的原因。",
+            "unchanged": "这已是此人的电子邮件地址。",
+            "email-taken": "此电子邮件地址已被其他账户或邀请使用。",
+            "setup-in-progress": "用户名和密码设置正在进行中。请先继续或取消。",
+            "internal": "此人有雇佣记录，属于内部用户。",
+            "failed": "无法保存电子邮件地址，请重试。"
+          }
+        },
         "resendFailed": "无法重新发送邀请。请查看邮件发送日志后重试。"
       }
     },
@@ -40471,6 +40511,8 @@
       "other": "账户活动",
       "byActor": "{event}（操作人：{actor}）",
       "merged": "登录账户已合并",
+      "detailsChanged": "登录信息已更改",
+      "deleted": "账户已删除",
       "mergeUndone": "登录账户合并已撤销"
     },
     "merge": {
@@ -40508,6 +40550,59 @@
     "preparingHelp": "此登录账户的用户名和密码设置尚未完成。",
     "leftHelp": "如果此人再次受雇，账户会自动重新开放。",
     "mergedHelp": "此登录账户已合并到主登录账户。请使用下方的“撤销合并”重新启用。",
+    "external": {
+      "detailsTitle": "编辑登录信息",
+      "detailsHelp": "更正此外部用户用于登录的用户名或电子邮件地址。",
+      "username": "用户名",
+      "usernameHelp": "3 至 64 个字符：小写字母、数字以及 . _ @ + -。不得与其他账户重复。",
+      "email": "电子邮件地址",
+      "emailHelp": "用于登录及接收重置密码邮件。不得与其他账户重复。",
+      "reason": "原因",
+      "signOutNote": "保存后，此人会在所有设备上被登出。其密码和身份验证器保持不变。系统不会发送邮件，请告知对方新的用户名。",
+      "save": "保存登录信息",
+      "working": "处理中…",
+      "saved": "登录信息已更新。此人已在所有设备上被登出。",
+      "dangerTitle": "危险操作区",
+      "dangerHelp": "删除会永久移除此外部用户的登录账户及其所有访问权限。员工和人事记录不受影响。",
+      "delete": "删除账户",
+      "deleteTitle": "永久删除此外部用户账户？",
+      "warning": "确定要永久删除此外部用户账户吗？此操作将永久移除该用户的登录账户及其相关账户访问权限，且无法撤销。",
+      "accountName": "姓名",
+      "keepsHistory": "仅保留此人的姓名，以便过往审批和审计记录仍能显示操作人。",
+      "typeUsername": "输入用户名 {username} 以确认",
+      "typeUsernameHelp": "用户名一致前，无法删除账户。",
+      "cancel": "取消",
+      "confirmDelete": "永久删除账户",
+      "deleted": "外部用户账户已删除。",
+      "blocked": {
+        "merge-master": "其他登录账户已合并到此账户。删除前，请先在这些账户上撤销合并。"
+      },
+      "statusDeleted": "已删除",
+      "deletedTitle": "账户已删除",
+      "deletedBy": "由 {name} 于 {at} 删除。",
+      "deletedNotice": "此登录账户已被删除。",
+      "deletedReason": "原因：{reason}",
+      "deletedHelp": "已删除的登录账户无法登录或恢复。其用户名和电子邮件地址可用于新账户。",
+      "error": {
+        "forbidden": "您无法更改此账户。",
+        "invalid": "请检查用户名、电子邮件地址和原因（5 至 500 个字符）。",
+        "own-login": "您不能编辑或删除自己的登录账户。",
+        "internal": "此登录账户属于内部用户。内部用户沿用现有账户规则。",
+        "merged": "此登录账户已合并到其他账户。请先撤销合并。",
+        "merge-master": "其他登录账户已合并到此账户。请先在这些账户上撤销合并。",
+        "higher-authority": "只有权限更高的管理员才能更改此账户。",
+        "operator": "此登录账户是安装运维人员，不能在此删除。",
+        "deleted": "此登录账户已被删除。",
+        "username-taken": "此用户名已被其他账户使用。",
+        "email-taken": "此电子邮件地址已被其他账户使用。",
+        "unchanged": "没有任何更改。请输入不同的用户名或电子邮件地址。",
+        "confirmation": "输入的用户名不一致。",
+        "last-admin": "这是最后一位集团管理员。删除后所有人都将无法登录。",
+        "preparing": "此账户尚未完成设置。请改为继续或取消设置。",
+        "provider": "此安装的登录不由人事系统登录管理。",
+        "failed": "无法保存更改，请重试。"
+      }
+    },
     "noHistory": "暂无账户活动。"
   },
   "organisationTagging": {
@@ -40762,7 +40857,12 @@
       "next": "下一页",
       "pageOf": "第 {page} 页，共 {pages} 页 · {total} 个审核"
     },
-    "summaryChanged": "此评审已发生变化。发布前请重新查看摘要。"
+    "summaryChanged": "此评审已发生变化。发布前请重新查看摘要。",
+    "creator": {
+      "help": "此评审由您创建，因此您可以在此跟进其设置进度。集团薪酬团队将完成设置步骤并将其发布给 BU CEO。如需查看评审中的人员和薪酬，您需要在 Rewards Access 中拥有该评审的席位。",
+      "released": "已发布给 BU CEO。",
+      "waiting": "设置正在等待集团薪酬团队。"
+    }
   },
   "payComponentCompany": {
     "label": "适用公司",
@@ -46453,7 +46553,10 @@
     "statuses": {
       "draft": "草稿",
       "ready": "就绪",
-      "reviews-created": "评审已创建"
+      "reviews-created": "评审已创建",
+      "own-pay": "包含您本人的薪酬 - 必须由另一位管理员创建此评审",
+      "no-group-rewards": "没有任何集团薪酬团队成员可以访问此评审",
+      "uploaded-group-rewards": "已上传奖励 - 此评审由集团薪酬团队创建"
     },
     "sources": {
       "previous-year": "与 {year} 年相同",

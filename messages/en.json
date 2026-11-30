@@ -7619,6 +7619,21 @@
       "fieldNotes": "Notes (optional)",
       "notesPlaceholder": "e.g. EPF employee rate restored to 11% per Budget 2027",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "EPF Contribution Rounding Method",
+      "epfRoundingIntro": "Choose how EPF is rounded when a contribution comes from an entered percentage. Each company files its own EPF, so the choice is made per company.",
+      "epfRoundingCompany": "Company",
+      "epfRoundingTable": "Round by Table",
+      "epfRoundingTableHint": "Apply the applicable EPF contribution table rounding method, including the relevant RM20 and RM100 wage-band rules.",
+      "epfRoundingNextRinggit": "Round to Next Ringgit",
+      "epfRoundingNextRinggitHint": "Round the calculated EPF contribution up to the next whole RM1.",
+      "epfRoundingAppliesTo": "Applies to: Manual (by percentage), Top-up (existing percentage election) and Semi-Auto (employee rate only).",
+      "epfRoundingNotAffected": "Auto (statutory) is not affected. Closed and released payroll is never recalculated; the choice applies when open payroll is processed or reprocessed.",
+      "epfRoundingSave": "Save rounding method",
+      "epfRoundingSaved": "EPF rounding method saved",
+      "epfRoundingNoCompany": "There is no Malaysian company you administer in the current company selection.",
+      "epfRoundingErrorForbidden": "Only an administrator for this company can change its EPF rounding method.",
+      "epfRoundingErrorNotMy": "The EPF rounding method applies to Malaysian companies only.",
+      "epfRoundingErrorInvalid": "Choose Round by Table or Round to Next Ringgit.",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — income tax",
@@ -9343,6 +9358,10 @@
       "epfActualWage": "Actual EPF wages",
       "epfRoundingIncrement": "Wage rounding increment",
       "epfRoundedWage": "EPF wages rounded for entered rates",
+      "epfRoundingMethod": "EPF contribution rounding method",
+      "epfRoundingTable": "Round by Table",
+      "epfRoundingNextRinggit": "Round to Next Ringgit",
+      "epfRateFormula": "Percentage calculation (contribution rounded up to the next ringgit)",
       "epfEmployeeMethod": "Employee method",
       "epfEmployeeRate": "Employee rate",
       "epfCalculatedEmployee": "Calculated employee contribution",
@@ -13162,6 +13181,27 @@
         "resend": "Resend invitation",
         "resendHelp": "Resend replaces this invitation with a new one and emails it again. Revoke cancels the invitation.",
         "resent": "Invitation sent again.",
+        "emailEdit": {
+          "title": "Correct email address",
+          "help": "Fix a wrong email address before this External User activates. Nothing is sent until you send an invitation.",
+          "helpInvited": "Fix a wrong email address before this External User activates. The invitation already sent stops working and a new one goes to the corrected address.",
+          "email": "Email Address",
+          "reason": "Reason",
+          "save": "Save email address",
+          "working": "Working…",
+          "saved": "Email address corrected.",
+          "savedResent": "Email address corrected. A new invitation was sent to it.",
+          "savedResendFailed": "Email address corrected, but the new invitation email could not be sent. Use Resend invitation.",
+          "error": {
+            "forbidden": "This person cannot be changed here.",
+            "invalid": "Enter a valid email address and a reason of 5 to 500 characters.",
+            "unchanged": "This is already the person’s email address.",
+            "email-taken": "This email address is already used by another account or invitation.",
+            "setup-in-progress": "A username and password setup is in progress. Resume or cancel it first.",
+            "internal": "This person has an employment and is an Internal User.",
+            "failed": "The email address could not be saved. Try again."
+          }
+        },
         "resendFailed": "The invitation could not be resent. Check the email delivery log and try again."
       }
     },
@@ -40471,6 +40511,8 @@
       "other": "Account activity",
       "byActor": "{event} by {actor}",
       "merged": "Login merged",
+      "detailsChanged": "Sign-in details changed",
+      "deleted": "Account deleted",
       "mergeUndone": "Login merge undone"
     },
     "merge": {
@@ -40508,6 +40550,59 @@
     "preparingHelp": "The username and password setup for this login has not been finished.",
     "leftHelp": "It opens again automatically if the person is employed again.",
     "mergedHelp": "This login was merged into a master login. Use Undo merge below to switch it back on.",
+    "external": {
+      "detailsTitle": "Edit sign-in details",
+      "detailsHelp": "Correct the username or email address this External User signs in with.",
+      "username": "Username",
+      "usernameHelp": "3 to 64 characters: lowercase letters, numbers and . _ @ + -. No other account may use it.",
+      "email": "Email Address",
+      "emailHelp": "Used for sign-in and password reset emails. No other account may use it.",
+      "reason": "Reason",
+      "signOutNote": "Saving signs this person out everywhere. Their password and authenticator stay the same. No email is sent, so tell them their new username.",
+      "save": "Save sign-in details",
+      "working": "Working…",
+      "saved": "Sign-in details updated. The person has been signed out everywhere.",
+      "dangerTitle": "Danger zone",
+      "dangerHelp": "Deleting removes this External User’s login and all its access for good. Employee and HR records are not touched.",
+      "delete": "Delete account",
+      "deleteTitle": "Permanently delete this External User account?",
+      "warning": "Are you sure you want to permanently delete this External User account? This action will permanently remove the user login account and its associated account access. This action cannot be undone.",
+      "accountName": "Name",
+      "keepsHistory": "Only the person’s name is kept, so past approvals and audit entries still show who did them.",
+      "typeUsername": "Type the username {username} to confirm",
+      "typeUsernameHelp": "Delete account stays unavailable until the username matches.",
+      "cancel": "Cancel",
+      "confirmDelete": "Delete account permanently",
+      "deleted": "The External User account was deleted.",
+      "blocked": {
+        "merge-master": "Other logins are merged into this login. Use Undo merge on those logins before deleting it."
+      },
+      "statusDeleted": "Deleted",
+      "deletedTitle": "Account deleted",
+      "deletedBy": "Deleted by {name} on {at}.",
+      "deletedNotice": "This login was deleted.",
+      "deletedReason": "Reason: {reason}",
+      "deletedHelp": "A deleted login cannot sign in or be restored. Its username and email address are free for a new account.",
+      "error": {
+        "forbidden": "You cannot change this account.",
+        "invalid": "Check the username, email address and reason (5 to 500 characters).",
+        "own-login": "You cannot edit or delete your own login.",
+        "internal": "This login belongs to an Internal User. Internal Users keep the existing account rules.",
+        "merged": "This login is merged into another login. Use Undo merge first.",
+        "merge-master": "Other logins are merged into this login. Use Undo merge on those logins first.",
+        "higher-authority": "Only an administrator with higher access can change this account.",
+        "operator": "This login is the installation operator and cannot be deleted here.",
+        "deleted": "This login was already deleted.",
+        "username-taken": "This username is already used by another account.",
+        "email-taken": "This email address is already used by another account.",
+        "unchanged": "Nothing changed. Enter a different username or email address.",
+        "confirmation": "The username you typed does not match.",
+        "last-admin": "This is the last group administrator. Deleting it would lock everyone out.",
+        "preparing": "This account’s setup is not finished. Resume or cancel the setup instead.",
+        "provider": "Sign-in is not managed by the HR login on this installation.",
+        "failed": "The change could not be saved. Try again."
+      }
+    },
     "noHistory": "No account activity yet."
   },
   "organisationTagging": {
@@ -40762,7 +40857,12 @@
       "next": "Next",
       "pageOf": "Page {page} of {pages} · {total} reviews"
     },
-    "summaryChanged": "This review changed. Review the summary again before releasing."
+    "summaryChanged": "This review changed. Review the summary again before releasing.",
+    "creator": {
+      "help": "You created this review, so you can follow its set-up here. Group Rewards finish the set-up steps and release it to the BU CEO. Seeing the people and pay in the review needs a place on it in Rewards Access.",
+      "released": "Released to the BU CEO.",
+      "waiting": "Set-up is waiting for Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Applied for Company",
@@ -46453,7 +46553,10 @@
     "statuses": {
       "draft": "Draft",
       "ready": "Ready",
-      "reviews-created": "Reviews created"
+      "reviews-created": "Reviews created",
+      "own-pay": "Includes your own pay - another administrator must create this review",
+      "no-group-rewards": "No Group Rewards person can reach this review",
+      "uploaded-group-rewards": "Uploaded awards - Group Rewards creates this review"
     },
     "sources": {
       "previous-year": "Same as {year}",

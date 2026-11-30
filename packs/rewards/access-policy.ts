@@ -114,8 +114,10 @@ function rewardPageFacts(ctx:SessionContext){
         app.reward_config_page_allowed(null, 'bonus.view', 'library_view') as bonus,
         app.is_group_admin() as bootstrap,
         -- 70d5e7c5: Review Set-up for Group Rewards (edit), CTRO and EC (view) on an annual review.
-        exists(select 1 from visible_units u where u.kind = 'annual'
-          and exists(select 1 from app.reward_roles(u.id) r where r in ('gr','ctro','ec'))) as setup,
+        (exists(select 1 from visible_units u where u.kind = 'annual'
+          and exists(select 1 from app.reward_roles(u.id) r where r in ('gr','ctro','ec')))
+          -- 9f987772: the creator of a review who holds no seat on it, view only.
+          or cardinality(app.reward_config_creator_unit_ids()) > 0) as setup,
         -- fc804e8c + db14e49c: Limit Controls follows its Role permissions row inside app.reward_limit_controls_access().
         app.reward_limit_controls_access() is not null as limits,
         app.reward_role_permission_immediate() as "rolePermissions",

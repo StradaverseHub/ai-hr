@@ -7035,6 +7035,21 @@
       "fieldNotes": "Nota (pilihan)",
       "notesPlaceholder": "cth. kadar pekerja EPF dipulihkan kepada 11% mengikut Bajet 2027",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "Kaedah Pembundaran Caruman KWSP",
+      "epfRoundingIntro": "Pilih cara KWSP dibundarkan apabila caruman datang daripada peratusan yang dimasukkan. Setiap syarikat memfailkan KWSPnya sendiri, jadi pilihan dibuat bagi setiap syarikat.",
+      "epfRoundingCompany": "Syarikat",
+      "epfRoundingTable": "Bundar mengikut Jadual",
+      "epfRoundingTableHint": "Gunakan kaedah pembundaran jadual caruman KWSP yang berkenaan, termasuk peraturan jalur upah RM20 dan RM100 yang berkaitan.",
+      "epfRoundingNextRinggit": "Bundar ke Ringgit Seterusnya",
+      "epfRoundingNextRinggitHint": "Bundarkan caruman KWSP yang dikira ke atas kepada RM1 penuh yang seterusnya.",
+      "epfRoundingAppliesTo": "Terpakai kepada: Manual (mengikut peratusan), Tambahan (pilihan peratusan sedia ada) dan Separa-Auto (kadar pekerja sahaja).",
+      "epfRoundingNotAffected": "Auto (berkanun) tidak terjejas. Gaji yang telah ditutup dan dikeluarkan tidak akan dikira semula; pilihan ini terpakai apabila gaji yang masih terbuka diproses atau diproses semula.",
+      "epfRoundingSave": "Simpan kaedah pembundaran",
+      "epfRoundingSaved": "Kaedah pembundaran KWSP disimpan",
+      "epfRoundingNoCompany": "Tiada syarikat Malaysia yang anda tadbir dalam pilihan syarikat semasa.",
+      "epfRoundingErrorForbidden": "Hanya pentadbir syarikat ini boleh menukar kaedah pembundaran KWSPnya.",
+      "epfRoundingErrorNotMy": "Kaedah pembundaran KWSP hanya terpakai kepada syarikat Malaysia.",
+      "epfRoundingErrorInvalid": "Pilih Bundar mengikut Jadual atau Bundar ke Ringgit Seterusnya.",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — cukai pendapatan",
@@ -9343,6 +9358,10 @@
       "epfActualWage": "Upah KWSP sebenar",
       "epfRoundingIncrement": "Selang pembundaran upah",
       "epfRoundedWage": "Upah KWSP dibundarkan untuk kadar yang dimasukkan",
+      "epfRoundingMethod": "Kaedah pembundaran caruman KWSP",
+      "epfRoundingTable": "Bundar mengikut Jadual",
+      "epfRoundingNextRinggit": "Bundar ke Ringgit Seterusnya",
+      "epfRateFormula": "Pengiraan peratusan (caruman dibundarkan ke atas kepada ringgit penuh)",
       "epfEmployeeMethod": "Kaedah pekerja",
       "epfEmployeeRate": "Kadar pekerja",
       "epfCalculatedEmployee": "Caruman pekerja yang dikira",
@@ -13162,6 +13181,27 @@
         "resend": "Hantar semula jemputan",
         "resendHelp": "Hantar semula menggantikan jemputan ini dengan yang baharu dan menghantarnya semula melalui e-mel. Batal membatalkan jemputan.",
         "resent": "Jemputan telah dihantar semula.",
+        "emailEdit": {
+          "title": "Betulkan alamat e-mel",
+          "help": "Betulkan alamat e-mel yang salah sebelum Pengguna Luar ini mengaktifkan akaun. Tiada apa-apa dihantar sehingga anda menghantar jemputan.",
+          "helpInvited": "Betulkan alamat e-mel yang salah sebelum Pengguna Luar ini mengaktifkan akaun. Jemputan yang telah dihantar tidak lagi berfungsi dan jemputan baharu dihantar ke alamat yang dibetulkan.",
+          "email": "Alamat E-mel",
+          "reason": "Sebab",
+          "save": "Simpan alamat e-mel",
+          "working": "Sedang diproses…",
+          "saved": "Alamat e-mel dibetulkan.",
+          "savedResent": "Alamat e-mel dibetulkan. Jemputan baharu telah dihantar kepadanya.",
+          "savedResendFailed": "Alamat e-mel dibetulkan, tetapi e-mel jemputan baharu tidak dapat dihantar. Gunakan Hantar semula jemputan.",
+          "error": {
+            "forbidden": "Orang ini tidak boleh ditukar di sini.",
+            "invalid": "Masukkan alamat e-mel yang sah dan sebab 5 hingga 500 aksara.",
+            "unchanged": "Ini sudah pun alamat e-mel orang tersebut.",
+            "email-taken": "Alamat e-mel ini sudah digunakan oleh akaun atau jemputan lain.",
+            "setup-in-progress": "Persediaan nama pengguna dan kata laluan sedang berjalan. Sambung atau batalkannya dahulu.",
+            "internal": "Orang ini mempunyai pekerjaan dan merupakan Pengguna Dalaman.",
+            "failed": "Alamat e-mel tidak dapat disimpan. Cuba lagi."
+          }
+        },
         "resendFailed": "Jemputan tidak dapat dihantar semula. Semak log penghantaran e-mel dan cuba lagi."
       }
     },
@@ -40471,6 +40511,8 @@
       "other": "Aktiviti akaun",
       "byActor": "{event} oleh {actor}",
       "merged": "Log masuk digabungkan",
+      "detailsChanged": "Butiran log masuk ditukar",
+      "deleted": "Akaun dipadam",
       "mergeUndone": "Gabungan log masuk dibatalkan"
     },
     "merge": {
@@ -40508,6 +40550,59 @@
     "preparingHelp": "Persediaan nama pengguna dan kata laluan untuk log masuk ini belum selesai.",
     "leftHelp": "Ia dibuka semula secara automatik jika orang itu diambil bekerja semula.",
     "mergedHelp": "Log masuk ini telah digabungkan ke dalam log masuk induk. Gunakan Buat asal gabungan di bawah untuk menghidupkannya semula.",
+    "external": {
+      "detailsTitle": "Edit butiran log masuk",
+      "detailsHelp": "Betulkan nama pengguna atau alamat e-mel yang digunakan oleh Pengguna Luar ini untuk log masuk.",
+      "username": "Nama pengguna",
+      "usernameHelp": "3 hingga 64 aksara: huruf kecil, nombor dan . _ @ + -. Tiada akaun lain boleh menggunakannya.",
+      "email": "Alamat E-mel",
+      "emailHelp": "Digunakan untuk log masuk dan e-mel tetapan semula kata laluan. Tiada akaun lain boleh menggunakannya.",
+      "reason": "Sebab",
+      "signOutNote": "Menyimpan akan melog keluar orang ini di semua tempat. Kata laluan dan pengesah mereka kekal sama. Tiada e-mel dihantar, jadi maklumkan nama pengguna baharu mereka.",
+      "save": "Simpan butiran log masuk",
+      "working": "Sedang diproses…",
+      "saved": "Butiran log masuk dikemas kini. Orang ini telah dilog keluar di semua tempat.",
+      "dangerTitle": "Zon bahaya",
+      "dangerHelp": "Memadam akan membuang log masuk Pengguna Luar ini dan semua aksesnya secara kekal. Rekod pekerja dan HR tidak disentuh.",
+      "delete": "Padam akaun",
+      "deleteTitle": "Padam akaun Pengguna Luar ini secara kekal?",
+      "warning": "Adakah anda pasti mahu memadam akaun Pengguna Luar ini secara kekal? Tindakan ini akan membuang akaun log masuk pengguna dan akses akaun berkaitannya secara kekal. Tindakan ini tidak boleh dibatalkan.",
+      "accountName": "Nama",
+      "keepsHistory": "Hanya nama orang itu disimpan, supaya kelulusan dan entri audit lampau masih menunjukkan siapa yang melakukannya.",
+      "typeUsername": "Taip nama pengguna {username} untuk mengesahkan",
+      "typeUsernameHelp": "Padam akaun tidak tersedia sehingga nama pengguna sepadan.",
+      "cancel": "Batal",
+      "confirmDelete": "Padam akaun secara kekal",
+      "deleted": "Akaun Pengguna Luar telah dipadam.",
+      "blocked": {
+        "merge-master": "Log masuk lain digabungkan ke dalam log masuk ini. Gunakan Batal gabungan pada log masuk tersebut sebelum memadamnya."
+      },
+      "statusDeleted": "Dipadam",
+      "deletedTitle": "Akaun dipadam",
+      "deletedBy": "Dipadam oleh {name} pada {at}.",
+      "deletedNotice": "Log masuk ini telah dipadam.",
+      "deletedReason": "Sebab: {reason}",
+      "deletedHelp": "Log masuk yang dipadam tidak boleh log masuk atau dipulihkan. Nama pengguna dan alamat e-melnya bebas untuk akaun baharu.",
+      "error": {
+        "forbidden": "Anda tidak boleh menukar akaun ini.",
+        "invalid": "Semak nama pengguna, alamat e-mel dan sebab (5 hingga 500 aksara).",
+        "own-login": "Anda tidak boleh mengedit atau memadam log masuk anda sendiri.",
+        "internal": "Log masuk ini milik Pengguna Dalaman. Pengguna Dalaman mengikut peraturan akaun sedia ada.",
+        "merged": "Log masuk ini digabungkan ke dalam log masuk lain. Gunakan Batal gabungan dahulu.",
+        "merge-master": "Log masuk lain digabungkan ke dalam log masuk ini. Gunakan Batal gabungan pada log masuk tersebut dahulu.",
+        "higher-authority": "Hanya pentadbir dengan akses lebih tinggi boleh menukar akaun ini.",
+        "operator": "Log masuk ini ialah pengendali pemasangan dan tidak boleh dipadam di sini.",
+        "deleted": "Log masuk ini sudah dipadam.",
+        "username-taken": "Nama pengguna ini sudah digunakan oleh akaun lain.",
+        "email-taken": "Alamat e-mel ini sudah digunakan oleh akaun lain.",
+        "unchanged": "Tiada perubahan. Masukkan nama pengguna atau alamat e-mel yang berbeza.",
+        "confirmation": "Nama pengguna yang anda taip tidak sepadan.",
+        "last-admin": "Ini pentadbir kumpulan yang terakhir. Memadamnya akan mengunci semua orang.",
+        "preparing": "Persediaan akaun ini belum selesai. Sambung atau batalkan persediaan.",
+        "provider": "Log masuk tidak diurus oleh log masuk HR pada pemasangan ini.",
+        "failed": "Perubahan tidak dapat disimpan. Cuba lagi."
+      }
+    },
     "noHistory": "Belum ada aktiviti akaun."
   },
   "organisationTagging": {
@@ -40762,7 +40857,12 @@
       "next": "Seterusnya",
       "pageOf": "Halaman {page} daripada {pages} · {total} semakan"
     },
-    "summaryChanged": "Semakan ini telah berubah. Semak ringkasan sekali lagi sebelum melepaskan."
+    "summaryChanged": "Semakan ini telah berubah. Semak ringkasan sekali lagi sebelum melepaskan.",
+    "creator": {
+      "help": "Anda mencipta semakan ini, jadi anda boleh mengikuti persediaannya di sini. Group Rewards menyelesaikan langkah persediaan dan melepaskannya kepada BU CEO. Untuk melihat orang dan gaji dalam semakan ini, anda memerlukan tempat padanya dalam Rewards Access.",
+      "released": "Telah dilepaskan kepada BU CEO.",
+      "waiting": "Persediaan sedang menunggu Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Digunakan untuk Syarikat",
@@ -46453,7 +46553,10 @@
     "statuses": {
       "draft": "Draf",
       "ready": "Sedia",
-      "reviews-created": "Semakan dicipta"
+      "reviews-created": "Semakan dicipta",
+      "own-pay": "Termasuk gaji anda sendiri - pentadbir lain mesti mencipta semakan ini",
+      "no-group-rewards": "Tiada sesiapa daripada Group Rewards boleh mencapai semakan ini",
+      "uploaded-group-rewards": "Ganjaran dimuat naik - Group Rewards mencipta semakan ini"
     },
     "sources": {
       "previous-year": "Sama seperti {year}",

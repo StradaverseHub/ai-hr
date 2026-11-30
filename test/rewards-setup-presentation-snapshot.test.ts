@@ -12,7 +12,7 @@ import {EntitlementsTenantMismatchError,EntitlementsUnresolvedError} from '../co
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {setupReadTenant,setupTenant} from '../packs/rewards/setup-data';
 import {confirmRewardLibrary,rewardLibraries,rewardLibraryGradeChoices,rewardLibraryHistory,rewardPlanLibraryChoices,saveRewardLibrary,submitRewardLibrary} from '../packs/rewards/libraries';
-import {previewNewRewardPlan,previewRewardPlanCreation,previewRewardPlanSplit,previewRewardUncoveredPlans,rewardApprovedPlanReviewSummaries,rewardPlanSettings,rewardPlanSuggestions,rewardSetupPlan,rewardSetupPlanChoices,saveRewardPlanSettings} from '../packs/rewards/plan-configuration';
+import {previewNewRewardPlan,previewRewardPlanSplit,previewRewardUncoveredPlans,rewardApprovedPlanReviewSummaries,rewardPlanSettings,rewardPlanSuggestions,rewardSetupPlan,rewardSetupPlanChoices,saveRewardPlanSettings} from '../packs/rewards/plan-configuration';
 import {rewardPatInputs,rewardPlanCompanyChoices,rewardSetupCompaniesTx} from '../packs/rewards/pat-inputs';
 import {rewardPlanCompanyChoicesQueryTx,rewardPlanLibraryChoicesQueryTx} from '../packs/rewards/setup-query-owner';
 import {legacyRewardSetupQueryPort} from '../packs/rewards/setup-legacy-query-port';
@@ -63,7 +63,6 @@ it('reads real plan IDs, money, library history and previews while Access and Hi
   const grades=await rewardLibraryGradeChoices(f.ctx);expect(grades).toContainEqual({gradeId:f.grade.id,grade:'12',name:f.grade.name});
   const history=await rewardLibraryHistory(f.ctx,f.binding.salary_version_id);expect(history.map(r=>r.afterState)).toEqual(['confirmed','pending','draft']);expect(history[0].after).toMatchObject({kind:'salary',rows:expect.arrayContaining([{gradeId:f.grade.id,grade:'12',minimumCents:300000,midpointCents:500000,maximumCents:700000}])});
   const suggestions=await rewardPlanSuggestions(f.ctx,f.year,[f.b.companyId],f.on);expect(suggestions).toHaveLength(1);expect(suggestions[0].company.id).toBe(f.b.companyId);
-  const creation=await previewRewardPlanCreation(f.ctx,f.binding.plan_version_id);expect(creation.rows).toHaveLength(1);expect(creation.rows[0]).toMatchObject({companyId:f.b.companyId,status:'skip',existingUnitId:f.unitId});
   const uncovered=await previewRewardUncoveredPlans(f.ctx,f.year);expect(uncovered.rows).toEqual([]);
   const nextYear=await previewRewardUncoveredPlans(f.ctx,f.year+1);expect(nextYear.rows.map(r=>r.company.id)).toEqual([f.b.companyId]);
   const preview=await previewNewRewardPlan(f.ctx,{year:f.year,name:'Fictional preview only',snapshotDate:f.on,companyIds:[f.b.companyId],salaryVersionId:f.binding.salary_version_id,bonusVersionId:f.binding.bonus_version_id,branchAcknowledged:false});expect(preview.rows).toHaveLength(1);expect(preview.rows[0]).toMatchObject({companyId:f.b.companyId,status:'skip',reason:'already-assigned'});

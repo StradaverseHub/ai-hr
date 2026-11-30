@@ -8,6 +8,10 @@ import { getSession } from '@/lib/session';
 import { packFor } from '@/localization/registry';
 import { StatutoryRulesetInvalidError } from '@/localization/my/statutory-config';
 import type { StatutoryBody, StatutoryRuleset } from '@/localization/my/statutory-tables';
+import { CompanyEpfRoundingError } from '@/localization/my/company-statutory';
+import { parseEpfRateRounding } from '@/localization/my/epf-rounding';
+import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
+import { isAdmin } from '@/lib/authz-model';
 
 const BASE = '/payroll/configuration';
 
@@ -150,4 +154,43 @@ export async function archiveStatutoryAction(formData: FormData) {
   }
   revalidatePath(BASE);
   redirect(`${BASE}?toast=${encodeURIComponent('Version archived')}`);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EPF_ROUNDING_ERRORS = {
+  forbidden: 'epfRoundingErrorForbidden',
+  not_my_company: 'epfRoundingErrorNotMy',
+  invalid_method: 'epfRoundingErrorInvalid',
+} as const;
+
+/**
+ * Board e742b5d2 — save one company's EPF Contribution Rounding Method (Payroll Settings ▸ Statutory
+ * Configuration ▸ EPF). Keeps the frame (ADR 0181 rule 4): from <ActionNavigateForm> it returns where to go; from a
+ * plain form it redirects, with no revalidatePath. The owner (`setCompanyStatutoryMY`) refuses unless the actor
+ * administers that company and it is Malaysian, writes only this field, and audits an actual change; row security
+ * (company_statutory_my WITH CHECK app.is_admin_for) is the backstop.
+ */
+export async function setEpfRoundingAction(formData: FormData): Promise<ActionNavigation> {
+  const t = await getTranslations('payroll.config');
+  const companyId = String(formData.get('companyId') ?? '');
+  const rounding = parseEpfRateRounding(formData.get('epfRateRounding'));
+  const page = UUID.test(companyId) ? `${BASE}/epf?company=${companyId}` : `${BASE}/epf`;
+  const go = (href: string): ActionNavigation => {
+    if (requestsClientNavigation(formData)) return { navigate: href };
+    redirect(href);
+  };
+  const failed = (key: (typeof EPF_ROUNDING_ERRORS)[keyof typeof EPF_ROUNDING_ERRORS] | null, fallback?: string) =>
+    go(`${page}${page.includes('?') ? '&' : '?'}error=${encodeURIComponent(key ? t(key) : fallback ?? '')}`);
+  const s = await getSession();
+  if (!isAdmin(s)) return failed('epfRoundingErrorForbidden');
+  if (!UUID.test(companyId) || !rounding) return failed('epfRoundingErrorInvalid');
+  try {
+    const pack = packFor('MY');
+    if (!pack) throw new Error('No localization pack for MY.');
+    await pack.companyStatutory.set(s, { companyId, epfRateRounding: rounding });
+  } catch (e) {
+    if (e instanceof CompanyEpfRoundingError) return failed(EPF_ROUNDING_ERRORS[e.code]);
+    return failed(null, publicErrorMessage(e));
+  }
+  return go(`${page}&toast=${encodeURIComponent(t('epfRoundingSaved'))}`);
 }
