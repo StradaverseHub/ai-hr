@@ -2,6 +2,7 @@ import { lockAccessConfigurationReadTx } from '../../core/access-configuration-l
 // Kernel and physical worker consumers enter Rewards through its public boundary.
 export {rewardPlanReviewsJobHandler} from './review-plans-job';
 export {rewardPersonHistoryJobHandler} from './person-history-worker';
+export {rewardCycleRefreshJobHandler} from './cycle-refresh-job';
 export {runRewardPlanCompanyTick} from './review-plans-outbox';
 import { applyRewardCell, parseRewardCellValue, type RewardCellField } from './review-cell';
 import { recordRewardPersonHistoryTx } from './person-history';
@@ -47,7 +48,7 @@ import {pinRewardLimitsOnSubmitTx,pinRewardOffcycleLimitsOnSubmitTx,rewardLimits
 import { emptyGovernance, effectiveRewardPolicy, poolStatus, unitInputSchema, confirmedSeniorAwards, seniorGrade, maySeeSeniorAmounts, redactPatPolicy, seniorAwardSchema, governanceBasis,governanceHistoryProjection,seniorSourceFingerprint,type RewardPublicGovernance,type RewardGovernance, type SeniorAward } from './governance-model';
 import { assertRewardPolicyGrids } from './policy-grid-validation';
 import { onehrRewardResultTx, onehrRewardResultsTx } from '../performance/service';
-import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, type RewardReturnTarget } from './model';
+import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, rewardCaseUndecided, type RewardReturnTarget } from './model';
 import {rewardPolicyForReviewTx} from './policy-groups';
 import { deriveConfidentialityTx, sourceWithFloor } from './confidentiality';
 export {rewardCompanyExclusions,changeRewardCompanyExclusion,rewardPolicyHistory,rewardPolicyHiddenCount} from './shared-governance';
@@ -1011,7 +1012,8 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
     if (validatedFacts && !roles.includes('gr')) {
       const { erDecision: _er, pipDecision: _pip, caseReason: _reason, ...oldClassification } = entry.facts;
       const { erDecision: _newEr, pipDecision: _newPip, caseReason: _newReason, ...newClassification } = validatedFacts;
-      if (!roles.includes('bu') || !isDeepStrictEqual(oldClassification, newClassification)) throw new RewardError('Only Group Rewards may verify employee inputs.');
+      if (!isDeepStrictEqual(oldClassification, newClassification)) throw new RewardError('Only Group Rewards may verify employee inputs.');
+      if (validatedFacts.erDecision !== entry.facts.erDecision || validatedFacts.pipDecision !== entry.facts.pipDecision || validatedFacts.caseReason !== entry.facts.caseReason) throw new RewardError('Group Rewards records PIP and ER decisions with the PBP on the Data check.');
     }
     if(validatedFacts&&validatedFacts.seniorPlan!==entry.facts.seniorPlan)throw new RewardError('Use the checked Senior membership workflow to change selection.');
     if (validatedFacts && belowConfidentialityFloor(validatedFacts, entry.source)) throw new RewardError(confidentialityFloorMessage);
@@ -1029,7 +1031,9 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
       await touch(tx, unitId);
     }
     const changes = Object.keys(rec).filter(key => !isDeepStrictEqual(entry.recommendation[key as keyof typeof rec], rec[key as keyof typeof rec])).map(field => ({ field, before: entry.recommendation[field as keyof typeof rec] ?? null, after: rec[field as keyof typeof rec] ?? null }));
-    if (validatedFacts) for (const field of ['erDecision','pipDecision','caseReason'] as const) if (entry.facts[field] !== validatedFacts[field]) changes.push({ field, before: entry.facts[field], after: validatedFacts[field] });
+    // 112d05a0 / ADR-0099: audit payloads never carry case notes; the reason text stays on the entry only.
+    if (validatedFacts) for (const field of ['erDecision','pipDecision'] as const) if (entry.facts[field] !== validatedFacts[field]) changes.push({ field, before: entry.facts[field], after: validatedFacts[field] });
+    if (validatedFacts && validatedFacts.caseReason !== entry.facts.caseReason) changes.push({ field: 'caseReason', before: null, after: null });
     // 6cf6ad1c: at the CTRO step a figure change is an override: a reward_decision row with the reason and, beside it,
     // each field's value before and after (app.reward_override_record). The pack is locked once the EC approves.
     const overrideChanges = ctroOverride ? changes.filter(change => REWARD_OVERRIDE_FIELDS.includes(change.field)) : [];
@@ -1039,7 +1043,7 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
       const [override] = await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision: unit.revision, action: 'override', fromStage: 'ctro', toStage: 'ctro', reason: overrideReason, digest: approvalStageEdit ? digest(unit, await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id))) : '' }).returning({ id: rewardDecision.id });
       await tx.execute(sql`select app.reward_override_record(${override.id}::uuid,${entryId}::uuid,${JSON.stringify(overrideChanges)}::jsonb)`);
     }
-    await stamp(tx, ctx, unitId, 'recommendation-updated', { entryId, revision: unit.revision + 1, stage: unit.status, changes, reason: Object.values(rec.withhold ?? {}).join('; ') || rec.reason || validatedFacts?.caseReason || null });
+    await stamp(tx, ctx, unitId, 'recommendation-updated', { entryId, revision: unit.revision + 1, stage: unit.status, changes, reason: Object.values(rec.withhold ?? {}).join('; ') || rec.reason || null });
     if (returnProjection) return reviewProjectionTx(tx, ctx, unitId);
   });
 }
@@ -1069,6 +1073,84 @@ export async function importRewardFacts(ctx: SessionContext, unitId: string, rev
     }
     await touch(tx, unitId); await stamp(tx, ctx, unitId, 'facts-imported', { count: input.length, revision: unit.revision + 1 });
   });
+}
+
+/** Board 112d05a0 — Group Rewards records a PIP or ER decision on the Data check, with the PBP it was agreed with,
+ *  before the company opens to its Company CEO. Marking or unmarking an ER case goes through the same command. The
+ *  decision stays on reward_entry.facts (erCase / pipCase, erDecision / pipDecision, caseReason) in the shape the
+ *  engine already reads; caseDecidedBy / caseDecidedAt / caseAgreedWith* record who, when and with whom. The audit
+ *  event carries the outcome, the actor and the PBP, never the reason text (ADR-0099). */
+export const rewardCaseDecisionSchema = z.discriminatedUnion('field', [
+  z.object({ field: z.literal('er'), outcome: z.enum(['in', 'out']) }).strict(),
+  z.object({ field: z.literal('pip'), outcome: z.enum(['lift', 'confirm']) }).strict(),
+  z.object({ field: z.literal('erCase'), outcome: z.enum(['mark', 'unmark']) }).strict(),
+]);
+export async function recordRewardCaseDecision(ctx: SessionContext, raw: { unitId: string; entryId: string; revision: number; decision: unknown; reason: string; agreedWithUserId?: string | null; agreedWithName?: string | null }) {
+  const unitId = idSchema.parse(raw.unitId), entryId = idSchema.parse(raw.entryId), revision = z.number().int().nonnegative().parse(raw.revision);
+  const decision = rewardCaseDecisionSchema.parse(raw.decision);
+  const reason = z.string().trim().min(10, 'Give a reason of at least 10 characters.').max(3000).parse(raw.reason);
+  const agreedWithUserId = raw.agreedWithUserId ? idSchema.parse(raw.agreedWithUserId) : null;
+  const typedName = raw.agreedWithName ? z.string().trim().min(2).max(200).parse(raw.agreedWithName) : null;
+  return withRewardsTenant(ctx, async tx => {
+    await assertRewardWritableTx(tx);
+    const { unit, roles, entries } = await load(tx, unitId, true); assertRevision(unit, revision);
+    if (!roles.includes('gr')) throw new RewardError('Only Group Rewards records PIP and ER decisions.');
+    await assertRewardCapabilityTx(tx, unitId, 'cases.decide');
+    const [whole] = await tx.execute<{ allowed: boolean }>(sql`select coalesce(app.reward_cycle_readiness_allowed(),false) as allowed`);
+    if (!whole?.allowed) throw new RewardError('Only Group Rewards records PIP and ER decisions.');
+    const [open] = await tx.execute<{ released: boolean; required: boolean }>(sql`select coalesce((app.reward_preparation_view(${unitId}::uuid)->>'released')::boolean,false) as released,
+      coalesce((select preparation_required from reward_unit where id=${unitId}::uuid),false) as required`);
+    if (unit.kind !== 'annual' || unit.status !== 'draft' || open?.released || !open?.required) throw new RewardError('Reopen the company to change a decision.');
+    const entry = entries.find(e => e.id === entryId);
+    if (!entry || !visibleEntry(entry, roles, ctx.personId) || entry.source.leftOn) throw new RewardError('This reward record is not available to you.');
+    const f = factsSchema.parse(entry.facts);
+    if (decision.field === 'er' && !f.erCase || decision.field === 'pip' && !f.pipCase) throw new RewardError('This person has no such case to decide.');
+    // The PBP the decision was agreed with: one of the company's PBP seats, or (before Organisation & route names one) a typed name.
+    let agreedWithName = typedName;
+    if (agreedWithUserId) {
+      const [seat] = await tx.execute<{ name: string | null }>(sql`select p.full_name as name from reward_member m join app_user u on u.id=m.user_id and u.tenant_id=m.tenant_id
+        left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where m.unit_id=${unitId}::uuid and m.tenant_id=${ctx.tenantId}::uuid and m.role='pbp'
+        and m.user_id=${agreedWithUserId}::uuid and (m.valid_to is null or m.valid_to>=${todayInKualaLumpur()}::date) limit 1`);
+      if (!seat) throw new RewardError('Choose the PBP of this company.');
+      agreedWithName = seat.name ?? typedName;
+    }
+    if (decision.field !== 'erCase' && !agreedWithName && !agreedWithUserId) throw new RewardError('Name the PBP the decision was agreed with.');
+    const before = decision.field === 'er' ? f.erDecision : decision.field === 'pip' ? f.pipDecision : f.erCase ? 'mark' : 'unmark';
+    const next: RewardFacts = decision.field === 'er' ? { ...f, erDecision: decision.outcome } : decision.field === 'pip' ? { ...f, pipDecision: decision.outcome }
+      : { ...f, erCase: decision.outcome === 'mark', erDecision: 'pending' };
+    const stampFacts: RewardFacts = factsSchema.parse({ ...next, caseReason: reason, caseDecidedBy: idSchema.parse(ctx.userId), caseDecidedAt: new Date().toISOString(),
+      ...(agreedWithName ? { caseAgreedWithUserId: agreedWithUserId, caseAgreedWithName: agreedWithName } : {}) });
+    await tx.update(rewardEntry).set({ facts: stampFacts, updatedAt: new Date() }).where(eq(rewardEntry.id, entryId));
+    await touch(tx, unitId);
+    await stamp(tx, ctx, unitId, 'case-decided', { entryId, field: decision.field, before, after: decision.outcome, agreedWithUserId, revision: unit.revision + 1 });
+    return { unitId, revision: unit.revision + 1 };
+  });
+}
+
+/** Board 5cbc73b6 — the Branch rating table (v42 `branchPop()`): each branch of a branch-factor review with its
+ *  bonus-eligible staff, its performance rating and each segment's factor and staff count. No pay figure. Group Rewards
+ *  of the review edits the ratings (the governance inputs, as Unit set-up); others with the review see it read only. */
+export async function rewardBranchRatingTable(ctx: SessionContext, unitId: string) {
+  return withRewardsTenant(ctx, async tx => {
+    const { unit, roles, entries } = await load(tx, unitId);
+    const state = await governanceStateTx(tx, unitId).catch(() => null), publicState = await governancePublicTx(tx, unitId);
+    const ratings = state?.inputs?.branchRatings ?? publicState?.branchRatings ?? unit.policy.branchRatings;
+    const visible = entries.filter(e => visibleEntry(e, roles, ctx.personId) && !e.source.leftOn);
+    const calculated = await calculateUnit(tx, unit, visible);
+    const eligible = calculated.rows.filter(r => r.bonusEligible && r.plan !== 'ec');
+    const branches = [...new Set(visible.map(e => e.facts.branch).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const segments = Object.keys(unit.policy.branchFactors);
+    return { unitId, revision: unit.revision, branch: unit.policy.bonusStructure === 'branch', canEdit: roles.includes('gr') && unit.kind === 'annual' && unit.status === 'draft',
+      segments, factors: unit.policy.branchFactors,
+      rows: branches.map(name => ({ name, rating: ratings[name] ?? null, eligible: eligible.filter(r => r.facts.branch === name).length,
+        bySegment: Object.fromEntries(segments.map(seg => [seg, eligible.filter(r => r.facts.branch === name && r.facts.segment === seg).length])) })) };
+  });
+}
+export async function saveRewardBranchRatings(ctx: SessionContext, unitId: string, revision: number, ratings: Record<string, string>, reason: string) {
+  const parsed = z.record(z.string().trim().min(1).max(100), z.enum(['UA', 'BE', 'ME', 'AE', 'OU'])).parse(Object.fromEntries(Object.entries(ratings).filter(([, v]) => v)));
+  const current = await withRewardsTenant(ctx, async tx => { const { unit, roles } = await load(tx, unitId); governanceAuthority(unit, roles, revision); return governanceStateTx(tx, unitId); });
+  if (!current?.inputs) throw new RewardError('Set the budget inputs in Unit set-up before rating branches.');
+  return saveRewardUnitInputs(ctx, unitId, revision, { ...current.inputs, branchRatings: parsed }, reason);
 }
 
 /** 40bf44f7 — what a source refresh changes, by category. `other` is a source change outside the six named
@@ -1129,7 +1211,11 @@ async function planSourceRefreshTx(tx: Tx, ctx: SessionContext, unit: typeof rew
 export type RewardRefreshPerson = { employmentId: string; name: string; employeeCode: string };
 /** Read-only preview. Names are limited to what visibleEntry lets this viewer see; hidden people are not counted. */
 export async function previewRewardSourceRefresh(ctx: SessionContext, unitId: string, revision: number, asOf?: string) {
-  return withRewardsTenant(ctx, async tx => {
+  return withRewardsTenant(ctx, tx => previewRewardSourceRefreshTx(tx, ctx, unitId, revision, asOf));
+}
+/** e19d105a — the same preview inside the caller's transaction (the cycle refresh job's preview step). */
+export async function previewRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, asOf?: string) {
+  {
     const { unit, roles, entries } = await load(tx, unitId);await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
     if((await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unitId}::uuid`)).length)throw new RewardError('Refresh Payroll sources from the Uploaded awards page.');
     const plan = await planSourceRefreshTx(tx, ctx, unit, roles, entries, revision, asOf);
@@ -1140,14 +1226,18 @@ export async function previewRewardSourceRefresh(ctx: SessionContext, unitId: st
       for (const category of c.categories) people[category].push({ employmentId: c.employmentId, name: c.source.name, employeeCode: c.source.employeeCode });
     }
     return { unitId, revision, from: unit.snapshotDate, asOf: plan.asOf, digest: plan.token, people };
-  });
+  }
 }
 
 /** Applies exactly the previewed refresh. Leavers are kept and marked; only changed entries need verification again. */
 export async function saveRewardSourceRefresh(ctx: SessionContext, unitId: string, revision: number, asOf: string, previewDigest: string) {
+  return withRewardsTenant(ctx, tx => saveRewardSourceRefreshTx(tx, ctx, unitId, revision, asOf, previewDigest));
+}
+/** e19d105a — the same apply inside the caller's transaction (one cycle refresh job step per review). */
+export async function saveRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, asOf: string, previewDigest: string) {
   z.string().regex(/^[a-f0-9]{64}$/).parse(previewDigest);
   const date = isoDateSchema.parse(asOf);
-  return withRewardsTenant(ctx, async tx => {
+  {
     await assertRewardPreparationMutableTx(tx,unitId);
     const { unit, roles, entries } = await load(tx, unitId, true);await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
     if((await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unitId}::uuid`)).length)throw new RewardError('Refresh Payroll sources from the Uploaded awards page.');
@@ -1161,7 +1251,8 @@ export async function saveRewardSourceRefresh(ctx: SessionContext, unitId: strin
     await touch(tx, unitId);
     const counts = Object.fromEntries(rewardRefreshCategories.map(c => [c, plan.changes.filter(x => x.categories.includes(c)).length]));
     await stamp(tx, ctx, unitId, 'sources-refreshed', { revision: unit.revision + 1, from: unit.snapshotDate, asOf: plan.asOf, counts, changed: plan.changes.length });
-  });
+    return { changed: plan.changes.length };
+  }
 }
 
 /** Preview and confirm in one call (scripts and tests). The Data centre always shows the preview first. */
@@ -2492,7 +2583,8 @@ async function preparationReadinessTx(tx:Tx,ctx:SessionContext,unit:typeof rewar
  const present=entries.filter(entry=>!entry.source.leftOn),personIds=present.map(entry=>entry.source.personId);
  return {
   snapshot:refresh.changes.length===0,
-  data:present.every(entry=>entry.facts.reviewed&&entry.facts.performance&&entry.facts.talent)&&new Set(personIds).size===personIds.length,
+  // 112d05a0: every PIP and ER case is decided by Group Rewards on the Data check before release.
+  data:present.every(entry=>entry.facts.reviewed&&entry.facts.performance&&entry.facts.talent&&!rewardCaseUndecided(entry.facts))&&new Set(personIds).size===personIds.length,
   // 70d5e7c5: a window outside the review's own year blocks this step until Group Rewards fixes it.
   excluded:refresh.changes.length===0&&!!unit.policy.blockedFrom&&!!unit.policy.blockedTo&&!exclusionWindowOutsideYear(unit.policy),
   senior:!!state.selection?.confirmedBy&&entries.filter(entry=>entry.facts.seniorPlan).every(entry=>seniorGrade(entry.source.grade)),
@@ -2620,6 +2712,10 @@ export async function changeRewardPreparation(ctx:SessionContext,unitId:string,r
      // with an annual review already released before this gate is treated as opened; migration 7630).
      const [gate]=await tx.execute<{admitted:boolean}>(sql`select app.reward_cycle_release_admitted(${unitId}::uuid) as admitted`);
      if(!gate?.admitted)throw new RewardError('Open the cycle in Cycle readiness before releasing reviews to Company CEOs.');
+     // Board e19d105a / 112d05a0: a review with a data blocker (missing field, code not in System Labels, suspected
+     // duplicate or an undecided PIP / ER case) never opens to its Company CEO (migration 7660, the Data check owner).
+     const [blocked]=await tx.execute<{count:number|null}>(sql`select app.reward_unit_data_blockers(${unitId}::uuid) as count`);
+     if(blocked?.count==null||blocked.count>0)throw new RewardError('Clear the data blockers for this company on the Data check before releasing it to the Company CEO.');
      // Board 60f1fdcd: the person who prepared the steps may release. Releasing is high impact: the editor reviews
      // the server summary and gives a reason, and a changed summary refuses.
      const summary=await preparationReleaseSummaryTx(tx,ctx,unit,preparation.expectedRelease);

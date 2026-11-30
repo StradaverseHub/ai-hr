@@ -43,6 +43,10 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
   employmentId=subject.employmentId;
   await owner.db.update(schema.employment).set({confirmationDate:'2024-04-01'}).where(eq(schema.employment.id,employmentId));
   await setCompensation(gr,{employmentId,basicSalary:5000,effectiveFrom:'2024-01-01'});
+  // Board e19d105a: complete Employee Core data (cost centre and a System Labels branch), so the review has no data blocker.
+  await owner.db.execute(sql`update assignment set cost_center_id=${base.costCenterId}::uuid where employment_id=${employmentId}::uuid`);
+  await owner.db.insert(schema.profileOption).values({tenantId:base.tenantId,category:'branch',value:'Fictional preparation branch',label:'Fictional preparation branch'});
+  await owner.db.update(schema.employment).set({orgBranch:'Fictional preparation branch'}).where(eq(schema.employment.id,employmentId));
   unitId=await createApprovedRewardUnit(gr,{name:'Preparation fixture',year:2026,companyId:base.companyId,businessUnitId:bu.id,snapshotDate});
   const [maker]=await owner.db.select({personId:schema.appUser.personId}).from(schema.appUser).where(eq(schema.appUser.id,gr.userId!));gr={...gr,personId:maker.personId};
   checker=await initializeRewardGovernanceFixture(gr,unitId);
@@ -89,6 +93,16 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
   await expect(change(gr,{kind:'release'})).rejects.toThrow(/Open the cycle in Cycle readiness/);
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
   await openFixtureCycle(true);await change(gr,{kind:'release'});
+  expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(true);
+ });
+
+ it('refuses the first release while the review has a data blocker (board e19d105a)',async()=>{
+  await confirmAll();
+  await owner.db.execute(sql`update assignment set cost_center_id=null where employment_id=${employmentId}::uuid`);
+  await expect(change(gr,{kind:'release'})).rejects.toThrow(/Clear the data blockers/);
+  expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
+  await owner.db.execute(sql`update assignment set cost_center_id=${base.costCenterId}::uuid where employment_id=${employmentId}::uuid`);
+  await change(gr,{kind:'release'});
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(true);
  });
 
@@ -263,6 +277,11 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
 
  it('notifies the current pre-change approver once after the review returns to draft',async()=>{
   const recipient=await hireEmployee(gr,{person:{fullName:'Fictional current GR approver',primaryEmail:randomUUID()+'@fixture.test'},companyId:base.companyId,departmentId:base.deptA,employmentType:'full_time',hiredOn:'2024-01-01'});
+  // Board e19d105a: the new hire joins the review's roster, so give them complete Employee Core data (no data blocker).
+  await owner.db.execute(sql`update assignment set cost_center_id=${base.costCenterId}::uuid where employment_id=${recipient.employmentId}::uuid`);
+  await owner.db.execute(sql`update employment set org_branch='Fictional preparation branch',confirmation_date='2024-04-01',
+   grade_id=(select grade_id from employment where id=${employmentId}::uuid) where id=${recipient.employmentId}::uuid`);
+  await setCompensation(gr,{employmentId:recipient.employmentId,basicSalary:5000,effectiveFrom:'2024-01-01'});
   const userId=await createAppUser(base.tenantId,recipient.personId,'employee');
   await setRewardMember(gr,unitId,(await getRewardUnit(gr,unitId)).unit.revision,userId,'gr');
   // Hiring the recipient changes the live roster: acknowledge that source change before release.

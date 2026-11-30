@@ -226,6 +226,10 @@ export const SCREENS: readonly ScreenEntry[] = [
     '/recruitment/rewards','/recruitment/agency-portal',
   ]},
   // 70d5e7c5: Configuration › Review Set-up. Group Rewards edits; CTRO and EC view; the review seat decides.
+  // Boards e19d105a / 5cbc73b6 — Reward Desk › Configuration › Data Centre (Group Rewards; PBP Data check of own
+  // companies) and Matrices (Salary Structures / Bonus Matrices viewers). The owners re-check every read and command.
+  { screenKey: 'rewardsDataCentre', href: '/admin/rewards/data-centre', labelKey: 'admin.users.screen.rewardsDataCentre', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/data-centre'] },
+  { screenKey: 'rewardsMatrices', href: '/admin/rewards/matrices', labelKey: 'admin.users.screen.rewardsMatrices', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/matrices', '/admin/rewards/matrices/branch-ratings'] },
   { screenKey: 'rewardsReviewSetup', href: '/admin/rewards/review-setup', labelKey: 'nav.rewardsReviewSetup', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/review-setup', '/admin/rewards/review-setup/[unitId]'] },
   // Boards ae15b9d4 / 08405a0f (Reward Desk v42 Configuration): Organisation & route and Eligibility & dates. Every
   // signed-in person reaches the address; the page shows its content only to Group Rewards configuration (editing) and

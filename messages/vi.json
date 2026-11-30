@@ -12887,7 +12887,9 @@
         "leaveEmployeeRecords": "Hồ sơ nghỉ phép của nhân viên",
         "duplicatePersonRecords": "Hồ sơ nhân viên trùng",
         "childReliefReview": "Rà soát giảm trừ cho con (PCB)",
-        "importHistory": "Lịch sử nhập"
+        "importHistory": "Lịch sử nhập",
+        "rewardsDataCentre": "Trung tâm dữ liệu Reward Desk",
+        "rewardsMatrices": "Ma trận Reward Desk"
       },
       "screenColumn": "Màn hình",
       "sectionFunctionAccess": "Quyền truy cập chức năng",
@@ -42395,6 +42397,20 @@
           "title": "Lô lời mời đã dừng",
           "body": "Các lời mời đã gửi vẫn có hiệu lực. Mở Gửi lời mời theo lô để xem kết quả."
         }
+      },
+      "rewardCycleRefresh": {
+        "completed": {
+          "title": "Đã áp dụng làm mới chu kỳ",
+          "body": "Việc làm mới từ Employee Core đã hoàn tất. Mở Trung tâm dữ liệu để kiểm tra lại dữ liệu."
+        },
+        "failed": {
+          "title": "Làm mới chu kỳ thất bại",
+          "body": "Việc làm mới không thể hoàn tất. Mở Trung tâm dữ liệu để xem chuyện gì đã xảy ra."
+        },
+        "cancelled": {
+          "title": "Đã dừng làm mới chu kỳ",
+          "body": "Việc làm mới đã dừng. Các công ty đã được làm mới vẫn giữ dữ liệu mới."
+        }
       }
     },
     "panel": {
@@ -48564,7 +48580,10 @@
         "issue": "{count, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc"
       },
       "D07": {
-        "issue": "{count, plural, other {# vướng mắc dữ liệu}} còn mở trên các công ty"
+        "issue": "{count, plural, other {# vướng mắc dữ liệu}} còn mở trên các công ty",
+        "blockers": "{count, plural, one {Còn # vướng mắc dữ liệu trong Kiểm tra dữ liệu} other {Còn # vướng mắc dữ liệu trong Kiểm tra dữ liệu}}",
+        "uncertified": "Không có vướng mắc dữ liệu · chưa xác nhận",
+        "certified": "Đã xác nhận kiểm tra dữ liệu"
       },
       "M01": {
         "issue": "{count, plural, other {# ngạch}} không có khung lương"
@@ -49658,6 +49677,423 @@
     "errors": {
       "invalid": "Một số thông tin còn thiếu hoặc không hợp lệ. Hãy kiểm tra yêu cầu và thử lại.",
       "system": "Không thể lưu yêu cầu. Hãy thử lại."
+    }
+  },
+  "rewardDataCentre": {
+    "title": "Trung tâm dữ liệu",
+    "description": "Dữ liệu mà đợt xét này sử dụng. Dữ liệu nhân viên lấy từ Employee Core và dữ liệu công ty lấy từ Tổ chức & quy trình; chỉ cơ cấu lương được tải lên tại đây.",
+    "noAccess": "Bạn không có quyền truy cập Trung tâm dữ liệu",
+    "noAccessHelp": "Group Rewards và PBP của công ty trong đợt xét hằng năm có thể mở trang này. Hãy liên hệ Group Rewards nếu bạn cần quyền truy cập.",
+    "tabs": {
+      "sets": "Bộ dữ liệu",
+      "check": "Kiểm tra dữ liệu",
+      "blockers": "{count, plural, one {# vướng mắc} other {# vướng mắc}}"
+    },
+    "cycle": "Chu kỳ",
+    "show": "Hiển thị",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "groupRewards": "Group Rewards",
+    "pbp": "PBP",
+    "businessUnit": "Đơn vị kinh doanh",
+    "allBusinessUnits": "Tất cả đơn vị kinh doanh",
+    "allCompanies": "Tất cả công ty",
+    "companies": "Công ty",
+    "people": "{count, plural, one {# người} other {# người}}",
+    "hasBlocker": "có vướng mắc dữ liệu",
+    "blockerLegend": "có vướng mắc dữ liệu: biểu mẫu không thể mở cho Company CEO cho đến khi được khắc phục",
+    "showing": "Đang hiển thị: {unit} · {count, plural, one {# công ty} other {# công ty}} · {cycle} · đọc từ Employee Core tại ngày {date}",
+    "note": "Điều kiện được gắn theo các quy tắc trong Điều kiện & ngày. Các cờ PIP, ER, thời gian báo trước nghỉ việc và kế hoạch cấp cao lấy từ Employee Core. Mã được đối chiếu với Nhãn hệ thống. Không có số liệu lương nào hiển thị tại đây.",
+    "strip": {
+      "title": "Quyết định PIP / ER",
+      "decided": "Đã quyết định {decided} / {total}",
+      "due": "Quyết định trước {date}",
+      "daysLeft": "{days, plural, one {còn # ngày} other {còn # ngày}}",
+      "overdue": "{count, plural, one {# trường hợp đã quá ngày quyết định} other {# trường hợp đã quá ngày quyết định}}",
+      "never": "Không có gì được quyết định tự động."
+    },
+    "tiles": {
+      "increment": "Đợt tăng lương",
+      "eligible": "{count} đủ điều kiện",
+      "nil": "{count} không tăng (IMPRO / PIP)",
+      "notIncrement": "Không tham gia tăng lương",
+      "byRule": "theo quy tắc hoặc quyết định",
+      "bonus": "Đợt thưởng",
+      "out": "{count} không tham gia",
+      "flagged": "Được đánh dấu",
+      "flaggedSub": "{pip} PIP · {er} ER · {senior} kế hoạch cấp cao",
+      "blockers": "Vướng mắc dữ liệu",
+      "blockersSub": "{count, plural, one {tại # công ty} other {tại # công ty}}"
+    },
+    "blockers": {
+      "title": "Vướng mắc dữ liệu · {count}",
+      "company": "Công ty",
+      "person": "Người",
+      "problem": "Vấn đề",
+      "fix": "Sửa tại",
+      "more": "{count, plural, one {Còn # vướng mắc chưa được liệt kê. Chọn một công ty để xem.} other {Còn # vướng mắc chưa được liệt kê. Chọn một công ty để xem.}}",
+      "codes": {
+        "grade": "Thiếu bậc công việc",
+        "basic": "Thiếu bản ghi lương cơ bản (lương tháng MYR lớn hơn 0)",
+        "hire": "Thiếu ngày vào làm",
+        "confirmation": "Thiếu ngày chính thức (đã hết thời gian thử việc)",
+        "department": "Thiếu phòng ban",
+        "branch": "Thiếu chi nhánh",
+        "costCentre": "Thiếu trung tâm chi phí",
+        "gradeCode": "Bậc công việc không phải là bậc đang hoạt động trong Nhãn hệ thống › Bậc công việc",
+        "departmentCode": "Phòng ban không phải là Nhãn hệ thống đang hoạt động của công ty này",
+        "branchCode": "Chi nhánh không phải là Nhãn hệ thống › Chi nhánh đang hoạt động của công ty này",
+        "costCentreCode": "Trung tâm chi phí không phải là Nhãn hệ thống đang hoạt động của công ty này",
+        "duplicate": "Nghi trùng lặp: cùng một người, hoặc hai bản ghi có cùng họ tên và ngày sinh",
+        "case": "Trường hợp PIP / ER chưa được quyết định, hoặc được quyết định mà không có lý do"
+      },
+      "short": {
+        "grade": "Không có bậc",
+        "basic": "Không có lương cơ bản",
+        "hire": "Không có ngày vào làm",
+        "confirmation": "Không có ngày chính thức",
+        "department": "Không có phòng ban",
+        "branch": "Không có chi nhánh",
+        "costCentre": "Không có trung tâm chi phí",
+        "gradeCode": "Mã bậc",
+        "departmentCode": "Mã phòng ban",
+        "branchCode": "Mã chi nhánh",
+        "costCentreCode": "Mã trung tâm chi phí",
+        "duplicate": "Trùng lặp?",
+        "case": "Quyết định trường hợp"
+      },
+      "where": {
+        "employee": "Employee Core",
+        "labels": "Nhãn hệ thống",
+        "duplicate": "Employee Core › Trùng lặp",
+        "decide": "Ghi nhận quyết định"
+      }
+    },
+    "search": "Tìm người",
+    "filters": {
+      "all": "Tất cả mọi người",
+      "out": "Không đủ điều kiện cho một hoặc cả hai",
+      "tag": "Được đánh dấu",
+      "blockers": "Vướng mắc dữ liệu",
+      "cases": "Trường hợp PIP / ER"
+    },
+    "columns": {
+      "person": "Người",
+      "rating": "Xếp hạng",
+      "increment": "Tăng lương",
+      "bonus": "Thưởng",
+      "flags": "Cờ",
+      "decision": "Quyết định PIP / ER"
+    },
+    "pill": {
+      "eligible": "Đủ điều kiện",
+      "nil": "Mức 0",
+      "decide": "Tạm giữ",
+      "out": "Không đủ điều kiện"
+    },
+    "flags": {
+      "pip": "PIP",
+      "er": "ER",
+      "notice": "Báo trước nghỉ việc",
+      "senior": "Kế hoạch cấp cao",
+      "bgDirect": "Cấp dưới trực tiếp của BU CEO",
+      "ecDirect": "Cấp dưới trực tiếp của EC"
+    },
+    "reasons": {
+      "waiting": "Đang chờ quyết định {kind}",
+      "increment": {
+        "left": "Đã nghỉ việc hoặc chuyển đi",
+        "senior": "Kế hoạch lãnh đạo cấp cao",
+        "notice": "Đang trong thời gian báo trước",
+        "joined": "Vào làm sau ngày chốt {date}",
+        "confirmed": "Chưa chính thức trước {date}",
+        "confirmationPay": "Việc chính thức có kèm thay đổi lương",
+        "payWindow": "Lương cơ bản thay đổi trong khoảng loại trừ",
+        "noTalent": "Không có xếp hạng năng lực",
+        "erCase": "Trường hợp ER bị loại khỏi tăng lương",
+        "pipCase": "PIP giữ nguyên · không tăng lương",
+        "nil": "Xếp hạng không tăng lương (IMPRO / PIP)"
+      },
+      "bonus": {
+        "left": "Đã nghỉ việc hoặc chuyển đi",
+        "senior": "Kế hoạch lãnh đạo cấp cao",
+        "notice": "Đang trong thời gian báo trước",
+        "erCase": "Trường hợp ER",
+        "confirmed": "Chưa chính thức trước {date}",
+        "noPerformance": "Không có xếp hạng hiệu suất",
+        "belowMinimum": "Dưới xếp hạng thưởng tối thiểu"
+      }
+    },
+    "decide": {
+      "button": "Quyết định",
+      "notDecided": "{kind} chưa được quyết định",
+      "by": "Do {name} quyết định cùng {pbp}, {date}",
+      "reopen": "Công ty đã được mở. Hãy mở lại trong Thiết lập đơn vị để thay đổi quyết định.",
+      "title": "Quyết định PIP / ER cho {name}",
+      "outcome": "Kết quả",
+      "pbp": "Đã thống nhất với PBP",
+      "pbpTyped": "Tên PBP",
+      "reason": "Lý do (ít nhất 10 ký tự)",
+      "help": "Group Rewards ghi nhận từng quyết định cùng PBP trước khi công ty được mở. Kết quả có hiệu lực ngay; Company CEO chỉ xem được.",
+      "save": "Ghi nhận quyết định",
+      "toast": "Đã ghi nhận quyết định",
+      "options": {
+        "pip": {
+          "confirm": "PIP giữ nguyên (không tăng lương)",
+          "lift": "Đã gỡ PIP"
+        },
+        "er": {
+          "in": "ER tiếp tục (vẫn được tăng lương)",
+          "out": "ER bị loại khỏi tăng lương"
+        },
+        "markEr": "Đánh dấu là trường hợp ER",
+        "unmarkEr": "Không phải trường hợp ER"
+      },
+      "outcomes": {
+        "pip": {
+          "confirm": "PIP giữ nguyên · không tăng lương",
+          "lift": "Đã gỡ PIP"
+        },
+        "er": {
+          "in": "Tiếp tục (vẫn được tăng lương)",
+          "out": "Bị loại khỏi tăng lương"
+        }
+      }
+    },
+    "nobody": "Không có ai khớp với chế độ xem này.",
+    "pages": "Trang",
+    "previous": "Trước",
+    "next": "Tiếp",
+    "pageOf": "Trang {page} / {pages}",
+    "certify": {
+      "title": "Xác nhận kiểm tra dữ liệu",
+      "button": "Xác nhận",
+      "done": "Đã được {name} xác nhận, {date}. Việc này đánh dấu hoàn thành mục Sẵn sàng chu kỳ “Chạy và xác nhận kiểm tra dữ liệu”.",
+      "blocked": "{count, plural, one {Còn # vướng mắc dữ liệu.} other {Còn # vướng mắc dữ liệu.}} Có thể xác nhận khi không còn vướng mắc nào, và kết quả sẽ được cập nhật vào mục Sẵn sàng chu kỳ “Chạy và xác nhận kiểm tra dữ liệu”.",
+      "ready": "Không còn vướng mắc dữ liệu. Xác nhận để đánh dấu mục Sẵn sàng chu kỳ “Chạy và xác nhận kiểm tra dữ liệu”.",
+      "cleared": "Dữ liệu đã thay đổi sau khi được xác nhận. Hãy xác nhận lại.",
+      "toast": "Đã xác nhận kiểm tra dữ liệu",
+      "already": "Kiểm tra dữ liệu đã được xác nhận trước đó"
+    },
+    "errors": {
+      "forbidden": "Chỉ Group Rewards mới có thể thực hiện việc này.",
+      "blockers": "Hãy xử lý mọi vướng mắc dữ liệu trước khi xác nhận.",
+      "changed": "Dữ liệu đã thay đổi. Hãy kiểm tra lại trước khi xác nhận.",
+      "invalid": "Hãy kiểm tra thông tin và thử lại.",
+      "running": "Một lần làm mới đang chạy.",
+      "unavailable": "Dịch vụ nền hiện không khả dụng. Hãy thử lại sau vài phút.",
+      "refused": "Không thể lưu mục này.",
+      "failed": "Đã xảy ra lỗi. Không có gì bị thay đổi."
+    },
+    "refresh": {
+      "button": "Làm mới từ Employee Core",
+      "help": "Hiển thị những gì sẽ thay đổi trước khi áp dụng.",
+      "previewStarted": "Đang chuẩn bị bản xem trước làm mới",
+      "applyStarted": "Đang áp dụng làm mới",
+      "running": "Đang xử lý: {done} / {total} công ty",
+      "failed": "Làm mới chưa hoàn tất. {error}",
+      "applied": "Đã áp dụng làm mới cho {count, plural, one {# công ty} other {# công ty}}. {failed, plural, =0 {} other {# công ty không thể áp dụng; hãy xem trước lại.}}",
+      "previewTitle": "Xem trước làm mới",
+      "previewLine": "{people, plural, one {# thay đổi} other {# thay đổi}} tại {reviews, plural, one {# công ty} other {# công ty}}",
+      "change": "Thay đổi",
+      "peopleCol": "Người",
+      "andMore": "và {count} người khác",
+      "nothing": "Không có thay đổi nào kể từ ngày chốt dữ liệu.",
+      "previewFailed": "Không thể xem trước {count, plural, one {# công ty} other {# công ty}}.",
+      "apply": "Áp dụng làm mới",
+      "namesOnly": "Chỉ có tên, không có số liệu lương. Không bao gồm các công ty đã mở cho Company CEO.",
+      "categories": {
+        "joined": "Vào làm",
+        "left": "Nghỉ việc",
+        "confirmed": "Chính thức",
+        "notice": "Bắt đầu báo trước",
+        "grade": "Đổi bậc",
+        "salary": "Đổi lương",
+        "other": "Thay đổi hồ sơ khác"
+      }
+    },
+    "sets": {
+      "note": "Dữ liệu nhân viên và dữ liệu công ty được đọc từ hệ thống nên không cần tải lên. Đề cử thăng chức được thực hiện trên thẻ của từng người trong Xét duyệt nhóm. Cơ cấu lương được tải lên hoặc chỉnh sửa bên dưới và lưu trong AIHR dưới dạng phiên bản có ngày và được ghi nhật ký.",
+      "fieldsReceived": "Trường đã nhận",
+      "fieldsUsed": "Trường được dùng",
+      "employee": {
+        "title": "Dữ liệu nhân viên",
+        "source": "Từ Employee Core",
+        "description": "Thông tin nhân viên, các cờ PIP / ER / báo trước nghỉ việc / kế hoạch cấp cao, bậc, ngày vào làm và ngày chính thức, phòng ban, chi nhánh và trung tâm chi phí, được đọc từ Employee Core tại ngày chốt dữ liệu của đợt xét. Không cần tải lên.",
+        "read": "Đọc từ Employee Core",
+        "readLine": "{people} người tại {companies, plural, one {# công ty} other {# công ty}} · tại ngày chốt {date}",
+        "corrections": "Việc chỉnh sửa được thực hiện trong Employee Core, không phải tại đây."
+      },
+      "employeeFields": {
+        "name": "Họ tên",
+        "code": "Mã nhân viên",
+        "company": "Công ty",
+        "businessUnit": "Đơn vị kinh doanh",
+        "grade": "Bậc công việc",
+        "hire": "Ngày vào làm",
+        "confirmation": "Ngày chính thức",
+        "department": "Phòng ban",
+        "branch": "Chi nhánh",
+        "costCentre": "Trung tâm chi phí",
+        "notice": "Báo trước nghỉ việc",
+        "pip": "PIP",
+        "er": "ER",
+        "senior": "Kế hoạch cấp cao",
+        "directReports": "Cấp dưới trực tiếp của BU CEO / EC",
+        "ratings": "Xếp hạng"
+      },
+      "ratings": {
+        "title": "Xếp hạng và lịch sử đãi ngộ",
+        "source": "Từ hiệu chỉnh và các đợt xét trước",
+        "description": "Xếp hạng năng lực và hiệu suất từ đợt hiệu chỉnh đã đóng, cùng lịch sử tăng lương, thăng chức và số tháng thưởng trong ba năm gần nhất của từng người từ các đợt xét trước. Không cần tải lên.",
+        "ratings": "Xếp hạng",
+        "ratingsLine": "{rated} / {people} người đã được xếp hạng · thiếu {missing}, được liệt kê trong Kiểm tra dữ liệu",
+        "history": "Lịch sử đãi ngộ · ba năm gần nhất",
+        "historyLine": "Từ các đợt xét trước trong AIHR, và lần tải lên lịch sử trước đó cho các năm trước khi có AIHR",
+        "upload": "Tải lên lịch sử cho các năm trước khi có AIHR"
+      },
+      "company": {
+        "title": "Dữ liệu công ty",
+        "source": "Từ Cơ cấu tổ chức",
+        "description": "Mục tiêu và mức đạt PAT, PBP và cơ cấu thưởng được đọc từ Tổ chức & quy trình. Không cần tải lên.",
+        "read": "Đọc từ Tổ chức & quy trình",
+        "readLine": "{companies, plural, one {# công ty} other {# công ty}} thuộc {units, plural, one {# đơn vị kinh doanh} other {# đơn vị kinh doanh}}",
+        "open": "Mở Tổ chức & quy trình"
+      },
+      "companyFields": {
+        "company": "Công ty",
+        "businessUnit": "Đơn vị kinh doanh",
+        "pat": "Mục tiêu và mức đạt PAT",
+        "pbp": "PBP",
+        "bonusStructure": "Cơ cấu thưởng",
+        "route": "Luồng phê duyệt"
+      }
+    },
+    "structure": {
+      "title": "Cơ cấu lương",
+      "source": "Tải lên hoặc chỉnh sửa",
+      "description": "Mức tối thiểu, trung điểm và tối đa theo bậc công việc: một cơ cấu tập đoàn cùng các cơ cấu riêng đã thống nhất của công ty hoặc BU. Khung riêng của công ty được ưu tiên, sau đó đến khung của BU, rồi đến khung của tập đoàn.",
+      "group": "Cơ cấu tập đoàn · JG H đến JG 22",
+      "groupSet": "Đặt trong {name}",
+      "groupMissing": "{count, plural, one {# bậc chưa có khung} other {# bậc chưa có khung}}",
+      "overrides": "{count, plural, one {# cơ cấu công ty hoặc BU} other {# cơ cấu công ty hoặc BU}}",
+      "columns": "Cột",
+      "columnNames": {
+        "scope": "BU hoặc công ty (để trống = tập đoàn) · không bắt buộc",
+        "grade": "Bậc công việc",
+        "min": "Mức tối thiểu của khung (RM)",
+        "mid": "Trung điểm của khung (RM)",
+        "max": "Mức tối đa của khung (RM)"
+      },
+      "excel": "Mẫu Excel",
+      "edit": "Chỉnh sửa trên trang",
+      "editing": "Đang chỉnh sửa bên dưới",
+      "versions": "Phiên bản và lịch sử",
+      "file": "Tệp cơ cấu lương (.csv hoặc .xlsx)",
+      "reason": "Lý do thay đổi",
+      "upload": "Tải lên",
+      "editTitle": "Chỉnh sửa cơ cấu lương · MYR mỗi tháng",
+      "groupHelp": "Cơ cấu tập đoàn áp dụng cho mọi BU và công ty trừ khi họ đặt cơ cấu riêng. Nhập mức tối thiểu, trung điểm và tối đa cho từng bậc.",
+      "scopeHelp": "Cơ cấu này dùng khung của BU hoặc của tập đoàn cho mọi bậc mà nó không đặt (hiển thị màu xám). Để đặt khung riêng cho một bậc, hãy nhập cả ba giá trị: tối thiểu, trung điểm và tối đa. Để trống tất cả các bậc để xóa cơ cấu này.",
+      "scopes": "Cơ cấu",
+      "groupTab": "Tập đoàn",
+      "buTab": "BU",
+      "companyTab": "Công ty",
+      "grade": "Bậc",
+      "min": "Tối thiểu",
+      "mid": "Trung điểm",
+      "max": "Tối đa",
+      "sourceCol": "Nguồn",
+      "own": "Khung riêng",
+      "fromGroup": "Tập đoàn ({range})",
+      "noRange": "Chưa có khung",
+      "cellLabel": "JG {grade} {column}",
+      "resolution": "Mỗi người được so với khung của công ty mình, nếu không có thì khung của BU, nếu vẫn không có thì khung của tập đoàn. Thao tác lưu được ghi lại trong Hoạt động.",
+      "save": "Lưu cơ cấu",
+      "saved": "Đã lưu cơ cấu lương",
+      "partial": "Nhập cả ba giá trị cho một bậc, hoặc để trống cả ba.",
+      "confirmReleased": "{count, plural, one {# đợt xét đã phát hành đang dùng} other {# đợt xét đã phát hành đang dùng}} phiên bản hiện tại và sẽ giữ nguyên phiên bản đó. Lưu lại lần nữa để xác nhận.",
+      "noFile": "Chọn một tệp để tải lên.",
+      "csvOnly": "Tải lên tệp .csv hoặc .xlsx tối đa 1 MB.",
+      "rejected": "{count, plural, one {# dòng bị từ chối} other {# dòng bị từ chối}}; không có gì được lưu. {first}",
+      "problem": "Dòng {line}: {reason}",
+      "uploaded": "Đã tải lên cơ cấu lương ({count, plural, one {# cơ cấu} other {# cơ cấu}})",
+      "problems": {
+        "columns": "thiếu các tiêu đề của mẫu",
+        "scope": "không nhận diện được BU hoặc công ty",
+        "grade": "bậc công việc phải là H hoặc từ 12 đến 22",
+        "amount": "cần đủ mức tối thiểu, trung điểm và tối đa, tính bằng MYR",
+        "duplicate": "bậc xuất hiện hai lần trong cùng một cơ cấu",
+        "order": "mức tối thiểu phải thấp hơn trung điểm và trung điểm phải thấp hơn mức tối đa",
+        "group": "cơ cấu tập đoàn cần đủ mọi bậc từ JG H đến JG 22"
+      }
+    }
+  },
+  "rewardMatrices": {
+    "title": "Ma trận",
+    "description": "Ma trận tăng lương theo thành tích, ma trận số tháng thưởng và hệ số chi nhánh. Do Hiệu suất & Đãi ngộ Tập đoàn duy trì; mọi thay đổi có hiệu lực ngay và được ghi nhật ký.",
+    "noAccess": "Bạn không có quyền truy cập Ma trận",
+    "noAccessHelp": "Group Rewards và CTRO có thể mở Ma trận. Hãy liên hệ Group Rewards nếu bạn cần quyền truy cập.",
+    "year": "Năm",
+    "show": "Hiển thị",
+    "reason": "Lý do thay đổi",
+    "save": "Lưu",
+    "defaultValues": "giá trị mặc định ban đầu",
+    "revision": "bản sửa đổi {n}",
+    "merit": {
+      "title": "Ma trận tăng lương theo thành tích · % lương cơ bản",
+      "subtitle": "Xếp hạng năng lực × vị trí trong khung · áp dụng cho kế hoạch tiêu chuẩn và JG H",
+      "talent": "Xếp hạng năng lực",
+      "positions": {
+        "below": "Dưới mức tối thiểu",
+        "in": "Trong khung",
+        "above": "Trên mức tối đa"
+      },
+      "reset": "Đặt lại ma trận thành tích về mặc định"
+    },
+    "bonus": {
+      "title": "Ma trận số tháng thưởng",
+      "subtitle": "Bậc công việc × xếp hạng hiệu suất {year} · × hệ số công ty × tỷ lệ thời gian",
+      "grade": "Bậc công việc",
+      "mo": "th",
+      "reset": "Đặt lại ma trận thưởng về mặc định"
+    },
+    "branch": {
+      "title": "Hệ số chi nhánh · cơ cấu thưởng theo hệ số chi nhánh",
+      "subtitle": "Nhóm × xếp hạng chi nhánh · thay cho hệ số công ty",
+      "segment": "Nhóm",
+      "column": "Chi nhánh {rating}",
+      "segments": {
+        "Sales": "Bán hàng",
+        "Non-sales": "Không bán hàng",
+        "Non-exec": "Không phải điều hành"
+      },
+      "reset": "Đặt lại hệ số chi nhánh về mặc định"
+    },
+    "note": "Company CEO vẫn có thể điều chỉnh ma trận thành tích cho công ty của mình theo xếp hạng và vị trí lương trong Xét duyệt nhóm; các điều chỉnh đó bắt đầu từ những giá trị này. Ô được tô sáng khác với giá trị mặc định.",
+    "viewOnly": "Chỉ xem. Group Rewards duy trì trang này.",
+    "storage": "Ma trận thành tích: {merit}. Số tháng thưởng: {bonus}. Hệ số chi nhánh: {branch}. Các đợt xét đã phát hành giữ phiên bản được dùng khi phát hành.",
+    "confirmReleased": "{count, plural, one {# đợt xét đã phát hành đang dùng} other {# đợt xét đã phát hành đang dùng}} phiên bản hiện tại và sẽ giữ nguyên phiên bản đó. Lưu lại lần nữa để xác nhận.",
+    "toast": {
+      "saved": "Đã lưu",
+      "reset": "Đã đặt lại về mặc định"
+    },
+    "errors": {
+      "failed": "Đã xảy ra lỗi. Không có gì bị thay đổi."
+    },
+    "ratings": {
+      "title": "Bảng xếp hạng chi nhánh",
+      "editable": "Xếp hạng hiệu suất của từng chi nhánh, do PBP cung cấp. Có thể đặt xếp hạng tại đây.",
+      "readOnly": "Xếp hạng hiệu suất của từng chi nhánh, do PBP cung cấp. Chỉ xem.",
+      "back": "Quay lại đợt xét",
+      "branch": "Chi nhánh",
+      "eligible": "Nhân viên đủ điều kiện",
+      "rating": "Xếp hạng hiệu suất",
+      "factorStaff": "Hệ số {segment} · nhân viên",
+      "ratingFor": "Xếp hạng hiệu suất cho {branch}",
+      "notRated": "Chưa xếp hạng",
+      "note": "Xếp hạng chi nhánh quyết định cột nào của bảng hệ số chi nhánh được dùng cho từng nhóm. Chi nhánh chưa có xếp hạng sẽ khiến nhân viên của chi nhánh đó chưa thể được tính đãi ngộ.",
+      "matrices": "Ma trận"
     }
   }
 }

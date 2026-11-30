@@ -526,6 +526,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11040,when:1795495007640,tag:'7640_reward_desk_team_review'},
  // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates (new tables, no column on a populated table).
  {idx:11050,when:1795495007650,tag:'7650_reward_organisation_eligibility'},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: two append-only tables, the cycle refresh kind and definers (no column on a populated table).
+ {idx:11060,when:1795495007660,tag:'7660_reward_data_centre_matrices'},
  // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (new table, no column on a populated table) and the Rules read.
  {idx:11070,when:1795495007670,tag:'7670_reward_budget_exemption'},
  // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle (insert trigger) and the remove-from-set definer.
@@ -579,6 +581,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7640_reward_desk_team_review':'f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f',
  '7650_reward_organisation_eligibility':'ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70',
  '7680_reward_midyear_set':'e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5',
+ '7660_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

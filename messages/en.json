@@ -12887,7 +12887,9 @@
         "leaveEmployeeRecords": "Employee Leave Record",
         "duplicatePersonRecords": "Duplicate employee records",
         "childReliefReview": "Child relief review (PCB)",
-        "importHistory": "Import History"
+        "importHistory": "Import History",
+        "rewardsDataCentre": "Reward Desk Data Centre",
+        "rewardsMatrices": "Reward Desk Matrices"
       },
       "screenColumn": "Screen",
       "sectionFunctionAccess": "Function access",
@@ -42395,6 +42397,20 @@
           "title": "Invitation batch stopped",
           "body": "Invitations already sent stay valid. Open By Batch Send Invitation to see the results."
         }
+      },
+      "rewardCycleRefresh": {
+        "completed": {
+          "title": "Cycle refresh applied",
+          "body": "The refresh from Employee Core finished. Open the Data Centre to check the data again."
+        },
+        "failed": {
+          "title": "Cycle refresh failed",
+          "body": "The refresh could not finish. Open the Data Centre to see what happened."
+        },
+        "cancelled": {
+          "title": "Cycle refresh stopped",
+          "body": "The refresh stopped. Companies already refreshed keep their new data."
+        }
       }
     },
     "panel": {
@@ -48564,7 +48580,10 @@
         "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor"
       },
       "D07": {
-        "issue": "{count, plural, one {# data blocker} other {# data blockers}} open across companies"
+        "issue": "{count, plural, one {# data blocker} other {# data blockers}} open across companies",
+        "blockers": "{count, plural, one {# data blocker left on the Data check} other {# data blockers left on the Data check}}",
+        "uncertified": "No data blockers · not yet certified",
+        "certified": "Data check certified"
       },
       "M01": {
         "issue": "{count, plural, one {# grade} other {# grades}} without a salary range"
@@ -49658,6 +49677,423 @@
     "errors": {
       "invalid": "Some details are missing or not valid. Check the request and try again.",
       "system": "The request could not be saved. Try again."
+    }
+  },
+  "rewardDataCentre": {
+    "title": "Data Centre",
+    "description": "The data this review runs on. Employee data flows in from Employee Core and company data from Organisation & route; only the salary structure is uploaded here.",
+    "noAccess": "You don't have access to the Data Centre",
+    "noAccessHelp": "Group Rewards and the PBPs of a company in an annual review can open it. Ask Group Rewards if you need access.",
+    "tabs": {
+      "sets": "Data sets",
+      "check": "Data check",
+      "blockers": "{count, plural, one {# blocker} other {# blockers}}"
+    },
+    "cycle": "Cycle",
+    "show": "Show",
+    "cancel": "Cancel",
+    "close": "Close",
+    "groupRewards": "Group Rewards",
+    "pbp": "the PBP",
+    "businessUnit": "Business unit",
+    "allBusinessUnits": "All business units",
+    "allCompanies": "All companies",
+    "companies": "Companies",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "hasBlocker": "has a data blocker",
+    "blockerLegend": "has a data blocker: its form cannot open to the Company CEO until it is fixed",
+    "showing": "Showing: {unit} · {count, plural, one {# company} other {# companies}} · {cycle} · read from Employee Core as at {date}",
+    "note": "Eligibility is tagged by the rules on Eligibility & dates. PIP, ER, working notice and senior plan flags come from Employee Core. Codes are checked against System Labels. No pay figures appear here.",
+    "strip": {
+      "title": "PIP / ER decisions",
+      "decided": "{decided} of {total} decided",
+      "due": "Decide by {date}",
+      "daysLeft": "{days, plural, one {# day left} other {# days left}}",
+      "overdue": "{count, plural, one {# case is past the decision date} other {# cases are past the decision date}}",
+      "never": "Nothing is decided automatically."
+    },
+    "tiles": {
+      "increment": "Increment run",
+      "eligible": "{count} eligible",
+      "nil": "{count} at nil (IMPRO / PIP)",
+      "notIncrement": "Not in increment",
+      "byRule": "by rule or decision",
+      "bonus": "Bonus run",
+      "out": "{count} out",
+      "flagged": "Flagged",
+      "flaggedSub": "{pip} PIP · {er} ER · {senior} senior plan",
+      "blockers": "Data blockers",
+      "blockersSub": "{count, plural, one {in # company} other {in # companies}}"
+    },
+    "blockers": {
+      "title": "Data blockers · {count}",
+      "company": "Company",
+      "person": "Person",
+      "problem": "Problem",
+      "fix": "Fix in",
+      "more": "{count, plural, one {# more blocker is not listed. Pick a company to see it.} other {# more blockers are not listed. Pick a company to see them.}}",
+      "codes": {
+        "grade": "Missing job grade",
+        "basic": "Missing basic salary record (a positive monthly MYR salary)",
+        "hire": "Missing hire date",
+        "confirmation": "Missing confirmation date (probation has ended)",
+        "department": "Missing department",
+        "branch": "Missing branch",
+        "costCentre": "Missing cost centre",
+        "gradeCode": "Job grade is not an active grade in System Labels › Job Grade",
+        "departmentCode": "Department is not an active System Label for this company",
+        "branchCode": "Branch is not an active System Label › Branch for this company",
+        "costCentreCode": "Cost centre is not an active System Label for this company",
+        "duplicate": "Suspected duplicate: the same person, or two records with the same name and date of birth",
+        "case": "PIP / ER case not yet decided, or decided without a reason"
+      },
+      "short": {
+        "grade": "No grade",
+        "basic": "No basic",
+        "hire": "No hire date",
+        "confirmation": "No confirmation date",
+        "department": "No department",
+        "branch": "No branch",
+        "costCentre": "No cost centre",
+        "gradeCode": "Grade code",
+        "departmentCode": "Department code",
+        "branchCode": "Branch code",
+        "costCentreCode": "Cost centre code",
+        "duplicate": "Duplicate?",
+        "case": "Decide case"
+      },
+      "where": {
+        "employee": "Employee Core",
+        "labels": "System Labels",
+        "duplicate": "Employee Core › Duplicates",
+        "decide": "Record the decision"
+      }
+    },
+    "search": "Search people",
+    "filters": {
+      "all": "Everyone",
+      "out": "Not eligible for one or both",
+      "tag": "Flagged",
+      "blockers": "Data blockers",
+      "cases": "PIP / ER cases"
+    },
+    "columns": {
+      "person": "Person",
+      "rating": "Rating",
+      "increment": "Salary increment",
+      "bonus": "Bonus",
+      "flags": "Flags",
+      "decision": "PIP / ER decision"
+    },
+    "pill": {
+      "eligible": "Eligible",
+      "nil": "Nil",
+      "decide": "On hold",
+      "out": "Not eligible"
+    },
+    "flags": {
+      "pip": "PIP",
+      "er": "ER",
+      "notice": "Working notice",
+      "senior": "Senior plan",
+      "bgDirect": "BU CEO direct report",
+      "ecDirect": "EC direct report"
+    },
+    "reasons": {
+      "waiting": "Waiting for the {kind} decision",
+      "increment": {
+        "left": "Left or moved out",
+        "senior": "Senior leadership plan",
+        "notice": "Serving notice",
+        "joined": "Joined after the {date} cut-off",
+        "confirmed": "Not confirmed by {date}",
+        "confirmationPay": "Confirmation included a pay change",
+        "payWindow": "Basic changed inside the exclusion window",
+        "noTalent": "No talent rating",
+        "erCase": "ER case held out of the increment",
+        "pipCase": "PIP stands · nil increment",
+        "nil": "Nil increment rating (IMPRO / PIP)"
+      },
+      "bonus": {
+        "left": "Left or moved out",
+        "senior": "Senior leadership plan",
+        "notice": "Serving notice",
+        "erCase": "ER case",
+        "confirmed": "Not confirmed by {date}",
+        "noPerformance": "No performance rating",
+        "belowMinimum": "Below the minimum bonus rating"
+      }
+    },
+    "decide": {
+      "button": "Decide",
+      "notDecided": "{kind} not decided",
+      "by": "Decided by {name} with {pbp}, {date}",
+      "reopen": "The company is open. Reopen it in Unit set-up to change the decision.",
+      "title": "PIP / ER decision for {name}",
+      "outcome": "Outcome",
+      "pbp": "Agreed with the PBP",
+      "pbpTyped": "Name of the PBP",
+      "reason": "Reason (at least 10 characters)",
+      "help": "Group Rewards records each decision with the PBP before the company opens. The outcome applies at once; Company CEOs see it read only.",
+      "save": "Record decision",
+      "toast": "Decision recorded",
+      "options": {
+        "pip": {
+          "confirm": "PIP stands (nil increment)",
+          "lift": "PIP lifted"
+        },
+        "er": {
+          "in": "ER go ahead (stays in the salary increase)",
+          "out": "ER held out of the salary increase"
+        },
+        "markEr": "Mark as an ER case",
+        "unmarkEr": "Not an ER case"
+      },
+      "outcomes": {
+        "pip": {
+          "confirm": "PIP stands · nil increment",
+          "lift": "PIP lifted"
+        },
+        "er": {
+          "in": "Go ahead (stays in the salary increase)",
+          "out": "Held out of the salary increase"
+        }
+      }
+    },
+    "nobody": "No one matches this view.",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {pages}",
+    "certify": {
+      "title": "Certify the data check",
+      "button": "Certify",
+      "done": "Certified by {name}, {date}. This ticks the Cycle readiness item “Run and certify the data check”.",
+      "blocked": "{count, plural, one {# data blocker left.} other {# data blockers left.}} Certify becomes available once none are left, and feeds the Cycle readiness item “Run and certify the data check”.",
+      "ready": "No data blockers left. Certify to tick the Cycle readiness item “Run and certify the data check”.",
+      "cleared": "The data changed after it was certified. Certify it again.",
+      "toast": "Data check certified",
+      "already": "The data check is already certified"
+    },
+    "errors": {
+      "forbidden": "Only Group Rewards can do this.",
+      "blockers": "Clear every data blocker before certifying.",
+      "changed": "The data changed. Check it again before certifying.",
+      "invalid": "Check the details and try again.",
+      "running": "A refresh is already running.",
+      "unavailable": "The background service is not available. Try again in a few minutes.",
+      "refused": "This could not be saved.",
+      "failed": "Something went wrong. Nothing was changed."
+    },
+    "refresh": {
+      "button": "Refresh from Employee Core",
+      "help": "Shows what would change before anything is applied.",
+      "previewStarted": "Preparing the refresh preview",
+      "applyStarted": "Applying the refresh",
+      "running": "Working: {done} of {total} companies",
+      "failed": "The refresh did not finish. {error}",
+      "applied": "Refresh applied to {count, plural, one {# company} other {# companies}}. {failed, plural, =0 {} other {# could not be applied; preview again.}}",
+      "previewTitle": "Refresh preview",
+      "previewLine": "{people, plural, one {# change} other {# changes}} in {reviews, plural, one {# company} other {# companies}}",
+      "change": "Change",
+      "peopleCol": "People",
+      "andMore": "and {count} more",
+      "nothing": "Nothing changed since the snapshot.",
+      "previewFailed": "{count, plural, one {# company} other {# companies}} could not be previewed.",
+      "apply": "Apply refresh",
+      "namesOnly": "Names only, no pay figures. Companies already open to their Company CEO are not included.",
+      "categories": {
+        "joined": "Joined",
+        "left": "Left",
+        "confirmed": "Confirmed",
+        "notice": "Started notice",
+        "grade": "Grade changed",
+        "salary": "Salary changed",
+        "other": "Other record change"
+      }
+    },
+    "sets": {
+      "note": "Employee data and company data are read from the system, so neither needs an upload. Promotion nominations are made on each person’s card in Team Review. The salary structure is uploaded or edited below and kept in AIHR as a dated, logged version.",
+      "fieldsReceived": "Fields received",
+      "fieldsUsed": "Fields used",
+      "employee": {
+        "title": "Employee data",
+        "source": "From Employee Core",
+        "description": "Staff details, PIP / ER / working notice / senior plan flags, grade, hire and confirmation dates, department, branch and cost centre, read from Employee Core as at the review snapshot date. No upload is needed.",
+        "read": "Read from Employee Core",
+        "readLine": "{people} people in {companies, plural, one {# company} other {# companies}} · as at the snapshot {date}",
+        "corrections": "Corrections are made in Employee Core, not here."
+      },
+      "employeeFields": {
+        "name": "Name",
+        "code": "Employee ID",
+        "company": "Company",
+        "businessUnit": "Business unit",
+        "grade": "Job grade",
+        "hire": "Hire date",
+        "confirmation": "Confirmation date",
+        "department": "Department",
+        "branch": "Branch",
+        "costCentre": "Cost centre",
+        "notice": "Working notice",
+        "pip": "PIP",
+        "er": "ER",
+        "senior": "Senior plan",
+        "directReports": "BU CEO / EC direct report",
+        "ratings": "Ratings"
+      },
+      "ratings": {
+        "title": "Ratings and reward history",
+        "source": "From calibration and past reviews",
+        "description": "Talent and performance ratings from the closed calibration, and each person's last three years of increases, promotions and bonus months from past reviews. No upload is needed.",
+        "ratings": "Ratings",
+        "ratingsLine": "{rated} of {people} people rated · {missing} missing, listed in the Data check",
+        "history": "Reward history · last three years",
+        "historyLine": "From past reviews in AIHR, and the earlier history upload for years before AIHR",
+        "upload": "Upload history for years before AIHR"
+      },
+      "company": {
+        "title": "Company data",
+        "source": "From Organisation structure",
+        "description": "PAT target and achieved, the PBP and the bonus structure are read from Organisation & route. No upload is needed.",
+        "read": "Read from Organisation & route",
+        "readLine": "{companies, plural, one {# company} other {# companies}} in {units, plural, one {# business unit} other {# business units}}",
+        "open": "Open Organisation & route"
+      },
+      "companyFields": {
+        "company": "Company",
+        "businessUnit": "Business unit",
+        "pat": "PAT target and achieved",
+        "pbp": "PBP",
+        "bonusStructure": "Bonus structure",
+        "route": "Approval route"
+      }
+    },
+    "structure": {
+      "title": "Salary structure",
+      "source": "Upload or edit",
+      "description": "Minimum, midpoint and maximum by job grade: one group structure plus agreed company or BU overrides. A company's own range wins, then its BU's, then the group's.",
+      "group": "Group structure · JG H to JG 22",
+      "groupSet": "Set in {name}",
+      "groupMissing": "{count, plural, one {# grade has no range yet} other {# grades have no range yet}}",
+      "overrides": "{count, plural, one {# company or BU structure} other {# company or BU structures}}",
+      "columns": "Columns",
+      "columnNames": {
+        "scope": "BU or company (blank = group) · optional",
+        "grade": "Job Grade",
+        "min": "Range Minimum (RM)",
+        "mid": "Range Midpoint (RM)",
+        "max": "Range Maximum (RM)"
+      },
+      "excel": "Excel template",
+      "edit": "Edit in page",
+      "editing": "Editing below",
+      "versions": "Versions and history",
+      "file": "Salary structure file (.csv or .xlsx)",
+      "reason": "Reason for the change",
+      "upload": "Upload",
+      "editTitle": "Edit salary structure · MYR per month",
+      "groupHelp": "The group structure applies to every BU and company unless they set their own. Enter minimum, midpoint and maximum for each grade.",
+      "scopeHelp": "This structure uses its BU's or the group's range for every grade it does not set (shown in grey). To give it its own range for a grade, enter all three: minimum, midpoint and maximum. Leave every grade empty to remove it.",
+      "scopes": "Structures",
+      "groupTab": "Group",
+      "buTab": "BU",
+      "companyTab": "Company",
+      "grade": "Grade",
+      "min": "Range min",
+      "mid": "Midpoint",
+      "max": "Range max",
+      "sourceCol": "Source",
+      "own": "Own range",
+      "fromGroup": "Group ({range})",
+      "noRange": "No range",
+      "cellLabel": "JG {grade} {column}",
+      "resolution": "Each person is measured against their company range, else their BU range, else the group range. Saving is logged in Activity.",
+      "save": "Save structure",
+      "saved": "Salary structure saved",
+      "partial": "Enter all three values for a grade, or leave all three empty.",
+      "confirmReleased": "{count, plural, one {# released review uses} other {# released reviews use}} the current version and keeps it. Save again to confirm.",
+      "noFile": "Choose a file to upload.",
+      "csvOnly": "Upload a .csv or .xlsx file up to 1 MB.",
+      "rejected": "{count, plural, one {# row was rejected} other {# rows were rejected}}; nothing was saved. {first}",
+      "problem": "Row {line}: {reason}",
+      "uploaded": "Salary structure uploaded ({count, plural, one {# structure} other {# structures}})",
+      "problems": {
+        "columns": "the template headings are missing",
+        "scope": "the BU or company is not recognised",
+        "grade": "the job grade must be H or 12 to 22",
+        "amount": "minimum, midpoint and maximum are all needed, in MYR",
+        "duplicate": "the grade appears twice for the same structure",
+        "order": "minimum must be below midpoint and midpoint below maximum",
+        "group": "the group structure needs every grade from JG H to JG 22"
+      }
+    }
+  },
+  "rewardMatrices": {
+    "title": "Matrices",
+    "description": "Merit increment matrix, bonus months matrix and branch factors. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "noAccess": "You don't have access to the Matrices",
+    "noAccessHelp": "Group Rewards and the CTRO can open the Matrices. Ask Group Rewards if you need access.",
+    "year": "Year",
+    "show": "Show",
+    "reason": "Reason for the change",
+    "save": "Save",
+    "defaultValues": "the shipped defaults",
+    "revision": "revision {n}",
+    "merit": {
+      "title": "Merit increment matrix · % of basic",
+      "subtitle": "Talent rating × position in range · applies to the standard and JG H plans",
+      "talent": "Talent rating",
+      "positions": {
+        "below": "Below Min",
+        "in": "In Range",
+        "above": "Above Max"
+      },
+      "reset": "Reset merit matrix to default"
+    },
+    "bonus": {
+      "title": "Bonus months matrix",
+      "subtitle": "Job grade × {year} performance rating · × company multiplier × proration",
+      "grade": "Job grade",
+      "mo": "mo",
+      "reset": "Reset bonus matrix to default"
+    },
+    "branch": {
+      "title": "Branch factors · branch-factor bonus structure",
+      "subtitle": "Segment × branch rating · replaces the company multiplier",
+      "segment": "Segment",
+      "column": "Branch {rating}",
+      "segments": {
+        "Sales": "Sales",
+        "Non-sales": "Non-sales",
+        "Non-exec": "Non-exec"
+      },
+      "reset": "Reset branch factors to default"
+    },
+    "note": "Company CEOs can still move the merit matrix for their own company by rating and pay position in Team Review; those moves start from these values. Highlighted cells differ from the default.",
+    "viewOnly": "View only. Group Rewards maintains this page.",
+    "storage": "Merit matrix: {merit}. Bonus months: {bonus}. Branch factors: {branch}. Reviews already released keep the version they were released with.",
+    "confirmReleased": "{count, plural, one {# released review uses} other {# released reviews use}} the current version and keeps it. Save again to confirm.",
+    "toast": {
+      "saved": "Saved",
+      "reset": "Reset to default"
+    },
+    "errors": {
+      "failed": "Something went wrong. Nothing was changed."
+    },
+    "ratings": {
+      "title": "Branch rating table",
+      "editable": "Performance rating of each branch, supplied by the PBP. Ratings can be set here.",
+      "readOnly": "Performance rating of each branch, supplied by the PBP. Read only.",
+      "back": "Back to the review",
+      "branch": "Branch",
+      "eligible": "Eligible staff",
+      "rating": "Performance rating",
+      "factorStaff": "{segment} factor · staff",
+      "ratingFor": "Performance rating for {branch}",
+      "notRated": "Not rated",
+      "note": "The branch rating picks the column of the branch factor grid for each segment. A branch with no rating blocks its staff from being priced.",
+      "matrices": "Matrices"
     }
   }
 }

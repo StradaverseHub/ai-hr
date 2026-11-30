@@ -305,6 +305,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11040,version:'7',when:1795495007640,tag:'7640_reward_desk_team_review',breakpoints:true},
  // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
  {idx:11050,version:'7',when:1795495007650,tag:'7650_reward_organisation_eligibility',breakpoints:true},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: certification, matrix revisions, the cycle refresh kind and definers.
+ {idx:11060,version:'7',when:1795495007660,tag:'7660_reward_data_centre_matrices',breakpoints:true},
  // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
  {idx:11070,version:'7',when:1795495007670,tag:'7670_reward_budget_exemption',breakpoints:true},
  // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
@@ -1523,6 +1525,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_seat_set(uuid,text,uuid,uuid,date)',app:true},
    {fn:'app.reward_cycle_setting_save(uuid,integer,jsonb,date)',app:true},
    {fn:'app.reward_route_company_due_save(uuid,uuid,integer,jsonb)',app:true},
+   // 7660 (boards e19d105a / 112d05a0 / 5cbc73b6): the Data check, its certification, the release gate and the Matrices owner. Each
+   // application definer checks the tenant and its own authority; the two internal helpers have no application grant.
+   {fn:'app.reward_data_issues(uuid[])',app:false},
+   {fn:'app.reward_data_digest(uuid)',app:false},
+   {fn:'app.reward_data_check(uuid,uuid,uuid,text,text,integer,integer)',app:true},
+   {fn:'app.reward_data_certification_state(uuid)',app:true},
+   {fn:'app.reward_data_certify(uuid,text)',app:true},
+   {fn:'app.reward_data_certification_clear(uuid)',app:true},
+   {fn:'app.reward_unit_data_blockers(uuid)',app:true},
+   {fn:'app.reward_matrices(integer)',app:true},
+   {fn:'app.reward_matrix_save(integer,text,text,uuid,jsonb,text,text)',app:true},
    // 7670 (ce856fee + efe64e48): the Exemptions owner's page read, its save, the review calculation read and the Rules read.
    {fn:'app.reward_budget_exemption_page(uuid)',app:true},
    {fn:'app.reward_save_budget_exemption(uuid,uuid,boolean,text,integer)',app:true},
@@ -2723,6 +2736,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7650 (ae15b9d4 + 08405a0f): named seats per company and cycle settings; no application grant (7650 definers only).
    'reward_org_seat':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_cycle_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7660 (e19d105a / 5cbc73b6): Data check certifications and Matrices revisions; no application grant, reached only through the 7660 definers.
+   'reward_data_certification':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_matrix_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7670 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7670 definers.
    'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };

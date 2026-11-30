@@ -78,5 +78,19 @@
  "app/rewards/offcycle/actions.ts#listOffcycleCandidatesAction": "test/reward-desk-offcycle-read-budget.test.ts",
  "app/rewards/offcycle/actions.ts#previewOffcycleAction": "test/reward-desk-offcycle-read-budget.test.ts",
  "app/rewards/offcycle/actions.ts#removeOffcycleRecommendationAction": "test/reward-desk-offcycle-db.test.ts",
- "app/rewards/offcycle/actions.ts#saveOffcycleRequestAction": "test/reward-desk-offcycle-db.test.ts"
+ "app/rewards/offcycle/actions.ts#saveOffcycleRequestAction": "test/reward-desk-offcycle-db.test.ts",
+ "app/admin/rewards/data-centre/actions.ts#applyCycleRefreshAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/actions.ts#certifyDataCheckAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/actions.ts#cycleRefreshProgressAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/actions.ts#decideCaseAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/actions.ts#previewCycleRefreshAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/actions.ts#saveSalaryStructureAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/actions.ts#uploadSalaryStructureAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/page.tsx": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/actions.ts#saveBonusMonthsAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/actions.ts#saveBranchFactorsAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/actions.ts#saveMeritMatrixAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/branch-ratings/actions.ts#saveBranchRatingsAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/branch-ratings/page.tsx": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/page.tsx": "test/reward-data-centre-read-budget.test.ts"
 }

@@ -12887,7 +12887,9 @@
         "leaveEmployeeRecords": "員工休假記錄",
         "duplicatePersonRecords": "重复员工记录",
         "childReliefReview": "子女税务减免检视（PCB）",
-        "importHistory": "导入历史"
+        "importHistory": "导入历史",
+        "rewardsDataCentre": "Reward Desk 数据中心",
+        "rewardsMatrices": "Reward Desk 矩阵"
       },
       "screenColumn": "屏幕",
       "sectionFunctionAccess": "功能访问",
@@ -42395,6 +42397,20 @@
           "title": "邀请批次已停止",
           "body": "已发送的邀请仍然有效。打开“批量发送邀请”查看结果。"
         }
+      },
+      "rewardCycleRefresh": {
+        "completed": {
+          "title": "周期刷新已应用",
+          "body": "从 Employee Core 的刷新已完成。请打开数据中心再次检查数据。"
+        },
+        "failed": {
+          "title": "周期刷新失败",
+          "body": "刷新未能完成。请打开数据中心查看具体情况。"
+        },
+        "cancelled": {
+          "title": "周期刷新已停止",
+          "body": "刷新已停止。已完成刷新的公司将保留其新数据。"
+        }
       }
     },
     "panel": {
@@ -48564,7 +48580,10 @@
         "issue": "{count, plural, other {# 项提名}}缺少业务理由或所需继任者"
       },
       "D07": {
-        "issue": "各公司共有 {count, plural, other {# 个}}未解决的数据阻碍"
+        "issue": "各公司共有 {count, plural, other {# 个}}未解决的数据阻碍",
+        "blockers": "{count, plural, one {数据检查中还剩 # 个数据阻碍} other {数据检查中还剩 # 个数据阻碍}}",
+        "uncertified": "无数据阻碍 · 尚未认证",
+        "certified": "数据检查已认证"
       },
       "M01": {
         "issue": "{count, plural, other {# 个职级}}没有薪资区间"
@@ -49658,6 +49677,423 @@
     "errors": {
       "invalid": "部分信息缺失或无效。请检查申请后重试。",
       "system": "申请无法保存。请重试。"
+    }
+  },
+  "rewardDataCentre": {
+    "title": "数据中心",
+    "description": "本次评审所依据的数据。员工数据来自 Employee Core，公司数据来自“组织与审批路线”；此处只需上传薪资结构。",
+    "noAccess": "您无权访问数据中心",
+    "noAccessHelp": "Group Rewards 以及参与年度评审公司的 PBP 可以打开此页面。如需访问权限，请联系 Group Rewards。",
+    "tabs": {
+      "sets": "数据集",
+      "check": "数据检查",
+      "blockers": "{count, plural, one {# 个阻碍} other {# 个阻碍}}"
+    },
+    "cycle": "周期",
+    "show": "显示",
+    "cancel": "取消",
+    "close": "关闭",
+    "groupRewards": "Group Rewards",
+    "pbp": "PBP",
+    "businessUnit": "业务单位",
+    "allBusinessUnits": "所有业务单位",
+    "allCompanies": "所有公司",
+    "companies": "公司",
+    "people": "{count, plural, one {# 人} other {# 人}}",
+    "hasBlocker": "存在数据阻碍",
+    "blockerLegend": "存在数据阻碍：修复之前，其表单无法向 Company CEO 开放",
+    "showing": "显示：{unit} · {count, plural, one {# 家公司} other {# 家公司}} · {cycle} · 截至 {date} 从 Employee Core 读取",
+    "note": "资格按“资格与日期”中的规则标记。PIP、ER、离职通知期和高管计划标记来自 Employee Core。代码已与系统标签核对。此处不显示任何薪酬数字。",
+    "strip": {
+      "title": "PIP / ER 决定",
+      "decided": "已决定 {decided} / {total}",
+      "due": "请于 {date} 前决定",
+      "daysLeft": "{days, plural, one {剩余 # 天} other {剩余 # 天}}",
+      "overdue": "{count, plural, one {# 个个案已超过决定日期} other {# 个个案已超过决定日期}}",
+      "never": "不会自动做出任何决定。"
+    },
+    "tiles": {
+      "increment": "加薪核算",
+      "eligible": "{count} 人符合资格",
+      "nil": "{count} 人零加薪（IMPRO / PIP）",
+      "notIncrement": "不参与加薪",
+      "byRule": "依据规则或决定",
+      "bonus": "奖金核算",
+      "out": "{count} 人不参与",
+      "flagged": "已标记",
+      "flaggedSub": "{pip} PIP · {er} ER · {senior} 高管计划",
+      "blockers": "数据阻碍",
+      "blockersSub": "{count, plural, one {涉及 # 家公司} other {涉及 # 家公司}}"
+    },
+    "blockers": {
+      "title": "数据阻碍 · {count}",
+      "company": "公司",
+      "person": "人员",
+      "problem": "问题",
+      "fix": "修复位置",
+      "more": "{count, plural, one {还有 # 个阻碍未列出。选择一家公司即可查看。} other {还有 # 个阻碍未列出。选择一家公司即可查看。}}",
+      "codes": {
+        "grade": "缺少职级",
+        "basic": "缺少基本工资记录（正数的 MYR 月薪）",
+        "hire": "缺少入职日期",
+        "confirmation": "缺少转正日期（试用期已结束）",
+        "department": "缺少部门",
+        "branch": "缺少分行",
+        "costCentre": "缺少成本中心",
+        "gradeCode": "职级不是“系统标签 › 职级”中的有效职级",
+        "departmentCode": "部门不是该公司有效的系统标签",
+        "branchCode": "分行不是该公司有效的“系统标签 › 分行”",
+        "costCentreCode": "成本中心不是该公司有效的系统标签",
+        "duplicate": "疑似重复：同一人，或两条姓名和出生日期相同的记录",
+        "case": "PIP / ER 个案尚未决定，或决定时未填写理由"
+      },
+      "short": {
+        "grade": "无职级",
+        "basic": "无基本工资",
+        "hire": "无入职日期",
+        "confirmation": "无转正日期",
+        "department": "无部门",
+        "branch": "无分行",
+        "costCentre": "无成本中心",
+        "gradeCode": "职级代码",
+        "departmentCode": "部门代码",
+        "branchCode": "分行代码",
+        "costCentreCode": "成本中心代码",
+        "duplicate": "重复？",
+        "case": "决定个案"
+      },
+      "where": {
+        "employee": "Employee Core",
+        "labels": "系统标签",
+        "duplicate": "Employee Core › 重复记录",
+        "decide": "记录决定"
+      }
+    },
+    "search": "搜索人员",
+    "filters": {
+      "all": "所有人",
+      "out": "不符合其中一项或两项资格",
+      "tag": "已标记",
+      "blockers": "数据阻碍",
+      "cases": "PIP / ER 个案"
+    },
+    "columns": {
+      "person": "人员",
+      "rating": "评级",
+      "increment": "加薪",
+      "bonus": "奖金",
+      "flags": "标记",
+      "decision": "PIP / ER 决定"
+    },
+    "pill": {
+      "eligible": "符合资格",
+      "nil": "零加薪",
+      "decide": "暂缓",
+      "out": "不符合资格"
+    },
+    "flags": {
+      "pip": "PIP",
+      "er": "ER",
+      "notice": "离职通知期",
+      "senior": "高管计划",
+      "bgDirect": "BU CEO 直接下属",
+      "ecDirect": "EC 直接下属"
+    },
+    "reasons": {
+      "waiting": "等待 {kind} 决定",
+      "increment": {
+        "left": "已离职或调出",
+        "senior": "高级领导层计划",
+        "notice": "正在通知期",
+        "joined": "于 {date} 截止日期后入职",
+        "confirmed": "未于 {date} 前转正",
+        "confirmationPay": "转正时包含薪资调整",
+        "payWindow": "基本工资在排除期内发生变动",
+        "noTalent": "无人才评级",
+        "erCase": "ER 个案不参与加薪",
+        "pipCase": "PIP 维持 · 零加薪",
+        "nil": "零加薪评级（IMPRO / PIP）"
+      },
+      "bonus": {
+        "left": "已离职或调出",
+        "senior": "高级领导层计划",
+        "notice": "正在通知期",
+        "erCase": "ER 个案",
+        "confirmed": "未于 {date} 前转正",
+        "noPerformance": "无绩效评级",
+        "belowMinimum": "低于最低奖金评级"
+      }
+    },
+    "decide": {
+      "button": "决定",
+      "notDecided": "{kind} 未决定",
+      "by": "由 {name} 与 {pbp} 于 {date} 决定",
+      "reopen": "该公司已开放。请在单位设置中重新开启后再更改决定。",
+      "title": "{name} 的 PIP / ER 决定",
+      "outcome": "结果",
+      "pbp": "已与 PBP 商定",
+      "pbpTyped": "PBP 姓名",
+      "reason": "理由（至少 10 个字符）",
+      "help": "Group Rewards 在公司开放前与 PBP 一起记录每项决定。结果立即生效；Company CEO 只能查看。",
+      "save": "记录决定",
+      "toast": "决定已记录",
+      "options": {
+        "pip": {
+          "confirm": "PIP 维持（零加薪）",
+          "lift": "PIP 已解除"
+        },
+        "er": {
+          "in": "ER 继续（仍参与加薪）",
+          "out": "ER 不参与加薪"
+        },
+        "markEr": "标记为 ER 个案",
+        "unmarkEr": "非 ER 个案"
+      },
+      "outcomes": {
+        "pip": {
+          "confirm": "PIP 维持 · 零加薪",
+          "lift": "PIP 已解除"
+        },
+        "er": {
+          "in": "继续（仍参与加薪）",
+          "out": "不参与加薪"
+        }
+      }
+    },
+    "nobody": "没有符合此视图的人员。",
+    "pages": "页",
+    "previous": "上一页",
+    "next": "下一页",
+    "pageOf": "第 {page} 页，共 {pages} 页",
+    "certify": {
+      "title": "认证数据检查",
+      "button": "认证",
+      "done": "已由 {name} 于 {date} 认证。此操作会勾选周期就绪中的“运行并认证数据检查”项目。",
+      "blocked": "{count, plural, one {还剩 # 个数据阻碍。} other {还剩 # 个数据阻碍。}}全部清除后即可认证，认证结果将计入周期就绪中的“运行并认证数据检查”项目。",
+      "ready": "已无数据阻碍。认证后将勾选周期就绪中的“运行并认证数据检查”项目。",
+      "cleared": "认证后数据已发生变化。请重新认证。",
+      "toast": "数据检查已认证",
+      "already": "数据检查此前已认证"
+    },
+    "errors": {
+      "forbidden": "只有 Group Rewards 可以执行此操作。",
+      "blockers": "认证前请清除所有数据阻碍。",
+      "changed": "数据已变化。认证前请重新检查。",
+      "invalid": "请检查详细信息后重试。",
+      "running": "刷新已在进行中。",
+      "unavailable": "后台服务暂不可用。请几分钟后重试。",
+      "refused": "无法保存。",
+      "failed": "出现问题，未做任何更改。"
+    },
+    "refresh": {
+      "button": "从 Employee Core 刷新",
+      "help": "在应用任何内容之前，先显示将发生的变化。",
+      "previewStarted": "正在准备刷新预览",
+      "applyStarted": "正在应用刷新",
+      "running": "处理中：{done} / {total} 家公司",
+      "failed": "刷新未完成。{error}",
+      "applied": "刷新已应用于 {count, plural, one {# 家公司} other {# 家公司}}。{failed, plural, =0 {} other {# 家无法应用，请重新预览。}}",
+      "previewTitle": "刷新预览",
+      "previewLine": "{reviews, plural, one {# 家公司} other {# 家公司}}共有 {people, plural, one {# 项变化} other {# 项变化}}",
+      "change": "变化",
+      "peopleCol": "人员",
+      "andMore": "及另外 {count} 人",
+      "nothing": "自快照以来没有变化。",
+      "previewFailed": "{count, plural, one {# 家公司} other {# 家公司}}无法预览。",
+      "apply": "应用刷新",
+      "namesOnly": "仅显示姓名，不含薪酬数字。已向 Company CEO 开放的公司不包括在内。",
+      "categories": {
+        "joined": "入职",
+        "left": "离职",
+        "confirmed": "转正",
+        "notice": "开始通知期",
+        "grade": "职级变更",
+        "salary": "薪资变更",
+        "other": "其他记录变更"
+      }
+    },
+    "sets": {
+      "note": "员工数据和公司数据均从系统读取，无需上传。晋升提名在团队审核中每个人的卡片上进行。薪资结构在下方上传或编辑，并以带日期、有记录的版本保存在 AIHR 中。",
+      "fieldsReceived": "已接收字段",
+      "fieldsUsed": "已使用字段",
+      "employee": {
+        "title": "员工数据",
+        "source": "来自 Employee Core",
+        "description": "员工详情、PIP / ER / 离职通知期 / 高管计划标记、职级、入职和转正日期、部门、分行和成本中心，按评审快照日期从 Employee Core 读取。无需上传。",
+        "read": "从 Employee Core 读取",
+        "readLine": "{companies, plural, one {# 家公司} other {# 家公司}}共 {people} 人 · 截至快照日期 {date}",
+        "corrections": "更正请在 Employee Core 中进行，而不是在这里。"
+      },
+      "employeeFields": {
+        "name": "姓名",
+        "code": "员工编号",
+        "company": "公司",
+        "businessUnit": "业务单位",
+        "grade": "职级",
+        "hire": "入职日期",
+        "confirmation": "转正日期",
+        "department": "部门",
+        "branch": "分行",
+        "costCentre": "成本中心",
+        "notice": "离职通知期",
+        "pip": "PIP",
+        "er": "ER",
+        "senior": "高管计划",
+        "directReports": "BU CEO / EC 直接下属",
+        "ratings": "评级"
+      },
+      "ratings": {
+        "title": "评级与薪酬历史",
+        "source": "来自校准和以往评审",
+        "description": "来自已结束校准的人才和绩效评级，以及以往评审中每个人最近三年的加薪、晋升和奖金月数。无需上传。",
+        "ratings": "评级",
+        "ratingsLine": "{people} 人中已评级 {rated} 人 · 缺少 {missing} 人，已列在数据检查中",
+        "history": "薪酬历史 · 最近三年",
+        "historyLine": "来自 AIHR 中的以往评审，以及 AIHR 之前年份的历史上传",
+        "upload": "上传 AIHR 之前年份的历史"
+      },
+      "company": {
+        "title": "公司数据",
+        "source": "来自组织架构",
+        "description": "PAT 目标与达成、PBP 和奖金结构从“组织与审批路线”读取。无需上传。",
+        "read": "从“组织与审批路线”读取",
+        "readLine": "{units, plural, one {# 个业务单位} other {# 个业务单位}}中的 {companies, plural, one {# 家公司} other {# 家公司}}",
+        "open": "打开“组织与审批路线”"
+      },
+      "companyFields": {
+        "company": "公司",
+        "businessUnit": "业务单位",
+        "pat": "PAT 目标与达成",
+        "pbp": "PBP",
+        "bonusStructure": "奖金结构",
+        "route": "审批路线"
+      }
+    },
+    "structure": {
+      "title": "薪资结构",
+      "source": "上传或编辑",
+      "description": "按职级设定的最低值、中位值和最高值：一个集团结构，加上经商定的公司或 BU 专属结构。公司自身的区间优先，其次是其 BU 的区间，最后是集团区间。",
+      "group": "集团结构 · JG H 至 JG 22",
+      "groupSet": "在 {name} 中设定",
+      "groupMissing": "{count, plural, one {# 个职级尚无区间} other {# 个职级尚无区间}}",
+      "overrides": "{count, plural, one {# 个公司或 BU 结构} other {# 个公司或 BU 结构}}",
+      "columns": "列",
+      "columnNames": {
+        "scope": "BU 或公司（留空 = 集团）· 可选",
+        "grade": "职级",
+        "min": "区间最低值 (RM)",
+        "mid": "区间中位值 (RM)",
+        "max": "区间最高值 (RM)"
+      },
+      "excel": "Excel 模板",
+      "edit": "在页面中编辑",
+      "editing": "正在下方编辑",
+      "versions": "版本与历史",
+      "file": "薪资结构文件（.csv 或 .xlsx）",
+      "reason": "更改理由",
+      "upload": "上传",
+      "editTitle": "编辑薪资结构 · 每月 MYR",
+      "groupHelp": "除非 BU 或公司设定了自己的结构，否则集团结构适用于所有 BU 和公司。请为每个职级输入最低值、中位值和最高值。",
+      "scopeHelp": "对于此结构未设定的职级，将使用其 BU 或集团的区间（以灰色显示）。如需为某个职级设定自身区间，请输入全部三个值：最低值、中位值和最高值。将所有职级留空即可删除此结构。",
+      "scopes": "结构",
+      "groupTab": "集团",
+      "buTab": "BU",
+      "companyTab": "公司",
+      "grade": "职级",
+      "min": "区间最低值",
+      "mid": "中位值",
+      "max": "区间最高值",
+      "sourceCol": "来源",
+      "own": "自身区间",
+      "fromGroup": "集团（{range}）",
+      "noRange": "无区间",
+      "cellLabel": "JG {grade} {column}",
+      "resolution": "每个人先按其公司区间衡量，若无则按其 BU 区间，再无则按集团区间。保存操作会记录在活动中。",
+      "save": "保存结构",
+      "saved": "薪资结构已保存",
+      "partial": "请为该职级输入全部三个值，或将三个值全部留空。",
+      "confirmReleased": "{count, plural, one {# 个已发布的评审使用} other {# 个已发布的评审使用}}当前版本，并将继续保留该版本。请再次保存以确认。",
+      "noFile": "请选择要上传的文件。",
+      "csvOnly": "请上传不超过 1 MB 的 .csv 或 .xlsx 文件。",
+      "rejected": "{count, plural, one {# 行被拒绝} other {# 行被拒绝}}；未保存任何内容。{first}",
+      "problem": "第 {line} 行：{reason}",
+      "uploaded": "薪资结构已上传（{count, plural, one {# 个结构} other {# 个结构}}）",
+      "problems": {
+        "columns": "缺少模板标题",
+        "scope": "无法识别该 BU 或公司",
+        "grade": "职级必须为 H 或 12 至 22",
+        "amount": "最低值、中位值和最高值均为必填，单位为 MYR",
+        "duplicate": "同一结构中该职级出现了两次",
+        "order": "最低值必须低于中位值，且中位值必须低于最高值",
+        "group": "集团结构必须包含 JG H 至 JG 22 的所有职级"
+      }
+    }
+  },
+  "rewardMatrices": {
+    "title": "矩阵",
+    "description": "绩效加薪矩阵、奖金月数矩阵和分行系数。由集团绩效与薪酬维护；每项更改立即生效并记录在案。",
+    "noAccess": "您无权访问矩阵",
+    "noAccessHelp": "Group Rewards 和 CTRO 可以打开矩阵。如需访问权限，请联系 Group Rewards。",
+    "year": "年度",
+    "show": "显示",
+    "reason": "更改理由",
+    "save": "保存",
+    "defaultValues": "系统默认值",
+    "revision": "第 {n} 版",
+    "merit": {
+      "title": "绩效加薪矩阵 · 基本工资的 %",
+      "subtitle": "人才评级 × 区间位置 · 适用于标准计划和 JG H 计划",
+      "talent": "人才评级",
+      "positions": {
+        "below": "低于最低值",
+        "in": "在区间内",
+        "above": "高于最高值"
+      },
+      "reset": "将绩效加薪矩阵重置为默认值"
+    },
+    "bonus": {
+      "title": "奖金月数矩阵",
+      "subtitle": "职级 × {year} 年绩效评级 · × 公司系数 × 按比例计算",
+      "grade": "职级",
+      "mo": "个月",
+      "reset": "将奖金矩阵重置为默认值"
+    },
+    "branch": {
+      "title": "分行系数 · 分行系数奖金结构",
+      "subtitle": "类别 × 分行评级 · 替代公司系数",
+      "segment": "类别",
+      "column": "分行 {rating}",
+      "segments": {
+        "Sales": "销售",
+        "Non-sales": "非销售",
+        "Non-exec": "非管理人员"
+      },
+      "reset": "将分行系数重置为默认值"
+    },
+    "note": "Company CEO 仍可在团队审核中按评级和薪资位置调整本公司的绩效加薪矩阵；这些调整以此处的数值为起点。突出显示的单元格与默认值不同。",
+    "viewOnly": "仅供查看。此页面由 Group Rewards 维护。",
+    "storage": "绩效加薪矩阵：{merit}。奖金月数：{bonus}。分行系数：{branch}。已发布的评审保留其发布时所用的版本。",
+    "confirmReleased": "{count, plural, one {# 个已发布的评审使用} other {# 个已发布的评审使用}}当前版本，并将继续保留该版本。请再次保存以确认。",
+    "toast": {
+      "saved": "已保存",
+      "reset": "已重置为默认值"
+    },
+    "errors": {
+      "failed": "出现问题，未做任何更改。"
+    },
+    "ratings": {
+      "title": "分行评级表",
+      "editable": "各分行的绩效评级，由 PBP 提供。可在此处设定评级。",
+      "readOnly": "各分行的绩效评级，由 PBP 提供。只读。",
+      "back": "返回评审",
+      "branch": "分行",
+      "eligible": "符合资格的员工",
+      "rating": "绩效评级",
+      "factorStaff": "{segment} 系数 · 员工",
+      "ratingFor": "{branch} 的绩效评级",
+      "notRated": "未评级",
+      "note": "分行评级决定每个类别在分行系数表中使用哪一列。没有评级的分行，其员工将无法计算薪酬。",
+      "matrices": "矩阵"
     }
   }
 }

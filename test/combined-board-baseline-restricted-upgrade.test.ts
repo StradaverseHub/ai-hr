@@ -103,6 +103,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11040,version:'7',when:1795495007640,tag:'7640_reward_desk_team_review',breakpoints:true},
  // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
  {idx:11050,version:'7',when:1795495007650,tag:'7650_reward_organisation_eligibility',breakpoints:true},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: certification, matrix revisions, the cycle refresh kind and definers.
+ {idx:11060,version:'7',when:1795495007660,tag:'7660_reward_data_centre_matrices',breakpoints:true},
  // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
  {idx:11070,version:'7',when:1795495007670,tag:'7670_reward_budget_exemption',breakpoints:true},
  // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.

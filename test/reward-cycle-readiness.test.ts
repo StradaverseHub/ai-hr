@@ -75,7 +75,9 @@ async function build(){
  });
 }
 const read=async(ctx:SessionContext=gr.ctx)=>{const r=await rewardCycleReadiness(ctx,cycleId);expect(r.allowed).toBe(true);return r.value!;};
-const issues=async()=>Object.entries((await read()).checks).filter(([,c])=>c.status==='issue').map(([code,c])=>[code,c.count]);
+// e19d105a: D07 now reads the Data check owner (blockers and certification, migration 7660); test/reward-data-centre.test.ts
+// covers it, so the one-gap-at-a-time checks here leave it out.
+const issues=async()=>Object.entries((await read()).checks).filter(([code,c])=>c.status==='issue'&&code!=='D07').map(([code,c])=>[code,c.count]);
 const entrySet=(unitId:string,path:string,value:unknown,which=0)=>raw(tx=>tx.execute(sql`update reward_entry set ${sql.raw(path.split('.')[0])}=jsonb_set(${sql.raw(path.split('.')[0])},${`{${path.split('.')[1]}}`}::text[],${JSON.stringify(value)}::jsonb)
  where id=(select id from reward_entry where unit_id=${unitId}::uuid order by employment_id offset ${which} limit 1)`));
 const policySet=(unitId:string,key:string,value:unknown)=>raw(tx=>tx.execute(sql`update reward_unit set policy=jsonb_set(policy,${`{${key}}`}::text[],${JSON.stringify(value)}::jsonb) where id=${unitId}::uuid`));
@@ -92,12 +94,13 @@ describe('343ae9cf Cycle readiness live checks',()=>{
   expect(clean.cycle).toMatchObject({id:cycleId,name:'Fictional 2026 year-end',year,openedAt:null,releasedReview:false});
   expect([clean.companies,clean.reviews,clean.companyCeoDue,clean.windowOpens]).toEqual([2,2,'2026-12-11',null]);
   expect(Object.keys(clean.checks).sort()).toEqual([...REWARD_READINESS_LIVE].sort());
-  expect(Object.entries(clean.checks).filter(([,c])=>c.status!=='ok')).toEqual([]);
+  expect(Object.entries(clean.checks).filter(([code,c])=>c.status!=='ok'&&code!=='D07')).toEqual([]);
+  expect(clean.checks.D07.status).toBe('issue');
   expect(clean.checks.C01.messages).toEqual([{key:'C01.ok',values:{date:'2027-01-25'}}]);
   expect(clean.checks.C02.messages).toEqual([{key:'C02.ok',values:{date:'2026-12-10'}}]);
   // Six seat holders and the CTRO and EC whole-group holders are active users.
   expect(clean.checks.C04.messages).toEqual([{key:'C04.ok',values:{count:8}}]);
-  expect(clean.summary).toEqual({total:34,signedOff:0,open:34,liveIssues:0});
+  expect(clean.summary).toEqual({total:34,signedOff:0,open:34,liveIssues:1});
 
   const gap=async(code:string,count:number,apply:()=>Promise<unknown>,undo:()=>Promise<unknown>)=>{await apply();expect(await issues(),code).toEqual([[code,count]]);await undo();expect(await issues(),code+' restored').toEqual([]);};
   await gap('C01',1,()=>raw(tx=>tx.execute(sql`update reward_calendar set gr_due='2026-12-17' where company_id=${companyB}::uuid`)),()=>raw(tx=>tx.execute(sql`update reward_calendar set gr_due='2027-01-05'`)));
@@ -124,7 +127,9 @@ describe('343ae9cf Cycle readiness live checks',()=>{
   await gap('M05',1,()=>entrySet(unitA,'facts.branch','Fictional Ipoh'),()=>stateSet(unitA,governance({inputs:{...inputs,branchRatings:{'Fictional Ipoh':'ME'}}})));
   await policySet(unitA,'bonusStructure','standard');
   await gap('D06',1,()=>entrySet(unitB,'recommendation.promotionGrade','13'),()=>entrySet(unitB,'recommendation.reason','Fictional business case of more than thirty characters'));
-  await gap('D07',1,()=>entrySet(unitA,'facts.reviewed',false),()=>entrySet(unitA,'facts.reviewed',true));
+  // e19d105a: an undecided PIP case is a Data check blocker, counted by D07.
+  const d07=async()=>(await read()).checks.D07;const blockersBefore=(await d07()).count??0;
+  await entrySet(unitA,'facts.pipCase',true);expect((await d07()).count).toBe(blockersBefore+1);await entrySet(unitA,'facts.pipCase',false);
   await gap('M01',1,()=>entrySet(unitB,'source.grade','15'),()=>entrySet(unitB,'source.grade','12'));
   await gap('B02',1,()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=jsonb_set(inputs,'{forecastCents}','null') where company_id=${companyB}::uuid`)),
    ()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=jsonb_set(inputs,'{actualCents}','95000000') where company_id=${companyB}::uuid`)));
@@ -146,7 +151,7 @@ describe('343ae9cf sign-off, authority, opening and the release gate',()=>{
   expect(await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:true})).toEqual({changed:false});
   const signed=await read();
   expect(signed.signoffs.C01.byName).toBe('Fictional Group Rewards lead');expect(signed.summary).toMatchObject({signedOff:1,open:33});
-  expect(await rewardCycleReadinessCard(gr.ctx)).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:1,total:34,liveIssues:0,open:33});
+  expect(await rewardCycleReadinessCard(gr.ctx)).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:1,total:34,liveIssues:1,open:33}); // D07: not certified (e19d105a)
   expect(await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:false})).toEqual({changed:true});
   expect((await read()).signoffs).toEqual({});
   expect((await history()).map(h=>[h.item_code,h.action,h.actor_id])).toEqual([['C01','signed-off',gr.userId],['C01','sign-off-removed',gr.userId]]);
