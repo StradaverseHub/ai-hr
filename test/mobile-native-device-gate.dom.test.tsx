@@ -25,6 +25,7 @@ function deviceFixture(level: number) {
     if (id === 'expo-screen-capture') return capture;
     if (id === 'expo-web-browser') return { openAuthSessionAsync: vi.fn() };
     if (id === 'react-native') return { Platform: { OS: 'ios' }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } };
+    if (id === './location-permission') return {permissionPromptActive:()=>false,observePermissionInterruption:()=>()=>{}};
     if (id === './session-state') return { createSessionState };
     if (id === './protected-document') return { sweepProtectedDocuments: () => {} };
     if (id === './push-core') return { releasePushOnExit: async () => undefined };
@@ -64,5 +65,35 @@ describe('native provider wiring — passcode and privacy', () => {
     await waitFor(() => expect(screen.getByText('locked')).toBeInTheDocument());
     expect(f.local.authenticateAsync).not.toHaveBeenCalled();
     expect(screen.queryByText('Private screen')).not.toBeInTheDocument();
+  });
+});
+
+describe('Android location permission window',()=>{
+  function promptFixture(window:'focused'|'interrupted'){
+    const native={beginLocationPermission:vi.fn(async()=>true),locationPermissionWindow:vi.fn(async()=>window),endLocationPermission:vi.fn(async()=>{})};
+    const module={exports:{} as typeof import('../mobile/lib/location-permission')};
+    const code=transpileModule(readFileSync('mobile/lib/location-permission.ts','utf8'),{compilerOptions:{module:ModuleKind.CommonJS}}).outputText;
+    runInNewContext(code,{module,exports:module.exports,require:(id:string)=>{
+      if(id==='react-native')return {AppState:{currentState:'active'}};
+      if(id==='./errors')return {SessionChangedError:Error};
+      if(id.endsWith('AihrIntegrityModule'))return {default:native};
+      throw new Error(id);
+    }});
+    return {native,prompt:module.exports};
+  }
+  it('covers the screen through a permission denial and resumes the same session',async()=>{
+    const {native,prompt}=promptFixture('focused'),lock=vi.fn();
+    prompt.observePermissionInterruption(lock);
+    await expect(prompt.requestAndroidLocationPermission(async()=>{
+      expect(prompt.permissionPromptActive()).toBe(true);return 'denied';
+    })).resolves.toBe('denied');
+    expect(prompt.permissionPromptActive()).toBe(false);
+    expect(native.endLocationPermission).toHaveBeenCalledOnce();expect(lock).not.toHaveBeenCalled();
+  });
+  it('locks before removing the cover if the host stopped during the permission request',async()=>{
+    const {prompt}=promptFixture('interrupted');
+    const lock=vi.fn(()=>expect(prompt.permissionPromptActive()).toBe(true));prompt.observePermissionInterruption(lock);
+    await expect(prompt.requestAndroidLocationPermission(async()=>'granted')).rejects.toThrow();
+    expect(lock).toHaveBeenCalledOnce();expect(prompt.permissionPromptActive()).toBe(false);
   });
 });

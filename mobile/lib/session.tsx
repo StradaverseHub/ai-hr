@@ -9,6 +9,8 @@ import { createSessionState, type Visibility } from './session-state';
 import { sweepProtectedDocuments } from './protected-document';
 import { releasePushOnExit } from './push-core';
 
+import { observePermissionInterruption, permissionPromptActive } from './location-permission';
+
 type Controller = ReturnType<typeof createSessionState>;
 type Session = ReturnType<Controller['getSnapshot']> & {
   setEmploymentId: Controller['setEmploymentId'];
@@ -75,6 +77,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const change = AppState.addEventListener('change', (value) => {
       const next = visibility(value);
       if (next === 'background') sweepProtectedDocuments({ keepSharing: true }); // a document in an OS share is spared (M09)
+      if (permissionPromptActive()) return;
       state.setVisibility(next);
       if (next === 'active') {
         const auto = state.getSnapshot().status === 'locked' && !state.getSnapshot().unlocking && !prompted;
@@ -83,9 +86,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         void reassertScreenProtection().then(() => { if (auto && state.getSnapshot().status === 'locked') void state.unlock(); });
       }
     });
-    const blur = Platform.OS === 'android' ? AppState.addEventListener('blur', state.blur) : null;
+    const blur = Platform.OS === 'android' ? AppState.addEventListener('blur', () => { if (!permissionPromptActive()) state.blur(); }) : null;
+    const stopObserving = observePermissionInterruption(() => {
+      state.blur();
+      state.setVisibility(visibility(AppState.currentState));
+    });
     void state.initialize();
-    return () => { armed(); change.remove(); blur?.remove(); state.dispose(); };
+    return () => { armed(); stopObserving(); change.remove(); blur?.remove(); state.dispose(); };
   }, [state]);
   // A document fetched for one employment never survives a switch to another. Stable, as before.
   const setEmploymentId = useCallback((employmentId: string | null) => {

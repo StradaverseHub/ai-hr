@@ -2,7 +2,7 @@ import { JourneyDraftProvider } from '../lib/journey-drafts';
 import { CompanyConnectionProvider, WorkplaceReviewBoundary, useCompanyConnection } from '../lib/company-connection';
 import { TenantDesignProvider, useTenantDesign } from '../lib/design';
 import { Stack, router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -15,6 +15,8 @@ import { PushLifecycle, PushSessionWatcher } from '../lib/push';
 import {authGeneration} from '../lib/auth';
 import { Button, colors } from '../lib/ui';
 
+import { observePermissionPrompt, permissionPromptActive } from '../lib/location-permission';
+
 function ThemedStack() {
   const { palette } = useTenantDesign();
   useEffect(() => { const path = takeReopenAfterLanguage(); if (path) setTimeout(() => router.push(path), 0); }, []);
@@ -24,6 +26,7 @@ function ThemedStack() {
 function Gate() {
   const { status, visible, error, unlocking, unlock, signOut } = useSession();
   const company=useCompanyConnection();
+  const permissionPrompt=useSyncExternalStore(observePermissionPrompt,permissionPromptActive);
   // Navigate only AFTER the signed-out Stack commits, including the first connection setup.
   useEffect(()=>{if(company&&status==='signedOut'&&visible)router.replace('/sign-in');},[company,status,visible]);
   if (status === 'loading' || !visible) {
@@ -36,7 +39,13 @@ function Gate() {
   if (status === 'locked') {
     return <LockScreen error={error} unlocking={unlocking} unlock={unlock} signOut={signOut} />;
   }
-  return status === 'signedIn' ? <TenantDesignProvider><ThemedStack /></TenantDesignProvider> : <Stack screenOptions={{ headerShown: false }} />;
+  if(status !== 'signedIn')return <Stack screenOptions={{ headerShown: false }} />;
+  return <View style={{flex:1}}>
+    <View style={{flex:1}} pointerEvents={permissionPrompt?'none':'auto'} importantForAccessibility={permissionPrompt?'no-hide-descendants':'auto'}>
+      <TenantDesignProvider><ThemedStack /></TenantDesignProvider>
+    </View>
+    {permissionPrompt&&<View style={[StyleSheet.absoluteFill,styles.center]}><ActivityIndicator accessibilityLabel={t('loading')} /></View>}
+  </View>;
 }
 
 /** The app lock: the phone's own biometric named and pictured, one unlock button, and sign out as the way past it. */

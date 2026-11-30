@@ -4,14 +4,21 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator,SaveFormat } from 'expo-image-manipulator';
 import { Directory,File,Paths } from 'expo-file-system';
 import { randomUUID } from 'expo-crypto';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type {ClockSourceSignals} from '../../lib/mobile-clock-integrity';
 import type { LocalAttachment } from './journey-drafts';
 import { t } from './i18n';
 import {LocationCaptureError} from './errors';
+import { requestAndroidLocationPermission } from './location-permission';
 export async function capturePosition(assertCurrent?:()=>void){
   assertCurrent?.();
-  const permission=await Location.requestForegroundPermissionsAsync();
+  let permission=await Location.getForegroundPermissionsAsync();
+  if(permission.status!=='granted'&&permission.canAskAgain){
+    assertCurrent?.();
+    permission=Platform.OS==='android'
+      ? await requestAndroidLocationPermission(Location.requestForegroundPermissionsAsync)
+      : await Location.requestForegroundPermissionsAsync();
+  }
   if(permission.status!=='granted')throw new LocationCaptureError(permission.canAskAgain?'permission_denied':'permission_blocked',t(permission.canAskAgain?'locationPermission':'locationPermissionBlocked'));
   assertCurrent?.();
   const permissionAccuracy:'precise'|'approximate'|'unavailable'=permission.android?.accuracy==='coarse'||permission.ios?.accuracy==='reduced'?'approximate':permission.android?.accuracy==='fine'||permission.ios?.accuracy==='full'?'precise':'unavailable';

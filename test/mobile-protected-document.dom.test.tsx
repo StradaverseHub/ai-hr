@@ -87,7 +87,8 @@ describe('session lifecycle sweeps', () => {
       if (id === 'expo-screen-capture') return { preventScreenCaptureAsync: async () => undefined, enableAppSwitcherProtectionAsync: async () => undefined };
       if (id === 'expo-web-browser') return { openAuthSessionAsync: vi.fn() };
       if (id === 'react-native') return { Platform: { OS: 'ios' }, AppState: { currentState: 'active', addEventListener: (type: string, fn: (value: string) => void) => { listeners[type] = fn; return { remove() {} }; } } };
-      if (id === './session-state') return { createSessionState };
+      if (id === './location-permission') return {permissionPromptActive:()=>false,observePermissionInterruption:()=>()=>{}};
+    if (id === './session-state') return { createSessionState };
       if (id === './i18n') return { t: (key: string) => key };
       if (id === './auth') return { hasStoredSession: async () => true, signOut: clearTokens, assertAuthGeneration() {}, workosLogoutUrl: () => null, redirectUri: () => 'aihr://auth/callback' };
       if (id === './protected-document') return { sweepProtectedDocuments: sweep };

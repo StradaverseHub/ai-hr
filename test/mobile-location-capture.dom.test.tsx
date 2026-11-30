@@ -8,7 +8,7 @@ function fixture(){
   const state={currentState:'active'};
   const permission={status:'granted',canAskAgain:true,ios:{accuracy:'full'},android:{accuracy:'fine'}};
   const fix={timestamp:Date.now(),mocked:false,coords:{latitude:3,longitude:101,accuracy:5}};
-  const location={requestForegroundPermissionsAsync:vi.fn(async()=>permission),hasServicesEnabledAsync:vi.fn(async()=>true),getCurrentPositionAsync:vi.fn(async()=>fix),Accuracy:{High:4}};
+  const location={getForegroundPermissionsAsync:vi.fn(async()=>permission),requestForegroundPermissionsAsync:vi.fn(async()=>permission),hasServicesEnabledAsync:vi.fn(async()=>true),getCurrentPositionAsync:vi.fn(async()=>fix),Accuracy:{High:4}};
   const camera={requestCameraPermissionsAsync:vi.fn(async()=>({granted:true})),launchCameraAsync:vi.fn(async()=>({canceled:true})),CameraType:{front:'front'}};
   const module={exports:{} as {capturePhoto:(assertCurrent?:()=>void)=>Promise<unknown>;capturePosition:(assertCurrent?:()=>void)=>Promise<{lat:number;lng:number;accuracy:number;sampledAt:number;permissionAccuracy:string}>}};
   const code=transpileModule(readFileSync('mobile/lib/capture.ts','utf8'),{compilerOptions:{module:ModuleKind.CommonJS}}).outputText;
@@ -16,8 +16,9 @@ function fixture(){
     if(id==='expo-location')return location;
     if(id==='expo-image-picker')return camera;
     if(['expo-image-manipulator','expo-file-system','expo-crypto'].includes(id))return {};
-    if(id==='react-native')return {AppState:state};
+    if(id==='react-native')return {AppState:state,Platform:{OS:'android'}};
     if(id==='./i18n')return {t:(key:string)=>key};
+    if(id==='./location-permission')return {requestAndroidLocationPermission:(request:()=>Promise<unknown>)=>request()};
     if(id==='./errors')return {LocationCaptureError};
     throw new Error(id);
   }});
@@ -27,6 +28,7 @@ afterEach(()=>vi.useRealTimers());
 describe('foreground location quality',()=>{
   it('normalizes the installed iOS SDK fractional-millisecond timestamp to the published command contract',async()=>{
     const f=fixture();f.fix.timestamp=Date.now()-.375;const result=await f.capture();
+    expect(f.location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
     expect(result.sampledAt).toBe(Math.trunc(f.fix.timestamp));expect(f.fix.timestamp-result.sampledAt).toBeLessThan(1);
     expect(ClockLocationCommand.safeParse({lat:result.lat,lng:result.lng,accuracy:result.accuracy,sampledAt:result.sampledAt}).success).toBe(true);
   });
@@ -79,6 +81,7 @@ describe('foreground location quality',()=>{
 describe('capture operation owner',()=>{
  it('does not start GPS after a permission dialog invalidates its screen owner',async()=>{
   const f=fixture();let current=true;
+  f.location.getForegroundPermissionsAsync.mockResolvedValueOnce({...f.permission,status:"undetermined"});
   f.location.requestForegroundPermissionsAsync.mockImplementationOnce(async()=>{current=false;return f.permission;});
   await expect(f.capture(()=>{if(!current)throw new Error('obsolete');})).rejects.toThrow('obsolete');
   expect(f.location.hasServicesEnabledAsync).not.toHaveBeenCalled();expect(f.location.getCurrentPositionAsync).not.toHaveBeenCalled();

@@ -1,5 +1,8 @@
 /** Native values stay unknown until the app validates them. None is a verified trust verdict. */
 export type NativeIntegrityModule = {
+  beginLocationPermission?(): Promise<boolean>;
+  locationPermissionWindow?(): Promise<'interrupted'|'waiting'|'focused'>;
+  endLocationPermission?(): Promise<void>;
   capabilities(): unknown;
   clockSnapshot(): unknown;
   appleKeyInfo(alias: string): Promise<unknown>;
