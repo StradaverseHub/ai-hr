@@ -120,8 +120,9 @@ function rewardPageFacts(ctx:SessionContext){
         app.reward_limit_controls_access() is not null as limits,
         app.reward_role_permission_immediate() as "rolePermissions",
         (exists(${groupRewardsAccessCompanyScope}) or exists(${maintenanceAccessCompanyScope})) as access,
-        -- Board 343ae9cf: Cycle readiness is Group Rewards' configuration page (the history-upload authority).
-        app.reward_setup_allowed(null, 'manage') and app.reward_actor_holds_role('gr') as readiness,
+        -- Board 343ae9cf: Cycle readiness is Group Rewards' configuration page; f156ce40 (7730) narrows it by its Role
+        -- permissions row inside the page's own authority function.
+        coalesce(app.reward_cycle_readiness_allowed(), false) as readiness,
         app.reward_actor_holds_role('gr') as "seatGr",
         app.reward_actor_holds_role('ctro') as "seatCtro",
         app.reward_actor_holds_role('ec') as "seatEc",

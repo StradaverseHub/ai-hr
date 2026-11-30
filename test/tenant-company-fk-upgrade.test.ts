@@ -303,6 +303,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
  // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
  {idx:11070,version:'7',when:1795495007670,tag:'7670_reward_budget_exemption',breakpoints:true},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
+ {idx:11130,version:'7',when:1795495007730,tag:'7730_reward_role_grid_v42_rows',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

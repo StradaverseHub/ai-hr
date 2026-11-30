@@ -17,6 +17,7 @@ import {
  previewRewardBudgetExemption,previewRewardBudgetsSave,rewardBudgetExemptions,rewardLimitControls,rewardLimitsForUnitTx,rewardRulesPage,
  saveRewardBudgetExemption,saveRewardBudgets,
 } from '../packs/rewards/limit-controls';
+import {rewardCycleReadiness} from '../packs/rewards/readiness';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,migrateTestDb,owner} from './harness';
 import {buildRewardDeskV42Fixture,type RewardDeskFixture} from './helpers/reward-desk-v42-fixture';
@@ -129,5 +130,26 @@ describe('Rules',()=>{
    expect(page!.dates.confirmedBy).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   }
   for(const who of [f.who.ceoA,f.who.buCeo,f.who.payroll])expect(await rewardRulesPage(who,null)).toBeNull();
+ },120_000);
+});
+
+describe('f156ce40 Role permissions rows (7730)',()=>{
+ it('mirrors the new rows in SQL and narrows Cycle readiness by its row',async()=>{
+  const level=(who:SessionContext,capability:string)=>withTenant(who,async tx=>(await tx.execute<{level:string}>(sql`select app.reward_actor_page_level(${capability}) as level`))[0].level);
+  expect([await level(f.admin,'readiness.manage'),await level(f.admin,'approvalmatrix.view'),await level(f.admin,'budget.view'),await level(f.who.ctro,'budget.view'),await level(f.who.ctro,'readiness.manage')])
+   .toEqual(['full','view','full','full','none']);
+  expect((await rewardCycleReadiness(f.admin,null)).allowed).toBe(true);
+  // A saved narrower cell (written as the owner, triggers off, as a fixture) removes the page and its commands.
+  const narrow=(level:string|null)=>owner.db.transaction(async tx=>{
+   await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`delete from reward_role_permission where tenant_id=${f.b.tenantId}::uuid and role='gr' and capability='readiness.manage'`);
+   if(level)await tx.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason)
+    values(${f.b.tenantId}::uuid,'gr','readiness.manage',false,${level},${f.admin.userId!}::uuid,'Fictional narrowing of Cycle readiness')`);
+  });
+  await narrow('none');
+  expect(await level(f.admin,'readiness.manage')).toBe('none');
+  expect((await rewardCycleReadiness(f.admin,null)).allowed).toBe(false);
+  await narrow(null);
+  expect((await rewardCycleReadiness(f.admin,null)).allowed).toBe(true);
  },120_000);
 });

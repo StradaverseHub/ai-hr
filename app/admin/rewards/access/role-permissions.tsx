@@ -130,18 +130,20 @@ export function RewardRolePermissions({grid,holders=[]}:{grid:RolePermissionGrid
 const LEVEL_TONE:Record<string,string>={full:'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',step:'bg-primary/10 text-primary',view:'bg-muted text-foreground',none:'text-muted-foreground',
  never:'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',always:'bg-muted text-muted-foreground',fixed:'text-muted-foreground'};
 function Cell({role,capability,current,before,lock,canEdit,onChange,label}:{role:RewardAccessRole;capability:RewardCapability;current:RewardLevel;before:RewardLevel;lock:ReturnType<typeof rewardCellLock>;canEdit:boolean;onChange:(after:RewardLevel)=>void;label:string}){
- const t=useTranslations('rewardAccessPolicy'),g=useTranslations('rewardAccessPolicy.grid');
+ const t=useTranslations('rewardAccessPolicy'),g=useTranslations('rewardAccessPolicy.grid'),v=useTranslations('rewardDeskAccess');
+ // v42: Payroll's Activity is approvals only (Activity shows Payroll the approval steps of packs approved for payroll).
+ const levelText=(level:string)=>role==='payroll'&&capability==='activity.view'&&level==='view'?v('approvalsOnly'):t(`levels.${level}`);
  const fixed=rolePermission(role,capability);
  if(fixed==='never'||fixed==='always'||fixed==='fixed'||lock||!canEdit){
   const shown=fixed==='never'||fixed==='always'||fixed==='fixed'?fixed:current,reason=lock?g(`locks.${lock}`):undefined;
   const breaks=lock&&lock!=='notApplicable'&&lock!=='heldRole'&&current!==rewardDefaultLevel(role,capability)&&fixed!=='never'&&fixed!=='always'&&fixed!=='fixed';
-  return<span title={reason} aria-label={reason?`${label}: ${t(`levels.${shown}`)}. ${reason}`:undefined} className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium ${LEVEL_TONE[shown]} ${lock?'opacity-75':''} ${breaks?'ring-1 ring-amber-500':''}`}>
-   {lock&&lock!=='notApplicable'&&<Lock aria-hidden className="size-3"/>}{t(`levels.${shown}`)}{breaks&&<span className="sr-only">{g('breaksLock')}</span>}</span>;
+  return<span title={reason} aria-label={reason?`${label}: ${levelText(shown)}. ${reason}`:undefined} className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium ${LEVEL_TONE[shown]} ${lock?'opacity-75':''} ${breaks?'ring-1 ring-amber-500':''}`}>
+   {lock&&lock!=='notApplicable'&&<Lock aria-hidden className="size-3"/>}{levelText(shown)}{breaks&&<span className="sr-only">{g('breaksLock')}</span>}</span>;
  }
  const changed=current!==before;
- return<select aria-label={label} title={changed?g('was',{level:t(`levels.${before}`)}):undefined} value={current} onChange={e=>onChange(e.target.value as RewardLevel)}
+ return<select aria-label={label} title={changed?g('was',{level:levelText(before)}):undefined} value={current} onChange={e=>onChange(e.target.value as RewardLevel)}
   className={`min-h-9 rounded-md border px-1.5 text-[13px] font-medium ${LEVEL_TONE[current]} ${changed?'border-amber-500 ring-2 ring-amber-400/60':'border-border/70 hover:border-border'} ${current!==rewardDefaultLevel(role,capability)&&!changed?'underline decoration-dotted':''}`} data-changed={changed||undefined}>
-  {rewardLevelOptions(role,capability).map(level=><option key={level} value={level}>{t(`levels.${level}`)}</option>)}
+  {rewardLevelOptions(role,capability).map(level=><option key={level} value={level}>{levelText(level)}</option>)}
  </select>;
 }
 

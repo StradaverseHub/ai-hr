@@ -39940,7 +39940,8 @@
       },
       "offcycle": {
         "raise": "Raise off-cycle request",
-        "decide": "Approve off-cycle request"
+        "decide": "Approve off-cycle request",
+        "view": "Off-Cycle Reviews"
       },
       "data": {
         "check": "Pre-launch data check"
@@ -39961,6 +39962,28 @@
       },
       "limits": {
         "view": "Limit Controls"
+      },
+      "budget": {
+        "view": "Budget"
+      },
+      "datacentre": {
+        "view": "Data Centre"
+      },
+      "activity": {
+        "view": "Activity"
+      },
+      "readiness": {
+        "manage": "Cycle readiness"
+      },
+      "eligibility": {
+        "manage": "Eligibility & dates"
+      },
+      "approvalmatrix": {
+        "view": "Approval Matrix"
+      },
+      "override": {
+        "annual": "Override (year-end)",
+        "midyear": "Override (mid-year and ad hoc)"
       }
     },
     "restrictedName": "Restricted name",
@@ -41485,7 +41508,16 @@
       "data_check": "See eligibility tagging (data check)",
       "snapshot_refresh": "Refresh the employee snapshot",
       "own_never": "See or set their own reward",
-      "audit_always": "Every change recorded in Activity"
+      "audit_always": "Every change recorded in Activity",
+      "offcycle_view": "Off-Cycle Reviews",
+      "budget_view": "Budget",
+      "datacentre_view": "Data Centre (uploads and data check)",
+      "activity_view": "Activity log",
+      "readiness_manage": "Cycle readiness",
+      "eligibility_manage": "Eligibility & dates",
+      "approvalmatrix_view": "Approval Matrix",
+      "override_annual": "Override any input across BUs, until payroll",
+      "override_midyear": "Override mid-year and ad hoc requests"
     },
     "routeSteps": {
       "bu": "Submit to BU CEO",
@@ -41523,7 +41555,8 @@
       "noBuCeo": "{unit} has no active BU CEO",
       "gaps": "{count, plural, one {# gap:} other {# gaps:}}",
       "covered": "Every company has an active Company CEO and every BU an active BU CEO."
-    }
+    },
+    "approvalsOnly": "Approvals only"
   },
   "maybankPayment": {
     "settings": "Maybank payment file settings",

@@ -39940,7 +39940,8 @@
       },
       "offcycle": {
         "raise": "Buka permohonan luar kitaran",
-        "decide": "Lulus permohonan luar kitaran"
+        "decide": "Lulus permohonan luar kitaran",
+        "view": "Semakan Luar Kitaran"
       },
       "data": {
         "check": "Semakan data sebelum mula"
@@ -39961,6 +39962,28 @@
       },
       "limits": {
         "view": "Kawalan Had"
+      },
+      "budget": {
+        "view": "Bajet"
+      },
+      "datacentre": {
+        "view": "Pusat Data"
+      },
+      "activity": {
+        "view": "Aktiviti"
+      },
+      "readiness": {
+        "manage": "Kesediaan kitaran"
+      },
+      "eligibility": {
+        "manage": "Kelayakan & tarikh"
+      },
+      "approvalmatrix": {
+        "view": "Matriks Kelulusan"
+      },
+      "override": {
+        "annual": "Mengatasi (akhir tahun)",
+        "midyear": "Mengatasi (pertengahan tahun dan ad hoc)"
       }
     },
     "restrictedName": "Nama terhad",
@@ -41485,7 +41508,16 @@
       "data_check": "Lihat penandaan kelayakan (semakan data)",
       "snapshot_refresh": "Muat semula gambaran pekerja",
       "own_never": "Lihat atau tetapkan ganjaran sendiri",
-      "audit_always": "Setiap perubahan direkodkan dalam Aktiviti"
+      "audit_always": "Setiap perubahan direkodkan dalam Aktiviti",
+      "offcycle_view": "Semakan Luar Kitaran",
+      "budget_view": "Bajet",
+      "datacentre_view": "Pusat Data (muat naik dan semakan data)",
+      "activity_view": "Log aktiviti",
+      "readiness_manage": "Kesediaan kitaran",
+      "eligibility_manage": "Kelayakan & tarikh",
+      "approvalmatrix_view": "Matriks Kelulusan",
+      "override_annual": "Mengatasi sebarang input merentas BU, sehingga gaji",
+      "override_midyear": "Mengatasi permohonan pertengahan tahun dan ad hoc"
     },
     "routeSteps": {
       "bu": "Hantar kepada BU CEO",
@@ -41523,7 +41555,8 @@
       "noBuCeo": "{unit} tiada BU CEO yang aktif",
       "gaps": "{count, plural, one {# jurang:} other {# jurang:}}",
       "covered": "Setiap syarikat mempunyai Company CEO yang aktif dan setiap BU mempunyai BU CEO yang aktif."
-    }
+    },
+    "approvalsOnly": "Kelulusan sahaja"
   },
   "maybankPayment": {
     "settings": "Tetapan fail pembayaran Maybank",

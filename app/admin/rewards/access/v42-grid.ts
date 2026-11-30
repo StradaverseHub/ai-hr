@@ -9,10 +9,10 @@ export const V42_ROLE_ORDER:readonly RewardAccessRole[]=['bu','bg','gr','ctro','
 export const V42_ROLE_INITIALS:Record<RewardAccessRole,string>={bu:'CO',bg:'BU',gr:'GR',ctro:'CT',ec:'EC',pbp:'PB',payroll:'PY',proxy_bg:'PX',hr_admin:'HR'};
 export const V42_GROUPS=[
  {key:'scopeRoute',rows:['scope','route']},
- {key:'apps',rows:['review.view','approvals.view','analytics.view','rules.view','promotions.view']},
- {key:'yearEnd',rows:['figures.edit','review.decide','review.batch','cases.decide','notes.add','senior.manage','restricted.view']},
- {key:'offcycle',rows:['offcycle.raise','offcycle.decide']},
- {key:'configuration',rows:['plans.manage','pat.manage','salary.view','bonus.view','limits.view','access.manage']},
+ {key:'apps',rows:['review.view','offcycle.view','budget.view','approvals.view','datacentre.view','rules.view','activity.view','analytics.view','approvalmatrix.view','promotions.view']},
+ {key:'yearEnd',rows:['figures.edit','review.decide','review.batch','override.annual','cases.decide','notes.add','senior.manage','restricted.view']},
+ {key:'offcycle',rows:['offcycle.raise','offcycle.decide','override.midyear']},
+ {key:'configuration',rows:['readiness.manage','plans.manage','pat.manage','salary.view','bonus.view','limits.view','eligibility.manage','access.manage']},
  {key:'data',rows:['data.check','snapshot.refresh']},
  {key:'governance',rows:['own.never','audit.always']},
 ] as const satisfies readonly {key:string;rows:readonly RewardCapability[]}[];

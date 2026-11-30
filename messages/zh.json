@@ -39940,7 +39940,8 @@
       },
       "offcycle": {
         "raise": "发起周期外申请",
-        "decide": "批准周期外申请"
+        "decide": "批准周期外申请",
+        "view": "非周期审核"
       },
       "data": {
         "check": "启动前数据检查"
@@ -39961,6 +39962,28 @@
       },
       "limits": {
         "view": "限额控制"
+      },
+      "budget": {
+        "view": "预算"
+      },
+      "datacentre": {
+        "view": "数据中心"
+      },
+      "activity": {
+        "view": "活动"
+      },
+      "readiness": {
+        "manage": "周期准备"
+      },
+      "eligibility": {
+        "manage": "资格与日期"
+      },
+      "approvalmatrix": {
+        "view": "审批矩阵"
+      },
+      "override": {
+        "annual": "覆盖（年终）",
+        "midyear": "覆盖（年中和临时）"
       }
     },
     "restrictedName": "受限姓名",
@@ -41485,7 +41508,16 @@
       "data_check": "查看资格标记（数据检查）",
       "snapshot_refresh": "刷新员工快照",
       "own_never": "查看或设置自己的薪酬",
-      "audit_always": "每项更改都记录在活动中"
+      "audit_always": "每项更改都记录在活动中",
+      "offcycle_view": "非周期审核",
+      "budget_view": "预算",
+      "datacentre_view": "数据中心（上传和数据检查）",
+      "activity_view": "活动日志",
+      "readiness_manage": "周期准备",
+      "eligibility_manage": "资格与日期",
+      "approvalmatrix_view": "审批矩阵",
+      "override_annual": "在发薪前覆盖任何 BU 的任何输入",
+      "override_midyear": "覆盖年中和临时申请"
     },
     "routeSteps": {
       "bu": "提交给 BU CEO",
@@ -41523,7 +41555,8 @@
       "noBuCeo": "{unit} 没有有效的 BU CEO",
       "gaps": "{count, plural, one {# 个缺口：} other {# 个缺口：}}",
       "covered": "每家公司都有有效的 Company CEO，每个 BU 都有有效的 BU CEO。"
-    }
+    },
+    "approvalsOnly": "仅审批"
   },
   "maybankPayment": {
     "settings": "Maybank 付款文件设置",

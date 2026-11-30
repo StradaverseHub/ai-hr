@@ -39940,7 +39940,8 @@
       },
       "offcycle": {
         "raise": "Tạo yêu cầu ngoài kỳ",
-        "decide": "Duyệt yêu cầu ngoài kỳ"
+        "decide": "Duyệt yêu cầu ngoài kỳ",
+        "view": "Đánh giá ngoài chu kỳ"
       },
       "data": {
         "check": "Kiểm tra trước khởi động"
@@ -39961,6 +39962,28 @@
       },
       "limits": {
         "view": "Kiểm soát hạn mức"
+      },
+      "budget": {
+        "view": "Ngân sách"
+      },
+      "datacentre": {
+        "view": "Trung tâm dữ liệu"
+      },
+      "activity": {
+        "view": "Hoạt động"
+      },
+      "readiness": {
+        "manage": "Mức sẵn sàng của chu kỳ"
+      },
+      "eligibility": {
+        "manage": "Điều kiện & ngày"
+      },
+      "approvalmatrix": {
+        "view": "Ma trận phê duyệt"
+      },
+      "override": {
+        "annual": "Ghi đè (cuối năm)",
+        "midyear": "Ghi đè (giữa năm và đột xuất)"
       }
     },
     "restrictedName": "Tên bị hạn chế",
@@ -41485,7 +41508,16 @@
       "data_check": "Xem việc đánh dấu điều kiện (kiểm tra dữ liệu)",
       "snapshot_refresh": "Làm mới ảnh chụp nhân viên",
       "own_never": "Xem hoặc đặt đãi ngộ của chính mình",
-      "audit_always": "Mọi thay đổi được ghi trong Hoạt động"
+      "audit_always": "Mọi thay đổi được ghi trong Hoạt động",
+      "offcycle_view": "Đánh giá ngoài chu kỳ",
+      "budget_view": "Ngân sách",
+      "datacentre_view": "Trung tâm dữ liệu (tải lên và kiểm tra dữ liệu)",
+      "activity_view": "Nhật ký hoạt động",
+      "readiness_manage": "Mức sẵn sàng của chu kỳ",
+      "eligibility_manage": "Điều kiện & ngày",
+      "approvalmatrix_view": "Ma trận phê duyệt",
+      "override_annual": "Ghi đè mọi dữ liệu ở mọi BU, cho đến kỳ lương",
+      "override_midyear": "Ghi đè yêu cầu giữa năm và đột xuất"
     },
     "routeSteps": {
       "bu": "Gửi BU CEO",
@@ -41523,7 +41555,8 @@
       "noBuCeo": "{unit} không có BU CEO đang hoạt động",
       "gaps": "{count, plural, one {# thiếu sót:} other {# thiếu sót:}}",
       "covered": "Mọi công ty đều có Company CEO đang hoạt động và mọi BU đều có BU CEO đang hoạt động."
-    }
+    },
+    "approvalsOnly": "Chỉ phê duyệt"
   },
   "maybankPayment": {
     "settings": "Cài đặt tệp thanh toán Maybank",

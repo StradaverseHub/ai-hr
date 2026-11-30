@@ -66,10 +66,23 @@ map: Rules, Approval Matrix, Access) and the Access / Approval Matrix parts of f
    roles and personal pages stay below it unchanged. The old "Approval role coverage" tab is the Users tab's coverage
    detail.
 
+9. **v42's remaining grid rows (migration 7730).** The catalogue gains offcycle.view, budget.view, activity.view,
+   datacentre.view, readiness.manage, eligibility.manage, approvalmatrix.view, override.annual and override.midyear, each
+   defaulting to v42's level for the role (the ceiling; narrower options only), in TypeScript
+   (`packs/rewards/access-policy-model.ts`) and SQL (`app.reward_role_default_level`, `_level_options`,
+   `app.reward_role_permission_locked`), with the parity test unchanged in shape. The configuration pages that already
+   had a row keep it instead of a duplicate: Organisation & route = plans.manage + pat.manage, Matrices = bonus.view +
+   salary.view, Budgets & limits and Exemptions = limits.view, Data check = data.check. Payroll's Activity level shows as
+   "Approvals only". Read today: Cycle readiness (`app.reward_cycle_readiness_allowed()` also needs readiness.manage at
+   Full; the menu's readiness fact calls that function), the Approval Matrix page (approvalmatrix.view at View only or
+   more) and its "Can override" marks (override.annual for year-end; override.midyear for mid-year and, as v42 marks it,
+   the Executive Chairman on ad hoc rows). offcycle.view, budget.view, datacentre.view, activity.view and
+   eligibility.manage exist in the grid for the Off-Cycle, Budget, Data Centre, Activity and Eligibility & dates pages to
+   read; no override command exists yet (the Team Review lane records CTRO overrides). The Approval Matrix page's extra
+   level read raised its recorded budget (see test/reward-desk-limits-read-budget.test.ts).
+
 ## Not in this change (reported to the integrator)
 
-- New grid rows f156ce40 asks for (offcycle.view, budget.view, datacentre.view, activity.view, the per-page config rows,
-  override.annual / override.midyear, readiness.manage) need `app.reward_role_default_level` /
-  `app.reward_role_level_options` changes, which 9f987772's migration re-creates; held for coordination.
-- f156ce40 standing scope grants (`reward_scope_grant`), the leaver sweep and the Activity page.
+- f156ce40 standing scope grants (`reward_scope_grant`), the leaver sweep, the immutability triggers and the Activity
+  page (Team Review lane).
 - Menu lines, Quick actions and `REWARD_READINESS_WHERE_INTERIM` (integrator-owned files).

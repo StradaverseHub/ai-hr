@@ -1,3 +1,20 @@
+# Board f156ce40: Reward Desk v42 Role permissions rows, 30 November 2026
+
+Reserve `7730_reward_role_grid_v42_rows`, journal index `11130`, timestamp `1795495007730`, SQL SHA-256
+`c2e278ad78188289898578949d4bcfb4d25bd379874968ab6b6c2785990af615`. Number assigned by the Reward Desk v42 stage 2 integration owner (session
+xenodochial-poitras-abbb33) to the limits lane (`claude/rd42-limits`), on top of `7670_reward_budget_exemption` (index
+`11070`). Coordinated with the other session's `7710`, which does not redefine any function below; recheck both
+installations' watermarks and every competing reservation at admission.
+
+Owner-owned `CREATE OR REPLACE` of four functions, each restated from its latest definition on this base with only the
+marked lines changed: `app.reward_role_default_level(text,text)` (from 6100; branches for offcycle.view, budget.view,
+activity.view, datacentre.view, readiness.manage, eligibility.manage, approvalmatrix.view, override.annual,
+override.midyear), `app.reward_role_level_options(text,text)` (from 6100; offcycle.view and budget.view offer View only),
+`app.reward_role_permission_locked(text,text)` (from 5520; the new rows are editable) and
+`app.reward_cycle_readiness_allowed()` (from 7630; also requires the Cycle readiness row at Full). None is called in a
+policy's text. No table, row, policy or grant changes (CREATE OR REPLACE keeps owner and EXECUTE grants); no data. This
+entry carries no deployment authority.
+
 # Boards ce856fee + efe64e48: Reward Desk Exemptions owner and Rules read, 30 November 2026
 
 Reserve `7670_reward_budget_exemption`, journal index `11070`, timestamp `1795495007670`, SQL SHA-256

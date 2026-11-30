@@ -4,7 +4,9 @@ import {requireModule} from '@/lib/authz';
 import {scopedSession} from '@/lib/scope';
 import {Card,PageHeader,tableWrapCls,tbodyCls,thCls,theadCls} from '@/components/ui';
 import {rewardRolePermissionGrid,RewardRolePermissionError} from '@/packs/rewards/role-permission-grid';
-import {effectiveRewardLevel,rewardCellKey,rewardLevelRank} from '@/packs/rewards/access-policy-model';
+import {sql} from 'drizzle-orm';
+import {withRewardsTenant} from '@/core/module-gate';
+import {effectiveRewardLevel,rewardCellKey,rewardLevelRank,type RewardLevel} from '@/packs/rewards/access-policy-model';
 import {rewardRulesPage} from '@/packs/rewards/limit-controls';
 import {REWARD_MATRIX_CODES,REWARD_MATRIX_SEATS,REWARD_MATRIX_TONE,rewardApprovalMatrix,type RewardMatrixCycle} from '@/packs/rewards/approval-matrix-model';
 import {HomePill} from '../../../rewards/home/pills';
@@ -24,8 +26,11 @@ export default async function ApprovalMatrixPage(){
  let grid;
  try{grid=await rewardRolePermissionGrid(s);}
  catch(e){if(!(e instanceof RewardRolePermissionError))throw e;return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;}
- const figures=(role:'ctro'|'ec')=>rewardLevelRank(effectiveRewardLevel(role,'figures.edit',grid.matrix[rewardCellKey(role,'figures.edit')]))>=rewardLevelRank('step');
- const rows=rewardApprovalMatrix({ctro:figures('ctro'),ec:figures('ec')});
+ // Board f156ce40 (7730): the page follows its own Role permissions row; Group Rewards holds it by default.
+ const [own]=await withRewardsTenant(s,tx=>tx.execute<{level:string}>(sql`select app.reward_actor_page_level('approvalmatrix.view') as level`));
+ if(rewardLevelRank((own?.level??'none') as RewardLevel)<1)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
+ const on=(role:'ctro'|'ec',capability:'override.annual'|'override.midyear')=>effectiveRewardLevel(role,capability,grid.matrix[rewardCellKey(role,capability)])==='full';
+ const rows=rewardApprovalMatrix({annual:{ctro:on('ctro','override.annual'),ec:on('ec','override.annual')},offcycle:{ctro:on('ctro','override.midyear'),ec:on('ec','override.midyear')}});
  const rules=await rewardRulesPage(s,null),locale=await getLocale(),tag=locale==='en'?'en-GB':locale;
  const pct=(bp:number|null|undefined,fallback:number)=>((bp??fallback)/100).toLocaleString(tag,{maximumFractionDigits:2});
  const without=pct(rules?.values['increase.withoutPromotion'].value,1000),withPromotion=pct(rules?.values['increase.withPromotion'].value,3000);

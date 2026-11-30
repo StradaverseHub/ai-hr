@@ -5,8 +5,9 @@
  * The cells are DERIVED from the routes the system enforces, never stored: the annual route (bu → bg → gr → ctro → ec,
  * packs/rewards/service.ts ANNUAL_ROUTE) and packs/rewards/offcycle.ts offcycleRoute (mid-year set, ad hoc with the
  * JG 22 Executive Chairman threshold, BU CEO-originated requests and budget exceptions). "Can override" follows the live
- * Role permissions grid: CTRO and EC change figures at their step on a year-end pack while their "Change figures" cell
- * is At their step. Nothing here is editable: the approval order is fixed so no step can be skipped; access types are
+ * Role permissions grid's override rows (f156ce40, migration 7730): "Override any input across BUs, until payroll"
+ * (override.annual) for year-end, "Override mid-year and ad hoc requests" (override.midyear) for the off-cycle rows. Nothing
+ * here is editable: the approval order is fixed so no step can be skipped; access types and the override switches are
  * set on Access › Role permissions. */
 import {offcycleRoute} from './offcycle';
 import {emptyFacts,emptyRecommendation,type RewardEntry,type RewardRole} from './model';
@@ -52,23 +53,27 @@ const person=(grade:string,promotionGrade:string|null=null):RewardEntry=>({id:'x
  hiredOn:'2020-01-01',confirmedOn:'2020-01-01',notice:false,lastPayChange:null,confirmationPayChange:false,performanceReviewId:null,performanceRating:null} as RewardEntry['source'],
  facts:emptyFacts(),recommendation:{...emptyRecommendation(),promotionGrade}} as RewardEntry);
 
-/** The matrix, in v42's row order. `overrides` says whether CTRO and EC may change figures at their year-end step (their
- * effective "Change figures" level in the Role permissions grid). */
-export function rewardApprovalMatrix(overrides:{ctro:boolean;ec:boolean}):RewardMatrixRow[]{
+/** Whether CTRO and EC may override, per cycle kind: their effective override.annual and override.midyear levels. */
+export type RewardMatrixOverrides={annual:{ctro:boolean;ec:boolean};offcycle:{ctro:boolean;ec:boolean}};
+/** The matrix, in v42's row order. */
+export function rewardApprovalMatrix(overrides:RewardMatrixOverrides):RewardMatrixRow[]{
  const below=String(REWARD_MATRIX_EC_GRADE-1),at=String(REWARD_MATRIX_EC_GRADE);
  const plain={exceptionReason:'',bgOrigin:false},fromBg={exceptionReason:'',bgOrigin:true},exception={exceptionReason:'Fictional reason',bgOrigin:false};
- const withOverride=(cells:Record<RewardMatrixSeat,RewardMatrixCode[]>)=>{for(const s of ['ctro','ec'] as const)if(overrides[s]&&cells[s].length)cells[s]=[...cells[s],'O'];return cells;};
+ // As v42 marks it: year-end, CTRO and EC on the pack's route; mid-year, CTRO and EC (off the route, "Can override"
+ // alone); ad hoc, the Executive Chairman only.
+ const withOverride=(cells:Record<RewardMatrixSeat,RewardMatrixCode[]>,kind:'annual'|'offcycle'='annual',seats:readonly ('ctro'|'ec')[]=['ctro','ec'])=>{
+  for(const s of seats)if(overrides[kind][s]&&(kind==='offcycle'||cells[s].length))cells[s]=[...cells[s],'O'];return cells;};
  const ecSets=blank();ecSets.ec=['N'];
  const midYear=offcycleRoute('midyear',plain,[person(below)]);
  return[
   {cycle:'yearEnd',key:'pack',cells:withOverride(routeCells(REWARD_ANNUAL_ROUTE))},
   {cycle:'yearEnd',key:'buReports',cells:withOverride(routeCells(REWARD_ANNUAL_ROUTE.slice(1),{recommendOnly:true}))},
   {cycle:'yearEnd',key:'ecReports',cells:ecSets},
-  {cycle:'midYear',key:'set',cells:routeCells(midYear)},
-  {cycle:'midYear',key:'buReports',cells:routeCells(midYear.slice(1),{recommendOnly:true})},
-  {cycle:'adhoc',key:'increment',cells:thresholdCells(offcycleRoute('adhoc',plain,[person(below)]),offcycleRoute('adhoc',plain,[person(at)]))},
-  {cycle:'adhoc',key:'promotion',cells:thresholdCells(offcycleRoute('adhoc',plain,[person('20',below)]),offcycleRoute('adhoc',plain,[person(below,at)]))},
-  {cycle:'adhoc',key:'buReports',cells:thresholdCells(offcycleRoute('adhoc',fromBg,[person(below)]),offcycleRoute('adhoc',fromBg,[person(at)]))},
-  {cycle:'adhoc',key:'exception',cells:routeCells(offcycleRoute('adhoc',exception,[person(below)]),{exception:true})},
+  {cycle:'midYear',key:'set',cells:withOverride(routeCells(midYear),'offcycle')},
+  {cycle:'midYear',key:'buReports',cells:withOverride(routeCells(midYear.slice(1),{recommendOnly:true}),'offcycle')},
+  {cycle:'adhoc',key:'increment',cells:withOverride(thresholdCells(offcycleRoute('adhoc',plain,[person(below)]),offcycleRoute('adhoc',plain,[person(at)])),'offcycle',['ec'])},
+  {cycle:'adhoc',key:'promotion',cells:withOverride(thresholdCells(offcycleRoute('adhoc',plain,[person('20',below)]),offcycleRoute('adhoc',plain,[person(below,at)])),'offcycle',['ec'])},
+  {cycle:'adhoc',key:'buReports',cells:withOverride(thresholdCells(offcycleRoute('adhoc',fromBg,[person(below)]),offcycleRoute('adhoc',fromBg,[person(at)])),'offcycle',['ec'])},
+  {cycle:'adhoc',key:'exception',cells:withOverride(routeCells(offcycleRoute('adhoc',exception,[person(below)]),{exception:true}),'offcycle',['ec'])},
  ];
 }

@@ -13,7 +13,7 @@ import {
 } from '../packs/rewards/limit-controls-model';
 import {offcycleRoute} from '../packs/rewards/offcycle';
 import {REWARD_ANNUAL_ROUTE,rewardApprovalMatrix} from '../packs/rewards/approval-matrix-model';
-import {permissionRows} from '../packs/rewards/access-policy-model';
+import {permissionRows,rewardCellLock,rewardDefaultLevel,rewardLevelOptions} from '../packs/rewards/access-policy-model';
 import {REWARD_RULE_CATEGORIES,rewardRulesValues} from '../app/rewards/rules/rules-model';
 import {V42_GROUPS,V42_ROLE_ORDER,v42GroupedRows,v42RowKey} from '../app/admin/rewards/access/v42-grid';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viCopy from '../messages/vi.json';
@@ -83,29 +83,49 @@ describe('a budget-limit exemption from its owner',()=>{
  });
 });
 
+const ALL={annual:{ctro:true,ec:true},offcycle:{ctro:true,ec:true}};
 describe('the Approval Matrix',()=>{
- const rows=rewardApprovalMatrix({ctro:true,ec:true}),cell=(cycle:string,key:string)=>rows.find(r=>r.cycle===cycle&&r.key===key)!.cells;
+ const rows=rewardApprovalMatrix(ALL),cell=(cycle:string,key:string)=>rows.find(r=>r.cycle===cycle&&r.key===key)!.cells;
  it('derives each cycle from the enforced routes, in v42 order',()=>{
   expect(rows.map(r=>`${r.cycle}:${r.key}`)).toEqual(['yearEnd:pack','yearEnd:buReports','yearEnd:ecReports','midYear:set','midYear:buReports','adhoc:increment','adhoc:promotion','adhoc:buReports','adhoc:exception']);
   expect(cell('yearEnd','pack')).toEqual({bu:['R','S'],bg:['A'],gr:['X'],ctro:['A','O'],ec:['F','O']});
   expect(cell('yearEnd','buReports')).toEqual({bu:[],bg:['R'],gr:['X'],ctro:['A','O'],ec:['F','O']});
   expect(cell('yearEnd','ecReports')).toEqual({bu:[],bg:[],gr:[],ctro:[],ec:['N']});
-  expect(cell('midYear','set')).toEqual({bu:['R','S'],bg:['A'],gr:['F'],ctro:[],ec:[]});
-  expect(cell('adhoc','increment')).toEqual({bu:['R','S'],bg:['A'],gr:['X'],ctro:['T','U'],ec:['E']});
+  expect(cell('midYear','set')).toEqual({bu:['R','S'],bg:['A'],gr:['F'],ctro:['O'],ec:['O']});
+  expect(cell('midYear','buReports')).toEqual({bu:[],bg:['R'],gr:['F'],ctro:['O'],ec:['O']});
+  expect(cell('adhoc','increment')).toEqual({bu:['R','S'],bg:['A'],gr:['X'],ctro:['T','U'],ec:['E','O']});
   expect(cell('adhoc','promotion')).toEqual(cell('adhoc','increment'));
-  expect(cell('adhoc','buReports')).toEqual({bu:[],bg:['R','S'],gr:['X'],ctro:['T','U'],ec:['E']});
+  expect(cell('adhoc','buReports')).toEqual({bu:[],bg:['R','S'],gr:['X'],ctro:['T','U'],ec:['E','O']});
   // AIHR's budget exception starts with the BU CEO (offcycleRoute) and always ends with the Executive Chairman.
-  expect(cell('adhoc','exception')).toEqual({bu:[],bg:['R','S'],gr:['X'],ctro:['A'],ec:['Z']});
+  expect(cell('adhoc','exception')).toEqual({bu:[],bg:['R','S'],gr:['X'],ctro:['A'],ec:['Z','O']});
  });
- it('shows "Can override" only while the grid lets CTRO or EC change figures, and matches the routes the services use',()=>{
-  const narrowed=rewardApprovalMatrix({ctro:false,ec:true});
+ it('shows "Can override" only while the grid\'s override rows are on, and matches the routes the services use',()=>{
+  const narrowed=rewardApprovalMatrix({annual:{ctro:false,ec:true},offcycle:{ctro:false,ec:false}});
   expect(narrowed.find(r=>r.key==='pack')!.cells.ctro).toEqual(['A']);expect(narrowed.find(r=>r.key==='pack')!.cells.ec).toEqual(['F','O']);
+  expect(narrowed.find(r=>r.key==='set')!.cells.ctro).toEqual([]);expect(narrowed.find(r=>r.key==='increment')!.cells.ec).toEqual(['E']);
   expect(offcycleRoute('adhoc',{exceptionReason:'',bgOrigin:false},[{...entry('x','23')}])).toEqual(REWARD_ANNUAL_ROUTE);
  });
 });
 
 const copies={en,ms,zh,ta,th,vi:viCopy} as Record<string,Record<string,unknown>>;
 const at=(messages:Record<string,unknown>,path:string)=>path.split('.').reduce<unknown>((node,key)=>(node as Record<string,unknown>|undefined)?.[key],messages);
+describe('f156ce40 grid rows (7730)',()=>{
+ it('gives each new row v42\'s level per role, with only narrower options',()=>{
+  const roles=['bu','bg','gr','ctro','ec','pbp','payroll','proxy_bg','hr_admin'] as const;
+  const row=(capability:Parameters<typeof rewardDefaultLevel>[1])=>Object.fromEntries(roles.map(r=>[r,rewardDefaultLevel(r,capability)]));
+  expect(row('offcycle.view')).toEqual({bu:'full',bg:'full',gr:'full',ctro:'view',ec:'view',pbp:'view',payroll:'none',proxy_bg:'full',hr_admin:'none'});
+  expect(row('budget.view')).toEqual({bu:'none',bg:'none',gr:'full',ctro:'full',ec:'full',pbp:'view',payroll:'none',proxy_bg:'none',hr_admin:'none'});
+  expect(row('activity.view')).toEqual({bu:'none',bg:'none',gr:'view',ctro:'view',ec:'view',pbp:'view',payroll:'view',proxy_bg:'none',hr_admin:'none'});
+  for(const c of ['datacentre.view','readiness.manage','eligibility.manage'] as const)expect(row(c)).toEqual({bu:'none',bg:'none',gr:'full',ctro:'none',ec:'none',pbp:'none',payroll:'none',proxy_bg:'none',hr_admin:'none'});
+  expect(row('approvalmatrix.view')).toEqual({bu:'none',bg:'none',gr:'view',ctro:'none',ec:'none',pbp:'none',payroll:'none',proxy_bg:'none',hr_admin:'none'});
+  for(const c of ['override.annual','override.midyear'] as const)expect(row(c)).toEqual({bu:'none',bg:'none',gr:'none',ctro:'full',ec:'full',pbp:'none',payroll:'none',proxy_bg:'none',hr_admin:'none'});
+  expect(rewardLevelOptions('ctro','budget.view')).toEqual(['full','view','none']);expect(rewardLevelOptions('pbp','budget.view')).toEqual(['view','none']);
+  expect(rewardLevelOptions('bu','offcycle.view')).toEqual(['full','view','none']);expect(rewardLevelOptions('gr','readiness.manage')).toEqual(['full','none']);
+  expect(rewardLevelOptions('ec','override.midyear')).toEqual(['full','none']);expect(rewardCellLock('bu','override.annual')).toBe('notApplicable');
+  expect(rewardCellLock('payroll','activity.view')).toBeNull();
+ });
+});
+
 describe('Rules and Access layout',()=>{
  it('lists v42\'s 34 rules once each, with words in every locale',()=>{
   const keys=REWARD_RULE_CATEGORIES.flatMap(c=>c.rows.map(r=>r.key));
@@ -113,7 +133,7 @@ describe('Rules and Access layout',()=>{
   for(const [locale,messages] of Object.entries(copies)){
    for(const c of REWARD_RULE_CATEGORIES){expect(typeof at(messages,`rewardDeskRules.categories.${c.key}.title`),`${locale} ${c.key}`).toBe('string');
     for(const r of c.rows)for(const part of ['title','what','limit'])expect(typeof at(messages,`rewardDeskRules.rows.${r.key}.${part}`),`${locale} ${r.key}.${part}`).toBe('string');}
-   for(const row of rewardApprovalMatrix({ctro:true,ec:true}))for(const part of ['label','note'])expect(typeof at(messages,`rewardDeskApprovalMatrix.rows.${row.cycle}.${row.key}.${part}`),`${locale} ${row.key}`).toBe('string');
+   for(const row of rewardApprovalMatrix(ALL))for(const part of ['label','note'])expect(typeof at(messages,`rewardDeskApprovalMatrix.rows.${row.cycle}.${row.key}.${part}`),`${locale} ${row.key}`).toBe('string');
    for(const id of v42GroupedRows())expect(typeof at(messages,`rewardDeskAccess.rows.${v42RowKey(id)}`),`${locale} ${id}`).toBe('string');
    for(const role of V42_ROLE_ORDER){expect(typeof at(messages,`rewardDeskAccess.roles.${role}`)).toBe('string');expect(typeof at(messages,`rewardDeskAccess.routeSteps.${role}`)).toBe('string');}
   }
