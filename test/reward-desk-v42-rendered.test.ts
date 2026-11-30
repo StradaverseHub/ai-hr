@@ -87,9 +87,13 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   await page.keyboard.press('Control+k');
   const dialog=page.getByRole('dialog').filter({visible:true}).first();await dialog.waitFor();
   await dialog.locator('input').first().fill('Budget');await settle(page);
+  // The palette filters on input; wait for the rail's published entries (or the Go to list) before judging.
+  const budgetLink=dialog.getByRole('link',{name:new RegExp(`^${nav.rewardDeskBudget}`)}).first();
+  if(want.budget)await budgetLink.waitFor({timeout:20000}).catch(()=>undefined);
+  else await dialog.getByText(nav.rewardDeskBudgetsLimits).or(dialog.getByText(en.commandBar.noResults)).first().waitFor({timeout:20000}).catch(()=>undefined);
+  await page.screenshot({path:join(evidence,`rd42-quick-actions-${persona}.png`)});
   const budget=await dialog.getByRole('link',{name:new RegExp(`^${nav.rewardDeskBudget}`)}).count();
   expect(budget>0,`${persona} Budget in Quick actions`).toBe(want.budget);
-  await page.screenshot({path:join(evidence,`rd42-quick-actions-${persona}.png`)});
   await page.keyboard.press('Escape');
   // Bell: Reward Desk work waiting on this person, in v42 wording.
   await page.getByRole('button',{name:/^Notifications,/}).first().click();await settle(page);

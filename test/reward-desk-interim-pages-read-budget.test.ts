@@ -54,8 +54,12 @@ type Key='budget'|'offcycle';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- budget:{transactions:400,statements:4000},
- offcycle:{transactions:20,statements:60},
+ // Measured on the CI runner (alpha-focused-checks run 46363585324): Budget 5 transactions and 2,328 statements for the
+ // group and for a company-by-company BU CEO over 71 companies, 78 for one company's PBP. The earlier landing page's
+ // budget owner projects each selected company's review; the v42 Budget page (stage 4) replaces it.
+ budget:{transactions:5,statements:2328},
+ // Off-Cycle: 3 and 7 for every persona and scope.
+ offcycle:{transactions:3,statements:7},
 };
 type Persona='group'|'multi'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;
