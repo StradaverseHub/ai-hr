@@ -41225,6 +41225,7 @@
       "other": "其他"
     },
     "status": {
+      "setDraft": "准备中",
       "draft": "草稿",
       "returned": "已退回公司 CEO",
       "returnedBg": "已退回 BU CEO",

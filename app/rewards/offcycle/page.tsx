@@ -74,7 +74,7 @@ function OffcycleList({desk,co,settings}:{desk:OffcycleDesk;co:string|null;setti
    <section className="space-y-2" aria-labelledby="oc-balance">
     <SectionTitle><span id="oc-balance">{t('balanceTitle',{year:desk.cycle.budgetYear})}</span></SectionTitle>
     <div className={`${panel} space-y-3 p-4`} data-testid="offcycle-balance">
-     <div className="flex items-center justify-between gap-2"><b>{co?balances[0]?.company:t('balanceAll',{count:balances.length})}</b>
+     <div className="flex items-center justify-between gap-2"><b>{co||balances.length===1?balances[0]?.company:t('balanceAll',{count:balances.length})}</b>
       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${total.available<0?'bg-red-100 text-red-700':'bg-primary/10 text-primary'}`}>{t('committed',{pct:f.share(total.held,total.frozen)})}</span></div>
      <div role="meter" aria-label={t('meter')} aria-valuemin={0} aria-valuemax={Math.max(total.frozen,1)} aria-valuenow={total.held} className="h-2 overflow-hidden rounded-full bg-muted">
       <div className="h-full bg-primary" style={{width:`${total.frozen>0?Math.min(100,total.held/total.frozen*100):0}%`}}/></div>

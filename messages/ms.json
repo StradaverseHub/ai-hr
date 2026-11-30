@@ -41225,6 +41225,7 @@
       "other": "Lain-lain"
     },
     "status": {
+      "setDraft": "Sedang disediakan",
       "draft": "Draf",
       "returned": "Dikembalikan kepada CEO Syarikat",
       "returnedBg": "Dikembalikan kepada CEO BU",

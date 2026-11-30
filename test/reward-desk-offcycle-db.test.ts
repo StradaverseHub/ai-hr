@@ -71,7 +71,7 @@ describe('Reward Desk Off-Cycle (606b13aa)',()=>{
   actors.gr=admin;
   await setRewardMember(admin,unitId,(await view()).unit.revision,admin.userId!,'payroll');
   let v=await view();
-  await configureRewardFixture(admin,unitId,v.unit.revision,{...v.unit.policy,effectiveFrom:today,patActual:100,patTarget:100,targetMonthsBp:20000,ranges:{'12':[300000,500000,700000],'13':[400000,600000,800000]}});
+  await configureRewardFixture(admin,unitId,v.unit.revision,{...v.unit.policy,effectiveFrom:today,patActual:100,patTarget:100,targetMonthsBp:20000,ranges:{...v.unit.policy.ranges,'12':[300000,500000,700000]}});
   for(const i of [0,1,2]){v=await view();await saveRewardEntry(admin,unitId,v.unit.revision,v.rows[i].id,v.rows[i].recommendation,{...emptyFacts(),reviewed:true,talent:'SCORE',performance:'ME'});}
   await refreshRewardFixtureBudget(admin,unitId);
   cycleId=(await view()).unit.cycleId;

@@ -41225,6 +41225,7 @@
       "other": "Khác"
     },
     "status": {
+      "setDraft": "Đang chuẩn bị",
       "draft": "Bản nháp",
       "returned": "Đã trả lại CEO công ty",
       "returnedBg": "Đã trả lại CEO BU",

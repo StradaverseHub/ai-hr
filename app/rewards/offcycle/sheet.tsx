@@ -15,10 +15,11 @@ export function OffcycleSheet({closeHref,label,head,foot,children}:{closeHref:st
   document.addEventListener('keydown',key);document.body.style.overflow='hidden';
   return()=>{document.removeEventListener('keydown',key);document.body.style.overflow='';previous?.focus?.();};
  },[closeHref,router]);
- return <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end">
+ return <div className="fixed inset-0 z-50 flex items-end justify-center">
   <Link href={closeHref} scroll={false} aria-hidden="true" tabIndex={-1} className="absolute inset-0 bg-black/40"/>
   <section ref={ref} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} data-testid="offcycle-sheet"
-   className="relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-background shadow-xl outline-none sm:max-h-none sm:max-w-3xl sm:rounded-none sm:rounded-l-2xl">
+   className="relative flex max-h-[92dvh] w-full max-w-[52rem] flex-col rounded-t-2xl bg-background shadow-xl outline-none sm:max-h-[88dvh]">
+   <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-full bg-muted-foreground/30"/>
    <header className="flex items-start gap-3 border-b border-border p-4 sm:p-5">
     <div className="min-w-0 flex-1">{head}</div>
     <Link href={closeHref} scroll={false} aria-label={t('close')} className="inline-flex size-9 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="size-4" aria-hidden="true"/></Link>

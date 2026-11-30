@@ -41225,6 +41225,7 @@
       "other": "Other"
     },
     "status": {
+      "setDraft": "Being prepared",
       "draft": "Draft",
       "returned": "Returned to Company CEO",
       "returnedBg": "Returned to BU CEO",

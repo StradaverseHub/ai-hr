@@ -27,9 +27,9 @@ export const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2
 export function Avatar({name,large=false}:{name:string;large?:boolean}){
  return <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary ${large?'size-12 text-base':'size-9 text-xs'}`}>{initials(name)}</span>;
 }
-export function StatusPill({status,bgReturn=false}:{status:OffcycleDeskStatus;bgReturn?:boolean}){
+export function StatusPill({status,bgReturn=false,set=false}:{status:OffcycleDeskStatus;bgReturn?:boolean;set?:boolean}){
  const t=useTranslations('rewardDeskOffcycle');
- return <HomePill tone={OFFCYCLE_STATUS_TONE[status]}>{status==='returned'&&bgReturn?t('status.returnedBg'):t(`status.${status}`)}</HomePill>;
+ return <HomePill tone={OFFCYCLE_STATUS_TONE[status]}>{status==='returned'&&bgReturn?t('status.returnedBg'):status==='draft'&&set?t('status.setDraft'):t(`status.${status}`)}</HomePill>;
 }
 /** v42 ocType: budget exception, mid-year, BU CEO direct report, then increment (with reason) or promotion. */
 export function TypePills({person,exception,midyear,bgOrigin}:{person:Pick<OffcycleDeskPerson,'type'|'grade'|'newGrade'|'reasonCategory'>;exception:boolean;midyear:boolean;bgOrigin:boolean}){
@@ -70,7 +70,7 @@ export function RequestRow({request,today,href,showCompany}:{request:OffcycleDes
   <span className="hidden text-right text-sm sm:block">{person?<>{f.short(person.effectiveFrom)}<small className="block text-xs text-muted-foreground">{t('effective')}</small></>:null}</span>
   <span className="hidden text-right text-sm tabular-nums sm:block">+{f.money(request.amountCents)}<small className="block text-xs text-muted-foreground">{person&&request.kind==='adhoc'?`${f.pct(person.increaseBp)}${t('perMonth')}`:t('perMonth')}</small></span>
   <span className="flex flex-col items-end gap-1 text-right">
-   <StatusPill status={request.status} bgReturn={bgReturn}/>
+   <StatusPill status={request.status} bgReturn={bgReturn} set={request.kind==='midyear'}/>
    {request.due&&<Due date={request.due} today={today}/>}
    {request.overCents!==null?<HomePill tone="block">{t('overBalance',{amount:f.money(request.overCents)})}</HomePill>
     :<small className="text-xs text-muted-foreground">{request.holdsCents!==null?t('holds',{amount:f.money(request.holdsCents)}):request.status==='draft'||request.status==='returned'?t('holdsNothing'):null}</small>}

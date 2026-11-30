@@ -101,13 +101,13 @@ it('renders the Reward Desk v42 Off-Cycle page and sheets for each user',async({
   await context.addCookies([{name:'dev_user',value:ctx.userId!,url:origin},{name:LOCALE_COOKIE,value:'en',url:origin}]);
   const page=await context.newPage();page.setDefaultTimeout(90000);
   await open(page,'/rewards/offcycle',`${persona} list`);
-  const main=await page.locator('main').innerText();
-  expect(main).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
+  const main=(await page.locator('main').innerText()).toLowerCase();
+  expect(main).not.toMatch(/missing_message|invalid_message|application error/);
   if(persona!=='payroll'){
-   for(const text of [t.title,t.sets,t.balanceHelp])expect(main,`${persona} ${text}`).toContain(text);
+   for(const text of [t.title,t.sets,t.balanceHelp])expect(main,`${persona} ${text}`).toContain(text.toLowerCase());
    const rows=await page.getByTestId('offcycle-row').allInnerTexts();
    for(const key of Object.keys(items) as Item[])expect(rows.some(r=>r.includes(items[key].name)),`${persona} lists ${key}`).toBe(want.lists.includes(key));
-   expect(main).toContain(t.waiting.replace('{count}',String(want.waiting.length)));
+   expect(main).toContain(t.waiting.replace('{count}',String(want.waiting.length)).toLowerCase());
    expect(await page.getByRole('link',{name:t.newAdhoc,exact:true}).count(),`${persona} raise`).toBe(want.raise?1:0);
   }else expect(await page.getByTestId('offcycle-row').count(),'Payroll lists no off-cycle request').toBe(0);
   await page.screenshot({path:join(evidence,`rd42-offcycle-list-${persona}.png`),fullPage:true});

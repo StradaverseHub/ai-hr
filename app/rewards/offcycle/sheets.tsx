@@ -168,7 +168,7 @@ export function OffcycleSetSheet({view,desk,closeHref,co}:{view:View;desk:Offcyc
   <p className="text-sm text-muted-foreground">{t('setSub',{year:desk.cycle?.budgetYear??'',count:view.rows.length})}</p>
   {view.due&&!preparing&&<Due date={view.due} today={desk.today}/>}</div>}>
   <dl className={card}>
-   <div className="flex justify-between gap-3"><dt>{t('sheet.status')}</dt><dd><StatusPill status={status}/></dd></div>
+   <div className="flex justify-between gap-3"><dt>{t('sheet.status')}</dt><dd><StatusPill status={status} set/></dd></div>
    <div className="flex justify-between gap-3"><dt>{t('setCount')}</dt><dd className="tabular-nums">{view.rows.length}</dd></div>
    <div className="flex justify-between gap-3"><dt>{t('setTotal')}</dt><dd className="tabular-nums">+{f.money(total)}{t('perMonth')}</dd></div>
    {view.offcycleBalance&&<div className="flex justify-between gap-3"><dt>{t('postYer',{year:desk.cycle?.budgetYear??''})}</dt><dd className="tabular-nums">{f.money(view.offcycleBalance.frozenCents)}{t('perMonth')}</dd></div>}
