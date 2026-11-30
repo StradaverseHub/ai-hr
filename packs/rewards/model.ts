@@ -31,6 +31,10 @@ export type RewardPolicy = {
   /** 8ad87ae8 — employments Group Rewards kept eligible despite a pay change in the exclusion window, with the reason.
    *  Unit-specific: never part of a shared configuration. */
   payWindowKeep?: Record<string, string>;
+  /** 08405a0f — Eligibility & dates. Absent means today's rule: the confirmation-with-pay-change date is the start of
+   *  the exclusion window (blockedFrom), and the performance year (bonus proration) is the calendar year. Written only
+   *  when a cycle's settings differ from those defaults (app.reward_cycle_setting_save, migration 7650). */
+  confirmationPayChangeFrom?: string; performanceYearFrom?: string; performanceYearTo?: string;
 };
 export type RewardFacts = {
   talent: typeof talents[number] | null; performance: typeof performances[number] | null;
@@ -76,7 +80,9 @@ export const policySchema: z.ZodType<RewardPolicy> = z.object({
   exemptReason: z.string().trim().max(2000).refine(v => !v || v.length >= 10, 'Explain the exemption in at least 10 characters'),
   lumpReason: z.string().trim().max(1000).optional(),
   payWindowKeep: z.record(z.string().min(1).max(64), z.string().trim().min(10).max(1000)).optional(),
-}).strict().refine(p => p.blockedFrom <= p.blockedTo, 'Invalid off-cycle exclusion window');
+  confirmationPayChangeFrom: isoDateSchema.optional(), performanceYearFrom: isoDateSchema.optional(), performanceYearTo: isoDateSchema.optional(),
+}).strict().refine(p => p.blockedFrom <= p.blockedTo, 'Invalid off-cycle exclusion window')
+  .refine(p => (p.performanceYearFrom === undefined) === (p.performanceYearTo === undefined) && (!p.performanceYearFrom || p.performanceYearFrom <= p.performanceYearTo!), 'Invalid performance year');
 
 /** All monetary inputs are integer cents. Rates are integer basis points. */
 export const factsSchema: z.ZodType<RewardFacts> = z.object({

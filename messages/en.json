@@ -48604,5 +48604,222 @@
     "gate": {
       "releaseRefused": "Open the cycle in Configuration › Cycle readiness before releasing reviews to Company CEOs."
     }
+  },
+  "rewardOrganisation": {
+    "title": "Organisation & route",
+    "description": "Companies, business units, PAT inputs, PBPs, bonus structure and the approval route. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "Organisation & route is open to Group Rewards, the CTRO and the Executive Chairman.",
+    "noCycle": "There is no year-end cycle yet. Create the year's review plans first.",
+    "cycle": "Cycle",
+    "show": "Show",
+    "viewOnly": "View only. Group Rewards maintains this page.",
+    "companiesTitle": "Companies and business units · {companies, plural, one {# company} other {# companies}} in {units, plural, one {# business unit} other {# business units}}",
+    "plansLink": "Create and approve the year's review plans in Review Plans",
+    "columns": {
+      "businessUnit": "Business unit",
+      "company": "Company",
+      "companyCeo": "Company CEO",
+      "buCeo": "BU CEO",
+      "patTarget": "PAT target (MYR)",
+      "patAchieved": "PAT achieved (MYR)",
+      "patPct": "PAT achievement %",
+      "pbp": "PBP",
+      "bonusStructure": "Bonus structure"
+    },
+    "pick": "Select from Employee Core",
+    "pickLabel": "{seat} for {scope}",
+    "search": "Search active employees",
+    "noMatches": "No active employee matches.",
+    "clear": "Clear this pick",
+    "access": "Access: {names}",
+    "accessNone": "None",
+    "appliesTo": "applies to all of {unit}",
+    "notSet": "Not set",
+    "inactive": "No longer active: pick someone else",
+    "patTargetFor": "PAT target for {company}",
+    "patAchievedFor": "PAT achieved for {company}",
+    "forecastShown": "9+3 forecast {value} until the actual is entered",
+    "achievedOverTarget": "achieved ÷ target",
+    "structure": {
+      "standard": "Standard",
+      "branch": "Branch factors"
+    },
+    "coreMismatch": "Employee Core: {unit}",
+    "coreMissing": "Not in the Group structure",
+    "coreLink": "Open the Group structure",
+    "tableNote": "Company CEO, BU CEO and PBP are picked from active employees in the Employee Core module. Sign-in rights still come from the Access page (shown under each pick). Moving a company to another business unit moves its approval to that BU's CEO. The bonus structure follows the bonus library of the company's review plan.",
+    "route": {
+      "title": "Year-end approval route · timeline",
+      "windowOpens": "Window opens {date}",
+      "scope": "Dates for",
+      "scopeCycle": "All companies (cycle dates)",
+      "companyNote": "Dates for {company} only. The cycle dates are unchanged, and later cycle changes keep this company's dates.",
+      "notSaved": "Not saved yet: the dates shown are the companies' current dates, or v42's defaults where none are set. Moving a date saves them for every company.",
+      "steps": {
+        "bu": {
+          "name": "Company CEO",
+          "what": "Recommend · submit"
+        },
+        "bg": {
+          "name": "BU CEO",
+          "what": "Approve"
+        },
+        "gr": {
+          "name": "Group Rewards",
+          "what": "Check · send on"
+        },
+        "ctro": {
+          "name": "CTRO",
+          "what": "Align · HR agrees"
+        },
+        "ec": {
+          "name": "Executive Chairman",
+          "what": "Final approval"
+        },
+        "payroll": {
+          "name": "Payroll",
+          "what": "Pay on payroll date"
+        }
+      },
+      "earlier": "{step} due one day earlier",
+      "later": "{step} due one day later",
+      "dueDate": "{step} due date",
+      "payrollDate": "{step} payroll date",
+      "drag": "Drag to change the due date",
+      "today": "Today · {date}",
+      "barTitle": "{from} → {to} · {days} days",
+      "due": "Due {date}",
+      "pay": "Pay {date}",
+      "helpEdit": "Drag the end of a bar, use ◀ ▶, or pick a date to move a due date. A step cannot end before the one ahead of it.",
+      "help": "Any step after the Company CEO can return the pack with a reason. The same dates show on the Eligibility & dates tab.",
+      "datesLink": "Open Eligibility & dates"
+    },
+    "grades": {
+      "title": "Grade thresholds",
+      "label": "Off-cycle: Executive Chairman approves from",
+      "help": "Current grade, or the new grade for a promotion. Below it, the CTRO gives final approval.",
+      "option": "JG {grade}"
+    },
+    "senior": {
+      "title": "Senior leadership bonus plan · {count}",
+      "help": "Named individuals handled outside this bonus run, whatever their grade. They stay in the salary increase review.",
+      "none": "No one named yet.",
+      "chip": "JG {grade} · {company}",
+      "manage": "People are named on each company's review.",
+      "manageLink": "Open Review Set-up"
+    },
+    "pat": {
+      "review": "This PAT change for {company} reaches {count, plural, one {# review} other {# reviews}} already past the BU CEO; their bonus pool must be recalculated. Give a reason to confirm.",
+      "reason": "Reason",
+      "confirm": "Confirm PAT change",
+      "cancel": "Cancel"
+    },
+    "issues": {
+      "missing": "Set every date.",
+      "reversed": "The end is before the start.",
+      "caseAfterBu": "The PIP and ER date must be before the Company CEO due date{date}.",
+      "routeOrder": "A step cannot end before the one ahead of it{date}.",
+      "returnedOrder": "The resubmission date must be after the Company CEO due date.",
+      "grade": "Choose a job grade."
+    },
+    "errors": {
+      "forbidden": "Only Group Rewards can change Organisation & route.",
+      "invalid": "That change was not saved: check the values and try again.",
+      "changed": "This changed in another session. Reload before saving.",
+      "inactive": "Pick an active employee.",
+      "locked": "PAT figures are locked once an affected review reaches Executive Chairman approval.",
+      "failed": "That change was not saved. Try again."
+    },
+    "toast": {
+      "saved": "Saved"
+    }
+  },
+  "rewardEligibility": {
+    "title": "Eligibility & dates",
+    "description": "Eligibility cut-offs and cycle dates. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "Eligibility & dates is open to Group Rewards, the CTRO and the Executive Chairman.",
+    "noCycle": "There is no year-end cycle yet. Create the year's review plans first.",
+    "cycle": "Cycle",
+    "show": "Show",
+    "viewOnly": "View only. Group Rewards maintains this page.",
+    "checks": {
+      "cutoffs": "All three cut-offs set",
+      "ranges": "Date ranges set and in order",
+      "caseDate": "PIP and ER cases decided before the Company CEO due date ({date})"
+    },
+    "eligibility": "Eligibility",
+    "cycleDates": "Cycle dates",
+    "added": "Added",
+    "to": "to",
+    "fromLabel": "{label} from",
+    "toLabel": "{label} to",
+    "labels": {
+      "joinedBefore": "Joiner cut-off",
+      "confirmedBy": "Confirmation cut-off",
+      "confirmationPayChangeFrom": "Confirmation with pay change",
+      "exclusion": "Salary increase exclusion window",
+      "blockedFrom": "Salary increase exclusion window (from)",
+      "blockedTo": "Salary increase exclusion window (to)",
+      "offcycle": "Off-cycle blocked window",
+      "offcycleBlockedFrom": "Off-cycle blocked window (from)",
+      "offcycleBlockedTo": "Off-cycle blocked window (to)",
+      "performanceYear": "Performance year",
+      "performanceYearFrom": "Performance year (from)",
+      "performanceYearTo": "Performance year (to)",
+      "snapshotDate": "Review snapshot date",
+      "caseDecisionBy": "PIP and ER cases decided by",
+      "due_bu": "Company CEO submits",
+      "due_returned": "Company CEO resubmits after a return",
+      "due_bg": "BU CEO approves",
+      "due_gr": "Group Rewards sends on",
+      "due_ctro": "CTRO sends on",
+      "due_ec": "Executive Chairman approves",
+      "due_payroll": "Payroll date"
+    },
+    "help": {
+      "joinedBefore": "Joined on or after this date: no increment this cycle",
+      "confirmedBy": "Confirmed after this date: no increment and no bonus",
+      "confirmationPayChangeFrom": "Confirmed on or after this date with a pay change: no increment",
+      "exclusion": "Basic salary changed in this window: left out of the salary increase and its pool base. Still in the bonus run, on the changed basic. Transfers with no pay change are not affected.",
+      "offcycle": "An off-cycle change effective in the window blocks the year-end increment",
+      "performanceYear": "Joiners after the start get a prorated bonus",
+      "snapshotDate": "The date the review is measured against (due dates count from here)",
+      "caseDecisionBy": "Must be before the Company CEO due date",
+      "due_bu": "With Company CEO",
+      "due_returned": "Returned to Company CEO",
+      "due_bg": "With BU CEO",
+      "due_gr": "With Group Rewards",
+      "due_ctro": "With CTRO",
+      "due_ec": "With Executive Chairman",
+      "due_payroll": "Approved · to payroll"
+    },
+    "routeNote": "Route dates are the same ones shown on Organisation & route.",
+    "routeLink": "Open the timeline",
+    "reachNote": "A change applies straight away to every company review in the cycle not yet finally approved by the Executive Chairman, and its figures are worked out again; a review already submitted goes back to draft before it moves on. Packs approved for payroll keep the dates they were approved with.",
+    "notSaved": "Not saved yet: the dates shown are the cycle's current dates (the earliest across companies), or v42's defaults where none are set. Saving a date sets them for every company.",
+    "reset": "Reset eligibility and dates to default",
+    "lastSaved": "Last saved by {name} on {date}",
+    "groupRewards": "Group Rewards",
+    "saved": "Saved",
+    "failedTitle": "The date was not saved.",
+    "failedLine": "{label} {value}",
+    "issues": {
+      "missing": "Set this date.",
+      "reversed": "The end is before the start.",
+      "caseAfterBu": "Must be before the Company CEO due date{date}.",
+      "routeOrder": "Must be after the step ahead of it{date}.",
+      "returnedOrder": "Must be after the Company CEO due date.",
+      "grade": "Choose a job grade."
+    },
+    "errors": {
+      "forbidden": "Only Group Rewards can change Eligibility & dates.",
+      "invalid": "That change was not saved: check the dates and try again.",
+      "changed": "These dates changed in another session. Reload before saving.",
+      "inactive": "That change was not saved. Try again.",
+      "locked": "That change was not saved. Try again.",
+      "failed": "That change was not saved. Try again."
+    }
   }
 }

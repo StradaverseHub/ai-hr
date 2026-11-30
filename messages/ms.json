@@ -48604,5 +48604,222 @@
     "gate": {
       "releaseRefused": "Buka kitaran dalam Konfigurasi › Kesediaan kitaran sebelum melepaskan semakan kepada CEO Syarikat."
     }
+  },
+  "rewardOrganisation": {
+    "title": "Organisasi & laluan",
+    "description": "Syarikat, unit perniagaan, input PAT, PBP, struktur bonus dan laluan kelulusan. Diselenggara oleh Group Performance & Rewards; setiap perubahan berkuat kuasa serta-merta dan direkodkan.",
+    "noAccess": "Anda tiada akses",
+    "noAccessHelp": "Organisasi & laluan dibuka kepada Ganjaran Kumpulan, CTRO dan Pengerusi Eksekutif.",
+    "noCycle": "Belum ada kitaran akhir tahun. Cipta pelan semakan tahun ini dahulu.",
+    "cycle": "Kitaran",
+    "show": "Tunjuk",
+    "viewOnly": "Paparan sahaja. Ganjaran Kumpulan menyelenggara halaman ini.",
+    "companiesTitle": "Syarikat dan unit perniagaan · {companies, plural, other {# syarikat}} dalam {units, plural, other {# unit perniagaan}}",
+    "plansLink": "Cipta dan luluskan pelan semakan tahun ini di Pelan Semakan",
+    "columns": {
+      "businessUnit": "Unit perniagaan",
+      "company": "Syarikat",
+      "companyCeo": "CEO Syarikat",
+      "buCeo": "CEO BU",
+      "patTarget": "Sasaran PAT (MYR)",
+      "patAchieved": "PAT dicapai (MYR)",
+      "patPct": "% pencapaian PAT",
+      "pbp": "PBP",
+      "bonusStructure": "Struktur bonus"
+    },
+    "pick": "Pilih daripada Employee Core",
+    "pickLabel": "{seat} untuk {scope}",
+    "search": "Cari pekerja aktif",
+    "noMatches": "Tiada pekerja aktif yang sepadan.",
+    "clear": "Kosongkan pilihan ini",
+    "access": "Akses: {names}",
+    "accessNone": "Tiada",
+    "appliesTo": "terpakai kepada semua {unit}",
+    "notSet": "Belum ditetapkan",
+    "inactive": "Tidak lagi aktif: pilih orang lain",
+    "patTargetFor": "Sasaran PAT untuk {company}",
+    "patAchievedFor": "PAT dicapai untuk {company}",
+    "forecastShown": "Ramalan 9+3 {value} sehingga angka sebenar dimasukkan",
+    "achievedOverTarget": "dicapai ÷ sasaran",
+    "structure": {
+      "standard": "Standard",
+      "branch": "Faktor cawangan"
+    },
+    "coreMismatch": "Employee Core: {unit}",
+    "coreMissing": "Tiada dalam struktur Kumpulan",
+    "coreLink": "Buka struktur Kumpulan",
+    "tableNote": "CEO Syarikat, CEO BU dan PBP dipilih daripada pekerja aktif dalam modul Employee Core. Hak log masuk masih datang daripada halaman Akses (ditunjukkan di bawah setiap pilihan). Memindahkan syarikat ke unit perniagaan lain memindahkan kelulusannya kepada CEO BU tersebut. Struktur bonus mengikut pustaka bonus dalam pelan semakan syarikat.",
+    "route": {
+      "title": "Laluan kelulusan akhir tahun · garis masa",
+      "windowOpens": "Tetingkap dibuka {date}",
+      "scope": "Tarikh untuk",
+      "scopeCycle": "Semua syarikat (tarikh kitaran)",
+      "companyNote": "Tarikh untuk {company} sahaja. Tarikh kitaran tidak berubah, dan perubahan kitaran kemudian mengekalkan tarikh syarikat ini.",
+      "notSaved": "Belum disimpan: tarikh yang ditunjukkan ialah tarikh semasa syarikat, atau lalai v42 jika tiada. Mengalihkan satu tarikh menyimpannya untuk setiap syarikat.",
+      "steps": {
+        "bu": {
+          "name": "CEO Syarikat",
+          "what": "Syor · hantar"
+        },
+        "bg": {
+          "name": "CEO BU",
+          "what": "Lulus"
+        },
+        "gr": {
+          "name": "Ganjaran Kumpulan",
+          "what": "Semak · hantar"
+        },
+        "ctro": {
+          "name": "CTRO",
+          "what": "Selaras · HR bersetuju"
+        },
+        "ec": {
+          "name": "Pengerusi Eksekutif",
+          "what": "Kelulusan akhir"
+        },
+        "payroll": {
+          "name": "Gaji",
+          "what": "Bayar pada tarikh gaji"
+        }
+      },
+      "earlier": "Tarikh akhir {step} satu hari lebih awal",
+      "later": "Tarikh akhir {step} satu hari lebih lewat",
+      "dueDate": "Tarikh akhir {step}",
+      "payrollDate": "Tarikh gaji {step}",
+      "drag": "Seret untuk menukar tarikh akhir",
+      "today": "Hari ini · {date}",
+      "barTitle": "{from} → {to} · {days} hari",
+      "due": "Tamat {date}",
+      "pay": "Bayar {date}",
+      "helpEdit": "Seret hujung bar, guna ◀ ▶, atau pilih tarikh untuk mengalihkan tarikh akhir. Satu langkah tidak boleh tamat sebelum langkah di hadapannya.",
+      "help": "Mana-mana langkah selepas CEO Syarikat boleh memulangkan pek dengan sebab. Tarikh yang sama dipaparkan di tab Kelayakan & tarikh.",
+      "datesLink": "Buka Kelayakan & tarikh"
+    },
+    "grades": {
+      "title": "Ambang gred",
+      "label": "Luar kitaran: Pengerusi Eksekutif meluluskan dari",
+      "help": "Gred semasa, atau gred baharu untuk kenaikan pangkat. Di bawahnya, CTRO memberi kelulusan akhir.",
+      "option": "JG {grade}"
+    },
+    "senior": {
+      "title": "Pelan bonus kepimpinan kanan · {count}",
+      "help": "Individu yang dinamakan diuruskan di luar pusingan bonus ini, apa pun gred mereka. Mereka kekal dalam semakan kenaikan gaji.",
+      "none": "Belum ada yang dinamakan.",
+      "chip": "JG {grade} · {company}",
+      "manage": "Orang dinamakan pada semakan setiap syarikat.",
+      "manageLink": "Buka Persediaan Semakan"
+    },
+    "pat": {
+      "review": "Perubahan PAT untuk {company} ini mencapai {count, plural, other {# semakan}} yang sudah melepasi CEO BU; kumpulan bonus mereka mesti dikira semula. Berikan sebab untuk mengesahkan.",
+      "reason": "Sebab",
+      "confirm": "Sahkan perubahan PAT",
+      "cancel": "Batal"
+    },
+    "issues": {
+      "missing": "Tetapkan setiap tarikh.",
+      "reversed": "Tarikh akhir sebelum tarikh mula.",
+      "caseAfterBu": "Tarikh PIP dan ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
+      "routeOrder": "Satu langkah tidak boleh tamat sebelum langkah di hadapannya{date}.",
+      "returnedOrder": "Tarikh hantar semula mesti selepas tarikh akhir CEO Syarikat.",
+      "grade": "Pilih gred kerja."
+    },
+    "errors": {
+      "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Organisasi & laluan.",
+      "invalid": "Perubahan itu tidak disimpan: semak nilai dan cuba lagi.",
+      "changed": "Ini telah berubah dalam sesi lain. Muat semula sebelum menyimpan.",
+      "inactive": "Pilih pekerja aktif.",
+      "locked": "Angka PAT dikunci apabila semakan yang terjejas mencapai kelulusan Pengerusi Eksekutif.",
+      "failed": "Perubahan itu tidak disimpan. Cuba lagi."
+    },
+    "toast": {
+      "saved": "Disimpan"
+    }
+  },
+  "rewardEligibility": {
+    "title": "Kelayakan & tarikh",
+    "description": "Tarikh tutup kelayakan dan tarikh kitaran. Diselenggara oleh Group Performance & Rewards; setiap perubahan berkuat kuasa serta-merta dan direkodkan.",
+    "noAccess": "Anda tiada akses",
+    "noAccessHelp": "Kelayakan & tarikh dibuka kepada Ganjaran Kumpulan, CTRO dan Pengerusi Eksekutif.",
+    "noCycle": "Belum ada kitaran akhir tahun. Cipta pelan semakan tahun ini dahulu.",
+    "cycle": "Kitaran",
+    "show": "Tunjuk",
+    "viewOnly": "Paparan sahaja. Ganjaran Kumpulan menyelenggara halaman ini.",
+    "checks": {
+      "cutoffs": "Ketiga-tiga tarikh tutup ditetapkan",
+      "ranges": "Julat tarikh ditetapkan dan teratur",
+      "caseDate": "Kes PIP dan ER diputuskan sebelum tarikh akhir CEO Syarikat ({date})"
+    },
+    "eligibility": "Kelayakan",
+    "cycleDates": "Tarikh kitaran",
+    "added": "Ditambah",
+    "to": "hingga",
+    "fromLabel": "{label} dari",
+    "toLabel": "{label} hingga",
+    "labels": {
+      "joinedBefore": "Tarikh tutup penyertaan",
+      "confirmedBy": "Tarikh tutup pengesahan",
+      "confirmationPayChangeFrom": "Pengesahan dengan perubahan gaji",
+      "exclusion": "Tetingkap pengecualian kenaikan gaji",
+      "blockedFrom": "Tetingkap pengecualian kenaikan gaji (dari)",
+      "blockedTo": "Tetingkap pengecualian kenaikan gaji (hingga)",
+      "offcycle": "Tetingkap sekatan luar kitaran",
+      "offcycleBlockedFrom": "Tetingkap sekatan luar kitaran (dari)",
+      "offcycleBlockedTo": "Tetingkap sekatan luar kitaran (hingga)",
+      "performanceYear": "Tahun prestasi",
+      "performanceYearFrom": "Tahun prestasi (dari)",
+      "performanceYearTo": "Tahun prestasi (hingga)",
+      "snapshotDate": "Tarikh petikan semakan",
+      "caseDecisionBy": "Kes PIP dan ER diputuskan sebelum",
+      "due_bu": "CEO Syarikat menghantar",
+      "due_returned": "CEO Syarikat menghantar semula selepas dipulangkan",
+      "due_bg": "CEO BU meluluskan",
+      "due_gr": "Ganjaran Kumpulan menghantar",
+      "due_ctro": "CTRO menghantar",
+      "due_ec": "Pengerusi Eksekutif meluluskan",
+      "due_payroll": "Tarikh gaji"
+    },
+    "help": {
+      "joinedBefore": "Menyertai pada atau selepas tarikh ini: tiada kenaikan dalam kitaran ini",
+      "confirmedBy": "Disahkan selepas tarikh ini: tiada kenaikan dan tiada bonus",
+      "confirmationPayChangeFrom": "Disahkan pada atau selepas tarikh ini dengan perubahan gaji: tiada kenaikan",
+      "exclusion": "Gaji pokok berubah dalam tetingkap ini: dikecualikan daripada kenaikan gaji dan asas kumpulannya. Masih dalam pusingan bonus, atas gaji pokok yang berubah. Pertukaran tanpa perubahan gaji tidak terjejas.",
+      "offcycle": "Perubahan luar kitaran yang berkuat kuasa dalam tetingkap ini menyekat kenaikan akhir tahun",
+      "performanceYear": "Pekerja yang menyertai selepas tarikh mula mendapat bonus pro rata",
+      "snapshotDate": "Tarikh semakan diukur (tarikh akhir dikira dari sini)",
+      "caseDecisionBy": "Mesti sebelum tarikh akhir CEO Syarikat",
+      "due_bu": "Dengan CEO Syarikat",
+      "due_returned": "Dipulangkan kepada CEO Syarikat",
+      "due_bg": "Dengan CEO BU",
+      "due_gr": "Dengan Ganjaran Kumpulan",
+      "due_ctro": "Dengan CTRO",
+      "due_ec": "Dengan Pengerusi Eksekutif",
+      "due_payroll": "Diluluskan · ke gaji"
+    },
+    "routeNote": "Tarikh laluan adalah sama dengan yang dipaparkan di Organisasi & laluan.",
+    "routeLink": "Buka garis masa",
+    "reachNote": "Perubahan berkuat kuasa serta-merta kepada setiap semakan syarikat dalam kitaran yang belum diluluskan muktamad oleh Pengerusi Eksekutif, dan angkanya dikira semula; semakan yang sudah dihantar kembali ke draf sebelum diteruskan. Pek yang diluluskan untuk gaji mengekalkan tarikh semasa ia diluluskan.",
+    "notSaved": "Belum disimpan: tarikh yang ditunjukkan ialah tarikh semasa kitaran (yang terawal antara syarikat), atau lalai v42 jika tiada. Menyimpan satu tarikh menetapkannya untuk setiap syarikat.",
+    "reset": "Tetapkan semula kelayakan dan tarikh kepada lalai",
+    "lastSaved": "Kali terakhir disimpan oleh {name} pada {date}",
+    "groupRewards": "Ganjaran Kumpulan",
+    "saved": "Disimpan",
+    "failedTitle": "Tarikh itu tidak disimpan.",
+    "failedLine": "{label} {value}",
+    "issues": {
+      "missing": "Tetapkan tarikh ini.",
+      "reversed": "Tarikh akhir sebelum tarikh mula.",
+      "caseAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}.",
+      "routeOrder": "Mesti selepas langkah di hadapannya{date}.",
+      "returnedOrder": "Mesti selepas tarikh akhir CEO Syarikat.",
+      "grade": "Pilih gred kerja."
+    },
+    "errors": {
+      "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Kelayakan & tarikh.",
+      "invalid": "Perubahan itu tidak disimpan: semak tarikh dan cuba lagi.",
+      "changed": "Tarikh ini telah berubah dalam sesi lain. Muat semula sebelum menyimpan.",
+      "inactive": "Perubahan itu tidak disimpan. Cuba lagi.",
+      "locked": "Perubahan itu tidak disimpan. Cuba lagi.",
+      "failed": "Perubahan itu tidak disimpan. Cuba lagi."
+    }
   }
 }

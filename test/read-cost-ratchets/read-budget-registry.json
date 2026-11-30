@@ -56,5 +56,14 @@
  "app/rewards/budget/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
  "app/rewards/offcycle/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
  "app/rewards/page.tsx": "test/rewards-home-read-budget.test.ts",
- "app/rewards/rules/page.tsx": "test/reward-desk-limits-read-budget.test.ts"
+ "app/rewards/rules/page.tsx": "test/reward-desk-limits-read-budget.test.ts",
+ "app/admin/rewards/eligibility/actions.ts#resetEligibilityAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/eligibility/actions.ts#saveEligibilityDateAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/eligibility/page.tsx": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/actions.ts#moveRouteDueAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/actions.ts#savePatAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/actions.ts#searchOrgEmployeesAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/actions.ts#setEcGradeAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/actions.ts#setOrgSeatAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/page.tsx": "test/reward-organisation-eligibility-read-budget.test.ts"
 }

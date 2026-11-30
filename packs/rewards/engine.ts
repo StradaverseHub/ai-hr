@@ -61,7 +61,10 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   const poolCapBp = limitNumber(limits, 'bonus.poolCap'), underUseBp = limitNumber(limits, 'bonus.underUse'), ceilingMonthsBp = limitNumber(limits, 'bonus.individualCeiling');
   const flags: RewardFlag[] = [];
   const add = (severity: RewardFlag['severity'], code: string, message: string, entryId?: string) => flags.push({ severity, code, message, ...(entryId ? { entryId } : {}) });
-  const start = `${policy.year}-01-01`, end = `${policy.year}-12-31`, yearDays = dateNumber(end) - dateNumber(start) + 1;
+  // 08405a0f: the performance year bounds proration; absent, the calendar year (today's rule).
+  const start = policy.performanceYearFrom ?? `${policy.year}-01-01`, end = policy.performanceYearTo ?? `${policy.year}-12-31`, yearDays = dateNumber(end) - dateNumber(start) + 1;
+  // 08405a0f: confirmed on or after this date with a pay change: no increment; absent, the exclusion window start (today's rule).
+  const confirmationPayChangeFrom = policy.confirmationPayChangeFrom ?? policy.blockedFrom;
   const rows: CalculatedEntry[] = entries.map(e => {
     const f = factsSchema.parse(e.facts), r = recommendationSchema.parse(e.recommendation), s = e.source;
     flags.push(...rewardArchitectureFlags(e.id,s));
@@ -84,7 +87,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     else if (s.notice) incrementReason = 'Serving notice';
     else if (s.hiredOn >= policy.joinedBefore) incrementReason = 'Joined after the increment cutoff';
     else if (!s.confirmedOn || s.confirmedOn > policy.confirmedBy) incrementReason = 'Not confirmed by the cutoff';
-    else if (!kept && s.confirmationPayChange && s.confirmedOn >= policy.blockedFrom) incrementReason = 'Confirmation included a pay change';
+    else if (!kept && s.confirmationPayChange && s.confirmedOn >= confirmationPayChangeFrom) incrementReason = 'Confirmation included a pay change';
     else if (payChange) incrementReason = 'Pay change in the exclusion window';
     else if (!f.talent) incrementReason = 'No talent rating';
     else if (f.erCase && f.erDecision !== 'in') incrementReason = 'ER case held or awaiting decision';
