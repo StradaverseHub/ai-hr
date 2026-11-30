@@ -62,7 +62,14 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    2.74 GiB (round 3, 46458077058, 46458083742, 46458090419). The main-based margin is the thinnest at 0.37–1.24 GiB.
    If it is ever breached, the next lever is to hold the worker until `next` releases memory, as
    `build-typecheck-handoff.mjs` held `tsc`.
-5. **No application compiler graph under delegation.** A delegated build never runs the checker, so it neither
+5. **The page-data worker waits for `next` to release memory.** Even with one worker, the overlap at compile end left
+   the canonical builds of the combined Rewards candidate `c2a212c3` at 0.89 and 1.10 GiB available (46496645351,
+   46491007804). The canonical wrapper's extra resident processes add about 0.86 GiB to the owned tree. The
+   compile-to-typecheck handoff (`build-typecheck-handoff.mjs`) therefore also holds Next's jest-worker page-data
+   child while its `next` parent is above 2 GiB, for at most 30 s, well under Next's 60 s static worker timeout. Same
+   candidate with the hold (46498689642): worker held 10.0 s at 21 MB, `next` released to 1.38 GiB, minimum available
+   **3.74 GiB**, canonical build 220 s. Heap, RSS budget, floor and runner are unchanged.
+6. **No application compiler graph under delegation.** A delegated build never runs the checker, so it neither
    restores nor publishes the optional `next-application-state-v1` graph.
 
 ## Why coverage is equal
