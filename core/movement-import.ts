@@ -38,7 +38,7 @@ import {editEntityHistoryMovementTx} from './movement-history-command';
 import {isComparisonKind,movementNeedsEntitlementReprojection} from './movement-kinds';
 import {resolveMovementEventTypeTx,activeMovementEventTypeChoicesTx,lockMovementTypeCatalogueTx} from './movement-type';
 import {HISTORY_FIELDS,classifyHistoryRows,dayBefore,historyVersionsTx,recordHistoryMovementTx,MovementHistoryError,type HistoryField,type HistoryValues} from './movement-history';
-import {lockEmploymentStatutoryOwnerTx,AssignmentBeforeCurrentStartError,EmploymentAlreadyInCompanyError,CrossCompanyError,DestinationCompanyNotAdministered} from './org';
+import {lockEmploymentStatutoryOwnerTx,AssignmentBeforeCurrentStartError,ReportingLineAfterTerminationError,EmploymentAlreadyInCompanyError,CrossCompanyError,DestinationCompanyNotAdministered} from './org';
 import {deriveEmploymentStatus} from './employment-status';
 import {visibleLabelIdsCondition} from './system-labels';
 import {reprojectEntitlementForEmployment} from '../packs/leave/service';
@@ -340,6 +340,8 @@ export function movementWriterRefusalCode(error:unknown):string|null{
  if(error instanceof MovementNoChangeError)return 'movement_has_no_changes';
  if(error instanceof MovementReasonRequiredError)return 'movement_backdated_reason_required';
  if(error instanceof MovementBeforeGroupJoinDateError)return 'movement_before_join_date:'+error.groupJoinDate;
+ // Board 2f9404ea — a later reporting line blocks the termination: the earliest one's date (the screen names the record).
+ if(error instanceof ReportingLineAfterTerminationError||(error as Error)?.name==='ReportingLineAfterTerminationError')return 'termination_before_reporting_line:'+(error as ReportingLineAfterTerminationError).lineStart;
  return null;
 }
 function message(error:unknown){
