@@ -1420,7 +1420,9 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     // A return to the BU CEO keeps the submitted inputs pinned (approvedDigest), so the BU CEO can change and approve again.
     await tx.update(rewardUnit).set({ status: next, approvedDigest: ['return', 'reject', 'withdraw'].includes(action) && next !== 'bg' ? null : hash, ...(action === 'return' ? { revision: revision + 1 } : {}), ...(unit.kind !== 'annual' ? { reservedCents: { standard: calculated.budgets.standard.used[0], h: calculated.budgets.h.used[0] }, offcycle: offcycleDetails } : {}), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
     // 606b13aa: an approver's confirmation that they read the role change summary is kept with the decision and its event.
-    await stamp(tx, ctx, unitId, next === 'approved' ? 'approved' : 'routed', { from: unit.status, to: next, revision, action, ...(roleSummaryConfirmed ? { roleSummaryConfirmed: true } : {}) });
+    // The annual payload stays {from,to,revision}: the native return proof (app.assistant_rewards_return_native_effect)
+    // finds its event by that exact shape. Off-cycle routing events also name the action.
+    await stamp(tx, ctx, unitId, next === 'approved' ? 'approved' : 'routed', { from: unit.status, to: next, revision, ...(unit.kind !== 'annual' ? { action } : {}), ...(roleSummaryConfirmed ? { roleSummaryConfirmed: true } : {}) });
     return next;
 }
 

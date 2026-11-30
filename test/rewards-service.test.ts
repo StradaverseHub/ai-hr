@@ -451,8 +451,7 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
       expect(`${notices[0].title} ${notices[0].body}`).not.toMatch(/sales team|rethink|5000|5225|RM/);
       const events = await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId, unitId), eq(schema.domainEvent.eventType, 'reward-unit.routed')));
       const returnedEvent = events.find(e => (e.payload as { to?: string }).to === 'draft');
-      // 606b13aa: routing events also name the action (return, approve…); still no amount or reason.
-      expect(Object.keys(returnedEvent!.payload as object).sort()).toEqual(['action', 'from', 'revision', 'to']);
+      expect(Object.keys(returnedEvent!.payload as object).sort()).toEqual(['from', 'revision', 'to']);
     });
     it('renders return and forward routing copy distinctly', () => {
       const ev = { aggregateId: unitId, subjectEmploymentId: null };

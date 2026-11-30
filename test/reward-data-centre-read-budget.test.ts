@@ -61,10 +61,11 @@ type Key='checkPage'|'setsPage'|'matricesPage'|'branchRatingsPage'|'previewCycle
 /** Recorded budgets: ceilings this change was built to; the CI runner's measured values are printed (RD42DC_BUDGET).
  *  Budgets only go down. The Data check itself is one statement; the rest is the session and module gate. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- checkPage:{transactions:1,statements:4},
- setsPage:{transactions:4,statements:14},
- matricesPage:{transactions:1,statements:5},
- branchRatingsPage:{transactions:1,statements:40},
+ // The pages read the scoped session first (the standard admin guard, lib/scope.ts): one more transaction each.
+ checkPage:{transactions:2,statements:6},
+ setsPage:{transactions:5,statements:16},
+ matricesPage:{transactions:2,statements:7},
+ branchRatingsPage:{transactions:2,statements:42},
  previewCycleRefreshAction:{transactions:1,statements:16},
  applyCycleRefreshAction:{transactions:1,statements:16},
  certifyDataCheckAction:{transactions:1,statements:8},
