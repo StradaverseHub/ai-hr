@@ -58,7 +58,7 @@ export function useNavIndex(): NavIndex {
     if(!hideAssignedOnly)return index;
     // The publisher runs in an effect. Do not expose a previous approval link in that gap
     // when a new scope starts streaming or refuses the viewer's old assignment.
-    return {entries:index.entries.filter(entry=>entry.href!=='/approvals'),active:index.active?.href==='/approvals'?null:index.active};
+    return {...index,entries:index.entries.filter(entry=>entry.href!=='/approvals'),active:index.active?.href==='/approvals'?null:index.active};
   },[index,hideAssignedOnly]);
 }
 
