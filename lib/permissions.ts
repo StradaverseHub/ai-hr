@@ -119,7 +119,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   // ce856fee / efe64e48 / f156ce40 (Reward Desk v42 Configuration): Budgets & limits and Exemptions (Limit Controls
   // access: Group Rewards edits, CTRO and EC view) and the Approval Matrix (Role permissions readers). Each page and
   // command checks its owner's authority; everyone else sees "You don't have access".
-  {screenKey:'rewardDeskConfiguration',href:'/admin/rewards/budgets-limits',labelKey:'rewardDeskBudgets.title',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:['/admin/rewards/budgets-limits','/admin/rewards/exemptions','/admin/rewards/approval-matrix']},
+  {screenKey:'rewardDeskConfiguration',href:'/admin/rewards/budgets-limits',labelKey:'rewardDeskBudgets.title',guard:'scopedSession',conditionalAccess:true,routes:['/admin/rewards/budgets-limits','/admin/rewards/exemptions','/admin/rewards/approval-matrix']},
   {screenKey:'rewardsAccess',href:'/admin/rewards/access',labelKey:'rewardsAccess.title',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:['/admin/rewards/access','/admin/rewards/access/view-as','/admin/rewards/uploaded']},
   // 82748f92: People › Settings, the card page for the six People setup screens. Its own column (navigation only):
   // each section keeps its own column below/above, and the page shows only the cards the viewer may open.

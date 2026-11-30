@@ -72,10 +72,11 @@ it('renders the Reward Desk v42 limits, Rules, Approval Matrix and Access screen
    const response=await page.goto(origin+target.path,{waitUntil:'domcontentloaded',timeout:180000});
    expect(response?.status(),`${persona} ${target.path}`).toBe(200);
    await page.getByRole('heading',{name:target.title,exact:true}).first().waitFor();await settle(page);
-   const main=await page.locator('main').innerText();
+   const main=await page.locator('main').innerText(),upper=main.toUpperCase();
    expect(main).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
-   if(expected==='none'){expect(main,`${persona} ${target.key} refused`).toContain(target.noAccess);expect(main).not.toContain(target.marker);}
-   else expect(main,`${persona} ${target.key}`).toContain(target.marker);
+   // Eyebrows and section headings are upper-cased by CSS, so innerText is compared case-insensitively.
+   if(expected==='none'){expect(main,`${persona} ${target.key} refused`).toContain(target.noAccess);expect(upper).not.toContain(target.marker.toUpperCase());}
+   else expect(upper,`${persona} ${target.key}`).toContain(target.marker.toUpperCase());
    if(target.key==='budgets-limits'&&expected!=='none'){
     expect(await page.getByRole('region').count()).toBeGreaterThanOrEqual(4);
     expect(await page.getByRole('button',{name:en.rewardDeskBudgets.reset}).count()).toBe(expected==='edit'?1:0);

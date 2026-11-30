@@ -32,7 +32,7 @@ export function BudgetsLimitsEditor({year,revision,canEdit,values,targetMonths}:
  const [review,setReview]=useState<(BudgetsReview&{input:BudgetsInput})|null>(null),[error,setError]=useState('');
  const keys=Object.keys(values) as RewardBudgetsLimitsKey[];
  const changed=keys.filter(k=>draft[k]!==initial[k]),invalid=new Set(changed.filter(k=>parsed(k,draft[k])===null));
- const total=(plan:'standard'|'h')=>(['merit','promotion','special'] as const).reduce((n,p)=>{const v=parsed(`pool.${plan}.${p}`,draft[`pool.${plan}.${p}`]);return n+(v??0);},0)/100;
+ const total=(plan:'standard'|'h')=>(['merit','promotion','special'] as const).reduce((n,p)=>{const key:RewardBudgetsLimitsKey=`pool.${plan}.${p}`;return n+(parsed(key,draft[key])??0);},0)/100;
  const open=(input:BudgetsInput)=>{setError('');start(async()=>{const result=await previewBudgetsAction(input);if(result.review)setReview({...result.review,input});else setError(result.error);});};
  const save=()=>open({year,expectedRevision:revision,mode:'save',changes:Object.fromEntries(changed.map(k=>[k,parsed(k,draft[k])!]))});
  const reset=()=>open({year,expectedRevision:revision,mode:'reset',changes:{}});

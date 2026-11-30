@@ -55,14 +55,15 @@ type Key='budgets'|'exemptions'|'rules'|'matrix'|'budgetsPreview'|'budgetsSave'|
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- budgets:{transactions:4,statements:40},
+ // Measured on the CI runner (alpha-focused-checks run 46377787633) for the 71-company group.
+ budgets:{transactions:2,statements:9},
  exemptions:{transactions:4,statements:20},
  rules:{transactions:4,statements:20},
  matrix:{transactions:6,statements:30},
- budgetsPreview:{transactions:3,statements:30},
- budgetsSave:{transactions:3,statements:60},
- exemptionPreview:{transactions:3,statements:20},
- exemptionSave:{transactions:3,statements:60},
+ budgetsPreview:{transactions:1,statements:5},
+ budgetsSave:{transactions:1,statements:10},
+ exemptionPreview:{transactions:1,statements:4},
+ exemptionSave:{transactions:1,statements:10},
 };
 type Persona='group'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;
@@ -129,7 +130,7 @@ describe('Reward Desk Budgets & limits, Exemptions, Rules and Approval Matrix at
  it('renders each page within its budget, the group no wider than one company',async()=>{
   state.session=personaCtx('group');await page(BudgetsLimitsPage,search())();
   const budgets=await measure('budgets','group',page(BudgetsLimitsPage,search({year:String(year)})));
-  expect(JSON.stringify(budgets.result)).toContain('rewardDeskBudgets.standard.eyebrow');
+  expect(JSON.stringify(budgets.result)).toContain('rewardDeskBudgets.description');
   const exemptions=await measure('exemptions','group',page(ExemptionsPage,search({cycle:cycleId})));
   expect(JSON.stringify(exemptions.result)).toContain('rewardDeskExemptions.heading{\\"count\\":36,\\"total\\":71}');
   const rulesGroup=await measure('rules','group',page(RewardRulesPage,search()));
