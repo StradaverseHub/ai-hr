@@ -11,6 +11,13 @@
  *    and each employee's own reads and writes in the pass (PAYROLL_PASS_SET_READS=off: one tax-scheme resolution, the
  *    holiday statements and one payslip insert per employee);
  *  - tenant B, the defaults: set-based groups, group tax resolution, the pass's holiday windows and multi-row inserts.
+ *    One setting is pinned: the group target (PAYROLL_PROCESS_CHUNK_TARGET_MS) is set so high that the measured line
+ *    never limits a group, so groups follow the estimator's doubling rule (16, 32, 64, ...; at most
+ *    PAYROLL_PROCESS_GROUP_MAX). By default the group size comes from measured wall times
+ *    (core/bulk-job-group-size.ts), so where the last group ended depended on the host's speed: gate 46449361526 left
+ *    May's last four employees alone and failed. The estimator's arithmetic is proved without a clock in
+ *    test/payroll-reprocess-group-size.test.ts. Chunk boundaries (PAYROLL_PROCESS_CHUNK_BUDGET_MS) do not change the
+ *    groups: a group takes the following steps the chunk loaded, and a chunk loads every remaining step of these runs.
  * Everything processing writes is compared with ids, hashes and timestamps replaced by stable labels: payslips (money,
  * statutory breakdown, PCB metadata, days, version), run totals, headcount, status and marks, payroll inputs, the runs'
  * audit events and status history, and the job's result and counters. A June run whose processing loses an employee's
@@ -113,12 +120,19 @@ async function untilPlanned(jobId:string){
  throw new Error('payroll processing job was not planned');
 }
 type Mode='per-employee'|'set';
-/** Run `work` on the per-employee path as it was, or on the defaults. */
+/** A group target no pass reaches (one day): each group is double the last pass, up to PAYROLL_PROCESS_GROUP_MAX. */
+const UNREACHED_TARGET_MS=String(24*60*60*1000);
+/** Run `work` on the per-employee path as it was, or on the defaults with the group sizes independent of the clock. */
 async function onPath<T>(mode:Mode,work:()=>Promise<T>):Promise<T>{
  if(mode==='per-employee'){process.env.PAYROLL_PROCESS_GROUP_MAX='1';process.env.PAYROLL_PASS_SET_READS='off';}
+ else process.env.PAYROLL_PROCESS_CHUNK_TARGET_MS=UNREACHED_TARGET_MS;
  try{return await work();}
- finally{delete process.env.PAYROLL_PROCESS_GROUP_MAX;delete process.env.PAYROLL_PASS_SET_READS;}
+ finally{delete process.env.PAYROLL_PROCESS_GROUP_MAX;delete process.env.PAYROLL_PASS_SET_READS;delete process.env.PAYROLL_PROCESS_CHUNK_TARGET_MS;}
 }
+/** The set path's groups for `paid` employees in steps of four: the first group 16, then double the last pass until the
+ * remaining steps fit (April: 16+32+64+7 = 119, the last step three employees; May: 16+32+64+8 = 120). Written out, not
+ * derived from the job's own rule. */
+const EXPECTED_GROUPS:Record<string,number[]>={'2026-04':[16,32,64,7],'2026-05':[16,32,64,8]};
 const cpuMs=(start:NodeJS.CpuUsage)=>{const c=process.cpuUsage(start);return Math.round((c.user+c.system)/1000);};
 /** Test-only statement profile of the application pool (client.options.debug, as test/helpers/statement-observer.ts).
  * Text only: no parameter is kept or printed. */
@@ -207,14 +221,17 @@ it('processes a 120-employee run in set-based groups exactly as the per-employee
   const split=(p:typeof per,job:typeof perJob)=>({wallMs:Math.round(p.ms),cpuMs:p.cpuMs,dbMs:Math.max(0,Math.round(p.ms-p.cpuMs)),statements:p.statements,
    msPerEmployee:+(p.ms/paid).toFixed(1),statementsPerEmployee:+(p.statements/paid).toFixed(1),metrics:job.metrics,top:p.top});
   timing[period]={perEmployee:split(per,perJob),set:split(set,setJob)};
-  // The set path really grouped: no group refused, every employee in a pass, and far fewer passes than steps. A
-  // one-step pass is only the run's last step left alone (the group size follows the measured passes, so where the
-  // last group ends depends on the host's timing).
+  // The set path really grouped, in exactly the planned groups whatever the host's speed: no group refused, no
+  // one-step pass, every employee in a group, and far fewer passes than steps.
+  const groups=EXPECTED_GROUPS[period];
+  expect(groups.reduce((sum,n)=>sum+n,0)).toBe(paid);
   expect(setJob.metrics.processRefusedGroups??0).toBe(0);
-  expect(setJob.metrics.processSingles??0).toBeLessThanOrEqual(1);
-  expect(setJob.metrics.processGroupEmployees+(setJob.metrics.processSingleEmployees??0)).toBe(paid);
-  expect(setJob.metrics.processGroupEmployees).toBeGreaterThan(paid-4);
-  expect(setJob.metrics.processGroups+(setJob.metrics.processSingles??0)).toBeLessThan(Math.ceil(paid/4)/2);
+  expect(setJob.metrics.processSingles??0).toBe(0);
+  expect(setJob.metrics.processSingleEmployees??0).toBe(0);
+  expect(setJob.metrics.processGroups).toBe(groups.length);
+  expect(setJob.metrics.processGroupEmployees).toBe(paid);
+  expect(setJob.metrics.processGroupMaxEmployees).toBe(Math.max(...groups));
+  expect(setJob.metrics.processGroups).toBeLessThan(Math.ceil(paid/4)/2);
   expect(perJob.metrics.processGroups??0).toBe(0);
   expect(perJob.metrics.processSingleEmployees).toBe(paid);
   // Per-employee statements fall: the group path sends fewer statements per employee than the per-employee path.
