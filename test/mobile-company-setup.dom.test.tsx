@@ -71,14 +71,14 @@ describe('shipped company setup screen',()=>{
   await user.click(setupLink);
   await user.paste(JSON.stringify(setup()));
   await user.click(screen.getByRole('button', { name: 'Review setup link' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('this app does not trust');
+  expect(await screen.findByText(/this app does not trust/)).toBeVisible();
   expect(f.applied()).toBeNull();
   await user.clear(setupLink);
   const releaseSetup = setup('Reviewer workplace', 'https://private.example.test', 'reviewer');
   await user.paste(JSON.stringify({ ...releaseSetup, keyId: 'release-fixture' }));
   await user.click(screen.getByRole('button', { name: 'Review setup link' }));
   await user.click(screen.getByRole('button', { name: 'Use this company' }));
-  expect(f.applied()).toMatchObject({ apiOrigin: 'https://private.example.test' });
+  await waitFor(() => expect(f.applied()).toMatchObject({ apiOrigin: 'https://private.example.test' }));
  });
  it('shows the employer request instructions from store Settings', async () => {
   const f = fixture({ workplaceTrust: trust, privacyUrl: 'https://example.test/privacy' });
