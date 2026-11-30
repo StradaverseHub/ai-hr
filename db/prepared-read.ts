@@ -52,7 +52,7 @@ export function genericPlanSettingsStatement(env: Record<string, string | undefi
 
 /** How many distinct statement texts of each prepared read one process sends as named statements. A named statement
  * keeps its plans on every backend that ran it until the connection ends (six hours): measured on the scale fixture
- * (test/planning-cost-prepared-reads.test.ts, which checks these figures), about 7.0 MB for an account task text and
+ * (test/planning-cost-prepared-reads.test.ts, which checks these figures), about 7.5 MB for an account task text, 7.0 MB
  * for the largest Before payroll text, at most 1.22 MB for a request preamble, 0.92 MB for the recruitment to-dos,
  * 1.34 MB and 0.40 MB for the two payroll freshness reads. Each of these statements has several texts (module
  * switches, roles, sections), and an unbounded set would grow on every backend. So the first texts of each label a
@@ -70,7 +70,9 @@ export const PREPARED_READ_TEXT_LIMITS = Object.freeze({
 export type PreparedReadLabel = keyof typeof PREPARED_READ_TEXT_LIMITS;
 /** The largest retained plan memory measured for one text of each label, in bytes, rounded up. */
 export const PREPARED_READ_MEASURED_TEXT_BYTES: Readonly<Record<PreparedReadLabel, number>> = Object.freeze({
-  'account-tasks': 7_100_000,
+  // Reward Desk v42 stage 1 (board f25224d0) adds the company and stage due date to the two Rewards task rows: measured
+  // 7,495,960 bytes on the scale fixture (gate 46449361526).
+  'account-tasks': 7_600_000,
   'before-payroll': 7_100_000,
   'request-preamble': 1_300_000,
   'recruitment-personal-todos': 1_000_000,
@@ -78,7 +80,7 @@ export const PREPARED_READ_MEASURED_TEXT_BYTES: Readonly<Record<PreparedReadLabe
   'payroll-freshness-files': 450_000,
 });
 /** Retained plan memory one backend can hold for these statements: the limits times the measured sizes (about
- * 39 MB), with a 25% margin for plans that grow with later migrations. The scale test fails if a measured text
+ * 39.2 MB), with a 25% margin for plans that grow with later migrations. The scale test fails if a measured text
  * exceeds its recorded size. */
 export const PREPARED_READ_BACKEND_BOUND_BYTES = Math.ceil(1.25 * (Object.keys(PREPARED_READ_TEXT_LIMITS) as PreparedReadLabel[])
   .reduce((sum, label) => sum + PREPARED_READ_TEXT_LIMITS[label] * PREPARED_READ_MEASURED_TEXT_BYTES[label], 0));

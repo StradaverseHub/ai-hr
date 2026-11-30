@@ -99,7 +99,8 @@ describe('one navigation source', () => {
   const sidebar = read('components/sidebar.tsx');
   const bar = read('components/command-bar.tsx');
   it('the rail publishes the destinations it renders, from the same filtered groups, before any early return', () => {
-    const publish = sidebar.indexOf('usePublishNavIndex(navEntries, activeEntry);');
+    // Board f25224d0: the rail also publishes the packs' Quick actions entries it resolved with the same rows.
+    const publish = sidebar.indexOf('usePublishNavIndex(navEntries, activeEntry, commandIndex);');
     const firstReturn = sidebar.indexOf('return null;', sidebar.indexOf('export function Sidebar('));
     expect(publish).toBeGreaterThan(-1);
     expect(firstReturn).toBeGreaterThan(-1);
@@ -121,7 +122,8 @@ describe('one navigation source', () => {
     expect(rail).not.toMatch(/\bGROUPS\b/);
   });
   it('the command bar lists only published destinations; it owns no nav list of its own', () => {
-    expect(bar).toContain('const { entries: navEntries } = useNavIndex();');
+    // Board f25224d0: the pack Quick actions entries come from the same published index, never from the bar.
+    expect(bar).toContain('const { entries: navEntries, commands: moduleCommands = [] } = useNavIndex();');
     expect(bar).not.toMatch(/href: '\//);
   });
 });
