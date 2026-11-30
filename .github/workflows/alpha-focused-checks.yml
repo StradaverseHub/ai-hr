@@ -106,7 +106,8 @@ jobs:
         env:
           RUN_BUILD: ${{ inputs.run_build }}
           RUN_TYPECHECK: ${{ inputs.run_typecheck }}
-        run: test "$RUN_BUILD" != true || test "$RUN_TYPECHECK" = true || { echo '::error::run_build requires run_typecheck (ADR-0184): the build delegates the application type check to the typecheck job'; exit 1; }
+        run: |
+          test "$RUN_BUILD" != true || test "$RUN_TYPECHECK" = true || { echo '::error::run_build requires run_typecheck (ADR-0184); the build delegates the application type check to the typecheck job'; exit 1; }
       - name: Validate bounded manifest
         id: selection
         run: node .github/ci/focused-checks.mjs selection
