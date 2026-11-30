@@ -109,10 +109,8 @@ async function approvalsFiguresTx(tx:Tx,ctx:SessionContext,unitId:string):Promis
 
 /** Who may open Activity: a Group Rewards, CTRO, EC, PBP or Payroll seat on any review, a whole-group grant, or the
  *  Rewards change log's readers (configuration editors and library viewers). Company CEO and BU CEO seats alone do not. */
-export const REWARD_ACTIVITY_ACCESS_SQL=sql`(exists(select 1 from app.reward_current_group_roles())
- or exists(select 1 from reward_unit u where u.tenant_id=app.current_tenant_id() and u.deleted_at is null
-  and array(select app.reward_roles(u.id))::text[]&&array['gr','ctro','ec','pbp','payroll'])
- or app.reward_config_library_viewer() or app.reward_config_editor_anywhere())`;
+export {REWARD_ACTIVITY_ACCESS_SQL} from './activity-access';
+import {REWARD_ACTIVITY_ACCESS_SQL} from './activity-access';
 
 const filterSchema=z.object({
  kind:z.enum(REWARD_ACTIVITY_KINDS).optional(),companyId:z.uuid().optional(),businessUnitId:z.uuid().optional(),

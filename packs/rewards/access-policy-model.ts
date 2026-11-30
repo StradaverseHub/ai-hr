@@ -183,6 +183,8 @@ export type RewardPageFacts={
  review:boolean;analytics:boolean;approvals:boolean;rules:boolean;promotions:boolean;
  historyUpload:boolean;manage:boolean;plans:boolean;pat:boolean;salary:boolean;bonus:boolean;access:boolean;bootstrap:boolean;rolePermissions:boolean;
  setup:boolean;limits:boolean;readiness:boolean;
+ /** Stages 2-5: Organisation & route / Eligibility & dates, Data Centre, Approval Matrix and Activity authority. */
+ organisation:boolean;dataCentre:boolean;approvalMatrix:boolean;activity:boolean;
  /** Board f25224d0: the v42 seats the viewer holds anywhere (constant cost, no per-unit call). */
  seatGr:boolean;seatCtro:boolean;seatEc:boolean;seatPbp:boolean;seatPayroll:boolean;seatReviewer:boolean;hrAdmin:boolean;
 };
@@ -204,6 +206,12 @@ export function rewardPageDestinations(pages:RewardPageFacts|null){
     ...(pages.limits ? ['/admin/rewards/limit-controls'] : []),
     ...(pages.setup ? ['/admin/rewards/review-setup'] : []),
     ...(pages.readiness ? ['/admin/rewards/cycle-readiness'] : []),
+    ...(pages.organisation ? ['/admin/rewards/organisation', '/admin/rewards/eligibility'] : []),
+    ...(pages.dataCentre ? ['/admin/rewards/data-centre'] : []),
+    ...(pages.bonus || pages.salary ? ['/admin/rewards/matrices'] : []),
+    ...(pages.limits ? ['/admin/rewards/budgets-limits', '/admin/rewards/exemptions'] : []),
+    ...(pages.approvalMatrix ? ['/admin/rewards/approval-matrix'] : []),
+    ...(pages.activity ? ['/rewards/activity'] : []),
     ...(pages.manage || pages.salary || pages.bonus || pages.pat ? ['/admin/rewards/change-log'] : []),
     ...(pages.access || pages.bootstrap || pages.rolePermissions ? ['/admin/rewards/access'] : []),
   ];
@@ -228,13 +236,16 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
     ['/rewards/approvals',route||pages.seatPbp||pages.seatPayroll],
     ['/rewards/offcycle',reviewer],
     ['/rewards/analytics',reviewer],
-    ['/admin/rewards/change-log',true],
+    ['/rewards/activity',route||pages.seatPbp||pages.seatPayroll],
     ['/admin/rewards/cycle-readiness',pages.seatGr],
-    ['/admin/rewards/review-plans',configuration],
-    ['/admin/rewards/salary-structures',configuration],
+    ['/admin/rewards/organisation',configuration],
+    ['/admin/rewards/data-centre',configuration],
     ['/rewards/rules',route||pages.seatPbp],
-    ['/admin/rewards/bonus-matrices',configuration],
-    ['/admin/rewards/limit-controls',configuration],
+    ['/admin/rewards/matrices',configuration],
+    ['/admin/rewards/budgets-limits',configuration],
+    ['/admin/rewards/eligibility',configuration],
+    ['/admin/rewards/exemptions',configuration],
+    ['/admin/rewards/approval-matrix',configuration],
     ['/admin/rewards/access',configuration||pages.bootstrap],
     // Quick actions only.
     ['/rewards/budget',route||pages.seatPbp],

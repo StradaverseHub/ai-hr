@@ -655,7 +655,10 @@
     "rewardDeskRuleLimitSubtitle": "Peraturan · amaran tanpa kenaikan pangkat",
     "rewardDeskRuleBonusBudget": "Bajet bonus",
     "rewardDeskRuleBonusBudgetSubtitle": "Peraturan · PAT dan had 100%",
-    "rewardDeskOffCycleSubtitle": "Kenaikan pangkat dan kenaikan gaji sepanjang tahun"
+    "rewardDeskOffCycleSubtitle": "Kenaikan pangkat dan kenaikan gaji sepanjang tahun",
+    "rewardDeskEligibility": "Kelayakan & tarikh",
+    "rewardDeskExemptions": "Pengecualian",
+    "rewardDeskApprovalMatrix": "Matriks Kelulusan"
   },
   "dashboard": {
     "viewAll": "Lihat semua"

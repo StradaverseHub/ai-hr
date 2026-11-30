@@ -655,7 +655,10 @@
     "rewardDeskRuleLimitSubtitle": "กฎ · คำเตือนเมื่อไม่มีการเลื่อนตำแหน่ง",
     "rewardDeskRuleBonusBudget": "งบโบนัส",
     "rewardDeskRuleBonusBudgetSubtitle": "กฎ · PAT และเพดาน 100%",
-    "rewardDeskOffCycleSubtitle": "การเลื่อนตำแหน่งและการขึ้นเงินเดือนระหว่างปี"
+    "rewardDeskOffCycleSubtitle": "การเลื่อนตำแหน่งและการขึ้นเงินเดือนระหว่างปี",
+    "rewardDeskEligibility": "คุณสมบัติและวันที่",
+    "rewardDeskExemptions": "ข้อยกเว้น",
+    "rewardDeskApprovalMatrix": "เมทริกซ์การอนุมัติ"
   },
   "dashboard": {
     "viewAll": "ดูทั้งหมด"

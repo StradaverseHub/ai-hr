@@ -655,7 +655,10 @@
     "rewardDeskRuleLimitSubtitle": "விதிகள் · பதவி உயர்வு இல்லாமல் எச்சரிக்கை",
     "rewardDeskRuleBonusBudget": "போனஸ் வரவுசெலவு",
     "rewardDeskRuleBonusBudgetSubtitle": "விதிகள் · PAT மற்றும் 100% உச்சவரம்பு",
-    "rewardDeskOffCycleSubtitle": "ஆண்டின் இடையே பதவி உயர்வுகள் மற்றும் ஊதிய உயர்வுகள்"
+    "rewardDeskOffCycleSubtitle": "ஆண்டின் இடையே பதவி உயர்வுகள் மற்றும் ஊதிய உயர்வுகள்",
+    "rewardDeskEligibility": "தகுதி & தேதிகள்",
+    "rewardDeskExemptions": "விலக்குகள்",
+    "rewardDeskApprovalMatrix": "ஒப்புதல் அணி"
   },
   "dashboard": {
     "viewAll": "அனைத்தையும் காண்"

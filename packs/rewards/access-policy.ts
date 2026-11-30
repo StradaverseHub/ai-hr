@@ -5,6 +5,7 @@ import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {type RewardCapability,type RewardPageFacts,rewardPageDestinations,rewardMenuFromFacts} from './access-policy-model';
+import {REWARD_ACTIVITY_ACCESS_SQL} from './activity-access';
 export async function rewardSetupAuthorityTx(tx:Tx,_ctx:SessionContext,companyId:string|null|undefined,operation:'library_view'|'manage'){
  const [r]=await tx.execute<{allowed:boolean}>(sql`select app.reward_setup_allowed(${companyId??null}::uuid,${operation}) as allowed`);
  if(!r?.allowed)throw new Error('This Rewards configuration is not available to you.');
@@ -123,6 +124,13 @@ function rewardPageFacts(ctx:SessionContext){
         -- Board 343ae9cf: Cycle readiness is Group Rewards' configuration page; f156ce40 (7730) narrows it by its Role
         -- permissions row inside the page's own authority function.
         coalesce(app.reward_cycle_readiness_allowed(), false) as readiness,
+        -- Stages 2-5 (Reward Desk v42): each new page's own authority, the same predicate its page and commands use.
+        coalesce(app.reward_org_view_allowed(), false) as organisation,
+        (coalesce(app.reward_cycle_readiness_allowed(), false) or exists(select 1 from visible_units u where u.kind = 'annual'
+          and 'pbp' in (select app.reward_roles(u.id)) and app.reward_capability(u.id, 'review.view'))) as "dataCentre",
+        ((app.reward_role_permission_immediate() or app.reward_role_permission_seat())
+          and app.reward_level_rank(app.reward_actor_page_level('approvalmatrix.view')) >= 1) as "approvalMatrix",
+        ${REWARD_ACTIVITY_ACCESS_SQL} as activity,
         app.reward_actor_holds_role('gr') as "seatGr",
         app.reward_actor_holds_role('ctro') as "seatCtro",
         app.reward_actor_holds_role('ec') as "seatEc",

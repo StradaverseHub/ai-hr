@@ -655,7 +655,10 @@
     "rewardDeskRuleLimitSubtitle": "规则 · 无晋升时的警告",
     "rewardDeskRuleBonusBudget": "奖金预算",
     "rewardDeskRuleBonusBudgetSubtitle": "规则 · PAT 与 100% 上限",
-    "rewardDeskOffCycleSubtitle": "年内的晋升与加薪"
+    "rewardDeskOffCycleSubtitle": "年内的晋升与加薪",
+    "rewardDeskEligibility": "资格与日期",
+    "rewardDeskExemptions": "豁免",
+    "rewardDeskApprovalMatrix": "审批矩阵"
   },
   "dashboard": {
     "viewAll": "查看全部"

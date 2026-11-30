@@ -655,7 +655,10 @@
     "rewardDeskRuleLimitSubtitle": "Quy tắc · cảnh báo khi không thăng chức",
     "rewardDeskRuleBonusBudget": "Ngân sách thưởng",
     "rewardDeskRuleBonusBudgetSubtitle": "Quy tắc · PAT và trần 100%",
-    "rewardDeskOffCycleSubtitle": "Thăng chức và tăng lương trong năm"
+    "rewardDeskOffCycleSubtitle": "Thăng chức và tăng lương trong năm",
+    "rewardDeskEligibility": "Điều kiện & ngày",
+    "rewardDeskExemptions": "Miễn trừ",
+    "rewardDeskApprovalMatrix": "Ma trận phê duyệt"
   },
   "dashboard": {
     "viewAll": "Xem tất cả"

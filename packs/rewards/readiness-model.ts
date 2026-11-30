@@ -94,17 +94,15 @@ export const rewardReadinessTask = (code: string, year: number) => (rewardReadin
  * which swap these addresses here and nowhere else. Null means the work happens outside the system (v42 shows plain
  * text). The link text stays the v42 label (REWARD_READINESS_WHERE_LABELS).
  */
-export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze({
-  C01: '/admin/rewards/review-plans', C02: '/admin/rewards/review-plans', C03: '/admin/rewards/access', C04: '/admin/rewards/access', C05: '/admin/rewards/access',
-  O01: '/admin/rewards/review-plans', O02: '/admin/rewards/access', O03: '/admin/rewards/review-plans', O04: '/admin/rewards/review-setup', O05: '/admin/rewards/review-plans',
-  D01: '/admin/rewards/review-setup', D02: '/admin/rewards/review-setup', D03: '/admin/rewards/review-setup', D04: '/admin/rewards/review-setup',
-  D05: '/admin/rewards/review-setup', D06: '/rewards/promotions', D07: '/admin/rewards/review-setup',
-  M01: '/admin/rewards/salary-structures', M02: '/admin/rewards/bonus-matrices', M03: '/admin/rewards/bonus-matrices', M04: '/admin/rewards/bonus-matrices', M05: '/admin/rewards/review-setup',
-  B01: '/admin/rewards/limit-controls', B02: '/admin/rewards/pat-inputs', B03: '/admin/rewards/limit-controls', B04: '/admin/rewards/limit-controls',
-  B05: '/admin/rewards/limit-controls', B06: '/admin/rewards/limit-controls',
-  E01: '/admin/rewards/review-plans', E02: '/admin/rewards/review-plans',
-  G01: '/rewards', G02: '/admin/rewards/change-log', G03: null, G04: null,
+/** Stages 2-5: v42's "Where" for each item opens its v42 page (the export name is kept for existing callers). */
+export const REWARD_READINESS_WHERE_PAGES: Readonly<Record<RewardReadinessWhere, string | null>> = Object.freeze({
+  route: '/admin/rewards/organisation', dates: '/admin/rewards/eligibility', matrix: '/admin/rewards/approval-matrix',
+  access: '/admin/rewards/access?tab=users', datacentre: '/admin/rewards/data-centre?tab=check', matrices: '/admin/rewards/matrices',
+  branchRatings: '/admin/rewards/matrices', limits: '/admin/rewards/budgets-limits', exemptions: '/admin/rewards/exemptions', home: '/rewards',
+  activity: '/rewards/activity?type=configuration', payroll: null, briefing: null,
 });
+export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze(
+  Object.fromEntries(REWARD_READINESS_ITEMS.map(item => [item.code, REWARD_READINESS_WHERE_PAGES[item.where]])));
 
 /** The 17 v42 live checks (rdChecks). */
 export const REWARD_READINESS_LIVE = ['C01', 'C02', 'C04', 'O02', 'O04', 'D02', 'D03', 'D05', 'D06', 'D07', 'M01', 'M05', 'B02', 'B06', 'E01', 'E02', 'G01'] as const;

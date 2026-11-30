@@ -655,7 +655,10 @@
     "rewardDeskRuleLimitSubtitle": "Rules · warning without promotion",
     "rewardDeskRuleBonusBudget": "Bonus budget",
     "rewardDeskRuleBonusBudgetSubtitle": "Rules · PAT and the 100% cap",
-    "rewardDeskOffCycleSubtitle": "Promotions and increments during the year"
+    "rewardDeskOffCycleSubtitle": "Promotions and increments during the year",
+    "rewardDeskEligibility": "Eligibility & dates",
+    "rewardDeskExemptions": "Exemptions",
+    "rewardDeskApprovalMatrix": "Approval Matrix"
   },
   "dashboard": {
     "viewAll": "View all"
