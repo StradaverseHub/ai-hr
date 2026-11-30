@@ -116,6 +116,11 @@ export function runInventory(destination) {
         const env = {...testEnvironment(kind), VITEST_MAX_WORKERS: '4', VITEST_MAX_WORKERS_NODB: '4'};
         delete env.AIHR_TEST_PROFILE_DIR;
         if (kind === 'DB') {
+          // The candidate's focused migration writes its role-prerequisite receipt to <RUNNER_TEMP>/aihr-focused.
+          // Root that receipt in this guard's own directory so the uploaded focused evidence gains no member.
+          const receipts = join(dir, 'aihr-focused');
+          mkdirSync(receipts, {recursive: true});
+          Object.assign(env, {RUNNER_TEMP: dir, AIHR_FOCUSED_EVIDENCE_DIR: receipts});
           assertFocusedPostgresProfile(process.env);
           touchedDatabase = true;
           if (spawnSync('bash', [postgres, 'reset'], {stdio: 'inherit', env: pgEnv}).status !== 0) throw Error('Owned PostgreSQL setup failed');
@@ -144,7 +149,9 @@ export function runInventory(destination) {
     report.elapsedMs = Date.now() - started;
     report.endedAt = new Date().toISOString();
     writeFileSync(join(dir, 'inventory.json'), JSON.stringify(report, null, 2) + '\n', {flag: 'wx'});
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryMarkdown(report));
+    const summary = summaryMarkdown(report);
+    console.log('\n' + summary);
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   }
   return report.exitCode;
 }
