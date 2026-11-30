@@ -68,7 +68,7 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    compile-to-typecheck handoff (`build-typecheck-handoff.mjs`) therefore also holds Next's jest-worker page-data
    child while its `next` parent is above 2 GiB, for at most 30 s, well under Next's 60 s static worker timeout. Same
    candidate with the hold (46498689642): worker held 10.0 s at 21 MB, `next` released to 1.38 GiB, minimum available
-   **3.74 GiB**, build 236 s. Heap, RSS budget, floor and runner are unchanged.
+   **3.74 GiB**, canonical build 220 s. Heap, RSS budget, floor and runner are unchanged.
 6. **No application compiler graph under delegation.** A delegated build never runs the checker, so it neither
    restores nor publishes the optional `next-application-state-v1` graph.
 
