@@ -97,6 +97,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11010,version:'7',when:1795495007610,tag:'7610_employee_draft_photo',breakpoints:true},
  // Board 4197534a — the Overtime Pattern draft's planned Eligibility (nullable column and its reference trigger).
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
+ // Board e742b5d2 — the company's EPF Contribution Rounding Method (nullable column; NULL is Round by Table).
+ {idx:11090,version:'7',when:1795495007690,tag:'7690_company_epf_rate_rounding',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

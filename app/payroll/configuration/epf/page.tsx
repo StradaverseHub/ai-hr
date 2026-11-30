@@ -18,6 +18,9 @@ import {
   buildComponentLabels,
 } from '../shared';
 import { requireConfigSection } from '../guard';
+import { setEpfRoundingAction } from '../actions';
+import { companyContextForPage } from '@/lib/scope';
+import { EpfRoundingCard } from './rounding-card';
 
 const BASE = '/payroll/configuration';
 const SELF = `${BASE}/epf`;
@@ -28,11 +31,11 @@ const SELF = `${BASE}/epf`;
 export default async function EpfConfigPage({
   searchParams,
 }: {
-  searchParams: Promise<{ edit?: string; error?: string }>;
+  searchParams: Promise<{ edit?: string; error?: string; company?: string }>;
 }) {
   const s = await requireAdmin();
   const t = await getTranslations('payroll.config');
-  const { edit, error } = await searchParams;
+  const { edit, error, company } = await searchParams;
   const back = await settingsBack();
   // Rung 5c (D4): resolve the acting company's pack; 404 unless it declares the EPF section.
   const pack = await requireConfigSection('epf');
@@ -78,6 +81,16 @@ export default async function EpfConfigPage({
 
   const epfOverrides = componentOverrides.filter((co) => co.body === 'epf');
 
+  // Board e742b5d2 — the EPF Contribution Rounding Method card. Its companies are the ones this administrator
+  // reaches by a role in the current company selection (the cached company context the frame already read),
+  // narrowed to Malaysian companies with their saved method in ONE statement through the pack.
+  const { allowed, scopeIds } = await companyContextForPage(s);
+  const inScope = new Set(scopeIds);
+  const roundingCompanies = (await pack.companyStatutory.listEpfRounding?.(
+    s, allowed.filter((c) => c.access === 'role' && inScope.has(c.id)).map((c) => c.id),
+  )) ?? [];
+  const roundingCompany = roundingCompanies.find((c) => c.companyId === company) ?? roundingCompanies[0];
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
@@ -110,6 +123,15 @@ export default async function EpfConfigPage({
         </div>
         <SourceMeta src={src.epf} label={t('verified')} />
       </Card>
+
+      {/* Board e742b5d2 — the company's EPF Contribution Rounding Method for entered-percentage categories. */}
+      <EpfRoundingCard
+        t={t}
+        companies={roundingCompanies}
+        selected={roundingCompany}
+        href={(companyId) => `${SELF}?company=${companyId}`}
+        action={setEpfRoundingAction}
+      />
 
       {/* Inline scalar override — publish an effective-dated EPF rate override that merges onto the current
           EPF slice (Part A / Part E / non-citizen bands survive). Returns to this tab on save. */}

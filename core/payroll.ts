@@ -4379,12 +4379,17 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
 
     // HRD Corp levy registration band for this employer (Wave 2A). Default not_registered = no levy,
     // so a company that hasn't set its band produces byte-identical payroll to pre-HRDF.
+    // Board e742b5d2 — the same one-row read carries the company's EPF Contribution Rounding Method, read ONCE
+    // per batch and handed to the pack on every employee's election (NULL / no row ⇒ Round by Table). The pack
+    // reads it only for entered-percentage categories; Auto (statutory) never does. Every process and reprocess
+    // reads the latest saved value here; closed and released batches never reach this code.
     const [coStat] = await tx
-      .select({ hrdfStatus: companyStatutoryMy.hrdfStatus })
+      .select({ hrdfStatus: companyStatutoryMy.hrdfStatus, epfRateRounding: companyStatutoryMy.epfRateRounding })
       .from(companyStatutoryMy)
       .where(eq(companyStatutoryMy.companyId, batch.companyId))
       .limit(1);
     const hrdfStatus = coStat?.hrdfStatus ?? 'not_registered';
+    const epfRateRounding: 'table' | 'next_ringgit' = coStat?.epfRateRounding === 'next_ringgit' ? 'next_ringgit' : 'table';
 
     // Period-active employees with period-effective compensation.
     const { payPeriod } = batch;
@@ -7836,6 +7841,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           employerRate: e.epfEmployerRate != null ? Number(e.epfEmployerRate) : null,
           employeeAmount: e.epfEmployeeAmount != null ? Number(e.epfEmployeeAmount) : null,
           employerAmount: e.epfEmployerAmount != null ? Number(e.epfEmployerAmount) : null,
+          // Board e742b5d2 — the company's rounding method (one read per batch, above).
+          rounding: epfRateRounding,
         },
         // Feedback 017d9c25 (r187) — the pay-item EPF / SOCSO-EIS ticks, carried through as base carve-outs.
         // `wagesExOt` already has `unpaidDeduction` taken off it, so a carve-out can in principle exceed the

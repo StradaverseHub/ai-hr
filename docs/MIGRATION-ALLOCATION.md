@@ -1,3 +1,18 @@
+# Board e742b5d2: EPF Contribution Rounding Method for Manual, Top-up and Semi-Auto EPF, 30 November 2026
+
+Reserve `7690_company_epf_rate_rounding`, journal index `11090`, timestamp `1795495007690`, SQL SHA-256
+`25b8a0df33a9bee3d0b76efa3588e6e9bdd886a5a08df7f8494fc57572213bda`. Assigned by the 30 November board batch
+coordinator (7630 is PR 366 and 7640-7680 are held by the Rewards session; 7700 and 7710 are sibling builders of this
+batch). Built on main 414bf08ca, whose journal ends at `7620` (index `11020`). Depends on none of 7630-7680 or 7700-7710.
+Recheck both installations' watermarks and any competing reservation at admission.
+
+Adds the nullable `company_statutory_my.epf_rate_rounding` text column and the CHECK
+`company_statutory_my_epf_rate_rounding_ck` (NULL, `table` or `next_ringgit`). NULL means Round by Table, so every
+existing and new company starts on Round by Table with no backfill and no data script. The writers reviewed before the
+CHECK are `setCompanyStatutoryMY` and `initializeCompanyStatutoryMY` (neither writes the column before this migration);
+7550 and 7590 only read the table. Covered by the table's existing row security (0016) and grants (0015): no table,
+policy, grant, function or row changes. This entry carries no deployment authority.
+
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
 Reserve `7620_overtime_pattern_planned_eligibility`, journal index `11020`, timestamp `1795495007620`, SQL SHA-256
