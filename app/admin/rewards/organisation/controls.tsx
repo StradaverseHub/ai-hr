@@ -58,8 +58,8 @@ function PatInput({name,value,label}:{name:string;value:string;label:string}){
 
 /** A select that saves when changed (the Executive Chairman threshold grade). */
 export function AutoSelect({fields,name,value,label,options}:{fields:Hidden;name:string;value:string;label:string;options:{value:string;label:string}[]}){
- return<ActionNavigateForm action={setEcGradeAction}><HiddenFields fields={fields}/>
-  <select name={name} defaultValue={value} aria-label={label} onChange={e=>e.currentTarget.form?.requestSubmit()} className={`${inputCls} h-8 w-[140px]`}>
+ return<ActionNavigateForm action={setEcGradeAction} className="shrink-0"><HiddenFields fields={fields}/>
+  <select name={name} defaultValue={value} aria-label={label} onChange={e=>e.currentTarget.form?.requestSubmit()} className={`${inputCls} h-8 min-w-[130px]`}>
    {options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
   </select>
  </ActionNavigateForm>;
