@@ -99,6 +99,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate and its definers.
  {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
+ {idx:11070,version:'7',when:1795495007670,tag:'7670_reward_budget_exemption',breakpoints:true},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
+ {idx:11130,version:'7',when:1795495007730,tag:'7730_reward_role_grid_v42_rows',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

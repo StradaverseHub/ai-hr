@@ -39942,7 +39942,8 @@
       },
       "offcycle": {
         "raise": "Raise off-cycle request",
-        "decide": "Approve off-cycle request"
+        "decide": "Approve off-cycle request",
+        "view": "Off-Cycle Reviews"
       },
       "data": {
         "check": "Pre-launch data check"
@@ -39963,6 +39964,28 @@
       },
       "limits": {
         "view": "Limit Controls"
+      },
+      "budget": {
+        "view": "Budget"
+      },
+      "datacentre": {
+        "view": "Data Centre"
+      },
+      "activity": {
+        "view": "Activity"
+      },
+      "readiness": {
+        "manage": "Cycle readiness"
+      },
+      "eligibility": {
+        "manage": "Eligibility & dates"
+      },
+      "approvalmatrix": {
+        "view": "Approval Matrix"
+      },
+      "override": {
+        "annual": "Override (year-end)",
+        "midyear": "Override (mid-year and ad hoc)"
       }
     },
     "restrictedName": "Restricted name",
@@ -40979,6 +41002,563 @@
       "open": "Open Off-Cycle Reviews ›",
       "notOpen": "Off-cycle requests open once the year-end cycle closes and Group Rewards opens the new budget year."
     }
+  },
+  "rewardDeskBudgets": {
+    "title": "Budgets & limits",
+    "description": "Salary increase pools, bonus budget settings and per-person limits. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "Budgets & limits are maintained by Group Rewards and visible to the CTRO and the Executive Chairman.",
+    "year": "Reward year",
+    "show": "Show",
+    "versionLine": "{year} uses version {version}.",
+    "baselineLine": "{year} has no saved version yet: reviews use the standard values shown.",
+    "viewOnly": "View only. Group Rewards maintains this page.",
+    "standard": {
+      "eyebrow": "Standard plan · salary increase pools",
+      "help": "% of each company’s eligible and nil-recommended payroll. Pools cannot fund each other or another company."
+    },
+    "h": {
+      "eyebrow": "JG H plan · salary increase pools",
+      "help": "% of each company’s JG H eligible payroll, kept apart from the standard plan."
+    },
+    "pools": {
+      "merit": "Merit",
+      "promotion": "Promotion",
+      "special": "Special adjustment",
+      "specialHelp": "Top-up to range minimum, plus any catch-up keyed in",
+      "total": "Total"
+    },
+    "bonus": {
+      "eyebrow": "Bonus budget",
+      "targetMonths": "Target bonus months · group default",
+      "targetMonthsHelp": "Pool = PAT achievement × target months × eligible bonus payroll",
+      "months": "{months} months",
+      "byCompany": "Target bonus months by company",
+      "byCompanyHelp": "Every company uses the group default unless listed here. A company’s target months are set with its PAT.",
+      "byCompanyLink": "PAT inputs",
+      "none": "None · all companies use {months} months.",
+      "cap": "Bonus budget cap",
+      "capHelp": "Above this, a company cannot be submitted unless exempt",
+      "floor": "Under-utilisation floor",
+      "floorHelp": "Below this, a warning is raised"
+    },
+    "person": {
+      "eyebrow": "Per-person limits and standards",
+      "increment": "Promotion increment",
+      "incrementHelp": "Standard % of own salary; any other % is an exception",
+      "successor": "Successor compulsory from",
+      "successorHelp": "A promotion from this current job grade or above needs a named successor; optional below",
+      "without": "Limit without promotion",
+      "withoutHelp": "Total above this raises a warning",
+      "with": "Limit with promotion",
+      "withHelp": "Total at or above this raises a warning",
+      "catchUp": "CR catch-up reminder",
+      "catchUpHelp": "STAR and SSTAR below this compa-ratio are flagged as catch-up candidates. Reminder only: no % is pre-filled."
+    },
+    "invalid": "Enter a number of zero or more for each highlighted value.",
+    "reviewSave": "Review before saving ({count, plural, one {# change} other {# changes}})",
+    "discard": "Discard",
+    "reset": "Reset budgets and limits to default",
+    "resetConfirm": "Reset to default",
+    "save": "Save",
+    "reviewsHeading": "Reviews already in the approval route",
+    "reviewsHelp": "Draft reviews use the newest version straight away. A review past Draft keeps the version it was submitted with until Group Rewards applies the newest one; its checks are then worked out again and its current approver is told.",
+    "historyHeading": "Version history",
+    "version": "Version {version}",
+    "unknownPerson": "Someone",
+    "noVersions": "No version saved yet.",
+    "errors": {
+      "system": "Budgets & limits could not be saved. Try again."
+    }
+  },
+  "rewardDeskExemptions": {
+    "title": "Exemptions",
+    "description": "Companies allowed to exceed their budget limits. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "Exemptions are maintained by Group Rewards and visible to the CTRO and the Executive Chairman.",
+    "noCycle": "There is no year-end cycle with a company review yet.",
+    "cycle": "Year-end cycle",
+    "show": "Show",
+    "heading": "Companies exempt from the budget limits · {count} of {total}",
+    "appliesTo": "Applies to the year-end cycle",
+    "notes": {
+      "standard": "Every company follows the standard guardrails.",
+      "only": "An exempt company may exceed its budget limits only: the merit, promotion and special adjustment pools (standard and JG H) and the 100% bonus cap.",
+      "note": "For an exempt company, overspend shows as a note instead of blocking submission.",
+      "other": "Every other increment and bonus guardrail still applies, including per-person limits ({without}% / {with}%), eligibility, the matrices and the approval route."
+    },
+    "lastChange": "{name} · {date}",
+    "legacyChange": "Set on the review · {date}",
+    "groupRewards": "Group Rewards",
+    "viewOnly": "View only. Group Rewards maintains this page.",
+    "table": {
+      "title": "Exempt companies",
+      "add": "Exempt a company",
+      "addLabel": "Exempt a company from the budget limits",
+      "company": "Company",
+      "businessUnit": "Business unit",
+      "status": "Status",
+      "reason": "Reason",
+      "lastChange": "Last change",
+      "remove": "Remove exemption",
+      "removeFor": "Remove the exemption for {company}",
+      "choose": "Choose a company",
+      "reasonPlaceholder": "Why this company is exempt (required)",
+      "reasonFor": "Reason {company} is exempt",
+      "addButton": "Add",
+      "cancel": "Cancel",
+      "saveReason": "Save reason",
+      "none": "None · all companies follow the standard guardrails.",
+      "legacy": "Recorded on the review before this page existed. Removing it here ends it."
+    },
+    "dialog": {
+      "add": "Exempt {company} from the budget limits. The reason below is stored with the exemption.",
+      "reason": "Change the reason {company} is exempt.",
+      "remove": "Remove the exemption for {company}. Overspend on its pools or bonus cap will block submission again.",
+      "save": "Save exemption",
+      "removeConfirm": "Remove exemption"
+    },
+    "errors": {
+      "company": "Choose a company.",
+      "reason": "Give a reason of at least 10 characters.",
+      "changed": "The exemptions changed. Reload before saving.",
+      "system": "The exemption could not be saved. Try again."
+    }
+  },
+  "rewardDeskRules": {
+    "title": "Rules",
+    "description": "What the engine applies this cycle. Set by Group Performance & Rewards.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "Rules are visible to Group Rewards, the CTRO, the Executive Chairman and the PBP team.",
+    "cycle": "Cycle",
+    "show": "Show",
+    "matricesNote": "The merit matrix, bonus months matrix and PPCH branch factors are on the Configuration · Matrices page.",
+    "heading": "Rules and limits by category",
+    "legend": "Hard limits block submission · soft limits travel as exceptions",
+    "columns": {
+      "rule": "Rule",
+      "what": "What it does",
+      "limit": "Limit / control",
+      "ref": "Ref"
+    },
+    "versionLine": "Limits from Budgets & limits, version {version} for {year}.",
+    "baselineLine": "Limits are the standard values: Budgets & limits has no saved version for {year}.",
+    "categories": {
+      "pools": {
+        "title": "Salary increase pools",
+        "sub": "each company’s own, {pool}% of eligible and nil-recommended payroll"
+      },
+      "limits": {
+        "title": "Salary increase limits",
+        "sub": "per person"
+      },
+      "bonus": {
+        "title": "Bonus",
+        "sub": "each company’s own budget, separate from the salary increase pools"
+      },
+      "eligibility": {
+        "title": "Eligibility",
+        "sub": "tagged from the uploaded data"
+      },
+      "offcycle": {
+        "title": "Off-cycle reviews",
+        "sub": "budget year {nextYear}"
+      },
+      "configuration": {
+        "title": "Configuration",
+        "sub": "set by Group Performance & Rewards"
+      },
+      "data": {
+        "title": "Data and access"
+      }
+    },
+    "rows": {
+      "merit": {
+        "title": "Merit pool · {merit}%",
+        "what": "Merit % comes from the matrix: {year} talent rating × position in range. The matrix is maintained by Group Rewards in Configuration · Matrices. Proposed merit % is pre-populated from it; a change for one person is an exception.",
+        "limit": "Cannot exceed {merit}% of payroll"
+      },
+      "promotion": {
+        "title": "Promotion pool · {promotion}%",
+        "what": "Standard {increment}% of own salary on top of merit. Moves 1 to {maxGrades} grades up; JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded.",
+        "limit": "Cannot exceed {promotion}% of payroll"
+      },
+      "adhoc": {
+        "title": "Ad-hoc nomination",
+        "what": "Pick a New grade in the Team Review table (or on the person’s card) to nominate. A nomination outside talent calibration needs a business case before the company can be submitted, and travels with the pack as an exception.",
+        "limit": "Exception"
+      },
+      "successor": {
+        "title": "Successor for the current role",
+        "what": "Every promotion nomination names a successor for the role the employee holds now, picked from staff in the same BU in the Team Review table (under New grade) or on the person’s card. Compulsory when the current grade is JG {successor} or above (set in Budgets & limits); optional below.",
+        "limit": "Missing successor from JG {successor} blocks submission"
+      },
+      "special": {
+        "title": "Special adjustment pool · {special}%",
+        "what": "Everything other than merit and promotion: top-up to the range minimum, plus any catch-up the Company CEO keys in. STAR and SSTAR below CR {crFloor} are flagged as catch-up candidates as a reminder; no catch-up % is pre-filled. Changing the calculated top-up is an exception.",
+        "limit": "Cannot exceed {special}% of payroll"
+      },
+      "separate": {
+        "title": "Pools stay separate",
+        "what": "Money cannot move between the three pools, or from one company to another.",
+        "limit": "Over any pool blocks submission"
+      },
+      "jgh": {
+        "title": "JG H plan",
+        "what": "Non-executive JG H staff sit in a separate plan: their own merit, promotion and special adjustment pools ({hMerit}% / {hPromotion}% / {hSpecial}% of JG H payroll, set in Budgets & limits) and their own PAT-based bonus pool. Nothing moves between the JG H plan and the standard plan.",
+        "limit": "Own pools · cannot exceed"
+      },
+      "ecReports": {
+        "title": "EC direct reports",
+        "what": "Seen only by the Executive Chairman, in the Team Review table with an EC DR tag, the same way other reviewers see their direct reports. Outside every company budget. The standard merit matrix and bonus are shown as a suggestion; these users may key in any merit, promotion, special adjustment, bonus or one-off reward.",
+        "limit": "Separate plan · free input"
+      },
+      "without": {
+        "title": "Without a promotion",
+        "what": "Total increase (merit + special adjustment) above {without}% raises a warning.",
+        "limit": "Warning above {without}%"
+      },
+      "with": {
+        "title": "With a promotion",
+        "what": "Total increase (merit + promotion + special adjustment) at or above {with}% raises a soft warning.",
+        "limit": "Warning at {with}%"
+      },
+      "range": {
+        "title": "Range position",
+        "what": "New pay above the range maximum, or still below the minimum after the increase, is shown for review.",
+        "limit": "Notification only"
+      },
+      "budget": {
+        "title": "Bonus budget",
+        "what": "PAT achievement (PAT achieved ÷ PAT target) × target bonus months ({months}) × eligible bonus payroll. The standard plan and the JG H plan each have their own pool.",
+        "limit": "Capped at {cap}% · over blocks · under {floor}% warns"
+      },
+      "lump": {
+        "title": "Lump sum",
+        "what": "A token of appreciation for people not eligible for the standard bonus (for example joined late, not confirmed by {confirmedBy}, or no rating). One amount per company, suggested from the company’s remaining bonus balance (pool less standard bonus, shared equally among eligible people, rounded down; the lower of the standard and JG H plans). The Company CEO can change the company amount and amend individual figures. Any amount above MYR 0.00 is given automatically; MYR 0.00 withholds the provision. It is paid from the bonus pool of the person’s plan and counts toward the {cap}% cap.",
+        "limit": "Amended individual amounts are exceptions"
+      },
+      "perPerson": {
+        "title": "Bonus per person",
+        "what": "Months from the matrix (job grade × {year} performance rating) × company multiplier × proration for joiners. Talent rating has no effect. A multiplier other than the company’s is an exception.",
+        "limit": "Individual multiplier is an exception"
+      },
+      "structure": {
+        "title": "Bonus structure by company",
+        "what": "Every company uses the standard structure. A company named PPCH Sdn Bhd uses its own: standard months × a branch factor read off the employee’s segment (Sales, Non-sales or Non-exec) against the branch rating, with the company multiplier fixed at 1.00. A PPCH employee without a segment, or a branch without a rating, blocks submission.",
+        "limit": "PPCH Sdn Bhd only"
+      },
+      "senior": {
+        "title": "Senior leadership bonus plan",
+        "what": "JG 21–23 by rule, and anyone flagged in the staff master. Their bonus is handled outside this cycle.",
+        "limit": "Out of the bonus run"
+      },
+      "notEligible": {
+        "title": "Not eligible",
+        "what": "Serving notice, joined on or after {joinedBefore}, confirmed after {confirmedBy}, off-cycle change {blockedFrom} – {blockedTo}, or no {year} rating. IMPRO gets no increment.",
+        "limit": "Out of the increment run"
+      },
+      "cases": {
+        "title": "PIP and ER cases",
+        "what": "Flagged in the staff master. The Company CEO decides each case with the company’s PBP on the person’s card: a PIP stands (no increment) or is lifted; an ER case goes ahead or is held out. ER cases stay out of the bonus run.",
+        "limit": "Undecided cases block submission"
+      },
+      "ocBudget": {
+        "title": "Off-cycle budget",
+        "what": "One budget per company: its total year-end remainder, not split by increase type. Approved and in-approval requests hold budget; drafts do not.",
+        "limit": "Cannot exceed the company balance, except as a budget exception"
+      },
+      "ocException": {
+        "title": "Budget exception",
+        "what": "A necessary increment or promotion that the company balance cannot cover is raised as a budget exception, with a reason it cannot wait. It goes on its own (never inside a mid-year set) through BU CEO, Group Rewards, CTRO and the Executive Chairman, whatever the grade.",
+        "limit": "Exceptional approval · EC final"
+      },
+      "ocLimits": {
+        "title": "Increase limits",
+        "what": "The same {without}% (without promotion) and {with}% (with promotion) limits as the year-end cycle.",
+        "limit": "Warning, goes as an exception"
+      },
+      "ocAdhoc": {
+        "title": "Ad hoc approval route",
+        "what": "Ad hoc increments and promotions go Company CEO → BU CEO → Group Rewards → CTRO. Only employees at JG {ecGrade} and above (current grade, or the new grade for a promotion) go on to the Executive Chairman.",
+        "limit": "CTRO final below JG {ecGrade}"
+      },
+      "ocMidyear": {
+        "title": "Mid-year set",
+        "what": "Mid-year recommendations are submitted and approved as one set per company, like the year-end cycle. No single recommendation is routed on its own; a return sends the whole set back. Ad hoc requests still move one by one.",
+        "limit": "Set-based routing"
+      },
+      "ocJds": {
+        "title": "Promotion JDs",
+        "what": "Current and new role JDs are turned into a role change summary; only the summary is kept. The approver confirms they read it.",
+        "limit": "Needed to submit and approve"
+      },
+      "ocRoute": {
+        "title": "Route",
+        "what": "Ad hoc: Company CEO raises, then BU CEO, Group Rewards and the CTRO approve; JG {ecGrade} and above also needs the Executive Chairman. Mid-year: one set per company, BU CEO then Group Rewards. Any approver can return or reject with a reason.",
+        "limit": "See the Approval Matrix"
+      },
+      "ocYearEnd": {
+        "title": "Effect on year-end",
+        "what": "A change effective {blockedFrom} – {blockedTo} makes the person ineligible for that year-end increment.",
+        "limit": "Blocked window"
+      },
+      "exempt": {
+        "title": "Exempt companies",
+        "what": "Group Rewards keeps a list of companies exempt from the budget caps: the salary increase pools (standard and JG H) and the {cap}% bonus cap. Overspend in an exempt company is noted instead of blocking. Per-person limits, eligibility and the approval route still apply. Each exemption carries a reason.",
+        "limit": "Logged · reason required"
+      },
+      "dataCentre": {
+        "title": "Data Centre",
+        "what": "Group Rewards uploads three data sets (.csv or .xlsx): employee data (required), salary structure and company data. Employee data is one spreadsheet with a row per person, and each upload replaces the entire population.",
+        "limit": "Checked before loading"
+      },
+      "ratings": {
+        "title": "Ratings and history",
+        "what": "Part of the employee data: performance and talent ratings and reward history for {firstYear}–{year}, as columns on each person’s row. {year} ratings drive this cycle.",
+        "limit": "No {year} rating = left out of the runs"
+      },
+      "salaryStructure": {
+        "title": "Salary structure",
+        "what": "Ranges by job grade: a group structure plus BU- and company-specific structures. Each person is benchmarked on their company range, else their BU range, else the group range. Every range states its own minimum, midpoint and maximum; there is no default spread. Uploaded or edited in the Data Centre by Group Rewards; every change is logged.",
+        "limit": "company › BU › group"
+      },
+      "own": {
+        "title": "Own record",
+        "what": "Nobody sees or sets their own reward. The level above decides it.",
+        "limit": "Withheld from the person"
+      },
+      "buReports": {
+        "title": "BU CEO direct reports",
+        "what": "People flagged as BU CEO direct reports (typically the Company CEO) have their recommendation set by the BU CEO, in the year-end cycle and in mid-year or off-cycle requests. The Company CEO does not see their line items (they are likely peers): they are left out of the Company CEO’s Team Review, search, flags, analytics and off-cycle lists. Company budget totals still include them.",
+        "limit": "Set by the BU CEO"
+      },
+      "override": {
+        "title": "CTRO and EC override",
+        "what": "The CTRO and the Executive Chairman can change any input in any BU until a company is approved for payroll. Every override is logged and shows as an exception.",
+        "limit": "Logged override"
+      },
+      "access": {
+        "title": "Access configuration",
+        "what": "Group Rewards sets what each role can see and do, and assigns named users a role, a scope and any extra apps, in the Access page. Every change is logged.",
+        "limit": "Group Rewards only"
+      }
+    }
+  },
+  "rewardDeskApprovalMatrix": {
+    "title": "Approval Matrix",
+    "description": "Who recommends and who approves, for the year-end, mid-year and ad hoc cycles.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "The Approval Matrix is visible to Group Rewards.",
+    "visibleTo": "Visible to Group Rewards",
+    "codes": {
+      "R": "Recommends",
+      "S": "Submits",
+      "A": "Approves",
+      "F": "Final approval",
+      "X": "Checks · sends on",
+      "O": "Can override",
+      "N": "Sets",
+      "Z": "Final (exception)",
+      "T": "Final · below JG 22",
+      "U": "Approves · JG 22+",
+      "E": "Final · JG 22 and above"
+    },
+    "seats": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman"
+    },
+    "columns": {
+      "recommendation": "Recommendation",
+      "notes": "Notes"
+    },
+    "cycles": {
+      "yearEnd": "Year-end",
+      "midYear": "Mid-year",
+      "adhoc": "Ad hoc"
+    },
+    "rows": {
+      "yearEnd": {
+        "pack": {
+          "label": "Company pack · increments, promotions, bonus",
+          "note": "One pack per company. Exceptions travel with the pack."
+        },
+        "buReports": {
+          "label": "BU CEO’s direct reports (Company CEOs)",
+          "note": "Added by the BU CEO to the company pack. The Company CEO never sees their own record."
+        },
+        "ecReports": {
+          "label": "Executive Chairman’s direct reports",
+          "note": "Set by the Executive Chairman. Builds no pool and draws none."
+        }
+      },
+      "midYear": {
+        "set": {
+          "label": "Company set · increments and promotions",
+          "note": "Submitted and approved as one set per company. No single request is routed on its own."
+        },
+        "buReports": {
+          "label": "BU CEO’s direct reports",
+          "note": "Added by the BU CEO to the company set while it is with them."
+        }
+      },
+      "adhoc": {
+        "increment": {
+          "label": "Increment",
+          "note": "Routed one request at a time. JG 22 and above goes on to the Executive Chairman."
+        },
+        "promotion": {
+          "label": "Promotion",
+          "note": "Needs both job descriptions and a business case. JG 22 is judged on the new grade."
+        },
+        "buReports": {
+          "label": "BU CEO’s direct reports",
+          "note": "Goes straight to Group Rewards, then the CTRO."
+        },
+        "exception": {
+          "label": "Budget exception · over the company balance",
+          "note": "Raised only when the balance cannot cover a necessary increase, by the BU CEO. Always ends with the Executive Chairman, whatever the grade."
+        }
+      }
+    },
+    "fixed": "This page shows the route the system enforces: the approval order cannot be changed, so no step can be skipped. Access types, including whether the CTRO and the Executive Chairman can change figures, are set on",
+    "accessLink": "Access › Role permissions",
+    "routeNote": "Steps, due dates and returns are on the approval route (Configuration · Organisation & route).",
+    "governance": {
+      "title": "Applies to every cycle",
+      "own": "Nobody recommends, sees or approves their own reward. The level above decides it.",
+      "reason": "Every return or rejection needs a written reason of at least 10 characters.",
+      "override": "The CTRO and the Executive Chairman can change figures while a year-end pack is at their step; the change is logged against their name.",
+      "exceptions": "Increases above {without}% without a promotion, or {with}% and above with one, travel as exceptions to every level.",
+      "logged": "Every action is written to Activity and cannot be edited."
+    }
+  },
+  "rewardDeskAccess": {
+    "title": "Access",
+    "description": "Who can see and do what at each step. The app runs on this configuration, so a change here applies straight away.",
+    "usersTab": "Users",
+    "access": "Access",
+    "note": "Pick the type of access each role gets: Full, At their step, View only or No access. Each cell offers only the agreed level and narrower ones. Scope, route and governance rows are fixed by the approval workflow. Every change is logged in Activity.",
+    "legend": "Legend",
+    "locked": "fixed or locked for you",
+    "youHold": "You hold this role",
+    "holders": "{count, plural, =0 {No users} one {# user} other {# users}}",
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll",
+      "proxy_bg": "BU CEO’s proxy",
+      "hr_admin": "HR Admin"
+    },
+    "groups": {
+      "scopeRoute": {
+        "title": "Scope and route",
+        "sub": "Fixed by the approval workflow"
+      },
+      "apps": {
+        "title": "Apps they see",
+        "sub": "Home and Search are open to everyone"
+      },
+      "yearEnd": {
+        "title": "Year-end cycle",
+        "sub": "changes are possible only while the company sits at the role’s step"
+      },
+      "offcycle": {
+        "title": "Off-cycle reviews"
+      },
+      "configuration": {
+        "title": "Configuration"
+      },
+      "data": {
+        "title": "Data"
+      },
+      "governance": {
+        "title": "Governance",
+        "sub": "applies to everyone"
+      }
+    },
+    "rows": {
+      "scope": "Companies in scope",
+      "route": "Approval step",
+      "review_view": "Team Review",
+      "approvals_view": "Approvals",
+      "analytics_view": "Analytics",
+      "rules_view": "Rules",
+      "promotions_view": "Promotion nominations",
+      "figures_edit": "Change figures at their step (increments, bonus, matrix, nominations)",
+      "review_decide": "Submit or approve a company",
+      "review_batch": "Approve several companies at once",
+      "cases_decide": "Decide PIP / ER cases with the PBP",
+      "notes_add": "Add notes for the next level",
+      "senior_manage": "Senior leadership bonus plan amounts",
+      "restricted_view": "EC direct reports",
+      "offcycle_raise": "Raise, edit or withdraw a request",
+      "offcycle_decide": "Approve, return or reject a request",
+      "plans_manage": "Organisation & route (review plans)",
+      "pat_manage": "PAT inputs",
+      "salary_view": "Salary structures",
+      "bonus_view": "Matrices",
+      "limits_view": "Budgets & limits and Exemptions",
+      "access_manage": "Access (this page)",
+      "data_check": "See eligibility tagging (data check)",
+      "snapshot_refresh": "Refresh the employee snapshot",
+      "own_never": "See or set their own reward",
+      "audit_always": "Every change recorded in Activity",
+      "offcycle_view": "Off-Cycle Reviews",
+      "budget_view": "Budget",
+      "datacentre_view": "Data Centre (uploads and data check)",
+      "activity_view": "Activity log",
+      "readiness_manage": "Cycle readiness",
+      "eligibility_manage": "Eligibility & dates",
+      "approvalmatrix_view": "Approval Matrix",
+      "override_annual": "Override any input across BUs, until payroll",
+      "override_midyear": "Override mid-year and ad hoc requests"
+    },
+    "routeSteps": {
+      "bu": "Submit to BU CEO",
+      "bg": "Approve",
+      "gr": "Send to CTRO",
+      "ctro": "Send to Executive Chairman",
+      "ec": "Final approval",
+      "pbp": "None",
+      "payroll": "None",
+      "proxy_bg": "Approve for the BU CEO",
+      "hr_admin": "None"
+    },
+    "coverageDetail": "Coverage by review",
+    "seatsHeading": "Seats on each review",
+    "users": {
+      "columns": {
+        "user": "User",
+        "role": "Role",
+        "scope": "Scope",
+        "extra": "Extra access",
+        "status": "Status",
+        "viewAs": "View as"
+      },
+      "unnamed": "Unnamed user",
+      "wholeGroup": "Whole group",
+      "companies": "{count, plural, one {# company} other {# companies}}",
+      "units": "{count, plural, one {# business unit} other {# business units}}",
+      "active": "Active",
+      "inactive": "Inactive",
+      "viewAs": "View as",
+      "viewAsFor": "View Reward Desk as {name}",
+      "empty": "No one has Reward Desk access yet.",
+      "help": "Access given here covers each review it names. A leaver’s access ends the day after their last working day. Seats are changed in the seat editor below; adding a whole-group role needs a second, independent group administrator, and nobody can give themselves access.",
+      "noCompanyCeo": "{company} has no active Company CEO",
+      "noBuCeo": "{unit} has no active BU CEO",
+      "gaps": "{count, plural, one {# gap:} other {# gaps:}}",
+      "covered": "Every company has an active Company CEO and every BU an active BU CEO."
+    },
+    "approvalsOnly": "Approvals only"
   },
   "maybankPayment": {
     "settings": "Maybank payment file settings",

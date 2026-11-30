@@ -800,7 +800,8 @@ function prepareRewardMultiplier(ctx: SessionContext, unit: typeof rewardUnit.$i
   // Board fc804e8c: "over" is the confirmed bonus pool cap (100% on the baseline).
   const capBp = controls.limits?.values['bonus.poolCap'].value ?? 10000;
   const plans = (['standard', 'h'] as const).map(plan => ({ plan, nowBp: utilisation(now.budgets[plan]), afterBp: utilisation(next.budgets[plan]), over: next.budgets[plan].bonusUsedCents * 10000 > next.budgets[plan].bonusPoolCents * capBp }));
-  const exempt = !!unit.policy.exemptReason;
+  // Board ce856fee: the company's exemption for the cycle (Configuration › Exemptions) decides when it has one.
+  const exempt = controls.limits?.budgetExemption ?? !!unit.policy.exemptReason;
   const token = createHash('sha256').update(JSON.stringify({ actor: { userId: ctx.userId, personId: ctx.personId }, unitId: unit.id, revision: unit.revision, snapshot: digest(unit, entries), multiplierBp })).digest('hex');
   return { unitId: unit.id, revision: unit.revision, beforeBp: unit.policy.multiplierBp, requestedBp: multiplierBp, effectiveBp: multiplierBp ?? next.suggestedMultiplierBp, plans, exempt, blocked: (controls.poolStatus==='final'||!exempt) && plans.some(p => p.over), digest: token };
 }
@@ -1183,7 +1184,7 @@ export async function previewRewardLump(ctx: SessionContext, unitId: string, rev
         amendments: hidden ? null : group.filter(x => x.lumpEligible && x.recommendation.lumpCents != null && x.lumpCents !== result.lumpUnitCents).length,
         lumpCents: b.lumpCents, balanceCents: b.balanceCents, usedBp: b.bonusPoolCents > 0 ? ratio(b.bonusUsedCents, 10000, b.bonusPoolCents, 'nearest') : null, over: b.bonusUsedCents > b.bonusPoolCents };
     });
-    return { unitId, revision: unit.revision, lumpUnitCents: result.lumpUnitCents, suggestedLumpCents: result.suggestedLumpCents, exempt: !!policy.exemptReason, plans };
+    return { unitId, revision: unit.revision, lumpUnitCents: result.lumpUnitCents, suggestedLumpCents: result.suggestedLumpCents, exempt: controls.limits?.budgetExemption ?? !!policy.exemptReason, plans };
   });
 }
 

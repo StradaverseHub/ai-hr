@@ -39942,7 +39942,8 @@
       },
       "offcycle": {
         "raise": "Tạo yêu cầu ngoài kỳ",
-        "decide": "Duyệt yêu cầu ngoài kỳ"
+        "decide": "Duyệt yêu cầu ngoài kỳ",
+        "view": "Đánh giá ngoài chu kỳ"
       },
       "data": {
         "check": "Kiểm tra trước khởi động"
@@ -39963,6 +39964,28 @@
       },
       "limits": {
         "view": "Kiểm soát hạn mức"
+      },
+      "budget": {
+        "view": "Ngân sách"
+      },
+      "datacentre": {
+        "view": "Trung tâm dữ liệu"
+      },
+      "activity": {
+        "view": "Hoạt động"
+      },
+      "readiness": {
+        "manage": "Mức sẵn sàng của chu kỳ"
+      },
+      "eligibility": {
+        "manage": "Điều kiện & ngày"
+      },
+      "approvalmatrix": {
+        "view": "Ma trận phê duyệt"
+      },
+      "override": {
+        "annual": "Ghi đè (cuối năm)",
+        "midyear": "Ghi đè (giữa năm và đột xuất)"
       }
     },
     "restrictedName": "Tên bị hạn chế",
@@ -40979,6 +41002,563 @@
       "open": "Mở Xét duyệt ngoài chu kỳ ›",
       "notOpen": "Yêu cầu ngoài chu kỳ mở khi chu kỳ cuối năm kết thúc và Group Rewards mở năm ngân sách mới."
     }
+  },
+  "rewardDeskBudgets": {
+    "title": "Ngân sách & giới hạn",
+    "description": "Quỹ tăng lương, thiết lập ngân sách thưởng và giới hạn cho từng người. Do Hiệu suất & Đãi ngộ Tập đoàn duy trì; mọi thay đổi có hiệu lực ngay và được ghi nhật ký.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Ngân sách & giới hạn do Group Rewards duy trì; CTRO và Executive Chairman có thể xem.",
+    "year": "Năm đãi ngộ",
+    "show": "Hiển thị",
+    "versionLine": "{year} dùng phiên bản {version}.",
+    "baselineLine": "{year} chưa có phiên bản đã lưu: các đợt xét duyệt dùng giá trị tiêu chuẩn hiển thị bên dưới.",
+    "viewOnly": "Chỉ xem. Group Rewards duy trì trang này.",
+    "standard": {
+      "eyebrow": "Kế hoạch tiêu chuẩn · quỹ tăng lương",
+      "help": "% tổng lương của người đủ điều kiện và người được đề xuất không tăng tại mỗi công ty. Các quỹ không thể cấp vốn cho nhau hoặc cho công ty khác."
+    },
+    "h": {
+      "eyebrow": "Kế hoạch JG H · quỹ tăng lương",
+      "help": "% tổng lương đủ điều kiện JG H của mỗi công ty, tách riêng khỏi kế hoạch tiêu chuẩn."
+    },
+    "pools": {
+      "merit": "Thành tích",
+      "promotion": "Thăng chức",
+      "special": "Điều chỉnh đặc biệt",
+      "specialHelp": "Bù lên mức tối thiểu của khung, cộng mọi khoản bắt kịp đã nhập",
+      "total": "Tổng"
+    },
+    "bonus": {
+      "eyebrow": "Ngân sách thưởng",
+      "targetMonths": "Số tháng thưởng mục tiêu · mặc định của tập đoàn",
+      "targetMonthsHelp": "Quỹ = mức đạt PAT × số tháng mục tiêu × tổng lương đủ điều kiện nhận thưởng",
+      "months": "{months} tháng",
+      "byCompany": "Số tháng thưởng mục tiêu theo công ty",
+      "byCompanyHelp": "Mọi công ty dùng mặc định của tập đoàn trừ khi được liệt kê ở đây. Số tháng mục tiêu của một công ty được đặt cùng với PAT của công ty đó.",
+      "byCompanyLink": "Dữ liệu PAT",
+      "none": "Không có · mọi công ty dùng {months} tháng.",
+      "cap": "Trần ngân sách thưởng",
+      "capHelp": "Vượt mức này, công ty không thể được gửi trừ khi được miễn trừ",
+      "floor": "Mức sàn sử dụng thiếu",
+      "floorHelp": "Dưới mức này, một cảnh báo sẽ được đưa ra"
+    },
+    "person": {
+      "eyebrow": "Giới hạn và tiêu chuẩn cho từng người",
+      "increment": "Mức tăng khi thăng chức",
+      "incrementHelp": "% tiêu chuẩn trên lương của chính người đó; mọi % khác là ngoại lệ",
+      "successor": "Bắt buộc có người kế nhiệm từ",
+      "successorHelp": "Thăng chức từ ngạch công việc hiện tại này trở lên cần nêu tên người kế nhiệm; dưới mức này là tùy chọn",
+      "without": "Giới hạn khi không thăng chức",
+      "withoutHelp": "Tổng vượt mức này sẽ tạo cảnh báo",
+      "with": "Giới hạn khi thăng chức",
+      "withHelp": "Tổng bằng hoặc vượt mức này sẽ tạo cảnh báo",
+      "catchUp": "Nhắc nhở bắt kịp CR",
+      "catchUpHelp": "STAR và SSTAR có tỷ lệ so sánh lương (compa-ratio) dưới mức này được đánh dấu là ứng viên bắt kịp. Chỉ là nhắc nhở: không điền sẵn % nào."
+    },
+    "invalid": "Nhập một số từ không trở lên cho mỗi giá trị được tô sáng.",
+    "reviewSave": "Xem lại trước khi lưu ({count, plural, one {# thay đổi} other {# thay đổi}})",
+    "discard": "Bỏ",
+    "reset": "Đặt lại ngân sách và giới hạn về mặc định",
+    "resetConfirm": "Đặt lại về mặc định",
+    "save": "Lưu",
+    "reviewsHeading": "Các đợt xét duyệt đã nằm trong quy trình phê duyệt",
+    "reviewsHelp": "Đợt xét duyệt ở trạng thái nháp dùng phiên bản mới nhất ngay lập tức. Đợt xét duyệt đã qua bước Nháp giữ phiên bản lúc được gửi cho đến khi Group Rewards áp dụng phiên bản mới nhất; khi đó các kiểm tra được tính lại và người phê duyệt hiện tại được thông báo.",
+    "historyHeading": "Lịch sử phiên bản",
+    "version": "Phiên bản {version}",
+    "unknownPerson": "Một người dùng",
+    "noVersions": "Chưa có phiên bản nào được lưu.",
+    "errors": {
+      "system": "Không thể lưu Ngân sách & giới hạn. Hãy thử lại."
+    }
+  },
+  "rewardDeskExemptions": {
+    "title": "Miễn trừ",
+    "description": "Các công ty được phép vượt giới hạn ngân sách của mình. Do Hiệu suất & Đãi ngộ Tập đoàn duy trì; mọi thay đổi có hiệu lực ngay và được ghi nhật ký.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Miễn trừ do Group Rewards duy trì; CTRO và Executive Chairman có thể xem.",
+    "noCycle": "Chưa có chu kỳ cuối năm nào có đợt xét duyệt công ty.",
+    "cycle": "Chu kỳ cuối năm",
+    "show": "Hiển thị",
+    "heading": "Công ty được miễn trừ giới hạn ngân sách · {count} / {total}",
+    "appliesTo": "Áp dụng cho chu kỳ cuối năm",
+    "notes": {
+      "standard": "Mọi công ty tuân theo các mức kiểm soát tiêu chuẩn.",
+      "only": "Công ty được miễn trừ chỉ được vượt giới hạn ngân sách của mình: quỹ thành tích, thăng chức và điều chỉnh đặc biệt (tiêu chuẩn và JG H) và trần thưởng 100%.",
+      "note": "Với công ty được miễn trừ, khoản chi vượt hiển thị dưới dạng ghi chú thay vì chặn việc gửi.",
+      "other": "Mọi mức kiểm soát tăng lương và thưởng khác vẫn áp dụng, bao gồm giới hạn cho từng người ({without}% / {with}%), điều kiện, các ma trận và quy trình phê duyệt."
+    },
+    "lastChange": "{name} · {date}",
+    "legacyChange": "Đặt trong đợt xét duyệt · {date}",
+    "groupRewards": "Group Rewards",
+    "viewOnly": "Chỉ xem. Group Rewards duy trì trang này.",
+    "table": {
+      "title": "Công ty được miễn trừ",
+      "add": "Miễn trừ một công ty",
+      "addLabel": "Miễn trừ giới hạn ngân sách cho một công ty",
+      "company": "Công ty",
+      "businessUnit": "Đơn vị kinh doanh",
+      "status": "Trạng thái",
+      "reason": "Lý do",
+      "lastChange": "Thay đổi gần nhất",
+      "remove": "Gỡ miễn trừ",
+      "removeFor": "Gỡ miễn trừ của {company}",
+      "choose": "Chọn một công ty",
+      "reasonPlaceholder": "Lý do công ty này được miễn trừ (bắt buộc)",
+      "reasonFor": "Lý do {company} được miễn trừ",
+      "addButton": "Thêm",
+      "cancel": "Hủy",
+      "saveReason": "Lưu lý do",
+      "none": "Không có · mọi công ty tuân theo các mức kiểm soát tiêu chuẩn.",
+      "legacy": "Được ghi nhận trong đợt xét duyệt trước khi có trang này. Gỡ tại đây sẽ chấm dứt miễn trừ này."
+    },
+    "dialog": {
+      "add": "Miễn trừ giới hạn ngân sách cho {company}. Lý do bên dưới được lưu cùng với miễn trừ.",
+      "reason": "Thay đổi lý do {company} được miễn trừ.",
+      "remove": "Gỡ miễn trừ của {company}. Khoản chi vượt quỹ hoặc trần thưởng của công ty sẽ lại chặn việc gửi.",
+      "save": "Lưu miễn trừ",
+      "removeConfirm": "Gỡ miễn trừ"
+    },
+    "errors": {
+      "company": "Chọn một công ty.",
+      "reason": "Nhập lý do ít nhất 10 ký tự.",
+      "changed": "Danh sách miễn trừ đã thay đổi. Hãy tải lại trước khi lưu.",
+      "system": "Không thể lưu miễn trừ. Hãy thử lại."
+    }
+  },
+  "rewardDeskRules": {
+    "title": "Quy tắc",
+    "description": "Những gì hệ thống áp dụng trong chu kỳ này. Do Hiệu suất & Đãi ngộ Tập đoàn thiết lập.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Group Rewards, CTRO, Executive Chairman và nhóm PBP có thể xem quy tắc.",
+    "cycle": "Chu kỳ",
+    "show": "Hiển thị",
+    "matricesNote": "Ma trận tăng lương theo thành tích, ma trận số tháng thưởng và hệ số chi nhánh PPCH nằm ở trang Cấu hình · Ma trận.",
+    "heading": "Quy tắc và giới hạn theo danh mục",
+    "legend": "Giới hạn cứng chặn việc gửi · giới hạn mềm đi kèm dưới dạng ngoại lệ",
+    "columns": {
+      "rule": "Quy tắc",
+      "what": "Tác dụng",
+      "limit": "Giới hạn / kiểm soát",
+      "ref": "Mã"
+    },
+    "versionLine": "Giới hạn lấy từ Ngân sách & giới hạn, phiên bản {version} cho {year}.",
+    "baselineLine": "Giới hạn là giá trị tiêu chuẩn: Ngân sách & giới hạn chưa có phiên bản đã lưu cho {year}.",
+    "categories": {
+      "pools": {
+        "title": "Quỹ tăng lương",
+        "sub": "riêng của mỗi công ty, {pool}% tổng lương của người đủ điều kiện và người được đề xuất không tăng"
+      },
+      "limits": {
+        "title": "Giới hạn tăng lương",
+        "sub": "cho từng người"
+      },
+      "bonus": {
+        "title": "Thưởng",
+        "sub": "ngân sách riêng của mỗi công ty, tách khỏi quỹ tăng lương"
+      },
+      "eligibility": {
+        "title": "Điều kiện",
+        "sub": "được đánh dấu từ dữ liệu tải lên"
+      },
+      "offcycle": {
+        "title": "Xét duyệt ngoài chu kỳ",
+        "sub": "năm ngân sách {nextYear}"
+      },
+      "configuration": {
+        "title": "Cấu hình",
+        "sub": "do Hiệu suất & Đãi ngộ Tập đoàn thiết lập"
+      },
+      "data": {
+        "title": "Dữ liệu và truy cập"
+      }
+    },
+    "rows": {
+      "merit": {
+        "title": "Quỹ thành tích · {merit}%",
+        "what": "% thành tích lấy từ ma trận: xếp hạng năng lực {year} × vị trí trong khung. Ma trận do Group Rewards duy trì trong Cấu hình · Ma trận. % thành tích đề xuất được điền sẵn từ ma trận; thay đổi cho một người là ngoại lệ.",
+        "limit": "Không được vượt {merit}% tổng lương"
+      },
+      "promotion": {
+        "title": "Quỹ thăng chức · {promotion}%",
+        "what": "Tiêu chuẩn {increment}% lương của chính người đó, cộng thêm vào mức thành tích. Lên 1 đến {maxGrades} ngạch; JG 12→13 và 16→17 là Nâng ngạch. Mọi % khác {increment}% là ngoại lệ. Đề cử được thực hiện trên thẻ của người đó trong Xét duyệt nhóm, không tải lên.",
+        "limit": "Không được vượt {promotion}% tổng lương"
+      },
+      "adhoc": {
+        "title": "Đề cử đột xuất",
+        "what": "Chọn Ngạch mới trong bảng Xét duyệt nhóm (hoặc trên thẻ của người đó) để đề cử. Đề cử ngoài hiệu chỉnh nhân tài cần lý do kinh doanh trước khi công ty có thể được gửi, và đi kèm gói dưới dạng ngoại lệ.",
+        "limit": "Ngoại lệ"
+      },
+      "successor": {
+        "title": "Người kế nhiệm cho vị trí hiện tại",
+        "what": "Mỗi đề cử thăng chức nêu tên người kế nhiệm cho vị trí nhân viên đang giữ, chọn từ nhân viên cùng BU trong bảng Xét duyệt nhóm (dưới Ngạch mới) hoặc trên thẻ của người đó. Bắt buộc khi ngạch hiện tại là JG {successor} trở lên (đặt trong Ngân sách & giới hạn); dưới mức này là tùy chọn.",
+        "limit": "Thiếu người kế nhiệm từ JG {successor} sẽ chặn việc gửi"
+      },
+      "special": {
+        "title": "Quỹ điều chỉnh đặc biệt · {special}%",
+        "what": "Mọi khoản ngoài thành tích và thăng chức: bù lên mức tối thiểu của khung, cộng mọi khoản bắt kịp do Company CEO nhập. STAR và SSTAR có CR dưới {crFloor} được đánh dấu là ứng viên bắt kịp để nhắc nhở; không điền sẵn % bắt kịp. Thay đổi khoản bù đã tính là ngoại lệ.",
+        "limit": "Không được vượt {special}% tổng lương"
+      },
+      "separate": {
+        "title": "Các quỹ luôn tách riêng",
+        "what": "Không thể chuyển tiền giữa ba quỹ, hoặc từ công ty này sang công ty khác.",
+        "limit": "Vượt bất kỳ quỹ nào sẽ chặn việc gửi"
+      },
+      "jgh": {
+        "title": "Kế hoạch JG H",
+        "what": "Nhân viên JG H không thuộc cấp điều hành nằm trong kế hoạch riêng: quỹ thành tích, thăng chức và điều chỉnh đặc biệt riêng ({hMerit}% / {hPromotion}% / {hSpecial}% tổng lương JG H, đặt trong Ngân sách & giới hạn) và quỹ thưởng riêng dựa trên PAT. Không có gì được chuyển giữa kế hoạch JG H và kế hoạch tiêu chuẩn.",
+        "limit": "Quỹ riêng · không được vượt"
+      },
+      "ecReports": {
+        "title": "Cấp dưới trực tiếp của EC",
+        "what": "Chỉ Executive Chairman nhìn thấy, trong bảng Xét duyệt nhóm với thẻ EC DR, giống như cách người xét duyệt khác thấy cấp dưới trực tiếp của họ. Nằm ngoài mọi ngân sách công ty. Ma trận thành tích và thưởng tiêu chuẩn hiển thị dưới dạng gợi ý; những người dùng này có thể nhập bất kỳ mức thành tích, thăng chức, điều chỉnh đặc biệt, thưởng hoặc phần thưởng một lần nào.",
+        "limit": "Kế hoạch riêng · nhập tự do"
+      },
+      "without": {
+        "title": "Không thăng chức",
+        "what": "Tổng mức tăng (thành tích + điều chỉnh đặc biệt) vượt {without}% sẽ tạo cảnh báo.",
+        "limit": "Cảnh báo khi vượt {without}%"
+      },
+      "with": {
+        "title": "Có thăng chức",
+        "what": "Tổng mức tăng (thành tích + thăng chức + điều chỉnh đặc biệt) bằng hoặc vượt {with}% sẽ tạo cảnh báo mềm.",
+        "limit": "Cảnh báo tại {with}%"
+      },
+      "range": {
+        "title": "Vị trí trong khung",
+        "what": "Lương mới cao hơn mức tối đa của khung, hoặc vẫn thấp hơn mức tối thiểu sau khi tăng, được hiển thị để xem xét.",
+        "limit": "Chỉ thông báo"
+      },
+      "budget": {
+        "title": "Ngân sách thưởng",
+        "what": "Mức đạt PAT (PAT đạt được ÷ PAT mục tiêu) × số tháng thưởng mục tiêu ({months}) × tổng lương đủ điều kiện nhận thưởng. Kế hoạch tiêu chuẩn và kế hoạch JG H mỗi bên có quỹ riêng.",
+        "limit": "Trần {cap}% · vượt sẽ chặn · dưới {floor}% sẽ cảnh báo"
+      },
+      "lump": {
+        "title": "Khoản trả một lần",
+        "what": "Khoản ghi nhận cho những người không đủ điều kiện nhận thưởng tiêu chuẩn (ví dụ vào làm muộn, chưa được xác nhận chính thức trước {confirmedBy}, hoặc chưa có xếp hạng). Mỗi công ty một số tiền, được gợi ý từ số dư thưởng còn lại của công ty (quỹ trừ thưởng tiêu chuẩn, chia đều cho người đủ điều kiện, làm tròn xuống; lấy mức thấp hơn giữa kế hoạch tiêu chuẩn và JG H). Company CEO có thể thay đổi số tiền của công ty và sửa từng con số cá nhân. Mọi số tiền trên MYR 0.00 được trao tự động; MYR 0.00 nghĩa là không chi khoản này. Khoản này được trả từ quỹ thưởng của kế hoạch mà người đó thuộc về và được tính vào trần {cap}%.",
+        "limit": "Số tiền cá nhân đã sửa là ngoại lệ"
+      },
+      "perPerson": {
+        "title": "Thưởng cho từng người",
+        "what": "Số tháng từ ma trận (ngạch công việc × xếp hạng hiệu suất {year}) × hệ số của công ty × tính theo tỷ lệ cho người mới vào. Xếp hạng năng lực không ảnh hưởng. Hệ số khác với hệ số của công ty là ngoại lệ.",
+        "limit": "Hệ số cá nhân là ngoại lệ"
+      },
+      "structure": {
+        "title": "Cơ cấu thưởng theo công ty",
+        "what": "Mọi công ty dùng cơ cấu tiêu chuẩn. Công ty có tên PPCH Sdn Bhd dùng cơ cấu riêng: số tháng tiêu chuẩn × hệ số chi nhánh tra theo nhóm của nhân viên (Bán hàng, Không bán hàng hoặc Không điều hành) đối chiếu với xếp hạng chi nhánh, với hệ số công ty cố định ở 1.00. Nhân viên PPCH không có nhóm, hoặc chi nhánh không có xếp hạng, sẽ chặn việc gửi.",
+        "limit": "Chỉ PPCH Sdn Bhd"
+      },
+      "senior": {
+        "title": "Kế hoạch thưởng lãnh đạo cấp cao",
+        "what": "JG 21–23 theo quy tắc, và bất kỳ ai được đánh dấu trong dữ liệu gốc nhân viên. Thưởng của họ được xử lý ngoài chu kỳ này.",
+        "limit": "Ngoài đợt tính thưởng"
+      },
+      "notEligible": {
+        "title": "Không đủ điều kiện",
+        "what": "Đang trong thời gian báo trước nghỉ việc, vào làm từ {joinedBefore} trở đi, được xác nhận chính thức sau {confirmedBy}, có thay đổi ngoài chu kỳ trong {blockedFrom} – {blockedTo}, hoặc không có xếp hạng {year}. IMPRO không được tăng lương.",
+        "limit": "Ngoài đợt tính tăng lương"
+      },
+      "cases": {
+        "title": "Trường hợp PIP và ER",
+        "what": "Được đánh dấu trong dữ liệu gốc nhân viên. Company CEO quyết định từng trường hợp cùng PBP của công ty trên thẻ của người đó: PIP được giữ (không tăng lương) hoặc gỡ bỏ; trường hợp ER được tiếp tục hoặc tạm loại ra. Trường hợp ER luôn nằm ngoài đợt tính thưởng.",
+        "limit": "Trường hợp chưa quyết định sẽ chặn việc gửi"
+      },
+      "ocBudget": {
+        "title": "Ngân sách ngoài chu kỳ",
+        "what": "Mỗi công ty một ngân sách: tổng phần còn lại cuối năm, không chia theo loại tăng lương. Yêu cầu đã duyệt và đang chờ duyệt giữ chỗ ngân sách; bản nháp thì không.",
+        "limit": "Không được vượt số dư của công ty, trừ khi là ngoại lệ ngân sách"
+      },
+      "ocException": {
+        "title": "Ngoại lệ ngân sách",
+        "what": "Khoản tăng lương hoặc thăng chức cần thiết mà số dư công ty không đủ được đưa ra dưới dạng ngoại lệ ngân sách, kèm lý do không thể chờ. Nó đi riêng (không bao giờ nằm trong bộ giữa năm) qua BU CEO, Group Rewards, CTRO và Executive Chairman, bất kể ngạch nào.",
+        "limit": "Phê duyệt đặc biệt · EC quyết định cuối"
+      },
+      "ocLimits": {
+        "title": "Giới hạn tăng",
+        "what": "Cùng giới hạn {without}% (không thăng chức) và {with}% (có thăng chức) như chu kỳ cuối năm.",
+        "limit": "Cảnh báo, đi kèm dưới dạng ngoại lệ"
+      },
+      "ocAdhoc": {
+        "title": "Quy trình phê duyệt đột xuất",
+        "what": "Tăng lương và thăng chức đột xuất đi qua Company CEO → BU CEO → Group Rewards → CTRO. Chỉ nhân viên từ JG {ecGrade} trở lên (ngạch hiện tại, hoặc ngạch mới đối với thăng chức) mới được chuyển tiếp tới Executive Chairman.",
+        "limit": "CTRO quyết định cuối dưới JG {ecGrade}"
+      },
+      "ocMidyear": {
+        "title": "Bộ giữa năm",
+        "what": "Các đề xuất giữa năm được gửi và phê duyệt thành một bộ cho mỗi công ty, giống như chu kỳ cuối năm. Không đề xuất nào được chuyển riêng lẻ; việc trả lại sẽ gửi trả toàn bộ bộ. Yêu cầu đột xuất vẫn đi từng cái một.",
+        "limit": "Chuyển theo bộ"
+      },
+      "ocJds": {
+        "title": "JD thăng chức",
+        "what": "JD của vị trí hiện tại và vị trí mới được chuyển thành bản tóm tắt thay đổi vị trí; chỉ bản tóm tắt được lưu giữ. Người phê duyệt xác nhận đã đọc.",
+        "limit": "Cần để gửi và phê duyệt"
+      },
+      "ocRoute": {
+        "title": "Quy trình",
+        "what": "Đột xuất: Company CEO tạo, sau đó BU CEO, Group Rewards và CTRO phê duyệt; từ JG {ecGrade} trở lên còn cần Executive Chairman. Giữa năm: mỗi công ty một bộ, BU CEO rồi đến Group Rewards. Bất kỳ người phê duyệt nào cũng có thể trả lại hoặc từ chối kèm lý do.",
+        "limit": "Xem Ma trận phê duyệt"
+      },
+      "ocYearEnd": {
+        "title": "Ảnh hưởng đến cuối năm",
+        "what": "Thay đổi có hiệu lực trong {blockedFrom} – {blockedTo} khiến người đó không đủ điều kiện tăng lương cuối năm đó.",
+        "limit": "Khoảng thời gian chặn"
+      },
+      "exempt": {
+        "title": "Công ty được miễn trừ",
+        "what": "Group Rewards giữ danh sách các công ty được miễn trừ trần ngân sách: quỹ tăng lương (tiêu chuẩn và JG H) và trần thưởng {cap}%. Khoản chi vượt tại công ty được miễn trừ được ghi chú thay vì bị chặn. Giới hạn cho từng người, điều kiện và quy trình phê duyệt vẫn áp dụng. Mỗi miễn trừ đều kèm lý do.",
+        "limit": "Ghi nhật ký · bắt buộc có lý do"
+      },
+      "dataCentre": {
+        "title": "Trung tâm dữ liệu",
+        "what": "Group Rewards tải lên ba bộ dữ liệu (.csv hoặc .xlsx): dữ liệu nhân viên (bắt buộc), cơ cấu lương và dữ liệu công ty. Dữ liệu nhân viên là một bảng tính, mỗi người một dòng, và mỗi lần tải lên sẽ thay thế toàn bộ danh sách nhân sự.",
+        "limit": "Được kiểm tra trước khi tải vào"
+      },
+      "ratings": {
+        "title": "Xếp hạng và lịch sử",
+        "what": "Một phần của dữ liệu nhân viên: xếp hạng hiệu suất và năng lực cùng lịch sử đãi ngộ cho {firstYear}–{year}, dưới dạng các cột trên dòng của mỗi người. Xếp hạng {year} quyết định chu kỳ này.",
+        "limit": "Không có xếp hạng {year} = bị loại khỏi các đợt tính"
+      },
+      "salaryStructure": {
+        "title": "Cơ cấu lương",
+        "what": "Khung theo ngạch công việc: một cơ cấu tập đoàn cùng các cơ cấu riêng của BU và công ty. Mỗi người được đối chiếu theo khung của công ty mình, nếu không có thì khung BU, nếu không có nữa thì khung tập đoàn. Mỗi khung nêu rõ mức tối thiểu, điểm giữa và mức tối đa của riêng nó; không có biên độ mặc định. Group Rewards tải lên hoặc chỉnh sửa trong Trung tâm dữ liệu; mọi thay đổi đều được ghi nhật ký.",
+        "limit": "công ty › BU › tập đoàn"
+      },
+      "own": {
+        "title": "Hồ sơ của chính mình",
+        "what": "Không ai được xem hoặc đặt đãi ngộ của chính mình. Cấp trên quyết định.",
+        "limit": "Ẩn đối với chính người đó"
+      },
+      "buReports": {
+        "title": "Cấp dưới trực tiếp của BU CEO",
+        "what": "Những người được đánh dấu là cấp dưới trực tiếp của BU CEO (thường là Company CEO) có đề xuất do BU CEO đặt, trong chu kỳ cuối năm và trong các yêu cầu giữa năm hoặc ngoài chu kỳ. Company CEO không thấy các dòng của họ (họ có thể là người cùng cấp): họ bị loại khỏi Xét duyệt nhóm, tìm kiếm, đánh dấu, phân tích và danh sách ngoài chu kỳ của Company CEO. Tổng ngân sách công ty vẫn bao gồm họ.",
+        "limit": "Do BU CEO đặt"
+      },
+      "override": {
+        "title": "Ghi đè của CTRO và EC",
+        "what": "CTRO và Executive Chairman có thể thay đổi mọi dữ liệu nhập ở mọi BU cho đến khi công ty được phê duyệt chuyển bảng lương. Mỗi lần ghi đè đều được ghi nhật ký và hiển thị dưới dạng ngoại lệ.",
+        "limit": "Ghi đè được ghi nhật ký"
+      },
+      "access": {
+        "title": "Cấu hình truy cập",
+        "what": "Group Rewards đặt những gì mỗi vai trò được xem và làm, và gán cho người dùng được nêu tên một vai trò, phạm vi và các ứng dụng bổ sung, trong trang Truy cập. Mọi thay đổi đều được ghi nhật ký.",
+        "limit": "Chỉ Group Rewards"
+      }
+    }
+  },
+  "rewardDeskApprovalMatrix": {
+    "title": "Ma trận phê duyệt",
+    "description": "Ai đề xuất và ai phê duyệt, cho các chu kỳ cuối năm, giữa năm và đột xuất.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Group Rewards có thể xem Ma trận phê duyệt.",
+    "visibleTo": "Group Rewards có thể xem",
+    "codes": {
+      "R": "Đề xuất",
+      "S": "Gửi",
+      "A": "Phê duyệt",
+      "F": "Phê duyệt cuối",
+      "X": "Kiểm tra · chuyển tiếp",
+      "O": "Có thể ghi đè",
+      "N": "Đặt",
+      "Z": "Cuối (ngoại lệ)",
+      "T": "Cuối · dưới JG 22",
+      "U": "Phê duyệt · JG 22+",
+      "E": "Cuối · JG 22 trở lên"
+    },
+    "seats": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman"
+    },
+    "columns": {
+      "recommendation": "Đề xuất",
+      "notes": "Ghi chú"
+    },
+    "cycles": {
+      "yearEnd": "Cuối năm",
+      "midYear": "Giữa năm",
+      "adhoc": "Đột xuất"
+    },
+    "rows": {
+      "yearEnd": {
+        "pack": {
+          "label": "Gói công ty · tăng lương, thăng chức, thưởng",
+          "note": "Mỗi công ty một gói. Ngoại lệ đi kèm gói."
+        },
+        "buReports": {
+          "label": "Cấp dưới trực tiếp của BU CEO (các Company CEO)",
+          "note": "Do BU CEO thêm vào gói công ty. Company CEO không bao giờ thấy hồ sơ của chính mình."
+        },
+        "ecReports": {
+          "label": "Cấp dưới trực tiếp của Executive Chairman",
+          "note": "Do Executive Chairman đặt. Không tạo quỹ và không sử dụng quỹ nào."
+        }
+      },
+      "midYear": {
+        "set": {
+          "label": "Bộ của công ty · tăng lương và thăng chức",
+          "note": "Được gửi và phê duyệt thành một bộ cho mỗi công ty. Không yêu cầu nào được chuyển riêng lẻ."
+        },
+        "buReports": {
+          "label": "Cấp dưới trực tiếp của BU CEO",
+          "note": "Do BU CEO thêm vào bộ của công ty khi bộ đang ở chỗ họ."
+        }
+      },
+      "adhoc": {
+        "increment": {
+          "label": "Tăng lương",
+          "note": "Chuyển từng yêu cầu một. Từ JG 22 trở lên được chuyển tiếp tới Executive Chairman."
+        },
+        "promotion": {
+          "label": "Thăng chức",
+          "note": "Cần cả hai bản mô tả công việc và lý do kinh doanh. JG 22 được xét theo ngạch mới."
+        },
+        "buReports": {
+          "label": "Cấp dưới trực tiếp của BU CEO",
+          "note": "Chuyển thẳng tới Group Rewards, sau đó là CTRO."
+        },
+        "exception": {
+          "label": "Ngoại lệ ngân sách · vượt số dư của công ty",
+          "note": "Chỉ được BU CEO đưa ra khi số dư không đủ cho khoản tăng cần thiết. Luôn kết thúc ở Executive Chairman, bất kể ngạch nào."
+        }
+      }
+    },
+    "fixed": "Trang này hiển thị quy trình mà hệ thống áp dụng bắt buộc: không thể thay đổi thứ tự phê duyệt, nên không bước nào bị bỏ qua. Các loại quyền truy cập, bao gồm việc CTRO và Executive Chairman có được thay đổi số liệu hay không, được đặt tại",
+    "accessLink": "Truy cập › Quyền vai trò",
+    "routeNote": "Các bước, hạn và việc trả lại nằm trong quy trình phê duyệt (Cấu hình · Tổ chức & quy trình).",
+    "governance": {
+      "title": "Áp dụng cho mọi chu kỳ",
+      "own": "Không ai được đề xuất, xem hoặc phê duyệt đãi ngộ của chính mình. Cấp trên quyết định.",
+      "reason": "Mỗi lần trả lại hoặc từ chối cần lý do bằng văn bản ít nhất 10 ký tự.",
+      "override": "CTRO và Executive Chairman có thể thay đổi số liệu khi gói cuối năm đang ở bước của họ; thay đổi được ghi nhật ký dưới tên họ.",
+      "exceptions": "Mức tăng vượt {without}% khi không thăng chức, hoặc từ {with}% trở lên khi có thăng chức, đi kèm dưới dạng ngoại lệ tới mọi cấp.",
+      "logged": "Mọi thao tác đều được ghi vào Hoạt động và không thể chỉnh sửa."
+    }
+  },
+  "rewardDeskAccess": {
+    "title": "Truy cập",
+    "description": "Ai được xem và làm gì ở mỗi bước. Ứng dụng chạy theo cấu hình này, nên thay đổi tại đây có hiệu lực ngay.",
+    "usersTab": "Người dùng",
+    "access": "Truy cập",
+    "note": "Chọn loại quyền truy cập cho mỗi vai trò: Đầy đủ, Tại bước của mình, Chỉ xem hoặc Không có quyền. Mỗi ô chỉ cho chọn mức đã thống nhất và các mức hẹp hơn. Các dòng phạm vi, quy trình và quản trị được cố định theo luồng phê duyệt. Mọi thay đổi đều được ghi nhật ký trong Hoạt động.",
+    "legend": "Chú giải",
+    "locked": "cố định hoặc bị khóa với bạn",
+    "youHold": "Bạn đang giữ vai trò này",
+    "holders": "{count, plural, =0 {Không có người dùng} one {# người dùng} other {# người dùng}}",
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll",
+      "proxy_bg": "Người được BU CEO ủy quyền",
+      "hr_admin": "HR Admin"
+    },
+    "groups": {
+      "scopeRoute": {
+        "title": "Phạm vi và quy trình",
+        "sub": "Được cố định theo luồng phê duyệt"
+      },
+      "apps": {
+        "title": "Ứng dụng họ thấy",
+        "sub": "Trang chủ và Tìm kiếm mở cho mọi người"
+      },
+      "yearEnd": {
+        "title": "Chu kỳ cuối năm",
+        "sub": "chỉ có thể thay đổi khi công ty đang ở bước của vai trò đó"
+      },
+      "offcycle": {
+        "title": "Xét duyệt ngoài chu kỳ"
+      },
+      "configuration": {
+        "title": "Cấu hình"
+      },
+      "data": {
+        "title": "Dữ liệu"
+      },
+      "governance": {
+        "title": "Quản trị",
+        "sub": "áp dụng cho mọi người"
+      }
+    },
+    "rows": {
+      "scope": "Công ty trong phạm vi",
+      "route": "Bước phê duyệt",
+      "review_view": "Xét duyệt nhóm",
+      "approvals_view": "Phê duyệt",
+      "analytics_view": "Phân tích",
+      "rules_view": "Quy tắc",
+      "promotions_view": "Đề cử thăng chức",
+      "figures_edit": "Thay đổi số liệu tại bước của mình (tăng lương, thưởng, ma trận, đề cử)",
+      "review_decide": "Gửi hoặc phê duyệt một công ty",
+      "review_batch": "Phê duyệt nhiều công ty cùng lúc",
+      "cases_decide": "Quyết định trường hợp PIP / ER cùng PBP",
+      "notes_add": "Thêm ghi chú cho cấp tiếp theo",
+      "senior_manage": "Số tiền kế hoạch thưởng lãnh đạo cấp cao",
+      "restricted_view": "Cấp dưới trực tiếp của EC",
+      "offcycle_raise": "Tạo, sửa hoặc rút một yêu cầu",
+      "offcycle_decide": "Phê duyệt, trả lại hoặc từ chối một yêu cầu",
+      "plans_manage": "Tổ chức & quy trình (kế hoạch xét duyệt)",
+      "pat_manage": "Dữ liệu PAT",
+      "salary_view": "Cơ cấu lương",
+      "bonus_view": "Ma trận",
+      "limits_view": "Ngân sách & giới hạn và Miễn trừ",
+      "access_manage": "Truy cập (trang này)",
+      "data_check": "Xem việc đánh dấu điều kiện (kiểm tra dữ liệu)",
+      "snapshot_refresh": "Làm mới ảnh chụp nhân viên",
+      "own_never": "Xem hoặc đặt đãi ngộ của chính mình",
+      "audit_always": "Mọi thay đổi được ghi trong Hoạt động",
+      "offcycle_view": "Đánh giá ngoài chu kỳ",
+      "budget_view": "Ngân sách",
+      "datacentre_view": "Trung tâm dữ liệu (tải lên và kiểm tra dữ liệu)",
+      "activity_view": "Nhật ký hoạt động",
+      "readiness_manage": "Mức sẵn sàng của chu kỳ",
+      "eligibility_manage": "Điều kiện & ngày",
+      "approvalmatrix_view": "Ma trận phê duyệt",
+      "override_annual": "Ghi đè mọi dữ liệu ở mọi BU, cho đến kỳ lương",
+      "override_midyear": "Ghi đè yêu cầu giữa năm và đột xuất"
+    },
+    "routeSteps": {
+      "bu": "Gửi BU CEO",
+      "bg": "Phê duyệt",
+      "gr": "Gửi CTRO",
+      "ctro": "Gửi Executive Chairman",
+      "ec": "Phê duyệt cuối",
+      "pbp": "Không có",
+      "payroll": "Không có",
+      "proxy_bg": "Phê duyệt thay BU CEO",
+      "hr_admin": "Không có"
+    },
+    "coverageDetail": "Mức bao phủ theo đợt xét duyệt",
+    "seatsHeading": "Vị trí trên mỗi đợt xét duyệt",
+    "users": {
+      "columns": {
+        "user": "Người dùng",
+        "role": "Vai trò",
+        "scope": "Phạm vi",
+        "extra": "Quyền truy cập bổ sung",
+        "status": "Trạng thái",
+        "viewAs": "Xem dưới vai trò"
+      },
+      "unnamed": "Người dùng chưa đặt tên",
+      "wholeGroup": "Toàn tập đoàn",
+      "companies": "{count, plural, one {# công ty} other {# công ty}}",
+      "units": "{count, plural, one {# đơn vị kinh doanh} other {# đơn vị kinh doanh}}",
+      "active": "Đang hoạt động",
+      "inactive": "Ngừng hoạt động",
+      "viewAs": "Xem dưới vai trò",
+      "viewAsFor": "Xem Reward Desk dưới vai trò {name}",
+      "empty": "Chưa ai có quyền truy cập Reward Desk.",
+      "help": "Quyền truy cập cấp tại đây bao gồm mọi đợt xét duyệt được nêu tên. Quyền truy cập của người nghỉ việc kết thúc vào ngày sau ngày làm việc cuối cùng của họ. Vị trí được thay đổi trong trình chỉnh sửa vị trí bên dưới; thêm vai trò cấp toàn tập đoàn cần một quản trị viên tập đoàn thứ hai, độc lập, và không ai có thể tự cấp quyền cho mình.",
+      "noCompanyCeo": "{company} không có Company CEO đang hoạt động",
+      "noBuCeo": "{unit} không có BU CEO đang hoạt động",
+      "gaps": "{count, plural, one {# thiếu sót:} other {# thiếu sót:}}",
+      "covered": "Mọi công ty đều có Company CEO đang hoạt động và mọi BU đều có BU CEO đang hoạt động."
+    },
+    "approvalsOnly": "Chỉ phê duyệt"
   },
   "maybankPayment": {
     "settings": "Cài đặt tệp thanh toán Maybank",

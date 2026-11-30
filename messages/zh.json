@@ -39942,7 +39942,8 @@
       },
       "offcycle": {
         "raise": "发起周期外申请",
-        "decide": "批准周期外申请"
+        "decide": "批准周期外申请",
+        "view": "非周期审核"
       },
       "data": {
         "check": "启动前数据检查"
@@ -39963,6 +39964,28 @@
       },
       "limits": {
         "view": "限额控制"
+      },
+      "budget": {
+        "view": "预算"
+      },
+      "datacentre": {
+        "view": "数据中心"
+      },
+      "activity": {
+        "view": "活动"
+      },
+      "readiness": {
+        "manage": "周期准备"
+      },
+      "eligibility": {
+        "manage": "资格与日期"
+      },
+      "approvalmatrix": {
+        "view": "审批矩阵"
+      },
+      "override": {
+        "annual": "覆盖（年终）",
+        "midyear": "覆盖（年中和临时）"
       }
     },
     "restrictedName": "受限姓名",
@@ -40979,6 +41002,563 @@
       "open": "打开周期外审核 ›",
       "notOpen": "年终周期结束且 Group Rewards 开启新预算年度后，即可提交周期外申请。"
     }
+  },
+  "rewardDeskBudgets": {
+    "title": "预算与限额",
+    "description": "加薪资金池、奖金预算设置和个人限额。由集团绩效与薪酬维护；每项更改立即生效并记录在案。",
+    "noAccess": "您没有访问权限",
+    "noAccessHelp": "预算与限额由 Group Rewards 维护，CTRO 和 Executive Chairman 可以查看。",
+    "year": "薪酬年度",
+    "show": "显示",
+    "versionLine": "{year} 使用版本 {version}。",
+    "baselineLine": "{year} 尚无已保存的版本：审核使用所示的标准值。",
+    "viewOnly": "仅查看。此页面由 Group Rewards 维护。",
+    "standard": {
+      "eyebrow": "标准计划 · 加薪资金池",
+      "help": "各公司符合资格及建议零加薪人员薪资的 %。资金池之间不能互相调拨，也不能用于其他公司。"
+    },
+    "h": {
+      "eyebrow": "JG H 计划 · 加薪资金池",
+      "help": "各公司 JG H 符合资格人员薪资的 %，与标准计划分开。"
+    },
+    "pools": {
+      "merit": "绩效加薪",
+      "promotion": "晋升",
+      "special": "特别调整",
+      "specialHelp": "补足至区间最低值，以及录入的任何追赶调整",
+      "total": "合计"
+    },
+    "bonus": {
+      "eyebrow": "奖金预算",
+      "targetMonths": "目标奖金月数 · 集团默认值",
+      "targetMonthsHelp": "资金池 = PAT 达成率 × 目标月数 × 符合奖金资格的薪资",
+      "months": "{months} 个月",
+      "byCompany": "各公司目标奖金月数",
+      "byCompanyHelp": "除此处列出的公司外，所有公司均使用集团默认值。公司的目标月数与其 PAT 一同设置。",
+      "byCompanyLink": "PAT 输入",
+      "none": "无 · 所有公司均使用 {months} 个月。",
+      "cap": "奖金预算上限",
+      "capHelp": "超过此上限，除非获得豁免，否则公司无法提交",
+      "floor": "使用不足下限",
+      "floorHelp": "低于此下限时会发出警告"
+    },
+    "person": {
+      "eyebrow": "个人限额与标准",
+      "increment": "晋升加薪",
+      "incrementHelp": "占本人薪资的标准 %；任何其他 % 均为例外",
+      "successor": "必须指定继任者的起始职级",
+      "successorHelp": "从此当前职级或以上晋升需要指定继任者；低于此职级为可选",
+      "without": "无晋升时的限额",
+      "withoutHelp": "合计超过此值会发出警告",
+      "with": "有晋升时的限额",
+      "withHelp": "合计达到或超过此值会发出警告",
+      "catchUp": "CR 追赶提醒",
+      "catchUpHelp": "薪酬比率低于此值的 STAR 和 SSTAR 会被标记为追赶候选人。仅作提醒：不预填任何 %。"
+    },
+    "invalid": "请为每个突出显示的值输入零或以上的数字。",
+    "reviewSave": "保存前检查（{count, plural, one {# 项更改} other {# 项更改}}）",
+    "discard": "放弃",
+    "reset": "将预算和限额重置为默认值",
+    "resetConfirm": "重置为默认值",
+    "save": "保存",
+    "reviewsHeading": "已在审批路线中的审核",
+    "reviewsHelp": "草稿审核会立即使用最新版本。已过草稿阶段的审核会保留提交时的版本，直到 Group Rewards 应用最新版本；届时会重新计算其检查，并通知其当前审批人。",
+    "historyHeading": "版本历史",
+    "version": "版本 {version}",
+    "unknownPerson": "某人",
+    "noVersions": "尚未保存任何版本。",
+    "errors": {
+      "system": "无法保存预算与限额。请重试。"
+    }
+  },
+  "rewardDeskExemptions": {
+    "title": "豁免",
+    "description": "获准超出预算限额的公司。由集团绩效与薪酬维护；每项更改立即生效并记录在案。",
+    "noAccess": "您没有访问权限",
+    "noAccessHelp": "豁免由 Group Rewards 维护，CTRO 和 Executive Chairman 可以查看。",
+    "noCycle": "尚无包含公司审核的年终周期。",
+    "cycle": "年终周期",
+    "show": "显示",
+    "heading": "豁免预算限额的公司 · {total} 家中 {count} 家",
+    "appliesTo": "适用于年终周期",
+    "notes": {
+      "standard": "所有公司均遵循标准管控规则。",
+      "only": "获豁免的公司只能超出其预算限额：绩效加薪、晋升和特别调整资金池（标准及 JG H）以及 100% 奖金上限。",
+      "note": "对于获豁免的公司，超支会显示为备注，而不会阻止提交。",
+      "other": "其他所有加薪和奖金管控规则仍然适用，包括个人限额（{without}% / {with}%）、资格、矩阵和审批路线。"
+    },
+    "lastChange": "{name} · {date}",
+    "legacyChange": "在审核中设置 · {date}",
+    "groupRewards": "Group Rewards",
+    "viewOnly": "仅查看。此页面由 Group Rewards 维护。",
+    "table": {
+      "title": "豁免公司",
+      "add": "豁免一家公司",
+      "addLabel": "使一家公司豁免预算限额",
+      "company": "公司",
+      "businessUnit": "业务单元",
+      "status": "状态",
+      "reason": "原因",
+      "lastChange": "最近更改",
+      "remove": "取消豁免",
+      "removeFor": "取消 {company} 的豁免",
+      "choose": "选择公司",
+      "reasonPlaceholder": "该公司获豁免的原因（必填）",
+      "reasonFor": "{company} 获豁免的原因",
+      "addButton": "添加",
+      "cancel": "取消",
+      "saveReason": "保存原因",
+      "none": "无 · 所有公司均遵循标准管控规则。",
+      "legacy": "在此页面出现之前记录于审核中。在此取消即告结束。"
+    },
+    "dialog": {
+      "add": "使 {company} 豁免预算限额。下方原因将与豁免一同保存。",
+      "reason": "更改 {company} 获豁免的原因。",
+      "remove": "取消 {company} 的豁免。其资金池或奖金上限的超支将再次阻止提交。",
+      "save": "保存豁免",
+      "removeConfirm": "取消豁免"
+    },
+    "errors": {
+      "company": "请选择公司。",
+      "reason": "请填写至少 10 个字符的原因。",
+      "changed": "豁免已更改。请在保存前重新加载。",
+      "system": "无法保存豁免。请重试。"
+    }
+  },
+  "rewardDeskRules": {
+    "title": "规则",
+    "description": "本周期引擎所应用的规则。由集团绩效与薪酬设置。",
+    "noAccess": "您没有访问权限",
+    "noAccessHelp": "Group Rewards、CTRO、Executive Chairman 和 PBP 团队可以查看规则。",
+    "cycle": "周期",
+    "show": "显示",
+    "matricesNote": "绩效加薪矩阵、奖金月数矩阵和 PPCH 分行系数位于 配置 · 矩阵 页面。",
+    "heading": "按类别列出的规则与限额",
+    "legend": "硬性限额会阻止提交 · 软性限额作为例外随附",
+    "columns": {
+      "rule": "规则",
+      "what": "作用",
+      "limit": "限额 / 管控",
+      "ref": "编号"
+    },
+    "versionLine": "限额来自预算与限额，{year} 年版本 {version}。",
+    "baselineLine": "限额为标准值：预算与限额尚无 {year} 年的已保存版本。",
+    "categories": {
+      "pools": {
+        "title": "加薪资金池",
+        "sub": "各公司独立，为符合资格及建议零加薪人员薪资的 {pool}%"
+      },
+      "limits": {
+        "title": "加薪限额",
+        "sub": "按个人"
+      },
+      "bonus": {
+        "title": "奖金",
+        "sub": "各公司独立预算，与加薪资金池分开"
+      },
+      "eligibility": {
+        "title": "资格",
+        "sub": "根据上传的数据标记"
+      },
+      "offcycle": {
+        "title": "周期外审核",
+        "sub": "预算年度 {nextYear}"
+      },
+      "configuration": {
+        "title": "配置",
+        "sub": "由集团绩效与薪酬设置"
+      },
+      "data": {
+        "title": "数据与访问"
+      }
+    },
+    "rows": {
+      "merit": {
+        "title": "绩效加薪资金池 · {merit}%",
+        "what": "绩效加薪 % 来自矩阵：{year} 年人才评级 × 区间位置。矩阵由 Group Rewards 在 配置 · 矩阵 中维护。建议的绩效加薪 % 据此预填；对个人的更改属于例外。",
+        "limit": "不得超过薪资的 {merit}%"
+      },
+      "promotion": {
+        "title": "晋升资金池 · {promotion}%",
+        "what": "在绩效加薪之外，标准为本人薪资的 {increment}%。上调 1 至 {maxGrades} 个职级；JG 12→13 和 16→17 属于升级。{increment}% 以外的任何 % 均为例外。提名在团队审核中的个人卡片上进行，而不是上传。",
+        "limit": "不得超过薪资的 {promotion}%"
+      },
+      "adhoc": {
+        "title": "临时提名",
+        "what": "在团队审核表格（或个人卡片）中选择新职级即可提名。人才校准以外的提名须先提供业务理由，公司才能提交，并作为例外随资料包一同提交。",
+        "limit": "例外"
+      },
+      "successor": {
+        "title": "现任职位的继任者",
+        "what": "每项晋升提名都须为员工现任职位指定继任者，从团队审核表格（新职级下方）或个人卡片中选择同一 BU 的员工。当前职级为 JG {successor} 或以上时必须指定（在预算与限额中设置）；低于此职级为可选。",
+        "limit": "JG {successor} 起缺少继任者会阻止提交"
+      },
+      "special": {
+        "title": "特别调整资金池 · {special}%",
+        "what": "绩效加薪和晋升以外的所有调整：补足至区间最低值，以及 Company CEO 录入的任何追赶调整。CR 低于 {crFloor} 的 STAR 和 SSTAR 会被标记为追赶候选人作为提醒；不预填追赶 %。更改计算出的补足金额属于例外。",
+        "limit": "不得超过薪资的 {special}%"
+      },
+      "separate": {
+        "title": "资金池保持独立",
+        "what": "资金不能在三个资金池之间调拨，也不能从一家公司转到另一家公司。",
+        "limit": "超出任何资金池都会阻止提交"
+      },
+      "jgh": {
+        "title": "JG H 计划",
+        "what": "非管理层 JG H 员工属于独立计划：拥有自己的绩效加薪、晋升和特别调整资金池（JG H 薪资的 {hMerit}% / {hPromotion}% / {hSpecial}%，在预算与限额中设置），以及基于 PAT 的独立奖金池。JG H 计划与标准计划之间不作任何调拨。",
+        "limit": "独立资金池 · 不得超出"
+      },
+      "ecReports": {
+        "title": "EC 直接下属",
+        "what": "仅 Executive Chairman 可见，显示在团队审核表格中并带有 EC DR 标签，与其他审核人查看其直接下属的方式相同。不计入任何公司预算。标准绩效加薪矩阵和奖金仅作为建议显示；这些用户可录入任何绩效加薪、晋升、特别调整、奖金或一次性奖励。",
+        "limit": "独立计划 · 自由录入"
+      },
+      "without": {
+        "title": "无晋升",
+        "what": "总加薪（绩效加薪 + 特别调整）超过 {without}% 会发出警告。",
+        "limit": "超过 {without}% 警告"
+      },
+      "with": {
+        "title": "有晋升",
+        "what": "总加薪（绩效加薪 + 晋升 + 特别调整）达到或超过 {with}% 会发出软性警告。",
+        "limit": "达到 {with}% 警告"
+      },
+      "range": {
+        "title": "区间位置",
+        "what": "新薪资高于区间最高值，或加薪后仍低于最低值，会显示以供审核。",
+        "limit": "仅作通知"
+      },
+      "budget": {
+        "title": "奖金预算",
+        "what": "PAT 达成率（PAT 实际 ÷ PAT 目标）× 目标奖金月数（{months}）× 符合奖金资格的薪资。标准计划和 JG H 计划各有独立的资金池。",
+        "limit": "上限 {cap}% · 超出即阻止 · 低于 {floor}% 警告"
+      },
+      "lump": {
+        "title": "一次性奖金",
+        "what": "为不符合标准奖金资格的人员（例如入职较晚、未在 {confirmedBy} 前转正或没有评级）提供的感谢奖励。每家公司一个金额，根据公司剩余奖金余额建议（资金池减去标准奖金，平均分配给符合资格的人员，向下取整；取标准计划和 JG H 计划中较低者）。Company CEO 可以更改公司金额并修改个人金额。任何高于 MYR 0.00 的金额会自动发放；MYR 0.00 表示不发放。该款项从个人所属计划的奖金池中支付，并计入 {cap}% 上限。",
+        "limit": "修改后的个人金额属于例外"
+      },
+      "perPerson": {
+        "title": "个人奖金",
+        "what": "矩阵中的月数（职级 × {year} 年绩效评级）× 公司系数 × 新入职人员按比例计算。人才评级不产生影响。使用公司系数以外的系数属于例外。",
+        "limit": "个人系数属于例外"
+      },
+      "structure": {
+        "title": "各公司奖金结构",
+        "what": "所有公司均使用标准结构。名为 PPCH Sdn Bhd 的公司使用其自有结构：标准月数 × 根据员工类别（销售、非销售或非管理人员）对照分行评级读取的分行系数，公司系数固定为 1.00。没有类别的 PPCH 员工或没有评级的分行会阻止提交。",
+        "limit": "仅限 PPCH Sdn Bhd"
+      },
+      "senior": {
+        "title": "高级领导奖金计划",
+        "what": "按规则为 JG 21–23，以及在员工主数据中被标记的任何人员。他们的奖金在本周期之外处理。",
+        "limit": "不纳入奖金计算"
+      },
+      "notEligible": {
+        "title": "不符合资格",
+        "what": "处于离职通知期、在 {joinedBefore} 或之后入职、在 {confirmedBy} 之后转正、在 {blockedFrom} – {blockedTo} 期间有周期外调整，或没有 {year} 年评级。IMPRO 不获加薪。",
+        "limit": "不纳入加薪计算"
+      },
+      "cases": {
+        "title": "PIP 和 ER 案例",
+        "what": "在员工主数据中标记。Company CEO 与公司的 PBP 在个人卡片上决定每个案例：PIP 维持（不加薪）或撤销；ER 案例继续处理或暂不纳入。ER 案例不纳入奖金计算。",
+        "limit": "未决定的案例会阻止提交"
+      },
+      "ocBudget": {
+        "title": "周期外预算",
+        "what": "每家公司一个预算：即其年终剩余总额，不按加薪类型拆分。已批准和审批中的申请会占用预算；草稿不会。",
+        "limit": "不得超过公司余额，作为预算例外时除外"
+      },
+      "ocException": {
+        "title": "预算例外",
+        "what": "公司余额无法覆盖的必要加薪或晋升，须作为预算例外提出，并说明不能等待的原因。它单独提交（绝不包含在年中建议集中），无论职级高低，均须经过 BU CEO、Group Rewards、CTRO 和 Executive Chairman。",
+        "limit": "特别审批 · EC 最终审批"
+      },
+      "ocLimits": {
+        "title": "加薪限额",
+        "what": "与年终周期相同的 {without}%（无晋升）和 {with}%（有晋升）限额。",
+        "limit": "警告，作为例外提交"
+      },
+      "ocAdhoc": {
+        "title": "临时审批路线",
+        "what": "临时加薪和晋升依次经过 Company CEO → BU CEO → Group Rewards → CTRO。只有 JG {ecGrade} 及以上的员工（当前职级，或晋升后的新职级）才会继续提交给 Executive Chairman。",
+        "limit": "JG {ecGrade} 以下由 CTRO 最终审批"
+      },
+      "ocMidyear": {
+        "title": "年中建议集",
+        "what": "年中建议与年终周期一样，按每家公司一个建议集提交和审批。不会单独流转任何一项建议；退回时整个建议集一并退回。临时申请仍逐项流转。",
+        "limit": "按建议集流转"
+      },
+      "ocJds": {
+        "title": "晋升职位描述",
+        "what": "现任和新职位的 JD 会生成职位变更摘要；只保留摘要。审批人须确认已阅读。",
+        "limit": "提交和审批时必需"
+      },
+      "ocRoute": {
+        "title": "路线",
+        "what": "临时：由 Company CEO 发起，然后由 BU CEO、Group Rewards 和 CTRO 审批；JG {ecGrade} 及以上还需 Executive Chairman 审批。年中：每家公司一个建议集，先 BU CEO 后 Group Rewards。任何审批人都可以说明原因后退回或拒绝。",
+        "limit": "请参阅审批矩阵"
+      },
+      "ocYearEnd": {
+        "title": "对年终的影响",
+        "what": "在 {blockedFrom} – {blockedTo} 期间生效的调整，会使该人员不符合当年年终加薪资格。",
+        "limit": "冻结窗口"
+      },
+      "exempt": {
+        "title": "豁免公司",
+        "what": "Group Rewards 维护一份豁免预算上限的公司名单：加薪资金池（标准及 JG H）和 {cap}% 奖金上限。获豁免公司的超支会被记录，而不会阻止提交。个人限额、资格和审批路线仍然适用。每项豁免都附有原因。",
+        "limit": "记录在案 · 必须填写原因"
+      },
+      "dataCentre": {
+        "title": "数据中心",
+        "what": "Group Rewards 上传三组数据（.csv 或 .xlsx）：员工数据（必需）、薪资结构和公司数据。员工数据为一份电子表格，每人一行，每次上传都会替换全部人员。",
+        "limit": "载入前检查"
+      },
+      "ratings": {
+        "title": "评级与历史",
+        "what": "员工数据的一部分：{firstYear}–{year} 年的绩效和人才评级以及薪酬历史，作为每人所在行的列。{year} 年评级驱动本周期。",
+        "limit": "没有 {year} 年评级 = 不纳入计算"
+      },
+      "salaryStructure": {
+        "title": "薪资结构",
+        "what": "按职级划分的区间：一个集团结构，加上 BU 和公司专属结构。每人以其公司区间为基准，若无则用 BU 区间，再无则用集团区间。每个区间各自列明最低值、中位值和最高值；没有默认幅度。由 Group Rewards 在数据中心上传或编辑；每项更改均记录在案。",
+        "limit": "公司 › BU › 集团"
+      },
+      "own": {
+        "title": "本人记录",
+        "what": "任何人都不能查看或设置自己的薪酬，由上一级决定。",
+        "limit": "对本人隐藏"
+      },
+      "buReports": {
+        "title": "BU CEO 直接下属",
+        "what": "被标记为 BU CEO 直接下属的人员（通常为 Company CEO），其建议由 BU CEO 在年终周期以及年中或周期外申请中设置。Company CEO 看不到他们的明细（他们很可能是同级）：这些人员不会出现在 Company CEO 的团队审核、搜索、标记、分析和周期外列表中。公司预算总额仍包含他们。",
+        "limit": "由 BU CEO 设置"
+      },
+      "override": {
+        "title": "CTRO 和 EC 覆盖",
+        "what": "在公司获批进入薪资之前，CTRO 和 Executive Chairman 可以更改任何 BU 中的任何输入。每次覆盖都会记录在案并显示为例外。",
+        "limit": "覆盖已记录"
+      },
+      "access": {
+        "title": "访问配置",
+        "what": "Group Rewards 在访问页面中设置每个角色可以查看和执行的内容，并为指定用户分配角色、范围和任何额外应用。每项更改均记录在案。",
+        "limit": "仅限 Group Rewards"
+      }
+    }
+  },
+  "rewardDeskApprovalMatrix": {
+    "title": "审批矩阵",
+    "description": "年终、年中和临时周期中由谁建议、由谁审批。",
+    "noAccess": "您没有访问权限",
+    "noAccessHelp": "Group Rewards 可以查看审批矩阵。",
+    "visibleTo": "Group Rewards 可见",
+    "codes": {
+      "R": "建议",
+      "S": "提交",
+      "A": "审批",
+      "F": "最终审批",
+      "X": "检查 · 转交",
+      "O": "可覆盖",
+      "N": "设置",
+      "Z": "最终（例外）",
+      "T": "最终 · JG 22 以下",
+      "U": "审批 · JG 22+",
+      "E": "最终 · JG 22 及以上"
+    },
+    "seats": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman"
+    },
+    "columns": {
+      "recommendation": "建议",
+      "notes": "备注"
+    },
+    "cycles": {
+      "yearEnd": "年终",
+      "midYear": "年中",
+      "adhoc": "临时"
+    },
+    "rows": {
+      "yearEnd": {
+        "pack": {
+          "label": "公司资料包 · 加薪、晋升、奖金",
+          "note": "每家公司一个资料包。例外随资料包一同提交。"
+        },
+        "buReports": {
+          "label": "BU CEO 的直接下属（Company CEO）",
+          "note": "由 BU CEO 添加到公司资料包中。Company CEO 永远看不到自己的记录。"
+        },
+        "ecReports": {
+          "label": "Executive Chairman 的直接下属",
+          "note": "由 Executive Chairman 设置。不形成资金池，也不占用资金池。"
+        }
+      },
+      "midYear": {
+        "set": {
+          "label": "公司建议集 · 加薪和晋升",
+          "note": "按每家公司一个建议集提交和审批。不会单独流转任何一项申请。"
+        },
+        "buReports": {
+          "label": "BU CEO 的直接下属",
+          "note": "在公司建议集处于 BU CEO 处时，由 BU CEO 添加。"
+        }
+      },
+      "adhoc": {
+        "increment": {
+          "label": "加薪",
+          "note": "每次流转一项申请。JG 22 及以上会继续提交给 Executive Chairman。"
+        },
+        "promotion": {
+          "label": "晋升",
+          "note": "需要两份职位描述和业务理由。JG 22 按新职级判断。"
+        },
+        "buReports": {
+          "label": "BU CEO 的直接下属",
+          "note": "直接提交给 Group Rewards，然后是 CTRO。"
+        },
+        "exception": {
+          "label": "预算例外 · 超出公司余额",
+          "note": "仅在余额无法覆盖必要加薪时由 BU CEO 提出。无论职级高低，始终以 Executive Chairman 作为最后一步。"
+        }
+      }
+    },
+    "fixed": "此页面显示系统强制执行的路线：审批顺序不能更改，因此不能跳过任何步骤。访问类型（包括 CTRO 和 Executive Chairman 能否更改金额）设置于",
+    "accessLink": "访问 › 角色权限",
+    "routeNote": "步骤、截止日期和退回信息位于审批路线中（配置 · 组织与审批路线）。",
+    "governance": {
+      "title": "适用于每个周期",
+      "own": "任何人都不能建议、查看或审批自己的薪酬，由上一级决定。",
+      "reason": "每次退回或拒绝都需要填写至少 10 个字符的书面原因。",
+      "override": "当年终资料包处于 CTRO 和 Executive Chairman 的步骤时，他们可以更改金额；更改会记录在其名下。",
+      "exceptions": "无晋升时加薪超过 {without}%，或有晋升时达到 {with}% 及以上，会作为例外提交至每一级。",
+      "logged": "每项操作都会写入活动记录，且无法编辑。"
+    }
+  },
+  "rewardDeskAccess": {
+    "title": "访问",
+    "description": "每个步骤中谁可以查看和执行哪些操作。应用按照此配置运行，因此此处的更改会立即生效。",
+    "usersTab": "用户",
+    "access": "访问",
+    "note": "为每个角色选择访问类型：全部、在自己的阶段、仅查看或无访问权限。每个单元格只提供商定的级别及更窄的级别。范围、路线和治理行由审批工作流固定。每项更改都会记录在活动中。",
+    "legend": "图例",
+    "locked": "固定或对您锁定",
+    "youHold": "您担任此角色",
+    "holders": "{count, plural, =0 {没有用户} one {# 名用户} other {# 名用户}}",
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll",
+      "proxy_bg": "代理 BU CEO",
+      "hr_admin": "HR Admin"
+    },
+    "groups": {
+      "scopeRoute": {
+        "title": "范围与路线",
+        "sub": "由审批工作流固定"
+      },
+      "apps": {
+        "title": "可见的应用",
+        "sub": "主页和搜索对所有人开放"
+      },
+      "yearEnd": {
+        "title": "年终周期",
+        "sub": "只有在公司处于该角色的步骤时才能更改"
+      },
+      "offcycle": {
+        "title": "周期外审核"
+      },
+      "configuration": {
+        "title": "配置"
+      },
+      "data": {
+        "title": "数据"
+      },
+      "governance": {
+        "title": "治理",
+        "sub": "适用于所有人"
+      }
+    },
+    "rows": {
+      "scope": "范围内的公司",
+      "route": "审批步骤",
+      "review_view": "团队审核",
+      "approvals_view": "审批",
+      "analytics_view": "分析",
+      "rules_view": "规则",
+      "promotions_view": "晋升提名",
+      "figures_edit": "在自己的步骤更改金额（加薪、奖金、矩阵、提名）",
+      "review_decide": "提交或审批公司",
+      "review_batch": "一次审批多家公司",
+      "cases_decide": "与 PBP 一起决定 PIP / ER 案例",
+      "notes_add": "为下一级添加备注",
+      "senior_manage": "高级领导奖金计划金额",
+      "restricted_view": "EC 直接下属",
+      "offcycle_raise": "发起、编辑或撤回申请",
+      "offcycle_decide": "批准、退回或拒绝申请",
+      "plans_manage": "组织与审批路线（审核计划）",
+      "pat_manage": "PAT 输入",
+      "salary_view": "薪资结构",
+      "bonus_view": "矩阵",
+      "limits_view": "预算与限额及豁免",
+      "access_manage": "访问（本页面）",
+      "data_check": "查看资格标记（数据检查）",
+      "snapshot_refresh": "刷新员工快照",
+      "own_never": "查看或设置自己的薪酬",
+      "audit_always": "每项更改都记录在活动中",
+      "offcycle_view": "非周期审核",
+      "budget_view": "预算",
+      "datacentre_view": "数据中心（上传和数据检查）",
+      "activity_view": "活动日志",
+      "readiness_manage": "周期准备",
+      "eligibility_manage": "资格与日期",
+      "approvalmatrix_view": "审批矩阵",
+      "override_annual": "在发薪前覆盖任何 BU 的任何输入",
+      "override_midyear": "覆盖年中和临时申请"
+    },
+    "routeSteps": {
+      "bu": "提交给 BU CEO",
+      "bg": "审批",
+      "gr": "转交 CTRO",
+      "ctro": "转交 Executive Chairman",
+      "ec": "最终审批",
+      "pbp": "无",
+      "payroll": "无",
+      "proxy_bg": "代 BU CEO 审批",
+      "hr_admin": "无"
+    },
+    "coverageDetail": "按审核划分的覆盖情况",
+    "seatsHeading": "每项审核的席位",
+    "users": {
+      "columns": {
+        "user": "用户",
+        "role": "角色",
+        "scope": "范围",
+        "extra": "额外访问权限",
+        "status": "状态",
+        "viewAs": "以此用户查看"
+      },
+      "unnamed": "未命名用户",
+      "wholeGroup": "整个集团",
+      "companies": "{count, plural, one {# 家公司} other {# 家公司}}",
+      "units": "{count, plural, one {# 个业务单元} other {# 个业务单元}}",
+      "active": "有效",
+      "inactive": "无效",
+      "viewAs": "以此用户查看",
+      "viewAsFor": "以 {name} 的身份查看 Reward Desk",
+      "empty": "尚无人拥有 Reward Desk 访问权限。",
+      "help": "此处授予的访问权限涵盖其所指定的每项审核。离职人员的访问权限在其最后工作日的次日结束。席位在下方的席位编辑器中更改；添加整个集团范围的角色需要另一位独立的集团管理员，且任何人都不能给自己授予访问权限。",
+      "noCompanyCeo": "{company} 没有有效的 Company CEO",
+      "noBuCeo": "{unit} 没有有效的 BU CEO",
+      "gaps": "{count, plural, one {# 个缺口：} other {# 个缺口：}}",
+      "covered": "每家公司都有有效的 Company CEO，每个 BU 都有有效的 BU CEO。"
+    },
+    "approvalsOnly": "仅审批"
   },
   "maybankPayment": {
     "settings": "Maybank 付款文件设置",

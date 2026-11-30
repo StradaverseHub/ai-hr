@@ -15,9 +15,16 @@
  "app/admin/personnel/[employmentId]/cp38-actions.ts#deleteCp38Action": "test/cp38-read-budget-038c304b.test.ts",
  "app/admin/personnel/new/actions.ts#removeDraftPhotoAction": "test/employee-draft-photo-7610.test.ts",
  "app/admin/personnel/new/actions.ts#uploadDraftPhotoAction": "test/employee-draft-photo-7610.test.ts",
+ "app/admin/rewards/approval-matrix/page.tsx": "test/reward-desk-limits-read-budget.test.ts",
+ "app/admin/rewards/budgets-limits/actions.ts#previewBudgetsAction": "test/reward-desk-limits-read-budget.test.ts",
+ "app/admin/rewards/budgets-limits/actions.ts#saveBudgetsAction": "test/reward-desk-limits-read-budget.test.ts",
+ "app/admin/rewards/budgets-limits/page.tsx": "test/reward-desk-limits-read-budget.test.ts",
  "app/admin/rewards/cycle-readiness/actions.ts#openRewardCycleAction": "test/reward-cycle-readiness-read-budget.test.ts",
  "app/admin/rewards/cycle-readiness/actions.ts#signReadinessItemAction": "test/reward-cycle-readiness-read-budget.test.ts",
  "app/admin/rewards/cycle-readiness/page.tsx": "test/reward-cycle-readiness-read-budget.test.ts",
+ "app/admin/rewards/exemptions/actions.ts#previewExemptionAction": "test/reward-desk-limits-read-budget.test.ts",
+ "app/admin/rewards/exemptions/actions.ts#saveExemptionAction": "test/reward-desk-limits-read-budget.test.ts",
+ "app/admin/rewards/exemptions/page.tsx": "test/reward-desk-limits-read-budget.test.ts",
  "app/admin/users/activation/[personId]/page.tsx": "test/account-activation-page.test.ts",
  "app/admin/users/duplicates/actions.ts#mergeLoginsAction": "test/login-merge-read-budget.test.ts",
  "app/admin/users/duplicates/actions.ts#undoLoginMergeAction": "test/login-merge-read-budget.test.ts",
@@ -48,5 +55,6 @@
  "app/personnel/page.tsx": "test/route-read-budget.test.ts",
  "app/rewards/budget/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
  "app/rewards/offcycle/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
- "app/rewards/page.tsx": "test/rewards-home-read-budget.test.ts"
+ "app/rewards/page.tsx": "test/rewards-home-read-budget.test.ts",
+ "app/rewards/rules/page.tsx": "test/reward-desk-limits-read-budget.test.ts"
 }
