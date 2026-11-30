@@ -1762,10 +1762,10 @@ function rewardTaskUnitWhere() {
 export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
   const scope = scopeIds === undefined ? null : sql`array[${sql.join(scopeIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
   const queueCompanies = scope ?? sql`array(select queue_unit.company_id from ${rewardUnit} queue_unit where queue_unit.id=any(reward_readable.approval_ids))`;
-  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
+  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
     from ${rewardUnit} inner join ${rewardCycle} on ${eq(rewardCycle.id, rewardUnit.cycleId)} inner join ${businessUnit} on ${eq(businessUnit.id, rewardUnit.businessUnitId)}
     where ${rewardUnit.companyId}=any(${queueCompanies}) and ${rewardUnit.status} in ('bg','gr','ctro','ec') and ${rewardUnit.status} in (select app.reward_roles(${rewardUnit.id})))`;
-  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql},'toSeat',${returnedSeatSql},
+  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'toSeat',${returnedSeatSql},
       'latest',(select jsonb_build_object('action',${rewardDecision.action},'fromStage',${rewardDecision.fromStage},'toStage',${rewardDecision.toStage},'reason',${rewardDecision.reason},
         'actorId',${rewardDecision.actorId},'createdAt',${rewardDecision.createdAt}) from ${rewardDecision} where ${eq(rewardDecision.unitId, rewardUnit.id)}
        order by ${rewardDecision.createdAt} desc,${rewardDecision.id} desc limit 1)) order by ${rewardUnit.updatedAt},${rewardUnit.id}),'[]'::jsonb)
@@ -1773,29 +1773,42 @@ export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
     where ${isNull(rewardUnit.deletedAt)} and ${rewardUnit.status}='draft' ${scope ? sql`and ${rewardUnit.companyId}=any(${scope})` : sql``}
      and ${latestDecisionActionSql}='return'
      and (case when ${rewardUnit.offcycle}->>'bgOrigin'='true' or coalesce(${rewardUnit.offcycle}->>'exceptionReason','')<>'' then 'bg' else 'bu' end) in (select app.reward_roles(${rewardUnit.id})))`;
+  // Board f25224d0 bell facts, read once for every readable task unit (company name; the due date of the unit's stage),
+  // keyed by unit, rather than per row inside queue and returned: the account task statement's retained generic plan
+  // must stay within PREPARED_READ_MEASURED_TEXT_BYTES (db/prepared-read.ts).
+  const facts = sql`(select jsonb_object_agg(fact_unit.id,jsonb_build_array(fact_company.legal_name,(case fact_unit.status when 'bg' then fact_calendar.bg_due
+      when 'gr' then fact_calendar.gr_due when 'ctro' then fact_calendar.ctro_due when 'ec' then fact_calendar.ec_due
+      when 'draft' then coalesce(fact_calendar.returned_due,fact_calendar.bu_due) end)::text))
+    from reward_unit fact_unit join company fact_company on fact_company.id=fact_unit.company_id and fact_company.tenant_id=fact_unit.tenant_id
+     left join reward_calendar fact_calendar on fact_calendar.tenant_id=fact_unit.tenant_id and fact_calendar.cycle_id=fact_unit.cycle_id and fact_calendar.company_id=fact_unit.company_id
+    where fact_unit.id=any(reward_readable.task_ids))`;
   return sql`(select jsonb_build_object('due',reward_probe.due,'readable',reward_readable.units,
     'queue',case when reward_probe.due is distinct from false or cardinality(reward_readable.approval_ids)=0 then null else ${queue} end,
-    'returned',case when reward_probe.due is distinct from false or not reward_readable.drafts then null else ${returned} end)
+    'returned',case when reward_probe.due is distinct from false or not reward_readable.drafts then null else ${returned} end,
+    'facts',case when reward_probe.due is distinct from false or cardinality(reward_readable.task_ids)=0 then null else ${facts} end)
    from (select app.reward_access_observation_due(NULL::uuid) as due) reward_probe
    cross join lateral (select case when reward_probe.due is distinct from false then null else coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'companyId',${rewardUnit.companyId},
       'status',${rewardUnit.status},'createdAt',${rewardUnit.createdAt})),'[]'::jsonb) end as units,
      coalesce(array_agg(${rewardUnit.id}) filter(where ${rewardUnit.status}<>'draft'),'{}'::uuid[]) as approval_ids,
-     coalesce(bool_or(${rewardUnit.status}='draft'),false) as drafts
+     coalesce(bool_or(${rewardUnit.status}='draft'),false) as drafts,
+     coalesce(array_agg(${rewardUnit.id}),'{}'::uuid[]) as task_ids
     from ${rewardUnit} where reward_probe.due is false and ${rewardTaskUnitWhere()}) reward_readable)`;
 }
 type BundleRewardUnit = { id: string; companyId: string; status: string; createdAt: string };
 type BundleReturnedUnit = { id: string; name: string; cycle: string; company?: string | null; due?: string | null; toSeat: string | null; latest: { action: string; fromStage: string; toStage: string; reason: string; actorId: string; createdAt: string } | null };
 export function pendingRewardTasksFromBundle(value: unknown): PackTaskItem[] | null {
-  const section = value as { due: boolean | null; readable: BundleRewardUnit[] | null; queue: RewardTaskRow[] | null; returned: BundleReturnedUnit[] | null };
+  const section = value as { due: boolean | null; readable: BundleRewardUnit[] | null; queue: RewardTaskRow[] | null; returned: BundleReturnedUnit[] | null;
+    facts: Record<string, [string | null, string | null]> | null };
   if (section.due !== false || !section.readable) return null;
   const readable = section.readable.map((u) => ({ id: u.id, companyId: u.companyId, status: u.status, createdAt: new Date(u.createdAt) }));
+  const fact = (id: string) => { const f = section.facts?.[id]; return { company: f?.[0] ?? null, due: f?.[1] ?? null }; };
   if (!readable.length) return [];
   // returnedRewardUnits' own projection of each draft's latest decision.
   const returned = (section.returned ?? []).flatMap((row) => {
     const state = returnedState('draft', row.latest, row.toSeat === 'bg');
-    return state ? [{ id: row.id, name: row.name, cycle: row.cycle, company: row.company, due: row.due, returnedAt: state.at }] : [];
+    return state ? [{ id: row.id, name: row.name, cycle: row.cycle, ...fact(row.id), returnedAt: state.at }] : [];
   });
-  return combineRewardTasks(readable, section.queue ?? [], returned);
+  return combineRewardTasks(readable, (section.queue ?? []).map((row) => ({ ...row, ...fact(row.id) })), returned);
 }
 
 // ── Reward calendar (migration 0646) ────────────────────────────────────────────────────────────────────

@@ -72,7 +72,7 @@ export type PreparedReadLabel = keyof typeof PREPARED_READ_TEXT_LIMITS;
 export const PREPARED_READ_MEASURED_TEXT_BYTES: Readonly<Record<PreparedReadLabel, number>> = Object.freeze({
   // Reward Desk v42 stage 1 (board f25224d0) adds the company and stage due date to the two Rewards task rows: measured
   // 7,495,960 bytes on the scale fixture (gate 46449361526).
-  'account-tasks': 7_600_000,
+  'account-tasks': 1,
   'before-payroll': 7_100_000,
   'request-preamble': 1_300_000,
   'recruitment-personal-todos': 1_000_000,
