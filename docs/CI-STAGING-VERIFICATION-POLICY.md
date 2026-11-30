@@ -236,6 +236,8 @@ gh workflow run alpha-staging.yml --repo StradaverseHub/ai-hr --ref <controller-
 
 The run is titled `Clock sweep · <branch>`. It runs resolution, the plan and every Node/DOM/DB unit. It skips the compiler, migrations, controller tests, build, browsers and `verify`, so no gate receipt exists. Each unit report carries `testClock` and `releaseAuthorized:false`, and `verify-shards.mjs` refuses such reports, so a recovery route cannot reuse them. Focused reruns take the same `test_clock` input (`Focused clock sweep · <branch>`). The mode is off by default. `run-unit.mjs` and `postgres.sh` refuse it outside `workflow_dispatch`, and `scripts/gate.sh` refuses it locally. Fix an expiring fixture by deriving its dates from `todayInKualaLumpur()`, not by choosing a later literal.
 
+Known limits: the clock moves only for Node processes started with the test environment and for the owned PostgreSQL server. A shell tool such as `date` keeps the real clock. So `test/r291-backup-and-restore-rehearsal.test.ts` fails in every sweep (`scripts/backup-lib.sh` stamps and prunes with `date -u`), while it passes on every real day. Treat it as expected in sweep results. A Node process spawned with an environment that drops `NODE_OPTIONS` also keeps the real clock.
+
 ## Change control
 
 The final controller is frozen before the fresh whole pilot. A repair to verification or orchestration requires a new reviewed controller and whole validation witness; successful phases from older runs are not substituted. Changes to the policy's acceptance guarantees require an explicit version change. Candidate application source remains unchanged by CI setup or the operator adapter. Automatic staging and main deployment switches remain false throughout this pilot.
