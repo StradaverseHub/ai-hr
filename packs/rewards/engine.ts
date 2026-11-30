@@ -206,8 +206,10 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     b.bonusUsedCents = sum(group.map(x => x.bonusCents + x.lumpCents));
     b.balanceCents = b.bonusPoolCents - b.bonusUsedCents;
     if (plan === 'ec') continue;
-    // An exemption relaxes budget caps only (the salary pools and the bonus pool cap), never any other check.
-    const exempt = !!policy.exemptReason, code = exempt ? 'CFG-01' : 'POOL-03', label = plan === 'h' ? 'JG H' : 'Standard';
+    // An exemption relaxes budget caps only (the salary pools and the bonus pool cap), never any other check. Board
+    // ce856fee: the company's exemption for the cycle (Configuration › Exemptions) decides when it has a row there;
+    // otherwise the review's earlier own exemption applies.
+    const exempt = limits.budgetExemption ?? !!policy.exemptReason, code = exempt ? 'CFG-01' : 'POOL-03', label = plan === 'h' ? 'JG H' : 'Standard';
     b.used.forEach((used, index) => { if (used > b.pools[index]) { const severity = exempt ? 'review' : limitSeverity(limits, `pool.${plan}.${(['merit', 'promotion', 'special'] as const)[index]}`); add(severity, code, limitFlagText(`${label} ${['merit', 'promotion', 'special adjustment'][index]} increases are over their separate pool${exempt ? ' (budget-cap exemption)' : ''}`, severity, 'reduce the increases')); } });
     // Compare amounts, not a ratio: positive spend against a zero pool MUST block (a cap of 0% also blocks any spend).
     if (b.bonusUsedCents * 10000 > b.bonusPoolCents * poolCapBp) { const severity = controls.poolStatus === 'final' ? 'block' : exempt ? 'review' : limitSeverity(limits, 'bonus.poolCap'); add(severity, exempt ? 'CFG-01' : 'BUD-01', limitFlagText(`${label} bonus pool is over budget${exempt && severity !== 'block' ? ' (budget-cap exemption)' : ''}`, severity, 'reduce amounts')); }

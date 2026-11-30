@@ -1,29 +1,51 @@
-import {rewardVisibleCompanies} from '@/packs/rewards/access-policy';
-import Link from 'next/link';
-import {getTranslations} from 'next-intl/server';
-import {scopedSession} from '@/lib/scope';
+import {getLocale,getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
-import {rewardAccessCompanies} from '@/packs/rewards/service';
-import {rewardRulesChoices,rewardRulesForReview} from '@/packs/rewards/applied-rules';
-import {meritMatrixRows,performances} from '@/packs/rewards/model';
-import {Card,Button,Field,PageHeader,ErrorBanner,inputCls,tableWrapCls,theadCls,thCls,tbodyCls} from '@/components/ui';
-import {PrintRewardRules} from './print-button';
-export default async function RewardRulesPage({searchParams}:{searchParams:Promise<{unit?:string;company?:string;cycle?:string}>}){
- await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardRules'),r=await getTranslations('rewards');
- const companies=await rewardVisibleCompanies(s),choices=await rewardRulesChoices(s,companies.map(c=>c.id));
- const selected=choices.find(c=>c.id===sp.unit)??choices.find(c=>(!sp.company||c.companyId===sp.company)&&(!sp.cycle||c.cycleId===sp.cycle));
- const value=selected?await rewardRulesForReview(s,selected.id):null;
- const distinct=(key:'companyId'|'cycleId',label:'company'|'cycle')=>[...new Map(choices.map(c=>[c[key],c[label]])).entries()];
- return <div className="w-full space-y-6 print:text-black"><PageHeader title={(await getTranslations('nav'))('rewardsRules')} description={t('intro')} actions={<PrintRewardRules/>}/>
-  <form method="get" className="flex flex-wrap items-end gap-3 print:hidden"><Field label={r('cycle')}><select name="cycle" defaultValue={selected?.cycleId??''} className={inputCls}>{distinct('cycleId','cycle').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></Field><Field label={r('company')}><select name="company" defaultValue={selected?.companyId??''} className={inputCls}>{distinct('companyId','company').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></Field><Button>{r('reviewList.apply')}</Button></form>
-  {!value?<ErrorBanner message={r('reviewList.noMatches')}/>:<>
-   <div className="space-y-2"><h2 className="font-semibold">{value.cycle} · {value.company} · {value.year}</h2><p className="text-sm text-muted-foreground">{t('versions')}: {value.versions?`${t('reviewPlan')}: ${value.versions.plan.name} v${value.versions.plan.version} · ${value.versions.salary.name} v${value.versions.salary.version} · ${value.versions.bonus.name} v${value.versions.bonus.version} · PAT v${value.versions.pat.version} (${r(`governance.status.${value.versions.pat.status}`)})`:value.origin?`${value.origin.name} v${value.origin.version}`:t('legacy')}</p>{value.origin&&!value.origin.current&&<p role="note" className="text-sm text-muted-foreground">{t('newer')}</p>}<Link href={`/rewards/${value.unitId}`} className="inline-block text-sm text-primary underline underline-offset-2 print:hidden">{r('openReview')}</Link></div>
-   {value.uploaded?<p role="note" className="rounded-md border border-border bg-muted p-4 text-sm">{t('uploaded')}</p>:<div className="grid gap-5 lg:grid-cols-2"><Card className="min-w-0 space-y-3 p-4"><h2 className="font-semibold">{r('meritMatrix')}</h2><div className={tableWrapCls}><table className="w-full text-sm"><thead className={theadCls}><tr><th className={thCls}>{r('talent')}</th>{['below','within','above'].map(k=><th key={k} className={thCls}>{r(k)}</th>)}</tr></thead><tbody className={tbodyCls}>{meritMatrixRows(value.meritMatrix).map(([talent,values])=><tr key={talent}><th scope="row" className={thCls}>{talent}</th>{values.map((v,i)=><td key={i} className="px-3 py-2 text-right tabular-nums">{v/100}%</td>)}</tr>)}</tbody></table></div></Card><Card className="min-w-0 space-y-3 p-4"><h2 className="font-semibold">{r('bonusMatrix')}</h2><p className="text-sm text-muted-foreground">{r('bonusMultiplier')}</p><Matrix rows={value.bonusMatrix} first={r('grade')}/></Card>{value.bonusStructure==='branch'&&<Card className="space-y-3 p-4 lg:col-span-2"><h2 className="font-semibold">{r('branchStructure')}</h2><p className="text-sm text-muted-foreground">{t('descriptions.MTX-04')}</p><Matrix rows={value.branchFactors} first={r('segment')}/></Card>}</div>}
-   <section className="space-y-3"><h2 className="font-semibold">{value.showLimits?t('control'):t('plainHeading')}</h2><p className="text-sm text-muted-foreground">{value.showLimits?t('legend'):t('plainLegend')}</p>{value.showLimits&&value.limitVersion!==null&&<p className="text-sm text-muted-foreground">{t('limitVersion',{version:value.limitVersion})}</p>}<div className={tableWrapCls}><table className="w-full text-sm"><thead className={theadCls}><tr>{value.showLimits&&<th className={thCls}>{t('rule')}</th>}<th className={thCls}>{t('description')}</th>{value.showLimits&&<><th className={thCls}>{t('control')}</th><th className={thCls}>{t('reference')}</th></>}</tr></thead><tbody className={tbodyCls}>{(['pools','individual','bonus','eligibility','access'] as const).map(category=><Category key={category} label={t(category)} rows={value.rules.filter(row=>row.category===category)} showLimits={value.showLimits} t={t}/>)}</tbody></table></div></section>
-  </>}
+import {scopedSession} from '@/lib/scope';
+import {rewardRulesPage} from '@/packs/rewards/limit-controls';
+import {Button,Card,Field,PageHeader,inputCls,tableWrapCls,tbodyCls,thCls,theadCls} from '@/components/ui';
+import {REWARD_RULE_CATEGORIES,rewardRulesValues,type RewardRuleControl} from './rules-model';
+
+const CONTROL_TONE:Record<RewardRuleControl,string>={
+ hard:'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+ soft:'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300',
+ note:'bg-primary/10 text-primary',
+ rule:'bg-muted text-muted-foreground',
+};
+
+/** Board efe64e48 — Reward Desk › Configuration › Rules, as v42's Rules view: "What the engine applies this cycle", the
+ * note pointing to Matrices, and "Rules and limits by category" (rule, what it does, limit or control, reference) in v42's
+ * seven categories. The limit values and eligibility dates are the cycle's own: the year's Limit Controls version
+ * (Budgets & limits) and the cycle's review dates, read in one statement (app.reward_rules_page). Visible to Group
+ * Rewards, CTRO, Executive Chairman and the PBP team, as v42 shows it, each narrowed by the Role permissions row
+ * "Rules"; everyone else, a direct link included, sees "You don't have access". */
+export default async function RewardRulesPage({searchParams}:{searchParams:Promise<{cycle?:string}>}){
+ await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardDeskRules');
+ const data=await rewardRulesPage(s,sp.cycle??null);
+ if(!data)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
+ const locale=await getLocale(),tag=locale==='en'?'en-GB':locale;
+ const number=(n:number,digits?:number)=>n.toLocaleString(tag,digits===undefined?{maximumFractionDigits:2}:{minimumFractionDigits:digits,maximumFractionDigits:digits});
+ const day=(iso:string|null)=>iso?new Intl.DateTimeFormat(tag,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(`${iso.slice(0,10)}T00:00:00Z`)):'—';
+ const values=rewardRulesValues(data.values,data.cycle.year,{joinedBefore:day(data.dates.joinedBefore),confirmedBy:day(data.dates.confirmedBy),blockedFrom:day(data.dates.blockedFrom),blockedTo:day(data.dates.blockedTo)},number);
+ return<div className="w-full space-y-4">
+  <PageHeader title={t('title')} description={t('description')}/>
+  {data.cycles.length>1&&<form className="flex flex-wrap items-end gap-3">
+   <Field label={t('cycle')}><select name="cycle" defaultValue={data.cycle.id} className={inputCls}>{data.cycles.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+   <Button variant="outline">{t('show')}</Button></form>}
+  <p role="note" className="rounded-lg bg-muted px-3.5 py-3 text-sm text-muted-foreground">{t('matricesNote')}</p>
+  <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 pt-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+   <h2>{t('heading')}</h2><span>{t('legend')}</span></div>
+  <div className={`${tableWrapCls} bg-card`}><table className="w-full min-w-[860px] table-fixed text-sm">
+   <colgroup><col className="w-[190px]"/><col/><col className="w-[190px]"/><col className="w-[96px]"/></colgroup>
+   <thead className={theadCls}><tr>{(['rule','what','limit','ref'] as const).map(k=><th key={k} scope="col" className={thCls}>{t(`columns.${k}`)}</th>)}</tr></thead>
+   <tbody className={tbodyCls}>{REWARD_RULE_CATEGORIES.map(category=>[
+    <tr key={category.key} className="bg-muted/60"><th colSpan={4} scope="colgroup" className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.08em]">
+     {t(`categories.${category.key}.title`)}{category.key!=='data'&&<span className="font-medium normal-case tracking-normal text-muted-foreground"> · {t(`categories.${category.key}.sub`,values)}</span>}</th></tr>,
+    ...category.rows.map(row=><tr key={`${category.key}:${row.key}`} id={`${category.key}-${row.key}`} className="align-top">
+     <th scope="row" className="px-3 py-3 text-left font-bold">{t(`rows.${row.key}.title`,values)}</th>
+     <td className="px-3 py-3 leading-6 [overflow-wrap:anywhere]">{t(`rows.${row.key}.what`,values)}</td>
+     <td className="px-3 py-3"><span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold leading-snug ${CONTROL_TONE[row.control]}`}>{t(`rows.${row.key}.limit`,values)}</span></td>
+     <td className="whitespace-nowrap px-3 py-3 font-mono text-[13px]">{row.ref}</td>
+    </tr>)])}</tbody></table></div>
+  <p className="text-xs text-muted-foreground">{data.revision!==null?t('versionLine',{version:data.revision,year:data.cycle.year}):t('baselineLine',{year:data.cycle.year})}</p>
  </div>;
 }
-function Matrix({rows,first}:{rows:Record<string,readonly number[]>;first:string}){return <div className={tableWrapCls}><table className="w-full text-sm"><thead className={theadCls}><tr><th className={thCls}>{first}</th>{performances.map(p=><th key={p} className={thCls}>{p}</th>)}</tr></thead><tbody className={tbodyCls}>{Object.entries(rows).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).map(([grade,values])=><tr key={grade}><th scope="row" className={thCls}>{grade}</th>{values.map((v,i)=><td key={i} className="px-3 py-2 text-right tabular-nums">{(v/10000).toFixed(2)}</td>)}</tr>)}</tbody></table></div>;}
-function Category({label,rows,showLimits,t}:{label:string;rows:import('@/packs/rewards/applied-rules-model').ProjectedRewardRule[];showLimits:boolean;t:Awaited<ReturnType<typeof getTranslations>>}){if(!rows.length)return null;
- // Board fc804e8c: without Limit Controls access a reader sees only what each rule does: no values, controls or references.
- return <><tr><th colSpan={showLimits?4:1} className="bg-muted px-3 py-3 text-left font-semibold">{label}</th></tr>{rows.map(row=><tr key={row.ref} id={row.ref} tabIndex={-1} className="scroll-mt-6 target:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{showLimits&&<th scope="row" className="px-3 py-3 text-left font-medium">{row.ref}</th>}<td className="max-w-3xl px-3 py-3 leading-6">{row.plain?t(`plain.${row.ref}`):t(`descriptions.${row.ref}`,row.values)}</td>{showLimits&&row.control&&<><td className="px-3 py-3"><span className={`inline-block rounded-md px-2 py-1 text-xs font-medium ${row.control==='hard'?'bg-destructive/10 text-destructive':row.control==='soft'?'bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100':row.control==='notification'?'bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-100':'bg-muted text-muted-foreground'}`}>{t(row.control==='rule'?'ruleControl':row.control)}</span></td><td className="px-3 py-3"><a className="text-primary underline underline-offset-2" href={`#${row.ref}`}>{row.ref}</a></td></>}</tr>)}</>;}

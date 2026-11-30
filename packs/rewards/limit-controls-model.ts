@@ -48,6 +48,9 @@ export const rewardLimitDefinitions=[
  d({key:'promotion.increment',area:'person',unit:'percent',appliesTo:'all',value:1000,type:'exception',valueEditable:true,typeEditable:true,min:0,max:10000}),
  d({key:'promotion.maxGrades',area:'person',unit:'grades',appliesTo:'all',value:3,type:'block',valueEditable:true,typeEditable:true,min:1,max:11}),
  d({key:'promotion.maxGrade',area:'person',unit:'grade',appliesTo:'all',value:23,type:'block',valueEditable:true,typeEditable:true,min:12,max:23}),
+ // Board ce856fee (v42 Budgets & limits): a promotion from this current job grade or above needs a named successor;
+ // optional below. The Team Review company form (board 6cf6ad1c) enforces it; this owner keeps the value.
+ d({key:'promotion.successorFrom',area:'person',unit:'grade',appliesTo:'all',value:16,type:'block',valueEditable:true,typeEditable:false,min:1,max:23}),
  d({key:'catchUp.crFloor',area:'person',unit:'ratio',appliesTo:'all',value:9000,type:'note',valueEditable:true,typeEditable:false,min:0,max:10000}),
  d({key:'salary.noReduction',area:'person',unit:'none',appliesTo:'all',value:null,type:'block',fixed:true,valueEditable:false,typeEditable:false}),
  d({key:'bonus.poolCap',area:'bonus',unit:'percent',appliesTo:'all',value:10000,type:'block',valueEditable:true,typeEditable:true,min:0,max:20000}),
@@ -71,31 +74,47 @@ export const rewardLimitDefinition=(key:RewardLimitKey):Definition=>rewardLimitD
 /** The keys a version may carry: every row that is not a fixed invariant. */
 export const rewardConfigurableLimitKeys=rewardLimitDefinitions.filter(row=>!('fixed' in row&&row.fixed)).map(row=>row.key) as RewardLimitKey[];
 
+/** Board ce856fee: the values v42's Configuration › Budgets & limits shows, in page order (standard plan pools, JG H plan
+ * pools, bonus budget, per-person limits and standards). Every other key keeps its saved value and type there. */
+export const rewardBudgetsLimitsKeys=[
+ 'pool.standard.merit','pool.standard.promotion','pool.standard.special','pool.h.merit','pool.h.promotion','pool.h.special',
+ 'bonus.poolCap','bonus.underUse',
+ 'promotion.increment','promotion.successorFrom','increase.withoutPromotion','increase.withPromotion','catchUp.crFloor',
+] as const satisfies readonly RewardLimitKey[];
+export type RewardBudgetsLimitsKey=typeof rewardBudgetsLimitsKeys[number];
+
 export type RewardLimitSetting={value:number|null;type:RewardLimitType};
 export type RewardLimitValues=Record<RewardLimitKey,RewardLimitSetting>;
 export const baselineRewardLimitValues=():RewardLimitValues=>Object.fromEntries(rewardLimitDefinitions.map(row=>[row.key,{value:row.value,type:row.type}])) as RewardLimitValues;
 
+/** Keys added after versions were first saved (board ce856fee). A version saved before a key existed omits it; the key
+ * then reads its baseline value, so those versions calculate exactly as they did. */
+export const rewardLimitKeysAddedLater:readonly RewardLimitKey[]=['promotion.successorFrom'];
 /** A stored version's values: exactly the configurable keys, each within its bounds, with a fixed type where the
- * type cannot change. Fixed invariants are never accepted. */
+ * type cannot change. Fixed invariants are never accepted. Keys added later may be absent (they read the baseline). */
 export const rewardLimitValuesSchema=z.record(z.string(),z.object({value:z.number().int().nullable(),type:z.enum(rewardLimitTypes)}).strict()).superRefine((raw,ctx)=>{
  const keys=Object.keys(raw);
  for(const key of keys)if(!rewardConfigurableLimitKeys.includes(key as RewardLimitKey))ctx.addIssue({code:'custom',path:[key],message:'This limit is fixed and cannot be changed.'});
  for(const key of rewardConfigurableLimitKeys){
   const row=rewardLimitDefinition(key),setting=raw[key];
-  if(!setting){ctx.addIssue({code:'custom',path:[key],message:'Every limit needs a value and a type.'});continue;}
+  if(!setting){if(!rewardLimitKeysAddedLater.includes(key))ctx.addIssue({code:'custom',path:[key],message:'Every limit needs a value and a type.'});continue;}
   if(!row.typeEditable&&setting.type!==row.type)ctx.addIssue({code:'custom',path:[key,'type'],message:'This limit is a calculation setting; its type cannot change.'});
   if(!row.valueEditable){if(setting.value!==null)ctx.addIssue({code:'custom',path:[key,'value'],message:'This check has no value.'});continue;}
   if(setting.value===null){if(!row.nullable)ctx.addIssue({code:'custom',path:[key,'value'],message:'Enter a value.'});continue;}
   if(row.min!==undefined&&setting.value<row.min||row.max!==undefined&&setting.value>row.max)ctx.addIssue({code:'custom',path:[key,'value'],message:'The value is outside the allowed range.'});
   if(key==='lump.step'&&setting.value%1000!==0)ctx.addIssue({code:'custom',path:[key,'value'],message:'Rounding must be in RM 10 steps.'});
  }
-}).transform(raw=>Object.fromEntries(rewardConfigurableLimitKeys.map(key=>[key,raw[key]])) as Partial<RewardLimitValues>);
+}).transform(raw=>Object.fromEntries(rewardConfigurableLimitKeys.filter(key=>raw[key]).map(key=>[key,raw[key]])) as Partial<RewardLimitValues>);
 export type RewardLimitVersionValues=z.output<typeof rewardLimitValuesSchema>;
 
 /** The confirmed limits a calculation uses. `baseline` is the behaviour before Limit Controls: the engine constants,
  * with pools and lump-sum settings taken from the review's own policy, so a review with no version keeps its
  * amounts and checks exactly. `version` is a saved Limit Controls version for the reward year. */
-export type RewardLimits={source:'baseline'|'version';versionId:string|null;revision:number|null;year:number|null;values:RewardLimitValues};
+export type RewardLimits={source:'baseline'|'version';versionId:string|null;revision:number|null;year:number|null;values:RewardLimitValues;
+ /** Board ce856fee: the company's budget-limit exemption for the review's cycle from its owner (Configuration ›
+  *  Exemptions), or undefined/null when the company has no exemption row there (the review's earlier own exemption,
+  *  policy.exemptReason, then applies). Never set for off-cycle requests. */
+ budgetExemption?:boolean|null};
 export const baselineRewardLimits=(policy?:Pick<RewardPolicy,'standardPools'|'hPools'|'lumpShareBp'|'lumpStepCents'|'lumpCapCents'>|null):RewardLimits=>{
  const values=baselineRewardLimitValues();
  if(policy){
@@ -173,7 +192,7 @@ export const rewardLimitLabels:Record<RewardLimitKey,string>={
  'pool.h.merit':'Merit pool (JG H plan)','pool.h.promotion':'Promotion pool (JG H plan)','pool.h.special':'Special adjustment pool (JG H plan)',
  'pool.separate':'Pools cannot fund each other or another company',
  'increase.withoutPromotion':'Total increase without promotion','increase.withPromotion':'Total increase with promotion','promotion.increment':'Promotion increment',
- 'promotion.maxGrades':'Maximum grades up','promotion.maxGrade':'Highest grade after promotion','catchUp.crFloor':'CR catch-up floor (STAR/SSTAR)','salary.noReduction':'No salary reduction',
+ 'promotion.maxGrades':'Maximum grades up','promotion.successorFrom':'Successor compulsory from (current grade)','promotion.maxGrade':'Highest grade after promotion','catchUp.crFloor':'CR catch-up floor (STAR/SSTAR)','salary.noReduction':'No salary reduction',
  'bonus.poolCap':'Bonus pool cap','bonus.underUse':'Bonus under-use warning','bonus.individualCeiling':'Individual bonus ceiling','bonus.rounding':'Bonus payout rounding (round down)',
  'bonus.individualMultiplier':'Individual multiplier different from the unit',
  'lump.share':'Lump sum share of remaining balance','lump.step':'Lump sum rounding step','lump.cap':'Lump sum per-person cap','lump.aboveSuggestion':'Lump sum above the suggestion','lump.individualAmendment':'Individual lump sum amendments',

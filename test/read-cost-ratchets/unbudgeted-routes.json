@@ -1920,7 +1920,6 @@
  "app/rewards/preparation-actions.ts#preparationAction",
  "app/rewards/promotions/page.tsx",
  "app/rewards/reviews/page.tsx",
- "app/rewards/rules/page.tsx",
  "app/roster/actions.ts#accrueToilAction",
  "app/roster/actions.ts#assignCellAction",
  "app/roster/actions.ts#bulkAssignAction",

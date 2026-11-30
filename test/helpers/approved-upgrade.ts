@@ -522,6 +522,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11020,when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility'},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate (three nullable reward_cycle columns).
  {idx:11030,when:1795495007630,tag:'7630_reward_cycle_readiness'},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (new table, no column on a populated table) and the Rules read.
+ {idx:11070,when:1795495007670,tag:'7670_reward_budget_exemption'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -564,6 +566,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7610_employee_draft_photo':'d4bcb4fd840325c924d88353d1149ce347630df56c02ab69950ebe29f6ebffb3',
  '7620_overtime_pattern_planned_eligibility':'6faf85476c67e873dfabde8a28130eab8be54ed3d5ae5fdaf579cebfe514356d',
  '7630_reward_cycle_readiness':'313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143',
+ '7670_reward_budget_exemption':'67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

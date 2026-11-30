@@ -301,6 +301,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate and its definers.
  {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
+ {idx:11070,version:'7',when:1795495007670,tag:'7670_reward_budget_exemption',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1497,6 +1499,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_cycle_readiness_sign(uuid,text,boolean)',app:true},
    {fn:'app.reward_cycle_open(uuid,text[],text)',app:true},
    {fn:'app.reward_cycle_release_admitted(uuid)',app:true},
+   // 7670 (ce856fee + efe64e48): the Exemptions owner's page read, its save, the review calculation read and the Rules read.
+   {fn:'app.reward_budget_exemption_page(uuid)',app:true},
+   {fn:'app.reward_save_budget_exemption(uuid,uuid,boolean,text,integer)',app:true},
+   {fn:'app.reward_unit_budget_exemption(uuid)',app:true},
+   {fn:'app.reward_rules_page(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2684,6 +2691,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7630 (343ae9cf): Cycle readiness sign-offs and their append-only history; no application grant, reached only through the 7630 definers.
    'reward_cycle_readiness_signoff':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_cycle_readiness_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7670 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7670 definers.
+   'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

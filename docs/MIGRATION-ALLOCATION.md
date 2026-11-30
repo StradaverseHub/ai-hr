@@ -1,3 +1,20 @@
+# Boards ce856fee + efe64e48: Reward Desk Exemptions owner and Rules read, 30 November 2026
+
+Reserve `7670_reward_budget_exemption`, journal index `11070`, timestamp `1795495007670`, SQL SHA-256
+`67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d`. Number assigned by the Reward Desk v42 stage 2 integration owner
+(session xenodochial-poitras-abbb33) to the limits lane (`claude/rd42-limits`), built on the stage 1 head 92ed7f9d7f whose
+ledger ends at `7630` (index `11030`); the stage 2 brief reserves 7670 for this lane. Recheck both installations'
+watermarks and every competing reservation at admission.
+
+Creates `public.reward_budget_exemption` (one row per tenant, year-end cycle and company: active, reason 10-2,000
+characters, revision, changed by/person/at; PK tenant/cycle/company; FK to the cycle; no company foreign key, the save
+admits only a company with an annual review in the cycle) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM
+PUBLIC and `ai_hr_app` (the 7600/7630 pattern). Adds four SECURITY DEFINER functions, EXECUTE to `ai_hr_app` only, with
+pinned search paths: `app.reward_budget_exemption_page(uuid)`, `app.reward_save_budget_exemption(uuid,uuid,boolean,text,integer)`,
+`app.reward_unit_budget_exemption(uuid)` and `app.reward_rules_page(uuid)`. No CREATE POLICY, so no access-rule text
+changes; no existing table, row, policy, function or grant changes; no backfill (earlier review-level exemptions keep
+applying until a row exists). This entry carries no deployment authority.
+
 # Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
 
 Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256

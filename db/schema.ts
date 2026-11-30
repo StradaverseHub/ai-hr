@@ -10702,6 +10702,14 @@ export const rewardCycleReadinessHistory = pgTable('reward_cycle_readiness_histo
   actorId: uuid('actor_id').notNull().references(() => appUser.id), actorPersonId: uuid('actor_person_id'),
   reason: text('reason'), openItems: integer('open_items'), at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 });
+/** ce856fee (migration 7670): the budget-limit exemption of a company in a year-end cycle (Configuration › Exemptions).
+ *  Reached only through the app.reward_*budget_exemption* definers; packs/rewards/limit-controls.ts is the service. */
+export const rewardBudgetExemption = pgTable('reward_budget_exemption', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), companyId: uuid('company_id').notNull(),
+  active: boolean('active').notNull(), reason: text('reason').notNull(), revision: integer('revision').notNull(),
+  changedBy: uuid('changed_by').notNull().references(() => appUser.id), changedByPersonId: uuid('changed_by_person_id'),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId, t.companyId] })]);
 // Immutable reusable configuration. Unit approvals, salary rosters and budgets retain their owner.
 export const rewardPolicyGroup = pgTable('reward_policy_group', {
  id:id(),tenantId:tenantId(),name:text('name').notNull(),revision:integer('revision').notNull(),

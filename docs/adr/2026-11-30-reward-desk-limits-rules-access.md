@@ -1,0 +1,75 @@
+# Reward Desk v42: Budgets & limits, Exemptions, Rules, Approval Matrix and Access (boards ce856fee, efe64e48, f156ce40)
+
+Date: 30 November 2026. Status: built on branch `claude/rd42-limits` (stage 2 of the Reward Desk v42 rebuild, base
+92ed7f9d7f); not merged, not installed. Owner plans: ce856fee (Budgets & limits, Exemptions), efe64e48 (umbrella page
+map: Rules, Approval Matrix, Access) and the Access / Approval Matrix parts of f156ce40.
+
+## Decisions
+
+1. **One owner for limits stays `reward_limit_version`.** Configuration › Budgets & limits (`/admin/rewards/budgets-limits`)
+   is v42's cfg 'limits' view over the reward year's Limit Controls version ([2026-11-12 ADR](2026-11-12-rewards-limit-controls.md)).
+   It edits only the 13 values v42 shows (`rewardBudgetsLimitsKeys`); every other key and every Block/Warning/Exception
+   type keeps its saved setting. "Reset budgets and limits to default" restores the shipped value and type of those 13
+   keys as a new version. Both go through the 60f1fdcd seam (server summary, reason, digest when a released review is
+   reached, one `reward_config_change` row, area `limit`, actions `saved` / `reset`). `/admin/rewards/limit-controls`
+   redirects (keeping `year`); the reviews-in-route panel (explicit re-apply) and the version history stay below v42's
+   cards.
+2. **Successor grade is a versioned key.** `promotion.successorFrom` (grade, default JG 16, type Block, not editable)
+   joins the inventory. Versions saved before it existed omit it and read the baseline (`rewardLimitKeysAddedLater`), so
+   every existing version calculates exactly as before. The Team Review lane (6cf6ad1c) enforces it (PRO-04) by reading
+   `rewardLimitsForUnitTx(...).values['promotion.successorFrom']`.
+3. **Target bonus months stay with company PAT.** The PAT owner (`reward_pat_version`, Organisation & route, ae15b9d4)
+   already holds each company's target months; a second copy in the limit version would be two owners of one fact. The
+   Bonus budget card shows the group default (2.00 months, the PAT owner's default) and the companies whose active PAT
+   for the year differs, read-only with a link to PAT inputs. Deviation from the ce856fee build note ("company target
+   months differences as versioned columns"), recorded here; the add button v42 shows is therefore on the PAT page.
+4. **Exemptions have their own owner: `reward_budget_exemption` (migration 7670).** One row per company and year-end
+   cycle: active flag, reason (10–2,000 characters, required to exempt and to remove), revision, who and when. RLS on
+   with no policy and no `ai_hr_app` grant (7600/7630 pattern); reached only through four definers:
+   `app.reward_budget_exemption_page(cycle)` (one statement for the page; Limit Controls access),
+   `app.reward_save_budget_exemption(...)` (Limit Controls edit authority, never while viewing as, optimistic revision,
+   per-company advisory lock), `app.reward_unit_budget_exemption(unit)` (the calculation read, authorized like
+   `app.reward_unit_limit_version`: any seat on the review) and `app.reward_rules_page(cycle)` (decision 6). The
+   command writes one `reward_config_change` row (area `exemption`, actions `exempted` / `reason-changed` / `removed`).
+   `company_id` has no foreign key of its own (core/company-refs.ts unchanged); the save admits only a company with an
+   annual review in the cycle.
+   - **Earlier exemptions.** The review-level exemption in `reward_governance.state.exemption` (and a legacy
+     `policy.exemptReason`) still applies to a company with no row here, so nothing saved changes outcome. A row here,
+     active or removed, decides for that company. The page lists earlier exemptions (Group Rewards readers) and
+     "Remove" ends them explicitly. The unit page's own exemption form (Team Review lane) should be retired in favour
+     of this page.
+   - **Reviewers now see the exemption.** Before, a non-Group-Rewards reviewer's calculation ignored a governance
+     exemption (`exemptReason:''` on the public projection), so a BU CEO's submission still blocked. The owner's
+     definer is readable by every seat on the review, so the BU CEO's checks now match Group Rewards'.
+5. **Engine change is the exemption outcome only.** `limits.budgetExemption ?? !!policy.exemptReason` decides
+   exemption; an exempt company's pool (POOL-03) and bonus-cap (BUD-01) blocks become CFG-01 notes; every other flag,
+   amount and budget is unchanged (test/reward-desk-limits-model.test.ts). A final PAT pool still blocks over the cap
+   (2026-11-12 limit-controls ADR, kept). `service.ts` multiplier and lump-sum previews read the same value.
+6. **Rules is v42's Rules view on real values.** `/rewards/rules` shows v42's 34 rules in seven categories with the
+   cycle's limit values (the year's version, else the baseline) and eligibility dates. Visible to Group Rewards, CTRO,
+   EC and the PBP team, each narrowed by the Role permissions row "Rules" on the cycle's reviews; Company CEO, BU CEO,
+   Payroll and HR Admin get "You don't have access" (v42 shows Rules to those four roles only). This supersedes, for this
+   page, the 2026-11-12 rule that reviewers see rules without values: the PBP team now sees limit values as v42 does.
+   No pay figure is read.
+7. **Approval Matrix is derived, not stored.** `/admin/rewards/approval-matrix` renders v42's legend, rows and notes from
+   `packs/rewards/approval-matrix-model.ts`, which derives each cell from the annual route and `offcycleRoute` (mid-year,
+   ad hoc with the JG 22 Executive Chairman threshold, BU CEO-originated requests, budget exceptions). "Can override"
+   follows the live grid (CTRO / EC "Change figures at their step"). Nothing on the page is editable: the approval order
+   is fixed, and access types are changed on Access › Role permissions. Where AIHR's enforced route differs from v42 the
+   page shows AIHR's (a budget exception is raised by the BU CEO; mid-year and ad hoc have no CTRO/EC override). Readers:
+   whoever may read the Role permissions grid.
+8. **Access is restyled on its existing owners.** Role permissions: v42 column order, role headers with holder counts,
+   rows grouped by process (Scope and route, Apps they see, Year-end cycle, Off-cycle reviews, Configuration, Data,
+   Governance) with v42 labels and v42 cell colours; catalogue, defaults, options, locks, self rule, two-person custody,
+   save bar, versions and requests are unchanged. Users: one line per user and role (scope, extra pages, status, View
+   as) from review seats, whole-group grants and personal pages, with the coverage banner; the seat editor, whole-group
+   roles and personal pages stay below it unchanged. The old "Approval role coverage" tab is the Users tab's coverage
+   detail.
+
+## Not in this change (reported to the integrator)
+
+- New grid rows f156ce40 asks for (offcycle.view, budget.view, datacentre.view, activity.view, the per-page config rows,
+  override.annual / override.midyear, readiness.manage) need `app.reward_role_default_level` /
+  `app.reward_role_level_options` changes, which 9f987772's migration re-creates; held for coordination.
+- f156ce40 standing scope grants (`reward_scope_grant`), the leaver sweep and the Activity page.
+- Menu lines, Quick actions and `REWARD_READINESS_WHERE_INTERIM` (integrator-owned files).
