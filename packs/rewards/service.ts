@@ -47,7 +47,7 @@ import {pinRewardLimitsOnSubmitTx,pinRewardOffcycleLimitsOnSubmitTx,rewardLimits
 import { emptyGovernance, effectiveRewardPolicy, poolStatus, unitInputSchema, confirmedSeniorAwards, seniorGrade, maySeeSeniorAmounts, redactPatPolicy, seniorAwardSchema, governanceBasis,governanceHistoryProjection,seniorSourceFingerprint,type RewardPublicGovernance,type RewardGovernance, type SeniorAward } from './governance-model';
 import { assertRewardPolicyGrids } from './policy-grid-validation';
 import { onehrRewardResultTx, onehrRewardResultsTx } from '../performance/service';
-import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState } from './model';
+import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, type RewardReturnTarget } from './model';
 import {rewardPolicyForReviewTx} from './policy-groups';
 import { deriveConfidentialityTx, sourceWithFloor } from './confidentiality';
 export {rewardCompanyExclusions,changeRewardCompanyExclusion,rewardPolicyHistory,rewardPolicyHiddenCount} from './shared-governance';
@@ -481,8 +481,12 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
       ec: fullView ? { count: ecRows.length, referenceCents: Math.round(ecRows.reduce((v, e) => v + e.source.basicCents, 0) * .07), incrementCents: ecRows.reduce((v, e) => v + e.newBasicCents - e.source.basicCents, 0), bonusCents: ecRows.reduce((v, e) => v + e.bonusCents + e.lumpCents, 0) } : null,
       suggestedLumpCents: calculated.suggestedLumpCents, lumpUnitCents: calculated.lumpUnitCents,
       suggestedMultiplierBp: calculated.suggestedMultiplierBp, suggestion: (roles.includes('gr')&&'suggestion' in calculated ? calculated.suggestion : null) as RewardMultiplierSuggestion | null, lumpWorking: fullView ? calculated.lumpWorking : [],
-      approvalStageEdit: !!groupScope?.wholeGroup && !uploadedReview?.present &&
+      approvalStageEdit: (!!groupScope?.wholeGroup || unit.kind === 'annual' && unit.status === 'ctro') && !uploadedReview?.present &&
         !!caps?.value.figuresEdit && ['gr','ctro','ec'].includes(unit.status) && roles.includes(unit.status as RewardRole),
+      // 6cf6ad1c: figure changes at the CTRO step are recorded as overrides with a reason.
+      overrideStep: unit.kind === 'annual' && unit.status === 'ctro' && roles.includes('ctro') && !uploadedReview?.present && !!caps?.value.figuresEdit,
+      // v42 note for the Company CEO: BU CEO direct reports (BG-confidential) not listed; company totals include them.
+      bgHiddenCount: roles.every(role => role === 'bu' || role === 'pbp') ? entries.filter(e => !visibleIds.has(e.id) && e.facts.confidentiality === 'bg' && e.source.personId !== ctx.personId).length : 0,
       canEdit, canConfigure: roles.includes('gr') && unit.status === 'draft' && unit.kind === 'annual',
       posting: await rewardPostingAuthorityTx(tx, unit, roles),
     };
@@ -934,7 +938,7 @@ export async function setRewardMember(ctx: SessionContext, unitId: string, revis
 }
 
 const confidentialityFloorMessage = 'This person is marked confidential from their reporting line in People. Group Rewards can make the marking stricter, never lower.';
-export async function saveRewardEntry(ctx: SessionContext, unitId: string, revision: number, entryId: string, recommendation: unknown, facts?: unknown, returnProjection = false, cellPatch?: { field: RewardCellField; value: string }) {
+export async function saveRewardEntry(ctx: SessionContext, unitId: string, revision: number, entryId: string, recommendation: unknown, facts?: unknown, returnProjection = false, cellPatch?: { field: RewardCellField; value: string; overrideReason?: string }) {
   idSchema.parse(entryId); let rec = recommendationSchema.parse(recommendation);
   let validatedFacts = facts === undefined ? undefined : factsSchema.parse(facts);
   return withRewardsTenant(ctx, async tx => {
@@ -949,10 +953,18 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
       const caseField = ['erDecision','pipDecision','caseReason'].includes(cellPatch.field);
       const award = typeof parsed === 'object' && parsed !== null ? parsed.award : cellPatch.field === 'multiplierBp' ? 'bonus' : cellPatch.field === 'lumpCents' ? 'lump' : 'increase';
       if (caseField) {
-        if (unit.status !== 'draft' || !roles.some(role => role === 'bu' || role === 'gr') || (cellPatch.field === 'erDecision' ? !entry.facts.erCase : cellPatch.field === 'pipDecision' ? !entry.facts.pipCase : !entry.facts.erCase && !entry.facts.pipCase)) throw new RewardError('This value cannot be changed here at this step.');
+        // 112d05a0 (Team Review part): PIP and ER cases are decided by Group Rewards with the PBP before the cycle opens;
+        // the Company CEO sees the outcome read-only.
+        if (unit.status !== 'draft' || !roles.includes('gr') || (cellPatch.field === 'erDecision' ? !entry.facts.erCase : cellPatch.field === 'pipDecision' ? !entry.facts.pipCase : !entry.facts.erCase && !entry.facts.pipCase)) throw new RewardError('This value cannot be changed here at this step.');
       } else if (!['note','reason'].includes(cellPatch.field)) {
         if (row.plan === 'ec' || (award === 'increase' && !!row.payChange && payWindowReasons.includes(row.incrementReason)) || (award === 'bonus' && !row.bonusEligible) || (award === 'lump' && !row.lumpEligible)) throw new RewardError('This value cannot be changed here at this step.');
         if (cellPatch.field === 'promotionGrade' && parsed && !row.allowedPromotionGrades.includes(String(parsed))) throw new RewardError('Choose an allowed promotion grade.');
+        // 6cf6ad1c: a successor only for a nomination, picked from active staff in the review's business unit.
+        if (cellPatch.field === 'successorEmploymentId' && parsed) {
+          if (!entry.recommendation.promotionGrade) throw new RewardError('Choose the new grade before naming a successor.');
+          const [allowed] = await tx.execute<{ id: string }>(sql`select employment_id as id from app.reward_successor_candidates(${unitId}::uuid,${entryId}::uuid,null,${String(parsed)}::uuid,1)`);
+          if (!allowed) throw new RewardError('Choose a successor from the active staff in this business unit.');
+        }
       }
       const patched = applyRewardCell(entry, cellPatch.field, parsed);
       rec = recommendationSchema.parse(patched.recommendation);
@@ -965,7 +977,9 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
     // 37f82412: the BG CEO may also change recommendations while the annual review is at the BG CEO step,
     // under the same submitted-digest check as the whole-group approval-step edit below.
     const bgStageEdit = unit.kind === 'annual' && unit.status === 'bg' && roles.includes('bg');
-    const approvalStageEdit = bgStageEdit || scope?.wholeGroup && ['gr','ctro','ec'].includes(unit.status)
+    // 6cf6ad1c: the CTRO's seat may change figures at the CTRO step; every figure change there is an override (below).
+    const ctroOverride = unit.kind === 'annual' && unit.status === 'ctro' && roles.includes('ctro');
+    const approvalStageEdit = bgStageEdit || ctroOverride || scope?.wholeGroup && ['gr','ctro','ec'].includes(unit.status)
       && roles.includes(unit.status as RewardRole) && scope.stageAllowed;
     if (scope?.wholeGroup && !scope.stageAllowed) throw new RewardError('You can edit figures only at your approval step.');
     if (!approvalStageEdit) assertUnlocked(unit);
@@ -1008,15 +1022,27 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
     }
     const changes = Object.keys(rec).filter(key => !isDeepStrictEqual(entry.recommendation[key as keyof typeof rec], rec[key as keyof typeof rec])).map(field => ({ field, before: entry.recommendation[field as keyof typeof rec] ?? null, after: rec[field as keyof typeof rec] ?? null }));
     if (validatedFacts) for (const field of ['erDecision','pipDecision','caseReason'] as const) if (entry.facts[field] !== validatedFacts[field]) changes.push({ field, before: entry.facts[field], after: validatedFacts[field] });
+    // 6cf6ad1c: at the CTRO step a figure change is an override: a reward_decision row with the reason and, beside it,
+    // each field's value before and after (app.reward_override_record). The pack is locked once the EC approves.
+    const overrideChanges = ctroOverride ? changes.filter(change => REWARD_OVERRIDE_FIELDS.includes(change.field)) : [];
+    if (overrideChanges.length) {
+      const overrideReason = z.string().trim().max(2000).parse(cellPatch?.overrideReason ?? '');
+      if (overrideReason.length < 10) throw new RewardError('Give a reason of at least 10 characters for this override.');
+      const [override] = await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision: unit.revision, action: 'override', fromStage: 'ctro', toStage: 'ctro', reason: overrideReason, digest: approvalStageEdit ? digest(unit, await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id))) : '' }).returning({ id: rewardDecision.id });
+      await tx.execute(sql`select app.reward_override_record(${override.id}::uuid,${entryId}::uuid,${JSON.stringify(overrideChanges)}::jsonb)`);
+    }
     await stamp(tx, ctx, unitId, 'recommendation-updated', { entryId, revision: unit.revision + 1, stage: unit.status, changes, reason: Object.values(rec.withhold ?? {}).join('; ') || rec.reason || validatedFacts?.caseReason || null });
     if (returnProjection) return reviewProjectionTx(tx, ctx, unitId);
   });
 }
 
 /** Native cell writer derives the patch from the locked stored entry and returns its committed projection. */
-export async function saveRewardEntryCell(ctx: SessionContext, unitId: string, revision: number, entryId: string, field: RewardCellField, value: string) {
-  return saveRewardEntry(ctx, unitId, revision, entryId, emptyRecommendation(), undefined, true, { field, value });
+export async function saveRewardEntryCell(ctx: SessionContext, unitId: string, revision: number, entryId: string, field: RewardCellField, value: string, overrideReason?: string) {
+  return saveRewardEntry(ctx, unitId, revision, entryId, emptyRecommendation(), undefined, true, { field, value, ...(overrideReason !== undefined ? { overrideReason } : {}) });
 }
+/** 6cf6ad1c — the recommendation fields whose change at the CTRO step is recorded as an override (figures, the
+ *  promotion and its successor, and withholding). Text notes and the business case are not overrides. */
+export const REWARD_OVERRIDE_FIELDS: readonly string[] = ['meritBp', 'promotionGrade', 'promotionBp', 'specialBp', 'multiplierBp', 'bonusCents', 'lumpCents', 'withhold', 'successorEmploymentId'];
 
 export async function importRewardFacts(ctx: SessionContext, unitId: string, revision: number, rows: { employmentId: string; facts: RewardFacts }[]) {
   const input = z.array(z.object({ employmentId: idSchema, facts: factsSchema })).min(1).max(10000).parse(rows);
@@ -1230,13 +1256,13 @@ async function assertOffcycleDecisionAllowedTx(tx: Tx, ctx: SessionContext, unit
   if (!year) throw new RewardError('Group Rewards has not opened the off-cycle year for this cycle.');
   if (action === 'submit' && unit.kind === 'midyear' && !offcycleMidyearOpen({ from: year.midyearFrom, to: year.midyearTo }, today)) throw new RewardError('Mid-year recommendations can be submitted only inside the mid-year window.');
 }
-export async function decideRewardUnit(ctx: SessionContext, unitId: string, revision: number, action: 'submit' | 'approve' | 'return' | 'reject' | 'withdraw', reason: string, acknowledged = false) {
-  z.enum(['submit', 'approve', 'return', 'reject', 'withdraw']).parse(action); reason = z.string().trim().max(4000).parse(reason);
-  return withRewardsTenant(ctx, tx => decideRewardUnitTx(tx, ctx, unitId, revision, action, reason, acknowledged));
+export async function decideRewardUnit(ctx: SessionContext, unitId: string, revision: number, action: 'submit' | 'approve' | 'return' | 'reject' | 'withdraw', reason: string, acknowledged = false, returnTo: RewardReturnTarget = 'bu') {
+  z.enum(['submit', 'approve', 'return', 'reject', 'withdraw']).parse(action); reason = z.string().trim().max(4000).parse(reason); z.enum(['bu', 'bg']).parse(returnTo);
+  return withRewardsTenant(ctx, tx => decideRewardUnitTx(tx, ctx, unitId, revision, action, reason, acknowledged, returnTo));
 }
 
 /** Supplied-transaction seam; native decision body below is preserved byte for byte. */
-export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, action: 'submit' | 'approve' | 'return' | 'reject' | 'withdraw', reason: string, acknowledged = false) {
+export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, action: 'submit' | 'approve' | 'return' | 'reject' | 'withdraw', reason: string, acknowledged = false, returnTo: RewardReturnTarget = 'bu') {
   assertModuleGate(ctx, 'rewards');
   z.enum(['submit', 'approve', 'return', 'reject', 'withdraw']).parse(action); reason = z.string().trim().max(4000).parse(reason);
     idSchema.parse(unitId);const [uploadKind]=await tx.execute<{present:boolean}>(sql`select exists(select 1 from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()) as present`);if(uploadKind?.present)await tx.execute(sql`select app.access_configuration_write_lock()`);await funding(tx, unitId, true);
@@ -1249,7 +1275,9 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     const [uploaded]=await tx.execute<{currentVersion:number;checkedVersion:number|null}>(sql`select current_version as "currentVersion",checked_version as "checkedVersion" from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()`);
     if(uploaded&&(action==='submit'||action==='approve')&&(!uploaded.currentVersion||uploaded.currentVersion!==uploaded.checkedVersion))throw new RewardError('Make the current upload active before the review route starts.');
     const governance=unit.kind==='annual'&&!uploaded?await governancePublicTx(tx,unitId):null;
-    const next = unit.kind === 'annual' ? transition(unit.status, roles, action as 'submit' | 'approve' | 'return') : offcycleTransition(unit.status, roles, action, route);
+    // 6cf6ad1c: Group Rewards, CTRO and EC may return an annual review to the BU CEO instead of the Company CEO.
+    if (returnTo === 'bg' && (unit.kind !== 'annual' || action !== 'return' || uploaded)) throw new RewardError('Only an annual review can be returned to the BU CEO.');
+    const next = unit.kind === 'annual' ? transition(unit.status, roles, action as 'submit' | 'approve' | 'return', returnTo) : offcycleTransition(unit.status, roles, action, route);
     if (unit.kind !== 'annual' && action === 'approve' && entries.some(e => visibleEntry(e, roles, ctx.personId) && e.recommendation.promotionGrade) && !acknowledged) throw new RewardError('Acknowledge that you reviewed the current and proposed role summaries.');
     if (unit.kind !== 'annual') await assertOffcycleDecisionAllowedTx(tx, ctx, unit, entries, action);
     if (['return', 'reject', 'withdraw'].includes(action) && reason.length < 10) throw new RewardError('Explain why the unit is being returned (at least 10 characters).');
@@ -1272,7 +1300,7 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
       if (unit.status !== 'draft' && unit.approvedDigest !== hash) throw new RewardError('The inputs changed after submission. Return this review to draft.');
       // A person must not sign consecutive stages of the same revision, even if granted both roles.
       const [prior] = await tx.select().from(rewardDecision).where(and(
-        eq(rewardDecision.unitId, unitId), eq(rewardDecision.toStage, unit.status),
+        eq(rewardDecision.unitId, unitId), eq(rewardDecision.toStage, unit.status), sql`${rewardDecision.action}<>'override'`,
       )).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id)).limit(1);
       if (prior?.actorId === ctx.userId && action === 'approve') throw new RewardError('A different reviewer must sign the next approval stage.');
     }
@@ -1284,7 +1312,8 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     const exclusion = next === 'approved' ? offcycleYearEndExclusion(unit.policy.effectiveFrom) : null;
     const offcycleDetails = unit.kind !== 'annual' && unit.offcycle ? { ...digestOffcycle(unit.offcycle)!, ...(exclusion ? { yearEndExclusion: exclusion } : {}) } : null;
     await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision, action, fromStage: unit.status, toStage: next, reason, digest: hash });
-    await tx.update(rewardUnit).set({ status: next, approvedDigest: ['return', 'reject', 'withdraw'].includes(action) ? null : hash, ...(action === 'return' ? { revision: revision + 1 } : {}), ...(unit.kind !== 'annual' ? { reservedCents: { standard: calculated.budgets.standard.used[0], h: calculated.budgets.h.used[0] }, offcycle: offcycleDetails } : {}), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
+    // A return to the BU CEO keeps the submitted inputs pinned (approvedDigest), so the BU CEO can change and approve again.
+    await tx.update(rewardUnit).set({ status: next, approvedDigest: ['return', 'reject', 'withdraw'].includes(action) && next !== 'bg' ? null : hash, ...(action === 'return' ? { revision: revision + 1 } : {}), ...(unit.kind !== 'annual' ? { reservedCents: { standard: calculated.budgets.standard.used[0], h: calculated.budgets.h.used[0] }, offcycle: offcycleDetails } : {}), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
     await stamp(tx, ctx, unitId, next === 'approved' ? 'approved' : 'routed', { from: unit.status, to: next, revision });
     return next;
 }
@@ -1913,7 +1942,7 @@ function boardRow(v: ReviewProjection, meta: { cycle: string; company: string },
 }
 
 /** Lists need financial checks, not full detail names, participant/history DTOs or per-unit calendars. */
-async function reviewListSummaryTx(tx: Tx, ctx: SessionContext, unitId: string) {
+export async function reviewListSummaryTx(tx: Tx, ctx: SessionContext, unitId: string) {
   const facts = await reviewFinancialProjectionTx(tx, ctx, unitId);
   const summary = boardSummary({
     unit: facts.unit, roles: facts.roles, route: facts.route, canEdit: facts.canEdit, uploaded: facts.uploadedReview?.present ?? false,

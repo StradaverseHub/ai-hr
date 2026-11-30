@@ -26209,7 +26209,8 @@
           "grade": "请选择职级。",
           "note": "备注请保持在 2,000 个字符以内。",
           "withhold": "请输入至少10个字符的原因。",
-          "decision": "请选择有效的个案决定。"
+          "decision": "请选择有效的个案决定。",
+          "successor": "请从列表中选择继任者。"
         }
       },
       "panel": {
@@ -48021,6 +48022,404 @@
     },
     "gate": {
       "releaseRefused": "请先在 配置 › 周期就绪 中开放周期，再向公司 CEO 发布评审。"
+    }
+  },
+  "rewardTeamReview": {
+    "title": "团队评审",
+    "showing": "显示：{bu} · {company} · {stage} · 年终评审 {cycle} · 数据截至 {date}",
+    "activityLink": "查看本公司的活动记录",
+    "tabs": {
+      "label": "公司",
+      "people": "{count, plural, other {# 人}}",
+      "blocked": "有阻断标记",
+      "waiting": "等待您处理"
+    },
+    "notes": {
+      "buDirectReports": "{count, plural, other {此处未列出 # 名 BU CEO 直接下属。其建议由 BU CEO 设定；公司预算总额已包含在内。}}",
+      "returned": "已退回，原因：{reason}",
+      "viewOnlyRole": "仅可查看。您关注本公司的评审，但没有需要您处理的步骤。",
+      "viewOnlyStep": "{stage}。此步骤的数字仅可查看。",
+      "locked": "已批准 · 转入薪资。此资料包已锁定。"
+    },
+    "override": {
+      "note": "覆盖权限：在 Executive Chairman 批准之前，您可以更改本公司的任何数字。每次更改都会作为覆盖记录在活动记录中，并显示更改前后的数字。",
+      "reason": "覆盖原因（至少 10 个字符）",
+      "reasonMin": "请先填写原因。没有原因的更改不会保存。"
+    },
+    "actions": {
+      "submitToBu": "提交给 BU CEO",
+      "approve": "批准",
+      "sendToCtro": "发送给 CTRO",
+      "sendToEc": "发送给 Executive Chairman",
+      "finalApprove": "批准转入薪资",
+      "return": "退回",
+      "returnTo": {
+        "bu": "退回给 Company CEO",
+        "bg": "退回给 BU CEO"
+      },
+      "blocked": "{count, plural, other {请先清除 # 个阻断标记}}"
+    },
+    "short": {
+      "submitToBu": "提交",
+      "approve": "批准",
+      "sendToCtro": "发送给 CTRO",
+      "sendToEc": "发送给 EC",
+      "finalApprove": "批准"
+    },
+    "dialog": {
+      "returnTitle": "退回此公司表格",
+      "returnHelp": "说明需要更改的内容。原因会发送给被退回的人，并保留在活动记录中。",
+      "forwardHelp": "这会将资料包推进到下一级，并在活动记录中留下一条记录。",
+      "returnTo": "退回给",
+      "returnReason": "原因（至少 10 个字符）",
+      "note": "给下一级的备注",
+      "reasonMin": "请至少填写 10 个字符。",
+      "warningsReason": "{count, plural, other {请说明为何可以接受这 # 项例外（至少 10 个字符）。}}",
+      "cancel": "取消"
+    },
+    "toast": {
+      "submit": "已提交到下一级。",
+      "approve": "已批准并发送。",
+      "returnedBu": "已退回给 Company CEO。",
+      "returnedBg": "已退回给 BU CEO。"
+    },
+    "errors": {
+      "invalid": "请为此公司选择一个决定。"
+    },
+    "flags": {
+      "title": "标记 · {count}",
+      "hide": "隐藏",
+      "show": "显示标记 · {count}",
+      "aside": "标记",
+      "help": "例外会随资料包传递到每一级。",
+      "helpBlocked": "请先清除阻断项，才能继续推进。例外会随资料包传递到每一级。",
+      "none": "没有标记。所有数字都在规则范围内。",
+      "count": {
+        "block": "{count} 个阻断",
+        "exception": "{count} 项例外",
+        "warning": "{count} 个警告",
+        "review": "{count} 项待查看"
+      },
+      "area": {
+        "salary-increase": "加薪 · 预算限额",
+        "bonus": "奖金",
+        "people": "人员",
+        "person": "个人"
+      },
+      "caseWaiting": "Group Rewards 仍在与 PBP 记录本公司的 PIP 或 ER 决定。记录后表格即可继续推进。",
+      "caseDecision": "PIP 或 ER 个案：由 Group Rewards 与 PBP 在数据检查中记录决定。"
+    },
+    "salary": {
+      "title": "加薪",
+      "planPeople": "{count, plural, other {# 人}}参与 · 薪资 {payroll}/月",
+      "ofBudgetUsed": "预算已使用",
+      "usedOf": "{used} / {pool}",
+      "left": "剩余 {amount}",
+      "over": "超出 {amount}",
+      "overCategory": "某类别超支",
+      "category": "预算类别",
+      "amount": "金额",
+      "hc": "人数",
+      "used": "使用率",
+      "merit": "绩效加薪",
+      "promotion": "晋升",
+      "special": "特别调整",
+      "total": "合计",
+      "ofPool": "共 {pool}",
+      "matrix": "绩效加薪矩阵 · 按评级和薪酬位置"
+    },
+    "bonus": {
+      "title": "奖金",
+      "branch": "分行系数结构",
+      "lump": "一次性奖励 · 感谢心意",
+      "lumpSummary": "{people, plural, other {# 人获得}}公司一次性奖励。"
+    },
+    "people": {
+      "title": "人员",
+      "search": "在 {company} 中搜索人员",
+      "employee": "员工",
+      "currentGrade": "当前职级",
+      "newGrade": "新职级",
+      "talentPerf": "人才 / 绩效",
+      "currentBasic": "当前基本工资",
+      "merit": "绩效加薪",
+      "promotion": "晋升",
+      "special": "特别",
+      "total": "合计",
+      "newBasic": "新基本工资",
+      "bonus": "奖金",
+      "lump": "一次性奖励",
+      "flag": "标记",
+      "flags": "{count, plural, other {# 个标记}}",
+      "jg": "JG {grade}",
+      "cr": "CR {value}",
+      "months": "{months} 个月",
+      "withheld": "暂扣",
+      "successorMissing": "需要继任者",
+      "successorOptional": "未指定继任者",
+      "totalRow": "合计 · {count, plural, other {# 人}}",
+      "pages": "人员分页",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageOf": "第 {page} 页，共 {pages} 页 · {total} 人",
+      "notes": {
+        "money": "基本工资、新基本工资和奖金以 MYR 显示；加薪以基本工资的百分比显示，下方为 MYR 金额（每月）。",
+        "cr": "CR 以职级中点计算；晋升按新职级计算。",
+        "click": "点击列标题排序，点击姓名打开人员卡片。",
+        "dot": "红点：阻断标记。"
+      }
+    },
+    "chips": {
+      "all": "全部",
+      "flagged": "已标记",
+      "promotions": "晋升",
+      "jgh": "JG H plan",
+      "lump": "一次性奖励"
+    },
+    "filters": {
+      "label": "人员筛选",
+      "talent": "人才评级",
+      "performance": "绩效",
+      "department": "部门",
+      "grade": "职级",
+      "location": "地点",
+      "costCentre": "成本中心",
+      "all": "全部",
+      "apply": "应用",
+      "clear": "清除筛选",
+      "showing": "显示 {shown} / {total} 人"
+    },
+    "tags": {
+      "ecDr": "EC 直属",
+      "buDr": "BU 直属",
+      "jgh": "JG H plan",
+      "senior": "高管计划"
+    },
+    "performance": {
+      "UA": "UA · 不可接受",
+      "BE": "BE · 低于预期",
+      "ME": "ME · 符合预期",
+      "AE": "AE · 高于预期",
+      "OU": "OU · 杰出"
+    },
+    "card": {
+      "viewOnly": "此步骤仅可查看。",
+      "basicAsOf": "月基本工资（截至 {date}）",
+      "basicFrom": "自 {date} 起的月基本工资",
+      "range": {
+        "below": "低于薪酬范围下限",
+        "in": "在范围内",
+        "above": "高于薪酬范围上限"
+      },
+      "increment": "加薪",
+      "meritAmount": "绩效加薪金额",
+      "promotionLine": "升级 JG {from} → {to}",
+      "totalIncrease": "加薪合计",
+      "bonus": "奖金 · 绩效年度 {year}",
+      "months": "矩阵月数",
+      "multiplier": "系数",
+      "bonusEligibility": "奖金资格",
+      "promotion": "晋升",
+      "newGrade": "新职级",
+      "allowedFor": "来自 JG {grade} 的允许列表",
+      "allowed": "允许：{grades}",
+      "gradeMove": "JG {from} → JG {to}",
+      "calibration": "人才校准",
+      "calibrationSource": "读取自绩效与人才",
+      "nominated": "已在 {year} 年校准中提名",
+      "notNominated": "未在校准中提名",
+      "successor": "当前职位的继任者",
+      "successorRequired": "必填：当前职位为 JG 16 或以上。从 {bu} 的在职员工中选择。",
+      "successorOptional": "选填：当前职位低于 JG 16。",
+      "pickRequired": "选择继任者",
+      "pickOptional": "选填 · 选择继任者",
+      "searchSuccessor": "按姓名搜索在职员工",
+      "noSuccessors": "此业务单位中没有符合的在职员工。",
+      "clearSuccessor": "移除继任者",
+      "caseNotNeeded": "无需填写：提名来自人才校准",
+      "caseRequired": "必填：此提名不在人才校准范围内",
+      "caseOptional": "给上级评审人的选填备注",
+      "caseLabel": "业务理由",
+      "caseMin": "至少 30 个字符。填写之前无法提交。",
+      "cases": "PIP / ER 个案",
+      "casesDecidedBy": "由 Group Rewards 与 PBP 在周期开启前决定。",
+      "er": {
+        "pending": "ER 个案 · 尚未记录决定",
+        "in": "ER 继续 · 保留在加薪中",
+        "out": "ER 暂不加薪"
+      },
+      "pip": {
+        "pending": "PIP · 尚未记录决定",
+        "lift": "PIP 已解除 · 适用矩阵",
+        "confirm": "PIP 维持 · 本周期不加薪"
+      },
+      "flags": "此人的标记 · {count}",
+      "notes": "备注"
+    }
+  },
+  "rewardApprovals": {
+    "title": "审批",
+    "yourStep": "您的步骤：{action}{returns, select, yes {，或退回} other {}}。",
+    "followOnly": "您在此关注流程。没有审批步骤由您处理。",
+    "viewLabel": "视图",
+    "views": {
+      "matrix": "矩阵",
+      "list": "列表"
+    },
+    "businessUnit": "业务单位",
+    "allBusinessUnits": "所有业务单位",
+    "apply": "应用",
+    "companies": "公司",
+    "allCompanies": "所有公司",
+    "people": "{count, plural, other {# 人}}",
+    "showing": "显示：{scope} · {count, plural, other {# 家公司}} · 年终评审 {cycle}",
+    "waiting": "等待您处理 · {count}",
+    "elsewhere": "流程中的其他位置 · {count}",
+    "nothingWaiting": "没有等待您处理的事项。",
+    "empty": "您的公司没有处于流程中的年终评审。",
+    "company": "公司",
+    "salary": "加薪 · 资金池占比",
+    "bonus": "奖金 · 资金池占比",
+    "flags": "标记",
+    "route": "年终流程 · 加薪与奖金一并审批",
+    "action": "操作",
+    "stage": "阶段",
+    "dueColumn": "截止",
+    "peopleColumn": "人数",
+    "exceptions": "例外",
+    "blocking": "阻断",
+    "steps": {
+      "bu": {
+        "name": "Company CEO",
+        "does": "建议 · 提交"
+      },
+      "bg": {
+        "name": "BU CEO",
+        "does": "批准"
+      },
+      "gr": {
+        "name": "Group Rewards",
+        "does": "检查 · 发送"
+      },
+      "ctro": {
+        "name": "CTRO",
+        "does": "对齐 · HR 同意"
+      },
+      "ec": {
+        "name": "Executive Chairman",
+        "does": "最终批准"
+      },
+      "payroll": {
+        "name": "Payroll",
+        "does": "于发薪日支付"
+      }
+    },
+    "done": "完成",
+    "ready": "就绪",
+    "payOn": "{date} 支付",
+    "returned": "已退回",
+    "yourStepCell": "您的步骤",
+    "withThem": "在对方处",
+    "due": "{date} 截止",
+    "overdue": "已逾期 {date}",
+    "pending": "尚未到达",
+    "ofPool": "占资金池 {percent}",
+    "stepOf": "第 {step} 步，共 {steps} 步",
+    "open": "打开 ›",
+    "return": "退回",
+    "footnote": "加薪以每月 MYR 显示，奖金以 MYR 显示。点击一行可在团队评审中打开公司。红色资金池百分比：某类别超出限额。"
+  },
+  "rewardActivity": {
+    "title": "活动记录",
+    "subtitle": "每一次提交、批准、退回、覆盖和更改。记录不可编辑。",
+    "noAccess": "您无法查看活动记录。",
+    "readOnly": "对所有人只读。任何人（包括管理员）都不能更改或删除记录。",
+    "empty": "没有符合这些筛选条件的记录。",
+    "showingOf": "显示 {shown} / {total}，最新的在前",
+    "older": "显示更早的记录",
+    "newest": "回到最新",
+    "system": "系统",
+    "someone": "一位评审人",
+    "changed": "已更改",
+    "grade": "JG {grade}",
+    "reason": "原因：{reason}",
+    "filters": {
+      "businessUnit": "业务单位",
+      "allBusinessUnits": "所有业务单位",
+      "company": "公司",
+      "allCompanies": "所有公司",
+      "person": "人员（员工）",
+      "searchName": "搜索姓名",
+      "user": "用户（操作人）",
+      "anyone": "任何人",
+      "from": "从",
+      "to": "至",
+      "apply": "应用",
+      "types": "记录类型"
+    },
+    "kinds": {
+      "all": "全部",
+      "submission": "提交",
+      "approval": "批准",
+      "return": "退回",
+      "override": "覆盖",
+      "configuration": "配置",
+      "access": "权限",
+      "figures": "数字更改",
+      "decision": "决定"
+    },
+    "what": {
+      "submit": "已提交给 BU CEO",
+      "approve": {
+        "bg": "已批准并发送给 Group Rewards",
+        "gr": "已将公司表格发送给 CTRO",
+        "ctro": "已将公司表格发送给 Executive Chairman",
+        "ec": "已最终批准 · 转入薪资"
+      },
+      "return": {
+        "bu": "已将表格退回给 Company CEO",
+        "bg": "已将表格退回给 BU CEO"
+      },
+      "override": "覆盖了一个数字 · {person}",
+      "figures": "更改了一项建议 · {person}",
+      "config": "更改了 {item}",
+      "system": "记录了 {item}",
+      "decision": "记录了一个决定"
+    },
+    "field": {
+      "meritBp": "绩效加薪",
+      "promotionGrade": "新职级",
+      "promotionBp": "晋升",
+      "specialBp": "特别调整",
+      "multiplierBp": "奖金系数",
+      "bonusCents": "奖金",
+      "lumpCents": "一次性奖励",
+      "successorEmploymentId": "继任者",
+      "withhold": "暂扣奖励",
+      "reason": "业务理由",
+      "note": "备注",
+      "erDecision": "ER 个案",
+      "pipDecision": "PIP 个案"
+    },
+    "case": {
+      "erDecision": {
+        "pending": "未决定",
+        "in": "继续",
+        "out": "暂不"
+      },
+      "pipDecision": {
+        "pending": "未决定",
+        "lift": "PIP 已解除",
+        "confirm": "PIP 维持"
+      }
+    },
+    "who": {
+      "title": "谁可以看到什么",
+      "group": "Group Rewards、CTRO 和 Executive Chairman：整个集团。",
+      "pbp": "PBP team：仅其负责的公司。",
+      "payroll": "Payroll：仅批准记录，且仅限其公司中已批准转入薪资的资料包。",
+      "own": "任何人都看不到关于自己薪酬的记录。",
+      "ec": "Executive Chairman 的直接下属：仅 Group Rewards、CTRO 和 Executive Chairman 可见。"
     }
   }
 }

@@ -26209,7 +26209,8 @@
           "grade": "Choose a job grade.",
           "note": "Keep the note to 2,000 characters or fewer.",
           "withhold": "Enter a reason of at least 10 characters.",
-          "decision": "Choose a valid case decision."
+          "decision": "Choose a valid case decision.",
+          "successor": "Choose a successor from the list."
         }
       },
       "panel": {
@@ -48021,6 +48022,404 @@
     },
     "gate": {
       "releaseRefused": "Open the cycle in Configuration › Cycle readiness before releasing reviews to Company CEOs."
+    }
+  },
+  "rewardTeamReview": {
+    "title": "Team Review",
+    "showing": "Showing: {bu} · {company} · {stage} · Year-end review {cycle} · Data as at {date}",
+    "activityLink": "See this company's Activity",
+    "tabs": {
+      "label": "Companies",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "blocked": "Has blocking flags",
+      "waiting": "Waiting on you"
+    },
+    "notes": {
+      "buDirectReports": "{count, plural, one {# BU CEO direct report is not listed here. The BU CEO sets their recommendation; the company budget totals include it.} other {# BU CEO direct reports are not listed here. The BU CEO sets their recommendations; the company budget totals include them.}}",
+      "returned": "Returned with this reason: {reason}",
+      "viewOnlyRole": "View only. You follow this company's review; there is no step for you to take.",
+      "viewOnlyStep": "{stage}. The figures are view only at this step.",
+      "locked": "Approved · to payroll. The pack is locked."
+    },
+    "override": {
+      "note": "Override access: you can change any figure in this company until the Executive Chairman approves it. Every change is logged in Activity as an override, with the figure before and after.",
+      "reason": "Reason for your overrides (at least 10 characters)",
+      "reasonMin": "Write the reason first. A change without it is not saved."
+    },
+    "actions": {
+      "submitToBu": "Submit to BU CEO",
+      "approve": "Approve",
+      "sendToCtro": "Send to CTRO",
+      "sendToEc": "Send to Executive Chairman",
+      "finalApprove": "Approve for payroll",
+      "return": "Return",
+      "returnTo": {
+        "bu": "Return to Company CEO",
+        "bg": "Return to BU CEO"
+      },
+      "blocked": "{count, plural, one {Clear the blocking flag first} other {Clear the # blocking flags first}}"
+    },
+    "short": {
+      "submitToBu": "Submit",
+      "approve": "Approve",
+      "sendToCtro": "Send to CTRO",
+      "sendToEc": "Send to EC",
+      "finalApprove": "Approve"
+    },
+    "dialog": {
+      "returnTitle": "Return this company form",
+      "returnHelp": "Say what needs to change. The reason goes to the person you return it to and stays in Activity.",
+      "forwardHelp": "This moves the pack to the next level and leaves an entry in Activity.",
+      "returnTo": "Return to",
+      "returnReason": "Reason (at least 10 characters)",
+      "note": "Note for the next level",
+      "reasonMin": "Write at least 10 characters.",
+      "warningsReason": "{count, plural, one {Explain why the exception is acceptable (at least 10 characters).} other {Explain why the # exceptions are acceptable (at least 10 characters).}}",
+      "cancel": "Cancel"
+    },
+    "toast": {
+      "submit": "Submitted to the next level.",
+      "approve": "Approved and sent on.",
+      "returnedBu": "Returned to the Company CEO.",
+      "returnedBg": "Returned to the BU CEO."
+    },
+    "errors": {
+      "invalid": "Choose a decision for this company."
+    },
+    "flags": {
+      "title": "Flags · {count}",
+      "hide": "Hide",
+      "show": "Show flags · {count}",
+      "aside": "Flags",
+      "help": "Exceptions travel with the pack to every level.",
+      "helpBlocked": "Clear the blocking items before this can move on. Exceptions travel with the pack to every level.",
+      "none": "Nothing flagged. Every figure sits inside the rules.",
+      "count": {
+        "block": "{count} blocking",
+        "exception": "{count} exceptions",
+        "warning": "{count} warnings",
+        "review": "{count} to review"
+      },
+      "area": {
+        "salary-increase": "Increment · budget limit",
+        "bonus": "Bonus",
+        "people": "People",
+        "person": "Person"
+      },
+      "caseWaiting": "Group Rewards is still recording a PIP or ER decision with the PBP for this company. The form can move on once it is recorded.",
+      "caseDecision": "PIP or ER case: Group Rewards records the decision with the PBP on the Data check."
+    },
+    "salary": {
+      "title": "Salary increase",
+      "planPeople": "{count, plural, one {# person} other {# people}} in the run · payroll {payroll}/mo",
+      "ofBudgetUsed": "of budget used",
+      "usedOf": "{used} of {pool}",
+      "left": "{amount} left",
+      "over": "{amount} over",
+      "overCategory": "Over a category",
+      "category": "Budget category",
+      "amount": "Amount",
+      "hc": "HC",
+      "used": "% used",
+      "merit": "Merit",
+      "promotion": "Promotion",
+      "special": "Special adjustment",
+      "total": "Total",
+      "ofPool": "of {pool}",
+      "matrix": "Merit matrix · by rating and pay position"
+    },
+    "bonus": {
+      "title": "Bonus",
+      "branch": "Branch-factor structure",
+      "lump": "Lump sum · token of appreciation",
+      "lumpSummary": "{people, plural, one {# person receives} other {# people receive}} the company lump sum."
+    },
+    "people": {
+      "title": "People",
+      "search": "Search people in {company}",
+      "employee": "Employee",
+      "currentGrade": "Current grade",
+      "newGrade": "New grade",
+      "talentPerf": "Talent / Perf.",
+      "currentBasic": "Current basic",
+      "merit": "Merit",
+      "promotion": "Promo.",
+      "special": "Special",
+      "total": "Total",
+      "newBasic": "New basic",
+      "bonus": "Bonus",
+      "lump": "Lump sum",
+      "flag": "Flags",
+      "flags": "{count, plural, one {# flag} other {# flags}}",
+      "jg": "JG {grade}",
+      "cr": "CR {value}",
+      "months": "{months} months",
+      "withheld": "Withheld",
+      "successorMissing": "Successor needed",
+      "successorOptional": "No successor named",
+      "totalRow": "Total · {count, plural, one {# person} other {# people}}",
+      "pages": "People pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages} · {total} people",
+      "notes": {
+        "money": "Basic, new basic and bonus in MYR; increases as % of basic, with the MYR amount (monthly) below.",
+        "cr": "CR is against the grade midpoint, measured on the new grade for a promotion.",
+        "click": "Click a heading to sort, a name to open the person.",
+        "dot": "Red dot: blocking flag."
+      }
+    },
+    "chips": {
+      "all": "All",
+      "flagged": "Flagged",
+      "promotions": "Promotions",
+      "jgh": "JG H plan",
+      "lump": "Lump sum"
+    },
+    "filters": {
+      "label": "People filters",
+      "talent": "Talent rating",
+      "performance": "Performance",
+      "department": "Department",
+      "grade": "Job grade",
+      "location": "Location",
+      "costCentre": "Cost centre",
+      "all": "All",
+      "apply": "Apply",
+      "clear": "Clear filters",
+      "showing": "Showing {shown} of {total} people"
+    },
+    "tags": {
+      "ecDr": "EC DR",
+      "buDr": "BU DR",
+      "jgh": "JG H plan",
+      "senior": "Senior plan"
+    },
+    "performance": {
+      "UA": "UA · Unacceptable",
+      "BE": "BE · Below expectation",
+      "ME": "ME · Meets expectation",
+      "AE": "AE · Above expectation",
+      "OU": "OU · Outstanding"
+    },
+    "card": {
+      "viewOnly": "View only at this step.",
+      "basicAsOf": "Monthly basic salary (as of {date})",
+      "basicFrom": "Monthly basic salary from {date}",
+      "range": {
+        "below": "Below range minimum",
+        "in": "In range",
+        "above": "Above range maximum"
+      },
+      "increment": "Salary increment",
+      "meritAmount": "Merit amount",
+      "promotionLine": "Upgrading JG {from} → {to}",
+      "totalIncrease": "Total increase",
+      "bonus": "Bonus · performance year {year}",
+      "months": "Months from matrix",
+      "multiplier": "Multiplier",
+      "bonusEligibility": "Bonus eligibility",
+      "promotion": "Promotion",
+      "newGrade": "New grade",
+      "allowedFor": "From the allowed list for JG {grade}",
+      "allowed": "Allowed: {grades}",
+      "gradeMove": "JG {from} → JG {to}",
+      "calibration": "Talent calibration",
+      "calibrationSource": "Read from Performance & Talent",
+      "nominated": "Nominated in calibration {year}",
+      "notNominated": "Not nominated in calibration",
+      "successor": "Successor for the current role",
+      "successorRequired": "Required: the current role is JG 16 or above. Picked from active staff in {bu}.",
+      "successorOptional": "Optional: the current role is below JG 16.",
+      "pickRequired": "Pick a successor",
+      "pickOptional": "Optional · pick a successor",
+      "searchSuccessor": "Search active staff by name",
+      "noSuccessors": "No matching active staff in this business unit.",
+      "clearSuccessor": "Remove the successor",
+      "caseNotNeeded": "Not needed: the nomination came from talent calibration",
+      "caseRequired": "Required: this nomination is outside talent calibration",
+      "caseOptional": "Optional note for the reviewers above you",
+      "caseLabel": "Business case",
+      "caseMin": "At least 30 characters. Submit stays disabled until it is filled.",
+      "cases": "PIP / ER case",
+      "casesDecidedBy": "Decided by Group Rewards with the PBP before the cycle opened.",
+      "er": {
+        "pending": "ER case · decision not yet recorded",
+        "in": "ER go ahead · stays in the salary increase",
+        "out": "ER held out of the salary increase"
+      },
+      "pip": {
+        "pending": "PIP · decision not yet recorded",
+        "lift": "PIP lifted · the matrix applies",
+        "confirm": "PIP stands · nil increment this cycle"
+      },
+      "flags": "Flags on this person · {count}",
+      "notes": "Notes"
+    }
+  },
+  "rewardApprovals": {
+    "title": "Approvals",
+    "yourStep": "Your step: {action}{returns, select, yes { or return} other {}}.",
+    "followOnly": "You follow the route here. No approval step sits with you.",
+    "viewLabel": "View",
+    "views": {
+      "matrix": "Matrix",
+      "list": "List"
+    },
+    "businessUnit": "Business unit",
+    "allBusinessUnits": "All business units",
+    "apply": "Apply",
+    "companies": "Companies",
+    "allCompanies": "All companies",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "showing": "Showing: {scope} · {count, plural, one {# company} other {# companies}} · Year-end review {cycle}",
+    "waiting": "Waiting on you · {count}",
+    "elsewhere": "Elsewhere on the route · {count}",
+    "nothingWaiting": "Nothing is waiting on you.",
+    "empty": "No year-end review is on the route for your companies.",
+    "company": "Company",
+    "salary": "Salary increase · % of pool",
+    "bonus": "Bonus · % of pool",
+    "flags": "Flags",
+    "route": "Year-end route · salary increase and bonus approved together",
+    "action": "Action",
+    "stage": "Stage",
+    "dueColumn": "Due",
+    "peopleColumn": "People",
+    "exceptions": "Exceptions",
+    "blocking": "Blocking",
+    "steps": {
+      "bu": {
+        "name": "Company CEO",
+        "does": "Recommend · submit"
+      },
+      "bg": {
+        "name": "BU CEO",
+        "does": "Approve"
+      },
+      "gr": {
+        "name": "Group Rewards",
+        "does": "Check · send on"
+      },
+      "ctro": {
+        "name": "CTRO",
+        "does": "Align · HR agrees"
+      },
+      "ec": {
+        "name": "Executive Chairman",
+        "does": "Final approval"
+      },
+      "payroll": {
+        "name": "Payroll",
+        "does": "Pay on payroll date"
+      }
+    },
+    "done": "Done",
+    "ready": "Ready",
+    "payOn": "pay {date}",
+    "returned": "Returned",
+    "yourStepCell": "Your step",
+    "withThem": "With them",
+    "due": "Due {date}",
+    "overdue": "Overdue {date}",
+    "pending": "Not reached yet",
+    "ofPool": "{percent} of pool",
+    "stepOf": "Step {step} of {steps}",
+    "open": "Open ›",
+    "return": "Return",
+    "footnote": "Salary increase in MYR a month, bonus in MYR. A row opens the company in Team Review. Red % of pool: over a category limit."
+  },
+  "rewardActivity": {
+    "title": "Activity",
+    "subtitle": "Every submission, approval, return, override and change. Entries cannot be edited.",
+    "noAccess": "Activity is not available to you.",
+    "readOnly": "Read only for everyone. No one, including administrators, can change or delete an entry.",
+    "empty": "No entries match these filters.",
+    "showingOf": "Showing {shown} of {total}, newest first",
+    "older": "Show older",
+    "newest": "Back to the newest",
+    "system": "System",
+    "someone": "A reviewer",
+    "changed": "changed",
+    "grade": "JG {grade}",
+    "reason": "Reason: {reason}",
+    "filters": {
+      "businessUnit": "Business unit",
+      "allBusinessUnits": "All business units",
+      "company": "Company",
+      "allCompanies": "All companies",
+      "person": "Person (employee)",
+      "searchName": "Search a name",
+      "user": "User (who did it)",
+      "anyone": "Anyone",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "types": "Entry types"
+    },
+    "kinds": {
+      "all": "All",
+      "submission": "Submissions",
+      "approval": "Approvals",
+      "return": "Returns",
+      "override": "Overrides",
+      "configuration": "Configuration",
+      "access": "Access",
+      "figures": "Figures edited",
+      "decision": "Decision"
+    },
+    "what": {
+      "submit": "submitted to the BU CEO",
+      "approve": {
+        "bg": "approved and sent to Group Rewards",
+        "gr": "sent the company form to the CTRO",
+        "ctro": "sent the company form to the Executive Chairman",
+        "ec": "gave final approval · to payroll"
+      },
+      "return": {
+        "bu": "returned the form to the Company CEO",
+        "bg": "returned the form to the BU CEO"
+      },
+      "override": "overrode a figure · {person}",
+      "figures": "changed a recommendation · {person}",
+      "config": "changed {item}",
+      "system": "recorded {item}",
+      "decision": "recorded a decision"
+    },
+    "field": {
+      "meritBp": "Merit",
+      "promotionGrade": "New grade",
+      "promotionBp": "Promotion",
+      "specialBp": "Special adjustment",
+      "multiplierBp": "Bonus multiplier",
+      "bonusCents": "Bonus",
+      "lumpCents": "Lump sum",
+      "successorEmploymentId": "Successor",
+      "withhold": "Withheld award",
+      "reason": "Business case",
+      "note": "Note",
+      "erDecision": "ER case",
+      "pipDecision": "PIP case"
+    },
+    "case": {
+      "erDecision": {
+        "pending": "Not decided",
+        "in": "Go ahead",
+        "out": "Held out"
+      },
+      "pipDecision": {
+        "pending": "Not decided",
+        "lift": "PIP lifted",
+        "confirm": "PIP stands"
+      }
+    },
+    "who": {
+      "title": "Who sees what here",
+      "group": "Group Rewards, CTRO and Executive Chairman: the whole group.",
+      "pbp": "PBP team: only their companies.",
+      "payroll": "Payroll: approvals only, for packs approved for payroll in their companies.",
+      "own": "Nobody sees entries about their own pay.",
+      "ec": "Executive Chairman's direct reports: only Group Rewards, CTRO and Executive Chairman."
     }
   }
 }

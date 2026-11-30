@@ -1,5 +1,5 @@
 import {rewardArchitectureFlags} from './architecture-parity';
-import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember } from './model';
+import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, limitValue, type RewardLimits } from './limit-controls-model';
 
 /** BigInt intermediates prevent precision loss while keeping JSON outputs as safe integers. */
@@ -108,7 +108,10 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
       const jump = Number(r.promotionGrade) - Number(s.grade);
       // The highest-grade check belongs to Limit Controls versions; the baseline keeps the earlier grade-step check only.
       if (!Number.isInteger(jump) || jump < 1 || jump > maxGrades || versioned && Number(r.promotionGrade) > maxGrade) { const severity = limitSeverity(limits, jump > maxGrades || !Number.isInteger(jump) || jump < 1 ? 'promotion.maxGrades' : 'promotion.maxGrade'); add(severity, 'PRO-01', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id); }
-      if (r.reason.length < 30) add('block', 'PRO-02', 'A promotion needs a business case of at least 30 characters.', e.id);
+      // 6cf6ad1c (v42 PRO-02 / successor rule): the business case is needed only outside talent calibration, and a role at
+      // JG 16 or above needs a successor (PRO-04). Both read only the entry; amounts are unchanged.
+      if (r.reason.length < REWARD_BUSINESS_CASE_MIN && !rewardCalibrationNominated(s)) add('block', 'PRO-02', 'A promotion needs a business case of at least 30 characters.', e.id);
+      if (rewardSuccessorRequired(s.grade) && !r.successorEmploymentId) add('block', 'PRO-04', 'A promotion from JG 16 or above needs a successor for the current role.', e.id);
     }
     if (!left && r.meritBp != null && r.meritBp !== meritDefault && plan !== 'ec') add('exception', 'POOL-05', 'Individual merit differs from the matrix.', e.id);
     if (!left && r.promotionBp != null && r.promotionBp !== promotionIncrementBp && r.promotionGrade) { const severity = limitSeverity(limits, 'promotion.increment'); add(severity, 'POOL-05', limitFlagText('Promotion increment differs from the standard', severity, 'use the standard promotion increment'), e.id); }

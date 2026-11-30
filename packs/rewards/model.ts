@@ -46,6 +46,9 @@ export type Recommendation = {
   note?: string;
   /** Explicit award withholding; reasons remain in the submitted digest and audit. */
   withhold?: { increase?: string; bonus?: string; lump?: string };
+  /** 6cf6ad1c — the successor for the role a promotion nominee holds now: an active employment in the review's
+   *  business unit at the snapshot date (checked by the service). Absent on older entries; null when cleared. */
+  successorEmploymentId?: string | null;
 };
 export const policySchema: z.ZodType<RewardPolicy> = z.object({
   year: z.number().int().min(2000).max(2200),
@@ -98,6 +101,7 @@ export const recommendationSchema: z.ZodType<Recommendation> = z.object({
   currentRoleSummary: z.string().trim().max(8000).default(''), proposedRoleSummary: z.string().trim().max(8000).default(''),
   note: z.string().trim().max(REWARD_NOTE_MAX).optional(),
   withhold: z.object({ increase: z.string().trim().min(10).max(1000).optional(), bonus: z.string().trim().min(10).max(1000).optional(), lump: z.string().trim().min(10).max(1000).optional() }).strict().optional(),
+  successorEmploymentId: z.uuid().nullable().optional(),
 }).strict();
 /** 328ebe84 — a negative increase or award is a salary reduction attempt, not a technical range error. */
 const reductionFields = ['meritBp', 'promotionBp', 'specialBp', 'bonusCents', 'lumpCents'];
@@ -211,7 +215,14 @@ export function visibleEntry(entry: RewardEntry & { groupEcDirectReport?: boolea
 export function canEditStage(stage: RewardStage, roles: readonly RewardRole[]): boolean {
   return stage === 'draft' ? roles.some(r => r === 'bu' || r === 'gr') : ['bg', 'gr', 'ctro', 'ec'].includes(stage) && roles.includes(stage as RewardRole);
 }
-export function transition(stage: RewardStage, roles: readonly RewardRole[], action: 'submit' | 'approve' | 'return'): RewardStage {
+/** 6cf6ad1c — where a return sends an annual review. Group Rewards, CTRO and the Executive Chairman may return it to
+ *  the BU CEO ('bg') instead of the Company CEO ('bu', the draft). The BU CEO's own return always goes to the draft. */
+export type RewardReturnTarget = 'bu' | 'bg';
+export function transition(stage: RewardStage, roles: readonly RewardRole[], action: 'submit' | 'approve' | 'return', returnTo: RewardReturnTarget = 'bu'): RewardStage {
+  if (action === 'return' && returnTo === 'bg') {
+    if (['gr', 'ctro', 'ec'].includes(stage) && roles.includes(stage as RewardRole)) return 'bg';
+    throw new Error('Only Group Rewards, the CTRO or the Executive Chairman can return a review to the BU CEO.');
+  }
   if (action === 'submit' && stage === 'draft' && roles.includes('bu')) return 'bg';
   if (action === 'return' && stage === 'approved' && roles.some(r => ['gr', 'ctro', 'ec'].includes(r))) return 'draft';
   if (action === 'return' && ['bg', 'gr', 'ctro', 'ec'].includes(stage) && roles.includes(stage as RewardRole)) return 'draft';
@@ -244,3 +255,12 @@ export function decisionActorRole(fromStage: string, actorRoles: readonly Reward
   const order: RewardRole[] = fromStage === 'approved' ? ['gr', 'ctro', 'ec'] : fromStage === 'draft' ? ['bu', 'bg', 'gr'] : [];
   return order.find(r => actorRoles.includes(r)) ?? null;
 }
+
+/** 6cf6ad1c — promotion rules on the person card. A successor is required when the role the nominee holds now is
+ *  JG 16 or above (JG H and other non-numeric grades count as below 16). */
+export const REWARD_SUCCESSOR_FROM_GRADE = 16;
+export const rewardSuccessorRequired = (grade: string) => /^\d+$/.test(grade.trim()) && Number(grade) >= REWARD_SUCCESSOR_FROM_GRADE;
+/** The nomination came from talent calibration (Performance & Talent): the frozen calibrated result marks a promotion. */
+export const rewardCalibrationNominated = (source: Pick<RewardSource, 'onehr'>) => source.onehr?.promotion === true;
+/** v42 business case length for a nomination outside talent calibration. */
+export const REWARD_BUSINESS_CASE_MIN = 30;
