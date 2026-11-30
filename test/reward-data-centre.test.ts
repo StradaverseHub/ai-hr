@@ -96,8 +96,7 @@ describe('e19d105a cycle Data check',()=>{
   await entrySet(0,'source.confirmedOn',null);expect(await blockers()).toEqual([]);await entrySet(0,'source.confirmedOn','2024-04-01');
   await gap([[p0,'costCentre']],()=>raw(tx=>tx.execute(sql`update assignment set cost_center_id=null where employment_id=${staff[0].employmentId}::uuid`)),
    ()=>raw(tx=>tx.execute(sql`update assignment set cost_center_id=${b.costCenterId}::uuid where employment_id=${staff[0].employmentId}::uuid`)));
-  await gap([[p0,'department']],()=>raw(tx=>tx.execute(sql`update assignment set department_id=null where employment_id=${staff[0].employmentId}::uuid`)),
-   ()=>raw(tx=>tx.execute(sql`update assignment set department_id=${b.deptA}::uuid where employment_id=${staff[0].employmentId}::uuid`)));
+  // assignment.department_id is NOT NULL in Employee Core, so a missing department cannot be produced; the check stays as a guard.
   await gap([[p0,'branch']],()=>raw(tx=>tx.execute(sql`update employment set org_branch=null where id=${staff[0].employmentId}::uuid`)),
    ()=>raw(tx=>tx.execute(sql`update employment set org_branch='Fictional Kuala Lumpur' where id=${staff[0].employmentId}::uuid`)));
   await gap([[p0,'branchCode']],()=>raw(tx=>tx.execute(sql`update employment set org_branch='Fictional KL9' where id=${staff[0].employmentId}::uuid`)),

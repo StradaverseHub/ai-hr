@@ -70,7 +70,7 @@ async function librarySummaryTx(tx:Tx,ctx:SessionContext,libraryId:string|null,l
 }
 /** Read-only preview for "Review before saving": the same summary the save recomputes. */
 export function previewRewardLibrarySave(ctx:SessionContext,raw:unknown){const p=librarySaveSchema.parse(raw);const data=validateRewardLibrary(p.data);return setupReadTenant(ctx,async tx=>{await configPageAuthority(tx,data.kind==='salary'?'salary.view':'bonus.view',null,'manage');const summary=await librarySummaryTx(tx,ctx,p.libraryId,`${p.name} ${p.year}`,data,p.mode);return{summary,digest:rewardConfigSummaryDigest(summary)};});}
-export function saveRewardLibrary(ctx:SessionContext,raw:unknown){const p=librarySaveSchema.parse(raw);const data=validateRewardLibrary(p.data);return setupTenant(ctx,async tx=>{await configPageAuthority(tx,data.kind==='salary'?'salary.view':'bonus.view',null,'manage');await setupPersonTx(tx);await setupLock(tx,ctx,'library');await checkGradeIds(tx,ctx,data);let libraryId=p.libraryId;
+export async function saveRewardLibrary(ctx:SessionContext,raw:unknown){const p=librarySaveSchema.parse(raw);const data=validateRewardLibrary(p.data);return setupTenant(ctx,async tx=>{await configPageAuthority(tx,data.kind==='salary'?'salary.view':'bonus.view',null,'manage');await setupPersonTx(tx);await setupLock(tx,ctx,'library');await checkGradeIds(tx,ctx,data);let libraryId=p.libraryId;
  const summary=await librarySummaryTx(tx,ctx,libraryId,`${p.name} ${p.year}`,data,p.mode);const reason=assertRewardConfigReviewed(summary,{reason:p.reason,digest:p.summaryDigest});
  if(!libraryId){if(p.sourcePolicyVersionId){if(p.previousLibraryId)throw new RewardSetupError('invalid','Choose one source for the new library.');const {setupPolicySourceTx}=await import('./plan-configuration'),source=await setupPolicySourceTx(tx,p.sourcePolicyVersionId);if(source.policy.year>p.year)throw new RewardSetupError('invalid','Choose a shared source from this year or an earlier year.');}if(p.previousLibraryId){const [prior]=await tx.execute<{kind:string;year:number}>(sql`select kind,year from reward_library where tenant_id=${ctx.tenantId}::uuid and id=${p.previousLibraryId}::uuid`);if(!prior||prior.kind!==data.kind||prior.year>p.year)throw new RewardSetupError('invalid','Choose a prior library of the same kind.');}libraryId=randomUUID();await tx.execute(sql`insert into reward_library(id,tenant_id,kind,name,year,tags,group_default,previous_library_id,source_policy_version_id,created_by) values(${libraryId}::uuid,${ctx.tenantId}::uuid,${data.kind},${p.name},${p.year},ARRAY[${sql.join(p.tags.map(tag=>sql`${tag}`),sql`, `)}]::text[],${p.groupDefault},${p.previousLibraryId}::uuid,${p.sourcePolicyVersionId??null}::uuid,${ctx.userId}::uuid)`);}
  else{const[r]=await tx.execute<{kind:string;name:string;year:number}>(sql`select kind,name,year from reward_library where id=${libraryId}::uuid and tenant_id=${ctx.tenantId}::uuid`);if(!r||r.kind!==data.kind||r.name!==p.name||r.year!==p.year)throw new RewardSetupError('invalid','Existing library identity is fixed; duplicate it to change its name or year.');}
@@ -175,7 +175,7 @@ export function rewardMatricesView(ctx:SessionContext,year:number):Promise<Rewar
 }
 const matrixSaveSchema=z.object({year:setupYear,reason:setupReason,reset:z.boolean().default(false)}).strict();
 /** The group merit matrix: a new revision, or the shipped default on reset. */
-export function saveRewardMeritMatrix(ctx:SessionContext,raw:{year:number;matrix:unknown;reason:string;reset?:boolean}){
+export async function saveRewardMeritMatrix(ctx:SessionContext,raw:{year:number;matrix:unknown;reason:string;reset?:boolean}){
  const p=matrixSaveSchema.parse({year:raw.year,reason:raw.reason,reset:raw.reset??false});
  const matrix=p.reset?DEFAULT_MERIT_MATRIX:validateMeritMatrix(raw.matrix);
  return setupTenant(ctx,async tx=>{
@@ -192,7 +192,7 @@ export function saveRewardMeritMatrix(ctx:SessionContext,raw:{year:number;matrix
  });
 }
 /** A company or business-unit salary structure (only the grades it sets), or its removal (data null). */
-export function saveRewardSalaryOverride(ctx:SessionContext,raw:{year:number;scopeKind:'company'|'business_unit';scopeId:string;data:unknown|null;reason:string}){
+export async function saveRewardSalaryOverride(ctx:SessionContext,raw:{year:number;scopeKind:'company'|'business_unit';scopeId:string;data:unknown|null;reason:string}){
  const p=matrixSaveSchema.parse({year:raw.year,reason:raw.reason});
  const scopeKind=z.enum(['company','business_unit']).parse(raw.scopeKind),scopeId=setupUuid.parse(raw.scopeId);
  const data=raw.data===null?null:validateSalaryOverride(raw.data);

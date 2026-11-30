@@ -277,6 +277,9 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
 
  it('notifies the current pre-change approver once after the review returns to draft',async()=>{
   const recipient=await hireEmployee(gr,{person:{fullName:'Fictional current GR approver',primaryEmail:randomUUID()+'@fixture.test'},companyId:base.companyId,departmentId:base.deptA,employmentType:'full_time',hiredOn:'2024-01-01'});
+  // Board e19d105a: the new hire joins the review's roster, so give them complete Employee Core data (no data blocker).
+  await owner.db.execute(sql`update assignment set cost_center_id=${base.costCenterId}::uuid where employment_id=${recipient.employmentId}::uuid`);
+  await owner.db.update(schema.employment).set({orgBranch:'Fictional preparation branch'}).where(eq(schema.employment.id,recipient.employmentId));
   const userId=await createAppUser(base.tenantId,recipient.personId,'employee');
   await setRewardMember(gr,unitId,(await getRewardUnit(gr,unitId)).unit.revision,userId,'gr');
   // Hiring the recipient changes the live roster: acknowledge that source change before release.

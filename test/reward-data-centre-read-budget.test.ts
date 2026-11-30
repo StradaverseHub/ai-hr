@@ -138,7 +138,7 @@ const form=(fields:Record<string,string>)=>{const data=new FormData();for(const 
 describe('e19d105a / 112d05a0 / 5cbc73b6 Data Centre and Matrices at group scale',()=>{
  it('reads the Data check for 60 companies in the statements of one, with the right counts',async()=>{
   const render=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(DataCentrePage,{searchParams:Promise.resolve(sp)}));
-  await render({tab:'check',cycle:bigCycle});
+  state.session=gr;await render({tab:'check',cycle:bigCycle});
   const wide=await measure('checkPage','60 companies',()=>render({tab:'check',cycle:bigCycle})),narrow=await measure('checkPage','1 company',()=>render({tab:'check',cycle:smallCycle}));
   expect(wide.row.statements).toBe(narrow.row.statements);expect(wide.row.transactions).toBe(narrow.row.transactions);
   expect(JSON.stringify(wide.result)).toContain('rewardDataCentre.tiles.blockers');

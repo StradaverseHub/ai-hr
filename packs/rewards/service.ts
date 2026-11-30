@@ -1081,7 +1081,7 @@ export async function recordRewardCaseDecision(ctx: SessionContext, raw: { unitI
       if (!seat) throw new RewardError('Choose the PBP of this company.');
       agreedWithName = seat.name ?? typedName;
     }
-    if (decision.field !== 'erCase' && !agreedWithName) throw new RewardError('Name the PBP the decision was agreed with.');
+    if (decision.field !== 'erCase' && !agreedWithName && !agreedWithUserId) throw new RewardError('Name the PBP the decision was agreed with.');
     const before = decision.field === 'er' ? f.erDecision : decision.field === 'pip' ? f.pipDecision : f.erCase ? 'mark' : 'unmark';
     const next: RewardFacts = decision.field === 'er' ? { ...f, erDecision: decision.outcome } : decision.field === 'pip' ? { ...f, pipDecision: decision.outcome }
       : { ...f, erCase: decision.outcome === 'mark', erDecision: 'pending' };
