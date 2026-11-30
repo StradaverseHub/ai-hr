@@ -45,10 +45,11 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
  const primary:RewardRole|null=home.roles[0]??null;
  const roleLabel=(role:RewardRole)=>t(`roles.${role}`);
  const names=(list:string[])=>list.length<=3?list.join(' · '):t('companyCount',{count:list.length});
- const companyNames=(role?:RewardRole)=>[...new Set(home.rows.filter(row=>!role||row.roles.includes(role)).map(row=>row.company))];
+ const companyNames=(role:RewardRole)=>[...new Set(home.scope.filter(row=>row.roles.includes(role)).map(row=>row.company))];
+ const unitNames=(role:RewardRole)=>[...new Set(home.scope.filter(row=>row.roles.includes(role)).map(row=>row.businessUnit))].join(' · ');
  const scopeOf=(role:RewardRole)=>{
   if(role==='gr'||role==='ctro'||role==='ec')return home.wholeGroup?t('scope.group'):names(companyNames(role));
-  if(role==='bg')return [...new Set(home.rows.filter(row=>row.roles.includes('bg')).map(row=>row.businessUnit))].join(' · ');
+  if(role==='bg')return unitNames('bg');
   if(role==='bu')return names(companyNames('bu'));
   return `${names(companyNames(role))} · ${t(role==='payroll'?'scope.payroll':'scope.viewOnly')}`;
  };
@@ -56,7 +57,8 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
  const flat=primary==='bu'||primary==='bg';
  const shownCompanies=new Set(home.rows.map(row=>row.companyId)).size;
  const picked=home.businessUnit?home.businessUnits.find(bu=>bu.id===home.businessUnit)?.label??null:null;
- const showing=[t('showing',{scope:primary==='bu'?companyNames('bu').join(' · '):picked??(home.businessUnits.length===1?home.businessUnits[0].label:t('allBusinessUnits'))}),
+ // v42: Company CEO and BU CEO name their own scope; wider views name the picked business unit or all of them.
+ const showing=[t('showing',{scope:primary==='bu'?companyNames('bu').join(' · '):primary==='bg'?unitNames('bg'):picked??(home.businessUnits.length===1?home.businessUnits[0].label:t('allBusinessUnits'))}),
   t('companyCount',{count:shownCompanies}),cycleName&&t('yearEndReview',{cycle:cycleName}),home.snapshot&&t('dataAsAt',{date:longDate(home.snapshot)})].filter(Boolean).join(' · ');
 
  // Off-cycle side: the company picked from the pills, else the companies of the business unit in view.

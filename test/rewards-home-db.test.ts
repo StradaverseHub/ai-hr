@@ -147,6 +147,8 @@ describe('Reward Desk Home by role (2a0572ae)',()=>{
  it('filters to the picked business unit on the server and ignores a foreign one',async()=>{
   const picked=await home('gr',{businessUnit:units.B.businessUnitId});
   expect(keysOf(picked)).toEqual(['B']);expect(picked).toMatchObject({businessUnit:units.B.businessUnitId,waiting:0,approved:0});
+  // The role line keeps the whole scope.
+  expect(picked.scope.map(s=>s.company)).toEqual((['A','B','C','D'] as Key[]).map(k=>units[k].company));
   expect(picked.businessUnits).toHaveLength(4);
   const foreign=await home('gr',{businessUnit:randomUUID()});
   expect(foreign.businessUnit).toBeNull();expect(keysOf(foreign)).toEqual(['A','B','C','D']);

@@ -65,6 +65,8 @@ export type RewardHome={
  /** The picked business unit (URL), or null for all of them. */
  businessUnit:string|null;
  rows:RewardHomeRow[];
+ /** Every company of the year in view with the viewer's roles on it, before the business-unit filter (role line). */
+ scope:{company:string;businessUnit:string;roles:RewardRole[]}[];
  waiting:number;approved:number;
  /** Off-cycle requests at the viewer's step, by company: the red dot on the switch and the company pills. */
  offcycleWaiting:{id:string;companyId:string}[];

@@ -28,7 +28,7 @@ type Extra={notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;company
 export async function rewardHome(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null}={}):Promise<RewardHome>{
  const today=todayInKualaLumpur();
  const ids=[...new Set(companyIds)].filter(id=>uuid.safeParse(id).success);
- const empty:RewardHome={today,cycle:null,snapshot:null,roles:[],wholeGroup:false,businessUnits:[],businessUnit:null,rows:[],waiting:0,approved:0,offcycleWaiting:[]};
+ const empty:RewardHome={today,cycle:null,snapshot:null,roles:[],wholeGroup:false,businessUnits:[],businessUnit:null,rows:[],scope:[],waiting:0,approved:0,offcycleWaiting:[]};
  if(!ids.length)return empty;
  const scope=sql`string_to_array(${ids.join(',')},',')::uuid[]`;
  const person=ctx.personId&&uuid.safeParse(ctx.personId).success?ctx.personId:null;
@@ -114,6 +114,7 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
   return {today,cycle:{year,names:[...new Set(current.map(row=>row.cycle))].sort()},snapshot:snapshots.at(-1)??null,roles,wholeGroup:!!extra?.wholeGroup,
    businessUnits,businessUnit,rows:shown.map(row=>({id:row.id,companyId:row.companyId,company:row.company,businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,stage:row.stage,exempt:row.exempt,
     due:row.due,payrollDue:row.payrollDue,expectedRelease:row.expectedRelease,headcount:row.headcount,waiting:row.waiting,roles:row.roles})),
+   scope:current.map(row=>({company:row.company,businessUnit:row.businessUnit,roles:row.roles})),
    waiting:shown.filter(row=>row.waiting).length,approved:shown.filter(row=>row.stage==='approved'||row.stage==='posted').length,offcycleWaiting};
  });
 }
