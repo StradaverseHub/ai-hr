@@ -200,7 +200,7 @@ describe('343ae9cf sign-off, authority, opening and the release gate',()=>{
   await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=false where id=${unitB}::uuid`));expect(await admitted()).toBe(true);
   await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=true where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
   // A deleted review never admits; opening the cycle does.
-  await raw(tx=>tx.execute(sql`update reward_unit set status='bg',deleted_at=now() where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
+  await raw(tx=>tx.execute(sql`update reward_unit set status='bg',deleted_at=now(),deleted_by=${gr.ctx.userId!}::uuid where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
   await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional opening for the release gate'});expect(await admitted()).toBe(true);
  },60_000);
 });

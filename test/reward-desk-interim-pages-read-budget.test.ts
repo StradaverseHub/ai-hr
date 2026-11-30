@@ -68,7 +68,10 @@ beforeAll(async()=>{
  await setModule(b.tenantId,'rewards','active');
  fixture=await buildScaleFixture(b,{employments:1000,events:200});
  const group=fixture.personas.group;
- await owner.withTenant(group,async tx=>{
+ // Fixture rows are written as the owner with triggers off, as test/reward-cycle-readiness-read-budget.test.ts does: the
+ // review admission guards (approved plan binding) are exercised by the Rewards admission tests, not by a read budget.
+ await owner.db.transaction(async tx=>{
+  await tx.execute(sql`set local session_replication_role=replica`);
   const [cycle]=await tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:`Fictional Scale Cycle ${year}`,year,createdBy:group.userId!}).returning({id:schema.rewardCycle.id});
   // Six "All Companies" business units, so any company may use them (app.company_org_bu_usable).
   const bus=await tx.insert(schema.businessUnit).values(Array.from({length:6},(_,i)=>({tenantId:b.tenantId,companyId:b.companyId,code:`SCALE-BU-${i}`,

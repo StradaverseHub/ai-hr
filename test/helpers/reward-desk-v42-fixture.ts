@@ -63,8 +63,17 @@ export async function buildRewardDeskV42Fixture():Promise<RewardDeskFixture>{
   }
   const [bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId,code:`HOME-${key}`,name:labels[key],label:labels[key]}).returning();
   for(let i=0;i<(key==='A'?3:1);i++)staff[key].push(await hire(`${key}${i}`,companyId,departmentId,bu.id));
-  const id=await createApprovedRewardUnit(admin,{name:`Fictional Home Cycle ${year}`,year,companyId,businessUnitId:bu.id,snapshotDate:today});
-  units[key]={id,companyId,company:names[key],businessUnitId:bu.id,label:labels[key]};
+  units[key]={id:'',companyId,company:names[key],businessUnitId:bu.id,label:labels[key]};
+ }
+ // One approved plan covers the four companies (plan names are unique per tenant); each company's review is created
+ // from it, as test/rewards-access-batch.test.ts does for a shared plan.
+ const targets=(['A','B','C','D'] as Key[]).map(k=>({companyId:units[k].companyId,businessUnitId:units[k].businessUnitId}));
+ let planVersion:string|undefined;
+ for(const key of ['A','B','C','D'] as Key[]){
+  const u=units[key];
+  u.id=await createApprovedRewardUnit(admin,{name:`Fictional Home Cycle ${year}`,year,companyId:u.companyId,businessUnitId:u.businessUnitId,snapshotDate:today,
+   ...(planVersion?{sharedPolicyVersionId:planVersion}:{})},undefined,planVersion?undefined:targets);
+  if(!planVersion){const [row]=await owner.db.select({version:schema.rewardUnit.policyGroupVersionId}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,u.id));planVersion=row.version!;}
  }
  allCompanies=Object.values(units).map(u=>u.companyId);
  // Personas. The PBP is the third employee of company A, so their own record is never counted for them.
