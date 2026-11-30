@@ -35,6 +35,8 @@ import tempfile
 import time
 
 MODES = ('check', 'upgrade')
+HELPER = Path('/usr/local/sbin/aihr-worker-upgrade')
+RUNNING_DESCRIPTOR = re.compile('/dev/fd/([0-9]{1,4})')
 CONFIG = Path('/etc/aihr/worker-upgrade')
 INSTALLATION = CONFIG / 'installation.json'
 ALLOWED_SIGNERS = CONFIG / 'allowed_signers'
@@ -72,6 +74,20 @@ def digest(raw):
 def parse_mode(base, argv):
     refuse(base, len(argv) == 1 and argv[0] in MODES, 'exactly one fixed mode (check or upgrade) is accepted')
     return argv[0]
+
+
+def running_helper(base):
+    """The running script must be the installed root-owned helper. sudo executes a sha256-pinned command through the
+    descriptor it verified (sudoers fdexec=digest_only, the default), so a script sees argv[0] = /dev/fd/N rather than its
+    path. Require the fixed path to be root-protected, then the running file to be that exact inode."""
+    base.root_protected(HELPER, regular=True)
+    named = os.stat(HELPER)
+    argv0 = sys.argv[0]
+    descriptor = RUNNING_DESCRIPTOR.fullmatch(argv0)
+    refuse(base, argv0 == str(HELPER) or descriptor is not None, 'runs only as ' + str(HELPER))
+    # The interpreter could read /dev/fd/N only because that descriptor stays open in this process: stat it directly.
+    running = os.fstat(int(descriptor.group(1))) if descriptor else os.stat(argv0)
+    refuse(base, (running.st_dev, running.st_ino) == (named.st_dev, named.st_ino), 'the running helper is not the installed helper')
 
 
 def load_json(base, path, limit, what):
@@ -289,7 +305,7 @@ def existing_attempt(base, source):
 def run(argv, fmt, base, update, stmt, now=time.time):
     mode = parse_mode(base, argv)
     refuse(base, os.geteuid() == 0, 'runs only through the reviewed sudoers line')
-    base.root_protected(Path(sys.argv[0]), regular=True)
+    running_helper(base)
     pins = installation(base)
     account = staging_host(base, pins)
     key_sha256 = trust_root(base, stmt)

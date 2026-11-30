@@ -112,7 +112,7 @@ export async function managedApplicationBuild(){
   const onSpawn=name==='canonical-build'?pid=>{try{handoff=createTypecheckHandoff(pid);handoffTimer=setInterval(()=>handoff.poll(),HANDOFF_POLL_MS);}catch{}}:undefined;
   try{Object.assign(row,await measuredCommand('/usr/bin/time',['-v','/usr/bin/prlimit','--fsize=1073741824','--',bin,...args],{cwd:source,env:e,log,timeoutMs,onSpawn}),{endedAt:new Date().toISOString()});}
   finally{clearInterval(handoffTimer);if(handoff){report.handoff=handoff.release('build_exited');const h=report.handoff;
-   const line=`next build typecheck handoff: state=${h.state}${h.releaseReason?' reason='+h.releaseReason:''}; held=${h.holdMs??0} ms; next RSS at hold=${h.parentRssAtHoldKiB??h.parentRssAtSpawnKiB??'n/a'} KiB; tsc RSS at hold=${h.typecheckRssAtHoldKiB??'n/a'} KiB; next RSS at release=${h.parentRssAtReleaseKiB??'n/a'} KiB`;
+   const line=`next build typecheck handoff: state=${h.state}${h.releaseReason?' reason='+h.releaseReason:''}; process=${h.heldKind??'none'}; held=${h.holdMs??0} ms; next RSS at hold=${h.parentRssAtHoldKiB??h.parentRssAtSpawnKiB??'n/a'} KiB; held RSS at hold=${h.typecheckRssAtHoldKiB??h.workerRssAtHoldKiB??'n/a'} KiB; owned tree RSS at hold=${h.ownedTreeRssAtHoldKiB??'n/a'} KiB; next RSS at release=${h.parentRssAtReleaseKiB??'n/a'} KiB; early workers ignored=${h.ignoredWorkers??0}; wrapper RSS=${Math.round(process.memoryUsage().rss/1024)} KiB`;
    console.log(line);if(e.GITHUB_STEP_SUMMARY)try{appendFileSync(e.GITHUB_STEP_SUMMARY,line+'\n');}catch{}}}
   const text=bounded(log).toString('utf8');
   // GNU time -v appends ru_maxrss: the largest single waited descendant, recorded even when the build fails.

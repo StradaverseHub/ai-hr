@@ -15,7 +15,14 @@
  *
  * Measured with the handoff (build-only runs 45867939773, 45867944324, 45867948202, same candidate): tsc held
  * 10.0–13.3 s at <=22 MB, next released to 0.28–0.64 GiB, min sampled MemAvailable 3.46/3.71/3.49 GiB (at compile end,
- * next alone) versus 1.35–1.49 GiB on the failed gates and 2.01 GiB on the unchanged baseline 45865756865. */
+ * next alone) versus 1.35–1.49 GiB on the failed gates and 2.01 GiB on the unchanged baseline 45865756865.
+ *
+ * ADR-0184 (1 Dec 2026): a delegated build runs no `tsc`, so the same overlap moved to Next's page-data worker (a
+ * jest-worker `processChild.js` child of `next`, ~2.5–3.0 GiB), which starts within 0.5 s of compile end. Canonical
+ * builds of the combined Rewards candidate c2a212c3 then reached 0.89/1.10 GiB available (46496645351, 46491007804).
+ * The handoff therefore also holds that worker, for at most WORKER_MAX_HOLD_MS (well under Next's 60 s static worker
+ * timeout), with the same identity re-proof and release rules. A worker first seen while `next` is still small (an
+ * early helper) is ignored, not taken as "not needed", so the page-data worker is still held. One hold per build. */
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync,openSync,readSync,closeSync} from 'node:fs';
 import {parseProcessStat,parseProcessMemory,buildProcessKind} from './build-process-memory.mjs';
@@ -23,10 +30,15 @@ import {parseProcessStat,parseProcessMemory,buildProcessKind} from './build-proc
 export const HANDOFF_RELEASE_KIB=2*1024**2;
 export const HANDOFF_MAX_HOLD_MS=90000;
 export const HANDOFF_POLL_MS=250;
+export const HANDOFF_WORKER_MAX_HOLD_MS=30000;
+const NEXT_WORKER=/\/next\/dist\/compiled\/jest-worker\/processChild\.js$/;
 // Next 16 replaces its argv with the fixed title `next-build (vX)` shortly after start.
 export function handoffProcessKind(cmdline){
  assert(Buffer.isBuffer(cmdline)&&cmdline.length<=4096);
- return /^next-build \(v\d/.test(cmdline.toString('utf8'))?'next':buildProcessKind(cmdline);
+ if(/^next-build \(v\d/.test(cmdline.toString('utf8')))return 'next';
+ const args=cmdline.toString('utf8').split('\0'),base=args[0]?.split('/').at(-1);
+ if(['node','nodejs'].includes(base)&&args.slice(1).some(a=>NEXT_WORKER.test(a)))return 'next-worker';
+ return buildProcessKind(cmdline);
 }
 const systemIo={
  pids:()=>readdirSync('/proc').filter(x=>/^[1-9]\d*$/.test(x)).map(Number),
@@ -36,11 +48,12 @@ const systemIo={
  kill:(pid,signal)=>process.kill(pid,signal),
 };
 /** Injected IO and clock permit pure fixtures without launching or signalling any process. */
-export function createTypecheckHandoff(rootPid,{io=systemIo,now=Date.now,releaseKiB=HANDOFF_RELEASE_KIB,maxHoldMs=HANDOFF_MAX_HOLD_MS}={}){
+export function createTypecheckHandoff(rootPid,{io=systemIo,now=Date.now,releaseKiB=HANDOFF_RELEASE_KIB,maxHoldMs=HANDOFF_MAX_HOLD_MS,workerMaxHoldMs=HANDOFF_WORKER_MAX_HOLD_MS}={}){
  assert(Number.isSafeInteger(rootPid)&&rootPid>1);
  const issues={},kinds=new Map(),identity=p=>p.pid+':'+p.starttime;
  const issue=key=>{issues[key]=(issues[key]??0)+1;};
- const report={kind:'NEXT_TYPECHECK_MEMORY_HANDOFF_NOT_ACCEPTANCE',releaseAuthorized:false,releaseKiB,maxHoldMs,state:'watching',polls:0,issues};
+ const report={kind:'NEXT_TYPECHECK_MEMORY_HANDOFF_NOT_ACCEPTANCE',releaseAuthorized:false,releaseKiB,maxHoldMs,workerMaxHoldMs,state:'watching',polls:0,ignoredWorkers:0,issues};
+ const ignored=new Set();
  let held=null;
  const stat=pid=>{const p=parseProcessStat(io.stat(pid));assert(p.pid===pid);return p;};
  const rss=pid=>parseProcessMemory(io.status(pid)).rssKiB;
@@ -57,7 +70,7 @@ export function createTypecheckHandoff(rootPid,{io=systemIo,now=Date.now,release
  function resume(reason){
   if(!held)return;
   const at=now();
-  if(same(held.tsc.pid,held.tscKey))try{io.kill(held.tsc.pid,'SIGCONT');}catch{issue('resume_signal_gap');}
+  if(same(held.child.pid,held.childKey))try{io.kill(held.child.pid,'SIGCONT');}catch{issue('resume_signal_gap');}
   else issue('held_process_gone');
   let parentRssKiB=null;try{if(same(held.next.pid,held.nextKey))parentRssKiB=rss(held.next.pid);}catch{}
   Object.assign(report,{state:'released',releaseReason:reason,holdMs:at-held.at,parentRssAtReleaseKiB:parentRssKiB});held=null;
@@ -68,26 +81,35 @@ export function createTypecheckHandoff(rootPid,{io=systemIo,now=Date.now,release
   try{
    if(held){
     let parentRss=null;try{if(same(held.next.pid,held.nextKey))parentRss=rss(held.next.pid);}catch{}
-    if(!same(held.tsc.pid,held.tscKey))return resume('typecheck_exited');
+    if(!same(held.child.pid,held.childKey))return resume(held.kind==='tsc'?'typecheck_exited':'worker_exited');
     if(parentRss===null)return resume('parent_exited');
     if(parentRss<=releaseKiB)return resume('parent_released');
-    if(now()-held.at>=maxHoldMs)return resume('max_hold');
+    if(now()-held.at>=(held.kind==='tsc'?maxHoldMs:workerMaxHoldMs))return resume('max_hold');
     return;
    }
    const owned=tree(),byPid=new Map(owned.map(p=>[p.pid,p]));
    for(const p of owned){
-    if(kindOf(p)!=='tsc')continue;
+    const kind=kindOf(p);
+    if(kind!=='tsc'&&kind!=='next-worker')continue;
     const parent=byPid.get(p.parentPid);if(!parent||kindOf(parent)!=='next')continue;
-    const tscKey=identity(p),nextKey=identity(parent),parentRss=rss(parent.pid);
-    if(parentRss<=releaseKiB){Object.assign(report,{state:'not_needed',parentRssAtSpawnKiB:parentRss});return;}
+    const childKey=identity(p),nextKey=identity(parent);
+    if(ignored.has(childKey))continue;
+    const parentRss=rss(parent.pid);
+    if(parentRss<=releaseKiB){
+     if(kind==='tsc'){Object.assign(report,{state:'not_needed',parentRssAtSpawnKiB:parentRss});return;}
+     // An early worker while next is still small is not the page-data worker that overlaps the compile peak.
+     ignored.add(childKey);report.ignoredWorkers=ignored.size;continue;
+    }
     // Re-prove both identities immediately before the only pause signal.
-    if(!same(p.pid,tscKey)||!same(parent.pid,nextKey)){issue('identity_changed');return;}
-    const tscRss=(()=>{try{return rss(p.pid);}catch{return null;}})();
+    if(!same(p.pid,childKey)||!same(parent.pid,nextKey)){issue('identity_changed');return;}
+    const childRss=(()=>{try{return rss(p.pid);}catch{return null;}})();
+    const treeRss=owned.reduce((sum,q)=>{try{return sum+rss(q.pid);}catch{return sum;}},0);
     io.kill(p.pid,'SIGSTOP');
-    held={tsc:p,tscKey,next:parent,nextKey,at:now()};
-    // A wrapper that exits while holding still resumes the paused compiler.
+    held={child:p,childKey,kind,next:parent,nextKey,at:now()};
+    // A wrapper that exits while holding still resumes the paused process.
     if(io===systemIo)process.once('exit',()=>release('wrapper_exit'));
-    Object.assign(report,{state:'holding',parentRssAtHoldKiB:parentRss,typecheckRssAtHoldKiB:tscRss});
+    Object.assign(report,{state:'holding',heldKind:kind,parentRssAtHoldKiB:parentRss,ownedTreeRssAtHoldKiB:treeRss,
+     ...(kind==='tsc'?{typecheckRssAtHoldKiB:childRss}:{workerRssAtHoldKiB:childRss})});
     return;
    }
   }catch{issue('poll_gap');}

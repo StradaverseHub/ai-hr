@@ -305,3 +305,6 @@ Run 46447318941 `type-trace`, TypeScript 5.9.3, stages 2–5, `--incremental fal
 - **Next (c) steps:** split the test project (it is a `tsc -b` project and can be split, unlike Next's in-build
   program); analyse `types.json` for the largest type families (the trace step drops it today because of its size);
   and bring a separate owner decision on the TypeScript 7 native checker. No compiler upgrade is made here.
+- **Results (1 December 2026):** [typecheck-footprint-follow-up-c-2026-12-01.md](typecheck-footprint-follow-up-c-2026-12-01.md).
+  Four test-project shards halve the test step's peak with proven equal coverage, but are not adoptable until the
+  order-dependent TS2589 sites are fixed. After a split, the whole application program becomes the job's limit.

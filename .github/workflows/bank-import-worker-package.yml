@@ -193,7 +193,8 @@ jobs:
             python3 -I -B test/fixtures/bank-import-worker-activation-failure-tests.py || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-published-tests.py || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-upgrade-tests.py || worker_checks_rc=1
-            python3 -I -B test/fixtures/aihr-worker-signed-upgrade-tests.py || worker_checks_rc=1
+            # Candidates from before ADR-0185 do not have this fixture (run 46477675105 packaged 8a85b4389 from main).
+            if [ -f test/fixtures/aihr-worker-signed-upgrade-tests.py ]; then python3 -I -B test/fixtures/aihr-worker-signed-upgrade-tests.py || worker_checks_rc=1; else echo 'Candidate predates the ADR-0185 signed-upgrade fixture; not applicable.'; fi
             sudo -n python3 -I -B test/fixtures/bank-import-worker-systemd-drain-tests.py --node "$(command -v node)" --source "$WORKER_SOURCE" --output "$RUNNER_TEMP/worker-native-systemd-drain.json" || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-ci-runtime-tests.py || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-prepared-tests.py || worker_checks_rc=1
