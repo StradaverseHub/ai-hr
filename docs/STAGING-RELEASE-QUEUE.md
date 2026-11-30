@@ -98,6 +98,15 @@ migration, changes branch refs, marks board items, publishes a package or accept
 Complete those existing safeguards explicitly before handback. Preserve aligned main/alpha through
 normal history-preserving integration; advancing a branch is not a deployment.
 
+**Config and test-data windows.** Owner decisions of 27 and 30 November 2026: every staging change
+that is not read-only goes through this queue under a lease, not only releases. That includes
+installs, crontab and service switch-ons, and environment file edits. It also includes QA and test
+runs that create staging data: tenants, invitations, login enrolments, bulk sign-ins, imports and
+seeded records, mobile QA included. Submit an isolated ticket with candidate = baseline = the
+running source/build and make the changes inside the lease. Name what was created in the handback
+reason, then `finish`. Read-only checks need no lease. Data created during another session's lease
+can invalidate that session's acceptance evidence.
+
 `block`, `unblock`, `cancel` use `{"id":"TICKET_UUID","reason":"WHY"}`. `requeue` uses
 `{"batch":"BATCH_UUID","reason":"WHY"}` and only affects an unclaimed batch. `abort` requires an
 unmutated claimed phase and the unchanged healthy baseline. After mutation or uncertainty, diagnose
