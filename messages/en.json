@@ -48334,6 +48334,7 @@
     "subtitle": "Every submission, approval, return, override and change. Entries cannot be edited.",
     "noAccess": "Activity is not available to you.",
     "readOnly": "Read only for everyone. No one, including administrators, can change or delete an entry.",
+    "exportConfig": "Export configuration changes to Excel",
     "empty": "No entries match these filters.",
     "showingOf": "Showing {shown} of {total}, newest first",
     "older": "Show older",

@@ -1,13 +1,12 @@
 import Link from 'next/link';
 import {getLocale,getTranslations} from 'next-intl/server';
 import type {SessionContext} from '@/db/client';
-import {ErrorBanner} from '@/components/ui';
+import {ErrorBanner,Field,inputCls} from '@/components/ui';
 import {ScopedCommandIndex} from '@/components/scoped-command-index';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {defaultPolicy,meritMatrixRows,performances,REWARD_NOTE_MAX,talents,type RewardRole} from '@/packs/rewards/model';
 import {rewardHomeDue,rewardHomeStage,REWARD_HOME_STAGE_TONE} from '@/packs/rewards/home-model';
 import {rewardPayrollChoices,rewardPersonHistory} from '@/packs/rewards/service';
-import {Field,inputCls} from '@/components/ui';
 import {RewardSubmit} from '../../submit-button';
 import {RewardPostPanel} from '../../post-panel';
 import {offcycleAction,postAction} from '../../actions';
@@ -41,7 +40,7 @@ const SORTS:readonly TeamSortKey[]=['name','grade','basic','merit','total','newB
  * Salary increase; Section 2 Bonus; Section 3 People; the Flags panel; the person card. Every figure comes from the review
  * projection (getRewardUnit) and the engine; the People facts and tabs are one set-based read each.
  */
-export async function TeamReviewPage({v,sp,s,scopeIds}:{v:RewardView;sp:TeamSearch;s:SessionContext;scopeIds:string[]}){
+export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardView;sp:TeamSearch;s:SessionContext;scopeIds:string[];setupHref?:string|null}){
  const {unit}=v,unitId=unit.id;
  const t=await getTranslations('rewardTeamReview'),r=await getTranslations('rewards'),h=await getTranslations('rewardHome'),locale=await getLocale();
  const people=await rewardTeamPeople(s,unitId);
@@ -183,6 +182,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds}:{v:RewardView;sp:TeamSear
     <nav aria-label={r('sections')} className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
      {(roles.some(role=>role==='gr'||role==='ctro'||role==='ec'||role==='pbp'||role==='payroll'))&&<Link href={`/rewards/activity?${new URLSearchParams({company:unit.companyId}).toString()}`} className="text-primary hover:underline">{t('activityLink')}</Link>}
      {v.fullView&&<Link href={`/rewards/rules?unit=${unitId}`} className="text-primary hover:underline">{r('rules')}</Link>}
+     {setupHref&&<Link href={setupHref} className="text-primary hover:underline">{r('desk.openSetup')}</Link>}
      {v.uploaded?<Link href={`/rewards/${unitId}/uploaded`} className="text-primary hover:underline">{(await getTranslations('rewardUploaded'))('open')}</Link>
       :v.fullView&&v.libraryBound&&<Link href={`/rewards/${unitId}/advisor`} className="text-primary hover:underline">{(await getTranslations('rewardAdvisor'))('title')}</Link>}
     </nav>

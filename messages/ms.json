@@ -48334,6 +48334,7 @@
     "subtitle": "Setiap penghantaran, kelulusan, pemulangan, pindaan dan perubahan. Catatan tidak boleh disunting.",
     "noAccess": "Aktiviti tidak tersedia untuk anda.",
     "readOnly": "Baca sahaja untuk semua. Tiada sesiapa, termasuk pentadbir, boleh menukar atau memadam catatan.",
+    "exportConfig": "Eksport perubahan konfigurasi ke Excel",
     "empty": "Tiada catatan sepadan dengan penapis ini.",
     "showingOf": "Menunjukkan {shown} daripada {total}, terbaharu dahulu",
     "older": "Tunjuk yang lebih lama",

@@ -1,3 +1,21 @@
+# Boards 6cf6ad1c / efe64e48 / f156ce40: Reward Desk Team Review, Approvals and Activity, 30 November 2026
+
+Reserve `7640_reward_desk_team_review`, journal index `11040`, timestamp `1795495007640`, SQL SHA-256
+`SHA_PLACEHOLDER`. Assigned to the Reward Desk v42 stage 2 Team Review builder (`claude/rd42-team`) by the
+stage 2 integration owner (session xenodochial-poitras-abbb33), built on stage 1 head 92ed7f9d7f, whose ledger ends at
+`7630` (index `11030`). origin/main and origin/alpha end at `7620` on 30 November 2026. Depends on 7630 only through
+ordering. Recheck both installations' watermarks and any competing reservation (other v42 stage 2 lanes) at admission.
+
+Creates the append-only `public.reward_decision_override` (one row per CTRO override decision: the review, the entry and
+the changed fields with their values before and after; FK to reward_decision, reward_entry and reward_unit), with
+ENABLE ROW LEVEL SECURITY, no policy, REVOKE ALL FROM PUBLIC and `ai_hr_app`, one index, and a BEFORE UPDATE OR DELETE
+trigger (`app.reward_decision_override_append_only`) that refuses every change for every role. Adds four functions,
+EXECUTE to `ai_hr_app` only, owned by the migration owner with pinned search paths: the SECURITY DEFINER writer
+`app.reward_override_record(uuid,uuid,jsonb)` (the caller's own 'override' decision of this transaction at the CTRO step),
+and the SECURITY DEFINER readers `app.reward_team_people(uuid)`, `app.reward_successor_candidates(uuid,uuid,text,uuid,integer)`
+and `app.reward_activity_page(...)`. No CREATE POLICY, so no access-rule text changes; no existing table, column, row,
+policy, function or grant changes; no backfill. This entry carries no deployment authority.
+
 # Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
 
 Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256

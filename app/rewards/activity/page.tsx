@@ -61,6 +61,8 @@ export default async function RewardActivityPage({searchParams}:{searchParams:Pr
  return <div className="w-full space-y-5" data-reward-activity>
   <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
    <div><h1 className="text-2xl font-semibold">{t('title')}</h1><p className="text-sm text-muted-foreground">{t('subtitle')}</p></div>
+   {/* The configuration change log's own bounded, audited export (packs/rewards/config-change.ts) keeps its reader rule. */}
+   {(data.counts.configuration.count>0||data.counts.access.count>0)&&<a href={`/admin/rewards/change-log/export?${new URLSearchParams(Object.entries({company:filter.companyId,actor:filter.actor,from:filter.from,to:filter.to}).flatMap(([k,v])=>v?[[k,v]]:[])).toString()}`} download className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-accent">{t('exportConfig')}</a>}
   </header>
   <form className="flex flex-wrap items-end gap-3">
    {sp.type&&<input type="hidden" name="type" value={sp.type}/>}

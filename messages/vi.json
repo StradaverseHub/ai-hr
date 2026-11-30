@@ -48334,6 +48334,7 @@
     "subtitle": "Mọi lần gửi, phê duyệt, trả lại, ghi đè và thay đổi. Không thể sửa các mục.",
     "noAccess": "Bạn không thể xem Hoạt động.",
     "readOnly": "Chỉ đọc với mọi người. Không ai, kể cả quản trị viên, có thể thay đổi hoặc xóa một mục.",
+    "exportConfig": "Xuất các thay đổi cấu hình ra Excel",
     "empty": "Không có mục nào khớp bộ lọc.",
     "showingOf": "Hiển thị {shown}/{total}, mới nhất trước",
     "older": "Xem cũ hơn",

@@ -45,7 +45,8 @@ export default async function RewardUnitPage({ params, searchParams }: { params:
   }
   if (unit.kind !== 'annual') return <OffcycleReview v={v} sp={sp} scopeIds={scopeIds} s={s} />;
   // Board 6cf6ad1c: the annual review is the v42 Team Review company form (team/team-review-page.tsx).
-  return <TeamReviewPage v={v} sp={sp} s={s} scopeIds={scopeIds} />;
+  // Called directly (not as an element) so its awaited reads finish inside this page's render.
+  return TeamReviewPage({ v, sp, s, scopeIds, setupHref: preparation.setupVisible && preparation.isGr ? `/admin/rewards/review-setup/${encodeURIComponent(unitId)}` : null });
 }
 
 /** Off-cycle requests keep their existing single-page layout; only annual reviews use the simplified desk. */

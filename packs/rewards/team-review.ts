@@ -137,7 +137,7 @@ export async function rewardActivity(ctx:SessionContext,raw:RewardActivityFilter
   await lockAccessConfigurationReadTx(tx,ctx.tenantId);
   const [access]=await tx.execute<{allowed:boolean}>(sql`select ${REWARD_ACTIVITY_ACCESS_SQL} as allowed`);
   if(!access?.allowed)return {allowed:false,rows:[],hasOlder:false,next:null,counts:empty,companies:[],businessUnits:[]};
-  const rows=[...await tx.execute<RawRow>(sql`select id,kind,at::text as at,actor_name as "actorName",from_stage as "fromStage",to_stage as "toStage",action,
+  const rows=[...await tx.execute<RawRow>(sql`select id,kind,to_char(at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,actor_name as "actorName",from_stage as "fromStage",to_stage as "toStage",action,
    unit_id as "unitId",company,business_unit as "businessUnit",subject_name as "subjectName",reason,detail
    from app.reward_activity_page(${pageArgs(f,f.before??null,REWARD_ACTIVITY_PAGE+1)})`)];
   const [counted]=await tx.execute<{counts:Record<string,number>|null;total:number}>(sql`select jsonb_object_agg(kind,n) as counts,coalesce(sum(n),0)::int as total
