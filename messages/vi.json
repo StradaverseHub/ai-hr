@@ -26211,7 +26211,8 @@
           "grade": "Chọn một bậc công việc.",
           "note": "Giữ ghi chú trong tối đa 2.000 ký tự.",
           "withhold": "Nhập lý do ít nhất 10 ký tự.",
-          "decision": "Chọn quyết định hồ sơ hợp lệ."
+          "decision": "Chọn quyết định hồ sơ hợp lệ.",
+          "successor": "Hãy chọn người kế nhiệm từ danh sách."
         }
       },
       "panel": {
@@ -48820,6 +48821,405 @@
       "inactive": "Thay đổi chưa được lưu. Hãy thử lại.",
       "locked": "Thay đổi chưa được lưu. Hãy thử lại.",
       "failed": "Thay đổi chưa được lưu. Hãy thử lại."
+    }
+  },
+  "rewardTeamReview": {
+    "title": "Đánh giá nhóm",
+    "showing": "Đang hiển thị: {bu} · {company} · {stage} · Đánh giá cuối năm {cycle} · Dữ liệu tính đến {date}",
+    "activityLink": "Xem Hoạt động của công ty này",
+    "tabs": {
+      "label": "Công ty",
+      "people": "{count, plural, other {# người}}",
+      "blocked": "Có cờ chặn",
+      "waiting": "Đang chờ bạn"
+    },
+    "notes": {
+      "buDirectReports": "{count, plural, other {# nhân sự báo cáo trực tiếp cho BU CEO không được liệt kê ở đây. BU CEO đặt đề xuất cho họ; tổng ngân sách công ty đã bao gồm họ.}}",
+      "returned": "Đã trả lại với lý do: {reason}",
+      "viewOnlyRole": "Chỉ xem. Bạn theo dõi đánh giá của công ty này; không có bước nào bạn cần thực hiện.",
+      "viewOnlyStep": "{stage}. Các số liệu ở bước này chỉ để xem.",
+      "locked": "Đã duyệt · chuyển bảng lương. Gói đã được khóa."
+    },
+    "override": {
+      "note": "Quyền ghi đè: bạn có thể thay đổi bất kỳ số liệu nào của công ty này cho đến khi Executive Chairman phê duyệt. Mỗi thay đổi được ghi vào Hoạt động như một lần ghi đè, kèm số liệu trước và sau.",
+      "reason": "Lý do ghi đè (ít nhất 10 ký tự)",
+      "reasonMin": "Hãy viết lý do trước. Thay đổi không có lý do sẽ không được lưu."
+    },
+    "actions": {
+      "submitToBu": "Gửi cho BU CEO",
+      "approve": "Phê duyệt",
+      "sendToCtro": "Gửi cho CTRO",
+      "sendToEc": "Gửi cho Executive Chairman",
+      "finalApprove": "Phê duyệt chuyển bảng lương",
+      "return": "Trả lại",
+      "returnTo": {
+        "bu": "Trả lại cho Company CEO",
+        "bg": "Trả lại cho BU CEO"
+      },
+      "blocked": "{count, plural, other {Hãy xử lý # cờ chặn trước}}"
+    },
+    "short": {
+      "submitToBu": "Gửi",
+      "approve": "Phê duyệt",
+      "sendToCtro": "Gửi cho CTRO",
+      "sendToEc": "Gửi cho EC",
+      "finalApprove": "Phê duyệt"
+    },
+    "dialog": {
+      "returnTitle": "Trả lại biểu mẫu công ty này",
+      "returnHelp": "Nêu những gì cần thay đổi. Lý do được gửi cho người bạn trả lại và lưu trong Hoạt động.",
+      "forwardHelp": "Thao tác này chuyển gói lên cấp tiếp theo và để lại một mục trong Hoạt động.",
+      "returnTo": "Trả lại cho",
+      "returnReason": "Lý do (ít nhất 10 ký tự)",
+      "note": "Ghi chú cho cấp tiếp theo",
+      "reasonMin": "Hãy viết ít nhất 10 ký tự.",
+      "warningsReason": "{count, plural, other {Giải thích vì sao # ngoại lệ có thể chấp nhận (ít nhất 10 ký tự).}}",
+      "cancel": "Hủy"
+    },
+    "toast": {
+      "submit": "Đã gửi lên cấp tiếp theo.",
+      "approve": "Đã phê duyệt và chuyển tiếp.",
+      "returnedBu": "Đã trả lại cho Company CEO.",
+      "returnedBg": "Đã trả lại cho BU CEO."
+    },
+    "errors": {
+      "invalid": "Hãy chọn một quyết định cho công ty này."
+    },
+    "flags": {
+      "title": "Cờ · {count}",
+      "hide": "Ẩn",
+      "show": "Hiện cờ · {count}",
+      "aside": "Cờ",
+      "help": "Các ngoại lệ đi cùng gói đến mọi cấp.",
+      "helpBlocked": "Hãy xử lý các mục chặn trước khi tiếp tục. Các ngoại lệ đi cùng gói đến mọi cấp.",
+      "none": "Không có cờ nào. Mọi số liệu đều nằm trong quy định.",
+      "count": {
+        "block": "{count} chặn",
+        "exception": "{count} ngoại lệ",
+        "warning": "{count} cảnh báo",
+        "review": "{count} cần xem"
+      },
+      "area": {
+        "salary-increase": "Tăng lương · hạn mức ngân sách",
+        "bonus": "Thưởng",
+        "people": "Nhân sự",
+        "person": "Cá nhân"
+      },
+      "caseWaiting": "Group Rewards vẫn đang ghi nhận quyết định PIP hoặc ER cùng PBP cho công ty này. Biểu mẫu có thể tiếp tục khi đã ghi nhận.",
+      "caseDecision": "Trường hợp PIP hoặc ER: Group Rewards ghi nhận quyết định cùng PBP trong Kiểm tra dữ liệu."
+    },
+    "salary": {
+      "title": "Tăng lương",
+      "planPeople": "{count, plural, other {# người}} trong đợt · quỹ lương {payroll}/tháng",
+      "ofBudgetUsed": "ngân sách đã dùng",
+      "usedOf": "{used} trên {pool}",
+      "left": "còn {amount}",
+      "over": "vượt {amount}",
+      "overCategory": "Vượt một hạng mục",
+      "category": "Hạng mục ngân sách",
+      "amount": "Số tiền",
+      "hc": "Số người",
+      "used": "% đã dùng",
+      "merit": "Theo thành tích",
+      "promotion": "Thăng chức",
+      "special": "Điều chỉnh đặc biệt",
+      "total": "Tổng",
+      "ofPool": "trên {pool}",
+      "matrix": "Ma trận tăng lương · theo xếp hạng và vị trí lương"
+    },
+    "bonus": {
+      "title": "Thưởng",
+      "branch": "Cấu trúc hệ số chi nhánh",
+      "lump": "Khoản tiền một lần · quà tri ân",
+      "lumpSummary": "{people, plural, other {# người nhận}} khoản tiền một lần của công ty."
+    },
+    "people": {
+      "title": "Nhân sự",
+      "search": "Tìm người trong {company}",
+      "employee": "Nhân viên",
+      "currentGrade": "Bậc hiện tại",
+      "newGrade": "Bậc mới",
+      "talentPerf": "Tiềm năng / Hiệu suất",
+      "currentBasic": "Lương cơ bản hiện tại",
+      "merit": "Thành tích",
+      "promotion": "Thăng chức",
+      "special": "Đặc biệt",
+      "total": "Tổng",
+      "newBasic": "Lương cơ bản mới",
+      "bonus": "Thưởng",
+      "lump": "Khoản một lần",
+      "flag": "Cờ",
+      "flags": "{count, plural, other {# cờ}}",
+      "jg": "JG {grade}",
+      "cr": "CR {value}",
+      "months": "{months} tháng",
+      "withheld": "Tạm giữ",
+      "successorMissing": "Cần người kế nhiệm",
+      "successorOptional": "Chưa chỉ định người kế nhiệm",
+      "totalRow": "Tổng · {count, plural, other {# người}}",
+      "pages": "Trang nhân sự",
+      "previous": "Trước",
+      "next": "Tiếp",
+      "pageOf": "Trang {page}/{pages} · {total} người",
+      "notes": {
+        "money": "Lương cơ bản, lương cơ bản mới và thưởng tính bằng MYR; mức tăng là % lương cơ bản, kèm số tiền MYR (hằng tháng) bên dưới.",
+        "cr": "CR so với điểm giữa của bậc, tính theo bậc mới khi thăng chức.",
+        "click": "Bấm tiêu đề để sắp xếp, bấm tên để mở thẻ nhân sự.",
+        "dot": "Chấm đỏ: cờ chặn."
+      }
+    },
+    "chips": {
+      "all": "Tất cả",
+      "flagged": "Có cờ",
+      "promotions": "Thăng chức",
+      "jgh": "JG H plan",
+      "lump": "Khoản một lần"
+    },
+    "filters": {
+      "label": "Bộ lọc nhân sự",
+      "talent": "Xếp hạng tiềm năng",
+      "performance": "Hiệu suất",
+      "department": "Phòng ban",
+      "grade": "Bậc công việc",
+      "location": "Địa điểm",
+      "costCentre": "Trung tâm chi phí",
+      "all": "Tất cả",
+      "apply": "Áp dụng",
+      "clear": "Xóa bộ lọc",
+      "showing": "Hiển thị {shown}/{total} người"
+    },
+    "tags": {
+      "ecDr": "EC DR",
+      "buDr": "BU DR",
+      "jgh": "JG H plan",
+      "senior": "Kế hoạch cấp cao"
+    },
+    "performance": {
+      "UA": "UA · Không chấp nhận được",
+      "BE": "BE · Dưới kỳ vọng",
+      "ME": "ME · Đạt kỳ vọng",
+      "AE": "AE · Trên kỳ vọng",
+      "OU": "OU · Xuất sắc"
+    },
+    "card": {
+      "viewOnly": "Chỉ xem ở bước này.",
+      "basicAsOf": "Lương cơ bản hằng tháng (tính đến {date})",
+      "basicFrom": "Lương cơ bản hằng tháng từ {date}",
+      "range": {
+        "below": "Dưới mức tối thiểu của khung",
+        "in": "Trong khung",
+        "above": "Trên mức tối đa của khung"
+      },
+      "increment": "Tăng lương",
+      "meritAmount": "Số tiền theo thành tích",
+      "promotionLine": "Nâng bậc JG {from} → {to}",
+      "totalIncrease": "Tổng mức tăng",
+      "bonus": "Thưởng · năm hiệu suất {year}",
+      "months": "Số tháng theo ma trận",
+      "multiplier": "Hệ số",
+      "bonusEligibility": "Điều kiện nhận thưởng",
+      "promotion": "Thăng chức",
+      "newGrade": "Bậc mới",
+      "allowedFor": "Từ danh sách cho phép của JG {grade}",
+      "allowed": "Cho phép: {grades}",
+      "gradeMove": "JG {from} → JG {to}",
+      "calibration": "Hiệu chỉnh tiềm năng",
+      "calibrationSource": "Đọc từ Hiệu suất & Tiềm năng",
+      "nominated": "Được đề cử trong hiệu chỉnh {year}",
+      "notNominated": "Không được đề cử trong hiệu chỉnh",
+      "successor": "Người kế nhiệm vai trò hiện tại",
+      "successorRequired": "Bắt buộc: vai trò hiện tại là JG 16 trở lên. Chọn từ nhân viên đang làm việc trong {bu}.",
+      "successorOptional": "Không bắt buộc: vai trò hiện tại dưới JG 16.",
+      "pickRequired": "Chọn người kế nhiệm",
+      "pickOptional": "Không bắt buộc · chọn người kế nhiệm",
+      "searchSuccessor": "Tìm nhân viên đang làm việc theo tên",
+      "noSuccessors": "Không có nhân viên phù hợp trong đơn vị kinh doanh này.",
+      "clearSuccessor": "Bỏ người kế nhiệm",
+      "caseNotNeeded": "Không cần: đề cử đến từ hiệu chỉnh tiềm năng",
+      "caseRequired": "Bắt buộc: đề cử này nằm ngoài hiệu chỉnh tiềm năng",
+      "caseOptional": "Ghi chú tùy chọn cho người duyệt cấp trên",
+      "caseLabel": "Lý do kinh doanh",
+      "caseMin": "Ít nhất 30 ký tự. Nút Gửi bị tắt cho đến khi điền xong.",
+      "cases": "Trường hợp PIP / ER",
+      "casesDecidedBy": "Group Rewards quyết định cùng PBP trước khi mở chu kỳ.",
+      "er": {
+        "pending": "Trường hợp ER · chưa ghi nhận quyết định",
+        "in": "ER tiếp tục · vẫn được tăng lương",
+        "out": "ER tạm không tăng lương"
+      },
+      "pip": {
+        "pending": "PIP · chưa ghi nhận quyết định",
+        "lift": "Đã gỡ PIP · áp dụng ma trận",
+        "confirm": "PIP giữ nguyên · không tăng lương kỳ này"
+      },
+      "flags": "Cờ của người này · {count}",
+      "notes": "Ghi chú"
+    }
+  },
+  "rewardApprovals": {
+    "title": "Phê duyệt",
+    "yourStep": "Bước của bạn: {action}{returns, select, yes { hoặc trả lại} other {}}.",
+    "followOnly": "Bạn theo dõi quy trình ở đây. Không có bước phê duyệt nào thuộc về bạn.",
+    "viewLabel": "Chế độ xem",
+    "views": {
+      "matrix": "Ma trận",
+      "list": "Danh sách"
+    },
+    "businessUnit": "Đơn vị kinh doanh",
+    "allBusinessUnits": "Tất cả đơn vị kinh doanh",
+    "apply": "Áp dụng",
+    "companies": "Công ty",
+    "allCompanies": "Tất cả công ty",
+    "people": "{count, plural, other {# người}}",
+    "showing": "Đang hiển thị: {scope} · {count, plural, other {# công ty}} · Đánh giá cuối năm {cycle}",
+    "waiting": "Đang chờ bạn · {count}",
+    "elsewhere": "Ở nơi khác trên quy trình · {count}",
+    "nothingWaiting": "Không có mục nào đang chờ bạn.",
+    "empty": "Không có đánh giá cuối năm nào trên quy trình cho các công ty của bạn.",
+    "company": "Công ty",
+    "salary": "Tăng lương · % quỹ",
+    "bonus": "Thưởng · % quỹ",
+    "flags": "Cờ",
+    "route": "Quy trình cuối năm · tăng lương và thưởng được duyệt cùng nhau",
+    "action": "Thao tác",
+    "stage": "Giai đoạn",
+    "dueColumn": "Hạn",
+    "peopleColumn": "Số người",
+    "exceptions": "Ngoại lệ",
+    "blocking": "Chặn",
+    "steps": {
+      "bu": {
+        "name": "Company CEO",
+        "does": "Đề xuất · gửi"
+      },
+      "bg": {
+        "name": "BU CEO",
+        "does": "Phê duyệt"
+      },
+      "gr": {
+        "name": "Group Rewards",
+        "does": "Kiểm tra · chuyển tiếp"
+      },
+      "ctro": {
+        "name": "CTRO",
+        "does": "Thống nhất · HR đồng ý"
+      },
+      "ec": {
+        "name": "Executive Chairman",
+        "does": "Phê duyệt cuối"
+      },
+      "payroll": {
+        "name": "Payroll",
+        "does": "Trả vào ngày lương"
+      }
+    },
+    "done": "Xong",
+    "ready": "Sẵn sàng",
+    "payOn": "trả {date}",
+    "returned": "Đã trả lại",
+    "yourStepCell": "Bước của bạn",
+    "withThem": "Ở người khác",
+    "due": "Hạn {date}",
+    "overdue": "Quá hạn {date}",
+    "pending": "Chưa tới",
+    "ofPool": "{percent} quỹ",
+    "stepOf": "Bước {step}/{steps}",
+    "open": "Mở ›",
+    "return": "Trả lại",
+    "footnote": "Tăng lương tính bằng MYR mỗi tháng, thưởng tính bằng MYR. Một dòng mở công ty trong Đánh giá nhóm. % quỹ màu đỏ: vượt hạn mức hạng mục."
+  },
+  "rewardActivity": {
+    "title": "Hoạt động",
+    "subtitle": "Mọi lần gửi, phê duyệt, trả lại, ghi đè và thay đổi. Không thể sửa các mục.",
+    "noAccess": "Bạn không thể xem Hoạt động.",
+    "readOnly": "Chỉ đọc với mọi người. Không ai, kể cả quản trị viên, có thể thay đổi hoặc xóa một mục.",
+    "exportConfig": "Xuất các thay đổi cấu hình ra Excel",
+    "empty": "Không có mục nào khớp bộ lọc.",
+    "showingOf": "Hiển thị {shown}/{total}, mới nhất trước",
+    "older": "Xem cũ hơn",
+    "newest": "Về mới nhất",
+    "system": "Hệ thống",
+    "someone": "Một người duyệt",
+    "changed": "đã thay đổi",
+    "grade": "JG {grade}",
+    "reason": "Lý do: {reason}",
+    "filters": {
+      "businessUnit": "Đơn vị kinh doanh",
+      "allBusinessUnits": "Tất cả đơn vị kinh doanh",
+      "company": "Công ty",
+      "allCompanies": "Tất cả công ty",
+      "person": "Người (nhân viên)",
+      "searchName": "Tìm tên",
+      "user": "Người dùng (người thực hiện)",
+      "anyone": "Bất kỳ ai",
+      "from": "Từ",
+      "to": "Đến",
+      "apply": "Áp dụng",
+      "types": "Loại mục"
+    },
+    "kinds": {
+      "all": "Tất cả",
+      "submission": "Lần gửi",
+      "approval": "Phê duyệt",
+      "return": "Trả lại",
+      "override": "Ghi đè",
+      "configuration": "Cấu hình",
+      "access": "Quyền truy cập",
+      "figures": "Số liệu đã sửa",
+      "decision": "Quyết định"
+    },
+    "what": {
+      "submit": "đã gửi cho BU CEO",
+      "approve": {
+        "bg": "đã phê duyệt và gửi cho Group Rewards",
+        "gr": "đã gửi biểu mẫu công ty cho CTRO",
+        "ctro": "đã gửi biểu mẫu công ty cho Executive Chairman",
+        "ec": "đã phê duyệt cuối · chuyển bảng lương"
+      },
+      "return": {
+        "bu": "đã trả biểu mẫu cho Company CEO",
+        "bg": "đã trả biểu mẫu cho BU CEO"
+      },
+      "override": "đã ghi đè một số liệu · {person}",
+      "figures": "đã thay đổi một đề xuất · {person}",
+      "config": "đã thay đổi {item}",
+      "system": "đã ghi nhận {item}",
+      "decision": "đã ghi nhận một quyết định"
+    },
+    "field": {
+      "meritBp": "Theo thành tích",
+      "promotionGrade": "Bậc mới",
+      "promotionBp": "Thăng chức",
+      "specialBp": "Điều chỉnh đặc biệt",
+      "multiplierBp": "Hệ số thưởng",
+      "bonusCents": "Thưởng",
+      "lumpCents": "Khoản một lần",
+      "successorEmploymentId": "Người kế nhiệm",
+      "withhold": "Khoản tạm giữ",
+      "reason": "Lý do kinh doanh",
+      "note": "Ghi chú",
+      "erDecision": "Trường hợp ER",
+      "pipDecision": "Trường hợp PIP"
+    },
+    "case": {
+      "erDecision": {
+        "pending": "Chưa quyết định",
+        "in": "Tiếp tục",
+        "out": "Tạm không"
+      },
+      "pipDecision": {
+        "pending": "Chưa quyết định",
+        "lift": "Đã gỡ PIP",
+        "confirm": "PIP giữ nguyên"
+      }
+    },
+    "who": {
+      "title": "Ai thấy gì ở đây",
+      "group": "Group Rewards, CTRO và Executive Chairman: toàn tập đoàn.",
+      "pbp": "PBP team: chỉ các công ty của họ.",
+      "payroll": "Payroll: chỉ các phê duyệt, cho gói đã duyệt chuyển bảng lương trong công ty của họ.",
+      "own": "Không ai thấy mục về lương của chính mình.",
+      "ec": "Nhân sự báo cáo trực tiếp cho Executive Chairman: chỉ Group Rewards, CTRO và Executive Chairman."
     }
   }
 }

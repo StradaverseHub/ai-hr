@@ -185,6 +185,8 @@ export const SCREENS: readonly ScreenEntry[] = [
     '/rewards/[unitId]/advisor/fairness','/rewards/[unitId]/uploaded','/rewards/analytics','/rewards/promotions','/rewards/rules','/rewards/offcycle/new','/rewards/offcycle/settings','/rewards/offcycle','/rewards/budget',
   ]},
   { screenKey: 'rewardsApprovals', href: '/rewards/approvals', labelKey: 'rewards.board.title', guard: 'scopedSession', routes: ['/rewards/approvals'] },
+  // Boards efe64e48 / f156ce40: Reward Desk › Activity. Who sees which entries is app.reward_activity_page's (seat or whole-group roles, change-log readers).
+  { screenKey: 'rewardsActivity', href: '/rewards/activity', labelKey: 'nav.rewardDeskActivity', guard: 'scopedSession', conditionalAccess: true, routes: ['/rewards/activity'] },
   // Role eligibility is conditional: the native plan owner derives current setup and company authority.
   { screenKey: 'rewardsAdmin', href: '/admin/rewards', labelKey: 'rewards.adminTitle', guard: 'rewardReviewPlans', conditionalAccess:true, hasScopeNote:true, routes: ['/admin/rewards','/admin/rewards/review-plans','/admin/rewards/earlier-plans'] },
   { screenKey: 'rewardsHistoryUpload', href: '/rewards/history-upload', labelKey: 'nav.rewardsHistoryUpload', guard: 'scopedSession', conditionalAccess:true, hasScopeNote:true, routes: ['/rewards/history-upload'] },
