@@ -429,7 +429,8 @@ export function PolicyWizard({
             <p className="mb-1.5 mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('config.resignFormula')}</p>
             {prorationEvent('resign', cfgResign)}
             <p className="mb-1.5 mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('config.incrementFormula')}</p>
-            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="salaryIncrementProration" defaultChecked={(g<boolean>('salaryIncrementProration', false))} className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary" /><span>{t('config.salaryIncrementProration')}<span className="mt-0.5 block text-xs text-muted-foreground">{t('config.incrementHint')}</span></span></label>
+            {/* d8da094f — splitting the month by Basic Salary rate is the standard for every policy; no switch. */}
+            <p className="text-sm text-muted-foreground">{t('config.incrementStandard')}</p>
           </div>
 
           {/* ───────── Step 5 · Negative Net Pay ───────── */}

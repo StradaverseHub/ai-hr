@@ -1,14 +1,62 @@
+import {payrollProrationRatio} from './payroll-proration';
 /** Existing payroll basic-pay owners, shared with source-aware formula simulation.
  * These legacy Number boundaries are preserved; the new formula evaluator remains exact decimal. */
 const daysInMonth=(year:number,month:number)=>new Date(Date.UTC(year,month,0)).getUTCDate();
 const round2=(n:number)=>Math.round(n*100)/100;
 export const payrollRateBasic=(rate:number,quantity:number)=>round2(rate*quantity);
-export function payrollIncrementBasic(rows:readonly {basic:number;validFrom:string;validTo:string|null}[],periodStart:string,periodEnd:string,dim:number):number|undefined{
+/** d8da094f — one part of a month paid at one Basic Salary rate. `days` and `divisor` are the
+ * policy's own proration counts (calendar, cut-off window, custom divisor or working days). */
+export type PayrollBasicSegment={from:string;to:string;rate:number;days:number;divisor:number;amount:number};
+export type PayrollBasicSplit={segments:PayrollBasicSegment[];amount:number;rate:number};
+type ProrationOptions=Parameters<typeof payrollProrationRatio>[3];
+const addDays=(d:string,n:number)=>new Date(Date.parse(`${d}T00:00:00Z`)+n*86_400_000).toISOString().slice(0,10);
+/**
+ * d8da094f — Basic Salary for a month with more than one rate, as the standard for every monthly-rated
+ * employee. The paid window (the salary cut-off window clipped to hire and last payable date) is cut at
+ * every Basic Salary change; each part is paid rate × its days ÷ the policy divisor, rounded per part.
+ *
+ * Days are counted CUMULATIVELY through payrollProrationRatio, the single proration owner, so the parts
+ * always add up to exactly the tenure factor a single-rate month would use: no day is counted twice or
+ * left out, and a custom divisor smaller than the window cannot pay more than one month.
+ *
+ * Rows are non-superseded compensation records; a record applies from its valid_from until the next
+ * record starts (records never overlap, compensation_no_overlap). Consecutive records with the same
+ * Basic Salary are one rate, so an allowance-only change does not split the month. Returns undefined
+ * when only one rate applies in the paid window: that month keeps the existing single-rate figure.
+ */
+export function payrollBasicSplit(rows:readonly{basic:number;validFrom:string}[],payPeriod:string,hiredOn:string,terminatedOn:string|null,opts?:ProrationOptions):PayrollBasicSplit|undefined{
  if(rows.length<2)return undefined;
- const ordered=[...rows].sort((a,b)=>a.validFrom.localeCompare(b.validFrom)),old=ordered[0],latest=ordered[ordered.length-1];
- if(latest.validFrom<=periodStart||latest.validFrom>periodEnd)return undefined;
- const before=Math.max(0,Number(latest.validFrom.slice(8,10))-1),after=dim-before;
- return round2((old.basic*before+latest.basic*after)/dim);
+ const [year,month]=payPeriod.split('-').map(Number),dim=daysInMonth(year,month);
+ const windowStart=opts?.window?.start??`${payPeriod}-01`,windowEnd=opts?.window?.end??`${payPeriod}-${String(dim).padStart(2,'0')}`;
+ const paidStart=hiredOn>windowStart?hiredOn:windowStart,paidEnd=terminatedOn&&terminatedOn<windowEnd?terminatedOn:windowEnd;
+ if(paidStart>paidEnd)return undefined;
+ const rates:{basic:number;validFrom:string}[]=[];
+ for(const r of [...rows].sort((a,b)=>a.validFrom.localeCompare(b.validFrom)))if(!rates.length||rates[rates.length-1].basic!==r.basic)rates.push({basic:r.basic,validFrom:r.validFrom});
+ // The rate in force on the first paid day: the latest record starting on or before it, else the first one.
+ let first=0;for(let i=0;i<rates.length;i++)if(rates[i].validFrom<=paidStart)first=i;
+ const parts=[{from:paidStart,rate:rates[first].basic}];
+ for(const r of rates.slice(first+1))if(r.validFrom>paidStart&&r.validFrom<=paidEnd)parts.push({from:r.validFrom,rate:r.basic});
+ if(parts.length<2)return undefined;
+ const segments:PayrollBasicSegment[]=[];let counted=0;
+ for(let i=0;i<parts.length;i++){
+  const to=i+1<parts.length?addDays(parts[i+1].from,-1):paidEnd;
+  const {numerator,denominator}=payrollProrationRatio(payPeriod,hiredOn,to,opts);
+  const days=Math.max(0,numerator-counted);counted=Math.max(counted,numerator);
+  segments.push({from:parts[i].from,to,rate:parts[i].rate,days,divisor:denominator,amount:round2(parts[i].rate*days/denominator)});
+ }
+ const amount=round2(segments.reduce((s,x)=>s+x.amount,0)),paidDays=segments.reduce((s,x)=>s+x.days,0);
+ // The monthly rate for figures valued per day off the monthly basic (unpaid leave, absence): the rates
+ // weighted by the days each was paid. With no payable day the rate in force at the end applies.
+ const rate=paidDays>0?round2(segments.reduce((s,x)=>s+x.rate*x.days,0)/paidDays):parts[parts.length-1].rate;
+ return {segments,amount,rate};
+}
+/** Reads the `basicSegments` stamp a payslip carries. Anything malformed reads as no breakdown. */
+export function readPayrollBasicSegments(statutory:unknown):PayrollBasicSegment[]{
+ const raw=(statutory as {basicSegments?:unknown}|null)?.basicSegments;
+ if(!Array.isArray(raw))return [];
+ const date=/^\d{4}-\d{2}-\d{2}$/;
+ const ok=raw.every((x)=>x&&typeof x==='object'&&date.test(String((x as PayrollBasicSegment).from))&&date.test(String((x as PayrollBasicSegment).to))&&['rate','days','divisor','amount'].every((k)=>Number.isFinite(Number((x as Record<string,unknown>)[k]))));
+ return ok?raw.map((x:PayrollBasicSegment)=>({from:x.from,to:x.to,rate:Number(x.rate),days:Number(x.days),divisor:Number(x.divisor),amount:Number(x.amount)})):[];
 }
 export function eligibleWorkingDays(
   payPeriod: string,
