@@ -70,6 +70,11 @@ export default async function FixedTransactionPage({
     nextFirst?: string;
     // cc8bd87f — the latest end date the same-month refusal offers instead.
     latestEnd?: string;
+    // 5f2c842d — a removal refused because closed runs paid the item: its description and those runs.
+    itemName?: string;
+    usedPeriods?: string;
+    firstPeriod?: string;
+    latestPeriod?: string;
     // cc8bd87f — open the View / Edit pop-up on this row (an old link to fixed/[id], or a refused removal).
     edit?: string;
   }>;
@@ -77,7 +82,7 @@ export default async function FixedTransactionPage({
   const { s, scopeIds } = await scopedAdmin();
   const t = await getTranslations('payroll.transactions');
   const tImport = await getTranslations('payroll.individualImport');
-  const { employmentId, error, clashCode, clashFrom, clashTo, clashPeriod, nextFirst, latestEnd, edit } = await searchParams;
+  const { employmentId, error, clashCode, clashFrom, clashTo, clashPeriod, nextFirst, latestEnd, itemName, usedPeriods, firstPeriod, latestPeriod, edit } = await searchParams;
   const typedComponentsOn = isModuleEnabledOrFalse(s, 'typed_pay_components');
   // Resolved on the SERVER from the cookie so first paint is already correct; absent ⇒ expanded.
   const panelDefaultOpen = (await cookies()).get(FIXED_PANEL_COOKIE)?.value !== '0';
@@ -156,7 +161,7 @@ export default async function FixedTransactionPage({
       ? t(
           `fixed.${error}` as never,
           fixedErrorValues(
-            { code: clashCode, from: clashFrom, to: clashTo, period: clashPeriod, nextFirst, latestEnd },
+            { code: clashCode, from: clashFrom, to: clashTo, period: clashPeriod, nextFirst, latestEnd, name: itemName, periods: usedPeriods, first: firstPeriod, latest: latestPeriod },
             t('fixed.openEnded'),
           ) as never,
         )
