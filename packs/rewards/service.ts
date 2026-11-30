@@ -1776,11 +1776,8 @@ export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
   // Board f25224d0 bell facts, read once for every readable task unit (company name; the due date of the unit's stage),
   // keyed by unit, rather than per row inside queue and returned: the account task statement's retained generic plan
   // must stay within PREPARED_READ_MEASURED_TEXT_BYTES (db/prepared-read.ts).
-  const facts = sql`(select jsonb_object_agg(fact_unit.id,jsonb_build_array(fact_company.legal_name,(case fact_unit.status when 'bg' then fact_calendar.bg_due
-      when 'gr' then fact_calendar.gr_due when 'ctro' then fact_calendar.ctro_due when 'ec' then fact_calendar.ec_due
-      when 'draft' then coalesce(fact_calendar.returned_due,fact_calendar.bu_due) end)::text))
+  const facts = sql`(select jsonb_object_agg(fact_unit.id,jsonb_build_array(fact_company.legal_name,null::text))
     from reward_unit fact_unit join company fact_company on fact_company.id=fact_unit.company_id and fact_company.tenant_id=fact_unit.tenant_id
-     left join reward_calendar fact_calendar on fact_calendar.tenant_id=fact_unit.tenant_id and fact_calendar.cycle_id=fact_unit.cycle_id and fact_calendar.company_id=fact_unit.company_id
     where fact_unit.id=any(reward_readable.task_ids))`;
   return sql`(select jsonb_build_object('due',reward_probe.due,'readable',reward_readable.units,
     'queue',case when reward_probe.due is distinct from false or cardinality(reward_readable.approval_ids)=0 then null else ${queue} end,
