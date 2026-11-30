@@ -12,7 +12,7 @@
  * reference. The draft is held in memory only (D10) and is gone when the screen closes.
  */
 import { useRef, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { DesignText as Text, useTenantDesign } from './design';
@@ -20,6 +20,7 @@ import { apiPostV2, useApiV2 } from './api';
 import { assertAuthGeneration, authGeneration } from './auth';
 import { RequestRejectedError, SignInRequiredError } from './errors';
 import { appLocale, t, type MessageKey } from './i18n';
+import { withAndroidSystemDialog } from './android-system-dialog';
 import { PickerField } from './leave-request-form';
 import { useSession } from './session';
 import { Button, Card, LoadState, Muted, Row, Screen, Title, fmtDays } from './ui';
@@ -47,6 +48,8 @@ function useInput() {
 
 type CorrectionBody = { requestId: string; workflowFingerprint?:string; date: string; checkIn?: string; checkOut?: string; reason: string; remark?: string };
 
+type ReviewedCorrection = { body: CorrectionBody; employmentId?: string; owner: ReturnType<typeof authGeneration> };
+
 /** A correction request for one own day: the clockings on record shown read only, proposed times, a reason. */
 export function AttendanceCorrectionScreen({ date }: { date: string }) {
   const { palette } = useTenantDesign();
@@ -60,7 +63,7 @@ export function AttendanceCorrectionScreen({ date }: { date: string }) {
   const [times, setTimes] = useState<{ checkIn?: string | null; checkOut?: string | null }>({});
   const [reason, setReason] = useState('');
   const [remark, setRemark] = useState('');
-  const [command, setCommand] = useState<Phase<CorrectionBody>>(null);
+  const [command, setCommand] = useState<Phase<ReviewedCorrection>>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const flight = useRef(false);
@@ -70,10 +73,11 @@ export function AttendanceCorrectionScreen({ date }: { date: string }) {
   const checkIn = times.checkIn === undefined ? found?.day.outcome.checkIn ?? null : times.checkIn;
   const checkOut = times.checkOut === undefined ? found?.day.outcome.checkOut ?? null : times.checkOut;
 
-  async function send(body: CorrectionBody) {
-    if (flight.current || !employmentId) return;
-    flight.current = true; const owner = authGeneration();
-    setCommand({ value: body, phase: 'sending' }); setNotice(null);
+  async function send(reviewed: ReviewedCorrection) {
+    const { body, employmentId, owner } = reviewed;
+    if (flight.current || owner !== authGeneration()) return;
+    flight.current = true;
+    setCommand({ value: reviewed, phase: 'sending' }); setNotice(null);
     try {
       const result = await apiPostV2('v2/attendance/corrections', AttendanceCorrectionResult, body, { employmentId });
       assertAuthGeneration(owner);
@@ -84,18 +88,26 @@ export function AttendanceCorrectionScreen({ date }: { date: string }) {
     } catch (e) {
       if (e instanceof SignInRequiredError) { setCommand(null); void signOut(); }
       else if (e instanceof RequestRejectedError) { setCommand(null); setNotice(t('genericError')); }
-      else setCommand({ value: body, phase: 'uncertain' });
+      else setCommand({ value: reviewed, phase: 'uncertain' });
     } finally { flight.current = false; }
   }
-  function review() {
+  async function review() {
     if (!found || !online || route?.available===false) return;
     if (!checkIn && !checkOut) { setNotice(t('attCorrectionNothing')); return; }
     if (!reason.trim()) { setNotice(t('attReasonMissing')); return; }
     const body: CorrectionBody = { requestId: randomUUID(), ...(route?.available&&{workflowFingerprint:route.fingerprint}), date: found.day.date, ...(checkIn ? { checkIn } : {}), ...(checkOut ? { checkOut } : {}), reason: reason.trim(), ...(remark.trim() ? { remark: remark.trim() } : {}) };
-    Alert.alert(t('attCorrectionConfirmTitle'), t('attCorrectionConfirm', { date: fmtCalendarDate(body.date), in: body.checkIn ?? '—', out: body.checkOut ?? '—', reason: body.reason }), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('attSend'), onPress: () => void send(body) },
-    ]);
+    // The day read and the correction command use the same server-selected employment when none is explicit.
+    const reviewed = { body, employmentId: employmentId ?? undefined, owner: authGeneration() };
+    const confirm = () => new Promise<boolean>(resolve => {
+      Alert.alert(t('attCorrectionConfirmTitle'), t('attCorrectionConfirm', { date: fmtCalendarDate(body.date), in: body.checkIn ?? '—', out: body.checkOut ?? '—', reason: body.reason }), [
+        { text: t('cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('attSend'), onPress: () => resolve(true) },
+      ], { cancelable: true, onDismiss: () => resolve(false) });
+    });
+    try {
+      const confirmed = Platform.OS === 'android' ? await withAndroidSystemDialog(confirm) : await confirm();
+      if (confirmed) await send(reviewed);
+    } catch { setNotice(t('genericError')); }
   }
 
   return <Screen back onRefresh={day.reload}>
