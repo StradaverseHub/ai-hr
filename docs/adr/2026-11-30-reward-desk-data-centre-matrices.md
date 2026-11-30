@@ -89,7 +89,8 @@ efe64e48), migration 7660, not installed. The approved plans on the three items 
     used, as today; no name matching exists. PPCH-01 and DATA-03/04 are unchanged. Parity with v42 (`calcUnit`, PPF0)
     changed one rule: a branch rated UA now prices with the segment's UA factor (v42 gives Non-sales 0.25 and Non-exec
     0.40) instead of zero, and an individual multiplier is no longer forced to zero at branch UA; the bonus library
-    accepts a non-zero UA factor. Owner confirmation of this v42 rule is requested with the release.
+    accepts a non-zero UA factor. The owner confirmed this v42 rule on 30 November 2026 in the Reward Desk session
+    (asked whether a UA-rated branch keeps a zero factor or follows v42, answered "Follow v42").
 
 11. **Pages and permissions.** `/admin/rewards/data-centre` (Data sets for whole-group Group Rewards; Data check for
     Group Rewards and released-review PBPs), `/admin/rewards/matrices` (Salary Structures / Bonus Matrices viewers; edits
