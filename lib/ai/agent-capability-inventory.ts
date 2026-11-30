@@ -184,6 +184,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
   "saveRewardPersonalPageAction":"handoff:access_and_authentication",
  },
  "app/admin/rewards/actions.ts":{"cancelRewardAction":"registered:rewards.cancel_review"},
+ "app/admin/rewards/cycle-readiness/actions.ts":{"openRewardCycleAction":"backlog:approve","signReadinessItemAction":"backlog:approve"},
  "app/admin/rewards/libraries/actions.ts":{
   "decideLibraryAction":"backlog:approve","importLibraryAction":"internal:session_and_presentation","restoreLibraryAction":"backlog:approve","saveLibraryAction":"backlog:approve",
  },

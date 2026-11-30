@@ -2419,6 +2419,10 @@ export async function changeRewardPreparation(ctx:SessionContext,unitId:string,r
      const status=rewardPreparationStatus(preparation,basis);
      if(!status.ready||REWARD_PREPARATION_STEPS.some(step=>!checks[step])||!preparation.expectedRelease)
       throw new RewardError('Complete and confirm every current preparation step and set the expected release date.');
+     // Board 343ae9cf: nothing reaches the Company CEOs until Group Rewards opens the cycle in Cycle readiness (a cycle
+     // with an annual review already released before this gate is treated as opened; migration 7630).
+     const [gate]=await tx.execute<{admitted:boolean}>(sql`select app.reward_cycle_release_admitted(${unitId}::uuid) as admitted`);
+     if(!gate?.admitted)throw new RewardError('Open the cycle in Cycle readiness before releasing reviews to Company CEOs.');
      // Board 60f1fdcd: the person who prepared the steps may release. Releasing is high impact: the editor reviews
      // the server summary and gives a reason, and a changed summary refuses.
      const summary=await preparationReleaseSummaryTx(tx,ctx,unit,preparation.expectedRelease);

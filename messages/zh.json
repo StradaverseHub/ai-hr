@@ -40785,6 +40785,320 @@
       "openYear": "开启周期外年度"
     }
   },
+  "rewardReadiness": {
+    "title": "周期就绪",
+    "description": "集团绩效与薪酬的周期前检查清单，并对数据进行实时检查。由集团绩效与薪酬维护；每项更改立即生效并记录在案。",
+    "note": "在周期向公司 CEO 开放之前完成此清单。薪酬工作台能自行检查数据的项目，实时检查会随您的修正而更新；其余项目需人工确认。",
+    "noteEditor": "在检查人同意后勾选该项；每次确认都会记录在案。",
+    "noAccess": "您没有访问权限",
+    "noAccessHelp": "周期就绪由集团薪酬维护。",
+    "noCycle": "尚无年终薪酬周期。创建某个周期的第一份年度评审后，会显示在这里。",
+    "cycle": "周期",
+    "show": "显示",
+    "tiles": {
+      "signedOff": "已确认",
+      "of": "共 {total} 项",
+      "liveIssues": "有问题的实时检查",
+      "liveIssuesBad": "薪酬工作台发现数据存在缺口",
+      "liveIssuesGood": "薪酬工作台能检查的内容均已就绪",
+      "open": "未完成项目",
+      "openHelp": "尚未确认",
+      "window": "窗口开放",
+      "windowNotSet": "未设置",
+      "ceoDue": "公司 CEO 截止 {date}",
+      "ceoDueNotSet": "公司 CEO 截止日期未设置"
+    },
+    "openCycle": {
+      "anyway": "仍然开放周期",
+      "open": "开放周期",
+      "reason": "原因",
+      "reasonHelp": "{count, plural, other {# 项}}尚未确认。必须填写至少 10 个字符的原因，并随开放操作一起记录。",
+      "complete": "所有项目均已确认。",
+      "closed": "在周期开放之前，各公司不向公司 CEO 开放。",
+      "opened": "{name} 于 {date} 开放",
+      "reasonLine": "原因：{reason}",
+      "releasedBefore": "已开放：本周期的一份评审在就绪关口设立之前已发布。",
+      "toast": "周期已向公司 CEO 开放。"
+    },
+    "filters": {
+      "label": "显示",
+      "all": "全部项目",
+      "issues": "实时问题",
+      "open": "未完成",
+      "done": "已确认"
+    },
+    "sectionCount": "已确认 {done}/{total}",
+    "sections": {
+      "cal": "日历、治理与访问",
+      "org": "组织",
+      "data": "员工数据",
+      "mx": "薪资结构与矩阵",
+      "bud": "预算与限额",
+      "elig": "资格规则",
+      "go": "试运行与上线"
+    },
+    "timings": {
+      "cal": "T-8 至 T-6 周",
+      "org": "T-6 周",
+      "data": "T-6 至 T-3 周",
+      "mx": "T-5 至 T-3 周",
+      "bud": "T-4 至 T-2 周",
+      "elig": "T-4 周",
+      "go": "T-2 至 T-0"
+    },
+    "columns": {
+      "item": "项目",
+      "live": "实时检查",
+      "where": "位置",
+      "people": "执行人 · 检查人",
+      "timing": "时间"
+    },
+    "doneWhen": "完成标准：{text}",
+    "signedOffBy": "由 {name} 确认，{date}",
+    "groupRewards": "集团薪酬",
+    "signOff": "确认 {task}",
+    "checkedBy": "由 {name} 检查",
+    "manual": "人工检查",
+    "empty": "此筛选条件下没有可显示的内容。",
+    "where": {
+      "route": "组织与审批路线",
+      "dates": "资格与日期",
+      "matrix": "审批矩阵",
+      "access": "访问",
+      "datacentre": "数据中心",
+      "matrices": "矩阵",
+      "branchRatings": "分行评级表",
+      "limits": "预算与限额",
+      "exemptions": "豁免",
+      "home": "主页",
+      "activity": "活动",
+      "payroll": "与薪资部门",
+      "briefing": "电子邮件 · 简报"
+    },
+    "people": {
+      "analyst": "P&R 分析师",
+      "lead": "P&R 主管",
+      "head": "P&R 负责人",
+      "ctro": "CTRO",
+      "pbp": "PBP 团队",
+      "payroll": "薪资部门",
+      "financeLead": "财务 · P&R 主管"
+    },
+    "items": {
+      "C01": {
+        "task": "确认年终审批路线日期",
+        "doneWhen": "每个步骤都有按顺序排列的截止日期，最后为发薪日期。"
+      },
+      "C02": {
+        "task": "设置评审快照日期以及 PIP / ER 决定日期",
+        "doneWhen": "快照已商定；PIP 和 ER 案例在公司 CEO 截止日期之前作出决定。"
+      },
+      "C03": {
+        "task": "确认每个角色和流程的访问类型",
+        "doneWhen": "每个角色在年终、年中和临时流程中都有商定的访问类型。"
+      },
+      "C04": {
+        "task": "审查用户、角色和范围",
+        "doneWhen": "每个用户均为活跃状态并拥有正确的公司或业务单位；离职人员已停用。"
+      },
+      "C05": {
+        "task": "确认角色权限",
+        "doneWhen": "每一行都已商定 完全 / 在其步骤 / 仅查看 / 无访问。"
+      },
+      "O01": {
+        "task": "核对业务单位与公司",
+        "doneWhen": "公司列表和 BU 映射与 Employee Core 一致。"
+      },
+      "O02": {
+        "task": "为每家公司指定公司 CEO、BU CEO 和 PBP",
+        "doneWhen": "三者均从在职员工中选出，并与登录用户一致。"
+      },
+      "O03": {
+        "task": "为每家公司设置奖金结构",
+        "doneWhen": "除采用分行系数的公司（PPCH Sdn Bhd）外，其余均为标准结构。"
+      },
+      "O04": {
+        "task": "确认高级领导奖金计划名单",
+        "doneWhen": "指定人员已与 CTRO 商定；每人仍在职。"
+      },
+      "O05": {
+        "task": "确认周期外执行主席审批门槛",
+        "doneWhen": "执行主席审批来自商定职级（JG 22）的临时申请。"
+      },
+      "D01": {
+        "task": "核对各公司人数",
+        "doneWhen": "各公司在快照日期的人数与 Employee Core 一致。"
+      },
+      "D02": {
+        "task": "检查员工必填字段",
+        "doneWhen": "所有人的职级、基本工资、入职和转正日期、部门、分行和成本中心均已填写。"
+      },
+      "D03": {
+        "task": "导入 {year} 年人才和绩效评级",
+        "doneWhen": "每位符合资格的人员都有两项评级；三年历史可用。"
+      },
+      "D04": {
+        "task": "在员工数据中标记特殊情况",
+        "doneWhen": "PIP、ER、离职通知期、BU CEO 和执行主席的直接下属均已标记。"
+      },
+      "D05": {
+        "task": "为 PPCH 员工设置奖金类别",
+        "doneWhen": "每位符合资格的 PPCH 员工均为销售、非销售或非管理人员。"
+      },
+      "D06": {
+        "task": "导入人才校准中的晋升提名",
+        "doneWhen": "每项提名都有业务理由，以及来自 JG 16 的继任者。"
+      },
+      "D07": {
+        "task": "运行并认证数据检查",
+        "doneWhen": "已为每家公司运行数据检查，且没有剩余的数据阻碍。"
+      },
+      "M01": {
+        "task": "上传并检查薪资结构",
+        "doneWhen": "每个职级都有最低、中位和最高值，以及商定的公司或 BU 覆盖值。"
+      },
+      "M02": {
+        "task": "批准绩效加薪矩阵",
+        "doneWhen": "人才 × 区间位置百分比已商定并录入。"
+      },
+      "M03": {
+        "task": "批准奖金月数矩阵",
+        "doneWhen": "按职级 × 绩效的月数已商定并录入。"
+      },
+      "M04": {
+        "task": "商定 PPCH 分行系数",
+        "doneWhen": "在 9+3 结果后设定，与公司 CEO 商定，并由 CTRO 批准。"
+      },
+      "M05": {
+        "task": "录入 PPCH 分行评级",
+        "doneWhen": "每个 PPCH 分行都有由 PBP 提供的评级。"
+      },
+      "B01": {
+        "task": "确认加薪资金池",
+        "doneWhen": "标准和 JG H 资金池已设定（绩效加薪、晋升、特别调整）。"
+      },
+      "B02": {
+        "task": "为每家公司录入 PAT 目标和实际值",
+        "doneWhen": "9+3 PAT 已录入；达成率已与财务核对。"
+      },
+      "B03": {
+        "task": "设置目标奖金月数",
+        "doneWhen": "集团默认值已确认；公司差异已添加并获批准。"
+      },
+      "B04": {
+        "task": "确认奖金上限和使用不足下限",
+        "doneWhen": "上限和下限按商定执行。"
+      },
+      "B05": {
+        "task": "确认个人标准和限额",
+        "doneWhen": "晋升加薪、继任者职级、10% / 30% 限额以及 CR 追赶提醒已商定。"
+      },
+      "B06": {
+        "task": "记录预算豁免",
+        "doneWhen": "每家豁免公司都有经 CTRO 批准的原因。"
+      },
+      "E01": {
+        "task": "设置新入职和转正截止日期",
+        "doneWhen": "新入职、转正以及转正并调薪的日期已商定。"
+      },
+      "E02": {
+        "task": "设置周期外冻结窗口和绩效年度",
+        "doneWhen": "两个日期范围均已设置；绩效年度内入职的员工按比例计算。"
+      },
+      "G01": {
+        "task": "对每家公司进行试运行",
+        "doneWhen": "每家公司开放时预算已计算，且只有预期内的阻碍。"
+      },
+      "G02": {
+        "task": "审查配置审计记录",
+        "doneWhen": "自上个周期以来的每项配置更改都在预期之内并有说明。"
+      },
+      "G03": {
+        "task": "商定薪资交接",
+        "doneWhen": "已为发薪日期商定获批资料包的格式和时间。"
+      },
+      "G04": {
+        "task": "向公司 CEO 和 BU CEO 进行简报",
+        "doneWhen": "窗口开放、截止日期、如何打开公司表单以及哪些情况会阻止提交。"
+      }
+    },
+    "checks": {
+      "noIssues": "未发现问题",
+      "C01": {
+        "ok": "六个截止日期顺序正确，发薪 {date}",
+        "issue": "{count, plural, other {# 家公司}}的截止日期缺失或顺序错误"
+      },
+      "C02": {
+        "ok": "PIP / ER 于 {date} 前决定，早于公司 CEO 截止日期",
+        "issue": "{count, plural, other {# 家公司}}的 PIP / ER 日期不早于公司 CEO 截止日期"
+      },
+      "C04": {
+        "ok": "{count, plural, other {# 名活跃用户}}覆盖所有公司和角色",
+        "issue": "{count, plural, other {# 家公司或 BU}}没有 CEO 用户",
+        "roles": "没有活跃的 {roles} 用户"
+      },
+      "O02": {
+        "issue": "{count, plural, other {# 家公司}}未指定公司 CEO、BU CEO 或 PBP"
+      },
+      "O04": {
+        "ok": "已指定 {count, plural, other {# 人}}",
+        "issue": "{count, plural, other {# 名指定人员}}已不在职"
+      },
+      "D02": {
+        "issue": "{count, plural, other {# 名员工}}缺少必填字段"
+      },
+      "D03": {
+        "issue": "{count, plural, other {# 名符合资格的员工}}没有 {year} 年人才或绩效评级"
+      },
+      "D05": {
+        "issue": "{count, plural, other {# 名符合奖金资格的 PPCH 员工}}没有类别"
+      },
+      "D06": {
+        "issue": "{count, plural, other {# 项提名}}缺少业务理由或所需继任者"
+      },
+      "D07": {
+        "issue": "各公司共有 {count, plural, other {# 个}}未解决的数据阻碍"
+      },
+      "M01": {
+        "issue": "{count, plural, other {# 个职级}}没有薪资区间"
+      },
+      "M05": {
+        "issue": "{count, plural, other {# 个 PPCH 分行}}没有评级"
+      },
+      "B02": {
+        "issue": "{count, plural, other {# 家公司}}没有 PAT 目标和实际值"
+      },
+      "B06": {
+        "issue": "{count, plural, other {# 家豁免公司}}没有原因"
+      },
+      "E01": {
+        "ok": "三个截止日期均已设置",
+        "issue": "缺少一个截止日期"
+      },
+      "E02": {
+        "ok": "两个日期范围均已设置",
+        "issue": "某个日期范围缺失或颠倒"
+      },
+      "G01": {
+        "issue": "{count, plural, other {# 家公司}}的预算未能计算"
+      }
+    },
+    "roles": {
+      "gr": "集团薪酬",
+      "ctro": "CTRO",
+      "ec": "执行主席"
+    },
+    "errors": {
+      "forbidden": "只有集团薪酬可以确认就绪项目并开放周期。",
+      "invalid": "找不到该项目或周期。请刷新页面。",
+      "reason": "在仍有未完成项目时开放周期，请填写至少 10 个字符的原因。",
+      "opened": "该周期已开放。",
+      "failed": "该更改未保存。请重试。"
+    },
+    "gate": {
+      "releaseRefused": "请先在 配置 › 周期就绪 中开放周期，再向公司 CEO 发布评审。"
+    }
+  },
   "maybankPayment": {
     "settings": "Maybank 付款文件设置",
     "version": "Maybank 文件格式版本",

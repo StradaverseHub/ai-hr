@@ -40785,6 +40785,320 @@
       "openYear": "Mở năm ngoài chu kỳ"
     }
   },
+  "rewardReadiness": {
+    "title": "Sẵn sàng chu kỳ",
+    "description": "Danh sách kiểm tra trước chu kỳ cho Hiệu suất & Đãi ngộ Tập đoàn, kèm kiểm tra trực tiếp trên dữ liệu. Do Hiệu suất & Đãi ngộ Tập đoàn duy trì; mọi thay đổi có hiệu lực ngay và được ghi nhật ký.",
+    "note": "Hoàn thành danh sách này trước khi chu kỳ mở cho CEO công ty. Ở những mục Bàn làm việc thưởng tự kiểm tra được dữ liệu, kiểm tra trực tiếp sẽ cập nhật khi bạn sửa; các mục còn lại được xác nhận thủ công.",
+    "noteEditor": "Đánh dấu một mục khi người kiểm tra đã đồng ý; mỗi lần xác nhận đều được ghi nhật ký.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Sẵn sàng chu kỳ do Nhóm Đãi ngộ duy trì.",
+    "noCycle": "Chưa có chu kỳ thưởng cuối năm. Chu kỳ sẽ hiển thị ở đây khi đợt xét hằng năm đầu tiên của chu kỳ được tạo.",
+    "cycle": "Chu kỳ",
+    "show": "Hiển thị",
+    "tiles": {
+      "signedOff": "Đã xác nhận",
+      "of": "trên {total}",
+      "liveIssues": "Kiểm tra trực tiếp có vấn đề",
+      "liveIssuesBad": "Bàn làm việc thưởng phát hiện thiếu sót trong dữ liệu",
+      "liveIssuesGood": "Mọi thứ Bàn làm việc thưởng kiểm tra được đều đã sẵn sàng",
+      "open": "Mục còn mở",
+      "openHelp": "chưa xác nhận",
+      "window": "Ngày mở cửa sổ",
+      "windowNotSet": "Chưa đặt",
+      "ceoDue": "Hạn của CEO công ty {date}",
+      "ceoDueNotSet": "Chưa đặt hạn của CEO công ty"
+    },
+    "openCycle": {
+      "anyway": "Vẫn mở chu kỳ",
+      "open": "Mở chu kỳ",
+      "reason": "Lý do",
+      "reasonHelp": "{count, plural, other {# mục}} chưa được xác nhận. Cần lý do tối thiểu 10 ký tự và lý do được ghi nhật ký cùng lần mở.",
+      "complete": "Tất cả các mục đã được xác nhận.",
+      "closed": "Các công ty vẫn đóng với CEO công ty cho đến khi chu kỳ được mở.",
+      "opened": "Đã mở ngày {date} bởi {name}",
+      "reasonLine": "Lý do: {reason}",
+      "releasedBefore": "Đang mở: một đợt xét của chu kỳ này đã được phát hành trước khi có bước kiểm tra sẵn sàng.",
+      "toast": "Chu kỳ đã mở cho CEO công ty."
+    },
+    "filters": {
+      "label": "Hiển thị",
+      "all": "Tất cả mục",
+      "issues": "Vấn đề trực tiếp",
+      "open": "Còn mở",
+      "done": "Đã xác nhận"
+    },
+    "sectionCount": "Đã xác nhận {done} trên {total}",
+    "sections": {
+      "cal": "Lịch, quản trị và truy cập",
+      "org": "Tổ chức",
+      "data": "Dữ liệu nhân viên",
+      "mx": "Cơ cấu lương và ma trận",
+      "bud": "Ngân sách và giới hạn",
+      "elig": "Quy tắc đủ điều kiện",
+      "go": "Chạy thử và đưa vào sử dụng"
+    },
+    "timings": {
+      "cal": "T-8 đến T-6 tuần",
+      "org": "T-6 tuần",
+      "data": "T-6 đến T-3 tuần",
+      "mx": "T-5 đến T-3 tuần",
+      "bud": "T-4 đến T-2 tuần",
+      "elig": "T-4 tuần",
+      "go": "T-2 đến T-0"
+    },
+    "columns": {
+      "item": "Mục",
+      "live": "Kiểm tra trực tiếp",
+      "where": "Ở đâu",
+      "people": "Người thực hiện · người kiểm tra",
+      "timing": "Thời điểm"
+    },
+    "doneWhen": "Hoàn thành khi: {text}",
+    "signedOffBy": "Đã xác nhận bởi {name}, {date}",
+    "groupRewards": "Nhóm Đãi ngộ",
+    "signOff": "Xác nhận {task}",
+    "checkedBy": "kiểm tra bởi {name}",
+    "manual": "Kiểm tra thủ công",
+    "empty": "Không có gì để hiển thị với bộ lọc này.",
+    "where": {
+      "route": "Tổ chức & quy trình",
+      "dates": "Điều kiện & ngày",
+      "matrix": "Ma trận phê duyệt",
+      "access": "Truy cập",
+      "datacentre": "Trung tâm dữ liệu",
+      "matrices": "Ma trận",
+      "branchRatings": "Bảng xếp hạng chi nhánh",
+      "limits": "Ngân sách & giới hạn",
+      "exemptions": "Miễn trừ",
+      "home": "Trang chủ",
+      "activity": "Hoạt động",
+      "payroll": "Cùng bộ phận Lương",
+      "briefing": "Email · buổi phổ biến"
+    },
+    "people": {
+      "analyst": "Chuyên viên phân tích P&R",
+      "lead": "Trưởng nhóm P&R",
+      "head": "Trưởng bộ phận P&R",
+      "ctro": "CTRO",
+      "pbp": "Nhóm PBP",
+      "payroll": "Bộ phận Lương",
+      "financeLead": "Tài chính · Trưởng nhóm P&R"
+    },
+    "items": {
+      "C01": {
+        "task": "Xác nhận các ngày của quy trình phê duyệt cuối năm",
+        "doneWhen": "Mỗi bước có hạn theo đúng thứ tự, kết thúc vào ngày trả lương."
+      },
+      "C02": {
+        "task": "Đặt ngày chốt dữ liệu của đợt xét và ngày quyết định PIP / ER",
+        "doneWhen": "Đã thống nhất ngày chốt; các trường hợp PIP và ER được quyết định trước hạn của CEO công ty."
+      },
+      "C03": {
+        "task": "Xác nhận loại quyền truy cập cho mọi vai trò và quy trình",
+        "doneWhen": "Mỗi vai trò có loại quyền truy cập đã thống nhất cho cuối năm, giữa năm và đột xuất."
+      },
+      "C04": {
+        "task": "Rà soát người dùng, vai trò và phạm vi",
+        "doneWhen": "Mọi người dùng đang hoạt động với đúng công ty hoặc đơn vị kinh doanh; người nghỉ việc đã bị vô hiệu hóa."
+      },
+      "C05": {
+        "task": "Xác nhận quyền của vai trò",
+        "doneWhen": "Đã thống nhất Toàn quyền / Tại bước của họ / Chỉ xem / Không truy cập cho mỗi dòng."
+      },
+      "O01": {
+        "task": "Đối chiếu đơn vị kinh doanh và công ty",
+        "doneWhen": "Danh sách công ty và ánh xạ BU khớp với Employee Core."
+      },
+      "O02": {
+        "task": "Chỉ định CEO công ty, BU CEO và PBP cho mỗi công ty",
+        "doneWhen": "Cả ba được chọn từ nhân viên đang làm việc và khớp với người dùng đăng nhập."
+      },
+      "O03": {
+        "task": "Đặt cơ cấu thưởng cho mỗi công ty",
+        "doneWhen": "Tiêu chuẩn ở mọi nơi, trừ các công ty dùng hệ số chi nhánh (PPCH Sdn Bhd)."
+      },
+      "O04": {
+        "task": "Xác nhận danh sách kế hoạch thưởng lãnh đạo cấp cao",
+        "doneWhen": "Các cá nhân được nêu tên đã thống nhất với CTRO; mỗi người vẫn đang làm việc."
+      },
+      "O05": {
+        "task": "Xác nhận ngưỡng Chủ tịch điều hành ngoài chu kỳ",
+        "doneWhen": "Chủ tịch điều hành phê duyệt các yêu cầu đột xuất từ ngạch đã thống nhất (JG 22)."
+      },
+      "D01": {
+        "task": "Đối chiếu số lượng nhân sự của mỗi công ty",
+        "doneWhen": "Số lượng nhân sự của mỗi công ty tại ngày chốt bằng Employee Core."
+      },
+      "D02": {
+        "task": "Kiểm tra các trường bắt buộc của nhân viên",
+        "doneWhen": "Ngạch, lương cơ bản, ngày vào làm và ngày chính thức, phòng ban, chi nhánh và trung tâm chi phí được điền cho tất cả mọi người."
+      },
+      "D03": {
+        "task": "Tải xếp hạng năng lực và hiệu suất năm {year}",
+        "doneWhen": "Mọi người đủ điều kiện đều có cả hai xếp hạng; có lịch sử ba năm."
+      },
+      "D04": {
+        "task": "Đánh dấu các trường hợp đặc biệt trong dữ liệu nhân viên",
+        "doneWhen": "Đã đánh dấu PIP, ER, thời gian báo trước nghỉ việc, cấp dưới trực tiếp của BU CEO và Chủ tịch điều hành."
+      },
+      "D05": {
+        "task": "Đặt nhóm thưởng cho nhân viên PPCH",
+        "doneWhen": "Mọi nhân viên PPCH đủ điều kiện thuộc Bán hàng, Không bán hàng hoặc Không phải điều hành."
+      },
+      "D06": {
+        "task": "Tải các đề cử thăng chức từ hiệu chỉnh nhân tài",
+        "doneWhen": "Mỗi đề cử có lý do kinh doanh và một người kế nhiệm từ JG 16."
+      },
+      "D07": {
+        "task": "Chạy và xác nhận kiểm tra dữ liệu",
+        "doneWhen": "Đã chạy kiểm tra dữ liệu cho mọi công ty và không còn vướng mắc dữ liệu nào."
+      },
+      "M01": {
+        "task": "Tải lên và kiểm tra cơ cấu lương",
+        "doneWhen": "Mức tối thiểu, giữa và tối đa cho mọi ngạch, cùng các điều chỉnh đã thống nhất của công ty hoặc BU."
+      },
+      "M02": {
+        "task": "Phê duyệt ma trận tăng lương theo thành tích",
+        "doneWhen": "Tỷ lệ năng lực × vị trí trong khung đã được thống nhất và nhập."
+      },
+      "M03": {
+        "task": "Phê duyệt ma trận số tháng thưởng",
+        "doneWhen": "Số tháng theo ngạch × hiệu suất đã được thống nhất và nhập."
+      },
+      "M04": {
+        "task": "Thống nhất hệ số chi nhánh PPCH",
+        "doneWhen": "Đặt sau kết quả 9+3, thống nhất với CEO công ty, được CTRO phê duyệt."
+      },
+      "M05": {
+        "task": "Nhập xếp hạng chi nhánh PPCH",
+        "doneWhen": "Mọi chi nhánh PPCH đều có xếp hạng do PBP cung cấp."
+      },
+      "B01": {
+        "task": "Xác nhận quỹ tăng lương",
+        "doneWhen": "Đã đặt quỹ tiêu chuẩn và JG H (thành tích, thăng chức, điều chỉnh đặc biệt)."
+      },
+      "B02": {
+        "task": "Nhập mục tiêu và kết quả đạt được của PAT cho mọi công ty",
+        "doneWhen": "Đã nhập PAT 9+3; tỷ lệ % đạt được đã đối chiếu với Tài chính."
+      },
+      "B03": {
+        "task": "Đặt số tháng thưởng mục tiêu",
+        "doneWhen": "Mặc định của tập đoàn đã được xác nhận; khác biệt của công ty đã được thêm và phê duyệt."
+      },
+      "B04": {
+        "task": "Xác nhận trần thưởng và mức sàn sử dụng thiếu",
+        "doneWhen": "Trần và sàn như đã thống nhất."
+      },
+      "B05": {
+        "task": "Xác nhận tiêu chuẩn và giới hạn cho từng người",
+        "doneWhen": "Đã thống nhất mức tăng khi thăng chức, ngạch người kế nhiệm, giới hạn 10% / 30% và nhắc nhở bắt kịp CR."
+      },
+      "B06": {
+        "task": "Ghi nhận miễn trừ ngân sách",
+        "doneWhen": "Mỗi công ty được miễn trừ có lý do được CTRO phê duyệt."
+      },
+      "E01": {
+        "task": "Đặt ngày chốt cho người mới vào và chính thức",
+        "doneWhen": "Đã thống nhất các ngày cho người mới vào, chính thức và chính thức kèm thay đổi lương."
+      },
+      "E02": {
+        "task": "Đặt cửa sổ chặn ngoài chu kỳ và năm hiệu suất",
+        "doneWhen": "Đã đặt cả hai khoảng ngày; người mới vào trong năm hiệu suất được tính theo tỷ lệ."
+      },
+      "G01": {
+        "task": "Chạy thử mọi công ty",
+        "doneWhen": "Mỗi công ty mở với ngân sách đã tính và chỉ còn các vướng mắc dự kiến."
+      },
+      "G02": {
+        "task": "Rà soát nhật ký kiểm toán cấu hình",
+        "doneWhen": "Mọi thay đổi cấu hình kể từ chu kỳ trước đều được dự kiến và giải thích."
+      },
+      "G03": {
+        "task": "Thống nhất bàn giao cho bộ phận Lương",
+        "doneWhen": "Đã thống nhất định dạng và thời điểm của gói được phê duyệt cho ngày trả lương."
+      },
+      "G04": {
+        "task": "Phổ biến cho CEO công ty và BU CEO",
+        "doneWhen": "Ngày mở cửa sổ, các hạn, cách mở biểu mẫu công ty và những gì chặn việc gửi."
+      }
+    },
+    "checks": {
+      "noIssues": "Không phát hiện vấn đề",
+      "C01": {
+        "ok": "Sáu hạn theo đúng thứ tự, trả lương {date}",
+        "issue": "Thiếu hạn hoặc sai thứ tự ở {count, plural, other {# công ty}}"
+      },
+      "C02": {
+        "ok": "PIP / ER được quyết định trước {date}, trước hạn của CEO công ty",
+        "issue": "Ngày PIP / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}"
+      },
+      "C04": {
+        "ok": "{count, plural, other {# người dùng đang hoạt động}} bao phủ mọi công ty và vai trò",
+        "issue": "{count, plural, other {# công ty hoặc BU}} không có người dùng CEO",
+        "roles": "không có người dùng {roles} đang hoạt động"
+      },
+      "O02": {
+        "issue": "{count, plural, other {# công ty}} chưa chọn CEO công ty, BU CEO hoặc PBP"
+      },
+      "O04": {
+        "ok": "Đã nêu tên {count, plural, other {# người}}",
+        "issue": "{count, plural, other {# người được nêu tên}} không còn làm việc"
+      },
+      "D02": {
+        "issue": "{count, plural, other {# nhân viên}} thiếu trường bắt buộc"
+      },
+      "D03": {
+        "issue": "{count, plural, other {# nhân viên đủ điều kiện}} chưa có xếp hạng năng lực hoặc hiệu suất năm {year}"
+      },
+      "D05": {
+        "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có nhóm"
+      },
+      "D06": {
+        "issue": "{count, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc"
+      },
+      "D07": {
+        "issue": "{count, plural, other {# vướng mắc dữ liệu}} còn mở trên các công ty"
+      },
+      "M01": {
+        "issue": "{count, plural, other {# ngạch}} không có khung lương"
+      },
+      "M05": {
+        "issue": "{count, plural, other {# chi nhánh PPCH}} không có xếp hạng"
+      },
+      "B02": {
+        "issue": "{count, plural, other {# công ty}} không có mục tiêu và kết quả đạt được của PAT"
+      },
+      "B06": {
+        "issue": "{count, plural, other {# công ty được miễn trừ}} không có lý do"
+      },
+      "E01": {
+        "ok": "Đã đặt cả ba ngày chốt",
+        "issue": "Thiếu một ngày chốt"
+      },
+      "E02": {
+        "ok": "Đã đặt cả hai khoảng ngày",
+        "issue": "Một khoảng ngày bị thiếu hoặc bị đảo ngược"
+      },
+      "G01": {
+        "issue": "{count, plural, other {# công ty}} không tính được ngân sách"
+      }
+    },
+    "roles": {
+      "gr": "Nhóm Đãi ngộ",
+      "ctro": "CTRO",
+      "ec": "Chủ tịch điều hành"
+    },
+    "errors": {
+      "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể xác nhận các mục sẵn sàng và mở chu kỳ.",
+      "invalid": "Không tìm thấy mục hoặc chu kỳ đó. Hãy tải lại trang.",
+      "reason": "Nhập lý do tối thiểu 10 ký tự để mở chu kỳ khi vẫn còn mục chưa xác nhận.",
+      "opened": "Chu kỳ đã được mở.",
+      "failed": "Thay đổi đó chưa được lưu. Hãy thử lại."
+    },
+    "gate": {
+      "releaseRefused": "Hãy mở chu kỳ trong Cấu hình › Sẵn sàng chu kỳ trước khi phát hành đợt xét cho CEO công ty."
+    }
+  },
   "maybankPayment": {
     "settings": "Cài đặt tệp thanh toán Maybank",
     "version": "Phiên bản định dạng tệp Maybank",
