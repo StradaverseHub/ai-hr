@@ -21,8 +21,10 @@ export const FIXED_ERROR_KEYS: ReadonlySet<string> = new Set([
   'required',
   'outOfScope',
   'notFound',
-  // 2aed39d4 — removal/edit refused because a CLOSED run covers the row's window.
+  // 2aed39d4 — an edit refused because a CLOSED run covers the row's window.
   'paidOnPayslip',
+  // 5f2c842d — removal refused because closed runs actually paid the item; names every one of them.
+  'usedInClosedRun',
   // 2aed39d4 — the two overlap refusals. Both name the clashing record via ICU arguments.
   'overlap',
   'backwards',
@@ -37,7 +39,9 @@ export const FIXED_ERROR_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** The ICU arguments a refusal can carry. Built only from a TYPED error's own fields, never from input. */
-export type FixedErrorArgs = Partial<Record<'code' | 'from' | 'to' | 'period' | 'nextFirst' | 'latestEnd', string>>;
+export type FixedErrorArgs = Partial<
+  Record<'code' | 'from' | 'to' | 'period' | 'nextFirst' | 'latestEnd' | 'name' | 'periods' | 'first' | 'latest', string>
+>;
 
 /** How each argument travels in a redirect's query string (the names the list page has always read). */
 export const FIXED_ERROR_QS = {
@@ -47,6 +51,10 @@ export const FIXED_ERROR_QS = {
   period: 'clashPeriod',
   nextFirst: 'nextFirst',
   latestEnd: 'latestEnd',
+  name: 'itemName',
+  periods: 'usedPeriods',
+  first: 'firstPeriod',
+  latest: 'latestPeriod',
 } as const satisfies Record<keyof FixedErrorArgs, string>;
 
 /**
@@ -61,6 +69,10 @@ export function fixedErrorValues(args: FixedErrorArgs, openEnded: string): Recor
     period: args.period ?? '—',
     nextFirst: args.nextFirst ?? '—',
     latestEnd: args.latestEnd ?? '—',
+    name: args.name ?? '—',
+    periods: args.periods ?? '—',
+    first: args.first ?? '—',
+    latest: args.latest ?? '—',
   };
 }
 
