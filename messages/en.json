@@ -2261,7 +2261,27 @@
       "customPcbAmountHint": "Deducted exactly as entered in every month this employee is paid. No PCB formula, tax table or relief is applied.",
       "customPcbRateHint": "Worked out the same way as Non-Resident: all taxable pay for the month, including bonus, times this rate, with no reliefs.",
       "customPcbTakesEffect": "Payroll uses this from the next payroll you process or reprocess. Closed payrolls are not changed.",
-      "customPcbCategoryNotUsed": "Kept on record, but not used while a custom option is selected in Income Tax Resident."
+      "customPcbCategoryNotUsed": "Kept on record, but not used while a custom option is selected in Income Tax Resident.",
+      "reportingLineBlocked": {
+        "lead": "The termination date {date} is before {recordDate}, when {record}.",
+        "leadMany": "The termination date {date} is before {count} reporting lines that start later: {records}.",
+        "item": "{recordDate}, when {record}",
+        "separator": "; ",
+        "more": " and {count} more",
+        "own": "this employee’s own Direct Superior changes ({source})",
+        "reportsHire": "employee {employee} starts reporting to this employee (set when they were hired)",
+        "reportsChange": "employee {employee} starts reporting to this employee (a Changed Direct Superior event on their record)",
+        "reportsCorrection": "employee {employee} starts reporting to this employee (a Direct Superior correction on their record)",
+        "reportsHidden": "an employee in a company you do not manage starts reporting to this employee",
+        "source": {
+          "hire": "set when this employee was hired",
+          "directSuperiorChange": "Changed Direct Superior event",
+          "correction": "Direct Superior correction"
+        },
+        "fix": "Correct that record first, or use a termination date on or after {recordDate}, then record the termination again.",
+        "fixMany": "Correct those records first, or check the termination date, then record the termination again.",
+        "openRecord": "Open this record"
+      }
     },
     "import": {
       "title": "Import employees",
@@ -2698,7 +2718,8 @@
           "movement_history_change_on_date": "A change to this field is already recorded on this date. Correct or delete that change instead.",
           "movement_correction_boundary": "An information-only correction on %date% could not be kept after this movement. Review that correction first.",
           "movement_correction_boundary_label": "An information-only correction from %date% sets a company that cannot use the department, position, business unit, cost centre or work location this movement sets. Correct that information first, or choose values the company can use.",
-          "movement_correction_company_record": "An information-only correction dated %date% recorded a different company before that date, so this movement cannot be placed before it. Correct the company from the Join Date with Information-Only Correction first, or use a date on or after %date%."
+          "movement_correction_company_record": "An information-only correction dated %date% recorded a different company before that date, so this movement cannot be placed before it. Correct the company from the Join Date with Information-Only Correction first, or use a date on or after %date%.",
+          "termination_before_reporting_line": "This termination date is before a reporting line involving this employee, which starts on %date% (another employee starts reporting to them, or their own Direct Superior changes). Open the employee’s Movement page to see which record it is, correct that record first, or use a later termination date."
         },
         "v2": {
           "type": "Movement type",
