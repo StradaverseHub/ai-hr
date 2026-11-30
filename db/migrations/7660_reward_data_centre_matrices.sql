@@ -121,9 +121,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    LEFT JOIN public.person pp ON pp.id=e.person_id AND pp.tenant_id=x.tenant_id
    WHERE x.tenant_id=app.current_tenant_id() AND ru.deleted_at IS NULL AND ru.kind='annual' AND ru.status NOT IN('withdrawn','rejected')
     AND ru.cycle_id IN(SELECT u.cycle_id FROM u) AND x.source->>'leftOn' IS NULL),
- dup AS (SELECT DISTINCT a.unit_id,a.id,a.employment_id FROM peers a JOIN peers b ON b.cycle_id=a.cycle_id AND b.id<>a.id
-   AND (b.person_id=a.person_id OR (a.date_of_birth IS NOT NULL AND b.date_of_birth=a.date_of_birth AND a.name_key<>'' AND b.name_key=a.name_key))
-   WHERE a.unit_id=ANY(p_units))
+ dup AS (SELECT z.unit_id,z.id,z.employment_id FROM (SELECT peers.*,count(*) OVER (PARTITION BY peers.cycle_id,peers.person_id) AS by_person,
+    CASE WHEN peers.date_of_birth IS NOT NULL AND peers.name_key<>'' THEN count(*) OVER (PARTITION BY peers.cycle_id,peers.name_key,peers.date_of_birth) END AS by_name
+   FROM peers) z WHERE (z.by_person>1 OR z.by_name>1) AND z.unit_id=ANY(p_units))
  SELECT checked.unit_id,checked.id,checked.employment_id,checked.code FROM checked
  UNION ALL SELECT dup.unit_id,dup.id,dup.employment_id,'duplicate' FROM dup
 $$;
@@ -186,7 +186,7 @@ BEGIN
     AND (x.source->>'personId') IS DISTINCT FROM my_person::text
     AND (cu.gr OR (coalesce(x.facts->>'confidentiality','')='standard' AND x.facts->>'reviewed'='true'
      AND NOT EXISTS(SELECT 1 FROM ecdr WHERE ecdr.unit_id=x.unit_id AND ecdr.employment_id=x.employment_id)))),
- iss AS (SELECT i.entry_id,i.code FROM app.reward_data_issues(cycle_units) i JOIN ent ON ent.id=i.entry_id),
+ iss AS (SELECT i.entry_id,array_agg(DISTINCT i.code ORDER BY i.code) AS codes FROM app.reward_data_issues(cycle_units) i GROUP BY i.entry_id),
  tagged AS (SELECT ent.*,
    coalesce((ent.facts->>'seniorPlan')::boolean,false) OR (coalesce(ent.policy->>'seniorMembershipMode','')<>'named-members'
     AND coalesce(ent.policy->'seniorGrades','[]'::jsonb) ? coalesce(ent.source->>'grade','')) AS senior,
@@ -197,8 +197,8 @@ BEGIN
     ELSE coalesce(ent.source->>'lastPayChange'>=ent.policy->>'blockedFrom' AND ent.source->>'lastPayChange'<=ent.policy->>'blockedTo',false) END AS window_change,
    coalesce((ent.facts->>'erCase')::boolean,false) AS er,coalesce((ent.facts->>'pipCase')::boolean,false) AS pip,
    coalesce((ent.source->>'notice')::boolean,false) AS notice,
-   (SELECT coalesce(array_agg(DISTINCT iss.code ORDER BY iss.code),'{}') FROM iss WHERE iss.entry_id=ent.id) AS blockers
-   FROM ent),
+   coalesce(iss.codes,'{}') AS blockers
+   FROM ent LEFT JOIN iss ON iss.entry_id=ent.id),
  reasoned AS (SELECT tagged.*,
    CASE WHEN left_review THEN 'left' WHEN senior THEN 'senior' WHEN notice THEN 'notice'
     WHEN source->>'hiredOn'>=policy->>'joinedBefore' THEN 'joined'
@@ -393,7 +393,7 @@ GRANT EXECUTE ON FUNCTION app.reward_matrices(integer) TO ai_hr_app;
 --     (tenant, year, kind, scope); returns the new revision. The caller records the reward_config_change row.
 CREATE FUNCTION app.reward_matrix_save(p_year integer,p_kind text,p_scope_kind text,p_scope_id uuid,p_data jsonb,p_action text,p_reason text) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); actor_person uuid; next integer;
+DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); actor_person uuid; next_revision integer;
 BEGIN
  IF t IS NULL OR actor IS NULL OR NOT coalesce(app.reward_actor_holds_role('gr'),false)
   OR NOT coalesce(app.reward_config_page_allowed(NULL,CASE WHEN p_kind='merit' THEN 'bonus.view' ELSE 'salary.view' END,'manage'),false)
@@ -403,11 +403,11 @@ BEGIN
   RAISE EXCEPTION 'reward-matrix-scope' USING ERRCODE='22023'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('reward-matrix:'||t::text||':'||p_year||':'||coalesce(p_kind,'')||':'||coalesce(p_scope_id::text,'group'),0));
  SELECT au.person_id INTO actor_person FROM public.app_user au WHERE au.id=actor AND au.tenant_id=t;
- SELECT coalesce(max(v.revision),0)+1 INTO next FROM public.reward_matrix_version v WHERE v.tenant_id=t AND v.year=p_year AND v.kind=p_kind AND v.scope_kind=p_scope_kind
+ SELECT coalesce(max(v.revision),0)+1 INTO next_revision FROM public.reward_matrix_version v WHERE v.tenant_id=t AND v.year=p_year AND v.kind=p_kind AND v.scope_kind=p_scope_kind
   AND v.scope_id IS NOT DISTINCT FROM p_scope_id;
  INSERT INTO public.reward_matrix_version(tenant_id,year,kind,scope_kind,scope_id,revision,data,action,reason,created_by,created_by_person_id)
-  VALUES(t,p_year,p_kind,p_scope_kind,p_scope_id,next,p_data,p_action,p_reason,actor,actor_person);
- RETURN next;
+  VALUES(t,p_year,p_kind,p_scope_kind,p_scope_id,next_revision,p_data,p_action,p_reason,actor,actor_person);
+ RETURN next_revision;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_matrix_save(integer,text,text,uuid,jsonb,text,text) FROM PUBLIC;

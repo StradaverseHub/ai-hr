@@ -566,7 +566,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7610_employee_draft_photo':'d4bcb4fd840325c924d88353d1149ce347630df56c02ab69950ebe29f6ebffb3',
  '7620_overtime_pattern_planned_eligibility':'6faf85476c67e873dfabde8a28130eab8be54ed3d5ae5fdaf579cebfe514356d',
  '7630_reward_cycle_readiness':'313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143',
- '7660_reward_data_centre_matrices':'585f2ae6504a7f557e8c1a5633a941371586b3453c0a45de1707e831927f602f',
+ '7660_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

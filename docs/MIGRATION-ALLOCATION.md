@@ -1,7 +1,7 @@
 # Boards e19d105a / 112d05a0 / 5cbc73b6: Reward Desk Data Centre and Matrices, 30 November 2026
 
 Reserve `7660_reward_data_centre_matrices`, journal index `11060`, timestamp `1795495007660`, SQL SHA-256
-`585f2ae6504a7f557e8c1a5633a941371586b3453c0a45de1707e831927f602f`. Allocated by the Reward Desk v42 stage 2 builder (`claude/rd42-datacentre`), built on stage 1 head 92ed7f9d7f,
+`c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1`. Allocated by the Reward Desk v42 stage 2 builder (`claude/rd42-datacentre`), built on stage 1 head 92ed7f9d7f,
 whose ledger ends at `7630` (index `11030`). The number was reserved for this lane by the stage 2 integration owner.
 Recheck both installations' watermarks and competing reservations at admission.
 

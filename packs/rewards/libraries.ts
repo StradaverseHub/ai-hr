@@ -12,6 +12,7 @@ import {legacyRewardSetupQueryPort} from './setup-legacy-query-port';
 import {BRANCH_SEGMENTS,DEFAULT_BRANCH_FACTORS,DEFAULT_MERIT_MATRIX,MATRIX_GRADES,RewardMatrixError,bonusMonthsIssues,branchFactorIssues,defaultBonusMonths,
  validateMeritMatrix,validateSalaryOverride,salaryStructureIssues,type MeritMatrix,type MonthsRow,type SalaryOverride,type SalaryRange} from './matrices-model';
 import type {BonusLibrary,SalaryLibrary} from './setup-model';
+import type {ArchitectureGrade} from '../job-architecture/model';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigLines,rewardConfigMoney,rewardConfigMonths,rewardConfigSummary,rewardConfigSummaryDigest} from './config-change';
 /** Descriptive page access only: protected reads and every command re-admit authority.
  * The native manage predicate returns false for denial; database failures propagate
@@ -132,7 +133,7 @@ export type RewardMatricesView={
  branch:{library:LibraryRow|null;factors:Record<string,MonthsRow>;isDefault:boolean};
  salary:{library:LibraryRow|null;rows:Record<string,SalaryRange>};
  overrides:{scopeKind:'company'|'business_unit';scopeId:string;label:string|null;revision:number;data:SalaryOverride;at:string;byName:string|null}[];
- grades:{gradeId:string;grade:string;name:string}[];
+ grades:{gradeId:string;grade:ArchitectureGrade;name:string}[];
  scopes:{companies:{id:string;name:string}[];businessUnits:{id:string;name:string;company:string}[]};
 };
 const pickLibrary=(rows:LibraryRow[],kind:'salary'|'bonus',type?:'standard'|'branch')=>{

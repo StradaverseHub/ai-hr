@@ -57,7 +57,7 @@ export function branchFactorIssues(rows: Record<string, readonly number[]>): str
 export type SalaryRange = { minimumCents: number; midpointCents: number; maximumCents: number };
 export const salaryRangeSchema = z.object({ minimumCents: z.number().int().positive().max(100_000_000_000), midpointCents: z.number().int().positive().max(100_000_000_000), maximumCents: z.number().int().positive().max(100_000_000_000) }).strict();
 /** A company or business-unit structure: only the grades it sets (each with all three values). */
-export const salaryOverrideSchema = z.object({ rows: z.record(z.enum(MATRIX_GRADES as unknown as [string, ...string[]]), salaryRangeSchema) }).strict();
+export const salaryOverrideSchema = z.object({ rows: z.record(z.string(), salaryRangeSchema).refine(rows => Object.keys(rows).every(g => (MATRIX_GRADES as readonly string[]).includes(g)), 'Unknown grade') }).strict();
 export type SalaryOverride = { rows: Record<string, SalaryRange> };
 /** min < mid < max for every grade it sets, and midpoints rising with the grade (v42 stErrors). */
 export function salaryStructureIssues(rows: Record<string, SalaryRange | undefined>): string[] {
