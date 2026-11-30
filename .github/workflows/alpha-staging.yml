@@ -529,9 +529,27 @@ jobs:
         id: system-label-fonts
         env: {UNIT: '${{ matrix.unit }}'}
         run: node ../automation/.github/ci/system-label-fonts.mjs "$UNIT"
+      # Exact pinned font bytes, keyed by the lock file; the bootstrap verifies every byte, so the cache is availability only.
+      - name: Restore pinned System Labels font packages
+        id: noto-debs
+        if: ${{ steps.system-label-fonts.outputs.required == 'true' }}
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/aihr-noto-debs
+          key: aihr-noto-debs-v1-${{ hashFiles('automation/.github/ci/noto-debs.lock.json') }}
+          enableCrossOsArchive: false
       - name: Provision System Labels multilingual fonts before tests
         if: ${{ steps.system-label-fonts.outputs.required == 'true' }}
         run: node ../automation/.github/ci/fixed-noto-bootstrap.mjs "$RUNNER_TEMP/aihr-ci/noto-font-setup.json"
+      - name: Save verified pinned System Labels font packages
+        if: ${{ steps.system-label-fonts.outputs.required == 'true' && steps.noto-debs.outputs.cache-hit != 'true' && github.event_name != 'pull_request' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/aihr-noto-debs
+          key: aihr-noto-debs-v1-${{ hashFiles('automation/.github/ci/noto-debs.lock.json') }}
+          enableCrossOsArchive: false
       - name: Preserve suite headroom after PDF tooling
         if: ${{ github.run_attempt == 1 }}
         run: bash ../automation/.github/ci/prepare-runner.sh
