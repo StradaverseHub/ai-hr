@@ -46,7 +46,21 @@ export type Recommendation = {
   note?: string;
   /** Explicit award withholding; reasons remain in the submitted digest and audit. */
   withhold?: { increase?: string; bonus?: string; lump?: string };
+  /** 606b13aa (Reward Desk v42 Off-Cycle): the reason category of an off-cycle increment. Absent on older entries. */
+  reasonCategory?: typeof offcycleReasonCategories[number];
+  /** 606b13aa: this recommendation's own effective date (mid-year sets). Absent = the request's policy.effectiveFrom. */
+  effectiveFrom?: string;
+  /** 606b13aa: the single role change summary of an off-cycle promotion, written by the requester (no model drafts it).
+   * Only this summary is kept, never the job descriptions. Absent on older entries, which keep the two summaries above. */
+  roleChange?: RewardRoleChange;
 };
+/** 606b13aa: v42 OC_REASONS, stored as codes and displayed through Messages. */
+export const offcycleReasonCategories = ['retention', 'market', 'role', 'equity', 'other'] as const;
+export type RewardRoleChange = { fromTitle: string; toTitle: string; whatChanges: string; newInRole: string };
+export const roleChangeSchema = z.object({
+  fromTitle: z.string().trim().max(200), toTitle: z.string().trim().min(1).max(200),
+  whatChanges: z.string().trim().max(4000), newInRole: z.string().trim().max(4000),
+}).strict();
 export const policySchema: z.ZodType<RewardPolicy> = z.object({
   year: z.number().int().min(2000).max(2200),
   effectiveFrom: isoDateSchema,
@@ -98,6 +112,9 @@ export const recommendationSchema: z.ZodType<Recommendation> = z.object({
   currentRoleSummary: z.string().trim().max(8000).default(''), proposedRoleSummary: z.string().trim().max(8000).default(''),
   note: z.string().trim().max(REWARD_NOTE_MAX).optional(),
   withhold: z.object({ increase: z.string().trim().min(10).max(1000).optional(), bonus: z.string().trim().min(10).max(1000).optional(), lump: z.string().trim().min(10).max(1000).optional() }).strict().optional(),
+  reasonCategory: z.enum(offcycleReasonCategories).optional(),
+  effectiveFrom: isoDateSchema.optional(),
+  roleChange: roleChangeSchema.optional(),
 }).strict();
 /** 328ebe84 — a negative increase or award is a salary reduction attempt, not a technical range error. */
 const reductionFields = ['meritBp', 'promotionBp', 'specialBp', 'bonusCents', 'lumpCents'];
@@ -114,6 +131,8 @@ export type RewardSource = {
   architecture?:RewardArchitectureSource|null;
   assignmentId?:string;positionId?:string|null;
   employmentId: string; personId: string; compensationId: string | null;
+  /** 606b13aa: the posted annual review a mid-year recommendation is funded from, when it differs from the set's parent. */
+  fundingUnitId?: string;
   employeeCode: string; name: string; grade: string; gradeId: string | null;
   basicCents: number; currency: string; payMode: string;
   hiredOn: string; confirmedOn: string | null; notice: boolean;

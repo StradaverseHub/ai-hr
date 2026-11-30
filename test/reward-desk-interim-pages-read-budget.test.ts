@@ -6,13 +6,13 @@
  *    which cost 2,328 statements at 71 companies.
  *  - app/rewards/analytics/page.tsx, the v42 Analytics page (stage 4): its figures come from the existing analytics owner,
  *    which still projects each review in view (packs/rewards/analytics.ts). The cost is recorded, not claimed flat.
- *  - app/rewards/offcycle/page.tsx, the Off-Cycle menu line: the existing off-cycle view (rewardOffcycleDashboard).
+ * Off-Cycle (stage 3) is measured with its own fixture in test/reward-desk-offcycle-read-budget.test.ts.
  * The fixture is the Home read budget's (test/rewards-home-read-budget.test.ts): 71 companies, 1,000 employments, one
  * annual review per company at every stage, calendars and seats.
  *
  * Each page is rendered as one server render (real modules; session, cookies and translations mocked at the Next.js edge
  * only) and its statements and transactions are counted with observeStatements. It proves the recorded budgets (budgets
- * only go down; raising one needs an ADR note), that Off-Cycle is no wider for 71 companies than for one, and that neither
+ * only go down; raising one needs an ADR note), that Budget is no wider for 71 companies than for one, and that no
  * page writes on load.
  * Every measurement is printed as one `RD42_INTERIM_BUDGET {json}` line. All names are invented. */
 import {createElement} from 'react';
@@ -43,7 +43,6 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import RewardBudgetPage from '../app/rewards/budget/page';
 import RewardsAnalyticsPage from '../app/rewards/analytics/page';
-import RewardOffcyclePage from '../app/rewards/offcycle/page';
 import {randomUUID} from 'node:crypto';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -53,7 +52,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='budget'|'offcycle'|'analytics';
+type Key='budget'|'analytics';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -64,8 +63,6 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // Analytics (efe64e48 stage 4): the analytics owner projects each review in view, so the cost follows the reviews in view.
  // Measured on the CI runner (run 46375726089): 4 transactions; 2,269 statements over 71 companies, 40 for one company.
  analytics:{transactions:4,statements:2269},
- // Off-Cycle: 3 and 7 for every persona and scope.
- offcycle:{transactions:3,statements:7},
 };
 type Persona='group'|'multi'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;
@@ -156,17 +153,9 @@ describe('f25224d0: Reward Desk interim Budget and Off-Cycle pages at group scal
   await measure('analytics','salary','multi','one',page);
   await measure('analytics','salary','single','all',page);
  },600_000);
- it('renders Off-Cycle within its budget, no wider for 71 companies than for one',async()=>{
-  state.session=personaCtx('group');state.cookies={};await serverTreeSnapshot(createElement(RewardOffcyclePage));
-  await measure('offcycle','page','group','all',()=>serverTreeSnapshot(createElement(RewardOffcyclePage)));
-  const all=await measure('offcycle','page','multi','all',()=>serverTreeSnapshot(createElement(RewardOffcyclePage)));
-  const one=await measure('offcycle','page','multi','one',()=>serverTreeSnapshot(createElement(RewardOffcyclePage)));
-  noWider(all,one);
-  await measure('offcycle','page','single','all',()=>serverTreeSnapshot(createElement(RewardOffcyclePage)));
- },300_000);
  it('never takes a write on page load',async()=>{
   state.session=personaCtx('group');state.cookies={};
-  for(const page of [RewardBudgetPage,RewardOffcyclePage,RewardsAnalyticsPage] as ((props:{searchParams:Promise<Record<string,string>>})=>unknown)[]){
+  for(const page of [RewardBudgetPage,RewardsAnalyticsPage] as ((props:{searchParams:Promise<Record<string,string>>})=>unknown)[]){
    const observed=await observeStatements(()=>serverTreeSnapshot(createElement(page as never,{searchParams:Promise.resolve({})} as never)));
    expect(observed.statements.filter(s=>/^\s*(insert|update|delete)\b/i.test(s.sql)||/pg_advisory_xact_lock\(/i.test(s.sql)).map(s=>s.sql.slice(0,120))).toEqual([]);
   }

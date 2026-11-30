@@ -522,6 +522,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11020,when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility'},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate (three nullable reward_cycle columns).
  {idx:11030,when:1795495007630,tag:'7630_reward_cycle_readiness'},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle (insert trigger) and the remove-from-set definer.
+ {idx:11080,when:1795495007680,tag:'7680_reward_midyear_set'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -564,6 +566,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7610_employee_draft_photo':'d4bcb4fd840325c924d88353d1149ce347630df56c02ab69950ebe29f6ebffb3',
  '7620_overtime_pattern_planned_eligibility':'6faf85476c67e873dfabde8a28130eab8be54ed3d5ae5fdaf579cebfe514356d',
  '7630_reward_cycle_readiness':'313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143',
+ '7680_reward_midyear_set':'e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
@@ -1010,6 +1013,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 606b13aa: the role change summary confirmation of an off-cycle decision; NULL on every existing decision.
+ {tag:'7680_reward_midyear_set',table:'reward_decision',columns:['role_summary_confirmed']},
  // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.
  {tag:'7630_reward_cycle_readiness',table:'reward_cycle',columns:['opened_at','opened_by','open_reason']},
  // 4197534a: a draft's planned Eligibility; NULL (no planned Eligibility) on every existing overtime pattern version.

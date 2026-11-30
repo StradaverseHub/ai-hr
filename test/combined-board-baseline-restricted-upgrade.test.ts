@@ -99,6 +99,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate and its definers.
  {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
+ {idx:11080,version:'7',when:1795495007680,tag:'7680_reward_midyear_set',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

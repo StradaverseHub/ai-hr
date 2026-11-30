@@ -46,7 +46,13 @@
  "app/payroll/transactions/tp3/imports/[id]/page.tsx": "test/tp3-import-read-budget.test.ts",
  "app/payroll/transactions/tp3/imports/page.tsx": "test/tp3-import-read-budget.test.ts",
  "app/personnel/page.tsx": "test/route-read-budget.test.ts",
+ "app/rewards/analytics/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
  "app/rewards/budget/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
- "app/rewards/offcycle/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
+ "app/rewards/offcycle/actions.ts#decideOffcycleAction": "test/reward-desk-offcycle-db.test.ts",
+ "app/rewards/offcycle/actions.ts#offcycleCandidatesAction": "test/reward-desk-offcycle-read-budget.test.ts",
+ "app/rewards/offcycle/actions.ts#previewOffcycleAction": "test/reward-desk-offcycle-read-budget.test.ts",
+ "app/rewards/offcycle/actions.ts#removeOffcycleRecommendationAction": "test/reward-desk-offcycle-db.test.ts",
+ "app/rewards/offcycle/actions.ts#saveOffcycleRequestAction": "test/reward-desk-offcycle-db.test.ts",
+ "app/rewards/offcycle/page.tsx": "test/reward-desk-offcycle-read-budget.test.ts",
  "app/rewards/page.tsx": "test/rewards-home-read-budget.test.ts"
 }

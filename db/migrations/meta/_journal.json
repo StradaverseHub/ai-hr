@@ -8226,6 +8226,13 @@
       "when": 1795495007630,
       "tag": "7630_reward_cycle_readiness",
       "breakpoints": true
+    },
+    {
+      "idx": 11080,
+      "version": "7",
+      "when": 1795495007680,
+      "tag": "7680_reward_midyear_set",
+      "breakpoints": true
     }
   ]
 }

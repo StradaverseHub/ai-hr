@@ -1895,7 +1895,6 @@
  "app/rewards/actions.ts#saveRewardMultiplierAction",
  "app/rewards/actions.ts#saveSeniorMembershipAction",
  "app/rewards/actions.ts#saveSourceRefreshAction",
- "app/rewards/analytics/page.tsx",
  "app/rewards/approvals/actions.ts#boardDecideAction",
  "app/rewards/approvals/actions.ts#sendReadyAction",
  "app/rewards/approvals/page.tsx",

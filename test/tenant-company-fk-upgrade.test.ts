@@ -301,6 +301,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate and its definers.
  {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
+ {idx:11080,version:'7',when:1795495007680,tag:'7680_reward_midyear_set',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1497,6 +1499,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_cycle_readiness_sign(uuid,text,boolean)',app:true},
    {fn:'app.reward_cycle_open(uuid,text[],text)',app:true},
    {fn:'app.reward_cycle_release_admitted(uuid)',app:true},
+   // 7680 (board 606b13aa): the one-mid-year-set insert trigger function (no EXECUTE grant) and the remove-from-set definer.
+   {fn:'app.reward_midyear_set_single()',app:false},
+   {fn:'app.reward_midyear_remove_entry(uuid,uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
