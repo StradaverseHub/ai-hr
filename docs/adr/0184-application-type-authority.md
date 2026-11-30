@@ -50,11 +50,17 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    `Finished TypeScript config validation in` with `ignoreBuildErrors: true` and the exact token (delegated). Mixed or
    failed output refuses. This lets a candidate that predates this change still build, and type-check in-build, under
    the new controller.
-4. **One page-data worker under delegation.** Without the in-build checker, Next's page-data workers start the moment
-   compilation ends, while `next` still holds its compile peak. Three default workers took hosted runners to 0.37–1.17 GiB
-   available, under the owner's floor. Delegated CI builds therefore set `experimental.cpus: 1` (page-data and
-   static-generation parallelism only; Turbopack compilation does not read it). With one worker, measured minimum
-   available memory was 1.87–3.81 GiB. The floor itself is unchanged.
+4. **Implementation setting: one page-data worker under delegation.** This setting is required to keep the
+   unchanged 1.5 GiB floor; it is not one of the four protected limits. The coordinator is raising it with the owner
+   (30 Nov 2026). Without the in-build checker, Next's page-data workers start within 0.5 s of compile end, while
+   `next` still holds its ~10.5 GiB compile peak. With Next's default of three workers (about 2.0–2.6 GiB each), hosted
+   runs reached 0.45, 1.17 and 0.37 GiB minimum available memory (46447318941, 46447325412, 46447333276), and the
+   floor refused all three. Delegated CI builds therefore set `experimental.cpus: 1`. It changes only page-data and
+   static-generation parallelism: Turbopack compilation does not read it, and static generation of 653–666 pages still
+   takes 2–4 s. With one worker (2.9–3.0 GiB), the minimum was 2.13, 3.81 and 1.87 GiB (round 2), then 2.02, 3.92 and
+   2.74 GiB (round 3, 46458077058, 46458083742, 46458090419). The main-based margin is the thinnest at 0.37–1.24 GiB.
+   If it is ever breached, the next lever is to hold the worker until `next` releases memory, as
+   `build-typecheck-handoff.mjs` held `tsc`.
 5. **No application compiler graph under delegation.** A delegated build never runs the checker, so it neither
    restores nor publishes the optional `next-application-state-v1` graph.
 
