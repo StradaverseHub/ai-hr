@@ -124,7 +124,9 @@ test('wiring: only the canonical and focused build steps delegate, after the typ
  assert.match(verify,/TYPECHECK_GENERATED_TYPES: \$\{\{ needs\.typecheck\.outputs\.generated_types_sha256 \}\}/);
  assert.match(verify,/BUILD_GENERATED_TYPES: \$\{\{ needs\.build\.outputs\.generated_types_sha256 \}\}/);
  // Condition 5: the focused build delegates only alongside the focused whole typecheck.
- assert.equal((focused.match(tokenLine)??[]).length,1);assert.equal((focused.match(/AIHR_CI_APP_TYPECHECK_DELEGATED/g)??[]).length,1);
+ // The build step and the build-check step that verifies it; nowhere else in the focused workflow.
+ assert.equal((focused.match(tokenLine)??[]).length,2);assert.equal((focused.match(/AIHR_CI_APP_TYPECHECK_DELEGATED/g)??[]).length,2);
+ assert.equal((job(focused,'linux-build').match(tokenLine)??[]).length,2);
  assert.match(job(focused,'resolve'),/test "\$RUN_BUILD" != true \|\| test "\$RUN_TYPECHECK" = true/);
  const fb=job(focused,'linux-build');
  assert(fb.indexOf('typegen-snapshot')<fb.indexOf('-- pnpm build')&&fb.indexOf('-- pnpm build')<fb.indexOf('type-authority.mjs build-check'));

@@ -248,6 +248,8 @@ jobs:
           AIHR_CI_BUILD_HEAP_MEMTOTAL_KIB: ${{ steps.build-heap.outputs.memtotal_kib }}
       - name: Build type authority and generated route types
         run: node ../automation/.github/ci/type-authority.mjs build-check "$RUNNER_TEMP/typegen-types.json" "$RUNNER_TEMP/next-build.log"
+        env:
+          AIHR_CI_APP_TYPECHECK_DELEGATED: ${{ needs.resolve.outputs.sha }}
       - name: Publish next build memory telemetry
         if: ${{ always() && steps.build-heap.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
