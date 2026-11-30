@@ -22,6 +22,7 @@ import { RequestRejectedError, SignInRequiredError } from './errors';
 import { appLocale, t, type MessageKey } from './i18n';
 import { withAndroidSystemDialog } from './android-system-dialog';
 import { PickerField } from './leave-request-form';
+import { confirmCommand } from './confirm-command';
 import { useSession } from './session';
 import { Button, Card, LoadState, Muted, Row, Screen, Title, fmtDays } from './ui';
 import { fmtCalendarDate, fmtMinutes } from './attendance-format';
@@ -179,7 +180,8 @@ type ReplacementBody = { requestId: string; rows: { workedDate: string; dayType:
 /** One worked date: the kernel's facts and review for the window, the reason, consent when asked, and Send. */
 function ReplacementClaim({ offer, date, onSent }: { offer: ReplacementLeaveOfferV2; date: string; onSent: (id: string) => void }) {
   const { palette } = useTenantDesign();
-  const { signOut, employmentId } = useSession();
+  const { signOut } = useSession();
+  const employmentId = offer.employmentId;
   const field = useInput();
   const [claim, setClaim] = useState<{ start?: string; end?: string }>({});
   const [reason, setReason] = useState('');
@@ -212,16 +214,15 @@ function ReplacementClaim({ offer, date, onSent }: { offer: ReplacementLeaveOffe
       else setCommand({ value: body, phase: 'uncertain' });
     } finally { flight.current = false; }
   }
-  function review() {
+  async function review() {
     if (!ready || !found || !claim.start || !claim.end) return;
     const body: ReplacementBody = {
       requestId: randomUUID(), rows: [{ workedDate: date, dayType: found.dayType, claimStart: claim.start, claimEnd: claim.end }],
       reason: reason.trim(), firstScheduleConsent: offer.requiresFirstScheduleConsent ? consent : false,
     };
-    Alert.alert(t('attRlConfirmTitle'), t('attRlConfirm', { date: fmtCalendarDate(date), start: claim.start, end: claim.end, reason: body.reason }), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('attSend'), onPress: () => void send(body) },
-    ]);
+    if (await confirmCommand(t('attRlConfirmTitle'), t('attRlConfirm', { date: fmtCalendarDate(date), start: claim.start, end: claim.end, reason: body.reason }), t('attSend'))) {
+      await send(body);
+    }
   }
 
   return <>
@@ -282,7 +283,7 @@ export function ReplacementLeaveScreen() {
         <Button title={t('back')} kind="quiet" onPress={() => router.back()} />
       </Card> : <>
         <PickerField label={t('attWorkedDate')} mode="date" value={date} today={o.today} disabled={false} onChange={setDate} />
-        {date && <ReplacementClaim key={date} offer={o} date={date} onSent={setSent} />}
+        {date && <ReplacementClaim key={JSON.stringify([o.employmentId, date])} offer={o} date={date} onSent={setSent} />}
       </>}
     </>}
   </Screen>;

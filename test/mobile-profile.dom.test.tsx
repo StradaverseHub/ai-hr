@@ -80,8 +80,9 @@ function fixture() {
     'expo-router': { router: { push, back } },
     '../../lib/mobile-api/v2/profile': v2profile,
   };
+  const confirmation = load('mobile/lib/confirm-command.ts', { ...base, './android-system-dialog': { withAndroidSystemDialog: (open: () => Promise<boolean>) => open() } });
   const profile = load('mobile/lib/profile.tsx', base);
-  const edit = load('mobile/lib/profile-edit.tsx', {
+  const edit = load('mobile/lib/profile-edit.tsx', { './confirm-command': confirmation, './android-system-dialog': { withAndroidSystemDialog: (open: () => Promise<Date | null>) => open() },
     ...base, './profile': profile,
     'expo-crypto': { randomUUID: () => `${String(++seq).padStart(8, '0')}-bbbb-4bbb-8bbb-bbbbbbbbbbbb` },
     '@react-native-community/datetimepicker': { default: () => null, DateTimePickerAndroid: { open: vi.fn() } },

@@ -569,7 +569,7 @@ const messages: Record<MessageKey, string> = {
   attAskedOvertime: "கூடுதல் நேரம் {hours}",
   attAskedClockData: "{n} வருகைப் பதிவுகள் முன்மொழியப்பட்டன",
   attNoApplications: "உங்கள் வருகை விண்ணப்பங்கள் இங்கே தோன்றும்.",
-  attOvertimeOnWeb: "கூடுதல் நேரத் திட்டங்களுக்கு வலையில் விண்ணப்பிக்கவும், திரும்பப் பெறவும்.",
+  attOvertimeOnWeb: 'இந்தக் கூடுதல் நேரக் கோரிக்கையைத் திரும்பப் பெற, இணையத்தில் திறக்கவும்.',
   attAsked: "கோரியது",
   attPlanned: "திட்டமிட்டது",
   attSubmitted: "சமர்ப்பித்தது",

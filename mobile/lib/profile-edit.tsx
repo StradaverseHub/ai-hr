@@ -12,7 +12,7 @@
  * applied twice. Only CHANGED fields are sent.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
@@ -21,6 +21,8 @@ import { apiPostV2 } from './api';
 import { assertAuthGeneration, authGeneration } from './auth';
 import { RequestRejectedError, SignInRequiredError } from './errors';
 import { t } from './i18n';
+import { withAndroidSystemDialog } from './android-system-dialog';
+import { confirmCommand } from './confirm-command';
 import { useSession } from './session';
 import { Button, Card, LoadState, Muted, Row, Screen, SectionLabel, Title } from './ui';
 import { PROFILE_CHANGES_PATH, profileFieldGroups, profileFieldLabel, profileRefusalText, profileValueText, useProfileWorkspace } from './profile';
@@ -41,8 +43,15 @@ function DateField({ label, value, disabled, onChange }: { label: string; value:
   function show() {
     if (disabled) return;
     const seed = toPicker(value);
-    if (Platform.OS === 'android') DateTimePickerAndroid.open({ value: seed, mode: 'date', onChange: (event, picked) => { if (event.type === 'set' && picked) onChange(fromPicker(picked)); } });
-    else setOpen(open ? null : seed);
+    if (Platform.OS === 'android') {
+      const owner = authGeneration();
+      void withAndroidSystemDialog(() => new Promise<Date | null>((resolve, reject) => {
+        DateTimePickerAndroid.open({ value: seed, mode: 'date', onValueChange: (_event, picked) => resolve(picked),
+          onDismiss: () => resolve(null), onError: reject });
+      })).then(picked => {
+        if (picked && owner === authGeneration()) onChange(fromPicker(picked));
+      }).catch(() => { /* An interrupted picker leaves the original value in place. */ });
+    } else setOpen(open ? null : seed);
   }
   return <View style={{ gap: 6 }}>
     <Button title={value || t('profileChoose')} accessibilityLabel={label} kind="quiet" disabled={disabled} onPress={show} />
@@ -157,7 +166,7 @@ export function ProfileEditScreen() {
       else setCommand({ body, employmentId: target, phase: 'uncertain' });
     } finally { flight.current = false; }
   }
-  function review() {
+  async function review() {
     if (!workspace) return;
     const changed = workspace.fields.filter((f) => f.editable && Object.hasOwn(draft, f.fieldId));
     if (!changed.length) { setNotice(t('profileNoChanges')); return; }
@@ -167,10 +176,9 @@ export function ProfileEditScreen() {
       when: t(f.applies === 'immediately' ? 'profileAppliesNow' : 'profileAppliesApproval'),
     })).join('\n');
     const target = workspace.employmentId;
-    Alert.alert(t('profileConfirmTitle'), lines, [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('profileConfirmSend'), onPress: () => void send(body, target) },
-    ]);
+    if (await confirmCommand(t('profileConfirmTitle'), lines, t('profileConfirmSend'))) {
+      await send(body, target);
+    }
   }
 
   return <Screen back>

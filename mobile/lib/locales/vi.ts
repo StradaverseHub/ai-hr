@@ -569,7 +569,7 @@ const messages: Record<MessageKey, string> = {
   attAskedOvertime: "Tăng ca {hours}",
   attAskedClockData: "Đề xuất {n} lượt chấm công",
   attNoApplications: "Các đơn chấm công của bạn sẽ hiển thị tại đây.",
-  attOvertimeOnWeb: "Kế hoạch tăng ca được đăng ký và rút lại trên web.",
+  attOvertimeOnWeb: 'Để rút yêu cầu tăng ca này, hãy mở yêu cầu trên web.',
   attAsked: "Đã yêu cầu",
   attPlanned: "Theo kế hoạch",
   attSubmitted: "Đã gửi",

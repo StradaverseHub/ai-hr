@@ -39,7 +39,7 @@ function fixture() {
   const push = vi.fn(), back = vi.fn(), alert = vi.fn(), signOut = vi.fn();
   const View = ({ children }: any) => <div>{children}</div>;
   const Text = ({ children, accessibilityRole }: any) => <span role={accessibilityRole === 'alert' ? 'alert' : undefined}>{children}</span>;
-  const native = {
+  const native = { Platform: { OS: 'android' },
     View, Text, Alert: { alert },
     Pressable: (p: any) => <button disabled={p.disabled} role={p.accessibilityRole ?? 'button'} aria-label={p.accessibilityLabel} aria-checked={p.accessibilityState?.checked} onClick={p.onPress}>{p.children}</button>,
     TextInput: (p: any) => <input aria-label={p.accessibilityLabel} value={p.value} onChange={(e) => p.onChangeText(e.target.value)} />,
@@ -60,9 +60,10 @@ function fixture() {
     './config': { config: { apiUrl: 'https://hr.test' }, identityNamespace: () => 'company' },
     './i18n': { appLocale: () => 'en', intlLocale: () => 'en-MY', t },
   };
+  const confirmation = load('mobile/lib/confirm-command.ts', { ...base, './android-system-dialog': { withAndroidSystemDialog: (open: () => Promise<boolean>) => open() } });
   const api = { apiGetPage, apiGetV2, apiPostV2, v2Page: (path: string) => ({ kind: 'page', path, schema: null }) };
   const paged = load('mobile/lib/paged-list.tsx', { ...base, './api': api });
-  const screens = load('mobile/lib/leave-history.tsx', {
+  const screens = load('mobile/lib/leave-history.tsx', { './confirm-command': confirmation,
     ...base, './api': api, './paged-list': paged, '../../lib/mobile-api/v2/leave': v2leave,
     'react-native-safe-area-context': { SafeAreaView: View }, 'expo-router': { router: { push, back } },
     'expo-crypto': { randomUUID: () => `${String(++seq).padStart(8, '0')}-bbbb-4bbb-8bbb-bbbbbbbbbbbb` },

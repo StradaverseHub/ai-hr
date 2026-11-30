@@ -108,6 +108,7 @@ function fixture(employmentId: string | null = 'own', platform = 'ios') {
     'react-native-safe-area-context': { SafeAreaView: View },
     '../../lib/mobile-api/v2/attendance': contract,
   };
+  const confirmation = load('mobile/lib/confirm-command.ts', { ...base, './android-system-dialog': { withAndroidSystemDialog: systemDialog } });
   const api = { useApiV2, apiGetPage, apiPostV2, v2Page: (path: string) => ({ kind: 'page', path, schema: null }) };
   // D9: the platform picker is the leave form's; here it sets a fixed value per field so the flow can be driven.
   const picks: Record<string, string> = { attProposedIn: '09:05', attProposedOut: '18:10', attWorkedDate: '2026-07-04', attClaimStart: '09:00', attClaimEnd: '17:00' };
@@ -116,8 +117,8 @@ function fixture(employmentId: string | null = 'own', platform = 'ios') {
   const paged = load('mobile/lib/paged-list.tsx', { ...base, './api': api });
   // D8: a fresh roster re-plans shift reminders through this signal (mobile/lib/shift-reminder-signal.ts).
   const recordsLib = load('mobile/lib/attendance-records.tsx', { ...base, './api': api, './attendance-format': format, './shift-reminder-signal': { requestShiftReminderRefresh: () => {} } });
-  const applications = load('mobile/lib/attendance-applications.tsx', { ...base, './api': api, './paged-list': paged, './attendance-format': format, './attendance-records': recordsLib });
-  const requests = load('mobile/lib/attendance-requests.tsx', { ...base, './api': api, './attendance-format': format, './attendance-records': recordsLib, './attendance-applications': applications, './leave-request-form': { PickerField } });
+  const applications = load('mobile/lib/attendance-applications.tsx', { './confirm-command': confirmation, ...base, './api': api, './paged-list': paged, './attendance-format': format, './attendance-records': recordsLib });
+  const requests = load('mobile/lib/attendance-requests.tsx', { './confirm-command': confirmation, ...base, './api': api, './attendance-format': format, './attendance-records': recordsLib, './attendance-applications': applications, './leave-request-form': { PickerField } });
   const confirm = async (index = 0) => { const buttons = alert.mock.calls[index][2]; await act(async () => { buttons[1].onPress(); }); };
   return { systemDialog, ...recordsLib, ...applications, ...requests, fmtZoneName: format.fmtZoneName, get, apiGetPage, apiPostV2, push, back, replace, alert, signOut, confirm };
 }
@@ -217,23 +218,23 @@ describe('own applications', () => {
   });
 
   it('renders the recorded route level by level; withdraw runs only after confirmation and a lost answer is retried with the SAME reference', async () => {
-    const f = fixture();
+    const f = fixture(null, 'android');
     render(<f.AttendanceApplicationScreen id={APP} />);
     await screen.findByText('attRoute Clock review|1');
-    expect(f.get.mock.calls[0]).toEqual([`v2/attendance/applications/${APP}`, { employmentId: 'own' }]);
+    expect(f.get.mock.calls[0]).toEqual([`v2/attendance/applications/${APP}`, {}]);
     expect(screen.getByText(/^attLevelApproved 1\|Review 1\|Marcus\|/)).toBeTruthy();
     expect(screen.getByText('attLevelWaiting 2|Review 2|attHr')).toBeTruthy();
     expect(screen.getByText('attRemarks Checked gate log')).toBeTruthy();
     expect(screen.getByText('attOriginal 08:00|—')).toBeTruthy();
     fireEvent.click(screen.getByText('attWithdraw'));
-    expect(f.alert).toHaveBeenCalledTimes(1);
+    expect(f.systemDialog).toHaveBeenCalledTimes(1);
     expect(f.apiPostV2).not.toHaveBeenCalled();
     f.apiPostV2.mockRejectedValueOnce(new errors.UnavailableError());
     await f.confirm();
     await screen.findByText('leaveCommandUncertain');
     const [path, , body, params] = f.apiPostV2.mock.calls[0];
     expect(path).toBe(`v2/attendance/applications/${APP}/withdraw`);
-    expect(params).toEqual({ employmentId: 'own' });
+    expect(params).toEqual({});
     expect(body).toEqual({ requestId: expect.stringMatching(/-bbbb-/) });
     f.apiPostV2.mockResolvedValueOnce({ outcome: 'withdrawn', id: APP });
     fireEvent.click(screen.getByText('leaveCommandRetry'));
@@ -342,7 +343,7 @@ describe('replacement leave', () => {
   });
 
   it('reads the day’s facts and the kernel’s review, needs the reason and consent, and sends the kernel’s day type after confirmation', async () => {
-    const f = fixture();
+    const f = fixture(null, 'android');
     f.get.mockImplementation(async (path: string, params: Record<string, unknown>) => {
       if (path === 'v2/attendance/replacement-leave') return offer();
       if (path === 'v2/attendance/replacement-leave/day') return facts(params.start ? { state: 'ready', reason: null, eligibleMinutes: 480, creditDays: 1, crossesMidnight: false } : null);
