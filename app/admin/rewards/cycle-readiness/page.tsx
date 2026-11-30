@@ -26,8 +26,8 @@ export default async function CycleReadinessPage({searchParams}:{searchParams:Pr
  const data=read.value;
  if(!data)return<div className="space-y-4"><PageHeader title={t('title')} description={t('description')}/><Card className="p-5 text-sm text-muted-foreground">{t('noCycle')}</Card></div>;
  const locale=await getLocale(),filter=rewardReadinessFilter(sp.filter),year=data.cycle.year;
- const day=(iso:string|null)=>iso?new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(`${iso.slice(0,10)}T00:00:00Z`)):'';
- const when=(iso:string)=>new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(iso));
+ const day=(iso:string|null)=>iso?new Intl.DateTimeFormat(locale==='en'?'en-GB':locale,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(`${iso.slice(0,10)}T00:00:00Z`)):'';
+ const when=(iso:string)=>new Intl.DateTimeFormat(locale==='en'?'en-GB':locale,{dateStyle:'medium',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(iso));
  const signed=new Set(Object.keys(data.signoffs)),checks=data.checks as Partial<Record<string,RewardReadinessCheck>>,sum=data.summary;
  const href=(f:RewardReadinessFilter)=>{const q=new URLSearchParams({...(sp.cycle&&sp.cycle===data.cycle.id?{cycle:data.cycle.id}:{}),...(f!=='all'?{filter:f}:{})}).toString();return `/admin/rewards/cycle-readiness${q?`?${q}`:''}`;};
  const message=(check:RewardReadinessCheck)=>check.messages.map(m=>{

@@ -41,7 +41,8 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import RewardBudgetPage from '../app/rewards/budget/page';
 import RewardOffcyclePage from '../app/rewards/offcycle/page';
-import {defaultPolicy} from '../packs/rewards/model';
+import {randomUUID} from 'node:crypto';
+import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addHrDays} from '../lib/today/audience';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -87,7 +88,10 @@ beforeAll(async()=>{
   const employments=await tx.execute<{id:string;personId:string;companyId:string}>(sql`select id,person_id as "personId",company_id as "companyId" from employment
    where tenant_id=${b.tenantId}::uuid and id=any(string_to_array(${fixture.activeEmploymentIds.join(',')},',')::uuid[])`);
   const entries=[...employments].filter(e=>unitOf.has(e.companyId)).map((e,i)=>({tenantId:b.tenantId,unitId:unitOf.get(e.companyId)!,employmentId:e.id,
-   source:{employmentId:e.id,personId:e.personId,grade:'12',basicCents:500000},facts:{reviewed:true,confidentiality:i%9===0?'bg':'standard'},recommendation:{}}));
+   // Complete rows (the budget reader validates them), shaped as test/reward-cycle-readiness-read-budget.test.ts writes them.
+   source:{employmentId:e.id,personId:e.personId,compensationId:randomUUID(),employeeCode:'FX',name:'Fictional',grade:'12',gradeId:null,basicCents:500000,currency:'MYR',payMode:'monthly',
+    hiredOn:'2022-01-01',confirmedOn:'2022-04-01',notice:false,lastPayChange:null,confirmationPayChange:false,performanceReviewId:null,performanceRating:null},
+   facts:{...emptyFacts(),reviewed:true,talent:'SCORE' as const,performance:'ME' as const,confidentiality:i%9===0?'bg' as const:'standard' as const},recommendation:emptyRecommendation()}));
   for(let i=0;i<entries.length;i+=500)await tx.insert(schema.rewardEntry).values(entries.slice(i,i+500) as never);
   await tx.insert(schema.rewardCalendar).values(fixture.companyIds.map(companyId=>({tenantId:b.tenantId,cycleId:cycle.id,companyId,updatedBy:group.userId!,
    buDue:addHrDays(today,1),returnedDue:addHrDays(today,-2),bgDue:addHrDays(today,3),grDue:today,ctroDue:addHrDays(today,10),ecDue:addHrDays(today,-1),payrollDue:addHrDays(today,20)})));

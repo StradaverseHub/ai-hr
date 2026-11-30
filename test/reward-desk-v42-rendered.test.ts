@@ -31,7 +31,8 @@ const MENU:Record<string,{managing:string[];configuration:string[];budget:boolea
  ceoA:{managing:['Home','Off-Cycle','Analytics'],configuration:[],budget:false,readiness:false},
  buCeo:{managing:['Home','Off-Cycle','Analytics'],configuration:[],budget:false,readiness:false},
  gr:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Cycle readiness','Organisation & route','Data Centre','Rules','Matrices','Budgets & limits','Access'],budget:true,readiness:true},
- ctro:{managing:['Home','Approvals','Off-Cycle','Analytics'],configuration:['Rules'],budget:true,readiness:false},
+ // CTRO edits salary structures, bonus matrices and PAT, so today's change log (Activity) opens for it, as v42 shows.
+ ctro:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Rules'],budget:true,readiness:false},
  ec:{managing:['Home','Approvals','Off-Cycle','Analytics'],configuration:['Rules'],budget:true,readiness:false},
  pbp:{managing:['Home','Approvals','Off-Cycle','Analytics'],configuration:['Rules'],budget:true,readiness:false},
  payroll:{managing:['Home','Approvals'],configuration:[],budget:false,readiness:false},
