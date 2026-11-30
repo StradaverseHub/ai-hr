@@ -1,3 +1,25 @@
+# Board 15c75a96: External User sign-in details and Delete account, 30 November 2026
+
+Reserve `7700_external_login_deletion`, journal index `11100`, timestamp `1795495007700`, SQL SHA-256
+`ce0a8afcbb6e4bf8d2c5f371f2b3c7807197e96bc0900442ae237c8b19ec5200`. Assigned by the 30 November board batch coordinator (7630-7680 are held by the
+Rewards session; 7690 and 7710 by sibling builders). Built on main 414bf08ca, whose journal ends at `7620` (index
+`11020`). Depends on none of 7630-7710. Recheck both installations' watermarks and any competing reservation at
+admission.
+
+Creates the append-only `public.app_user_deletion` (tenant, deleted login, who, when, reason 5-500; foreign keys to
+tenant and app_user; one row per login; never the actor's own login). Row security is enabled with no policy and
+neither PUBLIC nor `ai_hr_app` holds a table privilege. Adds the nullable `app_manual_identity_enrollment.released_at`
+(NULL on every existing row) and recreates `manual_identity_username_uq` with the same columns plus
+`released_at IS NULL`, so a deleted login's username is free again; every existing row keeps its uniqueness. Adds
+SECURITY DEFINER functions with pinned search paths, EXECUTE to `ai_hr_app` only: `app.external_login_admit`,
+`app.external_login_contact_email`, `app.external_login_change_details`, `app.external_login_delete`,
+`app.internal_auth_forget` (only for a revoked, deleted subject), `app.deleted_login_ids()`,
+`app.released_login_person_ids()` (any tenant administrator, ids only) and `app.login_deletion_fact(uuid)`; and the
+private `app.external_login_rank` and `app.login_email_held` (no application EXECUTE). Re-creates
+`app.create_login_person` (latest body 0676) so a person whose every login is deleted and who holds no employment no
+longer blocks the address; nothing else in it changes. No CREATE POLICY, so no access-rule text changes. No backfill;
+the new table starts empty. This entry carries no deployment authority.
+
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
 Reserve `7620_overtime_pattern_planned_eligibility`, journal index `11020`, timestamp `1795495007620`, SQL SHA-256

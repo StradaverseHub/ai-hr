@@ -299,6 +299,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11010,version:'7',when:1795495007610,tag:'7610_employee_draft_photo',breakpoints:true},
  // Board 4197534a — the Overtime Pattern draft's planned Eligibility (nullable column and its reference trigger).
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
+ // Board 15c75a96 — External login deletion facts, the manual setup's released username and their definers.
+ {idx:11100,version:'7',when:1795495007700,tag:'7700_external_login_deletion',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1488,6 +1490,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.login_merge_facts(uuid)',app:true},
    // 7620 (board 4197534a): the planned-Eligibility reference trigger function; triggers need no EXECUTE grant.
    {fn:'app.check_overtime_planned_eligibility()',app:false},
+   // 7700 (board 15c75a96): External login edit/delete definers, each checking the tenant and group administration (the
+   // two id readers: any tenant administrator); the rank and held-email helpers are private.
+   {fn:'app.external_login_rank(uuid)',app:false},
+   {fn:'app.external_login_admit(uuid,text,text)',app:true},
+   {fn:'app.released_login_person_ids()',app:true},
+   {fn:'app.login_email_held(text,uuid)',app:false},
+   {fn:'app.external_login_contact_email(uuid,text)',app:true},
+   {fn:'app.external_login_change_details(uuid,text,text,text)',app:true},
+   {fn:'app.external_login_delete(uuid,text,text)',app:true},
+   {fn:'app.internal_auth_forget(uuid)',app:true},
+   {fn:'app.deleted_login_ids()',app:true},
+   {fn:'app.login_deletion_fact(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2670,6 +2684,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'payroll_recalc_pending':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    // 7600 (0735d1b7): append-only login merge facts; no application grant, read and written only by the 7600 definer functions.
    'app_user_merge':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7700 (15c75a96): append-only External login deletion facts; no application grant, reached only through the 7700 definers.
+   'app_user_deletion':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7610 (2c1b2fba): a draft's profile photo, readable and written exactly where its draft is.
    'employee_draft_photo':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
   };

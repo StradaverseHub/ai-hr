@@ -10,6 +10,8 @@
  * IC and passport are pack-owned (Malaysia statutory record); they are read here as stored columns the way
  * core/duplicate-person.ts reads them, never through a localization/my import (ADR-0080 D7).
  *
+ * A deleted login (board 15c75a96, migration 7700) never appears in a group: it can no longer sign in or be merged.
+ *
  * Both tabs read ONE result shape. A login that is merged away (migration 7600, core/login-merge.ts) counts as its
  * master, so its keys bring the master into a group and the merged login itself never appears: once an account is
  * merged both tabs show it under its master straight away. A group needs two or more distinct effective logins.
@@ -81,7 +83,8 @@ function groupsCte(tenantId:string,bases:readonly DuplicateBasis[]):SQL{
  return sql`with active_merge as (select merged_app_user_id,master_app_user_id from app.login_merge_active()),
  logins as (select u.id,coalesce(am.master_app_user_id,u.id) as effective_id,u.person_id from app_user u
   left join active_merge am on am.merged_app_user_id=u.id
-  where u.tenant_id=${tenantId}::uuid and u.person_id is not null and app.is_group_admin()),
+  where u.tenant_id=${tenantId}::uuid and u.person_id is not null and app.is_group_admin()
+   and u.id not in (select d.app_user_id from app.deleted_login_ids() d)),
  keyed as (${sql.join(parts,sql` union all `)}),
  grouped as (select basis,k,array_agg(distinct effective_id order by effective_id) as members from keyed group by basis,k
   having count(distinct effective_id)>=2),
