@@ -58,13 +58,19 @@ type Key='team'|'approvals'|'activity'|'changeLog'|'decide'|'cell'|'successors';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- team:{transactions:16,statements:90},
- approvals:{transactions:6,statements:2600},
- activity:{transactions:3,statements:8},
+ // Measured on the CI runner (alpha-focused-checks run 46378445468, 71 companies / 1,000 employments):
+ // the form 7 transactions and 46 statements for every persona and scope, 8 and 49 with the person card open.
+ team:{transactions:8,statements:49},
+ // Approvals: 4 transactions; 34 statements for one company's PBP, 1,474 for 61 listed reviews (Group Rewards and a
+ // company-by-company BU CEO): about 24 statements per review for the engine's figures (review list summary), against the
+ // previous board's full projection per review. The set-based part is constant (decision 9 of the ADR).
+ approvals:{transactions:4,statements:1474},
+ // Activity: 2 transactions and 8 statements for every persona, filtered or not.
+ activity:{transactions:2,statements:8},
  changeLog:{transactions:0,statements:0},
- decide:{transactions:3,statements:60},
- cell:{transactions:3,statements:80},
- successors:{transactions:2,statements:6},
+ decide:{transactions:1,statements:30},
+ cell:{transactions:1,statements:59},
+ successors:{transactions:1,statements:3},
 };
 type Persona='group'|'multi'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;

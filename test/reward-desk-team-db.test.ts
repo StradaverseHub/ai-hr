@@ -14,10 +14,9 @@ import {and,asc,eq,sql} from 'drizzle-orm';
 import * as schema from '../db/schema';
 import {decideRewardUnit,getRewardUnit,saveRewardEntryCell} from '../packs/rewards/service';
 import {rewardActivity,rewardApprovalsV42,rewardSuccessorCandidates,rewardTeamPeople,rewardTeamTabs} from '../packs/rewards/team-review';
-import {defaultPolicy} from '../packs/rewards/model';
 import {deskRow} from '../app/rewards/[unitId]/desk/desk-model';
 import {closeAll,migrateTestDb,owner} from './harness';
-import {configureRewardFixture,refreshRewardFixtureBudget} from './rewards-governance-fixture';
+import {refreshRewardFixtureBudget} from './rewards-governance-fixture';
 import {buildRewardDeskV42Fixture,type RewardDeskFixture,type RewardDeskKey} from './helpers/reward-desk-v42-fixture';
 
 let f:RewardDeskFixture;
@@ -41,9 +40,12 @@ beforeAll(async()=>{
  const standard=rows.find(r=>(r.facts as {confidentiality:string}).confidentiality==='standard'&&(r.source as {personId:string}).personId!==f.who.pbp.personId)!;
  const pbpOwn=rows.find(r=>(r.source as {personId:string}).personId===f.who.pbp.personId)!;
  await patchSource(standard.id,{grade:'16'});await patchSource(pbpOwn.id,{grade:'15'});
- const v=await getRewardUnit(f.admin,f.units.A.id);
- const range:[number,number,number]=[300000,500000,700000];
- await configureRewardFixture(f.admin,f.units.A.id,v.unit.revision,{...defaultPolicy(v.unit.policy.year),...v.unit.policy,ranges:{...v.unit.policy.ranges,'15':range,'16':range,'17':range,'18':range}});
+ // The review's plan library is consumed (read-only), so the extra salary ranges are written as the owner with triggers off.
+ const range=[300000,500000,700000];
+ await owner.db.transaction(async tx=>{
+  await tx.execute(sql`set local session_replication_role=replica`);
+  await tx.execute(sql`update reward_unit set policy=jsonb_set(policy,'{ranges}',coalesce(policy->'ranges','{}'::jsonb)||${JSON.stringify({'15':range,'16':range,'17':range,'18':range})}::jsonb) where id=${f.units.A.id}::uuid`);
+ });
  await refreshRewardFixtureBudget(f.admin,f.units.A.id);
 },600_000);
 afterAll(async()=>{await closeAll();});

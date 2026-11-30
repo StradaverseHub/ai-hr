@@ -44,7 +44,7 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
     </tr></thead>
     <tbody>{list.map(row=>{const f=facts[row.id],history=new Map((f?.ratings??[]).map(x=>[x.year,x]));
      return <tr key={row.id} className="align-top hover:bg-muted/30">
-      <th scope="row" className={`border-t border-border px-2 py-2 text-left font-normal ${row.flag==='block'?'border-l-2 border-l-destructive':''}`}>
+      <th scope="row" className={`min-w-52 border-t border-border px-2 py-2 text-left font-normal ${row.flag==='block'?'border-l-2 border-l-destructive':''}`}>
        <Link scroll={false} href={personHrefs[row.id]??'#'} className="font-semibold text-foreground hover:text-primary hover:underline">{row.name}</Link>
        {row.flag==='block'&&<span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-destructive align-middle"/>}
        {row.tags.map(tag=><span key={tag} className="ml-1 rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t(`tags.${tag}`)}</span>)}
