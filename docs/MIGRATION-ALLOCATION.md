@@ -1,7 +1,7 @@
 # Boards 6cf6ad1c / efe64e48 / f156ce40: Reward Desk Team Review, Approvals and Activity, 30 November 2026
 
 Reserve `7640_reward_desk_team_review`, journal index `11040`, timestamp `1795495007640`, SQL SHA-256
-`SHA_PLACEHOLDER`. Assigned to the Reward Desk v42 stage 2 Team Review builder (`claude/rd42-team`) by the
+`f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f`. Assigned to the Reward Desk v42 stage 2 Team Review builder (`claude/rd42-team`) by the
 stage 2 integration owner (session xenodochial-poitras-abbb33), built on stage 1 head 92ed7f9d7f, whose ledger ends at
 `7630` (index `11030`). origin/main and origin/alpha end at `7620` on 30 November 2026. Depends on 7630 only through
 ordering. Recheck both installations' watermarks and any competing reservation (other v42 stage 2 lanes) at admission.

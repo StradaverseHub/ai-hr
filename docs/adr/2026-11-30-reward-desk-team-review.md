@@ -64,8 +64,12 @@ CEO, CTRO overrides, an Approvals view and an Activity trail.
    Approvals capability from one set-based statement. The money columns (salary increase and bonus against the pools,
    exceptions, blocking flags) are the engine's figures, worked out at read time and not stored, so they cannot be read
    set-based: the page runs the review list's summary (`reviewListSummaryTx`, made exported) once per listed review instead
-   of the previous board's full detail projection per review. Measured cost: test/reward-desk-team-read-budget.test.ts
-   (`RD42_TEAM_APPROVALS_PER_REVIEW`). A stored per-review figure summary is the way to make it set-based; it is not built
+   of the previous board's full detail projection per review. Measured on the 71-company / 1,000-employment fixture
+   (alpha-focused-checks run 46378445468): 4 transactions; 34 statements for one company's PBP and 1,474 for 61 listed
+   reviews, about 24 statements per review (test/reward-desk-team-read-budget.test.ts, `RD42_TEAM_APPROVALS_PER_REVIEW`).
+   For comparison, the stage 1 interim Budget page (the same per-review projection pattern) measured 2,328 statements for
+   71 companies. The company form measured 7 transactions and 46 statements for every persona and scope (8 and 49 with the
+   person card open); Activity 2 and 8. A stored per-review figure summary is the way to make it set-based; it is not built
    here. Decisions open the company form (`?decide=approve|return`), where the actions and their rules live; "Send all" is
    not offered in v42's Approvals view and is not built.
 
