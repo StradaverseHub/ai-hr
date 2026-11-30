@@ -3,7 +3,8 @@
  * off unless asked. Each case installs onto the REAL Date and restores it afterwards, so this file behaves the
  * same in an ordinary run and inside a clock sweep (where the setup file has already shifted the worker).
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { FAKE_TODAY_ENV, fakeDayOffset, fakeTodayFromEnv, installFakeTestClockFromEnv, installShiftedDate } from './fake-clock';
 
@@ -66,6 +67,27 @@ describe('fake test clock', () => {
     // Idempotent for the same offset; a conflicting one is refused rather than stacked.
     expect(() => installShiftedDate(32 * DAY)).not.toThrow();
     expect(() => installShiftedDate(3 * DAY)).toThrow('different fake test clock');
+  });
+
+  it('keeps Date.now replaceable, so vi.spyOn(Date, "now") and its restore behave as on the real Date', () => {
+    onRealClock();
+    installShiftedDate(32 * DAY);
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(1234);
+    expect(Date.now()).toBe(1234);
+    expect(new Date().getTime()).toBeGreaterThan(RealDate.now() + 31 * DAY); // as on the real Date: new Date() ignores the spy
+    spy.mockRestore();
+    expect(Date.now() - RealDate.now()).toBeGreaterThanOrEqual(32 * DAY);
+  });
+
+  it('hands the same day to Node child processes through NODE_OPTIONS', () => {
+    onRealClock();
+    const env: NodeJS.ProcessEnv = { [FAKE_TODAY_ENV]: '2027-01-02', PATH: process.env.PATH };
+    installFakeTestClockFromEnv(env);
+    const childToday = execFileSync(process.execPath, ['-e', "process.stdout.write(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur'}).format(new Date()))"], { env, encoding: 'utf8' });
+    expect(childToday).toBe('2027-01-02');
+    // Without the variables a child keeps the real clock.
+    const realChild = execFileSync(process.execPath, ['-e', 'process.stdout.write(String(Date.now()))'], { env: { PATH: process.env.PATH }, encoding: 'utf8' });
+    expect(Math.abs(Number(realChild) - RealDate.now())).toBeLessThan(60_000);
   });
 
   it('moves todayInKualaLumpur to the requested day', () => {

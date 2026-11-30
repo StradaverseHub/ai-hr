@@ -16,7 +16,8 @@
  *   1. The Node clock, here. `Date` is replaced by a shifted view of the real one, so `new Date()`,
  *      `Date.now()` and therefore `todayInKualaLumpur()` (lib/hr-date.ts, the HR date owner) name the target
  *      day. It keeps ticking and keeps the real time of day: only the date changes, so durations, ordering and
- *      the 00:00–08:00 MYT boundary behave exactly as on the real day.
+ *      the 00:00–08:00 MYT boundary behave exactly as on the real day. Node child processes a test spawns get
+ *      the same offset through NODE_OPTIONS (test/fake-clock-preload.mjs).
  *   2. The database clock, outside Node. `current_date`, `now()` and every SQL rule built on them are moved
  *      by running PostgreSQL itself under libfaketime with the same day offset (.github/ci/postgres.sh). A
  *      SQL-level override cannot do this: `current_date` is a keyword, not a function on the search path.
@@ -29,6 +30,8 @@
  */
 import { isCalendarDate } from '../lib/calendar-date';
 import { todayInKualaLumpur } from '../lib/hr-date';
+// Plain JavaScript shared with the child-process preload (allowJs); typed by the export below.
+import { installShiftedDate as installShiftedDateJs } from './fake-clock-shift.mjs';
 
 export const FAKE_TODAY_ENV = 'AIHR_TEST_FAKE_TODAY';
 const DAY_MS = 86_400_000;
@@ -50,38 +53,11 @@ export function fakeDayOffset(target: string, realNow: number): number {
 
 type ShiftedDateConstructor = DateConstructor & { readonly aihrRealDate: DateConstructor; readonly aihrOffsetMs: number };
 
-/**
- * Replace globalThis.Date with a view of the real Date shifted by `offsetMs`. Only the no-argument forms read
- * the clock (`new Date()`, `Date()`, `Date.now()`); every explicit date (`new Date('2026-12-01')`,
- * `Date.UTC(...)`, `Date.parse(...)`) is untouched. Instances are real Dates: same prototype, `instanceof Date`
- * holds, and `value.constructor === Date` holds because the shared prototype's constructor is pointed at the
- * view. Idempotent for the same offset; a second, different offset is refused.
- */
-export function installShiftedDate(offsetMs: number): void {
-  const current = globalThis.Date as Partial<ShiftedDateConstructor>;
-  if (current.aihrRealDate) {
-    if (current.aihrOffsetMs !== offsetMs) throw new Error('A different fake test clock is already installed');
-    return;
-  }
-  const Real = globalThis.Date;
-  const now = () => Real.now() + offsetMs;
-  const shifted = new Proxy(Real, {
-    construct(target, args, newTarget) {
-      return Reflect.construct(target, args.length === 0 ? [now()] : args, newTarget === shifted ? target : newTarget);
-    },
-    apply() {
-      return new Real(now()).toString();
-    },
-    get(target, property) {
-      if (property === 'now') return now;
-      if (property === 'aihrRealDate') return Real;
-      if (property === 'aihrOffsetMs') return offsetMs;
-      return Reflect.get(target, property, target);
-    },
-  }) as ShiftedDateConstructor;
-  Object.defineProperty(Real.prototype, 'constructor', { value: shifted, writable: true, configurable: true, enumerable: false });
-  globalThis.Date = shifted;
-}
+/** See test/fake-clock-shift.mjs (plain JavaScript, so spawned child processes can preload the same code). */
+export const installShiftedDate: (offsetMs: number) => void = installShiftedDateJs;
+
+export const FAKE_CLOCK_OFFSET_ENV = 'AIHR_TEST_FAKE_CLOCK_OFFSET_MS';
+const PRELOAD = `--import=${new URL('./fake-clock-preload.mjs', import.meta.url).href}`;
 
 /**
  * Install the Node half when AIHR_TEST_FAKE_TODAY is set; return the target day and offset, or null.
@@ -95,6 +71,11 @@ export function installFakeTestClockFromEnv(env: NodeJS.ProcessEnv = process.env
   const installed = globalThis.Date as Partial<ShiftedDateConstructor>;
   const offsetDays = installed.aihrRealDate ? Math.round((installed.aihrOffsetMs ?? 0) / DAY_MS) : fakeDayOffset(today, Date.now());
   installShiftedDate(offsetDays * DAY_MS);
+  // Node processes this worker spawns inherit the same offset (test/fake-clock-preload.mjs), so a product script
+  // run by a test reads the test's day rather than the real one.
+  env[FAKE_CLOCK_OFFSET_ENV] = String(offsetDays * DAY_MS);
+  const options = env.NODE_OPTIONS ?? '';
+  if (!options.includes(PRELOAD)) env.NODE_OPTIONS = `${options} ${PRELOAD}`.trim();
   const observed = todayInKualaLumpur();
   if (observed !== today) throw new Error(`Fake test clock installed but todayInKualaLumpur() reports ${observed}, not ${today}`);
   return { today, offsetDays };
