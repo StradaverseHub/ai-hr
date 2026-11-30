@@ -1,7 +1,7 @@
 # Boards ae15b9d4 and 08405a0f: Reward Desk Organisation & route and Eligibility & dates, 30 November 2026
 
 Reserve `7650_reward_organisation_eligibility`, journal index `11050`, timestamp `1795495007650`, SQL SHA-256
-`@@SHA@@`. Number assigned by the Reward Desk v42 stage 2 integrator to the builder of
+`ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70`. Number assigned by the Reward Desk v42 stage 2 integrator to the builder of
 `claude/rd42-orgdates`, built on stage 1 head 92ed7f9d7f (ledger ends at `7630`, index `11030`). Depends on 7630
 (`app.reward_cycle_readiness_allowed`, `reward_cycle(tenant_id,id)`). Recheck both installations' watermarks and the other
 stage 2 lanes' reservations at admission.
