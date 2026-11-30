@@ -19,7 +19,8 @@
  *      the 00:00–08:00 MYT boundary behave exactly as on the real day. Node child processes a test spawns get
  *      the same offset through NODE_OPTIONS (test/fake-clock-preload.mjs).
  *   2. The database clock, outside Node. `current_date`, `now()` and every SQL rule built on them are moved
- *      by running PostgreSQL itself under libfaketime with the same day offset (.github/ci/postgres.sh). A
+ *      by preloading a wall-clock shim into the PostgreSQL server with the same day offset
+ *      (.github/ci/pg-clock-offset.c via .github/ci/postgres.sh); its timers and timeouts stay real. A
  *      SQL-level override cannot do this: `current_date` is a keyword, not a function on the search path.
  *
  * test/global-setup.ts refuses to start a database run unless PostgreSQL really reports the target day, so a

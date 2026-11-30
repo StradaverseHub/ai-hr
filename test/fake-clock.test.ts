@@ -79,6 +79,24 @@ describe('fake test clock', () => {
     expect(Date.now() - RealDate.now()).toBeGreaterThanOrEqual(32 * DAY);
   });
 
+  it('keeps a subclass\'s static assignments on the subclass, so vi.useFakeTimers can install again and again', () => {
+    onRealClock();
+    installShiftedDate(32 * DAY);
+    class Fake extends Date {}
+    (Fake as unknown as { isFake: boolean }).isFake = true;
+    (Fake as unknown as { now: () => number }).now = () => 1;
+    expect((Date as unknown as { isFake?: boolean }).isFake).toBeUndefined();
+    expect((RealDate as unknown as { isFake?: boolean }).isFake).toBeUndefined();
+    expect(Date.now() - RealDate.now()).toBeGreaterThanOrEqual(32 * DAY);
+    for (let i = 0; i < 2; i++) {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-15T04:00:00Z'));
+      expect(new Date().toISOString()).toBe('2026-12-15T04:00:00.000Z');
+      vi.useRealTimers();
+    }
+    expect(Date.now() - RealDate.now()).toBeGreaterThanOrEqual(32 * DAY);
+  });
+
   it('hands the same day to Node child processes through NODE_OPTIONS', () => {
     onRealClock();
     const env: NodeJS.ProcessEnv = { [FAKE_TODAY_ENV]: '2027-01-02', PATH: process.env.PATH };

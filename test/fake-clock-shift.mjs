@@ -36,7 +36,10 @@ export function installShiftedDate(offsetMs) {
       if (property === 'aihrOffsetMs') return offsetMs;
       return Reflect.get(target, property, target);
     },
-    set(target, property, value) {
+    // A subclass's static assignment (vitest's fake-timer Date extends the global one and sets `isFake`, `now`)
+    // walks up to this trap with ITSELF as receiver; it must land on that subclass, never on the real Date.
+    set(target, property, value, receiver) {
+      if (receiver !== shifted) return Reflect.set(target, property, value, receiver);
       if (property === 'now') { now = value; return true; }
       return Reflect.set(target, property, value, target);
     },

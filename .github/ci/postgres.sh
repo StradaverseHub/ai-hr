@@ -27,8 +27,8 @@ if [[ "${AIHR_CI_PG_STATEMENTS:-0}" == 1 ]]; then
     -c pg_stat_statements.track_planning=on -c pg_stat_statements.max=10000 -c track_io_timing=on)
 fi
 # Opt-in test clock sweep (test/fake-clock.ts). Off unless AIHR_TEST_FAKE_TODAY is a calendar day, and only in a
-# manual run: the release gate never sets it. The server runs under libfaketime moved by whole days, so
-# current_date/now() name the target Kuala Lumpur day while the time of day and the clock's rate stay real.
+# manual run: the release gate never sets it. The server's wall clock moves by whole days, so current_date/now()
+# name the target Kuala Lumpur day while the time of day, the clock's rate, timers and timeouts stay real.
 image=postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97
 clock_args=()
 fake_today="${AIHR_TEST_FAKE_TODAY:-}"
@@ -46,21 +46,25 @@ fi
 [[ "${1:-}" == stop ]] && exit 0
 [[ "${1:-}" == reset ]] || exit 2
 if [[ -n "$fake_today" ]]; then
-  # The pinned server image plus Debian's libfaketime, preloaded ONLY into the final server. The stock entrypoint
-  # initialises through initdb and a temporary server started by pg_ctl from its own bindir; under libfaketime that
-  # initialisation never completes, and it needs no fake clock. Its last step execs `postgres` from PATH, so a
-  # wrapper earlier on PATH gives the running server (and every backend it forks) the shifted clock.
-  docker build -q -t aihr-ci-pg-faketime:local --build-arg "BASE=$image" - >/dev/null <<'DOCKERFILE'
+  # The pinned server image plus a reviewed wall-clock shim (pg-clock-offset.c), preloaded ONLY into the final
+  # server. The stock entrypoint initialises through initdb and a temporary server started by pg_ctl from its own
+  # bindir, which need no fake clock; its last step execs `postgres` from PATH, so a wrapper earlier on PATH gives
+  # the running server (and every backend it forks) the shifted wall clock. Timers and sleeps stay real, so
+  # lock_timeout and statement_timeout behave as in every other run (libfaketime broke both).
+  docker build -q -t aihr-ci-pg-clock:local --build-arg "BASE=$image" -f - "$(dirname "$0")" >/dev/null <<'DOCKERFILE'
 ARG BASE
 FROM $BASE
-RUN apt-get update && apt-get install -y --no-install-recommends libfaketime && rm -rf /var/lib/apt/lists/* \
- && test -x /usr/lib/postgresql/16/bin/postgres && test -f /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 \
- && printf '%s\n' '#!/bin/sh' 'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 exec /usr/lib/postgresql/16/bin/postgres "$@"' > /usr/local/bin/postgres \
+COPY pg-clock-offset.c /tmp/pg-clock-offset.c
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+ && gcc -O2 -shared -fPIC -Wall -Werror -o /usr/local/lib/aihr-pg-clock-offset.so /tmp/pg-clock-offset.c -ldl \
+ && apt-get purge -y gcc libc6-dev && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* /tmp/pg-clock-offset.c \
+ && test -x /usr/lib/postgresql/16/bin/postgres \
+ && printf '%s\n' '#!/bin/sh' 'LD_PRELOAD=/usr/local/lib/aihr-pg-clock-offset.so exec /usr/lib/postgresql/16/bin/postgres "$@"' > /usr/local/bin/postgres \
  && chmod 755 /usr/local/bin/postgres
 DOCKERFILE
-  image=aihr-ci-pg-faketime:local
+  image=aihr-ci-pg-clock:local
   offset_days=$(( ( $(date -u -d "$fake_today" +%s) - $(date -u -d "$(TZ=Asia/Kuala_Lumpur date +%F)" +%s) ) / 86400 ))
-  clock_args=(-e "FAKETIME=$(printf '%+d' "$offset_days")d" -e FAKETIME_DONT_FAKE_MONOTONIC=1)
+  clock_args=(-e "AIHR_PG_CLOCK_OFFSET_SECONDS=$(( offset_days * 86400 ))")
 fi
 # Data lives on the disposable runner disk, not a RAM disk. Removal also removes its anonymous volume.
 docker run -d --name "$name" --label "aihr-owner=$name" --network host \

@@ -225,7 +225,7 @@ only.
 
 ## Opt-in test clock sweep (diagnostic, 1 December 2026)
 
-On 1 December 2026 `test/delegation-org-scope.test.ts` failed on every branch because a hard-coded "active today" window expired. To find every such fixture before it costs a gate, the suite can run as if today were another Kuala Lumpur day. `AIHR_TEST_FAKE_TODAY=YYYY-MM-DD` moves the Node clock in each test worker (`test/fake-clock.ts`, installed from `test/env.ts` and `test/dom-setup.ts`) and the PostgreSQL clock (the owned CI server runs the pinned image plus Debian `libfaketime`, shifted by the same whole number of days). Time of day and clock rate stay real. `postgres.sh` and `test/global-setup.ts` both refuse to run tests unless PostgreSQL reports the target day.
+On 1 December 2026 `test/delegation-org-scope.test.ts` failed on every branch because a hard-coded "active today" window expired. To find every such fixture before it costs a gate, the suite can run as if today were another Kuala Lumpur day. `AIHR_TEST_FAKE_TODAY=YYYY-MM-DD` moves the Node clock in each test worker and in the Node processes it spawns (`test/fake-clock.ts`, installed from `test/env.ts` and `test/dom-setup.ts`). It also moves the PostgreSQL wall clock: the owned CI server runs the pinned image with the reviewed shim `.github/ci/pg-clock-offset.c` preloaded into the final server only, shifted by the same whole number of days. Time of day, clock rate, timers, `lock_timeout` and `statement_timeout` stay real. libfaketime was tried first and rejected, because the server's lock and statement timeouts stopped firing under it. `postgres.sh` and `test/global-setup.ts` both refuse to run tests unless PostgreSQL reports the target day.
 
 Use it only as a diagnostic:
 

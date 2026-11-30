@@ -219,7 +219,7 @@ async function setupImpl({ provide }: { provide?: (k: string, v: unknown) => voi
   const workerPrefix = workerDbPrefix();
 
   // Opt-in clock sweep (test/fake-clock.ts): each worker moves the Node clock itself, but the database clock
-  // can only be moved from outside (PostgreSQL under libfaketime). Refuse to run unless the server really
+  // can only be moved from outside (the server's wall-clock shim, .github/ci/pg-clock-offset.c). Refuse to run unless the server really
   // reports the requested Kuala Lumpur day — a moved Node clock beside a real `current_date` would make every
   // result meaningless while looking like a pass or a product bug.
   const fakeToday = fakeTodayFromEnv();
@@ -230,7 +230,7 @@ async function setupImpl({ provide }: { provide?: (k: string, v: unknown) => voi
     if (row?.today !== fakeToday) {
       throw new Error(
         `${FAKE_TODAY_ENV}=${fakeToday} moves the Node clock, but PostgreSQL reports ${row?.today ?? 'nothing'} in Asia/Kuala_Lumpur. ` +
-          'Run the database under libfaketime with the same day offset (see .github/ci/postgres.sh), or unset the variable.',
+          'Start the database with the same day offset (see .github/ci/postgres.sh), or unset the variable.',
       );
     }
     console.log(`[global-setup] FAKE TEST CLOCK: Node and PostgreSQL both report ${fakeToday} (Asia/Kuala_Lumpur)`);

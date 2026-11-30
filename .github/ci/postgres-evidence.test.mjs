@@ -86,10 +86,10 @@ test('Opt-in fake test clock moves only a manual run\'s server by whole days and
   const runArgs=()=>readFileSync(trace,'utf8').split('\n').find(line=>line.startsWith('run '));
   // Off by default: the ordinary server is the pinned image with no preload, unchanged for every gate.
   let result=run({GITHUB_EVENT_NAME:'workflow_dispatch'});assert.equal(result.status,0,result.stderr);
-  assert.doesNotMatch(runArgs(),/FAKETIME|LD_PRELOAD|aihr-ci-pg-faketime/);assert.match(runArgs(),/ postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97 /);
+  assert.doesNotMatch(runArgs(),/AIHR_PG_CLOCK|LD_PRELOAD|aihr-ci-pg-clock/);assert.match(runArgs(),/ postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97 /);
   result=run({GITHUB_EVENT_NAME:'workflow_dispatch',AIHR_TEST_FAKE_TODAY:target,AIHR_FAKE_SERVER_DAY:target});assert.equal(result.status,0,result.stderr);
-  assert.match(runArgs(),/ -e FAKETIME=[+-]\d+d -e FAKETIME_DONT_FAKE_MONOTONIC=1 /);assert.doesNotMatch(runArgs(),/LD_PRELOAD/);
-  const build=readFileSync(trace,'utf8').split('\n').find(line=>line.startsWith('build '));assert.match(build,/--build-arg BASE=postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97/);assert.match(runArgs(),/ aihr-ci-pg-faketime:local /);
+  assert.match(runArgs(),/ -e AIHR_PG_CLOCK_OFFSET_SECONDS=-?\d+ /);assert.equal(Number(/AIHR_PG_CLOCK_OFFSET_SECONDS=(-?\d+)/.exec(runArgs())[1])%86400,0);assert.doesNotMatch(runArgs(),/LD_PRELOAD/);
+  const build=readFileSync(trace,'utf8').split('\n').find(line=>line.startsWith('build '));assert.match(build,/--build-arg BASE=postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97 -f - \S+\/\.github\/ci$/);assert.match(runArgs(),/ aihr-ci-pg-clock:local /);
   // The server must actually report the target day; a preload that did not take refuses before any test runs.
   result=run({GITHUB_EVENT_NAME:'workflow_dispatch',AIHR_TEST_FAKE_TODAY:target,AIHR_FAKE_SERVER_DAY:'2026-12-01'});assert.equal(result.status,1);assert.match(result.stderr,/reports 2026-12-01, not 2027-01-02/);
   // Never on push or pull_request (the automatic gate events), and never a malformed or impossible day.
