@@ -6,6 +6,7 @@ import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { saveEmployeeDraft } from '../core/employee-draft';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarDays } from '../lib/hr-date-calendar';
 import { internalIssuer } from '../lib/internal-auth/config';
 import { encryptRecord } from '../lib/internal-auth/crypto';
 import type { Credential } from '../lib/internal-auth/credential';
@@ -47,7 +48,8 @@ it('returns bounded canonical account addresses, never PM email or sealed creden
   expect(await searchOnboardingRecipientUsers(admin, caseId, 'Fictional Recipient')).toEqual([{ id: user.id, name: 'Fictional Recipient', email: user.credential.email, department: '' }]);
   expect(await addresses([user.id, user.id])).toEqual({ [user.id]: user.credential.email });
   const hired = await hireEmployee(admin, { companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: '2026-01-01', person: { fullName: 'Fictional offboarding subject', primaryEmail: 'directory-offboarding@fixture.test' } });
-  const off = await v9CreateOffboarding(admin, { employmentId: hired.employmentId, type: 'Resignation', noticeDate: todayInKualaLumpur(), lastDay: '2027-01-01' });
+  // The last day follows today's notice date; a fixed '2027-01-01' fell before the notice from 2027-01-02.
+  const off = await v9CreateOffboarding(admin, { employmentId: hired.employmentId, type: 'Resignation', noticeDate: todayInKualaLumpur(), lastDay: addCalendarDays(todayInKualaLumpur(), 30) });
   expect(await addresses([user.id], admin, off)).toEqual({ [user.id]: user.credential.email });
   await expect(searchOnboardingRecipientUsers(admin, off, 'Fictional')).rejects.toThrow();
   expect(await searchOnboardingRecipientUsers(admin, caseId, 'F')).toEqual([]);
