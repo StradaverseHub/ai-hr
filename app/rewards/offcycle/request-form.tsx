@@ -6,7 +6,7 @@ import {compareRoleDescriptions} from '@/packs/rewards/role-summary';
 import {offcycleReasonCategories,type RewardRoleChange} from '@/packs/rewards/model';
 import type {OffcycleCandidate,OffcyclePreview} from '@/packs/rewards/offcycle-desk';
 import {deskMoney} from '../[unitId]/desk/salary-increase-table';
-import {offcycleCandidatesAction,previewOffcycleAction,saveOffcycleRequestAction} from './actions';
+import {listOffcycleCandidatesAction,previewOffcycleAction,saveOffcycleRequestAction} from './actions';
 
 type Reason=typeof offcycleReasonCategories[number];
 export type OffcycleFormInitial={unitId:string|null;entryId:string|null;revision:number|null;companyId:string;employmentId:string;personLabel:string|null;
@@ -36,7 +36,7 @@ export function OffcycleRequestForm({initial,companies,months,back,canSubmit,can
  const [jd,setJd]=useState({current:'',proposed:'',message:''});
  const [loading,startLoading]=useTransition();
  useEffect(()=>{if(editing||!companyId){setCandidates([]);return;}let live=true;
-  offcycleCandidatesAction(companyId,kind).then(list=>{if(live)setCandidates(list);}).catch(()=>{if(live)setCandidates([]);});return()=>{live=false;};},[companyId,kind,editing]);
+  listOffcycleCandidatesAction(companyId,kind).then(list=>{if(live)setCandidates(list);}).catch(()=>{if(live)setCandidates([]);});return()=>{live=false;};},[companyId,kind,editing]);
  const request=useMemo(()=>({type,reasonCategory,increaseBp,promotionGrade:type==='promotion'?promotionGrade||null:null,effectiveFrom,justification,
   roleChange:type==='promotion'?roleChange:null}),[type,reasonCategory,increaseBp,promotionGrade,effectiveFrom,justification,roleChange]);
  const payload={companyId,employmentId,kind,exceptionReason:kind==='adhoc'&&exception?exceptionReason:'',unitId:initial.unitId,request};

@@ -25,7 +25,7 @@ export async function previewOffcycleAction(input:unknown):Promise<{ok:true;prev
  try{return{ok:true,preview:await previewOffcycleRequest(await getSession(),input)};}catch(e){return{ok:false,error:await failure(e)};}
 }
 /** The people of one company the viewer may raise for (read-only). */
-export async function offcycleCandidatesAction(companyId:string,kind:'adhoc'|'midyear'):Promise<OffcycleCandidate[]>{
+export async function listOffcycleCandidatesAction(companyId:string,kind:'adhoc'|'midyear'):Promise<OffcycleCandidate[]>{
  return rewardOffcycleCandidates(await getSession(),companyId,kind==='midyear'?'midyear':'adhoc');
 }
 

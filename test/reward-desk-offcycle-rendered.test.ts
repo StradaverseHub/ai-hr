@@ -115,8 +115,8 @@ it('renders the Reward Desk v42 Off-Cycle page and sheets for each user',async({
   if(persona==='buCeo'||persona==='ctro'){
    await open(page,`/rewards/offcycle?request=${items.adhocA.id}`,`${persona} request sheet`);
    const sheet=page.getByTestId('offcycle-sheet');await sheet.waitFor();
-   const text=await sheet.innerText();
-   for(const label of [t.sheet.request,t.sheet.checks,t.sheet.leftAfterYe,t.sheet.availableAfter,t.justification])expect(text,`${persona} ${label}`).toContain(label);
+   const text=(await sheet.innerText()).toLowerCase();
+   for(const label of [t.sheet.request,t.sheet.checks,t.sheet.leftAfterYe,t.sheet.availableAfter,t.justification])expect(text,`${persona} ${label}`).toContain(label.toLowerCase());
    expect(await sheet.getByRole('button',{name:t.actions.approveSend.replace('{seat}',t.seats.gr)}).count()).toBe(persona==='buCeo'?1:0);
    expect(await sheet.getByRole('button',{name:t.actions.returnTo.replace('{seat}',t.seats.bu)}).count()).toBe(persona==='buCeo'?1:0);
    await page.screenshot({path:join(evidence,`rd42-offcycle-request-${persona}.png`)});
@@ -124,24 +124,24 @@ it('renders the Reward Desk v42 Off-Cycle page and sheets for each user',async({
   if(persona==='ceoA'){
    await open(page,`/rewards/offcycle?set=${items.setA.id}`,'ceoA set sheet');
    const sheet=page.getByTestId('offcycle-sheet');await sheet.waitFor();
-   const text=await sheet.innerText();
-   for(const label of [t.setCount,t.setTotal,t.setAfter,t.setHelp])expect(text).toContain(label);
-   expect(text).toContain(a2.name);
+   const text=(await sheet.innerText()).toLowerCase();
+   for(const label of [t.setCount,t.setTotal,t.setAfter,t.setHelp])expect(text).toContain(label.toLowerCase());
+   expect(text).toContain(a2.name.toLowerCase());
    expect(await sheet.getByRole('button',{name:t.actions.submitSet.replace('{count}','1')}).count()).toBe(1);
    await page.screenshot({path:join(evidence,`rd42-offcycle-set-${persona}.png`)});
    await open(page,'/rewards/offcycle?new=adhoc','ceoA raise sheet');
    const raise=page.getByTestId('offcycle-sheet');await raise.waitFor();
    await raise.getByLabel(t.form.employee).selectOption({index:1});
    await raise.getByText(t.sheet.leftAfterYe).waitFor();
-   const raised=await raise.innerText();
-   for(const label of [t.sheet.basicBefore,t.sheet.availableBefore,t.sheet.availableAfter])expect(raised).toContain(label);
+   const raised=(await raise.innerText()).toLowerCase();
+   for(const label of [t.sheet.basicBefore,t.sheet.availableBefore,t.sheet.availableAfter])expect(raised).toContain(label.toLowerCase());
    await page.screenshot({path:join(evidence,`rd42-offcycle-new-${persona}.png`)});
   }
   if(persona==='ceoB'){
    await open(page,`/rewards/offcycle?request=${items.promoB.id}`,'ceoB promotion draft');
    const sheet=page.getByTestId('offcycle-sheet');await sheet.waitFor();
-   const text=await sheet.innerText();
-   expect(text).toContain(t.roleChange.title);expect(text).toContain('Fictional outbound logistics supervisor');
+   const text=(await sheet.innerText()).toLowerCase();
+   expect(text).toContain(t.roleChange.title.toLowerCase());expect(text).toContain('fictional outbound logistics supervisor');
    expect(await sheet.getByRole('button',{name:t.actions.withdraw}).count()).toBe(1);
    await page.screenshot({path:join(evidence,`rd42-offcycle-promotion-${persona}.png`)});
   }

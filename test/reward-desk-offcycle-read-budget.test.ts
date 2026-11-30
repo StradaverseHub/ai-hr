@@ -2,7 +2,7 @@
  * FUTURE-BUILD-CONTRACT.md "Database read cost", rule 6):
  *  - app/rewards/offcycle/page.tsx: the Off-Cycle page, read set-based by packs/rewards/offcycle-desk.ts (a fixed number of
  *    statements; the off-cycle engine runs in memory), so 71 companies cost no more than one;
- *  - app/rewards/offcycle/actions.ts#previewOffcycleAction and #offcycleCandidatesAction: the raise sheet's live figures and
+ *  - app/rewards/offcycle/actions.ts#previewOffcycleAction and #listOffcycleCandidatesAction: the raise sheet's live figures and
  *    its person list, one statement each whatever the company size.
  * The fixture is the Home read budget's (71 companies, 1,000 employments) with the year-end cycle closed: every company's
  * annual review posted with a frozen remainder, the off-cycle year open, and per company one ad hoc request at a stage of
@@ -38,7 +38,7 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import RewardOffcyclePage from '../app/rewards/offcycle/page';
-import {offcycleCandidatesAction,previewOffcycleAction} from '../app/rewards/offcycle/actions';
+import {listOffcycleCandidatesAction,previewOffcycleAction} from '../app/rewards/offcycle/actions';
 import {rewardOffcycleDesk} from '../packs/rewards/offcycle-desk';
 import {randomUUID} from 'node:crypto';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
@@ -171,7 +171,16 @@ describe('606b13aa: Reward Desk Off-Cycle at group scale',()=>{
   const preview=await measure('preview','multi','all',()=>previewOffcycleAction({companyId:company,employmentId:person,kind:'adhoc',exceptionReason:'',unitId:null,
    request:{type:'increment',reasonCategory:'retention',increaseBp:100,promotionGrade:null,effectiveFrom:`${year}-03-01`,justification:'Fictional retention case',roleChange:null}}));
   expect(preview.result.ok).toBe(true);
-  const candidates=await measure('candidates','multi','all',()=>offcycleCandidatesAction(company,'adhoc'));
+  const candidates=await measure('candidates','multi','all',()=>listOffcycleCandidatesAction(company,'adhoc'));
+  if(!candidates.result.length){
+   // Diagnostic: which condition of the person list excluded the company's entries for this persona.
+   const [why]=await owner.db.execute(sql`select count(*)::int as entries,count(*) filter(where e.facts->>'reviewed'='true')::int as reviewed,
+    count(*) filter(where e.source->>'leftOn' is null and coalesce((e.source->>'notice')::boolean,false)=false)::int as active,
+    count(*) filter(where e.facts->>'confidentiality'='standard')::int as standard,
+    count(*) filter(where e.employment_id in (select app.reward_group_ec_direct_reports(u.id)))::int as "ecReports"
+    from reward_unit u join reward_entry e on e.unit_id=u.id where u.company_id=${company}::uuid and u.kind='annual'`).catch((e:unknown)=>[{error:String(e)}]);
+   console.log('RD42_OFFCYCLE_CANDIDATES_DIAGNOSTIC '+JSON.stringify(why));
+  }
   expect(candidates.result.length).toBeGreaterThan(0);
  },300_000);
  it('never takes a write on page load',async()=>{

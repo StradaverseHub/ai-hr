@@ -27,7 +27,7 @@ import {setCompensation} from '../core/comp';
 import {createBatch} from '../packs/payroll/service';
 import {createOffcycleRequest,decideRewardUnit,getRewardUnit,postRewardUnit,removeOffcycleRecommendation,saveRewardEntry} from '../packs/rewards/service';
 import {previewOffcycleRequest,rewardOffcycleCandidates,rewardOffcycleDesk} from '../packs/rewards/offcycle-desk';
-import {decideOffcycleAction,offcycleCandidatesAction,previewOffcycleAction,removeOffcycleRecommendationAction,saveOffcycleRequestAction} from '../app/rewards/offcycle/actions';
+import {decideOffcycleAction,listOffcycleCandidatesAction,previewOffcycleAction,removeOffcycleRecommendationAction,saveOffcycleRequestAction} from '../app/rewards/offcycle/actions';
 import {OFFCYCLE_EC_GRADE} from '../packs/rewards/offcycle';
 import {increase} from '../packs/rewards/engine';
 import {emptyFacts,type RewardRole} from '../packs/rewards/model';
@@ -85,6 +85,8 @@ describe('Reward Desk Off-Cycle (606b13aa)',()=>{
  },240_000);
  const request=(over:Record<string,unknown>={})=>({companyId:b.companyId,kind:'adhoc',employmentId:employments[0],type:'increment',reasonCategory:'retention',increaseBp:100,
   promotionGrade:null,effectiveFrom:`${year+1}-03-01`,justification:why,roleChange:null,exceptionReason:'',...over});
+ /** The sheet's request fields only (the preview and update shape). */
+ const fields=(over:Record<string,unknown>={})=>{const {companyId:_c,kind:_k,employmentId:_e,exceptionReason:_x,...rest}=request(over);return rest;};
  const balance=async()=>{const [row]=await withTenant(admin,tx=>tx.execute<{held:string;available:string}>(sql`select held_cents as held,available_cents as available from app.reward_offcycle_balances(${cycleId}::uuid) where company_id=${b.companyId}::uuid`));return {held:Number(row.held),available:Number(row.available)};};
 
  it('raises an ad hoc request from one sheet: a draft holds nothing, the figures are the engine’s, the route is pinned at submission',async()=>{
@@ -96,7 +98,7 @@ describe('Reward Desk Off-Cycle (606b13aa)',()=>{
   expect(saved.unit.kind).toBe('adhoc');
   expect(saved.rows[0].recommendation).toMatchObject({meritBp:100,reasonCategory:'retention',effectiveFrom:`${year+1}-03-01`,reason:why});
   // The raise sheet's live figures equal the saved request's engine figures for the same inputs.
-  const preview=await previewOffcycleRequest(actors.bu!,{companyId:b.companyId,employmentId:employments[0],kind:'adhoc',exceptionReason:'',unitId:created.unitId,request:request()});
+  const preview=await previewOffcycleRequest(actors.bu!,{companyId:b.companyId,employmentId:employments[0],kind:'adhoc',exceptionReason:'',unitId:created.unitId,request:fields()});
   expect(preview.newBasicCents).toBe(saved.rows[0].newBasicCents);
   expect(preview.deltaCents).toBe(saved.rows[0].newBasicCents-saved.rows[0].source.basicCents);
   // Independent expectation: 1% of the current basic, rounded by the engine's increase rule.
@@ -133,8 +135,9 @@ describe('Reward Desk Off-Cycle (606b13aa)',()=>{
   expect(set.rows.map(r=>r.recommendation.effectiveFrom).sort()).toEqual([`${year+1}-02-01`,`${year+1}-04-01`]);
   // Migration 7680: the database refuses a second open mid-year set for the company and cycle.
   const [parent]=await owner.db.select().from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitId));
-  await expect(owner.db.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:parent.businessUnitId,kind:'midyear',parentUnitId:unitId,
-   policy:parent.policy,snapshotDate:today,createdBy:admin.userId!,offcycle:{exceptionReason:'',bgOrigin:false}} as typeof schema.rewardUnit.$inferInsert)).rejects.toThrow(/already has a mid-year set/);
+  const refused=await owner.db.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:parent.businessUnitId,kind:'midyear',parentUnitId:unitId,
+   policy:parent.policy,snapshotDate:today,createdBy:admin.userId!,offcycle:{exceptionReason:'',bgOrigin:false}} as typeof schema.rewardUnit.$inferInsert).then(()=>null,(e:unknown)=>e as {message?:string;cause?:{message?:string}});
+  expect(String(refused?.cause?.message??refused?.message)).toMatch(/already has a mid-year set/);
   // The set on the page: one row for the company, both recommendations, the engine's total.
   const desk=await rewardOffcycleDesk(actors.bu!,[b.companyId]);
   const total=set.rows.reduce((n,r)=>n+increase(r.source.basicCents,100),0);
@@ -204,11 +207,11 @@ describe('Reward Desk Off-Cycle (606b13aa)',()=>{
    expect(observed.statements.length,`${key} statements`).toBeLessThanOrEqual(ACTION_BUDGETS[key].statements);
    return observed.result;
   };
-  const preview=await measure('preview',actors.bu!,()=>previewOffcycleAction({companyId:b.companyId,employmentId:employments[0],kind:'adhoc',exceptionReason:'',unitId:null,request:request()}));
+  const preview=await measure('preview',actors.bu!,()=>previewOffcycleAction({companyId:b.companyId,employmentId:employments[0],kind:'adhoc',exceptionReason:'',unitId:null,request:fields()}));
   expect(preview.ok).toBe(true);
-  expect((await measure('candidates',actors.bu!,()=>offcycleCandidatesAction(b.companyId,'adhoc'))).length).toBe(3);
+  expect((await measure('candidates',actors.bu!,()=>listOffcycleCandidatesAction(b.companyId,'adhoc'))).length).toBe(3);
   const form=(fields:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f;};
-  const saved=await measure('save',actors.bu!,()=>saveOffcycleRequestAction(form({intent:'draft',back:'/rewards/offcycle',payload:JSON.stringify({companyId:b.companyId,employmentId:employments[0],kind:'midyear',exceptionReason:'',request:request({kind:undefined,companyId:undefined,employmentId:undefined,exceptionReason:undefined})})})));
+  const saved=await measure('save',actors.bu!,()=>saveOffcycleRequestAction(form({intent:'draft',back:'/rewards/offcycle',payload:JSON.stringify({companyId:b.companyId,employmentId:employments[0],kind:'midyear',exceptionReason:'',request:fields()})})));
   expect(saved.navigate).toMatch(/^\/rewards\/offcycle\?set=/);
   const setId=new URL(saved.navigate,'http://x').searchParams.get('set')!;
   const set=await getRewardUnit(actors.bu!,setId);
