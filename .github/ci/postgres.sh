@@ -46,6 +46,7 @@ fi
 [[ "${1:-}" == stop ]] && exit 0
 [[ "${1:-}" == reset ]] || exit 2
 if [[ -n "$fake_today" ]]; then
+  set -x # TEMP DIAGNOSTIC
   # The pinned server image plus Debian's libfaketime; nothing else about the server changes.
   printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends libfaketime && rm -rf /var/lib/apt/lists/*\n' "$image" \
     | docker build -q -t aihr-ci-pg-faketime:local - >/dev/null
@@ -68,7 +69,7 @@ for attempt in $(seq 1 60); do
   if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -p 5433 >/dev/null 2>&1; then ready=1; break; fi
   sleep 1
 done
-[[ "$ready" == 1 ]] || { docker logs "$name"; exit 1; }
+[[ "$ready" == 1 ]] || { docker logs "$name"; docker inspect --format '{{json .State}}' "$name"; exit 1; }
 if [[ -n "$fake_today" ]]; then
   server_today="$(docker exec "$name" psql -h 127.0.0.1 -U postgres -p 5433 -tAc "SELECT to_char(now() AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')" || true)"
   if [[ "$server_today" != "$fake_today" ]]; then
