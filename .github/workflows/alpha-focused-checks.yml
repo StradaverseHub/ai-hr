@@ -125,7 +125,8 @@ jobs:
     # The fictional-data model ceiling probe needs the focused DB guard, which admits only this job, so the
     # protected environment and its secret attach here only when model_eval names a model.
     environment: ${{ inputs.model_eval != '' && 'assistant-eval' || '' }}
-    timeout-minutes: ${{ inputs.model_eval != '' && 45 || 20 }}
+    # +5 minutes for the inventory guard (about 2 min, about 4.5 min when company-referrers joins).
+    timeout-minutes: ${{ inputs.model_eval != '' && 50 || 25 }}
     defaults:
       run:
         working-directory: source
