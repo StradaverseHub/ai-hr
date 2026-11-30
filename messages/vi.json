@@ -48022,5 +48022,222 @@
     "gate": {
       "releaseRefused": "Hãy mở chu kỳ trong Cấu hình › Sẵn sàng chu kỳ trước khi phát hành đợt xét cho CEO công ty."
     }
+  },
+  "rewardOrganisation": {
+    "title": "Tổ chức & quy trình",
+    "description": "Công ty, đơn vị kinh doanh, dữ liệu PAT, PBP, cơ cấu thưởng và quy trình phê duyệt. Do Group Performance & Rewards duy trì; mọi thay đổi có hiệu lực ngay và được ghi lại.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Tổ chức & quy trình dành cho Nhóm Đãi ngộ, CTRO và Chủ tịch điều hành.",
+    "noCycle": "Chưa có chu kỳ cuối năm. Hãy tạo kế hoạch đánh giá của năm trước.",
+    "cycle": "Chu kỳ",
+    "show": "Hiển thị",
+    "viewOnly": "Chỉ xem. Nhóm Đãi ngộ duy trì trang này.",
+    "companiesTitle": "Công ty và đơn vị kinh doanh · {companies, plural, other {# công ty}} trong {units, plural, other {# đơn vị kinh doanh}}",
+    "plansLink": "Tạo và phê duyệt kế hoạch đánh giá của năm trong Kế hoạch đánh giá",
+    "columns": {
+      "businessUnit": "Đơn vị kinh doanh",
+      "company": "Công ty",
+      "companyCeo": "CEO công ty",
+      "buCeo": "BU CEO",
+      "patTarget": "Mục tiêu PAT (MYR)",
+      "patAchieved": "PAT đạt được (MYR)",
+      "patPct": "% đạt PAT",
+      "pbp": "PBP",
+      "bonusStructure": "Cơ cấu thưởng"
+    },
+    "pick": "Chọn từ Employee Core",
+    "pickLabel": "{seat} cho {scope}",
+    "search": "Tìm nhân viên đang làm việc",
+    "noMatches": "Không có nhân viên đang làm việc nào phù hợp.",
+    "clear": "Bỏ lựa chọn này",
+    "access": "Quyền truy cập: {names}",
+    "accessNone": "Không có",
+    "appliesTo": "áp dụng cho toàn bộ {unit}",
+    "notSet": "Chưa đặt",
+    "inactive": "Không còn làm việc: hãy chọn người khác",
+    "patTargetFor": "Mục tiêu PAT cho {company}",
+    "patAchievedFor": "PAT đạt được cho {company}",
+    "forecastShown": "Dự báo 9+3 {value} cho đến khi nhập số thực tế",
+    "achievedOverTarget": "đạt được ÷ mục tiêu",
+    "structure": {
+      "standard": "Tiêu chuẩn",
+      "branch": "Hệ số chi nhánh"
+    },
+    "coreMismatch": "Employee Core: {unit}",
+    "coreMissing": "Không có trong cơ cấu Tập đoàn",
+    "coreLink": "Mở cơ cấu Tập đoàn",
+    "tableNote": "CEO công ty, BU CEO và PBP được chọn từ nhân viên đang làm việc trong mô-đun Employee Core. Quyền đăng nhập vẫn do trang Quyền truy cập cấp (hiển thị dưới mỗi lựa chọn). Chuyển một công ty sang đơn vị kinh doanh khác sẽ chuyển việc phê duyệt sang CEO của BU đó. Cơ cấu thưởng theo thư viện thưởng trong kế hoạch đánh giá của công ty.",
+    "route": {
+      "title": "Quy trình phê duyệt cuối năm · dòng thời gian",
+      "windowOpens": "Mở từ {date}",
+      "scope": "Ngày cho",
+      "scopeCycle": "Tất cả công ty (ngày của chu kỳ)",
+      "companyNote": "Ngày chỉ dành cho {company}. Ngày của chu kỳ không đổi, và các thay đổi chu kỳ sau này giữ nguyên ngày của công ty này.",
+      "notSaved": "Chưa lưu: ngày hiển thị là ngày hiện tại của các công ty, hoặc mặc định của v42 nếu chưa đặt. Dời một ngày sẽ lưu cho mọi công ty.",
+      "steps": {
+        "bu": {
+          "name": "CEO công ty",
+          "what": "Đề xuất · gửi"
+        },
+        "bg": {
+          "name": "BU CEO",
+          "what": "Phê duyệt"
+        },
+        "gr": {
+          "name": "Nhóm Đãi ngộ",
+          "what": "Kiểm tra · chuyển tiếp"
+        },
+        "ctro": {
+          "name": "CTRO",
+          "what": "Thống nhất · HR đồng ý"
+        },
+        "ec": {
+          "name": "Chủ tịch điều hành",
+          "what": "Phê duyệt cuối"
+        },
+        "payroll": {
+          "name": "Bảng lương",
+          "what": "Chi trả vào ngày lương"
+        }
+      },
+      "earlier": "Hạn của {step} sớm hơn một ngày",
+      "later": "Hạn của {step} muộn hơn một ngày",
+      "dueDate": "Hạn của {step}",
+      "payrollDate": "Ngày lương của {step}",
+      "drag": "Kéo để đổi hạn",
+      "today": "Hôm nay · {date}",
+      "barTitle": "{from} → {to} · {days} ngày",
+      "due": "Hạn {date}",
+      "pay": "Chi trả {date}",
+      "helpEdit": "Kéo đầu thanh, dùng ◀ ▶ hoặc chọn ngày để dời hạn. Một bước không thể kết thúc trước bước đứng trước nó.",
+      "help": "Mọi bước sau CEO công ty đều có thể trả lại hồ sơ kèm lý do. Các ngày này cũng hiển thị ở thẻ Điều kiện & ngày.",
+      "datesLink": "Mở Điều kiện & ngày"
+    },
+    "grades": {
+      "title": "Ngưỡng bậc",
+      "label": "Ngoài chu kỳ: Chủ tịch điều hành phê duyệt từ",
+      "help": "Bậc hiện tại, hoặc bậc mới khi thăng chức. Dưới ngưỡng này, CTRO phê duyệt cuối.",
+      "option": "JG {grade}"
+    },
+    "senior": {
+      "title": "Kế hoạch thưởng lãnh đạo cấp cao · {count}",
+      "help": "Những người được chỉ định được xử lý ngoài đợt thưởng này, bất kể bậc. Họ vẫn thuộc đợt xét tăng lương.",
+      "none": "Chưa chỉ định ai.",
+      "chip": "JG {grade} · {company}",
+      "manage": "Người được chỉ định trong đánh giá của từng công ty.",
+      "manageLink": "Mở Thiết lập đánh giá"
+    },
+    "pat": {
+      "review": "Thay đổi PAT này của {company} ảnh hưởng {count, plural, other {# bản đánh giá}} đã qua BU CEO; quỹ thưởng của chúng phải được tính lại. Nhập lý do để xác nhận.",
+      "reason": "Lý do",
+      "confirm": "Xác nhận thay đổi PAT",
+      "cancel": "Hủy"
+    },
+    "issues": {
+      "missing": "Hãy đặt mọi ngày.",
+      "reversed": "Ngày kết thúc trước ngày bắt đầu.",
+      "caseAfterBu": "Ngày PIP và ER phải trước hạn của CEO công ty{date}.",
+      "routeOrder": "Một bước không thể kết thúc trước bước đứng trước nó{date}.",
+      "returnedOrder": "Ngày gửi lại phải sau hạn của CEO công ty.",
+      "grade": "Hãy chọn bậc công việc."
+    },
+    "errors": {
+      "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể thay đổi Tổ chức & quy trình.",
+      "invalid": "Thay đổi chưa được lưu: hãy kiểm tra giá trị và thử lại.",
+      "changed": "Nội dung đã thay đổi trong phiên khác. Hãy tải lại trước khi lưu.",
+      "inactive": "Hãy chọn nhân viên đang làm việc.",
+      "locked": "Số liệu PAT bị khóa khi một bản đánh giá liên quan đến bước phê duyệt của Chủ tịch điều hành.",
+      "failed": "Thay đổi chưa được lưu. Hãy thử lại."
+    },
+    "toast": {
+      "saved": "Đã lưu"
+    }
+  },
+  "rewardEligibility": {
+    "title": "Điều kiện & ngày",
+    "description": "Các mốc điều kiện và ngày của chu kỳ. Do Group Performance & Rewards duy trì; mọi thay đổi có hiệu lực ngay và được ghi lại.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Điều kiện & ngày dành cho Nhóm Đãi ngộ, CTRO và Chủ tịch điều hành.",
+    "noCycle": "Chưa có chu kỳ cuối năm. Hãy tạo kế hoạch đánh giá của năm trước.",
+    "cycle": "Chu kỳ",
+    "show": "Hiển thị",
+    "viewOnly": "Chỉ xem. Nhóm Đãi ngộ duy trì trang này.",
+    "checks": {
+      "cutoffs": "Đã đặt cả ba mốc",
+      "ranges": "Các khoảng ngày đã đặt và đúng thứ tự",
+      "caseDate": "Các trường hợp PIP và ER được quyết định trước hạn của CEO công ty ({date})"
+    },
+    "eligibility": "Điều kiện",
+    "cycleDates": "Ngày của chu kỳ",
+    "added": "Bổ sung",
+    "to": "đến",
+    "fromLabel": "{label} từ",
+    "toLabel": "{label} đến",
+    "labels": {
+      "joinedBefore": "Mốc ngày vào làm",
+      "confirmedBy": "Mốc ngày chính thức",
+      "confirmationPayChangeFrom": "Chính thức kèm thay đổi lương",
+      "exclusion": "Khoảng loại trừ tăng lương",
+      "blockedFrom": "Khoảng loại trừ tăng lương (từ)",
+      "blockedTo": "Khoảng loại trừ tăng lương (đến)",
+      "offcycle": "Khoảng chặn ngoài chu kỳ",
+      "offcycleBlockedFrom": "Khoảng chặn ngoài chu kỳ (từ)",
+      "offcycleBlockedTo": "Khoảng chặn ngoài chu kỳ (đến)",
+      "performanceYear": "Năm hiệu suất",
+      "performanceYearFrom": "Năm hiệu suất (từ)",
+      "performanceYearTo": "Năm hiệu suất (đến)",
+      "snapshotDate": "Ngày chốt dữ liệu đánh giá",
+      "caseDecisionBy": "Quyết định trường hợp PIP và ER trước",
+      "due_bu": "CEO công ty gửi",
+      "due_returned": "CEO công ty gửi lại sau khi bị trả lại",
+      "due_bg": "BU CEO phê duyệt",
+      "due_gr": "Nhóm Đãi ngộ chuyển tiếp",
+      "due_ctro": "CTRO chuyển tiếp",
+      "due_ec": "Chủ tịch điều hành phê duyệt",
+      "due_payroll": "Ngày lương"
+    },
+    "help": {
+      "joinedBefore": "Vào làm vào hoặc sau ngày này: không tăng lương trong chu kỳ này",
+      "confirmedBy": "Chính thức sau ngày này: không tăng lương và không thưởng",
+      "confirmationPayChangeFrom": "Chính thức vào hoặc sau ngày này kèm thay đổi lương: không tăng lương",
+      "exclusion": "Lương cơ bản thay đổi trong khoảng này: không được tăng lương và không tính vào cơ sở quỹ. Vẫn được xét thưởng theo lương cơ bản đã thay đổi. Điều chuyển không đổi lương không bị ảnh hưởng.",
+      "offcycle": "Thay đổi ngoài chu kỳ có hiệu lực trong khoảng này sẽ chặn đợt tăng lương cuối năm",
+      "performanceYear": "Người vào làm sau ngày bắt đầu được thưởng theo tỷ lệ",
+      "snapshotDate": "Ngày dùng để đo đánh giá (các hạn được tính từ đây)",
+      "caseDecisionBy": "Phải trước hạn của CEO công ty",
+      "due_bu": "Đang ở CEO công ty",
+      "due_returned": "Trả lại CEO công ty",
+      "due_bg": "Đang ở BU CEO",
+      "due_gr": "Đang ở Nhóm Đãi ngộ",
+      "due_ctro": "Đang ở CTRO",
+      "due_ec": "Đang ở Chủ tịch điều hành",
+      "due_payroll": "Đã duyệt · chuyển bảng lương"
+    },
+    "routeNote": "Các ngày của quy trình giống với ngày hiển thị ở Tổ chức & quy trình.",
+    "routeLink": "Mở dòng thời gian",
+    "reachNote": "Thay đổi áp dụng ngay cho mọi bản đánh giá công ty trong chu kỳ chưa được Chủ tịch điều hành phê duyệt cuối, và số liệu được tính lại; bản đánh giá đã gửi phải trở về bản nháp trước khi tiếp tục. Hồ sơ đã duyệt để chi lương giữ nguyên các ngày lúc được duyệt.",
+    "notSaved": "Chưa lưu: ngày hiển thị là ngày hiện tại của chu kỳ (sớm nhất giữa các công ty), hoặc mặc định của v42 nếu chưa đặt. Lưu một ngày sẽ đặt cho mọi công ty.",
+    "reset": "Đặt lại điều kiện và ngày về mặc định",
+    "lastSaved": "Lưu lần cuối bởi {name} vào {date}",
+    "groupRewards": "Nhóm Đãi ngộ",
+    "saved": "Đã lưu",
+    "failedTitle": "Ngày này chưa được lưu.",
+    "failedLine": "{label} {value}",
+    "issues": {
+      "missing": "Hãy đặt ngày này.",
+      "reversed": "Ngày kết thúc trước ngày bắt đầu.",
+      "caseAfterBu": "Phải trước hạn của CEO công ty{date}.",
+      "routeOrder": "Phải sau bước đứng trước{date}.",
+      "returnedOrder": "Phải sau hạn của CEO công ty.",
+      "grade": "Hãy chọn bậc công việc."
+    },
+    "errors": {
+      "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể thay đổi Điều kiện & ngày.",
+      "invalid": "Thay đổi chưa được lưu: hãy kiểm tra ngày và thử lại.",
+      "changed": "Các ngày này đã thay đổi trong phiên khác. Hãy tải lại trước khi lưu.",
+      "inactive": "Thay đổi chưa được lưu. Hãy thử lại.",
+      "locked": "Thay đổi chưa được lưu. Hãy thử lại.",
+      "failed": "Thay đổi chưa được lưu. Hãy thử lại."
+    }
   }
 }

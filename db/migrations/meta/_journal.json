@@ -8226,6 +8226,13 @@
       "when": 1795495007630,
       "tag": "7630_reward_cycle_readiness",
       "breakpoints": true
+    },
+    {
+      "idx": 11050,
+      "version": "7",
+      "when": 1795495007650,
+      "tag": "7650_reward_organisation_eligibility",
+      "breakpoints": true
     }
   ]
 }

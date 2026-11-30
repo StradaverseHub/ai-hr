@@ -1,0 +1,87 @@
+# Reward Desk Configuration: Organisation & route and Eligibility & dates (boards ae15b9d4 and 08405a0f)
+
+Date: 30 November 2026. Status: built on branch `claude/rd42-orgdates` (stage 2 of the Reward Desk v42 rebuild, umbrella
+efe64e48), migration 7650, not installed. The approved plans on items ae15b9d4 and 08405a0f are the requirement; v42's
+cfg `org` and `dates` views are the source for words, order and layout. This record grants no deployment authority.
+
+## Decisions
+
+1. **One owner per fact.**
+   - Named people: `reward_org_seat` (new, per cycle): Company CEO and PBP per company, BU CEO per business unit (v42
+     "applies to all of [business unit]"; the business unit is the review's `reward_unit.business_unit_id`). A seat
+     names an active employment. It never creates, links or changes a sign-in account or a Reward Desk Access seat
+     (`reward_member`, owned by Access); the page shows "Access: name" from `reward_member` seats valid today. People
+     are never matched to accounts by email.
+   - Cycle settings: `reward_cycle_setting` (new, one revisioned row per cycle): joiner, confirmation and
+     confirmation-with-pay-change cut-offs, the salary increase exclusion window, the off-cycle blocked window, the
+     performance year, the review snapshot date, the PIP / ER decision date, the cycle default of the route due dates
+     and the off-cycle Executive Chairman threshold grade.
+   - Per-company route dates and PIP / ER dates stay in `reward_calendar`. A cycle save moves every company's dates that
+     still equal the previous cycle value (the first save sets every company); a date changed for one company (the
+     timeline with a company picked) is kept by later cycle changes. This is the "cycle default plus per-company
+     override" of the plan without a new override column.
+   - Each review's applied dates stay in its policy. A save re-projects the cut-offs, exclusion window,
+     confirmation-with-pay-change date and performance year into every review **not yet finally approved** (draft, BU
+     CEO, Group Rewards, CTRO, Executive Chairman) in the same transaction, set-wise, and moves its revision on; the
+     engine works the figures out again on the next read. A review already submitted carries the old digest and must
+     return to draft before it moves on, as for any input change (`decideRewardUnit`). Approved, posted, withdrawn and
+     rejected reviews keep the dates they were approved with.
+   - PAT: `reward_pat_version` through the PAT Inputs owner (`saveRewardPatBatch`, mode active): the same versions,
+     locks, recalculation notices and change log. "PAT achieved" is the Actual PAT (the 9+3 forecast is shown until an
+     actual exists and is kept unchanged); a change reaching a review beyond the BU CEO is high impact and asks for the
+     reviewed digest and a reason, as on PAT Inputs.
+   - Bonus structure: the review policy's `bonusStructure`, set from the bonus library of the company's review plan
+     (Review Plans). AIHR never recognised companies by the name "PPCH"; there is no name rule to replace. The page shows
+     it read only, because a consumed library is immutable on a review (`saveRewardPolicy`) and the plan flow belongs to
+     Review Plans (another session, board 9f987772). The engine and the Matrices lane keep reading `policy.bonusStructure`.
+   - Business unit mapping: the review's business unit, compared with Employee Core's dated Group structure
+     (`app.company_org_tags_unchecked`). The page shows a mismatch or "Not in the Group structure" and links to the
+     Group structure page; it does not write the mapping (a second writer of the Group structure would break its owner).
+   - Senior leadership bonus plan: the named membership already saved on each review (`reward_entry.facts.seniorPlan`),
+     listed read only with a link to Review Set-up, where membership is previewed and confirmed per review today.
+
+2. **Engine.** `RewardPolicy` gains three optional dates: `confirmationPayChangeFrom` (absent: `blockedFrom`, today's
+   rule) and `performanceYearFrom` / `performanceYearTo` (absent: the calendar year, today's proration). They are written
+   only when a cycle's settings differ from those defaults, so a cycle saved with today's dates leaves every policy byte
+   for byte unchanged (tested). `blockedFrom` / `blockedTo` keep their meaning as the salary increase exclusion window
+   (shown with that name, the row added to v42). No figure is computed outside `packs/rewards/engine.ts`.
+
+3. **Checks in the service and the database.** `rewardSettingsIssues` (all three cut-offs; every window set and not
+   reversed; PIP / ER before the Company CEO due date; the six route dates strictly ordered, ending on the payroll date;
+   the resubmission date after the Company CEO date) runs before any write and returns the field and the reason the page
+   shows; `app.reward_cycle_setting_valid` re-checks the same rules (a table CHECK and the save definer) and the save
+   refuses when any company's calendar would end out of order or with its PIP / ER date on or after its Company CEO date.
+   Nothing is saved while a check fails.
+
+4. **Authority.** Viewing either page: whole-group Group Rewards configuration (`app.reward_cycle_readiness_allowed`) or
+   the CTRO or Executive Chairman role (`app.reward_actor_holds_role`); PAT reaches only these three. Every command:
+   Group Rewards configuration and not viewing as someone else (`app.reward_org_edit_allowed`), re-checked by each
+   definer. Both tables have row security with no policy and no application grant (the 7630 pattern), reached only
+   through the 7650 definers, so no access-rule text changes. Screen registry entry `rewardDeskOrganisation`
+   (`lib/permissions.ts`).
+
+5. **Audit.** Every change appends one Rewards change-log row (`reward_config_change`, area `preparation`, item = the
+   cycle) with the field-level before and after and the reviews reached, shown in Activity; PAT changes keep area `pat`.
+   v42 has no reason field on these pages, so the reason recorded is the page's fixed sentence, except for high-impact PAT.
+
+6. **Reads.** Each page is one statement for the cycle (`app.reward_org_route`), whatever the number of companies;
+   every save is one definer call plus the change-log row. Budgets in
+   `test/reward-organisation-eligibility-read-budget.test.ts` on the 71-company / 1,000-employment fixture.
+
+## Integration notes (not done here, by boundary)
+
+- Cycle readiness (`packs/rewards/readiness*.ts`, migration 7630): C01, C02, E01 and B02 already read the owners these
+  pages write (reward_calendar, unit policies, reward_pat_version) and now reflect them. `app.reward_org_readiness_facts`
+  returns O01 (business unit mapping vs Employee Core, null without a published Group structure), O02 (all three named
+  and holding their seats) and E02 (exclusion window, performance year and off-cycle window); the readiness read should
+  take O02 and E02 from it and add O01 as a live check. O04 keeps reading `facts.seniorPlan`.
+- Where links: C01, O01, O02, O03, O04, O05, B02 → `/admin/rewards/organisation`; C02, E01, E02 →
+  `/admin/rewards/eligibility`.
+- Off-cycle (`packs/rewards/offcycle.ts`): `packs/rewards/organisation-offcycle.ts` provides the blocked window,
+  year-end exclusion and Executive Chairman threshold readers that take the cycle settings and fall back to today's
+  fixed rules; the off-cycle owner wires them.
+- Reviews created from a plan after a cycle save start from the plan's year settings (Review Plans); saving the page
+  again re-projects them. Review Plans may later read `reward_cycle_setting` at creation.
+- Old routes: `/admin/rewards/review-plans`, `/plans`, `/shared` and `/earlier-plans` stay (plan creation, approval,
+  library choice and version history are not in v42); the page links to Review Plans. `/admin/rewards/pat-inputs` stays
+  (forecast 9+3, target months, Draft / Active history and export are not on v42's page).

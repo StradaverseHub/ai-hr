@@ -10809,6 +10809,22 @@ export const rewardCalendar = pgTable('reward_calendar', {
   createdAt: createdAt(), updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+/** ae15b9d4 / 08405a0f (migration 7650): Reward Desk Organisation & route and Eligibility & dates. Named organisation
+ *  seats per cycle (Company CEO and PBP per company, BU CEO per business unit; a name, never a sign-in link) and the
+ *  cycle's eligibility and date settings. Reached only through the app.reward_org_* and app.reward_cycle_setting_save
+ *  definers (row security, no application privilege). Owner: packs/rewards/organisation.ts. */
+export const rewardOrgSeat = pgTable('reward_org_seat', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), seat: text('seat').$type<'bu' | 'bg' | 'pbp'>().notNull(), scopeId: uuid('scope_id').notNull(),
+  employmentId: uuid('employment_id').notNull(), updatedBy: uuid('updated_by').notNull().references(() => appUser.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId, t.seat, t.scopeId] })]);
+export const rewardCycleSetting = pgTable('reward_cycle_setting', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(),
+  settings: jsonb('settings').$type<import('../packs/rewards/organisation-model').RewardCycleSettings>().notNull(),
+  revision: integer('revision').notNull().default(1), updatedBy: uuid('updated_by').notNull().references(() => appUser.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId] })]);
+
 // OneHR native aggregates. Identity, employment, organization and compensation remain kernel-owned.
 export const onehrCycle = pgTable('performance_onehr_cycle', {
   cycleId: uuid('cycle_id').primaryKey().references(() => reviewCycle.id), tenantId: tenantId(),

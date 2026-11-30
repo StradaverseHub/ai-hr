@@ -1,3 +1,25 @@
+# Boards ae15b9d4 and 08405a0f: Reward Desk Organisation & route and Eligibility & dates, 30 November 2026
+
+Reserve `7650_reward_organisation_eligibility`, journal index `11050`, timestamp `1795495007650`, SQL SHA-256
+`@@SHA@@`. Number assigned by the Reward Desk v42 stage 2 integrator to the builder of
+`claude/rd42-orgdates`, built on stage 1 head 92ed7f9d7f (ledger ends at `7630`, index `11030`). Depends on 7630
+(`app.reward_cycle_readiness_allowed`, `reward_cycle(tenant_id,id)`). Recheck both installations' watermarks and the other
+stage 2 lanes' reservations at admission.
+
+Creates `public.reward_org_seat` (named Company CEO, BU CEO and PBP per cycle; PK tenant/cycle/seat/scope, FKs to the
+cycle and the employment, one index) and `public.reward_cycle_setting` (one revisioned settings row per cycle with a CHECK
+through the new IMMUTABLE `app.reward_cycle_setting_valid(jsonb)`), each with ENABLE ROW LEVEL SECURITY, no policy and
+REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7600/7630 pattern). Adds the security invoker predicates
+`app.reward_org_view_allowed()` and `app.reward_org_edit_allowed()` and the SECURITY DEFINER functions
+`app.reward_org_readiness_facts(uuid,date)` (no grant), `app.reward_org_route(uuid,date)`,
+`app.reward_org_employee_search(text,date)`, `app.reward_org_seat_set(uuid,text,uuid,uuid,date)`,
+`app.reward_cycle_setting_save(uuid,integer,jsonb,date)` and `app.reward_route_company_due_save(uuid,uuid,integer,jsonb)`,
+EXECUTE to `ai_hr_app` only, owned by the migration owner with pinned search paths. The save definers write existing
+rows only through their owners' columns: `reward_calendar` due and case dates, and the date keys of open reviews'
+`reward_unit.policy` (draft to EC; approved, posted, withdrawn and rejected untouched). No CREATE POLICY, so no
+access-rule text changes; no existing table, column, row, policy, function or grant changes; no backfill. This entry
+carries no deployment authority.
+
 # Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
 
 Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256

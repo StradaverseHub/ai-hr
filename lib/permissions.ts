@@ -221,6 +221,10 @@ export const SCREENS: readonly ScreenEntry[] = [
   ]},
   // 70d5e7c5: Configuration › Review Set-up. Group Rewards edits; CTRO and EC view; the review seat decides.
   { screenKey: 'rewardsReviewSetup', href: '/admin/rewards/review-setup', labelKey: 'nav.rewardsReviewSetup', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/review-setup', '/admin/rewards/review-setup/[unitId]'] },
+  // Boards ae15b9d4 / 08405a0f (Reward Desk v42 Configuration): Organisation & route and Eligibility & dates. Every
+  // signed-in person reaches the address; the page shows its content only to Group Rewards configuration (editing) and
+  // the CTRO and Executive Chairman roles (reading), app.reward_org_view_allowed / app.reward_org_edit_allowed (7650).
+  { screenKey: 'rewardDeskOrganisation', href: '/admin/rewards/organisation', labelKey: 'nav.rewardDeskOrganisation', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/organisation', '/admin/rewards/eligibility'] },
   // ── Everyday screens (scopedSession: every role reaches, data is scoped) ──
   { screenKey: 'dashboard', href: '/', labelKey: 'nav.dashboard', guard: 'scopedSession', routes: ['/'] },
   {

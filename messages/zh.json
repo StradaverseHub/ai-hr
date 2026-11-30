@@ -48022,5 +48022,222 @@
     "gate": {
       "releaseRefused": "请先在 配置 › 周期就绪 中开放周期，再向公司 CEO 发布评审。"
     }
+  },
+  "rewardOrganisation": {
+    "title": "组织与审批路线",
+    "description": "公司、业务单元、PAT 输入、PBP、奖金结构和审批路线。由集团绩效与薪酬团队维护；每项更改立即生效并记录在案。",
+    "noAccess": "您没有访问权限",
+    "noAccessHelp": "组织与审批路线向集团薪酬、CTRO 和执行主席开放。",
+    "noCycle": "尚无年终周期。请先创建本年度的评审计划。",
+    "cycle": "周期",
+    "show": "显示",
+    "viewOnly": "仅供查看。本页由集团薪酬维护。",
+    "companiesTitle": "公司与业务单元 · {units, plural, other {# 个业务单元}}中的{companies, plural, other {# 家公司}}",
+    "plansLink": "在评审计划中创建并审批本年度的评审计划",
+    "columns": {
+      "businessUnit": "业务单元",
+      "company": "公司",
+      "companyCeo": "公司 CEO",
+      "buCeo": "BU CEO",
+      "patTarget": "PAT 目标（MYR）",
+      "patAchieved": "PAT 实际（MYR）",
+      "patPct": "PAT 达成率 %",
+      "pbp": "PBP",
+      "bonusStructure": "奖金结构"
+    },
+    "pick": "从员工核心中选择",
+    "pickLabel": "{scope} 的{seat}",
+    "search": "搜索在职员工",
+    "noMatches": "没有匹配的在职员工。",
+    "clear": "清除此选择",
+    "access": "访问权限：{names}",
+    "accessNone": "无",
+    "appliesTo": "适用于{unit}的全部公司",
+    "notSet": "未设置",
+    "inactive": "已不在职：请另选他人",
+    "patTargetFor": "{company} 的 PAT 目标",
+    "patAchievedFor": "{company} 的 PAT 实际",
+    "forecastShown": "录入实际数前显示 9+3 预测 {value}",
+    "achievedOverTarget": "实际 ÷ 目标",
+    "structure": {
+      "standard": "标准",
+      "branch": "分行系数"
+    },
+    "coreMismatch": "员工核心：{unit}",
+    "coreMissing": "不在集团架构中",
+    "coreLink": "打开集团架构",
+    "tableNote": "公司 CEO、BU CEO 和 PBP 从员工核心模块的在职员工中选择。登录权限仍来自访问权限页面（显示在每个选择下方）。将公司移至另一业务单元，其审批也随之转至该 BU 的 CEO。奖金结构沿用该公司评审计划中的奖金库。",
+    "route": {
+      "title": "年终审批路线 · 时间线",
+      "windowOpens": "窗口开启于 {date}",
+      "scope": "日期适用于",
+      "scopeCycle": "全部公司（周期日期）",
+      "companyNote": "仅适用于 {company} 的日期。周期日期不变，之后的周期更改也会保留该公司的日期。",
+      "notSaved": "尚未保存：显示的是各公司当前日期，未设置的显示 v42 默认值。移动任一日期即为所有公司保存。",
+      "steps": {
+        "bu": {
+          "name": "公司 CEO",
+          "what": "建议 · 提交"
+        },
+        "bg": {
+          "name": "BU CEO",
+          "what": "审批"
+        },
+        "gr": {
+          "name": "集团薪酬",
+          "what": "核查 · 转交"
+        },
+        "ctro": {
+          "name": "CTRO",
+          "what": "协调 · HR 同意"
+        },
+        "ec": {
+          "name": "执行主席",
+          "what": "最终审批"
+        },
+        "payroll": {
+          "name": "薪资",
+          "what": "于发薪日发放"
+        }
+      },
+      "earlier": "{step}截止日提前一天",
+      "later": "{step}截止日推迟一天",
+      "dueDate": "{step}截止日",
+      "payrollDate": "{step}发薪日",
+      "drag": "拖动以更改截止日",
+      "today": "今天 · {date}",
+      "barTitle": "{from} → {to} · {days} 天",
+      "due": "截止 {date}",
+      "pay": "发放 {date}",
+      "helpEdit": "拖动条形末端、使用 ◀ ▶ 或选择日期来调整截止日。任一步骤不能早于前一步骤结束。",
+      "help": "公司 CEO 之后的任何步骤都可以附理由退回。相同日期也显示在资格与日期页。",
+      "datesLink": "打开资格与日期"
+    },
+    "grades": {
+      "title": "职级门槛",
+      "label": "非周期调整：执行主席审批起始职级",
+      "help": "当前职级，或晋升后的新职级。低于此职级时由 CTRO 最终审批。",
+      "option": "JG {grade}"
+    },
+    "senior": {
+      "title": "高级领导奖金计划 · {count}",
+      "help": "指定人员不论职级均在本次奖金之外处理，但仍参与调薪评审。",
+      "none": "尚未指定任何人。",
+      "chip": "JG {grade} · {company}",
+      "manage": "人员在各公司的评审中指定。",
+      "manageLink": "打开评审设置"
+    },
+    "pat": {
+      "review": "{company} 的此项 PAT 更改涉及 {count, plural, other {# 份}}已过 BU CEO 的评审；其奖金池必须重新计算。请填写理由以确认。",
+      "reason": "理由",
+      "confirm": "确认 PAT 更改",
+      "cancel": "取消"
+    },
+    "issues": {
+      "missing": "请设置每个日期。",
+      "reversed": "结束日期早于开始日期。",
+      "caseAfterBu": "PIP 和 ER 日期必须早于公司 CEO 截止日{date}。",
+      "routeOrder": "任一步骤不能早于前一步骤结束{date}。",
+      "returnedOrder": "重新提交日期必须晚于公司 CEO 截止日。",
+      "grade": "请选择职级。"
+    },
+    "errors": {
+      "forbidden": "只有集团薪酬可以更改组织与审批路线。",
+      "invalid": "该更改未保存：请检查数值后重试。",
+      "changed": "此内容已在另一会话中更改。请重新加载后再保存。",
+      "inactive": "请选择在职员工。",
+      "locked": "受影响的评审到达执行主席审批后，PAT 数值即被锁定。",
+      "failed": "该更改未保存。请重试。"
+    },
+    "toast": {
+      "saved": "已保存"
+    }
+  },
+  "rewardEligibility": {
+    "title": "资格与日期",
+    "description": "资格截止日期和周期日期。由集团绩效与薪酬团队维护；每项更改立即生效并记录在案。",
+    "noAccess": "您没有访问权限",
+    "noAccessHelp": "资格与日期向集团薪酬、CTRO 和执行主席开放。",
+    "noCycle": "尚无年终周期。请先创建本年度的评审计划。",
+    "cycle": "周期",
+    "show": "显示",
+    "viewOnly": "仅供查看。本页由集团薪酬维护。",
+    "checks": {
+      "cutoffs": "三个截止日期均已设置",
+      "ranges": "日期范围已设置且顺序正确",
+      "caseDate": "PIP 和 ER 个案在公司 CEO 截止日（{date}）前决定"
+    },
+    "eligibility": "资格",
+    "cycleDates": "周期日期",
+    "added": "新增",
+    "to": "至",
+    "fromLabel": "{label}起",
+    "toLabel": "{label}止",
+    "labels": {
+      "joinedBefore": "入职截止日",
+      "confirmedBy": "转正截止日",
+      "confirmationPayChangeFrom": "转正并调薪",
+      "exclusion": "调薪排除期",
+      "blockedFrom": "调薪排除期（起）",
+      "blockedTo": "调薪排除期（止）",
+      "offcycle": "非周期调整封锁期",
+      "offcycleBlockedFrom": "非周期调整封锁期（起）",
+      "offcycleBlockedTo": "非周期调整封锁期（止）",
+      "performanceYear": "绩效年度",
+      "performanceYearFrom": "绩效年度（起）",
+      "performanceYearTo": "绩效年度（止）",
+      "snapshotDate": "评审快照日期",
+      "caseDecisionBy": "PIP 和 ER 个案决定截止日",
+      "due_bu": "公司 CEO 提交",
+      "due_returned": "退回后公司 CEO 重新提交",
+      "due_bg": "BU CEO 审批",
+      "due_gr": "集团薪酬转交",
+      "due_ctro": "CTRO 转交",
+      "due_ec": "执行主席审批",
+      "due_payroll": "发薪日"
+    },
+    "help": {
+      "joinedBefore": "在此日期当天或之后入职：本周期不调薪",
+      "confirmedBy": "在此日期之后转正：不调薪且无奖金",
+      "confirmationPayChangeFrom": "在此日期当天或之后转正且薪资有变动：不调薪",
+      "exclusion": "基本工资在此期间变动：不参与调薪，也不计入调薪池基数。仍按变动后的基本工资参与奖金。无薪资变动的调动不受影响。",
+      "offcycle": "在此期间生效的非周期调整会阻止年终调薪",
+      "performanceYear": "开始日之后入职者按比例获得奖金",
+      "snapshotDate": "评审的计量日期（截止日从此日起算）",
+      "caseDecisionBy": "必须早于公司 CEO 截止日",
+      "due_bu": "在公司 CEO 处",
+      "due_returned": "已退回公司 CEO",
+      "due_bg": "在 BU CEO 处",
+      "due_gr": "在集团薪酬处",
+      "due_ctro": "在 CTRO 处",
+      "due_ec": "在执行主席处",
+      "due_payroll": "已批准 · 转薪资"
+    },
+    "routeNote": "路线日期与组织与审批路线中显示的相同。",
+    "routeLink": "打开时间线",
+    "reachNote": "更改立即适用于本周期内尚未获执行主席最终审批的每份公司评审，并重新计算其数值；已提交的评审须先退回草稿才能继续。已批准发薪的资料包保留其审批时的日期。",
+    "notSaved": "尚未保存：显示的是本周期当前日期（各公司中最早者），未设置的显示 v42 默认值。保存任一日期即为所有公司设置。",
+    "reset": "将资格与日期重置为默认值",
+    "lastSaved": "最后由 {name} 于 {date} 保存",
+    "groupRewards": "集团薪酬",
+    "saved": "已保存",
+    "failedTitle": "该日期未保存。",
+    "failedLine": "{label} {value}",
+    "issues": {
+      "missing": "请设置此日期。",
+      "reversed": "结束日期早于开始日期。",
+      "caseAfterBu": "必须早于公司 CEO 截止日{date}。",
+      "routeOrder": "必须晚于前一步骤{date}。",
+      "returnedOrder": "必须晚于公司 CEO 截止日。",
+      "grade": "请选择职级。"
+    },
+    "errors": {
+      "forbidden": "只有集团薪酬可以更改资格与日期。",
+      "invalid": "该更改未保存：请检查日期后重试。",
+      "changed": "这些日期已在另一会话中更改。请重新加载后再保存。",
+      "inactive": "该更改未保存。请重试。",
+      "locked": "该更改未保存。请重试。",
+      "failed": "该更改未保存。请重试。"
+    }
   }
 }
