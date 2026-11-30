@@ -140,9 +140,11 @@ describe('343ae9cf Cycle readiness at group scale',()=>{
 
  it('ticks and opens the cycle in a bounded number of statements',async()=>{
   const tick=await measure('signReadinessItemAction','tick',()=>signReadinessItemAction(form({cycleId:bigCycle,code:'D07',signed:'1',filter:'open'})));
-  expect(tick.result).toEqual({navigate:`/admin/rewards/cycle-readiness?cycle=${bigCycle}&filter=open#rd-D07`});
+  // A fresh `v` on every save makes the client fetch the page again (an anchor-only change would not).
+  expect((tick.result as {navigate:string}).navigate).toMatch(new RegExp(`^/admin/rewards/cycle-readiness\\?cycle=${bigCycle}&filter=open&v=[0-9a-z]+#rd-D07$`));
   const untick=await measure('signReadinessItemAction','untick',()=>signReadinessItemAction(form({cycleId:bigCycle,code:'D07',signed:'0',filter:'all'})));
-  expect(untick.result).toEqual({navigate:`/admin/rewards/cycle-readiness?cycle=${bigCycle}#rd-D07`});
+  expect((untick.result as {navigate:string}).navigate).toMatch(new RegExp(`^/admin/rewards/cycle-readiness\\?cycle=${bigCycle}&v=[0-9a-z]+#rd-D07$`));
+  expect((untick.result as {navigate:string}).navigate).not.toBe((tick.result as {navigate:string}).navigate);
   const refused=await measure('openRewardCycleAction','no reason',()=>openRewardCycleAction(form({cycleId:bigCycle,filter:'all',reason:''})));
   expect((refused.result as {navigate:string}).navigate).toContain('error=');
   const opened=await measure('openRewardCycleAction','anyway',()=>openRewardCycleAction(form({cycleId:bigCycle,filter:'all',reason:'Fictional scale opening with items still open'})));

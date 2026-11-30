@@ -14,7 +14,9 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const go=(data:FormData,href:string):ActionNavigation=>{if(requestsClientNavigation(data))return{navigate:href};redirect(href);};
 function page(data:FormData,extra:Record<string,string>={},hash=''){
  const cycle=String(data.get('cycleId')??''),filter=rewardReadinessFilter(data.get('filter'));
- const q=new URLSearchParams({...(UUID.test(cycle)?{cycle}:{}),...(filter!=='all'?{filter}:{}),...extra}).toString();
+ // `v` changes on every save: a destination that differs from the current address only by its #anchor is not
+ // fetched again by the client router, so the saved tick would not show (found on Organisation & route).
+ const q=new URLSearchParams({...(UUID.test(cycle)?{cycle}:{}),...(filter!=='all'?{filter}:{}),...extra,v:Date.now().toString(36)}).toString();
  return `/admin/rewards/cycle-readiness${q?`?${q}`:''}${hash}`;
 }
 const errorKey=(error:unknown)=>error instanceof RewardReadinessError?(error.code==='notFound'?'invalid':error.code):'failed';

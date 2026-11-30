@@ -109,6 +109,11 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
    await page.getByRole('heading',{name:en.nav.rewardDeskCycleReadiness}).first().waitFor();await settle(page);
    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
    await page.screenshot({path:join(evidence,`rd42-cycle-readiness-${persona}.png`),fullPage:true});
+   // A tick saves and the page shows it signed off (the save's address changes, so the page is fetched again).
+   const box=page.locator('#rd-C03');await box.check();
+   await page.getByText(/^Signed off by /).first().waitFor({timeout:30000});
+   expect(await page.locator('#rd-C03').isChecked()).toBe(true);
+   await page.screenshot({path:join(evidence,`rd42-cycle-readiness-ticked-${persona}.png`)});
   }else{
    await page.getByText(en.rewardReadiness.noAccess,{exact:true}).first().waitFor();await settle(page);
    expect(await page.locator('main table').count(),`${persona} must not see the readiness checklist`).toBe(0);
