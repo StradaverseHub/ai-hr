@@ -51,7 +51,8 @@ if [[ -n "$fake_today" ]]; then
   # bindir, which need no fake clock; its last step execs `postgres` from PATH, so a wrapper earlier on PATH gives
   # the running server (and every backend it forks) the shifted wall clock. Timers and sleeps stay real, so
   # lock_timeout and statement_timeout behave as in every other run (libfaketime broke both).
-  docker build -q -t aihr-ci-pg-clock:local --build-arg "BASE=$image" -f - "$(dirname "$0")" >/dev/null <<'DOCKERFILE'
+  build_log="$(mktemp)"
+  docker build --progress=plain -t aihr-ci-pg-clock:local --build-arg "BASE=$image" -f - "$(dirname "$0")" >"$build_log" 2>&1 <<'DOCKERFILE' || { tail -60 "$build_log" >&2; exit 1; }
 ARG BASE
 FROM $BASE
 COPY pg-clock-offset.c /tmp/pg-clock-offset.c

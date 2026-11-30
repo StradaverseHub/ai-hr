@@ -28,20 +28,21 @@ static long long offset(void) {
   return offset_seconds;
 }
 
+/* glibc declares `now` nonnull for both, so it is not re-checked here (-Wnonnull-compare). */
 static int (*real_clock_gettime)(clockid_t, struct timespec *);
 static int (*real_gettimeofday)(struct timeval *restrict, void *restrict);
 
 int clock_gettime(clockid_t clock, struct timespec *now) {
   if (!real_clock_gettime) real_clock_gettime = dlsym(RTLD_NEXT, "clock_gettime");
   int result = real_clock_gettime(clock, now);
-  if (result == 0 && now && (clock == CLOCK_REALTIME || clock == CLOCK_REALTIME_COARSE)) now->tv_sec += offset();
+  if (result == 0 && (clock == CLOCK_REALTIME || clock == CLOCK_REALTIME_COARSE)) now->tv_sec += offset();
   return result;
 }
 
 int gettimeofday(struct timeval *restrict now, void *restrict zone) {
   if (!real_gettimeofday) real_gettimeofday = dlsym(RTLD_NEXT, "gettimeofday");
   int result = real_gettimeofday(now, zone);
-  if (result == 0 && now) now->tv_sec += offset();
+  if (result == 0) now->tv_sec += offset();
   return result;
 }
 
