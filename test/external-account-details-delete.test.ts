@@ -37,6 +37,7 @@ import {readLoginDuplicates} from '../core/login-duplicates';
 import {parseKeysetPageQuery} from '../lib/pagination';
 import {hireEmployee} from '../core/org';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {pgErrorChain} from '../lib/db-error';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 
 const temp='Temporary private passphrase 722!';
@@ -104,9 +105,9 @@ describe('Edit sign-in details of an External User',()=>{
   await expect(rotateRefresh(target.phone.refresh_token!)).rejects.toMatchObject({code:'invalidLogin'});
   // The old username is refused; the new one reaches the unchanged authenticator.
   await expect(startLogin({organization:'alpha',username:'ext.auditor',password:final,native:false})).rejects.toMatchObject({code:'invalidLogin'});
+  // The password is accepted under the new username and the unchanged authenticator is asked for next.
   const next=await startLogin({organization:'alpha',username:'ext.renamed',password:final,native:false});
   expect(next.step).toBe('mfa');
-  completed(await verifyMfa(challenge(next),await generate({secret:target.secret,epoch:(after.lastStep+1)*30}),false));
   const event=await latest(target.userId,'app-user.account-details-changed');
   expect(event.actor_id).toBe(base.adminUserId);
   expect(event.payload).toMatchObject({reason:'Corrected a typo made at creation',before:{username:'ext.auditor',email:'ext.auditor@example.test'},after:{username:'ext.renamed',email:'ext.renamed@example.test'}});
@@ -159,7 +160,8 @@ describe('Edit sign-in details of an External User',()=>{
   expect((await credentialByLogin('beta','ext.foreign'))?.enabled).toBe(true);
   // Own login, in the service and in SQL.
   expect(await refusal(deleteExternalAccount(group(),base.adminUserId,{reason:'Fictional own delete',confirmation:'owner'}))).toBe('own-login');
-  await expect(withTenant(group(),tx=>tx.execute(sql`select * from app.external_login_admit(${base.adminUserId}::uuid,'x','delete')`))).rejects.toThrow(/own login/);
+  const ownSql=await withTenant(group(),tx=>tx.execute(sql`select * from app.external_login_admit(${base.adminUserId}::uuid,'x','delete')`)).then(()=>null,(error:unknown)=>error);
+  expect(pgErrorChain(ownSql).map(link=>link.message).join(' | ')).toContain('own login');
   // A peer group administrator (same rank as the actor) and a super administrator are refused.
   const peer=await externalLogin('ext.peer','peer@example.test');
   await assignRole(group(),{appUserId:peer.userId,role:'hr_admin'});

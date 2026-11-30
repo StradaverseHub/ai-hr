@@ -37,15 +37,15 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 
 type Budgeted='changeExternalAccountDetailsAction'|'deleteExternalAccountAction'|'changePendingActivationEmailAction'|'deletedLoginExclusion';
-/** Recorded budgets: the largest (transactions, statements) measured. Each save is one tenant transaction: the
+/** Recorded budgets: the largest (transactions, statements) measured in focused run 46379562070 (30 Nov 2026). Each save is one tenant transaction: the
  * exclusive Access lock, the admission before and after the subject lock, the encrypted records and the audit event;
  * the delete adds one revoke per role the login held (one here) and the assistant; the email correction adds the
  * replacement invitation and its email delivery reservation (the email attempt itself runs after the commit). Budgets
  * only go down; raising one needs an ADR note (docs/adr/0181-database-read-cost-architecture.md). */
 const BUDGETS:Record<Budgeted,{transactions:number;statements:number}>={
- changeExternalAccountDetailsAction:{transactions:1,statements:20},
- deleteExternalAccountAction:{transactions:1,statements:32},
- changePendingActivationEmailAction:{transactions:1,statements:28},
+ changeExternalAccountDetailsAction:{transactions:1,statements:14},
+ deleteExternalAccountAction:{transactions:1,statements:18},
+ changePendingActivationEmailAction:{transactions:1,statements:19},
  deletedLoginExclusion:{transactions:1,statements:2},
 };
 let b:Base,fixture:ScaleFixture;
