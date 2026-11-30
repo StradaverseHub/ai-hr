@@ -483,7 +483,7 @@
     "myTeam": "Nhóm của tôi",
     "lifecycle": "Tiếp nhận & IT",
     "lifecycleConfig": "Cấu hình Tiếp nhận & IT",
-    "rewards": "Đãi ngộ",
+    "rewards": "Reward Desk",
     "identityEmail": "Gửi email",
     "workflowEmail": "Thông báo quy trình",
     "applicationHistory": "Lịch sử đơn",
@@ -509,7 +509,7 @@
     "moduleOnboarding": "Tiếp nhận/Thôi việc",
     "moduleLeave": "Nghỉ phép",
     "moduleAttendance": "Chấm công",
-    "sectionManagingRewards": "Quản lý đãi ngộ",
+    "sectionManagingRewards": "Quản lý thưởng",
     "rewardsManageSetup": "Quản lý quyền thiết lập",
     "rewardsReviewing": "Xét duyệt đãi ngộ của nhóm",
     "rewardsPromotions": "Đề cử thăng chức",
@@ -622,7 +622,40 @@
     "myReferrals": "Giới thiệu ứng viên",
     "rewardsReviewPlans": "Kế hoạch đánh giá",
     "rewardsHistoryUpload": "Tải lịch sử đãi ngộ",
-    "contractPersonnelPostings": "Ghi nhận thay đổi nhân sự"
+    "contractPersonnelPostings": "Ghi nhận thay đổi nhân sự",
+    "rewardDeskHome": "Trang chủ",
+    "rewardDeskApprovals": "Phê duyệt",
+    "rewardDeskOffCycle": "Ngoài chu kỳ",
+    "rewardDeskAnalytics": "Phân tích",
+    "rewardDeskActivity": "Hoạt động",
+    "rewardDeskCycleReadiness": "Sẵn sàng chu kỳ",
+    "rewardDeskOrganisation": "Tổ chức & quy trình",
+    "rewardDeskDataCentre": "Trung tâm dữ liệu",
+    "rewardDeskRules": "Quy tắc",
+    "rewardDeskMatrices": "Ma trận",
+    "rewardDeskBudgetsLimits": "Ngân sách & giới hạn",
+    "rewardDeskAccess": "Quyền truy cập",
+    "rewardDeskBudget": "Ngân sách",
+    "rewardDeskBudgetSubtitle": "Quỹ, ngân sách thưởng và hệ số theo công ty",
+    "rewardDeskAllReviews": "Tất cả đợt xét",
+    "rewardDeskAllReviewsSubtitle": "Mọi đợt xét trong phạm vi, có bộ lọc",
+    "rewardDeskPromotions": "Đề cử thăng chức",
+    "rewardDeskPromotionsSubtitle": "Đề cử và lý do kinh doanh",
+    "rewardDeskHistoryUpload": "Tải lên lịch sử thưởng",
+    "rewardDeskHistoryUploadSubtitle": "Trung tâm dữ liệu · lịch sử thưởng ba năm",
+    "rewardDeskPatInputs": "Dữ liệu PAT",
+    "rewardDeskPatInputsSubtitle": "Tổ chức & quy trình · mục tiêu và thực đạt PAT theo công ty",
+    "rewardDeskReviewSetup": "Thiết lập đợt xét",
+    "rewardDeskReviewSetupSubtitle": "Sẵn sàng chu kỳ · ảnh chụp, kiểm tra dữ liệu và phát hành theo công ty",
+    "rewardDeskRuleMerit": "Ma trận tăng lương theo thành tích",
+    "rewardDeskRuleMeritSubtitle": "Quy tắc · % tăng theo xếp loại và vị trí trong khung",
+    "rewardDeskRuleCatchUp": "Bù CR",
+    "rewardDeskRuleCatchUpSubtitle": "Quy tắc · STAR và SSTAR có CR dưới 0.90",
+    "rewardDeskRuleLimit": "Giới hạn 10%",
+    "rewardDeskRuleLimitSubtitle": "Quy tắc · cảnh báo khi không thăng chức",
+    "rewardDeskRuleBonusBudget": "Ngân sách thưởng",
+    "rewardDeskRuleBonusBudgetSubtitle": "Quy tắc · PAT và trần 100%",
+    "rewardDeskOffCycleSubtitle": "Thăng chức và tăng lương trong năm"
   },
   "dashboard": {
     "viewAll": "Xem tất cả"
@@ -16323,7 +16356,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} đang chờ bạn",
+      "rewardReviewReturned": "{company} đã được trả lại cho bạn"
     },
     "tasksEmpty": "Không có mục nào cần bạn xử lý",
     "title": "Thông báo",
@@ -16336,7 +16371,14 @@
       "recruitmentBackgroundCheckAuthorisation": "Mở thẩm tra",
       "recruitmentBackgroundCheckOverdue": "Mở thẩm tra"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "Hạn {day} · {relative}",
+      "today": "hôm nay",
+      "tomorrow": "ngày mai",
+      "inDays": "còn {count} ngày",
+      "overdue": "quá hạn {count} ngày"
+    }
   },
   "approvalHistory": {
     "title": "Lịch sử phê duyệt",
@@ -18492,7 +18534,9 @@
     "loadError": "Đã xảy ra lỗi khi tải. Vui lòng thử lại.",
     "retry": "Thử lại",
     "quickActions": "Thao tác nhanh",
-    "goTo": "Đi tới"
+    "goTo": "Đi tới",
+    "sectionApps": "Ứng dụng",
+    "sectionRules": "Quy tắc"
   },
   "delegations": {
     "title": "Ủy quyền phê duyệt",
@@ -23425,9 +23469,9 @@
           "notSet": "Chưa đặt",
           "days": "{days} ngày",
           "stage": {
-            "bu": "BU CEO gửi",
+            "bu": "Company CEO gửi",
             "returned": "Gửi lại đợt xét duyệt bị trả về",
-            "bg": "BG CEO phê duyệt",
+            "bg": "BU CEO phê duyệt",
             "gr": "Bộ phận khen thưởng tập đoàn phê duyệt",
             "ctro": "CTRO phê duyệt",
             "ec": "Chủ tịch điều hành phê duyệt",
@@ -25489,7 +25533,7 @@
     "year": "Năm đãi ngộ",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "Xét duyệt nhóm",
     "budget": "Ngân sách",
@@ -25544,7 +25588,7 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
     "submit": "Gửi CEO nhóm kinh doanh",
     "approve": "Phê duyệt và chuyển tiếp",
@@ -25606,7 +25650,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25654,14 +25698,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Lưu đề xuất",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25671,8 +25715,8 @@
       "withdrawn": "Đã rút lại"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25687,7 +25731,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25707,7 +25751,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "Chỉ cho yêu cầu đột xuất cá nhân mà số dư còn lại không đủ. Giải thích ít nhất 30 ký tự vì sao không thể chờ; yêu cầu đi riêng qua BG CEO, Group Rewards, CTRO và EC.",
+    "exceptionHelp": "Chỉ cho yêu cầu đột xuất cá nhân mà số dư còn lại không đủ. Giải thích ít nhất 30 ký tự vì sao không thể chờ; yêu cầu đi riêng qua BU CEO, Group Rewards, CTRO và EC.",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25805,8 +25849,8 @@
       "limitControlsLink": "Mở Kiểm soát giới hạn"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25848,8 +25892,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25900,7 +25944,7 @@
         "approve": "Phê duyệt"
       },
       "returnTo": {
-        "bg": "Trả lại BU CEO",
+        "bg": "Trả lại Company CEO",
         "gr": "Trả lại BG / BU",
         "ctro": "Trả lại BG / BU",
         "ec": "Từ chối · trả lại BG / BU"
@@ -25918,9 +25962,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -33427,7 +33471,7 @@
     "lastRequiredHelp": "Vai trò phê duyệt bắt buộc. Chỉnh sửa để thay thế người này.",
     "coverageTitle": "Mức độ đầy đủ vai trò phê duyệt",
     "coverageHelp": "Mỗi đợt xét duyệt cần một người đang hoạt động cho mỗi vai trò phê duyệt trên quy trình và bàn giao bảng lương. Tài khoản bị vô hiệu hóa, tạm ngưng hoặc đã nghỉ việc không được tính.",
-    "coverageRule": "BU CEO không thể gửi cho đến khi không còn vai trò nào thiếu. Việc gỡ người đang hoạt động cuối cùng của một vai trò bắt buộc sẽ bị từ chối; hãy dùng Chỉnh sửa để thay thế.",
+    "coverageRule": "Company CEO không thể gửi cho đến khi không còn vai trò nào thiếu. Việc gỡ người đang hoạt động cuối cùng của một vai trò bắt buộc sẽ bị từ chối; hãy dùng Chỉnh sửa để thay thế.",
     "rolesMissing": "{count, plural, other {Thiếu # vai trò}}",
     "coverageComplete": "Đã phân công đủ vai trò",
     "assigned": "Người được phân công",
@@ -35568,9 +35612,9 @@
     "clear": "Bỏ chọn",
     "selected": "{count, plural, other {Đã chọn # đợt xét duyệt}}",
     "lockedReview": "đã khóa",
-    "suggestionsTitle": "BU CEO được đề xuất",
+    "suggestionsTitle": "Company CEO được đề xuất",
     "suggestionsHelp": "Lấy từ trưởng đơn vị kinh doanh được ghi nhận trong People. Đề xuất chỉ được thêm khi bạn đánh dấu chọn.",
-    "suggestFor": "{name} làm BU CEO cho {scope}",
+    "suggestFor": "{name} làm Company CEO cho {scope}",
     "suggestedTag": "đề xuất",
     "newCount": "{count, plural, other {# phân công mới}}",
     "presentCount": "{count, plural, other {# đã có sẵn}}",
@@ -39777,10 +39821,10 @@
       "ELIG-03": "Tăng lương cần vào trước {joinedBefore}, xác nhận trước {confirmedBy} và đang làm tại {activeAsOf}. Loại IMPRO/PIP.",
       "ELIG-04": "Đổi lương từ {from} đến {to} loại khỏi tăng lương và cơ sở quỹ; thưởng dùng lương đã điều chỉnh.",
       "ELIG-05": "Xếp hạng thưởng tối thiểu: {rating}. Loại người đang báo nghỉ: {excludeNotice}; loại hồ sơ ER: {excludeEr}.",
-      "ELIG-02": "PIP/ER chưa quyết định sẽ chặn gửi. BU CEO và PBP ghi quyết định cùng lý do.",
-      "ACC-02": "Luồng duyệt: BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+      "ELIG-02": "PIP/ER chưa quyết định sẽ chặn gửi. Company CEO và PBP ghi quyết định cùng lý do.",
+      "ACC-02": "Luồng duyệt: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Không ai xem được dòng của mình. Mọi vai trò vẫn chịu phạm vi và bảo mật.",
-      "ACC-03": "BU CEO không thấy nhân viên trực thuộc BG CEO. Nhân viên EC và thưởng Senior bị hạn chế.",
+      "ACC-03": "Company CEO không thấy nhân viên trực thuộc BU CEO. Nhân viên EC và thưởng Senior bị hạn chế.",
       "ACC-05": "Thưởng đã được EC duyệt bị khóa. Muốn đổi phải trả lại theo luồng được phép.",
       "OC-01": "Chặn thay đổi ngoài kỳ từ {from} đến {to}.",
       "UPL-01": "Thưởng tải lên cần nhân viên đúng công ty, bậc đang dùng, số tiền không âm và không giảm lương.",
@@ -39816,7 +39860,7 @@
     "saving": "Đang lưu…",
     "save": "Lưu",
     "error": "Không lưu được. Tải lại và kiểm tra quyền.",
-    "stepHelp": "Tại bước của mình: BU CEO (nháp/trả lại) → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+    "stepHelp": "Tại bước của mình: Company CEO (nháp/trả lại) → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
     "viewAs": "Xem dưới vai trò",
     "viewingAs": "Đang xem như {name} – chỉ đọc",
     "readOnlyHelp": "Hiện các dòng người dùng đích được phép xem và loại dòng của bạn. Không thể sửa thưởng trước khi kết thúc phiên.",
@@ -39839,14 +39883,14 @@
       "governance": "Quản trị"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "BG CEO ủy quyền",
+      "proxy_bg": "BU CEO ủy quyền",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40771,8 +40815,8 @@
       "myRequests": "Yêu cầu của tôi ({count})",
       "noRequests": "Bạn không có yêu cầu ngoài chu kỳ nào.",
       "back": "Xét duyệt thưởng của nhóm",
-      "midyearHelp": "Chọn công ty và đơn vị kinh doanh. Bộ đề xuất giữa năm được nộp và phê duyệt cùng nhau: BU CEO, BG CEO, rồi Group Rewards.",
-      "adhocHelp": "Chọn công ty và đơn vị kinh doanh, rồi chọn một người. Yêu cầu đột xuất đi qua BU CEO, BG CEO, Group Rewards và CTRO, và tới Chủ tịch điều hành với JG 22 trở lên.",
+      "midyearHelp": "Chọn công ty và đơn vị kinh doanh. Bộ đề xuất giữa năm được nộp và phê duyệt cùng nhau: Company CEO, BU CEO, rồi Group Rewards.",
+      "adhocHelp": "Chọn công ty và đơn vị kinh doanh, rồi chọn một người. Yêu cầu đột xuất đi qua Company CEO, BU CEO, Group Rewards và CTRO, và tới Chủ tịch điều hành với JG 22 trở lên.",
       "noSources": "Không có đợt xét duyệt cuối năm đã ghi sổ nào trong năm ngoài chu kỳ đang mở cho phép bạn tạo yêu cầu.",
       "systemError": "Không thể lưu cài đặt ngoài chu kỳ. Hãy thử lại.",
       "noAccess": "Bạn không có quyền truy cập cài đặt ngoài chu kỳ.",

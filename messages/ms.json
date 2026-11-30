@@ -483,7 +483,7 @@
     "myTeam": "Pasukan Saya",
     "lifecycle": "Orientasi & IT",
     "lifecycleConfig": "Konfigurasi Orientasi & IT",
-    "rewards": "Ganjaran",
+    "rewards": "Reward Desk",
     "identityEmail": "Penghantaran e-mel",
     "workflowEmail": "Pemberitahuan aliran kerja",
     "applicationHistory": "Sejarah Permohonan",
@@ -509,7 +509,7 @@
     "moduleOnboarding": "On/Off Boarding",
     "moduleLeave": "Cuti",
     "moduleAttendance": "Kehadiran",
-    "sectionManagingRewards": "Pengurusan Ganjaran",
+    "sectionManagingRewards": "Mengurus ganjaran",
     "rewardsManageSetup": "Urus kebenaran persediaan",
     "rewardsReviewing": "Semakan Ganjaran Pasukan",
     "rewardsPromotions": "Pencalonan kenaikan pangkat",
@@ -622,7 +622,40 @@
     "myReferrals": "Rujuk calon",
     "rewardsReviewPlans": "Pelan Semakan",
     "rewardsHistoryUpload": "Muat naik sejarah ganjaran",
-    "contractPersonnelPostings": "Pengeposan rekod personel"
+    "contractPersonnelPostings": "Pengeposan rekod personel",
+    "rewardDeskHome": "Laman Utama",
+    "rewardDeskApprovals": "Kelulusan",
+    "rewardDeskOffCycle": "Luar Kitaran",
+    "rewardDeskAnalytics": "Analitik",
+    "rewardDeskActivity": "Aktiviti",
+    "rewardDeskCycleReadiness": "Kesediaan kitaran",
+    "rewardDeskOrganisation": "Organisasi & laluan",
+    "rewardDeskDataCentre": "Pusat Data",
+    "rewardDeskRules": "Peraturan",
+    "rewardDeskMatrices": "Matriks",
+    "rewardDeskBudgetsLimits": "Bajet & had",
+    "rewardDeskAccess": "Akses",
+    "rewardDeskBudget": "Bajet",
+    "rewardDeskBudgetSubtitle": "Kumpulan dana, bajet bonus dan pengganda mengikut syarikat",
+    "rewardDeskAllReviews": "Semua semakan",
+    "rewardDeskAllReviewsSubtitle": "Setiap semakan dalam skop, dengan penapis",
+    "rewardDeskPromotions": "Pencalonan kenaikan pangkat",
+    "rewardDeskPromotionsSubtitle": "Pencalonan dan kes perniagaan",
+    "rewardDeskHistoryUpload": "Muat naik sejarah ganjaran",
+    "rewardDeskHistoryUploadSubtitle": "Pusat Data · sejarah ganjaran tiga tahun",
+    "rewardDeskPatInputs": "Input PAT",
+    "rewardDeskPatInputsSubtitle": "Organisasi & laluan · sasaran dan pencapaian PAT mengikut syarikat",
+    "rewardDeskReviewSetup": "Persediaan Semakan",
+    "rewardDeskReviewSetupSubtitle": "Kesediaan kitaran · syot kilat, semakan data dan pelepasan mengikut syarikat",
+    "rewardDeskRuleMerit": "Matriks merit",
+    "rewardDeskRuleMeritSubtitle": "Peraturan · % merit mengikut penarafan dan kedudukan julat",
+    "rewardDeskRuleCatchUp": "CR Catch Up",
+    "rewardDeskRuleCatchUpSubtitle": "Peraturan · STAR dan SSTAR di bawah CR 0.90",
+    "rewardDeskRuleLimit": "Had 10%",
+    "rewardDeskRuleLimitSubtitle": "Peraturan · amaran tanpa kenaikan pangkat",
+    "rewardDeskRuleBonusBudget": "Bajet bonus",
+    "rewardDeskRuleBonusBudgetSubtitle": "Peraturan · PAT dan had 100%",
+    "rewardDeskOffCycleSubtitle": "Kenaikan pangkat dan kenaikan gaji sepanjang tahun"
   },
   "dashboard": {
     "viewAll": "Lihat semua"
@@ -16323,7 +16356,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} menunggu tindakan anda",
+      "rewardReviewReturned": "{company} telah dikembalikan kepada anda"
     },
     "tasksEmpty": "Tiada apa-apa memerlukan tindakan anda",
     "title": "Pemberitahuan",
@@ -16336,7 +16371,14 @@
       "recruitmentBackgroundCheckAuthorisation": "Buka semakan",
       "recruitmentBackgroundCheckOverdue": "Buka semakan"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "Tarikh akhir {day} · {relative}",
+      "today": "hari ini",
+      "tomorrow": "esok",
+      "inDays": "dalam {count} hari",
+      "overdue": "lewat {count} hari"
+    }
   },
   "approvalHistory": {
     "title": "Sejarah Kelulusan",
@@ -18492,7 +18534,9 @@
     "loadError": "Berlaku masalah semasa memuatkan. Sila cuba lagi.",
     "retry": "Cuba lagi",
     "quickActions": "Tindakan pantas",
-    "goTo": "Pergi ke"
+    "goTo": "Pergi ke",
+    "sectionApps": "Aplikasi",
+    "sectionRules": "Peraturan"
   },
   "delegations": {
     "title": "Perwakilan Kelulusan",
@@ -25489,7 +25533,7 @@
     "year": "Tahun ganjaran",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "Semakan pasukan",
     "budget": "Bajet",
@@ -25544,7 +25588,7 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
     "submit": "Hantar kepada CEO BG",
     "approve": "Lulus dan majukan",
@@ -25606,7 +25650,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25654,14 +25698,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Simpan cadangan",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25671,8 +25715,8 @@
       "withdrawn": "Ditarik balik"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25687,7 +25731,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25707,7 +25751,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "Hanya untuk permohonan ad hoc individu yang tidak dapat ditampung oleh baki. Terangkan dalam sekurang-kurangnya 30 aksara mengapa ia tidak boleh menunggu; ia dihantar sendiri melalui BG CEO, Group Rewards, CTRO dan EC.",
+    "exceptionHelp": "Hanya untuk permohonan ad hoc individu yang tidak dapat ditampung oleh baki. Terangkan dalam sekurang-kurangnya 30 aksara mengapa ia tidak boleh menunggu; ia dihantar sendiri melalui BU CEO, Group Rewards, CTRO dan EC.",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25805,8 +25849,8 @@
       "limitControlsLink": "Buka Kawalan Had"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25848,8 +25892,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25900,7 +25944,7 @@
         "approve": "Luluskan"
       },
       "returnTo": {
-        "bg": "Kembalikan kepada BU CEO",
+        "bg": "Kembalikan kepada Company CEO",
         "gr": "Kembalikan kepada BG / BU",
         "ctro": "Kembalikan kepada BG / BU",
         "ec": "Tolak · kembali kepada BG / BU"
@@ -25918,9 +25962,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -33427,7 +33471,7 @@
     "lastRequiredHelp": "Peranan kelulusan wajib. Sunting untuk menggantikan orang ini.",
     "coverageTitle": "Liputan peranan kelulusan",
     "coverageHelp": "Setiap semakan memerlukan seorang yang aktif bagi setiap peranan kelulusan dalam laluannya dan serahan gaji. Log masuk yang dinyahdayakan, digantung atau telah berhenti tidak dikira.",
-    "coverageRule": "BU CEO tidak boleh menghantar sehingga tiada peranan yang kurang. Mengalih keluar orang aktif terakhir dalam peranan wajib akan ditolak; gunakan Sunting untuk menggantikan mereka.",
+    "coverageRule": "Company CEO tidak boleh menghantar sehingga tiada peranan yang kurang. Mengalih keluar orang aktif terakhir dalam peranan wajib akan ditolak; gunakan Sunting untuk menggantikan mereka.",
     "rolesMissing": "{count, plural, other {# peranan tiada}}",
     "coverageComplete": "Semua peranan ditetapkan",
     "assigned": "Ditetapkan",
@@ -35568,9 +35612,9 @@
     "clear": "Kosongkan pilihan",
     "selected": "{count, plural, other {# semakan dipilih}}",
     "lockedReview": "dikunci",
-    "suggestionsTitle": "Cadangan BU CEO",
+    "suggestionsTitle": "Cadangan Company CEO",
     "suggestionsHelp": "Daripada ketua unit perniagaan yang direkodkan dalam People. Cadangan hanya ditambah jika anda menandakannya.",
-    "suggestFor": "{name} sebagai BU CEO untuk {scope}",
+    "suggestFor": "{name} sebagai Company CEO untuk {scope}",
     "suggestedTag": "dicadangkan",
     "newCount": "{count, plural, other {# penugasan baharu}}",
     "presentCount": "{count, plural, other {# sudah sedia ada}}",
@@ -39777,10 +39821,10 @@
       "ELIG-03": "Kenaikan memerlukan tarikh masuk sebelum {joinedBefore}, pengesahan pada {confirmedBy} dan aktif pada {activeAsOf}. IMPRO/PIP dikecualikan.",
       "ELIG-04": "Perubahan gaji {from} hingga {to} menggugurkan kelayakan kenaikan dan asas dana; bonus menggunakan gaji terlaras.",
       "ELIG-05": "Penilaian bonus minimum: {rating}. Dalam notis dikecualikan: {excludeNotice}; kes ER dikecualikan: {excludeEr}.",
-      "ELIG-02": "Kes PIP/ER belum diputuskan menghalang penghantaran. BU CEO dan PBP merekod keputusan dan alasan.",
-      "ACC-02": "Laluan kelulusan: BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+      "ELIG-02": "Kes PIP/ER belum diputuskan menghalang penghantaran. Company CEO dan PBP merekod keputusan dan alasan.",
+      "ACC-02": "Laluan kelulusan: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Tiada siapa melihat baris sendiri. Skop dan kerahsiaan mengehadkan setiap peranan.",
-      "ACC-03": "BU CEO tidak boleh melihat laporan langsung BG CEO. Laporan langsung EC dan anugerah Senior adalah terhad.",
+      "ACC-03": "Company CEO tidak boleh melihat laporan langsung BU CEO. Laporan langsung EC dan anugerah Senior adalah terhad.",
       "ACC-05": "Anugerah diluluskan EC dikunci. Perubahan memerlukan laluan pemulangan yang dibenarkan.",
       "OC-01": "Perubahan luar kitaran dihalang dari {from} hingga {to}.",
       "UPL-01": "Anugerah dimuat naik mesti mempunyai pekerja syarikat sah, gred aktif, amaun tidak negatif dan tiada pengurangan gaji.",
@@ -39816,7 +39860,7 @@
     "saving": "Menyimpan…",
     "save": "Simpan",
     "error": "Perubahan gagal disimpan. Muat semula dan semak akses.",
-    "stepHelp": "Pada langkah sendiri: BU CEO (draf/dikembalikan) → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+    "stepHelp": "Pada langkah sendiri: Company CEO (draf/dikembalikan) → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
     "viewAs": "Lihat sebagai",
     "viewingAs": "Melihat sebagai {name} – baca sahaja",
     "readOnlyHelp": "Menunjukkan baris yang dibenarkan untuk pengguna sasaran dan mengecualikan baris anda. Tamatkan sesi sebelum mengubah ganjaran.",
@@ -39839,14 +39883,14 @@
       "governance": "Tadbir urus"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "Proksi BG CEO",
+      "proxy_bg": "Proksi BU CEO",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40771,8 +40815,8 @@
       "myRequests": "Permohonan saya ({count})",
       "noRequests": "Anda tiada permohonan luar kitaran.",
       "back": "Menyemak Ganjaran Pasukan",
-      "midyearHelp": "Pilih syarikat dan unit perniagaan. Set pertengahan tahun dihantar dan diluluskan bersama: BU CEO, BG CEO, kemudian Group Rewards.",
-      "adhocHelp": "Pilih syarikat dan unit perniagaan, kemudian seorang individu. Permohonan ad hoc dihantar kepada BU CEO, BG CEO, Group Rewards dan CTRO, serta kepada Pengerusi Eksekutif bagi JG 22 dan ke atas.",
+      "midyearHelp": "Pilih syarikat dan unit perniagaan. Set pertengahan tahun dihantar dan diluluskan bersama: Company CEO, BU CEO, kemudian Group Rewards.",
+      "adhocHelp": "Pilih syarikat dan unit perniagaan, kemudian seorang individu. Permohonan ad hoc dihantar kepada Company CEO, BU CEO, Group Rewards dan CTRO, serta kepada Pengerusi Eksekutif bagi JG 22 dan ke atas.",
       "noSources": "Tiada semakan akhir tahun yang telah diposkan dalam tahun luar kitaran yang dibuka membenarkan anda membuat permohonan.",
       "systemError": "Tetapan luar kitaran tidak dapat disimpan. Cuba lagi.",
       "noAccess": "Anda tiada akses kepada tetapan luar kitaran.",

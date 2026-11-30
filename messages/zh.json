@@ -483,7 +483,7 @@
     "myTeam": "我的团队",
     "lifecycle": "入职与IT",
     "lifecycleConfig": "入职与IT配置",
-    "rewards": "薪酬奖励",
+    "rewards": "Reward Desk",
     "identityEmail": "邮件发送",
     "workflowEmail": "工作流程通知",
     "applicationHistory": "申请历史",
@@ -622,7 +622,40 @@
     "myReferrals": "推荐候选人",
     "rewardsReviewPlans": "评审计划",
     "rewardsHistoryUpload": "上传薪酬历史",
-    "contractPersonnelPostings": "人事过账"
+    "contractPersonnelPostings": "人事过账",
+    "rewardDeskHome": "首页",
+    "rewardDeskApprovals": "审批",
+    "rewardDeskOffCycle": "周期外",
+    "rewardDeskAnalytics": "分析",
+    "rewardDeskActivity": "活动记录",
+    "rewardDeskCycleReadiness": "周期准备",
+    "rewardDeskOrganisation": "组织与审批路线",
+    "rewardDeskDataCentre": "数据中心",
+    "rewardDeskRules": "规则",
+    "rewardDeskMatrices": "矩阵",
+    "rewardDeskBudgetsLimits": "预算与上限",
+    "rewardDeskAccess": "访问权限",
+    "rewardDeskBudget": "预算",
+    "rewardDeskBudgetSubtitle": "按公司查看资金池、奖金预算和乘数",
+    "rewardDeskAllReviews": "全部评审",
+    "rewardDeskAllReviewsSubtitle": "范围内所有评审，可筛选",
+    "rewardDeskPromotions": "晋升提名",
+    "rewardDeskPromotionsSubtitle": "提名与业务理由",
+    "rewardDeskHistoryUpload": "奖励历史上传",
+    "rewardDeskHistoryUploadSubtitle": "数据中心 · 三年奖励历史",
+    "rewardDeskPatInputs": "PAT 输入",
+    "rewardDeskPatInputsSubtitle": "组织与审批路线 · 各公司 PAT 目标与实际",
+    "rewardDeskReviewSetup": "评审设置",
+    "rewardDeskReviewSetupSubtitle": "周期准备 · 各公司快照、数据检查与发布",
+    "rewardDeskRuleMerit": "绩效加薪矩阵",
+    "rewardDeskRuleMeritSubtitle": "规则 · 按评级和区间位置的加薪百分比",
+    "rewardDeskRuleCatchUp": "CR 追补",
+    "rewardDeskRuleCatchUpSubtitle": "规则 · CR 低于 0.90 的 STAR 和 SSTAR",
+    "rewardDeskRuleLimit": "10% 上限",
+    "rewardDeskRuleLimitSubtitle": "规则 · 无晋升时的警告",
+    "rewardDeskRuleBonusBudget": "奖金预算",
+    "rewardDeskRuleBonusBudgetSubtitle": "规则 · PAT 与 100% 上限",
+    "rewardDeskOffCycleSubtitle": "年内的晋升与加薪"
   },
   "dashboard": {
     "viewAll": "查看全部"
@@ -16323,7 +16356,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} 正在等待您处理",
+      "rewardReviewReturned": "{company} 已退回给您"
     },
     "tasksEmpty": "没有需要您处理的事项",
     "title": "通知",
@@ -16336,7 +16371,14 @@
       "recruitmentBackgroundCheckAuthorisation": "打开调查",
       "recruitmentBackgroundCheckOverdue": "打开调查"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "截止 {day} · {relative}",
+      "today": "今天",
+      "tomorrow": "明天",
+      "inDays": "{count} 天后",
+      "overdue": "已逾期 {count} 天"
+    }
   },
   "approvalHistory": {
     "title": "审批历史",
@@ -18492,7 +18534,9 @@
     "loadError": "加载时出现问题，请重试。",
     "retry": "重试",
     "quickActions": "快捷操作",
-    "goTo": "前往"
+    "goTo": "前往",
+    "sectionApps": "应用",
+    "sectionRules": "规则"
   },
   "delegations": {
     "title": "审批委托",
@@ -23425,9 +23469,9 @@
           "notSet": "未设置",
           "days": "{days} 天",
           "stage": {
-            "bu": "BU CEO 提交",
+            "bu": "Company CEO 提交",
             "returned": "退回评审重新提交",
-            "bg": "BG CEO 批准",
+            "bg": "BU CEO 批准",
             "gr": "集团薪酬批准",
             "ctro": "CTRO 批准",
             "ec": "执行主席批准",
@@ -25489,7 +25533,7 @@
     "year": "奖励年度",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "团队审核",
     "budget": "预算",
@@ -25544,7 +25588,7 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
     "submit": "提交至业务群总裁",
     "approve": "批准并转交",
@@ -25570,7 +25614,7 @@
     "refreshHelp": "Refresh the original snapshot date from Personnel. This clears input verification and requires another review. If an employee left the roster, the refresh is refused rather than silently deleting an award.",
     "refresh": "Refresh source records",
     "confidentialityFloor": {
-      "bg": "已自动标记为 BG 保密：在人员记录中直接向 BG CEO 席位持有人汇报。可设为更严格，但不能降低。",
+      "bg": "已自动标记为 BG 保密：在人员记录中直接向 BU CEO 席位持有人汇报。可设为更严格，但不能降低。",
       "ec": "已自动标记为 EC 保密：在人员记录中直接向执行主席席位持有人汇报。不能降低。"
     },
     "sourceRefresh": {
@@ -25606,7 +25650,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25654,14 +25698,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "保存建议",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25671,8 +25715,8 @@
       "withdrawn": "已撤回"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25687,7 +25731,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25707,7 +25751,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "仅适用于剩余余额无法覆盖的个人临时申请。请用至少 30 个字符说明为何不能等待；该申请单独经 BG CEO、Group Rewards、CTRO 和 EC 审批。",
+    "exceptionHelp": "仅适用于剩余余额无法覆盖的个人临时申请。请用至少 30 个字符说明为何不能等待；该申请单独经 BU CEO、Group Rewards、CTRO 和 EC 审批。",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25805,8 +25849,8 @@
       "limitControlsLink": "打开限额控制"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25848,8 +25892,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25900,7 +25944,7 @@
         "approve": "批准"
       },
       "returnTo": {
-        "bg": "退回 BU CEO",
+        "bg": "退回 Company CEO",
         "gr": "退回 BG / BU",
         "ctro": "退回 BG / BU",
         "ec": "驳回 · 退回 BG / BU"
@@ -25918,9 +25962,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -33389,10 +33433,10 @@
       "title": "保密规则",
       "own": "任何人都看不到自己的奖励记录，审批人也不例外。",
       "ec": "标记为 EC 保密的人员仅对集团奖励、CTRO 和执行主席可见。",
-      "bg": "标记为 BG 保密的人员对 BU CEO 和 PBP 隐藏。",
+      "bg": "标记为 BG 保密的人员对 Company CEO 和 PBP 隐藏。",
       "pbp": "PBP 可以查看，但不能更改或审批任何内容。",
       "totals": "单位总额和预算始终包含被隐藏的人员。",
-      "derived": "凡在人员记录中直接向 BG CEO 或执行主席席位持有人汇报的人员，均会自动标记。集团奖励可将标记设为更严格，但绝不能降低。"
+      "derived": "凡在人员记录中直接向 BU CEO 或执行主席席位持有人汇报的人员，均会自动标记。集团奖励可将标记设为更严格，但绝不能降低。"
     },
     "unnamed": "未命名登录账户",
     "permissions": {
@@ -33427,7 +33471,7 @@
     "lastRequiredHelp": "必需的审批角色。请通过编辑替换此人。",
     "coverageTitle": "审批角色覆盖情况",
     "coverageHelp": "每项评审的审批路线上每个角色以及薪资交接都需要一名有效人员。已停用、已暂停或已离职的登录账户不计入。",
-    "coverageRule": "在没有缺失角色之前，BU CEO 无法提交。移除必需角色中最后一名有效人员将被拒绝；请使用编辑进行替换。",
+    "coverageRule": "在没有缺失角色之前，Company CEO 无法提交。移除必需角色中最后一名有效人员将被拒绝；请使用编辑进行替换。",
     "rolesMissing": "{count, plural, other {缺少 # 个角色}}",
     "coverageComplete": "所有角色均已分配",
     "assigned": "已分配",
@@ -35568,9 +35612,9 @@
     "clear": "清除选择",
     "selected": "{count, plural, other {已选择 # 项评审}}",
     "lockedReview": "已锁定",
-    "suggestionsTitle": "建议的 BU CEO",
+    "suggestionsTitle": "建议的 Company CEO",
     "suggestionsHelp": "来自 People 中记录的业务单元负责人。只有勾选后才会添加建议。",
-    "suggestFor": "{name} 担任 {scope} 的 BU CEO",
+    "suggestFor": "{name} 担任 {scope} 的 Company CEO",
     "suggestedTag": "建议",
     "newCount": "{count, plural, other {# 项新分配}}",
     "presentCount": "{count, plural, other {# 项已存在}}",
@@ -39777,10 +39821,10 @@
       "ELIG-03": "调薪须于 {joinedBefore} 前入职、{confirmedBy} 前转正并于 {activeAsOf} 在职。IMPRO/PIP 不适用。",
       "ELIG-04": "{from} 至 {to} 的薪资调整会排除调薪资格及预算基数；奖金采用调整后基本工资。",
       "ELIG-05": "最低奖金评级：{rating}。排除离职通知期：{excludeNotice}；排除 ER 案件：{excludeEr}。",
-      "ELIG-02": "未决定的 PIP/ER 案件会阻止提交。BU CEO 与 PBP 记录决定及理由。",
-      "ACC-02": "审批路线：BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll。",
+      "ELIG-02": "未决定的 PIP/ER 案件会阻止提交。Company CEO 与 PBP 记录决定及理由。",
+      "ACC-02": "审批路线：Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll。",
       "ACC-01": "任何人都不能查看自己的奖励。所有角色仍受范围及保密限制。",
-      "ACC-03": "BU CEO 不可查看 BG CEO 直属员工。EC 直属员工及 Senior 奖励受限制。",
+      "ACC-03": "Company CEO 不可查看 BU CEO 直属员工。EC 直属员工及 Senior 奖励受限制。",
       "ACC-05": "EC 已批准的奖励会锁定。更改须走授权退回流程。",
       "OC-01": "{from} 至 {to} 禁止周期外调整。",
       "UPL-01": "上传奖励须使用有效公司员工、在用职级及非负金额，不可减薪。",
@@ -39816,7 +39860,7 @@
     "saving": "正在保存…",
     "save": "保存",
     "error": "无法保存更改。请刷新并检查权限。",
-    "stepHelp": "在自己的阶段：BU CEO（草稿或退回）→ BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll。",
+    "stepHelp": "在自己的阶段：Company CEO（草稿或退回）→ BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll。",
     "viewAs": "以此用户查看",
     "viewingAs": "正以 {name} 查看—只读",
     "readOnlyHelp": "显示目标用户可查看的行，并排除您自己的行。结束此会话前不可更改奖励。",
@@ -39839,14 +39883,14 @@
       "governance": "治理"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "代理 BG CEO",
+      "proxy_bg": "代理 BU CEO",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40047,8 +40091,8 @@
     "pdf": "下载 PDF",
     "excel": "下载 Excel",
     "figuresRefreshing": "正在刷新数据。汇总金额与各业务单位评审数据一致后，即可导出。",
-    "protectedIncluded": "汇总数据包含符合资格且受保护的 BG CEO 直属员工。图表、明细和员工名单仅使用可见记录。",
-    "protectedWithheld": "为保护个人薪资隐私，人数较少的受保护 BG CEO 直属员工群体不纳入显示。",
+    "protectedIncluded": "汇总数据包含符合资格且受保护的 BU CEO 直属员工。图表、明细和员工名单仅使用可见记录。",
+    "protectedWithheld": "为保护个人薪资隐私，人数较少的受保护 BU CEO 直属员工群体不纳入显示。",
     "empty": "当前筛选条件下没有可用的薪酬数据。",
     "drillTitle": "此数据涉及的员工",
     "closeDrill": "关闭明细",
@@ -40771,8 +40815,8 @@
       "myRequests": "我的申请（{count}）",
       "noRequests": "您没有周期外申请。",
       "back": "审核团队奖励",
-      "midyearHelp": "选择公司和业务单元。年中建议作为一组提交和审批：BU CEO、BG CEO，然后 Group Rewards。",
-      "adhocHelp": "选择公司和业务单元，再选择一名员工。临时申请依次提交 BU CEO、BG CEO、Group Rewards 和 CTRO；JG 22 及以上还需执行主席审批。",
+      "midyearHelp": "选择公司和业务单元。年中建议作为一组提交和审批：Company CEO、BU CEO，然后 Group Rewards。",
+      "adhocHelp": "选择公司和业务单元，再选择一名员工。临时申请依次提交 Company CEO、BU CEO、Group Rewards 和 CTRO；JG 22 及以上还需执行主席审批。",
       "noSources": "在已开启的周期外年度中，没有允许您发起申请的已过账年终评审。",
       "systemError": "无法保存周期外设置，请重试。",
       "noAccess": "您无权访问周期外设置。",

@@ -7,7 +7,7 @@ import { rewardRoles, type RewardEntry, type RewardRole } from './model';
 import { offcycleRoute, type OffcycleDetails, type RewardKind } from './offcycle';
 export const annualRewardRoute: readonly RewardRole[] = ['bu', 'bg', 'gr', 'ctro', 'ec'];
 /** Server-message labels; the screens use the localized rewards.roles.* keys. */
-export const rewardRoleLabels: Record<RewardRole, string> = { bu: 'BU CEO', bg: 'BG CEO / authorised proxy', gr: 'Group Rewards', ctro: 'CTRO', ec: 'Executive Chairman', pbp: 'PBP', payroll: 'Payroll handoff' };
+export const rewardRoleLabels: Record<RewardRole, string> = { bu: 'Company CEO', bg: 'BU CEO / authorised proxy', gr: 'Group Rewards', ctro: 'CTRO', ec: 'Executive Chairman', pbp: 'PBP', payroll: 'Payroll handoff' };
 export type RewardCoverageUnit = { kind: RewardKind; offcycle?: OffcycleDetails | null };
 /** Approval route plus the payroll handoff. Off-cycle EC depends on the entries (grade 22+, EC confidentiality);
  *  a caller that cannot read the roster passes none and gets the route its stored request details imply. */

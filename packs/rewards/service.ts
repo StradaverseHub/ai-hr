@@ -68,7 +68,7 @@ export type {RewardAccessBatch,RewardAccessCopyProposal} from './maintenance';
 import { wholeGroupCoverageTx,activeRewardLogin,missingRewardRoles,rewardRequiredRoles,rewardRoleLabels,rewardUnitCoverage} from './coverage';
 export {rewardRoleLabels,rewardRequiredRoles,rewardUnitCoverage} from './coverage';
 export type {RewardUnitCoverage,RewardRoleCoverage} from './coverage';
-export { rewardNavigation } from './access-policy';
+export { rewardNavigation, rewardMenuDestinations } from './access-policy';
 /** cd72f915 — required-role coverage for the configuration list's "roles missing" badge (same predicate as submission). */
 export async function rewardCoverageForUnits(ctx: SessionContext, unitIds: string[]) { return withRewardsTenant(ctx, tx => rewardUnitCoverage(tx, unitIds)); }
 
@@ -502,7 +502,8 @@ const returnedSeatSql = sql<'bu' | 'bg' | null>`case when ${rewardUnit.status}='
 export async function returnedRewardUnits(ctx: SessionContext, companyIds?: string[]) {
   return withRewardsTenant(ctx, async tx => {
     if (companyIds && !companyIds.length) return [];
-    const rows = await tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, name: businessUnitDisplayName, cycle: rewardCycle.name, toSeat: returnedSeatSql })
+    const rows = await tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, name: businessUnitDisplayName, cycle: rewardCycle.name, toSeat: returnedSeatSql,
+      company: rewardCompanyNameSql, due: rewardStageDueSql })
       .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(businessUnit, eq(businessUnit.id, rewardUnit.businessUnitId))
       .where(and(isNull(rewardUnit.deletedAt), eq(rewardUnit.status, 'draft'), ...(companyIds ? [inArray(rewardUnit.companyId, companyIds)] : []),
         sql`${latestDecisionActionSql}='return'`,
@@ -514,7 +515,7 @@ export async function returnedRewardUnits(ctx: SessionContext, companyIds?: stri
         .from(rewardDecision).leftJoin(appUser, eq(appUser.id, rewardDecision.actorId)).leftJoin(person, eq(person.id, appUser.personId))
         .where(eq(rewardDecision.unitId, row.id)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id)).limit(1);
       const state = returnedState('draft', latest, row.toSeat === 'bg');
-      if (state) out.push({ id: row.id, kind: row.kind, name: row.name, cycle: row.cycle, toSeat: state.toSeat, reason: state.reason, returnedAt: state.at, actorName: latest.actorName ?? null });
+      if (state) out.push({ id: row.id, kind: row.kind, name: row.name, cycle: row.cycle, company: row.company, due: row.due, toSeat: state.toSeat, reason: state.reason, returnedAt: state.at, actorName: latest.actorName ?? null });
     }
     return out;
   });
@@ -1604,10 +1605,15 @@ export async function createOffcycleReview(ctx: SessionContext, parentId: string
   });
 }
 
+/** Board f25224d0 (v42 bell): the due date of the step a unit is waiting at, from its company's reward calendar. */
+const rewardStageDueSql = sql<string | null>`(select (case ${rewardUnit.status} when 'bg' then c.bg_due when 'gr' then c.gr_due when 'ctro' then c.ctro_due when 'ec' then c.ec_due
+  when 'draft' then coalesce(c.returned_due, c.bu_due) end)::text from reward_calendar c where c.tenant_id=${rewardUnit.tenantId} and c.cycle_id=${rewardUnit.cycleId} and c.company_id=${rewardUnit.companyId})`;
+const rewardCompanyNameSql = sql<string>`(select c.legal_name from company c where c.id=${rewardUnit.companyId} and c.tenant_id=${rewardUnit.tenantId})`;
 export async function pendingRewardReviews(ctx: SessionContext, companyIds: string[]) {
   return withRewardsTenant(ctx, async tx => {
     if (!companyIds.length) return [];
-    return tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, status: rewardUnit.status, name: businessUnitDisplayName, cycle: rewardCycle.name })
+    return tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, status: rewardUnit.status, name: businessUnitDisplayName, cycle: rewardCycle.name,
+      company: rewardCompanyNameSql, due: rewardStageDueSql })
       .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(businessUnit, eq(businessUnit.id, rewardUnit.businessUnitId))
       .where(and(inArray(rewardUnit.companyId, companyIds), sql`${rewardUnit.status} in ('bg','gr','ctro','ec')`, sql`${rewardUnit.status} in (select app.reward_roles(${rewardUnit.id}))`))
       .orderBy(asc(rewardUnit.createdAt), asc(rewardUnit.id));
@@ -1690,21 +1696,24 @@ export async function pendingRewardTasks(ctx: SessionContext, scopeIds: string[]
 }
 
 type RewardTaskUnit = { id: string; companyId: string; status: string; createdAt: Date };
-function combineRewardTasks(readable: readonly RewardTaskUnit[], queue: readonly { id: string; name: string; cycle: string }[],
-  returned: readonly { id: string; name: string; cycle: string; returnedAt: string }[]): PackTaskItem[] {
+type RewardTaskRow = { id: string; name: string; cycle: string; company?: string | null; due?: string | null };
+function combineRewardTasks(readable: readonly RewardTaskUnit[], queue: readonly RewardTaskRow[],
+  returned: readonly (RewardTaskRow & { returnedAt: string })[]): PackTaskItem[] {
   const atApproval = readable.filter((u) => u.status !== 'draft');
   const createdAt = new Map(atApproval.map((u) => [u.id, u.createdAt]));
   // A unit that entered the queue between the two reads has no owner time here; it is left to the next
   // read rather than given a guessed age (lib/assigned-work.ts: never a guessed task age).
   const approvals: PackTaskItem[] = queue.flatMap((r) => {
     const at = createdAt.get(r.id);
-    return at ? [{ id: r.id, kind: 'rewardReview' as const, subjectName: `${r.cycle} · ${r.name}`, createdAt: at.toISOString(), linkPath: `/rewards/${r.id}?view=approvals` }] : [];
+    return at ? [{ id: r.id, kind: 'rewardReview' as const, subjectName: `${r.cycle} · ${r.name}`, createdAt: at.toISOString(), linkPath: `/rewards/${r.id}?view=approvals`,
+      ...(r.company ? { reward: { company: r.company, due: r.due ?? null, returned: false } } : {}) }] : [];
   });
   // A unit is a draft or at an approval stage, never both; the reads are separate, so a unit that moved
   // between them is listed once (its approval-stage row wins).
   const listed = new Set(approvals.map((t) => t.id));
   const back: PackTaskItem[] = returned.filter((r) => !listed.has(r.id)).map((r) => ({
     id: r.id, kind: 'rewardReview' as const, subjectName: `${r.cycle} · ${r.name}`, createdAt: r.returnedAt, linkPath: `/rewards/${r.id}`,
+    ...(r.company ? { reward: { company: r.company, due: r.due ?? null, returned: true } } : {}),
   }));
   return [...approvals, ...back];
 }
@@ -1724,10 +1733,10 @@ function rewardTaskUnitWhere() {
 export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
   const scope = scopeIds === undefined ? null : sql`array[${sql.join(scopeIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
   const queueCompanies = scope ?? sql`array(select queue_unit.company_id from ${rewardUnit} queue_unit where queue_unit.id=any(reward_readable.approval_ids))`;
-  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
+  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
     from ${rewardUnit} inner join ${rewardCycle} on ${eq(rewardCycle.id, rewardUnit.cycleId)} inner join ${businessUnit} on ${eq(businessUnit.id, rewardUnit.businessUnitId)}
     where ${rewardUnit.companyId}=any(${queueCompanies}) and ${rewardUnit.status} in ('bg','gr','ctro','ec') and ${rewardUnit.status} in (select app.reward_roles(${rewardUnit.id})))`;
-  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'toSeat',${returnedSeatSql},
+  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql},'toSeat',${returnedSeatSql},
       'latest',(select jsonb_build_object('action',${rewardDecision.action},'fromStage',${rewardDecision.fromStage},'toStage',${rewardDecision.toStage},'reason',${rewardDecision.reason},
         'actorId',${rewardDecision.actorId},'createdAt',${rewardDecision.createdAt}) from ${rewardDecision} where ${eq(rewardDecision.unitId, rewardUnit.id)}
        order by ${rewardDecision.createdAt} desc,${rewardDecision.id} desc limit 1)) order by ${rewardUnit.updatedAt},${rewardUnit.id}),'[]'::jsonb)
@@ -1746,16 +1755,16 @@ export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
     from ${rewardUnit} where reward_probe.due is false and ${rewardTaskUnitWhere()}) reward_readable)`;
 }
 type BundleRewardUnit = { id: string; companyId: string; status: string; createdAt: string };
-type BundleReturnedUnit = { id: string; name: string; cycle: string; toSeat: string | null; latest: { action: string; fromStage: string; toStage: string; reason: string; actorId: string; createdAt: string } | null };
+type BundleReturnedUnit = { id: string; name: string; cycle: string; company?: string | null; due?: string | null; toSeat: string | null; latest: { action: string; fromStage: string; toStage: string; reason: string; actorId: string; createdAt: string } | null };
 export function pendingRewardTasksFromBundle(value: unknown): PackTaskItem[] | null {
-  const section = value as { due: boolean | null; readable: BundleRewardUnit[] | null; queue: { id: string; name: string; cycle: string }[] | null; returned: BundleReturnedUnit[] | null };
+  const section = value as { due: boolean | null; readable: BundleRewardUnit[] | null; queue: RewardTaskRow[] | null; returned: BundleReturnedUnit[] | null };
   if (section.due !== false || !section.readable) return null;
   const readable = section.readable.map((u) => ({ id: u.id, companyId: u.companyId, status: u.status, createdAt: new Date(u.createdAt) }));
   if (!readable.length) return [];
   // returnedRewardUnits' own projection of each draft's latest decision.
   const returned = (section.returned ?? []).flatMap((row) => {
     const state = returnedState('draft', row.latest, row.toSeat === 'bg');
-    return state ? [{ id: row.id, name: row.name, cycle: row.cycle, returnedAt: state.at }] : [];
+    return state ? [{ id: row.id, name: row.name, cycle: row.cycle, company: row.company, due: row.due, returnedAt: state.at }] : [];
   });
   return combineRewardTasks(readable, section.queue ?? [], returned);
 }
@@ -2441,7 +2450,7 @@ async function preparationReleaseSummaryTx(tx:Tx,ctx:SessionContext,unit:typeof 
  const label=`${company?.name??'Review'} ${unit.policy.year}`;
  return rewardConfigSummary({area:'preparation',itemLabel:`Release to BU CEO · ${label}`,
   lines:[{key:'state',label:'Unit set-up',before:'Preparing',after:'Released to BU CEO'},{key:'expected',label:'Expected release',before:null,after:expectedRelease??null},
-   ...seats.map(seat=>({key:'bu:'+seat.userId,label:'BU CEO',before:null,after:seat.name??seat.userId}))],
+   ...seats.map(seat=>({key:'bu:'+seat.userId,label:'Company CEO',before:null,after:seat.name??seat.userId}))],
   affected:[{reviewId:unit.id,label,stage:unit.status,consequence:'released-to-bu'}],highImpact:['release-review']});
 }
 export async function previewRewardPreparationRelease(ctx:SessionContext,unitId:string){
