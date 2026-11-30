@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {appendFileSync,readFileSync,writeFileSync} from 'node:fs';
-import {join,relative,resolve,sep} from 'node:path';
+import {dirname,join,relative,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 
@@ -70,7 +70,9 @@ export function proveRoots({original,shards,testDir}){
  const originalReferences=(original.projectReferences??[]).map(r=>r.path).sort();
  assert(originalReferences.length>=1,'The test project must reference the declarations project');
  const shared=new Set(original.shared);
- for(const file of shared)assert(originalRoots.includes(file),'Shared root is not an original root: '+file);
+ // A shared root is an original root, or a global-scope file of the original program outside test/ (condition 4
+ // proves it lies inside that program).
+ for(const file of shared)assert(originalRoots.includes(file)||!inTests(file),'Shared test root is not an original root: '+file);
  for(const file of originalRoots)if(!inTests(file))assert(shared.has(file),'A root outside test/ must be shared: '+file);
  const seen=new Map();
  shards.forEach((shard,i)=>{
@@ -134,7 +136,14 @@ export function generate(source,n,strategy){
  const inTests=file=>file.startsWith(testDir+'/');
  const testRoots=original.fileNames.filter(inTests);
  const sharedTests=new Set(sharedTestRoots(ts,testRoots));
- const shared=[...original.fileNames.filter(f=>!inTests(f)),...sharedTests];
+ // Files that change the global scope (scripts, ambient modules, module augmentations such as Playwright's
+ // test.d.ts or Tiptap extensions augmenting @tiptap/core) reach the original program through *some* test. Every
+ // shard roots all of them, so every test sees the same global scope as in the original project.
+ const [whole]=listPrograms(ts,[original]);
+ const libDir=dirname(resolve(ts.getDefaultLibFilePath(original.options)));
+ const rootSet=new Set(original.fileNames.map(f=>resolve(f)));
+ const augmenting=whole.globals.filter(f=>!rootSet.has(f)&&!f.startsWith(libDir+'/')&&!inTests(f)).sort();
+ const shared=[...original.fileNames.filter(f=>!inTests(f)),...augmenting,...sharedTests];
  const shards=partition(testRoots.filter(f=>!sharedTests.has(f)).map(f=>posix(relative(testDir,f))),n,strategy);
  const references=(original.projectReferences??[]).map(r=>r.path);
  const names=shards.map((roots,i)=>{
@@ -143,7 +152,7 @@ export function generate(source,n,strategy){
   return name;
  });
  writeFileSync(join(testDir,SOLUTION),JSON.stringify({files:[],references:names.map(name=>({path:'./'+name}))},null,1)+'\n');
- return {strategy,shards:shards.map((roots,i)=>({config:'test/'+names[i],roots:roots.length})),shared:shared.map(f=>posix(relative(source,f)))};
+ return {strategy,shards:shards.map((roots,i)=>({config:'test/'+names[i],roots:roots.length})),sharedTests:[...sharedTests].map(f=>posix(relative(source,f))),shared:shared.map(f=>posix(relative(source,f)))};
 }
 
 function listPrograms(ts,configs){

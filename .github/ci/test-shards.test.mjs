@@ -52,6 +52,10 @@ test('root proof accepts an exact split and refuses every gap',()=>{
  assert.throws(()=>proveRoots({original,shards:strict,testDir}),/compiler options differ/);
  const sameInfo=shardsOf(parts);sameInfo[0].options={...sameInfo[0].options,tsBuildInfoFile:options.tsBuildInfoFile};
  assert.throws(()=>proveRoots({original,shards:sameInfo,testDir}),/tsBuildInfoFile/);
+ const aug='/s/node_modules/@tiptap/extension-bold/dist/index.d.ts';
+ const augmented=shardsOf(parts).map(sh=>({...sh,fileNames:[aug,...sh.fileNames]}));
+ assert.equal(proveRoots({original:{...original,shared:[...shared,aug]},shards:augmented,testDir}).shared,2);
+ assert.throws(()=>proveRoots({original:{...original,shared:[...shared,abs('new.test.ts')]},shards:shardsOf(parts),testDir}),/Shared test root/);
  const noRef=shardsOf(parts);noRef[0].projectReferences=[];
  assert.throws(()=>proveRoots({original,shards:noRef,testDir}),/references differ/);
 });
