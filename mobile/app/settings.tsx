@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { companyCopy, useCompanyConnection } from '../lib/company-connection';
+import { companyCopy, PrivacyPolicyLink, useCompanyConnection } from '../lib/company-connection';
 import { DesignText as Text, useTenantDesign } from '../lib/design';
 import { biometricName, useLockCapability } from '../lib/app-lock';
 import { Icon, type IconName } from '../lib/icon';
@@ -56,6 +56,7 @@ export default function Settings() {
       {company && <ListRow label={companyCopy().change} onPress={() => router.push({ pathname: '/pending-submissions', params: { intent: 'company' } })} />}
       <ListRow label={t('signOut')} onPress={() => router.push({ pathname: '/pending-submissions', params: { intent: 'logout' } })} />
     </View>
+    <PrivacyPolicyLink />
     {queued > 0 && <Muted>{t(queued === 1 ? 'offlineSignOutNoteOne' : 'offlineSignOutNote', { n: queued })}</Muted>}
   </Screen>;
 }

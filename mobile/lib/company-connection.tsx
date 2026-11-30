@@ -4,10 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Directory, Paths } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Linking from 'expo-linking';
+import Constants from 'expo-constants';
 import { router, SplashScreen } from 'expo-router';
 import { signOut } from './auth';
-import { applyCompanyConnection, runtimeConnections } from './config';
-import { CompanySetupError, verifyCompanyProfile } from './company-profile';
+import { applyCompanyConnection, runtimeConnections, storeBuild } from './config';
+import { CompanySetupError, verifyCompanyProfile, type ConnectionTrust } from './company-profile';
 import { createConnectionState } from './connection-state';
 import { appLocale, intlLocale } from './i18n';
 import type { AppLocaleCode } from './preferences';
@@ -16,9 +17,16 @@ import { company as taCompany } from './locales/ta';
 import { company as thCompany } from './locales/th';
 import { company as viCompany } from './locales/vi';
 import { Button, colors } from './ui';
-import trust from '../connections/trust.json';
-import catalogue from '../connections/profiles.json';
+import previewTrust from '../connections/trust.json';
+import previewCatalogue from '../connections/profiles.json';
 import { isWorkplaceSetupLink, readWorkplaceSetupLink, workplaceSetupLinkPayload, WorkplaceSetupLinkError } from '../../lib/mobile-workplace-setup';
+
+const storeConfig = Constants.expoConfig?.extra?.storeRelease as
+  { workplaceTrust: ConnectionTrust; privacyUrl: string } | undefined;
+const storeConnection = storeBuild || storeConfig != null;
+const trust = storeConnection ? storeConfig?.workplaceTrust ?? [] : previewTrust;
+const privacyUrl = storeConnection ? storeConfig?.privacyUrl : undefined;
+const catalogue = storeConnection ? [] : previewCatalogue;
 
 const enCopy = { title:'Connect to your company', body:'Open your workplace setup link, or import the setup file provided by your administrator.', organization:'Organization code', setupLink:'Paste setup link', reviewLink:'Review setup link', cloud:'Cloud', private:'On-premise', import:'Import company setup', use:'Use this company', change:'Change company', cancel:'Back', server:'HR server', identity:'Sign-in service', review:'Check your company connection', switch:'Changing company signs you out and clears editable drafts and local device registration. Pending submissions stay encrypted for the original company and account. Go back to review them before continuing.', loading:'Preparing company connection…', error:'Company setup could not be completed. Import a current setup file or try again.', retry:'Try again', signInUnavailable:'Unable to verify company sign-in. It may not be activated yet, or your company network/VPN may be unavailable. Contact your administrator.', choose:'Choose another company', test:'Test build · use synthetic employee data', vpn:'A private server may require your company Wi-Fi or VPN.', problem:{ invalid_link:'This is not a complete workplace setup link. Copy the whole link from your administrator and try again.', not_setup:'This is not a workplace setup link or setup file.', too_large:'This file is too large to be a workplace setup file.', untrusted:'This setup was signed with a key this app does not trust. Ask your administrator for a setup made for this app.', bad_signature:'This setup does not match its signature. It may have been changed or damaged. Ask your administrator for a new copy.', expired:'This setup expired on {date}. Ask your administrator for a current one.', not_yet_valid:'This setup is valid from {date}. Check that the date and time on this phone are correct.', invalid:'This setup contains company details this app cannot use. Ask your administrator for a current setup.', wrong_server:'This setup link names a different server from the one that sent it. Ask your administrator for a new link.', missing_organization:'This setup link has no organization code. Ask your administrator for a current link.', unreadable:'The selected file could not be read. Choose it again.' } };
 /** The connection screens' copy, one shape for every language (./locales holds Chinese, Tamil, Thai and Vietnamese). */
@@ -112,7 +120,7 @@ function RuntimeCompanyProvider({children}:{children:ReactNode}) {
       review??<CompanySetup failed={state.status==='error'}/>}
   </IntentContext.Provider></Context.Provider>;
 }
-export function CompanyConnectionProvider({children}:{children:ReactNode}) { return runtimeConnections?<RuntimeCompanyProvider>{children}</RuntimeCompanyProvider>:children; }
+export function CompanyConnectionProvider({children}:{children:ReactNode}) { return (storeConnection || runtimeConnections)?<RuntimeCompanyProvider>{children}</RuntimeCompanyProvider>:children; }
 /** Place inside session/draft providers: close private screens while retaining their in-memory drafts. */
 export function WorkplaceReviewBoundary({children}:{children:ReactNode}) {
   const intent=useContext(IntentContext);
@@ -175,7 +183,30 @@ export function CompanySetup({failed=false,incoming=null}:{failed?:boolean;incom
       <Button title={c.import} onPress={()=>void importFile()} disabled={busy}/>
     </>}
     {(incoming||controller?.getSnapshot().selection)&&!busy&&<Button title={c.cancel} kind="quiet" onPress={cancel}/>}
-    <Text style={styles.note}>{c.test}</Text>
+    {storeConnection ? <PrivacyPolicyLink /> : <Text style={styles.note}>{c.test}</Text>}
   </ScrollView></SafeAreaView>;
 }
+const privacyCopy: Record<AppLocaleCode, { title: string; unavailable: string }> = {
+  en: { title: 'Privacy policy', unavailable: 'Could not open the privacy policy.' },
+  ms: { title: 'Dasar privasi', unavailable: 'Dasar privasi tidak dapat dibuka.' },
+  zh: { title: '隐私政策', unavailable: '无法打开隐私政策。' },
+  ta: { title: 'தனியுரிமைக் கொள்கை', unavailable: 'தனியுரிமைக் கொள்கையைத் திறக்க முடியவில்லை.' },
+  th: { title: 'นโยบายความเป็นส่วนตัว', unavailable: 'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้' },
+  vi: { title: 'Chính sách quyền riêng tư', unavailable: 'Không thể mở chính sách quyền riêng tư.' },
+};
+
+export function PrivacyPolicyLink() {
+  const [failed, setFailed] = useState(false);
+  if (!privacyUrl) return null;
+  const url = privacyUrl;
+  const { title, unavailable } = privacyCopy[appLocale()];
+  return <>
+    <Button title={title} kind="quiet" onPress={() => {
+      setFailed(false);
+      void Linking.openURL(url).catch(() => setFailed(true));
+    }} />
+    {failed && <Text accessibilityRole="alert" style={styles.error}>{unavailable}</Text>}
+  </>;
+}
+
 const styles=StyleSheet.create({fill:{flex:1,backgroundColor:colors.bg},center:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:colors.bg},wrap:{padding:24,paddingTop:48,gap:18,flexGrow:1},brand:{color:colors.accent,fontSize:15,fontWeight:'700'},title:{fontSize:30,fontWeight:'700',color:colors.text},body:{fontSize:16,lineHeight:24,color:colors.muted},card:{backgroundColor:colors.card,padding:20,borderRadius:12,gap:12,borderColor:colors.border,borderWidth:1},company:{fontSize:21,fontWeight:'600',color:colors.text},hosting:{fontSize:14,color:colors.accent},label:{fontSize:13,fontWeight:'600',color:colors.muted},address:{fontSize:15,color:colors.text},linkInput:{minHeight:48,borderWidth:1,borderColor:colors.border,borderRadius:10,padding:12,color:colors.text,backgroundColor:colors.card},error:{color:colors.danger,fontSize:15},note:{fontSize:13,color:colors.muted,marginTop:20}});

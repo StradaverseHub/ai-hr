@@ -409,3 +409,52 @@ actor checks do not replace the hardware integrity work under M04.
 Pending claims are not accepted attendance or approved leave. Offline punch capture and cold-offline
 identity restoration remain disabled. Real-device kill/upload/relaunch, OS-protected key and backup/restore
 acceptance remain release work; model/adapter tests do not replace those checks.
+
+## App Store and Google Play release
+
+Use the EAS `production` profile for App Store Connect and Google Play. It produces an iOS store
+archive and an Android App Bundle with runtime workplace setup and embedded HR authentication.
+Offline clocking stays disabled. The existing preview profile still produces AI HR Test.
+
+Set these values in the EAS production environment as plain-text configuration, or export them in
+the build shell. Match the store records and keep private keys and service credentials out of this
+configuration.
+
+| Input | Approved value |
+| --- | --- |
+| `AIHR_STORE_IOS_BUNDLE_ID` and `AIHR_STORE_ANDROID_PACKAGE` | Bundle ID and package already reserved for AI HR in the organization accounts |
+| `AIHR_STORE_IOS_BUILD_NUMBER` and `AIHR_STORE_ANDROID_VERSION_CODE` | Next unused build numbers for those records. The marketing version comes from `app.json`. |
+| `AIHR_STORE_WORKPLACE_TRUST` | Public JSON array of `{ "keyId": "...", "publicKey": "..." }` for the approved Ed25519 setup signer. The offline `sign` and `setup` commands accept this same value. |
+| `AIHR_STORE_PRIVACY_URL` | Published HTTPS privacy policy for the mobile app, linked from workplace setup and Settings |
+
+Confirm which EAS project and organization store records will own distribution before signing.
+The currently linked project is `@stradaverse/ai-hr-test`. The two builds still use the
+`aihr://company` handoff, so test it with the preview app removed from the review device.
+
+1. Confirm the organization owns both store records and signing identities. Match APNs topic and
+   Firebase Android registration to the selected identifiers if remote push is in scope. Verify
+   App Attest and Play Integrity against the actual store identifiers and signing configuration
+   where the selected attendance policy requires them.
+2. Publish the mobile privacy and support pages. Approve the employer route for account and
+   data-deletion requests, then make it discoverable in the app. Complete App Privacy, Play Data
+   safety, and the app content declarations using the real retention and sharing rules for
+   identity, attendance location/photos, HR documents, notification tokens and device integrity.
+3. Prepare a reachable synthetic reviewer workplace with a signed setup link and a current file
+   or QR code, employee and approver access, and reproducible MFA instructions. Include the setup
+   steps in the Apple review notes and Google Play App access instructions. Capture store images
+   from the accepted build with synthetic data, including iPad if supported.
+4. Inspect the EAS upload archive, then build the accepted commit with
+   `eas build --platform all --profile production`. Inspect the signed artifacts for identifiers,
+   version numbers, SDKs, permissions and entitlements. Check Android's 16 KB native library
+   alignment and behavior. Use TestFlight and the Play internal track to run the physical-device
+   matrix above and cover workplace setup, MFA/recovery, role-scoped approvals, leave and payroll
+   documents, clock permissions, and pending-receipt recovery. Record the exact build and backend
+   used in acceptance.
+5. Submit the accepted builds for review after the release owner authorizes submission. Confirm
+   both stores' processing and review status before any public rollout.
+
+Store references: [Apple SDK minimum](https://developer.apple.com/news/upcoming-requirements/?id=04282026a),
+[Apple review guidelines](https://developer.apple.com/app-store/review/guidelines/),
+[Google Play target API](https://support.google.com/googleplay/android-developer/answer/11926878),
+[Google Play App access](https://support.google.com/googleplay/android-developer/answer/9859455),
+[Android 16 KB support](https://developer.android.com/guide/practices/page-sizes).
