@@ -205,3 +205,55 @@ Dispatch `alpha-focused-checks.yml` from the implementing branch, never on local
   1.5 GiB floor, and duration.
 
 Merged, tested, installed and accepted remain separate states. None of this authorizes a staging install or production.
+
+## Adoption measurements (30 November 2026)
+
+After the decision. All runs use `alpha-focused-checks.yml` on standard GitHub-hosted runners, dispatched from the
+implementing branch or a measurement alias branch. Each alias is that branch's code plus the named change, and none
+of them is ever merged:
+- `claude/type-authority-measure-rd42`: this change on `claude/rd42-stages2-5` (`f8dae273`), plus a trace job.
+- `claude/type-authority-negative-control`: this branch plus one injected `TS2322` in `lib/roster-selection.ts`.
+
+None of these runs is release evidence.
+
+### Round 1: delegation with Next's default page-data workers
+
+| Run | Candidate | Typecheck job | Build |
+|---|---|---|---|
+| [46447318941](https://github.com/StradaverseHub/ai-hr/actions/runs/46447318941) | stages 2–5 | success. Coverage: build program 8,168 files within whole program 8,591, identical options, negative control `TS2322` as required. Whole `tsc` 3:21 at 9.43 GB RSS; test project 8:38 at 11.0 GB | `Compiled successfully in 3.5min`, `Skipping validation of types`, no heap OOM. **Floor fail**: min MemAvailable 0.45 GiB, peak RSS 10.62 GiB |
+| [46447325412](https://github.com/StradaverseHub/ai-hr/actions/runs/46447325412) | negative control | **failure, as required**: `lib/roster-selection.ts(19,14): error TS2322`, exit 2. Coverage 8,090 ⊆ 8,514 | compiled in 2.6 min and skipped types, so the build alone would have shipped the error. Floor fail: 1.17 GiB |
+| [46447333276](https://github.com/StradaverseHub/ai-hr/actions/runs/46447333276) | this branch (main-based) | success | compiled in 3.2 min, delegated. Floor fail: 0.37 GiB |
+
+**Finding.** Removing the in-build checker exposed a second overlap. Next starts its page-data workers (three by
+default on a 4-vCPU runner, about 2.0–2.6 GiB each) within 0.5 s of compile end. The main `next` process still holds
+its ~10.5 GiB compile peak at that point. Before delegation, the 10-minute type check sat between those two phases
+and gave `next` time to release memory (12 s in stage 1). The builds exited 0, but the owner's 1.5 GiB floor
+correctly refused them. **Fix within the decision's bounds:** delegated CI builds set `experimental.cpus: 1` (one
+page-data/static-generation worker). Turbopack compilation does not read it, and the floor, heap, RSS budget and runner are unchanged.
+
+### Round 2: delegation with one page-data worker
+
+Pending; see the PR.
+
+### Follow-up (c): first hosted trace
+
+Run 46447318941 `type-trace`, TypeScript 5.9.3, stages 2–5, `--incremental false`, 12288 MB heap:
+
+| Program | Files | Types | Instantiations | Memory used | Check time | Wall / peak RSS |
+|---|---|---|---|---|---|---|
+| `tsconfig.build.json` (Next's in-build program) | 8,168 | 4.29 M | 22.3 M | **9.43 GB** | 192 s | 3:23 / 9.59 GB |
+| `tsconfig.json` (whole) | 8,591 | 4.39 M | 22.7 M | 10.02 GB | 228 s | 4:00 / 10.18 GB |
+
+- The in-build program needs about 9.4 GB of heap. That is why it cannot finish under 8192 MB, and why stage 1
+  (just below it) collected garbage for 10+ minutes.
+- `--generateTrace` (3:27 of check, 10.5 GB RSS) shows **no single pathological type**. The slowest file takes 4.7 s of
+  208 s: `lib/assistant-actions/module-action-http.ts`. It is followed by `app/admin/personnel/[employmentId]/page.tsx`
+  (3.8 s), `components/ai-centre/how-it-works.tsx`, `core/employment-review.ts`, `core/read.ts`, `db/schema.ts` and
+  `core/payroll.ts`, each about 1.8–2.3 s. By area: `core` 41 s, `app/admin` 27 s, `components` 13 s, `app/payroll` 11 s,
+  `app/lifecycle` 11 s.
+- **Reading:** memory scales with the total number of types and instantiations, so a few type refactors will not buy
+  material headroom. The whole typecheck job now holds the authority at 12288 MB. It uses 10.0 GB for the whole
+  program and 11.0 GB for the test project, so its margin is about 1–2 GB.
+- **Next (c) steps:** split the test project (it is a `tsc -b` project and can be split, unlike Next's in-build
+  program); analyse `types.json` for the largest type families (the trace step drops it today because of its size);
+  and bring a separate owner decision on the TypeScript 7 native checker. No compiler upgrade is made here.
