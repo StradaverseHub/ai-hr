@@ -169,7 +169,7 @@ it('completes a grid-created review exactly as createRewardUnitTx does, and both
  const unitA=await createRewardUnit(adminCtx(b),{name:planA.cycle,year:2026,companyId:A,businessUnitId:bu,snapshotDate:settings.snapshotDate,approvedPlanVersionId:planA.version});
  await enqueueRewardPlanReviews(adminCtx(b),{year:2026,companyIds:[B]});
  const outcome=await withTenant(adminCtx(b),tx=>rewardPlanReviewsJobHandler.applyStepTx(tx,adminCtx(b),{} as never,{seq:0,kind:'company',row_num:1,payload:{companyId:B,year:2026}},new Map()));
- const unitB=(outcome.result as {unitId:string}).unitId;expect(unitB).toMatch(/^[a-f0-9-]{36}$/);expect(unitB).not.toBe(unitA);
+ const unitB=String((outcome as {result?:{unitId?:string}}).result?.unitId);expect(unitB).toMatch(/^[a-f0-9-]{36}$/);expect(unitB).not.toBe(unitA);
  const a=await reviewSnapshot(unitA),g=await reviewSnapshot(unitB);
  // Independent expectations first, so an empty pair of snapshots cannot compare equal.
  expect(g.entries.map(e=>e.source.name)).toEqual(['EC report','Plain person']);expect(g.governance).toHaveLength(1);expect(g.projection).toHaveLength(1);expect(g.basis).toHaveLength(1);
