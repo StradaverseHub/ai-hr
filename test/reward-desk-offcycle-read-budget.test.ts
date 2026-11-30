@@ -7,7 +7,7 @@
  * The fixture is the Home read budget's (71 companies, 1,000 employments) with the year-end cycle closed: every company's
  * annual review posted with a frozen remainder, the off-cycle year open, and per company one ad hoc request at a stage of
  * the route and one mid-year set with recommendations. Seats: Group Rewards for the whole group; the company-by-company
- * persona is Company CEO and BU CEO on every review; the single-company persona is the PBP of one company.
+ * persona holds the Company CEO and BU CEO seats on every review (app.reward_roles answers BU CEO); the single-company persona is the PBP of one company.
  * Each page is rendered as one server render (real modules; session, cookies and translations mocked at the Next.js edge
  * only) and counted with observeStatements. Every measurement is printed as one `RD42_OFFCYCLE_BUDGET {json}` line.
  * All names are invented. */
@@ -35,7 +35,7 @@ vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof
 vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
  getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
 
-import {withTenant,type SessionContext} from '../db/client';
+import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import RewardOffcyclePage from '../app/rewards/offcycle/page';
 import {listOffcycleCandidatesAction,previewOffcycleAction} from '../app/rewards/offcycle/actions';
@@ -65,6 +65,7 @@ let b:Base,fixture:ScaleFixture;
 const measured:Record<string,{transactions:number;statements:number}>={};
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 let previewEmployment='',raiseCompany='';
+const directReports:{employmentId:string;companyId:string}[]=[];
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
@@ -89,7 +90,9 @@ beforeAll(async()=>{
   const source=(e:{id:string;personId:string})=>({employmentId:e.id,personId:e.personId,compensationId:randomUUID(),employeeCode:'FX',name:'Fictional',grade:'12',gradeId:null,basicCents:500000,currency:'MYR',payMode:'monthly',
    hiredOn:'2022-01-01',confirmedOn:'2022-04-01',notice:false,lastPayChange:null,confirmationPayChange:false,performanceReviewId:null,performanceRating:null});
   const facts={...emptyFacts(),reviewed:true,talent:'SCORE' as const,performance:'ME' as const};
-  const annualEntries=employments.map(e=>({tenantId:b.tenantId,unitId:annualOf.get(e.companyId)!.id,employmentId:e.id,source:source(e),facts,recommendation:emptyRecommendation()}));
+  // Every fifth person is a BU CEO direct report (bg-confidential): the only people a viewer who is just BU CEO raises for.
+  const annualEntries=employments.map((e,i)=>{if(i%5===0)directReports.push({employmentId:e.id,companyId:e.companyId});
+   return {tenantId:b.tenantId,unitId:annualOf.get(e.companyId)!.id,employmentId:e.id,source:source(e),facts:i%5===0?{...facts,confidentiality:'bg' as const}:facts,recommendation:emptyRecommendation()};});
   for(let i=0;i<annualEntries.length;i+=500)await tx.insert(schema.rewardEntry).values(annualEntries.slice(i,i+500) as never);
   previewEmployment=employments.find(e=>e.companyId===fixture.singleCompanyId)?.id??employments[0].id;
   // Per company: one ad hoc request at a stage of the route and one mid-year set with up to three recommendations.
@@ -167,21 +170,17 @@ describe('606b13aa: Reward Desk Off-Cycle at group scale',()=>{
  },300_000);
  it('works out the raise sheet’s figures and its person list in one statement each',async()=>{
   const desk=await rewardOffcycleDesk(personaCtx('multi'),fixture.companyIds);
-  const company=raiseCompany||desk.requests[0].companyId,person=(desk.requests.find(r=>r.companyId===company&&r.kind==='midyear')??desk.requests.find(r=>r.companyId===company))?.people[0]?.employmentId??previewEmployment;
+  // The company-by-company persona is the BU CEO (the reviews' Company CEO seat is not combined with it), so the raise
+  // sheet offers BU CEO direct reports only.
+  const readable=new Set(desk.balances.map(x=>x.companyId));
+  const report=directReports.find(r=>readable.has(r.companyId))!;
+  const company=report?.companyId??raiseCompany,person=report?.employmentId??previewEmployment;
   const preview=await measure('preview','multi','all',()=>previewOffcycleAction({companyId:company,employmentId:person,kind:'adhoc',exceptionReason:'',unitId:null,
    request:{type:'increment',reasonCategory:'retention',increaseBp:100,promotionGrade:null,effectiveFrom:`${year}-03-01`,justification:'Fictional retention case',roleChange:null}}));
   expect(preview.result.ok).toBe(true);
   const candidates=await measure('candidates','multi','all',()=>listOffcycleCandidatesAction(company,'adhoc'));
-  if(!candidates.result.length){
-   // Diagnostic, as the persona: the annual reviews of the company with the viewer's roles, raise capability and entries.
-   const rows=await withTenant(personaCtx('multi'),tx=>tx.execute(sql`select u.id::text as id,u.status,array(select app.reward_roles(u.id))::text[] as roles,
-    app.reward_capability(u.id,'offcycle.raise') as raise,(select count(*)::int from reward_entry e where e.unit_id=u.id) as entries,
-    (select count(*)::int from unnest(array(select app.reward_group_ec_direct_reports(u.id))) x) as "ecReports",
-    exists(select 1 from reward_offcycle_year o where o.cycle_id=u.cycle_id) as "openYear"
-    from reward_unit u where u.company_id=${company}::uuid and u.kind='annual'`)).catch((e:unknown)=>[{error:String(e)}]);
-   console.log('RD42_OFFCYCLE_CANDIDATES_DIAGNOSTIC '+JSON.stringify({company,person,personId:personaCtx('multi').personId,rows}));
-  }
   expect(candidates.result.length).toBeGreaterThan(0);
+  expect(candidates.result.map(c=>c.employmentId)).toContain(person);
  },300_000);
  it('never takes a write on page load',async()=>{
   state.session=personaCtx('multi');state.cookies={};

@@ -216,6 +216,8 @@ export async function previewOffcycleRequest(ctx:SessionContext,raw:unknown):Pro
   const entry:RewardEntry&{groupEcDirectReport:boolean;restrictedHidden:boolean}={id:'preview',source:{...row.source,...(row.current??{})},facts,
    recommendation:recommendationSchema.parse({...emptyRecommendation(),...offcycleRecommendation(p.request)}),groupEcDirectReport:row.ecReport,restrictedHidden:!row.restricted};
   if(row.source.personId===person||!visibleEntry(entry,row.roles,person))throw new RewardError('The request contains an unavailable employee.');
+  // createOffcycleReview's rule: a viewer who is only BU CEO raises ad hoc requests for direct reports only.
+  if(!row.roles.includes('bu')&&!row.roles.includes('gr')&&(p.kind!=='adhoc'||facts.confidentiality!=='bg'))throw new RewardError('BG may originate an ad-hoc request for a BG direct report.');
   // Group Rewards reads the year's Limit Controls; other seats see the baseline here, and the saved request is checked
   // against the year's version (app.reward_offcycle_limit_version) on its own sheet and at submission.
   const yearLimits=await rewardLimitsForYearTx(tx,Number(row.year));
