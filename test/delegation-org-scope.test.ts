@@ -28,6 +28,7 @@ import { delegationsScoped, eligibleDelegates, listLeaveRequests } from '../core
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { requestLeave, decideLeave } from '../core/leave';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { todayInKualaLumpur } from '../lib/hr-date';
 
 let b: Base;
 const A = (base: Base) => adminCtx(base);
@@ -338,22 +339,26 @@ describe('org-scope enforcement', () => {
       .returning({ id: schema.employment.id });
     await adminLine(emp.id, mgr.employmentId);
     const standCtx = await userCtx(stand.personId, 'manager');
+    // Windows relative to today's HR date (lib/hr-date.ts), so each check runs inside its own live window whatever the
+    // calendar date (fixed 2026 windows expired on 1 December 2026).
+    const today = todayInKualaLumpur();
+    const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
 
     // Legacy whole-scope row (all three org columns NULL) → authorises everything, assignment or not.
     await setReportingLine(A(b), {
       subordinateEmploymentId: mgr.employmentId,
       managerEmploymentId: stand.employmentId,
       lineType: 'delegate',
-      validFrom: '2024-01-01',
-      validTo: '2026-01-01', // will be inactive today — used only to prove creation-order overlap hygiene
+      validFrom: day(-400),
+      validTo: day(-100), // will be inactive today — used only to prove creation-order overlap hygiene
     });
     // (that first window is already closed; create the live company-only one)
     await setReportingLine(A(b), {
       subordinateEmploymentId: mgr.employmentId,
       managerEmploymentId: stand.employmentId,
       lineType: 'delegate',
-      validFrom: '2026-01-02',
-      validTo: '2026-12-01',
+      validFrom: day(-60),
+      validTo: day(365),
       orgScope: { companyId: b.companyId, businessUnitId: null, departmentId: null },
     });
     expect(await canDecide(standCtx, emp.id, 'leave', 'leave.application')).toBe(true);
@@ -364,14 +369,14 @@ describe('org-scope enforcement', () => {
       .select({ id: schema.reportingLine.id, validFrom: schema.reportingLine.validFrom })
       .from(schema.reportingLine)
       .where(eq(schema.reportingLine.subordinateEmploymentId, mgr.employmentId));
-    const live = rows.find((r) => r.validFrom === '2026-01-02')!;
-    await endReportingLine(A(b), { reportingLineId: live.id, endDate: '2026-07-01' });
+    const live = rows.find((r) => r.validFrom === day(-60))!;
+    await endReportingLine(A(b), { reportingLineId: live.id, endDate: day(-41) });
     await setReportingLine(A(b), {
       subordinateEmploymentId: mgr.employmentId,
       managerEmploymentId: stand.employmentId,
       lineType: 'delegate',
-      validFrom: '2026-07-02',
-      validTo: '2026-12-01',
+      validFrom: day(-40),
+      validTo: day(365),
       orgScope: { companyId: b.companyId, businessUnitId: buId, departmentId: null },
     });
     expect(await canDecide(standCtx, emp.id, 'leave', 'leave.application')).toBe(false);
@@ -381,13 +386,13 @@ describe('org-scope enforcement', () => {
       .select({ id: schema.reportingLine.id, validFrom: schema.reportingLine.validFrom })
       .from(schema.reportingLine)
       .where(eq(schema.reportingLine.subordinateEmploymentId, mgr.employmentId));
-    const live2 = rows2.find((r) => r.validFrom === '2026-07-02')!;
-    await endReportingLine(A(b), { reportingLineId: live2.id, endDate: '2026-07-10' });
+    const live2 = rows2.find((r) => r.validFrom === day(-40))!;
+    await endReportingLine(A(b), { reportingLineId: live2.id, endDate: day(-21) });
     await setReportingLine(A(b), {
       subordinateEmploymentId: mgr.employmentId,
       managerEmploymentId: stand.employmentId,
       lineType: 'delegate',
-      validFrom: '2026-07-11',
+      validFrom: day(-20),
       validTo: null,
     });
     expect(await canDecide(standCtx, emp.id, 'attendance', 'attendance.correction')).toBe(true);
