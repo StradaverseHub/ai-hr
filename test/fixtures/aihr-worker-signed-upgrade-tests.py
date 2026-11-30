@@ -130,6 +130,10 @@ class Host:
              'selectedEnvironmentSha256': hashlib.sha256(self.env.read_bytes()).hexdigest(), 'serviceStable': True}))
         self.web_user = self.user
         self.calls = []
+        self.helper = t / 'sbin/aihr-worker-upgrade'
+        self.helper.parent.mkdir()
+        self.helper.write_text('#!/usr/bin/python3 -IB\n')
+        self.argv0 = str(self.helper)
 
     def write_pins(self):
         (self.tmp / 'etc/worker-upgrade/installation.json').write_text(json.dumps(self.pins))
@@ -204,7 +208,8 @@ class Host:
             for name, value in names.items():
                 stack.enter_context(patch.object(signed, name, value))
             stack.enter_context(patch.object(signed.os, 'geteuid', return_value=0))
-            stack.enter_context(patch.object(signed.sys, 'argv', [str(self.key)]))
+            stack.enter_context(patch.object(signed, 'HELPER', self.helper))
+            stack.enter_context(patch.object(signed.sys, 'argv', [self.argv0]))
             stack.enter_context(patch.object(update, 'upgrade', side_effect=upgrade))
             stack.enter_context(patch.object(update, 'healthy_web_state', side_effect=healthy))
             yield
@@ -280,6 +285,29 @@ class SignedUpgradeTests(unittest.TestCase):
         for argv in ([], ['upgrade', '--archive-sha256', '0' * 64], ['drain'], ['upgrade', 'check'], ['--help']):
             with self.subTest(argv=argv), self.host.patched(), self.assertRaisesRegex(ValueError, 'one fixed mode'):
                 signed.run(argv, fmt, self.host.base, update, stmt)
+
+    def test_runs_through_sudo_descriptor_of_the_installed_helper(self):
+        # sudo with a sha256 digest executes the verified descriptor: the script's argv[0] is /dev/fd/N.
+        fd = os.open(self.host.helper, os.O_RDONLY)
+        try:
+            self.host.argv0 = '/dev/fd/' + str(fd)
+            self.host.run('check')
+        finally:
+            os.close(fd)
+
+    def test_refuses_a_running_file_that_is_not_the_installed_helper(self):
+        copy = self.host.tmp / 'sbin/copy'
+        copy.write_text('#!/usr/bin/python3 -IB\n')
+        for argv0, pattern in ((str(copy), 'runs only as'), ('/tmp/aihr-worker-upgrade', 'runs only as')):
+            with self.subTest(argv0=argv0):
+                self.host.argv0 = argv0
+                self.refused(pattern, mode='check')
+        fd = os.open(copy, os.O_RDONLY)
+        try:
+            self.host.argv0 = '/dev/fd/' + str(fd)
+            self.refused('not the installed helper', mode='check')
+        finally:
+            os.close(fd)
 
     def test_refuses_without_root(self):
         with self.host.patched(), patch.object(signed.os, 'geteuid', return_value=1000), self.assertRaisesRegex(ValueError, 'sudoers'):
