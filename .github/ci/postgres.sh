@@ -78,6 +78,10 @@ if [[ -n "$fake_today" ]]; then
     exit 1
   fi
   echo "Fake test clock: PostgreSQL reports $server_today (Asia/Kuala_Lumpur)"
+  # TEMP DIAGNOSTIC
+  docker logs --tail 80 "$name" 2>&1 || true
+  docker exec "$name" sh -c 'ls -la /var/run/postgresql /tmp; ps aux; cat /proc/1/environ | tr "\0" "\n" | grep -i fake' || true
+  docker exec "$name" psql -h 127.0.0.1 -U postgres -p 5433 -tAc "show unix_socket_directories" || true
 fi
 docker exec "$name" psql -U postgres -p 5433 -v ON_ERROR_STOP=1 \
   -c 'CREATE ROLE ai_hr_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;' \
