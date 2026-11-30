@@ -101,6 +101,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11090,version:'7',when:1795495007690,tag:'7690_company_epf_rate_rounding',breakpoints:true},
  // Board 15c75a96 — External login deletion facts, the manual setup's released username and their definers.
  {idx:11100,version:'7',when:1795495007700,tag:'7700_external_login_deletion',breakpoints:true},
+ // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
+ {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

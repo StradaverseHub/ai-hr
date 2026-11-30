@@ -195,10 +195,6 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/rewards/pat-inputs/actions.ts":{
   "previewPatBatchAction":"internal:session_and_presentation","previewPatImportAction":"internal:session_and_presentation","savePatBatchAction":"backlog:approve",
  },
- "app/admin/rewards/plans/actions.ts":{
-  "createManualPlanAction":"backlog:approve","planAction":"backlog:approve","planSettingsAction":"backlog:approve",
-  "previewManualPlanAction":"backlog:automatic","uncoveredPlanAction":"backlog:approve","uniformPlanAction":"backlog:approve",
- },
  "app/admin/rewards/review-plans/actions.ts":{
   "previewYearAction":"backlog:automatic","createYearAction":"backlog:approve",
   "previewGridAction":"backlog:automatic","refreshGridAction":"internal:session_and_presentation","saveGridAction":"backlog:approve",
