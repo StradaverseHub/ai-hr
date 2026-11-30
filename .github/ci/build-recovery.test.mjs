@@ -20,6 +20,8 @@ import {buildRecoveryOptions} from './operator-release.mjs';
 const BRANCH='claude/candidate-fixture';
 const PEAK=10799396,TYPEGEN_PEAK=169160;
 const buildLog=(extra='')=>`✓ Compiled successfully in 2.4min\n  Finished TypeScript in 3.1min ...\n${extra}\tMaximum resident set size (kbytes): ${PEAK}\n\tExit status: 0\n`;
+// ADR-0184: a delegated canonical build skips the application type check; the original gate's typecheck job is the authority.
+const delegatedLog=(extra='')=>`✓ Compiled successfully in 2.4min\n Skipping validation of types\n  Finished TypeScript config validation in 41ms ...\n${extra}\tMaximum resident set size (kbytes): ${PEAK}\n\tExit status: 0\n`;
 const typegenLog=`\tMaximum resident set size (kbytes): ${TYPEGEN_PEAK}\n\tExit status: 0\n`;
 // Real job step shapes: the failed step, earlier successes, later skips; post-failure bookkeeping still runs.
 const steps=(names,failed,alwaysRun=[])=>{const at=names.indexOf(failed);return names.map((name,i)=>({number:i+1,name,conclusion:i===at?'failure':i<at||name==='Complete job'||alwaysRun.includes(name)?'success':'skipped'}));};
@@ -69,6 +71,9 @@ const refusals=[
  ['TypeScript error in log with floor message',f=>f.failure.buildLog=buildLog('app/page.tsx(1,1): error TS2322: Type mismatch\n')],
  ['compiler never finished',f=>f.failure.buildLog=f.failure.buildLog.replace('Finished TypeScript','Started TypeScript')],
  ['skipped type validation',f=>f.failure.buildLog=buildLog('Skipping validation of types\n')],
+ ['delegated and checked at once',f=>f.failure.buildLog=buildLog(' Skipping validation of types\n  Finished TypeScript config validation in 40ms\n')],
+ ['delegated without config validation',f=>f.failure.buildLog=delegatedLog().replace('Finished TypeScript config validation in','Done in')],
+ ['delegated with a type error',f=>f.failure.buildLog=delegatedLog('error TS2322: nope\n')],
  ['build process exit',f=>f.failure.buildLog=f.failure.buildLog.replace('Exit status: 0','Exit status: 1')],
  ['typegen process exit',f=>f.failure.typegenLog=typegenLog.replace('Exit status: 0','Exit status: 2')],
  ['peak RSS budget breach',f=>{const m=f.failure.report.memory;m.peakRssKiB=13200000;m.rssVerdict='fail';f.failure.report.phases[1].peakRssKiB=13200000;f.failure.report.actualCanonicalBuild.peakRssKiB=13200000;f.failure.buildLog=f.failure.buildLog.replace(String(PEAK),'13200000');}],
@@ -148,6 +153,13 @@ test('The memory floor is proven from the diagnostic, independent of the rest of
  const missing=structuredClone(f.failure);missing.report.memory.minMemAvailableKiB=null;
  // Review 2026-11-24: a missing sample is a telemetry failure, not a proven floor breach.
  assert.throws(()=>validateMemoryFloorFailure({...missing,expected:{candidate:f.p.candidate,controller:f.p.controller,runId:100}}),/sampled floor breach/);
+});
+test('ADR-0184: a delegated original build is replaceable only with the same-SHA whole typecheck succeeded',()=>{
+ const checked=input(),delegated=input();delegated.failure.buildLog=delegatedLog();
+ assert.equal(compose(checked).memoryFloor.typeAuthority,'in-build');
+ const c=compose(delegated);assert.equal(c.memoryFloor.typeAuthority,'delegated');assert.equal(c.kind,'AUTHENTICATED_BUILD_CAPACITY_RECOVERY');
+ for(const conclusion of ['failure','skipped','cancelled']){const f=input();f.failure.buildLog=delegatedLog();f.sourceJobs.find(j=>j.name==='typecheck').conclusion=conclusion;assert.throws(()=>compose(f),/whole typecheck must have succeeded|Only the canonical build/,conclusion);}
+ const twice=input();twice.sourceJobs.push({...twice.sourceJobs.find(j=>j.name==='typecheck'),id:98765});assert.throws(()=>compose(twice));
 });
 test('Grant binds the replacement build run and the certificate keeps the original failed gate',()=>{
  const f=input(),c=compose(f),g=installationFixture(),e={...g.evidence,...c,recovery:c,fingerprint:hash(c),build:{...g.evidence.build,...f.build}};

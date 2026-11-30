@@ -191,6 +191,20 @@ Use `deploy-build-recovery` with the same arguments only under staging deploymen
 - The route grants no acceptance, alpha, board or production authority.
 - This is a controller change. It works only for gates whose controller already contains it. Before first use, it needs independent review, explicit owner approval, a merge to main, and a fresh whole gate on that main controller. Earlier gates cannot use it: the verifier must be their exact controller.
 
+## Application type authority — ADR-0184, 30 November 2026
+
+Owner decision ("Approve (b) and (c)"): the gate's whole-repository `typecheck` job is the application's type
+authority. The canonical build (and the focused `linux-build`) skips Next's second application type check only for the
+exact candidate SHA passed by the controller in `AIHR_CI_APP_TYPECHECK_DELEGATED`. Its log then shows
+`Skipping validation of types` and `Finished TypeScript config validation in`, and no longer `Finished TypeScript in`.
+Every guard that reads the compiler log or config (`type-authority.mjs`, used by the canonical wrapper, build recovery and
+the staging installer) accepts exactly one consistent mode, either in-build or delegated, and refuses mixed or failed
+output. A delegated gate additionally needs: the typecheck job's coverage proof and negative control (step
+`Prove application type authority coverage`), the build's generated-types equality with `next typegen`, and `verify`'s
+equality between the build's and the typecheck job's generated route types. A `build_only` replacement needs the
+original gate's same-SHA `typecheck` success. A focused build is evidence of compilation and bundling only, never of
+types. Heap 8192, runner class, the RSS budget and the 1.5 GiB floor are unchanged.
+
 ## Change control
 
 The final controller is frozen before the fresh whole pilot. A repair to verification or orchestration requires a new reviewed controller and whole validation witness; successful phases from older runs are not substituted. Changes to the policy's acceptance guarantees require an explicit version change. Candidate application source remains unchanged by CI setup or the operator adapter. Automatic staging and main deployment switches remain false throughout this pilot.

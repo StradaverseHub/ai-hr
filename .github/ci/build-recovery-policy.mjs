@@ -14,6 +14,7 @@ import {NEXT_APPLICATION_FAILURE,NEXT_APPLICATION_STATE} from './next-applicatio
 import {COMPILER_STATE_ARTIFACT} from './compiler-cache-protocol.mjs';
 import {BUILD_HEAP_CEILING_MB,BUILD_HEAP_PROFILE,BUILD_MEM_AVAILABLE_MIN_KIB,BUILD_RSS_WARN_KIB,BUILD_RSS_FAIL_KIB,buildMemoryVerdict,parseMaxRssKiB} from './build-heap.mjs';
 import {validateRepairBuildMetadata} from './repair-recovery-policy.mjs';
+import {buildLogTypeAuthority} from './type-authority.mjs';
 export const BUILD_RECOVERY_POLICY='aihr-build-capacity-recovery/v1';
 // String(error) of the single assertion in next-application-cache.mjs that enforces the reviewed floor.
 export const MEMORY_FLOOR_ERROR='AssertionError [ERR_ASSERTION]: Canonical next build sampled available memory missing or below reviewed floor';
@@ -41,6 +42,9 @@ export function validateOriginalBuildFailure({plan,run,jobs,artifacts,now=Date.n
  assert(run?.status==='completed'&&run.conclusion==='failure'&&run.run_attempt===1,'Original gate must be a completed failed first attempt');
  const required=requiredEvidence(plan);
  assert(Array.isArray(jobs)&&jobs.length===required.jobs.length+1&&new Set(jobs.map(j=>j.name)).size===jobs.length,'Complete original job inventory required');
+ // ADR-0184 condition 3: the replacement build may skip the application type check only because this same-SHA
+ // whole typecheck (coverage proof and negative control included) already succeeded in the original gate.
+ assert(jobs.filter(j=>j.name==='typecheck').length===1&&jobs.find(j=>j.name==='typecheck').conclusion==='success','Original whole typecheck must have succeeded');
  for(const j of jobs){
   assert(j.run_id===run.id&&j.run_attempt===1&&j.head_sha===run.head_sha&&j.status==='completed','Foreign, rerun or incomplete original job');
   if(j.name==='runner-diagnostics'){assert(j.conclusion==='skipped','Runner diagnostics must be skipped in a full gate');continue;}
@@ -83,9 +87,11 @@ export function validateMemoryFloorFailure({report,buildLog,typegenLog,expected}
  const disk=Array.isArray(report.diskSamples)?report.diskSamples.flatMap(s=>s.volumes??[]).map(v=>v.availableBytes):[];
  assert(disk.length>0&&disk.every(Number.isSafeInteger)&&Math.min(...disk)>=2*1024**3,'Original build also breached disk headroom');
  assert(typeof buildLog==='string'&&typeof typegenLog==='string'&&gnuExit(buildLog)===0&&gnuExit(typegenLog)===0,'Original command logs show a failed process');
- assert(/\bCompiled successfully in /.test(buildLog)&&/Finished TypeScript in /.test(buildLog)&&!/Skipping validation of types|Finished TypeScript config validation|\berror TS\d+:/.test(buildLog),'Original canonical compiler did not complete cleanly');
+ // ADR-0184: either the build type-checked cleanly, or it consistently delegated to the original gate's same-SHA
+ // typecheck job, which validateOriginalBuildFailure requires to have succeeded.
+ let typeAuthority;try{typeAuthority=buildLogTypeAuthority(buildLog);}catch(error){assert.fail('Original canonical compiler did not complete cleanly: '+error.message);}
  assert(parseMaxRssKiB(buildLog)===m.peakRssKiB,'Build log peak RSS differs from the diagnostic');
- return {proven:true,error:report.error,floorKiB:BUILD_MEM_AVAILABLE_MIN_KIB,minMemAvailableKiB:m.minMemAvailableKiB,peakRssKiB:m.peakRssKiB,rssVerdict:m.rssVerdict,comparisonSha256:hash(report),buildLogSha256:sha256(buildLog),typegenLogSha256:sha256(typegenLog)};
+ return {proven:true,error:report.error,typeAuthority,floorKiB:BUILD_MEM_AVAILABLE_MIN_KIB,minMemAvailableKiB:m.minMemAvailableKiB,peakRssKiB:m.peakRssKiB,rssVerdict:m.rssVerdict,comparisonSha256:hash(report),buildLogSha256:sha256(buildLog),typegenLogSha256:sha256(typegenLog)};
 }
 /** Complete branch history: the replacement build is the ONLY relevant execution since the original started. */
 export function validateBuildRecoveryHistory({source,rows,candidateBranch,buildRunId}){

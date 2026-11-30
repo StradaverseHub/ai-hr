@@ -1,5 +1,9 @@
 # Bounded build capacity: 18 November 2026 owner decision
 
+> **30 November 2026:** for the checker that `next build` starts inside the build only, this decision is superseded by
+> [ADR-0184](../adr/0184-application-type-authority.md) (owner: "Approve (b) and (c)"). Canonical and focused builds now delegate the application type check
+> to the whole-repository typecheck job. The 8192 MB heap, runner class, 12.5 GiB RSS budget and 1.5 GiB floor below are unchanged.
+
 Status: exact capacity bounds approved by the human owner in the Resignation chat on 18 November 2026; implementation and hosted verification pending. This is capacity authorization, not a release PASS.
 
 The human instruction was: “Approve the proposed capacity change. Coordinate with STAGING, complete the 58-view walkthrough and final release checks, then release the combined build to staging once everything passes.” The Resignation owner forwarded this directly to the sole staging controller, confirming the concrete bounds below.
