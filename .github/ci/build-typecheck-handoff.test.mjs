@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {createTypecheckHandoff,handoffProcessKind,HANDOFF_RELEASE_KIB,HANDOFF_MAX_HOLD_MS} from './build-typecheck-handoff.mjs';
+import {createTypecheckHandoff,handoffProcessKind,HANDOFF_RELEASE_KIB,HANDOFF_MAX_HOLD_MS,HANDOFF_WORKER_MAX_HOLD_MS} from './build-typecheck-handoff.mjs';
 
 const GIB=1024**2;
 const stat=(pid,parent,start)=>{const f=Array(20).fill('0');f[0]='S';f[1]=String(parent);f[19]=String(start);return `${pid} (node) ${f.join(' ')}`;};
@@ -61,4 +61,35 @@ test('both reviewed build wrappers use the handoff and keep the floor and RSS bu
  assert(canonical.includes("name==='canonical-build'?pid=>{try{handoff=createTypecheckHandoff(pid)"));
  assert(canonical.includes("assert(report.memory.availableMemoryVerdict!=='fail','Canonical next build sampled available memory missing or below reviewed floor');"));
  assert(measure.includes('handoff=createTypecheckHandoff(child.pid)')&&measure.includes("bounded&&report.availableMemoryVerdict==='fail'"));
+});
+
+// ADR-0184: a delegated build runs no tsc; Next's page-data worker overlaps the compile peak instead.
+const worker=(f,pid=40,parent=20)=>f.add(pid,parent,'/opt/node/bin/node\0--max-old-space-size=8192\0/s/node_modules/next/dist/compiled/jest-worker/processChild.js\0',300000);
+test('classifies only Next jest-worker children as page-data workers',()=>{
+ assert.equal(handoffProcessKind(Buffer.from('node\0--max-old-space-size=8192\0/s/node_modules/next/dist/compiled/jest-worker/processChild.js\0')),'next-worker');
+ assert.equal(handoffProcessKind(Buffer.from('node\0/s/node_modules/other/jest-worker/processChild.js\0')),'other');
+ assert.equal(handoffProcessKind(Buffer.from('bash\0/s/node_modules/next/dist/compiled/jest-worker/processChild.js\0')),'other');
+ assert.equal(HANDOFF_WORKER_MAX_HOLD_MS,30000);assert(HANDOFF_WORKER_MAX_HOLD_MS<60000,'below Next static worker timeout');
+});
+test('holds the page-data worker while next holds compile memory and resumes on release, recording the owned tree',()=>{
+ const f=fixture(),h=createTypecheckHandoff(10,{io:f.io,now:f.now});
+ worker(f);h.poll();assert.deepEqual(f.signals,[[40,'SIGSTOP']]);
+ const r=h.report();assert.equal(r.state,'holding');assert.equal(r.heldKind,'next-worker');assert.equal(r.workerRssAtHoldKiB,300000);
+ assert.equal(r.ownedTreeRssAtHoldKiB,2000+2000+90000+10*GIB+300000);
+ f.tick(12000);f.procs.get(20).rss=250000;h.poll();assert.deepEqual(f.signals.at(-1),[40,'SIGCONT']);
+ assert.equal(h.release().releaseReason,'parent_released');assert.equal(h.report().holdMs,12000);
+ worker(f,41);h.poll();assert.equal(f.signals.length,2,'one handoff per build');
+});
+test('an early worker while next is small is ignored, and the later page-data worker is still held',()=>{
+ const f=fixture(),h=createTypecheckHandoff(10,{io:f.io,now:f.now});
+ f.procs.get(20).rss=600000;worker(f,40);h.poll();assert.deepEqual(f.signals,[]);assert.equal(h.report().state,'watching');assert.equal(h.report().ignoredWorkers,1);
+ f.procs.get(20).rss=10*GIB;h.poll();assert.deepEqual(f.signals,[],'an ignored worker stays ignored');
+ worker(f,41);h.poll();assert.deepEqual(f.signals,[[41,'SIGSTOP']]);
+});
+test('worker hold is capped below Next static worker timeout and never touches workers outside next',()=>{
+ const f=fixture(),h=createTypecheckHandoff(10,{io:f.io,now:f.now});worker(f);h.poll();
+ f.tick(HANDOFF_WORKER_MAX_HOLD_MS-1);h.poll();assert.equal(f.signals.length,1);
+ f.tick(1);h.poll();assert.deepEqual(f.signals.at(-1),[40,'SIGCONT']);assert.equal(h.report().releaseReason,'max_hold');
+ const g=fixture(),k=createTypecheckHandoff(10,{io:g.io,now:g.now});worker(g,42,12);k.poll();assert.deepEqual(g.signals,[]);
+ const x=fixture(),m=createTypecheckHandoff(10,{io:x.io,now:x.now});worker(x);m.poll();x.procs.delete(40);m.poll();assert.equal(m.report().releaseReason,'worker_exited');
 });
