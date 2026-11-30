@@ -32,7 +32,7 @@ export default async function EligibilityPage({searchParams}:{searchParams:Promi
  const value=(key:string)=>key.startsWith('due.')?set.due[key.slice(4) as keyof RewardCycleSettings['due']]??'':String(set[key as keyof RewardCycleSettings]??'');
  const defaultOf=(key:string)=>key.startsWith('due.')?defaults.due[key.slice(4) as keyof RewardCycleSettings['due']]??'':String(defaults[key as keyof RewardCycleSettings]??'');
  const input=(key:string,label:string)=>ed
-  ?<DateField fields={fields} field={key} value={value(key)} label={label} invalid={failed?.field===key} changed={value(key)!==defaultOf(key)}/>
+  ?<DateField fields={fields} field={key} value={value(key)} label={label} invalid={failed?.field===key||data.issues.some(i=>i.field===key)} changed={value(key)!==defaultOf(key)}/>
   :<span className="font-mono text-[13px]">{day(value(key))||'—'}</span>;
  const fieldError=(...keys:string[])=>failed&&keys.includes(failed.field)?<p role="alert" className="mt-1 text-[12.5px] text-destructive">{t('failedLine',{label:labelOf(failed.field),value:day(failed.value)||failed.value})} · {issueText(failed.issue,failed.at)}</p>:null;
  const row=(key:string,label:string,help:ReactNode,extra?:ReactNode)=><div className="flex flex-wrap items-start justify-between gap-3 border-b border-border py-3 last:border-b-0">

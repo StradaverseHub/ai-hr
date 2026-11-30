@@ -103,9 +103,13 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
    const before=await payroll.inputValue();
    await page.getByRole('button',{name:`${O.route.steps.payroll.name} due one day later`}).click();
    const after=new Date(Date.parse(`${before}T00:00:00Z`)+86_400_000).toISOString().slice(0,10);
-   await page.waitForFunction(([label,value])=>(document.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement|null)?.value===value,[`${O.route.steps.payroll.name} payroll date`,after]);
+   // Saved, or an error toast saying why not (captured before failing).
+   const moved=page.waitForFunction(([label,value])=>(document.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement|null)?.value===value,[`${O.route.steps.payroll.name} payroll date`,after]).then(()=>'moved');
+   const toast=page.locator('[data-sonner-toast]').first().waitFor().then(async()=>`toast: ${await page.locator('[data-sonner-toast]').first().innerText()}`);
+   const outcome=await Promise.race([moved,toast]);
    await settle(page);
    await page.screenshot({path:join(evidence,`rd42-orgdates-organisation-after-${persona}.png`),fullPage:true});
+   expect(outcome).toBe('moved');
    await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:E.title}).first().waitFor();await settle(page);await clean(page);
    expect(await page.locator('#ed-due-payroll').inputValue()).toBe(after);
