@@ -56,7 +56,8 @@ cfg `org` and `dates` views are the source for words, order and layout. This rec
 4. **Authority.** Viewing either page: whole-group Group Rewards configuration (`app.reward_cycle_readiness_allowed`) or
    the CTRO or Executive Chairman role (`app.reward_actor_holds_role`); PAT reaches only these three. Every command:
    Group Rewards configuration and not viewing as someone else (`app.reward_org_edit_allowed`), re-checked by each
-   definer. Both tables have row security with no policy and no application grant (the 7630 pattern), reached only
+   definer. PAT saves keep the PAT Inputs owner's own authority (its Role permissions row), so whoever may change PAT on
+   PAT Inputs today may change it here; the page offers the cells to Group Rewards. Both tables have row security with no policy and no application grant (the 7630 pattern), reached only
    through the 7650 definers, so no access-rule text changes. Screen registry entry `rewardDeskOrganisation`
    (`lib/permissions.ts`).
 
@@ -66,7 +67,10 @@ cfg `org` and `dates` views are the source for words, order and layout. This rec
 
 6. **Reads.** Each page is one statement for the cycle (`app.reward_org_route`), whatever the number of companies;
    every save is one definer call plus the change-log row. Budgets in
-   `test/reward-organisation-eligibility-read-budget.test.ts` on the 71-company / 1,000-employment fixture.
+   `test/reward-organisation-eligibility-read-budget.test.ts` on the 71-company / 1,000-employment fixture, measured on
+   the CI runner: each page 1 transaction / 2 statements (60 companies = 1 company); each settings, route, grade and seat
+   save 1 / 5 (a save that moves 60 calendars and re-projects 60 reviews costs the same as one); the employee search 1 / 2;
+   PAT through the PAT Inputs owner 2 / 35.
 
 ## Integration notes (not done here, by boundary)
 

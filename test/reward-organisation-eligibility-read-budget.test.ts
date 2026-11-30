@@ -58,18 +58,18 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 type Key='organisationPage'|'eligibilityPage'|'setOrgSeatAction'|'searchOrgEmployeesAction'|'moveRouteDueAction'|'setEcGradeAction'|'savePatAction'|'saveEligibilityDateAction'|'resetEligibilityAction';
 /** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
- * First values are the ceilings this change was built to; the CI runner's measured values are printed (RDORG_BUDGET). */
+ * Set to the values measured on the CI runner (run 46376582531, RDORG_BUDGET lines). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- organisationPage:{transactions:1,statements:4},
- eligibilityPage:{transactions:1,statements:4},
- setOrgSeatAction:{transactions:1,statements:10},
- searchOrgEmployeesAction:{transactions:1,statements:4},
- moveRouteDueAction:{transactions:1,statements:10},
- setEcGradeAction:{transactions:1,statements:10},
- saveEligibilityDateAction:{transactions:1,statements:10},
- resetEligibilityAction:{transactions:1,statements:10},
+ organisationPage:{transactions:1,statements:2},
+ eligibilityPage:{transactions:1,statements:2},
+ setOrgSeatAction:{transactions:1,statements:5},
+ searchOrgEmployeesAction:{transactions:1,statements:2},
+ moveRouteDueAction:{transactions:1,statements:5},
+ setEcGradeAction:{transactions:1,statements:5},
+ saveEligibilityDateAction:{transactions:1,statements:5},
+ resetEligibilityAction:{transactions:1,statements:5},
  // PAT goes through the PAT Inputs owner: its preview and its save are separate transactions (pat-inputs.ts).
- savePatAction:{transactions:2,statements:40},
+ savePatAction:{transactions:2,statements:35},
 };
 let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,companies:string[]=[],employment='';
 const measured:Record<string,{transactions:number;statements:number}>={};

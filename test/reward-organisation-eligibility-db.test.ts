@@ -174,8 +174,12 @@ describe('PAT through the PAT Inputs owner',()=>{
   await refused(saveRewardOrgPat(gr,{year,companyId:D.companyId,expectedRevision:D.patRevision,targetCents:2_000_000_000,achievedCents:2_140_000_000,forecastCents:null,targetMonthsBp:20000,summaryDigest:digest,reason:'short'}),'invalid');
   expect(await saveRewardOrgPat(gr,{year,companyId:D.companyId,expectedRevision:D.patRevision,targetCents:2_000_000_000,achievedCents:2_140_000_000,forecastCents:null,targetMonthsBp:20000,
    summaryDigest:digest,reason:'Fictional 9+3 results confirmed by Finance'})).toEqual({saved:true});
-  const denied=await saveRewardOrgPat(f.who.ctro,{year,companyId:A.companyId,expectedRevision:A.patRevision+1,targetCents:100,achievedCents:100,forecastCents:null,targetMonthsBp:20000}).then(()=>null,(e:unknown)=>e);
-  expect(denied).toBeInstanceOf(RewardOrgError);expect(['forbidden','invalid']).toContain((denied as RewardOrgError).code);
+  // PAT keeps the PAT Inputs owner's authority (its Role permissions row): a Company CEO and Payroll are refused.
+  const saved=(await value()).companies.find(c=>c.companyId===A.companyId)!;
+  for(const p of ['ceoA','payroll'] as const){
+   const denied=await saveRewardOrgPat(f.who[p],{year,companyId:A.companyId,expectedRevision:saved.patRevision,targetCents:100,achievedCents:100,forecastCents:null,targetMonthsBp:20000}).then(()=>null,(e:unknown)=>e);
+   expect(denied,p).toBeInstanceOf(RewardOrgError);expect(['forbidden','invalid'],p).toContain((denied as RewardOrgError).code);
+  }
   expect((await value()).companies.find(c=>c.companyId===A.companyId)!.pat?.inputs.targetCents).toBe(4_800_000_000);
  });
 });
