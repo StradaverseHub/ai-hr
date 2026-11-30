@@ -93,10 +93,11 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
    await page.getByRole('heading',{name:O.title}).first().waitFor();await settle(page);
    // Name company A's PBP through the Employee Core picker.
    const row=page.locator(`#org-${f.units.A.companyId}`),pbpName='Fictional Home Employee A2';
-   await row.locator('summary').last().click();
-   await row.locator('input[type=search]').fill(pbpName);
-   await row.getByRole('button',{name:new RegExp(pbpName)}).first().click();
-   await row.locator('summary').last().filter({hasText:pbpName}).waitFor();await settle(page);
+   const picker=row.locator('details').last();
+   await picker.locator('summary').click();
+   await picker.locator('input[type=search]').fill(pbpName);
+   await picker.getByRole('button',{name:new RegExp(pbpName)}).first().click();
+   await row.locator('details').last().locator('summary').filter({hasText:pbpName}).waitFor();await settle(page);
    // Move the payroll date one day later with ▶; Eligibility & dates shows the same date.
    const payroll=page.getByLabel(`${O.route.steps.payroll.name} payroll date`);
    const before=await payroll.inputValue();
