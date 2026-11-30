@@ -91,7 +91,8 @@ it('renders the Reward Desk v42 Analytics and Budget pages for each user',async(
     continue;
    }
    expect(response?.status(),`${persona} budget ${tab}`).toBe(200);
-   await page.getByTestId(tab==='salary'?'budget-salary-table':'budget-bonus-table').waitFor();await settle(page);
+   // The router keeps the previous tab's page hidden in the DOM; wait for the visible table.
+   await page.getByTestId(tab==='salary'?'budget-salary-table':'budget-bonus-table').filter({visible:true}).first().waitFor();await settle(page);
    const main=await page.locator('main').innerText();
    expect(main).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
    const table=await page.getByTestId(tab==='salary'?'budget-salary-table':'budget-bonus-table').innerText();
