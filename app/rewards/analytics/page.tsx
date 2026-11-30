@@ -1,24 +1,29 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Button, Card, PageHeader, inputCls } from '@/components/ui';
+import { Button, Card } from '@/components/ui';
 import { analyticsBreakdowns, analyticsSlice, parseAnalyticsDrill, type AnalyticsSlice } from '@/packs/rewards/analytics-model';
+import { RewardDeskScopeBar } from '../budget/scope-bar';
 import { BreakdownFigures, BonusFigures, SalaryFigures } from './figures';
-import { AnalyticsRefresh } from './refresh-button';
 import { analyticsQuery, loadRewardsAnalytics, type RewardsAnalyticsFilters } from './report';
 
 const route = '/rewards/analytics';
 const drillPageSize = 50;
 
+/** Reward Desk › Analytics (board efe64e48, stage 4): v42 analytics(), Salary before and after and Bonus payout, with
+ * the v42 frame head (business unit, company chips, "Showing"). Every figure comes from the analytics owner
+ * (packs/rewards/analytics.ts, the review engine per company review) with its visibility and protected totals;
+ * docs/adr/2026-11-30-reward-desk-offcycle-analytics-budget.md. */
 export default async function RewardsAnalytics({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(await searchParams)) if (typeof value === 'string') params.set(key, value);
   const [report, locale, t, nav] = await Promise.all([
-    loadRewardsAnalytics(params), getLocale(), getTranslations('rewardsAnalytics'), getTranslations('nav'),
+    loadRewardsAnalytics(params), getLocale(), getTranslations('rewardDeskAnalytics'), getTranslations('nav'),
   ]);
   const { filters } = report;
-  const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'MYR' });
-  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
-  const precise = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const tag = locale === 'en' ? 'en-GB' : locale;
+  const currency = new Intl.NumberFormat(tag, { style: 'currency', currency: 'MYR', currencyDisplay: 'code' });
+  const percent = new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 1 });
+  const precise = new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money = (cents: number | null, annualize = false) => cents === null ? '—' : currency.format(cents / 100 * (annualize && filters.basis === 'annual' ? 12 : 1));
   const pct = (value: number | null) => value === null ? '—' : percent.format(value);
   const decimal = (value: number | null) => value === null ? '—' : precise.format(value);
@@ -35,104 +40,59 @@ export default async function RewardsAnalytics({ searchParams }: { searchParams:
     query.set('digest', report.digest);
     return `${route}/export?${query}`;
   };
-  const groups = new Map<string, { name: string; units: typeof report.units }>();
-  for (const unit of report.units) {
-    const id = unit.groupId ?? 'unassigned';
-    const group = groups.get(id) ?? { name: unit.uploaded ? t('uploaded') : unit.groupName ?? t('unassigned'), units: [] };
-    group.units.push(unit);
-    groups.set(id, group);
-  }
-  const scopeGroups = [...groups].filter(([id]) => !filters.groupId || filters.groupId === id);
-  const authorized = new Map(report.selected.map(unit => [unit.id, unit]));
+  // v42 frame head: the reviews of the cycle in view, by business unit and company.
+  const inCycle = report.units.filter(unit => filters.cycleId ? filters.cycleId === 'all' || unit.cycleId === filters.cycleId : unit.year === report.latestYear);
+  const businessUnits = [...new Map(inCycle.map(unit => [unit.businessUnitId, {
+    id: unit.businessUnitId, label: unit.unit, companies: new Set(inCycle.filter(other => other.businessUnitId === unit.businessUnitId).map(other => other.companyId)).size,
+  }])).values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  const inUnit = inCycle.filter(unit => !filters.businessUnitId || unit.businessUnitId === filters.businessUnitId);
+  const companies = [...new Map(inUnit.map(unit => [unit.companyId, {
+    id: unit.companyId, label: unit.company, people: inUnit.filter(other => other.companyId === unit.companyId).reduce((sum, other) => sum + other.people, 0),
+  }])).values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  const picked = filters.businessUnitId ? businessUnits.find(unit => unit.id === filters.businessUnitId)?.label ?? null : null;
+  const cycles = [...new Set(report.selected.map(unit => unit.cycle))];
+  const showing = [t('showing', { scope: picked ?? (businessUnits.length === 1 ? businessUnits[0].label : t('allBusinessUnits')) }),
+    t('companyCount', { count: new Set(report.selected.map(unit => unit.companyId)).size }),
+    cycles.length === 1 ? t('yearEndReview', { cycle: cycles[0] }) : null].filter(Boolean).join(' · ');
+  const scopeQuery = Object.fromEntries(analyticsQuery({ ...filters, groupId: null, unitId: null }));
   const rawDrill = params.get('drill');
   const clauses = parseAnalyticsDrill(rawDrill);
   const showDrill = rawDrill === '[]' || clauses.length > 0;
+  const authorized = new Map(report.selected.map(unit => [unit.id, unit]));
   const drillRows = showDrill ? clauses.reduce((rows, [dimension, value]) => analyticsSlice(rows, dimension, value), report.rows) : [];
   const requestedPage = Math.max(1, Number(params.get('drillPage')) || 1);
   const pageCount = Math.max(1, Math.ceil(drillRows.length / drillPageSize));
   const page = Math.min(pageCount, Math.floor(requestedPage));
   const downloadReady = report.reconciled && report.selected.length > 0 && report.rows.length > 0;
   const figures = { report, t, money, pct, decimal, drill: drillHref };
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <PageHeader title={nav('rewardsAnalytics')} description={t('subtitle')} />
-      <nav className="flex flex-wrap gap-1 rounded-lg bg-muted/60 p-1" aria-label={t('view')}>
-        {(['salary', 'bonus'] as const).map(view => <Button asChild key={view} size="sm" variant={filters.view === view ? 'default' : 'ghost'}>
-          <Link href={url({ view })} aria-current={filters.view === view ? 'page' : undefined}>{t(view)}</Link>
-        </Button>)}
-      </nav>
-    </div>
-
-    <Card className="space-y-3 rounded-xl p-3 sm:p-4">
-      <nav aria-label={t('businessGroup')} className="flex flex-wrap items-center gap-1.5">
-        <Button asChild size="sm" variant={filters.groupId === null ? 'default' : 'ghost'}>
-          <Link href={url({ groupId: null, unitId: null, businessUnitId: null, companyId: null })} aria-current={filters.groupId === null ? 'true' : undefined}>
-            {t('allGroups')} <span className="ml-1 tabular-nums opacity-80">{groups.size}</span>
-          </Link>
-        </Button>
-        {[...groups].map(([id, group]) => <Button asChild key={id} size="sm" variant={filters.groupId === id ? 'default' : 'ghost'}>
-          <Link href={url({ groupId: id, unitId: null, businessUnitId: null, companyId: null })} aria-current={filters.groupId === id ? 'true' : undefined}>
-            {group.name}<span className="ml-1 tabular-nums opacity-80">{new Set(group.units.map(unit => unit.businessUnitId)).size}</span>
-          </Link>
-        </Button>)}
-      </nav>
-      <nav aria-label={t('unit')} className="flex flex-wrap items-center gap-2 border-t pt-2">
-        <Button asChild size="sm" variant={!filters.unitId && !filters.businessUnitId && !filters.companyId ? 'default' : 'ghost'}>
-          <Link href={url({ unitId: null, businessUnitId: null, companyId: null })} aria-current={!filters.unitId && !filters.businessUnitId && !filters.companyId ? 'true' : undefined}>
-            {t('allUnits')} <span className="ml-1 tabular-nums opacity-80">{scopeGroups.reduce((count, [, group]) => count + group.units.length, 0)}</span>
-          </Link>
-        </Button>
-        {scopeGroups.map(([id, group]) => <div key={id} className="flex flex-wrap items-center gap-1">
-          <span className="mx-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{group.name}</span>
-          {group.units.map(unit => <Button asChild key={unit.id} size="sm" variant={filters.unitId === unit.id ? 'default' : 'ghost'}>
-            <Link href={url({ unitId: unit.id, businessUnitId: null, companyId: null })} prefetch={false}
-              title={`${unit.company} · ${unit.unit} · ${t('peopleScope', { count: unit.people })}`}
-              aria-current={filters.unitId === unit.id ? 'true' : undefined}>
-              {unit.company} · {unit.unit}<span className="ml-1 tabular-nums opacity-80">{unit.people}</span>
-              {unit.blockers > 0 && <><span className="ml-1 size-1.5 rounded-full bg-red-600" aria-hidden="true" /><span className="sr-only">{t('blockerCount', { count: unit.blockers })}</span></>}
-            </Link>
-          </Button>)}
-        </div>)}
-        <p className="text-xs text-muted-foreground">{t('showingUnits', { count: report.selected.length })}</p>
-      </nav>
-    </Card>
-
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <form action={route} className="flex flex-wrap items-end gap-2">
-        {Array.from(analyticsQuery(filters)).filter(([name]) => name !== 'cycle' && name !== 'uploaded')
-          .map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-        <label className="grid gap-1 text-xs font-medium">{t('cycle')}
-          <select name="cycle" defaultValue={filters.cycleId ?? ''} className={inputCls}>
-            <option value="">{report.latestYear ? t('latestYear', { year: String(report.latestYear) }) : t('latestCycle')}</option>
-            <option value="all">{t('allCycles')}</option>
-            {report.cycles.map(cycle => <option key={cycle.id} value={cycle.id}>{cycle.name} · {cycle.year}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs font-medium">{t('uploaded')}
-          <select name="uploaded" defaultValue={filters.uploaded} className={inputCls}>
-            {(['include', 'exclude', 'only'] as const).map(key => <option key={key} value={key}>{t(`uploadedFilter.${key}`)}</option>)}
-          </select>
-        </label>
-        <Button variant="outline" type="submit">{t('apply')}</Button>
-      </form>
-      <div className="flex flex-wrap items-center gap-2">
-        <nav className="flex gap-1 rounded-lg bg-muted/60 p-1" aria-label={t('basis')}>
-          {(['monthly', 'annual'] as const).map(basis => <Button asChild key={basis} size="sm" variant={filters.basis === basis ? 'default' : 'ghost'}>
-            <Link href={url({ basis })} aria-current={filters.basis === basis ? 'true' : undefined}>{t(basis)}</Link>
-          </Button>)}
-        </nav>
-        <AnalyticsRefresh label={t('refresh')} refreshing={t('refreshing')} />
-        {downloadReady && <>
-          <Button asChild variant="outline"><a href={exportHref('pdf')}>{t('pdf')}</a></Button>
-          <Button asChild variant="outline"><a href={exportHref('xlsx')}>{t('excel')}</a></Button>
-        </>}
+  return <div className="w-full space-y-5">
+    <header className="space-y-3 border-b border-border pb-4">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{nav('rewardDeskAnalytics')}</h1>
+        <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-    </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav role="tablist" aria-label={t('view')} className="inline-flex rounded-lg border border-border bg-card p-0.5 text-sm">
+          {(['salary', 'bonus'] as const).map(view => <Link key={view} role="tab" aria-selected={filters.view === view} href={url({ view })} prefetch={false}
+            aria-current={filters.view === view ? 'page' : undefined}
+            className={`inline-flex min-h-9 items-center rounded-md px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 ${filters.view === view ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{t(view)}</Link>)}
+        </nav>
+        {downloadReady && <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm"><a href={exportHref('pdf')}>{t('pdf')}</a></Button>
+          <Button asChild variant="outline" size="sm"><a href={exportHref('xlsx')}>{t('excel')}</a></Button>
+        </div>}
+      </div>
+    </header>
+
+    <RewardDeskScopeBar path={route} query={scopeQuery} keys={{ unit: 'unit', company: 'company' }} units={businessUnits} unit={filters.businessUnitId}
+      companies={companies} company={filters.companyId} showing={showing}
+      labels={{ businessUnit: t('businessUnit'), allBusinessUnits: t('allBusinessUnits'), allCompanies: t('allCompanies'), companies: t('companies'),
+        options: businessUnits.map(unit => t('businessUnitOption', { label: unit.label, count: unit.companies })),
+        people: companies.map(company => t('people', { count: company.people })) }} />
 
     {!report.reconciled && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">{t('figuresRefreshing')}</p>}
     {report.protectedIncluded && <p className="text-xs text-muted-foreground">{t('protectedIncluded')}</p>}
     {report.protectedWithheld && <p className="text-xs text-muted-foreground">{t('protectedWithheld')}</p>}
-    <p className="text-xs text-muted-foreground">{t('basisNote', { basis: t(filters.basis) })}</p>
 
     {showDrill && <Card id="analytics-drill" className="scroll-mt-4 space-y-3 rounded-xl p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -146,7 +106,7 @@ export default async function RewardsAnalytics({ searchParams }: { searchParams:
             const unit = authorized.get(row.unitId);
             return <li key={row.id} className="py-2 text-sm">
               {unit?.canOpenReview ? <Link href={`/rewards/${row.unitId}?person=${encodeURIComponent(row.id)}`} prefetch={false} className="font-medium text-primary hover:underline">{row.name}</Link> : <span className="font-medium">{row.name}</span>}
-              <span className="ml-2 text-muted-foreground">{row.employeeCode} · {unit?.company} · {unit?.unit}</span>
+              <span className="ml-2 text-muted-foreground">{row.employeeCode} · {unit?.company}</span>
               {row.excludedByPayWindow && <span className="ml-2 rounded-full bg-muted px-2 py-1 text-xs">{t('excludedByPayWindow')}</span>}
             </li>;
           })}
@@ -161,10 +121,10 @@ export default async function RewardsAnalytics({ searchParams }: { searchParams:
 
     {report.totals.people ? <>
       {filters.view === 'salary' ? <SalaryFigures {...figures} /> : <BonusFigures {...figures} />}
-      <BreakdownFigures {...figures} breakdownLinks={<nav className="flex flex-wrap gap-1 rounded-lg bg-muted/50 p-1" aria-label={t('breakdown')}>
-        {analyticsBreakdowns.map(breakdown => <Button key={breakdown} asChild size="sm" variant={filters.breakdown === breakdown ? 'default' : 'ghost'}>
-          <Link href={url({ breakdown })} aria-current={filters.breakdown === breakdown ? 'true' : undefined}>{t(breakdown)}</Link>
-        </Button>)}
+      <BreakdownFigures {...figures} breakdownLinks={<nav role="tablist" className="inline-flex flex-wrap rounded-lg border border-border bg-card p-0.5 text-sm" aria-label={t('breakBy')}>
+        {analyticsBreakdowns.map(breakdown => <Link key={breakdown} role="tab" aria-selected={filters.breakdown === breakdown} href={url({ breakdown })} prefetch={false}
+          aria-current={filters.breakdown === breakdown ? 'true' : undefined}
+          className={`inline-flex min-h-8 items-center rounded-md px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 ${filters.breakdown === breakdown ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{t(breakdown)}</Link>)}
       </nav>} />
     </> : <Card className="p-5 text-sm text-muted-foreground">{t('empty')}</Card>}
   </div>;

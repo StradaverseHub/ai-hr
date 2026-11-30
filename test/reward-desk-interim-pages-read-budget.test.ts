@@ -1,9 +1,11 @@
 /** ADR 0181 read budgets for board f25224d0 (Reward Desk v42 menu; docs/architecture/FUTURE-BUILD-CONTRACT.md "Database
- * read cost", rule 6): the two interim pages behind v42 entries whose own pages come in later stages.
- *  - app/rewards/budget/page.tsx, Budget in Quick actions: the year-end pool and bonus budget figures the earlier landing
- *    page carried, read by the same owner (rewardDashboard). That owner still projects each selected company's review
- *    (docs/adr/2026-11-30-reward-desk-v42-presentation.md, decision 5); the v42 Budget page replaces it in stage 4, so
- *    this test records its cost rather than asserting that 71 companies cost the same as one.
+ * read cost", rule 6) and board efe64e48 stage 4:
+ *  - app/rewards/budget/page.tsx, Budget in Quick actions: the v42 Budget page (stage 4), read set-based by
+ *    packs/rewards/budget.ts (a fixed number of statements; the engine runs in memory), so 71 companies cost no more than
+ *    one (docs/adr/2026-11-30-reward-desk-offcycle-analytics-budget.md). It replaced the interim reader (rewardDashboard),
+ *    which cost 2,328 statements at 71 companies.
+ *  - app/rewards/analytics/page.tsx, the v42 Analytics page (stage 4): its figures come from the existing analytics owner,
+ *    which still projects each review in view (packs/rewards/analytics.ts). The cost is recorded, not claimed flat.
  *  - app/rewards/offcycle/page.tsx, the Off-Cycle menu line: the existing off-cycle view (rewardOffcycleDashboard).
  * The fixture is the Home read budget's (test/rewards-home-read-budget.test.ts): 71 companies, 1,000 employments, one
  * annual review per company at every stage, calendars and seats.
@@ -40,6 +42,7 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import RewardBudgetPage from '../app/rewards/budget/page';
+import RewardsAnalyticsPage from '../app/rewards/analytics/page';
 import RewardOffcyclePage from '../app/rewards/offcycle/page';
 import {randomUUID} from 'node:crypto';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
@@ -50,14 +53,15 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='budget'|'offcycle';
+type Key='budget'|'offcycle'|'analytics';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- // Measured on the CI runner (alpha-focused-checks run 46363585324): Budget 5 transactions and 2,328 statements for the
- // group and for a company-by-company BU CEO over 71 companies, 78 for one company's PBP. The earlier landing page's
- // budget owner projects each selected company's review; the v42 Budget page (stage 4) replaces it.
- budget:{transactions:5,statements:2328},
+ // Budget (efe64e48 stage 4, set-based): was 5 transactions and 2,328 statements with the interim reader (alpha-focused-checks
+ // run 46363585324). PROVISIONAL until measured on the CI runner; lowered to the measured value in the same change.
+ budget:{transactions:5,statements:40},
+ // Analytics (efe64e48 stage 4): the analytics owner projects each review in view. PROVISIONAL until measured on CI.
+ analytics:{transactions:6,statements:6000},
  // Off-Cycle: 3 and 7 for every persona and scope.
  offcycle:{transactions:3,statements:7},
 };
@@ -104,6 +108,9 @@ beforeAll(async()=>{
   await tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${group.userId!}::uuid,'gr',true,1)`);
   await tx.insert(schema.rewardMember).values(rows.map(r=>({tenantId:b.tenantId,unitId:r.id,userId:fixture.personas.multi.userId!,role:'bg' as const})));
   await tx.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId:unitOf.get(fixture.singleCompanyId)!,userId:fixture.personas.single.userId!,role:'pbp'});
+  // efe64e48 stage 4: the company-by-company persona also holds the PBP seat on every review, so Budget (a PBP page) can be
+  // measured for the same person over 71 companies and over one.
+  await tx.insert(schema.rewardMember).values(rows.map(r=>({tenantId:b.tenantId,unitId:r.id,userId:fixture.personas.multi.userId!,role:'pbp' as const})));
  });
  await owner.db.execute(sql`analyze public.reward_unit, public.reward_entry, public.reward_member, public.reward_calendar, public.reward_cycle, public.business_unit`);
 },300_000);
@@ -128,14 +135,25 @@ const noWider=(wide:{row:{statements:number;transactions:number}},narrow:{row:{s
 };
 
 describe('f25224d0: Reward Desk interim Budget and Off-Cycle pages at group scale',()=>{
- it('renders Budget within its recorded budget for every persona',async()=>{
-  state.session=personaCtx('group');state.cookies={};await serverTreeSnapshot(createElement(RewardBudgetPage));
-  const group=await measure('budget','year-end','group','all',()=>serverTreeSnapshot(createElement(RewardBudgetPage)));
-  expect(JSON.stringify(group.result).length).toBeGreaterThan(0);
-  await measure('budget','year-end','group','one',()=>serverTreeSnapshot(createElement(RewardBudgetPage)));
-  await measure('budget','year-end','multi','all',()=>serverTreeSnapshot(createElement(RewardBudgetPage)));
-  await measure('budget','year-end','single','all',()=>serverTreeSnapshot(createElement(RewardBudgetPage)));
+ it('renders Budget within its recorded budget for every persona, no wider for 71 companies than for one',async()=>{
+  const page=()=>serverTreeSnapshot(createElement(RewardBudgetPage,{searchParams:Promise.resolve({})}));
+  state.session=personaCtx('group');state.cookies={};await page();
+  const group=await measure('budget','year-end','group','all',page);
+  expect(JSON.stringify(group.result)).toContain('budget-salary-table');
+  await measure('budget','year-end','group','one',page);
+  const all=await measure('budget','year-end','multi','all',page);
+  const one=await measure('budget','year-end','multi','one',page);
+  noWider(all,one);
+  await measure('budget','year-end','single','all',page);
  },300_000);
+ it('renders Analytics within its recorded budget',async()=>{
+  const page=()=>serverTreeSnapshot(createElement(RewardsAnalyticsPage,{searchParams:Promise.resolve({})}));
+  state.session=personaCtx('group');state.cookies={};await page();
+  await measure('analytics','salary','group','all',page);
+  await measure('analytics','salary','multi','all',page);
+  await measure('analytics','salary','multi','one',page);
+  await measure('analytics','salary','single','all',page);
+ },600_000);
  it('renders Off-Cycle within its budget, no wider for 71 companies than for one',async()=>{
   state.session=personaCtx('group');state.cookies={};await serverTreeSnapshot(createElement(RewardOffcyclePage));
   await measure('offcycle','page','group','all',()=>serverTreeSnapshot(createElement(RewardOffcyclePage)));
@@ -146,8 +164,8 @@ describe('f25224d0: Reward Desk interim Budget and Off-Cycle pages at group scal
  },300_000);
  it('never takes a write on page load',async()=>{
   state.session=personaCtx('group');state.cookies={};
-  for(const page of [RewardBudgetPage,RewardOffcyclePage]){
-   const observed=await observeStatements(()=>serverTreeSnapshot(createElement(page)));
+  for(const page of [RewardBudgetPage,RewardOffcyclePage,RewardsAnalyticsPage] as ((props:{searchParams:Promise<Record<string,string>>})=>unknown)[]){
+   const observed=await observeStatements(()=>serverTreeSnapshot(createElement(page as never,{searchParams:Promise.resolve({})} as never)));
    expect(observed.statements.filter(s=>/^\s*(insert|update|delete)\b/i.test(s.sql)||/pg_advisory_xact_lock\(/i.test(s.sql)).map(s=>s.sql.slice(0,120))).toEqual([]);
   }
  },300_000);

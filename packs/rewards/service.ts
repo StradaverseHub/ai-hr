@@ -258,10 +258,17 @@ async function funding(tx: Tx, unitId: string, lock = false): Promise<OffcycleBa
 }
 export async function annualRewardCalculationTx(tx:Tx,unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],posting=false){
     const state=await governanceStateTx(tx,unit.id),publicState=await governancePublicTx(tx,unit.id),awards=await seniorAwardsTx(tx,unit.id,posting);
+    return annualRewardCalculationInputs(unit,entries,state,publicState,awards,await rewardLimitsForUnitTx(tx,unit));
+}
+/** Board efe64e48 (v42 Budget): the pure part of annualRewardCalculationTx, so a set-based reader that has already read
+ * the governance state, public snapshot, Senior awards and Limit Controls of many reviews (packs/rewards/budget.ts) runs
+ * the same engine inputs in memory. One owner: annualRewardCalculationTx calls it too. */
+export function annualRewardCalculationInputs(unit:{policy:RewardPolicy},entries:RewardEntry[],state:RewardGovernance|null,publicState:RewardPublicGovernance|null,
+ awards:Record<string,SeniorAward>,limits:import('./limit-controls-model').RewardLimits){
     const calculationState=state?{...state,awards}: {...emptyGovernance(),awards};
     const policy=state?effectiveRewardPolicy(unit.policy,state):publicState?{...unit.policy,patActual:0,patTarget:100,targetMonthsBp:publicState.targetMonthsBp,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,exemptReason:''}:unit.policy;
     // Board fc804e8c: every annual calculation uses the review's confirmed Limit Controls (baseline when none).
-    const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits:await rewardLimitsForUnitTx(tx,unit)};
+    const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits};
     return {policy,controls,publicState};
 }
 async function calculateUnit(tx: Tx, unit: typeof rewardUnit.$inferSelect, entries: RewardEntry[],posting=false) {
