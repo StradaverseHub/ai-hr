@@ -201,8 +201,8 @@ export function cleanPayrollPolicyConfig(raw: unknown): PayrollPolicyConfig | nu
   const prorationResign = cleanProrationSettings(r.prorationResign);
   if (prorationResign) out.prorationResign = prorationResign;
 
-  // 1c salary-increment proration — only persisted when true (false = legacy single-row read).
-  if (cleanBool(r.salaryIncrementProration)) out.salaryIncrementProration = true;
+  // 1c salary-increment proration — retired by d8da094f: every monthly-rated month is split by Basic Salary
+  // rate (lib/payroll-basic.ts payrollBasicSplit). A saved `true` is dropped here and ignored by payroll.
 
   // 1d negative-net — only persisted when non-default ('retain').
   const negativeNet = cleanNegativeNet(r.negativeNet);
@@ -250,7 +250,7 @@ export function cleanPayrollPolicyConfig(raw: unknown): PayrollPolicyConfig | nu
   if (lch !== undefined && lch > 0) leave.customHours = lch;
   const lcm = cleanNonNegNum(lRaw.customMinutes);
   if (lcm !== undefined && lcm > 0) leave.customMinutes = lcm;
-  // e2632276 — "Deduct absence days". Persisted ONLY when true, exactly like salaryIncrementProration: a
+  // e2632276 — "Deduct absence days". Persisted ONLY when true, exactly like the retired salaryIncrementProration was: a
   // stored `false` and an absent key must mean the same thing, and the absent key is what every one of the
   // existing rows has. So an untouched policy stays byte-identical and the kernel's `=== true` gate reads
   // false for it.
