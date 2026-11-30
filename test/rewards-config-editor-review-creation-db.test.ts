@@ -96,7 +96,9 @@ const stepOf=(ctx:SessionContext,companyId:string)=>withTenant(ctx,tx=>rewardPla
 const unitOf=async(companyId:string)=>(await owner.db.execute<{unit_id:string}>(sql`select unit_id from reward_company_year_review where tenant_id=${b.tenantId}::uuid and company_id=${companyId}::uuid and year=${YEAR}`))[0]?.unit_id;
 const leases=async()=>(await owner.db.execute<{n:number}>(sql`select count(*)::int as n from app.reward_config_creation_lease`))[0].n;
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,SHA=/\b[0-9a-f]{64}\b/g;
-function canonical(value:unknown){const seen=new Map<string,string>();return JSON.parse(JSON.stringify(value).replace(SHA,'<sha256>').replace(UUID,id=>{if(!seen.has(id))seen.set(id,'<id'+seen.size+'>');return seen.get(id)!;}).replace(/"EC-[0-9a-f]{8}"/g,'"<code>"'));}
+/** Ids, digests and the fixture's employee codes (random per hire, stored upper-case) differ by construction between two
+ * companies' reviews; everything else the creator and the completion write must be identical. */
+function canonical(value:unknown){const seen=new Map<string,string>();return JSON.parse(JSON.stringify(value).replace(SHA,'<sha256>').replace(UUID,id=>{if(!seen.has(id))seen.set(id,'<id'+seen.size+'>');return seen.get(id)!;}).replace(/"EC-[0-9a-f]{8}"/gi,'"<code>"'));}
 async function reviewSnapshot(unitId:string){
  const [unit]=await owner.db.execute<{policy:Record<string,unknown>;status:string;snapshot:string;preparation:boolean}>(sql`select policy,status,snapshot_date::text as snapshot,preparation_required as preparation from reward_unit where id=${unitId}::uuid`);
  const entries=await owner.db.execute<{source:{name:string}&Record<string,unknown>;facts:Record<string,unknown>;recommendation:Record<string,unknown>}>(sql`select source,facts,recommendation from reward_entry where unit_id=${unitId}::uuid order by source->>'name'`);
@@ -179,7 +181,7 @@ it('refuses a review covering the creator\'s own pay in the grid, the worker and
  expect((await rewardReviewPlans(adminCtx(b),{year:YEAR})).rows[0].status).toBe('ready');
  await expect(enqueueRewardPlanReviews(c,{year:YEAR})).rejects.toThrow(/No selected plans are ready/);
  expect(await stepOf(c,b.companyId)).toMatchObject({result:{skipped:'own-pay'}});
- await expect(withTenant(c,tx=>tx.execute(sql`select app.reward_review_plan_activate(${YEAR},${b.companyId}::uuid)`))).rejects.toThrow(/Current ready plan required/);
+ await expect(withTenant(c,tx=>tx.execute(sql`select app.reward_review_plan_activate(${YEAR},${b.companyId}::uuid)`))).rejects.toMatchObject({cause:{message:expect.stringMatching(/Current ready plan required/)}});
  // The SQL creator re-checks at creation: Group Rewards make the plan active, the CTRO's second login still may not create it.
  await withTenant(adminCtx(b),tx=>tx.execute(sql`select app.reward_review_plan_activate(${YEAR},${b.companyId}::uuid)`));
  const[plan]=await owner.db.execute<{version:string}>(sql`select plan_version_id as version from reward_plan_company where tenant_id=${b.tenantId}::uuid and company_id=${b.companyId}::uuid and year=${YEAR}`);
@@ -230,7 +232,9 @@ it('removes the page, the create step and the creator when the plan page is narr
  await expect(rewardReviewPlans(c,{year:YEAR})).rejects.toThrow(/not available/);
  await expect(enqueueRewardPlanReviews(c,{year:YEAR})).rejects.toThrow();
  expect(await rewardNavigation(c)).not.toContain('/admin/rewards/review-plans');
- await expect(stepOf(c,b.companyId)).rejects.toThrow(/creation authority/);
+ // At — the company's row is hidden from the CTRO (the plan population needs the page), so the worker step stops on the
+ // missing row before its authority check; the SQL creator below still refuses on authority.
+ await expect(stepOf(c,b.companyId)).rejects.toThrow(/Company is no longer available/);
  await withTenant(adminCtx(b),tx=>tx.execute(sql`select app.reward_review_plan_activate(${YEAR},${b.companyId}::uuid)`));
  const[plan]=await owner.db.execute<{version:string}>(sql`select plan_version_id as version from reward_plan_company where tenant_id=${b.tenantId}::uuid and company_id=${b.companyId}::uuid and year=${YEAR}`);
  await expect(withTenant(c,tx=>tx.execute(sql`select app.reward_config_create_planned_unit(${plan.version}::uuid,${b.companyId}::uuid,${bu}::uuid)`))).rejects.toMatchObject({cause:{code:'42501'}});
@@ -295,6 +299,10 @@ it('creates a CTRO review under the restricted owner, as on an installation',asy
   expect(role).toEqual({rolsuper:false,rolbypassrls:false});
   await tx.execute(sql.raw(`DO $restricted$ DECLARE r record; me name:=current_user; BEGIN
    EXECUTE 'GRANT USAGE,CREATE ON SCHEMA public,app TO ai_hr_owner';
+   -- The installation DBA prerequisite (deploy/runner-control/rewards-deletion-role-prerequisite.sql, verified by
+   -- deploy/deploy.sh before activation): app.reward_setup_allowed is owned by ai_hr_reward_setup_reader, and the owner
+   -- definers (the 5620 creator, and since 7710 the Review Plans rows and the worker's authority) call it as ai_hr_owner.
+   EXECUTE 'GRANT EXECUTE ON FUNCTION app.reward_setup_allowed(uuid,text) TO ai_hr_owner';
    -- As test/employee-home-sharing-restricted-owner: the staged-row predicate reads this table inside owner definers.
    IF to_regclass('app.import_attempt_release') IS NOT NULL THEN EXECUTE 'GRANT SELECT ON app.import_attempt_release TO ai_hr_owner'; END IF;
    FOR r IN SELECT c.oid::regclass AS rel,c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

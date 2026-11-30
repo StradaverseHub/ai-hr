@@ -56,7 +56,8 @@ it('runs the real library, plan, dated roster and atomic draft PAT journey while
  expect((await rewardApprovedPlanReviewSummaries(maker)).find(row=>row.versionId===plan)?.createdCount).toBe(0);
  const request={year:2026,companyId:b.companyId,businessUnitId:bu,snapshotDate:'2026-01-01',approvedPlanVersionId:plan};
  const id=await createRewardUnit(maker,request);
- await expect(createRewardUnit(maker,request)).rejects.toThrow(/already has a review/);
+ // The SQL creator refuses the second review of the company and year (the drizzle error carries it as its cause).
+ await expect(createRewardUnit(maker,request)).rejects.toMatchObject({cause:{message:expect.stringMatching(/Company already has a review for this reward year/)}});
  expect((await rewardApprovedPlanReviewSummaries(maker)).find(row=>row.versionId===plan)?.createdCount).toBe(1);
  expect(await rewardApprovedPlanReviewSummaries(ctro)).toEqual([]);
  const events=await owner.db.execute<{event_type:string;aggregate_id:string;payload:unknown}>(sql`select aggregate_id,event_type,payload from domain_event

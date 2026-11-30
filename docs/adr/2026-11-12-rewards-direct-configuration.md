@@ -288,8 +288,14 @@ no notice. Each company keeps its `reward-plan.review-created` audit event, writ
 | `reward_config_creator_setup_rows`, `reward_config_creator_unit_ids` (7710) | `reward_governance` S, `reward_governance_history` S; `reward_unit_setup` S | `reward_config_creator_governance_read`, `reward_config_creator_history_read` (creator units, once per statement); 5580 unit setup config owner |
 | `reward_review_plan_rows` / `_metadata` / `_activate` (7710) | as 6100 | as 6100; `reward_config_group_rewards_reachable` owner-owned |
 
+The one callee `ai_hr_owner` does not own is `app.reward_setup_allowed`, which is purpose-owned
+(`ai_hr_reward_setup_reader`, 2204) and which 7710's `reward_review_plan_rows`, `reward_config_review_creation_allowed`
+and the creator call, as the 5620 creator already did. A migration cannot grant it (rule 9). Installations hold the
+grant as the DBA prerequisite `deploy/runner-control/rewards-deletion-role-prerequisite.sql`, and `deploy/deploy.sh`
+refuses activation without it, so this is not a new installation dependency. `test/rewards-config-owner-paths.test.ts`
+lists it as that prerequisite and, since 7710, also audits the `reward_review_plan_*` definers.
 `test/rewards-config-editor-review-creation-db.test.ts` runs the CTRO worker step with the migration owner's tables
-and functions given to the NOSUPERUSER / NOBYPASSRLS `ai_hr_owner`, then rolls back. `test/rewards-config-grants-lock.test.ts` checks
+and functions given to the NOSUPERUSER / NOBYPASSRLS `ai_hr_owner`, plus the same prerequisite grant, then rolls back. `test/rewards-config-grants-lock.test.ts` checks
 the 7710 grants: no PUBLIC EXECUTE, the application role only on its five entry points, and owner-only policies.
 
 **Uploaded awards (owner answer of 30 November 2026).** An uploaded-awards company stays with Group Rewards, because

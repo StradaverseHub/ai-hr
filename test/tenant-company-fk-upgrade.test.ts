@@ -1490,6 +1490,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.login_merge_facts(uuid)',app:true},
    // 7620 (board 4197534a): the planned-Eligibility reference trigger function; triggers need no EXECUTE grant.
    {fn:'app.check_overtime_planned_eligibility()',app:false},
+   // 7710 (board 9f987772): the creation lease readers, Group Rewards reachability and the completion's OneHR copy are
+   // called only by owner definers; the application calls the creation authority, the completion and the creator view.
+   {fn:'app.reward_config_creation_company()',app:false},
+   {fn:'app.reward_config_creation_group()',app:false},
+   {fn:'app.reward_config_created_unit(uuid)',app:false},
+   {fn:'app.reward_config_group_rewards_reachable()',app:false},
+   {fn:'app.reward_config_onehr_source(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_config_review_creation_allowed(uuid)',app:true},
+   {fn:'app.reward_config_created_unit_source(uuid)',app:true},
+   {fn:'app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)',app:true},
+   {fn:'app.reward_config_creator_unit_ids()',app:true},
+   {fn:'app.reward_config_creator_setup_rows()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2674,6 +2686,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app_user_merge':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7610 (2c1b2fba): a draft's profile photo, readable and written exactly where its draft is.
    'employee_draft_photo':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
+   // 7710 (9f987772): the per-transaction review creation lease; owner definers only, no application grant.
+   'app.reward_config_creation_lease':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -2881,6 +2895,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_person_history',name:'reward_history_supersede',cmd:'UPDATE',role:'ai_hr_app',using:"tenant_id=app.current_tenant_id() AND source='upload' AND superseded_at IS NULL AND app.reward_history_upload_authorized(company_id) AND app.reward_history_upload_subject(employment_id,company_id)",check:"tenant_id=app.current_tenant_id() AND source='upload' AND superseded_at IS NOT NULL AND app.reward_history_upload_authorized(company_id) AND app.reward_history_upload_subject(employment_id,company_id)"},
    {table:'reward_history_post_read_lease',name:'reward_history_post_read_lease_owner',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND transaction_id=txid_current()',check:'tenant_id=app.current_tenant_id() AND transaction_id=txid_current()'},
    {table:'reward_uploaded_award',name:'reward_history_uploaded_post_selection',cmd:'SELECT',role:'ai_hr_owner',using:"tenant_id=app.current_tenant_id() AND app.principal_snapshot_current() AND app.reward_not_viewing_as() AND EXISTS(SELECT 1 FROM public.reward_history_post_read_lease l WHERE l.tenant_id=reward_uploaded_award.tenant_id AND l.unit_id=reward_uploaded_award.unit_id AND l.transaction_id=txid_current()) AND EXISTS(SELECT 1 FROM public.reward_unit u WHERE u.id=reward_uploaded_award.unit_id AND u.tenant_id=reward_uploaded_award.tenant_id AND u.deleted_at IS NULL AND u.status IN('approved','posted') AND app.reward_admin(u.company_id) AND 'payroll'=ANY(ARRAY(SELECT app.reward_roles(u.id))))",check:null},
+   // 7710 (9f987772): the creation lease is owner-only; a seatless creator reads and writes only what its lease names, and
+   // reads the set-up progress of the reviews its person created (once-per-statement answers, ADR 0181 form).
+   {table:'app.reward_config_creation_lease',name:'reward_config_creation_lease_owner',cmd:'ALL',role:'ai_hr_owner',using:own,check:own},
+   {table:'reward_setup_cycle',name:'reward_config_creation_cycle_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND group_id=(SELECT app.reward_config_creation_group())',check:null},
+   {table:'reward_setup_cycle',name:'reward_config_creation_cycle_insert',cmd:'INSERT',role:'ai_hr_owner',using:null,check:'tenant_id=app.current_tenant_id() AND group_id=(SELECT app.reward_config_creation_group())'},
+   {table:'reward_company_year_review',name:'reward_config_creation_year_insert',cmd:'INSERT',role:'ai_hr_owner',using:null,check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
+   {table:'reward_governance',name:'reward_config_creator_governance_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[])',check:null},
+   {table:'reward_governance_history',name:'reward_config_creator_history_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[])',check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
