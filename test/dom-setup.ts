@@ -10,12 +10,11 @@
  */
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach, beforeEach } from 'vitest';
-import { installFakeTestClockFromEnv, reinstateShiftedDate } from './fake-clock';
+import { afterEach } from 'vitest';
+import { installFakeTestClockFromEnv } from './fake-clock';
 
 // Opt-in clock sweep (AIHR_TEST_FAKE_TODAY); a no-op when unset. See test/fake-clock.ts.
-// vitest's useRealTimers() restores the real Date it captured before the shift existed; re-shift before each case.
-if (installFakeTestClockFromEnv()) beforeEach(() => { reinstateShiftedDate(); });
+installFakeTestClockFromEnv();
 
 /**
  * jsdom implements no layout, so it ships NO Element.prototype.scrollIntoView at all — not a stub, the

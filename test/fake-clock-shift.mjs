@@ -52,25 +52,18 @@ export function installShiftedDate(offsetMs) {
       return Reflect.defineProperty(target, property, descriptor);
     },
   });
-  Object.defineProperty(Real, SHIFTED, { value: shifted, configurable: true, enumerable: false, writable: false });
   Object.defineProperty(Real.prototype, 'constructor', { value: shifted, writable: true, configurable: true, enumerable: false });
-  globalThis.Date = shifted;
+  // An accessor rather than a plain value, so that putting the ORIGINAL real Date back means the shifted view.
+  // vitest's `vi.setSystemTime` without fake timers installs its own mock Date, and `vi.useRealTimers()` then
+  // assigns the real Date it captured when it loaded — before the shift existed. Without this, every later case
+  // in that file would read the real day while PostgreSQL reads the fake one. Any other assignment (a mock Date,
+  // fake timers' clock Date) is stored as given, so a test's deliberate choice is untouched.
+  let assigned = shifted;
+  Object.defineProperty(globalThis, 'Date', {
+    configurable: true,
+    enumerable: false,
+    get() { return assigned; },
+    set(value) { assigned = value === Real ? shifted : value; },
+  });
 }
 
-const SHIFTED = Symbol.for('aihr.fakeTestClock.shiftedDate');
-
-/**
- * Put the shifted Date back if something restored the ORIGINAL real Date over it, and report whether it did.
- * vitest's `vi.setSystemTime` without fake timers installs its own mock Date and `vi.useRealTimers()` then
- * restores the real Date it captured when it loaded — before the shifted one existed — so every later case in
- * that file would read the real day while PostgreSQL reads the fake one. Only that exact case is undone: a Date
- * a test has deliberately mocked or faked (anything other than the original) is left alone.
- */
-export function reinstateShiftedDate() {
-  const current = globalThis.Date;
-  const shifted = Object.hasOwn(current, SHIFTED) ? current[SHIFTED] : undefined;
-  if (!shifted || shifted === current) return false;
-  Object.defineProperty(current.prototype, 'constructor', { value: shifted, writable: true, configurable: true, enumerable: false });
-  globalThis.Date = shifted;
-  return true;
-}
