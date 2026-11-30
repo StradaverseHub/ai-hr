@@ -2609,7 +2609,12 @@ async function closedRunsThatUsedRow(
     select b.pay_period as period,
       bool_or(
         ${recordedAt}::timestamptz <= s.created_at
-        and not (jsonb_typeof(s.statutory->'componentLines') = 'array' and not ((s.statutory->'componentLines') @> ${itemised}::jsonb))
+        -- coalesce is load-bearing: a slip with NO line list makes the inner test NULL, and NOT NULL would
+        -- drop the slip from bool_or, silently ALLOWING removal. Missing evidence must mean "timing decides".
+        and not coalesce(
+          jsonb_typeof(s.statutory->'componentLines') = 'array'
+            and not ((s.statutory->'componentLines') @> ${itemised}::jsonb),
+          false)
       ) as used
     from payslip s
     join payroll_batch b on b.id = s.batch_id and b.tenant_id = s.tenant_id
