@@ -140,6 +140,9 @@ test('wiring: next.config.ts delegates only for the exact candidate SHA token',(
  assert.match(text,/typeof delegatedTypeCheck === 'string' && \/\^\[a-f0-9\]\{40\}\$\/\.test\(delegatedTypeCheck\)\n  && delegatedTypeCheck === process\.env\.AIHR_CI_HEAD;/);
  assert.equal((text.match(/ignoreBuildErrors/g)??[]).length,2,'one comment mention and one token-gated setting');
  assert.match(text,/ignoreBuildErrors: typeCheckDelegatedToCi,/);
+ // Delegated builds bound page-data parallelism under the unchanged 1.5 GiB floor; nothing else changes worker count.
+ assert.match(text,/\.\.\.\(typeCheckDelegatedToCi && \{ cpus: 1 \}\),/);
+ assert.equal((text.match(/\bcpus\b/g)??[]).length,1);
 });
 test('wiring: every consumer of the compiler log or config goes through the shared contract',()=>{
  for(const name of ['next-application-cache.mjs','build-recovery-policy.mjs','staging-build-install.mjs']){

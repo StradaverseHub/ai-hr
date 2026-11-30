@@ -119,6 +119,7 @@ export function coverageProof({source,buildFiles,wholeFiles,buildConfig,wholeCon
 }
 
 /** Condition 4: the deliberate error must be the only diagnostic, reported in the control file. */
+// Logs never repeat the diagnostic text: the runner's TypeScript problem matcher would annotate it as a real error.
 export function negativeControlVerdict({status,output}){
  const errors=output.split('\n').filter(line=>/\berror TS\d+:/.test(line));
  assert(status!==0,'Negative control: the injected type error did not fail the compiler');
@@ -171,7 +172,7 @@ export function coverageCommand(source=realpathSync(process.cwd()),environment=p
  const control=runNegativeControl(source);
  const report={kind:'APPLICATION_TYPE_AUTHORITY_COVERAGE_NOT_RELEASE',decision:TYPE_AUTHORITY_DECISION,source:environment.AIHR_CI_HEAD??null,releaseAuthorized:false,
   coverage:'proven',...proof,negativeControl:control.error,generatedTypes:types,elapsedMs:Date.now()-started};
- emit(environment,[`whole typecheck type authority (${TYPE_AUTHORITY_DECISION}): build program ${proof.buildFiles} files within whole program ${proof.wholeFiles} files; identical compiler options sha256=${proof.compilerOptionsSha256}; negative control failed as required (${control.error}); generated route types sha256=${types.sha256}; ${report.elapsedMs} ms`],
+ emit(environment,[`whole typecheck type authority (${TYPE_AUTHORITY_DECISION}): build program ${proof.buildFiles} files within whole program ${proof.wholeFiles} files; identical compiler options sha256=${proof.compilerOptionsSha256}; negative control failed as required (${control.error.replace(/: error (TS\d+):.*/,' $1').replace(/^.*\//,'')}); generated route types sha256=${types.sha256}; ${report.elapsedMs} ms`],
   {generated_types_sha256:types.sha256,type_authority_coverage:'proven'});
  return report;
 }
