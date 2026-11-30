@@ -71,7 +71,8 @@ export type PreparedReadLabel = keyof typeof PREPARED_READ_TEXT_LIMITS;
 /** The largest retained plan memory measured for one text of each label, in bytes, rounded up. */
 export const PREPARED_READ_MEASURED_TEXT_BYTES: Readonly<Record<PreparedReadLabel, number>> = Object.freeze({
   // Reward Desk v42 stage 1 (board f25224d0) adds the company and stage due date to the two Rewards task rows: measured
-  // 7,495,960 bytes on the scale fixture (gate 46449361526).
+  // 7,495,960 bytes on the scale fixture (gate 46449361526); the stage due date (reward_calendar's row security) is all of
+  // the growth. The owner approved recording 7.6 MB on 1 December 2026 ("Raise the budget"), rather than deferring the due chip.
   'account-tasks': 7_600_000,
   'before-payroll': 7_100_000,
   'request-preamble': 1_300_000,
