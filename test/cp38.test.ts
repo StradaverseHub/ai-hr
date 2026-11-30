@@ -224,12 +224,14 @@ describe('1.2.3 CP38 Deduction', () => {
     await setCompensation(a, { employmentId: e.employmentId, basicSalary: 5000, monthlyAllowance: 0, effectiveFrom: '2026-01-01' });
     await setStatutoryProfileMY(a, { personId: e.personId, icNumber: '900101013333' });
     const { id } = await setCp38(a, { employmentId: e.employmentId, cp38Ref: 'CP38/T', amount: 200, validFrom: '2026-01-01' });
-    await terminateCp38(a, { id }); // closes at the current month (2026-06 per the harness clock baseline is "now")
+    await terminateCp38(a, { id }); // the last deducted month becomes the month before the current Kuala Lumpur month
 
-    // A month well after the close (2026-12) must see 0.
-    const dec = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-12' });
+    // The current month is after the close, so it must see 0. It is derived from today: the fixed '2026-12' it
+    // replaces fell back inside the window from 2027-01-01, when terminating closed at 2027-01 instead.
+    const later = todayInKualaLumpur().slice(0, 7);
+    const dec = await createBatch(a, { companyId: base.companyId, payPeriod: later });
     await generatePayslips(a, { batchId: dec.batchId });
-    const st = await statutoryFor(a, e.employmentId, '2026-12');
+    const st = await statutoryFor(a, e.employmentId, later);
     expect(st.cp38 ?? 0).toBe(0);
   });
 

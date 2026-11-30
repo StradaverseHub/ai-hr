@@ -46,8 +46,9 @@ async function employeeOnProcessedRun() {
   await setCompensation(admin, { employmentId: hired.employmentId, basicSalary: 6000, monthlyAllowance: 0, effectiveFrom: `${year}-01-01` });
   const { batchId } = await createBatch(admin, { companyId: base.companyId, payPeriod: month });
   await generatePayslips(admin, { batchId });
-  // A CLOSED run inside the same tax year, written as the workforce invalidation test writes one.
-  const closedPeriod = `${year}-01`;
+  // A CLOSED run inside the same tax year, written as the workforce invalidation test writes one. It must be a
+  // different month from the open run, which is this month: in January a fixed `${year}-01` collided with it.
+  const closedPeriod = month === `${year}-01` ? `${year}-02` : `${year}-01`;
   const [pp] = await owner.db.insert(schema.payPeriod).values({ tenantId: base.tenantId, companyId: base.companyId, period: closedPeriod, status: 'closed' }).returning();
   const [closed] = await owner.db.insert(schema.payrollBatch).values({ tenantId: base.tenantId, companyId: base.companyId, payPeriodId: pp.id, payPeriod: closedPeriod, batchDate: `${closedPeriod}-25`, status: 'closed' }).returning();
   await owner.db.insert(schema.payslip).values({ tenantId: base.tenantId, batchId: closed.id, employmentId: hired.employmentId, basicSalary: '6000.00', grossPay: '6000.00', netPay: '6000.00', totalDeductions: '0.00', employerCost: '6000.00', statutory: {} });
