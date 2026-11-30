@@ -3682,6 +3682,9 @@ export const companyStatutoryMy = pgTable(
     ssmRegistrationNo: text('ssm_registration_no'),
     // HRD Corp levy registration band (Wave 2A). Drives the employer-only HRDF levy in payroll.
     hrdfStatus: hrdfStatusEnum('hrdf_status').notNull().default('not_registered'),
+    // Board e742b5d2 (migration 7690) — EPF Contribution Rounding Method for entered-percentage EPF categories
+    // (Manual, Top-up, Semi-Auto): 'table' or 'next_ringgit'; NULL means Round by Table. Auto never reads it.
+    epfRateRounding: text('epf_rate_rounding'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

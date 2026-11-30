@@ -1397,7 +1397,6 @@
  "app/payroll/configuration/actions.ts#saveStatutoryAction",
  "app/payroll/configuration/actions.ts#setStatutoryComponentAction",
  "app/payroll/configuration/eis/page.tsx",
- "app/payroll/configuration/epf/page.tsx",
  "app/payroll/configuration/hrdf/page.tsx",
  "app/payroll/configuration/page.tsx",
  "app/payroll/configuration/pcb/page.tsx",

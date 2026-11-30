@@ -19,24 +19,52 @@ describe('b6dbadc5 additive Top-up — calculator',()=>{
  // KWSP i-Topup member guide, RM6,250 elected-share examples. The unelected
  // employer share uses the mandatory Part A band (RM756), not the guide
  // illustration of 12% × RM6,250.
+ // Board e742b5d2 — the guide's figures apply the rate to the ACTUAL wage, which is the company setting Round to
+ // Next Ringgit, so these cases now name it: (11% + 5%) × 6,250 = 1,000; (12% + 5%) × 6,250 = 1,062.50 → 1,063;
+ // (0% + 5%) × 6,250 = 312.50 → 313; (4% + 5%) × 6,250 = 562.50 → 563.
  it.each([
   [30, .05, null, 1000, 756],
   [30, null, .05, 693, 1063],
   [65, .05, null, 313, 252],
   [65, null, .05, 0, 563],
- ] as const)('applies an election to actual wages for age %s with rates %s and %s', (age, ee, er, employee, employer) => {
+ ] as const)('Round to Next Ringgit applies an election to actual wages for age %s with rates %s and %s', (age, ee, er, employee, employer) => {
   const slip = statutory(6250, undefined, 0, 0, undefined, {
-   epfElection: topup(ee, er), epfAge: age, epfCitizenship: 'citizen', epfWageMonth: '2026-01',
+   epfElection: { ...topup(ee, er), rounding: 'next_ringgit' }, epfAge: age, epfCitizenship: 'citizen', epfWageMonth: '2026-01',
   });
   expect(slip).toMatchObject({
    epfEmployee: employee, epfEmployer: employer,
    epfWorking: {
-    category: 'topup_percentage', actualWage: 6250, schedulePart: age < 60 ? 'A' : 'E',
+    category: 'topup_percentage', actualWage: 6250, rounding: 'next_ringgit', schedulePart: age < 60 ? 'A' : 'E',
     scheduleEffectiveFrom: '2025-10-01',
     employee: { savedRate: ee, amount: employee }, employer: { savedRate: er, amount: employer },
    },
   });
   expect(slip.epfWorking).not.toHaveProperty('roundedWage');
+  expect(slip.epfWorking).not.toHaveProperty('increment');
+ });
+
+ // Board e742b5d2 — Round by Table, the default for every company: 6,250 goes up to its RM100 step, 6,300, before
+ // the rate. (11% + 5%) × 6,300 = 1,008; 11% × 6,300 = 693 (the row); (12% + 5%) × 6,300 = 1,071;
+ // (0% + 5%) × 6,300 = 315; Part E row 4% × 6,300 = 252; (4% + 5%) × 6,300 = 567.
+ it.each([
+  [30, .05, null, 1008, 756],
+  [30, null, .05, 693, 1071],
+  [65, .05, null, 315, 252],
+  [65, null, .05, 0, 567],
+ ] as const)('Round by Table (the default) applies an election to the rounded wage for age %s with rates %s and %s', (age, ee, er, employee, employer) => {
+  for (const election of [topup(ee, er), { ...topup(ee, er), rounding: 'table' as const }]) {
+   const slip = statutory(6250, undefined, 0, 0, undefined, {
+    epfElection: election, epfAge: age, epfCitizenship: 'citizen', epfWageMonth: '2026-01',
+   });
+   expect(slip).toMatchObject({
+    epfEmployee: employee, epfEmployer: employer,
+    epfWorking: {
+     category: 'topup_percentage', actualWage: 6250, rounding: 'table', roundedWage: 6300, increment: 100,
+     schedulePart: age < 60 ? 'A' : 'E', scheduleEffectiveFrom: '2025-10-01',
+     employee: { savedRate: ee, amount: employee }, employer: { savedRate: er, amount: employer },
+    },
+   });
+  }
  });
 
  it('records a blank and zero election distinctly at the statutory floor', () => {
