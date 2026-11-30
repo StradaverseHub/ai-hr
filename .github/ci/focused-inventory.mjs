@@ -36,9 +36,16 @@ export const INVENTORY_TESTS = Object.freeze([
   'capability-catalogue-drift', 'agent-capability-inventory', 'ai-centre-function-inventory', 'function-access',
   // Labels and message catalogues
   'i18n-coverage', 'i18n-catalogs', 'guide-catalog', 'rewards-approvals-matrix.dom',
-  // Packs, modules and schema referrers
-  'pack-registry', 'module-pack-registration', 'module-catalog-drift', 'company-referrers',
-  'semantic-model-drift', 'today-in-myt-drift',
+  // Packs and modules
+  'pack-registry', 'module-pack-registration', 'module-catalog-drift', 'semantic-model-drift', 'today-in-myt-drift',
+]);
+/**
+ * Expensive sweeps that join only when the candidate's diff can break them. company-referrers takes about three
+ * minutes on a standard runner (run 46470088948) and fails only when a table starts or stops referencing a
+ * company, so it runs when schema, migrations or the company declarations change, or when the diff is unknown.
+ */
+export const CONDITIONAL_INVENTORY = Object.freeze([
+  {name: 'company-referrers', when: [/^db\//, /^core\/company[^/]*\.ts$/]},
 ]);
 /** Every pack's drift guard joins without an edit, as in scripts/gate-affected-plan.ts. */
 export const INVENTORY_PATTERNS = Object.freeze([/^test\/[A-Za-z0-9_.-]*pack-drift\.test\.ts$/]);
@@ -46,17 +53,38 @@ export const INVENTORY_PATTERNS = Object.freeze([/^test\/[A-Za-z0-9_.-]*pack-dri
 const testFile = file => /^test\/[A-Za-z0-9_./-]+(?:\.test\.ts|\.dom\.test\.tsx)$/.test(file);
 const stem = file => file.slice('test/'.length).replace(/\.test\.tsx?$/, '');
 
-/** The candidate's own tracked files decide membership; a named file the candidate lacks is reported, not invented. */
-export function inventorySelection(tracked, selected = []) {
+/**
+ * The candidate's own tracked files decide membership; a named file the candidate lacks is reported, not invented.
+ * `changed` is the candidate's changed paths, or null when unknown — then every conditional sweep runs.
+ */
+export function inventorySelection(tracked, selected = [], changed = null) {
   const files = [...new Set(tracked)].filter(file => testFile(file) && !file.slice(5).includes('/'));
-  const chosen = files.filter(file => INVENTORY_TESTS.includes(stem(file)) || INVENTORY_PATTERNS.some(re => re.test(file)));
-  const present = new Set(chosen.map(stem));
+  const conditional = CONDITIONAL_INVENTORY.map(({name, when}) => ({name,
+    run: changed === null || changed.some(path => when.some(re => re.test(path)))}));
+  const wanted = name => INVENTORY_TESTS.includes(name) || conditional.some(c => c.name === name && c.run);
+  const chosen = files.filter(file => wanted(stem(file)) || INVENTORY_PATTERNS.some(re => re.test(file)));
+  const present = new Set(files.map(stem));
   const already = new Set(selected);
   return {
     files: chosen.filter(file => !already.has(file)).sort(),
     alreadySelected: chosen.filter(file => already.has(file)).sort(),
-    absent: INVENTORY_TESTS.filter(name => !present.has(name)).slice().sort(),
+    absent: [...INVENTORY_TESTS, ...CONDITIONAL_INVENTORY.map(c => c.name)].filter(name => !present.has(name)).sort(),
+    conditional: conditional.map(c => ({...c, reason: changed === null ? 'diff unknown' : c.run ? 'diff touches its paths' : 'diff does not touch its paths'})),
   };
+}
+
+/** Paths the candidate changed since its merge-base with each integration branch; null if neither is known. */
+export function changedPaths(cwd) {
+  let known = false; const paths = new Set();
+  for (const ref of ['refs/remotes/origin/alpha', 'refs/remotes/origin/main']) {
+    try {
+      const base = execFileSync('git', ['merge-base', 'HEAD', ref], {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim();
+      execFileSync('git', ['diff', '--name-only', '-z', base, 'HEAD'], {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
+        .split('\0').filter(Boolean).forEach(path => paths.add(path));
+      known = true;
+    } catch {}
+  }
+  return known ? [...paths].sort() : null;
 }
 
 /** Per-file wall time from the Vitest JSON report, slowest first, for the timing summary. */
@@ -75,6 +103,7 @@ export function summaryMarkdown(report) {
     lines.push(`- ${batch.kind}: ${batch.files.length} files, ${seconds(batch.elapsedMs ?? 0)}${batch.setupMs ? ` (database setup ${seconds(batch.setupMs)})` : ''}, ${batch.exitCode === 0 ? `${batch.assertions} assertions passed` : 'FAILED' + (batch.error ? ` — ${batch.error}` : '')}`);
   }
   if (report.alreadySelected.length) lines.push(`- Already run as selected files: ${report.alreadySelected.join(', ')}`);
+  for (const c of report.conditional ?? []) lines.push(`- ${c.name}: ${c.run ? 'ran' : 'skipped'} (${c.reason})`);
   if (report.absent.length) lines.push(`- Not in this candidate: ${report.absent.join(', ')}`);
   if (report.error) lines.push(`- Error: ${report.error}`);
   const slow = report.batches.flatMap(batch => batch.durations ?? []).sort((a, b) => b.ms - a.ms).slice(0, 10);
@@ -92,10 +121,11 @@ export function runInventory(destination) {
     throw Error('Inventory evidence must use an owned directory under RUNNER_TEMP');
   mkdirSync(dir, {recursive: true});
   const tracked = execFileSync('git', ['ls-files', '-z', '--', 'test'], {cwd, encoding: 'utf8'}).split('\0').filter(Boolean);
-  const selection = inventorySelection(tracked, parseSelection(process.env.AIHR_FOCUSED_TESTS));
+  const changed = changedPaths(cwd);
+  const selection = inventorySelection(tracked, parseSelection(process.env.AIHR_FOCUSED_TESTS), changed);
   const report = {kind: 'FOCUSED_INVENTORY_ONLY', releaseEligible: false, schemaVersion: 1, sha,
     controller: process.env.AIHR_CI_CONTROL_HEAD, runId: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
-    startedAt: new Date(started).toISOString(), ...selection, batches: [], exitCode: 1};
+    startedAt: new Date(started).toISOString(), changedFiles: changed?.length ?? null, ...selection, batches: [], exitCode: 1};
   for (const name of selection.absent) console.log(`::warning title=Inventory test missing::test/${name} is not tracked in this candidate`);
   const pgEnv = {...process.env, AIHR_CI_UNIT: 'db-2'};
   let touchedDatabase = false;

@@ -5,8 +5,9 @@ import {INVENTORY_TESTS, fileDurations, inventorySelection, summaryMarkdown} fro
 
 const gateMisses = ['test/navigation-coverage.test.ts', 'test/capability-catalogue-drift.test.ts', 'test/atelier-theme.test.ts',
   'test/setup-copilot-destinations.test.ts', 'test/rewards-approvals-matrix.dom.test.tsx'];
-const required = [...gateMisses, 'test/r394-route-loading.test.ts', 'test/company-referrers.test.ts',
-  'test/navigation-catalogue.test.ts', 'test/country-pack-drift.test.ts', 'test/rewards-pack-drift.test.ts'];
+const always = [...gateMisses, 'test/r394-route-loading.test.ts', 'test/navigation-catalogue.test.ts',
+  'test/country-pack-drift.test.ts', 'test/rewards-pack-drift.test.ts'];
+const required = [...always, 'test/company-referrers.test.ts'];
 const tracked = [...required, 'test/payroll-run.test.ts', 'test/screen.dom.test.tsx', 'test/helpers/pack-drift.test.ts',
   'test/fixture.ts', 'test/screen.browser.test.tsx', 'test/navigation-coverage-extra.test.ts'];
 
@@ -17,6 +18,16 @@ test('Gate 46449361526 misses, route loading, company referrers, nav catalogue a
 test('Only exact names and top-level pack-drift files join; no prefix, helper, fixture or browser file', () => {
   const {files} = inventorySelection(tracked);
   assert.deepEqual(files, required.slice().sort());
+});
+test('company-referrers joins when schema, migrations or company declarations change, or the diff is unknown', () => {
+  for (const changed of [null, ['db/schema.ts'], ['db/migrations/0900_x.sql'], ['core/company-refs.ts'], ['app/x/page.tsx', 'core/company-organisation.ts']]) {
+    assert.ok(inventorySelection(tracked, [], changed).files.includes('test/company-referrers.test.ts'), JSON.stringify(changed));
+  }
+  for (const changed of [[], ['app/admin/x/page.tsx', 'messages/en.json', 'lib/navigation/catalogue.ts'], ['core/companyx/a.ts', 'packs/db/x.ts']]) {
+    const selection = inventorySelection(tracked, [], changed);
+    assert.deepEqual(selection.files, always.slice().sort(), JSON.stringify(changed));
+    assert.deepEqual(selection.conditional, [{name: 'company-referrers', run: false, reason: 'diff does not touch its paths'}]);
+  }
 });
 test('A file already selected runs once, in the selected batch', () => {
   const selection = inventorySelection(tracked, ['test/atelier-theme.test.ts']);
