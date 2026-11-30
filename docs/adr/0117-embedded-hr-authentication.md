@@ -146,3 +146,40 @@ connection or version holds delivery as `relayUnavailable`; nothing is sent from
 The name is resolved when each message is sent and the durable proof records `senderName` with the
 address and relay revision. Sent receipts are unchanged. Inbox notification copies and account
 email keep the installation relay's own name and address.
+
+## Amendment: External User sign-in details and Delete account (board 15c75a96, 30 November 2026)
+
+The owner approved editing an External User's username and email and deleting an External login from
+Security Center > Users > View/Edit. External means the login's Personnel Profile holds no employment, or the
+login has no person (GLOSSARY). Internal users keep the existing account rules.
+
+- Authority: group administrators only, enforced on the page, in `core/account-management.ts` and in the
+  database (`app.external_login_admit`, migration 7700). The database locks the login, its person and every
+  employment row before the proof, so an employment inserted concurrently is seen and refused. Refused: the
+  actor's own login, a login merged away under a master, a deleted login, and any target whose highest role
+  ranks the same as or above the actor's (super_admin 3, tenant-wide hr_admin 2, company hr_admin 1, others 0;
+  the ranking of the open account-action authority change). Delete also refuses a master that still has merged
+  logins, the installation operator's login and the last group administrator. Compatibility providers refuse.
+- Rename and email: the username stays canonical (lower case, 3-64 characters, not `service-account-`) and unique
+  per organisation through the encrypted login index, locked after the subject lock as invitation acceptance
+  does, and no other manual setup may hold it. The email must not be held by another person's live login or by
+  a pending or accepted invitation for another person. The credential (username, recovery email) and the
+  person's work email change in the same transaction. The password, authenticator secret and recovery codes are
+  unchanged; the credential version rotates, so every session, refresh token, challenge and remembered factor
+  ends. The corrected address stays verified: recovery still needs the person's own authenticator, so a wrong
+  address cannot take the account over. No email is sent automatically.
+- Pending Activation: a person with no login and no employment may have the email corrected; an open invitation
+  is revoked and replaced by a fresh one to the corrected address with the same role, company and language,
+  emailed after the commit.
+- Delete is a tombstone, never a row delete: `app_user_deletion` records who, when and why; `archived_at` is set;
+  every identity binding is revoked; the login index, credential and every private auth record of the subject
+  are deleted (`app.internal_auth_forget`); every role and the AI assistant grant are revoked through their own
+  writers and events; the person's open invitations are revoked. The app_user and person rows and every
+  reference stay, so history keeps resolving names. A deleted login is never restored (Restore refuses it).
+- Reuse: the username, the email and the manual setup's username claim are released. A later account with the
+  same username or email is created only through the existing explicit flows; it gets a new subject and a new
+  app_user and inherits no grant. Nothing is ever adopted or linked by email.
+- Events carry the reason, actor and the before/after username and email, never a password, secret, code or link.
+
+This amendment describes the source candidate. Hosted checks, installation and a rendered staging journey are
+separate evidence; it grants no deployment authority.

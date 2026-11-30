@@ -13146,6 +13146,27 @@
         "resend": "Hantar semula jemputan",
         "resendHelp": "Hantar semula menggantikan jemputan ini dengan yang baharu dan menghantarnya semula melalui e-mel. Batal membatalkan jemputan.",
         "resent": "Jemputan telah dihantar semula.",
+        "emailEdit": {
+          "title": "Betulkan alamat e-mel",
+          "help": "Betulkan alamat e-mel yang salah sebelum Pengguna Luar ini mengaktifkan akaun. Tiada apa-apa dihantar sehingga anda menghantar jemputan.",
+          "helpInvited": "Betulkan alamat e-mel yang salah sebelum Pengguna Luar ini mengaktifkan akaun. Jemputan yang telah dihantar tidak lagi berfungsi dan jemputan baharu dihantar ke alamat yang dibetulkan.",
+          "email": "Alamat E-mel",
+          "reason": "Sebab",
+          "save": "Simpan alamat e-mel",
+          "working": "Sedang diproses…",
+          "saved": "Alamat e-mel dibetulkan.",
+          "savedResent": "Alamat e-mel dibetulkan. Jemputan baharu telah dihantar kepadanya.",
+          "savedResendFailed": "Alamat e-mel dibetulkan, tetapi e-mel jemputan baharu tidak dapat dihantar. Gunakan Hantar semula jemputan.",
+          "error": {
+            "forbidden": "Orang ini tidak boleh ditukar di sini.",
+            "invalid": "Masukkan alamat e-mel yang sah dan sebab 5 hingga 500 aksara.",
+            "unchanged": "Ini sudah pun alamat e-mel orang tersebut.",
+            "email-taken": "Alamat e-mel ini sudah digunakan oleh akaun atau jemputan lain.",
+            "setup-in-progress": "Persediaan nama pengguna dan kata laluan sedang berjalan. Sambung atau batalkannya dahulu.",
+            "internal": "Orang ini mempunyai pekerjaan dan merupakan Pengguna Dalaman.",
+            "failed": "Alamat e-mel tidak dapat disimpan. Cuba lagi."
+          }
+        },
         "resendFailed": "Jemputan tidak dapat dihantar semula. Semak log penghantaran e-mel dan cuba lagi."
       }
     },
@@ -40445,6 +40466,8 @@
       "other": "Aktiviti akaun",
       "byActor": "{event} oleh {actor}",
       "merged": "Log masuk digabungkan",
+      "detailsChanged": "Butiran log masuk ditukar",
+      "deleted": "Akaun dipadam",
       "mergeUndone": "Gabungan log masuk dibatalkan"
     },
     "merge": {
@@ -40482,6 +40505,59 @@
     "preparingHelp": "Persediaan nama pengguna dan kata laluan untuk log masuk ini belum selesai.",
     "leftHelp": "Ia dibuka semula secara automatik jika orang itu diambil bekerja semula.",
     "mergedHelp": "Log masuk ini telah digabungkan ke dalam log masuk induk. Gunakan Buat asal gabungan di bawah untuk menghidupkannya semula.",
+    "external": {
+      "detailsTitle": "Edit butiran log masuk",
+      "detailsHelp": "Betulkan nama pengguna atau alamat e-mel yang digunakan oleh Pengguna Luar ini untuk log masuk.",
+      "username": "Nama pengguna",
+      "usernameHelp": "3 hingga 64 aksara: huruf kecil, nombor dan . _ @ + -. Tiada akaun lain boleh menggunakannya.",
+      "email": "Alamat E-mel",
+      "emailHelp": "Digunakan untuk log masuk dan e-mel tetapan semula kata laluan. Tiada akaun lain boleh menggunakannya.",
+      "reason": "Sebab",
+      "signOutNote": "Menyimpan akan melog keluar orang ini di semua tempat. Kata laluan dan pengesah mereka kekal sama. Tiada e-mel dihantar, jadi maklumkan nama pengguna baharu mereka.",
+      "save": "Simpan butiran log masuk",
+      "working": "Sedang diproses…",
+      "saved": "Butiran log masuk dikemas kini. Orang ini telah dilog keluar di semua tempat.",
+      "dangerTitle": "Zon bahaya",
+      "dangerHelp": "Memadam akan membuang log masuk Pengguna Luar ini dan semua aksesnya secara kekal. Rekod pekerja dan HR tidak disentuh.",
+      "delete": "Padam akaun",
+      "deleteTitle": "Padam akaun Pengguna Luar ini secara kekal?",
+      "warning": "Adakah anda pasti mahu memadam akaun Pengguna Luar ini secara kekal? Tindakan ini akan membuang akaun log masuk pengguna dan akses akaun berkaitannya secara kekal. Tindakan ini tidak boleh dibatalkan.",
+      "accountName": "Nama",
+      "keepsHistory": "Hanya nama orang itu disimpan, supaya kelulusan dan entri audit lampau masih menunjukkan siapa yang melakukannya.",
+      "typeUsername": "Taip nama pengguna {username} untuk mengesahkan",
+      "typeUsernameHelp": "Padam akaun tidak tersedia sehingga nama pengguna sepadan.",
+      "cancel": "Batal",
+      "confirmDelete": "Padam akaun secara kekal",
+      "deleted": "Akaun Pengguna Luar telah dipadam.",
+      "blocked": {
+        "merge-master": "Log masuk lain digabungkan ke dalam log masuk ini. Gunakan Batal gabungan pada log masuk tersebut sebelum memadamnya."
+      },
+      "statusDeleted": "Dipadam",
+      "deletedTitle": "Akaun dipadam",
+      "deletedBy": "Dipadam oleh {name} pada {at}.",
+      "deletedNotice": "Log masuk ini telah dipadam.",
+      "deletedReason": "Sebab: {reason}",
+      "deletedHelp": "Log masuk yang dipadam tidak boleh log masuk atau dipulihkan. Nama pengguna dan alamat e-melnya bebas untuk akaun baharu.",
+      "error": {
+        "forbidden": "Anda tidak boleh menukar akaun ini.",
+        "invalid": "Semak nama pengguna, alamat e-mel dan sebab (5 hingga 500 aksara).",
+        "own-login": "Anda tidak boleh mengedit atau memadam log masuk anda sendiri.",
+        "internal": "Log masuk ini milik Pengguna Dalaman. Pengguna Dalaman mengikut peraturan akaun sedia ada.",
+        "merged": "Log masuk ini digabungkan ke dalam log masuk lain. Gunakan Batal gabungan dahulu.",
+        "merge-master": "Log masuk lain digabungkan ke dalam log masuk ini. Gunakan Batal gabungan pada log masuk tersebut dahulu.",
+        "higher-authority": "Hanya pentadbir dengan akses lebih tinggi boleh menukar akaun ini.",
+        "operator": "Log masuk ini ialah pengendali pemasangan dan tidak boleh dipadam di sini.",
+        "deleted": "Log masuk ini sudah dipadam.",
+        "username-taken": "Nama pengguna ini sudah digunakan oleh akaun lain.",
+        "email-taken": "Alamat e-mel ini sudah digunakan oleh akaun lain.",
+        "unchanged": "Tiada perubahan. Masukkan nama pengguna atau alamat e-mel yang berbeza.",
+        "confirmation": "Nama pengguna yang anda taip tidak sepadan.",
+        "last-admin": "Ini pentadbir kumpulan yang terakhir. Memadamnya akan mengunci semua orang.",
+        "preparing": "Persediaan akaun ini belum selesai. Sambung atau batalkan persediaan.",
+        "provider": "Log masuk tidak diurus oleh log masuk HR pada pemasangan ini.",
+        "failed": "Perubahan tidak dapat disimpan. Cuba lagi."
+      }
+    },
     "noHistory": "Belum ada aktiviti akaun."
   },
   "organisationTagging": {

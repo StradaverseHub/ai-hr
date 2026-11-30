@@ -99,6 +99,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
  // Board e742b5d2 — the company's EPF Contribution Rounding Method (nullable column; NULL is Round by Table).
  {idx:11090,version:'7',when:1795495007690,tag:'7690_company_epf_rate_rounding',breakpoints:true},
+ // Board 15c75a96 — External login deletion facts, the manual setup's released username and their definers.
+ {idx:11100,version:'7',when:1795495007700,tag:'7700_external_login_deletion',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

@@ -13146,6 +13146,27 @@
         "resend": "Gửi lại lời mời",
         "resendHelp": "Gửi lại sẽ thay lời mời này bằng lời mời mới và gửi email lại. Thu hồi sẽ hủy lời mời.",
         "resent": "Đã gửi lại lời mời.",
+        "emailEdit": {
+          "title": "Sửa địa chỉ email",
+          "help": "Sửa địa chỉ email sai trước khi Người dùng bên ngoài này kích hoạt. Không có gì được gửi cho đến khi bạn gửi lời mời.",
+          "helpInvited": "Sửa địa chỉ email sai trước khi Người dùng bên ngoài này kích hoạt. Lời mời đã gửi sẽ không còn hiệu lực và một lời mời mới được gửi tới địa chỉ đã sửa.",
+          "email": "Địa chỉ email",
+          "reason": "Lý do",
+          "save": "Lưu địa chỉ email",
+          "working": "Đang xử lý…",
+          "saved": "Đã sửa địa chỉ email.",
+          "savedResent": "Đã sửa địa chỉ email. Một lời mời mới đã được gửi tới địa chỉ đó.",
+          "savedResendFailed": "Đã sửa địa chỉ email, nhưng không thể gửi email lời mời mới. Hãy dùng Gửi lại lời mời.",
+          "error": {
+            "forbidden": "Không thể thay đổi người này tại đây.",
+            "invalid": "Hãy nhập địa chỉ email hợp lệ và lý do từ 5 đến 500 ký tự.",
+            "unchanged": "Đây đã là địa chỉ email của người này.",
+            "email-taken": "Địa chỉ email này đã được tài khoản hoặc lời mời khác sử dụng.",
+            "setup-in-progress": "Đang thiết lập tên đăng nhập và mật khẩu. Hãy tiếp tục hoặc hủy trước.",
+            "internal": "Người này có quan hệ việc làm và là Người dùng nội bộ.",
+            "failed": "Không thể lưu địa chỉ email. Hãy thử lại."
+          }
+        },
         "resendFailed": "Không thể gửi lại lời mời. Hãy kiểm tra nhật ký gửi email rồi thử lại."
       }
     },
@@ -40445,6 +40466,8 @@
       "other": "Hoạt động tài khoản",
       "byActor": "{event} bởi {actor}",
       "merged": "Đã gộp tài khoản đăng nhập",
+      "detailsChanged": "Đã thay đổi thông tin đăng nhập",
+      "deleted": "Đã xóa tài khoản",
       "mergeUndone": "Đã hoàn tác gộp tài khoản"
     },
     "merge": {
@@ -40482,6 +40505,59 @@
     "preparingHelp": "Việc thiết lập tên đăng nhập và mật khẩu cho tài khoản này chưa hoàn tất.",
     "leftHelp": "Tài khoản sẽ tự động mở lại nếu người này được tuyển dụng lại.",
     "mergedHelp": "Tài khoản này đã được gộp vào tài khoản chính. Dùng Hoàn tác gộp bên dưới để bật lại.",
+    "external": {
+      "detailsTitle": "Sửa thông tin đăng nhập",
+      "detailsHelp": "Sửa tên đăng nhập hoặc địa chỉ email mà Người dùng bên ngoài này dùng để đăng nhập.",
+      "username": "Tên đăng nhập",
+      "usernameHelp": "3 đến 64 ký tự: chữ thường, số và . _ @ + -. Không tài khoản nào khác được dùng.",
+      "email": "Địa chỉ email",
+      "emailHelp": "Dùng để đăng nhập và nhận email đặt lại mật khẩu. Không tài khoản nào khác được dùng.",
+      "reason": "Lý do",
+      "signOutNote": "Khi lưu, người này sẽ bị đăng xuất ở mọi nơi. Mật khẩu và ứng dụng xác thực vẫn giữ nguyên. Hệ thống không gửi email, vì vậy hãy báo cho họ tên đăng nhập mới.",
+      "save": "Lưu thông tin đăng nhập",
+      "working": "Đang xử lý…",
+      "saved": "Đã cập nhật thông tin đăng nhập. Người này đã bị đăng xuất ở mọi nơi.",
+      "dangerTitle": "Vùng nguy hiểm",
+      "dangerHelp": "Xóa sẽ gỡ vĩnh viễn tài khoản đăng nhập của Người dùng bên ngoài này cùng mọi quyền truy cập. Hồ sơ nhân viên và hồ sơ HR không bị ảnh hưởng.",
+      "delete": "Xóa tài khoản",
+      "deleteTitle": "Xóa vĩnh viễn tài khoản Người dùng bên ngoài này?",
+      "warning": "Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản Người dùng bên ngoài này không? Thao tác này sẽ xóa vĩnh viễn tài khoản đăng nhập của người dùng và quyền truy cập tài khoản liên quan. Thao tác này không thể hoàn tác.",
+      "accountName": "Họ tên",
+      "keepsHistory": "Chỉ tên của người này được giữ lại để các phê duyệt và mục nhật ký kiểm tra trước đây vẫn cho biết ai đã thực hiện.",
+      "typeUsername": "Nhập tên đăng nhập {username} để xác nhận",
+      "typeUsernameHelp": "Nút Xóa tài khoản chỉ dùng được khi tên đăng nhập khớp.",
+      "cancel": "Hủy",
+      "confirmDelete": "Xóa tài khoản vĩnh viễn",
+      "deleted": "Đã xóa tài khoản Người dùng bên ngoài.",
+      "blocked": {
+        "merge-master": "Có tài khoản khác đã được gộp vào tài khoản này. Hãy dùng Hoàn tác gộp trên các tài khoản đó trước khi xóa."
+      },
+      "statusDeleted": "Đã xóa",
+      "deletedTitle": "Tài khoản đã bị xóa",
+      "deletedBy": "{name} đã xóa lúc {at}.",
+      "deletedNotice": "Tài khoản đăng nhập này đã bị xóa.",
+      "deletedReason": "Lý do: {reason}",
+      "deletedHelp": "Tài khoản đã xóa không thể đăng nhập hay khôi phục. Tên đăng nhập và địa chỉ email của nó có thể dùng cho tài khoản mới.",
+      "error": {
+        "forbidden": "Bạn không thể thay đổi tài khoản này.",
+        "invalid": "Hãy kiểm tra tên đăng nhập, địa chỉ email và lý do (5 đến 500 ký tự).",
+        "own-login": "Bạn không thể sửa hoặc xóa tài khoản đăng nhập của chính mình.",
+        "internal": "Tài khoản này thuộc về Người dùng nội bộ. Người dùng nội bộ vẫn theo quy tắc tài khoản hiện có.",
+        "merged": "Tài khoản này đã được gộp vào tài khoản khác. Hãy dùng Hoàn tác gộp trước.",
+        "merge-master": "Có tài khoản khác đã được gộp vào tài khoản này. Hãy dùng Hoàn tác gộp trên các tài khoản đó trước.",
+        "higher-authority": "Chỉ quản trị viên có quyền cao hơn mới thay đổi được tài khoản này.",
+        "operator": "Tài khoản này là người vận hành bản cài đặt và không thể xóa ở đây.",
+        "deleted": "Tài khoản này đã bị xóa.",
+        "username-taken": "Tên đăng nhập này đã được tài khoản khác sử dụng.",
+        "email-taken": "Địa chỉ email này đã được tài khoản khác sử dụng.",
+        "unchanged": "Không có thay đổi. Hãy nhập tên đăng nhập hoặc địa chỉ email khác.",
+        "confirmation": "Tên đăng nhập bạn nhập không khớp.",
+        "last-admin": "Đây là quản trị viên nhóm cuối cùng. Xóa sẽ khiến mọi người bị khóa ngoài.",
+        "preparing": "Việc thiết lập tài khoản này chưa xong. Hãy tiếp tục hoặc hủy thiết lập.",
+        "provider": "Việc đăng nhập trên bản cài đặt này không do hệ thống đăng nhập HR quản lý.",
+        "failed": "Không thể lưu thay đổi. Hãy thử lại."
+      }
+    },
     "noHistory": "Chưa có hoạt động tài khoản."
   },
   "organisationTagging": {
