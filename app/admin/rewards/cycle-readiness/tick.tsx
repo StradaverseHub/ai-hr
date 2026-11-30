@@ -11,12 +11,14 @@ export function ReadinessTick({cycleId,code,signed,filter,label}:{cycleId:string
   <input type="hidden" name="code" value={code}/>
   <input type="hidden" name="signed" value={signed?'0':'1'}/>
   <input type="hidden" name="filter" value={filter}/>
-  <Box code={code} signed={signed} label={label}/>
+  {/* Keyed by the saved state: the form is reset after its action (React 19), which returns a box to its default, so
+      the default is the saved state and a changed state mounts a fresh box. */}
+  <Box key={signed?'signed':'open'} code={code} signed={signed} label={label}/>
  </ActionNavigateForm>;
 }
 function Box({code,signed,label}:{code:string;signed:boolean;label:string}){
  const {pending}=useFormStatus();
- return<input type="checkbox" id={`rd-${code}`} checked={signed} disabled={pending} aria-label={label}
+ return<input type="checkbox" id={`rd-${code}`} defaultChecked={signed} disabled={pending} aria-label={label}
   onChange={event=>event.currentTarget.form?.requestSubmit()}
   className="size-[18px] cursor-pointer accent-primary disabled:cursor-wait disabled:opacity-60"/>;
 }
