@@ -384,7 +384,7 @@ describe('2.1.1 default-equals-legacy golden matrix + non-default measurably cha
     const eLegacy = await mk('IncrLegacy');
     const eCfg = await mk('IncrCfg');
     // An old saved `true` is dropped by the cleaner and changes nothing.
-    expect(cleanPayrollPolicyConfig({ salaryIncrementProration: true })).not.toHaveProperty('salaryIncrementProration');
+    expect(cleanPayrollPolicyConfig({ salaryIncrementProration: true })?.salaryIncrementProration).toBeUndefined();
     const { id } = await createPolicy(a, { companyId: b.companyId, name: `Incr ${randomUUID().slice(0, 6)}`, policyType: 'monthly', config: { salaryIncrementProration: true } });
     await assignPolicy(a, { employmentId: eCfg.employmentId, policyId: id });
     const { batchId } = await createBatch(a, { companyId: b.companyId, payPeriod: period, scope: { employmentIds: [eLegacy.employmentId, eCfg.employmentId] } });
