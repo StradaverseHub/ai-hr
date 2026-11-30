@@ -47708,5 +47708,319 @@
     "records": "Rekod import",
     "log": "Log import & audit",
     "backImport": "Kembali ke import"
+  },
+  "rewardReadiness": {
+    "title": "Kesediaan kitaran",
+    "description": "Senarai semak pra-kitaran untuk Prestasi & Ganjaran Kumpulan, dengan semakan langsung pada data. Diselenggara oleh Prestasi & Ganjaran Kumpulan; setiap perubahan berkuat kuasa serta-merta dan direkodkan.",
+    "note": "Lengkapkan senarai ini sebelum kitaran dibuka kepada CEO Syarikat. Jika Meja Ganjaran boleh menyemak data sendiri, semakan langsung dikemas kini apabila anda membetulkannya; selebihnya disahkan secara manual.",
+    "noteEditor": "Tandakan item setelah penyemaknya bersetuju; setiap pengesahan direkodkan.",
+    "noAccess": "Anda tidak mempunyai akses",
+    "noAccessHelp": "Kesediaan kitaran diselenggara oleh Ganjaran Kumpulan.",
+    "noCycle": "Belum ada kitaran ganjaran akhir tahun. Ia dipaparkan di sini sebaik sahaja semakan tahunan pertama sesuatu kitaran dibuat.",
+    "cycle": "Kitaran",
+    "show": "Papar",
+    "tiles": {
+      "signedOff": "Disahkan",
+      "of": "daripada {total}",
+      "liveIssues": "Semakan langsung yang ada isu",
+      "liveIssuesBad": "Meja Ganjaran menemui jurang dalam data",
+      "liveIssuesGood": "Semua yang boleh disemak oleh Meja Ganjaran sudah lengkap",
+      "open": "Item terbuka",
+      "openHelp": "belum disahkan",
+      "window": "Tetingkap dibuka",
+      "windowNotSet": "Belum ditetapkan",
+      "ceoDue": "Tarikh akhir CEO Syarikat {date}",
+      "ceoDueNotSet": "Tarikh akhir CEO Syarikat belum ditetapkan"
+    },
+    "openCycle": {
+      "anyway": "Buka kitaran juga",
+      "open": "Buka kitaran",
+      "reason": "Sebab",
+      "reasonHelp": "{count, plural, other {# item}} belum disahkan. Sebab sekurang-kurangnya 10 aksara diperlukan dan direkodkan bersama pembukaan.",
+      "complete": "Semua item telah disahkan.",
+      "closed": "Syarikat kekal ditutup kepada CEO Syarikat sehingga kitaran dibuka.",
+      "opened": "Dibuka {date} oleh {name}",
+      "reasonLine": "Sebab: {reason}",
+      "releasedBefore": "Terbuka: satu semakan kitaran ini telah dilepaskan sebelum get kesediaan wujud.",
+      "toast": "Kitaran kini terbuka kepada CEO Syarikat."
+    },
+    "filters": {
+      "label": "Papar",
+      "all": "Semua item",
+      "issues": "Isu langsung",
+      "open": "Terbuka",
+      "done": "Disahkan"
+    },
+    "sectionCount": "{done} daripada {total} disahkan",
+    "sections": {
+      "cal": "Kalendar, tadbir urus dan akses",
+      "org": "Organisasi",
+      "data": "Data pekerja",
+      "mx": "Struktur gaji dan matriks",
+      "bud": "Bajet dan had",
+      "elig": "Peraturan kelayakan",
+      "go": "Larian percubaan dan pelancaran"
+    },
+    "timings": {
+      "cal": "T-8 hingga T-6 minggu",
+      "org": "T-6 minggu",
+      "data": "T-6 hingga T-3 minggu",
+      "mx": "T-5 hingga T-3 minggu",
+      "bud": "T-4 hingga T-2 minggu",
+      "elig": "T-4 minggu",
+      "go": "T-2 hingga T-0"
+    },
+    "columns": {
+      "item": "Item",
+      "live": "Semakan langsung",
+      "where": "Di mana",
+      "people": "Pelaksana · penyemak",
+      "timing": "Masa"
+    },
+    "doneWhen": "Selesai apabila: {text}",
+    "signedOffBy": "Disahkan oleh {name}, {date}",
+    "groupRewards": "Ganjaran Kumpulan",
+    "signOff": "Sahkan {task}",
+    "checkedBy": "disemak oleh {name}",
+    "manual": "Semakan manual",
+    "empty": "Tiada apa-apa untuk ditunjukkan bagi penapis ini.",
+    "where": {
+      "route": "Organisasi & laluan",
+      "dates": "Kelayakan & tarikh",
+      "matrix": "Matriks Kelulusan",
+      "access": "Akses",
+      "datacentre": "Pusat Data",
+      "matrices": "Matriks",
+      "branchRatings": "Jadual Penarafan Cawangan",
+      "limits": "Bajet & had",
+      "exemptions": "Pengecualian",
+      "home": "Laman Utama",
+      "activity": "Aktiviti",
+      "payroll": "Bersama Gaji",
+      "briefing": "E-mel · taklimat"
+    },
+    "people": {
+      "analyst": "Penganalisis P&R",
+      "lead": "Ketua pasukan P&R",
+      "head": "Ketua P&R",
+      "ctro": "CTRO",
+      "pbp": "Pasukan PBP",
+      "payroll": "Gaji",
+      "financeLead": "Kewangan · Ketua pasukan P&R"
+    },
+    "items": {
+      "C01": {
+        "task": "Sahkan tarikh laluan kelulusan akhir tahun",
+        "doneWhen": "Setiap langkah mempunyai tarikh akhir mengikut urutan, berakhir pada tarikh gaji."
+      },
+      "C02": {
+        "task": "Tetapkan tarikh petikan semakan dan tarikh keputusan PIP / ER",
+        "doneWhen": "Petikan dipersetujui; kes PIP dan ER diputuskan sebelum tarikh akhir CEO Syarikat."
+      },
+      "C03": {
+        "task": "Sahkan jenis akses bagi setiap peranan dan proses",
+        "doneWhen": "Setiap peranan mempunyai jenis akses yang dipersetujui untuk akhir tahun, pertengahan tahun dan ad hoc."
+      },
+      "C04": {
+        "task": "Semak pengguna, peranan dan skop",
+        "doneWhen": "Setiap pengguna aktif dengan syarikat atau unit perniagaan yang betul; pekerja yang telah berhenti dinyahaktifkan."
+      },
+      "C05": {
+        "task": "Sahkan kebenaran peranan",
+        "doneWhen": "Penuh / Pada langkah mereka / Lihat sahaja / Tiada akses dipersetujui bagi setiap baris."
+      },
+      "O01": {
+        "task": "Selaraskan unit perniagaan dan syarikat",
+        "doneWhen": "Senarai syarikat dan pemetaan BU sepadan dengan Employee Core."
+      },
+      "O02": {
+        "task": "Namakan CEO Syarikat, CEO BU dan PBP bagi setiap syarikat",
+        "doneWhen": "Ketiga-tiganya dipilih daripada pekerja aktif dan sepadan dengan pengguna log masuk."
+      },
+      "O03": {
+        "task": "Tetapkan struktur bonus bagi setiap syarikat",
+        "doneWhen": "Standard di semua tempat kecuali syarikat yang menggunakan faktor cawangan (PPCH Sdn Bhd)."
+      },
+      "O04": {
+        "task": "Sahkan senarai pelan bonus kepimpinan kanan",
+        "doneWhen": "Individu yang dinamakan dipersetujui bersama CTRO; setiap seorang masih aktif."
+      },
+      "O05": {
+        "task": "Sahkan ambang Pengerusi Eksekutif luar kitaran",
+        "doneWhen": "Pengerusi Eksekutif meluluskan permintaan ad hoc daripada gred yang dipersetujui (JG 22)."
+      },
+      "D01": {
+        "task": "Selaraskan bilangan pekerja bagi setiap syarikat",
+        "doneWhen": "Bilangan pekerja sama dengan Employee Core bagi setiap syarikat pada tarikh petikan."
+      },
+      "D02": {
+        "task": "Semak medan wajib pekerja",
+        "doneWhen": "Gred, gaji pokok, tarikh lantikan dan pengesahan, jabatan, cawangan dan pusat kos diisi untuk semua orang."
+      },
+      "D03": {
+        "task": "Muatkan penarafan bakat dan prestasi {year}",
+        "doneWhen": "Setiap orang yang layak mempunyai kedua-dua penarafan; sejarah tiga tahun tersedia."
+      },
+      "D04": {
+        "task": "Tandakan kes khas dalam data kakitangan",
+        "doneWhen": "PIP, ER, notis kerja, laporan langsung CEO BU dan Pengerusi Eksekutif ditandakan."
+      },
+      "D05": {
+        "task": "Tetapkan segmen bonus untuk kakitangan PPCH",
+        "doneWhen": "Setiap pekerja PPCH yang layak ialah Jualan, Bukan jualan atau Bukan eksekutif."
+      },
+      "D06": {
+        "task": "Muatkan pencalonan kenaikan pangkat daripada kalibrasi bakat",
+        "doneWhen": "Setiap pencalonan mempunyai kes perniagaan, dan pengganti daripada JG 16."
+      },
+      "D07": {
+        "task": "Jalankan dan sahkan semakan data",
+        "doneWhen": "Semakan data dijalankan untuk setiap syarikat tanpa penghalang data yang tinggal."
+      },
+      "M01": {
+        "task": "Muat naik dan semak struktur gaji",
+        "doneWhen": "Minimum, pertengahan dan maksimum untuk setiap gred, dengan pengubahsuaian syarikat atau BU yang dipersetujui."
+      },
+      "M02": {
+        "task": "Luluskan matriks merit",
+        "doneWhen": "Peratusan bakat × kedudukan julat dipersetujui dan dimasukkan."
+      },
+      "M03": {
+        "task": "Luluskan matriks bulan bonus",
+        "doneWhen": "Bulan mengikut gred × prestasi dipersetujui dan dimasukkan."
+      },
+      "M04": {
+        "task": "Persetujui faktor cawangan PPCH",
+        "doneWhen": "Ditetapkan selepas keputusan 9+3, dipersetujui bersama CEO Syarikat, diluluskan oleh CTRO."
+      },
+      "M05": {
+        "task": "Masukkan penarafan cawangan PPCH",
+        "doneWhen": "Setiap cawangan PPCH mempunyai penarafan yang dibekalkan oleh PBP."
+      },
+      "B01": {
+        "task": "Sahkan kumpulan wang kenaikan gaji",
+        "doneWhen": "Kumpulan wang standard dan JG H ditetapkan (merit, kenaikan pangkat, pelarasan khas)."
+      },
+      "B02": {
+        "task": "Masukkan sasaran dan pencapaian PAT bagi setiap syarikat",
+        "doneWhen": "PAT 9+3 dimasukkan; % pencapaian disemak bersama Kewangan."
+      },
+      "B03": {
+        "task": "Tetapkan bulan bonus sasaran",
+        "doneWhen": "Lalai kumpulan disahkan; perbezaan syarikat ditambah dan diluluskan."
+      },
+      "B04": {
+        "task": "Sahkan had bonus dan lantai kurang guna",
+        "doneWhen": "Had dan lantai seperti yang dipersetujui."
+      },
+      "B05": {
+        "task": "Sahkan piawaian dan had bagi setiap orang",
+        "doneWhen": "Kenaikan kenaikan pangkat, gred pengganti, had 10% / 30% dan peringatan kejar CR dipersetujui."
+      },
+      "B06": {
+        "task": "Rekod pengecualian bajet",
+        "doneWhen": "Setiap syarikat yang dikecualikan mempunyai sebab yang diluluskan oleh CTRO."
+      },
+      "E01": {
+        "task": "Tetapkan tarikh had pekerja baharu dan pengesahan",
+        "doneWhen": "Tarikh pekerja baharu, pengesahan dan pengesahan dengan perubahan gaji dipersetujui."
+      },
+      "E02": {
+        "task": "Tetapkan tetingkap sekatan luar kitaran dan tahun prestasi",
+        "doneWhen": "Kedua-dua julat tarikh ditetapkan; pekerja baharu dalam tahun prestasi diprorata."
+      },
+      "G01": {
+        "task": "Larian percubaan bagi setiap syarikat",
+        "doneWhen": "Setiap syarikat dibuka dengan bajet dikira dan hanya penghalang yang dijangka."
+      },
+      "G02": {
+        "task": "Semak jejak audit konfigurasi",
+        "doneWhen": "Setiap perubahan konfigurasi sejak kitaran lalu dijangka dan dijelaskan."
+      },
+      "G03": {
+        "task": "Persetujui penyerahan kepada gaji",
+        "doneWhen": "Format dan masa pek yang diluluskan dipersetujui untuk tarikh gaji."
+      },
+      "G04": {
+        "task": "Beri taklimat kepada CEO Syarikat dan CEO BU",
+        "doneWhen": "Pembukaan tetingkap, tarikh akhir, cara membuka borang syarikat dan apa yang menyekat penyerahan."
+      }
+    },
+    "checks": {
+      "noIssues": "Tiada isu ditemui",
+      "C01": {
+        "ok": "Enam tarikh akhir mengikut urutan, gaji {date}",
+        "issue": "Tarikh akhir tiada atau tidak mengikut urutan bagi {count, plural, other {# syarikat}}"
+      },
+      "C02": {
+        "ok": "PIP / ER diputuskan menjelang {date}, sebelum tarikh akhir CEO Syarikat",
+        "issue": "Tarikh PIP / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}"
+      },
+      "C04": {
+        "ok": "{count, plural, other {# pengguna aktif}} meliputi setiap syarikat dan peranan",
+        "issue": "{count, plural, other {# syarikat atau BU}} tanpa pengguna CEO",
+        "roles": "tiada pengguna {roles} yang aktif"
+      },
+      "O02": {
+        "issue": "{count, plural, other {# syarikat}} tanpa CEO Syarikat, CEO BU atau PBP dipilih"
+      },
+      "O04": {
+        "ok": "{count, plural, other {# orang}} dinamakan",
+        "issue": "{count, plural, other {# orang yang dinamakan}} tidak lagi aktif"
+      },
+      "D02": {
+        "issue": "{count, plural, other {# pekerja}} dengan medan wajib yang tiada"
+      },
+      "D03": {
+        "issue": "{count, plural, other {# pekerja layak}} tanpa penarafan bakat atau prestasi {year}"
+      },
+      "D05": {
+        "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa segmen"
+      },
+      "D06": {
+        "issue": "{count, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan"
+      },
+      "D07": {
+        "issue": "{count, plural, other {# penghalang data}} terbuka merentas syarikat"
+      },
+      "M01": {
+        "issue": "{count, plural, other {# gred}} tanpa julat gaji"
+      },
+      "M05": {
+        "issue": "{count, plural, other {# cawangan PPCH}} tanpa penarafan"
+      },
+      "B02": {
+        "issue": "{count, plural, other {# syarikat}} tanpa sasaran dan pencapaian PAT"
+      },
+      "B06": {
+        "issue": "{count, plural, other {# syarikat dikecualikan}} tanpa sebab"
+      },
+      "E01": {
+        "ok": "Ketiga-tiga tarikh had ditetapkan",
+        "issue": "Satu tarikh had tiada"
+      },
+      "E02": {
+        "ok": "Kedua-dua julat tarikh ditetapkan",
+        "issue": "Satu julat tarikh tiada atau terbalik"
+      },
+      "G01": {
+        "issue": "{count, plural, other {# syarikat}} yang bajetnya tidak dapat dikira"
+      }
+    },
+    "roles": {
+      "gr": "Ganjaran Kumpulan",
+      "ctro": "CTRO",
+      "ec": "Pengerusi Eksekutif"
+    },
+    "errors": {
+      "forbidden": "Hanya Ganjaran Kumpulan boleh mengesahkan item kesediaan dan membuka kitaran.",
+      "invalid": "Item atau kitaran itu tidak ditemui. Muat semula halaman.",
+      "reason": "Berikan sebab sekurang-kurangnya 10 aksara untuk membuka kitaran semasa item masih terbuka.",
+      "opened": "Kitaran sudah dibuka.",
+      "failed": "Perubahan itu tidak disimpan. Cuba lagi."
+    },
+    "gate": {
+      "releaseRefused": "Buka kitaran dalam Konfigurasi › Kesediaan kitaran sebelum melepaskan semakan kepada CEO Syarikat."
+    }
   }
 }

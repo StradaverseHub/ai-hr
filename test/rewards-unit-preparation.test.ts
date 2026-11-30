@@ -23,6 +23,11 @@ async function change(ctx:SessionContext,command:Record<string,unknown>){
  return changeRewardPreparation(ctx,unitId,current.revision,{...command,...(['confirm','release'].includes(String(command.kind))?{basis:current.basis}:{}),
   ...(command.kind==='release'?{reason:'Fictional preparation reviewed before release',summaryDigest:review?.digest??'0'.repeat(64),...command}:{})});
 }
+/** Board 343ae9cf: the Cycle readiness open stamp on the fixture review's cycle (set as Group Rewards would by opening it). */
+async function openFixtureCycle(open:boolean){
+ await owner.db.execute(open?sql`update reward_cycle set opened_at=now(),opened_by=${gr.userId}::uuid,open_reason=null where id=(select cycle_id from reward_unit where id=${unitId}::uuid)`
+  :sql`update reward_cycle set opened_at=null,opened_by=null,open_reason=null where id=(select cycle_id from reward_unit where id=${unitId}::uuid)`);
+}
 async function confirmAll(){
  await change(gr,{kind:'expected',date:'2026-11-30'});
  for(const step of REWARD_PREPARATION_STEPS)await change(gr,{kind:'confirm',step});
@@ -51,6 +56,8 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
    if(pending.length)await importRewardFacts(actor,unitId,current.unit.revision,pending.map(row=>({employmentId:row.source.employmentId,facts:{...row.facts,talent:'STAR' as const,performance:'ME' as const,reviewed:true}})));
   }
   await refreshRewardFixtureBudget(gr,unitId);
+  // Board 343ae9cf: a first-stage release needs the cycle opened in Cycle readiness; these cases start from an opened cycle.
+  await openFixtureCycle(true);
  });
 
  it('withholds figures and setup from a scoped reviewer before checked release',async()=>{
@@ -75,6 +82,14 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(true);
   expect((await getRewardUnit(reviewer,unitId)).unit.id).toBe(unitId);
   expect(await owner.db.select().from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,unitId))).toEqual(before);
+ });
+
+ it('refuses the first release until Group Rewards opens the cycle in Cycle readiness (board 343ae9cf)',async()=>{
+  await openFixtureCycle(false);await confirmAll();
+  await expect(change(gr,{kind:'release'})).rejects.toThrow(/Open the cycle in Cycle readiness/);
+  expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
+  await openFixtureCycle(true);await change(gr,{kind:'release'});
+  expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(true);
  });
 
  it('binds a confirmation to its rendered basis and refuses a stale source view',async()=>{

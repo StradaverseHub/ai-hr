@@ -47708,5 +47708,319 @@
     "records": "Imported records",
     "log": "Import log & audit",
     "backImport": "Back to import"
+  },
+  "rewardReadiness": {
+    "title": "Cycle readiness",
+    "description": "The pre-cycle checklist for Group Performance & Rewards, with live checks on the data. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "note": "Work through this list before the cycle opens to Company CEOs. Where Reward Desk can check the data itself, the live check updates as you fix things; the rest are signed off by hand.",
+    "noteEditor": "Tick an item once its checker has agreed it; each sign-off is logged.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "Cycle readiness is maintained by Group Rewards.",
+    "noCycle": "There is no year-end reward cycle yet. It shows here once the first annual review of a cycle is created.",
+    "cycle": "Cycle",
+    "show": "Show",
+    "tiles": {
+      "signedOff": "Signed off",
+      "of": "of {total}",
+      "liveIssues": "Live checks with issues",
+      "liveIssuesBad": "Reward Desk found gaps in the data",
+      "liveIssuesGood": "Everything Reward Desk can check is in place",
+      "open": "Open items",
+      "openHelp": "not yet signed off",
+      "window": "Window opens",
+      "windowNotSet": "Not set",
+      "ceoDue": "Company CEO due {date}",
+      "ceoDueNotSet": "Company CEO due date not set"
+    },
+    "openCycle": {
+      "anyway": "Open the cycle anyway",
+      "open": "Open the cycle",
+      "reason": "Reason",
+      "reasonHelp": "{count, plural, one {# item is} other {# items are}} not yet signed off. A reason of at least 10 characters is required and is logged with the opening.",
+      "complete": "Every item is signed off.",
+      "closed": "Companies stay closed to Company CEOs until the cycle is opened.",
+      "opened": "Opened {date} by {name}",
+      "reasonLine": "Reason: {reason}",
+      "releasedBefore": "Open: a review of this cycle was released before the readiness gate.",
+      "toast": "The cycle is open to Company CEOs."
+    },
+    "filters": {
+      "label": "Show",
+      "all": "All items",
+      "issues": "Live issues",
+      "open": "Open",
+      "done": "Signed off"
+    },
+    "sectionCount": "{done} of {total} signed off",
+    "sections": {
+      "cal": "Calendar, governance and access",
+      "org": "Organisation",
+      "data": "Employee data",
+      "mx": "Salary structure and matrices",
+      "bud": "Budgets and limits",
+      "elig": "Eligibility rules",
+      "go": "Dry run and go-live"
+    },
+    "timings": {
+      "cal": "T-8 to T-6 weeks",
+      "org": "T-6 weeks",
+      "data": "T-6 to T-3 weeks",
+      "mx": "T-5 to T-3 weeks",
+      "bud": "T-4 to T-2 weeks",
+      "elig": "T-4 weeks",
+      "go": "T-2 to T-0"
+    },
+    "columns": {
+      "item": "Item",
+      "live": "Live check",
+      "where": "Where",
+      "people": "Doer · checker",
+      "timing": "Timing"
+    },
+    "doneWhen": "Done when: {text}",
+    "signedOffBy": "Signed off by {name}, {date}",
+    "groupRewards": "Group Rewards",
+    "signOff": "Sign off {task}",
+    "checkedBy": "checked by {name}",
+    "manual": "Manual check",
+    "empty": "Nothing to show for this filter.",
+    "where": {
+      "route": "Organisation & route",
+      "dates": "Eligibility & dates",
+      "matrix": "Approval Matrix",
+      "access": "Access",
+      "datacentre": "Data Centre",
+      "matrices": "Matrices",
+      "branchRatings": "Branch Rating Table",
+      "limits": "Budgets & limits",
+      "exemptions": "Exemptions",
+      "home": "Home",
+      "activity": "Activity",
+      "payroll": "With Payroll",
+      "briefing": "Email · briefing"
+    },
+    "people": {
+      "analyst": "P&R analyst",
+      "lead": "P&R lead",
+      "head": "Head of P&R",
+      "ctro": "CTRO",
+      "pbp": "PBP team",
+      "payroll": "Payroll",
+      "financeLead": "Finance · P&R lead"
+    },
+    "items": {
+      "C01": {
+        "task": "Confirm the year-end approval route dates",
+        "doneWhen": "Every step has a due date in order, ending on the payroll date."
+      },
+      "C02": {
+        "task": "Set the review snapshot date and the PIP / ER decision date",
+        "doneWhen": "Snapshot agreed; PIP and ER cases decided before the Company CEO due date."
+      },
+      "C03": {
+        "task": "Confirm access types for every role and process",
+        "doneWhen": "Each role has the agreed access type for year-end, mid-year and ad hoc."
+      },
+      "C04": {
+        "task": "Review users, roles and scopes",
+        "doneWhen": "Every user active with the right companies or business units; leavers deactivated."
+      },
+      "C05": {
+        "task": "Confirm role permissions",
+        "doneWhen": "Full / At their step / View only / No access agreed for each row."
+      },
+      "O01": {
+        "task": "Reconcile business units and companies",
+        "doneWhen": "Company list and BU mapping match Employee Core."
+      },
+      "O02": {
+        "task": "Name the Company CEO, BU CEO and PBP for each company",
+        "doneWhen": "All three picked from active employees and matching the sign-in users."
+      },
+      "O03": {
+        "task": "Set the bonus structure for each company",
+        "doneWhen": "Standard everywhere except companies on branch factors (PPCH Sdn Bhd)."
+      },
+      "O04": {
+        "task": "Confirm the senior leadership bonus plan list",
+        "doneWhen": "Named individuals agreed with the CTRO; each still active."
+      },
+      "O05": {
+        "task": "Confirm the off-cycle Executive Chairman threshold",
+        "doneWhen": "Executive Chairman approves ad hoc requests from the agreed grade (JG 22)."
+      },
+      "D01": {
+        "task": "Reconcile headcount per company",
+        "doneWhen": "Headcount equals Employee Core for each company at the snapshot date."
+      },
+      "D02": {
+        "task": "Check mandatory employee fields",
+        "doneWhen": "Grade, basic, hire and confirmation dates, department, branch and cost centre filled for everyone."
+      },
+      "D03": {
+        "task": "Load {year} talent and performance ratings",
+        "doneWhen": "Every eligible person has both ratings; three-year history available."
+      },
+      "D04": {
+        "task": "Flag special cases in the staff data",
+        "doneWhen": "PIP, ER, working notice, BU CEO and Executive Chairman direct reports flagged."
+      },
+      "D05": {
+        "task": "Set the bonus segment for PPCH staff",
+        "doneWhen": "Every eligible PPCH employee is Sales, Non-sales or Non-exec."
+      },
+      "D06": {
+        "task": "Load promotion nominations from talent calibration",
+        "doneWhen": "Each nomination has a business case, and a successor from JG 16."
+      },
+      "D07": {
+        "task": "Run and certify the data check",
+        "doneWhen": "Data check run for every company with no data blockers left."
+      },
+      "M01": {
+        "task": "Upload and check the salary structure",
+        "doneWhen": "Min, mid and max for every grade, with agreed company or BU overrides."
+      },
+      "M02": {
+        "task": "Approve the merit matrix",
+        "doneWhen": "Talent × range position percentages agreed and keyed in."
+      },
+      "M03": {
+        "task": "Approve the bonus months matrix",
+        "doneWhen": "Months by grade × performance agreed and keyed in."
+      },
+      "M04": {
+        "task": "Agree the PPCH branch factors",
+        "doneWhen": "Set after the 9+3 results, agreed with the Company CEO, approved by the CTRO."
+      },
+      "M05": {
+        "task": "Enter the PPCH branch ratings",
+        "doneWhen": "Every PPCH branch has a rating supplied by the PBP."
+      },
+      "B01": {
+        "task": "Confirm salary increase pools",
+        "doneWhen": "Standard and JG H pools set (merit, promotion, special adjustment)."
+      },
+      "B02": {
+        "task": "Enter PAT target and achieved for every company",
+        "doneWhen": "9+3 PAT entered; achievement % checked against Finance."
+      },
+      "B03": {
+        "task": "Set target bonus months",
+        "doneWhen": "Group default confirmed; company differences added and approved."
+      },
+      "B04": {
+        "task": "Confirm bonus cap and under-utilisation floor",
+        "doneWhen": "Cap and floor as agreed."
+      },
+      "B05": {
+        "task": "Confirm per-person standards and limits",
+        "doneWhen": "Promotion increment, successor grade, 10% / 30% limits and CR catch-up reminder agreed."
+      },
+      "B06": {
+        "task": "Record budget exemptions",
+        "doneWhen": "Each exempt company has a reason approved by the CTRO."
+      },
+      "E01": {
+        "task": "Set joiner and confirmation cut-offs",
+        "doneWhen": "Joiner, confirmation and confirmation-with-pay-change dates agreed."
+      },
+      "E02": {
+        "task": "Set the off-cycle blocked window and performance year",
+        "doneWhen": "Both date ranges set; joiners inside the performance year are prorated."
+      },
+      "G01": {
+        "task": "Dry run every company",
+        "doneWhen": "Each company opens with budgets computed and only expected blockers."
+      },
+      "G02": {
+        "task": "Review the configuration audit trail",
+        "doneWhen": "Every configuration change since the last cycle is expected and explained."
+      },
+      "G03": {
+        "task": "Agree the payroll hand-off",
+        "doneWhen": "Format and timing of the approved pack agreed for the payroll date."
+      },
+      "G04": {
+        "task": "Brief Company CEOs and BU CEOs",
+        "doneWhen": "Window opening, due dates, how to open the company form and what blocks submission."
+      }
+    },
+    "checks": {
+      "noIssues": "No issues found",
+      "C01": {
+        "ok": "Six due dates in order, payroll {date}",
+        "issue": "Due dates missing or out of order for {count, plural, one {# company} other {# companies}}"
+      },
+      "C02": {
+        "ok": "PIP / ER decided by {date}, before the Company CEO due date",
+        "issue": "PIP / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}"
+      },
+      "C04": {
+        "ok": "{count, plural, one {# active user covers} other {# active users cover}} every company and role",
+        "issue": "{count, plural, one {# company or BU} other {# companies or BUs}} without a CEO user",
+        "roles": "no active {roles} user"
+      },
+      "O02": {
+        "issue": "{count, plural, one {# company} other {# companies}} without a Company CEO, BU CEO or PBP picked"
+      },
+      "O04": {
+        "ok": "{count, plural, one {# person} other {# people}} named",
+        "issue": "{count, plural, one {# named person is} other {# named people are}} no longer active"
+      },
+      "D02": {
+        "issue": "{count, plural, one {# employee} other {# employees}} with a missing mandatory field"
+      },
+      "D03": {
+        "issue": "{count, plural, one {# eligible employee} other {# eligible employees}} without a {year} talent or performance rating"
+      },
+      "D05": {
+        "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a segment"
+      },
+      "D06": {
+        "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor"
+      },
+      "D07": {
+        "issue": "{count, plural, one {# data blocker} other {# data blockers}} open across companies"
+      },
+      "M01": {
+        "issue": "{count, plural, one {# grade} other {# grades}} without a salary range"
+      },
+      "M05": {
+        "issue": "{count, plural, one {# PPCH branch} other {# PPCH branches}} without a rating"
+      },
+      "B02": {
+        "issue": "{count, plural, one {# company} other {# companies}} without PAT target and achieved"
+      },
+      "B06": {
+        "issue": "{count, plural, one {# exempt company} other {# exempt companies}} without a reason"
+      },
+      "E01": {
+        "ok": "All three cut-offs set",
+        "issue": "A cut-off date is missing"
+      },
+      "E02": {
+        "ok": "Both date ranges set",
+        "issue": "A date range is missing or reversed"
+      },
+      "G01": {
+        "issue": "{count, plural, one {# company} other {# companies}} whose budgets did not compute"
+      }
+    },
+    "roles": {
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman"
+    },
+    "errors": {
+      "forbidden": "Only Group Rewards can sign off readiness items and open the cycle.",
+      "invalid": "That item or cycle was not found. Reload the page.",
+      "reason": "Give a reason of at least 10 characters to open the cycle while items are open.",
+      "opened": "The cycle is already open.",
+      "failed": "That change was not saved. Try again."
+    },
+    "gate": {
+      "releaseRefused": "Open the cycle in Configuration › Cycle readiness before releasing reviews to Company CEOs."
+    }
   }
 }

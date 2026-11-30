@@ -1,3 +1,24 @@
+# Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
+
+Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256
+`313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143`. Allocated by the Reward Desk v42 stage 1 builder (`claude/rd42-readiness`), built on main
+1f36b25548, whose ledger ends at `7620` (index `11020`, timestamp `1795495007620`). A fresh fetch of every remote branch
+(30 November 2026) found no branch holding 7630-8999 (the 9001-9995 files on 10-11 November branches are numbers
+renumbered before merge). Depends on none of 7580-7620. Recheck both installations' watermarks and any competing
+reservation (other v42 stage 1 lanes) at admission.
+
+Adds three nullable columns to the populated `public.reward_cycle` (`opened_at`, `opened_by` FK app_user, `open_reason`)
+with the check `reward_cycle_open_stamp` (all three NULL on every existing cycle, so it validates without a rewrite; no
+existing writer names them). Creates `public.reward_cycle_readiness_signoff` (one row per signed-off item code, PK
+tenant/cycle/code, FK to the cycle) and the append-only `public.reward_cycle_readiness_history` (tick, untick and opening,
+with actor, time, reason and open items), each with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and
+`ai_hr_app` (the 7600 pattern), and one history index. Adds five functions, EXECUTE to `ai_hr_app` only: the security
+invoker predicate `app.reward_cycle_readiness_allowed()` and the SECURITY DEFINER `app.reward_cycle_readiness(uuid,date)`
+(the page read), `app.reward_cycle_readiness_sign(uuid,text,boolean)`, `app.reward_cycle_open(uuid,text[],text)` and
+`app.reward_cycle_release_admitted(uuid)` (the release gate), all owned by the migration owner with pinned search paths.
+No CREATE POLICY, so no access-rule text changes; no existing table, row, policy, function or grant changes; no
+backfill. This entry carries no deployment authority.
+
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
 Reserve `7620_overtime_pattern_planned_eligibility`, journal index `11020`, timestamp `1795495007620`, SQL SHA-256

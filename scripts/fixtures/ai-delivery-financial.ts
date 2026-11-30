@@ -2,7 +2,7 @@
  * Parent must independently admit the complete local reservation and brand-new disposable target.
  * Every monetary value below is a fictional human input; native engines own all derived figures. */
 import {randomUUID} from 'node:crypto';
-import {and,eq,inArray} from 'drizzle-orm';
+import {and,eq,inArray,sql} from 'drizzle-orm';
 import {aiDeliveryFixtureCalendar,type AiDeliveryFixtureContext} from './ai-delivery-fixture-context';
 import * as s from '../../db/schema';
 import {withTenant} from '../../db/client';
@@ -104,6 +104,8 @@ export async function populateAiDeliveryFinancial(c:AiDeliveryFixtureContext):Pr
  let preparation=await getRewardPreparationChecklist(admin,rewardId);
  await changeRewardPreparation(admin,rewardId,preparation.revision,{kind:'expected',date:c.today});
  for(const step of REWARD_PREPARATION_STEPS){preparation=await getRewardPreparationChecklist(admin,rewardId);await changeRewardPreparation(admin,rewardId,preparation.revision,{kind:'confirm',step,basis:preparation.basis});}
+ // Board 343ae9cf: Group Rewards opens the cycle in Cycle readiness before the first release to Company CEOs (migration 7630).
+ await c.owner.db.execute(sql`update reward_cycle set opened_at=now(),opened_by=${admin.userId!}::uuid,open_reason='Fictional browser fixture cycle opened before every readiness sign-off' where id=(select cycle_id from reward_unit where id=${rewardId}::uuid) and opened_at is null`);
  preparation=await getRewardPreparationChecklist(checker,rewardId);const release=await previewRewardPreparationRelease(checker,rewardId);await changeRewardPreparation(checker,rewardId,preparation.revision,{kind:'release',basis:preparation.basis,reason:'Fictional browser review released after checking the summary',summaryDigest:release.digest});
  for(const[role,actor]of memberships)if(!(await getRewardUnit(actor.ctx,rewardId)).roles.includes(role))return refuse();
  const operatorReview=await getRewardUnit(c.actors.operator.ctx,rewardId);if(operatorReview.rows.some(row=>row.source.personId===c.actors.operator.personId))return refuse();
