@@ -25,7 +25,7 @@ import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createBatch} from '../packs/payroll/service';
-import {createOffcycleRequest,decideRewardUnit,getRewardUnit,postRewardUnit,removeOffcycleRecommendation,saveRewardEntry} from '../packs/rewards/service';
+import {createOffcycleRequest,createOffcycleReview,decideRewardUnit,getRewardUnit,postRewardUnit,removeOffcycleRecommendation,saveRewardEntry} from '../packs/rewards/service';
 import {previewOffcycleRequest,rewardOffcycleCandidates,rewardOffcycleDesk} from '../packs/rewards/offcycle-desk';
 import {decideOffcycleAction,listOffcycleCandidatesAction,previewOffcycleAction,removeOffcycleRecommendationAction,saveOffcycleRequestAction} from '../app/rewards/offcycle/actions';
 import {OFFCYCLE_EC_GRADE} from '../packs/rewards/offcycle';
@@ -39,7 +39,9 @@ const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 const why='Fictional competing offer for the payroll lead of two companies';
 /** Recorded statement budgets of the page's server actions on this fixture (budgets only go down; raising one needs an
  * ADR note). Measured on the CI runner. */
-const ACTION_BUDGETS={preview:{transactions:1,statements:12},candidates:{transactions:1,statements:8},save:{transactions:1,statements:120},decide:{transactions:1,statements:120},remove:{transactions:1,statements:60}};
+// Measured on the CI runner (alpha-focused-checks run 46392360641): preview 1/3, person list 1/2, save to the mid-year set
+// 1/33, remove from set 1/14. Withdraw (decide) is recorded from the next run.
+const ACTION_BUDGETS={preview:{transactions:1,statements:3},candidates:{transactions:1,statements:2},save:{transactions:1,statements:33},decide:{transactions:1,statements:40},remove:{transactions:1,statements:14}};
 
 describe('Reward Desk Off-Cycle (606b13aa)',()=>{
  let b:Base,admin:SessionContext,unitId:string,cycleId:string,employments:string[]=[];
@@ -134,9 +136,10 @@ describe('Reward Desk Off-Cycle (606b13aa)',()=>{
   const set=await getRewardUnit(actors.bu!,first.unitId);
   expect(set.rows.map(r=>r.recommendation.effectiveFrom).sort()).toEqual([`${year+1}-02-01`,`${year+1}-04-01`]);
   // Migration 7680: the database refuses a second open mid-year set for the company and cycle.
-  const [parent]=await owner.db.select().from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitId));
-  const refused=await owner.db.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:parent.businessUnitId,kind:'midyear',parentUnitId:unitId,
-   policy:parent.policy,snapshotDate:today,createdBy:admin.userId!,offcycle:{exceptionReason:'',bgOrigin:false}} as typeof schema.rewardUnit.$inferInsert).then(()=>null,(e:unknown)=>e as {message?:string;cause?:{message?:string}});
+  // The earlier creation path would open a second set for the same company and cycle; migration 7680 refuses it.
+  const annualEntry=(await getRewardUnit(actors.bu!,unitId)).rows.find(r=>r.source.employmentId===employments[2])!;
+  const refused=await createOffcycleReview(actors.bu!,unitId,{kind:'midyear',entryIds:[annualEntry.id],effectiveFrom:`${year+1}-05-01`,exceptionReason:''})
+   .then(()=>null,(e:unknown)=>e as {message?:string;cause?:{message?:string}});
   expect(String(refused?.cause?.message??refused?.message)).toMatch(/already has a mid-year set/);
   // The set on the page: one row for the company, both recommendations, the engine's total.
   const desk=await rewardOffcycleDesk(actors.bu!,[b.companyId]);

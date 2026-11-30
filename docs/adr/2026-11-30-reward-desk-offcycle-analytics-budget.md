@@ -32,7 +32,10 @@ to the seat that prepares them, Group Rewards and the creator; a viewer who is o
 reads requests past draft. Waiting on you: the request is at a step the viewer holds with `offcycle.decide`, or returned
 to the viewer's seat with `offcycle.raise`. Due dates follow v42's SLA (BU CEO 5 days, Group Rewards, CTRO and EC 3,
 returned 5) from the step's decision date, or the company calendar's `offcycle_*_days` when set. Measured by
-`test/reward-desk-offcycle-read-budget.test.ts` on the 71-company fixture: no wider for 71 companies than for one. A
+`test/reward-desk-offcycle-read-budget.test.ts` on the 71-company fixture (alpha-focused-checks runs 46385903228 and
+46389240831): 3 transactions and 8 statements for every persona and scope, the same for 71 companies as for one; Group
+Rewards 4 and 11 (its own off-cycle settings read). The raise sheet's figures cost 1 transaction and 3 statements, its
+person list 1 and 2. A
 sheet reads its one request through the review owner (`getRewardUnit`).
 
 **One sheet raises a request** (`createOffcycleRequest`). The service resolves the person's posted annual review of the

@@ -146,26 +146,37 @@ export type OffcycleCandidate={employmentId:string;name:string;employeeCode:stri
 export async function rewardOffcycleCandidates(ctx:SessionContext,companyId:string,kind:'adhoc'|'midyear'):Promise<OffcycleCandidate[]>{
  if(!uuid.safeParse(companyId).success)return[];
  const person=ctx.personId&&uuid.safeParse(ctx.personId).success?ctx.personId:null;
- return withRewardsTenant(ctx,async tx=>[...await tx.execute<OffcycleCandidate>(sql`
-  select distinct on (e.source->>'name',e.employment_id) e.employment_id::text as "employmentId",e.source->>'name' as name,e.source->>'employeeCode' as "employeeCode",e.source->>'grade' as grade
-  from reward_unit u
-  join reward_offcycle_year o on o.cycle_id=u.cycle_id and o.tenant_id=u.tenant_id
-  join reward_entry e on e.unit_id=u.id and e.tenant_id=u.tenant_id
+ type Candidate={employmentId:string;source:Pick<RewardSource,'personId'|'name'|'employeeCode'|'grade'|'leftOn'|'notice'>;facts:RewardFacts};
+ // One statement: the company's posted annual reviews of open off-cycle years, newest first, with the viewer's roles, the
+ // raise capability, the visibility facts and their entries. The entry rule is model.ts visibleEntry, applied below.
+ const rows=await withRewardsTenant(ctx,tx=>tx.execute<{cycleId:string;roles:RewardRole[];raise:boolean;ecReports:string[];restricted:boolean;entries:Candidate[]}>(sql`
+  select u.cycle_id::text as "cycleId",r.roles,app.reward_capability(u.id,'offcycle.raise') as raise,
+   array(select app.reward_group_ec_direct_reports(u.id)::text) as "ecReports",
+   app.reward_level_rank(app.reward_unit_level(u.id,'restricted.view'))>=1 as restricted,
+   coalesce((select jsonb_agg(jsonb_build_object('employmentId',e.employment_id,'facts',e.facts,'source',jsonb_build_object('personId',e.source->'personId','name',e.source->'name',
+     'employeeCode',e.source->'employeeCode','grade',e.source->'grade','leftOn',e.source->'leftOn','notice',e.source->'notice')))
+    from reward_entry e where e.unit_id=u.id and e.tenant_id=u.tenant_id),'[]'::jsonb) as entries
+  from reward_unit u join reward_offcycle_year o on o.cycle_id=u.cycle_id and o.tenant_id=u.tenant_id
+  join reward_cycle y on y.id=u.cycle_id and y.tenant_id=u.tenant_id
   cross join lateral (select array(select app.reward_roles(u.id))::text[] as roles) r
-  cross join lateral (select array(select app.reward_group_ec_direct_reports(u.id)) as ec,app.reward_level_rank(app.reward_unit_level(u.id,'restricted.view'))>=1 as restricted) v
   where u.tenant_id=app.current_tenant_id() and u.company_id=${companyId}::uuid and u.kind='annual' and u.status='posted' and u.deleted_at is null
-   and u.cycle_id=(select y.cycle_id from reward_offcycle_year y join reward_cycle c on c.id=y.cycle_id and c.tenant_id=y.tenant_id
-    join reward_unit a on a.cycle_id=c.id and a.tenant_id=c.tenant_id and a.kind='annual' and a.status='posted' and a.deleted_at is null and a.company_id=${companyId}::uuid
-    where y.tenant_id=app.current_tenant_id() order by c.year desc,y.opened_at desc,c.id limit 1)
-   and r.roles&&array['bu','bg','gr'] and app.reward_capability(u.id,'offcycle.raise')
-   and (e.source->>'personId') is distinct from ${person}::text
-   and (e.facts->>'reviewed'='true' or 'gr'=any(r.roles))
-   and e.source->>'leftOn' is null and coalesce((e.source->>'notice')::boolean,false)=false
-   and case when e.facts->>'confidentiality'='ec' or e.employment_id=any(v.ec) then v.restricted and r.roles&&array['gr','ctro','ec']
-    when e.facts->>'confidentiality'='bg' then not (r.roles<@array['bu','pbp']) else true end
-   -- A viewer who is only BU CEO raises for direct reports, ad hoc only (createOffcycleReview's rule).
-   and case when not (r.roles&&array['bu','gr']) then ${kind}='adhoc' and e.facts->>'confidentiality'='bg' else true end
-  order by e.source->>'name',e.employment_id limit 2000`)]);
+  order by y.year desc,o.opened_at desc,u.id`));
+ const cycle=rows[0]?.cycleId;
+ const seen=new Map<string,OffcycleCandidate>();
+ for(const row of rows){
+  if(row.cycleId!==cycle||!row.raise||!row.roles.some(r=>r==='bu'||r==='bg'||r==='gr'))continue;
+  // A viewer who is only BU CEO raises ad hoc requests for direct reports only (createOffcycleReview's rule).
+  const bgOnly=!row.roles.includes('bu')&&!row.roles.includes('gr');
+  if(bgOnly&&kind!=='adhoc')continue;
+  const ec=new Set(row.ecReports);
+  for(const e of row.entries){
+   const facts=factsSchema.parse(e.facts);
+   const entry={id:e.employmentId,source:e.source,facts,recommendation:emptyRecommendation(),groupEcDirectReport:ec.has(e.employmentId),restrictedHidden:!row.restricted} as unknown as Parameters<typeof visibleEntry>[0];
+   if(e.source.leftOn||e.source.notice||!visibleEntry(entry,row.roles,person)||bgOnly&&facts.confidentiality!=='bg')continue;
+   if(!seen.has(e.employmentId))seen.set(e.employmentId,{employmentId:e.employmentId,name:e.source.name,employeeCode:e.source.employeeCode,grade:e.source.grade});
+  }
+ }
+ return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.employmentId.localeCompare(b.employmentId)).slice(0,2000);
 }
 
 export const offcyclePreviewSchema=z.object({companyId:z.uuid(),employmentId:z.uuid(),kind:z.enum(['adhoc','midyear']),exceptionReason:z.string().trim().max(4000),
