@@ -149,8 +149,10 @@ describe('6cf6ad1c: CTRO overrides',()=>{
   const [detail]=await owner.db.execute<{changes:unknown;entryId:string}>(sql`select changes,entry_id as "entryId" from reward_decision_override where decision_id=${overrides[0].id}::uuid`);
   expect(detail.entryId).toBe(entry.id);
   expect(detail.changes).toEqual([{field:'meritBp',before:null,after:400}]);
-  await expect(owner.db.execute(sql`update reward_decision_override set changes='[{"field":"meritBp"}]'::jsonb where decision_id=${overrides[0].id}::uuid`)).rejects.toThrow(/cannot be changed or deleted/);
-  await expect(owner.db.execute(sql`delete from reward_decision_override where decision_id=${overrides[0].id}::uuid`)).rejects.toThrow(/cannot be changed or deleted/);
+  // The database refuses the change itself (drizzle wraps the server error as the cause).
+  const refused=(error:unknown)=>/cannot be changed or deleted/.test(String((error as {cause?:{message?:string}})?.cause?.message??(error as Error)?.message));
+  await expect(owner.db.execute(sql`update reward_decision_override set changes='[{"field":"meritBp"}]'::jsonb where decision_id=${overrides[0].id}::uuid`)).rejects.toSatisfy(refused);
+  await expect(owner.db.execute(sql`delete from reward_decision_override where decision_id=${overrides[0].id}::uuid`)).rejects.toSatisfy(refused);
   // Group Rewards, CTRO and EC see the override in Activity with the figure before and after.
   for(const viewer of [f.who.gr,f.who.ctro,f.who.ec]){
    const activity=await rewardActivity(viewer,{kind:'override'});

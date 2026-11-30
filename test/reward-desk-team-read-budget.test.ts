@@ -175,7 +175,7 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
 
  it('redirects the change log without a read',async()=>{
   state.session=personaCtx('group');
-  const observed=await measure('changeLog','redirect','group','all',()=>serverTreeSnapshot(createElement(ChangeLogRoute,{searchParams:Promise.resolve({area:'bonus'})})).catch((error:unknown)=>String((error as {digest?:string}).digest)));
+  const observed=await measure('changeLog','redirect','group','all',()=>ChangeLogRoute({searchParams:Promise.resolve({area:'bonus'})}).then(()=>'rendered').catch((error:unknown)=>String((error as {digest?:string}).digest)));
   expect(observed.result).toBe('NEXT_REDIRECT;replace;/rewards/activity?type=configuration');
  },60_000);
 
