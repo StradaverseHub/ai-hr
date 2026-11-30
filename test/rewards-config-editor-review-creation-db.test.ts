@@ -141,15 +141,16 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  expect(notices.map(n=>n.payload.action)).toEqual(['reviews-created']);
  // A rerun of finalize does not tell anyone twice.
  const[jobRow]=await owner.client<{plan:{noticeRecorded?:boolean}}[]>`select plan from bulk_job where id=${job.jobId}::uuid`;expect(jobRow.plan.noticeRecorded).toBe(true);
- // Review Set-up, view only: the creator's reviews, unit-level only; Group Rewards keep the set-up steps.
+ // Review Set-up, view only; Group Rewards keep the set-up steps. A whole-group CTRO grant is itself a view place on
+ // every review (app.reward_roles, 2250), so this CTRO lists all three reviews through it, as before 9f987772. The
+ // seatless creator view is checked with the company-scoped HR Admin below.
  const list=await rewardReviewSetupList(c);
  if(!list.allowed)throw Error('The creator must see Review Set-up');
- expect(list.editor).toBe(false);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB].sort());expect(list.rows.every(r=>r.status==='preparing'&&r.stepsDone===0)).toBe(true);
+ expect(list.editor).toBe(false);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>r.status==='preparing'&&r.stepsDone===0)).toBe(true);
  const detail=await getRewardCreatorSetup(c,unitA);expect(detail).toMatchObject({unitId:unitA,released:false,steps:{},expectedRelease:null});
  const serialized=JSON.stringify([list,detail]);expect(serialized).not.toMatch(/Plain person/);
  for(const e of await owner.db.execute<{id:string;employment_id:string}>(sql`select id,employment_id from reward_entry where unit_id in(${unitA}::uuid,${unitB}::uuid)`)){expect(serialized).not.toContain(e.id);expect(serialized).not.toContain(e.employment_id);}
  expect(await getRewardCreatorSetup(c,unitGr)).toBeNull();
- await expect(getRewardUnit(c,unitA)).rejects.toThrow();
  expect(await rewardNavigation(c)).toEqual(expect.arrayContaining(['/admin/rewards/review-plans','/admin/rewards/review-setup']));
  // Group Rewards reach the review through their whole-group grant.
  const grList=await rewardReviewSetupList(gr);if(!grList.allowed)throw Error('Group Rewards must see Review Set-up');expect(grList.editor).toBe(true);expect(grList.rows.map(r=>r.unitId)).toEqual(expect.arrayContaining([unitA,unitB]));
@@ -163,7 +164,16 @@ it('limits a company-scoped HR Admin to their companies, and lets a setup-grant 
  const view=await rewardReviewPlans(scoped,{year:YEAR});expect(view.rows.map(r=>r.companyId)).toEqual([b.companyId]);expect(view.canCreateReviews).toBe(true);
  // A company outside their scope is not even selected, and the SQL creator refuses it directly.
  expect(await runJob(scoped,[b.companyId,second.companyId])).toMatchObject({state:'completed',result:{created:1}});
- expect(await unitOf(b.companyId)).toBeTruthy();expect(await unitOf(second.companyId)).toBeUndefined();
+ const scopedUnit=await unitOf(b.companyId);expect(scopedUnit).toBeTruthy();expect(await unitOf(second.companyId)).toBeUndefined();
+ expect(await members(scopedUnit)).toEqual([]);
+ // With no place on the review, the creator follows it in Review Set-up through the creator view only: view only, the
+ // unit-level progress, never the people; the review itself does not open for them.
+ const list=await rewardReviewSetupList(scoped);if(!list.allowed)throw Error('The creator must see Review Set-up');
+ expect(list.editor).toBe(false);expect(list.rows.map(r=>r.unitId)).toEqual([scopedUnit]);
+ const detail=await getRewardCreatorSetup(scoped,scopedUnit);expect(detail).toMatchObject({unitId:scopedUnit,released:false,steps:{},expectedRelease:null});
+ const serialized=JSON.stringify([list,detail]);expect(serialized).not.toMatch(/Plain person/);
+ for(const e of await owner.db.execute<{id:string;employment_id:string}>(sql`select id,employment_id from reward_entry where unit_id=${scopedUnit}::uuid`)){expect(serialized).not.toContain(e.id);expect(serialized).not.toContain(e.employment_id);}
+ await expect(getRewardUnit(scoped,scopedUnit)).rejects.toThrow();
  await withTenant(adminCtx(b),tx=>tx.execute(sql`select app.reward_review_plan_activate(${YEAR},${second.companyId}::uuid)`));
  const[plan]=await owner.db.execute<{version:string}>(sql`select plan_version_id as version from reward_plan_company where tenant_id=${b.tenantId}::uuid and company_id=${second.companyId}::uuid and year=${YEAR}`);
  await expect(withTenant(scoped,tx=>tx.execute(sql`select app.reward_config_create_planned_unit(${plan.version}::uuid,${second.companyId}::uuid,${second.businessUnitId}::uuid)`))).rejects.toMatchObject({cause:{code:'42501'}});
@@ -303,6 +313,17 @@ it('creates a CTRO review under the restricted owner, as on an installation',asy
    -- deploy/deploy.sh before activation): app.reward_setup_allowed is owned by ai_hr_reward_setup_reader, and the owner
    -- definers (the 5620 creator, and since 7710 the Review Plans rows and the worker's authority) call it as ai_hr_owner.
    EXECUTE 'GRANT EXECUTE ON FUNCTION app.reward_setup_allowed(uuid,text) TO ai_hr_owner';
+   -- Grants a migration made to the migration owner (for example 3701's EXECUTE on the organisation source readers to
+   -- the native owner of app.company_org_mapping_at) went to ai_hr_owner on an installation; here they went to the
+   -- superuser that built the database, so they follow the ownership to ai_hr_owner.
+   FOR r IN SELECT DISTINCT p.oid::regprocedure AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(p.proacl) a
+    WHERE n.nspname IN('public','app') AND pg_get_userbyid(p.proowner)<>me AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname=me) AND a.privilege_type='EXECUTE' LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO ai_hr_owner',r.fn);
+   END LOOP;
+   FOR r IN SELECT DISTINCT c.oid::regclass AS rel,c.relkind,a.privilege_type AS priv FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a
+    WHERE n.nspname IN('public','app') AND pg_get_userbyid(c.relowner)<>me AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname=me) LOOP
+    EXECUTE format('GRANT %s ON %s %s TO ai_hr_owner',r.priv,CASE r.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,r.rel);
+   END LOOP;
    -- As test/employee-home-sharing-restricted-owner: the staged-row predicate reads this table inside owner definers.
    IF to_regclass('app.import_attempt_release') IS NOT NULL THEN EXECUTE 'GRANT SELECT ON app.import_attempt_release TO ai_hr_owner'; END IF;
    FOR r IN SELECT c.oid::regclass AS rel,c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
