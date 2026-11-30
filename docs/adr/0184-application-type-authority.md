@@ -51,8 +51,9 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    failed output refuses. This lets a candidate that predates this change still build, and type-check in-build, under
    the new controller.
 4. **Implementation setting: one page-data worker under delegation.** This setting is required to keep the
-   unchanged 1.5 GiB floor; it is not one of the four protected limits. The coordinator is raising it with the owner
-   (30 Nov 2026). Without the in-build checker, Next's page-data workers start within 0.5 s of compile end, while
+   unchanged 1.5 GiB floor; it is not one of the four protected limits. **Owner-accepted:** asked "Is limiting
+   Next.js to one page-data worker during CI builds OK?", the owner answered "Yes, that's fine" (relayed verbatim by
+   the release coordinator, 1 December 2026). Without the in-build checker, Next's page-data workers start within 0.5 s of compile end, while
    `next` still holds its ~10.5 GiB compile peak. With Next's default of three workers (about 2.0–2.6 GiB each), hosted
    runs reached 0.45, 1.17 and 0.37 GiB minimum available memory (46447318941, 46447325412, 46447333276), and the
    floor refused all three. Delegated CI builds therefore set `experimental.cpus: 1`. It changes only page-data and
