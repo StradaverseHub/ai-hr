@@ -6,12 +6,15 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { FAKE_TODAY_ENV, fakeDayOffset, fakeTodayFromEnv, installFakeTestClockFromEnv, installShiftedDate } from './fake-clock';
+import { FAKE_TODAY_ENV, fakeDayOffset, fakeTodayFromEnv, installFakeTestClockFromEnv, installShiftedDate, reinstateShiftedDate } from './fake-clock';
 
 type Shifted = DateConstructor & { aihrRealDate?: DateConstructor };
 const original = globalThis.Date as Shifted;
 const RealDate = original.aihrRealDate ?? original;
 const originalConstructor = Object.getOwnPropertyDescriptor(RealDate.prototype, 'constructor')!;
+// The real Date remembers its shifted view (for reinstateShiftedDate); cases here install their own, so restore it.
+const SHIFTED = Symbol.for('aihr.fakeTestClock.shiftedDate');
+const originalShifted = Object.getOwnPropertyDescriptor(RealDate, SHIFTED);
 const DAY = 86_400_000;
 
 function onRealClock() {
@@ -19,8 +22,11 @@ function onRealClock() {
   Object.defineProperty(RealDate.prototype, 'constructor', { ...originalConstructor, value: RealDate });
 }
 afterEach(() => {
+  vi.useRealTimers();
   globalThis.Date = original;
   Object.defineProperty(RealDate.prototype, 'constructor', originalConstructor);
+  if (originalShifted) Object.defineProperty(RealDate, SHIFTED, originalShifted);
+  else delete (RealDate as unknown as Record<symbol, unknown>)[SHIFTED];
 });
 
 describe('fake test clock', () => {
@@ -95,6 +101,20 @@ describe('fake test clock', () => {
       vi.useRealTimers();
     }
     expect(Date.now() - RealDate.now()).toBeGreaterThanOrEqual(32 * DAY);
+  });
+
+  it('re-shifts after vi.setSystemTime + vi.useRealTimers restored the unshifted original, and leaves a mocked Date alone', () => {
+    onRealClock();
+    installShiftedDate(32 * DAY);
+    vi.setSystemTime(new Date('2026-12-15T04:00:00Z'));
+    expect(reinstateShiftedDate()).toBe(false); // a deliberately mocked Date is the test's choice
+    expect(new Date().toISOString()).toBe('2026-12-15T04:00:00.000Z');
+    vi.useRealTimers();
+    // What vitest restores is the original, which reads the real day; the setup files' beforeEach undoes exactly that.
+    if (globalThis.Date === RealDate) expect(reinstateShiftedDate()).toBe(true);
+    expect(Date.now() - RealDate.now()).toBeGreaterThanOrEqual(32 * DAY);
+    expect(new Date()).toBeInstanceOf(Date);
+    expect(new Date().constructor).toBe(Date);
   });
 
   it('hands the same day to Node child processes through NODE_OPTIONS', () => {

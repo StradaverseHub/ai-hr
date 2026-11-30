@@ -1,11 +1,13 @@
 // Vitest setup — point the app singleton at the TEST database before anything imports it.
 import process from 'node:process';
+import { beforeEach } from 'vitest';
 import { workerDb } from './db-names';
-import { installFakeTestClockFromEnv } from './fake-clock';
+import { installFakeTestClockFromEnv, reinstateShiftedDate } from './fake-clock';
 
 // Opt-in clock sweep (AIHR_TEST_FAKE_TODAY); a no-op when unset. First, before any test code reads the clock.
 // The database half is moved outside Node and verified by test/global-setup.ts — see test/fake-clock.ts.
-installFakeTestClockFromEnv();
+// vitest's useRealTimers() restores the real Date it captured before the shift existed; re-shift before each case.
+if (installFakeTestClockFromEnv()) beforeEach(() => { reinstateShiftedDate(); });
 
 try {
   process.loadEnvFile('.env.local');

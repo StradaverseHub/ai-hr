@@ -32,7 +32,7 @@
 import { isCalendarDate } from '../lib/calendar-date';
 import { todayInKualaLumpur } from '../lib/hr-date';
 // Plain JavaScript shared with the child-process preload (allowJs); typed by the export below.
-import { installShiftedDate as installShiftedDateJs } from './fake-clock-shift.mjs';
+import { installShiftedDate as installShiftedDateJs, reinstateShiftedDate as reinstateShiftedDateJs } from './fake-clock-shift.mjs';
 
 export const FAKE_TODAY_ENV = 'AIHR_TEST_FAKE_TODAY';
 const DAY_MS = 86_400_000;
@@ -56,6 +56,8 @@ type ShiftedDateConstructor = DateConstructor & { readonly aihrRealDate: DateCon
 
 /** See test/fake-clock-shift.mjs (plain JavaScript, so spawned child processes can preload the same code). */
 export const installShiftedDate: (offsetMs: number) => void = installShiftedDateJs;
+/** See test/fake-clock-shift.mjs: undo vitest's `useRealTimers()` restoring the unshifted original Date. */
+export const reinstateShiftedDate: () => boolean = reinstateShiftedDateJs;
 
 export const FAKE_CLOCK_OFFSET_ENV = 'AIHR_TEST_FAKE_CLOCK_OFFSET_MS';
 const PRELOAD = `--import=${new URL('./fake-clock-preload.mjs', import.meta.url).href}`;
