@@ -40,6 +40,7 @@ import { calculateRewards, ratio, increase, payWindowReasons, type CalculatedEnt
 import { analyticsTotals, emptyAnalyticsTotals, type AnalyticsRow } from './analytics-model';
 import {approvedPlanPolicyTx} from './plan-configuration';
 import {latestConfirmedPatTx} from './pat-inputs';
+import type {PatVersion} from './setup-query-owner';
 import {setupAuthority,setupLock} from './setup-data';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigSummary,rewardConfigSummaryDigest,type RewardConfigSummary} from './config-change';
 import {setupYear} from './setup-model';
@@ -722,7 +723,28 @@ export async function createRewardUnitTx(tx:Tx,ctx:SessionContext,raw:PlannedRew
  const resolved=await approvedPlanPolicyTx(tx,ctx,version,companyId,businessUnitId);
  if(raw.year!==resolved.setup.year||raw.snapshotDate!==resolved.setup.snapshotDate||raw.name&&raw.name!==resolved.setup.cycleName||raw.cycleId)throw new RewardError('Use the frozen approved plan cycle, year and snapshot date.');
  const [created]=await tx.execute<{id:string}>(sql`select app.reward_config_create_planned_unit(${version}::uuid,${raw.companyId}::uuid,${raw.businessUnitId}::uuid) as id`);
- const [unit]=await tx.select().from(rewardUnit).where(eq(rewardUnit.id,created.id));if(!unit)throw new RewardError('The approved review could not be loaded.');
+ const binding=await completePlannedRewardUnitTx(tx,ctx,created.id);
+ // The completion reads the binding the SQL creator stored; it is the plan, libraries and PAT resolved above.
+ if(binding.planVersionId!==version||binding.salaryVersionId!==resolved.binding.salaryVersionId||binding.bonusVersionId!==resolved.binding.bonusVersionId||binding.patVersionId!==resolved.pat.id)throw new RewardError('Use the frozen approved plan cycle, year and snapshot date.');
+ return created.id;
+}
+
+/**
+ * The one completion of a review the SQL creator (app.reward_config_create_planned_unit) has just inserted from an
+ * approved plan, shared by createRewardUnitTx and the Review Plans job (packs/rewards/review-plans-job.ts). It runs in
+ * the creating transaction, after the creator, and takes no lock of its own: each caller keeps its locks. It derives
+ * the confidentiality floors (6fd08f37; BG/EC seats assigned later re-derive through the access commit), the OneHR
+ * results and job architecture, writes the entries in bounded statements, writes the governance row with its public
+ * projection, PAT basis and the unit's governance digest, and stamps reward-unit.created. The plan, libraries and PAT
+ * are read from the review's own reward_unit_setup binding, so both callers bind exactly what the creator stored.
+ */
+export async function completePlannedRewardUnitTx(tx:Tx,ctx:SessionContext,unitId:string){
+ const [unit]=await tx.select().from(rewardUnit).where(eq(rewardUnit.id,idSchema.parse(unitId)));if(!unit)throw new RewardError('The approved review could not be loaded.');
+ const [binding]=await tx.execute<{planVersionId:string;salaryVersionId:string;bonusVersionId:string;patVersionId:string;inputs:PatVersion['inputs']}>(sql`select s.plan_version_id as "planVersionId",s.salary_version_id as "salaryVersionId",s.bonus_version_id as "bonusVersionId",s.pat_version_id as "patVersionId",pat.inputs
+  from reward_unit_setup s join reward_pat_version pat on pat.tenant_id=s.tenant_id and pat.id=s.pat_version_id and pat.state='confirmed'
+  where s.tenant_id=${ctx.tenantId}::uuid and s.unit_id=${unit.id}::uuid`);
+ if(!binding)throw new RewardError('The approved review could not be loaded.');
+ if(await governanceStateTx(tx,unit.id))throw new RewardError('This review is already set up.');
  const entries=await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId,unit.id));
  const floors=await deriveConfidentialityTx(tx,unit.id,entries.map(e=>e.employmentId),unit.snapshotDate);
  // Every entry's OneHR result and architecture from the same SQL owners, one statement each for the whole review, and
@@ -742,11 +764,12 @@ export async function createRewardUnitTx(tx:Tx,ctx:SessionContext,raw:PlannedRew
    from jsonb_to_recordset(${JSON.stringify(batch)}::text::jsonb) as batch(id uuid,source jsonb,facts jsonb)
    where entry.id=batch.id`);
  }
- const inputs=resolved.pat.inputs,state:RewardGovernance={...emptyGovernance(),inputs:{...inputs,multiplierBp:unit.policy.bonusStructure==='branch'?10000:null,branchRatings:{}},selection:{employmentIds:[],proposedBy:idSchema.parse(ctx.userId),confirmedBy:null,confirmedAt:null}};
+ const inputs=binding.inputs,state:RewardGovernance={...emptyGovernance(),inputs:{...inputs,multiplierBp:unit.policy.bonusStructure==='branch'?10000:null,branchRatings:{}},selection:{employmentIds:[],proposedBy:idSchema.parse(ctx.userId),confirmedBy:null,confirmedAt:null}};
  await tx.insert(rewardGovernance).values({tenantId:ctx.tenantId,unitId:unit.id,state});
  await tx.update(rewardUnit).set({policy:{...unit.policy,unitGovernanceDigest:createHash('sha256').update(JSON.stringify(state)).digest('hex')}}).where(eq(rewardUnit.id,unit.id));
  await projectGovernanceTx(tx,ctx,unit.id,state);
- await stamp(tx,ctx,unit.id,'created',{cycleId:unit.cycleId,employeeCount:entries.length,sharedPolicyVersionId:version,salaryVersionId:resolved.binding.salaryVersionId,bonusVersionId:resolved.binding.bonusVersionId,patVersionId:resolved.pat.id});return unit.id;
+ await stamp(tx,ctx,unit.id,'created',{cycleId:unit.cycleId,employeeCount:entries.length,sharedPolicyVersionId:binding.planVersionId,salaryVersionId:binding.salaryVersionId,bonusVersionId:binding.bonusVersionId,patVersionId:binding.patVersionId});
+ return binding;
 }
 
 export async function saveRewardPolicy(ctx: SessionContext, unitId: string, revision: number, raw: unknown) {
