@@ -40785,6 +40785,155 @@
       "openYear": "เปิดปีนอกรอบ"
     }
   },
+  "rewardHome": {
+    "eyebrow": "การทบทวนค่าตอบแทน",
+    "eyebrowCycle": "รอบ {cycle}",
+    "dataAsAt": "ข้อมูล ณ {date}",
+    "greeting": {
+      "greetingMorning": "สวัสดีตอนเช้า {name}",
+      "greetingAfternoon": "สวัสดีตอนบ่าย {name}",
+      "greetingEvening": "สวัสดีตอนเย็น {name}",
+      "greetingMorningPlain": "สวัสดีตอนเช้า",
+      "greetingAfternoonPlain": "สวัสดีตอนบ่าย",
+      "greetingEveningPlain": "สวัสดีตอนเย็น"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "กลุ่ม · ทุกบริษัท",
+      "viewOnly": "ดูได้อย่างเดียว",
+      "payroll": "ดูได้อย่างเดียว · โหลดชุดข้อมูลที่อนุมัติแล้ว"
+    },
+    "companyCount": "{count, plural, other {# บริษัท}}",
+    "people": "{count, plural, other {# คน}}",
+    "showing": "แสดง: {scope}",
+    "yearEndReview": "การทบทวนสิ้นปี {cycle}",
+    "yourRole": "บทบาทของคุณ: {roles} · แต่ละบริษัทและแผนใช้งบประมาณของตนเอง",
+    "allBusinessUnits": "หน่วยธุรกิจทั้งหมด",
+    "businessUnit": "หน่วยธุรกิจ",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "รอบสิ้นปีหรือนอกรอบ",
+    "kinds": {
+      "annual": "รอบสิ้นปี",
+      "offcycle": "นอกรอบ"
+    },
+    "offcycleWaiting": "มีรายการนอกรอบที่รอคุณดำเนินการ",
+    "saveFailed": "ไม่สามารถบันทึกตัวเลือกของคุณได้ โปรดลองอีกครั้ง",
+    "companies": "บริษัท · {count}",
+    "waitingBadge": "{count} รายการรอคุณ",
+    "approvedOf": "อนุมัติเข้าเงินเดือนแล้ว {approved} จาก {total}",
+    "caption": "บริษัทที่แสดงพร้อมสถานะ วันครบกำหนด จำนวนพนักงาน และแบบฟอร์มบริษัท",
+    "columns": {
+      "company": "บริษัท",
+      "status": "สถานะ",
+      "due": "ครบกำหนด",
+      "headcount": "จำนวนคน",
+      "waiting": "รอคุณดำเนินการ",
+      "form": "แบบฟอร์มบริษัท"
+    },
+    "exempt": "ได้รับยกเว้น",
+    "stage": {
+      "preparing": "กำลังเตรียม",
+      "draft": "อยู่ที่ Company CEO",
+      "returned": "ส่งคืน Company CEO",
+      "bg": "อยู่ที่ BU CEO",
+      "gr": "อยู่ที่ Group Rewards",
+      "ctro": "อยู่ที่ CTRO",
+      "ec": "อยู่ที่ Executive Chairman",
+      "approved": "อนุมัติแล้ว · ส่งเข้าเงินเดือน",
+      "posted": "อนุมัติแล้ว · ส่งเข้าเงินเดือน"
+    },
+    "dueChip": "ครบกำหนด {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "เลยกำหนด {days} วัน",
+      "today": "วันนี้",
+      "tomorrow": "พรุ่งนี้",
+      "in": "อีก {days} วัน"
+    },
+    "payrollChip": "เงินเดือน {date}",
+    "expected": "คาดว่า {date}",
+    "noDue": "ไม่มีวันครบกำหนด",
+    "noHeadcount": "ไม่แสดง",
+    "notWaiting": "ไม่ได้รอคุณ",
+    "waitingChip": "รอคุณดำเนินการ",
+    "openForm": "เปิดแบบฟอร์ม ›",
+    "openFormLabel": "เปิดแบบฟอร์ม {company} ({unit})",
+    "note": "เปิดแบบฟอร์มจะพาคุณไปยังการทบทวนทีมของบริษัท เมนูบริษัทด้านบนแสดงงบประมาณการขึ้นเงินเดือนและโบนัส",
+    "empty": {
+      "noScope": "Reward Desk ไม่พร้อมใช้งานในขอบเขตบริษัทปัจจุบันของคุณ",
+      "noCycle": "ยังไม่มีการทบทวนสิ้นปีที่เปิดสำหรับบริษัทของคุณ",
+      "noRows": "ไม่มีบริษัทในหน่วยธุรกิจนี้"
+    },
+    "readiness": {
+      "title": "ความพร้อมของรอบ",
+      "signedOff": "ยืนยันแล้ว {done} จาก {total} รายการ",
+      "issues": "{count, plural, other {การตรวจสอบสด # รายการมีปัญหา}}",
+      "clear": "การตรวจสอบสดไม่มีปัญหา",
+      "progress": "รายการความพร้อมของรอบที่ยืนยันแล้ว",
+      "open": "เปิด ›"
+    },
+    "offcycle": {
+      "balance": "ยอดคงเหลือนอกรอบ",
+      "allCompanies": "ทุกบริษัท",
+      "companies": "บริษัท",
+      "basis": "ฐานค่าจ้าง",
+      "monthly": "รายเดือน",
+      "annual": "รายปี",
+      "perMonth": "/เดือน",
+      "perYear": "/ปี",
+      "committed": "ผูกพันแล้ว {share}",
+      "committedMeter": "สัดส่วนยอดคงเหลือนอกรอบที่ผูกพันแล้ว",
+      "budget": "งบประมาณหลังสิ้นปี {cycle}",
+      "utilisation": "การใช้นอกรอบตั้งแต่ต้นปี",
+      "available": "ยอดงบประมาณคงเหลือตั้งแต่ต้นปี",
+      "noBalance": "ยังไม่มียอดคงเหลือของบริษัทที่จะแสดง",
+      "balanceHelp": "หนึ่งงบประมาณต่อบริษัท ใช้ร่วมกันระหว่างข้อเสนอกลางปีและเฉพาะกิจ: คือยอดคงเหลือสิ้นปีทั้งหมด ไม่แยกตามประเภทการขึ้นเงินเดือน",
+      "midyear": {
+        "title": "กลางปี",
+        "subtitle": "การทบทวนกลางปี"
+      },
+      "adhoc": {
+        "title": "เฉพาะกิจ",
+        "subtitle": "นอกรอบ ได้ทุกเวลาในปี"
+      },
+      "setsEyebrow": "ชุดกลางปี · หนึ่งชุดต่อบริษัท",
+      "pendingEyebrow": "ข้อเสนอที่รอดำเนินการ",
+      "tiles": {
+        "waiting": "รอคุณดำเนินการ",
+        "withBg": "อยู่ที่ BU CEO",
+        "withGr": "อยู่ที่ Group Rewards",
+        "preparingReturned": "กำลังเตรียม / ส่งคืน",
+        "withCtroEc": "อยู่ที่ CTRO / EC",
+        "draftReturned": "ร่าง / ส่งคืน"
+      },
+      "nextDue": "ครบกำหนดถัดไป",
+      "noNextDue": "ไม่มีวันครบกำหนด",
+      "noSets": "ยังไม่มีการเริ่มชุดกลางปี",
+      "noOpen": "ไม่มีคำขอเฉพาะกิจที่เปิดอยู่",
+      "openCount": "เปิดอยู่ · {count}",
+      "setTitle": "{company} · {unit} · ชุดกลางปี",
+      "recommendations": "{count, plural, other {# ข้อเสนอ}}",
+      "peopleCount": "{count, plural, other {# คน}}",
+      "kindAdhoc": "เฉพาะกิจ",
+      "budgetException": "ข้อยกเว้นงบประมาณ",
+      "yourAction": "สิ่งที่คุณต้องทำ",
+      "stage": {
+        "draft": "ร่าง",
+        "preparing": "กำลังเตรียม",
+        "returned": "ส่งคืนแล้ว"
+      },
+      "open": "เปิดการทบทวนนอกรอบ ›",
+      "notOpen": "คำขอนอกรอบจะเปิดเมื่อรอบสิ้นปีปิดและ Group Rewards เปิดปีงบประมาณใหม่"
+    }
+  },
   "maybankPayment": {
     "settings": "การตั้งค่าไฟล์ชำระเงิน Maybank",
     "version": "เวอร์ชันรูปแบบไฟล์ Maybank",
