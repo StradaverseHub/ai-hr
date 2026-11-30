@@ -115,7 +115,7 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
    await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:E.title}).first().waitFor();await settle(page);await clean(page);
    expect(await page.locator('#ed-due-payroll').inputValue()).toBe(after);
-   const banner=await page.getByRole('status').first().innerText();
+   const banner=await page.getByTestId('eligibility-checks').innerText();
    expect(banner).toContain(E.checks.cutoffs);expect(banner).toContain(E.checks.ranges);
    await page.screenshot({path:join(evidence,`rd42-orgdates-eligibility-${persona}.png`),fullPage:true});
    // A PIP / ER date on the Company CEO due date is not saved; the field says why.

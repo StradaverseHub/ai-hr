@@ -47,7 +47,7 @@ export default async function EligibilityPage({searchParams}:{searchParams:Promi
   <PageHeader title={t('title')} description={t('description')}/>
   {data.cycles.length>1&&<form className="flex flex-wrap items-end gap-3"><Field label={t('cycle')}><select name="cycle" defaultValue={data.cycle.id} className={inputCls}>{data.cycles.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><Button variant="outline">{t('show')}</Button></form>}
   <ErrorBanner message={sp.error}/>
-  <div role="status" className={`flex flex-wrap gap-x-6 gap-y-1 rounded-lg border px-4 py-2.5 text-sm ${allOk&&!failed?'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100':'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100'}`}>
+  <div role="status" data-testid="eligibility-checks" className={`flex flex-wrap gap-x-6 gap-y-1 rounded-lg border px-4 py-2.5 text-sm ${allOk&&!failed?'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100':'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100'}`}>
    {check(banner.cutoffs,t('checks.cutoffs'))}{check(banner.ranges,t('checks.ranges'))}{check(banner.caseDate,t('checks.caseDate',{date:day(set.due.bu)}))}
   </div>
   {failed&&<div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
