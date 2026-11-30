@@ -11,7 +11,7 @@ import {setRewardMember} from './rewards-access-fixture';
  *       the live holder of the session anchor's leader seat — WP-B2) whose tier window is open and who still has
  *       people to decide; never for an HR administrator who merely administers it, never across companies,
  *       never on the final tier, never for a seat that has ended.
- *   (c) Every pack task still carries exactly {id, kind, subjectName, createdAt, linkPath}.
+ *   (c) Every pack task still carries exactly {id, kind, subjectName, createdAt, linkPath} (Rewards tasks add `reward`, board f25224d0).
  *
  * Fixtures follow test/wpa1-pack-task-projection.test.ts (Rewards) and test/performance-calibration-list.test.ts
  * (Calibration). Every read is a persona's app-role session through listPendingTasks.
@@ -44,7 +44,10 @@ const packItems = (rows: PendingTaskItem[]) => rows.filter((row) => packKinds.ha
 const ofKind = (rows: PendingTaskItem[], kind: string) => rows.filter((row) => row.kind === kind);
 const expectPayloadShape = (rows: PendingTaskItem[]) => {
   for (const item of packItems(rows)) {
-    expect(Object.keys(item).sort()).toEqual(PAYLOAD_KEYS);
+    // Board f25224d0 (Reward Desk v42 bell): a Rewards task also names its company, its step's due date and whether it
+    // came back; still no pay.
+    expect(Object.keys(item).sort()).toEqual(item.kind === 'rewardReview' ? [...PAYLOAD_KEYS, 'reward'].sort() : PAYLOAD_KEYS);
+    if (item.kind === 'rewardReview') expect(Object.keys(item.reward!).sort()).toEqual(['company', 'due', 'returned']);
     expect(Number.isNaN(Date.parse(item.createdAt))).toBe(false);
   }
   // One task per (kind, id): a unit is never both returned and awaiting approval.
@@ -96,7 +99,8 @@ describe('(a) a returned Rewards review in the shared task list', () => {
     const [returned] = await returnedRewardUnits(actors.bu);
     expect(returned?.id).toBe(unitId); // the owner says the BU seat holds it
     const buTasks = await listPendingTasks(actors.bu, undefined, ALL);
-    expect(ofKind(buTasks, 'rewardReview')).toEqual([{ id: unitId, kind: 'rewardReview', subjectName: `${returned.cycle} · ${returned.name}`, createdAt: returned.returnedAt, linkPath: `/rewards/${unitId}` }]);
+    expect(ofKind(buTasks, 'rewardReview')).toEqual([{ id: unitId, kind: 'rewardReview', subjectName: `${returned.cycle} · ${returned.name}`, createdAt: returned.returnedAt, linkPath: `/rewards/${unitId}`,
+      reward: { company: returned.company, due: returned.due, returned: true } }]);
     expectPayloadShape(buTasks);
     expect(JSON.stringify(packItems(buTasks))).not.toMatch(/sales team|rethink|bg reviewer|5000|budget|salary|amount|bonus/i);
     // Scoped by company like every other source.
