@@ -314,13 +314,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,app SET j
  -- 9f987772: a creator without a seat (CTRO or HR Admin) sees a ready row as 'own-pay' when the viewer's PERSON would be
  -- in that company's review roster at the snapshot (the creator's org-tag and Business unit rule, over the viewer's own
  -- employments only), and as 'no-group-rewards' when no whole-group Group Rewards holder could finish its set-up.
- day AS MATERIALIZED(SELECT coalesce((SELECT (settings->>'snapshotDate')::date FROM year_settings),timezone('Asia/Kuala_Lumpur',now())::date) AS d),
+ snap AS MATERIALIZED(SELECT coalesce((SELECT (settings->>'snapshotDate')::date FROM year_settings),timezone('Asia/Kuala_Lumpur',now())::date) AS d),
  own_pay AS MATERIALIZED(
  SELECT DISTINCT nullif(x.tags->>'companyId','')::uuid AS company_id,CASE WHEN x.tags->>'status'='legacy' THEN x.business_unit_id ELSE nullif(x.tags->>'businessUnitId','')::uuid END AS business_unit_id
- FROM(SELECT a.business_unit_id,app.reward_config_source_org_tags(e.id,day.d) AS tags FROM day
+ FROM(SELECT a.business_unit_id,app.reward_config_source_org_tags(e.id,snap.d) AS tags FROM snap
   JOIN app_user viewer ON viewer.id=app.current_user_id() AND viewer.tenant_id=app.current_tenant_id() AND viewer.person_id IS NOT NULL
-  JOIN employment e ON e.tenant_id=viewer.tenant_id AND e.person_id=viewer.person_id AND e.import_pending_attempt_id IS NULL AND e.hired_on<=day.d AND(e.terminated_on IS NULL OR e.terminated_on>day.d)
-  JOIN assignment a ON a.employment_id=e.id AND a.tenant_id=e.tenant_id AND a.superseded_at IS NULL AND a.valid_from<=day.d AND(a.valid_to IS NULL OR a.valid_to>day.d))x
+  JOIN employment e ON e.tenant_id=viewer.tenant_id AND e.person_id=viewer.person_id AND e.import_pending_attempt_id IS NULL AND e.hired_on<=snap.d AND(e.terminated_on IS NULL OR e.terminated_on>snap.d)
+  JOIN assignment a ON a.employment_id=e.id AND a.tenant_id=e.tenant_id AND a.superseded_at IS NULL AND a.valid_from<=snap.d AND(a.valid_to IS NULL OR a.valid_to>snap.d))x
  WHERE coalesce(x.tags->>'status','pending') IN('legacy','ready')
  ),
  reach AS MATERIALIZED(SELECT app.reward_config_group_rewards_reachable() AS ok)
@@ -344,8 +344,8 @@ CREATE FUNCTION app.reward_config_creator_unit_ids() RETURNS uuid[] LANGUAGE sql
   AND EXISTS(SELECT 1 FROM public.reward_unit_setup s WHERE s.unit_id=u.id AND s.tenant_id=u.tenant_id)
   AND app.reward_config_editor(u.company_id)
 $$;
-CREATE POLICY reward_config_creator_governance_read ON reward_governance FOR SELECT TO ai_hr_owner USING(tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())));
-CREATE POLICY reward_config_creator_history_read ON reward_governance_history FOR SELECT TO ai_hr_owner USING(tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())));
+CREATE POLICY reward_config_creator_governance_read ON reward_governance FOR SELECT TO ai_hr_owner USING(tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[]));
+CREATE POLICY reward_config_creator_history_read ON reward_governance_history FOR SELECT TO ai_hr_owner USING(tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[]));
 CREATE FUNCTION app.reward_config_creator_setup_rows() RETURNS TABLE(unit_id uuid,company_id uuid,company text,business_unit_id uuid,unit text,cycle_id uuid,cycle text,cycle_year integer,snapshot_date date,legacy boolean,year integer,blocked_from text,blocked_to text,view jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,app SET jit=off AS $$
  WITH ids AS MATERIALIZED(SELECT unnest(app.reward_config_creator_unit_ids()) AS id),

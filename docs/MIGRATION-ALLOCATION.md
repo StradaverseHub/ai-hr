@@ -1,7 +1,7 @@
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 
 Reserve `7710_reward_unit_creation_by_config_editors`, journal index `11110`, timestamp `1795495007710`, SQL SHA-256
-`b24d518a2af4d7187fac499de74d5fa33764b21d9638c4aa187d2b1fe0554a1a`. Assigned by the 30 November board batch coordinator (7630 and 7640-7680 are held by the
+`78a5acd916fb2bfda118f1513a73761924c77efb8614bd5040941218d2f4dfb7`. Assigned by the 30 November board batch coordinator (7630 and 7640-7680 are held by the
 Rewards v42 session, 7690 and 7700 by sibling builders). Built on main 414bf08 plus the grid completion fix
 (`claude/rewards-grid-review-completion`, no migration). Recheck both installations' watermarks and any competing
 reservation at admission.

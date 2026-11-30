@@ -746,7 +746,7 @@ export async function completePlannedRewardUnitTx(tx:Tx,ctx:SessionContext,unitI
  const {unit,binding}=created;
  const entries:RewardEntryRow[]=created.entries.map(entry=>({...entry,createdAt:new Date(entry.createdAt),updatedAt:new Date(entry.updatedAt)}));
  const floors=new Map(created.floors.map(floor=>[floor.employmentId,{level:floor.level,managerEmploymentId:floor.managerEmploymentId}]));
- const enriched=entries.map(entry=>{
+ const enriched=entries.map((entry):RewardEntryRow=>{
   const raw=created.architecture[entry.employmentId],architecture=raw===undefined||raw===null?null:rewardArchitectureSourceSchema.parse(raw);
   const source=sourceWithFloor({...entry.source,onehr:(created.onehr[entry.employmentId]??null) as RewardEntryRow['source']['onehr'],architecture},floors.get(entry.employmentId));
   return {...entry,source,facts:{...entry.facts,confidentiality:source.confidentialityFloor??'standard'}};
