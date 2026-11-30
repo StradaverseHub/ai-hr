@@ -8219,6 +8219,13 @@
       "when": 1795495007620,
       "tag": "7620_overtime_pattern_planned_eligibility",
       "breakpoints": true
+    },
+    {
+      "idx": 11110,
+      "version": "7",
+      "when": 1795495007710,
+      "tag": "7710_reward_unit_creation_by_config_editors",
+      "breakpoints": true
     }
   ]
 }

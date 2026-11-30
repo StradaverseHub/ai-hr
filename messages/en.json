@@ -40696,7 +40696,12 @@
       "next": "Next",
       "pageOf": "Page {page} of {pages} · {total} reviews"
     },
-    "summaryChanged": "This review changed. Review the summary again before releasing."
+    "summaryChanged": "This review changed. Review the summary again before releasing.",
+    "creator": {
+      "help": "You created this review, so you can follow its set-up here. Group Rewards finish the set-up steps and release it to the BU CEO. Seeing the people and pay in the review needs a place on it in Rewards Access.",
+      "released": "Released to the BU CEO.",
+      "waiting": "Set-up is waiting for Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Applied for Company",
@@ -46238,7 +46243,9 @@
     "statuses": {
       "draft": "Draft",
       "ready": "Ready",
-      "reviews-created": "Reviews created"
+      "reviews-created": "Reviews created",
+      "own-pay": "Includes your own pay - another administrator must create this review",
+      "no-group-rewards": "No Group Rewards person can reach this review"
     },
     "sources": {
       "previous-year": "Same as {year}",

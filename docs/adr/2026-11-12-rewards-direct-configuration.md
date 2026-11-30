@@ -199,6 +199,103 @@ all-company authority.
 Version restore for the Shared Rewards Configuration and the Rewards Access permission grid is also not in this change
 (the permission grid is rebuilt by board item db14e49c, which builds on this module).
 
+## CTRO and HR Admin create unit reviews from an active plan (board 9f987772, migration 7710)
+
+Built 30 November 2026 on main 414bf08 plus the grid completion fix (Part A, found during this item). It supersedes the
+paragraph above, "Owner decision of 13 November 2026 ... not yet built". Creation now runs from the Review Plans grid
+(board 0c0d8710, `/admin/rewards/review-plans`): "Create reviews" queues the `reward_plan_reviews` bulk job, and each
+company's worker step makes the ready plan active and calls `app.reward_config_create_planned_unit`, then the shared
+completion `completePlannedRewardUnitTx` (`packs/rewards/service.ts`). The plan page `/admin/rewards/plans` remains only
+as a redirect; its unreachable preview-then-create path (`previewRewardPlanCreation`, `createRewardPlanReviews`,
+`app/admin/rewards/plans/actions.ts`, `creation-preview.tsx`, `new-plan.tsx`, `uniform-choice.tsx`) was removed.
+
+**The four owner decisions of 13 November 2026, as built:**
+
+1. **Seat: none.** A CTRO or HR Admin creator gets no `reward_member` row. Only a creator who passes
+   `app.reward_setup_allowed(company,'manage')` (Group Rewards) is seated, as before. Creating a review never widens
+   anyone's access to pay or EC-confidential people. Seats are still given out through Rewards Access, and the self rule
+   still applies there.
+2. **Set-up steps stay with Group Rewards.** They reach a seatless review only through an active, eligible whole-group
+   Group Rewards grant (`app.reward_config_group_rewards_reachable`). If none exists, the grid row reads
+   "No Group Rewards person can reach this review" (`no-group-rewards`), the worker skips that company and the creator
+   refuses it.
+3. **Own pay is refused for CTRO and HR Admin.** After the roster loop the creator refuses when any entry's employment
+   belongs to the creator's PERSON. Every login of that person is caught, and the company's transaction rolls back.
+   The grid shows "Includes your own pay - another administrator must create this review" (`own-pay`). It is
+   computed once per statement from the viewer's own employments, with the roster's org-tag and Business unit rule at
+   the year's snapshot date. Group Rewards keep creating reviews that include themselves, seated.
+4. **Plan page.** It is already visible to CTRO and HR Admin through board 0c0d8710 (`plans.manage` Full by default,
+   Full / View only / —). The create step and the creator need Full (`app.reward_config_page_allowed(company,
+   'plans.manage','manage')`). At View only the page is read-only without the create step. At — the page, its menu
+   line, the create step and the creator are refused.
+
+**Owner answers of 30 November 2026:**
+
+- The Review Plans files and functions may change: `packs/rewards/review-plans*.ts`,
+  `app/admin/rewards/review-plans/*`, and `app.reward_review_plan_metadata`, `_activate` and `_rows`. Each is restated
+  from its 6100 body with only the marked changes.
+- CTRO and HR Admin with Full on the plan page may make a ready plan active as part of creating its reviews
+  (`app.reward_review_plan_activate` now needs Full on the plan page, not Group Rewards). The own-pay and
+  no-Group-Rewards refusals still apply and are re-checked at creation.
+- The two refusals show as grid row statuses (computed set-based inside `app.reward_review_plan_rows`) and as worker
+  skip reasons, in all six locales.
+- The missing governance and confidentiality completion of grid-created reviews was fixed separately (Part A,
+  `completePlannedRewardUnitTx`), and this change builds on it.
+- The leftover plan-page files and paths were deleted, together with the tests that only exercised them
+  (`test/rewards-plan-review-creation-chunked.test.ts`, and parts of `rewards-config-list.dom`,
+  `rewards-setup-owner` and `rewards-setup-presentation-snapshot`).
+
+**How a seatless creator is admitted (migration 7710, owner-owned only).** The creator writes one
+`app.reward_config_creation_lease` row (tenant, transaction id, actor, company, plan group, unit, seated) after its
+authority and plan checks. The table is FORCE row security, owner-only (`app.acting_as_owner()`), and has no grants.
+`app.reward_config_created_unit_complete` deletes the row in the same transaction. Owner policies admit only what the
+lease names, through once-per-statement answers (ADR 0181 form): `reward_setup_cycle` read and insert for the lease's
+plan group, and `reward_company_year_review` insert for the lease's company. The annual-admission guard
+(`app.reward_policy_binding_guard`) admits the owner creator, inside `app.reward_config_creating()` only, for the
+lease's company. The completion reads through `app.reward_config_created_unit_source`: entries, binding,
+confidentiality floors, OneHR results through the owner copy `app.reward_config_onehr_source`, and architecture
+through `app.reward_config_architecture_for_source`, which now also admits the leased unit. The engine runs in
+TypeScript. `app.reward_config_created_unit_complete` stores the result. It accepts only the enrichment keys of the
+review's own entries, a first governance row with the bound PAT inputs, no Senior awards and a 64-hex basis. It
+computes the PAT basis fingerprint as the installed recorder does, without that recorder's Group Rewards seat test.
+Group Rewards use the same functions, so there is one code path.
+
+**Creator view.** `app.reward_config_creator_unit_ids()` lists the annual planned reviews created by any login of the
+viewer's person whose company they still edit. `app.reward_config_creator_setup_rows()` projects only unit-level
+set-up progress: company, Business unit, cycle, snapshot, each step's confirming person and time, expected release,
+release status and history. It never returns entries, checks or budget inputs. Owner SELECT policies on
+`reward_governance` and `reward_governance_history` admit those units. Review Set-up lists them view only, the detail
+page falls back to this view, and the Review Set-up menu line (a Quick actions entry after PR 366) appears when the
+viewer has any.
+
+**Change log and notice.** Each run in which reviews were created without a seat writes one `plan` / `reviews-created`
+change row for all of the run's companies. It sends one `rewards-config.changed` notice, "Reviews created by [name]
+from Review Plans [year] - set-up waiting", to the co-administrators, Group Rewards included. Both are written in the
+job's finalize, fenced on its lease and recorded once through the job plan. Group Rewards runs are unchanged, with
+no notice. Each company keeps its `reward-plan.review-created` audit event, written in its own step transaction.
+
+**Restricted-owner audit for 7710** (the table format above):
+
+| Definer | Forced table or callee | Owner admitted by |
+| --- | --- | --- |
+| `reward_config_create_planned_unit` (7710) | `reward_plan_setup` S (per-company 0c0d8710 plans), `reward_plan_company` S, `reward_library(_version)` S, `reward_pat_version` S, `reward_unit_setup` I | 6100 `reward_year_*_owner` (plan page view), 5600 `reward_plan_company_config_owner`, 5580 `reward_pat_config_read`, 5580 `reward_unit_setup_pat_config_owner` (editor) |
+| | `reward_setup_cycle` S/I; `reward_company_year_review` I | **gap for a seatless creator (Group Rewards only, and group-wide only)**, admitted by `reward_config_creation_cycle_read` / `_insert` (lease group) and `reward_config_creation_year_insert` (lease company) |
+| | `reward_group_role_grant` S (reachability); `app.reward_config_creation_lease` I | 2250 `reward_group_role_owner`; `reward_config_creation_lease_owner` |
+| `reward_config_architecture_for_source` (7710) | as 5600 | as 5600; the gate also admits the leased unit |
+| `reward_config_onehr_source` (7710) | `performance_onehr_result`, `review_cycle`, `employment`, `reward_unit`, `app_user` (not forced) | owner; callees `login_blocked`, `is_self_person`, `reward_config_created_unit` owner-owned |
+| `reward_config_created_unit_source` (7710) | `reward_unit_setup` S, `reward_pat_version` S; `reward_member`, `reporting_line`, `reward_entry` (not forced) | 5580 config owner policies (editor) |
+| `reward_config_created_unit_complete` (7710) | `reward_governance` I/S, `reward_governance_public` I, `reward_pat_basis` I, `reward_unit_setup` S; triggers `reward_bound_pat_inputs` (setup reader), `reward_preparation_check_guard` (invoker) | 5580 `reward_pat_draft_governance_config_owner`, `reward_pat_draft_public_config_owner`, `reward_pat_basis_config_owner` (editor, draft review); `reward_pat_basis_fingerprint` owner-owned (2205, never re-owned) |
+| `reward_config_creator_setup_rows`, `reward_config_creator_unit_ids` (7710) | `reward_governance` S, `reward_governance_history` S; `reward_unit_setup` S | `reward_config_creator_governance_read`, `reward_config_creator_history_read` (creator units, once per statement); 5580 unit setup config owner |
+| `reward_review_plan_rows` / `_metadata` / `_activate` (7710) | as 6100 | as 6100; `reward_config_group_rewards_reachable` owner-owned |
+
+`test/rewards-config-editor-review-creation-db.test.ts` runs the CTRO worker step with the migration owner's tables
+and functions given to the NOSUPERUSER / NOBYPASSRLS `ai_hr_owner`, then rolls back. `test/rewards-config-grants-lock.test.ts` checks
+the 7710 grants: no PUBLIC EXECUTE, the application role only on its five entry points, and owner-only policies.
+
+**Open for the owner.** An *uploaded-awards* company stays with Group Rewards, because `app.reward_create_uploaded_unit`
+is purpose-owned and seats its creator. A CTRO or HR Admin run skips such a company (`uploaded-needs-group-rewards`),
+and its grid row still reads Ready to them.
+
 ## Interface for other Rewards configuration pages
 
 `packs/rewards/config-change.ts` is the reusable seam (Limit Controls fc804e8c and the Role permissions grid db14e49c

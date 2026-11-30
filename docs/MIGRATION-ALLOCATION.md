@@ -1,3 +1,25 @@
+# Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
+
+Reserve `7710_reward_unit_creation_by_config_editors`, journal index `11110`, timestamp `1795495007710`, SQL SHA-256
+`b24d518a2af4d7187fac499de74d5fa33764b21d9638c4aa187d2b1fe0554a1a`. Assigned by the 30 November board batch coordinator (7630 and 7640-7680 are held by the
+Rewards v42 session, 7690 and 7700 by sibling builders). Built on main 414bf08 plus the grid completion fix
+(`claude/rewards-grid-review-completion`, no migration). Recheck both installations' watermarks and any competing
+reservation at admission.
+
+Creates the owner-only `app.reward_config_creation_lease` (FORCE row security, policy `reward_config_creation_lease_owner`
+to `ai_hr_owner` with `app.acting_as_owner()`, no grants) and its readers `app.reward_config_creation_company()`,
+`_creation_group()` and `_created_unit(uuid)`. It adds owner policies `reward_config_creation_cycle_read` / `_insert`
+(`reward_setup_cycle`), `reward_config_creation_year_insert` (`reward_company_year_review`) and
+`reward_config_creator_governance_read` / `_history_read` (`reward_governance`, `reward_governance_history`), all to
+`ai_hr_owner` with once-per-statement answers. It adds the definers `app.reward_config_group_rewards_reachable()`,
+`_review_creation_allowed(uuid)`, `_onehr_source(uuid,uuid,integer)`, `_created_unit_source(uuid)`,
+`_created_unit_complete(...)`, `_creator_unit_ids()` and `_creator_setup_rows()`. It replaces only owner-owned
+functions, each restated from its latest body: `app.reward_config_create_planned_unit` and
+`app.reward_policy_binding_guard` (6100), `app.reward_config_architecture_for_source` (5600), and
+`app.reward_review_plan_activate`, `_metadata` and `_rows` (6100, same signatures). EXECUTE goes only to `ai_hr_app` on
+its five entry points and never to PUBLIC. No existing row, column, table or purpose-owned object changes. This entry
+carries no deployment authority.
+
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
 Reserve `7620_overtime_pattern_planned_eligibility`, journal index `11020`, timestamp `1795495007620`, SQL SHA-256

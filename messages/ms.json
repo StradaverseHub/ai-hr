@@ -40696,7 +40696,12 @@
       "next": "Seterusnya",
       "pageOf": "Halaman {page} daripada {pages} · {total} semakan"
     },
-    "summaryChanged": "Semakan ini telah berubah. Semak ringkasan sekali lagi sebelum melepaskan."
+    "summaryChanged": "Semakan ini telah berubah. Semak ringkasan sekali lagi sebelum melepaskan.",
+    "creator": {
+      "help": "Anda mencipta semakan ini, jadi anda boleh mengikuti persediaannya di sini. Group Rewards menyelesaikan langkah persediaan dan melepaskannya kepada BU CEO. Untuk melihat orang dan gaji dalam semakan ini, anda memerlukan tempat padanya dalam Rewards Access.",
+      "released": "Telah dilepaskan kepada BU CEO.",
+      "waiting": "Persediaan sedang menunggu Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Digunakan untuk Syarikat",
@@ -46238,7 +46243,9 @@
     "statuses": {
       "draft": "Draf",
       "ready": "Sedia",
-      "reviews-created": "Semakan dicipta"
+      "reviews-created": "Semakan dicipta",
+      "own-pay": "Termasuk gaji anda sendiri - pentadbir lain mesti mencipta semakan ini",
+      "no-group-rewards": "Tiada sesiapa daripada Group Rewards boleh mencapai semakan ini"
     },
     "sources": {
       "previous-year": "Sama seperti {year}",

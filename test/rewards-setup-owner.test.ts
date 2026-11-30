@@ -9,7 +9,7 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createRewardUnit,getRewardUnit,getRewardUnitGovernance,saveRewardEntry,refreshRewardPatBasis,saveRewardPolicy} from '../packs/rewards/service';
 import {emptyFacts,emptyRecommendation} from '../packs/rewards/model';
-import {approveRewardSetupPlan,createNewRewardPlan,createRewardPlanReviews,previewNewRewardPlan,previewRewardPlanCreation,rewardApprovedPlanReviewSummaries,rewardPlanSettings,saveRewardPlanSettings,submitRewardSetupPlan} from '../packs/rewards/plan-configuration';
+import {approveRewardSetupPlan,createNewRewardPlan,previewNewRewardPlan,rewardApprovedPlanReviewSummaries,rewardPlanSettings,saveRewardPlanSettings,submitRewardSetupPlan} from '../packs/rewards/plan-configuration';
 import {rewardPatInputs,proposeRewardPat,confirmRewardPat} from '../packs/rewards/pat-inputs';
 import {rewardLibraries,rewardLibraryHistory,rewardLibraryForExport,saveRewardLibrary,submitRewardLibrary,confirmRewardLibrary} from '../packs/rewards/libraries';
 import {createApprovedRewardPlan,createApprovedRewardUnit,setupCompanyStructureFixture,setupGrades} from './rewards-setup-fixture';
@@ -43,41 +43,25 @@ it('runs the real library, plan, dated roster and atomic draft PAT journey while
  const raw={year:2026,name:'Scoped test annual',snapshotDate:'2026-01-01',companyIds:[b.companyId],salaryVersionId:salary,bonusVersionId:bonus,branchAcknowledged:false},preview=await previewNewRewardPlan(maker,raw);expect(preview.rows.map(r=>r.status)).toEqual(['ready']);
  const plan=await createNewRewardPlan(maker,raw,preview.digest,reason);
  await submitRewardSetupPlan(maker,plan,1);
- await expect(previewRewardPlanCreation(maker,plan)).rejects.toThrow(/Approve/);
  await approveRewardSetupPlan(checker,plan,2);
  const checkerAlias=await realSetupActor('gr',checker.personId);
- const creation=await previewRewardPlanCreation(maker,plan);
- expect(creation.mayCreate).toBe(true);
- expect(creation.rows.map(row=>[row.companyId,row.status])).toEqual([[b.companyId,'ready']]);
  // Board 60f1fdcd: the person who made the plan active may create its reviews (through the owner-owned creator, see
  // test/rewards-config-owner-paths.test.ts). The installed 4100 entry point is unchanged and no longer called.
- expect((await previewRewardPlanCreation(checkerAlias,plan)).mayCreate).toBe(true);
+ // Board 9f987772: the unreachable plan-page preview was removed; reviews are created by createRewardUnitTx and the
+ // Review Plans job, both through the same creator and completion.
  await expect(withTenant(checker,tx=>tx.execute(sql`select app.reward_create_planned_unit(${plan}::uuid,${b.companyId}::uuid,${bu}::uuid)`)))
   .rejects.toMatchObject({cause:{code:'42501',message:expect.stringMatching(/different Group Rewards user/)}});
  await expect(withTenant(maker,tx=>tx.execute(sql`select app.reward_create_planned_unit_bound(${plan}::uuid,${b.companyId}::uuid,${bu}::uuid)`)))
   .rejects.toMatchObject({cause:{code:'42501'}});
- await expect(createRewardPlanReviews(maker,plan,'stale')).rejects.toThrow(/preview changed/);
  expect((await rewardApprovedPlanReviewSummaries(maker)).find(row=>row.versionId===plan)?.createdCount).toBe(0);
- const [winner,replay]=await Promise.allSettled([createRewardPlanReviews(maker,plan,creation.digest),createRewardPlanReviews(maker,plan,creation.digest)]);
- const successful=winner.status==='fulfilled'?winner:replay;
- const refused=winner.status==='rejected'?winner:replay;
- expect(refused).toMatchObject({status:'rejected',reason:expect.objectContaining({message:expect.stringMatching(/preview changed/)})});
- expect(successful).toMatchObject({status:'fulfilled',value:{created:[expect.any(String)],skipped:[]}});
- if(successful.status!=='fulfilled')throw successful.reason;
- const [id]=successful.value.created;
+ const request={year:2026,companyId:b.companyId,businessUnitId:bu,snapshotDate:'2026-01-01',approvedPlanVersionId:plan};
+ const id=await createRewardUnit(maker,request);
+ await expect(createRewardUnit(maker,request)).rejects.toThrow(/already has a review/);
  expect((await rewardApprovedPlanReviewSummaries(maker)).find(row=>row.versionId===plan)?.createdCount).toBe(1);
  expect(await rewardApprovedPlanReviewSummaries(ctro)).toEqual([]);
- const after=await previewRewardPlanCreation(maker,plan);
- expect(after.rows).toMatchObject([{companyId:b.companyId,status:'skip',reason:'already-reviewed',existingUnitId:id}]);
- expect(await createRewardPlanReviews(maker,plan,after.digest)).toMatchObject({created:[],skipped:after.rows});
  const events=await owner.db.execute<{event_type:string;aggregate_id:string;payload:unknown}>(sql`select aggregate_id,event_type,payload from domain_event
-  where tenant_id=${b.tenantId}::uuid and (aggregate_id=${plan}::uuid and event_type='rewards-setup.review.skipped'
-    or aggregate_id=${id}::uuid and event_type='reward-unit.approved-plan-admitted')`);
- expect(events).toHaveLength(2);
- expect(Object.fromEntries(events.map(event=>[event.event_type,event]))).toMatchObject({
-  'reward-unit.approved-plan-admitted':{aggregate_id:id,payload:{planVersionId:plan}},
-  'rewards-setup.review.skipped':{aggregate_id:plan,payload:{companyId:b.companyId,reason:'already-reviewed',existingUnitId:id}},
- });
+  where tenant_id=${b.tenantId}::uuid and aggregate_id=${id}::uuid and event_type='reward-unit.approved-plan-admitted'`);
+ expect(events).toMatchObject([{aggregate_id:id,payload:{planVersionId:plan,creatorSeated:true}}]);
  const unit=await getRewardUnit(maker,id);expect(unit.rows.map(r=>r.source.employeeCode)).toEqual(['PAT-BASIS']);expect(unit.roles).toContain('gr');const [origin]=await withTenant(maker,tx=>tx.execute<{value:{changed:boolean}}>(sql`select app.reward_policy_unit_origin(${id}::uuid) as value`));expect(origin.value.changed).toBe(false);expect(unit.rows[0].source.payChanges).toEqual([{on:'2026-02-01',basicCents:520000,kind:'promotion'}]);
  await expect(saveRewardPolicy(maker,id,unit.unit.revision,{...unit.unit.policy,ranges:{...unit.unit.policy.ranges,'12':[1,2,3]}})).rejects.toThrow(/read-only/);
  await saveRewardEntry(maker,id,unit.unit.revision,unit.rows[0].id,emptyRecommendation(),{...emptyFacts(),performance:'ME',reviewed:true});
@@ -100,7 +84,6 @@ it('lets the person who made the plan active create its reviews, and keeps revie
  // A CTRO configuration editor is not Group Rewards: the creator takes the review's Group Rewards seat.
  const ctro=await realSetupActor('ctro');
  await expect(createRewardUnit(ctro,{...raw,name:plan.name,approvedPlanVersionId:plan.versionId})).rejects.toThrow();
- expect((await previewRewardPlanCreation(activator,plan.versionId)).mayCreate).toBe(true);
  const id=await createRewardUnit(activator,{...raw,name:plan.name,approvedPlanVersionId:plan.versionId});
  const [unit]=await owner.db.execute<{created_by:string;status:string;policy_group_version_id:string}>(sql`select created_by,status,policy_group_version_id from reward_unit where id=${id}::uuid`);
  expect(unit).toEqual({created_by:activator.userId,status:'draft',policy_group_version_id:plan.versionId});

@@ -40696,7 +40696,12 @@
       "next": "Sau",
       "pageOf": "Trang {page}/{pages} · {total} đánh giá"
     },
-    "summaryChanged": "Đợt đánh giá này đã thay đổi. Hãy xem lại tóm tắt trước khi phát hành."
+    "summaryChanged": "Đợt đánh giá này đã thay đổi. Hãy xem lại tóm tắt trước khi phát hành.",
+    "creator": {
+      "help": "Bạn đã tạo đánh giá này nên có thể theo dõi tiến độ thiết lập tại đây. Group Rewards sẽ hoàn tất các bước thiết lập và chuyển đánh giá cho BU CEO. Để xem nhân sự và lương trong đánh giá, bạn cần có một vị trí trong đó tại Rewards Access.",
+      "released": "Đã chuyển cho BU CEO.",
+      "waiting": "Thiết lập đang chờ Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Áp dụng cho công ty",
@@ -46238,7 +46243,9 @@
     "statuses": {
       "draft": "Nháp",
       "ready": "Sẵn sàng",
-      "reviews-created": "Đã tạo đánh giá"
+      "reviews-created": "Đã tạo đánh giá",
+      "own-pay": "Bao gồm lương của chính bạn - một quản trị viên khác phải tạo đánh giá này",
+      "no-group-rewards": "Không có ai thuộc Group Rewards có thể truy cập đánh giá này"
     },
     "sources": {
       "previous-year": "Giống năm {year}",

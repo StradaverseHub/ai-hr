@@ -13,7 +13,6 @@
  "app/admin/rewards/libraries/actions.ts": 3,
  "app/admin/rewards/limit-controls/actions.ts": 4,
  "app/admin/rewards/pat-inputs/actions.ts": 1,
- "app/admin/rewards/plans/actions.ts": 6,
  "app/admin/rewards/review-plans/actions.ts": 2,
  "app/admin/rewards/setup-access/actions.ts": 1,
  "app/admin/rewards/shared/actions.ts": 2,

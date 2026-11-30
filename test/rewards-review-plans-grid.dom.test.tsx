@@ -59,4 +59,11 @@ describe('Review Plans grid',()=>{
   show({...data,canEdit:false,canCreateReviews:false,rows:[{...row,canEdit:false}]});expect(screen.queryByRole('button',{name:'Review changes'})).toBeNull();expect(screen.queryByRole('button',{name:'Create selected reviews'})).toBeNull();expect(screen.getByText('View only. You can inspect these plans, but your current access does not allow changes.')).toBeTruthy();expect(screen.getByRole('combobox',{name:'Alpha Fictional: Salary structure'})).toBeDisabled();
  });
  for(const locale of Object.keys(copies) as (keyof typeof copies)[])it('renders all new grid copy in '+locale,()=>{show(data,locale);expect(screen.getByText('Alpha Fictional')).toBeTruthy();});
+ // Board 9f987772: a CTRO or HR Admin creator sees why a ready company's review is not theirs to create.
+ for(const locale of Object.keys(copies) as (keyof typeof copies)[])it('shows the own-pay and no-Group-Rewards refusals as row statuses in '+locale,()=>{
+  const copy=copies[locale].rewardsReviewPlans.statuses as Record<string,string>;
+  show({...data,rows:[{...row,status:'own-pay'},{...row,companyId:'20000000-0000-4000-8000-000000000003',company:'Gamma Fictional',status:'no-group-rewards'}]},locale);
+  expect(screen.getByText(copy['own-pay'])).toBeTruthy();expect(screen.getByText(copy['no-group-rewards'])).toBeTruthy();
+  if(locale!=='en')for(const key of ['own-pay','no-group-rewards'])expect(copy[key],key).not.toBe((en.rewardsReviewPlans.statuses as Record<string,string>)[key]);
+ });
 });
