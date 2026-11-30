@@ -181,7 +181,7 @@ export function ProfileEditScreen() {
     }
   }
 
-  return <Screen back>
+  return <Screen back adjustKeyboardInsets>
     <Title>{t('profileEditTitle')}</Title>
     <LoadState loading={profile.loading} hasData={profile.data != null} error={profile.error} onRetry={profile.reload} />
     {profile.data?.outcome === 'refused' && <Muted>{t(profile.data.code === 'unavailable' ? 'profileUnavailable' : 'profileNotFound')}</Muted>}

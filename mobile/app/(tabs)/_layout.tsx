@@ -20,11 +20,11 @@ export default function TabsLayout() {
   if (design.schemaVersion === 2) return <View style={{ flex: 1, backgroundColor: palette.bg }}>{design.composition.navigation.style === 'top' && <TenantNavigation design={design} />}<Tabs tabBar={() => design.composition.navigation.style === 'top' ? null : <TenantNavigation design={design} />} screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade' }}>{['index', 'clock', 'leave', 'inbox', 'me', 'custom', 'team'].map(name => <Tabs.Screen key={name} name={name} />)}</Tabs></View>;
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: palette.accent, tabBarInactiveTintColor: palette.muted, tabBarStyle: { backgroundColor: palette.bg, borderTopColor: palette.border }, animation: reduceMotion ? 'none' : 'fade' }}>
-      <Tabs.Screen name="index" options={{ title: t('tabHome'), tabBarIcon: icon({ ios: 'house', android: 'home' }) }} />
-      {design.navigationOrder.map(id => id === 'clock' ? <Tabs.Screen key={id} name="clock" options={{title:t('tabClock'),tabBarIcon:icon({ios:'clock',android:'schedule'})}} /> : id === 'requests'
-        ? <Tabs.Screen key={id} name="leave" options={{ title: t('tabLeave'), tabBarIcon: icon({ ios: 'calendar', android: 'calendar_month' }) }} />
-        : <Tabs.Screen key={id} name="inbox" options={{ title: t('tabInbox'), tabBarIcon: icon({ ios: 'bell', android: 'notifications' }) }} />)}
-      <Tabs.Screen name="me" options={{ title: t('tabMe'), tabBarIcon: icon({ ios: 'person.crop.circle', android: 'person' }) }} />
+      <Tabs.Screen name="index" options={{ title: t('tabHome'), tabBarAccessibilityLabel: t('tabHome'), tabBarIcon: icon({ ios: 'house', android: 'home' }) }} />
+      {design.navigationOrder.map(id => id === 'clock' ? <Tabs.Screen key={id} name="clock" options={{title:t('tabClock'), tabBarAccessibilityLabel: t('tabClock'),tabBarIcon:icon({ios:'clock',android:'schedule'})}} /> : id === 'requests'
+        ? <Tabs.Screen key={id} name="leave" options={{ title: t('tabLeave'), tabBarAccessibilityLabel: t('tabLeave'), tabBarIcon: icon({ ios: 'calendar', android: 'calendar_month' }) }} />
+        : <Tabs.Screen key={id} name="inbox" options={{ title: t('tabInbox'), tabBarAccessibilityLabel: t('tabInbox'), tabBarIcon: icon({ ios: 'bell', android: 'notifications' }) }} />)}
+      <Tabs.Screen name="me" options={{ title: t('tabMe'), tabBarAccessibilityLabel: t('tabMe'), tabBarIcon: icon({ ios: 'person.crop.circle', android: 'person' }) }} />
       <Tabs.Screen name="custom" options={{ href: null }} />
       <Tabs.Screen name="team" options={{ href: null }} />
     </Tabs>
