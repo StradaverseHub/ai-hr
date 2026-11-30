@@ -409,7 +409,9 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
       const mine = await returnedRewardUnits(actors.bu!);
       expect(mine).toHaveLength(1);
       expect(mine[0]).toMatchObject({ id: unitId, toSeat: 'bu', reason: 'Merit for the sales team needs a rethink', kind: 'annual' });
-      expect(Object.keys(mine[0]).sort()).toEqual(['actorName', 'cycle', 'id', 'kind', 'name', 'reason', 'returnedAt', 'toSeat']);
+      // Board f25224d0: the company and its calendar due date feed the v42 bell line; still no pay.
+      expect(Object.keys(mine[0]).sort()).toEqual(['actorName', 'company', 'cycle', 'due', 'id', 'kind', 'name', 'reason', 'returnedAt', 'toSeat']);
+      expect(mine[0].company).toBeTruthy();
       expect(await returnedRewardUnits(actors.bu!, [b.companyId])).toHaveLength(1);
       expect(await returnedRewardUnits(actors.bu!, [])).toEqual([]);
       for (const who of ['pbp', 'gr', 'bg'] as const) expect(await returnedRewardUnits(actors[who]!)).toEqual([]);

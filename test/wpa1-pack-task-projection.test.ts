@@ -287,7 +287,10 @@ describe('Rewards work in the shared task list', () => {
     expect(bgTasks).toEqual([expect.objectContaining({ id: unitId, linkPath: `/rewards/${unitId}?view=approvals` })]);
     // The same population the /approvals Rewards card renders from.
     expect(bgTasks.map((t) => t.id)).toEqual((await pendingRewardReviews(actors.bg, [b.companyId])).map((r) => r.id));
-    expect(Object.keys(bgTasks[0]).sort()).toEqual(['createdAt', 'id', 'kind', 'linkPath', 'subjectName']);
+    // Board f25224d0 (Reward Desk v42 bell): the company, its step's calendar due date and whether it came back; no pay.
+    expect(Object.keys(bgTasks[0]).sort()).toEqual(['createdAt', 'id', 'kind', 'linkPath', 'reward', 'subjectName']);
+    expect(Object.keys(bgTasks[0].reward!).sort()).toEqual(['company', 'due', 'returned']);
+    expect(bgTasks[0].reward).toMatchObject({ returned: false });
     expect(JSON.stringify(bgTasks)).not.toMatch(/5000|budget|salary|amount|bonus/i);
     for (const role of ['bu', 'pbp'] as const) expect(packItems(await listPendingTasks(actors[role], undefined, ALL))).toEqual([]);
     expect(packItems(await listPendingTasks(actors.bg, undefined, { ...ALL, rewards: false }))).toEqual([]);
