@@ -109,3 +109,20 @@ owner's password or root. A second adversary is a well-meaning session that runs
 - Not verified: the signing job against the real protected environment (it needs the owner's setup), a real sudo
   invocation on staging, and a real drain/activate through the helper. Those happen in the owner's install window
   and the first release that uses the route.
+
+## Install window findings (1 December 2026)
+
+The first config-only install window found two defects in the merged route; both are fixed in the follow-up PR.
+
+- **sudo runs the helper through a descriptor.** With a `sha256:` digest, sudo executes the verified open file
+  (sudoers `fdexec=digest_only`, the default), so the script's `argv[0]` is `/dev/fd/N`, a symlink. The original check
+  that the running script was root-protected therefore refused every call ("root-owned non-writable path and
+  ancestors required"). The helper now requires the fixed `/usr/local/sbin/aihr-worker-upgrade` to be root-protected
+  and the running file (the path, or the open descriptor N) to be that exact inode. Controls cover the descriptor
+  form, a copied file and a foreign path.
+- **Older candidates have no fixture.** The controls step runs candidate fixtures, so packaging a candidate that
+  predates ADR-0185 from main (run 46477675105, candidate 8a85b4389) failed on the missing
+  `aihr-worker-signed-upgrade-tests.py` and skipped signing. That fixture now runs only when the candidate has it.
+
+The installed helper refused at its first check, before reading any input, so the partial install was inert. The
+fixed helper has a new digest: the owner reinstalls the helper and the sudoers line.
