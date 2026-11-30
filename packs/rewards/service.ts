@@ -1759,17 +1759,26 @@ function rewardTaskUnitWhere() {
  * approval stage) and returnedRewardUnits' drafts with each one's latest decision, each read only where the owner reads
  * it and with the owner's predicates and order. The owner's TypeScript combines them (combineRewardTasks). With an
  * observation due the owner runs itself, its write first (decision 4). */
+/** The bell facts of a task row in the one-statement Home read (board f25224d0): the unit's company name and its stage
+ * due date, through two outer joins of at most one row each (company by id; reward_calendar's
+ * UNIQUE(tenant_id,cycle_id,company_id)). The same facts as rewardCompanyNameSql and rewardStageDueSql, read as joins
+ * rather than correlated subqueries so the account task statement's retained generic plan stays within
+ * PREPARED_READ_MEASURED_TEXT_BYTES (db/prepared-read.ts). */
+const rewardTaskFactJoins = sql`left join company task_company on task_company.id=${rewardUnit.companyId} and task_company.tenant_id=${rewardUnit.tenantId}
+    left join reward_calendar task_calendar on task_calendar.tenant_id=${rewardUnit.tenantId} and task_calendar.cycle_id=${rewardUnit.cycleId} and task_calendar.company_id=${rewardUnit.companyId}`;
+const rewardStageDueJoinSql = sql`(case ${rewardUnit.status} when 'bg' then task_calendar.bg_due when 'gr' then task_calendar.gr_due when 'ctro' then task_calendar.ctro_due
+  when 'ec' then task_calendar.ec_due when 'draft' then coalesce(task_calendar.returned_due, task_calendar.bu_due) end)::text`;
 export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
   const scope = scopeIds === undefined ? null : sql`array[${sql.join(scopeIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
   const queueCompanies = scope ?? sql`array(select queue_unit.company_id from ${rewardUnit} queue_unit where queue_unit.id=any(reward_readable.approval_ids))`;
-  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
-    from ${rewardUnit} inner join ${rewardCycle} on ${eq(rewardCycle.id, rewardUnit.cycleId)} inner join ${businessUnit} on ${eq(businessUnit.id, rewardUnit.businessUnitId)}
+  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',task_company.legal_name,'due',${rewardStageDueJoinSql}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
+    from ${rewardUnit} inner join ${rewardCycle} on ${eq(rewardCycle.id, rewardUnit.cycleId)} inner join ${businessUnit} on ${eq(businessUnit.id, rewardUnit.businessUnitId)} ${rewardTaskFactJoins}
     where ${rewardUnit.companyId}=any(${queueCompanies}) and ${rewardUnit.status} in ('bg','gr','ctro','ec') and ${rewardUnit.status} in (select app.reward_roles(${rewardUnit.id})))`;
-  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql},'toSeat',${returnedSeatSql},
+  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',task_company.legal_name,'due',${rewardStageDueJoinSql},'toSeat',${returnedSeatSql},
       'latest',(select jsonb_build_object('action',${rewardDecision.action},'fromStage',${rewardDecision.fromStage},'toStage',${rewardDecision.toStage},'reason',${rewardDecision.reason},
         'actorId',${rewardDecision.actorId},'createdAt',${rewardDecision.createdAt}) from ${rewardDecision} where ${eq(rewardDecision.unitId, rewardUnit.id)}
        order by ${rewardDecision.createdAt} desc,${rewardDecision.id} desc limit 1)) order by ${rewardUnit.updatedAt},${rewardUnit.id}),'[]'::jsonb)
-    from ${rewardUnit} inner join ${rewardCycle} on ${eq(rewardCycle.id, rewardUnit.cycleId)} inner join ${businessUnit} on ${eq(businessUnit.id, rewardUnit.businessUnitId)}
+    from ${rewardUnit} inner join ${rewardCycle} on ${eq(rewardCycle.id, rewardUnit.cycleId)} inner join ${businessUnit} on ${eq(businessUnit.id, rewardUnit.businessUnitId)} ${rewardTaskFactJoins}
     where ${isNull(rewardUnit.deletedAt)} and ${rewardUnit.status}='draft' ${scope ? sql`and ${rewardUnit.companyId}=any(${scope})` : sql``}
      and ${latestDecisionActionSql}='return'
      and (case when ${rewardUnit.offcycle}->>'bgOrigin'='true' or coalesce(${rewardUnit.offcycle}->>'exceptionReason','')<>'' then 'bg' else 'bu' end) in (select app.reward_roles(${rewardUnit.id})))`;
