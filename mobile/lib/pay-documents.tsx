@@ -19,7 +19,7 @@
  * There is no in-app PDF viewer.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
@@ -32,6 +32,7 @@ import { config, identityNamespace } from './config';
 import { isNoConnectivity, RequestRejectedError, SignInRequiredError } from './errors';
 import { appLocale, t, type MessageKey } from './i18n';
 import { PagedList, usePagedList, type PageLoader, type PagedListState } from './paged-list';
+import { withAndroidSystemDialog } from './android-system-dialog';
 import { shareProtectedDocument } from './protected-document';
 import { useSession } from './session';
 import { Button, Card, fmtMoney, HeaderBack, LoadState, Muted, Row, Screen, Title } from './ui';
@@ -131,9 +132,13 @@ export async function runDocumentShare(request: ShareRequest, ports: SharePorts)
   return stage === 'completed' ? { outcome: 'shared', notice: null } : { outcome: 'failed', notice: 'payShareFailed' };
 }
 
+function systemDialog<T>(open:()=>Promise<T>){
+  return Platform.OS==='android' ? withAndroidSystemDialog(open) : open();
+}
+
 const sharePorts: SharePorts = {
   post: (body) => apiPostV2(SHARE_EVENTS, ShareEventResult, body),
-  share: (uri) => Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('payShare') }),
+  share: (uri) => systemDialog(() => Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('payShare') })),
 };
 
 /** The confirmation, then runDocumentShare. One share at a time. */
@@ -158,10 +163,18 @@ export function useDocumentShare(onSignInRequired: () => void, ports: SharePorts
     let available = false;
     try { available = await Sharing.isAvailableAsync(); } catch { available = false; }
     if (!available) { setNotice(t('payShareUnavailable')); return; }
-    Alert.alert(t('payShareConfirmTitle'), t(request.document.kind === 'payslip' ? 'payShareConfirmPayslip' : 'payShareConfirmEa', { what: request.what }), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('payShareGo'), onPress: () => void run(request) },
-    ]);
+    const owner=authGeneration();
+    try {
+      const confirmed=await systemDialog(()=>new Promise<boolean>(resolve=>{
+        Alert.alert(t('payShareConfirmTitle'), t(request.document.kind === 'payslip' ? 'payShareConfirmPayslip' : 'payShareConfirmEa', { what: request.what }), [
+          { text: t('cancel'), style: 'cancel', onPress:()=>resolve(false) },
+          { text: t('payShareGo'), onPress:()=>resolve(true) },
+        ], {cancelable:true,onDismiss:()=>resolve(false)});
+      }));
+      if(confirmed && mounted.current && authGeneration()===owner)await run(request);
+    } catch {
+      if(mounted.current)setNotice(t('payShareFailed'));
+    }
   }, [run]);
   return { start, busy, notice };
 }

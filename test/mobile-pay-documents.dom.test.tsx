@@ -86,12 +86,13 @@ function fixture() {
     return { outcome: 'file', document: fs.documents.writeProtectedDocument(pdfBytes, 'application/pdf') };
   });
   const shareAsync = vi.fn<(uri: string) => Promise<void>>(async (uri: string) => { order.push(`share:${fs.files.has(uri) ? 'file' : 'missing'}`); });
+  const systemDialog=vi.fn((open:()=>Promise<unknown>)=>open());
   const isAvailableAsync = vi.fn(async () => true);
   const push = vi.fn(), back = vi.fn(), alert = vi.fn(), signOut = vi.fn();
   const View = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   const Text = ({ children, accessibilityRole }: { children?: React.ReactNode; accessibilityRole?: string }) => <span role={accessibilityRole === 'alert' ? 'alert' : undefined}>{children}</span>;
   const native = {
-    View, Text, Alert: { alert },
+    View, Text, Platform:{OS:'android'}, Alert: { alert },
     Pressable: (p: { accessibilityLabel?: string; onPress?: () => void; children?: React.ReactNode }) => <button aria-label={p.accessibilityLabel} onClick={p.onPress}>{p.children}</button>,
     RefreshControl: (p: { onRefresh: () => void }) => <button onClick={p.onRefresh}>pull</button>,
     FlatList: (p: { refreshControl: React.ReactNode; ListHeaderComponent: React.ReactNode; ListEmptyComponent: React.ReactNode; ListFooterComponent: React.ReactNode; data: unknown[]; keyExtractor: (i: unknown) => string; renderItem: (a: { item: unknown }) => React.ReactNode }) =>
@@ -118,6 +119,7 @@ function fixture() {
     ...base, './api': api, './paged-list': paged, './protected-document': fs.documents, '../../lib/mobile-api/v2/pay': v2pay,
     'react-native-safe-area-context': { SafeAreaView: View }, 'expo-router': { router: { push, back } },
     'expo-crypto': { randomUUID: () => `${String(++seq).padStart(8, '0')}-bbbb-4bbb-8bbb-bbbbbbbbbbbb` },
+    './android-system-dialog': {withAndroidSystemDialog: systemDialog},
     'expo-sharing': { shareAsync, isAvailableAsync },
     './design': { DesignText: Text, TenantBrand: () => <span>tenant-brand</span>, useTenantDesign: () => ({ design: DEFAULT_MOBILE_DESIGN, palette: mobilePalette(DEFAULT_MOBILE_DESIGN, 'dark') }) },
     './session': { useSession: () => ({ employmentId: EMP, signOut }) },
@@ -126,7 +128,7 @@ function fixture() {
   const confirm = async (index = 0) => { const buttons = alert.mock.calls[index][2] as { onPress?: () => void }[]; await act(async () => { buttons[1].onPress?.(); }); };
   const dismiss = async (index = 0) => { const buttons = alert.mock.calls[index][2] as { onPress?: () => void }[]; await act(async () => { buttons[0].onPress?.(); }); };
   const bodies = () => apiPostV2.mock.calls.map((c) => c[2] as Record<string, unknown>);
-  return Object.assign({} as Loaded, screens, { fs, order, apiGetV2, apiPostV2, apiDownload, shareAsync, isAvailableAsync, push, alert, signOut, confirm, dismiss, bodies });
+  return Object.assign({} as Loaded, screens, { fs, order, apiGetV2, apiPostV2, apiDownload, shareAsync, isAvailableAsync, systemDialog, push, alert, signOut, confirm, dismiss, bodies });
 }
 afterEach(cleanup);
 
@@ -161,6 +163,15 @@ describe('payslip detail', () => {
 });
 
 describe('sharing a document', () => {
+  it('abandons an interrupted Android confirmation before requesting the PDF', async () => {
+    const f=fixture();
+    f.systemDialog.mockRejectedValueOnce(new Error('Host stopped'));
+    render(<f.PayslipDetailScreen id={ID} />);
+    fireEvent.click(await screen.findByText('payShare'));
+    await screen.findByText('payShareFailed');
+    expect(f.order).toEqual([]);
+    expect(f.apiDownload).not.toHaveBeenCalled();
+  });
   it('asks first, opens nothing until the server acknowledges, then downloads, shares, records completion and deletes the file', async () => {
     const f = fixture();
     render(<f.PayslipDetailScreen id={ID} />);
@@ -170,6 +181,7 @@ describe('sharing a document', () => {
     expect(f.order, 'nothing happens before the confirmation').toEqual([]);
     await f.confirm();
     await waitFor(() => expect(f.order).toEqual(['post:confirmed', 'download', 'share:file', 'post:completed']));
+    expect(f.systemDialog).toHaveBeenCalledTimes(2);
     const [confirmed, completed] = f.bodies();
     expect(confirmed).toEqual({ requestId: expect.stringMatching(/-bbbb-/), shareId: expect.stringMatching(/-bbbb-/), document: { kind: 'payslip', id: ID }, stage: 'confirmed' });
     expect(completed).toEqual({ requestId: expect.any(String), shareId: confirmed.shareId, document: { kind: 'payslip', id: ID }, stage: 'completed' });

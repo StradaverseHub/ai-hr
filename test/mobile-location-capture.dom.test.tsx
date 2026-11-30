@@ -18,7 +18,7 @@ function fixture(){
     if(['expo-image-manipulator','expo-file-system','expo-crypto'].includes(id))return {};
     if(id==='react-native')return {AppState:state,Platform:{OS:'android'}};
     if(id==='./i18n')return {t:(key:string)=>key};
-    if(id==='./location-permission')return {requestAndroidLocationPermission:(request:()=>Promise<unknown>)=>request()};
+    if(id==='./android-system-dialog')return {withAndroidSystemDialog:(request:()=>Promise<unknown>)=>request()};
     if(id==='./errors')return {LocationCaptureError};
     throw new Error(id);
   }});

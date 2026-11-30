@@ -9,14 +9,14 @@ import type {ClockSourceSignals} from '../../lib/mobile-clock-integrity';
 import type { LocalAttachment } from './journey-drafts';
 import { t } from './i18n';
 import {LocationCaptureError} from './errors';
-import { requestAndroidLocationPermission } from './location-permission';
+import { withAndroidSystemDialog } from './android-system-dialog';
 export async function capturePosition(assertCurrent?:()=>void){
   assertCurrent?.();
   let permission=await Location.getForegroundPermissionsAsync();
   if(permission.status!=='granted'&&permission.canAskAgain){
     assertCurrent?.();
     permission=Platform.OS==='android'
-      ? await requestAndroidLocationPermission(Location.requestForegroundPermissionsAsync)
+      ? await withAndroidSystemDialog(Location.requestForegroundPermissionsAsync)
       : await Location.requestForegroundPermissionsAsync();
   }
   if(permission.status!=='granted')throw new LocationCaptureError(permission.canAskAgain?'permission_denied':'permission_blocked',t(permission.canAskAgain?'locationPermission':'locationPermissionBlocked'));

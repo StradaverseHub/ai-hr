@@ -15,7 +15,7 @@ import { PushLifecycle, PushSessionWatcher } from '../lib/push';
 import {authGeneration} from '../lib/auth';
 import { Button, colors } from '../lib/ui';
 
-import { observePermissionPrompt, permissionPromptActive } from '../lib/location-permission';
+import { observeSystemDialog, systemDialogActive } from '../lib/android-system-dialog';
 
 function ThemedStack() {
   const { palette } = useTenantDesign();
@@ -26,7 +26,7 @@ function ThemedStack() {
 function Gate() {
   const { status, visible, error, unlocking, unlock, signOut } = useSession();
   const company=useCompanyConnection();
-  const permissionPrompt=useSyncExternalStore(observePermissionPrompt,permissionPromptActive);
+  const permissionPrompt=useSyncExternalStore(observeSystemDialog,systemDialogActive);
   // Navigate only AFTER the signed-out Stack commits, including the first connection setup.
   useEffect(()=>{if(company&&status==='signedOut'&&visible)router.replace('/sign-in');},[company,status,visible]);
   if (status === 'loading' || !visible) {

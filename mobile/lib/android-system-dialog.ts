@@ -5,13 +5,13 @@ import { SessionChangedError } from './errors';
 let active=false;
 const updates=new Set<()=>void>();
 const interruptions=new Set<()=>void>();
-export const permissionPromptActive=()=>active;
-export function observePermissionPrompt(listener:()=>void){updates.add(listener);return ()=>{updates.delete(listener);};}
-export function observePermissionInterruption(listener:()=>void){interruptions.add(listener);return ()=>{interruptions.delete(listener);};}
+export const systemDialogActive=()=>active;
+export function observeSystemDialog(listener:()=>void){updates.add(listener);return ()=>{updates.delete(listener);};}
+export function observeSystemDialogInterruption(listener:()=>void){interruptions.add(listener);return ()=>{interruptions.delete(listener);};}
 function setActive(value:boolean){active=value;updates.forEach(listener=>listener());}
 
-/** Keep the clock screen mounted behind an opaque cover only while the OS owns the permission dialog. */
-export async function requestAndroidLocationPermission<T>(request:()=>Promise<T>):Promise<T>{
+/** Keep the protected screen mounted behind an opaque cover while Android owns a foreground dialog. */
+export async function withAndroidSystemDialog<T>(request:()=>Promise<T>):Promise<T>{
   if(active)throw new SessionChangedError();
   if(!native?.beginLocationPermission||!native.locationPermissionWindow||!native.endLocationPermission)return request();
   if(!await native.beginLocationPermission())throw new SessionChangedError();
@@ -19,7 +19,7 @@ export async function requestAndroidLocationPermission<T>(request:()=>Promise<T>
   let returned=false;
   try{
     const result=await request();
-    // Permission results can precede the host's focus and React Native's active event.
+    // System dialog results can precede the host's focus and React Native's active event.
     for(let attempt=0;attempt<20;attempt++){
       const window=await native.locationPermissionWindow();
       if(window==='interrupted')break;
