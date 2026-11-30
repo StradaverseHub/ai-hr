@@ -56,10 +56,12 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 type Key='page'|'setEpfRoundingAction';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona and scope below. Budgets only
- * go down; raising one needs an ADR note. First recorded from the focused CI run of this branch (see the PR). */
+ * go down; raising one needs an ADR note. Measured on the CI runner (alpha-focused-checks run 46377097311), the same
+ * for every persona, scope and ?company: the page is 6 transactions and 15 statements (the card adds one statement);
+ * the save is 1 and 5 (admin/country check, the row, the write, the audit event). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:12,statements:40},
- setEpfRoundingAction:{transactions:3,statements:12},
+ page:{transactions:6,statements:15},
+ setEpfRoundingAction:{transactions:1,statements:5},
 };
 type Persona='group'|'multi'|'single';
 type Scope='all'|'one';

@@ -32,7 +32,7 @@ import {
 import { mapEpfUiMode } from '../lib/epf-mode-map';
 import { explainStatutory } from '../core/statutory-explain';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { adminCtx, closeAll, createAppUser, latestEventPayload, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { adminCtx, closeAll, createAppUser, entitledCtx, latestEventPayload, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
 let base: Base;
 let a: SessionContext;
@@ -78,7 +78,12 @@ const statutoryRowId = async (companyId: string) => {
 };
 
 beforeAll(async () => { await migrateTestDb(); });
-beforeEach(async () => { await resetDb(); base = await seedBase(); a = adminCtx(base); });
+beforeEach(async () => {
+  await resetDb(); base = await seedBase();
+  // Selective reprocess (the Reprocess button) is part of the multi-cycle payroll module.
+  await setModule(base.tenantId, 'multi_cycle_payroll', 'active');
+  a = await entitledCtx(base);
+});
 afterAll(async () => { await closeAll(); });
 
 describe('e742b5d2 — the company rounding method through process, reprocess and close', () => {
