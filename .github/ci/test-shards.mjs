@@ -27,21 +27,20 @@ export const STRATEGIES=Object.freeze(['range','hash']);
 const sha256=value=>createHash('sha256').update(value).digest('hex');
 const posix=path=>path.split(sep).join('/');
 
-/** Deterministic partition of test roots (relative POSIX paths) into n nonempty shards. */
+/**
+ * Deterministic partition of test roots (relative POSIX paths, in the original project's root order) into n nonempty
+ * shards. Each shard keeps the original relative order: the checker checks roots in that order, and TypeScript's
+ * instantiation cache (and with it TS2589) depends on what was checked earlier.
+ */
 export function partition(testRoots,n,strategy='range'){
  assert(Number.isInteger(n)&&n>=1&&n<=32,'Shard count must be 1-32');
  assert(STRATEGIES.includes(strategy),'Unknown shard strategy');
- const roots=[...new Set(testRoots)].sort();
- assert(roots.length===testRoots.length,'Duplicate test roots');
- assert(roots.length>=n,'Fewer test roots than shards');
+ assert(new Set(testRoots).size===testRoots.length,'Duplicate test roots');
+ assert(testRoots.length>=n,'Fewer test roots than shards');
  const shards=Array.from({length:n},()=>[]);
- if(strategy==='range'){
-  // Contiguous alphabetical ranges keep related tests (same name prefix) together, so each shard reaches fewer
-  // declarations. Sizes differ by at most one.
-  roots.forEach((root,i)=>shards[Math.floor(i*n/roots.length)].push(root));
- }else{
-  for(const root of roots)shards[parseInt(sha256(root).slice(0,8),16)%n].push(root);
- }
+ // range: contiguous runs of the original order (sizes differ by at most one); hash: stable per path.
+ if(strategy==='range')testRoots.forEach((root,i)=>shards[Math.floor(i*n/testRoots.length)].push(root));
+ else for(const root of testRoots)shards[parseInt(sha256(root).slice(0,8),16)%n].push(root);
  assert(shards.every(s=>s.length>0),'Every shard needs at least one test root');
  return shards;
 }
@@ -52,7 +51,8 @@ export function shardConfig({k,roots,shared,references,testDir}){
  return {
   extends:'./tsconfig.json',
   compilerOptions:{tsBuildInfoFile:`../node_modules/.cache/aihr-typecheck/test-shard-${k}.tsbuildinfo`},
-  files:[...shared,...roots].map(rel),
+  // Tests first, as in the original include order; shared roots after them, where imports have usually added them already.
+  files:[...roots,...shared].map(rel),
   include:[],
   references:references.map(path=>({path:rel(path)})),
  };

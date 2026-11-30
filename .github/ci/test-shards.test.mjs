@@ -13,14 +13,17 @@ const shared=['/s/next-env.d.ts'];
 const original={fileNames:[...shared,...roots.map(abs)],options,projectReferences:refs,shared};
 const shardsOf=parts=>parts.map((p,i)=>({fileNames:[...shared,...p.map(abs)],options:{...options,tsBuildInfoFile:`/s/x-${i}`,configFilePath:`/s/test/tsconfig.shard-${i+1}.json`},projectReferences:refs}));
 
-test('partition is deterministic, complete, disjoint and nonempty',()=>{
+test('partition is deterministic, complete, disjoint, nonempty and keeps the original order',()=>{
  for(const strategy of ['range','hash'])for(const n of [1,2,4,8]){
-  const a=partition(roots,n,strategy),b=partition([...roots].reverse(),n,strategy);
-  assert.deepEqual(a,b);
+  const a=partition(roots,n,strategy);
+  assert.deepEqual(a,partition([...roots],n,strategy));
   assert.equal(a.length,n);
   assert.deepEqual(a.flat().sort(),[...roots].sort());
   assert.ok(a.every(s=>s.length>0));
+  for(const s of a)assert.deepEqual(s,roots.filter(r=>s.includes(r)));
  }
+ const reversed=[...roots].reverse();
+ assert.deepEqual(partition(reversed,4,'range')[0],reversed.slice(0,38));
  const sizes=partition(roots,4,'range').map(s=>s.length);
  assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1);
  assert.throws(()=>partition(roots,0),/1-32/);
@@ -31,7 +34,7 @@ test('partition is deterministic, complete, disjoint and nonempty',()=>{
 test('shard config extends the original and keeps references and relative paths',()=>{
  const c=shardConfig({k:2,roots:[abs('a.test.ts'),abs('helpers/b.ts')],shared:['/s/next-env.d.ts'],references:['/s/tsconfig.typecheck-declarations.json'],testDir});
  assert.equal(c.extends,'./tsconfig.json');
- assert.deepEqual(c.files,['../next-env.d.ts','./a.test.ts','./helpers/b.ts']);
+ assert.deepEqual(c.files,['./a.test.ts','./helpers/b.ts','../next-env.d.ts']);
  assert.deepEqual(c.include,[]);
  assert.deepEqual(c.references,[{path:'../tsconfig.typecheck-declarations.json'}]);
  assert.deepEqual(Object.keys(c.compilerOptions),['tsBuildInfoFile']);
