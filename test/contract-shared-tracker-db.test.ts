@@ -7,7 +7,7 @@ import {hireEmployee,setEmploymentInfo} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {v9Setup,v9Workspace,v9SaveConfig} from '../packs/lifecycle/service';
 import {contractSharedTracker,contractSharedCaseAttention,contractSharedPeriodContext,openContractSharedPeriod,contractSharedContext,saveContractSharedRole,saveContractSharedMember,confirmContractSharedPay,readContractSharedPosting} from '../packs/contracts/service';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarMonths,todayInKualaLumpur} from '../lib/hr-date';
 import {automationBusinessPartnerWorkspace,saveAutomationBusinessPartners} from '../packs/automation/service';
 import {addAutomationDays,type AutomationWorkflow} from '../lib/automation/workflow';
 import {contractPostingFixture,releaseContractPosting,approveAppliedContractPosting} from './helpers/contract-posting-fixture';
@@ -140,7 +140,8 @@ describe('Personnel-based Contract tracker and native case opening',()=>{
  // These three reader scenarios use the same180s envelope as existing native posting journeys:
  // real preview, human review/signature and protected application. No product/kernel budget is changed.
  it('classifies overdue periods without reminders and includes pay cases in shared stalled attention',async()=>{
-  const f=await contractPostingFixture({kind:'convert',payChanges:true,endOn:`${year}-01-02`}),{b,admin}=f;
+  // The period ended well before today (and after the fixture's start, twelve months back), whatever the calendar month.
+  const f=await contractPostingFixture({kind:'convert',payChanges:true,endOn:addCalendarMonths(todayInKualaLumpur(),-11)}),{b,admin}=f;
   const row=(await contractSharedTracker(admin)).rows.find(row=>row.employmentId===f.employee.employmentId)!;
   expect(row).toMatchObject({firstReminderOn:null,decisionNeeded:true,endPassed:true,attention:true});expect((await contractSharedTracker(admin,{status:'upcoming'})).total).toBe(0);
   const posting=await releaseContractPosting(f);await approveAppliedContractPosting(f.approver,{id:posting.id,revision:posting.revision});

@@ -49,6 +49,12 @@ const MONTH = '2026-05';
 const TODAY = todayInKualaLumpur();
 const PRIOR_YEAR = String(Number(TODAY.slice(0, 4)) - 1);
 const PRIOR_YEAR_MONTH = `${PRIOR_YEAR}-05`;
+/**
+ * The Form E arm's opposite needs a month in a year OTHER than PRIOR_YEAR. The fixed MONTH stopped being one
+ * on 2027-01-01 (PRIOR_YEAR became 2026, so both runs landed on 2026-05). January of TODAY's year is always a
+ * different year and never in the future.
+ */
+const CURRENT_YEAR_MONTH = `${TODAY.slice(0, 4)}-01`;
 let base: Base;
 let a: SessionContext;
 let employmentId: string;
@@ -188,9 +194,9 @@ describe('ADR-0085 step 4 · a filed month refuses the run that would restate it
     expect(err!.message).toContain(`for the year ${PRIOR_YEAR}`);
     expect(err!.evidence[0]).toMatchObject({ covers: 'year', periodKey: PRIOR_YEAR });
     // …AND ITS OPPOSITE: the same filing says nothing about a month in a DIFFERENT year.
-    await regularRun(MONTH);
+    await regularRun(CURRENT_YEAR_MONTH);
     await expect(
-      createAdditionalRun(a, { companyId: base.companyId, payPeriod: MONTH, runType: 'bonus' }),
+      createAdditionalRun(a, { companyId: base.companyId, payPeriod: CURRENT_YEAR_MONTH, runType: 'bonus' }),
     ).resolves.toBeTruthy();
   });
 
