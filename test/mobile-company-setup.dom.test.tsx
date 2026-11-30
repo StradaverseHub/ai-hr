@@ -46,6 +46,7 @@ function fixture(storeRelease?: { workplaceTrust: typeof trust; privacyUrl: stri
  runInNewContext(transpileModule(readFileSync('mobile/lib/company-connection.tsx','utf8'),{compilerOptions:{module:ModuleKind.CommonJS,jsx:JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{exports:output.exports,module:output,URL,JSON,console,require:(id:string)=>{if(id in ports)return ports[id];throw new Error('Unexpected company setup dependency '+id);}});
  const ConnectionProvider=output.exports.CompanyConnectionProvider as React.ComponentType<React.PropsWithChildren>;
  const Setup=output.exports.CompanySetup as React.ComponentType;
+ const PrivacyPolicyLink=output.exports.PrivacyPolicyLink as React.ComponentType<{showAccountRequest:boolean}>;
  const DraftProvider=drafts.exports.JourneyDraftProvider as React.ComponentType<React.PropsWithChildren>;
  // The fallback reproduces the old root composition when the same test runs against a pre-fix source snapshot.
  const ReviewBoundary=(output.exports.WorkplaceReviewBoundary??React.Fragment) as React.ComponentType<React.PropsWithChildren>;
@@ -53,7 +54,7 @@ function fixture(storeRelease?: { workplaceTrust: typeof trust; privacyUrl: stri
  function DraftEditor(){const state=drafts.exports.useJourneyDrafts();return <input aria-label="Employee draft" value={state.clock?.message??''} onChange={e=>state.putClock({action:'in',phase:'review',message:e.target.value,photo:{uri:'cache/employee-photo.jpg',name:'photo.jpg',mimeType:'image/jpeg',size:5}})}/>;}
  function LeaveDraftEditor(){const state=drafts.exports.useJourneyDrafts();return <input aria-label="Employee leave draft" value={state.leave?.command.employeeRemark??''} onChange={e=>state.putLeave({phase:'edit',command:{requestId:'00000000-0000-4000-8000-000000000001',leaveTypeId:'00000000-0000-4000-8000-000000000002',startDate:'1999-01-01',endDate:'1999-01-01',durationType:'full_day',employeeRemark:e.target.value},document:{uri:'cache/employee-document.pdf',name:'document.pdf',mimeType:'application/pdf',size:8}})}/>;}
  function PrivateView(){const p=output.exports.useCompanyConnection();return <><p>Signed-out connection: {p?.name}</p><Setup/></>;}
- return {Provider,PrivateView,DraftProvider,DraftEditor,LeaveDraftEditor,files,deleted,clear,picker,linking,back,getInitialURL,openURL,applied:()=>applied};
+ return {Provider,PrivateView,PrivacyPolicyLink,DraftProvider,DraftEditor,LeaveDraftEditor,files,deleted,clear,picker,linking,back,getInitialURL,openURL,applied:()=>applied};
 }
 afterEach(cleanup);
 describe('shipped company setup screen',()=>{
@@ -67,15 +68,23 @@ describe('shipped company setup screen',()=>{
   expect(screen.queryByRole('button', { name: /Test cloud/ })).toBeNull();
   expect(screen.queryByText(/use synthetic employee data/)).toBeNull();
   const setupLink = screen.getByRole('textbox', { name: 'Paste setup link' });
-  await user.type(setupLink, JSON.stringify(setup()));
+  await user.click(setupLink);
+  await user.paste(JSON.stringify(setup()));
   await user.click(screen.getByRole('button', { name: 'Review setup link' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('this app does not trust');
   expect(f.applied()).toBeNull();
   await user.clear(setupLink);
-  await user.type(setupLink, JSON.stringify({ ...setup(), keyId: 'release-fixture' }));
+  const releaseSetup = setup('Reviewer workplace', 'https://private.example.test', 'reviewer');
+  await user.paste(JSON.stringify({ ...releaseSetup, keyId: 'release-fixture' }));
   await user.click(screen.getByRole('button', { name: 'Review setup link' }));
   await user.click(screen.getByRole('button', { name: 'Use this company' }));
   expect(f.applied()).toMatchObject({ apiOrigin: 'https://private.example.test' });
+ });
+ it('shows the employer request instructions from store Settings', async () => {
+  const f = fixture({ workplaceTrust: trust, privacyUrl: 'https://example.test/privacy' });
+  render(<f.PrivacyPolicyLink showAccountRequest />);
+  await userEvent.click(screen.getByRole('button', { name: 'Request account or data deletion' }));
+  expect(screen.getByText(/Contact your workplace HR team/)).toBeVisible();
  });
  it('reviews the approved server before saving, and restores on restart',async()=>{const f=fixture(),user=userEvent.setup();let view=render(<f.Provider><f.PrivateView/></f.Provider>);await user.click(await screen.findByRole('button',{name:/Test cloud/}));expect(screen.getByText('Check your company connection')).toBeInTheDocument();expect(screen.getAllByText('https://cloud.example.test')).toHaveLength(1);expect(f.files.has('doc/aihr-company-v1.json')).toBe(false);await user.click(screen.getByRole('button',{name:'Use this company'}));await screen.findByText('Signed-out connection: Test cloud');expect(f.clear).toHaveBeenCalledTimes(1);expect(f.deleted).toContain('cache/aihr-journeys');expect(f.files.has('doc/aihr-company-v1.json')).toBe(true);view.unmount();view=render(<f.Provider><f.PrivateView/></f.Provider>);await screen.findByText('Signed-out connection: Test cloud');expect(f.clear).toHaveBeenCalledTimes(1);});
  it('reviews a cold-launch workplace link before saving the signed organization',async()=>{

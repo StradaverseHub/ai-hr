@@ -56,7 +56,7 @@ export default function Settings() {
       {company && <ListRow label={companyCopy().change} onPress={() => router.push({ pathname: '/pending-submissions', params: { intent: 'company' } })} />}
       <ListRow label={t('signOut')} onPress={() => router.push({ pathname: '/pending-submissions', params: { intent: 'logout' } })} />
     </View>
-    <PrivacyPolicyLink />
+    <PrivacyPolicyLink showAccountRequest />
     {queued > 0 && <Muted>{t(queued === 1 ? 'offlineSignOutNoteOne' : 'offlineSignOutNote', { n: queued })}</Muted>}
   </Screen>;
 }

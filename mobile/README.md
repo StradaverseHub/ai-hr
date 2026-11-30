@@ -435,8 +435,8 @@ The currently linked project is `@stradaverse/ai-hr-test`. The two builds still 
    Firebase Android registration to the selected identifiers if remote push is in scope. Verify
    App Attest and Play Integrity against the actual store identifiers and signing configuration
    where the selected attendance policy requires them.
-2. Publish the mobile privacy and support pages. Approve the employer route for account and
-   data-deletion requests, then make it discoverable in the app. Complete App Privacy, Play Data
+2. Publish the mobile privacy and support pages. Verify that workplace HR teams can receive account and data-deletion requests using the
+   instructions in the app’s Settings and published privacy policy. Complete App Privacy, Play Data
    safety, and the app content declarations using the real retention and sharing rules for
    identity, attendance location/photos, HR documents, notification tokens and device integrity.
 3. Prepare a reachable synthetic reviewer workplace with a signed setup link and a current file

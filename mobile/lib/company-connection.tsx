@@ -186,27 +186,57 @@ export function CompanySetup({failed=false,incoming=null}:{failed?:boolean;incom
     {storeConnection ? <PrivacyPolicyLink /> : <Text style={styles.note}>{c.test}</Text>}
   </ScrollView></SafeAreaView>;
 }
-const privacyCopy: Record<AppLocaleCode, { title: string; unavailable: string }> = {
-  en: { title: 'Privacy policy', unavailable: 'Could not open the privacy policy.' },
-  ms: { title: 'Dasar privasi', unavailable: 'Dasar privasi tidak dapat dibuka.' },
-  zh: { title: '隐私政策', unavailable: '无法打开隐私政策。' },
-  ta: { title: 'தனியுரிமைக் கொள்கை', unavailable: 'தனியுரிமைக் கொள்கையைத் திறக்க முடியவில்லை.' },
-  th: { title: 'นโยบายความเป็นส่วนตัว', unavailable: 'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้' },
-  vi: { title: 'Chính sách quyền riêng tư', unavailable: 'Không thể mở chính sách quyền riêng tư.' },
+const privacyCopy: Record<AppLocaleCode, {
+  title: string; unavailable: string; accountTitle: string; accountBody: string;
+}> = {
+  en: {
+    title: 'Privacy policy', unavailable: 'Could not open the privacy policy.',
+    accountTitle: 'Request account or data deletion',
+    accountBody: 'Contact your workplace HR team to request deletion of your AI HR account or personal data.',
+  },
+  ms: {
+    title: 'Dasar privasi', unavailable: 'Dasar privasi tidak dapat dibuka.',
+    accountTitle: 'Minta pemadaman akaun atau data',
+    accountBody: 'Hubungi pasukan HR di tempat kerja anda untuk meminta pemadaman akaun AI HR atau data peribadi anda.',
+  },
+  zh: {
+    title: '隐私政策', unavailable: '无法打开隐私政策。',
+    accountTitle: '申请删除账户或数据',
+    accountBody: '请联系您所在单位的人力资源团队，申请删除您的 AI HR 账户或个人数据。',
+  },
+  ta: {
+    title: 'தனியுரிமைக் கொள்கை', unavailable: 'தனியுரிமைக் கொள்கையைத் திறக்க முடியவில்லை.',
+    accountTitle: 'கணக்கு அல்லது தரவை நீக்கக் கோருதல்',
+    accountBody: 'உங்கள் AI HR கணக்கு அல்லது தனிப்பட்ட தரவை நீக்கக் கோர, உங்கள் பணியிட மனிதவளக் குழுவைத் தொடர்புகொள்ளவும்.',
+  },
+  th: {
+    title: 'นโยบายความเป็นส่วนตัว', unavailable: 'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
+    accountTitle: 'ขอลบบัญชีหรือข้อมูล',
+    accountBody: 'ติดต่อฝ่ายทรัพยากรบุคคลของที่ทำงานเพื่อขอลบบัญชี AI HR หรือข้อมูลส่วนบุคคลของคุณ',
+  },
+  vi: {
+    title: 'Chính sách quyền riêng tư', unavailable: 'Không thể mở chính sách quyền riêng tư.',
+    accountTitle: 'Yêu cầu xóa tài khoản hoặc dữ liệu',
+    accountBody: 'Liên hệ bộ phận nhân sự tại nơi làm việc để yêu cầu xóa tài khoản AI HR hoặc dữ liệu cá nhân của bạn.',
+  },
 };
 
-export function PrivacyPolicyLink() {
+export function PrivacyPolicyLink({ showAccountRequest = false }: { showAccountRequest?: boolean }) {
   const [failed, setFailed] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(false);
   if (!privacyUrl) return null;
   const url = privacyUrl;
-  const { title, unavailable } = privacyCopy[appLocale()];
+  const { title, unavailable, accountTitle, accountBody } = privacyCopy[appLocale()];
   return <>
     <Button title={title} kind="quiet" onPress={() => {
       setFailed(false);
       void Linking.openURL(url).catch(() => setFailed(true));
     }} />
     {failed && <Text accessibilityRole="alert" style={styles.error}>{unavailable}</Text>}
+    {showAccountRequest && <>
+      <Button title={accountTitle} kind="quiet" onPress={() => setShowInstructions(open => !open)} />
+      {showInstructions && <Text accessibilityLiveRegion="polite" style={styles.body}>{accountBody}</Text>}
+    </>}
   </>;
 }
-
 const styles=StyleSheet.create({fill:{flex:1,backgroundColor:colors.bg},center:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:colors.bg},wrap:{padding:24,paddingTop:48,gap:18,flexGrow:1},brand:{color:colors.accent,fontSize:15,fontWeight:'700'},title:{fontSize:30,fontWeight:'700',color:colors.text},body:{fontSize:16,lineHeight:24,color:colors.muted},card:{backgroundColor:colors.card,padding:20,borderRadius:12,gap:12,borderColor:colors.border,borderWidth:1},company:{fontSize:21,fontWeight:'600',color:colors.text},hosting:{fontSize:14,color:colors.accent},label:{fontSize:13,fontWeight:'600',color:colors.muted},address:{fontSize:15,color:colors.text},linkInput:{minHeight:48,borderWidth:1,borderColor:colors.border,borderRadius:10,padding:12,color:colors.text,backgroundColor:colors.card},error:{color:colors.danger,fontSize:15},note:{fontSize:13,color:colors.muted,marginTop:20}});

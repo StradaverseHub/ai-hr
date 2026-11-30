@@ -38,8 +38,11 @@ describe('mobile store configuration', () => {
     setStoreInputs();
     expect(releaseConfig({ config: preview })).toMatchObject({
       name: 'AI HR',
-      ios: { bundleIdentifier: 'com.example.aihr', buildNumber: '5' },
-      android: { package: 'com.example.aihr', versionCode: 5 },
+      ios: { bundleIdentifier: 'com.example.aihr', buildNumber: '5', entitlements: { 'aps-environment': 'production' } },
+      android: {
+        package: 'com.example.aihr', versionCode: 5,
+        blockedPermissions: expect.arrayContaining(['android.permission.SYSTEM_ALERT_WINDOW']),
+      },
       extra: { eas: preview.extra.eas, storeRelease: {
         workplaceTrust: releaseTrust,
         privacyUrl: 'https://example.test/mobile-privacy',

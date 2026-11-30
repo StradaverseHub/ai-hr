@@ -64,8 +64,18 @@ module.exports = ({ config }) => {
   return {
     ...config,
     name: 'AI HR',
-    ios: { ...config.ios, bundleIdentifier, buildNumber },
-    android: { ...config.android, package: androidPackage, versionCode },
+    ios: {
+      ...config.ios,
+      bundleIdentifier,
+      buildNumber,
+      entitlements: { ...config.ios.entitlements, 'aps-environment': 'production' },
+    },
+    android: {
+      ...config.android,
+      package: androidPackage,
+      versionCode,
+      blockedPermissions: [...config.android.blockedPermissions, 'android.permission.SYSTEM_ALERT_WINDOW'],
+    },
     extra: {
       ...config.extra,
       storeRelease: { workplaceTrust: workplaceTrust(), privacyUrl: privacyPolicy.href },
