@@ -37,6 +37,9 @@ export type RewardFacts = {
   confidentiality: 'standard' | 'bg' | 'ec'; seniorPlan: boolean; erCase: boolean; pipCase: boolean;
   erDecision: 'pending' | 'in' | 'out'; pipDecision: 'pending' | 'lift' | 'confirm';
   caseReason: string; segment: string; branch: string; reviewed: boolean;
+  /** 112d05a0 — who recorded the PIP / ER decision on the Data check and when, and the PBP it was agreed with. Set only
+   *  by recordRewardCaseDecision (Group Rewards, before release); absent on older entries and on undecided cases. */
+  caseDecidedBy?: string; caseDecidedAt?: string; caseAgreedWithUserId?: string | null; caseAgreedWithName?: string;
 };
 export type Recommendation = {
   meritBp: number | null; promotionGrade: string | null; promotionBp: number | null; specialBp: number | null;
@@ -87,6 +90,8 @@ export const factsSchema: z.ZodType<RewardFacts> = z.object({
   caseReason: z.string().trim().max(3000),
   segment: z.string().trim().max(80), branch: z.string().trim().max(100),
   reviewed: z.boolean(),
+  caseDecidedBy: z.uuid().optional(), caseDecidedAt: z.iso.datetime({ offset: true }).optional(),
+  caseAgreedWithUserId: z.uuid().nullable().optional(), caseAgreedWithName: z.string().trim().min(1).max(200).optional(),
 }).strict();
 /** 37f82412 — the person-panel note length cap. */
 export const REWARD_NOTE_MAX = 2000;
@@ -181,6 +186,11 @@ export function rollRewardPolicyDates<T extends Pick<RewardPolicy, typeof REWARD
 }
 
 /** Existing policy snapshots retain their historical grade rule until explicitly converted. */
+/** 112d05a0 — a PIP or ER case still to decide on the Data check: no outcome yet, or an outcome without a reason of
+ *  10 characters. The same rule as the engine's ELIG-02 and the Data check blocker "case" (migration 7660). */
+export function rewardCaseUndecided(f: Pick<RewardFacts, 'erCase' | 'pipCase' | 'erDecision' | 'pipDecision' | 'caseReason'>): boolean {
+  return (f.erCase && f.erDecision === 'pending') || (f.pipCase && f.pipDecision === 'pending') || ((f.erCase || f.pipCase) && f.caseReason.trim().length < 10);
+}
 export function isSeniorPlanMember(policy: RewardPolicy, facts: RewardFacts, grade: string): boolean {
   return facts.seniorPlan || policy.seniorMembershipMode !== 'named-members' && policy.seniorGrades.includes(grade);
 }

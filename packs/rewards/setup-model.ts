@@ -30,7 +30,8 @@ export function validateRewardLibrary(raw:unknown):RewardLibrary{
   for(const r of p.rows){if(r.months[0]!==0||r.months.some((m,i)=>i>0&&m<r.months[i-1]))throw new RewardSetupError('invalid',`Grade ${r.grade}: UA must be zero and months must rise from UA to OU.`);}
   if(p.type==='standard'&&p.segments.length||p.type==='branch'&&!p.segments.length)throw new RewardSetupError('invalid','Branch matrices need segment factors; standard matrices do not.');
   if(new Set(p.segments.map(r=>r.name)).size!==p.segments.length)throw new RewardSetupError('invalid','Each segment must be listed once.');
-  for(const r of p.segments)if(r.factors[0]!==0)throw new RewardSetupError('invalid',`${r.name}: UA factor must be zero.`);
+  // 5cbc73b6: as v42 (PPF0), a segment may carry a factor at branch rating UA; factors keep two decimal places.
+  for(const r of p.segments)if(r.factors.some(f=>f>100_000))throw new RewardSetupError('invalid',`${r.name}: a branch factor must not exceed 10.`);
  }
  return p;
 }

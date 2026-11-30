@@ -1,3 +1,23 @@
+# Boards e19d105a / 112d05a0 / 5cbc73b6: Reward Desk Data Centre and Matrices, 30 November 2026
+
+Reserve `7660_reward_data_centre_matrices`, journal index `11060`, timestamp `1795495007660`, SQL SHA-256
+`585f2ae6504a7f557e8c1a5633a941371586b3453c0a45de1707e831927f602f`. Allocated by the Reward Desk v42 stage 2 builder (`claude/rd42-datacentre`), built on stage 1 head 92ed7f9d7f,
+whose ledger ends at `7630` (index `11030`). The number was reserved for this lane by the stage 2 integration owner.
+Recheck both installations' watermarks and competing reservations at admission.
+
+Creates `public.reward_data_certification` (Data check certifications, append-only apart from the one-time clearing
+stamp; FK to the cycle) and `public.reward_matrix_version` (group merit matrix and company / business-unit salary
+structure revisions, append-only), each with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and
+`ai_hr_app` (the 7630 pattern), with one index each. Inserts one `bulk_job_kind` row, `reward_cycle_refresh` (tenant
+exclusive, default worker lane). Adds nine functions owned by the migration owner with pinned search paths: the internal
+SECURITY DEFINER helpers `app.reward_data_issues(uuid[])` and `app.reward_data_digest(uuid)` (no application grant), and,
+EXECUTE to `ai_hr_app` only, `app.reward_data_check(uuid,uuid,uuid,text,text,integer,integer)`,
+`app.reward_data_certification_state(uuid)`, `app.reward_data_certify(uuid,text)`, `app.reward_data_certification_clear(uuid)`,
+`app.reward_unit_data_blockers(uuid)`, `app.reward_matrices(integer)` and
+`app.reward_matrix_save(integer,text,text,uuid,jsonb,text,text)`, each checking the tenant and its own authority. No CREATE
+POLICY, so no access-rule text changes; no existing table, column, row, policy, function or grant changes; no backfill.
+This entry carries no deployment authority.
+
 # Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
 
 Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256

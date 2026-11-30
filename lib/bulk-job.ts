@@ -58,6 +58,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  lifecycle_personnel_completion_preview:{messages:'personnelCompletionPreview',linkPath:'/lifecycle/v9'},
  lifecycle_personnel_completion_recovery:{messages:'personnelCompletionRecovery',linkPath:'/lifecycle/v9'},
  reward_person_history:{messages:'rewardPersonHistory',linkPath:'/rewards/history-upload'},
+ // e19d105a — Data Centre cycle refresh. Only the apply half notifies; the preview is watched on the page (quietNotice).
+ reward_cycle_refresh:{messages:'rewardCycleRefresh',linkPath:'/admin/rewards/data-centre'},
  contract_preview:{messages:'contractPreview',linkPath:'/lifecycle/contracts'},
  contract_automation:{messages:'contractAutomation',linkPath:'/lifecycle/contracts'},
  contract_setup:{messages:'contractSetup',linkPath:'/lifecycle/contracts/settings'},

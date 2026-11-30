@@ -301,6 +301,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate and its definers.
  {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: certification, matrix revisions, the cycle refresh kind and definers.
+ {idx:11060,version:'7',when:1795495007660,tag:'7660_reward_data_centre_matrices',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1497,6 +1499,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_cycle_readiness_sign(uuid,text,boolean)',app:true},
    {fn:'app.reward_cycle_open(uuid,text[],text)',app:true},
    {fn:'app.reward_cycle_release_admitted(uuid)',app:true},
+   // 7660 (boards e19d105a / 112d05a0 / 5cbc73b6): the Data check, its certification, the release gate and the Matrices owner. Each
+   // application definer checks the tenant and its own authority; the two internal helpers have no application grant.
+   {fn:'app.reward_data_issues(uuid[])',app:false},
+   {fn:'app.reward_data_digest(uuid)',app:false},
+   {fn:'app.reward_data_check(uuid,uuid,uuid,text,text,integer,integer)',app:true},
+   {fn:'app.reward_data_certification_state(uuid)',app:true},
+   {fn:'app.reward_data_certify(uuid,text)',app:true},
+   {fn:'app.reward_data_certification_clear(uuid)',app:true},
+   {fn:'app.reward_unit_data_blockers(uuid)',app:true},
+   {fn:'app.reward_matrices(integer)',app:true},
+   {fn:'app.reward_matrix_save(integer,text,text,uuid,jsonb,text,text)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2684,6 +2697,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7630 (343ae9cf): Cycle readiness sign-offs and their append-only history; no application grant, reached only through the 7630 definers.
    'reward_cycle_readiness_signoff':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_cycle_readiness_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7660 (e19d105a / 5cbc73b6): Data check certifications and Matrices revisions; no application grant, reached only through the 7660 definers.
+   'reward_data_certification':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_matrix_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

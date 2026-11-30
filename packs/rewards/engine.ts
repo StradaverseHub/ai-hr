@@ -46,7 +46,16 @@ export const salaryReductionFlags = (rows: Pick<CalculatedEntry, 'id' | 'source'
 export type RewardMultiplierSuggestion = ReturnType<typeof calculateRewards>['suggestion'];
 /** `limits` are the review's confirmed Limit Controls (board fc804e8c). Absent means the baseline: the engine
  *  constants with pools and lump-sum settings from the policy, which is exactly the behaviour before Limit Controls. */
-export type RewardCalculationControls = { bonusPools?:{standard:number;h:number}; poolStatus?: 'not-set' | 'provisional' | 'final' | 'legacy'; seniorAwards?: Record<string,{newBasicCents:number;bonusCents:number}>; limits?: RewardLimits };
+export type RewardCalculationControls = { bonusPools?:{standard:number;h:number}; poolStatus?: 'not-set' | 'provisional' | 'final' | 'legacy'; seniorAwards?: Record<string,{newBasicCents:number;bonusCents:number}>; limits?: RewardLimits;
+  /** 5cbc73b6 — the company's Bonus structure from Organisation & route (board ae15b9d4), when that flag is read. */
+  bonusStructure?: 'standard' | 'branch' | null };
+/** 5cbc73b6 — the one accessor for "is this company on the branch-factor bonus structure". Pricing follows the
+ *  company's Bonus structure chosen on Organisation & route, never the company's name. That flag is owned by the
+ *  Organisation & route lane (ae15b9d4) and is not on this base yet: until a caller passes it, the review's own
+ *  structure (the type of its bound bonus library) is used, which is today's behaviour. */
+export function rewardBonusStructure(policy: Pick<RewardPolicy, 'bonusStructure'>, companyStructure?: 'standard' | 'branch' | null): 'standard' | 'branch' {
+  return companyStructure ?? policy.bonusStructure;
+}
 export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, controls:RewardCalculationControls = {}) {
   const parsed = policySchema.parse(input);
   const limits = controls.limits ?? baselineRewardLimits(parsed);
@@ -62,6 +71,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   const flags: RewardFlag[] = [];
   const add = (severity: RewardFlag['severity'], code: string, message: string, entryId?: string) => flags.push({ severity, code, message, ...(entryId ? { entryId } : {}) });
   const start = `${policy.year}-01-01`, end = `${policy.year}-12-31`, yearDays = dateNumber(end) - dateNumber(start) + 1;
+  const branchStructure = rewardBonusStructure(policy, controls.bonusStructure) === 'branch';
   const rows: CalculatedEntry[] = entries.map(e => {
     const f = factsSchema.parse(e.facts), r = recommendationSchema.parse(e.recommendation), s = e.source;
     flags.push(...rewardArchitectureFlags(e.id,s));
@@ -164,14 +174,16 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   for (const x of rows) {
     const r = x.recommendation;
     let multiplier = policy.multiplierBp ?? suggestedMultiplierBp;
-    if (policy.bonusStructure === 'branch') {
+    if (branchStructure) {
+      // 5cbc73b6: as v42, the branch rating picks the column of the segment's factors, UA included (v42 PPF0 gives
+      // Non-sales and Non-exec a factor at branch UA); a branch without a rating or a person without a segment is PPCH-01.
       const rating = policy.branchRatings[x.facts.branch], factors = policy.branchFactors[x.facts.segment];
-      multiplier = rating === 'UA' ? 0 : rating && factors ? factors[performances.indexOf(rating)] : 0;
+      multiplier = rating && factors ? factors[performances.indexOf(rating)] : 0;
       if (x.bonusEligible && (!rating || !factors) && x.plan !== 'ec') add('block', 'PPCH-01', 'Set the branch rating and bonus segment factor.', x.id);
     }
     x.suggestedMultiplierBp = multiplier;
     x.standardBonusCents = Math.floor(ratio(bonusBase(x), multiplier, 10000) / 100) * 100;
-    x.bonusMultiplierBp = policy.bonusStructure==='branch'&&policy.branchRatings[x.facts.branch]==='UA'?0:r.multiplierBp ?? multiplier;
+    x.bonusMultiplierBp = r.multiplierBp ?? multiplier;
     x.bonusCents = !x.activeInReview ? 0 : x.plan === 'ec' && r.bonusCents != null ? r.bonusCents : Math.floor(ratio(bonusBase(x), x.bonusMultiplierBp, 10000) / 100) * 100;
     x.bonusMonthsBp = x.activeInReview && x.bonusEligible && x.facts.performance ? ratio(policy.bonusMatrix[x.source.grade]?.[performances.indexOf(x.facts.performance)] ?? 0, x.bonusMultiplierBp, 10000, 'nearest') : 0;
     if (r.withhold?.bonus && x.activeInReview && !isSeniorPlanMember(policy,x.facts,x.source.grade)) { x.bonusCents = 0; x.bonusMonthsBp = 0; add('exception', 'WITHHOLD-02', `Withheld: ${r.withhold.bonus}`, x.id); }
