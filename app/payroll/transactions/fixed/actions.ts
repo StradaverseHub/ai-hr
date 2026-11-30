@@ -14,6 +14,7 @@ import {
   FixedTransactionNotFoundError,
   FixedTransactionOverlapError,
   FixedTransactionPaidError,
+  FixedTransactionUsedInClosedRunError,
   UnsupportedFixedCurrencyError,
   archiveEmploymentPayComponent,
   addFixedTransaction,
@@ -111,7 +112,11 @@ function fixedErrorKey(e: unknown): string {
               // from "paid on a processed payslip" — see FixedTransactionPaidError). Mapped to a
               // localised key rather than falling through to `(e as Error).message`, which would put the
               // service's raw English into the URL and onto the screen.
-              e instanceof FixedTransactionPaidError
+              // 5f2c842d — Remove refused because closed runs actually PAID the item. Checked before its
+              // parent class so the message can name every run that used it.
+              e instanceof FixedTransactionUsedInClosedRunError
+              ? 'usedInClosedRun'
+              : e instanceof FixedTransactionPaidError
               ? 'paidOnPayslip'
               : e instanceof FixedTransactionNotFoundError
                 ? 'notFound'
@@ -146,6 +151,13 @@ function fixedErrorResult(e: unknown): { error: string; args: FixedErrorArgs } {
   if (e instanceof FixedTransactionPaidError || e instanceof FixedTransactionEndClosedMonthError) {
     args.code = e.code;
     args.period = e.payPeriod;
+  }
+  // 5f2c842d — the pay item's description and the closed runs that paid it (catalog text and YYYY-MM periods).
+  if (e instanceof FixedTransactionUsedInClosedRunError) {
+    args.name = e.componentName;
+    args.periods = e.periods.join(', ');
+    args.first = e.firstPeriod;
+    args.latest = e.latestPeriod;
   }
   // a3d485f6 — the mid-month refusal names the pay item AND the date to use instead (computed in core
   // from the tenant's MYT calendar day).

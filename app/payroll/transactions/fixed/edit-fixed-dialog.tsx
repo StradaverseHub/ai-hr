@@ -305,6 +305,16 @@ export function EditFixedDialog({
                   className="text-destructive"
                   disabled={pending}
                   title={labels.removeTitle}
+                  // 5f2c842d — WHICH record is about to go: employee, pay item, amount and dates, so a wrong
+                  // pick is caught before Confirm. Stored values, not the unsaved typing above.
+                  subtitle={tFixed('deleteTarget', {
+                    employee: `${employee.code ? `${employee.code} · ` : ''}${employee.name}`,
+                    code: row.code,
+                    name: row.name,
+                    amount: formatMoney(row.amount, row.currency),
+                    from: row.validFrom,
+                    to: row.validTo ?? labels.openEnded,
+                  })}
                   description={labels.removeBody}
                   confirmLabel={labels.remove}
                 >
