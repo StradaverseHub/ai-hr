@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 import {getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
+import {scopedSession} from '@/lib/scope';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Card,PageHeader,inputCls} from '@/components/ui';
 import {todayInKualaLumpur} from '@/lib/hr-date';
@@ -18,7 +19,7 @@ const fmt=(n:number,scale:number,fixed=false)=>fixed?(n/scale).toFixed(2):String
  * cells differ from the default. Group Rewards edits (Bonus Matrices page right, Full); viewers see the values. Every
  * save needs a reason and is logged in Activity. One statement (rewardMatricesView). */
 export default async function MatricesPage({searchParams}:{searchParams:Promise<Search>}){
- const s=await requireModule('rewards'),sp=await searchParams,t=await getTranslations('rewardMatrices');
+ await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardMatrices');
  const year=Number(sp.year)>=2000&&Number(sp.year)<=2200?Number(sp.year):Number(todayInKualaLumpur().slice(0,4));
  const view=await rewardMatricesView(s,year).catch(()=>null);
  if(!view||!view.canView.merit)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
+import {scopedSession} from '@/lib/scope';
 import {PageHeader,Card} from '@/components/ui';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {rewardCycleDataCheck,rewardCycleRefreshView} from '@/packs/rewards/data-check';
@@ -16,7 +17,7 @@ import {dataCentreHref,type DataCentreSearch} from './href';
  * companies without the confidential rows. Nobody sees a pay figure on the Data check. The Data check is one statement
  * for the whole cycle (app.reward_data_check, migration 7660). */
 export default async function DataCentrePage({searchParams}:{searchParams:Promise<DataCentreSearch>}){
- const s=await requireModule('rewards'),sp=await searchParams,t=await getTranslations('rewardDataCentre');
+ await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardDataCentre');
  const data=await rewardCycleDataCheck(s,{cycleId:sp.cycle,businessUnitId:sp.bu,companyId:sp.company,filter:sp.filter,q:sp.q,page:Number(sp.page??0)});
  if(!data)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const locale=await getLocale(),tag=locale==='en'?'en-GB':locale;

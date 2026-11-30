@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
+import {scopedSession} from '@/lib/scope';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,PageHeader,inputCls} from '@/components/ui';
 import {rewardBranchRatingTable} from '@/packs/rewards/service';
@@ -11,7 +12,7 @@ import {saveBranchRatingsAction} from './actions';
  * staff, its performance rating (set here by Group Rewards) and each segment's factor and staff count, and v42's note.
  * Team Review's "View Branch Rating Table" (board 6cf6ad1c) and readiness M05 open it with ?unit=. */
 export default async function BranchRatingsPage({searchParams}:{searchParams:Promise<{unit?:string}>}){
- const s=await requireModule('rewards'),sp=await searchParams,t=await getTranslations('rewardMatrices');
+ await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardMatrices');
  if(!sp.unit)notFound();
  const table=await rewardBranchRatingTable(s,sp.unit).catch(()=>null);
  if(!table||!table.branch)notFound();

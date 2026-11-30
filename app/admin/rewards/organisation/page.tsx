@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
+import {scopedSession} from '@/lib/scope';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Card,ErrorBanner,Field,PageHeader,inputCls,tableWrapCls,tbodyCls,thCls,theadCls} from '@/components/ui';
@@ -17,7 +18,7 @@ type Search={cycle?:string;route?:string;error?:string;pat?:string;target?:strin
  * Chairman see it read only (with PAT); everyone else, including a direct link, sees "You don't have access". The whole
  * page is one statement (packs/rewards/organisation.ts). */
 export default async function OrganisationPage({searchParams}:{searchParams:Promise<Search>}){
- const s=await requireModule('rewards'),sp=await searchParams,t=await getTranslations('rewardOrganisation');
+ await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardOrganisation');
  const read=await rewardOrganisation(s,sp.cycle??null);
  if(!read.allowed)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const data=read.value;

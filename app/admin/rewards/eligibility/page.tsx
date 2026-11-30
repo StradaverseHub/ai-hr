@@ -2,6 +2,7 @@ import type {ReactNode} from 'react';
 import Link from 'next/link';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
+import {scopedSession} from '@/lib/scope';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Card,ErrorBanner,Field,PageHeader,inputCls} from '@/components/ui';
 import {REWARD_DATES_ROUTE_ROWS,rewardCycleSettingsDefaults,rewardOrganisation,rewardSettingsBanner,type RewardCycleSettings} from '@/packs/rewards/organisation';
@@ -18,7 +19,7 @@ const ISSUES=['missing','reversed','caseAfterBu','routeOrder','returnedOrder','g
  * dates to default". A failed check saves nothing and the field says why. Group Rewards edits; CTRO and the Executive
  * Chairman read; everyone else sees "You don't have access". One statement (packs/rewards/organisation.ts). */
 export default async function EligibilityPage({searchParams}:{searchParams:Promise<Search>}){
- const s=await requireModule('rewards'),sp=await searchParams,t=await getTranslations('rewardEligibility');
+ await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardEligibility');
  const read=await rewardOrganisation(s,sp.cycle??null);
  if(!read.allowed)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const data=read.value;

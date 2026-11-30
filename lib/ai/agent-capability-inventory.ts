@@ -186,6 +186,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/rewards/actions.ts":{"cancelRewardAction":"registered:rewards.cancel_review"},
  "app/admin/rewards/budgets-limits/actions.ts":{"previewBudgetsAction":"internal:session_and_presentation","saveBudgetsAction":"backlog:approve"},
  "app/admin/rewards/cycle-readiness/actions.ts":{"openRewardCycleAction":"backlog:approve","signReadinessItemAction":"backlog:approve"},
+ "app/rewards/[unitId]/team/team-actions.ts":{"decideTeamAction":"backlog:approve","saveTeamCell":"backlog:approve","searchSuccessorsAction":"internal:session_and_presentation"},
  "app/admin/rewards/exemptions/actions.ts":{"previewExemptionAction":"internal:session_and_presentation","saveExemptionAction":"backlog:approve"},
  "app/admin/rewards/eligibility/actions.ts":{"resetEligibilityAction":"backlog:approve","saveEligibilityDateAction":"backlog:approve"},
  "app/admin/rewards/organisation/actions.ts":{"moveRouteDueAction":"backlog:approve","savePatAction":"backlog:approve","searchOrgEmployeesAction":"internal:session_and_presentation","setEcGradeAction":"backlog:approve","setOrgSeatAction":"backlog:approve"},
