@@ -153,9 +153,27 @@ jobs:
           persist-credentials: false
       - uses: ./automation/.github/actions/setup-alpha
         with: {capacity_profile: "${{ github.run_attempt == 1 && 'bounded-suite-setup' || 'legacy' }}"}
-      - name: Provision multilingual fonts for AI review screenshots
+      # Exact pinned font bytes, keyed by the lock file; the bootstrap verifies every byte, so the cache is availability only.
+      - name: Restore pinned multilingual font packages
+        id: noto-debs
         if: ${{ contains(inputs.selected_tests, 'test/ai-management-naming.dom.test.tsx') || contains(inputs.selected_tests, 'test/ai-probe-history-page.dom.test.tsx') || contains(inputs.selected_tests, 'test/feedback-kanban.dom.test.tsx') || contains(inputs.selected_tests, 'test/security-center-sidebar.dom.test.tsx') || contains(inputs.selected_tests, 'test/system-label-exchange-browser.test.ts') }}
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/aihr-noto-debs
+          key: aihr-noto-debs-v1-${{ hashFiles('automation/.github/ci/noto-debs.lock.json') }}
+          enableCrossOsArchive: false
+      - name: Provision multilingual fonts for AI review screenshots
+        if: ${{ steps.noto-debs.outcome == 'success' }}
         run: node ../automation/.github/ci/fixed-noto-bootstrap.mjs "$RUNNER_TEMP/aihr-focused/noto-font-setup.json"
+      - name: Save verified pinned multilingual font packages
+        if: ${{ steps.noto-debs.outcome == 'success' && steps.noto-debs.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/aihr-noto-debs
+          key: aihr-noto-debs-v1-${{ hashFiles('automation/.github/ci/noto-debs.lock.json') }}
+          enableCrossOsArchive: false
       - name: Classify and execute only selected files
         run: node ../automation/.github/ci/focused-checks.mjs run "$RUNNER_TEMP/aihr-focused"
         env:
