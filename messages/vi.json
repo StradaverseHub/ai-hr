@@ -40829,6 +40829,155 @@
       "openYear": "Mở năm ngoài chu kỳ"
     }
   },
+  "rewardHome": {
+    "eyebrow": "Xét duyệt đãi ngộ",
+    "eyebrowCycle": "Chu kỳ {cycle}",
+    "dataAsAt": "Dữ liệu tính đến {date}",
+    "greeting": {
+      "greetingMorning": "Chào buổi sáng, {name}",
+      "greetingAfternoon": "Chào buổi chiều, {name}",
+      "greetingEvening": "Chào buổi tối, {name}",
+      "greetingMorningPlain": "Chào buổi sáng",
+      "greetingAfternoonPlain": "Chào buổi chiều",
+      "greetingEveningPlain": "Chào buổi tối"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "Tập đoàn · mọi công ty",
+      "viewOnly": "chỉ xem",
+      "payroll": "chỉ xem · tải các gói đã phê duyệt"
+    },
+    "companyCount": "{count, plural, other {# công ty}}",
+    "people": "{count, plural, other {# người}}",
+    "showing": "Đang hiển thị: {scope}",
+    "yearEndReview": "Xét duyệt cuối năm {cycle}",
+    "yourRole": "Vai trò của bạn: {roles} · Mỗi công ty và kế hoạch giữ ngân sách riêng.",
+    "allBusinessUnits": "Tất cả đơn vị kinh doanh",
+    "businessUnit": "Đơn vị kinh doanh",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "Chu kỳ cuối năm hoặc ngoài chu kỳ",
+    "kinds": {
+      "annual": "Chu kỳ cuối năm",
+      "offcycle": "Ngoài chu kỳ"
+    },
+    "offcycleWaiting": "Có mục ngoài chu kỳ đang chờ bạn",
+    "saveFailed": "Không thể lưu lựa chọn của bạn. Hãy thử lại.",
+    "companies": "Công ty · {count}",
+    "waitingBadge": "{count} đang chờ bạn",
+    "approvedOf": "{approved} trên {total} đã được duyệt vào bảng lương",
+    "caption": "Các công ty đang hiển thị cùng trạng thái, hạn, số nhân sự và biểu mẫu công ty",
+    "columns": {
+      "company": "Công ty",
+      "status": "Trạng thái",
+      "due": "Hạn",
+      "headcount": "Số người",
+      "waiting": "Đang chờ bạn",
+      "form": "Biểu mẫu công ty"
+    },
+    "exempt": "Được miễn",
+    "stage": {
+      "preparing": "Đang chuẩn bị",
+      "draft": "Đang ở Company CEO",
+      "returned": "Đã trả lại Company CEO",
+      "bg": "Đang ở BU CEO",
+      "gr": "Đang ở Group Rewards",
+      "ctro": "Đang ở CTRO",
+      "ec": "Đang ở Executive Chairman",
+      "approved": "Đã duyệt · chuyển bảng lương",
+      "posted": "Đã duyệt · chuyển bảng lương"
+    },
+    "dueChip": "Hạn {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "quá hạn {days} ngày",
+      "today": "hôm nay",
+      "tomorrow": "ngày mai",
+      "in": "còn {days} ngày"
+    },
+    "payrollChip": "Bảng lương {date}",
+    "expected": "Dự kiến {date}",
+    "noDue": "Chưa đặt hạn",
+    "noHeadcount": "Không hiển thị",
+    "notWaiting": "Không chờ bạn",
+    "waitingChip": "Đang chờ bạn",
+    "openForm": "Mở biểu mẫu ›",
+    "openFormLabel": "Mở biểu mẫu {company} ({unit})",
+    "note": "Mở biểu mẫu sẽ đưa bạn tới phần Xét duyệt nhóm của công ty. Menu công ty ở trên cùng hiển thị ngân sách tăng lương và thưởng của công ty.",
+    "empty": {
+      "noScope": "Reward Desk không khả dụng trong phạm vi công ty hiện tại của bạn.",
+      "noCycle": "Chưa có đợt xét duyệt cuối năm nào được mở cho các công ty của bạn.",
+      "noRows": "Không có công ty nào trong đơn vị kinh doanh này."
+    },
+    "readiness": {
+      "title": "Mức sẵn sàng của chu kỳ",
+      "signedOff": "Đã xác nhận {done} trên {total} mục",
+      "issues": "{count, plural, other {# kiểm tra trực tiếp có vấn đề}}",
+      "clear": "kiểm tra trực tiếp không có vấn đề",
+      "progress": "Các mục sẵn sàng của chu kỳ đã xác nhận",
+      "open": "Mở ›"
+    },
+    "offcycle": {
+      "balance": "Số dư ngoài chu kỳ",
+      "allCompanies": "Tất cả công ty",
+      "companies": "Công ty",
+      "basis": "Cơ sở lương",
+      "monthly": "Hàng tháng",
+      "annual": "Hàng năm",
+      "perMonth": "/tháng",
+      "perYear": "/năm",
+      "committed": "Đã cam kết {share}",
+      "committedMeter": "Tỷ lệ số dư ngoài chu kỳ đã cam kết",
+      "budget": "Ngân sách sau cuối năm {cycle}",
+      "utilisation": "Đã dùng ngoài chu kỳ từ đầu năm",
+      "available": "Số dư ngân sách từ đầu năm",
+      "noBalance": "Chưa có số dư công ty để hiển thị.",
+      "balanceHelp": "Mỗi công ty một ngân sách, dùng chung cho đề xuất giữa năm và đột xuất: tổng phần còn lại cuối năm, không chia theo loại tăng lương.",
+      "midyear": {
+        "title": "Giữa năm",
+        "subtitle": "Xét duyệt giữa năm"
+      },
+      "adhoc": {
+        "title": "Đột xuất",
+        "subtitle": "Ngoài chu kỳ, bất kỳ lúc nào trong năm"
+      },
+      "setsEyebrow": "Bộ giữa năm · mỗi công ty một bộ",
+      "pendingEyebrow": "Đề xuất đang chờ",
+      "tiles": {
+        "waiting": "Đang chờ bạn",
+        "withBg": "Đang ở BU CEO",
+        "withGr": "Đang ở Group Rewards",
+        "preparingReturned": "Đang chuẩn bị / trả lại",
+        "withCtroEc": "Đang ở CTRO / EC",
+        "draftReturned": "Bản nháp / trả lại"
+      },
+      "nextDue": "Hạn tiếp theo",
+      "noNextDue": "Chưa đặt hạn",
+      "noSets": "Chưa có bộ giữa năm nào được bắt đầu.",
+      "noOpen": "Không có yêu cầu đột xuất nào đang mở.",
+      "openCount": "Đang mở · {count}",
+      "setTitle": "{company} · {unit} · bộ giữa năm",
+      "recommendations": "{count, plural, other {# đề xuất}}",
+      "peopleCount": "{count, plural, other {# người}}",
+      "kindAdhoc": "Đột xuất",
+      "budgetException": "Ngoại lệ ngân sách",
+      "yourAction": "Việc của bạn",
+      "stage": {
+        "draft": "Bản nháp",
+        "preparing": "Đang chuẩn bị",
+        "returned": "Đã trả lại"
+      },
+      "open": "Mở Xét duyệt ngoài chu kỳ ›",
+      "notOpen": "Yêu cầu ngoài chu kỳ mở khi chu kỳ cuối năm kết thúc và Group Rewards mở năm ngân sách mới."
+    }
+  },
   "maybankPayment": {
     "settings": "Cài đặt tệp thanh toán Maybank",
     "version": "Phiên bản định dạng tệp Maybank",

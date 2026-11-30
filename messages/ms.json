@@ -40829,6 +40829,155 @@
       "openYear": "Buka tahun luar kitaran"
     }
   },
+  "rewardHome": {
+    "eyebrow": "Semakan pampasan",
+    "eyebrowCycle": "Kitaran {cycle}",
+    "dataAsAt": "Data pada {date}",
+    "greeting": {
+      "greetingMorning": "Selamat pagi, {name}",
+      "greetingAfternoon": "Selamat petang, {name}",
+      "greetingEvening": "Selamat malam, {name}",
+      "greetingMorningPlain": "Selamat pagi",
+      "greetingAfternoonPlain": "Selamat petang",
+      "greetingEveningPlain": "Selamat malam"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "Kumpulan · setiap syarikat",
+      "viewOnly": "lihat sahaja",
+      "payroll": "lihat sahaja · memuatkan pek yang diluluskan"
+    },
+    "companyCount": "{count, plural, other {# syarikat}}",
+    "people": "{count, plural, other {# orang}}",
+    "showing": "Dipaparkan: {scope}",
+    "yearEndReview": "Semakan akhir tahun {cycle}",
+    "yourRole": "Peranan anda: {roles} · Setiap syarikat dan pelan mempunyai bajet sendiri.",
+    "allBusinessUnits": "Semua unit perniagaan",
+    "businessUnit": "Unit perniagaan",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "Kitaran akhir tahun atau luar kitaran",
+    "kinds": {
+      "annual": "Kitaran akhir tahun",
+      "offcycle": "Luar kitaran"
+    },
+    "offcycleWaiting": "Ada perkara luar kitaran yang menunggu anda",
+    "saveFailed": "Pilihan anda tidak dapat disimpan. Cuba lagi.",
+    "companies": "Syarikat · {count}",
+    "waitingBadge": "{count} menunggu anda",
+    "approvedOf": "{approved} daripada {total} diluluskan untuk gaji",
+    "caption": "Syarikat yang dipaparkan dengan status, tarikh akhir, bilangan pekerja dan borang syarikat",
+    "columns": {
+      "company": "Syarikat",
+      "status": "Status",
+      "due": "Tarikh akhir",
+      "headcount": "Bil.",
+      "waiting": "Menunggu anda",
+      "form": "Borang syarikat"
+    },
+    "exempt": "Dikecualikan",
+    "stage": {
+      "preparing": "Sedang disediakan",
+      "draft": "Dengan Company CEO",
+      "returned": "Dikembalikan kepada Company CEO",
+      "bg": "Dengan BU CEO",
+      "gr": "Dengan Group Rewards",
+      "ctro": "Dengan CTRO",
+      "ec": "Dengan Executive Chairman",
+      "approved": "Diluluskan · ke gaji",
+      "posted": "Diluluskan · ke gaji"
+    },
+    "dueChip": "Tarikh akhir {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "lewat {days} hari",
+      "today": "hari ini",
+      "tomorrow": "esok",
+      "in": "dalam {days} hari"
+    },
+    "payrollChip": "Gaji {date}",
+    "expected": "Dijangka {date}",
+    "noDue": "Tiada tarikh akhir",
+    "noHeadcount": "Tidak dipaparkan",
+    "notWaiting": "Tidak menunggu anda",
+    "waitingChip": "Menunggu anda",
+    "openForm": "Buka borang ›",
+    "openFormLabel": "Buka borang {company} ({unit})",
+    "note": "Buka borang membawa anda ke Semakan Pasukan syarikat. Menu syarikat di bahagian atas menunjukkan bajet kenaikan gaji dan bonusnya.",
+    "empty": {
+      "noScope": "Reward Desk tidak tersedia dalam skop syarikat semasa anda.",
+      "noCycle": "Belum ada semakan akhir tahun yang dibuka untuk syarikat anda.",
+      "noRows": "Tiada syarikat dalam unit perniagaan ini."
+    },
+    "readiness": {
+      "title": "Kesediaan kitaran",
+      "signedOff": "{done} daripada {total} item disahkan",
+      "issues": "{count, plural, other {# semakan langsung bermasalah}}",
+      "clear": "semakan langsung tiada isu",
+      "progress": "Item kesediaan kitaran yang disahkan",
+      "open": "Buka ›"
+    },
+    "offcycle": {
+      "balance": "Baki luar kitaran",
+      "allCompanies": "Semua syarikat",
+      "companies": "Syarikat",
+      "basis": "Asas gaji",
+      "monthly": "Bulanan",
+      "annual": "Tahunan",
+      "perMonth": "/bln",
+      "perYear": "/thn",
+      "committed": "{share} komited",
+      "committedMeter": "Bahagian baki luar kitaran yang komited",
+      "budget": "Bajet selepas YER {cycle}",
+      "utilisation": "Penggunaan luar kitaran YTD",
+      "available": "Baki bajet YTD",
+      "noBalance": "Belum ada baki syarikat untuk dipaparkan.",
+      "balanceHelp": "Satu bajet bagi setiap syarikat, dikongsi oleh cadangan pertengahan tahun dan ad hoc: jumlah baki akhir tahunnya, tidak dibahagikan mengikut jenis kenaikan.",
+      "midyear": {
+        "title": "Pertengahan tahun",
+        "subtitle": "Semakan pertengahan tahun"
+      },
+      "adhoc": {
+        "title": "Ad hoc",
+        "subtitle": "Luar kitaran, bila-bila masa dalam tahun"
+      },
+      "setsEyebrow": "Set pertengahan tahun · satu bagi setiap syarikat",
+      "pendingEyebrow": "Cadangan belum selesai",
+      "tiles": {
+        "waiting": "Menunggu anda",
+        "withBg": "Dengan BU CEO",
+        "withGr": "Dengan Group Rewards",
+        "preparingReturned": "Sedang disediakan / dikembalikan",
+        "withCtroEc": "Dengan CTRO / EC",
+        "draftReturned": "Draf / dikembalikan"
+      },
+      "nextDue": "Tarikh akhir seterusnya",
+      "noNextDue": "Tiada tarikh akhir",
+      "noSets": "Belum ada set pertengahan tahun dimulakan.",
+      "noOpen": "Tiada permohonan ad hoc terbuka.",
+      "openCount": "Terbuka · {count}",
+      "setTitle": "{company} · {unit} · set pertengahan tahun",
+      "recommendations": "{count, plural, other {# cadangan}}",
+      "peopleCount": "{count, plural, other {# orang}}",
+      "kindAdhoc": "Ad hoc",
+      "budgetException": "Pengecualian bajet",
+      "yourAction": "Tindakan anda",
+      "stage": {
+        "draft": "Draf",
+        "preparing": "Sedang disediakan",
+        "returned": "Dikembalikan"
+      },
+      "open": "Buka Semakan Luar Kitaran ›",
+      "notOpen": "Permohonan luar kitaran dibuka setelah kitaran akhir tahun ditutup dan Group Rewards membuka tahun bajet baharu."
+    }
+  },
   "maybankPayment": {
     "settings": "Tetapan fail pembayaran Maybank",
     "version": "Versi Format Fail Maybank",

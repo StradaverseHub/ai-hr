@@ -40829,6 +40829,155 @@
       "openYear": "Open the off-cycle year"
     }
   },
+  "rewardHome": {
+    "eyebrow": "Compensation review",
+    "eyebrowCycle": "Cycle {cycle}",
+    "dataAsAt": "Data as at {date}",
+    "greeting": {
+      "greetingMorning": "Good morning, {name}",
+      "greetingAfternoon": "Good afternoon, {name}",
+      "greetingEvening": "Good evening, {name}",
+      "greetingMorningPlain": "Good morning",
+      "greetingAfternoonPlain": "Good afternoon",
+      "greetingEveningPlain": "Good evening"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "Group · every company",
+      "viewOnly": "view only",
+      "payroll": "view only · loads approved packs"
+    },
+    "companyCount": "{count, plural, one {# company} other {# companies}}",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "showing": "Showing: {scope}",
+    "yearEndReview": "Year-end review {cycle}",
+    "yourRole": "Your role: {roles} · Each company and plan keeps its own budget.",
+    "allBusinessUnits": "All business units",
+    "businessUnit": "Business unit",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "Year-end cycle or off-cycle",
+    "kinds": {
+      "annual": "Year-end cycle",
+      "offcycle": "Off-cycle"
+    },
+    "offcycleWaiting": "Something off-cycle is waiting on you",
+    "saveFailed": "Your choice could not be saved. Try again.",
+    "companies": "Companies · {count}",
+    "waitingBadge": "{count} waiting on you",
+    "approvedOf": "{approved} of {total} approved for payroll",
+    "caption": "Companies in view with their status, due date, headcount and company form",
+    "columns": {
+      "company": "Company",
+      "status": "Status",
+      "due": "Due",
+      "headcount": "HC",
+      "waiting": "Waiting on you",
+      "form": "Company form"
+    },
+    "exempt": "Exempt",
+    "stage": {
+      "preparing": "Being prepared",
+      "draft": "With Company CEO",
+      "returned": "Returned to Company CEO",
+      "bg": "With BU CEO",
+      "gr": "With Group Rewards",
+      "ctro": "With CTRO",
+      "ec": "With Executive Chairman",
+      "approved": "Approved · to payroll",
+      "posted": "Approved · to payroll"
+    },
+    "dueChip": "Due {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "overdue by {days, plural, one {# day} other {# days}}",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "in": "in {days, plural, one {# day} other {# days}}"
+    },
+    "payrollChip": "Payroll {date}",
+    "expected": "Expected {date}",
+    "noDue": "No due date",
+    "noHeadcount": "Not shown",
+    "notWaiting": "Not waiting on you",
+    "waitingChip": "Waiting on you",
+    "openForm": "Open form ›",
+    "openFormLabel": "Open the {company} form ({unit})",
+    "note": "Open form takes you to the company’s Team Review. The company menu at the top shows its salary increase and bonus budgets.",
+    "empty": {
+      "noScope": "Reward Desk is not available in your current company scope.",
+      "noCycle": "No year-end review is open for your companies yet.",
+      "noRows": "No company in this business unit."
+    },
+    "readiness": {
+      "title": "Cycle readiness",
+      "signedOff": "{done} of {total} items signed off",
+      "issues": "{count, plural, one {# live check with issues} other {# live checks with issues}}",
+      "clear": "live checks clear",
+      "progress": "Cycle readiness items signed off",
+      "open": "Open ›"
+    },
+    "offcycle": {
+      "balance": "Off-cycle balance",
+      "allCompanies": "All companies",
+      "companies": "Companies",
+      "basis": "Pay basis",
+      "monthly": "Monthly",
+      "annual": "Annual",
+      "perMonth": "/mo",
+      "perYear": "/yr",
+      "committed": "{share} committed",
+      "committedMeter": "Share of the off-cycle balance committed",
+      "budget": "{cycle} post-YER budget",
+      "utilisation": "YTD off-cycle utilisation",
+      "available": "YTD budget balance",
+      "noBalance": "No company balance in view yet.",
+      "balanceHelp": "One budget per company, shared by mid-year and ad hoc recommendations: its total year-end remainder, not split by increase type.",
+      "midyear": {
+        "title": "Mid-year",
+        "subtitle": "Mid-year review"
+      },
+      "adhoc": {
+        "title": "Ad hoc",
+        "subtitle": "Off-cycle, any time in the year"
+      },
+      "setsEyebrow": "Mid-year sets · one per company",
+      "pendingEyebrow": "Pending recommendations",
+      "tiles": {
+        "waiting": "Waiting on you",
+        "withBg": "With BU CEO",
+        "withGr": "With Group Rewards",
+        "preparingReturned": "Being prepared / returned",
+        "withCtroEc": "With CTRO / EC",
+        "draftReturned": "Draft / returned"
+      },
+      "nextDue": "Next due",
+      "noNextDue": "No due date",
+      "noSets": "No mid-year sets started yet.",
+      "noOpen": "No open ad hoc requests.",
+      "openCount": "Open · {count}",
+      "setTitle": "{company} · {unit} · mid-year set",
+      "recommendations": "{count, plural, one {# recommendation} other {# recommendations}}",
+      "peopleCount": "{count, plural, one {# person} other {# people}}",
+      "kindAdhoc": "Ad hoc",
+      "budgetException": "Budget exception",
+      "yourAction": "Your action",
+      "stage": {
+        "draft": "Draft",
+        "preparing": "Being prepared",
+        "returned": "Returned"
+      },
+      "open": "Open Off-Cycle Reviews ›",
+      "notOpen": "Off-cycle requests open once the year-end cycle closes and Group Rewards opens the new budget year."
+    }
+  },
   "maybankPayment": {
     "settings": "Maybank payment file settings",
     "version": "Maybank File Format Version",

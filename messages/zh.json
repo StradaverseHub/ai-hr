@@ -40829,6 +40829,155 @@
       "openYear": "开启周期外年度"
     }
   },
+  "rewardHome": {
+    "eyebrow": "薪酬审核",
+    "eyebrowCycle": "周期 {cycle}",
+    "dataAsAt": "数据截至 {date}",
+    "greeting": {
+      "greetingMorning": "早上好，{name}",
+      "greetingAfternoon": "下午好，{name}",
+      "greetingEvening": "晚上好，{name}",
+      "greetingMorningPlain": "早上好",
+      "greetingAfternoonPlain": "下午好",
+      "greetingEveningPlain": "晚上好"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "集团 · 所有公司",
+      "viewOnly": "仅查看",
+      "payroll": "仅查看 · 载入已批准的资料包"
+    },
+    "companyCount": "{count, plural, other {# 家公司}}",
+    "people": "{count, plural, other {# 人}}",
+    "showing": "显示：{scope}",
+    "yearEndReview": "年终审核 {cycle}",
+    "yourRole": "您的角色：{roles} · 各公司及计划保留各自的预算。",
+    "allBusinessUnits": "所有业务单元",
+    "businessUnit": "业务单元",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "年终周期或周期外",
+    "kinds": {
+      "annual": "年终周期",
+      "offcycle": "周期外"
+    },
+    "offcycleWaiting": "有周期外事项等待您处理",
+    "saveFailed": "无法保存您的选择，请重试。",
+    "companies": "公司 · {count}",
+    "waitingBadge": "{count} 项等待您处理",
+    "approvedOf": "{total} 家中已有 {approved} 家批准进入薪资",
+    "caption": "显示中的公司及其状态、截止日期、人数和公司表单",
+    "columns": {
+      "company": "公司",
+      "status": "状态",
+      "due": "截止",
+      "headcount": "人数",
+      "waiting": "等待您处理",
+      "form": "公司表单"
+    },
+    "exempt": "豁免",
+    "stage": {
+      "preparing": "准备中",
+      "draft": "在 Company CEO 处",
+      "returned": "已退回 Company CEO",
+      "bg": "在 BU CEO 处",
+      "gr": "在 Group Rewards 处",
+      "ctro": "在 CTRO 处",
+      "ec": "在 Executive Chairman 处",
+      "approved": "已批准 · 转入薪资",
+      "posted": "已批准 · 转入薪资"
+    },
+    "dueChip": "截止 {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "已逾期 {days} 天",
+      "today": "今天",
+      "tomorrow": "明天",
+      "in": "{days} 天后"
+    },
+    "payrollChip": "薪资 {date}",
+    "expected": "预计 {date}",
+    "noDue": "未设截止日期",
+    "noHeadcount": "不显示",
+    "notWaiting": "不在等待您处理",
+    "waitingChip": "等待您处理",
+    "openForm": "打开表单 ›",
+    "openFormLabel": "打开 {company} 表单（{unit}）",
+    "note": "“打开表单”会进入该公司的团队审核。顶部的公司菜单显示其加薪和奖金预算。",
+    "empty": {
+      "noScope": "在您当前的公司范围内无法使用 Reward Desk。",
+      "noCycle": "您的公司尚未开放年终审核。",
+      "noRows": "此业务单元中没有公司。"
+    },
+    "readiness": {
+      "title": "周期准备情况",
+      "signedOff": "{total} 项中已确认 {done} 项",
+      "issues": "{count, plural, other {# 项实时检查有问题}}",
+      "clear": "实时检查无问题",
+      "progress": "已确认的周期准备项目",
+      "open": "打开 ›"
+    },
+    "offcycle": {
+      "balance": "周期外余额",
+      "allCompanies": "所有公司",
+      "companies": "公司",
+      "basis": "薪资基准",
+      "monthly": "每月",
+      "annual": "每年",
+      "perMonth": "/月",
+      "perYear": "/年",
+      "committed": "已承诺 {share}",
+      "committedMeter": "周期外余额已承诺的比例",
+      "budget": "{cycle} 年终后预算",
+      "utilisation": "本年迄今周期外使用额",
+      "available": "本年迄今预算余额",
+      "noBalance": "暂无可显示的公司余额。",
+      "balanceHelp": "每家公司一个预算，由年中和临时建议共用：即其年终剩余总额，不按加薪类型拆分。",
+      "midyear": {
+        "title": "年中",
+        "subtitle": "年中审核"
+      },
+      "adhoc": {
+        "title": "临时",
+        "subtitle": "周期外，全年任何时间"
+      },
+      "setsEyebrow": "年中建议集 · 每家公司一个",
+      "pendingEyebrow": "待处理建议",
+      "tiles": {
+        "waiting": "等待您处理",
+        "withBg": "在 BU CEO 处",
+        "withGr": "在 Group Rewards 处",
+        "preparingReturned": "准备中 / 已退回",
+        "withCtroEc": "在 CTRO / EC 处",
+        "draftReturned": "草稿 / 已退回"
+      },
+      "nextDue": "下一个截止",
+      "noNextDue": "未设截止日期",
+      "noSets": "尚未开始任何年中建议集。",
+      "noOpen": "没有未结的临时申请。",
+      "openCount": "未结 · {count}",
+      "setTitle": "{company} · {unit} · 年中建议集",
+      "recommendations": "{count, plural, other {# 项建议}}",
+      "peopleCount": "{count, plural, other {# 人}}",
+      "kindAdhoc": "临时",
+      "budgetException": "预算例外",
+      "yourAction": "需要您处理",
+      "stage": {
+        "draft": "草稿",
+        "preparing": "准备中",
+        "returned": "已退回"
+      },
+      "open": "打开周期外审核 ›",
+      "notOpen": "年终周期结束且 Group Rewards 开启新预算年度后，即可提交周期外申请。"
+    }
+  },
   "maybankPayment": {
     "settings": "Maybank 付款文件设置",
     "version": "Maybank 文件格式版本",

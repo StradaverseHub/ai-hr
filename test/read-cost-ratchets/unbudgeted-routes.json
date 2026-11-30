@@ -1916,7 +1916,6 @@
  "app/rewards/offcycle/settings/actions.ts#previewOffcycleYearAction",
  "app/rewards/offcycle/settings/actions.ts#saveOffcycleYearAction",
  "app/rewards/offcycle/settings/page.tsx",
- "app/rewards/page.tsx",
  "app/rewards/policy-grid-actions.ts#loadPreviousRewardPolicyMatrices",
  "app/rewards/preparation-actions.ts#preparationAction",
  "app/rewards/promotions/page.tsx",
