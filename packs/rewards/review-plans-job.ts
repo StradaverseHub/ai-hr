@@ -25,7 +25,12 @@ export const rewardPlanReviewsJobHandler:BulkJobHandler<ReviewStep>={
    const [settings]=await tx.execute<{settings:Record<string,unknown>;snapshotDate:string}>(sql`select settings,settings->>'snapshotDate' as "snapshotDate" from reward_plan_year where tenant_id=app.current_tenant_id() and year=${p.year}`);
    const {snapshotDate:_snapshot,...policySettings}=settings.settings;const policy=policySchema.parse({...policySettings,year:p.year});
    const [created]=await tx.execute<{id:string}>(sql`select app.reward_create_uploaded_unit(${p.companyId}::uuid,${row.businessUnitId}::uuid,null::uuid,${p.year},${settings.snapshotDate}::date,${JSON.stringify(policy)}::jsonb,${'Rewards '+p.year}) as id`);unitId=created.id;
-  }else{const [created]=await tx.execute<{id:string}>(sql`select app.reward_config_create_planned_unit(${row.planVersionId}::uuid,${p.companyId}::uuid,${row.businessUnitId}::uuid) as id`);unitId=created.id;}
+  }else{const [created]=await tx.execute<{id:string}>(sql`select app.reward_config_create_planned_unit(${row.planVersionId}::uuid,${p.companyId}::uuid,${row.businessUnitId}::uuid) as id`);unitId=created.id;
+   // The same completion as createRewardUnitTx, in this step's transaction: confidentiality floors, OneHR results,
+   // architecture, governance with its projection, PAT basis and digest, and the reward-unit.created stamp. The uploaded
+   // branch above needs none: app.reward_create_uploaded_unit snapshots its roster with floors in SQL, exactly as the
+   // Uploaded awards page (createUploadedRewards) has always called it.
+   const {completePlannedRewardUnitTx}=await import('./service');await completePlannedRewardUnitTx(tx,ctx,unitId);}
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'reward-plan',aggregateId:row.planVersionId,eventType:'reward-plan.review-created',actor:actorOf(ctx),payload:{year:p.year,companyId:p.companyId,unitId,planType:row.planType}});
   return{result:{unitId},counters:{created:1}};
  },

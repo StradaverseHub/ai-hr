@@ -2,9 +2,13 @@
 import {randomUUID} from 'node:crypto';
 import {beforeAll,beforeEach,afterAll,it,expect} from 'vitest';
 import {sql} from 'drizzle-orm';
-import {adminCtx,createAppUser,setModule,owner,migrateTestDb,resetDb,seedBase,closeAll,type Base} from './harness';
+import {adminCtx,entitledCtx,createAppUser,setModule,owner,migrateTestDb,resetDb,seedBase,closeAll,type Base} from './harness';
 import {withTenant,type SessionContext} from '../db/client';
-import {businessUnit,company,employment,person,roleAssignment} from '../db/schema';
+import {businessUnit,company,department,employment,person,reportingLine,roleAssignment} from '../db/schema';
+import {hireEmployee} from '../core/org';
+import {setCompensation} from '../core/comp';
+import {createRewardUnit} from '../packs/rewards/service';
+import {setRewardMember} from './rewards-access-fixture';
 import {setupChecker,setupCompanyStructureFixture,setupRewardLibrariesFixture,confirmFixturePat} from './rewards-setup-fixture';
 import {changeCompanyRegistrationClassification} from '../core/company-registration-readiness';
 import {defaultPolicy} from '../packs/rewards/model';
@@ -39,6 +43,11 @@ it('activates reviewed choices only with PAT, queues company work, and the worke
  const queued=await enqueueRewardPlanReviews(adminCtx(b),{year:2026});expect(queued.jobId).toMatch(/^[a-f0-9-]{36}$/);
  const apply=()=>withTenant(adminCtx(b),tx=>rewardPlanReviewsJobHandler.applyStepTx(tx,adminCtx(b),{} as never,{seq:0,kind:'company',row_num:1,payload:{companyId:b.companyId,year:2026}},new Map()));
  await apply();await apply();expect((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_company_year_review where tenant_id=${b.tenantId}::uuid and year=2026`))[0].n).toBe(1);
+ // The grid-created review is completed exactly once: governance row, digest and one reward-unit.created stamp.
+ const [done]=await owner.db.execute<{governance:number;digest:string|null;created:number;basis:number}>(sql`select (select count(*)::int from reward_governance g where g.unit_id=r.unit_id) as governance,u.policy->>'unitGovernanceDigest' as digest,
+  (select count(*)::int from domain_event e where e.tenant_id=r.tenant_id and e.aggregate_id=r.unit_id and e.event_type='reward-unit.created') as created,(select count(*)::int from reward_pat_basis p where p.unit_id=r.unit_id) as basis
+  from reward_company_year_review r join reward_unit u on u.id=r.unit_id where r.tenant_id=${b.tenantId}::uuid and r.year=2026`);
+ expect(done.governance).toBe(1);expect(done.digest).toMatch(/^[0-9a-f]{64}$/);expect(done.created).toBe(1);expect(done.basis).toBe(1);
  expect(await rewardPlanBulkEdits(adminCtx(b),{year:2026,operation:'accept-suggestions'})).toEqual([]);
 },90_000);
 it('admits scoped HR only to their rows, refuses a new year and raw cross-company writes, and keeps EC view only',async()=>{
@@ -113,3 +122,69 @@ it('retains company year choices through a bounded administrator-only boolean ev
  const [helper]=await owner.db.execute<{app:boolean;public:boolean}>(sql`select has_function_privilege('ai_hr_app','app.reward_plan_company_in_use(uuid)','EXECUTE') as app,exists(select 1 from aclexplode(p.proacl)a where a.grantee=0) as public from pg_proc p where p.oid='app.reward_plan_company_in_use(uuid)'::regprocedure`);
  expect(helper).toEqual({app:true,public:false});
 });
+
+/** Grid completion (found during 9f987772): the Review Plans job and createRewardUnitTx complete a review identically. */
+const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,SHA=/\b[0-9a-f]{64}\b/g;
+/** Ids differ between the two companies' reviews by construction; each is replaced by its first-appearance position. */
+function canonical(value:unknown){const seen=new Map<string,string>();return JSON.parse(JSON.stringify(value).replace(SHA,'<sha256>').replace(UUID,id=>{if(!seen.has(id))seen.set(id,'<id'+seen.size+'>');return seen.get(id)!;}).replace(/"[AB]-(PLAIN|ECREP)"/g,'"X-$1"'));}
+async function reviewSnapshot(unitId:string){
+ const [unit]=await owner.db.execute<{policy:Record<string,unknown>;status:string;snapshot:string;preparation:boolean;revision:number}>(sql`select policy,status,snapshot_date::text as snapshot,preparation_required as preparation,revision from reward_unit where id=${unitId}::uuid`);
+ const entries=await owner.db.execute<{source:{name:string}&Record<string,unknown>;facts:Record<string,unknown>;recommendation:Record<string,unknown>}>(sql`select source,facts,recommendation from reward_entry where unit_id=${unitId}::uuid order by source->>'name'`);
+ const governance=await owner.db.execute<{state:unknown}>(sql`select state from reward_governance where unit_id=${unitId}::uuid`);
+ const projection=await owner.db.execute<{snapshot:unknown}>(sql`select snapshot from reward_governance_public where unit_id=${unitId}::uuid`);
+ const basis=await owner.db.execute(sql`select engine_basis,standard_payroll,h_payroll from reward_pat_basis where unit_id=${unitId}::uuid`);
+ const created=await owner.db.execute<{payload:unknown;actor_id:string}>(sql`select payload,actor_id from domain_event where aggregate_id=${unitId}::uuid and event_type='reward-unit.created' order by sequence`);
+ return {unit,entries,governance,projection,basis,created};
+}
+it('completes a grid-created review exactly as createRewardUnitTx does, and both take EC floors from the reporting line',async()=>{
+ const admin=await entitledCtx(b),A=b.companyId;
+ const[other]=await owner.db.insert(company).values({tenantId:b.tenantId,legalName:'Fictional grid employer'}).returning(),B=other.id;
+ const[buB]=await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId:B,code:'GRID',name:'Grid Business Unit',label:'Grid Business Unit'}).returning();
+ await setupCompanyStructureFixture(adminCtx(b),[{companyId:B,businessUnitId:buB.id}],settings.snapshotDate);
+ // The chairman works in a third, unmapped company, so neither review's roster contains them.
+ const[outside]=await owner.db.insert(company).values({tenantId:b.tenantId,legalName:'Fictional chairman office'}).returning();
+ const[deptB]=await owner.db.insert(department).values({tenantId:b.tenantId,companyId:B,name:'Grid department'}).returning();
+ const[deptC]=await owner.db.insert(department).values({tenantId:b.tenantId,companyId:outside.id,name:'Chairman office'}).returning();
+ const hire=async(companyId:string,departmentId:string,code:string,fullName:string)=>{
+  const h=await hireEmployee(admin,{person:{fullName,primaryEmail:randomUUID()+'@grid-completion.test'},companyId,departmentId,employmentType:'full_time',hiredOn:'2024-01-01',employeeCode:code});
+  await setCompensation(admin,{employmentId:h.employmentId,basicSalary:5000,effectiveFrom:'2024-01-01'});
+  const[e]=await owner.db.select({personId:employment.personId}).from(employment).where(sql`${employment.id}=${h.employmentId}::uuid`);return{employmentId:h.employmentId,personId:e.personId};
+ };
+ const chairman=await hire(outside.id,deptC.id,'C-CHAIR','Fictional chairman');
+ const reports:Record<string,string>={};
+ for(const [prefix,companyId,departmentId] of [['A',A,b.deptA],['B',B,deptB.id]] as const){
+  await hire(companyId,departmentId,prefix+'-PLAIN','Plain person');
+  const ec=await hire(companyId,departmentId,prefix+'-ECREP','EC report');reports[prefix]=ec.employmentId;
+  await owner.db.insert(reportingLine).values({tenantId:b.tenantId,subordinateEmploymentId:ec.employmentId,managerEmploymentId:chairman.employmentId,lineType:'administrative',validFrom:'2024-01-01'});
+ }
+ const libraries=await setupRewardLibrariesFixture(adminCtx(b),2026);await createYear();
+ const pat={targetCents:100000,forecastCents:null,actualCents:120000,targetMonthsBp:20000};
+ await confirmFixturePat(adminCtx(b),A,2026,pat);await confirmFixturePat(adminCtx(b),B,2026,pat);
+ const view=await rewardReviewPlans(adminCtx(b),{year:2026}),rows=view.rows.filter(r=>r.companyId===A||r.companyId===B);expect(rows.map(r=>r.companyId).sort()).toEqual([A,B].sort());
+ const raw={year:2026,edits:rows.map(r=>({...toEdit(r),salaryVersionId:libraries.salary,bonusVersionId:libraries.bonus,salaryReviewed:true,bonusReviewed:true}))},preview=await previewRewardPlanGrid(adminCtx(b),raw);await saveRewardPlanGrid(adminCtx(b),raw,preview.digest,reason);
+ const ready=(await rewardReviewPlans(adminCtx(b),{year:2026})).rows.filter(r=>r.companyId===A||r.companyId===B);expect(ready.map(r=>r.status)).toEqual(['ready','ready']);
+ // Company A through createRewardUnitTx (the plan made active first, as the job does), company B through the grid job.
+ await withTenant(adminCtx(b),tx=>tx.execute(sql`select app.reward_review_plan_activate(2026,${A}::uuid)`));
+ const [planA]=await owner.db.execute<{version:string;cycle:string}>(sql`select c.plan_version_id as version,s.cycle_name as cycle from reward_plan_company c join reward_plan_setup s on s.tenant_id=c.tenant_id and s.version_id=c.plan_version_id where c.tenant_id=${b.tenantId}::uuid and c.company_id=${A}::uuid and c.year=2026`);
+ const unitA=await createRewardUnit(adminCtx(b),{name:planA.cycle,year:2026,companyId:A,businessUnitId:bu,snapshotDate:settings.snapshotDate,approvedPlanVersionId:planA.version});
+ await enqueueRewardPlanReviews(adminCtx(b),{year:2026,companyIds:[B]});
+ const outcome=await withTenant(adminCtx(b),tx=>rewardPlanReviewsJobHandler.applyStepTx(tx,adminCtx(b),{} as never,{seq:0,kind:'company',row_num:1,payload:{companyId:B,year:2026}},new Map()));
+ const unitB=String((outcome as {result?:{unitId?:string}}).result?.unitId);expect(unitB).toMatch(/^[a-f0-9-]{36}$/);expect(unitB).not.toBe(unitA);
+ const a=await reviewSnapshot(unitA),g=await reviewSnapshot(unitB);
+ // Independent expectations first, so an empty pair of snapshots cannot compare equal.
+ expect(g.entries.map(e=>e.source.name)).toEqual(['EC report','Plain person']);expect(g.governance).toHaveLength(1);expect(g.projection).toHaveLength(1);expect(g.basis).toHaveLength(1);
+ expect(g.created).toHaveLength(1);expect(g.created[0]).toMatchObject({actor_id:b.adminUserId,payload:{employeeCount:2,sharedPolicyVersionId:expect.any(String),patVersionId:expect.any(String)}});
+ expect(g.unit.policy.unitGovernanceDigest).toMatch(/^[0-9a-f]{64}$/);expect(g.unit.policy.unitGovernanceDigest).toBe(a.unit.policy.unitGovernanceDigest);
+ expect(g.governance[0].state).toMatchObject({inputs:{targetCents:100000,actualCents:120000,targetMonthsBp:20000,branchRatings:{}},selection:{employmentIds:[],proposedBy:b.adminUserId,confirmedBy:null}});
+ expect(g.governance[0].state).toEqual(a.governance[0].state);
+ // No BG or EC seat exists on a new review, so neither path finds a floor at creation.
+ expect(g.entries.map(e=>[e.source.name,e.facts.confidentiality,e.source.confidentialityFloor??null])).toEqual([['EC report','standard',null],['Plain person','standard',null]]);
+ expect(canonical(g)).toEqual(canonical(a));
+ // Seating the chairman as EC through the native access command floors their direct report in both reviews alike.
+ const chairUser=await createAppUser(b.tenantId,chairman.personId,'employee');
+ for(const unitId of [unitA,unitB])await setRewardMember(adminCtx(b),unitId,(await reviewSnapshot(unitId)).unit.revision,chairUser,'ec');
+ const af=await reviewSnapshot(unitA),gf=await reviewSnapshot(unitB);
+ for(const [snapshot,prefix] of [[af,'A'],[gf,'B']] as const)expect(snapshot.entries.map(e=>[e.source.name,e.facts.confidentiality,e.source.confidentialityFloor??null,(e.source.confidentialityReason as {managerEmploymentId?:string}|undefined)?.managerEmploymentId??null])).toEqual([['EC report','ec','ec',chairman.employmentId],['Plain person','standard',null,null]]);
+ expect(reports.A).not.toBe(reports.B);
+ expect(canonical(gf.entries)).toEqual(canonical(af.entries));
+},240_000);
