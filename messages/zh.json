@@ -2294,7 +2294,27 @@
       "customPcbAmountHint": "在该员工每个领薪月份按输入金额原样扣除。不使用任何 PCB 公式、税表或减免。",
       "customPcbRateHint": "按非居民的方式计算：当月全部应税薪酬（包括奖金）乘以此税率，不计任何减免。",
       "customPcbTakesEffect": "从您下一次处理或重新处理的薪资开始使用。已关闭的薪资不会更改。",
-      "customPcbCategoryNotUsed": "保留在记录中，但在“所得税居民”中选择自定义选项期间不会使用。"
+      "customPcbCategoryNotUsed": "保留在记录中，但在“所得税居民”中选择自定义选项期间不会使用。",
+      "reportingLineBlocked": {
+        "lead": "终止日期 {date} 早于 {recordDate}，即{record}的日期。",
+        "leadMany": "终止日期 {date} 早于 {count} 条稍后开始的汇报关系：{records}。",
+        "item": "{recordDate}，{record}",
+        "separator": "；",
+        "more": "，另有 {count} 条",
+        "own": "此员工本人的直属上级变更（{source}）",
+        "reportsHire": "员工 {employee} 开始向此员工汇报（在其入职时设置）",
+        "reportsChange": "员工 {employee} 开始向此员工汇报（其记录中的“变更直属上司”事件）",
+        "reportsCorrection": "员工 {employee} 开始向此员工汇报（其记录中的直属上级更正）",
+        "reportsHidden": "一名您不管理的公司的员工开始向此员工汇报",
+        "source": {
+          "hire": "在此员工入职时设置",
+          "directSuperiorChange": "“变更直属上司”事件",
+          "correction": "直属上级更正"
+        },
+        "fix": "请先更正该记录，或使用 {recordDate} 当天或之后的终止日期，然后重新记录终止。",
+        "fixMany": "请先更正这些记录，或检查终止日期，然后重新记录终止。",
+        "openRecord": "打开此记录"
+      }
     },
     "import": {
       "title": "导入员工",
@@ -2731,7 +2751,8 @@
           "movement_history_change_on_date": "此字段在该日期已有记录的更改。请更正或删除该更改。",
           "movement_correction_boundary": "%date% 的仅信息更正无法在此异动后保留。请先检查该更正。",
           "movement_correction_boundary_label": "自 %date% 起的仅信息更正所设定的公司无法使用此异动设定的部门、职位、业务单位、成本中心或工作地点。请先更正该信息，或选择该公司可用的值。",
-          "movement_correction_company_record": "%date% 的仅信息更正记录了该日期之前的另一家公司，因此无法将此异动放在其之前。请先使用仅信息更正从入职日期起更正公司，或使用 %date% 当日或之后的日期。"
+          "movement_correction_company_record": "%date% 的仅信息更正记录了该日期之前的另一家公司，因此无法将此异动放在其之前。请先使用仅信息更正从入职日期起更正公司，或使用 %date% 当日或之后的日期。",
+          "termination_before_reporting_line": "此终止日期早于一条涉及此员工的汇报关系，该关系从 %date% 开始（另一名员工开始向其汇报，或其本人的直属上级变更）。请打开该员工的异动页面查看是哪条记录，先更正该记录，或使用较晚的终止日期。"
         },
         "v2": {
           "type": "人事异动类型",

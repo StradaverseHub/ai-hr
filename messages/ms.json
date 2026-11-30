@@ -2294,7 +2294,27 @@
       "customPcbAmountHint": "Dipotong tepat seperti yang dimasukkan pada setiap bulan pekerja ini dibayar. Tiada formula PCB, jadual cukai atau pelepasan digunakan.",
       "customPcbRateHint": "Dikira dengan cara yang sama seperti Bukan Pemastautin: semua gaji bercukai bulan itu, termasuk bonus, didarab dengan kadar ini, tanpa pelepasan.",
       "customPcbTakesEffect": "Penggajian menggunakan ini mulai penggajian seterusnya yang anda proses atau proses semula. Penggajian yang telah ditutup tidak berubah.",
-      "customPcbCategoryNotUsed": "Disimpan dalam rekod, tetapi tidak digunakan semasa pilihan tersuai dipilih dalam Pemastautin Cukai Pendapatan."
+      "customPcbCategoryNotUsed": "Disimpan dalam rekod, tetapi tidak digunakan semasa pilihan tersuai dipilih dalam Pemastautin Cukai Pendapatan.",
+      "reportingLineBlocked": {
+        "lead": "Tarikh penamatan {date} adalah sebelum {recordDate}, iaitu apabila {record}.",
+        "leadMany": "Tarikh penamatan {date} adalah sebelum {count} talian pelaporan yang bermula kemudian: {records}.",
+        "item": "{recordDate}, apabila {record}",
+        "separator": "; ",
+        "more": " dan {count} lagi",
+        "own": "Ketua Langsung pekerja ini sendiri berubah ({source})",
+        "reportsHire": "pekerja {employee} mula melapor kepada pekerja ini (ditetapkan semasa mereka diambil bekerja)",
+        "reportsChange": "pekerja {employee} mula melapor kepada pekerja ini (peristiwa Pertukaran Penyelia Langsung dalam rekod mereka)",
+        "reportsCorrection": "pekerja {employee} mula melapor kepada pekerja ini (pembetulan Ketua Langsung dalam rekod mereka)",
+        "reportsHidden": "seorang pekerja dalam syarikat yang tidak anda uruskan mula melapor kepada pekerja ini",
+        "source": {
+          "hire": "ditetapkan semasa pekerja ini diambil bekerja",
+          "directSuperiorChange": "peristiwa Pertukaran Penyelia Langsung",
+          "correction": "pembetulan Ketua Langsung"
+        },
+        "fix": "Betulkan rekod itu dahulu, atau gunakan tarikh penamatan pada atau selepas {recordDate}, kemudian rekod penamatan sekali lagi.",
+        "fixMany": "Betulkan rekod-rekod itu dahulu, atau semak tarikh penamatan, kemudian rekod penamatan sekali lagi.",
+        "openRecord": "Buka rekod ini"
+      }
     },
     "import": {
       "title": "Import pekerja",
@@ -2731,7 +2751,8 @@
           "movement_history_change_on_date": "Perubahan pada medan ini sudah direkodkan pada tarikh ini. Betulkan atau padam perubahan itu.",
           "movement_correction_boundary": "Pembetulan maklumat sahaja pada %date% tidak dapat dikekalkan selepas pergerakan ini. Semak pembetulan itu dahulu.",
           "movement_correction_boundary_label": "Pembetulan maklumat sahaja mulai %date% menetapkan syarikat yang tidak boleh menggunakan jabatan, jawatan, unit perniagaan, pusat kos atau lokasi kerja yang ditetapkan oleh pergerakan ini. Betulkan maklumat itu dahulu, atau pilih nilai yang boleh digunakan oleh syarikat itu.",
-          "movement_correction_company_record": "Pembetulan maklumat sahaja bertarikh %date% merekodkan syarikat yang berbeza sebelum tarikh itu, jadi pergerakan ini tidak boleh diletakkan sebelumnya. Betulkan syarikat dari Tarikh Sertai dengan Pembetulan Maklumat Sahaja dahulu, atau gunakan tarikh pada atau selepas %date%."
+          "movement_correction_company_record": "Pembetulan maklumat sahaja bertarikh %date% merekodkan syarikat yang berbeza sebelum tarikh itu, jadi pergerakan ini tidak boleh diletakkan sebelumnya. Betulkan syarikat dari Tarikh Sertai dengan Pembetulan Maklumat Sahaja dahulu, atau gunakan tarikh pada atau selepas %date%.",
+          "termination_before_reporting_line": "Tarikh penamatan ini adalah sebelum talian pelaporan yang melibatkan pekerja ini, yang bermula pada %date% (pekerja lain mula melapor kepadanya, atau Ketua Langsungnya sendiri berubah). Buka halaman Pergerakan pekerja untuk melihat rekod yang berkenaan, betulkan rekod itu dahulu, atau gunakan tarikh penamatan yang lebih lewat."
         },
         "v2": {
           "type": "Jenis Pergerakan",
