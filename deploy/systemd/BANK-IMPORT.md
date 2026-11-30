@@ -37,7 +37,8 @@ its separately authorized installation; this document and the service template d
    reviewed-helper hashes. It must validate protected root-owned inputs and Node ancestors, extract
    verified bytes into an empty protected release directory, and generate its service definition from
    trusted instructions. Never run a service template or executable copied from web-writable state
-   as root. The web identity must not be able to edit the worker's code or credentials. Install and
+   as root. The web identity must not be able to edit the worker's code or credentials. The staging-only
+   passwordless upgrade (ADR-0185, below) keeps this: it installs only workflow-signed bytes. Install and
    start `aihr-bank-import.service` after the migration and web candidate are installed. Include this
    worker in future release restarts; an installer limited to first installation must refuse updates.
 5. Check queue arrival, the worker's service health and a real authorized upload → preview → explicit
@@ -397,6 +398,125 @@ or process exit is unconfirmed, it reports uncertainty and requires administrato
 recovery; it never claims a completed stop or accepted release. An incomplete
 activation cannot be retried by deleting records or overwriting an immutable path.
 
+### Passwordless staging worker upgrade (`aihr-worker-upgrade`, ADR-0185)
+
+Staging only. Production keeps the owner's manual sudo with the production helpers below; never install this
+helper, its configuration or its sudoers line there. Decision and comparison of trust anchors:
+[ADR-0185](../../docs/adr/0185-passwordless-staging-worker-upgrade.md); security review:
+[staging-worker-passwordless-upgrade-2026-12.md](../../docs/reviews/staging-worker-passwordless-upgrade-2026-12.md).
+
+`/usr/local/sbin/aihr-worker-upgrade` is the self-contained bundle from `scripts/aihr-worker-upgrade-bundle.py`
+(the reviewed format, installer, update, statement and `bank_import_worker_signed_upgrade_v1.py` modules). One
+sudoers line lets `ubuntu` run exactly `aihr-worker-upgrade check` and `aihr-worker-upgrade upgrade`, pinned to the
+helper's SHA256. The caller supplies nothing else: no hash, path, unit, environment or command.
+
+`upgrade` admits a package only when all of these hold, and refuses before any drain otherwise:
+
+- the host's `/etc/machine-id` equals the root-pinned staging identity, the production layout
+  (`/etc/aihr/runtime.env`) is absent and the web service is the staging layout (`aihr` as the deploy user from
+  `/opt/ai-hr`);
+- the statement in the inbox is signed (`ssh-keygen -Y verify`, namespace `aihr-worker-package`) by the single
+  Ed25519 key pinned root-owned in `/etc/aihr/worker-upgrade/allowed_signers`. That key exists only in the
+  `staging-worker-signing` Actions environment, which only main and alpha may use;
+- the statement names repository `StradaverseHub/ai-hr`, workflow `.github/workflows/bank-import-worker-package.yml`,
+  ref main or alpha and a `workflow_dispatch` run, is canonical, at most 14 days old, and its source is exactly the
+  healthy web source staging runs now;
+- the archive's SHA256, manifest, lock and package digests equal the signed values;
+- the caller's lease credential is the held staging lease for that source, in phase claimed, installing or arrived
+  (asserted through the native coordinator as `ubuntu`; the helper holds the shared queue operation lock throughout);
+- the installed unit, receipt and environment pass the unchanged `validate_existing` check. The prior worker source,
+  unit and environment digests are read by root from root-owned files. An environment edited after the last
+  activation refuses and needs the owner's `--previous-worker-env-sha256` route below.
+
+It then runs the unchanged reviewed `drain` and `activate` above, with previous web = new web (the web is installed
+first): graceful SIGTERM drain with the 330-second deadline and no SIGKILL, re-extraction, atomic unit replacement,
+three stable observations and the `worker-install-v2.json` receipt. It reads `/etc/aihr/import-worker.env` only to
+hash it. It adds `signed-upgrade.json` (statement, signature, lease batch/epoch, never the token) to the attempt
+directory. If activation is interrupted after a complete drain, a later `upgrade` resumes activation only; any
+other existing attempt refuses into the normal administrator recovery. `check` runs every admission check without
+touching the worker. Neither mode restarts the web, edits configuration or grants acceptance.
+
+**Each release (sessions, no password).** After the web arrived under the held lease:
+
+```bash
+gh workflow run bank-import-worker-package.yml --repo StradaverseHub/ai-hr --ref alpha -f candidate=FULL_RUNNING_SHA
+gh run download RUN_ID --repo StradaverseHub/ai-hr -n worker-package-v1 -D /PRIVATE/worker
+gh run download RUN_ID --repo StradaverseHub/ai-hr -n worker-package-signature-v1 -D /PRIVATE/worker
+ssh -F /PRIVATE/ssh_config aihr-staging 'install -d -m 700 /var/tmp/aihr-worker-upgrade'
+scp -F /PRIVATE/ssh_config /PRIVATE/worker/worker-package.zip /PRIVATE/worker/worker-statement.json /PRIVATE/worker/worker-statement.json.sig aihr-staging:/var/tmp/aihr-worker-upgrade/
+scp -F /PRIVATE/ssh_config /PRIVATE/new-lease.json aihr-staging:/var/tmp/aihr-worker-upgrade/lease.json
+ssh -F /PRIVATE/ssh_config aihr-staging 'chmod 600 /var/tmp/aihr-worker-upgrade/*; sudo -n /usr/local/sbin/aihr-worker-upgrade check'
+ssh -F /PRIVATE/ssh_config aihr-staging 'sudo -n /usr/local/sbin/aihr-worker-upgrade upgrade'
+ssh -F /PRIVATE/ssh_config aihr-staging 'rm -f /var/tmp/aihr-worker-upgrade/lease.json'
+```
+
+Dispatch from `--ref main` or `--ref alpha` only; another ref packages but does not sign. The signing job's log
+prints the key fingerprint; it must equal the one the owner recorded at installation. Then verify both import
+journeys, permissions and restart behavior as before; the receipt keeps `journeyVerified:false`. A drain that does
+not finish within 330 seconds (a long first Bank tick) refuses exactly like the manual route; diagnose it with the
+owner. Choose a quiet moment with no running import.
+
+**One-time installation (owner).** GitHub first, from the owner's workstation. Create the environment and its
+branch policy before any secret exists:
+
+```bash
+gh api -X PUT repos/StradaverseHub/ai-hr/environments/staging-worker-signing -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/StradaverseHub/ai-hr/environments/staging-worker-signing/deployment-branch-policies -f name=main -f type=branch
+gh api -X POST repos/StradaverseHub/ai-hr/environments/staging-worker-signing/deployment-branch-policies -f name=alpha -f type=branch
+gh api repos/StradaverseHub/ai-hr/environments/staging-worker-signing/deployment-branch-policies --jq '[.branch_policies[].name]|sort'
+```
+
+The last command must print `["alpha","main"]`. Then make the key in a private temporary folder, store the private
+half only as the environment secret, and keep the public line and fingerprint:
+
+```bash
+umask 077; d="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -C aihr-worker-package-signer -f "$d/key"
+gh secret set WORKER_PACKAGE_SIGNING_KEY --env staging-worker-signing --repo StradaverseHub/ai-hr < "$d/key"
+cut -d ' ' -f 1,2 "$d/key.pub"; ssh-keygen -l -f "$d/key.pub"
+rm -rf "$d"
+```
+
+Dispatch the workflow once from alpha with `-f candidate=` the source staging runs now and confirm the signing job
+passes and prints that fingerprint. A session then builds the helper from merged main and stages it with the
+sudoers file, without root:
+
+```bash
+python3 -I -B scripts/aihr-worker-upgrade-bundle.py /PRIVATE/aihr-worker-upgrade   # prints helperSha256
+sed "s/HELPER_SHA256/<helperSha256>/g" deploy/systemd/aihr-worker-upgrade-sudoers > /PRIVATE/aihr-worker-upgrade.sudoers
+ssh -F /PRIVATE/ssh_config aihr-staging 'install -d -m 700 /var/tmp/aihr-worker-upgrade-install /var/tmp/aihr-worker-upgrade'
+scp -F /PRIVATE/ssh_config /PRIVATE/aihr-worker-upgrade /PRIVATE/aihr-worker-upgrade.sudoers aihr-staging:/var/tmp/aihr-worker-upgrade-install/
+```
+
+On staging, inside a config-only lease (docs/STAGING-RELEASE-QUEUE.md), the owner runs in their own terminal
+(`ssh -t -F /PRIVATE/ssh_config aihr-staging`). Copy first, then check the root-owned copies, never the staged ones:
+
+```bash
+sudo install -m 0755 -o root -g root /var/tmp/aihr-worker-upgrade-install/aihr-worker-upgrade /usr/local/sbin/aihr-worker-upgrade
+sudo sha256sum /usr/local/sbin/aihr-worker-upgrade          # must equal the reviewed helperSha256
+sudo install -d -m 0755 -o root -g root /etc/aihr/worker-upgrade
+printf 'aihr-worker-package-signer namespaces="aihr-worker-package" %s\n' 'ssh-ed25519 AAAA...PUBLIC-KEY-FROM-YOUR-WORKSTATION' | sudo tee /etc/aihr/worker-upgrade/allowed_signers
+sudo chmod 0644 /etc/aihr/worker-upgrade/allowed_signers
+printf '{"format":1,"kind":"aihr-staging-worker-upgrade-installation/v1","target":"alpha-staging","machineId":"%s","deployUser":"ubuntu","deployUid":%s}\n' "$(cat /etc/machine-id)" "$(id -u ubuntu)" | sudo tee /etc/aihr/worker-upgrade/installation.json
+sudo chmod 0644 /etc/aihr/worker-upgrade/installation.json
+sudo install -m 0440 -o root -g root /var/tmp/aihr-worker-upgrade-install/aihr-worker-upgrade.sudoers /etc/sudoers.d/aihr-worker-upgrade
+sudo cat /etc/sudoers.d/aihr-worker-upgrade                 # one line: ubuntu, the two modes, sha256:<helperSha256>
+sudo visudo -cf /etc/sudoers.d/aihr-worker-upgrade && sudo visudo -c
+```
+
+Type the public key from the workstation output, never from a file on the server. Then, as `ubuntu`:
+`sudo -n -l` lists the new line; `sudo -n /usr/local/sbin/aihr-worker-upgrade check` runs without a password
+(it refuses until an inbox exists, which proves the route); `sudo -n /usr/local/sbin/aihr-worker-upgrade drain`
+must be refused by sudo. Remove `/var/tmp/aihr-worker-upgrade-install`, then hand the config-only lease back.
+Every later change to the helper needs the same root install and a new sudoers digest; sudo refuses changed bytes.
+
+Separately (owner decisions, not part of this route, review findings 4 and 5): the stale per-release grant
+`/usr/local/sbin/aihr-staging-worker-a30caff9` and its sudoers entry can be removed, and `ubuntu` is a member of
+the `lxd` group.
+
+**Rollback of the route.** `sudo rm /etc/sudoers.d/aihr-worker-upgrade` ends passwordless use at once; the helper
+and its configuration then do nothing. Revoke the key by deleting the environment secret and the
+`allowed_signers` file. Neither touches an installed worker.
+
 ### A reviewed key added after the last activation (`--previous-worker-env-sha256`)
 
 `--worker-env-sha256` is always the root-read sha256 of the current `/etc/aihr/import-worker.env`. Normally the
@@ -475,7 +595,8 @@ cover that window, and a worker that keeps hanging after each restart.
   If the managed worker is running but its heartbeat is stale, look in the journal for a stall line or for the
   watchdog's start line. Wait for the watchdog to restart it, or restart that existing unit yourself
   (`sudo systemctl restart aihr-bank-import`) under the held lease. On staging the deploy user's passwordless sudo
-  covers only `systemctl restart aihr`, so a person with the sudo password runs this in their own terminal
+  covers only `systemctl restart aihr` and the signed worker upgrade above (no restart), so a person with the sudo
+  password runs this in their own terminal
   (`ssh -t -F /PRIVATE/ssh_config aihr-staging 'sudo systemctl restart aihr-bank-import'`; done this way on
   13 November 2026). Repeat the check before deploying.
   A restart keeps the unit, release and receipts unchanged. It is not a worker upgrade.

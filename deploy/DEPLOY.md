@@ -193,6 +193,16 @@ sudo visudo -cf /etc/sudoers.d/aihr-restart   # must print "parsed OK"
 
 Edit `deploy/aihr-sudoers` first if your deploy user isn't `ubuntu` or `systemctl` isn't at `/usr/bin/systemctl`. Without this, just run `sudo systemctl restart aihr` yourself after each `deploy.sh`.
 
+### Staging only: passwordless import-worker upgrade
+
+On the **staging** server the owner may also install the hash-pinned `aihr-worker-upgrade` helper and its one
+sudoers line (`deploy/systemd/aihr-worker-upgrade-sudoers`), so a release session upgrades `aihr-bank-import`
+without a password. It installs only worker packages signed by the main/alpha `bank-import-worker-package`
+workflow for the exact web source staging runs, under a held staging lease, and refuses on any other host.
+Steps, checks and rollback: [systemd/BANK-IMPORT.md](systemd/BANK-IMPORT.md#passwordless-staging-worker-upgrade-aihr-worker-upgrade-adr-0185);
+decision: [ADR-0185](../docs/adr/0185-passwordless-staging-worker-upgrade.md). **Never install it on production.**
+Production worker updates keep the owner's manual sudo (`production-drain`/`production-activate`).
+
 ## AI custody and transcript retention
 
 The application process and deploy.sh do not schedule AI retirement. The separate
