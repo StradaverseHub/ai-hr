@@ -11,6 +11,10 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { installFakeTestClockFromEnv } from './fake-clock';
+
+// Opt-in clock sweep (AIHR_TEST_FAKE_TODAY); a no-op when unset. See test/fake-clock.ts.
+installFakeTestClockFromEnv();
 
 /**
  * jsdom implements no layout, so it ships NO Element.prototype.scrollIntoView at all — not a stub, the
