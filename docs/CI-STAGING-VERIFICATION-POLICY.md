@@ -205,6 +205,24 @@ equality between the build's and the typecheck job's generated route types. A `b
 original gate's same-SHA `typecheck` success. A focused build is evidence of compilation and bundling only, never of
 types. Heap 8192, runner class, the RSS budget and the 1.5 GiB floor are unchanged.
 
+## Focused inventory guard — 1 December 2026
+
+Every `alpha-focused-checks.yml` run now also runs a fixed set of inventory tests after the selected files, even when
+those fail. These tests sweep pages, routes, navigation, labels, capabilities and packs, so a change elsewhere can break
+them. Combined Rewards gate `46449361526` (30 November) lost an hour to five of them that no focused run had selected.
+`.github/ci/focused-inventory.mjs` owns the set: 28 named tests, every `*pack-drift` test, and `company-referrers` when
+the candidate's diff since its alpha/main merge-base touches `db/` or `core/company*.ts` (or that diff is unknown).
+Membership comes from the candidate's tracked files. A named test the candidate lacks is a warning, never invented.
+The candidate classifier splits the set into no-DB and DB phases, and the DB phase uses its own container (`db-2`).
+
+The guard keeps its report and its migration receipt outside the uploaded `focused-development-evidence`. It adds no
+job, artifact, batch or `focused.json` field, so the focused, DB-unit and repair recovery verifiers see an unchanged
+packet. Its result and timings are in the job log and step summary. Measured on standard runners: main passed in
+`46472114453` (+120 s, 37 files); a deliberately unclassified page failed in `46472122621` (`r394-route-loading`,
+`setup-copilot-destinations`); a `db/` change ran `company-referrers` in `46472130135` (+272 s). The same unclassified
+page passed under the previous controller (`46468897842`). Like every focused result, a pass is development evidence
+only.
+
 ## Change control
 
 The final controller is frozen before the fresh whole pilot. A repair to verification or orchestration requires a new reviewed controller and whole validation witness; successful phases from older runs are not substituted. Changes to the policy's acceptance guarantees require an explicit version change. Candidate application source remains unchanged by CI setup or the operator adapter. Automatic staging and main deployment switches remain false throughout this pilot.
