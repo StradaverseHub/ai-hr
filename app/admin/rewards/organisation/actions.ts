@@ -16,7 +16,9 @@ const str=(data:FormData,key:string)=>String(data.get(key)??'');
 const go=(data:FormData,href:string):ActionNavigation=>{if(requestsClientNavigation(data))return{navigate:href};redirect(href);};
 function page(data:FormData,extra:Record<string,string>={},hash=''){
  const cycle=str(data,'cycleId'),route=str(data,'routeCompany');
- const q=new URLSearchParams({...(UUID.test(cycle)?{cycle}:{}),...(UUID.test(route)?{route}:{}),...extra}).toString();
+ // `v` changes on every save: a navigation that changed only the #anchor would keep the page as it was (Next draws a
+ // hash-only change without fetching), so the saved values would not show.
+ const q=new URLSearchParams({...(UUID.test(cycle)?{cycle}:{}),...(UUID.test(route)?{route}:{}),...extra,v:Date.now().toString(36)}).toString();
  return `/admin/rewards/organisation${q?`?${q}`:''}${hash}`;
 }
 async function failed(data:FormData,error:unknown,hash=''){

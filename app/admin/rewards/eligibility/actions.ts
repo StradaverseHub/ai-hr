@@ -17,7 +17,8 @@ const str=(data:FormData,key:string)=>String(data.get(key)??'');
 const go=(data:FormData,href:string):ActionNavigation=>{if(requestsClientNavigation(data))return{navigate:href};redirect(href);};
 function page(data:FormData,extra:Record<string,string>={},hash=''){
  const cycle=str(data,'cycleId');
- const q=new URLSearchParams({...(UUID.test(cycle)?{cycle}:{}),...extra}).toString();
+ // `v` changes on every save so the navigation always fetches the page (a hash-only change would not).
+ const q=new URLSearchParams({...(UUID.test(cycle)?{cycle}:{}),...extra,v:Date.now().toString(36)}).toString();
  return `/admin/rewards/eligibility${q?`?${q}`:''}${hash}`;
 }
 async function save(data:FormData,settings:RewardCycleSettings,field:string,value:string){

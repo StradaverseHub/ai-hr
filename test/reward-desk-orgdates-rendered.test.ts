@@ -15,7 +15,7 @@ import {afterAll,expect,it} from 'vitest';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {chromium,type Browser,type Page} from 'playwright';
-import {inArray} from 'drizzle-orm';
+import {inArray,sql} from 'drizzle-orm';
 import {migrateTestDb,owner,closeAll} from './harness';
 import * as s from '../db/schema';
 import {LOCALE_COOKIE} from '../i18n/config';
@@ -103,13 +103,15 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
    const before=await payroll.inputValue();
    await page.getByRole('button',{name:`${O.route.steps.payroll.name} due one day later`}).click();
    const after=new Date(Date.parse(`${before}T00:00:00Z`)+86_400_000).toISOString().slice(0,10);
-   // Saved, or an error toast saying why not (captured before failing).
-   const moved=page.waitForFunction(([label,value])=>(document.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement|null)?.value===value,[`${O.route.steps.payroll.name} payroll date`,after]).then(()=>'moved');
-   const toast=page.locator('[data-sonner-toast]').first().waitFor().then(async()=>`toast: ${await page.locator('[data-sonner-toast]').first().innerText()}`);
-   const outcome=await Promise.race([moved,toast]);
+   // Saved, or say why not: the toast, the address, the field and the stored cycle setting are recorded before asserting.
+   const label=`${O.route.steps.payroll.name} payroll date`;
+   const moved=await page.waitForFunction(([l,value])=>(document.querySelector(`input[aria-label="${l}"]`) as HTMLInputElement|null)?.value===value,[label,after],{timeout:30000}).then(()=>true,()=>false);
    await settle(page);
    await page.screenshot({path:join(evidence,`rd42-orgdates-organisation-after-${persona}.png`),fullPage:true});
-   expect(outcome).toBe('moved');
+   const stored=await owner.db.execute<{payroll:string|null;revision:number}>(sql`select settings->'due'->>'payroll' as payroll,revision from reward_cycle_setting`);
+   const diagnosis={moved,url:page.url(),toasts:await page.locator('[data-sonner-toast]').allInnerTexts(),field:await page.getByLabel(label).inputValue(),stored};
+   writeFileSync(join(evidence,'rd42-orgdates-route-move.json'),JSON.stringify(diagnosis,null,2));
+   expect(diagnosis,'route move').toMatchObject({moved:true,field:after});
    await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:E.title}).first().waitFor();await settle(page);await clean(page);
    expect(await page.locator('#ed-due-payroll').inputValue()).toBe(after);
