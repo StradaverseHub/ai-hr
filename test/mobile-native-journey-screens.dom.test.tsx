@@ -495,10 +495,11 @@ describe('offline clocking switch off (the default)',()=>{
   for(const spy of Object.values(f.engine))expect(spy).not.toHaveBeenCalled();
   expect(f.anchorRead).not.toHaveBeenCalled();expect(f.openSigned.mock.calls.every(call=>(call as unknown[])[0]==='own')).toBe(true);
  });
- it('keeps the session-employment check unchanged when no employment is picked (the offline relaxation is switch-on only)',async()=>{
+ it('prepares online against the employment resolved by the server when none was explicitly picked',async()=>{
   const f=fixture();f.session.employmentId=null as unknown as string;render(<f.App kind="clock"/>);
-  fireEvent.click(screen.getByText('slidePrepare'));await waitFor(()=>expect(f.drafts().clock?.phase).toBe('idle'));
-  expect(f.capture).not.toHaveBeenCalled();expect(f.post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('slidePrepare'));await screen.findByText('slideRecord');
+  expect(f.drafts().clock).toMatchObject({phase:'review',employmentId:'own'});
+  expect(f.signed.start).not.toHaveBeenCalled();
   for(const spy of Object.values(f.engine))expect(spy).not.toHaveBeenCalled();
  });
 });
