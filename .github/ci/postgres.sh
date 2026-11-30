@@ -46,13 +46,21 @@ fi
 [[ "${1:-}" == stop ]] && exit 0
 [[ "${1:-}" == reset ]] || exit 2
 if [[ -n "$fake_today" ]]; then
-  set -x # TEMP DIAGNOSTIC
-  # The pinned server image plus Debian's libfaketime; nothing else about the server changes.
-  printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends libfaketime && rm -rf /var/lib/apt/lists/*\n' "$image" \
-    | docker build -q -t aihr-ci-pg-faketime:local - >/dev/null
+  # The pinned server image plus Debian's libfaketime, preloaded ONLY into the final server. The stock entrypoint
+  # initialises through initdb and a temporary server started by pg_ctl from its own bindir; under libfaketime that
+  # initialisation never completes, and it needs no fake clock. Its last step execs `postgres` from PATH, so a
+  # wrapper earlier on PATH gives the running server (and every backend it forks) the shifted clock.
+  docker build -q -t aihr-ci-pg-faketime:local --build-arg "BASE=$image" - >/dev/null <<'DOCKERFILE'
+ARG BASE
+FROM $BASE
+RUN apt-get update && apt-get install -y --no-install-recommends libfaketime && rm -rf /var/lib/apt/lists/* \
+ && test -x /usr/lib/postgresql/16/bin/postgres && test -f /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 \
+ && printf '%s\n' '#!/bin/sh' 'LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 exec /usr/lib/postgresql/16/bin/postgres "$@"' > /usr/local/bin/postgres \
+ && chmod 755 /usr/local/bin/postgres
+DOCKERFILE
   image=aihr-ci-pg-faketime:local
   offset_days=$(( ( $(date -u -d "$fake_today" +%s) - $(date -u -d "$(TZ=Asia/Kuala_Lumpur date +%F)" +%s) ) / 86400 ))
-  clock_args=(-e LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 -e "FAKETIME=$(printf '%+d' "$offset_days")d" -e FAKETIME_DONT_FAKE_MONOTONIC=1)
+  clock_args=(-e "FAKETIME=$(printf '%+d' "$offset_days")d" -e FAKETIME_DONT_FAKE_MONOTONIC=1)
 fi
 # Data lives on the disposable runner disk, not a RAM disk. Removal also removes its anonymous volume.
 docker run -d --name "$name" --label "aihr-owner=$name" --network host \
@@ -69,7 +77,7 @@ for attempt in $(seq 1 60); do
   if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -p 5433 >/dev/null 2>&1; then ready=1; break; fi
   sleep 1
 done
-[[ "$ready" == 1 ]] || { docker logs "$name"; docker inspect --format '{{json .State}}' "$name"; exit 1; }
+[[ "$ready" == 1 ]] || { docker logs "$name"; exit 1; }
 if [[ -n "$fake_today" ]]; then
   server_today="$(docker exec "$name" psql -h 127.0.0.1 -U postgres -p 5433 -tAc "SELECT to_char(now() AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')" || true)"
   if [[ "$server_today" != "$fake_today" ]]; then
@@ -79,10 +87,6 @@ if [[ -n "$fake_today" ]]; then
     exit 1
   fi
   echo "Fake test clock: PostgreSQL reports $server_today (Asia/Kuala_Lumpur)"
-  # TEMP DIAGNOSTIC
-  docker logs --tail 80 "$name" 2>&1 || true
-  docker exec "$name" sh -c 'ls -la /var/run/postgresql /tmp; ps aux; cat /proc/1/environ | tr "\0" "\n" | grep -i fake' || true
-  docker exec "$name" psql -h 127.0.0.1 -U postgres -p 5433 -tAc "show unix_socket_directories" || true
 fi
 docker exec "$name" psql -U postgres -p 5433 -v ON_ERROR_STOP=1 \
   -c 'CREATE ROLE ai_hr_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;' \
