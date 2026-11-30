@@ -27,7 +27,7 @@ function fixture(platform:'ios'|'android'='ios'){
   const androidOpen=vi.fn();
   const picker={default:(p:any)=><input aria-label={p.accessibilityLabel} value={p.mode==='date'?`${p.value.getFullYear()}-${String(p.value.getMonth()+1).padStart(2,'0')}-${String(p.value.getDate()).padStart(2,'0')}`:`${String(p.value.getHours()).padStart(2,'0')}:${String(p.value.getMinutes()).padStart(2,'0')}`} onChange={e=>{const v=e.target.value;const d=p.mode==='date'?new Date(Number(v.slice(0,4)),Number(v.slice(5,7))-1,Number(v.slice(8,10))):new Date(2000,0,1,Number(v.slice(0,2)),Number(v.slice(3,5)));p.onChange({type:'set'},d);}}/>,DateTimePickerAndroid:{open:androidOpen}};
   const native={Alert:{alert},View,Text,Pressable,TextInput:(p:any)=><input aria-label={p.accessibilityLabel} disabled={!p.editable} value={p.value} onChange={e=>p.onChangeText(e.target.value)}/>,Image:()=>null,AppState:{currentState:'active'},Platform:{OS:platform}};
-  const base={'react-native':native,'./session':{useSession:()=>session},'./auth':{authGeneration:()=>1,assertAuthGeneration:()=>{}},'./design':{DesignText:Text,useTenantDesign:()=>({design:DEFAULT_MOBILE_DESIGN,palette:mobilePalette(DEFAULT_MOBILE_DESIGN,'dark')})},'./errors':errors,'./i18n':{appLocale:()=>'en',t:(s:string,v?:any)=>s==='awayToday'?`${s} ${v.n}/${v.total}`:s},'expo-crypto':{randomUUID:()=>`${String(++sequence).padStart(8,'0')}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`},'expo-router':{useFocusEffect:()=>{},router:{push:vi.fn()}}};
+  const base={'./android-system-dialog':{withAndroidSystemDialog:(open:()=>Promise<unknown>)=>open()},'react-native':native,'./session':{useSession:()=>session},'./auth':{authGeneration:()=>1,assertAuthGeneration:()=>{}},'./design':{DesignText:Text,useTenantDesign:()=>({design:DEFAULT_MOBILE_DESIGN,palette:mobilePalette(DEFAULT_MOBILE_DESIGN,'dark')})},'./errors':errors,'./i18n':{appLocale:()=>'en',t:(s:string,v?:any)=>s==='awayToday'?`${s} ${v.n}/${v.total}`:s},'expo-crypto':{randomUUID:()=>`${String(++sequence).padStart(8,'0')}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`},'expo-router':{useFocusEffect:()=>{},router:{push:vi.fn()}}};
   const provider=load('mobile/lib/journey-drafts.tsx',{...base,'expo-file-system':{File:class{exists=false},Directory:class{exists=false},Paths:{cache:'cache'}}});
   const ui={Chip:(p:any)=><button disabled={p.disabled} aria-pressed={!!p.selected} onClick={p.onPress}>{p.title}</button>,NoteLine:({text}:any)=><span>{text}</span>,InfoNote:({short,detail}:any)=><span><span>{short}</span><span>{detail}</span></span>,HeaderBack:({onPress}:any)=><button aria-label="back" onClick={onPress}>‹</button>,ListRow:({label,value,onPress}:any)=><button aria-label={value?`${label}, ${value}`:label} onClick={onPress}>{label}{value?`: ${value}`:''}</button>,Screen:({children,footer}:any)=><div>{children}{footer}</div>,Title:({children}:any)=><h1>{children}</h1>,Button:(p:any)=><button disabled={p.disabled} onClick={p.onPress}>{p.title}</button>,Card:View,Muted:Text,Row:({label,value}:any)=><p>{label}: {value}</p>,LoadState:()=>null,fmtDays:(n:unknown)=>n==null?'—':String(n)};
   const clockState={enabled:true,employmentId:'own',state:{date:'2026-01-01',clockedIn:false,geofencingRequired:false,workedSeconds:0,shift:{code:null,start:null,end:null},attendancePhotoSetting:'not_required',deviceRequired:false,captures:[],legacy:[]}};
@@ -215,13 +215,14 @@ describe('native leave job',()=>{
     f.post.mockResolvedValueOnce({days:null,unpaidDays:null,emergencySplit:false,overrides:[]});fireEvent.click(screen.getByText('reviewRequest'));await screen.findByText('submitRequest');
     expect(screen.getByText('hourlyReview')).toBeTruthy();expect(screen.queryByText(/deductedDays/)).toBeNull();
   });
-  it('D9: Android opens the system dialog and a dismissed dialog changes nothing',()=>{
+  it('D9: Android opens the system dialog and a dismissed dialog changes nothing',async()=>{
     const f=fixture('android');render(<f.App kind="leave"/>);startRequest();
     // Start date is the first picker; End date shows the same day on a fresh full-day draft.
     fireEvent.click(screen.getAllByText('2026-01-01',{selector:'button'})[0]);expect(f.androidOpen).toHaveBeenCalledTimes(1);expect(screen.queryByRole('textbox',{name:'startDate'})).toBeNull();
     const opened=f.androidOpen.mock.calls[0][0];expect(opened.mode).toBe('date');
-    act(()=>opened.onChange({type:'dismissed'},new Date(2026,0,9)));expect(f.drafts().leave.command.startDate).toBe('2026-01-01');
-    act(()=>opened.onChange({type:'set'},new Date(2026,0,9)));expect(f.drafts().leave.command.startDate).toBe('2026-01-09');
+    await act(async()=>opened.onDismiss());expect(f.drafts().leave.command.startDate).toBe('2026-01-01');
+    fireEvent.click(screen.getAllByText('2026-01-01',{selector:'button'})[0]);
+    await act(async()=>f.androidOpen.mock.calls[1][0].onValueChange({},new Date(2026,0,9)));expect(f.drafts().leave.command.startDate).toBe('2026-01-09');
   });
   it('shows the server-translated entitlement notice for the selected type',()=>{
     const f=fixture();render(<f.App kind="leave" notices={{annual:{label:'Entitlement not generated',detail:'HR has not generated it yet.'}}}/>);

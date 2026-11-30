@@ -7,6 +7,7 @@ import { File,Directory,Paths } from 'expo-file-system';
 import { randomUUID } from 'expo-crypto';
 import { apiGet,apiPost,type LeaveOptionsResponse,type LeaveCommand,type LeaveResponse } from './api';
 import { authGeneration,assertAuthGeneration } from './auth';
+import { withAndroidSystemDialog } from './android-system-dialog';
 import { appendAttachment } from './capture';
 import { useTenantDesign } from './design';
 import { SignInRequiredError,RequestRejectedError } from './errors';
@@ -34,8 +35,15 @@ export function PickerField({label,mode,value,today,disabled,onChange}:{label:st
   const {palette}=useTenantDesign();const [open,setOpen]=useState<Date|null>(null);
   function show(){
     if(disabled)return;const seed=toPicker(mode,value,today);
-    if(Platform.OS==='android')DateTimePickerAndroid.open({value:seed,mode,is24Hour:true,onChange:(event,picked)=>{if(event.type==='set'&&picked)onChange(fromPicker(mode,picked));}});
-    else setOpen(open?null:seed);
+    if(Platform.OS==='android'){
+      const owner=authGeneration();
+      void withAndroidSystemDialog(()=>new Promise<Date|null>((resolve,reject)=>{
+        DateTimePickerAndroid.open({value:seed,mode,is24Hour:true,
+          onValueChange:(_event,picked)=>resolve(picked),onDismiss:()=>resolve(null),onError:reject});
+      })).then(picked=>{
+        if(picked && owner===authGeneration())onChange(fromPicker(mode,picked));
+      }).catch(()=>{/* An interrupted system dialog leaves the field unchanged. */});
+    } else setOpen(open?null:seed);
   }
   return <View style={{gap:6,flex:1}}>
     <Text style={{color:palette.muted,fontSize:14}}>{label}</Text>

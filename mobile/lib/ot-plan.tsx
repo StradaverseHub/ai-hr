@@ -10,7 +10,7 @@
  * and is gone when the screen closes. Attachments stay on the web.
  */
 import { useRef, useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { Alert, Platform, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { DesignText as Text, useTenantDesign } from './design';
@@ -18,6 +18,7 @@ import { apiPostV2, useApiV2 } from './api';
 import { assertAuthGeneration, authGeneration } from './auth';
 import { RequestRejectedError, SignInRequiredError } from './errors';
 import { t } from './i18n';
+import { withAndroidSystemDialog } from './android-system-dialog';
 import { PickerField } from './leave-request-form';
 import { useSession } from './session';
 import { fmtCalendarDate, fmtMinutes } from './attendance-format';
@@ -29,7 +30,8 @@ import { Button, Card, LoadState, Muted, Screen, Title } from './ui';
 import { AttendanceDayResult, OvertimePlanOfferV2, OvertimePlanResult } from '../../lib/mobile-api/v2/attendance';
 
 type PlanBody = { requestId: string; workflowFingerprint?:string; date: string; plannedStart: string; plannedEnd: string; reason: string; remark?: string };
-type Phase = { value: PlanBody; phase: 'sending' | 'uncertain' } | null;
+type ReviewedPlan = { body: PlanBody; employmentId: string; owner: ReturnType<typeof authGeneration> };
+type Phase = { value: ReviewedPlan; phase: 'sending' | 'uncertain' } | null;
 
 export function OvertimePlanScreen() {
   const { palette, design } = useTenantDesign();
@@ -53,10 +55,11 @@ export function OvertimePlanScreen() {
   const locked = !!command || !!sent;
   const online = !!o && !offer.error && !offer.loading;
 
-  async function send(body: PlanBody) {
-    if (flight.current || !employmentId) return;
-    flight.current = true; const owner = authGeneration();
-    setCommand({ value: body, phase: 'sending' }); setNotice(null);
+  async function send(plan: ReviewedPlan) {
+    const { body, employmentId, owner } = plan;
+    if (flight.current || owner !== authGeneration()) return;
+    flight.current = true;
+    setCommand({ value: plan, phase: 'sending' }); setNotice(null);
     try {
       const result = await apiPostV2('v2/attendance/overtime-plans', OvertimePlanResult, body, { employmentId });
       assertAuthGeneration(owner);
@@ -69,19 +72,27 @@ export function OvertimePlanScreen() {
     } catch (e) {
       if (e instanceof SignInRequiredError) { setCommand(null); void signOut(); }
       else if (e instanceof RequestRejectedError) { setCommand(null); setNotice(t('genericError')); }
-      else setCommand({ value: body, phase: 'uncertain' });
+      else setCommand({ value: plan, phase: 'uncertain' });
     } finally { flight.current = false; }
   }
-  function review() {
+  async function review() {
     if(route?.available===false)return;
+    if (!o?.employmentId) { setNotice(t('attNoEmployment')); return; }
     if (!online || !date) { setNotice(t('otPickDate')); return; }
     if (!start || !end) { setNotice(t('otPickTimes')); return; }
     if (!reason.trim()) { setNotice(t('attReasonMissing')); return; }
     const body: PlanBody = { requestId: randomUUID(), ...(route?.available&&{workflowFingerprint:route.fingerprint}), date, plannedStart: start, plannedEnd: end, reason: reason.trim(), ...(remark.trim() ? { remark: remark.trim() } : {}) };
-    Alert.alert(t('otConfirmTitle'), t('otConfirm', { date: fmtCalendarDate(date), start, end, reason: body.reason }), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('attSend'), onPress: () => void send(body) },
-    ]);
+    const plan = { body, employmentId: o.employmentId, owner: authGeneration() };
+    const confirm = () => new Promise<boolean>(resolve => {
+      Alert.alert(t('otConfirmTitle'), t('otConfirm', { date: fmtCalendarDate(date), start, end, reason: body.reason }), [
+        { text: t('cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('attSend'), onPress: () => resolve(true) },
+      ], { cancelable: true, onDismiss: () => resolve(false) });
+    });
+    try {
+      const confirmed = Platform.OS === 'android' ? await withAndroidSystemDialog(confirm) : await confirm();
+      if (confirmed) await send(plan);
+    } catch { setNotice(t('genericError')); }
   }
   const field = (label: string, value: string, change: (v: string) => void, max: number) => <View style={{ gap: 6 }}>
     <Text style={{ color: palette.muted, fontSize: 14 }}>{label}</Text>
@@ -99,7 +110,7 @@ export function OvertimePlanScreen() {
     <Button title={t('otPlanAnother')} kind="quiet" onPress={() => { setSent(null); setDate(undefined); setStart(undefined); setEnd(undefined); setReason(''); setRemark(''); }} />
   </Screen>;
 
-  return <Screen back onRefresh={() => { offer.reload(); if (date) day.reload(); }}>
+  return <Screen back adjustKeyboardInsets onRefresh={() => { offer.reload(); if (date) day.reload(); }}>
     <Title>{t('qaOtPlan')}</Title>
     <LoadState loading={offer.loading} hasData={o != null} error={offer.error} onRetry={offer.reload} />
     {o && !o.enabled && <Muted>{t('attModuleOff')}</Muted>}

@@ -108,7 +108,8 @@ function otFixture(post: (body: any) => Promise<any>) {
   const day = { outcome: 'found', timeZone: 'Asia/Kuala_Lumpur', today: '2026-10-29', day: { schedule: { shiftCode: 'A', start: '09:00', end: '18:00', crossesMidnight: false } } };
   const { OvertimePlanScreen } = load('mobile/lib/ot-plan.tsx', {
     react: React, 'react/jsx-runtime': jsx,
-    'react-native': { View, TextInput: (p: any) => <input aria-label={p.accessibilityLabel} value={p.value} onChange={(e) => p.onChangeText(e.target.value)} />,
+    './android-system-dialog': { withAndroidSystemDialog: (open: () => Promise<boolean>) => open() },
+    'react-native': { Platform: { OS: 'ios' }, View, TextInput: (p: any) => <input aria-label={p.accessibilityLabel} value={p.value} onChange={(e) => p.onChangeText(e.target.value)} />,
       Alert: { alert: (_t: string, _m: string, buttons: any) => alerts.push({ buttons }) } },
     'expo-router': { router: { replace: vi.fn() } }, 'expo-crypto': { randomUUID: () => `00000000-0000-4000-8000-00000000000${++uuid}` },
     './design': { DesignText: Text, useTenantDesign: () => ({ design: DEFAULT_MOBILE_DESIGN, palette: mobilePalette(DEFAULT_MOBILE_DESIGN, 'light') }) },
@@ -117,7 +118,7 @@ function otFixture(post: (body: any) => Promise<any>) {
     './errors': { RequestRejectedError, SignInRequiredError },
     './i18n': { t: (k: string, v?: Record<string, unknown>) => (v ? `${k} ${Object.values(v).join('|')}` : k) },
     './leave-request-form': { PickerField: (p: any) => <button onClick={() => p.onChange(p.mode === 'date' ? '2026-11-02' : p.label === 'otStart' ? '18:00' : '20:30')}>{p.label}</button> },
-    './session': { useSession: () => ({ signOut: vi.fn(), employmentId: 'e1' }) },
+    './session': { useSession: () => ({ signOut: vi.fn(), employmentId: null }) },
     './attendance-format': { fmtCalendarDate: (d: string) => d, fmtMinutes: (m: number) => `${m}min` },
     './attendance-records': { TimeZoneNote: () => null, scheduleText: (s: any) => `${s.shiftCode} ${s.start}-${s.end}` },
     './attendance-applications': { attendanceRefusalText: (r: any) => `refused:${r.code}` },

@@ -28,6 +28,7 @@ export function Screen({
   onRefresh,
   back = false,
   footer,
+  adjustKeyboardInsets = false,
 }: {
   children: ReactNode;
   refreshing?: boolean;
@@ -36,6 +37,7 @@ export function Screen({
   back?: boolean;
   /** Pinned under the scrolling content (above the tab bar on a tab screen): a screen's one bottom action bar. */
   footer?: ReactNode;
+  adjustKeyboardInsets?: boolean;
 }) {
   const { palette, reload, design } = useTenantDesign();
   return (
@@ -43,6 +45,7 @@ export function Screen({
       <ScrollView
         // A tap on a button while the keyboard is up acts at once (it used to only dismiss the keyboard, and the shifted
         // layout could put the next tap on another control).
+        automaticallyAdjustKeyboardInsets={adjustKeyboardInsets}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.scroll, design.schemaVersion === 2 && { padding: design.composition.layout.padding, gap: design.composition.layout.gap, paddingBottom: 32 }]}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => { reload(); onRefresh(); }} /> : undefined}
