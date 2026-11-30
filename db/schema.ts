@@ -3065,7 +3065,8 @@ export type PayrollPolicyConfig = {
   // Salary Formula" / "Resigned Employee Basic Salary Formula"). Absent ⇒ inherit `proration` (byte-identical).
   prorationHire?: ProrationSettings;
   prorationResign?: ProrationSettings;
-  // 1c — split a mid-period salary increment across the two straddling comp rows (default false = single row).
+  // 1c — retired by d8da094f (every month is split by Basic Salary rate). Old saved configs may still carry
+  // `true`; nothing reads it.
   salaryIncrementProration?: boolean;
   // 1d — negative-net handling after the net-pay computation (default 'retain' = today's s.24 clamp behaviour).
   negativeNet?: NegativeNetMode;

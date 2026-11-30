@@ -1,3 +1,4 @@
+import { readPayrollBasicSegments, type PayrollBasicSegment } from '@/lib/payroll-basic';
 import { importedNonPayableLines, payslipDeductionBreakdown, payslipSupersededTaxCorrections } from '@/core/payslip-imported-lines';
 import type { ProcessedPayslipViewRow } from '@/core/payroll-view';
 import { payslipDisplayEarnings } from '@/core/pay-display-category';
@@ -113,6 +114,9 @@ export type BreakdownStat = {
 export type HistoryBreakdown = {
   st: BreakdownStat;
   basic: number;
+  /** d8da094f — how a month with more than one Basic Salary rate was paid, from the slip's own stamp.
+   *  Empty for a single-rate month and for every slip calculated before the stamp existed. */
+  basicSegments: PayrollBasicSegment[];
   /** Base allowance with the OT-converted excess (f3148da1) taken out, so gross still reconciles. */
   allowanceNet: number;
   otConvertAmount: number;
@@ -328,6 +332,7 @@ export function deriveHistoryBreakdown(row: ProcessedPayslipViewRow, sources: re
   const nonPayableLines = [...recordLines.filter(isNonPayableRecordLine), ...importedNonPayable];
   const itemisedRecordLines = recordLines.filter((l) => !isNonPayableRecordLine(l));
   return {
+    basicSegments: readPayrollBasicSegments(row.statutory),
     st,
     basic: disp.basic,
     allowanceNet,
