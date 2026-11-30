@@ -475,6 +475,89 @@ class SignedUpgradeTests(unittest.TestCase):
                 self.assertEqual(self.host.calls, [])
 
 
+PROBE = """import importlib.util,json,sys
+from pathlib import Path
+from types import SimpleNamespace
+root,helper=sys.argv[1],sys.argv[2]
+spec=importlib.util.spec_from_file_location('probe_signed',root+'/deploy/systemd/bank_import_worker_signed_upgrade_v1.py')
+signed=importlib.util.module_from_spec(spec);spec.loader.exec_module(signed)
+def check(ok,message):
+    if not ok:raise ValueError(message)
+signed.HELPER=Path(helper)
+try:
+    signed.running_helper(SimpleNamespace(check=check,root_protected=lambda path,regular=False:None))
+    print(json.dumps({'argv0':sys.argv[0],'admitted':True}))
+except ValueError as error:
+    print(json.dumps({'argv0':sys.argv[0],'admitted':False,'error':str(error)}))
+"""
+
+
+class DescriptorExecutionTests(unittest.TestCase):
+    """sudo executes a sha256-pinned command through the descriptor it verified (fexecve; sudoers fdexec=digest_only).
+    For a script the kernel then hands the interpreter /dev/fd/N. Exercise that real kernel path where it exists."""
+
+    def fexecve(self, script, helper):
+        fd = os.open(script, os.O_RDONLY)
+        os.set_inheritable(fd, True)  # sudo keeps a script's descriptor open so the interpreter can read /dev/fd/N.
+        try:
+            launcher = 'import os,sys;os.execve(int(sys.argv[1]),[sys.argv[2],sys.argv[3],sys.argv[4]],{"PATH":"/usr/bin:/bin"})'
+            result = subprocess.run([sys.executable, '-I', '-c', launcher, str(fd), str(script), str(ROOT), str(helper)],
+                                    pass_fds=(fd,), capture_output=True, text=True, timeout=30)
+        finally:
+            os.close(fd)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_installed_helper_executed_through_its_descriptor_is_admitted_and_a_copy_is_not(self):
+        if os.execve not in os.supports_fd:
+            # macOS has no fexecve; the descriptor form is covered by the simulated case in SignedUpgradeTests.
+            self.assertNotEqual(sys.platform, 'linux', 'Linux must run the real descriptor execution')
+            return
+        with tempfile.TemporaryDirectory() as tmp:
+            helper = Path(tmp).resolve() / 'aihr-worker-upgrade'
+            helper.write_text('#!' + sys.executable + ' -IB\n' + PROBE)
+            helper.chmod(0o755)
+            admitted = self.fexecve(helper, helper)
+            self.assertRegex(admitted['argv0'], r'^/dev/fd/[0-9]+$')
+            self.assertTrue(admitted['admitted'], admitted)
+            copy = Path(tmp).resolve() / 'copy'
+            copy.write_text(helper.read_text())
+            copy.chmod(0o755)
+            refused = self.fexecve(copy, helper)
+            self.assertRegex(refused['argv0'], r'^/dev/fd/[0-9]+$')
+            self.assertFalse(refused['admitted'])
+            self.assertIn('not the installed helper', refused['error'])
+
+
+class WorkflowFixtureLineTests(unittest.TestCase):
+    """The package workflow runs the candidate's own fixtures; a candidate from before ADR-0185 has none."""
+
+    def line(self):
+        text = (ROOT / '.github/workflows/bank-import-worker-package.yml').read_text()
+        lines = [l.strip() for l in text.splitlines() if 'aihr-worker-signed-upgrade-tests.py' in l and not l.strip().startswith('#')]
+        self.assertEqual(len(lines), 1, lines)
+        return lines[0]
+
+    def run_line(self, fixture):
+        with tempfile.TemporaryDirectory() as tmp:
+            if fixture is not None:
+                (Path(tmp) / 'test/fixtures').mkdir(parents=True)
+                (Path(tmp) / 'test/fixtures/aihr-worker-signed-upgrade-tests.py').write_text(fixture)
+            result = subprocess.run(['bash', '-c', 'set -o pipefail; worker_checks_rc=0\n' + self.line() + '\necho "rc=$worker_checks_rc"'],
+                                    cwd=tmp, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_candidate_without_the_fixture_is_not_applicable_and_does_not_fail(self):
+        out = self.run_line(None)
+        self.assertIn('predates the ADR-0185 signed-upgrade fixture', out)
+        self.assertTrue(out.rstrip().endswith('rc=0'), out)
+
+    def test_candidate_fixture_failure_still_fails_and_success_passes(self):
+        self.assertTrue(self.run_line('raise SystemExit(1)\n').rstrip().endswith('rc=1'))
+        self.assertTrue(self.run_line('pass\n').rstrip().endswith('rc=0'))
+
+
 class BundleTests(unittest.TestCase):
     def test_bundle_has_the_fixed_interpreter_flags_and_exact_modules(self):
         with tempfile.TemporaryDirectory() as tmp:
