@@ -40271,7 +40271,7 @@
     "patAchievement": "Pencapaian PAT",
     "pool": "Peruntukan",
     "utilised": "Digunakan",
-    "people": "{count, plural, other {# orang}}",
+    "people": "Pekerja",
     "payrollBefore": "Jumlah gaji sebelum",
     "payrollAfter": "Jumlah gaji selepas",
     "increasePercent": "Kenaikan %",
@@ -40310,7 +40310,8 @@
     "showing": "Dipaparkan: {scope}",
     "companyCount": "{count, plural, other {# syarikat}}",
     "yearEndReview": "Semakan akhir tahun {cycle}",
-    "dataAsAt": "Data pada {date}"
+    "dataAsAt": "Data pada {date}",
+    "companyPeople": "{count, plural, other {# orang}}"
   },
   "rewardDeskBudget": {
     "businessUnit": "Unit perniagaan",

@@ -81,9 +81,12 @@ it('renders the Reward Desk v42 Analytics and Budget pages for each user',async(
   for(const tab of ['salary','bonus'] as const){
    const response=await page.goto(`${origin}/rewards/budget${tab==='bonus'?'?tab=bonus':''}`,{waitUntil:'domcontentloaded',timeout:180000});
    if(!want.budget){
-    expect(response?.status(),`${persona} budget refused`).toBe(404);
-    expect(await page.getByTestId('budget-salary-table').count()).toBe(0);
+    // Not found (the development server streams the not-found page with status 200 once rendering started).
+    expect(response?.status(),`${persona} budget refused`).not.toBe(500);
     await settle(page);
+    expect(await page.getByTestId('budget-salary-table').count(),`${persona} must not see Budget`).toBe(0);
+    expect(await page.getByTestId('budget-kpi-salary').count(),`${persona} must not see Budget`).toBe(0);
+    expect(await page.locator('body').innerText()).not.toContain(bud.kpiBonus);
     if(tab==='salary')await page.screenshot({path:join(evidence,`rd42-budget-refused-${persona}.png`)});
     continue;
    }
@@ -95,7 +98,8 @@ it('renders the Reward Desk v42 Analytics and Budget pages for each user',async(
    for(const key of all)expect(table.includes(f.units[key].company),`${persona} budget ${key}`).toBe(want.budget.includes(key));
    for(const key of want.withheld??[])expect(main).toContain(bud.withheldRestricted.replace('{company}',f.units[key].company));
    expect(main).toContain(bud.kpiSalary);expect(main).toContain(bud.kpiBonus);
-   if(want.budget.includes('C'))expect(table).toContain(bud.exempt);
+   // The confirmed exemption is Group Rewards' to see (reward_governance).
+   if(persona==='gr')expect(table).toContain(bud.exempt);
    await page.screenshot({path:join(evidence,`rd42-budget-${tab}-${persona}.png`),fullPage:true});
   }
   results.push({persona,analytics:want.analytics,budget:want.budget});

@@ -88,7 +88,7 @@ export default async function RewardsAnalytics({ searchParams }: { searchParams:
       companies={companies} company={filters.companyId} showing={showing}
       labels={{ businessUnit: t('businessUnit'), allBusinessUnits: t('allBusinessUnits'), allCompanies: t('allCompanies'), companies: t('companies'),
         options: businessUnits.map(unit => t('businessUnitOption', { label: unit.label, count: unit.companies })),
-        people: companies.map(company => t('people', { count: company.people })) }} />
+        people: companies.map(company => t('companyPeople', { count: company.people })) }} />
 
     {!report.reconciled && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">{t('figuresRefreshing')}</p>}
     {report.protectedIncluded && <p className="text-xs text-muted-foreground">{t('protectedIncluded')}</p>}

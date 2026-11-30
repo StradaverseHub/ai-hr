@@ -40271,7 +40271,7 @@
     "patAchievement": "PAT achievement",
     "pool": "Pool",
     "utilised": "Utilised",
-    "people": "{count, plural, one {# person} other {# people}}",
+    "people": "People",
     "payrollBefore": "Payroll before",
     "payrollAfter": "Payroll after",
     "increasePercent": "Increase %",
@@ -40310,7 +40310,8 @@
     "showing": "Showing: {scope}",
     "companyCount": "{count, plural, one {# company} other {# companies}}",
     "yearEndReview": "Year-end review {cycle}",
-    "dataAsAt": "Data as at {date}"
+    "dataAsAt": "Data as at {date}",
+    "companyPeople": "{count, plural, one {# person} other {# people}}"
   },
   "rewardDeskBudget": {
     "businessUnit": "Business unit",

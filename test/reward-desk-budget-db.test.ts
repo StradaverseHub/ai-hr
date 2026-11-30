@@ -74,8 +74,8 @@ describe('efe64e48: Reward Desk Budget, set-based, by role',()=>{
     }
     expect(row.standard.payrollCents,`${p} ${row.company} payroll`).toBeGreaterThan(0);
    }
-   // Company C carries the budget-cap exemption.
-   const c=value.rows.find(r=>r.unitId===f.units.C.id);if(c)expect(c.exempt).toBe(true);
+   // Company C carries the confirmed budget-cap exemption, which is Group Rewards' to see (reward_governance), as on Home.
+   const c=value.rows.find(r=>r.unitId===f.units.C.id);if(c)expect(c.exempt,p).toBe(p==='gr');
   }
  },180_000);
 

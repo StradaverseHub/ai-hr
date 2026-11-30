@@ -27,9 +27,10 @@ selectors (the URL parameters still work; the default is the latest review year 
 Monthly/Annual switch (the `basis` parameter still works) and the 45-second auto-refresh.
 
 **Read cost (honest).** The analytics owner still projects every review in view (one review projection per company
-review, through the engine), so Analytics is not flat in the number of companies. Its cost on the 71-company scale
-fixture is recorded in `test/reward-desk-interim-pages-read-budget.test.ts` and the read-budget registry; no
-"no wider than one company" claim is made. Making Analytics set-based needs the same batching as Budget below for the
+review, through the engine), so Analytics is not flat in the number of companies. On the 71-company scale fixture it
+costs 4 transactions and 2,269 statements (40 for one company; CI run 46375726089), recorded in
+`test/reward-desk-interim-pages-read-budget.test.ts` and the read-budget registry; no "no wider than one company" claim
+is made. Making Analytics set-based needs the same batching as Budget below for the
 analytics rows (department, protected totals) and is left for a later change.
 
 ## Budget
@@ -67,8 +68,9 @@ as being prepared); a review with an uploaded award file, or holding a record th
 CEO direct report counted in aggregate (for example the viewer's own record, an EC-plan record, or a concealed Senior
 plan record), is withheld whole with a one-line note. Budget shows no person.
 
-**Read budget.** Recorded in `test/reward-desk-interim-pages-read-budget.test.ts` (lowered from 2,328 statements), with
-the same person measured over 71 companies and over one company and asserted no wider.
+**Read budget.** 3 transactions and 10 statements for every persona on the 71-company scale fixture (CI run
+46375726089), recorded in `test/reward-desk-interim-pages-read-budget.test.ts` (lowered from 5 and 2,328), with the same
+person measured over 71 companies and over one company and asserted no wider.
 
 **Not built from v42.** The single-company Budget detail in v42 reuses the Team Review salary and bonus sections (owned
 by the Team Review stage); with one company in view this page shows the same tables for that company. The "Bonus budget

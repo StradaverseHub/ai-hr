@@ -40271,7 +40271,7 @@
     "patAchievement": "กำไรหลังหักภาษีเทียบเป้าหมาย (PAT)",
     "pool": "วงเงินโบนัส",
     "utilised": "สัดส่วนการใช้วงเงิน",
-    "people": "{count, plural, other {# คน}}",
+    "people": "จำนวนพนักงาน",
     "payrollBefore": "ยอดเงินเดือนก่อนปรับ",
     "payrollAfter": "ยอดเงินเดือนหลังปรับ",
     "increasePercent": "% ปรับขึ้น",
@@ -40310,7 +40310,8 @@
     "showing": "แสดง: {scope}",
     "companyCount": "{count, plural, other {# บริษัท}}",
     "yearEndReview": "การทบทวนสิ้นปี {cycle}",
-    "dataAsAt": "ข้อมูล ณ {date}"
+    "dataAsAt": "ข้อมูล ณ {date}",
+    "companyPeople": "{count, plural, other {# คน}}"
   },
   "rewardDeskBudget": {
     "businessUnit": "หน่วยธุรกิจ",

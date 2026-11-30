@@ -58,10 +58,12 @@ type Key='budget'|'offcycle'|'analytics';
  * raising one needs an ADR note. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // Budget (efe64e48 stage 4, set-based): was 5 transactions and 2,328 statements with the interim reader (alpha-focused-checks
- // run 46363585324). PROVISIONAL until measured on the CI runner; lowered to the measured value in the same change.
- budget:{transactions:5,statements:40},
- // Analytics (efe64e48 stage 4): the analytics owner projects each review in view. PROVISIONAL until measured on CI.
- analytics:{transactions:6,statements:6000},
+ // run 46363585324). Measured on the CI runner (run 46375726089): 3 transactions and 10 statements for every persona and
+ // scope, the same for 71 companies as for one.
+ budget:{transactions:3,statements:10},
+ // Analytics (efe64e48 stage 4): the analytics owner projects each review in view, so the cost follows the reviews in view.
+ // Measured on the CI runner (run 46375726089): 4 transactions; 2,269 statements over 71 companies, 40 for one company.
+ analytics:{transactions:4,statements:2269},
  // Off-Cycle: 3 and 7 for every persona and scope.
  offcycle:{transactions:3,statements:7},
 };

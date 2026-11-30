@@ -40271,7 +40271,7 @@
     "patAchievement": "PAT இலக்கு அடைவு",
     "pool": "நிதி ஒதுக்கீடு",
     "utilised": "பயன்படுத்தியது",
-    "people": "{count, plural, one {# நபர்} other {# நபர்கள்}}",
+    "people": "பணியாளர்கள்",
     "payrollBefore": "உயர்வுக்கு முந்தைய மொத்தச் சம்பளம்",
     "payrollAfter": "உயர்வுக்குப் பிந்தைய மொத்தச் சம்பளம்",
     "increasePercent": "சம்பள உயர்வு %",
@@ -40310,7 +40310,8 @@
     "showing": "காட்டப்படுவது: {scope}",
     "companyCount": "{count, plural, one {# நிறுவனம்} other {# நிறுவனங்கள்}}",
     "yearEndReview": "ஆண்டு இறுதி மதிப்பாய்வு {cycle}",
-    "dataAsAt": "{date} நிலவரப்படி தரவு"
+    "dataAsAt": "{date} நிலவரப்படி தரவு",
+    "companyPeople": "{count, plural, one {# நபர்} other {# நபர்கள்}}"
   },
   "rewardDeskBudget": {
     "businessUnit": "வணிக அலகு",

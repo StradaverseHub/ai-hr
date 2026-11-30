@@ -40271,7 +40271,7 @@
     "patAchievement": "Tỷ lệ đạt mục tiêu lợi nhuận sau thuế (PAT)",
     "pool": "Quỹ thưởng",
     "utilised": "Đã sử dụng",
-    "people": "{count, plural, other {# người}}",
+    "people": "Số người",
     "payrollBefore": "Quỹ lương trước khi tăng",
     "payrollAfter": "Quỹ lương sau khi tăng",
     "increasePercent": "Tỷ lệ tăng (%)",
@@ -40310,7 +40310,8 @@
     "showing": "Đang hiển thị: {scope}",
     "companyCount": "{count, plural, other {# công ty}}",
     "yearEndReview": "Xét duyệt cuối năm {cycle}",
-    "dataAsAt": "Dữ liệu tính đến {date}"
+    "dataAsAt": "Dữ liệu tính đến {date}",
+    "companyPeople": "{count, plural, other {# người}}"
   },
   "rewardDeskBudget": {
     "businessUnit": "Đơn vị kinh doanh",

@@ -40271,7 +40271,7 @@
     "patAchievement": "PAT 达成率",
     "pool": "奖金池",
     "utilised": "已使用",
-    "people": "{count, plural, other {# 人}}",
+    "people": "人数",
     "payrollBefore": "调薪前薪资总额",
     "payrollAfter": "调薪后薪资总额",
     "increasePercent": "加薪幅度 (%)",
@@ -40310,7 +40310,8 @@
     "showing": "显示：{scope}",
     "companyCount": "{count, plural, other {# 家公司}}",
     "yearEndReview": "年终审核 {cycle}",
-    "dataAsAt": "数据截至 {date}"
+    "dataAsAt": "数据截至 {date}",
+    "companyPeople": "{count, plural, other {# 人}}"
   },
   "rewardDeskBudget": {
     "businessUnit": "业务单元",
