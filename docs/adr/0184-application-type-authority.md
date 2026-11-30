@@ -50,7 +50,12 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    `Finished TypeScript config validation in` with `ignoreBuildErrors: true` and the exact token (delegated). Mixed or
    failed output refuses. This lets a candidate that predates this change still build, and type-check in-build, under
    the new controller.
-4. **No application compiler graph under delegation.** A delegated build never runs the checker, so it neither
+4. **One page-data worker under delegation.** Without the in-build checker, Next's page-data workers start the moment
+   compilation ends, while `next` still holds its compile peak. Three default workers took hosted runners to 0.37–1.17 GiB
+   available, under the owner's floor. Delegated CI builds therefore set `experimental.cpus: 1` (page-data and
+   static-generation parallelism only; Turbopack compilation does not read it). With one worker, measured minimum
+   available memory was 1.87–3.81 GiB. The floor itself is unchanged.
+5. **No application compiler graph under delegation.** A delegated build never runs the checker, so it neither
    restores nor publishes the optional `next-application-state-v1` graph.
 
 ## Why coverage is equal

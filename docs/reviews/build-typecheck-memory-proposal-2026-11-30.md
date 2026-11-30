@@ -233,7 +233,20 @@ page-data/static-generation worker). Turbopack compilation does not read it, and
 
 ### Round 2: delegation with one page-data worker
 
-Pending; see the PR.
+| Run | Candidate | Build (`Collecting page data using 1 worker`) | Min MemAvailable (floor 1.5 GiB) | Peak RSS |
+|---|---|---|---|---|
+| [46452062505](https://github.com/StradaverseHub/ai-hr/actions/runs/46452062505) | stages 2–5 | compiled 3.5 min, static pages 3.5 s, exit 0 | **2.13 GiB** pass | 10.43 GiB (warn) |
+| [46452070026](https://github.com/StradaverseHub/ai-hr/actions/runs/46452070026) | negative control | compiled 3.3 min, exit 0 (typecheck failed on the injected `TS2322`, as required) | **3.81 GiB** pass | 10.44 GiB (warn) |
+| [46452078596](https://github.com/StradaverseHub/ai-hr/actions/runs/46452078596) | this branch | compiled 2.4 min, exit 0 | **1.87 GiB** pass | 10.42 GiB (warn) |
+
+The single page-data worker peaked at 2.9–3.0 GiB. Each job still failed, for a reason unrelated to memory: the focused
+`build-check` step correctly refused the delegated build, because that step had not been given the controller token.
+The canonical wrapper checks in-process and is not affected. The step now receives the token (round 3).
+
+**Residual risk:** the main-based margin above the floor was 0.37 GiB. It depends on how quickly `next` releases its
+compile memory after the single worker starts, and that varies between runs (1.87–3.81 GiB here). If a later build breaches the floor, the
+next lever is to hold the page-data worker until `next` releases, the way `build-typecheck-handoff.mjs` held `tsc`.
+That is a change for later, not part of this one.
 
 ### Follow-up (c): first hosted trace
 
