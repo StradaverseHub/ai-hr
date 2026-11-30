@@ -110,7 +110,8 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
    await page.screenshot({path:join(evidence,`rd42-cycle-readiness-${persona}.png`),fullPage:true});
    // A tick saves and the page shows it signed off (the save's address changes, so the page is fetched again).
-   const box=page.locator('#rd-C03');await box.check();
+   // The box is controlled by the saved state: clicking submits, and it shows ticked once the page comes back.
+   await page.locator('#rd-C03').click();
    await page.getByText(/^Signed off by /).first().waitFor({timeout:30000});
    expect(await page.locator('#rd-C03').isChecked()).toBe(true);
    await page.screenshot({path:join(evidence,`rd42-cycle-readiness-ticked-${persona}.png`)});
