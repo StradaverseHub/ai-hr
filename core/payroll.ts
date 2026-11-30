@@ -5343,7 +5343,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // per-policy "salary increment proration" switch, whose saved key is now ignored). One set-based read of
     // the non-superseded compensation records overlapping any employee's salary window; payrollBasicSplit
     // cuts that employee's paid window at every Basic Salary change and prices each part with the employee's
-    // own proration options. A month with a single rate is not in the map and keeps its existing figure.
+    // own proration options. A month with a single rate, or whose records leave a paid day uncovered or
+    // covered twice, is not in the map and keeps its existing figure.
     // Daily and hourly overrides still win in the loop (D4: a pay mode never changes mid-period), and a
     // window holding a non-monthly record is left alone. Only records present at generate time count
     // (snapshot immutability, ADR-0036).
@@ -5359,6 +5360,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           employmentId: compensation.employmentId,
           basic: compensation.basicSalary,
           validFrom: compensation.validFrom,
+          validTo: compensation.validTo,
           payMode: compensation.payMode,
         })
         .from(compensation)
@@ -5370,10 +5372,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
             or(isNull(compensation.validTo), gt(compensation.validTo, splitFrom)),
           ),
         );
-      const byEmp = new Map<string, { basic: number; validFrom: string; payMode: string }[]>();
+      const byEmp = new Map<string, { basic: number; validFrom: string; validTo: string | null; payMode: string }[]>();
       for (const r of straddleRows) {
         const list = byEmp.get(r.employmentId) ?? [];
-        list.push({ basic: Number(r.basic), validFrom: r.validFrom, payMode: r.payMode });
+        list.push({ basic: Number(r.basic), validFrom: r.validFrom, validTo: r.validTo, payMode: r.payMode });
         byEmp.set(r.employmentId, list);
       }
       for (const e of emps) {

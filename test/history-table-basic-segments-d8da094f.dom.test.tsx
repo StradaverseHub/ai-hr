@@ -3,7 +3,9 @@
  * date range under Basic salary, with its rate, days, divisor and amount — PROVED BY RENDERING.
  *
  * The ranges come from the payslip's own `statutory.basicSegments` stamp. A slip without the stamp
- * (single-rate month, or calculated before this release) shows the bare Basic salary as before.
+ * (single-rate month, or calculated before this release) shows the bare Basic salary as before. The HR
+ * payslip screen (app/payroll/individual-payslip) renders the same derivation; it is a server page, so its
+ * rows are covered by the shared `deriveHistoryBreakdown` field asserted here, not rendered in jsdom.
  * jsdom applies no CSS and computes no layout: this catches rendering logic, not a visual regression.
  */
 import { describe, expect, it, vi } from 'vitest';

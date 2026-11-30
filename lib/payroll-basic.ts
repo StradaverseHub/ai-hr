@@ -19,23 +19,30 @@ const addDays=(d:string,n:number)=>new Date(Date.parse(`${d}T00:00:00Z`)+n*86_40
  * always add up to exactly the tenure factor a single-rate month would use: no day is counted twice or
  * left out, and a custom divisor smaller than the window cannot pay more than one month.
  *
- * Rows are non-superseded compensation records; a record applies from its valid_from until the next
- * record starts (records never overlap, compensation_no_overlap). Consecutive records with the same
- * Basic Salary are one rate, so an allowance-only change does not split the month. Returns undefined
- * when only one rate applies in the paid window: that month keeps the existing single-rate figure.
+ * Rows are non-superseded compensation records, valid from `validFrom` to the day before `validTo`
+ * (exclusive; null = open). Consecutive records with the same Basic Salary are one rate, so an
+ * allowance-only change does not split the month. Returns undefined, and the month keeps the existing
+ * single-rate figure, when only one rate applies in the paid window, or when the records in the paid
+ * window do not cover every paid day exactly once (a gap, an overlap, or a first record starting after
+ * the first paid day): the split never guesses a rate for a day no single record covers.
  */
-export function payrollBasicSplit(rows:readonly{basic:number;validFrom:string}[],payPeriod:string,hiredOn:string,terminatedOn:string|null,opts?:ProrationOptions):PayrollBasicSplit|undefined{
+export function payrollBasicSplit(rows:readonly{basic:number;validFrom:string;validTo:string|null}[],payPeriod:string,hiredOn:string,terminatedOn:string|null,opts?:ProrationOptions):PayrollBasicSplit|undefined{
  if(rows.length<2)return undefined;
  const [year,month]=payPeriod.split('-').map(Number),dim=daysInMonth(year,month);
  const windowStart=opts?.window?.start??`${payPeriod}-01`,windowEnd=opts?.window?.end??`${payPeriod}-${String(dim).padStart(2,'0')}`;
  const paidStart=hiredOn>windowStart?hiredOn:windowStart,paidEnd=terminatedOn&&terminatedOn<windowEnd?terminatedOn:windowEnd;
  if(paidStart>paidEnd)return undefined;
+ // Only the records that reach the paid window, in order; they must tile [paidStart, paidEnd] exactly.
+ const inWindow=rows.filter(r=>r.validFrom<=paidEnd&&(r.validTo===null||r.validTo>paidStart)).sort((a,b)=>a.validFrom.localeCompare(b.validFrom));
+ if(inWindow.length<2||inWindow[0].validFrom>paidStart)return undefined;
+ for(let i=0;i<inWindow.length;i++){
+  const end=inWindow[i].validTo,next=inWindow[i+1];
+  if(next?end!==next.validFrom:end!==null&&end<=paidEnd)return undefined;
+ }
  const rates:{basic:number;validFrom:string}[]=[];
- for(const r of [...rows].sort((a,b)=>a.validFrom.localeCompare(b.validFrom)))if(!rates.length||rates[rates.length-1].basic!==r.basic)rates.push({basic:r.basic,validFrom:r.validFrom});
- // The rate in force on the first paid day: the latest record starting on or before it, else the first one.
- let first=0;for(let i=0;i<rates.length;i++)if(rates[i].validFrom<=paidStart)first=i;
- const parts=[{from:paidStart,rate:rates[first].basic}];
- for(const r of rates.slice(first+1))if(r.validFrom>paidStart&&r.validFrom<=paidEnd)parts.push({from:r.validFrom,rate:r.basic});
+ for(const r of inWindow)if(!rates.length||rates[rates.length-1].basic!==r.basic)rates.push({basic:r.basic,validFrom:r.validFrom});
+ const parts=[{from:paidStart,rate:rates[0].basic}];
+ for(const r of rates.slice(1))parts.push({from:r.validFrom,rate:r.basic});
  if(parts.length<2)return undefined;
  const segments:PayrollBasicSegment[]=[];let counted=0;
  for(let i=0;i<parts.length;i++){
