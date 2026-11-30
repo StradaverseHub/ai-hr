@@ -11,6 +11,7 @@ import {rewardVisibleCompanies} from '@/packs/rewards/access-policy';
 import {getRewardDashboardPreference,rewardOffcycleDashboard} from '@/packs/rewards/service';
 import {decodeRewardDashboardPreference} from '@/packs/rewards/dashboard-model';
 import {rewardHome} from '@/packs/rewards/home';
+import {rewardCycleReadinessCard} from '@/packs/rewards/readiness';
 import {rewardHomeCompanies,rewardHomePayrollOnly} from '@/packs/rewards/home-model';
 import type {RewardRole} from '@/packs/rewards/model';
 import type {RewardReviewFilters} from '@/packs/rewards/review-list-model';
@@ -65,7 +66,9 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
  const pills=rewardHomeCompanies(home.rows).map(c=>({...c,waiting:home.offcycleWaiting.some(w=>w.companyId===c.id)}));
  const company=one(sp.co)&&pills.some(c=>c.id===sp.co)?sp.co!:null;
  const offcycleScope=company?[company]:home.businessUnit?pills.map(c=>c.id):scopeIds;
- const offcycle=kind==='offcycle'?await rewardOffcycleDashboard(s,offcycleScope):null;
+ // Board 343ae9cf: Group Rewards' Cycle readiness card (the readiness owner returns null to anyone else).
+ const [offcycle,readiness]=await Promise.all([kind==='offcycle'?rewardOffcycleDashboard(s,offcycleScope):null,
+  kind!=='offcycle'&&home.roles.includes('gr')&&home.cycle?rewardCycleReadinessCard(s):null]);
  // Monthly / Annual: the URL choice, else the saved dashboard display period.
  const basis=one(sp.basis),offcyclePeriod=basis==='annual'||basis==='monthly'?basis:decodeRewardDashboardPreference(preference).period;
 
@@ -85,9 +88,7 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
      <p>{t('yourRole',{roles:home.roles.map(roleLabel).join(', ')})}</p></div>
     {offcycle?<RewardHomeOffcycle value={offcycle} today={home.today} companies={pills} company={company} period={offcyclePeriod} waitingIds={home.offcycleWaiting.map(w=>w.id)} query={query}/>
      :<>
-      <RewardHomeReadinessCard
-       // rd42-integration: rewardCycleReadinessCard(s)
-       value={null}/>
+      <RewardHomeReadinessCard value={readiness}/>
       <RewardHomeCompaniesCard home={home} flat={flat}/>
      </>}
    </>}
