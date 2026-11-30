@@ -70,8 +70,13 @@ for attempt in $(seq 1 60); do
 done
 [[ "$ready" == 1 ]] || { docker logs "$name"; exit 1; }
 if [[ -n "$fake_today" ]]; then
-  server_today="$(docker exec "$name" psql -U postgres -p 5433 -tAc "SELECT to_char(now() AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')")"
-  [[ "$server_today" == "$fake_today" ]] || { echo "Fake PostgreSQL clock reports $server_today, not $fake_today" >&2; exit 1; }
+  server_today="$(docker exec "$name" psql -h 127.0.0.1 -U postgres -p 5433 -tAc "SELECT to_char(now() AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')" || true)"
+  if [[ "$server_today" != "$fake_today" ]]; then
+    echo "Fake PostgreSQL clock reports ${server_today:-nothing}, not $fake_today" >&2
+    docker logs --tail 80 "$name" >&2 || true
+    docker exec "$name" ls -la /var/run/postgresql >&2 || true
+    exit 1
+  fi
   echo "Fake test clock: PostgreSQL reports $server_today (Asia/Kuala_Lumpur)"
 fi
 docker exec "$name" psql -U postgres -p 5433 -v ON_ERROR_STOP=1 \
