@@ -100,7 +100,13 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with: {node-version: '22.23.3'}
       - name: Focused controller regression checks
-        run: node --experimental-strip-types --test .github/ci/focused-checks.test.mjs .github/ci/system-label-fonts.test.mjs .github/ci/ubuntu-browser-mirror.test.mjs .github/ci/postgres-evidence.test.mjs .github/ci/runner-capacity.test.mjs .github/ci/duration-order.test.mjs .github/ci/r395-write-split.test.mjs .github/ci/attendance-unclocked-split.test.mjs .github/ci/restricted-port-qualification.test.mjs .github/ci/build-heap.test.mjs .github/ci/next-application-cache.test.mjs .github/ci/next-build-cache-policy.test.mjs .github/ci/orchestrator-browser.test.mjs
+        run: node --experimental-strip-types --test .github/ci/focused-checks.test.mjs .github/ci/system-label-fonts.test.mjs .github/ci/ubuntu-browser-mirror.test.mjs .github/ci/postgres-evidence.test.mjs .github/ci/runner-capacity.test.mjs .github/ci/duration-order.test.mjs .github/ci/r395-write-split.test.mjs .github/ci/attendance-unclocked-split.test.mjs .github/ci/restricted-port-qualification.test.mjs .github/ci/build-heap.test.mjs .github/ci/type-authority.test.mjs .github/ci/next-application-cache.test.mjs .github/ci/next-build-cache-policy.test.mjs .github/ci/orchestrator-browser.test.mjs
+      # ADR-0184 condition 5: a focused build no longer type-checks the application, so it never runs alone.
+      - name: Refuse a focused build without the whole typecheck
+        env:
+          RUN_BUILD: ${{ inputs.run_build }}
+          RUN_TYPECHECK: ${{ inputs.run_typecheck }}
+        run: test "$RUN_BUILD" != true || test "$RUN_TYPECHECK" = true || { echo '::error::run_build requires run_typecheck (ADR-0184): the build delegates the application type check to the typecheck job'; exit 1; }
       - name: Validate bounded manifest
         id: selection
         run: node .github/ci/focused-checks.mjs selection
@@ -189,6 +195,8 @@ jobs:
           persist-credentials: false
       - uses: ./automation/.github/actions/setup-alpha
       - run: pnpm exec next typegen
+      - name: Prove application type authority coverage
+        run: node ../automation/.github/ci/type-authority.mjs coverage
       - run: bash ../automation/.github/ci/typecheck.sh
   linux-build:
     if: ${{ inputs.run_build }}
@@ -198,6 +206,8 @@ jobs:
     defaults:
       run:
         working-directory: source
+    env:
+      AIHR_CI_HEAD: ${{ needs.resolve.outputs.sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -220,13 +230,23 @@ jobs:
         run: node ../automation/.github/ci/build-heap.mjs admit
         env:
           AIHR_CI_BUILD_HEAP_MB: '8192'
+      - name: Snapshot next typegen route types
+        run: |
+          pnpm exec next typegen
+          node ../automation/.github/ci/type-authority.mjs typegen-snapshot "$RUNNER_TEMP/typegen-types.json"
+      # ADR-0184: like the canonical gate, this build skips the application type check for this exact SHA only;
+      # the typecheck job (required above) is the type authority.
       - name: Production build with peak memory telemetry
-        run: node ../automation/.github/ci/build-heap.mjs measure "$RUNNER_TEMP/next-build-memory" -- pnpm build
+        run: |
+          set -o pipefail
+          node ../automation/.github/ci/build-heap.mjs measure "$RUNNER_TEMP/next-build-memory" -- pnpm build 2>&1 | tee "$RUNNER_TEMP/next-build.log"
         env:
-          AIHR_CI_HEAD: ${{ needs.resolve.outputs.sha }}
+          AIHR_CI_APP_TYPECHECK_DELEGATED: ${{ needs.resolve.outputs.sha }}
           NODE_OPTIONS: ${{ steps.build-heap.outputs.node_options }}
           AIHR_CI_BUILD_HEAP_PROFILE: ${{ steps.build-heap.outputs.heap_profile }}
           AIHR_CI_BUILD_HEAP_MEMTOTAL_KIB: ${{ steps.build-heap.outputs.memtotal_kib }}
+      - name: Build type authority and generated route types
+        run: node ../automation/.github/ci/type-authority.mjs build-check "$RUNNER_TEMP/typegen-types.json" "$RUNNER_TEMP/next-build.log"
       - name: Publish next build memory telemetry
         if: ${{ always() && steps.build-heap.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
