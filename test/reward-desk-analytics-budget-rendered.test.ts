@@ -95,7 +95,7 @@ it('renders the Reward Desk v42 Analytics and Budget pages for each user',async(
    await page.getByTestId(tab==='salary'?'budget-salary-table':'budget-bonus-table').filter({visible:true}).first().waitFor();await settle(page);
    const main=await page.locator('main').innerText();
    expect(main).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
-   const table=await page.getByTestId(tab==='salary'?'budget-salary-table':'budget-bonus-table').innerText();
+   const table=await page.getByTestId(tab==='salary'?'budget-salary-table':'budget-bonus-table').filter({visible:true}).first().innerText();
    for(const key of all)expect(table.includes(f.units[key].company),`${persona} budget ${key}`).toBe(want.budget.includes(key));
    for(const key of want.withheld??[])expect(main).toContain(bud.withheldRestricted.replace('{company}',f.units[key].company));
    expect(main).toContain(bud.kpiSalary);expect(main).toContain(bud.kpiBonus);
