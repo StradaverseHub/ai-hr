@@ -1,10 +1,13 @@
 # `next build` type-check memory: owner decision proposal (30 November 2026)
 
-Status: **proposal only. No owner decision has been made.** This document changes no build setting, workflow,
-`next.config.ts`, heap ceiling, runner class, RSS budget, available-memory floor or type-check gate. It asks the
-owner to choose one route. The 18 November decision in
-[build-capacity-8192-proposal.md](build-capacity-8192-proposal.md) stays in force until the owner replaces it.
-This is not production authority and not release evidence.
+Status: **decided.** On 30 November 2026 the owner answered this proposal, relayed verbatim by the release coordinator:
+**"Approve (b) and (c)"**. Route (b) is approved (question 1), and so is the (c) follow-up investigation (question 3).
+The (a2) fallback (question 2) is not approved. The decision is recorded in
+[ADR-0184](../adr/0184-application-type-authority.md). It supersedes the 18 November decision in
+[build-capacity-8192-proposal.md](build-capacity-8192-proposal.md) **for the in-build checker only**: heap 8192,
+runner class, the 12.5 GiB RSS budget and the 1.5 GiB floor are unchanged. This is not production authority and
+not release evidence. The text below is the proposal as the owner read it; measurements after the decision are
+appended at the end.
 
 ## The decision in one paragraph
 
