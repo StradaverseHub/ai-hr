@@ -22,7 +22,7 @@ import {MovementActionShell} from './movement-action-shell';
 import {MovementHistoryActions} from './movement-history-actions';
 // Board eb01800b — dated records that are not career movements, listed in Employment History.
 import {MovementRecordChangeActions,MovementRecordChangeSummary,type MovementRecordChangeLabels} from './movement-record-change';
-import {movementRecordAnchor} from '@/lib/assignment-blocked-message';
+import {movementRecordAnchor,movementRowAnchor} from '@/lib/assignment-blocked-message';
 import {movementScreenAccess} from '../../../../lib/movement-screen-access';
 import {informationCorrectionHistory} from '@/core/information-correction';
 import {InformationCorrectionAudit} from '../information-correction-form';
@@ -3388,7 +3388,7 @@ export default async function EmployeePage({
             <tr
               key={m.id}
               data-movement-id={m.id}
-              {...(m.recordChange ? { id: movementRecordAnchor(m.recordChange.versionId), 'data-record-change': m.recordChange.kind } : {})}
+              {...(m.recordChange ? { id: movementRecordAnchor(m.recordChange.versionId), 'data-record-change': m.recordChange.kind } : { id: movementRowAnchor(m.id) })}
               className={m.recordChange ? 'bg-amber-50/60 dark:bg-amber-500/5' : m.reversed || m.status === 'superseded' ? 'text-muted-foreground' : undefined}
             >
               <td className="px-4 py-2.5 font-medium text-foreground">
