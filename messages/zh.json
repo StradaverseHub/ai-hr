@@ -46245,7 +46245,8 @@
       "ready": "就绪",
       "reviews-created": "评审已创建",
       "own-pay": "包含您本人的薪酬 - 必须由另一位管理员创建此评审",
-      "no-group-rewards": "没有任何集团薪酬团队成员可以访问此评审"
+      "no-group-rewards": "没有任何集团薪酬团队成员可以访问此评审",
+      "uploaded-group-rewards": "已上传奖励 - 此评审由集团薪酬团队创建"
     },
     "sources": {
       "previous-year": "与 {year} 年相同",

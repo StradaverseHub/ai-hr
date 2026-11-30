@@ -313,7 +313,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,app SET j
  ),
  -- 9f987772: a creator without a seat (CTRO or HR Admin) sees a ready row as 'own-pay' when the viewer's PERSON would be
  -- in that company's review roster at the snapshot (the creator's org-tag and Business unit rule, over the viewer's own
- -- employments only), and as 'no-group-rewards' when no whole-group Group Rewards holder could finish its set-up.
+ -- employments only), as 'no-group-rewards' when no whole-group Group Rewards holder could finish its set-up, and an
+ -- uploaded-awards row as 'uploaded-group-rewards' (Group Rewards create those reviews).
  snap AS MATERIALIZED(SELECT coalesce((SELECT (settings->>'snapshotDate')::date FROM year_settings),timezone('Asia/Kuala_Lumpur',now())::date) AS d),
  own_pay AS MATERIALIZED(
  SELECT DISTINCT nullif(x.tags->>'companyId','')::uuid AS company_id,CASE WHEN x.tags->>'status'='legacy' THEN x.business_unit_id ELSE nullif(x.tags->>'businessUnitId','')::uuid END AS business_unit_id
@@ -325,8 +326,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,app SET j
  ),
  reach AS MATERIALIZED(SELECT app.reward_config_group_rewards_reachable() AS ok)
  SELECT r."companyId",r.company,r."businessUnitId",r."businessUnit",r.revision,r."planVersionId",r."planType",r.reason,r."salaryVersionId",r."bonusVersionId",r."salarySuggestion",r."bonusSuggestion",r.headcount,r."patEntered",
- CASE WHEN r.status='ready' AND r."planType"='standard' AND r."canEdit" AND NOT coalesce(app.reward_setup_allowed(r."companyId",'manage'),false) THEN
-  CASE WHEN EXISTS(SELECT 1 FROM own_pay o WHERE o.company_id=r."companyId" AND o.business_unit_id IS NOT DISTINCT FROM r."businessUnitId") THEN 'own-pay'
+ CASE WHEN r.status='ready' AND r."canEdit" AND NOT coalesce(app.reward_setup_allowed(r."companyId",'manage'),false) THEN
+  -- Uploaded awards keep their Group Rewards creator (app.reward_create_uploaded_unit is purpose-owned and seats them).
+  CASE WHEN r."planType"='uploaded' THEN 'uploaded-group-rewards'
+   WHEN r."planType"<>'standard' THEN r.status
+   WHEN EXISTS(SELECT 1 FROM own_pay o WHERE o.company_id=r."companyId" AND o.business_unit_id IS NOT DISTINCT FROM r."businessUnitId") THEN 'own-pay'
    WHEN NOT(SELECT ok FROM reach) THEN 'no-group-rewards' ELSE 'ready' END
  ELSE r.status END,
  r."canEdit",r."reviewUnitId",r."branchAcknowledged"

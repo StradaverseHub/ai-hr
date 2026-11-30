@@ -292,9 +292,10 @@ no notice. Each company keeps its `reward-plan.review-created` audit event, writ
 and functions given to the NOSUPERUSER / NOBYPASSRLS `ai_hr_owner`, then rolls back. `test/rewards-config-grants-lock.test.ts` checks
 the 7710 grants: no PUBLIC EXECUTE, the application role only on its five entry points, and owner-only policies.
 
-**Open for the owner.** An *uploaded-awards* company stays with Group Rewards, because `app.reward_create_uploaded_unit`
-is purpose-owned and seats its creator. A CTRO or HR Admin run skips such a company (`uploaded-needs-group-rewards`),
-and its grid row still reads Ready to them.
+**Uploaded awards (owner answer of 30 November 2026).** An uploaded-awards company stays with Group Rewards, because
+`app.reward_create_uploaded_unit` is purpose-owned and seats its creator. For a CTRO or HR Admin creator its grid row
+reads "Uploaded awards - Group Rewards creates this review" (`uploaded-group-rewards`, set-based in
+`app.reward_review_plan_rows`), and the worker skips it with the same reason.
 
 ## Interface for other Rewards configuration pages
 

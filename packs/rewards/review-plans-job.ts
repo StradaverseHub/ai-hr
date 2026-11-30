@@ -22,10 +22,10 @@ export const rewardPlanReviewsJobHandler:BulkJobHandler<ReviewStep>={
   const [authority]=await tx.execute<{allowed:boolean;seated:boolean}>(sql`select app.reward_config_review_creation_allowed(${p.companyId}::uuid) as allowed,coalesce(app.reward_setup_allowed(${p.companyId}::uuid,'manage'),false) as seated`);if(!authority?.allowed)throw Error('Rewards review creation authority is required.');
   if(row.reviewUnitId)return{result:{unitId:row.reviewUnitId,skipped:'already-reviewed'},counters:{skipped:1}};
   // The viewer's own row: a creator without a seat sees 'own-pay' or 'no-group-rewards' instead of 'ready'.
-  if(row.status==='own-pay'||row.status==='no-group-rewards')return{result:{skipped:row.status},counters:{skipped:1}};
+  if(row.status==='own-pay'||row.status==='no-group-rewards'||row.status==='uploaded-group-rewards')return{result:{skipped:row.status},counters:{skipped:1}};
   if(row.planType==='no_awards'||row.status!=='ready'||!row.planVersionId||!row.businessUnitId)return{result:{skipped:'not-ready'},counters:{skipped:1}};
   // Uploaded awards keep their Group Rewards uploader (app.reward_create_uploaded_unit is purpose-owned and seats them).
-  if(row.planType==='uploaded'&&!authority.seated)return{result:{skipped:'uploaded-needs-group-rewards'},counters:{skipped:1}};
+  if(row.planType==='uploaded'&&!authority.seated)return{result:{skipped:'uploaded-group-rewards'},counters:{skipped:1}};
   await tx.execute(sql`select app.reward_review_plan_activate(${p.year},${p.companyId}::uuid)`);
   let unitId:string;
   if(row.planType==='uploaded'){

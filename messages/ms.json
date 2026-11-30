@@ -46245,7 +46245,8 @@
       "ready": "Sedia",
       "reviews-created": "Semakan dicipta",
       "own-pay": "Termasuk gaji anda sendiri - pentadbir lain mesti mencipta semakan ini",
-      "no-group-rewards": "Tiada sesiapa daripada Group Rewards boleh mencapai semakan ini"
+      "no-group-rewards": "Tiada sesiapa daripada Group Rewards boleh mencapai semakan ini",
+      "uploaded-group-rewards": "Ganjaran dimuat naik - Group Rewards mencipta semakan ini"
     },
     "sources": {
       "previous-year": "Sama seperti {year}",

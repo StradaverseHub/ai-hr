@@ -46245,7 +46245,8 @@
       "ready": "Sẵn sàng",
       "reviews-created": "Đã tạo đánh giá",
       "own-pay": "Bao gồm lương của chính bạn - một quản trị viên khác phải tạo đánh giá này",
-      "no-group-rewards": "Không có ai thuộc Group Rewards có thể truy cập đánh giá này"
+      "no-group-rewards": "Không có ai thuộc Group Rewards có thể truy cập đánh giá này",
+      "uploaded-group-rewards": "Thưởng đã tải lên - Group Rewards tạo đánh giá này"
     },
     "sources": {
       "previous-year": "Giống năm {year}",

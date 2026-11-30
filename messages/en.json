@@ -46245,7 +46245,8 @@
       "ready": "Ready",
       "reviews-created": "Reviews created",
       "own-pay": "Includes your own pay - another administrator must create this review",
-      "no-group-rewards": "No Group Rewards person can reach this review"
+      "no-group-rewards": "No Group Rewards person can reach this review",
+      "uploaded-group-rewards": "Uploaded awards - Group Rewards creates this review"
     },
     "sources": {
       "previous-year": "Same as {year}",

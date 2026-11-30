@@ -71,12 +71,12 @@ async function planCompany(name:string,code:string){
  return{companyId:c.id,businessUnitId:unit.id,deptId:dept.id};
 }
 /** The year's plans, every listed company ready (libraries reviewed, PAT confirmed), saved by Group Rewards. */
-async function readyYear(companyIds:string[]){
+async function readyYear(companyIds:string[],planType:'standard'|'uploaded'='standard'){
  const libraries=await setupRewardLibrariesFixture(adminCtx(b),YEAR);
  const input={year:YEAR,settings},yearPreview=await previewRewardYear(adminCtx(b),input);await createRewardYear(adminCtx(b),input,yearPreview.digest,reason);
  for(const id of companyIds)await confirmFixturePat(adminCtx(b),id,YEAR,pat);
  const rows=(await rewardReviewPlans(adminCtx(b),{year:YEAR})).rows.filter(r=>companyIds.includes(r.companyId));
- const edits:RewardPlanGridEdit[]=rows.map(r=>({companyId:r.companyId,expectedRevision:r.revision,planType:'standard',reason:'',salaryVersionId:libraries.salary,bonusVersionId:libraries.bonus,salaryReviewed:true,bonusReviewed:true,branchAcknowledged:false}));
+ const edits:RewardPlanGridEdit[]=rows.map(r=>({companyId:r.companyId,expectedRevision:r.revision,planType,reason:'',salaryVersionId:libraries.salary,bonusVersionId:libraries.bonus,salaryReviewed:true,bonusReviewed:true,branchAcknowledged:false}));
  const raw={year:YEAR,edits},preview=await previewRewardPlanGrid(adminCtx(b),raw);await saveRewardPlanGrid(adminCtx(b),raw,preview.digest,reason);
  const ready=(await rewardReviewPlans(adminCtx(b),{year:YEAR})).rows.filter(r=>companyIds.includes(r.companyId));
  expect(ready.map(r=>r.status)).toEqual(companyIds.map(()=>'ready'));
@@ -234,6 +234,15 @@ it('removes the page, the create step and the creator when the plan page is narr
  await withTenant(adminCtx(b),tx=>tx.execute(sql`select app.reward_review_plan_activate(${YEAR},${b.companyId}::uuid)`));
  const[plan]=await owner.db.execute<{version:string}>(sql`select plan_version_id as version from reward_plan_company where tenant_id=${b.tenantId}::uuid and company_id=${b.companyId}::uuid and year=${YEAR}`);
  await expect(withTenant(c,tx=>tx.execute(sql`select app.reward_config_create_planned_unit(${plan.version}::uuid,${b.companyId}::uuid,${bu}::uuid)`))).rejects.toMatchObject({cause:{code:'42501'}});
+},240_000);
+
+it('marks an uploaded-awards company as Group Rewards only for a CTRO, in the grid row and the worker skip',async()=>{
+ await groupRewards();const c=await ctro('group');await hire('Plain person uploaded',b.companyId,b.deptA);await readyYear([b.companyId],'uploaded');
+ expect((await rewardReviewPlans(adminCtx(b),{year:YEAR})).rows[0]).toMatchObject({planType:'uploaded',status:'ready'});
+ expect((await rewardReviewPlans(c,{year:YEAR})).rows[0]).toMatchObject({planType:'uploaded',status:'uploaded-group-rewards',canEdit:true});
+ await expect(enqueueRewardPlanReviews(c,{year:YEAR})).rejects.toThrow(/No selected plans are ready/);
+ expect(await stepOf(c,b.companyId)).toMatchObject({result:{skipped:'uploaded-group-rewards'}});
+ expect(await unitOf(b.companyId)).toBeUndefined();expect(await leases()).toBe(0);
 },240_000);
 
 it('keeps Group Rewards unchanged: seated, and may create the review that includes themselves',async()=>{
