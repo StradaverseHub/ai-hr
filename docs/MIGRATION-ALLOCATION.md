@@ -72,6 +72,24 @@ and the SECURITY DEFINER readers `app.reward_team_people(uuid)`, `app.reward_suc
 and `app.reward_activity_page(...)`. No CREATE POLICY, so no access-rule text changes; no existing table, column, row,
 policy, function or grant changes; no backfill. This entry carries no deployment authority.
 
+# Board 606b13aa: Reward Desk Off-Cycle mid-year set, 30 November 2026
+
+Reserve `7680_reward_midyear_set`, journal index `11080`, timestamp `1795495007680`, SQL SHA-256
+`e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5`. Reserved for the Reward Desk v42 stage 3 builder (`claude/rd42-offcycle`) by the v42 integration owner, built on
+stage 1 head 92ed7f9d7f, whose ledger ends at `7630` (index `11030`). Numbers 7640-7670 are held by the other v42 stage
+2-5 lanes; this file depends on none of them. Recheck both installations' watermarks and every competing reservation at
+admission.
+
+Adds the SECURITY DEFINER trigger function `app.reward_midyear_set_single()` and the BEFORE INSERT trigger
+`reward_unit_midyear_set_single` on `public.reward_unit` (only for `kind='midyear'`): a new mid-year set is refused while
+the company has one in the cycle that is not withdrawn or rejected, serialized by a transaction advisory lock. Existing
+rows are never checked, so companies that already hold more than one set keep them. Adds the SECURITY DEFINER
+`app.reward_midyear_remove_entry(uuid,uuid)` (EXECUTE to `ai_hr_app` only) that removes one not-yet-enacted
+recommendation from a mid-year set being prepared, for a Company CEO or Group Rewards seat with `offcycle.raise`. Adds
+the nullable `reward_decision.role_summary_confirmed` boolean (NULL on every existing decision; only decideRewardUnitTx
+names it; the table keeps its SELECT, INSERT grants). No table, policy, grant or existing function changes; no backfill.
+This entry carries no deployment authority.
+
 # Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
 
 Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256

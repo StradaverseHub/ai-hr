@@ -301,8 +301,14 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
  // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate and its definers.
  {idx:11030,version:'7',when:1795495007630,tag:'7630_reward_cycle_readiness',breakpoints:true},
+ // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
+ {idx:11040,version:'7',when:1795495007640,tag:'7640_reward_desk_team_review',breakpoints:true},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
+ {idx:11050,version:'7',when:1795495007650,tag:'7650_reward_organisation_eligibility',breakpoints:true},
  // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
  {idx:11070,version:'7',when:1795495007670,tag:'7670_reward_budget_exemption',breakpoints:true},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
+ {idx:11080,version:'7',when:1795495007680,tag:'7680_reward_midyear_set',breakpoints:true},
  // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
  {idx:11130,version:'7',when:1795495007730,tag:'7730_reward_role_grid_v42_rows',breakpoints:true},
 ];
@@ -1501,11 +1507,30 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_cycle_readiness_sign(uuid,text,boolean)',app:true},
    {fn:'app.reward_cycle_open(uuid,text[],text)',app:true},
    {fn:'app.reward_cycle_release_admitted(uuid)',app:true},
+   // 7640 (6cf6ad1c / efe64e48): the CTRO override writer, the People, successor and Activity readers and the append-only trigger.
+   {fn:'app.reward_decision_override_append_only()',app:false},
+   {fn:'app.reward_override_record(uuid,uuid,jsonb)',app:true},
+   {fn:'app.reward_team_people(uuid)',app:true},
+   {fn:'app.reward_successor_candidates(uuid,uuid,text,uuid,integer)',app:true},
+   {fn:'app.reward_activity_page(text,uuid,uuid,text,text,date,date,timestamp with time zone,uuid,integer)',app:true},
+   // 7650 (ae15b9d4 + 08405a0f): Organisation & route and Eligibility & dates reads and saves; two internal helpers have no grant.
+   {fn:'app.reward_cycle_setting_valid(jsonb)',app:false},
+   {fn:'app.reward_org_view_allowed()',app:true},
+   {fn:'app.reward_org_edit_allowed()',app:true},
+   {fn:'app.reward_org_readiness_facts(uuid,date)',app:false},
+   {fn:'app.reward_org_route(uuid,date)',app:true},
+   {fn:'app.reward_org_employee_search(text,date)',app:true},
+   {fn:'app.reward_org_seat_set(uuid,text,uuid,uuid,date)',app:true},
+   {fn:'app.reward_cycle_setting_save(uuid,integer,jsonb,date)',app:true},
+   {fn:'app.reward_route_company_due_save(uuid,uuid,integer,jsonb)',app:true},
    // 7670 (ce856fee + efe64e48): the Exemptions owner's page read, its save, the review calculation read and the Rules read.
    {fn:'app.reward_budget_exemption_page(uuid)',app:true},
    {fn:'app.reward_save_budget_exemption(uuid,uuid,boolean,text,integer)',app:true},
    {fn:'app.reward_unit_budget_exemption(uuid)',app:true},
    {fn:'app.reward_rules_page(uuid)',app:true},
+   // 7680 (board 606b13aa): the one-mid-year-set insert trigger function (no EXECUTE grant) and the remove-from-set definer.
+   {fn:'app.reward_midyear_set_single()',app:false},
+   {fn:'app.reward_midyear_remove_entry(uuid,uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2693,6 +2718,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7630 (343ae9cf): Cycle readiness sign-offs and their append-only history; no application grant, reached only through the 7630 definers.
    'reward_cycle_readiness_signoff':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_cycle_readiness_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7640 (6cf6ad1c): the CTRO override detail rows; append-only, no application grant (written by the 7640 definer).
+   'reward_decision_override':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7650 (ae15b9d4 + 08405a0f): named seats per company and cycle settings; no application grant (7650 definers only).
+   'reward_org_seat':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_cycle_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7670 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7670 definers.
    'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };

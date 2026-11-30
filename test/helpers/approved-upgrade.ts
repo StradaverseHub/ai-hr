@@ -524,8 +524,12 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11030,when:1795495007630,tag:'7630_reward_cycle_readiness'},
  // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
  {idx:11040,when:1795495007640,tag:'7640_reward_desk_team_review'},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates (new tables, no column on a populated table).
+ {idx:11050,when:1795495007650,tag:'7650_reward_organisation_eligibility'},
  // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (new table, no column on a populated table) and the Rules read.
  {idx:11070,when:1795495007670,tag:'7670_reward_budget_exemption'},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle (insert trigger) and the remove-from-set definer.
+ {idx:11080,when:1795495007680,tag:'7680_reward_midyear_set'},
  // Board f156ce40 — the Reward Desk v42 Role permissions rows (function replacements only, no column on a populated table).
  {idx:11130,when:1795495007730,tag:'7730_reward_role_grid_v42_rows'},
 ] as const;
@@ -573,6 +577,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7730_reward_role_grid_v42_rows':'c2e278ad78188289898578949d4bcfb4d25bd379874968ab6b6c2785990af615',
  '7670_reward_budget_exemption':'67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d',
  '7640_reward_desk_team_review':'f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f',
+ '7650_reward_organisation_eligibility':'ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70',
+ '7680_reward_midyear_set':'e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
@@ -1019,6 +1025,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 606b13aa: the role change summary confirmation of an off-cycle decision; NULL on every existing decision.
+ {tag:'7680_reward_midyear_set',table:'reward_decision',columns:['role_summary_confirmed']},
  // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.
  {tag:'7630_reward_cycle_readiness',table:'reward_cycle',columns:['opened_at','opened_by','open_reason']},
  // 4197534a: a draft's planned Eligibility; NULL (no planned Eligibility) on every existing overtime pattern version.

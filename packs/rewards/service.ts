@@ -54,8 +54,8 @@ export {rewardCompanyExclusions,changeRewardCompanyExclusion,rewardPolicyHistory
 export type {RewardCompanyExclusion,RewardPolicyHistory} from './shared-governance';
 export {rewardPolicyMemberships,rewardPolicyTaken,saveRewardPolicyGroup,listRewardPolicyGroups,rewardSharedPolicyChoices,rewardPolicyGroupUsage,RewardPolicyGroupError} from './policy-groups';
 export type {RewardPolicyTaken,RewardSharedChoice,RewardPolicySummary} from './policy-groups';
-import { calculateOffcycle, offcyclePayPosition, offcycleBlackout, offcycleMidyearOpen, offcycleReturnSeat, offcycleRoute, offcycleTransition, offcycleYearEndExclusion, type OffcycleBalance } from './offcycle';
-import { applyConfidentialityFloor, belowConfidentialityFloor, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, policySchema, recommendationSchema, rewardRoles, transition, visibleEntry, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
+import { calculateOffcycle, offcyclePayPosition, offcycleBlackout, offcycleMidyearOpen, offcycleReturnSeat, offcycleRoute, offcycleTransition, offcycleUnitYearEndExclusion, offcycleEntryEffectiveFrom, OFFCYCLE_EC_GRADE, type OffcycleBalance } from './offcycle';
+import { applyConfidentialityFloor, belowConfidentialityFloor, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
 
 import { emptyRewardCalendar, rewardCalendarSchema, rewardDaysUntil, rewardNextSeat, rewardRouteProgress, rewardStageDue, rewardStageSeat, rewardStageStep, type RewardCalendarValues, type RewardRouteStep } from './calendar';
 export { rewardCalendarStages, rewardOffcycleSlaStages, emptyRewardCalendar, rewardDueWording, rewardNextSeat, rewardRouteProgress } from './calendar';
@@ -83,7 +83,7 @@ const idSchema = z.uuid();
 const businessUnitDisplayName = sql<string>`coalesce(nullif(trim(${businessUnit.label}),''),${businessUnit.code})`;
 const moneyToCents = (v: string) => Math.round(Number(v) * 100);
 // b945f0cc: the recorded year-end exclusion is an outcome of the final approval, not a reviewed input.
-const digestOffcycle = (details: typeof rewardUnit.$inferSelect['offcycle']) => { if (!details) return details; const { yearEndExclusion: _exclusion, ...reviewed } = details; return reviewed; };
+const digestOffcycle = (details: typeof rewardUnit.$inferSelect['offcycle']) => { if (!details) return details; const { yearEndExclusion: _exclusion, ecFromGrade: _ec, ...reviewed } = details; return reviewed; };
 export const rewardReviewDigest = (unit: typeof rewardUnit.$inferSelect, entries: RewardEntry[]) => createHash('sha256').update(JSON.stringify({ policy: unit.policy, kind: unit.kind, parentUnitId: unit.parentUnitId, offcycle: digestOffcycle(unit.offcycle),uploadedAwardDigest:unit.uploadedAwardDigest, entries: [...entries].sort((a, b) => a.id.localeCompare(b.id)).map(e => ({ id: e.id, source: e.source, facts: e.facts, recommendation: e.recommendation })) })).digest('hex');
 const digest=rewardReviewDigest;
 
@@ -258,10 +258,17 @@ async function funding(tx: Tx, unitId: string, lock = false): Promise<OffcycleBa
 }
 export async function annualRewardCalculationTx(tx:Tx,unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],posting=false){
     const state=await governanceStateTx(tx,unit.id),publicState=await governancePublicTx(tx,unit.id),awards=await seniorAwardsTx(tx,unit.id,posting);
+    return annualRewardCalculationInputs(unit,entries,state,publicState,awards,await rewardLimitsForUnitTx(tx,unit));
+}
+/** Board efe64e48 (v42 Budget): the pure part of annualRewardCalculationTx, so a set-based reader that has already read
+ * the governance state, public snapshot, Senior awards and Limit Controls of many reviews (packs/rewards/budget.ts) runs
+ * the same engine inputs in memory. One owner: annualRewardCalculationTx calls it too. */
+export function annualRewardCalculationInputs(unit:{policy:RewardPolicy},entries:RewardEntry[],state:RewardGovernance|null,publicState:RewardPublicGovernance|null,
+ awards:Record<string,SeniorAward>,limits:import('./limit-controls-model').RewardLimits){
     const calculationState=state?{...state,awards}: {...emptyGovernance(),awards};
     const policy=state?effectiveRewardPolicy(unit.policy,state):publicState?{...unit.policy,patActual:0,patTarget:100,targetMonthsBp:publicState.targetMonthsBp,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,exemptReason:''}:unit.policy;
     // Board fc804e8c: every annual calculation uses the review's confirmed Limit Controls (baseline when none).
-    const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits:await rewardLimitsForUnitTx(tx,unit)};
+    const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits};
     return {policy,controls,publicState};
 }
 async function calculateUnit(tx: Tx, unit: typeof rewardUnit.$inferSelect, entries: RewardEntry[],posting=false) {
@@ -362,7 +369,7 @@ async function touch(tx: Tx, unitId: string) {
  * viewer cannot read that person, the screen falls back to the actor's Reward Desk role on this unit.
  */
 async function decisionHistory(tx: Tx, unitId: string, members: { role: string; userId: string }[]) {
-  const rows = await tx.select({ id: rewardDecision.id, action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, actorId: rewardDecision.actorId, actorName: person.fullName, reason: rewardDecision.reason, createdAt: rewardDecision.createdAt, revision: rewardDecision.revision })
+  const rows = await tx.select({ id: rewardDecision.id, action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, actorId: rewardDecision.actorId, actorName: person.fullName, reason: rewardDecision.reason, createdAt: rewardDecision.createdAt, revision: rewardDecision.revision, roleSummaryConfirmed: rewardDecision.roleSummaryConfirmed })
     .from(rewardDecision).leftJoin(appUser, eq(appUser.id, rewardDecision.actorId)).leftJoin(person, eq(person.id, appUser.personId))
     .where(eq(rewardDecision.unitId, unitId)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id));
   return rows.map(d => ({ ...d, actorRole: decisionActorRole(d.fromStage, members.filter(m => m.userId === d.actorId).map(m => m.role as RewardRole)) }));
@@ -1270,7 +1277,8 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     const { unit, roles, entries } = await load(tx, unitId, true);
   const [preparationAdmission]=await tx.execute<{value:RewardPreparationView|null}>(sql`select app.reward_preparation_view(${unitId}::uuid) as value`);
   if(preparationAdmission?.value?.required&&!preparationAdmission.value.released)throw new RewardError('Unit set-up must be released before a review decision.'); assertRevision(unit, revision);
-    await assertRewardCapabilityTx(tx,unitId,'review.decide');if(unit.kind!=='annual')await assertRewardCapabilityTx(tx,unitId,action==='submit'?'offcycle.raise':'offcycle.decide');
+    await assertRewardCapabilityTx(tx,unitId,'review.decide');// 606b13aa: withdrawing a draft is the preparing seat's action (raise), like submitting it.
+    if(unit.kind!=='annual')await assertRewardCapabilityTx(tx,unitId,action==='submit'||action==='withdraw'?'offcycle.raise':'offcycle.decide');
     const route = unit.kind === 'annual' ? ['bu', 'bg', 'gr', 'ctro', 'ec'] as RewardRole[] : offcycleRoute(unit.kind, unit.offcycle!, entries);
     if (unit.kind === 'annual' && (action === 'reject' || action === 'withdraw')) throw new RewardError('Return an annual review to draft instead.');
     const [uploaded]=await tx.execute<{currentVersion:number;checkedVersion:number|null}>(sql`select current_version as "currentVersion",checked_version as "checkedVersion" from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()`);
@@ -1310,12 +1318,18 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     // Board b945f0cc: a submitted off-cycle request keeps the Limit Controls version it was checked with.
     if (action === 'submit' && unit.kind !== 'annual' && unit.status === 'draft') await pinRewardOffcycleLimitsOnSubmitTx(tx, unitId, await rewardOffcycleLimitsTx(tx, unit));
     // An approved effective date between 1 October and 31 December is recorded as that year's year-end exclusion.
-    const exclusion = next === 'approved' ? offcycleYearEndExclusion(unit.policy.effectiveFrom) : null;
-    const offcycleDetails = unit.kind !== 'annual' && unit.offcycle ? { ...digestOffcycle(unit.offcycle)!, ...(exclusion ? { yearEndExclusion: exclusion } : {}) } : null;
-    await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision, action, fromStage: unit.status, toStage: next, reason, digest: hash });
+    // 606b13aa: evaluated per recommendation (a mid-year set keeps one effective date per recommendation).
+    const exclusion = next === 'approved' ? offcycleUnitYearEndExclusion(unit.policy, entries) : null;
+    // 606b13aa: the route is fixed when the request is sent: submission pins the Executive Chairman threshold. It is
+    // kept out of the approval digest (like yearEndExclusion) so pinning never looks like an input change.
+    const ecFromGrade = unit.offcycle?.ecFromGrade ?? (action === 'submit' && unit.status === 'draft' ? OFFCYCLE_EC_GRADE : undefined);
+    const offcycleDetails = unit.kind !== 'annual' && unit.offcycle ? { ...digestOffcycle(unit.offcycle)!, ...(exclusion ? { yearEndExclusion: exclusion } : {}), ...(ecFromGrade !== undefined && !['return', 'reject', 'withdraw'].includes(action) ? { ecFromGrade } : {}) } : null;
+    const roleSummaryConfirmed = unit.kind !== 'annual' && action === 'approve' && acknowledged && entries.some(e => visibleEntry(e, roles, ctx.personId) && e.recommendation.promotionGrade);
+    await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision, action, fromStage: unit.status, toStage: next, reason, digest: hash, ...(roleSummaryConfirmed ? { roleSummaryConfirmed: true } : {}) });
     // A return to the BU CEO keeps the submitted inputs pinned (approvedDigest), so the BU CEO can change and approve again.
     await tx.update(rewardUnit).set({ status: next, approvedDigest: ['return', 'reject', 'withdraw'].includes(action) && next !== 'bg' ? null : hash, ...(action === 'return' ? { revision: revision + 1 } : {}), ...(unit.kind !== 'annual' ? { reservedCents: { standard: calculated.budgets.standard.used[0], h: calculated.budgets.h.used[0] }, offcycle: offcycleDetails } : {}), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
-    await stamp(tx, ctx, unitId, next === 'approved' ? 'approved' : 'routed', { from: unit.status, to: next, revision });
+    // 606b13aa: an approver's confirmation that they read the role change summary is kept with the decision and its event.
+    await stamp(tx, ctx, unitId, next === 'approved' ? 'approved' : 'routed', { from: unit.status, to: next, revision, action, ...(roleSummaryConfirmed ? { roleSummaryConfirmed: true } : {}) });
     return next;
 }
 
@@ -1430,18 +1444,28 @@ async function currentRewardPostEmployeeTx(tx:Tx,unit:typeof rewardUnit.$inferSe
 async function postRewardEffectTx(tx:Tx,ctx:SessionContext,unitId:string,revision:number,batchId:string|undefined,
  prepared:Extract<Awaited<ReturnType<typeof prepareRewardPostTx>>,{alreadyPosted:false}>,returnEventId=false){
  const {unit,result}=prepared;
+    // 606b13aa: a mid-year set posts each recommendation on its own effective date. Salary rows are future-dated; a
+    // promotion (Job Grade is undated) posts only on its own day, so it waits and the set stays approved until its last
+    // recommendation is posted. Recommendations already enacted are not posted twice.
+    const today = todayInKualaLumpur();
+    const enacted = unit.kind === 'midyear' ? new Set((await tx.select({ id: rewardEntry.id }).from(rewardEntry).where(and(eq(rewardEntry.unitId, unitId), sql`${rewardEntry.enactedCompensationId} is not null`))).map(r => r.id)) : new Set<string>();
+    const waits = (e: (typeof result.rows)[number]) => unit.kind === 'midyear' && !!e.recommendation.promotionGrade && !e.source.leftOn && offcycleEntryEffectiveFrom(unit.policy, e.recommendation) !== today;
+    const postRows = result.rows.filter(e => !enacted.has(e.id) && !waits(e));
+    const waiting = result.rows.filter(e => !enacted.has(e.id) && waits(e));
+    if (unit.kind === 'midyear' && !postRows.length) throw new RewardError('Nothing in this mid-year set is due yet: a promotion is posted on its own effective date.');
     // Deterministic lock order makes simultaneous reward units on the same people serialize.
-    for (const e of [...result.rows].sort((a, b) => a.source.employmentId.localeCompare(b.source.employmentId))) {
+    for (const e of [...postRows].sort((a, b) => a.source.employmentId.localeCompare(b.source.employmentId))) {
       const {emp,cur}=await currentRewardPostEmployeeTx(tx,unit,e);
+      const effectiveFrom = unit.kind === 'annual' ? unit.policy.effectiveFrom : offcycleEntryEffectiveFrom(unit.policy, e.recommendation);
       if (e.newBasicCents !== e.source.basicCents) {
-        if (unit.policy.effectiveFrom <= cur.validFrom) throw new RewardError('The salary effective date must follow the current salary record.');
-        const comp = await setCompensation(ctx, { employmentId: emp.id, basicSalary: e.newBasicCents / 100, effectiveFrom: unit.policy.effectiveFrom, remarks: `${isSeniorPlanMember(unit.policy,e.facts,e.source.grade)?'Senior plan — ':''}Approved Reward Desk review ${unitId}` }, tx);
+        if (effectiveFrom <= cur.validFrom) throw new RewardError('The salary effective date must follow the current salary record.');
+        const comp = await setCompensation(ctx, { employmentId: emp.id, basicSalary: e.newBasicCents / 100, effectiveFrom, remarks: `${isSeniorPlanMember(unit.policy,e.facts,e.source.grade)?'Senior plan — ':''}Approved Reward Desk review ${unitId}` }, tx);
         await tx.update(rewardEntry).set({ enactedCompensationId: comp.compensationId }).where(eq(rewardEntry.id, e.id));
       }
       // 40bf44f7: a leaver's retained recommendation is a record only; it never changes their grade.
       if (e.recommendation.promotionGrade && !e.source.leftOn && !isSeniorPlanMember(unit.policy,e.facts,e.source.grade)) {
         // Grade is currently an undated employment attribute: do not silently apply a future promotion today.
-        if (unit.policy.effectiveFrom !== todayInKualaLumpur()) throw new RewardError('A promotion must be posted on its effective date because Job Grade is not effective-dated.');
+        if (effectiveFrom !== today) throw new RewardError('A promotion must be posted on its effective date because Job Grade is not effective-dated.');
         const matches=prepared.uploaded?await tx.select({id:jobGrade.id}).from(jobGrade).where(and(sql`app.architecture_grade(${jobGrade.code})=${e.recommendation.promotionGrade}`,sql`app.architecture_grade_assignable(${jobGrade.id})`)).limit(2):null;
         const grade=matches?(matches.length===1?matches[0]:null):(await tx.select().from(jobGrade).where(isNull(jobGrade.archivedAt))).find(g=>g.code.replace(/^JG\s*/i,'')===e.recommendation.promotionGrade);
         if (!grade) throw new RewardError('The approved promotion grade does not exist in Job Grades.');
@@ -1462,7 +1486,12 @@ async function postRewardEffectTx(tx:Tx,ctx:SessionContext,unitId:string,revisio
       }
       if(prepared.uploaded&&batchId){const [currentInput]=await tx.select().from(payrollInput).where(and(eq(payrollInput.batchId,batchId),eq(payrollInput.employmentId,emp.id)));if(currentInput){const source={unitId,entryId:e.id,revision,plan:'Uploaded award' as const,confirmedBy:prepared.uploaded.checkedBy,confirmedAt:prepared.uploaded.checkedAt,historicalOnly:true as const};await tx.update(payrollInput).set({rewardProvenance:[...currentInput.rewardProvenance.filter(p=>p.unitId!==unitId||p.entryId!==e.id),source]}).where(and(eq(payrollInput.batchId,batchId),eq(payrollInput.employmentId,emp.id)));}}
     }
-    await recordRewardPersonHistoryTx(tx, ctx, unit, result.rows);
+    await recordRewardPersonHistoryTx(tx, ctx, unit, postRows);
+    if (waiting.length) {
+      // Every mid-year row raises the salary (OC-08), so enactedCompensationId marks each posted row.
+      const partialEventId = await stamp(tx, ctx, unitId, 'posted-partial', { batchId: batchId ?? null, revision, postedEntryIds: postRows.map(e => e.id), waitingEntryIds: waiting.map(e => e.id) }, returnEventId);
+      return { alreadyPosted: false, ...(returnEventId ? { postedEventId: partialEventId } : {}) };
+    }
     await tx.update(rewardUnit).set({ status: 'posted', fundingCents: unit.kind === 'annual' ? { standard: result.budgets.standard.pools.reduce((n, amount, i) => n + Math.max(0, amount - result.budgets.standard.used[i]), 0), h: result.budgets.h.pools.reduce((n, amount, i) => n + Math.max(0, amount - result.budgets.h.used[i]), 0) } : unit.fundingCents, postedBatchId: batchId ?? null, postedAt: new Date(), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
     const postedEventId=await stamp(tx, ctx, unitId, 'posted', { batchId: batchId ?? null, revision, seniorPlanEntryIds:result.rows.filter(entry=>isSeniorPlanMember(unit.policy,entry.facts,entry.source.grade)).map(entry=>entry.id) },returnEventId);
     return { alreadyPosted: false, ...(returnEventId?{postedEventId}: {}) };
@@ -1603,7 +1632,11 @@ export async function createOffcycleReview(ctx: SessionContext, parentId: string
   if (p.kind === 'adhoc' && p.entryIds.length !== 1) throw new RewardError('Select exactly one employee for an ad-hoc request.');
   if (new Set(p.entryIds).size !== p.entryIds.length) throw new RewardError('Select each employee only once.');
   if (p.exceptionReason && (p.kind !== 'adhoc' || p.exceptionReason.length < 30)) throw new RewardError('A budget exception is available only for an ad-hoc request and needs a reason of at least 30 characters.');
-  return withRewardsTenant(ctx, async tx => {
+  return withRewardsTenant(ctx, tx => createOffcycleReviewTx(tx, ctx, parentId, p));
+}
+/** Supplied-transaction seam for createOffcycleReview (606b13aa: the Off-Cycle sheet creates and fills in one transaction). */
+async function createOffcycleReviewTx(tx: Tx, ctx: SessionContext, parentId: string, p: { kind: 'adhoc' | 'midyear'; entryIds: string[]; effectiveFrom: string; exceptionReason: string }) {
+  {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     const { unit: parent, roles, entries } = await load(tx, parentId, true);await assertRewardCapabilityTx(tx,parentId,'offcycle.raise');
     if (parent.kind !== 'annual' || parent.status !== 'posted') throw new RewardError('Use a posted annual review as the funding source.');
@@ -1632,6 +1665,131 @@ export async function createOffcycleReview(ctx: SessionContext, parentId: string
     }
     await stamp(tx, ctx, id, 'created', { parentId, kind: unit.kind, employeeCount: chosen.length });
     return id;
+  }
+}
+/* ------------------------------------------------------------------------------------------------------------------
+ * Board 606b13aa (Reward Desk v42 Off-Cycle; docs/adr/2026-11-30-reward-desk-offcycle-analytics-budget.md): one sheet
+ * raises a request. The service resolves the person's closed year-end review itself (no review chooser), appends a
+ * mid-year recommendation to the company's one set, keeps each recommendation's own effective date and stores only the
+ * requester's role change summary. Every check of createOffcycleReview still applies.
+ * ------------------------------------------------------------------------------------------------------------------ */
+const offcycleRequestFields = {
+  type: z.enum(['increment', 'promotion']), reasonCategory: z.enum(offcycleReasonCategories), increaseBp: z.number().int().min(0).max(10000),
+  promotionGrade: z.string().trim().max(30).nullable(), effectiveFrom: isoDateSchema, justification: z.string().trim().max(4000),
+  roleChange: roleChangeSchema.nullable(),
+};
+export const offcycleRequestInputSchema = z.object(offcycleRequestFields).strict();
+export const offcycleNewRequestSchema = z.object({ ...offcycleRequestFields, companyId: idSchema, kind: z.enum(['adhoc', 'midyear']), employmentId: idSchema, exceptionReason: z.string().trim().max(4000) }).strict();
+export type OffcycleRequestInput = z.input<typeof offcycleRequestInputSchema>;
+export type OffcycleNewRequestInput = z.input<typeof offcycleNewRequestSchema>;
+/** The stored recommendation of a sheet request: an increment is a merit percentage with its reason category; a
+ * promotion is the new grade with its increase and the role change summary. */
+export function offcycleRecommendation(input: z.output<typeof offcycleRequestInputSchema>): Recommendation {
+  const base = emptyRecommendation();
+  return input.type === 'promotion'
+    ? { ...base, promotionGrade: input.promotionGrade, promotionBp: input.increaseBp, reason: input.justification, effectiveFrom: input.effectiveFrom, ...(input.roleChange ? { roleChange: input.roleChange } : {}) }
+    : { ...base, meritBp: input.increaseBp, reason: input.justification, reasonCategory: input.reasonCategory, effectiveFrom: input.effectiveFrom };
+}
+function assertOffcycleRequestShape(input: z.output<typeof offcycleRequestInputSchema>) {
+  if (input.type === 'promotion' && !input.promotionGrade) throw new RewardError('Choose the new job grade.');
+  if (input.type === 'increment' && input.promotionGrade) throw new RewardError('An increment keeps the current job grade.');
+}
+/** The person's posted annual review of the latest open off-cycle year for the company. */
+async function offcycleFundingParentTx(tx: Tx, companyId: string, employmentId: string) {
+  const [row] = await tx.execute<{ unitId: string; entryId: string; cycleId: string }>(sql`select u.id::text as "unitId",e.id::text as "entryId",u.cycle_id::text as "cycleId"
+   from reward_unit u join reward_offcycle_year o on o.cycle_id=u.cycle_id and o.tenant_id=u.tenant_id
+   join reward_cycle y on y.id=u.cycle_id and y.tenant_id=u.tenant_id
+   join reward_entry e on e.unit_id=u.id and e.tenant_id=u.tenant_id and e.employment_id=${employmentId}::uuid
+   where u.tenant_id=app.current_tenant_id() and u.company_id=${companyId}::uuid and u.kind='annual' and u.status='posted' and u.deleted_at is null
+   order by y.year desc,o.opened_at desc,u.id limit 1`);
+  if (!row) throw new RewardError('Choose a person from the company’s closed year-end review.');
+  return row;
+}
+/** Adds one person to the company's mid-year set of the cycle, creating the set on the first recommendation. The
+ * company's posted annual reviews are locked first (the order app.reward_offcycle_company_funding uses), so two adds
+ * serialize; migration 7680 refuses a second open set as a backstop. */
+async function addToMidyearSetTx(tx: Tx, ctx: SessionContext, parent: { unitId: string; entryId: string; cycleId: string }, companyId: string, effectiveFrom: string) {
+  await tx.execute(sql`select 1 from reward_unit p where p.tenant_id=app.current_tenant_id() and p.cycle_id=${parent.cycleId}::uuid and p.company_id=${companyId}::uuid
+   and p.kind='annual' and p.status='posted' and p.deleted_at is null order by p.id for update`);
+  const [open] = await tx.execute<{ id: string; status: string }>(sql`select id::text as id,status from reward_unit where tenant_id=app.current_tenant_id() and cycle_id=${parent.cycleId}::uuid
+   and company_id=${companyId}::uuid and kind='midyear' and deleted_at is null and status not in ('withdrawn','rejected') order by created_at desc,id desc limit 1`);
+  if (!open) {
+    const unitId = await createOffcycleReviewTx(tx, ctx, parent.unitId, { kind: 'midyear', entryIds: [parent.entryId], effectiveFrom, exceptionReason: '' });
+    const [entry] = await tx.select({ id: rewardEntry.id }).from(rewardEntry).where(eq(rewardEntry.unitId, unitId));
+    await stamp(tx, ctx, unitId, 'recommendation-added', { entryId: entry.id, fundingUnitId: parent.unitId });
+    return { unitId, entryId: entry.id };
+  }
+  if (open.status !== 'draft') throw new RewardError('The company’s mid-year set is already with the next approver.');
+  const { unit: set, roles } = await load(tx, open.id, true);
+  await assertRewardCapabilityTx(tx, open.id, 'offcycle.raise');
+  if (!roles.some(r => r === 'bu' || r === 'gr')) throw new RewardError('The Company CEO or Group Rewards adds recommendations to a mid-year set.');
+  const { unit: annual, roles: annualRoles, entries } = await load(tx, parent.unitId);
+  await assertRewardCapabilityTx(tx, parent.unitId, 'offcycle.raise');
+  const chosen = entries.find(e => e.id === parent.entryId);
+  if (!chosen || !visibleEntry(chosen, annualRoles, ctx.personId)) throw new RewardError('The request contains an unavailable employee.');
+  if (effectiveFrom <= annual.policy.effectiveFrom) throw new RewardError('The off-cycle effective date must follow the annual award.');
+  const [present] = await tx.execute<{ present: boolean }>(sql`select exists(select 1 from reward_entry where unit_id=${set.id}::uuid and tenant_id=app.current_tenant_id() and employment_id=${chosen.employmentId}::uuid) as present`);
+  if (present?.present) throw new RewardError('This person is already in the company’s mid-year set.');
+  const [record] = await tx.execute<{ source: Partial<RewardSource> | null }>(sql`select app.reward_current_source(${parent.unitId}::uuid, ${chosen.employmentId}::uuid) as source`);
+  if (!record?.source) throw new RewardError('An employee has left this company or has no current salary.');
+  const source = { ...chosen.source, ...record.source, fundingUnitId: parent.unitId };
+  if (source.lastPayChange && effectiveFrom <= source.lastPayChange) throw new RewardError('The effective date must follow the current salary record.');
+  const [entry] = await tx.insert(rewardEntry).values({ tenantId: ctx.tenantId, unitId: set.id, employmentId: chosen.employmentId, source, facts: chosen.facts, recommendation: emptyRecommendation() }).returning({ id: rewardEntry.id });
+  await touch(tx, set.id);
+  await stamp(tx, ctx, set.id, 'recommendation-added', { entryId: entry.id, fundingUnitId: parent.unitId });
+  return { unitId: set.id, entryId: entry.id };
+}
+/** Raise an ad hoc request (optionally submitting it at once) or add a mid-year recommendation, from the Off-Cycle sheet. */
+export async function createOffcycleRequest(ctx: SessionContext, raw: unknown, submit = false): Promise<{ unitId: string; entryId: string; status: string }> {
+  const p = offcycleNewRequestSchema.parse(raw);
+  assertOffcycleRequestShape(p);
+  if (p.kind === 'midyear' && p.exceptionReason) throw new RewardError('A budget exception is available only for an ad-hoc request and needs a reason of at least 30 characters.');
+  if (p.kind === 'midyear' && submit) throw new RewardError('Mid-year recommendations go to the BU CEO with the company’s set.');
+  const rec = recommendationSchema.parse(offcycleRecommendation(p));
+  return withRewardsTenant(ctx, async tx => {
+    const parent = await offcycleFundingParentTx(tx, p.companyId, p.employmentId);
+    let target: { unitId: string; entryId: string };
+    if (p.kind === 'adhoc') {
+      const unitId = await createOffcycleReviewTx(tx, ctx, parent.unitId, { kind: 'adhoc', entryIds: [parent.entryId], effectiveFrom: p.effectiveFrom, exceptionReason: p.exceptionReason });
+      const [entry] = await tx.select({ id: rewardEntry.id }).from(rewardEntry).where(eq(rewardEntry.unitId, unitId));
+      target = { unitId, entryId: entry.id };
+    } else target = await addToMidyearSetTx(tx, ctx, parent, p.companyId, p.effectiveFrom);
+    await tx.update(rewardEntry).set({ recommendation: rec, updatedAt: new Date() }).where(and(eq(rewardEntry.id, target.entryId), eq(rewardEntry.unitId, target.unitId)));
+    await touch(tx, target.unitId);
+    await stamp(tx, ctx, target.unitId, 'recommendation-updated', { entryId: target.entryId, stage: 'draft', changes: Object.keys(rec).map(field => ({ field, before: null, after: rec[field as keyof typeof rec] ?? null })), reason: rec.reason || null });
+    if (!submit) return { ...target, status: 'draft' };
+    const [unit] = await tx.select({ revision: rewardUnit.revision }).from(rewardUnit).where(eq(rewardUnit.id, target.unitId));
+    const status = await decideRewardUnitTx(tx, ctx, target.unitId, unit.revision, 'submit', p.justification);
+    return { ...target, status };
+  });
+}
+/** Edit a draft request or mid-year recommendation from the sheet. Dates follow the annual award and the current salary
+ * record; every other rule is saveRewardEntry's. */
+export async function updateOffcycleRequest(ctx: SessionContext, unitId: string, revision: number, entryId: string, raw: unknown) {
+  idSchema.parse(unitId); idSchema.parse(entryId);
+  const p = offcycleRequestInputSchema.parse(raw);
+  assertOffcycleRequestShape(p);
+  const [row] = await withRewardsTenant(ctx, tx => tx.execute<{ kind: string; annualFrom: string; lastPayChange: string | null }>(sql`select u.kind,a.policy->>'effectiveFrom' as "annualFrom",e.source->>'lastPayChange' as "lastPayChange"
+   from reward_unit u join reward_entry e on e.unit_id=u.id and e.tenant_id=u.tenant_id and e.id=${entryId}::uuid
+   join reward_unit a on a.id=coalesce((e.source->>'fundingUnitId')::uuid,u.parent_unit_id) and a.tenant_id=u.tenant_id
+   where u.id=${unitId}::uuid and u.tenant_id=app.current_tenant_id() and exists(select 1 from app.reward_roles(u.id))`));
+  if (!row || row.kind === 'annual') throw new RewardError('This reward record is not available to you.');
+  if (p.effectiveFrom <= row.annualFrom) throw new RewardError('The off-cycle effective date must follow the annual award.');
+  if (row.lastPayChange && p.effectiveFrom <= row.lastPayChange) throw new RewardError('The effective date must follow the current salary record.');
+  return saveRewardEntry(ctx, unitId, revision, entryId, recommendationSchema.parse(offcycleRecommendation(p)));
+}
+/** v42 "Remove from set": a recommendation leaves a mid-year set that is still being prepared (app.reward_midyear_remove_entry). */
+export async function removeOffcycleRecommendation(ctx: SessionContext, unitId: string, revision: number, entryId: string) {
+  idSchema.parse(entryId);
+  return withRewardsTenant(ctx, async tx => {
+    const { unit, roles, entries } = await load(tx, unitId, true); assertRevision(unit, revision);
+    if (unit.kind !== 'midyear' || unit.status !== 'draft') throw new RewardError('Only a mid-year set being prepared can change.');
+    await assertRewardCapabilityTx(tx, unitId, 'offcycle.raise');
+    const entry = entries.find(e => e.id === entryId);
+    if (!entry || !visibleEntry(entry, roles, ctx.personId)) throw new RewardError('This reward record is not available to you.');
+    await tx.execute(sql`select app.reward_midyear_remove_entry(${unitId}::uuid,${entryId}::uuid)`);
+    await touch(tx, unitId);
+    await stamp(tx, ctx, unitId, 'recommendation-removed', { entryId, employmentId: entry.employmentId });
   });
 }
 

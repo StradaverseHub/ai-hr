@@ -10803,6 +10803,8 @@ export const rewardDecision = pgTable('reward_decision', {
   actorId: uuid('actor_id').notNull().references(() => appUser.id), revision: integer('revision').notNull(),
   action: text('action').notNull(), fromStage: text('from_stage').notNull(), toStage: text('to_stage').notNull(),
   reason: text('reason').notNull().default(''), digest: text('digest').notNull(), createdAt: createdAt(),
+  // 606b13aa (migration 7680): the approver confirmed reading the role change summary of an off-cycle promotion.
+  roleSummaryConfirmed: boolean('role_summary_confirmed'),
 });
 
 // P1 WP-G (migration 0646): per (reward cycle, company) due dates. Display only; never moves a review.

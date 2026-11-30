@@ -54,7 +54,7 @@
  "app/payroll/transactions/tp3/imports/page.tsx": "test/tp3-import-read-budget.test.ts",
  "app/personnel/page.tsx": "test/route-read-budget.test.ts",
  "app/rewards/budget/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
- "app/rewards/offcycle/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
+ "app/rewards/offcycle/page.tsx": "test/reward-desk-offcycle-read-budget.test.ts",
  "app/rewards/page.tsx": "test/rewards-home-read-budget.test.ts",
  "app/rewards/rules/page.tsx": "test/reward-desk-limits-read-budget.test.ts",
  "app/admin/rewards/eligibility/actions.ts#resetEligibilityAction": "test/reward-organisation-eligibility-read-budget.test.ts",
@@ -72,5 +72,11 @@
  "app/rewards/[unitId]/team/team-actions.ts#saveTeamCell": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/[unitId]/team/team-actions.ts#searchSuccessorsAction": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/activity/page.tsx": "test/reward-desk-team-read-budget.test.ts",
- "app/rewards/approvals/page.tsx": "test/reward-desk-team-read-budget.test.ts"
+ "app/rewards/approvals/page.tsx": "test/reward-desk-team-read-budget.test.ts",
+ "app/rewards/analytics/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
+ "app/rewards/offcycle/actions.ts#decideOffcycleAction": "test/reward-desk-offcycle-db.test.ts",
+ "app/rewards/offcycle/actions.ts#listOffcycleCandidatesAction": "test/reward-desk-offcycle-read-budget.test.ts",
+ "app/rewards/offcycle/actions.ts#previewOffcycleAction": "test/reward-desk-offcycle-read-budget.test.ts",
+ "app/rewards/offcycle/actions.ts#removeOffcycleRecommendationAction": "test/reward-desk-offcycle-db.test.ts",
+ "app/rewards/offcycle/actions.ts#saveOffcycleRequestAction": "test/reward-desk-offcycle-db.test.ts"
 }
