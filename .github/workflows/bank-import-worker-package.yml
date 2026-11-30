@@ -1,5 +1,5 @@
 name: bank-import-worker-package
-run-name: Worker bytes only · ${{ github.sha }}
+run-name: Worker bytes only · ${{ inputs.candidate || github.sha }}
 on:
   push:
     branches: ['codex/combined-expanded-*']
@@ -9,6 +9,10 @@ on:
         description: 'Recover the two reviewed 921 fixture errors; authenticate retained controls first'
         type: boolean
         default: false
+      candidate:
+        description: 'Full 40-character candidate SHA to package (empty = this ref). Dispatched from main or alpha, the run also signs a staging worker statement (ADR-0185).'
+        type: string
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -28,10 +32,18 @@ jobs:
       MIGRATION_DATABASE_URL: postgres://nobody:nothing@127.0.0.1:1/no_database
       TEST_DATABASE_URL: postgres://nobody:nothing@127.0.0.1:1/no_database
       TEST_MIGRATION_DATABASE_URL: postgres://nobody:nothing@127.0.0.1:1/no_database
+      # The packaged source: the dispatch input when given, otherwise this ref's commit. Candidate code runs only
+      # in this job, which holds no signing key (ADR-0185); the signing job below runs only main/alpha code.
+      WORKER_SOURCE: ${{ inputs.candidate || github.sha }}
     steps:
+      - name: Admit only an exact candidate commit
+        run: |
+          set -euo pipefail
+          [[ "$WORKER_SOURCE" =~ ^[a-f0-9]{40}$ ]]
+          if [ "$WORKER_SOURCE" != "$GITHUB_SHA" ]; then test "${{ inputs.recover_921_controls == true }}" = false; fi
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.WORKER_SOURCE }}
           persist-credentials: false
       - uses: ./.github/actions/setup-alpha
         with:
@@ -181,7 +193,8 @@ jobs:
             python3 -I -B test/fixtures/bank-import-worker-activation-failure-tests.py || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-published-tests.py || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-upgrade-tests.py || worker_checks_rc=1
-            sudo -n python3 -I -B test/fixtures/bank-import-worker-systemd-drain-tests.py --node "$(command -v node)" --source "$GITHUB_SHA" --output "$RUNNER_TEMP/worker-native-systemd-drain.json" || worker_checks_rc=1
+            python3 -I -B test/fixtures/aihr-worker-signed-upgrade-tests.py || worker_checks_rc=1
+            sudo -n python3 -I -B test/fixtures/bank-import-worker-systemd-drain-tests.py --node "$(command -v node)" --source "$WORKER_SOURCE" --output "$RUNNER_TEMP/worker-native-systemd-drain.json" || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-ci-runtime-tests.py || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-prepared-tests.py || worker_checks_rc=1
             python3 -I -B test/fixtures/bank-import-worker-operation-guard-tests.py || worker_checks_rc=1
@@ -204,7 +217,7 @@ jobs:
       - name: Verify bounded worker package controls
         run: node --test scripts/bank-import-worker-package.test.mjs
       - name: Produce immutable worker bytes from this exact source
-        run: node scripts/bank-import-worker-package.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/worker-package" "$GITHUB_SHA"
+        run: node scripts/bank-import-worker-package.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/worker-package" "$WORKER_SOURCE"
       - name: Qualify actual full-package preparation and complete prepared handoff graphs
         # The earlier four-case suite plus root audit took 451s; now retain six full cases.
         # Keep finite CI headroom for both additional complete legacy graphs; their duration is unmeasured.
@@ -227,7 +240,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Verify actual extracted worker startup without database credentials
-        run: node scripts/bank-import-worker-startup-check.mjs "$RUNNER_TEMP/worker-package/worker-package.zip" "$GITHUB_SHA"
+        run: node scripts/bank-import-worker-startup-check.mjs "$RUNNER_TEMP/worker-package/worker-package.zip" "$WORKER_SOURCE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: worker-package-v1
@@ -238,3 +251,61 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+  sign-staging-worker:
+    # ADR-0185: the trust anchor for the passwordless staging worker upgrade. Only main or alpha may use the
+    # protected environment (its deployment-branch policy), and this job runs only the main/alpha workflow
+    # commit's own code: it never checks out, installs or executes the candidate. It authenticates the bytes
+    # the job above uploaded and signs one canonical statement with the environment's key. A signature is
+    # evidence for the staging helper only; it is not a gate receipt, acceptance or production authority.
+    needs: worker-package
+    if: ${{ github.repository == 'StradaverseHub/ai-hr' && github.event_name == 'workflow_dispatch' && inputs.recover_921_controls != true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/alpha') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: staging-worker-signing
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: worker-package-v1
+          path: ${{ runner.temp }}/worker-package
+      - name: Write the statement for exactly these bytes
+        env:
+          WORKER_SOURCE: ${{ inputs.candidate || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_WORKFLOW_SHA"
+          mkdir -m 700 "$RUNNER_TEMP/worker-signature"
+          python3 -I -B scripts/bank-import-worker-statement.py "$RUNNER_TEMP/worker-package" "$WORKER_SOURCE" "$RUNNER_TEMP/worker-signature/worker-statement.json"
+      - name: Sign the statement with the protected environment key
+        env:
+          WORKER_PACKAGE_SIGNING_KEY: ${{ secrets.WORKER_PACKAGE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_dir="$(mktemp -d)"
+          trap 'rm -rf "$key_dir"' EXIT
+          if [ -z "$WORKER_PACKAGE_SIGNING_KEY" ]; then echo 'The staging-worker-signing environment has no signing key (ADR-0185 setup).' >&2; exit 1; fi
+          printf '%s\n' "$WORKER_PACKAGE_SIGNING_KEY" > "$key_dir/key"
+          unset WORKER_PACKAGE_SIGNING_KEY
+          out="$RUNNER_TEMP/worker-signature"
+          ssh-keygen -Y sign -q -f "$key_dir/key" -n aihr-worker-package "$out/worker-statement.json"
+          ssh-keygen -y -f "$key_dir/key" | cut -d ' ' -f 1,2 > "$key_dir/key.pub"
+          printf 'aihr-worker-package-signer namespaces="aihr-worker-package" %s\n' "$(cat "$key_dir/key.pub")" > "$out/allowed_signers.public"
+          # Self-check with the exact verifier and line format the staging helper pins (no private material leaves).
+          ssh-keygen -Y verify -f "$out/allowed_signers.public" -I aihr-worker-package-signer -n aihr-worker-package -s "$out/worker-statement.json.sig" < "$out/worker-statement.json"
+          echo "Signing key fingerprint: $(ssh-keygen -l -f "$key_dir/key.pub")"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: worker-package-signature-v1
+          path: |
+            ${{ runner.temp }}/worker-signature/worker-statement.json
+            ${{ runner.temp }}/worker-signature/worker-statement.json.sig
+            ${{ runner.temp }}/worker-signature/allowed_signers.public
+          if-no-files-found: error
+          retention-days: 14

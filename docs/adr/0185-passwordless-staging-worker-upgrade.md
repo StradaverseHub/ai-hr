@@ -1,0 +1,89 @@
+# ADR-0185 — Passwordless staging worker upgrade through a workflow-signed package
+
+> Decision record at its recorded date; implementation/status observations are historical. Verify current source and later amendments. [Branch/release policy](../REPOSITORY-AND-ENVIRONMENTS.md) governs operations.
+
+- **Date:** 2026-12-01
+- **Status:** Proposed design approved in principle. The owner, relayed by the release coordinator on 1 December
+  2026: **"build it"**. Not yet installed: the GitHub environment, key, helper and sudoers line need the owner's
+  one-time steps ([BANK-IMPORT.md](../../deploy/systemd/BANK-IMPORT.md#passwordless-staging-worker-upgrade-aihr-worker-upgrade-adr-0185)).
+- **Security review:** [staging-worker-passwordless-upgrade-2026-12.md](../reviews/staging-worker-passwordless-upgrade-2026-12.md).
+- **Scope:** the staging installation only. **Not** production authority: production worker updates keep the
+  owner's manual sudo with `bank_import_worker_production_v1.py`.
+
+## Context
+
+Every staging release that changes worker code waits for the owner to run the root worker update
+(`bank_import_worker_upgrade_v1.py` drain/activate) in their own terminal. It is the last routine human step in a
+release. The deploy user `ubuntu`, which also runs the staging web, has passwordless sudo only for
+`systemctl restart aihr`. The worker runs as the separate `aihr-import` identity because it holds the queue owner's
+database credential. BANK-IMPORT.md step 4: "The web identity must not be able to edit the worker's code or
+credentials." Staging holds fictional data only.
+
+A passwordless route must therefore not let `ubuntu` choose the worker's bytes. Something `ubuntu` cannot control
+has to prove which bytes are acceptable.
+
+## Decision
+
+1. **Fixed helper.** `/usr/local/sbin/aihr-worker-upgrade`, a root-owned, self-contained bundle
+   (`scripts/aihr-worker-upgrade-bundle.py`) of the reviewed format, installer and update modules plus
+   `bank_import_worker_statement_v1.py` and `bank_import_worker_signed_upgrade_v1.py`. It runs with
+   `python3 -IB`. The owner installs it once and pins its SHA256.
+2. **Sudoers.** One line, `deploy/systemd/aihr-worker-upgrade-sudoers`: `ubuntu` may run exactly
+   `aihr-worker-upgrade check` and `aihr-worker-upgrade upgrade`, NOPASSWD, each pinned with
+   `sha256:<helper digest>` (sudo 1.9.15 on staging). No shell, no wildcard, no other argument.
+3. **Trust anchor: an Ed25519 SSH signature from a protected Actions environment** (comparison below). The
+   `bank-import-worker-package` workflow gains a `candidate` dispatch input and a separate `sign-staging-worker` job.
+   That job uses the `staging-worker-signing` environment, whose deployment-branch policy admits only `main` and
+   `alpha`, and which alone holds `WORKER_PACKAGE_SIGNING_KEY`. It checks out only the workflow's own main/alpha
+   commit, never the candidate. It authenticates the `worker-package-v1` artifact of the same run with the
+   controller's closed format reader and signs one canonical statement (`aihr-worker-package-statement/v1`):
+   repository and ID, workflow path and ref, workflow SHA, run, source, archive/manifest/lock/package digests and
+   issue time. The candidate's code runs only in the package job, which holds no key.
+4. **Admission on the server.** The helper ignores every caller-supplied hash and file name. Root-owned
+   configuration in `/etc/aihr/worker-upgrade/` pins the staging machine identity, the deploy user and the one public
+   key. The untrusted inbox `/var/tmp/aihr-worker-upgrade/` supplies the package, statement, signature and the
+   caller's lease credential. `ssh-keygen -Y verify` must accept the statement under the pinned principal and
+   namespace; the statement must name the reviewed workflow on main or alpha, be at most 14 days old (the
+   artifact retention) and name exactly the healthy web source staging runs now. The package bytes must match the
+   signed digests. The caller must hold the shared staging lease for that source in phase claimed, installing or
+   arrived; the helper holds the native queue operation lock (shared) for the whole run.
+5. **Same reviewed flow.** The helper derives the prior worker source, unit and environment digests from root-owned
+   files and calls the unchanged `drain` then `activate` of `bank_import_worker_upgrade_v1.py`, with previous web =
+   new web (web first, worker next, as in the 15 November zero-downtime decision). That keeps the observed-unit and
+   receipt checks, the graceful SIGTERM drain with its 330-second deadline and no SIGKILL, the atomic unit
+   replacement and quarantine, three stable observations and the `worker-install-v2.json` receipt. It never writes
+   `/etc/aihr/import-worker.env`. A worker environment edited after its last activation refuses and keeps the
+   owner's `--previous-worker-env-sha256` route. Only this tool's own complete drain may be resumed by a later run.
+6. **Staging only.** The helper refuses unless `/etc/machine-id` equals the pinned staging identity, the production
+   layout marker `/etc/aihr/runtime.env` is absent, the web unit runs as the pinned deploy user from `/opt/ai-hr`
+   and the staging deployment records exist. The reused update flow independently requires the local staging
+   database and staging deployment records.
+
+## Trust anchor options
+
+| | A. GitHub artifact attestation (Sigstore) | B. SSH signature from a protected environment (chosen) |
+| --- | --- | --- |
+| New server software | `gh` (not installed on staging) or `sigstore-python` and its dependencies (not installed; `python3-cryptography` 41 is) | None: OpenSSH 9.6 `ssh-keygen -Y verify` is already on staging |
+| Server trust root | Sigstore `trusted_root.json` (Fulcio CA, Rekor and CT keys) pinned root-owned; must be refreshed when Sigstore rotates, or verification fails | One Ed25519 public key, root-owned; changes only when the owner rotates it |
+| Who vouches for workflow and ref | GitHub's OIDC token, recorded by Fulcio in the certificate: not self-reported | The job that holds the key; the environment's branch policy limits that to main/alpha, and the job checks out only that commit |
+| Secret to protect | None long-lived | One private key in the environment; anyone who can change a workflow on main/alpha or the environment settings can use it |
+| Offline verification | Possible with a bundle and pinned trusted root; correct certificate-extension checks (repository, workflow, ref, SHA, trigger) are subtle to get right by hand | One command with fixed principal and namespace; the statement fields are checked by reviewed Python |
+| Public transparency | Public Rekor entry for each package | Signatures are in the run's artifacts only |
+| Free for this public repository | Yes | Yes |
+
+B needs no new server software and has the smaller verifier, so it is chosen. A is stronger on identity (no
+long-lived key, OIDC-attested workflow identity, public log). It remains a possible later addition: the workflow
+could also attest the package (`actions/attest-build-provenance`) for audit only, without changing the server.
+
+## Consequences
+
+- A release session upgrades the staging worker with `sudo -n /usr/local/sbin/aihr-worker-upgrade upgrade` after
+  the web arrives, under its lease. The owner's password is needed only for the one-time installation and any later
+  change of helper, key or sudoers line.
+- The deploy user still cannot choose worker bytes: only a package the main/alpha workflow signed for the running
+  source is installed, by root-owned code. Running-web and lease checks bind the change to the right window; they
+  are consistency and coordination checks, because `ubuntu` controls the deployment records and the queue.
+- Residual risks are recorded in the review: the signer signs any candidate commit of the repository (candidate
+  review stays with the release gate); a signed but older source can be installed within 14 days by someone who
+  controls `ubuntu`; whoever can change main/alpha workflows or the environment can sign.
+- Production is unchanged. The helper, its configuration and its sudoers line are never installed there.
