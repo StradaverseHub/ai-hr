@@ -55,11 +55,12 @@ type Key='budgets'|'exemptions'|'rules'|'matrix'|'budgetsPreview'|'budgetsSave'|
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- // Measured on the CI runner (alpha-focused-checks run 46377787633) for the 71-company group.
+ // Measured on the CI runner (alpha-focused-checks runs 46377787633 and 46379936765): the 71-company group; Rules
+ // costs the same for the group and for a one-company PBP.
  budgets:{transactions:2,statements:9},
- exemptions:{transactions:4,statements:20},
- rules:{transactions:4,statements:20},
- matrix:{transactions:6,statements:30},
+ exemptions:{transactions:2,statements:5},
+ rules:{transactions:2,statements:5},
+ matrix:{transactions:3,statements:12},
  budgetsPreview:{transactions:1,statements:5},
  budgetsSave:{transactions:1,statements:10},
  exemptionPreview:{transactions:1,statements:4},
