@@ -724,7 +724,9 @@ export async function releaseStagedPayrollHistoryConfirmTx(tx:Tx,ctx:SessionCont
  await shareMasterRowsTx(tx,source);
  // Read without the stage setting, so the plan's facts are read exactly as the plan saw them (the staged rows hidden).
  if(await historyPlanFactsDigestTx(tx,ctx,p.factKeys)!==p.digest)return'recheck';
- if(source.plan.maintenance){const changed=new Set(p.changes.map(change=>change.recordId));await markHistoryAffectedPayrollTx(tx,ctx,source.plan.rows.filter(row=>row.operation==='create'||row.recordId!==null&&changed.has(row.recordId)));}
+ // Board 6a93d02e — the rows this confirm applies, exactly as the single transaction marks them: a first overwrite of
+ // a processed or closed month has no record id in the plan yet, and still makes later runs of the year stale.
+ if(source.plan.maintenance)await markHistoryAffectedPayrollTx(tx,ctx,source.plan.rows.filter(applies));
  await joinPayrollHistoryStageTx(tx,p.stageId);
  for(const group of p.groups){
   const [parent]=await tx.select().from(payPeriod).where(and(eq(payPeriod.companyId,group.companyId),eq(payPeriod.period,group.period)));

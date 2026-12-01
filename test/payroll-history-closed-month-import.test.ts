@@ -118,6 +118,7 @@ describe('Import Payroll History over a closed month (board 6a93d02e)',()=>{
  });
 
  it('requires the acknowledgement on the screen path (background job) and commits through it',async()=>{
+  const february=(await createBatch(ctx,{companyId:b.companyId,payPeriod:`${year}-02`})).batchId;await generatePayslips(ctx,{batchId:february});
   const preview=await upload([['N001',period,'ME','BASIC','CLOSED','6000.00'],...statutoryZero(period)]);
   const input={attemptId:preview.attemptId,previewHash:preview.plan.previewHash,confirmReplacement:true,selectedRecordKeys:preview.plan.rows.map(row=>[row.companyId,row.employmentId,row.period,row.cycleId].join(':'))};
   await expect(requestPayrollHistoryConfirm(ctx,input)).rejects.toThrow(/closed in Payroll/);
@@ -126,6 +127,9 @@ describe('Import Payroll History over a closed month (board 6a93d02e)',()=>{
   expect(state).toBe('completed');
   expect((await effective()).map(p=>p.grossPay)).toEqual(['6000.00']);
   expect(await listClosedRunHistoryChanges(ctx,batchId)).toEqual([expect.objectContaining({attemptId:preview.attemptId,count:1})]);
+  // The staged release marks the later processed run exactly as the single transaction does; never the closed run.
+  const runs=await owner.db.select({id:s.payrollBatch.id,at:s.payrollBatch.needsRecalcAt}).from(s.payrollBatch).where(eq(s.payrollBatch.companyId,b.companyId));
+  expect(runs.find(row=>row.id===february)?.at).not.toBeNull();expect(runs.find(row=>row.id===batchId)?.at).toBeNull();
  });
 
  it('accepts a terminated employee for a closed month inside their employment',async()=>{
