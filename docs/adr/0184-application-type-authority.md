@@ -50,7 +50,7 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    `Finished TypeScript config validation in` with `ignoreBuildErrors: true` and the exact token (delegated). Mixed or
    failed output refuses. This lets a candidate that predates this change still build, and type-check in-build, under
    the new controller.
-4. **Implementation setting: page-data workers under delegation (one from 1 December 2026; two, then one worker thread, since the amendments below).** This setting is required to keep the
+4. **Implementation setting: page-data workers under delegation (one from 1 December 2026; two since the amendment below).** This setting is required to keep the
    unchanged 1.5 GiB floor; it is not one of the four protected limits. **Owner-accepted:** asked "Is limiting
    Next.js to one page-data worker during CI builds OK?", the owner answered "Yes, that's fine" (relayed verbatim by
    the release coordinator, 1 December 2026). Without the in-build checker, Next's page-data workers start within 0.5 s of compile end, while
@@ -90,27 +90,6 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
      **0.47 GiB above the floor**.
    - The thin margin makes the (c) footprint follow-up the next lever: reduce what each page-data worker loads, so
      the build depends less on worker count.
-
-   **Amended again 1 December 2026: one page-data worker thread.** Two worker processes stopped being enough once
-   PR 403 (board 6a93d02e, payroll history overwrite) joined the stages 2–5 candidate. Same hosted 16 GB runner, same
-   8192 heap, focused builds with two workers:
-   - Before PR 403, 3be6c3136e (46643449247): passed, 668 pages.
-   - With PR 403, 47e941df86 (46646093263): FATAL heap OOM in "Collecting page data" at about 2,043 MB; 1.75 GiB minimum
-     available.
-   - With PR 403, eb9b781a94 (46649348686): the same OOM at about 2,046 MB, about 15 s into page data; peak RSS
-     10.52 GiB, 3.03 GiB minimum available.
-
-   The runner had memory to spare both times; each worker process hit V8's ~2 GB default heap. Asked to choose between
-   worker threads, three workers, or keeping two workers and trimming what each worker loads, the owner answered
-   **"Worker threads"** (1 December 2026, in the stages 2–5 release session).
-   - Delegated CI builds therefore set `experimental.cpus: 1, workerThreads: true`. Page data runs as one thread inside
-     `next`, so it is not bound by the stripped per-process heap. The heap, RSS budget, floor and runner are unchanged.
-     The flag is accepted by Next's config schema but is not in the installed Next docs.
-   - There is no page-data worker process for the decision 5 hold to pause, so under delegation the hold does not
-     engage on the worker. The canonical margin with the wrapper is therefore measured again (canonical build-only run)
-     before the gate. The earlier focused measurement (46593077267, before PR 403) was 3.17 GiB minimum available in 172 s.
-   - Reducing what page data loads (the (c) footprint follow-up) stays the next lever if the threaded build's margin
-     ever thins.
 
 5. **The page-data worker waits for `next` to release memory.** Even with one worker, the overlap at compile end left
    the canonical builds of the combined Rewards candidate `c2a212c3` at 0.89 and 1.10 GiB available (46496645351,
