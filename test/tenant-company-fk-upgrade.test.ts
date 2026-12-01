@@ -315,6 +315,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11165,version:'7',when:1795495007765,tag:'7765_payroll_reset_tax_corrections',breakpoints:true},
  // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
  {idx:11170,version:'7',when:1795495007770,tag:'7770_personnel_leaver_display_day',breakpoints:true},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11175,version:'7',when:1795495007775,tag:'7775_payroll_removal_tax_corrections',breakpoints:true},
  // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
  {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
 ];
@@ -1547,6 +1549,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // reset definer that archives and removes one processed run's corrections inside its reset.
    {fn:'app.payroll_tax_basis_immutable()',app:false},
    {fn:'app.payroll_reset_remove_tax_corrections(uuid)',app:true},
+   // 7775 (owner 1 Dec 2026): the removal definer, the per-employee sibling of the 7765 reset definer.
+   {fn:'app.payroll_removal_remove_tax_corrections(uuid,uuid[])',app:true},
    // 7770 (board 02b53b36): the inlined display-day helper, called only inside the owner's Personnel readers.
    {fn:'app.personnel_display_day(date,date,date)',app:false},
   ];

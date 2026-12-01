@@ -4,8 +4,8 @@ Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`
 `80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number unused on main and on every
 open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
 reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
-ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399) and 7770 (board 02b53b36), so the journal order is
-7760, 7765, 7770, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
+ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so the journal order is
+7760, 7765, 7770, 7775, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
 
 Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
 (6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
@@ -84,6 +84,19 @@ pieces, the step's piece being the normal branch's `app.can_admin_payroll_for(co
 app.can_admin_perfcomp_for(company_id)`. The point-read branch, WITH CHECK and `person_rls` stay as they are. No
 policy, trigger, or row outside the switch tables changes on install; an installation adopts it with
 `app.payroll_read_access_set_mode('employment_admin_companies','precomputed')` under its own owner go.
+# Owner 1 December 2026: removing an employee from a processed run removes that employee's income-tax corrections
+
+Reserve `7775_payroll_removal_tax_corrections`, journal index `11175`, timestamp `1795495007775`, SQL SHA-256
+`c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779`. Assigned by the staging coordinator: built on the board release candidate 1ec87aac2 (board 394/395/397,
+7770, itself on the 7765 candidate c3cf393b0), so it installs after 7770 and below Reward Desk v42 stages 2-5 (7780-7830)
+and fix D (7840). Recheck both installations' watermarks at admission.
+
+Adds the SECURITY DEFINER `app.payroll_removal_remove_tax_corrections(uuid,uuid[])` with a pinned search path, EXECUTE to
+`ai_hr_app` only, and a column comment on `payroll_tax_basis_reset_removal.reset_event_id` (now the reset or removal
+event). Reuses 7765's custody table and scoped trigger, with 7765's exclusion of captured native history sources. No
+CREATE POLICY, no table, column, row, trigger or grant change, no backfill. Owner "Yes, extend it" (1 December 2026);
+ADR-0167 amendment. This entry carries no deployment authority.
+
 # Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
 
 Reserve `7765_payroll_reset_tax_corrections`, journal index `11165`, timestamp `1795495007765`, SQL SHA-256

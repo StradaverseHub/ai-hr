@@ -536,6 +536,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11165,when:1795495007765,tag:'7765_payroll_reset_tax_corrections'},
  // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
  {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11175,when:1795495007775,tag:'7775_payroll_removal_tax_corrections'},
  // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
 ] as const;
@@ -588,6 +590,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7760_employment_admin_companies':'40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558',
  '7765_payroll_reset_tax_corrections':'87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2',
  '7770_personnel_leaver_display_day':'4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9',
+ '7775_payroll_removal_tax_corrections':'c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
