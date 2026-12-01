@@ -173,8 +173,9 @@ describe('r372 — the payroll-cycle selection reaches all three files', () => {
   it('the generic seam forwards it rather than each caller re-deriving it', () => {
     const code = src('core/reporting.ts');
     // Both the preview and the RECORDED artefact: a record built from a different population than the
-    // preview the operator looked at is worse than no record.
-    expect(code.match(/runSeqs: p\.runSeqs/g) ?? []).toHaveLength(2);
+    // preview the operator looked at is worse than no record. Board 6bffcfc9 adds the third seam entry,
+    // reportListing (a form's Detail Listing), which must list the same population as the preview it opens from.
+    expect(code.match(/runSeqs: p\.runSeqs/g) ?? []).toHaveLength(3);
   });
 
   it('the eligible-runs route reaches payroll through the pack FACADE, never the implementation', () => {
