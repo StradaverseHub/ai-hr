@@ -1,3 +1,25 @@
+# Boards 3d3b46d4 + 7662ab33: Cycle readiness Companies tab and the 7662ab33 review correction, 1 December 2026
+
+Reserve `8010_reward_company_readiness`, journal index `11410`, timestamp `1795495008010`, SQL SHA-256 `3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48`, and
+`8020_reward_review_7662ab33_correction`, journal index `11420`, timestamp `1795495008020`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
+Ships with the Reward Desk stages 2-5 candidate as one combined release (coordinator, 2 December 2026): merged on its
+renumbered head `e6c1762057` (stages 2-5 at 7950-8000 on main 6821026ed3, with 7870 and 7900). First allocated as 7880 and
+7890 by the builder of `claude/rewards-company-readiness-3d3b46d4`, then 7920 and 7930, and renumbered for the combined
+release so they follow stages 2-5's 8000. Depends on 7630, 7970 and 8000 (stages 2-5's Data Centre and role-grid
+migrations; restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted` and 5400's
+`app.reward_preparation_check_guard`). Recheck both installations' watermarks and every competing reservation at
+admission.
+
+8010 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
+one index) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7630 pattern); adds
+the internal `app.reward_company_failing_checks`, `app.reward_cycle_company_facts` and `app.reward_cycle_opening_admitted`
+(no application grant), the company-deletion in-use check `app.reward_company_opening_company_in_use(uuid)` and the
+SECURITY DEFINER `app.reward_cycle_companies(uuid,date)` and
+`app.reward_companies_open(uuid,uuid[],text,date)` (EXECUTE to `ai_hr_app` only, pinned search paths); and restates three
+functions with CREATE OR REPLACE (owners and grants kept). No CREATE POLICY, so no access-rule text changes; no existing
+table, column, row, policy or grant changes; no backfill. 8020 is data only: a guarded correction of one staging review
+that changes nothing elsewhere; it lifts and restores forced row security on three tables only when that review exists.
+This entry carries no deployment authority.
 # Reward Desk v42 stages 2-5 (PR 374): renumbered again to 7950-8000, 2 December 2026
 
 The staging coordinator moved PR 374 behind the releases that apply 7870 (PR 403), 7900, 7910, 7920 and 7940 and
@@ -15,33 +37,6 @@ joins this release with 8010 and 8020 (its own entry). Recheck staging's applied
 
 Only `8000_reward_role_grid_v42_rows` changes bytes (its comments named its own number); none of the six is applied
 anywhere. `7980_reward_budget_exemption` keeps its advisory lock key 7670.
-# Boards 3d3b46d4 + 7662ab33: Cycle readiness Companies tab and the 7662ab33 review correction, 1 December 2026 (renumbered 8010/8020 on 2 December)
-
-Renumbered again on 2 December 2026 by the staging coordinator: PR 404 joins the Reward Desk stages 2-5 release, whose
-migrations became 7950-8000, behind 7870, 7900, 7910, 7920 (another release) and 7940. `7920_reward_company_readiness`
-became `8010` (idx 11410) and `7930_reward_review_7662ab33_correction` became `8020` (idx 11420). 8010's SQL bytes change
-only in its header comment (the stages it is built on); 8020's bytes and hash are unchanged.
-
-Reserve `8010_reward_company_readiness`, journal index `11410`, timestamp `1795495008010`, SQL SHA-256 `3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48`, and
-`8020_reward_review_7662ab33_correction`, journal index `11420`, timestamp `1795495008020`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
-Built on the Reward Desk stages 2-5 candidate (`claude/rd42-stages2-5-prep`, ledger ending `7870`). First allocated as 7880 and
-7890 by the builder of `claude/rewards-company-readiness-3d3b46d4`; renumbered the same day by the shared staging queue's
-coordinator so each queued candidate's migrations sit above everything before it: Rewards stages 2-5 with PR 403
-(`7780`-`7830`, `7870`), the board follow-up of PRs 400-402 (`7900`), fix D (`7910`), then these two. Depends on 7630, 7970
-and 8000 (7660 and 7730 before the stages 2-5 renumbering; restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted` and 5400's
-`app.reward_preparation_check_guard`). Recheck both installations' watermarks and every competing reservation at
-admission.
-
-8010 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
-one index) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7630 pattern); adds
-the internal `app.reward_company_failing_checks`, `app.reward_cycle_company_facts` and `app.reward_cycle_opening_admitted`
-(no application grant), the company-deletion in-use check `app.reward_company_opening_company_in_use(uuid)` and the
-SECURITY DEFINER `app.reward_cycle_companies(uuid,date)` and
-`app.reward_companies_open(uuid,uuid[],text,date)` (EXECUTE to `ai_hr_app` only, pinned search paths); and restates three
-functions with CREATE OR REPLACE (owners and grants kept). No CREATE POLICY, so no access-rule text changes; no existing
-table, column, row, policy or grant changes; no backfill. 8020 is data only: a guarded correction of one staging review
-that changes nothing elsewhere; it lifts and restores forced row security on three tables only when that review exists.
-This entry carries no deployment authority.
 
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
 
