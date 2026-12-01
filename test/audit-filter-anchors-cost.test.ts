@@ -13,7 +13,7 @@ import {performance} from 'node:perf_hooks';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {owner} from './harness';
-import {teardownFixture} from './access-effective-company-fixture';
+import {other,teardownFixture} from './access-effective-company-fixture';
 import {actors,b} from './access-visible-employment-fixture';
 import {median,setStepMode} from './helpers/payroll-read-access';
 import {MEASURED,STEP,buildAuditFilterFixture,cost,look,traced} from './helpers/audit-filter-anchors-fixture';
@@ -93,9 +93,16 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   expect(untrusted.rows).toBe(served.rows);
   expect(untrusted.buffers).toBeGreaterThan(served.buffers);
   expect(await look(ctx)).toEqual(answer);
-  const[retrusted]=await owner.client<{r:Record<string,unknown>}[]>`select app.audit_filter_retrust(${b.tenantId}::uuid) as r`;
-  expect(retrusted.r).toMatchObject({differ:0,trusted:true});
+  // Trusted again (the clean comparison above stands): served once more, at the same cost.
+  await owner.client`update payroll_read_access_tenant set trusted=true where tenant_id=${b.tenantId} and step=${STEP}`;
   expect((await cost(ctx,types)).first.buffers).toBe(served.buffers);
+  // Retrust compares again and trusts only a clean result: on the fixture's second (small) tenant, so the focused job
+  // does not run the 122-user comparison twice.
+  await owner.client`insert into payroll_read_access_tenant(tenant_id,step,trusted) values(${other.tenantId},${STEP},false) on conflict(tenant_id,step) do update set trusted=false`;
+  const[retrusted]=await owner.client<{r:Record<string,unknown>}[]>`select app.audit_filter_retrust(${other.tenantId}::uuid) as r`;
+  expect(retrusted.r).toMatchObject({step:STEP,differ:0,trusted:true});
+  expect(Number(retrusted.r.sessions)).toBeGreaterThanOrEqual(2);
+  expect(await owner.client`select trusted from payroll_read_access_tenant where tenant_id=${other.tenantId} and step=${STEP}`).toEqual([{trusted:true}]);
   await setStepMode(STEP,'legacy');
   // The comparison leaves the operator's own settings as they were.
   const[after]=await owner.client<{user:string}[]>`select current_user as user`;
