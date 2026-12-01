@@ -79,7 +79,14 @@ export const BORANG_A_REPORT_ID = 'my.borang-a';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export type BorangAMissing = { employmentId: string; name: string; missing: string[] };
+export type BorangAMissing = {
+  employmentId: string;
+  name: string;
+  missing: string[];
+  /** Board 6bffcfc9 — the Employee ID and the gaps as codes (localization/my/borang-a.ts `borangAGapsOf`). */
+  staffNo: string;
+  gaps: { code: string; detail?: string }[];
+};
 
 export type BorangALoad =
   | { ok: false; reason: 'not-found' }
@@ -119,6 +126,8 @@ export type BorangALoad =
       headerMissing: string[];
       /** The representative block's gaps. ADVISORY — never blocks. See `missingBorangARep`. */
       repMissing: string[];
+      /** Board 6bffcfc9 — the people the selection paid no EPF (not on the form), with their Employee ID. */
+      leftOff: { employmentId: string; staffNo: string; name: string }[];
       /** What additionally stops the i-AKAUN FILE, which is a stricter list than the paper form's. */
       fileReadiness: BorangAFileReadiness;
       /** True when the contribution month was moved off payroll + 1. A warning, never a refusal. */
@@ -211,7 +220,13 @@ export async function loadBorangA(p: {
   // naming who is missing a member number on a form that would carry no money is the wrong conversation.
   if (p.refuseEmpty !== false && !borangAHasContributions(result.rows)) return { ok: false, reason: 'no-contributions' };
 
-  const missing = result.readiness.map((r) => ({ employmentId: r.employmentId, name: r.name, missing: r.missing }));
+  const missing = result.readiness.map((r) => ({
+    employmentId: r.employmentId,
+    name: r.name,
+    missing: r.missing,
+    staffNo: r.staffNo ?? '',
+    gaps: r.gaps ?? [],
+  }));
   // TWO KINDS OF GAP, ONE GATE. `missing` is per-employee; `headerMissing` is employer-level (no EPF
   // employer reference) and gaps EVERY page at once. Either one means the document cannot be filed, so
   // either one blocks the download — and the review screen shows both, which is the entire reason it must
@@ -233,6 +248,7 @@ export async function loadBorangA(p: {
     missing,
     headerMissing,
     repMissing: missingBorangARep(result.meta.formHeader),
+    leftOff: result.meta.leftOff ?? [],
     fileReadiness: borangAFileReadiness({ employerRef: form.employerRef, rows: borangAFileRows(form) }),
     periodOverridden: contributionPeriodOverridden(form.payrollPeriodKey, form.contributionPeriodKey),
     summary: result.meta.summary ?? [],

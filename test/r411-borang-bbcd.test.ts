@@ -292,8 +292,11 @@ describe('the drawn BBCD, laid out like the sample', () => {
     expect(note).toContain('signatoryMissing.length > 0 ?');
     expect(note).toContain("t('signatoryMissingTitle')");
     const viewer = slice(page, '<StatutoryPdfViewer', '/>\n    </div>', 500);
-    // The download is unconditional on the signatory…
-    expect(viewer).toContain("downloads={[{ href: `/payroll/borang-bbcd/pdf?${documentQuery}`, label: t('downloadPdf') }]}");
+    // The download is unconditional on the signatory… (board 6bffcfc9: it depends on the Borang A being ready, and on
+    // nothing else — a draft has no download.)
+    expect(page).toContain("const downloads = ready ? [{ href: `/payroll/borang-bbcd/pdf?${documentQuery}`, label: t('downloadPdf') }] : [];");
+    expect(viewer).toContain('downloads={downloads}');
+    expect(page).not.toMatch(/signatoryMissing[^;]*downloads/);
     // …and the note comes first in the panel beside the form.
     const panel = slice(page, 'sidePanel={', '/>\n    </div>', 40);
     expect(panel.indexOf('{signatoryNote}')).toBeGreaterThanOrEqual(0);
@@ -350,7 +353,9 @@ describe('the BBCD shelf entry, its path and its refusals', () => {
     expect(route.match(/renderBorangBbcdPdf\(/g)).toHaveLength(1);
     // The frame and the download carry the same `run` values, built by Borang A's own list.
     expect(page).toContain('const documentQuery = borangADocumentQuery({ companyId, periodKey, runSeqs, query });');
-    expect(page).toContain('pdfUrl={`/payroll/borang-bbcd/pdf?${documentQuery}&disposition=inline`}');
+    expect(page).toContain('? `/payroll/borang-bbcd/pdf?${documentQuery}&disposition=inline`');
+    expect(page).toContain(': `/payroll/borang-bbcd/draft?${documentQuery}`;');
+    expect(page).toContain('pdfUrl={pdfUrl}');
   });
 
   it('has every key the screen uses in all six locales', () => {
@@ -377,16 +382,22 @@ describe('r411 · NAMA PENUH is marked HURUF BESAR on the form', () => {
 });
 
 describe('r411 · the review table under the viewer totals the same way as the printed form', () => {
+  // Board 6bffcfc9 — UPDATED, NOT DELETED. The review table left the Borang A preview for the Detail Listing
+  // (app/payroll/borang-a/listing), whose totals line is the form's own: no carried-forward rows, and the employer and
+  // employee contributions with their sum, the JUMLAH, read from the exact aggregate over the whole selection.
   it('has no carried-forward rows and one JUMLAH of the two contributions', () => {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'app/payroll/borang-a/preview/page.tsx'), 'utf8');
-    const start = src.indexOf('<tfoot');
-    const end = src.indexOf('</tfoot>', start);
-    expect(start, 'the review table footer was found').toBeGreaterThanOrEqual(0);
-    expect(end, 'the review table footer closes').toBeGreaterThan(start);
-    const foot = src.slice(start, end);
-    expect(foot.length, 'the footer slice is substantial').toBeGreaterThan(200);
-    expect(foot).toContain('money(form.totalContribution)');
-    expect(foot).not.toContain("t('pageCarry'");
-    expect(foot).not.toContain('form.totalWage');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'app/payroll/borang-a/listing/kwsp-listing.tsx'), 'utf8');
+    const start = src.indexOf('totals={[');
+    const end = src.indexOf(']}', start);
+    expect(start, 'the listing totals line was found').toBeGreaterThanOrEqual(0);
+    expect(end, 'the totals line closes').toBeGreaterThan(start);
+    const totals = src.slice(start, end);
+    expect(totals.length, 'the totals slice is substantial').toBeGreaterThan(200);
+    expect(totals).toContain('money(listing.totals.total)');
+    expect(totals).toContain('money(listing.totals.employer)');
+    expect(totals).toContain('money(listing.totals.employee)');
+    expect(totals).not.toContain("t('pageCarry'");
+    expect(totals).not.toContain('totalWage');
+    expect(fs.readFileSync(path.join(__dirname, '..', 'app/payroll/borang-a/preview/page.tsx'), 'utf8')).not.toContain('<tfoot');
   });
 });

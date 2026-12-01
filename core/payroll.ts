@@ -10589,6 +10589,14 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     // ── 3. Clear the calculation results; 4. back to draft ──
     // (Per-payslip history lives on the earlier processed-batch events; the batch-level reset event
     // below records the count — same convention as teardownDraftChildren's child deletes.)
+    // Owner decision of 1 December 2026 (ADR-0167 amendment): the run's income-tax corrections and their reprocess
+    // replacements go with the payslips they describe, which no longer exist after a reset; reprocessing calculates the
+    // month again. Without this the payslip delete below is refused by their foreign keys (production, 25 processed
+    // runs). The definer archives every removed row in payroll_tax_basis_reset_removal under this reset's event id
+    // (set above), so the reset event and status-history row keep their exact shape. Migration 7765.
+    const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+      sql`select app.payroll_reset_remove_tax_corrections(${p.batchId}::uuid) as removed`,
+    );
     const clearedSlips = await tx.delete(nativePayrollPayslipWrite).where(eq(nativePayrollPayslipWrite.batchId, p.batchId)).returning({ id: nativePayrollPayslipWrite.id });
     // 0db616f3 (0437) — the payslips that justified the consumed marker have just been deleted, so the
     // one-off lines this run paid are unpaid again and the corrected re-run must pay them. Without this
@@ -10671,6 +10679,7 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     await tx.execute(sql`select set_config('app.payroll_reset_event','',true)`);
     return {
       statusHistoryId,resetEventId,loansReopened,
+      taxCorrectionsRemoved: taxRemoval?.removed.revisions ?? 0,
       payslipsCleared: clearedSlips.length,
       loanInstalmentsReversed,
       claimsReverted: revertedClaims.length,
@@ -11098,8 +11107,8 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   // result stays for an administrator. The last payslip on a run is never removed here: emptying a run
   // is a Reset, so that one is not_eligible too (validationCode 'last_on_run').
   // c44996cc — every refusal the removal owner can give for ONE employee is that employee's outcome, never a run stop:
-  // a payslip an Income Tax Recalculation saved a revision against ('tax_basis_linked': the revision is tax evidence and
-  // is never deleted), and a payslip this reader may not change because the employee's record now belongs to a company
+  // a payslip an Income Tax Recalculation saved a revision against ('tax_basis_linked': only a reviewed definer may remove
+  // tax evidence — today the whole-run Reset's (7765); a leaver's own removal definer is 7775, not yet merged), and a payslip this reader may not change because the employee's record now belongs to a company
   // whose payroll they do not manage ('removal_scope'). The removal's savepoint rolls back everything it began.
   if (outcomeState.status === 'excluded' && before && exclusion) {
     const removable = settingEnabled(ctx, 'payroll.reset_enabled')
@@ -11842,11 +11851,12 @@ export class RemoveNoEmployeesError extends Error {
 
 /** c44996cc — the tables whose rows name a payslip as the one an Income Tax Recalculation corrected (0874, 0951). */
 const TAX_BASIS_PAYSLIP_REFERRERS: ReadonlySet<string> = new Set(['payroll_tax_basis_revision', 'payroll_tax_basis_replacement']);
-/** c44996cc — a selected payslip has an Income Tax Recalculation saved against it. That revision is tax evidence and is
- *  never deleted, so the payslip it describes cannot be removed from the run. Nothing was changed. */
+/** c44996cc — a selected payslip has an Income Tax Recalculation saved against it. That revision is tax evidence: only a
+ *  reviewed definer archives and removes it (7765 does so for a whole-run Reset, never for one employee), so this
+ *  removal is refused and nothing was changed. */
 export class RemovePayslipTaxBasisLinkedError extends Error {
   constructor() {
-    super('An Income Tax Recalculation is saved against this payslip, so it cannot be removed from the run. Nothing was changed.');
+    super('An Income Tax Recalculation is saved against this payslip, so it cannot be removed on its own. Nothing was changed.');
     this.name = 'RemovePayslipTaxBasisLinkedError';
   }
 }
@@ -12533,7 +12543,8 @@ export async function removeEmployeePayrollTx(
 
   // ── 5a. Delete the payslips. ──
   // c44996cc — an Income Tax Recalculation revision (and its replacement custody) names the payslip it corrected, with
-  // no cascade on purpose: it is tax evidence and is never deleted to make room for a removal. The database refuses
+  // no cascade on purpose: it is tax evidence, removed only by a reviewed definer that archives it first (7765 for a
+  // whole-run Reset; it refuses a single employee). The database refuses
   // the delete; that refusal is named here (the caller's transaction or savepoint rolls back everything above) instead
   // of surfacing as a database error. The read cannot be a pre-check: a reader may not see the revision rows.
   try {

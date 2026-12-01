@@ -9,8 +9,8 @@ import {RewardsOffcycleDashboard} from '../app/rewards/offcycle-dashboard';
 import {RewardsDashboardKindSwitch} from '../app/rewards/dashboard-kind-switch';
 import type {RewardOffcycleDashboard} from '../packs/rewards/service';
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
-const refresh=vi.hoisted(()=>vi.fn());
-vi.mock('next/navigation',()=>({useRouter:()=>({refresh})}));
+const {refresh,replace}=vi.hoisted(()=>({refresh:vi.fn(),replace:vi.fn()}));
+vi.mock('next/navigation',()=>({useRouter:()=>({refresh,replace})}));
 const saveKind=vi.hoisted(()=>vi.fn());
 vi.mock('../app/rewards/dashboard-actions',()=>({saveDashboardKindAction:saveKind,saveDashboardAction:vi.fn()}));
 const copies={en,ms,zh,ta,th,vi:viCopy};
@@ -22,7 +22,7 @@ const value:RewardOffcycleDashboard={cycle:{id:'cycle',name:'2026 Annual Compens
   {id:'r3',kind:'adhoc',exception:true,status:'approved',returned:false,company:'Fictional Beta',unit:'CHCE',effectiveFrom:'2027-10-01',due:null,daysUntilDue:null,people:1}],
  canRaise:true,canConfigure:false,blackout:false,midyearOpen:true,window:{from:'2027-06-01',to:'2027-06-30'}};
 const show=(v:RewardOffcycleDashboard,locale:keyof typeof copies='en')=>render(<NextIntlClientProvider locale={locale} messages={copies[locale]} onError={error=>{throw error;}}><RewardsOffcycleDashboard value={v}/></NextIntlClientProvider>);
-beforeEach(()=>{saveKind.mockReset();saveKind.mockResolvedValue(undefined);refresh.mockReset();});
+beforeEach(()=>{saveKind.mockReset();saveKind.mockResolvedValue(undefined);refresh.mockReset();replace.mockReset();});
 afterEach(cleanup);
 
 describe('Off-cycle dashboard (b945f0cc)',()=>{
@@ -57,11 +57,11 @@ describe('Off-cycle dashboard (b945f0cc)',()=>{
   expect(screen.queryByRole('link',{name:'New ad hoc request'})).toBeNull();
   expect(screen.getByText(en.rewardDashboard.offcycle.blackout)).toBeTruthy();
  });
- it('saves the Year-end cycle / Off-cycle switch and refreshes',async()=>{
+ it('saves the Year-end cycle / Off-cycle switch and redraws the page below the frame (ADR 0181 rule 4)',async()=>{
   render(<NextIntlClientProvider locale="en" messages={en}><RewardsDashboardKindSwitch kind="annual"/></NextIntlClientProvider>);
   expect(screen.getByRole('button',{name:'Year-end cycle'}).getAttribute('aria-pressed')).toBe('true');
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Off-cycle'}));});
-  expect(saveKind).toHaveBeenCalledWith('offcycle');expect(refresh).toHaveBeenCalled();
+  expect(saveKind).toHaveBeenCalledWith('offcycle');expect(replace).toHaveBeenCalledWith(`${window.location.pathname}${window.location.search}${window.location.hash}`,{scroll:false});expect(refresh).not.toHaveBeenCalled();
   expect(screen.getByRole('button',{name:'Off-cycle'}).getAttribute('aria-pressed')).toBe('true');
  });
  it.each(Object.keys(copies) as (keyof typeof copies)[])('renders every string in %s',locale=>{

@@ -13,6 +13,14 @@ The Statutory Forms area provides the implemented Malaysian outputs, including E
 
 For EA, select the company and assessment year, review each employee's annual figures and any manual overrides, then preview/download. Keep amendments traceable. For monthly contribution or tax outputs, reconcile the employee population and totals to the intended payroll period. Use the form's own preview before exporting.
 
+## KWSP Borang A and BBCD: draft preview, validation warnings and Detail Listing
+
+Open Borang A or BBCD from Statutory forms, choose the company, payroll month and payroll cycles, then select **Continue**. The form is always shown. While anything still needs fixing it is a draft: every sheet carries "DRAF - BUKAN UNTUK DIHANTAR KE KWSP / DRAFT - NOT FOR SUBMISSION", missing boxes are left blank and nothing is filled in for you. The PDF, the text copy and the i-Akaun file are offered only when nothing is left to fix. A draft preview is never a form ready to file.
+
+The **Validation warnings** panel beside the form gives the overall status and lists each item with its Employee ID, employee name, field, reason and recommended action. **Must fix** stops the downloads (for example, a missing EPF member number or identity number, or a payroll run that did not record the EPF wage). **Check** lets the form download but stops the i-Akaun upload file (for example, a member number that is not digits only). People left off because no EPF was charged are listed too. Fix records on the employee's Bank & Statutory tab or the company's statutory details, then reopen the form. A wage problem lives on a processed payroll run: contact the payroll owner rather than changing it here.
+
+Select **Detail Listing** to see every employee on the form a page at a time: [Borang A Detail Listing](/payroll/borang-a/listing) and [BBCD Detail Listing](/payroll/borang-bbcd/listing). Search by Employee ID, name or EPF member number across the whole form, filter by All, Must fix, Check, Ready or Not on this form, and compare the employee count and the employer, employee and total contributions with the form. **Back** returns to the same form with the same company, month and payroll cycles. Both pages need the same payroll administration access as the form.
+
 ## Submit and retain evidence
 
 Download the format required by the receiving bank or agency. Follow that recipient's current submission process outside the application. Record receipts or acknowledgement details where the application provides them, including PCB II receipt records. Do not mark a submission complete merely because a PDF or upload file was generated.
