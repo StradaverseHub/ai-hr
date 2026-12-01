@@ -50,7 +50,7 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    `Finished TypeScript config validation in` with `ignoreBuildErrors: true` and the exact token (delegated). Mixed or
    failed output refuses. This lets a candidate that predates this change still build, and type-check in-build, under
    the new controller.
-4. **Implementation setting: one page-data worker under delegation.** This setting is required to keep the
+4. **Implementation setting: page-data workers under delegation (one from 1 December 2026; two since the amendment below).** This setting is required to keep the
    unchanged 1.5 GiB floor; it is not one of the four protected limits. **Owner-accepted:** asked "Is limiting
    Next.js to one page-data worker during CI builds OK?", the owner answered "Yes, that's fine" (relayed verbatim by
    the release coordinator, 1 December 2026). Without the in-build checker, Next's page-data workers start within 0.5 s of compile end, while
@@ -62,6 +62,31 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    2.74 GiB (round 3, 46458077058, 46458083742, 46458090419). The main-based margin is the thinnest at 0.37–1.24 GiB.
    If it is ever breached, the next lever is to hold the worker until `next` releases memory, as
    `build-typecheck-handoff.mjs` held `tsc`.
+
+   **Amended 1 December 2026: two page-data workers.** One worker outgrew its heap. Next strips
+   `--max-old-space-size` from its static page-data workers (`isolatedMemory: true` in `createStaticWorker`,
+   `next/dist/build/index.js`), so each runs at V8's default heap of about 2 GB, not 8192. The Reward Desk v42
+   stages 2–5 routes took the single worker past that limit. Measured on the same stages 2–5 tree, on hosted 16 GB
+   runners, in focused builds without the canonical wrapper or the hold:
+   - **One worker** (46589832937): FATAL heap OOM in "Collecting page data" at about 2,037 MB of heap (worker RSS
+     2.16 GiB). `next` peaked at 10.48 GiB, with 3.51 GiB minimum available.
+   - **Two workers** (46593073014): passed. Workers peaked at 2.63 and 2.20 GiB RSS. `next` peaked at 10.46 GiB, with
+     **2.08 GiB** minimum available, which is **0.58 GiB above the 1.5 GiB floor**. 239 s; 666 pages in 8.6 s.
+   - **One worker as a thread** (`experimental.workerThreads: true`, 46593077267): passed. `next` peaked at 10.84 GiB
+     (worker included), with 3.17 GiB minimum available, in 172 s. **Not chosen:** the flag is not in the installed
+     Next docs, and it bypasses the decision 5 hold, which pauses a child process.
+
+   Next offers no supported setting for the page-data worker heap. Patching Next (the earlier a2 route) is not
+   approved. Asked "For the stages 2–5 build: two helper processes, or the threads flag?", the owner answered **"Two
+   workers"** (relayed verbatim by the release coordinator, 1 December 2026).
+   - Delegated CI builds therefore set `experimental.cpus: 2`. The heap, RSS budget, floor and runner are unchanged,
+     and the decision 5 hold stays as is.
+   - The hold pauses one page-data worker per build, so the second worker is not held. The canonical wrapper adds
+     about 0.86 GiB of resident processes, so the canonical margin is measured separately (canonical build-only
+     run) before the gate.
+   - The thin margin makes the (c) footprint follow-up the next lever: reduce what each page-data worker loads, so
+     the build depends less on worker count.
+
 5. **The page-data worker waits for `next` to release memory.** Even with one worker, the overlap at compile end left
    the canonical builds of the combined Rewards candidate `c2a212c3` at 0.89 and 1.10 GiB available (46496645351,
    46491007804). The canonical wrapper's extra resident processes add about 0.86 GiB to the owned tree. The
