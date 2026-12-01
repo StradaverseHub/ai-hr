@@ -15,6 +15,7 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
 import { EaEmployeePicker, type EaPickerRow } from '../ea/employee-picker';
 import { defaultVersion } from '../criteria';
 import { MAX_EA_SELECTION } from '../ea/limits';
+import { TaxBasisRefusal, readOrTaxBasisRefusal } from '../tax-basis-refusal';
 
 /**
  * 72b100cd (r323) — PCB 2(II)'s SECOND STEP: pick the people, then generate.
@@ -83,7 +84,10 @@ export default async function Pcb2iiEmployeeSelectionPage({
   const companyName = companies.find((c) => c.id === companyId)?.name ?? '—';
   const today = todayInKualaLumpur();
 
-  const population = await reportPreview(s, { companyId, reportId, periodKey: year });
+  // 2026-12-01 ADR — a whole-read refusal shows its reason rather than the generic error page.
+  const read = await readOrTaxBasisRefusal(() => reportPreview(s, { companyId, reportId, periodKey: year }));
+  if (!read.ok) return <TaxBasisRefusal message={read.message} backHref="/payroll/statutory-forms" />;
+  const population = read.value;
   const roster = new Map((await listEmployees(s, [companyId])).map((e) => [e.employmentId, e]));
 
   const rows: EaPickerRow[] = population.rows

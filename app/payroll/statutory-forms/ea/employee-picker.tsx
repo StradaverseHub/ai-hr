@@ -42,6 +42,12 @@ export type EaPickerRow = {
   statusLabel: string;
   /** The raw status key, for the badge colour only. */
   status: string;
+  /**
+   * 2026-12-01 ADR — set when this person's statement cannot be produced (their saved income-tax correction
+   * could not be applied): the plain reason. The row stays listed so the operator can see who and why, and
+   * cannot be ticked, so one person never blocks the others' forms.
+   */
+  unavailable?: string;
 };
 
 export type EaPickerStrings = {
@@ -69,6 +75,8 @@ export type EaPickerStrings = {
    * renders no preview button.
    */
   preview?: string;
+  /** 2026-12-01 ADR — the lead shown before an unavailable row's reason. Optional: only the EA passes it. */
+  unavailable?: string;
   colSelect: string;
   colCode: string;
   colName: string;
@@ -148,7 +156,7 @@ export function EaEmployeePicker({
   // two search boxes, and "select all" that silently reached past the filter would tick people the
   // operator cannot see.
   const selectAllVisible = () =>
-    setSelected((prev) => [...new Set([...prev, ...visible.map((r) => r.employmentId)])]);
+    setSelected((prev) => [...new Set([...prev, ...visible.filter((r) => !r.unavailable).map((r) => r.employmentId)])]);
 
   return (
     <form method="get" action={action} className="space-y-4">
@@ -231,12 +239,21 @@ export function EaEmployeePicker({
                       type="checkbox"
                       aria-label={r.name}
                       checked={chosen.has(r.employmentId)}
+                      disabled={Boolean(r.unavailable)}
                       onChange={() => toggle(r.employmentId)}
-                      className="h-4 w-4 rounded border-border"
+                      className="h-4 w-4 rounded border-border disabled:cursor-not-allowed disabled:opacity-50"
                     />
                   </td>
                   <td className="px-3 py-2 font-mono text-xs">{r.code || '—'}</td>
-                  <td className="px-3 py-2 font-medium">{r.name}</td>
+                  <td className="px-3 py-2 font-medium">
+                    {r.name}
+                    {r.unavailable && (
+                      <p className="mt-0.5 text-xs font-normal text-destructive">
+                        {strings.unavailable ? `${strings.unavailable} ` : ''}
+                        {r.unavailable}
+                      </p>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-muted-foreground">{r.department || '—'}</td>
                   <td className="px-3 py-2">
                     <span

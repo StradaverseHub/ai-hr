@@ -12,6 +12,7 @@ import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputC
 import { DownloadCsv } from '@/components/download-csv';
 import { StatutoryReportPanel } from '@/components/statutory-report-panel';
 import { markFiledAction, recordReportAction, reverseFilingAction } from './actions';
+import { TaxBasisRefusal, readOrTaxBasisRefusal } from '../tax-basis-refusal';
 import { STATUTORY_FILED_STATUSES } from '@/db/schema';
 
 /**
@@ -50,7 +51,10 @@ export default async function ReportsPage({
   const reportId = sp.reportId || reports[0]?.id || '';
   const periodKey = sp.periodKey || '';
   const canPreview = Boolean(companyId && reportId && periodKey);
-  const result = canPreview ? await reportPreview(s, { companyId, reportId, periodKey }) : null;
+  // 2026-12-01 ADR — a whole-read income-tax refusal shows its reason rather than the generic error page.
+  const read = canPreview ? await readOrTaxBasisRefusal(() => reportPreview(s, { companyId, reportId, periodKey })) : null;
+  if (read && !read.ok) return <TaxBasisRefusal message={read.message} backHref="/payroll/statutory-forms" />;
+  const result = read?.ok ? read.value : null;
   const taxBasisNotice = {references: await taxBasisNoticeReferences(s, result?.meta.taxBasisCorrections), strings: await taxBasisNoticeStrings('applied')};
   const recent = companyId ? await recentReports(s, companyId) : [];
   const companyName = new Map(companies.map((c) => [c.id, c.name]));
