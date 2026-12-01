@@ -133,3 +133,43 @@ the cash and benefit split. Payroll that runs after the release deducts more PCB
 through the normal monthly formula. That consequence follows the report-first rule above: before release an operator
 runs the read-only affected-employee report (`scripts/payroll-noncash-base-report.ts`) on the target installation and
 hands the list to the owner and the reporter; deploying the change remains separately authorized.
+
+## Amendment, 1 December 2026: EA reads corrections over totals-only originals
+
+A corrected payslip with no saved Pay Item lines (imported history, some older processed payslips) is reversed on its
+totals before the corrected items are added; payslips with lines keep the complete-evidence rule. CP8D reads every
+corrected employee in one set-based read and flags, rather than fails on, an employee it still cannot read. See
+[2026-12-01-ea-corrected-income-totals-only-originals.md](2026-12-01-ea-corrected-income-totals-only-originals.md).
+
+## Amendment, 1 December 2026: Reset Payroll Process removes the run's corrections
+
+On 1 December 2026 the owner decided ("Delete corrections on reset"), after a production reset of a processed run failed,
+that resetting a processed run also removes the income-tax corrections and reprocess replacements recorded against that
+run's payslips. A reset deletes those payslips, so the corrections describe sources that no longer exist; reprocessing the
+month calculates it again from the current inputs. Before this amendment the payslip delete was refused by the
+corrections' foreign keys and the administrator saw a generic "still used by other records" message; 25 processed
+runs on production were in that state.
+
+This is a narrow exception to the read-only rule above, and only inside a reset. Migration 7765 gives the two correction
+tables their own immutability trigger (`app.payroll_tax_basis_immutable`), which refuses every UPDATE and DELETE as
+before except a DELETE by the table owner of a row whose payslip belongs to the run named by the reset. The only caller
+is `app.payroll_reset_remove_tax_corrections`, which the native reset (`resetProcessedBatchTx`) calls inside its
+transaction before deleting the payslips: it requires the caller's tenant, a processed run, a current principal with
+payroll administration of the company, and a reset in progress. It first copies every removed row into the append-only
+`payroll_tax_basis_reset_removal` (complete revision rows; replacement rows with their exact hashes but without their two
+source snapshots), keyed by the reset event, then removes the run's replacements and revisions as set statements. The
+application has no privilege on the copy. The reset event and its status-history row keep their exact shape, so the
+reviewed reset's proof is unchanged. Corrections on other runs, closed runs, issued artifacts, paid PCB and imported
+history are untouched. One case keeps the original hold: a correction on a payslip that reviewed payroll history has
+captured as its native baseline (`app.payroll_history_native_capture`) is that history's tax predecessor under the
+maintenance boundary above, so the reset leaves it in place and stays refused until that history is withdrawn. Later runs that already consumed a removed correction keep their saved references, as they do
+for any other later change to an earlier month.
+
+The same day the owner extended this ("Yes, extend it") to removing an employee from a processed run: the "Remove
+employee from payroll" action and a reprocess that drops a leaver (both `removeEmployeePayrollTx`) hit the same
+foreign-key refusal for a corrected employee. Migration 7775 adds `app.payroll_removal_remove_tax_corrections`, the
+per-employee sibling of the reset definer, with the same checks and a removal in progress instead of a reset. It archives
+and removes only the named employees' corrections and replacements on that run, under the removal event's id; the run
+stays processed and every other employee's corrections are untouched; as for Reset, corrections on a captured native
+history source stay in place. The removal event records `taxCorrectionsRemoved`
+only when it is not zero, so earlier events keep their shape.

@@ -4,7 +4,7 @@
  * What the reporter will check: View / Edit stays on the list and opens a pop-up showing the stored values;
  * there is ONE End Date (Last Date to Pay) field and no Stop box; Cancel and the cross discard the typing; a
  * refused save keeps the pop-up open with the typing and names the problem; a successful save closes it,
- * refreshes the list and says Saved; Save cannot be pressed twice; an old link (`?edit=<id>`) opens it.
+ * redraws the list below the app frame and says Saved; Save cannot be pressed twice; an old link (`?edit=<id>`) opens it.
  *
  * The labels are resolved from the REAL en.json the way app/payroll/transactions/fixed/page.tsx resolves
  * them, and the refusal is translated by the real catalogue through NextIntlClientProvider, so a key the
@@ -20,14 +20,15 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '../messages/en.json';
 
-const { refresh, save, remove, toastSuccess } = vi.hoisted(() => ({
+const { refresh, replace, save, remove, toastSuccess } = vi.hoisted(() => ({
   refresh: vi.fn(),
+  replace: vi.fn(),
   save: vi.fn(),
   remove: vi.fn(),
   toastSuccess: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh, replace: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh, replace, back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/payroll/transactions/fixed',
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -122,6 +123,7 @@ async function openRow(user: ReturnType<typeof userEvent.setup>, index = 0) {
 
 beforeEach(() => {
   refresh.mockReset();
+  replace.mockReset();
   save.mockReset();
   remove.mockReset();
   toastSuccess.mockReset();
@@ -216,7 +218,7 @@ describe('cc8bd87f — the save answers the pop-up', () => {
     expect(posted.get('cycleTouched')).toBe('0');
   });
 
-  it('a successful save closes the pop-up, refreshes the list and says Saved', async () => {
+  it('a successful save closes the pop-up, redraws the list below the frame and says Saved', async () => {
     const user = userEvent.setup();
     save.mockResolvedValue({ ok: true, changed: true });
     mount();
@@ -224,7 +226,10 @@ describe('cc8bd87f — the save answers the pop-up', () => {
     fireEvent.change(field<HTMLInputElement>(dialog, 'input[name="effectiveTo"]'), { target: { value: '' } });
     await user.click(within(dialog).getByRole('button', { name: f.save }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(refresh).toHaveBeenCalledTimes(1);
+    // ADR 0181 rule 4: an in-app navigation to the current address, never router.refresh() (the whole tree).
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith(`${window.location.pathname}${window.location.search}${window.location.hash}`, { scroll: false });
+    expect(refresh).not.toHaveBeenCalled();
     expect(toastSuccess).toHaveBeenCalledWith(f.savedToast);
     // A cleared end date posts empty: "keep paying".
     expect((save.mock.calls[0]![1] as FormData).get('effectiveTo')).toBe('');
@@ -238,6 +243,7 @@ describe('cc8bd87f — the save answers the pop-up', () => {
     await user.click(within(dialog).getByRole('button', { name: f.save }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(refresh).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
@@ -270,6 +276,8 @@ describe('cc8bd87f — the save answers the pop-up', () => {
     expect((remove.mock.calls[0]![1] as FormData).get('id')).toBe('row-1');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(toastSuccess).toHaveBeenCalledWith(f.removedToast);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
 });
