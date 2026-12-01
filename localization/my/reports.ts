@@ -43,6 +43,9 @@ import { borang8AReport } from './borang-8a';
 // this shelf reads) and registers here like every other form. The two files share NO code: their
 // contribution-month rules are opposites, and a shared helper is how one acquires the other's.
 import { borangAReport } from './borang-a';
+import { borangAListing } from './borang-a-listing';
+import type { KeysetPageQuery, KeysetRead } from '../../lib/pagination';
+import type { KwspIssue } from '../../lib/kwsp-validation';
 import { epfFilablePeriods } from './epf-periods';
 // r412 (item e74af58c, step 2) — the EIS (SIP) contribution schedule is the Borang 8A read re-shaped (no second
 // read, no EIS arithmetic), and Borang 8B reads the employer header only. Both register here like every form.
@@ -65,7 +68,18 @@ import { todayInKualaLumpur } from '../../lib/hr-date';
 
 export type ReportColumn = { key: string; label: string; numeric?: boolean };
 export type ReportRow = Record<string, string | number | null>;
-export type ReportReadiness = { employmentId: string; name: string; missing: string[] };
+export type ReportReadiness = {
+  employmentId: string;
+  name: string;
+  missing: string[];
+  /**
+   * Board 6bffcfc9 — OPTIONAL, and filled by Borang A only: the Employee ID (`employment.employee_code`) and the
+   * gaps of `missing` as codes, in the same order, so a screen can word the field, reason and action in the
+   * reader's language. Every other generator leaves both out and every other reader ignores them.
+   */
+  staffNo?: string;
+  gaps?: { code: string; detail?: string }[];
+};
 export type ReportResult = {
   columns: ReportColumn[];
   rows: ReportRow[];
@@ -104,7 +118,47 @@ export type ReportResult = {
      * exactly like the rest of `meta`.
      */
     formHeader?: Record<string, string>;
+    /**
+     * Board 6bffcfc9 — Borang A only: the people the selection paid with no EPF at all (both shares RM0.00), who
+     * are therefore not on the form. Named with their Employee ID so the validation panel can list them; the
+     * sentence in `notes` stays as it was.
+     */
+    leftOff?: { employmentId: string; staffNo: string; name: string }[];
   };
+};
+/**
+ * Board 6bffcfc9 — A FORM'S DETAIL LISTING: its people a page at a time, searched and filtered in SQL, with the
+ * statutory totals of the whole selection. Optional on a ReportDef (Borang A and BBCD declare it); reached from
+ * `app/` through core/reporting's `reportListing`. Generic on purpose: the PERKESO forms reuse the shape.
+ */
+export type ReportListingParams = ReportParams & {
+  /** Employee ID, name or member number; matched across the whole selection, never only the page shown. */
+  search?: string;
+  /** The quick filter: everyone on the form, must fix, check, ready, or the people left off it. */
+  status?: 'all' | 'error' | 'warning' | 'ready' | 'off';
+  /** The keyset page asked for (lib/pagination.ts `parseKeysetPageQuery`). */
+  page: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>;
+};
+export type ReportListingRow = {
+  employmentId: string;
+  /** Employee ID (`employment.employee_code`); empty when none is set. */
+  staffNo: string;
+  name: string;
+  /** error: must fix before download; warning: check (the upload file cannot carry it); ready; off: not on the form. */
+  level: 'error' | 'warning' | 'ready' | 'off';
+  /** What needs attention on this line, as codes (lib/kwsp-validation.ts KwspIssue). */
+  issues: KwspIssue[];
+  /** The form's own figures and numbers for this line. */
+  values: ReportRow;
+};
+export type ReportListing = KeysetRead & {
+  hasBatch: boolean;
+  selectionEmpty?: boolean;
+  rows: ReportListingRow[];
+  /** Exact statutory totals of the whole selection (never capped), whatever the search or filter. */
+  totals: { employees: number; employer: number; employee: number; total: number; notOnForm: number };
+  /** The ids that decide Previous and Next. Absent ⇒ the rows' own ids. See localization/my/borang-a-listing.ts. */
+  cursorIds?: string[];
 };
 export type ReportParams = {
   companyId: string;
@@ -481,6 +535,8 @@ export type ReportDef = {
    */
   shelf?: false;
   generate: (ctx: SessionContext, params: ReportParams) => Promise<ReportResult>;
+  /** Board 6bffcfc9 — the form's Detail Listing read, when it has one. See `ReportListing`. */
+  listing?: (ctx: SessionContext, params: ReportListingParams) => Promise<ReportListing>;
 };
 
 /**
@@ -2464,6 +2520,8 @@ export const MY_REPORTS: ReportDef[] = [
     runSelection: { action: '/payroll/borang-a/preview' },
     // Board 66175cd2 — Open Form lists only the payroll months with processed EPF payroll for the company.
     availablePeriods: epfFilablePeriods,
+    // Board 6bffcfc9 — the Detail Listing: the form's people a page at a time, through the form's own fold.
+    listing: borangAListing,
     submission: { body: 'epf', agency: 'EPF (KWSP)', channel: 'i-Akaun (Employer)', dueDayOfNextMonth: 15 } },
   // r411 (item 4f45f9b0) — BBCD, "Borang Bayaran Caruman Bulanan - Pita/Disket": the one-page cover for the
   // month's Borang A payment, laid out like the reporter's October sample.
@@ -2485,6 +2543,8 @@ export const MY_REPORTS: ReportDef[] = [
     runSelection: { action: '/payroll/borang-bbcd/preview' },
     // Board 66175cd2 — the SAME list as Borang A: a BBCD is the cover of that month's Borang A.
     availablePeriods: epfFilablePeriods,
+    // Board 6bffcfc9 — and the same Detail Listing: the BBCD's Amaun Caruman is that Borang A's total.
+    listing: borangAListing,
     submission: { body: 'epf', agency: 'EPF (KWSP)', channel: 'KWSP / Ejen Kutipan KWSP', dueDayOfNextMonth: 15 } },
   // SOCSO and EIS go up TOGETHER through ASSIST's combined contribution function — the reporter's words.
   // ONE `perkeso` shelf for the same reason: they are one filing, not two that happen to share a portal.

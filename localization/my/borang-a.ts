@@ -70,7 +70,7 @@ import {employmentInformationAt,informationReportRelation} from '../../core/info
  * refusal answers for the form; the i-Akaun file (r407 `refuseEmpty: false`) still builds, with no 02 line.
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { type SessionContext } from '../../db/client';
+import { type SessionContext, type Tx } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
 import {
   assignment,
@@ -294,140 +294,10 @@ export function borangAReport(ctx: SessionContext, params: ReportParams): Promis
         ? 'draft'
         : 'processed';
 
-    const slips = await tx
-      .select({
-        employmentId: payslip.employmentId,
-        name: person.fullName,
-        ic: employeeStatutoryMy.icNumber,
-        // r418 — the three facts `statutoryIdentityFor` decides the identity column from. LEFT joined: a
-        // person with no statutory row reads null throughout — a citizen with nothing on file.
-        passportNumber: employeeStatutoryMy.passportNumber,
-        epfCitizenship: employeeStatutoryMy.epfCitizenship,
-        nationality: person.nationality,
-        memberNo: employeeStatutoryMy.epfNumber,
-        staffNo: employment.employeeCode,
-        gross: payslip.grossPay,
-        statutory: payslip.statutory,
-        // r372 — WHICH RUN OF THE MONTH WROTE THIS PAYSLIP. Joined rather than mapped off `batches` so the
-        // pairing is an invariant of the query and cannot acquire a "?? 1" fallback that silently decides
-        // a wage. `run_seq` is NOT NULL DEFAULT 1 and unique per (pay_period_id, run_seq).
-        runSeq: payrollBatch.runSeq,
-        // r372 (item f022dd70) — and WHICH KIND of run, because the EPF normal stream belongs to the
-        // regular one. `isAdditionalRun = batch.runType !== 'regular'` in core/payroll.ts, and an
-        // additional run pays only the bonus bucket. NOT NULL DEFAULT 'regular'.
-        runType: payrollBatch.runType,
-      })
-      .from(informationReportRelation('payslip',params.companyId,params.periodKey))
-      .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
-      .innerJoin(informationReportRelation('employment',params.companyId,params.periodKey), eq(employment.id, payslip.employmentId))
-      .innerJoin(informationReportRelation('person',params.companyId,params.periodKey), eq(person.id, employment.personId))
-      .leftJoin(informationReportRelation('employee_statutory_my',params.companyId,params.periodKey), eq(employeeStatutoryMy.personId, employment.personId))
-      .where(inArray(payslip.batchId, batchIds))
-      .orderBy(person.fullName);
-
-    // THE MONTH'S WAGE, ONCE. Resolved BEFORE the accumulation loop and from the whole month at once,
-    // because "which run stamped the wage we print" is a property of the month and not of a row the loop
-    // happens to be standing on. The fold is order-independent, so the `orderBy` above is presentation.
-    // r372 (item f022dd70) — TWO ENTRY POINTS, ONE DERIVATION. With no selection this is byte-for-byte the
-    // call it has always been. With one, the scoped fold takes the normal stream only if a regular run was
-    // ticked and sums the additional stream's own increments — see `scopedMonthWagesFrom`'s header for why
-    // handing the unfiltered fold a shorter list instead would print a full month's Upah on a bonus file.
-    const monthWages = selection
-      ? scopedMonthWagesFrom(
-          slips.map((s) => ({
-            employmentId: s.employmentId,
-            runSeq: s.runSeq,
-            runType: s.runType,
-            statutory: s.statutory,
-          })),
-          selection,
-        )
-      : monthWagesFrom(
-          slips.map((s) => ({ employmentId: s.employmentId, runSeq: s.runSeq, statutory: s.statutory })),
-        );
-
-    type Acc = {
-      employmentId: string;
-      name: string;
-      /** The IC field as stored — the i-Akaun file's IC field reads THIS, never the passport. */
-      ic: string | null;
-      /** r418 — what the identity column prints, and why not when it cannot (`statutoryIdentityFor`). */
-      identity: StatutoryIdentity;
-      memberNo: string | null;
-      staffNo: string | null;
-      /**
-       * UPAH — the month's EPF wage ONCE (`bases.epf + bases.epfAdditional` from the month's greatest
-       * `run_seq`), NOT a sum across the runs. Set when the employee is first seen, from the whole-month
-       * derivation above, so no branch of this loop can add a second month to it. r372 / item d4f6848f.
-       */
-      wage: number;
-      employer: number;
-      employee: number;
-      /** False as soon as ONE slip in the month carried no `bases` — the month's wage is then incomplete. */
-      wageRecorded: boolean;
-      /**
-       * r372 — the month's runs were charged on DIFFERENT EPF wages (a mid-month change), so no single
-       * Upah is the month's wage. Named on the review screen and the document is HELD; see the readiness
-       * list below. Printing whichever run happened to be last would be a figure nobody can stand behind.
-       */
-      wageInconsistent: boolean;
-      /** Gross across the month. Carried for the reconciliation strip ONLY; never used as a wage. */
-      gross: number;
-    };
-    const byEmp = new Map<string, Acc>();
-    const versions = new Set<string>();
-    // Summed straight off the payslips, INDEPENDENTLY of the per-employee aggregation below, so the
-    // reconciliation strip compares two different paths to the same number rather than printing one number
-    // twice. A divergence means the grouping dropped or double-counted somebody.
-    let runEpf = 0;
-    for (const s of slips) {
-      // r372 (item f022dd70) — A RUN THE OPERATOR DID NOT TICK CONTRIBUTES NOTHING: not a contribution, not
-      // a statutory version, not a row. It was still READ, because the wage derivation above needs the
-      // whole month to decompose the cumulative additional stream, but it is not part of this filing.
-      // Someone paid ONLY in an unticked run therefore never reaches `byEmp` and is absent from the form.
-      if (selection && !selection.has(s.runSeq)) continue;
-      const st = (s.statutory ?? {}) as Record<string, unknown> & { version?: string };
-      if (st.version) versions.add(st.version);
-      runEpf = round2(runEpf + num(st.epfEmployee) + num(st.epfEmployer));
-      let r = byEmp.get(s.employmentId);
-      if (!r) {
-        const w = monthWageFor(monthWages, s.employmentId);
-        r = {
-          employmentId: s.employmentId,
-          name: s.name,
-          ic: s.ic,
-          identity: statutoryIdentityFor({
-            epfCitizenship: s.epfCitizenship,
-            nationality: s.nationality,
-            icNumber: s.ic,
-            passportNumber: s.passportNumber,
-          }),
-          memberNo: s.memberNo,
-          staffNo: s.staffNo,
-          // THE WAGE IS ASSIGNED ONCE, HERE, AND NEVER ACCUMULATED. See the Acc comment above.
-          wage: w.epf,
-          employer: 0,
-          employee: 0,
-          wageRecorded: w.epfRecorded,
-          wageInconsistent: w.epfInconsistent,
-          gross: 0,
-        };
-        byEmp.set(s.employmentId, r);
-      }
-      // Summed across the period's runs (ADR-0024: a month may hold a regular plus an off-cycle run, and
-      // the statutory legs are deltas), so this is the month's true figure and is identical to the single
-      // stored value when there is only one run.
-      r.employer = round2(r.employer + num(st.epfEmployer));
-      r.employee = round2(r.employee + num(st.epfEmployee));
-      r.gross = round2(r.gross + num(s.gross));
-      // NOTHING TOUCHES `r.wage` HERE, AND THAT IS THE ROUND (r372 / item d4f6848f). `bases.epf` is the
-      // normal stream and `bases.epfAdditional` the bonus/off-cycle one, both already net of the EPF
-      // exclusions — and `bases.epf` is the WHOLE MONTH'S figure on every run of the month, so adding it
-      // up here put one extra month in the Upah column per extra run. The month's wage, and whether it is
-      // recorded and self-consistent, are resolved once by `monthWagesFrom` and read in at `byEmp` init.
-      // A slip with no `bases` object at all predates r187 and makes the month's wage unknown for this
-      // person — ONE such slip is enough, and that rule is preserved inside the derivation.
-    }
+    // Board 6bffcfc9 — THE SLIP QUERY AND THE FOLD ARE ONE FUNCTION NOW, shared with the Detail Listing
+    // (./borang-a-listing.ts), which runs it for one page of employments. Moved, not rewritten: the statements,
+    // the order and every figure are what they were (test/kwsp-borang-a-outputs-pin-6bffcfc9.test.ts).
+    const { byEmp, versions, runEpf } = await foldBorangASlips(tx, { params, batchIds, selection });
 
     // r418 (item 5c31d379) — NOBODY WITH NO EPF ON THE FORM. Both shares zero TO THE SEN across the selected
     // cycles ⇒ off the form, off the readiness list, out of every total and count below. In sen, so a float
@@ -438,10 +308,11 @@ export function borangAReport(ctx: SessionContext, params: ReportParams): Promis
       .sort((a, b) => a.name.localeCompare(b.name));
     // r418 verify D2 — named, never silent: a zero can come from a data slip (an EPF mode saved as exempt by
     // mistake), and a person who vanishes without a word cannot be checked. The review screen lists them.
-    const leftOff = [...byEmp.values()]
+    // Board 6bffcfc9 — structured as well as named: the validation panel lists them with their Employee ID.
+    const leftOffAccs = [...byEmp.values()]
       .filter((a) => sen(a.employer) === 0 && sen(a.employee) === 0)
-      .map((a) => a.name)
-      .sort((a, b) => a.localeCompare(b));
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const leftOff = leftOffAccs.map((a) => a.name);
     const rows: ReportRow[] = accs.map((a) => {
       const row: BorangARow = {
         employmentId: a.employmentId,
@@ -489,24 +360,26 @@ export function borangAReport(ctx: SessionContext, params: ReportParams): Promis
       // the i-Akaun file on ANY entry in this list, so naming it here is what holds the document — and the
       // review screen still renders the table, which is the only way the person gets named at all.
       readiness: accs
-        .map((a) => ({
-          employmentId: a.employmentId,
-          name: a.name,
-          missing: [
-            !a.memberNo ? 'EPF member no.' : null,
-            // r418 — the PRECISE number that applies and is absent: "IC", "MyPR number", "Passport number" or
-            // "IC or passport number". A non-citizen with a passport is no longer held here.
-            a.identity.missing,
-            !a.wageRecorded ? 'EPF wage basis (this run predates the record of what EPF was charged on)' : null,
-            a.wageInconsistent ? EPF_WAGE_INCONSISTENT_REASON : null,
-          ].filter((m): m is string => m !== null),
-        }))
+        .map((a) => {
+          const gaps = borangAGapsOf(a);
+          return {
+            employmentId: a.employmentId,
+            // Board 6bffcfc9 — the Employee ID the warning names (`employment.employee_code`, already selected).
+            staffNo: a.staffNo ?? '',
+            name: a.name,
+            missing: gaps.map((g) => g.text),
+            // …and the same gaps as codes, in the same order, for the validation panel's translated wording.
+            gaps: gaps.map(({ code, detail }) => (detail ? { code, detail } : { code })),
+          };
+        })
         .filter((r) => r.missing.length > 0),
       meta: {
         hasBatch: true,
         batchStatus,
         statutoryVersion: versions.size ? [...versions].sort().join(',') : MY_STATUTORY_VERSION,
         formHeader: header,
+        // Board 6bffcfc9 — the people left off (no EPF on the cycles chosen), with their Employee ID.
+        leftOff: leftOffAccs.map((a) => ({ employmentId: a.employmentId, staffNo: a.staffNo ?? '', name: a.name })),
         notes: [
           NOTE_NOT_ARTWORK,
           NOTE_PLUS_ONE,
@@ -527,4 +400,200 @@ export function borangAReport(ctx: SessionContext, params: ReportParams): Promis
       },
     };
   });
+}
+
+/**
+ * Board 6bffcfc9 — THE FOUR THINGS A LINE CANNOT GO ON A FILED FORM WITHOUT, as text (the 422 sentences and
+ * `describeGaps`, unchanged) and as a code (the validation panel's translated field, reason and action). ONE list,
+ * so the two can never disagree; shared with the Detail Listing so a row's status there is the form's.
+ *
+ *   epf_member_missing     — no EPF member number on the person's statutory record;
+ *   identity_missing       — the identity number that applies is absent (`detail`: ic, mypr, passport, ic_or_passport);
+ *   epf_wage_not_recorded  — a payroll run of the selection stamped no EPF wage basis;
+ *   epf_wage_inconsistent  — the month's runs were charged on different EPF wages.
+ */
+export type BorangAGap = { code: BorangAGapCode; detail?: string; text: string };
+export type BorangAGapCode = 'epf_member_missing' | 'identity_missing' | 'epf_wage_not_recorded' | 'epf_wage_inconsistent';
+const IDENTITY_DETAIL: Record<string, string> = {
+  IC: 'ic',
+  'MyPR number': 'mypr',
+  'Passport number': 'passport',
+  'IC or passport number': 'ic_or_passport',
+};
+export function borangAGapsOf(a: Pick<BorangAAcc, 'memberNo' | 'identity' | 'wageRecorded' | 'wageInconsistent'>): BorangAGap[] {
+  const gaps: BorangAGap[] = [];
+  if (!a.memberNo) gaps.push({ code: 'epf_member_missing', text: 'EPF member no.' });
+  // r418 — the PRECISE number that applies and is absent: "IC", "MyPR number", "Passport number" or
+  // "IC or passport number". A non-citizen with a passport is no longer held here.
+  if (a.identity.missing) {
+    gaps.push({ code: 'identity_missing', detail: IDENTITY_DETAIL[a.identity.missing] ?? 'ic', text: a.identity.missing });
+  }
+  if (!a.wageRecorded) {
+    gaps.push({ code: 'epf_wage_not_recorded', text: 'EPF wage basis (this run predates the record of what EPF was charged on)' });
+  }
+  if (a.wageInconsistent) gaps.push({ code: 'epf_wage_inconsistent', text: EPF_WAGE_INCONSISTENT_REASON });
+  return gaps;
+}
+
+/** One employment's Borang A line before it is printed: the fold's accumulator, shared with the Detail Listing. */
+export type BorangAAcc = {
+  employmentId: string;
+  name: string;
+  /** The IC field as stored — the i-Akaun file's IC field reads THIS, never the passport. */
+  ic: string | null;
+  /** r418 — what the identity column prints, and why not when it cannot (`statutoryIdentityFor`). */
+  identity: StatutoryIdentity;
+  memberNo: string | null;
+  staffNo: string | null;
+  /**
+   * UPAH — the month's EPF wage ONCE (`bases.epf + bases.epfAdditional` from the month's greatest
+   * `run_seq`), NOT a sum across the runs. Set when the employee is first seen, from the whole-month
+   * derivation above, so no branch of this loop can add a second month to it. r372 / item d4f6848f.
+   */
+  wage: number;
+  employer: number;
+  employee: number;
+  /** False as soon as ONE slip in the month carried no `bases` — the month's wage is then incomplete. */
+  wageRecorded: boolean;
+  /**
+   * r372 — the month's runs were charged on DIFFERENT EPF wages (a mid-month change), so no single
+   * Upah is the month's wage. Named on the review screen and the document is HELD; see the readiness
+   * list below. Printing whichever run happened to be last would be a figure nobody can stand behind.
+   */
+  wageInconsistent: boolean;
+  /** Gross across the month. Carried for the reconciliation strip ONLY; never used as a wage. */
+  gross: number;
+};
+
+/**
+ * Board 6bffcfc9 — THE SLIP QUERY AND THE FOLD, for the whole form or for some of its employments.
+ *
+ * Moved verbatim out of `borangAReport` so the Detail Listing (./borang-a-listing.ts) derives its rows through the
+ * SAME statements and the same accumulation rather than a second copy: one owner for every figure on the form.
+ * `employmentIds` absent is the form's own read, unchanged.
+ */
+export async function foldBorangASlips(
+  tx: Tx,
+  p: {
+    params: ReportParams;
+    batchIds: string[];
+    selection: ReadonlySet<number> | undefined;
+    employmentIds?: readonly string[];
+  },
+): Promise<{ byEmp: Map<string, BorangAAcc>; versions: Set<string>; runEpf: number }> {
+  const { params, batchIds, selection } = p;
+  const slips = await tx
+    .select({
+      employmentId: payslip.employmentId,
+      name: person.fullName,
+      ic: employeeStatutoryMy.icNumber,
+      // r418 — the three facts `statutoryIdentityFor` decides the identity column from. LEFT joined: a
+      // person with no statutory row reads null throughout — a citizen with nothing on file.
+      passportNumber: employeeStatutoryMy.passportNumber,
+      epfCitizenship: employeeStatutoryMy.epfCitizenship,
+      nationality: person.nationality,
+      memberNo: employeeStatutoryMy.epfNumber,
+      staffNo: employment.employeeCode,
+      gross: payslip.grossPay,
+      statutory: payslip.statutory,
+      // r372 — WHICH RUN OF THE MONTH WROTE THIS PAYSLIP. Joined rather than mapped off `batches` so the
+      // pairing is an invariant of the query and cannot acquire a "?? 1" fallback that silently decides
+      // a wage. `run_seq` is NOT NULL DEFAULT 1 and unique per (pay_period_id, run_seq).
+      runSeq: payrollBatch.runSeq,
+      // r372 (item f022dd70) — and WHICH KIND of run, because the EPF normal stream belongs to the
+      // regular one. `isAdditionalRun = batch.runType !== 'regular'` in core/payroll.ts, and an
+      // additional run pays only the bonus bucket. NOT NULL DEFAULT 'regular'.
+      runType: payrollBatch.runType,
+    })
+    .from(informationReportRelation('payslip',params.companyId,params.periodKey))
+    .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
+    .innerJoin(informationReportRelation('employment',params.companyId,params.periodKey), eq(employment.id, payslip.employmentId))
+    .innerJoin(informationReportRelation('person',params.companyId,params.periodKey), eq(person.id, employment.personId))
+    .leftJoin(informationReportRelation('employee_statutory_my',params.companyId,params.periodKey), eq(employeeStatutoryMy.personId, employment.personId))
+    // Board 6bffcfc9 — the Detail Listing folds ONE PAGE of employments. Every figure below is per employment
+  // (the month's wage derivation included), so restricting by employment gives that page's rows exactly as the
+  // whole form computes them. ABSENT ⇒ the statement the form always ran.
+  .where(
+    p.employmentIds
+      ? and(inArray(payslip.batchId, batchIds), inArray(payslip.employmentId, [...p.employmentIds]))
+      : inArray(payslip.batchId, batchIds),
+  )
+    .orderBy(person.fullName);
+
+  // THE MONTH'S WAGE, ONCE. Resolved BEFORE the accumulation loop and from the whole month at once,
+  // because "which run stamped the wage we print" is a property of the month and not of a row the loop
+  // happens to be standing on. The fold is order-independent, so the `orderBy` above is presentation.
+  // r372 (item f022dd70) — TWO ENTRY POINTS, ONE DERIVATION. With no selection this is byte-for-byte the
+  // call it has always been. With one, the scoped fold takes the normal stream only if a regular run was
+  // ticked and sums the additional stream's own increments — see `scopedMonthWagesFrom`'s header for why
+  // handing the unfiltered fold a shorter list instead would print a full month's Upah on a bonus file.
+  const monthWages = selection
+    ? scopedMonthWagesFrom(
+        slips.map((s) => ({
+          employmentId: s.employmentId,
+          runSeq: s.runSeq,
+          runType: s.runType,
+          statutory: s.statutory,
+        })),
+        selection,
+      )
+    : monthWagesFrom(
+        slips.map((s) => ({ employmentId: s.employmentId, runSeq: s.runSeq, statutory: s.statutory })),
+      );
+
+  const byEmp = new Map<string, BorangAAcc>();
+  const versions = new Set<string>();
+  // Summed straight off the payslips, INDEPENDENTLY of the per-employee aggregation below, so the
+  // reconciliation strip compares two different paths to the same number rather than printing one number
+  // twice. A divergence means the grouping dropped or double-counted somebody.
+  let runEpf = 0;
+  for (const s of slips) {
+    // r372 (item f022dd70) — A RUN THE OPERATOR DID NOT TICK CONTRIBUTES NOTHING: not a contribution, not
+    // a statutory version, not a row. It was still READ, because the wage derivation above needs the
+    // whole month to decompose the cumulative additional stream, but it is not part of this filing.
+    // Someone paid ONLY in an unticked run therefore never reaches `byEmp` and is absent from the form.
+    if (selection && !selection.has(s.runSeq)) continue;
+    const st = (s.statutory ?? {}) as Record<string, unknown> & { version?: string };
+    if (st.version) versions.add(st.version);
+    runEpf = round2(runEpf + num(st.epfEmployee) + num(st.epfEmployer));
+    let r = byEmp.get(s.employmentId);
+    if (!r) {
+      const w = monthWageFor(monthWages, s.employmentId);
+      r = {
+        employmentId: s.employmentId,
+        name: s.name,
+        ic: s.ic,
+        identity: statutoryIdentityFor({
+          epfCitizenship: s.epfCitizenship,
+          nationality: s.nationality,
+          icNumber: s.ic,
+          passportNumber: s.passportNumber,
+        }),
+        memberNo: s.memberNo,
+        staffNo: s.staffNo,
+        // THE WAGE IS ASSIGNED ONCE, HERE, AND NEVER ACCUMULATED. See the Acc comment above.
+        wage: w.epf,
+        employer: 0,
+        employee: 0,
+        wageRecorded: w.epfRecorded,
+        wageInconsistent: w.epfInconsistent,
+        gross: 0,
+      };
+      byEmp.set(s.employmentId, r);
+    }
+    // Summed across the period's runs (ADR-0024: a month may hold a regular plus an off-cycle run, and
+    // the statutory legs are deltas), so this is the month's true figure and is identical to the single
+    // stored value when there is only one run.
+    r.employer = round2(r.employer + num(st.epfEmployer));
+    r.employee = round2(r.employee + num(st.epfEmployee));
+    r.gross = round2(r.gross + num(s.gross));
+    // NOTHING TOUCHES `r.wage` HERE, AND THAT IS THE ROUND (r372 / item d4f6848f). `bases.epf` is the
+    // normal stream and `bases.epfAdditional` the bonus/off-cycle one, both already net of the EPF
+    // exclusions — and `bases.epf` is the WHOLE MONTH'S figure on every run of the month, so adding it
+    // up here put one extra month in the Upah column per extra run. The month's wage, and whether it is
+    // recorded and self-consistent, are resolved once by `monthWagesFrom` and read in at `byEmp` init.
+    // A slip with no `bases` object at all predates r187 and makes the month's wage unknown for this
+    // person — ONE such slip is enough, and that rule is preserved inside the derivation.
+  }
+  return { byEmp, versions, runEpf };
 }
