@@ -105,6 +105,18 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11100,version:'7',when:1795495007700,tag:'7700_external_login_deletion',breakpoints:true},
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
+ // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
+ {idx:11040,version:'7',when:1795495007640,tag:'7640_reward_desk_team_review',breakpoints:true},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
+ {idx:11050,version:'7',when:1795495007650,tag:'7650_reward_organisation_eligibility',breakpoints:true},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: certification, matrix revisions, the cycle refresh kind and definers.
+ {idx:11060,version:'7',when:1795495007660,tag:'7660_reward_data_centre_matrices',breakpoints:true},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
+ {idx:11070,version:'7',when:1795495007670,tag:'7670_reward_budget_exemption',breakpoints:true},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
+ {idx:11080,version:'7',when:1795495007680,tag:'7680_reward_midyear_set',breakpoints:true},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
+ {idx:11130,version:'7',when:1795495007730,tag:'7730_reward_role_grid_v42_rows',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

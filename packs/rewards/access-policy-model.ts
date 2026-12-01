@@ -24,6 +24,12 @@ const allRows=[
  {id:'approvals.view',category:'pages',kind:'page'},{id:'rules.view',category:'pages',kind:'page'},{id:'plans.manage',category:'pages',kind:'page'},
  {id:'salary.view',category:'pages',kind:'page'},{id:'bonus.view',category:'pages',kind:'page'},{id:'pat.manage',category:'pages',kind:'page'},
  {id:'limits.view',category:'pages',kind:'page'},{id:'access.manage',category:'pages',kind:'page'},
+ // Board f156ce40 (Reward Desk v42 Access, migration 7730): v42's remaining pages and the CTRO / Executive Chairman
+ // override switches. Each row's default is v42's level for the role (the ceiling); its page or command reads it.
+ {id:'offcycle.view',category:'pages',kind:'page'},{id:'budget.view',category:'pages',kind:'page'},{id:'activity.view',category:'pages',kind:'page'},
+ {id:'readiness.manage',category:'pages',kind:'page'},{id:'eligibility.manage',category:'pages',kind:'page'},{id:'approvalmatrix.view',category:'pages',kind:'page'},
+ {id:'override.annual',category:'annual',kind:'step'},{id:'override.midyear',category:'offcycle',kind:'step'},
+ {id:'datacentre.view',category:'data',kind:'page'},
  {id:'figures.edit',category:'annual',kind:'step'},{id:'cases.decide',category:'annual',kind:'step'},{id:'notes.add',category:'annual',kind:'step'},
  {id:'review.decide',category:'annual',kind:'step'},{id:'review.batch',category:'annual',kind:'step'},{id:'senior.manage',category:'annual',kind:'data'},
  {id:'restricted.view',category:'annual',kind:'data'},
@@ -63,6 +69,17 @@ export function rewardDefaultLevel(role:RewardAccessRole,capability:RewardCapabi
   case'figures.edit':case'notes.add':case'review.decide':case'review.batch':return r==='gr'?'full':r==='bu'||r==='bg'||r==='ctro'||r==='ec'?'step':'none';
   case'offcycle.raise':return r==='gr'?'full':r==='bu'||r==='bg'?'step':'none';
   case'offcycle.decide':return r==='gr'?'full':r==='bg'||r==='ctro'||r==='ec'?'step':'none';
+  // Board f156ce40 (migration 7730), v42's ROLES apps: Off-Cycle Reviews is Full for Company CEO, BU CEO and Group
+  // Rewards and View only for CTRO, EC and the PBP team; Budget is Full for Group Rewards, CTRO and EC and View only for
+  // the PBP team; Data Centre, Cycle readiness and Eligibility & dates are Group Rewards' pages; Activity is View only
+  // for Group Rewards, CTRO, EC, the PBP team and Payroll (Payroll: approvals only); the Approval Matrix is Group
+  // Rewards' (View only); CTRO and EC may override any input (year-end and mid-year).
+  case'offcycle.view':return r==='bu'||r==='bg'||r==='gr'?'full':r==='ctro'||r==='ec'||r==='pbp'?'view':'none';
+  case'budget.view':return r==='gr'||r==='ctro'||r==='ec'?'full':r==='pbp'?'view':'none';
+  case'datacentre.view':case'readiness.manage':case'eligibility.manage':return r==='gr'?'full':'none';
+  case'activity.view':return r==='gr'||r==='ctro'||r==='ec'||r==='pbp'||r==='payroll'?'view':'none';
+  case'approvalmatrix.view':return r==='gr'?'view':'none';
+  case'override.annual':case'override.midyear':return r==='ctro'||r==='ec'?'full':'none';
   default:return'none';
  }
 }
@@ -75,7 +92,8 @@ export function rewardLevelOptions(role:RewardAccessRole,capability:RewardCapabi
  const d=rewardDefaultLevel(role,capability);
  if(d==='none')return['none'];
  if(capability==='restricted.view')return['step','view'];
- if(d==='full'&&(capability==='plans.manage'||capability==='salary.view'||capability==='bonus.view'||capability==='senior.manage'||capability==='limits.view'))return['full','view','none'];
+ if(d==='full'&&(capability==='plans.manage'||capability==='salary.view'||capability==='bonus.view'||capability==='senior.manage'||capability==='limits.view'
+  ||capability==='offcycle.view'||capability==='budget.view'))return['full','view','none'];
  return[d,'none'];
 }
 
@@ -165,6 +183,8 @@ export type RewardPageFacts={
  review:boolean;analytics:boolean;approvals:boolean;rules:boolean;promotions:boolean;
  historyUpload:boolean;manage:boolean;plans:boolean;pat:boolean;salary:boolean;bonus:boolean;access:boolean;bootstrap:boolean;rolePermissions:boolean;
  setup:boolean;limits:boolean;readiness:boolean;
+ /** Stages 2-5: Organisation & route / Eligibility & dates, Data Centre, Approval Matrix and Activity authority. */
+ organisation:boolean;dataCentre:boolean;approvalMatrix:boolean;activity:boolean;
  /** Board f25224d0: the v42 seats the viewer holds anywhere (constant cost, no per-unit call). */
  seatGr:boolean;seatCtro:boolean;seatEc:boolean;seatPbp:boolean;seatPayroll:boolean;seatReviewer:boolean;hrAdmin:boolean;
 };
@@ -186,6 +206,12 @@ export function rewardPageDestinations(pages:RewardPageFacts|null){
     ...(pages.limits ? ['/admin/rewards/limit-controls'] : []),
     ...(pages.setup ? ['/admin/rewards/review-setup'] : []),
     ...(pages.readiness ? ['/admin/rewards/cycle-readiness'] : []),
+    ...(pages.organisation ? ['/admin/rewards/organisation', '/admin/rewards/eligibility'] : []),
+    ...(pages.dataCentre ? ['/admin/rewards/data-centre'] : []),
+    ...(pages.bonus || pages.salary ? ['/admin/rewards/matrices'] : []),
+    ...(pages.limits ? ['/admin/rewards/budgets-limits', '/admin/rewards/exemptions'] : []),
+    ...(pages.approvalMatrix ? ['/admin/rewards/approval-matrix'] : []),
+    ...(pages.activity ? ['/rewards/activity'] : []),
     ...(pages.manage || pages.salary || pages.bonus || pages.pat ? ['/admin/rewards/change-log'] : []),
     ...(pages.access || pages.bootstrap || pages.rolePermissions ? ['/admin/rewards/access'] : []),
   ];
@@ -210,13 +236,16 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
     ['/rewards/approvals',route||pages.seatPbp||pages.seatPayroll],
     ['/rewards/offcycle',reviewer],
     ['/rewards/analytics',reviewer],
-    ['/admin/rewards/change-log',true],
+    ['/rewards/activity',route||pages.seatPbp||pages.seatPayroll],
     ['/admin/rewards/cycle-readiness',pages.seatGr],
-    ['/admin/rewards/review-plans',configuration],
-    ['/admin/rewards/salary-structures',configuration],
+    ['/admin/rewards/organisation',configuration],
+    ['/admin/rewards/data-centre',configuration],
     ['/rewards/rules',route||pages.seatPbp],
-    ['/admin/rewards/bonus-matrices',configuration],
-    ['/admin/rewards/limit-controls',configuration],
+    ['/admin/rewards/matrices',configuration],
+    ['/admin/rewards/budgets-limits',configuration],
+    ['/admin/rewards/eligibility',configuration],
+    ['/admin/rewards/exemptions',configuration],
+    ['/admin/rewards/approval-matrix',configuration],
     ['/admin/rewards/access',configuration||pages.bootstrap],
     // Quick actions only.
     ['/rewards/budget',route||pages.seatPbp],

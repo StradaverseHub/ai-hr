@@ -1,10 +1,10 @@
 import { REWARD_NOTE_MAX, type Recommendation, type RewardFacts } from './model';
 
 /** A cell patch is applied to the locked entry, never to a client snapshot of the recommendation. */
-export const rewardCellFields = ['meritBp','promotionBp','specialBp','promotionGrade','multiplierBp','lumpCents','note','reason','erDecision','pipDecision','caseReason','withhold'] as const;
+export const rewardCellFields = ['meritBp','promotionBp','specialBp','promotionGrade','multiplierBp','lumpCents','note','reason','erDecision','pipDecision','caseReason','withhold','successorEmploymentId'] as const;
 export type RewardCellField = typeof rewardCellFields[number];
 export type RewardCellValue = number | string | null | { award: 'increase' | 'bonus' | 'lump'; reason: string };
-export class RewardCellInputError extends Error { constructor(readonly kind: 'note' | 'grade' | 'amount' | 'multiplier' | 'percent' | 'withhold' | 'decision') { super(kind); } }
+export class RewardCellInputError extends Error { constructor(readonly kind: 'note' | 'grade' | 'amount' | 'multiplier' | 'percent' | 'withhold' | 'decision' | 'successor') { super(kind); } }
 export function parseRewardCellValue(field: RewardCellField, value: string): RewardCellValue {
   if (!(rewardCellFields as readonly string[]).includes(field) || typeof value !== 'string') throw new RewardCellInputError('percent');
   if (field === 'withhold') {
@@ -14,6 +14,8 @@ export function parseRewardCellValue(field: RewardCellField, value: string): Rew
   if (field === 'erDecision' || field === 'pipDecision') { if (!(field === 'erDecision' ? ['pending','in','out'] : ['pending','lift','confirm']).includes(value)) throw new RewardCellInputError('decision'); return value; }
   if (field === 'note') { if (value.length > REWARD_NOTE_MAX) throw new RewardCellInputError('note'); return value.trim(); }
   if (value.trim() === '') return null;
+  // 6cf6ad1c: the successor is an employment id; the service checks it is active staff in the review's business unit.
+  if (field === 'successorEmploymentId') { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim())) throw new RewardCellInputError('successor'); return value.trim().toLowerCase(); }
   if (field === 'promotionGrade') { if (!/^[A-Za-z0-9]{1,30}$/.test(value.trim())) throw new RewardCellInputError('grade'); return value.trim(); }
   if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(value.trim())) throw new RewardCellInputError(field === 'lumpCents' ? 'amount' : field === 'multiplierBp' ? 'multiplier' : 'percent');
   return Math.round(Number(value) * (field === 'multiplierBp' ? 10000 : 100));
@@ -25,6 +27,7 @@ export function applyRewardCell(entry: { recommendation: Recommendation; facts: 
     if (value.reason) withhold[value.award] = value.reason; else delete withhold[value.award];
     return { recommendation: { ...entry.recommendation, withhold } };
   }
-  if (field === 'promotionGrade') return { recommendation: { ...entry.recommendation, promotionGrade: value as string | null, promotionBp: null } };
+  // Clearing the promotion also clears its successor (6cf6ad1c).
+  if (field === 'promotionGrade') return { recommendation: { ...entry.recommendation, promotionGrade: value as string | null, promotionBp: null, ...(value == null && entry.recommendation.successorEmploymentId !== undefined ? { successorEmploymentId: null } : {}) } };
   return { recommendation: { ...entry.recommendation, [field]: value } };
 }

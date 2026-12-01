@@ -235,11 +235,11 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
     expect(await withTenant(actors.bu!, tx => rewardNotificationRecipients(tx, unitId, 'bg'))).toEqual([]);
     expect(await withTenant(system, tx => rewardNotificationRecipients(tx, unitId, 'ctro'))).toEqual([]);
   });
-  it('allows BU case decisions but refuses a classification or rating change', async () => {
+  it('refuses Company CEO case decisions (112d05a0: Group Rewards decides with the PBP) and classification changes', async () => {
     const v = await getRewardUnit(actors.bu!, unitId), e = v.rows[0];
-    await saveRewardEntry(actors.bu!, unitId, v.unit.revision, e.id, e.recommendation, { ...e.facts, erDecision: 'in', caseReason: 'Reviewed with the people business partner' });
+    await expect(saveRewardEntry(actors.bu!, unitId, v.unit.revision, e.id, e.recommendation, { ...e.facts, erDecision: 'in', caseReason: 'Reviewed with the people business partner' })).rejects.toThrow(/Group Rewards records PIP and ER decisions/);
     const fresh = await getRewardUnit(actors.bu!, unitId);
-    expect(fresh.rows[0].facts.erDecision).toBe('in');
+    expect(fresh.rows[0].facts.erDecision).toBe(e.facts.erDecision);
     await expect(saveRewardEntry(actors.bu!, unitId, fresh.unit.revision, e.id, e.recommendation, { ...fresh.rows[0].facts, confidentiality: 'ec' })).rejects.toThrow(/Only Group Rewards/);
   });
   it('does not serialize own-person or EC reward rows to unauthorized viewers', async () => {

@@ -1,5 +1,5 @@
 import {rewardArchitectureFlags} from './architecture-parity';
-import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember } from './model';
+import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, limitValue, type RewardLimits } from './limit-controls-model';
 
 /** BigInt intermediates prevent precision loss while keeping JSON outputs as safe integers. */
@@ -46,7 +46,16 @@ export const salaryReductionFlags = (rows: Pick<CalculatedEntry, 'id' | 'source'
 export type RewardMultiplierSuggestion = ReturnType<typeof calculateRewards>['suggestion'];
 /** `limits` are the review's confirmed Limit Controls (board fc804e8c). Absent means the baseline: the engine
  *  constants with pools and lump-sum settings from the policy, which is exactly the behaviour before Limit Controls. */
-export type RewardCalculationControls = { bonusPools?:{standard:number;h:number}; poolStatus?: 'not-set' | 'provisional' | 'final' | 'legacy'; seniorAwards?: Record<string,{newBasicCents:number;bonusCents:number}>; limits?: RewardLimits };
+export type RewardCalculationControls = { bonusPools?:{standard:number;h:number}; poolStatus?: 'not-set' | 'provisional' | 'final' | 'legacy'; seniorAwards?: Record<string,{newBasicCents:number;bonusCents:number}>; limits?: RewardLimits;
+  /** 5cbc73b6 — the company's Bonus structure from Organisation & route (board ae15b9d4), when that flag is read. */
+  bonusStructure?: 'standard' | 'branch' | null };
+/** 5cbc73b6 — the one accessor for "is this company on the branch-factor bonus structure". Pricing follows the
+ *  company's Bonus structure chosen on Organisation & route, never the company's name. That flag is owned by the
+ *  Organisation & route lane (ae15b9d4) and is not on this base yet: until a caller passes it, the review's own
+ *  structure (the type of its bound bonus library) is used, which is today's behaviour. */
+export function rewardBonusStructure(policy: Pick<RewardPolicy, 'bonusStructure'>, companyStructure?: 'standard' | 'branch' | null): 'standard' | 'branch' {
+  return companyStructure ?? policy.bonusStructure;
+}
 export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, controls:RewardCalculationControls = {}) {
   const parsed = policySchema.parse(input);
   const limits = controls.limits ?? baselineRewardLimits(parsed);
@@ -61,7 +70,11 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   const poolCapBp = limitNumber(limits, 'bonus.poolCap'), underUseBp = limitNumber(limits, 'bonus.underUse'), ceilingMonthsBp = limitNumber(limits, 'bonus.individualCeiling');
   const flags: RewardFlag[] = [];
   const add = (severity: RewardFlag['severity'], code: string, message: string, entryId?: string) => flags.push({ severity, code, message, ...(entryId ? { entryId } : {}) });
-  const start = `${policy.year}-01-01`, end = `${policy.year}-12-31`, yearDays = dateNumber(end) - dateNumber(start) + 1;
+  // 08405a0f: the performance year bounds proration; absent, the calendar year (today's rule).
+  const start = policy.performanceYearFrom ?? `${policy.year}-01-01`, end = policy.performanceYearTo ?? `${policy.year}-12-31`, yearDays = dateNumber(end) - dateNumber(start) + 1;
+  // 08405a0f: confirmed on or after this date with a pay change: no increment; absent, the exclusion window start (today's rule).
+  const confirmationPayChangeFrom = policy.confirmationPayChangeFrom ?? policy.blockedFrom;
+  const branchStructure = rewardBonusStructure(policy, controls.bonusStructure) === 'branch';
   const rows: CalculatedEntry[] = entries.map(e => {
     const f = factsSchema.parse(e.facts), r = recommendationSchema.parse(e.recommendation), s = e.source;
     flags.push(...rewardArchitectureFlags(e.id,s));
@@ -84,7 +97,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     else if (s.notice) incrementReason = 'Serving notice';
     else if (s.hiredOn >= policy.joinedBefore) incrementReason = 'Joined after the increment cutoff';
     else if (!s.confirmedOn || s.confirmedOn > policy.confirmedBy) incrementReason = 'Not confirmed by the cutoff';
-    else if (!kept && s.confirmationPayChange && s.confirmedOn >= policy.blockedFrom) incrementReason = 'Confirmation included a pay change';
+    else if (!kept && s.confirmationPayChange && s.confirmedOn >= confirmationPayChangeFrom) incrementReason = 'Confirmation included a pay change';
     else if (payChange) incrementReason = 'Pay change in the exclusion window';
     else if (!f.talent) incrementReason = 'No talent rating';
     else if (f.erCase && f.erDecision !== 'in') incrementReason = 'ER case held or awaiting decision';
@@ -108,7 +121,10 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
       const jump = Number(r.promotionGrade) - Number(s.grade);
       // The highest-grade check belongs to Limit Controls versions; the baseline keeps the earlier grade-step check only.
       if (!Number.isInteger(jump) || jump < 1 || jump > maxGrades || versioned && Number(r.promotionGrade) > maxGrade) { const severity = limitSeverity(limits, jump > maxGrades || !Number.isInteger(jump) || jump < 1 ? 'promotion.maxGrades' : 'promotion.maxGrade'); add(severity, 'PRO-01', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id); }
-      if (r.reason.length < 30) add('block', 'PRO-02', 'A promotion needs a business case of at least 30 characters.', e.id);
+      // 6cf6ad1c (v42 PRO-02 / successor rule): the business case is needed only outside talent calibration, and a role at
+      // JG 16 or above needs a successor (PRO-04). Both read only the entry; amounts are unchanged.
+      if (r.reason.length < REWARD_BUSINESS_CASE_MIN && !rewardCalibrationNominated(s)) add('block', 'PRO-02', 'A promotion needs a business case of at least 30 characters.', e.id);
+      if (rewardSuccessorRequired(s.grade) && !r.successorEmploymentId) add('block', 'PRO-04', 'A promotion from JG 16 or above needs a successor for the current role.', e.id);
     }
     if (!left && r.meritBp != null && r.meritBp !== meritDefault && plan !== 'ec') add('exception', 'POOL-05', 'Individual merit differs from the matrix.', e.id);
     if (!left && r.promotionBp != null && r.promotionBp !== promotionIncrementBp && r.promotionGrade) { const severity = limitSeverity(limits, 'promotion.increment'); add(severity, 'POOL-05', limitFlagText('Promotion increment differs from the standard', severity, 'use the standard promotion increment'), e.id); }
@@ -164,14 +180,16 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   for (const x of rows) {
     const r = x.recommendation;
     let multiplier = policy.multiplierBp ?? suggestedMultiplierBp;
-    if (policy.bonusStructure === 'branch') {
+    if (branchStructure) {
+      // 5cbc73b6: as v42, the branch rating picks the column of the segment's factors, UA included (v42 PPF0 gives
+      // Non-sales and Non-exec a factor at branch UA); a branch without a rating or a person without a segment is PPCH-01.
       const rating = policy.branchRatings[x.facts.branch], factors = policy.branchFactors[x.facts.segment];
-      multiplier = rating === 'UA' ? 0 : rating && factors ? factors[performances.indexOf(rating)] : 0;
+      multiplier = rating && factors ? factors[performances.indexOf(rating)] : 0;
       if (x.bonusEligible && (!rating || !factors) && x.plan !== 'ec') add('block', 'PPCH-01', 'Set the branch rating and bonus segment factor.', x.id);
     }
     x.suggestedMultiplierBp = multiplier;
     x.standardBonusCents = Math.floor(ratio(bonusBase(x), multiplier, 10000) / 100) * 100;
-    x.bonusMultiplierBp = policy.bonusStructure==='branch'&&policy.branchRatings[x.facts.branch]==='UA'?0:r.multiplierBp ?? multiplier;
+    x.bonusMultiplierBp = r.multiplierBp ?? multiplier;
     x.bonusCents = !x.activeInReview ? 0 : x.plan === 'ec' && r.bonusCents != null ? r.bonusCents : Math.floor(ratio(bonusBase(x), x.bonusMultiplierBp, 10000) / 100) * 100;
     x.bonusMonthsBp = x.activeInReview && x.bonusEligible && x.facts.performance ? ratio(policy.bonusMatrix[x.source.grade]?.[performances.indexOf(x.facts.performance)] ?? 0, x.bonusMultiplierBp, 10000, 'nearest') : 0;
     if (r.withhold?.bonus && x.activeInReview && !isSeniorPlanMember(policy,x.facts,x.source.grade)) { x.bonusCents = 0; x.bonusMonthsBp = 0; add('exception', 'WITHHOLD-02', `Withheld: ${r.withhold.bonus}`, x.id); }
@@ -206,8 +224,10 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     b.bonusUsedCents = sum(group.map(x => x.bonusCents + x.lumpCents));
     b.balanceCents = b.bonusPoolCents - b.bonusUsedCents;
     if (plan === 'ec') continue;
-    // An exemption relaxes budget caps only (the salary pools and the bonus pool cap), never any other check.
-    const exempt = !!policy.exemptReason, code = exempt ? 'CFG-01' : 'POOL-03', label = plan === 'h' ? 'JG H' : 'Standard';
+    // An exemption relaxes budget caps only (the salary pools and the bonus pool cap), never any other check. Board
+    // ce856fee: the company's exemption for the cycle (Configuration › Exemptions) decides when it has a row there;
+    // otherwise the review's earlier own exemption applies.
+    const exempt = limits.budgetExemption ?? !!policy.exemptReason, code = exempt ? 'CFG-01' : 'POOL-03', label = plan === 'h' ? 'JG H' : 'Standard';
     b.used.forEach((used, index) => { if (used > b.pools[index]) { const severity = exempt ? 'review' : limitSeverity(limits, `pool.${plan}.${(['merit', 'promotion', 'special'] as const)[index]}`); add(severity, code, limitFlagText(`${label} ${['merit', 'promotion', 'special adjustment'][index]} increases are over their separate pool${exempt ? ' (budget-cap exemption)' : ''}`, severity, 'reduce the increases')); } });
     // Compare amounts, not a ratio: positive spend against a zero pool MUST block (a cap of 0% also blocks any spend).
     if (b.bonusUsedCents * 10000 > b.bonusPoolCents * poolCapBp) { const severity = controls.poolStatus === 'final' ? 'block' : exempt ? 'review' : limitSeverity(limits, 'bonus.poolCap'); add(severity, exempt ? 'CFG-01' : 'BUD-01', limitFlagText(`${label} bonus pool is over budget${exempt && severity !== 'block' ? ' (budget-cap exemption)' : ''}`, severity, 'reduce amounts')); }
