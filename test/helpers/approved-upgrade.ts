@@ -538,7 +538,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
  // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
  {idx:11175,when:1795495007775,tag:'7775_payroll_removal_tax_corrections'},
- // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
  {idx:11300,when:1795495007900,tag:'7900_first_login_temporary_password'},
