@@ -550,7 +550,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11220,when:1795495007820,tag:'7820_reward_midyear_set'},
  // Board f156ce40 — the Reward Desk v42 Role permissions rows (function replacements only, no column on a populated table).
  {idx:11230,when:1795495007830,tag:'7830_reward_role_grid_v42_rows'},
- // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
