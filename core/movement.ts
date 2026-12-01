@@ -530,6 +530,9 @@ const FIELD_RULE_NAMES: Record<string, string> = {
 // The event-type allowlist the projection reads. compensation.updated (in-place correction) is
 // deliberately EXCLUDED: amounts/remarks are reconstructed from the compensation row at read time, so
 // corrections never diverge from the history.
+// Board f3d30999 — INFORMATION_CORRECTION_WITHDRAWN_EVENT is a deleted (withdrawn) information correction. It projects
+// no row; the correction it names is read as WITHDRAWN_CORRECTION_VIEW_TYPE (markWithdrawnCorrections), so no reader
+// treats it as controlling. It is not passive Org evidence (test/organisation-projection-lineage-source.test.ts).
 const MOVEMENT_EVENT_TYPES = [
   'employment.hired',
   'assignment.transferred',
@@ -575,8 +578,6 @@ const MOVEMENT_EVENT_TYPES = [
   MOVEMENT_HISTORY_EVENT,
   MOVEMENT_HISTORY_EDITED_EVENT,
   MOVEMENT_HISTORY_REVERTED_EVENT,
-  // Board f3d30999 — a deleted (withdrawn) information correction. Projects no row; the correction it names is read
-  // as WITHDRAWN_CORRECTION_VIEW_TYPE (markWithdrawnCorrections), so no reader treats it as controlling.
   INFORMATION_CORRECTION_WITHDRAWN_EVENT,
 ];
 
