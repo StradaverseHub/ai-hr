@@ -194,7 +194,12 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
    ['/admin/rewards/change-log',en.rewardActivity.noAccess],['/admin/rewards/data-centre',en.rewardDataCentre.noAccess],
    ['/rewards/history-upload',en.rewardDataCentre.noAccess],['/admin/rewards/eligibility',en.rewardEligibility.noAccess],['/rewards/budget',null]];
   for(const [address,text] of refusedAt){
-   const response=await page.goto(origin+address,{waitUntil:'domcontentloaded',timeout:180000});await settle(page);
+   const response=await page.goto(origin+address,{waitUntil:'domcontentloaded',timeout:180000});
+   // The old change-log and history-upload addresses redirect in the browser (they keep a loading boundary).
+   const lands=address==='/admin/rewards/change-log'?'/rewards/activity':address==='/rewards/history-upload'?'/admin/rewards/data-centre':address;
+   await page.waitForURL(url=>url.pathname===lands,{timeout:60000}).catch(()=>undefined);
+   if(text)await page.locator('main').getByText(text).first().waitFor({timeout:60000}).catch(()=>undefined);
+   await settle(page);
    if(text)expect(await page.locator('main').innerText(),`narrowed ${address}`).toContain(text);
    else expect(response?.status(),`narrowed ${address}`).toBe(404);
    await page.screenshot({path:join(evidence,`rd42-narrowed-${address.replaceAll('/','_')}.png`)});

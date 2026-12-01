@@ -73,8 +73,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  approvalsList:{transactions:5,statements:1477},
  // Board ab2ec873: Approvals › Promotions (the former Promotion nominations page): the scope, one paged nominations read
  // (eight reviews a page through each review's own projection) and, for a viewer with no nominating company, the page
- // facts that refuse it. Upper bound until the CI runner records it.
- promotions:{transactions:4,statements:400},
+ // facts that refuse it. Measured on the CI runner (run 46579896882): Group Rewards 3 transactions and 256 statements;
+ // a refused PBP 4 and 8.
+ promotions:{transactions:4,statements:256},
  // Activity: 2 transactions and 8 statements for every persona, filtered or not.
  activity:{transactions:2,statements:8},
  changeLog:{transactions:0,statements:0},
