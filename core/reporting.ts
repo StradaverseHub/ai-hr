@@ -73,6 +73,7 @@ import { daysInMonth, resolvePayrollPermission } from './payroll';
 
 import { assertModuleGate } from './module-gate';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { PayrollTaxBasisError } from '../lib/payroll-tax-basis';
 
 async function companyCountry(ctx: SessionContext, companyId: string): Promise<string | null> {
   return withTenant(ctx, async (tx) => {
@@ -403,6 +404,16 @@ export async function recordReport(
     periodKey: p.periodKey,
     runSeqs: p.runSeqs,
   });
+  // 2026-12-01 ADR (EA corrected income) — a return whose corrected income could not be read for named people
+  // is not recorded: its rowCount and totals would leave their income out. The preview lists them; this says who.
+  const unavailable = result.meta.taxBasisUnavailable ?? [];
+  if (unavailable.length) {
+    throw new PayrollTaxBasisError(
+      `This return cannot be recorded yet: the corrected income tax could not be applied for ${unavailable
+        .map((u) => u.name)
+        .join(', ')}. ${unavailable[0].reason}`,
+    );
+  }
   const country = await companyCountry(ctx, p.companyId);
   return withTenant(statutoryCtx(ctx, def), async (tx) => {
     const [row] = await tx

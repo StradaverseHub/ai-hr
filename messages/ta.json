@@ -6645,6 +6645,9 @@
       "eaNoMatch": "உங்கள் தேடலுக்கு எந்தப் பணியாளரும் பொருந்தவில்லை.",
       "eaTooMany": "ஒரு முறையில் அதிகபட்சம் {max} பணியாளர்களைத் தேர்ந்தெடுக்கவும்.",
       "eaNoneForYear": "{year} ஆண்டுக்கு {company} நிறுவனத்தில் யாருக்கும் ஊதியத் தரவு இல்லை, எனவே உருவாக்க EA அறிக்கை எதுவும் இல்லை. முதலில் அந்த ஆண்டின் ஊதியத்தைச் செயலாக்குங்கள்.",
+      "taxBasisRefusedTitle": "இந்தப் படிவத்தை இப்போது உருவாக்க முடியாது",
+      "taxBasisRefusedLead": "சேமிக்கப்பட்ட வருமான வரித் திருத்தத்தைப் பயன்படுத்த முடியவில்லை, எனவே இந்தப் படிவம் காட்டப்படவில்லை. அந்தத் திருத்தத்தைச் சரிபார்த்து, பின்னர் படிவத்தை மீண்டும் திறக்கவும்.",
+      "eaTaxBasisUnavailable": "EA இன்னும் கிடைக்கவில்லை:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "ஒவ்வொரு பணியாளருக்கும் ஒரு அறிக்கை: மாதந்தோறும் பிடித்தம் செய்யப்பட்ட வரியும் அதன் ரசீதும்.",
@@ -6865,6 +6868,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "EA படிவத்தை உருவாக்க முடியவில்லை",
       "layoutFitMessage": "முழுத் தகவலும் படிக்கக்கூடிய ஒரே A4 பக்கத்தில் பொருந்தவில்லை. பதிவான தகவலைச் சரிபார்க்கவும் அல்லது பக்க அமைப்பை மதிப்பாய்வு செய்யக் கோரவும். இந்தத் தேர்வுக்கு PDF உருவாக்கப்படவில்லை.",
+      "taxBasisFailureMessage": "இந்த ஊழியருக்கான சேமிக்கப்பட்ட வருமான வரித் திருத்தத்தைப் பயன்படுத்த முடியவில்லை, எனவே இந்தத் தேர்வுக்கு PDF உருவாக்கப்படவில்லை. அந்தத் திருத்தத்தைச் சரிபார்த்து, மீண்டும் முயற்சிக்கவும்.",
       "layoutFitSection": "பாதிக்கப்பட்ட பகுதி",
       "layoutFitEmployerSection": "முதலாளி மற்றும் அங்கீகரிக்கப்பட்ட அதிகாரி",
       "nonCashSourceIncomplete": "இந்த முதலாளிக்கான BIK மற்றும் VOLA ஆண்டு அறிக்கைக்கு முழுமையான சேமிக்கப்பட்ட ஆதாரம் இல்லை. இந்தத் தொகைகளைச் சரிபார்த்துத் திருத்தவும்; பதிவு செய்யப்படாத தொகை உறுதிப்படுத்தப்பட்ட பூஜ்யம் அல்ல."

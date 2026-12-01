@@ -6645,6 +6645,9 @@
       "eaNoMatch": "ไม่พบพนักงานที่ตรงกับการค้นหาของคุณ",
       "eaTooMany": "เลือกได้ครั้งละไม่เกิน {max} คน",
       "eaNoneForYear": "ไม่มีพนักงานของ {company} ที่มีข้อมูลเงินเดือนในปี {year} จึงไม่มีแบบฟอร์ม EA ให้สร้าง กรุณาประมวลผลเงินเดือนของปีนั้นก่อน",
+      "taxBasisRefusedTitle": "ยังไม่สามารถสร้างแบบฟอร์มนี้ได้",
+      "taxBasisRefusedLead": "ไม่สามารถใช้การแก้ไขภาษีเงินได้ที่บันทึกไว้ได้ จึงไม่แสดงแบบฟอร์มนี้ โปรดตรวจสอบการแก้ไขนั้น แล้วเปิดแบบฟอร์มอีกครั้ง",
+      "eaTaxBasisUnavailable": "ยังไม่มี EA:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "หนึ่งใบแจ้งต่อพนักงานหนึ่งคน: ภาษีที่หัก ณ ที่จ่ายแต่ละเดือนและใบเสร็จ",
@@ -6865,6 +6868,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "ไม่สามารถสร้างแบบฟอร์ม EA ได้",
       "layoutFitMessage": "ข้อมูลทั้งหมดไม่พอดีกับกระดาษ A4 หนึ่งหน้าที่อ่านได้ชัดเจน โปรดตรวจสอบข้อมูลที่บันทึกหรือขอให้ตรวจสอบรูปแบบ ไม่มีการสร้าง PDF สำหรับรายการที่เลือกนี้",
+      "taxBasisFailureMessage": "ไม่สามารถใช้การแก้ไขภาษีเงินได้ที่บันทึกไว้ของพนักงานรายนี้ได้ จึงไม่ได้สร้าง PDF สำหรับรายการที่เลือกนี้ โปรดตรวจสอบการแก้ไขนั้น แล้วลองอีกครั้ง",
       "layoutFitSection": "ส่วนที่ได้รับผลกระทบ",
       "layoutFitEmployerSection": "นายจ้างและเจ้าหน้าที่ผู้มีอำนาจ",
       "nonCashSourceIncomplete": "BIK และ VOLA ของนายจ้างรายนี้ไม่มีหลักฐานรายงานประจำปีที่บันทึกไว้อย่างครบถ้วน โปรดตรวจสอบและแก้ไขตัวเลข จำนวนเงินที่ไม่ได้บันทึกไม่ใช่ศูนย์ที่ยืนยันแล้ว"
