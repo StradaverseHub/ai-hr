@@ -34,7 +34,7 @@ const ownerPassword='Fictional admin passphrase 722!';
 const P1='Fictional first temporary 381!',P2='Fictional second temporary 492!',P3='Fictional third temporary 503!';
 const FINAL='Fictional chosen password 614!',INVITED='Fictional invited password 725!';
 const provider:AuthProvider={sendInvitation:async()=>({invitationId:'test'}),revokeInvitation:async()=>{},sendPasswordReset:async()=>{},endSession:async()=>{}};
-const group=()=>({...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]});
+const group=():SessionContext=>({...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]});
 beforeAll(migrateTestDb);
 beforeEach(async()=>{
  await resetDb();base=await seedBase();
@@ -51,7 +51,7 @@ async function pendingPerson(code='EMP-1042',email=`nur.${randomUUID().slice(0,8
   employmentType:'full_time',hiredOn:todayInKualaLumpur(),employeeCode:code});
  return {personId:hired.personId,email};
 }
-async function setFirst(personId:string,username='emp-1042',password=P1,hours=72,ctx=group()){
+async function setFirst(personId:string,username='emp-1042',password=P1,hours=72,ctx:SessionContext=group()){
  return setFirstLoginPasswordForPerson(ctx,{id:randomUUID(),personId,username,password,confirmPassword:password,hours,role:'employee',companyId:null,attested:true});
 }
 async function loginOf(personId:string){
