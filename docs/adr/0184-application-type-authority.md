@@ -124,6 +124,8 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
 
    Asked "Turn off source maps for CI builds and ship stages 2–5 with PR 403 again, or only turn off source maps and keep
    PR 403 separate?", the owner answered **"Yes, both"** (relayed verbatim by the release coordinator, 1 December 2026).
+   Asked directly in the stages 2–5 release session "Add the source-map setting to the stages 2–5 build?", the owner
+   answered **"Yes, add it"** (1 December 2026).
    - Delegated CI builds therefore set `enablePrerenderSourceMaps: false`, beside `experimental.cpus: 2`, with no worker
      threads; `type-authority.test.mjs` pins both. Every other build keeps Next's default. The heap, RSS budget, floor,
      runner and the decision 5 hold are unchanged.
