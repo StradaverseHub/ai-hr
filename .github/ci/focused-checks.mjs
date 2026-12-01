@@ -132,7 +132,9 @@ export function runFocused(destination) {
   const report = {kind: 'FOCUSED_ONLY', releaseEligible: false, schemaVersion: 1, sha, controller,
     runId: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
     runtime: {node: process.versions.node, platform: process.platform, arch: process.arch},
-    startedAt: new Date().toISOString(), ...identity, manifestHash: hash(JSON.stringify(files)), batches: [], exitCode: 1};
+    startedAt: new Date().toISOString(), ...identity, manifestHash: hash(JSON.stringify(files)), batches: [], exitCode: 1,
+    // Opt-in fake test clock (test/fake-clock.ts): recorded so the run can never be read as real-calendar evidence.
+    ...(process.env.AIHR_TEST_FAKE_TODAY ? {testClock: process.env.AIHR_TEST_FAKE_TODAY} : {})};
   const pgEnv = {...process.env, AIHR_CI_UNIT: 'db-1'};
   let touchedDatabase = false;
   try {
