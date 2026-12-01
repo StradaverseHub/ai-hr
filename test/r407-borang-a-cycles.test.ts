@@ -93,7 +93,9 @@ describe('the cycle selection reaches every Borang A surface', () => {
   });
 
   it('builds the schedule form\'s hidden inputs from that list, so Apply and all three downloads carry run= (defect 2)', () => {
-    const form = slice(PREVIEW, '<form method="get" action="/payroll/borang-a/preview">', '</form>', 4000);
+    // Board 6bffcfc9 — the employee table left this form for the Detail Listing, so the form is shorter; the
+    // floor still refuses a vacuous slice (it is ~3,700 characters of hidden inputs, fields and downloads).
+    const form = slice(PREVIEW, '<form method="get" action="/payroll/borang-a/preview">', '</form>', 3000);
     expect(form).toContain('hiddenPairs.map(');
     for (const route of ['/payroll/borang-a/pdf', '/payroll/borang-a/text', '/payroll/borang-a/file']) {
       expect(form, `${route} is not a download of this form`).toContain(`formAction="${route}"`);
@@ -105,11 +107,17 @@ describe('the cycle selection reaches every Borang A surface', () => {
   });
 
   it('frames and links the viewer with the same selection-carrying query', () => {
-    const viewer = slice(PREVIEW_CODE, '<StatutoryPdfViewer', 'sidePanel=', 400);
-    expect(viewer).toContain('pdfUrl={`/payroll/borang-a/pdf?${documentQuery}&disposition=inline`}');
+    // Board 6bffcfc9 — the frame is the download route inline when the form is ready and the DRAFT route when it is
+    // not; both, and every download, are built from the same selection-carrying `documentQuery`.
+    const urls = slice(PREVIEW_CODE, 'const pdfUrl = ready', '<StatutoryPdfViewer', 400);
+    expect(urls).toContain('`/payroll/borang-a/pdf?${documentQuery}&disposition=inline`');
+    expect(urls).toContain('`/payroll/borang-a/draft?${documentQuery}`');
     for (const route of ['pdf', 'text', 'file']) {
-      expect(viewer).toContain(`href: \`/payroll/borang-a/${route}?\${documentQuery}\``);
+      expect(urls).toContain(`href: \`/payroll/borang-a/${route}?\${documentQuery}\``);
     }
+    const viewer = slice(PREVIEW_CODE, '<StatutoryPdfViewer', 'sidePanel=', 200);
+    expect(viewer).toContain('pdfUrl={pdfUrl}');
+    expect(viewer).toContain('downloads={downloads}');
     expect(PREVIEW_CODE).toContain('const documentQuery = borangADocumentQuery({ companyId, periodKey, runSeqs, query });');
     // The query the loader reads is the array-safe one.
     expect(PREVIEW_CODE).toContain('const query = borangAQuery(sp);');

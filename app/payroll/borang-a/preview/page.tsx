@@ -6,8 +6,11 @@ import { listFilableRunsForPeriod } from '@/packs/payroll/service';
 import { scopedAdmin } from '@/lib/scope';
 import { money } from '@/lib/borang-a';
 import { parseRunSelection } from '@/lib/payroll-run-selection';
-import { Card, Field, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
+import Link from 'next/link';
+import { Card, Field, SectionHeader, btnGhost, btnPrimary, inputCls, pageWideCls } from '@/components/ui';
 import { StatutoryPdfViewer } from '@/components/statutory-pdf-viewer';
+import { KwspValidationPanel } from '@/components/kwsp-validation-panel';
+import { kwspValidationRows } from '@/lib/kwsp-validation';
 import { criteriaHref, criteriaReturnHref, cyclesRefusalHref } from '../../statutory-forms/criteria';
 import { BORANG_A_REPORT_ID, loadBorangA } from '../shared';
 import { borangADocumentPairs, borangADocumentQuery, borangAQuery, type Search } from '../query';
@@ -54,23 +57,23 @@ import { borangADocumentPairs, borangADocumentQuery, borangAQuery, type Search }
  *
  * GATED LIKE ITS SIBLING ROUTES: `scopedAdmin`, not `isAdmin`. Registered in the function-access matrix
  * under `statutoryForms` (lib/permissions.ts).
+ *
+ * ── BOARD 6bffcfc9: THE FORM IS ALWAYS DRAWN; THE DOWNLOADS ARE STILL GATED ─────────────────────────────────
+ * The paragraph above "while anybody is not ready there is no drawn form" is RETIRED by the owner-approved plan. HR
+ * could not see the form at all while they fixed the gaps. Now:
+ *   • NOT READY ⇒ the viewer frames `../draft` — the same loader with `includeIncomplete`, the same renderer, a
+ *     "DRAF - BUKAN UNTUK DIHANTAR KE KWSP / DRAFT - NOT FOR SUBMISSION" band on every sheet, gaps left blank — with
+ *     NO downloads and no "Open in new tab". The download routes are unchanged and still refuse.
+ *   • THE "VALIDATION WARNINGS" PANEL (components/kwsp-validation-panel.tsx, lib/kwsp-validation.ts) replaces the
+ *     bare lists: an overall status, then each issue with Employee ID, name, field, reason and recommended action.
+ *   • THE SCHEDULE TABLE IS GONE from this page: a company with 1,000+ staff got a page as long as its payroll. Every
+ *     line is on the Detail Listing (../listing), paged in SQL, reached by the Detail Listing button with the same
+ *     parameters (`borangADocumentQuery`), and its Back returns here with them.
+ *   • The upload file's inputs, Apply and the download buttons stay, in the "Upload file settings" card.
  */
 export const dynamic = 'force-dynamic';
 
 const MONTHS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'] as const;
-
-/**
- * The header fields an operator can actually go and fill in, named in their language.
- *
- * A PARTIAL MAP, DELIBERATELY. `missingBorangAHeader` also reports the computed fields (the contribution
- * month, the two period keys, the print date), which cannot be blank in practice and which nobody can "go
- * and set" if they somehow are. Those fall through to the raw key rather than being given a reassuring
- * label that would send somebody looking for a field that does not exist on any screen.
- */
-const HEADER_FIELD_LABEL: Record<string, string> = {
-  employerRef: 'headerField_employerRef',
-  employerName: 'headerField_employerName',
-};
 
 const REP_FIELD_LABEL: Record<string, string> = {
   repName: 'repField_name',
@@ -157,14 +160,18 @@ export default async function BorangAPreviewPage({ searchParams }: { searchParam
           )
           .join(', ');
 
-  const { form, missing, headerMissing, repMissing, fileReadiness, periodOverridden, summary, notes } = loaded;
+  const { form, missing, headerMissing, repMissing, fileReadiness, periodOverridden, summary, notes, leftOff } = loaded;
   const ready = missing.length === 0 && headerMissing.length === 0;
   const rows = form.pages.flatMap((p) => p.rows);
+  // Board 6bffcfc9 — every list the loader already holds, as one validation list (lib/kwsp-validation.ts).
+  const validation = kwspValidationRows({ companyId, missing, headerMissing, repMissing, fileReadiness, leftOff, rows });
 
   // ONE list of parameters for the frame, the three downloads and the schedule form's hidden inputs.
   const documentQuery = borangADocumentQuery({ companyId, periodKey, runSeqs, query });
   const hiddenPairs = borangADocumentPairs({ companyId, periodKey, runSeqs });
   const backToCriteria = criteriaReturnHref(BORANG_A_REPORT_ID, criteria);
+  // Board 6bffcfc9 — the Detail Listing of THIS form and selection: company, month, cycles and the applied inputs.
+  const listingHref = `/payroll/borang-a/listing?${documentQuery}`;
 
   // THE PROVENANCE NOTICE, never in a tooltip: what comes off this screen looks like a government form and
   // is not one.
@@ -203,12 +210,10 @@ export default async function BorangAPreviewPage({ searchParams }: { searchParam
   );
 
   /*
-    NAMED BEFORE THE DOWNLOAD, NOT DISCOVERED AFTER IT. While either list is non-empty there are no
-    downloads and no drawn form, and the routes refuse the request as well.
-
-    THREE SEPARATE BANNERS, because they are three different problems fixed in three different places: the
-    employer reference is set ONCE under Organization; a member number is fixed on one person's own record;
-    and the representative block is a company-level detail that does NOT block anything.
+    NAMED BEFORE THE DOWNLOAD, NOT DISCOVERED AFTER IT. Board 6bffcfc9: the employer reference, the people's gaps and
+    the upload file's stricter list are all in the Validation warnings panel now, each with Employee ID, field, reason
+    and action. What stays here: the notes, the contribution-month override warning, and the representative block,
+    which is a company-level detail that does NOT block anything.
   */
   const checks = (
     <>
@@ -226,47 +231,6 @@ export default async function BorangAPreviewPage({ searchParams }: { searchParam
           {t('periodOverridden', { month: form.contributionMonth, payroll: form.payrollPeriodKey })}
         </div>
       )}
-      {headerMissing.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          <p className="font-medium">{t('headerMissingTitle')}</p>
-          <ul className="mt-1 space-y-0.5">
-            {headerMissing.map((f) => (
-              <li key={f}>{HEADER_FIELD_LABEL[f] ? t(HEADER_FIELD_LABEL[f] as 'headerField_employerRef') : f}</li>
-            ))}
-          </ul>
-          <p className="mt-1">{t('headerMissingHint')}</p>
-        </div>
-      )}
-      {missing.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          <p className="font-medium">{t('missingTitle', { count: missing.length })}</p>
-          <ul className="mt-1 space-y-0.5">
-            {missing.map((m) => (
-              <li key={m.employmentId}>
-                {m.name} — {m.missing.join(', ')}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1">{t('missingHint')}</p>
-        </div>
-      )}
-      {/* THE UPLOAD FILE'S OWN, STRICTER LIST, shown only when the paper form is otherwise ready. */}
-      {ready && !fileReadiness.ok && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          <p className="font-medium">{t('fileBlockedTitle')}</p>
-          <ul className="mt-1 space-y-0.5">
-            {fileReadiness.employer.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-            {fileReadiness.employees.map((e) => (
-              <li key={`${e.employmentId}-${e.problem}`}>
-                {e.name} — {e.problem}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1">{t('fileBlockedHint')}</p>
-        </div>
-      )}
       {/* ADVISORY, NEVER BLOCKING — the specimen leaves the representative's own Tarikh blank and the form is
           signed by hand at the counter. */}
       {repMissing.length > 0 && (
@@ -279,6 +243,20 @@ export default async function BorangAPreviewPage({ searchParams }: { searchParam
         </div>
       )}
     </>
+  );
+
+  const panel = (
+    <KwspValidationPanel validation={validation} listingHref={listingHref} payrollMonth={periodLabel} cycles={cyclesText} />
+  );
+
+  // Board 6bffcfc9 — the employee lines live on their own page now.
+  const detailListing = (
+    <div className="rounded-md border border-border bg-card px-3 py-2 text-xs">
+      <Link href={listingHref} data-detail-listing className={`${btnPrimary} w-full justify-center`}>
+        {t('detailListing')}
+      </Link>
+      <p className="mt-1.5 text-muted-foreground">{t('detailListingHint')}</p>
+    </div>
   );
 
   const reconciliation =
@@ -298,11 +276,12 @@ export default async function BorangAPreviewPage({ searchParams }: { searchParam
 
   const schedule = (
     <Card className="overflow-hidden">
-      <SectionHeader title={t('scheduleTitle')} count={form.employees} />
+      <SectionHeader title={t('uploadSettingsTitle')} />
 
       {/* THE ONLY FORM ON THIS SCREEN. Its hidden inputs are `borangADocumentPairs` — company, payroll month
           AND the payroll cycles — so Apply re-reviews the same selection and every download below is built
-          from it. r405 carried no `run` here, and a filtered review downloaded the whole month. */}
+          from it. r405 carried no `run` here, and a filtered review downloaded the whole month.
+          Board 6bffcfc9: the employee table that sat inside this card moved to the Detail Listing. */}
       <form method="get" action="/payroll/borang-a/preview">
         {hiddenPairs.map((h, i) => (
           <input key={`${h.name}-${i}`} type="hidden" name={h.name} value={h.value} />
@@ -350,57 +329,7 @@ export default async function BorangAPreviewPage({ searchParams }: { searchParam
           </Field>
           <button className={btnGhost}>{t('apply')}</button>
         </div>
-        <p className="px-4 pt-2 text-xs text-muted-foreground">{t('inputsHint')}</p>
-
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">{t('colBil')}</th>
-                <th className="px-4 py-2 font-medium">{t('colMember')}</th>
-                {/*
-                  NO "N K" COLUMN HERE, AND THAT IS DELIBERATE — do not "fix" it. The reserved N K column is on
-                  the PRINTED form (catatan 5: "Ruang ketiga (N K) hanya diisi oleh KWSP sahaja"), permanently
-                  blank. This is the REVIEW table: a column that is empty by law has nothing to review.
-                */}
-                <th className="px-4 py-2 font-medium">{t('colIc')}</th>
-                <th className="px-4 py-2 font-medium">{t('colName')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colWage')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colEmployer')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colEmployee')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((r, i) => (
-                <tr key={r.employmentId}>
-                  <td className="px-4 py-2 tabular-nums text-muted-foreground">{i + 1}</td>
-                  <td className="px-4 py-2 font-mono text-xs">{r.memberNo || <span className="text-red-600">—</span>}</td>
-                  <td className="px-4 py-2 font-mono text-xs">{r.ic || <span className="text-red-600">—</span>}</td>
-                  <td className="px-4 py-2 font-medium">{r.name}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    {/* NEVER A FALLBACK TO GROSS. A run that predates the wage-basis stamp says so. */}
-                    {r.wageRecorded ? money(r.wage) : <span className="text-red-600">{t('wageNotRecorded')}</span>}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.employer)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(r.employee)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t-2 border-border bg-muted/30 text-sm font-semibold">
-              {/* r411 (4f45f9b0) — THE SAME TOTALS AS THE PRINTED FORM ABOVE IT: no carried-forward rows and
-                  one JUMLAH, the employer's and the employee's contributions together, across the two
-                  contribution columns, as the reporter's October KWSP 6 sample prints it. */}
-              <tr>
-                <td colSpan={5} className="px-4 py-2 text-right">
-                  {t('grandTotal')}
-                </td>
-                <td colSpan={2} className="px-4 py-2 text-right tabular-nums" data-testid="borang-a-review-jumlah">
-                  {money(form.totalContribution)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+        <p className="px-4 pb-3 pt-2 text-xs text-muted-foreground">{t('inputsHint')}</p>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/30 px-4 py-3">
           {/* NO DOWNLOAD BUTTONS AT ALL while somebody is not ready — not disabled ones, which are still
@@ -444,44 +373,46 @@ export default async function BorangAPreviewPage({ searchParams }: { searchParam
 
   const subtitle = `${companyName} · ${periodLabel} · ${cyclesText}`;
 
-  if (!ready) {
-    // NOT READY: no drawn form at all — the PDF route would refuse it, and a framed refusal is not a preview.
-    // The names and what each is missing, exactly as before, and the table that shows them.
-    return (
-      <div className={pageWideCls}>
-        <PageHeader title={t('title')} description={subtitle} back={{ href: backToCriteria, label: tf('viewer_back') }} />
-        {provenance}
-        {tiles}
-        {checks}
-        <p className="text-sm text-muted-foreground" data-preview-blocked>
-          {t('previewBlocked')}
-        </p>
-        {reconciliation}
-        {schedule}
-      </div>
-    );
-  }
+  // Board 6bffcfc9 — ALWAYS A FORM IN THE FRAME. Ready ⇒ the download route's own bytes, served inline, and the
+  // downloads beside it. Not ready ⇒ the DRAFT (banded on every sheet, gaps blank, nothing guessed) with no download
+  // and no "Open in new tab": the routes that save a form still refuse it, and a draft is never a form to file.
+  const pdfUrl = ready
+    ? `/payroll/borang-a/pdf?${documentQuery}&disposition=inline`
+    : `/payroll/borang-a/draft?${documentQuery}`;
+  const downloads = ready
+    ? [
+        { href: `/payroll/borang-a/pdf?${documentQuery}`, label: t('downloadPdf') },
+        { href: `/payroll/borang-a/text?${documentQuery}`, label: t('downloadText') },
+        ...(fileReadiness.ok ? [{ href: `/payroll/borang-a/file?${documentQuery}`, label: t('downloadFile') }] : []),
+      ]
+    : [];
 
   return (
     <div className={pageWideCls}>
       <StatutoryPdfViewer
         title={t('title')}
         subtitle={subtitle}
-        pdfUrl={`/payroll/borang-a/pdf?${documentQuery}&disposition=inline`}
-        downloads={[
-          { href: `/payroll/borang-a/pdf?${documentQuery}`, label: t('downloadPdf') },
-          { href: `/payroll/borang-a/text?${documentQuery}`, label: t('downloadText') },
-          ...(fileReadiness.ok ? [{ href: `/payroll/borang-a/file?${documentQuery}`, label: t('downloadFile') }] : []),
-        ]}
+        pdfUrl={pdfUrl}
+        downloads={downloads}
         // 66175cd2 — a clear "← Back" at the top LEFT, to the Open Form step with the same company, year,
         // month and payroll cycles (`criteriaReturnHref`). A link: going back regenerates nothing.
         back={{ href: backToCriteria, label: tf('viewer_back') }}
         backPlacement="leading"
-        openInNewTabLabel={tf('viewer_openNewTab')}
+        openInNewTabLabel={ready ? tf('viewer_openNewTab') : undefined}
         frameTitle={tf('viewer_frameTitle', { form: t('title') })}
         sidePanel={
           <>
+            {!ready && (
+              <p
+                data-draft-notice
+                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
+              >
+                {t('draftNotice')}
+              </p>
+            )}
             {tiles}
+            {detailListing}
+            {panel}
             {provenance}
             {checks}
           </>

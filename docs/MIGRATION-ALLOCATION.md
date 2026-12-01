@@ -4,7 +4,8 @@ Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`
 `80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number unused on main and on every
 open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
 reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
-ledgers and any competing reservation before freezing. Built on main `523f4e481b`.
+ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399) and 7770 (board 02b53b36), so the journal order is
+7760, 7765, 7770, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
 
 Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
 (6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
@@ -12,6 +13,30 @@ the payslip as issued (register, payslip print, header totals) to its payroll ad
 OIDs, owners, ACLs and search paths. No table, row, policy, grant or signature changes (the bulk-job kind rows stay
 as installed); effective reads are unchanged. See
 ADR-0186. Owner approval of the board plan (1 December 2026) carries no deployment authority.
+
+# Board 02b53b36: Personnel Management shows a resigned employee's last job details, 1 December 2026
+
+Reserve `7770_personnel_leaver_display_day`, journal index `11170`, timestamp `1795495007770`, SQL SHA-256
+`4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9`. Assigned by the 1 December board batch coordinator
+after a scan of every origin branch on 1 December 2026, which found 7630-7760 in use (7630 and 7640-7680 Reward Desk
+v42, 7690-7710 board release 2, 7730 the Reward Desk limits branch, 7740-7760 release B); 7630 and 7690-7710 have since
+merged, and 7640-7680, 7730 and 7740-7760 are still held by other open branches. Built on main 4afcf2a1fb, whose journal
+ends at `7710` (index `11110`); the combined staging candidate also carries Release B (7740-7760) and PR 399 (7765), so
+the journal order there is 7740, 7750, 7760, 7765, 7770. Depends on none of 7640-7760. Admission must recheck both installations'
+watermarks and ordered applied hashes: a lower number arriving after a higher one is applied would be silently skipped.
+Staging queue order (coordinator, 1 December 2026): this combined board release (PRs 394, 395, 397) follows DB revamp
+Release B (7740-7760) and precedes Reward Desk stages 2-5, renumbered to 7780-7830. 7720 is unaccounted for; leave it
+unused.
+
+Adds the owner-only IMMUTABLE SQL helper `app.personnel_display_day(date,date,date)` (invoker, no SET clause so the
+planner inlines it; REVOKE ALL FROM PUBLIC and `ai_hr_app`). Replaces eight owner-owned SECURITY DEFINER readers, each
+restated from its installed body (checked by md5 before replacement) with only the dated assignment and
+reporting-line predicates changed, and the same signature, owner, search path, planner settings and grants:
+`app._personnel_employment_tags`, `app.personnel_overview_facts`, `app.personnel_overview_filter_fields` and
+`app.personnel_list_rows` / `_for_ids` (5121, with 5696's in-force bound where it applies), `app.personnel_filter_rows`
+and `app.personnel_overview_page_rows_typed` (5020), and `app.personnel_overview_page_rows` (5010 with 5012's rewrite).
+No table, column, constraint, policy, grant or row changes; no backfill or data script. This entry carries no
+deployment authority.
 
 # Release B fix A: payroll original-employer map asks the permission only where it can hold, 1 December 2026
 
