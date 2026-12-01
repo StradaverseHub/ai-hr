@@ -98,7 +98,8 @@ it('renders the Reward Desk v42 Team Review, Approvals and Activity for each of 
    await page.getByRole('heading',{level:1,name:en.nav.rewardsApprovalsBoard}).waitFor();await settle(page);
    const text=await page.locator('main').innerText();
    expect(text).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
-   if(step.persona==='payroll'){expect(text).toContain(f.units.C.company);for(const k of ['A','B'] as const)expect(text).not.toContain(f.units[k].company);}
+   // The v42 Approvals page is held back (owner, 1 December 2026: "Until C"); /rewards/approvals is the existing board,
+   // whose listing rule is unchanged, so this file only checks that it renders for each persona.
    await page.screenshot({path:join(evidence,`rd42-team-approvals-${step.persona}.png`),fullPage:true});
   }
   // Activity.
