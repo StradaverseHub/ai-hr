@@ -121,5 +121,5 @@
  "packs/performance/onehr/rating-record-service.ts | OFFSET": 1,
  "packs/recruitment/tasks.ts | OFFSET": 2,
  "packs/rewards/config-change.ts | OFFSET": 1,
- "packs/rewards/service.ts | OFFSET": 2
+ "packs/rewards/service.ts | OFFSET": 1
 }

@@ -148,7 +148,8 @@ describe('2a0572ae: Reward Desk Home at group scale',()=>{
   state.session=personaCtx('group');state.cookies={};await render();
   const group=await measure('page','year-end','group','all',()=>render());
   const text=JSON.stringify(group.result);
-  expect(text).toContain('Fictional Scale BU A');expect(text).toContain('Fictional Operating 64 Sdn Bhd');
+  // Board 7662ab33 / ADR 2026-11-30-reward-desk-cycle-readiness decision 6: Reward Desk shows the Business Unit's code.
+  expect(text).toContain('SCALE-BU-0');expect(text).toContain('Fictional Operating 64 Sdn Bhd');
   await measure('page','business-unit','group','all',()=>render({bu:'00000000-0000-4000-8000-000000000000'}));
   const multiAll=await measure('page','year-end','multi','all',()=>render()),multiOne=await measure('page','year-end','multi','one',()=>render());
   noWider(multiAll,multiOne);

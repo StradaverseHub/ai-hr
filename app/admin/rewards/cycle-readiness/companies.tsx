@@ -8,6 +8,7 @@
 import {useMemo,useRef,useState,useTransition} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
+import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {useTranslations} from 'next-intl';
 import {Button,inputCls,tableWrapCls,tbodyCls,thCls,theadCls} from '@/components/ui';
 import {REWARD_COMPANY_CHECKS,REWARD_COMPANY_CHECK_PAGES,REWARD_COMPANY_STATUSES,rewardCompanyOpenable,rewardCompanyRowsShown,rewardCompanyStatus,
@@ -43,7 +44,7 @@ export function CompaniesTable({cycleId,year,cycleOpen,rows,locale,checklist}:Pr
  const submit=(list:RewardCompanyRow[],why?:string)=>{setResult(null);start(async()=>{
   const outcome=await openCompaniesAction({cycleId,unitIds:list.map(r=>r.unitId),reason:why});
   setResult(outcome);
-  if(outcome.ok){dialog.current?.close();setAsking(null);setReason('');setSelected(new Set());router.refresh();}
+  if(outcome.ok){dialog.current?.close();setAsking(null);setReason('');setSelected(new Set());redrawPageKeepingFrame(router);}
  });};
  const open=(list:RewardCompanyRow[])=>{
   if(!list.length)return;
