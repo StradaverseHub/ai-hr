@@ -1,0 +1,67 @@
+VERDICT: Partly there already   ·   SIZE: Moderate
+
+THE SITUATION TODAY
+
+Off-cycle settings sit under Off-Cycle, in the Managing rewards area that Company and BU CEOs use. Each card shows only the mid-year window dates and a button. You cannot see which budget year will open, what balance each company will start with, the blocked window or the EC threshold.
+
+Several of these already work behind the screen. Opening the off-cycle year is only allowed once every year-end review is handed to Payroll, and it needs a reason. Each company's off-cycle balance is already its year-end remainder. The blocked window (1 Oct – 31 Jan) and the EC threshold (JG 22) are already stored in the reward year settings. The Reward Desk v42 release, checked but not yet on staging, adds the Eligibility & dates page.
+
+WHAT WE'LL CHANGE
+
+- An "Off-cycle" section is added to Configuration › Eligibility & dates. "Off-cycle settings" is removed from the Off-Cycle area, and old links to it open the new section.
+
+- For the selected reward year, the section shows:
+  - Status, for example "Year-end 2026: 49 of 52 reviews handed to Payroll · 3 in progress", then "Off-cycle budget year 2027: Not open" or "Open (since 15 Feb 2027)";
+  - Mid-year submission window: opens and closes, with dates;
+  - Blocked window: 1 Oct – 31 Jan, "No off-cycle changes take effect in this period";
+  - EC threshold: JG 22, with a link to the page where it is set;
+  - Starting balance by company: each company's year-end remainder in a short table with a total, shown before the year is opened.
+
+- "Open the off-cycle year" is enabled only when every year-end review is handed to Payroll. Otherwise it is greyed out and says how many reviews are still in progress.
+
+- The confirmation shows the starting balance for each company and the total, and a reason is required.
+
+- When the year is opened, each company starts with its year-end remainder, Off-Cycle opens for Company CEOs, and every Company CEO with an active role gets a notification saying the off-cycle year is open, with their company's starting balance.
+
+- Reward year picker: the current year is shown by default. Earlier years can be viewed but not changed.
+
+- Group Rewards, HR Admin and CTRO can change these settings directly. Opening the year and every date change are logged in Activity with who, when, before and after, and the reason.
+
+WHAT YOU'LL GET
+
+All off-cycle set-up sits in Configuration with the other dates, and Company CEOs no longer see a settings page in their area. Before opening the year you can see exactly which budget year opens and what each company starts with.
+
+GOOD TO KNOW
+
+- The EC threshold is set on Organisation & route, not Budgets & limits, so the link goes there.
+
+- Balances are not copied when the year opens. Each company's balance is always worked out from its year-end remainder, less what is already approved or waiting. So the starting balance in the table is the same figure Company CEOs see afterwards.
+
+- This builds on the Reward Desk v42 release and is delivered after it.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 4afcf2a1fb; PR 374 claude/rd42-stages2-5 f8dae27326).
+- main: app/rewards/offcycle/settings/page.tsx (card per cycle, OffcycleYearForm in ./year-form), actions previewOffcycleYearAction / saveOffcycleYearAction. PR 374: settings/page.tsx is redirect('/rewards/offcycle'); form embedded in app/rewards/offcycle/page.tsx:62-65 (data-testid offcycle-settings); app/rewards/offcycle-dashboard.tsx:15,23 still links to /rewards/offcycle/settings.
+- Store: reward_offcycle_year (db/migrations/5540_rewards_offcycle_company_balance.sql), one row per tenant+cycle (opened_by, opened_at, midyear_from, midyear_to, revision, updated_by, updated_at); row existence = open. Writer app.reward_offcycle_year_save; service saveRewardOffcycleYear (packs/rewards/service.ts PR ~2927) with expectedRevision 0 = open, gate app.reward_offcycle_cycle_readiness (posted vs open annual units), audit area offcycle action opened via recordRewardConfigChangeTx. Rights reward_setup_allowed(NULL,'manage') and not viewing-as (requireOffcycleConfigTx).
+- Balances: app.reward_offcycle_balances(cycle) (5540 ~89): frozen = sum funding_cents.standard + h over posted annual units; held; consumed; available = max(0, frozen - held - consumed). funding_cents frozen at post (postRewardUnit service.ts PR 1588). Budget year derived packs/rewards/offcycle-desk.ts:45 (annualFrom year or cycle.year + 1).
+- Eligibility & dates (PR only): app/admin/rewards/eligibility/page.tsx + actions.ts; reward_cycle_setting.settings (7650:45), schema packs/rewards/organisation-model.ts:20-48 incl. offcycleBlockedFrom/To (default 1 Oct - 31 Jan) and offcycleEcGrade (default 22, edited on app/admin/rewards/organisation/page.tsx:109). Edit reward_org_edit_allowed (7650:80); view 7650:71. Cycle picker page.tsx:47.
+- Possible gap: rewardOffcycleBlocked / rewardOffcycleNeedsEc (packs/rewards/organisation-offcycle.ts) appear unused; enforcement uses hardcoded offcycleBlackout (packs/rewards/offcycle.ts:104) and JG 22 in the route. Verify; if confirmed, wire enforcement to the stored settings in this build so the shown values are the enforced ones.
+- Notifications: core/notifications.ts:289-301 maps events to recipient functions; rewards-config.changed reaches configuration holders only (rewardConfigChangeRecipients, 5580:103). No Company CEO recipient function exists.
+- Links to update: lib/permissions.ts:185, lib/product-context/destinations.ts:193, lib/ai/agent-capability-inventory.ts:445 (regenerate manifest), offcycle-dashboard.tsx.
+
+Base: PR 374 merged with current main; same Rewards lane as 44c00a5d (rights predicate) and ab2ec873 (menu). One migration above all reservations (docs/MIGRATION-ALLOCATION.md) if the event/recipient needs SQL.
+
+Design.
+A. Move: render the existing year form inside an Off-cycle section of app/admin/rewards/eligibility/page.tsx (cycle from its picker); keep actions in packs/rewards service; app/rewards/offcycle/settings/page.tsx redirects to /admin/rewards/eligibility#offcycle; remove the embedded form from app/rewards/offcycle/page.tsx.
+B. Read model (one statement): readiness counts (posted annual vs in progress), open state and opened_at, window dates, blocked window and EC grade from reward_cycle_setting, starting balances per company from app.reward_offcycle_balances frozen column plus total. Budget year label from offcycle-desk.
+C. Open: disabled unless readiness complete; confirmation lists balances and total; reason required (existing). On open, append domain event rewards-offcycle.opened with cycle and budget year; new recipient function returning active Company CEO holders for companies with a posted annual unit in the cycle (set-based) and their own company's balance in the message; never the actor.
+D. Earlier cycles read-only (server refuses saves for cycles before the current reward year; UI disabled).
+E. Rights via the 44c00a5d predicate (Group Rewards, HR Admin whole group, CTRO); date changes audited as today.
+F. Six locales for new strings.
+
+Tests (GitHub Actions alpha-focused-checks.yml): readiness gate (open refused with in-progress reviews); balances table equals reward_offcycle_balances frozen and total; open writes one audit row with reason and notifies each Company CEO once (not the actor, not other tenants); earlier year read-only refusal; old URL redirect; Company CEO menu no longer shows settings; rendered Eligibility page section; read budgets unchanged.
+
+Mockup: c0085e6b-offcycle-section.png (fictional data).

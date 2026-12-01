@@ -1,0 +1,53 @@
+<meta charset="utf-8">
+<title>Import Payroll History: preview with a closed month</title>
+<!-- Board 6a93d02e. Sketch only; fictional data. -->
+<style>
+ :root{--fg:#1a1a22;--mf:#63636f;--border:#e7e8f1;--muted:#f5f5f7;--accent:#c2410c;--warn:#fff7ed;--warnb:#fed7aa;--ok:#ecfdf5;--okf:#047857;--bad:#fef2f2;--badf:#b91c1c}
+ *{box-sizing:border-box}body{margin:0;padding:24px 30px;background:#fff;color:var(--fg);font:13px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:1260px}
+ h1{font-size:21px;margin:0 0 2px}.sub{color:var(--mf);margin:0 0 14px}.crumb{color:var(--mf);font-size:12px;margin-bottom:6px}
+ h2{font-size:15px;margin:0 0 8px}h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mf);margin:0 0 8px}
+ .two{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+ .card{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+ table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--mf);padding:7px 8px;background:var(--muted);font-weight:600}
+ td{padding:7px 8px;border-top:1px solid var(--border)}td.n,th.n{text-align:right}
+ .badge{display:inline-block;font-weight:600;font-size:11px;border-radius:6px;padding:1px 7px;background:var(--muted)}
+ .ok{background:var(--ok);color:var(--okf)}.bad{background:var(--bad);color:var(--badf)}.amb{background:var(--warn);color:#9a3412}
+ .note{background:var(--warn);border:1px solid var(--warnb);border-radius:8px;padding:9px 11px;margin:8px 0}
+ .info{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:9px 11px;margin:8px 0}
+ .in{border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:4px 0 10px;min-height:30px}
+ .in.dis{background:var(--muted);color:var(--mf)}
+ .pri{background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:8px;padding:6px 12px;font-weight:600;display:inline-block}
+ .pri.dis{opacity:.45}
+ .sec{border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-weight:600;display:inline-block;margin-right:6px}
+ .lbl{font-size:12px;color:var(--mf)}.grey{color:#a1a1aa}
+ .tabs{display:flex;gap:22px;border-bottom:1px solid var(--border);margin:6px 0 14px}.tabs span{padding:8px 0;color:var(--mf)}.tabs .on{color:var(--fg);font-weight:600;border-bottom:2px solid var(--accent)}
+ .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+ .cell{border:1px solid var(--border);border-radius:6px;padding:3px 8px;text-align:right;display:inline-block;width:70px}
+ .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+ .dlg{border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+ .chk{display:inline-block;width:13px;height:13px;border:1.5px solid var(--accent);border-radius:3px;vertical-align:-2px;margin-right:6px;background:var(--accent)}
+ .opt{padding:5px 10px;border-top:1px solid var(--border)}
+</style>
+<div class="crumb">Payroll › Transaction Entry › Import Payroll History</div>
+<h1>Import Payroll History</h1><p class="sub">Preview · payroll-history-corrections.xlsx · Import mode: <b>Update listed Pay Item totals</b></p>
+<div class="card"><h2>4 rows · 3 ready · 1 needs a fix · nothing is saved until you confirm</h2>
+<table><thead><tr><th>Row</th><th>Employee</th><th>Month</th><th>Payroll in AIHR</th><th>Pay items</th><th>Result</th></tr></thead><tbody>
+<tr><td>2</td><td>EMP-0141 Siti Rahman</td><td>Jan 2026</td><td><span class="badge amb">Closed 31 Jan 2026</span></td><td>2 updated · 9 unchanged</td><td><span class="badge ok">Ready</span></td></tr>
+<tr><td>3</td><td>EMP-0207 Jason Lee</td><td>Jan 2026</td><td><span class="badge amb">Closed 31 Jan 2026</span></td><td>1 updated · 1 added · 7 unchanged</td><td><span class="badge ok">Ready</span></td></tr>
+<tr><td>4</td><td>EMP-0315 Arun Nair <span class="lbl">(resigned)</span></td><td>Oct 2026</td><td>Processed, not closed</td><td>1 updated · 6 unchanged</td><td><span class="badge ok">Ready</span></td></tr>
+<tr><td>5</td><td>EMP-0402 Grace Wong</td><td>Mar 2026</td><td>2 runs: Regular, Additional</td><td>—</td><td><span class="badge bad">Fill in Pay Cycle</span></td></tr>
+</tbody></table>
+<p class="lbl">Row 5: this employee has a Regular and an Additional run for Mar 2026. Fill in the Pay Cycle column to choose which one to update.</p>
+</div>
+<div class="two">
+<div class="card"><h2>Closed month: Jan 2026</h2>
+<div class="note">Closed in Payroll on 31 Jan 2026. The payslip as issued is kept. Your file becomes this month's figures for year-to-date, tax and EA.</div>
+<p><b>Already produced for this month:</b> PCB (CP39), EPF, SOCSO and EIS files. They are not resent. If these corrections change them, arrange the amendment with the authority.</p>
+<p><b>After import:</b> the Jan 2026 run shows "Figures for 2 employees changed by Import Payroll History". Open runs later in 2026 are marked Reprocess required.</p>
+</div>
+<div class="dlg"><h2>Confirm import</h2>
+<div class="lbl">Reason (required)</div><div class="in">Correct January allowances migrated from the old system</div>
+<div><span class="chk"></span>I understand this changes a closed month (Jan 2026)</div>
+<div style="margin-top:10px"><span class="pri">Confirm import</span><span class="sec" style="margin-left:6px">Back</span></div>
+<p class="lbl" style="margin-top:10px">Result screen counts: pay items updated, added, removed, unchanged, and rows failed (with row number and reason). The whole file applies or none of it does, and it can be reverted from the import log.</p></div>
+</div>

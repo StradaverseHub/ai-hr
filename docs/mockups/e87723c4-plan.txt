@@ -1,0 +1,67 @@
+VERDICT: Partly there already   ·   SIZE: Large
+
+THE SITUATION TODAY
+
+On staging, Configuration › Matrices is still the old "Bonus Matrices" page. It only keeps bonus months libraries. The merit matrix (talent rating × position in salary range) is typed separately inside each review's settings. So there is no single group-wide merit matrix for the reward year.
+
+The Reward Desk v42 release, checked but not yet on staging, already brings a new Matrices page. It shows the merit matrix with your 2026 defaults, the bonus months matrix and the branch factors, one under the other. Team Review already pre-fills each person's merit % from talent rating and range position, and flags a different % as an exception. What the v42 release does not do yet is make Team Review use the matrix saved on the Matrices page. The merit matrix also has no draft, version history or lock.
+
+WHAT WE'LL CHANGE
+
+- The page is titled "Matrices", with the subtitle "Merit matrix, bonus months matrix and branch factors for each reward year". It has three tabs: Merit matrix · Bonus months · Branch factors, and a Reward year picker.
+
+- Merit matrix tab: one matrix per reward year for the whole group, used by both the Standard and JG H plans. The grid has SSTAR, STAR, SCORE, IMPRO and PIP down the side and Below Min, In Range and Above Max across the top, in %. For 2026 it starts with your defaults: SSTAR 10 / 8 / 8, STAR 8 / 6 / 6, SCORE 6 / 4.5 / 3, IMPRO 0 / 0 / 0, PIP 0 / 0 / 0.
+
+- Buttons: Copy from 2025, Import from Excel (with a preview before anything is saved), Download template, Save as draft, Save and make active, Compare versions and Version history.
+
+- Checks: values must be 0 or more, to 1 decimal place. If a row does not run Below Min ≥ In Range ≥ Above Max, you see a warning, but you can still save.
+
+- Only one merit matrix can be active for a reward year. Saving a new one as active replaces the previous active one, which stays in the history.
+
+- Team Review uses it: when a review is created, it takes the active merit matrix for its reward year. Each person's merit % is pre-filled from their talent rating and their position in their own salary range. A different % for one person is shown as an exception, as today.
+
+- Locking: once a review that uses a matrix is released, that version is locked. Any change creates a new version. Released reviews keep the version they started with. The review's own settings show the merit matrix read-only, for example "From Matrices · 2026 version 2".
+
+- The note under the grid reads: "Merit % is pre-filled from this matrix in Team Review. A different % for one person is an exception. STAR and SSTAR below CR 0.90 are flagged as catch-up candidates; no catch-up % is added automatically."
+
+- Catch-up follows that note. STAR and SSTAR below CR 0.90 are flagged as catch-up candidates in Team Review. No catch-up amount is added to their proposal automatically. The Company CEO keys in any catch-up, and the top-up to the range minimum stays automatic.
+
+- Bonus months tab: the current bonus months matrix, unchanged. Branch factors tab: segment × branch rating, plus the branch rating table.
+
+- Group Rewards, HR Admin and CTRO can create, edit and delete directly. Every change is logged in Activity with who, when, before and after, and the reason.
+
+WHAT YOU'LL GET
+
+One merit matrix per reward year, kept in one place and versioned. Every review starts from it, and released reviews are never changed behind your back.
+
+GOOD TO KNOW
+
+- Catch-up change: today the system adds a catch-up amount for STAR and SSTAR below CR 0.90 to their proposal, paid from the special pool. After this change they are only flagged, as the v42 wording already says. Reviews already released keep their amounts. Draft reviews show the new pre-fill the next time they are opened.
+
+- Reviews created before this change keep the merit matrix typed in their own settings, so their numbers do not move.
+
+- This builds on the Reward Desk v42 release and is delivered after it.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 4afcf2a1fb; PR 374 claude/rd42-stages2-5 f8dae27326).
+- main: Matrices = app/admin/rewards/bonus-matrices/page.tsx -> RewardLibraryPage kind bonus (app/admin/rewards/libraries/page-content.tsx, editor.tsx, actions.ts importLibraryAction with previewOnly, export/route.ts). Tables reward_library / reward_library_version (confirmed vs working, revision, ADR 0137); review binds salary_version_id / bonus_version_id in reward_unit_setup (2204:12-24, inserted at creation 2205:48); used-by and lock app.reward_config_library_locked (setup-config-query-port.ts:13, packs/rewards/setup-query-owner.ts). Workbook helpers packs/rewards/setup-workbook.ts.
+- Merit today: review policy meritMatrix (packs/rewards/model.ts main 148, PR 182; talents line 7), edited per review in app/rewards/[unitId]/policy-form.tsx and app/rewards/policy-input.ts. Engine packs/rewards/engine.ts (PR 115-117): pos from basic vs policy.ranges min/max; meritDefault = policy.meritMatrix[talent][pos]; r.meritBp overrides; POOL-05 exception when different (PR 129).
+- PR 374: app/admin/rewards/matrices/page.tsx renders stacked sections Merit 44-47, Bonus months 49-52, Branch factors 53-56; actions matrices/actions.ts; reward_matrix_version kind merit, group scope, append-only revisions in basis points (db/migrations/7660_reward_data_centre_matrices.sql:36-60), app.reward_matrices (366) and app.reward_matrix_save (394); packs/rewards/matrices-model.ts DEFAULT_MERIT_MATRIX (16) and validateMeritMatrix (36: 0-100, 2dp, no row warning); saveRewardMeritMatrix libraries.ts 178-195 with recordRewardConfigChangeTx. Nothing reads reward_matrix_version into a review policy. No Draft/Active state, no lock. Branch factors saved as a "branch" bonus library version (saveRewardBranchFactors); branch rating table app/admin/rewards/matrices/branch-ratings/page.tsx.
+- Catch-up: engine.ts PR ~143-152 computes a STAR/SSTAR cohort below crFloor funded from pool[2] and adds catchUp into suggestedSpecialCents and specialCents when r.specialBp is null. PR copy (messages catchUpHelp, en.json 41062, 41204) already says reminder only, no % pre-filled.
+
+Base: PR 374 merged with current main. Same Rewards lane as 44c00a5d (full rights predicate); build after it or reuse its app.reward_full_config_admin for edit rights. One migration above all reservations (docs/MIGRATION-ALLOCATION.md).
+
+Design.
+A. Versioning: add state (draft, active, superseded) and reward_year to reward_matrix_version kind merit; unique active per (tenant, reward_year, kind merit) via partial unique index; Save as draft / Save and make active; Copy from previous year; Compare two versions; history list. Validation in matrices-model: 0 to 100, 1 decimal (store basis points multiple of 10), row-order warning (non-blocking).
+B. Binding: add merit_version_id to reward_unit_setup; set at review creation to the active merit version for the cycle's reward year (set-based in the creation function 2205 successor). When bound, the engine policy meritMatrix is loaded from that version in the service (not the UI); policy-form shows it read-only with version label. Existing reviews without merit_version_id keep their policy.meritMatrix (no data change). Lock: app.reward_matrix_save refuses edits to a version bound by any review past Draft; editing creates a new version.
+C. Excel: extend setup-workbook with a merit sheet (talent rows x below/in/above), template download and import preview reusing the library preview pattern.
+D. Catch-up: in calculateRewards stop adding the cohort catchUp to suggestedSpecialCents/specialCents; keep top-up to range minimum; add a non-blocking flag CATCHUP-01 "Catch-up candidate: STAR/SSTAR below CR {floor}" per qualifying person. Posted/released units keep stored amounts (engine is not rerun on posted units; verify). Owner-visible change; record it in an ADR amendment for the rewards engine.
+E. Page: tabs (Merit matrix, Bonus months, Branch factors) with ?tab= deep links; title/subtitle strings in six locales; note under the grid.
+F. Rights: Group Rewards, HR Admin (whole group) and CTRO via the 44c00a5d predicate; audit through recordRewardConfigChangeTx (area matrices, actions drafted/activated/deleted, before/after, reason).
+
+Tests (GitHub Actions alpha-focused-checks.yml): engine golden tests for merit pre-fill from a bound version (each talent x position) and POOL-05; catch-up candidates flagged and no special amount added, top-up unchanged; posted unit amounts unchanged; one active per year; lock on released review creates new version; legacy review without binding unchanged; import preview with invalid values and row warning; rights for the three roles and refusal for others; Activity rows; rendered tabs page.
+
+Mockup: e87723c4-merit-matrix.png (fictional data).

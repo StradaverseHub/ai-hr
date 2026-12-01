@@ -1,0 +1,65 @@
+VERDICT: Partly there already   ·   SIZE: Moderate
+
+THE SITUATION TODAY
+
+Most of what you asked for already works in Import Payroll History. The screen already offers both treatments: "Update listed Pay Item totals" changes only the pay items in your file, and "Replace selected complete records" makes your file the whole month for that employee. A preview shows every change before anything is saved. You confirm before it is applied, and the whole file applies or none of it does. Every change keeps the previous figures, the new figures, the treatment you chose, who did it and when, and it can be reverted. Uploading the same file twice changes nothing the second time.
+
+Importing over a month that was processed in AIHR but not yet closed also already works. The processed figures are kept, your file becomes the month's figures, and that payroll run and the later runs of the year are marked "Reprocess required".
+
+What still stops you is a month whose payroll run is closed. The row is refused with "This workbook row matches a closed payroll result. Closed payroll records cannot be replaced through Import Payroll History."
+
+WHAT WE'LL CHANGE
+
+- Closed months can be imported with either treatment. The closed payroll result is no longer a reason to refuse a row that is otherwise valid.
+
+- The payslip as it was issued is kept exactly as it was, and can still be opened and printed from the run. The closed run is not reopened and is not recalculated.
+
+- The preview marks each closed month clearly: "Closed in Payroll on 31 Jan 2026. The payslip as issued is kept. Your file becomes this month's figures for year-to-date, tax and EA."
+
+- For a closed month, confirming needs a reason and a tick in "I understand this changes a closed month".
+
+- After import, the closed run shows a read-only note, for example "Figures for 2 employees changed by Import Payroll History on 3 Dec 2026", with a link to what changed. Open or processed runs later in the same year are marked "Reprocess required", as today. Nothing is recalculated automatically.
+
+- The result screen counts pay items as well as rows: updated, added, removed (Replace selected complete records only), unchanged and failed. Each failed row shows its row number and reason.
+
+- When the same employee and month has more than one payroll run (for example a normal run and an additional run), the row no longer fails with a general message. It tells you which runs exist and asks you to fill in the Pay Cycle column to choose one.
+
+- Everything else stays as it is: the template, the sample, the import log, payable and non-payable pay items and their tax values, and the way tax recalculation reads them. Active, resigned and terminated employees are accepted for the months they were employed. Nothing changes for other employees, companies or months.
+
+WHAT YOU'LL GET
+
+HR can correct or replace payroll history for any month, including closed ones, using the same import and the same two treatments. The issued payslip and a full audit trail are kept, and payroll that needs a second look is pointed out instead of blocked.
+
+GOOD TO KNOW
+
+- This changes a firm rule: until now, figures for a closed month could never be overwritten by an import. After this change, tax for later months, the EA form and year-to-date reports will use your imported figures for that closed month. Statutory files already submitted (for example PCB, EPF, SOCSO, EIS or EA) are not resent automatically. If an imported correction changes them, HR must arrange the amendment with the authority, as for any late correction. The preview lists the statutory files already produced for the affected months.
+
+- An import over a closed month can be reverted from the import log in the same way as any other import.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 4afcf2a1fb; PR 399 claude/production-issue-check-b0108d open).
+- Modes exist: mode replace or update_listed (app/payroll/history-import/history-workflow.tsx, upload/route.ts:16-20 -> previewPayrollHistoryUpload; confirm workflow-actions.ts confirmHistoryUploadAction -> requestPayrollHistoryConfirm; maintenance-actions.ts). Service core/payroll-history-revisions.ts (planRowsWithFacts :170, confirm :474, staged release :652), core/payroll-history-maintenance-plan.ts, core/payroll-history-maintenance-state.ts, core/payroll-history-import.ts; job core/payroll-history-job.ts on the shared bulk-job kernel (chunked, all-or-nothing release).
+- Blockers in planRowsWithFacts: :299 maintenance + native closed target -> "This workbook row matches a closed payroll result..." (the reported blocker); :295 legacy path only, open run; :296 others.length > 1 "More than one payroll result..." (cycleMatch treats a blank cycle as any cycle, :250); :300 pre-history imported result.
+- Storage: imported history uses payroll_batch/payslip (history_import_attempt_id, run type adjustment, status closed) plus payroll_history_import_attempt / _record / _snapshot / _revision (kinds import, correction, revert, adopted) / _event (db/schema.ts 11708-11733). Effective-only RLS policy payroll_history_effective_only on payslip (0602:154, 0660:104; app.payroll_history_native_replaced rewritten 6693) hides superseded payslips; PCB prior months (core/payroll.ts 5430-5453) and EA/CP22A YTD (core/reporting.ts 1643-1675) read through it.
+- Processed-not-closed path: captureNativeHistoryBaselineTx (6692, revision kind adopted) preserves the native payslip; markHistoryAffectedPayrollTx (core/payroll.ts:1002, called revisions :487/:660; 6694 open period only) sets payroll_batch.needs_recalc_at / recalc_employment_ids and event payroll-batch.recalc-required (source payroll_history_maintenance).
+- Counts today: created/replaced/unchanged/invalid per row only.
+- Policy context: ADR-0164 (closed payroll stays as issued) and owner decision 2026-11-16 (board 8cff7fef: read-only notice instead of acknowledgement; closed figures never change automatically). This item is a deliberate, confirmed HR import, not an automatic change; record the owner decision in a new ADR that amends the closed-result refusal for Import Payroll History only.
+- PR 399 touches maintenance-state retainedHistoryCodes (untaxed allowances) and resetProcessedBatchTx; build on top of it after merge.
+
+Design.
+A. Planner: for maintenance rows whose single native target is closed, take the same adopted-baseline route as processed-not-closed (captureNativeHistoryBaselineTx), set overwriteSource processed and a closedTarget flag with closed date; remove the :299 refusal. Keep :300 and the reconciliation refusals. The issued payslip row stays stored (hidden from effective reads only by the existing policy); payslip document/print for the run reads the preserved baseline so "as issued" remains viewable. Verify the run's payslip print path uses the baseline, not the effective figures.
+B. Confirm: closed rows require acknowledgement flag plus reason (server-enforced, not only UI); store closedPeriods and acknowledgement in the attempt plan and the committed event.
+C. Closed run notice: read-only notice on the run (event-backed, no status change, no reopen); markHistoryAffectedPayrollTx unchanged for open/processed later runs in the same year. Never recalculate closed runs.
+D. Downstream warnings in preview: list statutory exports (PCB/CP39, EPF, SOCSO, EIS, EA) already generated for affected periods (existing overwriteWarnings extended).
+E. Multiple results: when others.length > 1 and the row has no cycle, refuse with the list of runs (run type, cycle name) and ask for Pay Cycle; with a cycle, match exactly.
+F. Result counts: item-level updated/added/removed/unchanged from appendHistoryContribution lineage, row-level failed with row numbers; show on result screen and in logs.
+G. Revert: confirm a revert of an import over a closed month restores the adopted baseline visibility (existing revert path), with the same acknowledgement.
+H. Employee status: no status filter found in the planner; months are bounded by hiredOn/terminatedOn (core/payroll-history-import.ts ~500). Add a test for resigned and terminated employees in a closed month inside their employment.
+I. Set-based reads only in preview (no new per-row queries); scale rules apply.
+
+Tests (GitHub Actions alpha-focused-checks.yml): closed month update_listed and replace both accepted, issued payslip preserved and printable, effective reads (PCB prior months, EA YTD) return imported figures, no double count; closed run status unchanged and notice present; later open run in the same year marked recalc, closed runs never; acknowledgement and reason enforced server-side; multiple runs without cycle -> specific message, with cycle -> exact match; re-upload unchanged; failed row leaves nothing applied; revert restores baseline; other employees/companies/months untouched; tenant isolation; non-payable taxable values still feed tax recalculation.
+
+Mockup: 6a93d02e-closed-month-preview.png (fictional data).

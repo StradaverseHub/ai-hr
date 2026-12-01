@@ -1,0 +1,61 @@
+<meta charset="utf-8">
+<title>Reward Desk Matrices: merit matrix tab</title>
+<!-- Board e87723c4. Sketch only; fictional data. -->
+<style>
+ :root{--fg:#1a1a22;--mf:#63636f;--border:#e7e8f1;--muted:#f5f5f7;--accent:#c2410c;--warn:#fff7ed;--warnb:#fed7aa;--ok:#ecfdf5;--okf:#047857;--bad:#fef2f2;--badf:#b91c1c}
+ *{box-sizing:border-box}body{margin:0;padding:24px 30px;background:#fff;color:var(--fg);font:13px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:1260px}
+ h1{font-size:21px;margin:0 0 2px}.sub{color:var(--mf);margin:0 0 14px}.crumb{color:var(--mf);font-size:12px;margin-bottom:6px}
+ h2{font-size:15px;margin:0 0 8px}h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mf);margin:0 0 8px}
+ .two{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+ .card{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+ table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--mf);padding:7px 8px;background:var(--muted);font-weight:600}
+ td{padding:7px 8px;border-top:1px solid var(--border)}td.n,th.n{text-align:right}
+ .badge{display:inline-block;font-weight:600;font-size:11px;border-radius:6px;padding:1px 7px;background:var(--muted)}
+ .ok{background:var(--ok);color:var(--okf)}.bad{background:var(--bad);color:var(--badf)}.amb{background:var(--warn);color:#9a3412}
+ .note{background:var(--warn);border:1px solid var(--warnb);border-radius:8px;padding:9px 11px;margin:8px 0}
+ .info{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:9px 11px;margin:8px 0}
+ .in{border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:4px 0 10px;min-height:30px}
+ .in.dis{background:var(--muted);color:var(--mf)}
+ .pri{background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:8px;padding:6px 12px;font-weight:600;display:inline-block}
+ .pri.dis{opacity:.45}
+ .sec{border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-weight:600;display:inline-block;margin-right:6px}
+ .lbl{font-size:12px;color:var(--mf)}.grey{color:#a1a1aa}
+ .tabs{display:flex;gap:22px;border-bottom:1px solid var(--border);margin:6px 0 14px}.tabs span{padding:8px 0;color:var(--mf)}.tabs .on{color:var(--fg);font-weight:600;border-bottom:2px solid var(--accent)}
+ .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+ .cell{border:1px solid var(--border);border-radius:6px;padding:3px 8px;text-align:right;display:inline-block;width:70px}
+ .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+ .dlg{border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+ .chk{display:inline-block;width:13px;height:13px;border:1.5px solid var(--accent);border-radius:3px;vertical-align:-2px;margin-right:6px;background:var(--accent)}
+ .opt{padding:5px 10px;border-top:1px solid var(--border)}
+</style>
+<div class="crumb">Strat › Reward Desk › Configuration › Matrices</div>
+<div class="row" style="justify-content:space-between"><div><h1>Matrices</h1><p class="sub">Merit matrix, bonus months matrix and branch factors for each reward year.</p></div><div><span class="lbl">Reward year</span> <span class="sec">2026 ▾</span></div></div>
+<div class="tabs"><span class="on">Merit matrix</span><span>Bonus months</span><span>Branch factors</span></div>
+<div class="two">
+<div class="card">
+<div class="row" style="justify-content:space-between"><h2>2026 merit matrix · version 2 <span class="badge ok">Active</span></h2><span class="lbl">Whole group · Standard and JG H plans · % of basic</span></div>
+<table><thead><tr><th>Talent rating</th><th class="n">Below Min</th><th class="n">In Range</th><th class="n">Above Max</th></tr></thead><tbody>
+<tr><td><b>SSTAR</b></td><td class="n"><span class="cell">10.0</span> %</td><td class="n"><span class="cell">8.0</span> %</td><td class="n"><span class="cell">8.0</span> %</td></tr>
+<tr><td><b>STAR</b></td><td class="n"><span class="cell">8.0</span> %</td><td class="n"><span class="cell">6.0</span> %</td><td class="n"><span class="cell">6.0</span> %</td></tr>
+<tr><td><b>SCORE</b></td><td class="n"><span class="cell">6.0</span> %</td><td class="n"><span class="cell">4.5</span> %</td><td class="n"><span class="cell">3.0</span> %</td></tr>
+<tr><td><b>IMPRO</b></td><td class="n"><span class="cell">0.0</span> %</td><td class="n"><span class="cell">0.0</span> %</td><td class="n"><span class="cell">0.0</span> %</td></tr>
+<tr><td><b>PIP</b></td><td class="n"><span class="cell">0.0</span> %</td><td class="n"><span class="cell">0.0</span> %</td><td class="n"><span class="cell">0.0</span> %</td></tr>
+</tbody></table>
+<p class="lbl">Merit % is pre-filled from this matrix in Team Review. A different % for one person is an exception. STAR and SSTAR below CR 0.90 are flagged as catch-up candidates; no catch-up % is added automatically.</p>
+<div class="note">Version 2 is used by 3 released reviews and is locked. Saving creates version 3; those reviews keep version 2.</div>
+<div class="lbl">Reason (required)</div><div class="in">Lower SCORE Above Max after budget review</div>
+<div class="row"><span class="sec">Copy from 2025</span><span class="sec">Import from Excel</span><span class="sec">Download template</span><span class="sec">Save as draft</span><span class="pri">Save and make active</span></div>
+</div>
+<div>
+<div class="card"><h2>Version history</h2>
+<table><thead><tr><th>Version</th><th>Status</th><th>Used by</th><th>Saved</th></tr></thead><tbody>
+<tr><td>3</td><td><span class="badge">Draft</span></td><td>—</td><td>Wai Kuan · 2 Dec</td></tr>
+<tr><td>2</td><td><span class="badge ok">Active</span></td><td>3 released reviews</td><td>Wai Kuan · 18 Nov</td></tr>
+<tr><td>1</td><td><span class="badge">Superseded</span></td><td>—</td><td>Irwin Law · 4 Nov</td></tr>
+</tbody></table>
+<div style="margin-top:8px"><span class="sec">Compare versions</span></div></div>
+<div class="card"><h2>Check before saving</h2>
+<div class="note"><b>Shown when a row is out of order (you can still save):</b> for example SCORE — In Range 4.5 is higher than Below Min 4.0. Each row usually runs Below Min ≥ In Range ≥ Above Max.</div>
+<p class="lbl">Values must be 0 or more, to 1 decimal place.</p></div>
+<div class="card"><h2>In a review's settings</h2><p>Merit matrix: <b>From Matrices · 2026 version 2</b> <span class="lbl">(read-only)</span></p></div>
+</div></div>

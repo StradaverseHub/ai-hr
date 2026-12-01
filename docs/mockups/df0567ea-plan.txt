@@ -1,0 +1,65 @@
+VERDICT: Partly there already   ·   SIZE: Moderate
+
+THE SITUATION TODAY
+
+Group Rewards and CTRO can be granted in two separate places. One is the "Manage setup permissions" page, which has person, role, scope, start and end date, Active and reason. The other is the Whole-group roles box on Access › Users, which has only person, role and reason. Each keeps its own list, so a grant changed in one place can look different in the other. Neither place offers HR Admin. Today only the system Group Administrator can grant these roles.
+
+The Users tab is already being rebuilt into one user table with one Add / Edit form (approved request "One user table with an inline add / edit form"). This plan uses that same form for these three roles and removes the second page.
+
+WHAT WE'LL CHANGE
+
+- The "Manage setup permissions" page and its link are removed. Old links to it open Access › Users.
+
+- Group Rewards, HR Admin and CTRO are granted, edited and revoked only in Access › Users, with the same Add / Edit form as every other role.
+
+- For these three roles the form shows Scope as "Whole group" and it cannot be changed. It also has Start date, optional End date, Active and a required Reason.
+
+- Every existing grant moves into the Users table unchanged, with the same person, role, dates, Active setting and reason. For example, "Wai Kuan · Group Rewards · Whole group · from 2026-11-06".
+
+- Who can grant: only people who already hold Group Rewards, HR Admin or CTRO, plus the system Group Administrator. For everyone else these three roles are greyed out in the Role list, with the note "Only Group Rewards, HR Admin, CTRO or a Group Administrator can grant this role".
+
+- Nobody can grant one of these roles to themselves.
+
+- The last active holder of a role cannot revoke their own role or set it inactive. They see "You are the last active Group Rewards holder. Add another holder first."
+
+- HR Admin granted here is a Rewards-only role. It gives the full Rewards rights agreed in the approved request on full rights for Group Rewards, HR Admin and CTRO. It does not change login, HR screens or employee records anywhere else in AIHR.
+
+- Every grant, edit and revoke appears in Activity with who did it, the date and time, before and after, and the reason.
+
+WHAT YOU'LL GET
+
+One place to see and manage who holds the three set-up roles, with start and end dates. HR Admin can now be granted for Rewards only, and the two lists can no longer disagree.
+
+GOOD TO KNOW
+
+- People who already hold HR Admin for the whole group in Security Center keep their Rewards rights. They appear in the table as "HR Admin · Whole group · from Security Center", and that role is changed in Security Center, not here.
+
+- If an older grant was limited to one company, we will not widen it on its own. It shows as "Group Rewards · Company 01 (old set-up)". It can be edited to Whole group or revoked.
+
+- This is built together with, or straight after, the approved one-user-table request, because it uses that request's Add / Edit form.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 4afcf2a1fb; PR 374 claude/rd42-stages2-5 f8dae27326 unchanged for these files).
+- Two stores. reward_setup_grant (2203:2): user_id, company_id null = group-wide, role CHECK in (gr, ctro), valid_from, valid_to, active, reason 10-4000, revision, created_by; overlap refused; writer packs/rewards/access-policy.ts saveRewardSetupGrant (line 89), page app/admin/rewards/setup-access/page.tsx + actions.ts setupGrantAction, gated on app.is_group_admin(); no self-grant check. reward_group_role_grant (2250:2): key (tenant, user, role), role in (gr, ctro, ec), active and revision only, no dates/scope/reason (reason only in the domain_event); writer app.reward_save_group_role via packs/rewards/group-roles.ts and app/admin/rewards/access/whole-group-roles.tsx + group-role-actions.ts; is_group_admin only; self-grant refused (2250 ~72). Both read together by app.reward_actor_holds_role (5400:187) and in 5580, 6100, 7630.
+- HR Admin today is only the platform role_assignment hr_admin (5400:195); it is in rewardAccessRoles (packs/rewards/access-policy-model.ts:9) but is not a grant kind in either store.
+- Last holder: no guard in either store (only reward_member seats, packs/rewards/maintenance.ts 110-123).
+- Audit: domain_event reward-access.whole-group-role.changed and reward-access.setup-authority.changed (2206:156-177); the Activity tab reads per-review activity (packs/rewards/activity.ts), so these grant events are likely not shown there today.
+- Links to remove/redirect: app/admin/rewards/access/page.tsx:20 setupLink; messages rewardsManageSetup (en.json:513 and other locales); packs/rewards/index.ts:24 ownedSubpaths; lib/product-context/destinations.ts:186; lib/ai/agent-capability-inventory.ts:210 (regenerate the AI manifest).
+- PR 374 adds a read-only app/admin/rewards/access/users.tsx merging reward_member seats, reward_group_role_directory and personal pages; it does not include reward_setup_grant rows.
+
+Base and sequencing. PR 374 merged with current main, in the same lane as approved b47378d2 (one user table and inline form), 5785648f (whole-group counting) and 44c00a5d (full rights predicate and last-holder guard D). Build after or with b47378d2 and reuse its form; reuse 44c00a5d's app.reward_full_config_admin predicate and last-holder trigger rather than adding a second one.
+
+Design.
+A. One store: extend reward_group_role_grant with valid_from date not null default current HR date, valid_to date null, reason text 10-4000, created_by, and widen role CHECK to (gr, ctro, ec, hr_admin). hr_admin here is a Rewards-only grant: it feeds reward_current_group_roles() and the 44c00a5d predicate, never role_assignment, login, or HR record policies. Keep (tenant, user, role) uniqueness; dated validity read through the HR date owner.
+B. Data move (one migration, set-based): copy active and inactive group-wide reward_setup_grant rows into reward_group_role_grant preserving user, role, dates, active, reason, created_by; on key conflict keep the active row and merge dates (earliest from, latest/null to), recording both source ids in a domain_event. Company-scoped setup grants are NOT widened: keep them readable as legacy rows in the Users table (label "(old set-up)") with Edit to whole group or Revoke; stop new writes to reward_setup_grant (revoke INSERT/UPDATE from app roles, keep SELECT for history). Readers that union both stores keep working during the shadow period; remove the reward_setup_grant branch from reward_actor_holds_role once legacy rows are gone (separate follow-up).
+C. Authority: app.reward_save_group_role allowed when actor is_group_admin() or holds an active gr, hr_admin or ctro whole-group grant; not viewing-as; wanted_user <> actor; refuse revoke/deactivate/end-date-in-past of the last active holder of that role (count active holders set-based, include group-wide platform hr_admin for the hr_admin role); reason required; optimistic revision.
+D. UI: remove app/admin/rewards/setup-access (page, actions, loading) and replace with a redirect-only page.tsx to /admin/rewards/access?tab=users (pattern: app/admin/rewards/limit-controls/page.tsx). In the b47378d2 Add/Edit form: for gr/hr_admin/ctro, Scope fixed "Whole group", Start date, optional End date, Active, Reason required; disabled role options with tooltip for non-holders; self excluded. Platform group-wide HR Admins listed read-only "from Security Center".
+E. Activity: write reward_config_change (area access, actions granted/edited/revoked, before/after, reason) for each change so it shows in Rewards Activity; keep the domain_event.
+F. Six locales for new strings; remove rewardsManageSetup keys.
+
+Tests (GitHub Actions alpha-focused-checks.yml): migration copies every group-wide setup grant exactly (count and field equality on a populated baseline); company-scoped rows unchanged and not widened; holder of gr/ctro/hr_admin can grant, ordinary HR Admin with company scope cannot; self-grant refused; last-holder refusal for revoke, inactive and past end date; Rewards-only hr_admin grant gives no role_assignment or HR record access; Activity shows grant/edit/revoke with reason; old URL redirects; rendered Users tab with greyed roles; tenant isolation; read budgets unchanged.
+
+Mockup: df0567ea-users-grant.png (fictional data).

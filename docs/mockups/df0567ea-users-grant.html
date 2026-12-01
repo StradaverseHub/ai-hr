@@ -1,0 +1,60 @@
+<meta charset="utf-8">
+<title>Reward Desk Access Users: grant Group Rewards, HR Admin and CTRO</title>
+<!-- Board df0567ea. Sketch only; fictional data. -->
+<style>
+ :root{--fg:#1a1a22;--mf:#63636f;--border:#e7e8f1;--muted:#f5f5f7;--accent:#c2410c;--warn:#fff7ed;--warnb:#fed7aa;--ok:#ecfdf5;--okf:#047857;--bad:#fef2f2;--badf:#b91c1c}
+ *{box-sizing:border-box}body{margin:0;padding:24px 30px;background:#fff;color:var(--fg);font:13px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:1260px}
+ h1{font-size:21px;margin:0 0 2px}.sub{color:var(--mf);margin:0 0 14px}.crumb{color:var(--mf);font-size:12px;margin-bottom:6px}
+ h2{font-size:15px;margin:0 0 8px}h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mf);margin:0 0 8px}
+ .two{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+ .card{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+ table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--mf);padding:7px 8px;background:var(--muted);font-weight:600}
+ td{padding:7px 8px;border-top:1px solid var(--border)}td.n,th.n{text-align:right}
+ .badge{display:inline-block;font-weight:600;font-size:11px;border-radius:6px;padding:1px 7px;background:var(--muted)}
+ .ok{background:var(--ok);color:var(--okf)}.bad{background:var(--bad);color:var(--badf)}.amb{background:var(--warn);color:#9a3412}
+ .note{background:var(--warn);border:1px solid var(--warnb);border-radius:8px;padding:9px 11px;margin:8px 0}
+ .info{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:9px 11px;margin:8px 0}
+ .in{border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:4px 0 10px;min-height:30px}
+ .in.dis{background:var(--muted);color:var(--mf)}
+ .pri{background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:8px;padding:6px 12px;font-weight:600;display:inline-block}
+ .pri.dis{opacity:.45}
+ .sec{border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-weight:600;display:inline-block;margin-right:6px}
+ .lbl{font-size:12px;color:var(--mf)}.grey{color:#a1a1aa}
+ .tabs{display:flex;gap:22px;border-bottom:1px solid var(--border);margin:6px 0 14px}.tabs span{padding:8px 0;color:var(--mf)}.tabs .on{color:var(--fg);font-weight:600;border-bottom:2px solid var(--accent)}
+ .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+ .cell{border:1px solid var(--border);border-radius:6px;padding:3px 8px;text-align:right;display:inline-block;width:70px}
+ .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+ .dlg{border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+ .chk{display:inline-block;width:13px;height:13px;border:1.5px solid var(--accent);border-radius:3px;vertical-align:-2px;margin-right:6px;background:var(--accent)}
+ .opt{padding:5px 10px;border-top:1px solid var(--border)}
+</style>
+<div class="crumb">Strat › Reward Desk › Access</div>
+<h1>Access</h1><p class="sub">Who holds each Rewards role. "Manage setup permissions" is gone: every role is granted here.</p>
+<div class="tabs"><span>Role permissions</span><span class="on">Users (6 active)</span><span>Activity</span></div>
+<div class="two">
+<div class="card"><h2>Users</h2>
+<table><thead><tr><th>User</th><th>Role</th><th>Scope</th><th>Valid from – to</th><th>Status</th><th>Action</th></tr></thead><tbody>
+<tr><td><b>Wai Kuan</b><div class="lbl">wai.kuan@example.com</div></td><td>Group Rewards</td><td>Whole group</td><td>2026-11-06 – open</td><td><span class="badge ok">Active</span></td><td>Edit · View as</td></tr>
+<tr><td><b>Irwin Law</b><div class="lbl">irwin.law@example.com</div></td><td>CTRO</td><td>Whole group</td><td>2026-10-01 – open</td><td><span class="badge ok">Active</span></td><td>Edit · View as</td></tr>
+<tr><td><b>Mei Ling Tan</b><div class="lbl">meiling.tan@example.com</div></td><td>HR Admin</td><td>Whole group</td><td>2026-12-01 – 2027-03-31</td><td><span class="badge ok">Active</span></td><td>Edit · View as</td></tr>
+<tr><td><b>Daniel Ong</b><div class="lbl">daniel.ong@example.com</div></td><td>HR Admin</td><td>Whole group<div class="lbl">from Security Center</div></td><td>—</td><td><span class="badge ok">Active</span></td><td class="grey">Change in Security Center</td></tr>
+<tr><td><b>Farah Aziz</b><div class="lbl">farah.aziz@example.com</div></td><td>Group Rewards</td><td>Company 01<div class="lbl">(old set-up)</div></td><td>2026-06-01 – open</td><td><span class="badge ok">Active</span></td><td>Edit · Revoke</td></tr>
+<tr class="grey"><td>Irwin Law</td><td>Group Rewards</td><td>Whole group</td><td>2026-01-01 – 2026-09-30</td><td><span class="badge">Revoked</span></td><td></td></tr>
+</tbody></table>
+<p class="lbl" style="margin-top:10px">Every grant, edit and revoke is shown in Activity with who, when, before and after, and the reason.</p>
+</div>
+<div class="card"><h2>Add access</h2>
+<div class="lbl">Person</div><div class="in">Mei Ling Tan</div>
+<div class="lbl">Role</div>
+<div class="in" style="padding:0">
+<div class="opt">Company CEO</div><div class="opt">BU CEO</div>
+<div class="opt"><b>Group Rewards</b></div><div class="opt" style="background:#fff7ed"><b>HR Admin ✓</b></div><div class="opt"><b>CTRO</b></div>
+<div class="opt">Executive Chairman</div><div class="opt">PBP</div><div class="opt">Payroll</div></div>
+<div class="lbl">Scope</div><div class="in dis">Whole group (fixed for this role)</div>
+<div class="row"><div style="flex:1"><div class="lbl">Start date</div><div class="in">2026-12-01</div></div><div style="flex:1"><div class="lbl">End date (optional)</div><div class="in">2027-03-31</div></div></div>
+<div><span class="chk"></span>Active</div>
+<div class="lbl" style="margin-top:8px">Reason (required)</div><div class="in">Covering year-end set-up while Wai Kuan is on leave</div>
+<span class="pri">Save</span><span class="sec" style="margin-left:6px">Cancel</span>
+<div class="info" style="margin-top:12px"><b>Seen by someone who does not hold these roles:</b> Group Rewards, HR Admin and CTRO are greyed out with "Only Group Rewards, HR Admin, CTRO or a Group Administrator can grant this role".</div>
+<div class="note"><b>Last holder:</b> "You are the last active Group Rewards holder. Add another holder first."</div>
+</div></div>
