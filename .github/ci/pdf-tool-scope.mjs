@@ -6,8 +6,8 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 export const PDF_TOOL_CONSUMERS=Object.freeze(['test/payslip-pdf.test.ts','test/r379-pcb2ii-pdf.test.ts']);
 const commentOnly=Object.freeze({
- 'lib/borang-8a-pdf.ts':'955f239bf0a2dc56d5618414add516b65b98835d28f51917f3a96b2e55912ba0',
- 'lib/borang-8b-pdf.ts':'97a44acc65b1daebc55735efaa46cb4afccd2ee167265164c765ab974d1f1853',
+ 'lib/borang-8a-pdf.ts':'b51e84aef3073628a0bcc35a863f755deae76c759bd602b07d02b408e54c9991',
+ 'lib/borang-8b-pdf.ts':'e4921983bd2ea291c38e565b50722ff14fe05ed6e5388e7b7cc7d9fbfd783cce',
  'lib/cp21-fields.ts':'8d5c68602bfe772d37a20db2b805b2c455779798e692fcfdb52b28ee313667e7',
  'lib/cp22a-fields.ts':'17270092f35270177c53d07988af23accffaff333d329a2116514d70e93003df',
 });

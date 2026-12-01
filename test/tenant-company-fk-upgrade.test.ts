@@ -331,6 +331,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11230,version:'7',when:1795495007830,tag:'7830_reward_role_grid_v42_rows',breakpoints:true},
  // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
+ // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
+ {idx:11300,version:'7',when:1795495007900,tag:'7900_first_login_temporary_password',breakpoints:true},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,version:'7',when:1795495007910,tag:'7910_person_admin_companies',breakpoints:true},
  // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies: the per-company readiness owner, the opening record and command.
  {idx:11320,version:'7',when:1795495007920,tag:'7920_reward_company_readiness',breakpoints:true},
  // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
@@ -1468,7 +1472,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_admin_aggregates()',app:true},
    // 7460 (ADR 0181 payroll read addendum, P1): the step check and P1's two guard arms are evaluated by row security as
    // the application role; the composer, the policy check, the mode setter and the every-user comparison are owner only.
-   {fn:'app.payroll_read_access_on(text)',app:true},
+   {fn:'app.payroll_read_access_on(text)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.payroll_tax_basis_reader_arm(uuid,uuid,boolean)',app:true},
    {fn:'app.payroll_import_tax_reader_arm(uuid,uuid,jsonb,boolean)',app:true},
    {fn:'app.payroll_read_access_forced(text)',app:false},
@@ -1559,8 +1563,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_self_employment_ids()',app:true},
    {fn:'app.payroll_self_employment_arm(uuid,uuid[])',app:true},
    // 7760 (Release B fix C): the employment_rls administration maps and arm, evaluated by the application role.
-   {fn:'app.employment_admin_maps(boolean)',app:true},
+   // 7910 also grants the maps and the switch reader to every role person_rls applies to (person's readers).
+   {fn:'app.employment_admin_maps(boolean)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
+   // 7910 (Release B fix D): the person_rls administration arm, evaluated under every role that reads person.
+   {fn:'app.person_admin_arm(uuid,jsonb)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.person_admin_estimate(uuid,integer)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    // 7765 (production 1 Dec 2026): the scoped immutability trigger of the two correction tables (no EXECUTE needed) and the
    // reset definer that archives and removes one processed run's corrections inside its reset.
    {fn:'app.payroll_tax_basis_immutable()',app:false},
@@ -1604,6 +1612,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7820 (board 606b13aa): the one-mid-year-set insert trigger function (no EXECUTE grant) and the remove-from-set definer.
    {fn:'app.reward_midyear_set_single()',app:false},
    {fn:'app.reward_midyear_remove_entry(uuid,uuid)',app:true},
+   // 7900 (board 179689a3): First-time login definers; each re-proves the tenant and group administration, or (sign-in)
+   // the exact bound identity; the invitation helper needs the raw token.
+   {fn:'app.first_login_role_admitted(text,text,uuid)',app:true},
+   {fn:'app.manual_identity_await_first_login(uuid)',app:true},
+   {fn:'app.first_login_password_admit(uuid,text,text,boolean)',app:true},
+   {fn:'app.manual_identity_first_login_complete(text,text)',app:true},
+   {fn:'app.identity_invitation_replaceable_subject(text,text)',app:true},
    // 7920 (3d3b46d4 + 7662ab33): Cycle readiness › Companies. The Companies read and Open to Company CEO check the tenant and
    // the Rewards configuration authority per company; the failing-check helper, the per-company owner and the cycle gate are internal.
    {fn:'app.reward_company_failing_checks(boolean,boolean,boolean,boolean,boolean,boolean,text[],boolean,integer)',app:false},

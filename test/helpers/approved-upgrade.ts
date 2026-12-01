@@ -552,6 +552,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11230,when:1795495007830,tag:'7830_reward_role_grid_v42_rows'},
  // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
+ // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
+ {idx:11300,when:1795495007900,tag:'7900_first_login_temporary_password'},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,when:1795495007910,tag:'7910_person_admin_companies'},
  // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies (new table, function replacements, no column on a populated table).
  {idx:11320,when:1795495007920,tag:'7920_reward_company_readiness'},
  // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
@@ -614,6 +618,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7820_reward_midyear_set':'e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5',
  '7800_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
+ '7900_first_login_temporary_password':'003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45',
+ '7910_person_admin_companies':'34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb',
  '7920_reward_company_readiness':'b93f011dc89ed81d9b13860183f25b106f4d744c6b42aa6b99a72fd7b60e0723',
  '7930_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',

@@ -45,6 +45,11 @@ import { borang8AReport } from './borang-8a';
 // contribution-month rules are opposites, and a shared helper is how one acquires the other's.
 import { borangAReport } from './borang-a';
 import { borangAListing } from './borang-a-listing';
+// Board b8b9972e — the Detail Listings of Borang 8A and the EIS (SIP) schedule, paged in SQL through the 8A read.
+import { borang8AListing, sipContributionListing } from './borang-8a-listing';
+// Board b8b9972e — BORANG SIP 2 and SIP 2A: two forms, two reads (never one template for both).
+import { sip2Listing, sip2Report } from './sip-2';
+import { sip2aListing, sip2aReport } from './sip-2a';
 import type { KeysetPageQuery, KeysetRead } from '../../lib/pagination';
 import type { KwspIssue } from '../../lib/kwsp-validation';
 import { epfFilablePeriods } from './epf-periods';
@@ -2792,6 +2797,8 @@ export const MY_REPORTS: ReportDef[] = [
   { id: 'my.borang-8a', label: 'Borang 8A — monthly contribution schedule (PERKESO)', cadence: 'monthly', scope: 'batch', periodKind: 'month', generate: borang8AReport,
     descriptionKey: 'desc_borang_8a', fidelity: 'agency-layout', outputs: ['pdf', 'print'], shelfOrder: 2,
     runSelection: { action: '/payroll/borang-8a/preview' },
+    // Board b8b9972e — the Detail Listing: the form's people a page at a time, through the 8A read itself.
+    listing: borang8AListing,
     submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: 15 } },
   // r412 (item e74af58c, step 2) — BORANG 8B, built. It LEFT MY_PLANNED_FORMS (`perkeso.borang-8b`) and joined
   // this list at the same shelfOrder 3 it held there. PERKESO's PER. 44D form for contributions UNDER-paid
@@ -2819,7 +2826,30 @@ export const MY_REPORTS: ReportDef[] = [
   { id: 'my.sip-contribution', label: 'EIS (SIP) monthly contribution schedule (PERKESO)', cadence: 'monthly', scope: 'batch', periodKind: 'month', generate: sipContributionReport,
     descriptionKey: 'desc_sip_contribution', fidelity: 'figures', outputs: ['pdf', 'print'], shelfOrder: 4,
     runSelection: { action: '/payroll/sip-contribution/preview' },
+    // Board b8b9972e — the Detail Listing, through the same 8A read the schedule is re-shaped from.
+    listing: sipContributionListing,
     submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: 15 } },
+  // Board b8b9972e — BORANG SIP 2 and BORANG SIP 2A, built, as TWO entries. They used to be one planned card,
+  // "SIP 2 / SIP 2A" (`perkeso.sip-2`, shelfOrder 6), and "Employee Registration Forms" (`perkeso.employee-registration`,
+  // shelfOrder 5) stood beside it with no form behind it; the reporter asked for the second to go and the first to
+  // become two forms. Each has its own id, label, description, read, renderer and routes, so selecting one can
+  // never draw the other.
+  //
+  // `cadence: 'event'` — a registration (SIP 2) or a notification (SIP 2A), not a monthly return; `scope: 'period'`,
+  // `periodKind: 'month'` — Company, Year and Month, and Continue opens the form (`preview`). NO `runSelection`:
+  // neither is drawn from a payroll run (only column (9)'s wage line reads the month's payslips). `fidelity:
+  // 'agency-layout'`: both are measured off PERKESO's own 2017 files. `dueDayOfNextMonth: null`: PERKESO names no
+  // monthly deadline for either; ASSIST is where employees are registered today.
+  { id: 'my.sip-2', label: 'Borang SIP 2 — Borang Pendaftaran Pekerja (PERKESO)', cadence: 'event', scope: 'period', periodKind: 'month', generate: sip2Report,
+    descriptionKey: 'desc_sip_2', fidelity: 'agency-layout', outputs: ['pdf', 'print'], shelfOrder: 5,
+    preview: { action: '/payroll/sip-2/preview' },
+    listing: sip2Listing,
+    submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: null } },
+  { id: 'my.sip-2a', label: 'Borang SIP 2A — Borang Pemberitahuan Pekerja (PERKESO)', cadence: 'event', scope: 'period', periodKind: 'month', generate: sip2aReport,
+    descriptionKey: 'desc_sip_2a', fidelity: 'agency-layout', outputs: ['pdf', 'print'], shelfOrder: 6,
+    preview: { action: '/payroll/sip-2a/preview' },
+    listing: sip2aListing,
+    submission: { body: 'perkeso', agency: 'PERKESO', channel: 'PERKESO ASSIST', dueDayOfNextMonth: null } },
   // dueDayOfNextMonth null: the annual deadline was never stated to us. See ReportSubmission.
   //
   // ONE GENERATOR, TWO CATALOG ENTRIES. `cp8d` returns the Form E Part A headcounts (meta.summary, via
@@ -3243,10 +3273,11 @@ export const MY_PLANNED_FORMS: PlannedFormDef[] = [
   // that slot as `my.sip-contribution`. What it named that is NOT built is SIP 2 / SIP 2A, the EIS
   // registration forms, and those STAY planned, by their own name, below. The retired message keys are
   // marked "[retired r412 …]" in every locale rather than deleted.
-  { id: 'perkeso.employee-registration', labelKey: 'planned_perkeso_employee_registration', hintKey: 'planned_perkeso_employee_registration_hint', body: 'perkeso', cadence: 'event', shelfOrder: 5 },
-  // r412 — SIP 2 / SIP 2A stay planned (the approved plan): PERKESO's forms date from 2017 and still print the
-  // old RM4,000 wage limit, and PERKESO's 2025 guide registers employees through the ASSIST portal.
-  { id: 'perkeso.sip-2', labelKey: 'planned_perkeso_sip_2', hintKey: 'planned_perkeso_sip_2_hint', body: 'perkeso', cadence: 'event', shelfOrder: 6 },
+  // Board b8b9972e — `perkeso.employee-registration` STOOD HERE at shelfOrder 5 and is deliberately gone, and NOT
+  // because it was built: it was only a name with no form behind it, and the reporter asked for it to be removed. No
+  // employee record, registration history or other data was ever behind it. And `perkeso.sip-2` ("SIP 2 / SIP 2A")
+  // stood here at shelfOrder 6: it was BUILT, as TWO forms, `my.sip-2` and `my.sip-2a` in MY_REPORTS. All four message
+  // keys are marked "[retired b8b9972e …]" in every locale rather than deleted.
   // r224 — `lhdn.tp1` STOOD HERE and is deliberately gone: it was BUILT (the declaration screen at
   // /payroll/transactions/tp1 and the drawn form at lib/tp1-pdf.ts), so it left this list and joined
   // MY_STATUTORY_LINKS as `my.tp1` at the same shelfOrder 1, exactly as the two Borangs did before it.

@@ -81,6 +81,7 @@ import {
 import { labelUsableByCompany } from './system-labels';
 import { lockEmploymentStatutoryOwnerTx, wouldCreateAdminCycle, setEmploymentInfo,setEmploymentPaymentMethod } from './org';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { INFORMATION_CORRECTION_WITHDRAWN_EVENT } from '../lib/information-correction-withdrawal';
 
 /** The event this module appends. Loaded by core/movement.ts's projection (it projects no row of its own). */
 export const HIRE_CORRECTED_EVENT = 'employment.hire.corrected';
@@ -211,6 +212,8 @@ const LEDGER_TYPES = [
   INFORMATION_CORRECTED,
   INFORMATION_BOUNDARY_REAPPLIED,
   HISTORY_START_ALIGNED,
+  // Board f3d30999 — a correction withdrawal re-inserts the versions it writes, like a correction.
+  INFORMATION_CORRECTION_WITHDRAWN_EVENT,
 ];
 
 
@@ -393,12 +396,19 @@ async function loadPlanTx(tx: Tx, tenantId: string, employmentId: string): Promi
   const information = events.filter((e) => e.eventType === INFORMATION_CORRECTED);
   // Board 4604dccc r2 — rows re-inserted when a Group Join Date Correction aligned the dated records lead back the same way.
   const aligned = events.filter((e) => e.eventType === HISTORY_START_ALIGNED);
-  const origin = originMapOf([...corrections, ...information, ...aligned].map((e) => e.payload));
+  const withdrawals = events.filter((e) => e.eventType === INFORMATION_CORRECTION_WITHDRAWN_EVENT);
+  const origin = originMapOf([...corrections, ...information, ...aligned, ...withdrawals].map((e) => e.payload));
   const creatorOf = new Map<string, LedgerEvent>();
   for (const e of information) {
     const p = e.payload ?? {};
     for (const id of [...(Array.isArray(p.inserted) ? p.inserted : []), ...(typeof p.assignmentVersionId === 'string' && !(Array.isArray(p.assignment) && p.assignment.some((r: Replacement) => r?.replacementId === p.assignmentVersionId)) ? [p.assignmentVersionId] : [])])
       creatorOf.set(id, e);
+  }
+  // A piece a withdrawal split in sets the fields of the span that starts there.
+  for (const e of withdrawals) {
+    const spans = (Array.isArray(e.payload?.spans) ? e.payload.spans : []) as { field?: string }[];
+    for (const id of Array.isArray(e.payload?.inserted) ? e.payload.inserted : [])
+      creatorOf.set(id, { ...e, eventType: INFORMATION_CORRECTED, payload: { fields: spans.map((x) => x.field).filter(Boolean) } });
   }
   for (const e of events) {
     if (e.eventType !== INFORMATION_BOUNDARY_REAPPLIED) continue;

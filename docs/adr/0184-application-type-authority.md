@@ -50,7 +50,7 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    `Finished TypeScript config validation in` with `ignoreBuildErrors: true` and the exact token (delegated). Mixed or
    failed output refuses. This lets a candidate that predates this change still build, and type-check in-build, under
    the new controller.
-4. **Implementation setting: page-data workers under delegation (one from 1 December 2026; two, then one worker thread, since the amendments below).** This setting is required to keep the
+4. **Implementation setting: page-data workers under delegation (one from 1 December 2026; two since the amendment below).** This setting is required to keep the
    unchanged 1.5 GiB floor; it is not one of the four protected limits. **Owner-accepted:** asked "Is limiting
    Next.js to one page-data worker during CI builds OK?", the owner answered "Yes, that's fine" (relayed verbatim by
    the release coordinator, 1 December 2026). Without the in-build checker, Next's page-data workers start within 0.5 s of compile end, while
@@ -91,31 +91,49 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    - The thin margin makes the (c) footprint follow-up the next lever: reduce what each page-data worker loads, so
      the build depends less on worker count.
 
-   **Amended again 1 December 2026: one page-data worker thread.** Two worker processes stopped being enough once
-   PR 403 (board 6a93d02e, payroll history overwrite) joined the stages 2–5 candidate. Same hosted 16 GB runner, same
-   8192 heap, focused builds with two workers:
-   - Before PR 403, 3be6c3136e (46643449247): passed, 668 pages.
-   - With PR 403, 47e941df86 (46646093263): FATAL heap OOM in "Collecting page data" at about 2,043 MB; 1.75 GiB minimum
-     available.
-   - With PR 403, eb9b781a94 (46649348686): the same OOM at about 2,046 MB, about 15 s into page data; peak RSS
-     10.52 GiB, 3.03 GiB minimum available.
+   **Worker threads tried and reverted, 1 December 2026; two workers stay pending footprint work.** Once PR 403
+   (board 6a93d02e, payroll history pages) joined the stages 2–5 candidate, two worker processes hit the ~2 GB worker
+   heap in "Collecting page data" (46646093263 at about 2,043 MB; 46649348686 at about 2,046 MB, peak RSS 10.52 GiB,
+   3.03 GiB available). The owner chose worker threads ("Worker threads"; relayed as "Threads flag"), on condition of
+   the canonical margin. Delegated builds were set to `experimental.cpus: 1, workerThreads: true` (candidate
+   af4e0b4e45, kept on `claude/rd42-stages2-5-threads-evidence`).
+   - Focused build 46651821645: passed. One worker thread, peak RSS 10.56 GiB, 3.86 GiB available.
+   - **Canonical build-only 46651829977: failed.** Peak RSS **13.20 GiB** (fail above 12.50) and **0.96 GiB** minimum
+     available (floor 1.50). With threads, page data runs inside `next` and overlapped its ~10.5 GiB compile peak in
+     one process. The decision 5 hold had no worker process to pause ("state=not_observed").
 
-   The runner had memory to spare both times; each worker process hit V8's ~2 GB default heap. Asked to choose between
-   worker threads, three workers, or keeping two workers and trimming what each worker loads, the owner answered
-   **"Worker threads"** (1 December 2026, in the stages 2–5 release session). Asked by the release coordinator "For
-   the stages 2–5 build: the threads flag, three helpers, or trim the pages first?", the owner answered **"Threads
-   flag"** (relayed verbatim, 1 December 2026).
-   - Delegated CI builds therefore set `experimental.cpus: 1, workerThreads: true`. Page data runs as one thread inside
-     `next`, so it is not bound by the stripped per-process heap. The heap, RSS budget, floor and runner are unchanged.
-     The flag is accepted by Next's config schema but is not in the installed Next docs, so it is undocumented and
-     experimental. **Re-check it on every Next upgrade:** that the schema still accepts it, that page data still runs
-     as a thread inside `next`, and the canonical margin.
-   - There is no page-data worker process for the decision 5 hold to pause, so under delegation the hold does not
-     apply. `build-typecheck-handoff.mjs` stays in place as a clean no-op: it watches, holds nothing, and ends
-     `not_observed` with the recorded reason `no_typecheck_or_page_data_worker_process`. It never fails the build. The canonical margin with the wrapper is therefore measured again (canonical build-only run)
-     before the gate. The earlier focused measurement (46593077267, before PR 403) was 3.17 GiB minimum available in 172 s.
-   - Reducing what page data loads (the (c) footprint follow-up) stays the next lever if the threaded build's margin
-     ever thins.
+   Threads failed the canonical floor, so delegated CI builds revert to `experimental.cpus: 2` and decision 4 stands
+   at two workers. The owner then let other releases go ahead while the stages 2–5 build is slimmed down ("Yes, others
+   go ahead", relayed by the release coordinator, 1 December 2026). Reducing what each page-data worker loads (the (c)
+   footprint work) is now the route to a two-worker canonical build with real margin.
+
+   **Amended 1 December 2026: delegated CI builds turn off prerender source maps; two workers stay.** The footprint
+   work found what fills a page-data worker. Since Next 16.3, `enablePrerenderSourceMaps` defaults to true, so Next
+   starts its page-data and prerender workers with `--enable-source-maps`, and Node keeps the parsed source map of every
+   server chunk a worker loads. The stages 2–5 build (474feadebf, artifact of 46603350356) was measured locally by
+   calling Next's own `isPageStatic` (`next/dist/build/worker`) over each half of the 976 routes in one process:
+   - with source maps: **1.91** and **1.96 GB** of live heap per half, against the worker's ~2 GB V8 limit;
+   - without: **0.71 GB** per half, and 0.97 GB for all routes together.
+
+   Canonical build-only runs on hosted 16 GB runners, two workers, 8192 heap, with the wrapper and the decision 5 hold:
+   - **Source maps off, with PR 403** (642dbde3fe, 46657060213): passed. Minimum available **3.61 GiB** (2.11 GiB above the
+     floor), peak RSS 10.55 GiB; the hold released when `next` dropped to 1.40 GiB after 14.2 s.
+   - Source maps on, without PR 403 (9abae61059, 46657404608): **failed**. Minimum available 1.48 GiB, under the 1.5 GiB
+     floor; the hold reached its 30 s limit with `next` still at 8.04 GiB.
+   - Worker threads (af4e0b4e45, 46651829977): **failed**, as recorded above (0.96 GiB, peak 13.20 GiB).
+
+   Asked "Turn off source maps for CI builds and ship stages 2–5 with PR 403 again, or only turn off source maps and keep
+   PR 403 separate?", the owner answered **"Yes, both"** (relayed verbatim by the release coordinator, 1 December 2026).
+   Asked directly in the stages 2–5 release session "Add the source-map setting to the stages 2–5 build?", the owner
+   answered **"Yes, add it"** (1 December 2026).
+   - Delegated CI builds therefore set `enablePrerenderSourceMaps: false`, beside `experimental.cpus: 2`, with no worker
+     threads; `type-authority.test.mjs` pins both. Every other build keeps Next's default. The heap, RSS budget, floor,
+     runner and the decision 5 hold are unchanged.
+   - Caveat: a prerender error in a delegated CI build prints an unmapped stack trace (bundled chunk positions). The
+     built output is unchanged. To investigate one, rebuild outside delegation or use `next build --debug-prerender`.
+   - Re-check on every Next upgrade that this option still exists and still controls the page-data workers'
+     `--enable-source-maps`, and re-measure the canonical margin.
+   - This answers the (c) footprint follow-up for now; trimming what each route loads stays available if the margin thins.
 
 5. **The page-data worker waits for `next` to release memory.** Even with one worker, the overlap at compile end left
    the canonical builds of the combined Rewards candidate `c2a212c3` at 0.89 and 1.10 GiB available (46496645351,

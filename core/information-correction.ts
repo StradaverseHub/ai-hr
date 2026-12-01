@@ -22,9 +22,13 @@ import {allocationCompanyCode} from './cost-allocation-import';
 import {labelCompanyIdsSql,labelUsableByCompany,visibleLabelIdsCondition} from './system-labels';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {payrollPreservationRefusal} from './closed-payroll-correction-authority';
-import {alignHistoryStartTx,salaryStartKeptTx,MovementHistoryError,DATED_ASSIGNMENT_FIELDS,INFORMATION_BOUNDARY_REAPPLIED_EVENT,planDatedCorrection,writeDatedCorrectionTx,closedPayrollInSpanTx,companyRecordOnTx,type CorrectionCarry,type DatedAssignmentField,type DatedCorrectionPlan} from './movement-history';
+import {datedVersionsTx,alignHistoryStartTx,salaryStartKeptTx,MovementHistoryError,DATED_ASSIGNMENT_FIELDS,INFORMATION_BOUNDARY_REAPPLIED_EVENT,planDatedCorrection,writeDatedCorrectionTx,closedPayrollInSpanTx,companyRecordOnTx,type CorrectionCarry,type DatedAssignmentField,type DatedCorrectionPlan} from './movement-history';
 import {recordedMovementChangesTx,type RecordedMovementChange} from './movement';
 import {closedPeriodsTx,overlapsClosedPeriod} from './comp';
+import {assertMovementDeleteTx} from './movement-delete-access';
+import {lockPayrollInputsTx} from './payroll-inputs-lock';
+import {withClosedPayrollCorrectionAuthorityTx} from './closed-payroll-correction-authority';
+import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,withdrawnCorrections,isWithdrawnCorrection,editedCorrectionSequences,correctionChain,correctionWithdrawalBlock,type CorrectionWithdrawalBlock,type InformationWithdrawalPreview,type InformationWithdrawalRow} from '../lib/information-correction-withdrawal';
 import {contractPeriodIssues} from '../lib/contract-period';
 import {isCalendarDate} from '../lib/calendar-date';
 import {PERSONNEL_EMPLOYMENT_TYPES} from '../lib/personnel-choice-vocabulary';
@@ -252,7 +256,8 @@ async function validateExtendedTx(tx:Tx,ctx:SessionContext,s:Awaited<ReturnType<
   if(await wouldCreateAdminCycle(tx,s.emp.id,id,effectiveOn))fail('Direct Superior: this would create a reporting loop.');
  }
 }
-type PreviewInput={employmentId:string;changes:InformationChanges;reason:string;effectiveOn?:string};
+/** Board f3d30999 — `editsEventId`: this correction is an Edit of that correction (same Effective Date). */
+type PreviewInput={employmentId:string;changes:InformationChanges;reason:string;effectiveOn?:string;editsEventId?:string};
 const DATED_FIELDS=new Set<string>(DATED_ASSIGNMENT_FIELDS);
 const LABEL_FIELD_SET=new Set<string>(INFORMATION_LABEL_FIELDS);
 type FullAssignment=Awaited<ReturnType<typeof stateTx>>['assignments'][number];
@@ -293,14 +298,22 @@ async function datedLabelsTx(tx:Tx,ctx:SessionContext,versions:readonly FullAssi
  * a recorded movement (transfer, promotion, confirmation…) still owns its own date for the fields it changes. Earlier
  * corrections stay in the correction history and the audit trail; the review names the ones this correction replaces.
  */
-type CorrectionPayload={effectiveOn?:string;fields?:string[];after?:Record<string,unknown>;reportingLine?:{replacementId?:string};boundaries?:{date?:string;fields?:string[]}[]};
-export type EarlierCorrection={sequence:number;eventType:string;occurredAt:Date;actorName:string|null;payload:CorrectionPayload};
-/** The employee's information corrections and their re-applied boundaries, oldest saved first (one statement). */
-async function earlierCorrectionsTx(tx:Tx,ctx:SessionContext,employmentId:string):Promise<EarlierCorrection[]>{
- const rows=await tx.select({sequence:domainEvent.sequence,eventType:domainEvent.eventType,occurredAt:domainEvent.occurredAt,actorName:correctionActor.fullName,payload:domainEvent.payload}).from(domainEvent)
+type CorrectionPayload={effectiveOn?:string;fields?:string[];before?:Record<string,unknown>;after?:Record<string,unknown>;reportingLine?:{replacementId?:string;replacedLineIds?:string[]};boundaries?:{date?:string;fields?:string[]}[];labelsNotCurrent?:string[];editsSequence?:number;reason?:string;method?:string;source?:string;alignedStart?:unknown};
+export type EarlierCorrection={id?:string;sequence:number;eventType:string;occurredAt:Date;actorName:string|null;payload:CorrectionPayload};
+type LedgerEvent=EarlierCorrection&{id:string};
+/** Board f3d30999 — the employee's corrections, re-applied boundaries and withdrawals, oldest saved first (one statement). */
+async function correctionLedgerTx(tx:Tx,ctx:SessionContext,employmentId:string){
+ const rows=await tx.select({id:domainEvent.id,sequence:domainEvent.sequence,eventType:domainEvent.eventType,occurredAt:domainEvent.occurredAt,actorName:correctionActor.fullName,payload:domainEvent.payload}).from(domainEvent)
   .leftJoin(correctionAccount,and(eq(correctionAccount.id,domainEvent.actorId),eq(correctionAccount.tenantId,ctx.tenantId))).leftJoin(correctionActor,and(eq(correctionActor.id,correctionAccount.personId),eq(correctionActor.tenantId,ctx.tenantId)))
-  .where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.subjectEmploymentId,employmentId),inArray(domainEvent.eventType,[INFORMATION_CORRECTED_EVENT,INFORMATION_BOUNDARY_REAPPLIED_EVENT]))).orderBy(asc(domainEvent.sequence));
- return rows.map(r=>({...r,payload:(r.payload??{}) as CorrectionPayload}));
+  .where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.subjectEmploymentId,employmentId),inArray(domainEvent.eventType,[INFORMATION_CORRECTED_EVENT,INFORMATION_BOUNDARY_REAPPLIED_EVENT,INFORMATION_CORRECTION_WITHDRAWN_EVENT]))).orderBy(asc(domainEvent.sequence));
+ const all:LedgerEvent[]=rows.map(r=>({...r,payload:(r.payload??{}) as CorrectionPayload}));
+ return {all,withdrawn:withdrawnCorrections(all)};
+}
+/** The employee's information corrections and their re-applied boundaries, oldest saved first. Board f3d30999 — a
+ * withdrawn (deleted) correction no longer controls anything, so it is left out. */
+async function earlierCorrectionsTx(tx:Tx,ctx:SessionContext,employmentId:string):Promise<EarlierCorrection[]>{
+ const {all,withdrawn}=await correctionLedgerTx(tx,ctx,employmentId);
+ return all.filter(e=>e.eventType!==INFORMATION_CORRECTION_WITHDRAWN_EVENT&&!(e.eventType===INFORMATION_CORRECTED_EVENT&&isWithdrawnCorrection(e,withdrawn)));
 }
 /** Pure: per dated field this correction sets, the later boundary dates an earlier-saved correction created that no
  * recorded movement owns for that field. The correction is carried through them (planDatedCorrection). A Company
@@ -374,6 +387,7 @@ async function previewTx(tx:Tx,ctx:SessionContext,input:PreviewInput,extended=fa
  // earlier correction, which the latest saved correction (this one) replaces from its Effective Date onward.
  const recorded:RecordedMovementChange[]=backdated?await recordedMovementChangesTx(tx,ctx.tenantId,state.emp.id):[];
  const corrections=await earlierCorrectionsTx(tx,ctx,state.emp.id);
+ const editsSequence=input.editsEventId?await editedCorrectionTx(tx,ctx,state.emp.id,input.editsEventId,effectiveOn):undefined;
  const carry:CorrectionCarry=backdated?correctionCarry(corrections,recorded,Object.keys(datedAfter) as DatedAssignmentField[],effectiveOn):{};
  let plan:DatedCorrectionPlan;
  try{plan=planDatedCorrection(versions,effectiveOn,datedAfter,carry);}
@@ -464,7 +478,7 @@ async function previewTx(tx:Tx,ctx:SessionContext,input:PreviewInput,extended=fa
  const fingerprint=hash({state:state.fingerprint,companies:companyRefs,grades:gradeRefs,effectiveOn,...(organisation.status==='legacy'?{}:{organisation}),...(extendedChange?{labels:[beforeLabels,afterLabels]}:{}),...(alignStart?{alignStart}:{})});
  const fromJoinDate=Object.keys(datedAfter).length>0&&effectiveOn===versions[0]?.validFrom;
  const replacedCorrections=replacedCorrectionsOf(corrections,changed,effectiveOn,until);
- const preview:InformationPreview={effectiveOn,employmentId:state.emp.id,employeeCode:state.emp.employeeCode??'',name:state.name,fingerprint,before:v.before,after:v.after,beforeLabels,afterLabels,reason,changed,earliestEffectiveOn:earliest,
+ const preview:InformationPreview={...(editsSequence!==undefined?{editsSequence}:{}),effectiveOn,employmentId:state.emp.id,employeeCode:state.emp.employeeCode??'',name:state.name,fingerprint,before:v.before,after:v.after,beforeLabels,afterLabels,reason,changed,earliestEffectiveOn:earliest,
   ...(fromJoinDate?{fromJoinDate:true as const}:{}),...(warnings.length?{warnings}:{}),...(alignStart?{alignStart}:{}),...(timeline.length?{timeline}:{}),...(conflicts.length?{conflicts}:{}),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(Object.keys(until).length?{until}:{}),...(replacedCorrections.length?{replacedCorrections}:{})};
  return {state,preview,dated:{labelsNotCurrent,superiorUntil,superiorReplaced,carry}};
 }
@@ -485,7 +499,7 @@ export async function previewInformationCorrection(ctx:SessionContext,input:Prev
 /** No recalculation or operational workflow is called from this command. Caller may add import audit in this transaction.
  * Board 4604dccc — `effectiveOn` (default today) dates the correction; `acknowledgeClosedPayroll` confirms that closed
  * payroll in the corrected period stays as issued. */
-export async function correctInformationTx(tx:Tx,ctx:SessionContext,input:{employmentId:string;changes:InformationChanges;reason:string;fingerprint:string;method:'manual'|'excel';batchId?:string;filename?:string;effectiveOn?:string;acknowledgeClosedPayroll?:boolean}){
+export async function correctInformationTx(tx:Tx,ctx:SessionContext,input:{employmentId:string;changes:InformationChanges;reason:string;fingerprint:string;method:'manual'|'excel';batchId?:string;filename?:string;effectiveOn?:string;acknowledgeClosedPayroll?:boolean;editsEventId?:string}){
  const extended=input.method==='excel';
  // Owner configuration locks first (the Movement import order), then the employee's own locks in stateTx.
  if(extended&&informationChangesUseOwners(input.changes)){await tx.execute(sql`select app.access_workforce_write_lock()`);await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);}
@@ -557,7 +571,7 @@ async function applyTx(tx:Tx,ctx:SessionContext,s:Awaited<ReturnType<typeof stat
   ...(aligned?{alignedStart:p.alignStart,aligned:aligned.aligned,...(aligned.salaryKept?{salaryKept:aligned.salaryKept}:{})}:{}),...(superiorLine?{reportingLine:superiorLine}:{}),
   employeeCode:p.employeeCode,employeeName:p.name,before:p.before,after:p.after,beforeLabels:p.beforeLabels,afterLabels:p.afterLabels,fields:p.changed,reason:p.reason,effectiveOn,nextBoundary,...(p.until?{until:p.until}:{}),
   ...(dated.labelsNotCurrent.length?{labelsNotCurrent:dated.labelsNotCurrent}:{}),...(p.closedPayrollPeriods?.length?{closedPayrollPeriods:p.closedPayrollPeriods,closedPayrollAcknowledged:true}:{}),
-  ...(p.replacedCorrections?.length?{replacedCorrectionSequences:p.replacedCorrections.map(c=>c.sequence)}:{}),
+  ...(p.replacedCorrections?.length?{replacedCorrectionSequences:p.replacedCorrections.map(c=>c.sequence)}:{}),...(p.editsSequence!==undefined?{editsSequence:p.editsSequence}:{}),
   method:input.method,batchId:input.batchId??null,filename:input.filename??null,snapshotCount:preserved.count,assignmentVersionId,previousAssignmentId:s.current.id}});
  const [at]=await tx.select({companyId:assignment.companyId}).from(assignment).where(and(eq(assignment.employmentId,s.emp.id),isNull(assignment.supersededAt),sql`${assignment.validFrom}<=${effectiveOn}::date`,sql`(${assignment.validTo} is null or ${assignment.validTo}>${effectiveOn}::date)`)).orderBy(desc(assignment.validFrom)).limit(1);
  // The organisation tag owner checks the company against app.company_org_employment_company, which prefers a
@@ -586,6 +600,269 @@ async function boundedSuperiorTx(tx:Tx,ctx:SessionContext,employmentId:string,ma
  const end=reach===null?to:to===null?reach:reach<to?reach:to;
  const [row]=await tx.insert(reportingLine).values({tenantId:ctx.tenantId,subordinateEmploymentId:employmentId,managerEmploymentId:managerId,lineType:'administrative',validFrom:from,validTo:end}).returning({id:reportingLine.id});
  return{supersededId,replacementId:row.id,validFrom:from,validTo:end,...(removed.length?{replacedLineIds:removed.map(l=>l.id)}:{})};
+}
+/*
+ * Board f3d30999 — Edit and Delete of an Information-Only Correction (ADR-0163 and ADR 2026-11-15 amendments).
+ *
+ * Delete is a compensating withdrawal behind the movement delete permission (workforce.movement.delete), as for a
+ * movement (ADR 2026-11-17). The correction event is never changed: `employment.information.correction-withdrawn`
+ * names it (and the earlier versions it edited) and records the reason, the values before and after, the earlier
+ * corrections that apply again and the closed payroll in the changed period. A withdrawn correction leaves the set of
+ * controlling corrections; each field it set is written again with what the remaining history gives from its
+ * Effective Date, through the same owners a correction uses:
+ *  - dated placement fields: per span between the remaining corrections' boundaries, up to the field's next recorded
+ *    movement, the latest saved remaining correction covering the span (if it was saved before the withdrawn one) or
+ *    the value before the withdrawn chain (writeDatedCorrectionTx with an explicit end). A span a later-saved
+ *    correction controls is left alone. The boundary the withdrawn correction created is merged back when nothing
+ *    differs from the record before it;
+ *  - employment-row facts (Job Grade, Join Date, end dates), labels, periods and Confirmation Date: the value before
+ *    the chain, only while the field still holds the withdrawn value and no later-saved correction set it;
+ *  - Direct Superior: the line the correction wrote is replaced by the value before it, and lines of earlier
+ *    corrections it replaced are put back.
+ * Payslips keep their preserved snapshot (app.preserve_information_payroll runs first). Closed payroll is a notice,
+ * exactly as for a movement delete, and is never recalculated.
+ */
+const WITHDRAWAL_BLOCK_MESSAGES:Record<CorrectionWithdrawalBlock,string>={
+ withdrawn:'This information correction has already been deleted.',
+ edited:'This information correction was edited. Delete or edit its latest version.',
+ otherOwner:'This information correction is changed on the screen that recorded it.',
+ groupJoinDate:'A Group Join Date correction cannot be deleted. Correct the Group Join Date again instead.',
+};
+/** Board f3d30999 — an Edit names the correction it edits; it keeps that correction's Effective Date. */
+async function editedCorrectionTx(tx:Tx,ctx:SessionContext,employmentId:string,eventId:string,effectiveOn:string){
+ const {all,withdrawn}=await correctionLedgerTx(tx,ctx,employmentId);
+ const corrections=all.filter(e=>e.eventType===INFORMATION_CORRECTED_EVENT);
+ const target=corrections.find(c=>c.id===eventId);
+ if(!target)fail('The information correction you are editing is unavailable.');
+ const block=correctionWithdrawalBlock(target,withdrawn,editedCorrectionSequences(corrections,withdrawn));
+ if(block)fail(block==='groupJoinDate'?'A Group Join Date correction is corrected again, not edited.':WITHDRAWAL_BLOCK_MESSAGES[block]);
+ if(target.payload.effectiveOn!==effectiveOn)fail(`An edit keeps the Effective Date ${target.payload.effectiveOn}. To use another date, delete this correction and record a new one.`);
+ return target.sequence;
+}
+const UNDATED_ROW_FIELDS=new Set<string>(['gradeId','joinDate','contractEndDate','internshipEndDate']);
+const OWNER_INFO_FIELDS=new Set<string>([...INFORMATION_LABEL_FIELDS,...INFORMATION_PERIOD_FIELDS]);
+type WithdrawalSegment={field:DatedAssignmentField;from:string;to:string|null;value:string|null;restores:number|null};
+type SuperiorRestore={lineId:string;value:string|null;to:string|null;reinstate:{managerEmploymentId:string;validFrom:string;validTo:string|null}[]};
+const fieldsOf=(c:EarlierCorrection)=>(Array.isArray(c.payload.fields)?c.payload.fields:[]).filter((f):f is InformationField=>(INFORMATION_ALL_FIELDS as readonly string[]).includes(f));
+const valueOf=(record:Record<string,unknown>|undefined,field:string)=>{const v=record?.[field];return typeof v==='string'?v:null;};
+async function withdrawalPlanTx(tx:Tx,ctx:SessionContext,employmentId:string,eventId:string,mode:StateMode){
+ const state=await stateTx(tx,ctx,employmentId,mode);
+ const {all,withdrawn}=await correctionLedgerTx(tx,ctx,state.emp.id);
+ const corrections=all.filter(e=>e.eventType===INFORMATION_CORRECTED_EVENT);
+ const target=corrections.find(c=>c.id===eventId);
+ if(!target)fail('This information correction is unavailable.');
+ const block=correctionWithdrawalBlock(target,withdrawn,editedCorrectionSequences(corrections,withdrawn));
+ if(block)fail(WITHDRAWAL_BLOCK_MESSAGES[block]);
+ const chain=correctionChain(corrections,target.sequence),chainSeq=new Set(chain.map(c=>c.sequence));
+ const effectiveOn=target.payload.effectiveOn!,today=todayInKualaLumpur();
+ const gone=(c:EarlierCorrection)=>chainSeq.has(c.sequence)||isWithdrawnCorrection(c,withdrawn);
+ const remaining=corrections.filter(c=>!gone(c));
+ const fields=[...new Set(chain.flatMap(fieldsOf))];
+ const touches=(c:EarlierCorrection,f:string)=>fieldsOf(c).includes(f as InformationField);
+ // The payroll and statutory before-image readers (employmentInformationAt, app.company_org_employment_company)
+ // answer a day from the corrections saved later; a later-dated correction of the same fact would still carry the
+ // withdrawn value in its before-image. Correct those facts again instead.
+ for(const f of ['companyId','joinDate','businessUnitId'] as const){
+  if(!fields.includes(f==='businessUnitId'?'companyId':f))continue;
+  const later=remaining.find(c=>touches(c,f)&&typeof c.payload.effectiveOn==='string'&&c.payload.effectiveOn>effectiveOn);
+  if(later)fail(`${caption(f)}: a later correction from ${later.payload.effectiveOn} builds on this one. Delete that correction first, or correct the value again instead.`);
+ }
+ const recorded=await recordedMovementChangesTx(tx,ctx.tenantId,state.emp.id);
+ const movementBetween=(f:string,from:string,to:string)=>recorded.some(r=>r.fields.includes(f)&&r.effectiveDate>from&&r.effectiveDate<=to);
+ const covers=(c:EarlierCorrection,f:string,day:string)=>touches(c,f)&&typeof c.payload.effectiveOn==='string'&&c.payload.effectiveOn<=day&&!movementBetween(f,c.payload.effectiveOn,day);
+ /** The value the field had before the withdrawn chain, followed back through corrections withdrawn earlier. A live
+  *  correction that gave that value is named: it applies again. */
+ const base=(f:string,dated:boolean,source=f):{value:string|null;restores:number|null}=>{
+  const first=[...chain].reverse().find(c=>touches(c,source))!;
+  let value=valueOf(first.payload.before,f),ref=first.sequence;
+  for(;;){
+   const w=corrections.filter(c=>c.sequence<ref&&touches(c,source)&&(!dated||covers(c,source,effectiveOn))).at(-1);
+   if(!w||valueOf(w.payload.after,f)!==value)return {value,restores:null};
+   if(!gone(w))return {value,restores:w.sequence};
+   value=valueOf(w.payload.before,f);ref=w.sequence;
+  }
+ };
+ const now=values(state),at={...now,...await valuesAtTx(tx,ctx,state,effectiveOn)};
+ const versions=[...state.assignments].filter(liveSpan).sort((a,b)=>a.validFrom.localeCompare(b.validFrom));
+ // Dated placement fields: the spans the remaining history gives from the Effective Date.
+ const segments:WithdrawalSegment[]=[];
+ const dated=fields.filter(f=>DATED_FIELDS.has(f)) as DatedAssignmentField[];
+ // A Company correction of a company with a Group structure also wrote its derived Business Unit.
+ const companySetter=chain.find(c=>touches(c,'companyId'));
+ const derivedUnit=!!companySetter&&!fields.includes('businessUnitId')&&(await deriveCompanyOrganisationTx(tx,ctx,{companyId:valueOf(companySetter.payload.after,'companyId')!,asOf:effectiveOn})).status!=='legacy';
+ const datedPlan:[DatedAssignmentField,string][]=[...dated.map(f=>[f,f] as [DatedAssignmentField,string]),...(derivedUnit?[['businessUnitId','companyId'] as [DatedAssignmentField,string]]:[])];
+ for(const [f,source] of datedPlan){
+  const stop=recorded.filter(r=>(r.fields.includes(f)||r.fields.includes(source))&&r.effectiveDate>effectiveOn).map(r=>r.effectiveDate).sort()[0]??null;
+  const starts=[effectiveOn,...new Set(remaining.filter(c=>touches(c,source)&&c.payload.effectiveOn!>effectiveOn&&(stop===null||c.payload.effectiveOn!<stop)).map(c=>c.payload.effectiveOn!))].sort();
+  starts.forEach((from,i)=>{
+   const to=starts[i+1]??stop;
+   const controller=remaining.filter(c=>covers(c,source,from)).at(-1);
+   if(controller&&controller.sequence>target.sequence)return; // a correction saved later controls this span already
+   const restored=controller&&source===f?{value:valueOf(controller.payload.after,f),restores:controller.sequence}:base(f,true,source);
+   const span=versions.filter(v=>v.validFrom<(to??'9999-12-31')&&(v.validTo===null||v.validTo>from));
+   if(span.length&&span.every(v=>(v[f]??null)===restored.value))return;
+   segments.push({field:f,from,to,value:restored.value,restores:restored.restores});
+  });
+ }
+ // Employment-row facts, labels, periods and Confirmation Date.
+ const restoredValues:Partial<Record<InformationField,string|null>>={},kept=new Set<string>(),restoredFrom=new Set<number>();
+ for(const s of segments)if(s.restores!==null)restoredFrom.add(s.restores);
+ for(const f of fields){
+  if(DATED_FIELDS.has(f)||f==='managerEmploymentId'||f==='hiredOn')continue;
+  const setter=chain.find(c=>touches(c,f))!;
+  if((setter.payload.labelsNotCurrent??[]).includes(f)||remaining.some(c=>c.sequence>target.sequence&&touches(c,f))||now[f]!==valueOf(setter.payload.after,f)){kept.add(f);continue;}
+  const restored=base(f,false);
+  if(restored.value===now[f])continue;
+  restoredValues[f]=restored.value;if(restored.restores!==null)restoredFrom.add(restored.restores);
+ }
+ // Direct Superior: the line the withdrawn correction wrote on its Effective Date.
+ let superior:SuperiorRestore|null=null;
+ if(fields.includes('managerEmploymentId')){
+  const setter=chain.find(c=>touches(c,'managerEmploymentId'))!;
+  const lines=(await tx.select().from(reportingLine).where(and(eq(reportingLine.tenantId,ctx.tenantId),eq(reportingLine.subordinateEmploymentId,state.emp.id),eq(reportingLine.lineType,'administrative'),isNull(reportingLine.supersededAt))).orderBy(asc(reportingLine.validFrom))).filter(liveSpan);
+  const own=lines.find(l=>l.validFrom===effectiveOn&&l.managerEmploymentId===valueOf(setter.payload.after,'managerEmploymentId'));
+  if(!own)kept.add('managerEmploymentId');
+  else{
+   const controller=remaining.filter(c=>covers(c,'managerEmploymentId',effectiveOn)).at(-1);
+   const restored=controller?{value:valueOf(controller.payload.after,'managerEmploymentId'),restores:controller.sequence}:base('managerEmploymentId',true);
+   if(restored.restores!==null)restoredFrom.add(restored.restores);
+   // Lines of earlier, still applying corrections that the withdrawn chain replaced are put back.
+   const replacedIds=[...new Set(chain.flatMap(c=>c.payload.reportingLine?.replacedLineIds??[]))];
+   const replacedLines=replacedIds.length?await tx.select().from(reportingLine).where(and(eq(reportingLine.tenantId,ctx.tenantId),eq(reportingLine.subordinateEmploymentId,state.emp.id),inArray(reportingLine.id,replacedIds))).orderBy(asc(reportingLine.validFrom)):[];
+   const ownLine=superiorCorrectionLines(remaining);
+   const reinstate=replacedLines.filter(l=>l.validFrom>effectiveOn&&(own.validTo===null||l.validFrom<own.validTo)&&ownLine(l)).map(l=>({managerEmploymentId:l.managerEmploymentId,validFrom:l.validFrom,validTo:l.validTo}));
+   for(const l of reinstate){const c=remaining.filter(r=>covers(r,'managerEmploymentId',l.validFrom)).at(-1);if(c)restoredFrom.add(c.sequence);}
+   if(restored.value!==own.managerEmploymentId||reinstate.length)superior={lineId:own.id,value:restored.value,to:own.validTo,reinstate};
+  }
+ }
+ // HR administration of every company whose records the withdrawal rewrites.
+ const companies=new Set<string>();
+ for(const s of segments){if(s.field==='companyId'&&s.value)companies.add(s.value);for(const v of versions)if(v.companyId&&v.validFrom<(s.to??'9999-12-31')&&(v.validTo===null||v.validTo>s.from))companies.add(v.companyId);}
+ for(const id of companies)await administratorTx(tx,ctx,id);
+ // A closed month in the restored company period that was paid under another company stays as issued and refuses.
+ for(const s of segments.filter(x=>x.field==='companyId')){
+  const contradicted=[...new Set((await closedPayrollInSpanTx(tx,state.emp.id,s.from,s.to??'9999-12-31')).filter(r=>r.companyId!==null&&r.companyId!==s.value).map(r=>r.period))];
+  if(contradicted.length)fail(`Payroll for ${contradicted.join(', ')} was closed under a different company. Closed payroll stays as issued, so this correction cannot be deleted. Correct it with a new correction instead.`);
+ }
+ const changesSomething=segments.length>0||Object.keys(restoredValues).length>0||!!superior;
+ const closedPayrollPeriods=changesSomething&&effectiveOn<today?(await closedPeriodsTx(tx,state.emp.id)).filter(period=>overlapsClosedPeriod([period],effectiveOn,null)).sort():[];
+ // The review: each field at the Effective Date now and after the delete.
+ const afterAt:InformationValues={...at};
+ for(const s of segments)if(s.from===effectiveOn)afterAt[s.field]=s.value;
+ for(const [f,v] of Object.entries(restoredValues))afterAt[f as InformationField]=v;
+ if(superior)afterAt.managerEmploymentId=superior.value;
+ const shown=[...fields.filter(f=>f!=='hiredOn'),...(derivedUnit?['businessUnitId' as const]:[])];
+ const nowLabels=await labelsTx(tx,at),afterLabels=await labelsTx(tx,afterAt);
+ const changing=new Set<string>([...segments.map(x=>x.field),...Object.keys(restoredValues),...(superior?['managerEmploymentId']:[])]);
+ const rows:InformationWithdrawalRow[]=shown.map(f=>({field:f,now:nowLabels[f],after:afterLabels[f],kept:!changing.has(f)}));
+ const restoredCorrections=corrections.filter(c=>restoredFrom.has(c.sequence)).map(c=>({sequence:c.sequence,effectiveOn:c.payload.effectiveOn??'',savedAt:c.occurredAt.toISOString(),fields:fieldsOf(c),actor:c.actorName??null}));
+ const preview:InformationWithdrawalPreview={eventId:target.id,sequence:target.sequence,employmentId:state.emp.id,employeeCode:state.emp.employeeCode??'',name:state.name,effectiveOn,reason:target.payload.reason??'',savedAt:target.occurredAt.toISOString(),actor:target.actorName??null,
+  rows,restoredCorrections,closedPayrollPeriods,chain:chain.map(c=>c.sequence)};
+ return {state,preview,chain,segments,restoredValues,superior,before:at,after:afterAt,beforeLabels:nowLabels,afterLabels};
+}
+/** Read-only review of a Delete: shared Access lock, no row locks (withAccessDisplayRead, SCALE rule 1). */
+export function previewInformationCorrectionWithdrawal(ctx:SessionContext,input:{employmentId:string;eventId:string}){
+ return withAccessDisplayRead(()=>withTenant(ctx,async tx=>{
+  await assertMovementDeleteTx(tx,ctx,input.employmentId);
+  return (await withdrawalPlanTx(tx,ctx,input.employmentId,input.eventId,'read')).preview;
+ }));
+}
+/** Board f3d30999 — Delete an Information-Only Correction. Movement delete's lock order: delete permission, owner
+ * configuration locks, payroll inputs, then the employee's own locks (stateTx); closed payroll is a notice. */
+export async function withdrawInformationCorrection(ctx:SessionContext,input:{employmentId:string;eventId:string;reason:string}){
+ if(!ctx.userId)fail('Sign in before deleting an information correction.');
+ const reason=typeof input.reason==='string'?input.reason.trim():'';
+ if(reason.length<3||reason.length>1000)fail('A reason is required. Record why this information correction is being deleted (3 to 1,000 characters).');
+ return withTenant(ctx,async tx=>{
+  await assertMovementDeleteTx(tx,ctx,input.employmentId);
+  const [event]=await tx.select({payload:domainEvent.payload}).from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.id,input.eventId),eq(domainEvent.subjectEmploymentId,input.employmentId),eq(domainEvent.eventType,INFORMATION_CORRECTED_EVENT))).limit(1);
+  if(!event)fail('This information correction is unavailable.');
+  const touched=Object.fromEntries(((event.payload as CorrectionPayload|null)?.fields??[]).map(f=>[f,'x'])) as InformationChanges;
+  if(informationChangesUseOwners(touched))await tx.execute(sql`select app.access_workforce_write_lock()`);
+  await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+  await lockPayrollInputsTx(tx,{employmentIds:[input.employmentId]});
+  return withClosedPayrollCorrectionAuthorityTx(tx,input.employmentId,async()=>{
+   const plan=await withdrawalPlanTx(tx,ctx,input.employmentId,input.eventId,'write');
+   await applyWithdrawalTx(tx,ctx,plan,reason);
+   return plan.preview;
+  });
+ });
+}
+const ASSIGNMENT_META=new Set(['id','validFrom','validTo','createdAt','recordedAt','supersededAt']);
+async function applyWithdrawalTx(tx:Tx,ctx:SessionContext,plan:Awaited<ReturnType<typeof withdrawalPlanTx>>,reason:string){
+ const {state:s,preview:p,segments}=plan,effectiveOn=p.effectiveOn;
+ let preserved:{count:number}|undefined;
+ try{[preserved]=await tx.execute<{count:number}>(sql`select app.preserve_information_payroll(${s.emp.id}::uuid) as count`);}
+ catch(error){const refusal=payrollPreservationRefusal(error);if(refusal)fail(refusal);throw error;}
+ if(!preserved)fail('Historical payroll metadata could not be protected.');
+ const replaced:{supersededId:string;replacementId:string}[]=[],inserted:string[]=[];
+ for(const seg of [...segments].sort((a,b)=>a.from.localeCompare(b.from))){
+  try{const w=await writeDatedCorrectionTx(tx,s.emp.id,seg.from,{[seg.field]:seg.value},{},{[seg.field]:seg.to});replaced.push(...w.replaced);inserted.push(...w.inserted);}
+  catch(error){if(error instanceof MovementHistoryError)fail('The employee\'s dated records changed since this correction. Review Employment Movement.');throw error;}
+ }
+ // The boundary the withdrawn correction created goes when it no longer changes anything (nothing else owns its date).
+ let merged:{supersededId:string;extendedId:string}|null=null;
+ if(segments.length){
+  const corrections=await earlierCorrectionsTx(tx,ctx,s.emp.id),recorded=await recordedMovementChangesTx(tx,ctx.tenantId,s.emp.id);
+  const owned=corrections.some(c=>c.eventType===INFORMATION_CORRECTED_EVENT&&!p.chain.includes(c.sequence)&&c.payload.effectiveOn===effectiveOn)||recorded.some(r=>r.effectiveDate===effectiveOn);
+  const rows=await datedVersionsTx(tx,s.emp.id,true),index=rows.findIndex(v=>v.validFrom===effectiveOn);
+  if(!owned&&index>0&&rows[index-1].validTo===effectiveOn){
+   const prev=rows[index-1] as Record<string,unknown>,cur=rows[index] as Record<string,unknown>;
+   if(Object.keys(cur).every(k=>ASSIGNMENT_META.has(k)||(prev[k]??null)===(cur[k]??null))){
+    await tx.update(assignment).set({supersededAt:new Date()}).where(eq(assignment.id,rows[index].id));
+    await tx.update(assignment).set({validTo:rows[index].validTo}).where(eq(assignment.id,rows[index-1].id));
+    merged={supersededId:rows[index].id,extendedId:rows[index-1].id};
+   }
+  }
+ }
+ // employment.company_id is the company of the current record.
+ const open=(await datedVersionsTx(tx,s.emp.id)).find(v=>v.validTo===null);
+ const currentCompany=open?.companyId??s.emp.companyId;
+ const rowPatch:Partial<typeof employment.$inferInsert>={};
+ if(currentCompany!==s.emp.companyId)rowPatch.companyId=currentCompany;
+ for(const [f,v] of Object.entries(plan.restoredValues))if(UNDATED_ROW_FIELDS.has(f))Object.assign(rowPatch,{[f]:v});
+ if('internshipEndDate' in plan.restoredValues&&s.emp.provisionalEndOn!=null&&s.emp.provisionalEndOn===s.emp.internshipEndDate)rowPatch.provisionalEndOn=plan.restoredValues.internshipEndDate??null;
+ if(Object.keys(rowPatch).length)await tx.update(employment).set(rowPatch).where(eq(employment.id,s.emp.id));
+ const info=Object.keys(plan.restoredValues).filter(f=>OWNER_INFO_FIELDS.has(f)) as InformationField[];
+ if(info.length){
+  const patch:Record<string,string|number|null>={};for(const f of info){const v=plan.restoredValues[f]??null;patch[f]=f.endsWith('Value')&&v!==null?Number(v):v;}
+  try{await writeEmploymentInfo(ctx,{employmentId:s.emp.id,...patch} as unknown as Parameters<typeof writeEmploymentInfo>[1],tx);}
+  catch(error){ownerFailure(error,info[0]);}
+ }
+ let reportingLineChange:Record<string,unknown>|null=null;
+ if(plan.superior){
+  const sup=plan.superior;
+  const end=sup.reinstate.length?sup.reinstate[0].validFrom:sup.to;
+  if(sup.value&&await wouldCreateAdminCycle(tx,s.emp.id,sup.value,effectiveOn,end))fail('Direct Superior: putting back the earlier superior would create a reporting loop. Correct the Direct Superior instead.');
+  const lines=(await tx.select().from(reportingLine).where(and(eq(reportingLine.tenantId,ctx.tenantId),eq(reportingLine.subordinateEmploymentId,s.emp.id),eq(reportingLine.lineType,'administrative'),isNull(reportingLine.supersededAt))).orderBy(asc(reportingLine.validFrom)).for('update')).filter(liveSpan);
+  const own=lines.find(l=>l.id===sup.lineId);
+  if(!own)fail('The employee changed after your review. Review the delete again.');
+  await tx.update(reportingLine).set({supersededAt:new Date()}).where(eq(reportingLine.id,own.id));
+  const previous=lines.find(l=>l.validTo===effectiveOn&&l.id!==own.id);
+  let extendedId:string|null=null,insertedId:string|null=null;
+  if(sup.value&&previous&&previous.managerEmploymentId===sup.value){await tx.update(reportingLine).set({validTo:end}).where(eq(reportingLine.id,previous.id));extendedId=previous.id;}
+  else if(sup.value){const [row]=await tx.insert(reportingLine).values({tenantId:ctx.tenantId,subordinateEmploymentId:s.emp.id,managerEmploymentId:sup.value,lineType:'administrative',validFrom:effectiveOn,validTo:end}).returning({id:reportingLine.id});insertedId=row.id;}
+  const reinstated:string[]=[];
+  for(const l of sup.reinstate){const [row]=await tx.insert(reportingLine).values({tenantId:ctx.tenantId,subordinateEmploymentId:s.emp.id,managerEmploymentId:l.managerEmploymentId,lineType:'administrative',validFrom:l.validFrom,validTo:l.validTo}).returning({id:reportingLine.id});reinstated.push(row.id);}
+  reportingLineChange={supersededId:own.id,...(extendedId?{extendedId}:{}),...(insertedId?{insertedId}:{}),...(reinstated.length?{reinstatedIds:reinstated}:{}),validFrom:effectiveOn,validTo:end};
+ }
+ const changed=p.rows.filter(r=>!r.kept).map(r=>r.field);
+ const pick=(v:InformationValues)=>Object.fromEntries(p.rows.map(r=>[r.field,v[r.field as InformationField]??null]));
+ await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employment',aggregateId:s.emp.id,eventType:INFORMATION_CORRECTION_WITHDRAWN_EVENT,actor:actorOf(ctx),subjectEmploymentId:s.emp.id,payload:{
+  withdrawnEventId:p.eventId,withdrawnSequence:p.sequence,withdrawnSequences:p.chain,withdrawnEventIds:plan.chain.map(c=>c.id),
+  employeeCode:p.employeeCode,employeeName:p.name,reason,effectiveOn,fields:changed,kept:p.rows.filter(r=>r.kept).map(r=>r.field),
+  before:pick(plan.before),after:pick(plan.after),beforeLabels:pick(plan.beforeLabels),afterLabels:pick(plan.afterLabels),
+  spans:segments.map(x=>({field:x.field,from:x.from,to:x.to,value:x.value})),
+  ...(p.restoredCorrections.length?{restoredCorrectionSequences:p.restoredCorrections.map(c=>c.sequence)}:{}),
+  ...(p.closedPayrollPeriods.length?{closedPayrollPeriods:p.closedPayrollPeriods}:{}),
+  ...(replaced.length?{assignment:replaced}:{}),...(inserted.length?{inserted}:{}),...(merged?{merged}:{}),...(reportingLineChange?{reportingLine:reportingLineChange}:{}),
+  snapshotCount:preserved.count}});
+ // Organisation tags as at the Effective Date, as a correction records them, where the owner agrees on the company.
+ if(segments.some(x=>x.field==='companyId'||x.field==='businessUnitId')){
+  const [cover]=await tx.select({companyId:assignment.companyId}).from(assignment).where(and(eq(assignment.employmentId,s.emp.id),isNull(assignment.supersededAt),sql`${assignment.validFrom}<=${effectiveOn}::date`,sql`(${assignment.validTo} is null or ${assignment.validTo}>${effectiveOn}::date)`)).orderBy(desc(assignment.validFrom)).limit(1);
+  const tagCompany=cover?.companyId??currentCompany;
+  if(await companyRecordOnTx(tx,ctx.tenantId,s.emp.id,effectiveOn)===tagCompany)await recordEmploymentOrganisationTagsTx(tx,ctx,{employmentId:s.emp.id,companyId:tagCompany,asOf:effectiveOn,trigger:'correction'});
+ }
 }
 export function correctInformation(ctx:SessionContext,input:Parameters<typeof correctInformationTx>[2]){return withTenant(ctx,tx=>correctInformationTx(tx,ctx,input));}
 export function amendDirectSuperior(ctx: SessionContext, input: {
@@ -627,8 +904,12 @@ export function informationCorrectionHistory(ctx: SessionContext, employmentId: 
       ) as ok
     `);
     if (!allowed?.ok) fail('You do not have permission to review this correction history.');
-    const history = await tx.select({
+    // Board f3d30999 — the withdrawals are read in the same statement: a deleted correction stays in the history,
+    // marked with who deleted it, when and why; `block` says why one cannot be edited or deleted (null: it can).
+    const rows = await tx.select({
       id: domainEvent.id,
+      sequence: domainEvent.sequence,
+      eventType: domainEvent.eventType,
       at: domainEvent.occurredAt,
       actorId: domainEvent.actorId,
       actorName: correctionActor.fullName,
@@ -638,10 +919,22 @@ export function informationCorrectionHistory(ctx: SessionContext, employmentId: 
       .leftJoin(correctionAccount, and(eq(correctionAccount.id, domainEvent.actorId), eq(correctionAccount.tenantId, ctx.tenantId)))
       .leftJoin(correctionActor, and(eq(correctionActor.id, correctionAccount.personId), eq(correctionActor.tenantId, ctx.tenantId)))
       .where(and(eq(domainEvent.tenantId, ctx.tenantId), eq(domainEvent.subjectEmploymentId, employmentId),
-        eq(domainEvent.eventType, INFORMATION_CORRECTED_EVENT)))
+        inArray(domainEvent.eventType, [INFORMATION_CORRECTED_EVENT, INFORMATION_CORRECTION_WITHDRAWN_EVENT])))
       .orderBy(desc(domainEvent.sequence)).limit(100);
-    return correctionAuditLabelsTx(tx, ctx.tenantId, history.map(({ alignedDate, ...row }) => ({
+    const withdrawn = withdrawnCorrections(rows), corrections = rows.filter(row => row.eventType === INFORMATION_CORRECTED_EVENT);
+    const edited = editedCorrectionSequences(corrections, withdrawn);
+    const withdrawalOf = new Map<string, { at: string; actorName: string | null; reason: string | null }>();
+    for (const row of rows) {
+      if (row.eventType !== INFORMATION_CORRECTION_WITHDRAWN_EVENT) continue;
+      const p = (row.payload ?? {}) as { withdrawnEventIds?: unknown; reason?: unknown };
+      for (const id of Array.isArray(p.withdrawnEventIds) ? p.withdrawnEventIds : [])
+        if (typeof id === 'string') withdrawalOf.set(id, { at: row.at.toISOString(), actorName: row.actorName, reason: typeof p.reason === 'string' ? p.reason : null });
+    }
+    const history = corrections.map(({ alignedDate, eventType: _type, ...row }) => ({
       ...row, payload: withAlignedInformationDate(row.payload, alignedDate),
-    })));
+      withdrawn: withdrawalOf.get(row.id) ?? null,
+      block: correctionWithdrawalBlock(row, withdrawn, edited),
+    }));
+    return correctionAuditLabelsTx(tx, ctx.tenantId, history);
   }));
 }

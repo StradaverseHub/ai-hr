@@ -97,7 +97,9 @@ import {
 import { assertTerminationReasonOfferedTx, resolveTerminationReasonTx } from './termination-reason-catalog';
 // Board eb01800b — the named refusal and the Movement tab's record-change rows.
 import { AssignmentBeforeCurrentStartError } from './org';
-import { assignmentRecordSourcesTx, blockingAssignmentSourceTx, type AssignmentRecordSource } from './assignment-record-source';
+import { ASSIGNMENT_RECORD_FIELDS, assignmentRecordSourcesTx, blockingAssignmentSourceTx, nameActorsTx, type AssignmentRecordSource } from './assignment-record-source';
+import { INFORMATION_CORRECTION_WITHDRAWN_EVENT, correctionWithdrawalBlock, editedCorrectionSequences, markWithdrawnCorrections, withdrawnCorrections } from '../lib/information-correction-withdrawal';
+import { INFORMATION_SCREEN_FIELDS } from '../lib/information-correction';
 import {
   COMPARISON_KINDS,
   INTERCHANGEABLE_COMPARISON_KINDS,
@@ -573,6 +575,9 @@ const MOVEMENT_EVENT_TYPES = [
   MOVEMENT_HISTORY_EVENT,
   MOVEMENT_HISTORY_EDITED_EVENT,
   MOVEMENT_HISTORY_REVERTED_EVENT,
+  // Board f3d30999 — a deleted (withdrawn) information correction. Projects no row; the correction it names is read
+  // as WITHDRAWN_CORRECTION_VIEW_TYPE (markWithdrawnCorrections), so no reader treats it as controlling.
+  INFORMATION_CORRECTION_WITHDRAWN_EVENT,
 ];
 
 /* 30325fc1 — EXTENDED_PROBATION_FIELDS / RESIGNATION_FIELDS were DELETED here. They were the field groups
@@ -751,7 +756,7 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
     .limit(1);
   if (!emp) throw new Error('Employment not found');
 
-  const events: RawEvent[] = input ? input.events : await tx
+  const loaded: RawEvent[] = input ? input.events : await tx
     .select({
       id: domainEvent.id,
       eventType: domainEvent.eventType,
@@ -770,6 +775,7 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
       ),
     )
     .orderBy(asc(domainEvent.sequence));
+  const events = markWithdrawnCorrections(loaded);
 
   // Remarks for salary rows live on the compensation row (ADR-0030 redact-to-reference) — resolve them
   // at read time so an in-place correction (compensation.updated) never diverges from the history.
@@ -1994,21 +2000,65 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
       // version only where no boundary exists), so they are never shown twice.
       const {sources}=await assignmentRecordSourcesTx(tx,ctx.tenantId,employmentId);
       const lastSequence=events.at(-1)?.sequence??0;
+      // Board f3d30999 — an information correction line is edited and deleted like a movement, unless it was
+      // deleted already, a later edit replaced it, another owner recorded it, or the employee has left.
+      const correctionsLive=events.filter(event=>event.eventType==='employment.information.corrected');
+      const withdrawn=withdrawnCorrections(events),edited=editedCorrectionSequences(correctionsLive,withdrawn);
+      const bySequence=new Map(events.map(event=>[event.sequence,event]));
+      const leftOn=emp.terminatedOn&&emp.terminatedOn<=todayInKualaLumpur();
       for(const source of sources.values()){
         if(source.kind==='movement')continue;
         const placement=placementAt(source.effectiveDate,source.sequence??lastSequence,undefined,false);
+        const correction=source.kind==='correction'&&source.sequence!==null?bySequence.get(source.sequence):undefined;
+        const open=!!correction&&correction.eventType==='employment.information.corrected'&&!leftOn&&correctionWithdrawalBlock(correction,withdrawn,edited)===null;
+        // Edit opens the single-employee correction, which corrects the screen fields only.
+        const screen=open&&correctionFieldsOf(correction!.payload).every(field=>(INFORMATION_SCREEN_FIELDS as readonly string[]).includes(field));
         recordChanges.push({
           id:'record:'+source.versionId,recordedAt:source.recordedAt,sortSequence:source.sequence??lastSequence,kind:'recordChange',
           effectiveDate:source.effectiveDate,entryDate:source.recordedAt?dateOf(new Date(source.recordedAt)):null,status:'applied',
-          endDate:null,remarks:null,reversed:null,canEdit:false,canReverse:false,
+          endDate:null,remarks:null,reversed:null,canEdit:screen,canReverse:open,
           payrollLocked:false,payrollClosedPeriods:[],payrollWarning:false,
           ...placement,hireCorrection:null,recordedExit:null,recordedResignation:null,recordChange:source,
         });
+      }
+      // Board f3d30999 — a deleted correction leaves the list; "Show corrected entries" shows it, marked Deleted.
+      const deleted:AssignmentRecordSource[]=[];const deletedRows:MovementRecordChangeRow[]=[];
+      for(const event of events){
+        if(event.eventType!==INFORMATION_CORRECTION_WITHDRAWN_EVENT)continue;
+        const p=(event.payload??{}) as {withdrawnEventId?:string;reason?:string;effectiveOn?:string};
+        const target=events.find(e=>e.id===p.withdrawnEventId);
+        if(!target||typeof p.effectiveOn!=='string')continue;
+        const tp=(target.payload??{}) as {fields?:unknown;beforeLabels?:Record<string,unknown>;afterLabels?:Record<string,unknown>};
+        const fields=(Array.isArray(tp.fields)?tp.fields:[]).filter((f):f is AssignmentRecordSource['fields'][number]=>(ASSIGNMENT_RECORD_FIELDS as readonly string[]).includes(f as string));
+        if(!fields.length)continue; // a correction with no dated record line is listed in the correction history only
+        const label=(v:unknown)=>typeof v==='string'&&v?v:null;
+        const source:AssignmentRecordSource={versionId:'withdrawn-'+target.id,kind:'correction',effectiveDate:p.effectiveOn,fields,
+          values:fields.map(field=>({field,before:label(tp.beforeLabels?.[field]),after:label(tp.afterLabels?.[field])})),changesValues:true,
+          eventId:target.id,sequence:target.sequence,actorId:target.actorId,actorName:null,recordedAt:target.occurredAt.toISOString(),movementType:null,
+          withdrawn:{at:event.occurredAt.toISOString(),actorId:event.actorId,actorName:null,reason:p.reason??null}};
+        deleted.push(source);
+        deletedRows.push({
+          id:'record:'+source.versionId,recordedAt:source.recordedAt,sortSequence:target.sequence,kind:'recordChange',
+          effectiveDate:source.effectiveDate,entryDate:dateOf(target.occurredAt),status:'reversed',endDate:null,remarks:null,
+          reversed:{at:event.occurredAt,reason:p.reason??null,corrected:false,cancelled:false,by:null},canEdit:false,canReverse:false,
+          payrollLocked:false,payrollClosedPeriods:[],payrollWarning:false,
+          ...placementAt(source.effectiveDate,target.sequence,undefined,false),hireCorrection:null,recordedExit:null,recordedResignation:null,recordChange:source,
+        });
+      }
+      if(deleted.length){
+        await nameActorsTx(tx,deleted);
+        for(const row of deletedRows)if(row.reversed)row.reversed.by=row.recordChange.withdrawn?.actorName??null;
+        recordChanges.push(...deletedRows);
       }
     }
     return {movements,catalogue,resignation,recordChanges};
   }
 
+/** Board f3d30999 — the fields an information correction event recorded. */
+const correctionFieldsOf = (payload: unknown): string[] => {
+  const fields = (payload as { fields?: unknown } | null)?.fields;
+  return Array.isArray(fields) ? fields.filter((f): f is string => typeof f === 'string') : [];
+};
 /** Full correction snapshots contain unrelated fields; only a changed grade belongs in grade replay. */
 function isGradeInformationCorrection(event: RawEvent): boolean {
   if (event.eventType !== 'employment.information.corrected') return false;

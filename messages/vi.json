@@ -2082,7 +2082,30 @@
           "correct": "Sửa",
           "correctHint": "Sửa sẽ mở Chỉ chỉnh sửa thông tin với Ngày hiệu lực này. Chọn Ngày hiệu lực sớm hơn để dời nó, hoặc sửa các giá trị.",
           "mappingHint": "Không thể đổi ngày của cập nhật cơ cấu tổ chức từ trang của nhân viên này. Hãy xem lại trong phần cài đặt Tổ chức.",
-          "untaggedHint": "Bản ghi này được lưu mà không có sự kiện biến động. Sửa sẽ sửa các giá trị kể từ Ngày hiệu lực của nó."
+          "untaggedHint": "Bản ghi này được lưu mà không có sự kiện biến động. Sửa sẽ sửa các giá trị kể từ Ngày hiệu lực của nó.",
+          "editHint": "Sửa thay đổi lần hiệu chỉnh này từ Ngày hiệu lực của nó; danh sách vẫn giữ một dòng. Xóa sẽ loại bỏ nó, và hồ sơ nhân viên được xác định lại từ lịch sử còn lại.",
+          "earlierVersions": "Các phiên bản trước",
+          "deletedBadge": "Đã xóa",
+          "deletedBy": "Đã xóa bởi {name} vào {date} · {reason}",
+          "deletedOn": "Đã xóa vào {date} · {reason}",
+          "deleteReview": {
+            "title": "Xóa sự kiện \"Đã hiệu chỉnh thông tin\" này?",
+            "intro": "Lần hiệu chỉnh ngày {date} sẽ không còn áp dụng. Từ ngày đó, hồ sơ nhân viên trở về theo lịch sử còn lại.",
+            "savedBy": "Lưu bởi {name} vào {date}",
+            "savedOn": "Lưu vào {date}",
+            "savedReason": "Lý do",
+            "field": "Trường",
+            "now": "Hiện tại (có hiệu chỉnh)",
+            "after": "Sau khi xóa",
+            "kept": "giữ nguyên: một thay đổi sau quyết định giá trị này",
+            "restoredTitle": "Một lần hiệu chỉnh trước được áp dụng lại",
+            "restored": "{fields} từ {date} lại lấy theo sự kiện \"Đã hiệu chỉnh thông tin\" được lưu vào {saved}.",
+            "closedPayroll": "Bảng lương {periods} đã được đóng. Phiếu lương và Mẫu EA đã phát hành giữ nguyên thông tin khi phát hành. Bảng lương đang mở dùng thông tin đã khôi phục từ lần chạy tiếp theo.",
+            "reason": "Lý do (bắt buộc)",
+            "reasonPlaceholder": "vd. Tạo nhầm cho sai nhân viên",
+            "confirm": "Xóa sự kiện",
+            "cancel": "Hủy"
+          }
         },
         "rehire": {
           "intro": "Tái tuyển dụng bắt đầu một giai đoạn làm việc mới cho {name}. Giai đoạn trước ({code}, {start} đến {end}), việc nghỉ việc, phiếu lương và Biểu mẫu EA được giữ nguyên. Thông tin cá nhân, số CMND/IC, số EPF/SOCSO/thuế, thông tin ngân hàng và tài khoản đăng nhập được giữ lại.",
@@ -3878,7 +3901,10 @@
       "closedPayroll": "Bảng lương cho {periods} đã đóng trong giai đoạn được sửa. Bảng lương đã đóng, phiếu lương, Mẫu EA và hồ sơ nộp theo luật định không được tính lại.",
       "closedPayrollAcknowledge": "Tôi xác nhận bảng lương đã đóng được giữ nguyên như đã phát hành.",
       "importClosedPayroll": "Các dòng này sửa một giai đoạn có bảng lương đã đóng. Xác nhận bên dưới để lưu; nếu không xác nhận, các dòng này sẽ không được lưu.",
-      "importClosedPayrollRow": "Dòng {row} · {employee} · {periods}"
+      "importClosedPayrollRow": "Dòng {row} · {employee} · {periods}",
+      "editKeepsEffectiveDate": "Khi sửa, Ngày hiệu lực này được giữ nguyên. Để dùng ngày khác, hãy xóa lần hiệu chỉnh này và ghi nhận lần mới.",
+      "deletedBadge": "Đã xóa",
+      "deletedBy": "Đã xóa bởi {name} vào {date}: {reason}"
     }
   },
   "importErrorLogMovement": {
@@ -6604,8 +6630,8 @@
       "planned_perkeso_borang_8b_hint": "[retired r412 — said Borang 8B is not built; it is (item e74af58c)]",
       "planned_perkeso_sip": "[retired r412 — \"SIP Forms\": the EIS contribution schedule was built (my.sip-contribution, item e74af58c) and SIP 2 / SIP 2A stay planned as planned_perkeso_sip_2]",
       "planned_perkeso_sip_hint": "[retired r412 — said the EIS forms are not built; the contribution schedule is (item e74af58c). Replaced by planned_perkeso_sip_2_hint]",
-      "planned_perkeso_employee_registration": "Biểu mẫu đăng ký nhân viên",
-      "planned_perkeso_employee_registration_hint": "Đăng ký PERKESO cho nhân viên mới. Chưa xây dựng.",
+      "planned_perkeso_employee_registration": "[retired b8b9972e — \"Employee Registration Forms\" was a name with no form behind it and was removed at the reporter's request. No data was behind it]",
+      "planned_perkeso_employee_registration_hint": "[retired b8b9972e — said the employee registration form is not built; the card was removed]",
       "planned_lhdn_cp21": "[retired r415 — CP21 was built; see link_cp21]",
       "planned_lhdn_cp21_hint": "[retired r415 — CP21 was built; see link_cp21_hint]",
       "planned_lhdn_cp22a": "[retired r409 — replaced by planned_lhdn_cp22a_cessation; it called CP22A 'tax clearance on cessation', which is wrong: on LHDN's form CP22A is the private-sector employer's notice that an employee has stopped working]",
@@ -6722,8 +6748,8 @@
       "refusal_month_not_ended": "Chỉ có thể khai báo đóng thiếu cho tháng đã kết thúc. Hãy chọn một tháng trước đó.",
       "desc_sip_contribution": "Bảng đóng góp hằng tháng EIS (SIP): mỗi người một dòng với mã chủ lao động, số căn cước, tháng đóng góp và phần đóng của chủ lao động cùng người lao động cộng lại, lấy từ kỳ tính lương và không tính lại, kèm tổng cộng. Trình bày theo mẫu bạn đã gửi; không có phần cam kết hay chữ ký.",
       "desc_borang_8b": "Biểu mẫu của PERKESO cho khoản đóng góp SOCSO bị đóng thiếu của một tháng trước. Biểu mẫu mở ra với thông tin công ty và tháng đã được điền; các dòng nhân viên và số tiền đóng thiếu được để trống cho bạn điền, vì hệ thống không lưu bản ghi đóng thiếu.",
-      "planned_perkeso_sip_2": "SIP 2 / SIP 2A",
-      "planned_perkeso_sip_2_hint": "Các biểu mẫu đăng ký EIS. Chưa xây dựng: biểu mẫu của PERKESO có từ năm 2017 và vẫn in mức trần lương cũ, và nhân viên hiện được đăng ký qua cổng ASSIST. Hãy gửi yêu cầu mới nếu văn phòng PERKESO của bạn vẫn cần biểu mẫu giấy.",
+      "planned_perkeso_sip_2": "[retired b8b9972e — \"SIP 2 / SIP 2A\" was built as two forms, my.sip-2 and my.sip-2a]",
+      "planned_perkeso_sip_2_hint": "[retired b8b9972e — said SIP 2 / SIP 2A are not built; both are, as separate forms]",
       "link_cp22_new": "CP22 — thông báo nhân viên mới",
       "link_cp22_new_hint": "Thông báo cho LHDN rằng một người đã bắt đầu làm việc, nộp qua dịch vụ e-CP22 trên MyTax. Chọn công ty và nhân viên mới, kiểm tra biểu mẫu, rồi tải xuống: đó là những gì bạn nhập, và là hồ sơ của riêng bạn.",
       "link_cp22a": "CP22A — thông báo nhân viên nghỉ việc (khu vực tư nhân)",
@@ -6731,7 +6757,9 @@
       "desc_cp22a": "Được điền trên chính biểu mẫu CP22A [Pin.1/2023] của LHDN. Lương trong năm đến nay, thuế đã khấu trừ, zakat và EPF lấy từ bảng lương đã xử lý; các ô hồ sơ không có được để trống, không ghi 0.00.",
       "link_cp21": "CP21 — thông báo nhân viên rời Malaysia",
       "link_cp21_hint": "Thông báo gửi LHDN ít nhất 30 ngày trước khi nhân viên dự kiến rời Malaysia. Chọn công ty và nhân viên, nhập thông tin rời đi, xem biểu mẫu, rồi tải xuống.",
-      "desc_cp21": "Điền trên biểu mẫu CP21 [Pin.1/2025] chính thức của LHDN. Bạn nhập thông tin rời đi; lương từ đầu năm, thuế đã khấu trừ, zakat và EPF lấy từ bảng lương đã xử lý. Ô không có trong hồ sơ để trống, không bao giờ ghi 0.00."
+      "desc_cp21": "Điền trên biểu mẫu CP21 [Pin.1/2025] chính thức của LHDN. Bạn nhập thông tin rời đi; lương từ đầu năm, thuế đã khấu trừ, zakat và EPF lấy từ bảng lương đã xử lý. Ô không có trong hồ sơ để trống, không bao giờ ghi 0.00.",
+      "desc_sip_2": "Biểu mẫu của PERKESO để đăng ký nhân viên tham gia EIS: các nhân viên vào làm trong tháng bạn chọn, kèm thông tin từ Nhân sự. Vẽ theo từng ô của biểu mẫu PERKESO năm 2017; thông tin không có trong hồ sơ sẽ để trống và được ghi rõ.",
+      "desc_sip_2a": "Biểu mẫu thông báo nhân viên của PERKESO: các nhân viên của công ty đang làm việc trong tháng bạn chọn, kèm thông tin từ Nhân sự. Vẽ theo từng ô của biểu mẫu PERKESO năm 2017; thông tin không có trong hồ sơ sẽ để trống và được ghi rõ."
     },
     "ea": {
       "backToReports": "Báo cáo",
@@ -7766,7 +7794,15 @@
       "reprocessGroupHeldTitle": "Tạm giữ để rà soát thuế thu nhập — {n} nhân viên",
       "reprocessGroupHeldNote": "Không được đánh dấu và không tính vào Cần tính lại: nhấn Tính lại sẽ lại bỏ qua họ cho đến khi lịch sử thuế thu nhập được sửa. Hãy sửa trong Tính lại giá trị thuế thu nhập, sau đó đánh dấu họ hoặc nhấn Xử lý nhân viên tạm giữ.",
       "reprocessReasonTaxSkipped": "Đã bỏ qua — cần tính lại thuế thu nhập.",
-      "reprocessNoSkipped": "Không có ai bị bỏ qua trong đợt chạy này."
+      "reprocessNoSkipped": "Không có ai bị bỏ qua trong đợt chạy này.",
+      "reprocessOutcomeNoPayrollResigned": "Không có lương – Đã nghỉ việc",
+      "reprocessOutcomeNoPayrollResignedPending": "Không có lương – Đã nghỉ việc: cần phê duyệt để gỡ",
+      "reprocessTotalNoPayrollResigned": "Không có lương – Đã nghỉ việc",
+      "reprocessNoPayrollResignedReason": "Không có giao dịch lương cho {month}. Nhân viên đã nghỉ việc có hiệu lực từ {date}.",
+      "reprocessNoPayrollResignedApproval": "Phiếu lương tháng này của nhân viên vẫn được giữ, với số tiền cũ, cho đến khi được gỡ khỏi kỳ lương. Tính năng gỡ nhân viên khỏi kỳ lương phải được bật cho công ty của bạn và do người có quyền “Gỡ nhân viên khỏi kỳ lương này” thực hiện (mặc định là HR Admin hoặc Super Admin).",
+      "reprocessNotEligibleTaxHistorySource": "Phiếu lương tháng này của nhân viên vẫn được giữ: khoản điều chỉnh thuế thu nhập của phiếu lương đến từ lịch sử lương đã nhập, nên không thể gỡ khi lịch sử đó còn phụ thuộc vào nó. Hãy rút lại hoặc sửa lịch sử lương của tháng này trước, hoặc nhờ quản trị viên lương.",
+      "reprocessNotEligibleRemovalScope": "Phiếu lương tháng này của nhân viên vẫn được giữ, vì hồ sơ của nhân viên hiện thuộc một công ty mà bạn không quản lý lương. Người quản lý lương của công ty đó có thể gỡ phiếu lương này.",
+      "removeTaxHistorySource": "Phiếu lương của nhân viên được chọn vẫn được giữ: khoản điều chỉnh thuế thu nhập của phiếu lương đến từ lịch sử lương đã nhập, nên không thể gỡ khi lịch sử đó còn phụ thuộc vào nó. Không có gì thay đổi."
     },
     "transactions": {
       "title": "Nhập liệu giao dịch",
@@ -9960,7 +9996,9 @@
       "blankSignatureHint": "Ký và đóng dấu bằng tay sau khi in, trên mỗi tờ.",
       "blankAgent": "Các ô của đại lý thu",
       "blankAgentHint": "Con dấu và số phiếu nộp tiền do đại lý thu điền, không phải chủ lao động.",
-      "blankStatus": "Cột trạng thái"
+      "blankStatus": "Cột trạng thái",
+      "detailListing": "Danh sách chi tiết",
+      "detailListingHint": "Mọi nhân viên trên biểu mẫu này, có tìm kiếm, phân trang và tổng của biểu mẫu. Nhập trạng thái S hoặc T tại đó."
     },
     "sipContribution": {
       "title": "Bảng đóng góp hằng tháng EIS (SIP)",
@@ -9991,7 +10029,9 @@
       "pageTotal": "Tổng trang này — tờ {sheet} trên {of}",
       "grandTotal": "Tổng cộng — toàn bộ bảng",
       "previewBlocked": "Bảng sẽ hiển thị ở đây khi các thiếu sót ở trên được bổ sung.",
-      "downloadPdf": "Tải bảng xuống"
+      "downloadPdf": "Tải bảng xuống",
+      "detailListing": "Danh sách chi tiết",
+      "detailListingHint": "Mọi nhân viên trên bảng kê này, có tìm kiếm, phân trang và tổng của bảng kê."
     },
     "borang8b": {
       "title": "Borang 8B — khoản đóng góp bị đóng thiếu",
@@ -11404,6 +11444,80 @@
       "caption": "Chi tiết đóng góp của nhân viên",
       "totalsHint": "Các tổng là của toàn bộ biểu mẫu, bất kể tìm kiếm hay bộ lọc, và khớp với bản xem trước biểu mẫu.",
       "filterNote": "Phải sửa, Cần kiểm tra và Sẵn sàng dùng trạng thái của từng người trên biểu mẫu. Trong tháng có nhiều lần chạy lương, một trang có thể hiển thị ít dòng hơn kích thước trang."
+    },
+    "sipRegistration": {
+      "title2": "Borang SIP 2 — Borang Pendaftaran Pekerja",
+      "title2a": "Borang SIP 2A — Borang Pemberitahuan Pekerja",
+      "subtitleMonth": "Tháng: {month}",
+      "notArtworkTitle": "Vẽ theo biểu mẫu của PERKESO.",
+      "notArtwork2": "Bản vẽ của chúng tôi cho Borang SIP 2 năm 2017 của PERKESO, theo từng ô, trên trang của chúng tôi, không phải tệp gốc của PERKESO. Giống biểu mẫu của PERKESO, bản này vẫn in dòng lương RM4,000. PERKESO hiện đăng ký nhân viên chủ yếu qua ASSIST, vì vậy hãy giữ bản này làm bản sao bạn tải lên hoặc lưu hồ sơ.",
+      "notArtwork2a": "Bản vẽ của chúng tôi cho Borang SIP 2A năm 2017 của PERKESO, theo từng ô, trên trang của chúng tôi, không phải tệp gốc của PERKESO. Giống biểu mẫu của PERKESO, bản này vẫn in dòng lương RM4,000. PERKESO hiện xử lý thông báo nhân viên chủ yếu qua ASSIST, vì vậy hãy giữ bản này làm bản sao bạn tải lên hoặc lưu hồ sơ.",
+      "whoTitle": "Ai có trên biểu mẫu này",
+      "who2": "Nhân viên vào công ty trong tháng đã chọn (theo ngày gia nhập, hoặc ngày tuyển dụng nếu chưa ghi ngày gia nhập).",
+      "who2a": "Nhân viên của công ty đang làm việc vào bất kỳ thời điểm nào trong tháng đã chọn.",
+      "tileMonth": "Tháng",
+      "tileEmployees": "Nhân viên trên biểu mẫu",
+      "tileSheets": "{count, plural, one {# tờ} other {# tờ}}",
+      "tileEmployerCode": "Mã chủ lao động: {code}",
+      "headerMissingTitle": "Công ty còn thiếu thông tin mà biểu mẫu này cần",
+      "headerField_employerCode": "Mã chủ lao động SOCSO (No. Kod Majikan)",
+      "headerField_companyName": "Tên pháp lý của công ty",
+      "headerMissingHint": "Điền các thông tin này trong Tổ chức, rồi mở lại biểu mẫu.",
+      "previewBlocked": "Biểu mẫu sẽ hiển thị khi thông tin công ty ở trên đã được điền.",
+      "gapsTitle": "{count, plural, one {# nhân viên có ô mà hồ sơ không thể điền} other {# nhân viên có ô mà hồ sơ không thể điền}}",
+      "gapsHint": "Các ô này sẽ in trống. Sửa hồ sơ trong Nhân sự, hoặc điền bằng tay.",
+      "gapsMore": "và {count} người khác. Xem Danh sách chi tiết để thấy tất cả.",
+      "openRecord": "Mở hồ sơ",
+      "blankTitle": "Để trống cho bạn điền",
+      "blankHint": "Tandatangan (chữ ký), Tarikh (ngày) và No. Faks (số fax) luôn để trống. Các ô khác lấy từ hồ sơ.",
+      "noEmployees": "Không có nhân viên trong tháng này. Biểu mẫu được vẽ với các dòng trống.",
+      "downloadPdf": "Tải PDF",
+      "detailListing": "Danh sách chi tiết",
+      "detailListingHint": "Mọi nhân viên trên biểu mẫu này, có tìm kiếm và phân trang."
+    },
+    "perkesoListing": {
+      "back": "Quay lại biểu mẫu",
+      "title8a": "Borang 8A — Danh sách chi tiết",
+      "titleSip": "Bảng kê EIS (SIP) — Danh sách chi tiết",
+      "titleSip2": "Borang SIP 2 — Danh sách chi tiết",
+      "titleSip2a": "Borang SIP 2A — Danh sách chi tiết",
+      "searchLabel": "Tìm nhân viên",
+      "searchPlaceholder": "Tên, số IC hoặc hộ chiếu, hoặc Mã nhân viên",
+      "searchSubmit": "Tìm",
+      "searchClear": "Xóa",
+      "totalEmployees": "Nhân viên trên biểu mẫu",
+      "totalEmployerSocso": "SOCSO chủ lao động (RM)",
+      "totalEmployeeSocso": "SOCSO nhân viên (RM)",
+      "totalEmployerEis": "EIS chủ lao động (RM)",
+      "totalEmployeeEis": "EIS nhân viên (RM)",
+      "totalContribution": "Tổng đóng góp (RM)",
+      "totalNotOnSchedule": "Được trả lương nhưng không có EIS (không có trong bảng kê)",
+      "totalsHint": "Các tổng là của toàn bộ biểu mẫu, bất kể tìm kiếm gì, và khớp với bản xem trước biểu mẫu.",
+      "empty": "Không có nhân viên nào khớp với tìm kiếm này.",
+      "caption": "Thông tin nhân viên",
+      "colEmployeeId": "Mã nhân viên",
+      "colName": "Tên nhân viên",
+      "colIc": "Số định danh",
+      "colStart": "Ngày bắt đầu",
+      "colStop": "Ngày kết thúc",
+      "colStatus": "Trạng thái (2)",
+      "colContribution": "Đóng góp (RM)",
+      "colMonth": "Tháng đóng góp",
+      "colIdType": "Loại giấy tờ",
+      "colDob": "Ngày sinh",
+      "colGender": "Giới tính (L/P)",
+      "colRace": "Dân tộc",
+      "colOccupation": "Nghề nghiệp",
+      "colOverLine": "Lương trên RM4,000",
+      "colAttention": "Cần chú ý",
+      "yes": "Có",
+      "no": "Không",
+      "notKnown": "Không rõ",
+      "statusPlaceholder": "S / T",
+      "statusAria": "Trạng thái của {name}",
+      "applyStatuses": "Áp dụng trạng thái",
+      "statusHint": "B, H và M lấy từ hồ sơ. Nhập S hoặc T cho một người để đưa vào biểu mẫu; trạng thái này được áp dụng cho bản xem trước và mọi lần tải xuống.",
+      "openRecord": "Mở hồ sơ"
     }
   },
   "admin": {
@@ -13327,6 +13441,71 @@
           }
         },
         "resendFailed": "Không thể gửi lại lời mời. Hãy kiểm tra nhật ký gửi email rồi thử lại."
+      },
+      "firstLogin": {
+        "title": "Đăng nhập lần đầu",
+        "help": "Dùng khi email mời chưa đến được nhân viên, hoặc khi bạn muốn tự trao thông tin đăng nhập. Hãy chuyển tên đăng nhập và mật khẩu tạm thời một cách riêng tư. Nhân viên phải tự chọn mật khẩu của mình khi đăng nhập lần đầu.",
+        "username": "Tên đăng nhập",
+        "usernameHelp": "Mặc định là Mã nhân viên. Có thể đổi cho đến khi nhân viên đăng nhập lần đầu.",
+        "usernameFromEmployeeIdInvalid": "Mã nhân viên {code} không thể dùng làm tên đăng nhập, vì vậy hãy nhập một tên. Dùng 3–64 chữ cái, chữ số hoặc . _ @ + -.",
+        "usernameInvalid": "Dùng 3–64 chữ cái, chữ số hoặc . _ @ + -, bắt đầu bằng chữ cái hoặc chữ số.",
+        "password": "Mật khẩu tạm thời",
+        "confirmPassword": "Xác nhận mật khẩu tạm thời",
+        "generate": "Tạo",
+        "generateFailed": "Không thể tạo mật khẩu theo Chính sách mật khẩu này. Hãy tự nhập.",
+        "policyHint": "Phải đáp ứng Chính sách mật khẩu của bạn.",
+        "policy": "Chưa đáp ứng Chính sách mật khẩu của bạn.",
+        "confirmHint": "Nhập lại đúng mật khẩu đó.",
+        "mismatch": "Hai mật khẩu không khớp.",
+        "matches": "Khớp · đáp ứng Chính sách mật khẩu",
+        "validFor": "Hiệu lực trong",
+        "hours": {
+          "h24": "24 giờ",
+          "h72": "72 giờ",
+          "h168": "7 ngày"
+        },
+        "role": "Vai trò",
+        "company": "Phạm vi công ty",
+        "groupWide": "Toàn tập đoàn",
+        "attestation": "Tôi đã kiểm tra đúng người và sẽ trao các thông tin này riêng cho họ.",
+        "submit": "Đặt mật khẩu tạm thời",
+        "working": "Đang lưu…",
+        "replaceNote": "Đặt mật khẩu tạm thời mới sẽ làm mật khẩu trước đó ngừng hoạt động ngay. Mật khẩu chỉ dùng được một lần và không bao giờ được gửi qua email.",
+        "invitationNote": "Lời mời vẫn mở; cách nào nhân viên dùng trước sẽ kích hoạt tài khoản và cách còn lại bị thu hồi.",
+        "currentExpiry": "Đã đặt mật khẩu tạm thời, có hiệu lực đến {at}.",
+        "currentUsed": "Mật khẩu tạm thời đã hết hạn hoặc đã được dùng. Hãy đặt mật khẩu mới.",
+        "savedTitle": "Sau khi lưu (chỉ hiện một lần)",
+        "savedHelp": "Hãy sao chép ngay. Mật khẩu sẽ không hiện lại sau khi bạn đóng phần này và không bao giờ được gửi qua email.",
+        "savedEmpty": "Thông tin đăng nhập sẽ hiện ở đây sau khi bạn đặt mật khẩu tạm thời.",
+        "savedStatus": "Đã đặt mật khẩu tạm thời.",
+        "validUntil": "Có hiệu lực đến {at}.",
+        "organization": "Mã tổ chức",
+        "copy": "Sao chép",
+        "copyUsername": "Sao chép tên đăng nhập",
+        "copyPassword": "Sao chép mật khẩu tạm thời",
+        "copied": "Đã sao chép",
+        "copyFailed": "Không sao chép được. Hãy chọn văn bản và tự sao chép.",
+        "after": "Khi đăng nhập lần đầu, {name} phải tạo mật khẩu mới và thiết lập ứng dụng xác thực. Sau đó tài khoản chuyển sang Hoạt động và phần này biến mất. Nhật ký kiểm tra ghi lại ai đã đặt và khi nào, không bao giờ ghi mật khẩu.",
+        "done": "Đóng và ẩn mật khẩu",
+        "closed": "Tài khoản đang chờ nhân viên đăng nhập lần đầu.",
+        "backToUsers": "Quay lại Người dùng",
+        "noEmail": "Thêm địa chỉ email vào hồ sơ của người này trước khi đặt mật khẩu tạm thời.",
+        "error": {
+          "provider": "Đăng nhập lần đầu cần dùng đăng nhập HR tích hợp.",
+          "forbidden": "Bạn không thể đặt mật khẩu tạm thời cho tài khoản này.",
+          "invalid": "Hãy kiểm tra tên đăng nhập, mật khẩu, vai trò và thời gian hiệu lực, rồi đánh dấu xác nhận.",
+          "mismatch": "Hai mật khẩu không khớp.",
+          "password-policy": "Mật khẩu không đáp ứng Chính sách mật khẩu của bạn hoặc đã từng được dùng.",
+          "username-taken": "Tên đăng nhập này đã được một tài khoản khác trong tổ chức của bạn sử dụng.",
+          "higher-authority": "Bạn không thể cấp cho tài khoản vai trò cao bằng vai trò của mình, hoặc thao tác trên tài khoản như vậy.",
+          "own-login": "Bạn không thể làm việc này cho tài khoản của chính mình.",
+          "not-pending": "Tài khoản này đã hoạt động. Hãy dùng Đặt lại mật khẩu.",
+          "no-email": "Hãy thêm địa chỉ email vào hồ sơ của người này trước.",
+          "setup-in-progress": "Việc thiết lập tên đăng nhập và mật khẩu cho người này đang được tiến hành.",
+          "conflict": "Tên đăng nhập này đã được dùng, hoặc người này đã có tài khoản.",
+          "unavailable": "Không thể lưu mật khẩu tạm thời. Hãy thử lại.",
+          "failed": "Không thể lưu mật khẩu tạm thời. Hãy thử lại."
+        }
       }
     },
     "audit": {
@@ -40661,7 +40840,11 @@
       "merged": "Đã gộp tài khoản đăng nhập",
       "detailsChanged": "Đã thay đổi thông tin đăng nhập",
       "deleted": "Đã xóa tài khoản",
-      "mergeUndone": "Đã hoàn tác gộp tài khoản"
+      "mergeUndone": "Đã hoàn tác gộp tài khoản",
+      "firstLoginSet": "Đã đặt mật khẩu đăng nhập lần đầu, hiệu lực đến {until}",
+      "firstLoginReplaced": "Đã thay mật khẩu đăng nhập lần đầu, hiệu lực đến {until}",
+      "firstLoginActivated": "Đã hoàn tất đăng nhập lần đầu; tài khoản hoạt động",
+      "firstLoginWithdrawn": "Đã thu hồi đăng nhập lần đầu: lời mời được chấp nhận trước"
     },
     "merge": {
       "title": "Gộp tài khoản đăng nhập",
@@ -40751,7 +40934,8 @@
         "failed": "Không thể lưu thay đổi. Hãy thử lại."
       }
     },
-    "noHistory": "Chưa có hoạt động tài khoản."
+    "noHistory": "Chưa có hoạt động tài khoản.",
+    "pendingHelp": "Tài khoản này đang chờ lần đăng nhập đầu tiên bằng mật khẩu tạm thời. Quản trị viên tập đoàn có thể đặt mật khẩu mới tại đây."
   },
   "organisationTagging": {
     "title": "Cơ cấu tập đoàn và nhãn tổ chức",
