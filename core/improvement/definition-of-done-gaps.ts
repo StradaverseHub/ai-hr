@@ -163,7 +163,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/performance/calibration/talent-box','page:/performance/competency','page:/performance/competency/team','page:/performance/department',
  'page:/performance/feedback','page:/performance/home','page:/performance/leaders','page:/performance/led','page:/performance/my',
  'page:/performance/my/kpis','page:/performance/plan','page:/performance/plan/profile','page:/performance/plan/team','page:/performance/team',
- 'page:/performance/team/kpis','page:/performance/workspace','page:/reports/employee-master','page:/rewards/approvals','page:/roster/exceptions',
+ 'page:/performance/team/kpis','page:/performance/workspace','page:/reports/employee-master','page:/roster/exceptions',
  'page:/roster/import','page:/system-testing',
  ],
  'semantic,readiness,corpus':[
