@@ -76,7 +76,7 @@ beforeAll(async()=>{
   await setRewardMember(admin,unitId,await revision(unitId),admin.userId!,'payroll');
   if(pbpSeat)await setRewardMember(admin,unitId,await revision(unitId),pbp.userId!,'pbp');
   let detail=await getRewardUnit(admin,unitId);
-  await configureRewardFixture(admin,unitId,detail.unit.revision,{...detail.unit.policy,effectiveFrom:today,patActual:100,patTarget:100,targetMonthsBp:20000,ranges:{'12':[300000,600000,1200000]}});
+  await configureRewardFixture(admin,unitId,detail.unit.revision,{...detail.unit.policy,effectiveFrom:today,patActual:100,patTarget:100,targetMonthsBp:20000,ranges:{'12':[300000,500000,700000]}});
   detail=await getRewardUnit(admin,unitId);
   for(const row of detail.rows){
    const index=c.people.findIndex(p=>p.employmentId===row.source.employmentId);
