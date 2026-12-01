@@ -536,6 +536,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11165,when:1795495007765,tag:'7765_payroll_reset_tax_corrections'},
  // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
  {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11175,when:1795495007775,tag:'7775_payroll_removal_tax_corrections'},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
  {idx:11235,when:1795495007835,tag:'7835_first_login_temporary_password'},
 ] as const;
@@ -588,6 +590,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7760_employment_admin_companies':'40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558',
  '7765_payroll_reset_tax_corrections':'87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2',
  '7770_personnel_leaver_display_day':'4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9',
+ '7775_payroll_removal_tax_corrections':'c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779',
  '7835_first_login_temporary_password':'cc42da0466c09b48848e7649dd1790ca076e6f8b66995cab486ee739e43227bf',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
