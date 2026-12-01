@@ -145,9 +145,11 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  // Boards 3d3b46d4 + 7662ab33: the Review Set-up list became Cycle readiness › Companies. A CTRO configures every
  // company, so this creator sees all three reviews there (not yet opened), without the Group Rewards Checklist. The
  // seatless creator view is checked with the company-scoped HR Admin below.
- const companies=await rewardCycleCompanies(c);
- if(!companies.allowed||!companies.value)throw Error('The creator must see Cycle readiness › Companies');
- const list=companies.value;
+ // Each run creates its own cycle, so read the tab for each review's cycle.
+ const cycleIds=[...new Set((await owner.db.execute<{id:string}>(sql`select cycle_id::text as id from reward_unit where id in(${unitA}::uuid,${unitB}::uuid,${unitGr}::uuid)`)).map(r=>r.id))];
+ const reads=await Promise.all(cycleIds.map(id=>rewardCycleCompanies(c,id)));
+ if(reads.some(r=>!r.allowed||!r.value))throw Error('The creator must see Cycle readiness › Companies');
+ const list={checklist:reads.some(r=>r.checklist),rows:reads.flatMap(r=>r.value!.rows)};
  expect(list.checklist).toBe(false);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>!r.opened)).toBe(true);
  const detail=await getRewardCreatorSetup(c,unitA);expect(detail).toMatchObject({unitId:unitA,released:false,steps:{},expectedRelease:null});
  const serialized=JSON.stringify([list,detail]);expect(serialized).not.toMatch(/Plain person/);
