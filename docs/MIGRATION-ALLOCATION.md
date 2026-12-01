@@ -1,3 +1,19 @@
+# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
+
+Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
+`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number unused on main and on every
+open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
+reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
+ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so the journal order is
+7760, 7765, 7770, 7775, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
+
+Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
+(6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
+the payslip as issued (register, payslip print, header totals) to its payroll administrators. CREATE OR REPLACE keeps
+OIDs, owners, ACLs and search paths. No table, row, policy, grant or signature changes (the bulk-job kind rows stay
+as installed); effective reads are unchanged. See
+ADR-0186. Owner approval of the board plan (1 December 2026) carries no deployment authority.
+
 # Board 02b53b36: Personnel Management shows a resigned employee's last job details, 1 December 2026
 
 Reserve `7770_personnel_leaver_display_day`, journal index `11170`, timestamp `1795495007770`, SQL SHA-256

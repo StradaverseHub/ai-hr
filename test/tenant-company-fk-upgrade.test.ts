@@ -317,6 +317,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11170,version:'7',when:1795495007770,tag:'7770_personnel_leaver_display_day',breakpoints:true},
  // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
  {idx:11175,version:'7',when:1795495007775,tag:'7775_payroll_removal_tax_corrections',breakpoints:true},
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

@@ -47858,6 +47858,26 @@
     "pushField": "将 {field} 推送至人事管理"
   },
   "payrollHistoryMaintenance": {
+    "closedMonth": {
+      "title": "已关闭月份：{period} · {company}",
+      "closedOn": "已于 {date} 在薪资中关闭。已发放的工资单保持原样。您的文件将成为本月的年初至今、税务和 EA 数据。",
+      "closedNoDate": "已在薪资中关闭。已发放的工资单保持原样。您的文件将成为本月的年初至今、税务和 EA 数据。",
+      "producedLabel": "本月已生成：",
+      "produced": "{files}。不会重新提交。如果这些更正改变了它们，请与相关机构安排修正。",
+      "afterLabel": "导入后：",
+      "after": "{period} 薪资批次将显示“{count, plural, other {# 名员工}}的数据已被导入薪资历史更改”。{year} 年稍后的未关闭或已处理批次将标记为需要重新处理。不会自动重新计算。",
+      "reason": "原因（必填）",
+      "acknowledge": "我了解这会更改已关闭的月份（{months}）",
+      "badge": "已关闭 {date}",
+      "badgeNoDate": "已关闭",
+      "itemCounts": "薪资项目：更新 {updated} · 新增 {added} · 删除 {removed} · 未变 {unchanged}",
+      "failedRows": "{count, plural, =0 {没有失败的行} other {# 行失败}}",
+      "runNoticeTitle": "已被导入薪资历史更改",
+      "runNotice": "{count, plural, other {# 名员工}}的数据已于 {date} 被导入薪资历史更改。已发放的工资单仍保留在此批次中。",
+      "runNoticeReverted": "（此导入后来已撤销）",
+      "runNoticeLink": "查看更改",
+      "logLine": "已更改的关闭月份：{months}。原因：{reason}"
+    },
     "laterCorrectionRecorded": "已记录后续更正",
     "itemsUnavailable": "薪资项目明细暂不可用。",
     "sourceLimited": "查看原始文件需要整个导入批次的访问权限。",

@@ -47858,6 +47858,26 @@
     "pushField": "Hantar {field} ke Pengurusan Personel"
   },
   "payrollHistoryMaintenance": {
+    "closedMonth": {
+      "title": "Bulan ditutup: {period} · {company}",
+      "closedOn": "Ditutup dalam Gaji pada {date}. Slip gaji seperti yang dikeluarkan dikekalkan. Fail anda menjadi angka bulan ini untuk tahun semasa, cukai dan EA.",
+      "closedNoDate": "Ditutup dalam Gaji. Slip gaji seperti yang dikeluarkan dikekalkan. Fail anda menjadi angka bulan ini untuk tahun semasa, cukai dan EA.",
+      "producedLabel": "Sudah dihasilkan untuk bulan ini:",
+      "produced": "{files}. Ia tidak dihantar semula. Jika pembetulan ini mengubahnya, uruskan pindaan dengan pihak berkuasa.",
+      "afterLabel": "Selepas import:",
+      "after": "larian {period} menunjukkan \"Angka untuk {count, plural, one {# pekerja} other {# pekerja}} diubah oleh Import Sejarah Gaji\". Larian terbuka atau diproses kemudian pada {year} ditandakan Perlu diproses semula. Tiada apa-apa dikira semula secara automatik.",
+      "reason": "Sebab (wajib)",
+      "acknowledge": "Saya faham ini mengubah bulan yang telah ditutup ({months})",
+      "badge": "Ditutup {date}",
+      "badgeNoDate": "Ditutup",
+      "itemCounts": "Item gaji: {updated} dikemas kini · {added} ditambah · {removed} dibuang · {unchanged} tidak berubah",
+      "failedRows": "{count, plural, =0 {tiada baris gagal} other {# baris gagal}}",
+      "runNoticeTitle": "Diubah oleh Import Sejarah Gaji",
+      "runNotice": "Angka untuk {count, plural, other {# pekerja}} diubah oleh Import Sejarah Gaji pada {date}. Slip gaji seperti yang dikeluarkan kekal dalam larian ini.",
+      "runNoticeReverted": "(import ini kemudian dibatalkan)",
+      "runNoticeLink": "Lihat perubahan",
+      "logLine": "Bulan ditutup yang diubah: {months}. Sebab: {reason}"
+    },
     "laterCorrectionRecorded": "Pembetulan kemudian direkodkan",
     "itemsUnavailable": "Pecahan Item Gaji tidak tersedia.",
     "sourceLimited": "Fail asal memerlukan akses kepada keseluruhan kelompok import.",
