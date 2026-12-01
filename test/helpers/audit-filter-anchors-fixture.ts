@@ -147,19 +147,26 @@ export async function look(ctx:SessionContext){
 export async function lookAll(){const out:Record<string,Awaited<ReturnType<typeof look>>>={};for(const [label,ctx] of Object.entries(actors))out[label]=await look(ctx);return out;}
 
 export type Cost={buffers:number;ms:number;rows:number;seqScans:number;kind:string|null};
-export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<Cost>{
+/** One read measured deterministically: in one transaction (one connection, so the same plan cache and catalog
+ * caches), with custom plans forced, two warm-up runs, then two measured EXPLAIN (ANALYZE, BUFFERS) runs that must
+ * agree. Sequential scans of domain_event are counted over the first measured run. */
+export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<{first:Cost;second:Cost}>{
  return must(await asApp(ctx,'1',async tx=>{
   // A measurement that has not finished in a minute is a defect to report, not a reason to stall the focused job.
   await tx.execute(sql`set local statement_timeout = '60s'`);
+  await tx.execute(sql`set local plan_cache_mode = force_custom_plan`);
   const[{kind}]=await tx.execute<{kind:string|null}>(sql`select kind from app.audit_filter_anchor_set()`);
   const scans=async()=>Number((await tx.execute<{n:number}>(sql`select coalesce(sum(seq_scan),0)::int as n from pg_stat_xact_user_tables where relname='domain_event'`))[0].n);
-  const before=await scans();
-  const[row]=await tx.execute<{'QUERY PLAN':{Plan:{'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
-  const p=row['QUERY PLAN'][0];
-  return{buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0),ms:p['Execution Time'],rows:p.Plan['Actual Rows'],seqScans:(await scans())-before,kind};
+  const run=async():Promise<Cost>=>{
+   const before=await scans();
+   const[row]=await tx.execute<{'QUERY PLAN':{Plan:{'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
+   const p=row['QUERY PLAN'][0];
+   return{buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0),ms:p['Execution Time'],rows:p.Plan['Actual Rows'],seqScans:(await scans())-before,kind};
+  };
+  await run();await run();
+  return{first:await run(),second:await run()};
  }));
 }
-
 
 /** Runs a test body and logs its failure at once (vitest prints failures only when the whole run ends, and a cancelled
  * focused job never gets there). */

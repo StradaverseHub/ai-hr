@@ -594,7 +594,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7770_personnel_leaver_display_day':'4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9',
  '7775_payroll_removal_tax_corrections':'c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
- '7940_audit_filter_anchors':'b1d992e6c61637cf7e1809ef4e01a8b2e9ae40194c5a274239ee0b1b236f2e13',
+ '7940_audit_filter_anchors':'47310ddf7142962ffe749298942da284f86e539878be9c3256bfacd002c7a3a6',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

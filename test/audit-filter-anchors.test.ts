@@ -210,9 +210,10 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   expect(betaView.users).not.toContain(author.id);
   // The notice acknowledgement arm: an acknowledgement event of a notice owned by Beta, carrying the leaf company, is
   // readable by the leaf administrator who made it, through their own acknowledgement receipt, and by no one else here.
-  const[employee]=await owner.client<{id:string;person:string}[]>`select e.id::text,e.person_id::text as person from employment e
-   where e.tenant_id=${b.tenantId}::uuid and e.company_id=${leaf}::uuid and e.import_pending_attempt_id is null and e.voided_at is null
-    and not exists(select 1 from app_user u where u.person_id=e.person_id) order by e.employee_code limit 1`;
+  // The acknowledging administrator is also an employee of the leaf company (the receipt names their own employment).
+  const[ackPerson]=await owner.client<{id:string}[]>`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional acknowledging administrator','ack-admin@example.test') returning id::text`;
+  const[ackEmployment]=await owner.client<{id:string}[]>`insert into employment(tenant_id,person_id,company_id,employee_code,hired_on) values(${b.tenantId}::uuid,${ackPerson.id}::uuid,${leaf}::uuid,'EQACKADMIN','2025-01-06') returning id::text`;
+  const employee={id:ackEmployment.id,person:ackPerson.id};
   const[ackUser]=await owner.client<{id:string}[]>`insert into app_user(tenant_id,workos_user_id,person_id) values(${b.tenantId}::uuid,${'fixture_'+randomUUID()},${employee.person}::uuid) returning id::text`;
   await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${b.tenantId}::uuid,${ackUser.id}::uuid,'hr_admin',${leaf}::uuid)`;
   const acknowledger={tenantId:b.tenantId,userId:ackUser.id,personId:employee.person,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:leaf}]} as SessionContext;

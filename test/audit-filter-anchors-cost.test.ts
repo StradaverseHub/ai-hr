@@ -28,14 +28,13 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   for(const label of MEASURED){
    const ctx=actors[label];
    for(const [name,q] of Object.entries(reads)){
-    // One warm-up per mode, then one measured legacy run and two precomputed runs (the second proves the buffers stable).
-    const step=async(mode:'legacy'|'precomputed',n:number)=>{
-     console.info('AUDIT_FILTER_ANCHORS_COST_STEP',JSON.stringify({actor:label,read:name,mode,n}));
-     return cost(ctx,q);
-    };
-    await setStepMode(STEP,'legacy');await step('legacy',0);const l=await step('legacy',1);
-    await setStepMode(STEP,'precomputed');await step('precomputed',0);const s1=await step('precomputed',1),s2=await step('precomputed',2);
+    // Per mode: one transaction, two warm-up runs, two measured runs (helpers/audit-filter-anchors-fixture.ts cost()).
+    console.info('AUDIT_FILTER_ANCHORS_COST_STEP',JSON.stringify({actor:label,read:name}));
+    await setStepMode(STEP,'legacy');const legacy=await cost(ctx,q);
+    await setStepMode(STEP,'precomputed');const switched=await cost(ctx,q);
     await setStepMode(STEP,'legacy');
+    const l=legacy.first,s1=switched.first,s2=switched.second;
+    expect(legacy.second.buffers,`${label} · ${name} legacy buffers stable`).toBe(l.buffers);
     const row={kind:s1.kind,legacy:{buffers:l.buffers,ms:l.ms,rows:l.rows,seqScans:l.seqScans},
      precomputed:{buffers:s1.buffers,ms:median([s1.ms,s2.ms]),rows:s1.rows,seqScans:s1.seqScans}};
     report[`${label} · ${name}`]=row;
@@ -81,15 +80,15 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   expect(Number(result.r.served)).toBeGreaterThan(0);
   const ctx=actors['leaf administrator'],types=sql`select * from app.audit_filter_types()`;
   await setStepMode(STEP,'precomputed');
-  const served=await cost(ctx,types),answer=await look(ctx);
+  const served=(await cost(ctx,types)).first,answer=await look(ctx);
   await owner.client`insert into payroll_read_access_tenant(tenant_id,step,trusted) values(${b.tenantId},${STEP},false) on conflict(tenant_id,step) do update set trusted=false`;
-  const untrusted=await cost(ctx,types);
+  const untrusted=(await cost(ctx,types)).first;
   expect(untrusted.rows).toBe(served.rows);
   expect(untrusted.buffers).toBeGreaterThan(served.buffers);
   expect(await look(ctx)).toEqual(answer);
   const[retrusted]=await owner.client<{r:Record<string,unknown>}[]>`select app.audit_filter_retrust(${b.tenantId}::uuid) as r`;
   expect(retrusted.r).toMatchObject({differ:0,trusted:true});
-  expect((await cost(ctx,types)).buffers).toBe(served.buffers);
+  expect((await cost(ctx,types)).first.buffers).toBe(served.buffers);
   await setStepMode(STEP,'legacy');
   // The comparison leaves the operator's own settings as they were.
   const[after]=await owner.client<{user:string}[]>`select current_user as user`;

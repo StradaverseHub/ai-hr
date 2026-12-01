@@ -428,7 +428,7 @@ DECLARE
  all_types text[];half text[];area text[];ex boolean;legacy_t text[];anchored_t text[];legacy_a uuid[];anchored_a uuid[];k integer;
  prior_tenant text:=current_setting('app.tenant_id',true);prior_user text:=current_setting('app.user_id',true);
  prior_roles text:=current_setting('app.roles',true);prior_grants text:=current_setting('app.grants',true);
- prior_agent text:=current_setting('app.agent_principal_id',true);
+ prior_agent text:=current_setting('app.agent_principal_id',true);prior_jit text:=current_setting('jit');
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.payroll_read_access_control c WHERE c.step='audit_filter_anchors') THEN RAISE EXCEPTION 'Unknown payroll read access step' USING ERRCODE='22023'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.tenant t WHERE t.id=p_tenant) THEN RAISE EXCEPTION 'Unknown tenant' USING ERRCODE='22023'; END IF;
@@ -443,6 +443,8 @@ BEGIN
  -- tenant (or, when the tenant has none, an unknown one).
  people:=people||jsonb_build_array(jsonb_build_object('id','','roles','','grants','[]','agent',''),
   jsonb_build_object('id','','roles','','grants','[]','agent',coalesce((SELECT p.id::text FROM app.ai_agent_principal p WHERE p.tenant_id=p_tenant ORDER BY p.id LIMIT 1),gen_random_uuid()::text)));
+ -- As every tenant transaction does (scale rule 6): JIT compilation would cost more than these reads themselves.
+ PERFORM set_config('jit','off',true);
  BEGIN
   FOR u IN SELECT x.value AS p FROM jsonb_array_elements(people) x LOOP
    sessions:=sessions+1;IF u.p->>'id'<>'' THEN users:=users+1; END IF;
@@ -465,11 +467,11 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN
   RESET ROLE;
   PERFORM set_config('app.tenant_id',coalesce(prior_tenant,''),true),set_config('app.user_id',coalesce(prior_user,''),true),set_config('app.roles',coalesce(prior_roles,''),true),
-   set_config('app.grants',coalesce(prior_grants,''),true),set_config('app.agent_principal_id',coalesce(prior_agent,''),true);
+   set_config('app.grants',coalesce(prior_grants,''),true),set_config('app.agent_principal_id',coalesce(prior_agent,''),true),set_config('jit',prior_jit,true);
   RAISE;
  END;
  PERFORM set_config('app.tenant_id',coalesce(prior_tenant,''),true),set_config('app.user_id',coalesce(prior_user,''),true),set_config('app.roles',coalesce(prior_roles,''),true),
-  set_config('app.grants',coalesce(prior_grants,''),true),set_config('app.agent_principal_id',coalesce(prior_agent,''),true);
+  set_config('app.grants',coalesce(prior_grants,''),true),set_config('app.agent_principal_id',coalesce(prior_agent,''),true),set_config('jit',prior_jit,true);
  INSERT INTO public.payroll_read_access_tenant AS t(tenant_id,step,trusted,last_compared_at,last_users,last_difference_count)
   VALUES(p_tenant,'audit_filter_anchors',differ=0,now(),users,differ)
   ON CONFLICT(tenant_id,step) DO UPDATE SET trusted=t.trusted AND excluded.trusted,last_compared_at=excluded.last_compared_at,
