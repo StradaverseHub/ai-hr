@@ -1,5 +1,5 @@
 /** Boards e19d105a (Data Centre), 112d05a0 (PIP and ER decided before release) and 5cbc73b6 (Matrices): behaviour on
- *  real database fixtures (migration 7660). Fictional people only.
+ *  real database fixtures (migration 7800). Fictional people only.
  *  - the cycle Data check selects no pay value; each blocker type is found from its own independent gap (probation not
  *    flagged; a duplicate is listed, never merged);
  *  - the eligibility tags mirror the engine's increment and bonus reasons one to one;

@@ -10706,7 +10706,7 @@ export const rewardCycleReadinessHistory = pgTable('reward_cycle_readiness_histo
   actorId: uuid('actor_id').notNull().references(() => appUser.id), actorPersonId: uuid('actor_person_id'),
   reason: text('reason'), openItems: integer('open_items'), at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 });
-/** ce856fee (migration 7670): the budget-limit exemption of a company in a year-end cycle (Configuration › Exemptions).
+/** ce856fee (migration 7810): the budget-limit exemption of a company in a year-end cycle (Configuration › Exemptions).
  *  Reached only through the app.reward_*budget_exemption* definers; packs/rewards/limit-controls.ts is the service. */
 export const rewardBudgetExemption = pgTable('reward_budget_exemption', {
   tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), companyId: uuid('company_id').notNull(),
@@ -10714,7 +10714,7 @@ export const rewardBudgetExemption = pgTable('reward_budget_exemption', {
   changedBy: uuid('changed_by').notNull().references(() => appUser.id), changedByPersonId: uuid('changed_by_person_id'),
   changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.tenantId, t.cycleId, t.companyId] })]);
-/** e19d105a (migration 7660): Data check certifications, append-only (only the one-time clearing stamp changes). Reached
+/** e19d105a (migration 7800): Data check certifications, append-only (only the one-time clearing stamp changes). Reached
  *  only through the app.reward_data_* definers; current while data_digest equals the cycle's live digest. */
 export const rewardDataCertification = pgTable('reward_data_certification', {
   id: id(), tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(),
@@ -10723,7 +10723,7 @@ export const rewardDataCertification = pgTable('reward_data_certification', {
   companies: integer('companies').notNull(), people: integer('people').notNull(),
   clearedAt: timestamp('cleared_at', { withTimezone: true }), clearedReason: text('cleared_reason').$type<'refresh' | 'recertified'>(),
 });
-/** 5cbc73b6 (migration 7660): the group merit matrix and the company / business-unit salary-structure overrides, one
+/** 5cbc73b6 (migration 7800): the group merit matrix and the company / business-unit salary-structure overrides, one
  *  append-only revision per save, reset or removal. Reached only through app.reward_matrices / app.reward_matrix_save. */
 export const rewardMatrixVersion = pgTable('reward_matrix_version', {
   id: id(), tenantId: tenantId(), year: integer('year').notNull(), kind: text('kind').$type<'merit' | 'salary_override'>().notNull(),
@@ -10824,7 +10824,7 @@ export const rewardDecision = pgTable('reward_decision', {
   actorId: uuid('actor_id').notNull().references(() => appUser.id), revision: integer('revision').notNull(),
   action: text('action').notNull(), fromStage: text('from_stage').notNull(), toStage: text('to_stage').notNull(),
   reason: text('reason').notNull().default(''), digest: text('digest').notNull(), createdAt: createdAt(),
-  // 606b13aa (migration 7680): the approver confirmed reading the role change summary of an off-cycle promotion.
+  // 606b13aa (migration 7820): the approver confirmed reading the role change summary of an off-cycle promotion.
   roleSummaryConfirmed: boolean('role_summary_confirmed'),
 });
 
@@ -10840,7 +10840,7 @@ export const rewardCalendar = pgTable('reward_calendar', {
   createdAt: createdAt(), updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
-/** ae15b9d4 / 08405a0f (migration 7650): Reward Desk Organisation & route and Eligibility & dates. Named organisation
+/** ae15b9d4 / 08405a0f (migration 7790): Reward Desk Organisation & route and Eligibility & dates. Named organisation
  *  seats per cycle (Company CEO and PBP per company, BU CEO per business unit; a name, never a sign-in link) and the
  *  cycle's eligibility and date settings. Reached only through the app.reward_org_* and app.reward_cycle_setting_save
  *  definers (row security, no application privilege). Owner: packs/rewards/organisation.ts. */

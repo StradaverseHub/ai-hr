@@ -1,12 +1,12 @@
 # Reward Desk Data Centre, PIP / ER decisions before release, and Matrices (boards e19d105a, 112d05a0, 5cbc73b6)
 
 Date: 30 November 2026. Status: built on branch `claude/rd42-datacentre` (stage 2 of the Reward Desk v42 rebuild, umbrella
-efe64e48), migration 7660, not installed. The approved plans on the three items are the requirement; Reward Desk v42
+efe64e48), migration 7800, not installed. The approved plans on the three items are the requirement; Reward Desk v42
 (`datacentre()` Data sets and Data check, `cfgMatrices()`, `branchPop()`) is the source of words, order and calculations.
 
 ## Decisions
 
-1. **One Data check for the whole cycle, one statement.** `app.reward_data_check` (SECURITY DEFINER, 7660) returns the
+1. **One Data check for the whole cycle, one statement.** `app.reward_data_check` (SECURITY DEFINER, 7800) returns the
    cycles, the companies with headcounts and blocker counts, the tiles, the PIP / ER decision strip, one page of people
    (filters, search and paging in SQL) and up to 200 blockers, whatever the number of companies or people. It selects no
    salary, budget, award or recommendation value: basic pay is tested for presence only (asserted in
@@ -71,7 +71,7 @@ efe64e48), migration 7660, not installed. The approved plans on the three items 
    library or of its branch-factor library (created on first save), reviews released with an earlier version keep it,
    and a reset saves the shipped default as a new version; a version used by a released review is high impact and asks
    for confirmation of its summary. The group merit matrix and the company / business-unit salary-structure overrides
-   are revisions of `reward_matrix_version` (append-only, 7660). Library kinds were not added for them: a new
+   are revisions of `reward_matrix_version` (append-only, 7800). Library kinds were not added for them: a new
    `reward_library.kind` would ripple through every library reader and the plan-configuration binding, which another
    session is changing. Validation lives in the library service (`matrices-model.ts`, `setup-model.ts`): merit 0–100 %
    with two decimals; months UA = 0, rising to OU, two decimals, JG H to 22; factors 0–10, two decimals; ranges

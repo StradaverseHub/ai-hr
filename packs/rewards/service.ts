@@ -1800,7 +1800,7 @@ async function offcycleFundingParentTx(tx: Tx, companyId: string, employmentId: 
 }
 /** Adds one person to the company's mid-year set of the cycle, creating the set on the first recommendation. The
  * company's posted annual reviews are locked first (the order app.reward_offcycle_company_funding uses), so two adds
- * serialize; migration 7680 refuses a second open set as a backstop. */
+ * serialize; migration 7820 refuses a second open set as a backstop. */
 async function addToMidyearSetTx(tx: Tx, ctx: SessionContext, parent: { unitId: string; entryId: string; cycleId: string }, companyId: string, effectiveFrom: string) {
   await tx.execute(sql`select 1 from reward_unit p where p.tenant_id=app.current_tenant_id() and p.cycle_id=${parent.cycleId}::uuid and p.company_id=${companyId}::uuid
    and p.kind='annual' and p.status='posted' and p.deleted_at is null order by p.id for update`);
@@ -2715,7 +2715,7 @@ export async function changeRewardPreparation(ctx:SessionContext,unitId:string,r
      const [gate]=await tx.execute<{admitted:boolean}>(sql`select app.reward_cycle_release_admitted(${unitId}::uuid) as admitted`);
      if(!gate?.admitted)throw new RewardError('Open the cycle in Cycle readiness before releasing reviews to Company CEOs.');
      // Board e19d105a / 112d05a0: a review with a data blocker (missing field, code not in System Labels, suspected
-     // duplicate or an undecided PIP / ER case) never opens to its Company CEO (migration 7660, the Data check owner).
+     // duplicate or an undecided PIP / ER case) never opens to its Company CEO (migration 7800, the Data check owner).
      const [blocked]=await tx.execute<{count:number|null}>(sql`select app.reward_unit_data_blockers(${unitId}::uuid) as count`);
      if(blocked?.count==null||blocked.count>0)throw new RewardError('Clear the data blockers for this company on the Data check before releasing it to the Company CEO.');
      // Board 60f1fdcd: the person who prepared the steps may release. Releasing is high impact: the editor reviews

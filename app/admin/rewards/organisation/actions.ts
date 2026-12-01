@@ -1,7 +1,7 @@
 'use server';
 /** Boards ae15b9d4 — Organisation & route saves. Each keeps the app frame (ADR 0181 decision 4): from an
  * <ActionNavigateForm> it returns where to go; from a plain form it redirects without revalidating the layout. The
- * owner (packs/rewards/organisation.ts and the 7650 definers, PAT through the PAT Inputs owner) re-checks the Group
+ * owner (packs/rewards/organisation.ts and the 7790 definers, PAT through the PAT Inputs owner) re-checks the Group
  * Rewards authority, the cycle, the person and the dates in its transaction. */
 import {redirect} from 'next/navigation';
 import {getLocale,getTranslations} from 'next-intl/server';

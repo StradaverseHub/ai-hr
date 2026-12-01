@@ -1994,3 +1994,5 @@ Re-bind for Reward Desk v42 stages 2–5 (PR 374; boards efe64e48, 6cf6ad1c, 606
 - The 28 digests move `ec47b642…` -> `38e41b0d03f459067ee267205f674b74e1d7e720603755ea5b104a2a02204821`. Reversing them restores main's registry byte for byte.
 - The module-agent manifest moves `9de25e43…` -> `c9549a3fb8ed5bcb1018198da97968a5a8b621633be8349a3e15f8eb629cdfa0` (497 files).
 - Both `--check` commands pass. No production authority.
+
+Re-bind after renumbering PR 374's migrations (1 December 2026, staging only; same approvals as the entry above). The six migrations move from 7640–7680 and 7730 to 7780–7830, as the release coordinator assigned. The covered sources change only in comments that name a migration number. No provider root, outbound field, transform, purpose or transport changes. The 28 digests move `38e41b0d…` -> `7d61bd4852c758a0ac38ba64d36e7428aa24433842412fc258f2a1dca6c957e8`. The module-agent manifest moves `c9549a3f…` -> `71ff026d0910042eef51f9a711a76635f161fbea7152dc9356f5411098d5c3a9` (497 files). Both `--check` commands pass. No production authority.

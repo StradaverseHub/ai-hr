@@ -33,7 +33,7 @@ export type RewardPolicy = {
   payWindowKeep?: Record<string, string>;
   /** 08405a0f — Eligibility & dates. Absent means today's rule: the confirmation-with-pay-change date is the start of
    *  the exclusion window (blockedFrom), and the performance year (bonus proration) is the calendar year. Written only
-   *  when a cycle's settings differ from those defaults (app.reward_cycle_setting_save, migration 7650). */
+   *  when a cycle's settings differ from those defaults (app.reward_cycle_setting_save, migration 7790). */
   confirmationPayChangeFrom?: string; performanceYearFrom?: string; performanceYearTo?: string;
 };
 export type RewardFacts = {
@@ -216,7 +216,7 @@ export function rollRewardPolicyDates<T extends Pick<RewardPolicy, typeof REWARD
 
 /** Existing policy snapshots retain their historical grade rule until explicitly converted. */
 /** 112d05a0 — a PIP or ER case still to decide on the Data check: no outcome yet, or an outcome without a reason of
- *  10 characters. The same rule as the engine's ELIG-02 and the Data check blocker "case" (migration 7660). */
+ *  10 characters. The same rule as the engine's ELIG-02 and the Data check blocker "case" (migration 7800). */
 export function rewardCaseUndecided(f: Pick<RewardFacts, 'erCase' | 'pipCase' | 'erDecision' | 'pipDecision' | 'caseReason'>): boolean {
   return (f.erCase && f.erDecision === 'pending') || (f.pipCase && f.pipDecision === 'pending') || ((f.erCase || f.pipCase) && f.caseReason.trim().length < 10);
 }

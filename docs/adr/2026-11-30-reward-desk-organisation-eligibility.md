@@ -1,7 +1,7 @@
 # Reward Desk Configuration: Organisation & route and Eligibility & dates (boards ae15b9d4 and 08405a0f)
 
 Date: 30 November 2026. Status: built on branch `claude/rd42-orgdates` (stage 2 of the Reward Desk v42 rebuild, umbrella
-efe64e48), migration 7650, not installed. The approved plans on items ae15b9d4 and 08405a0f are the requirement; v42's
+efe64e48), migration 7790, not installed. The approved plans on items ae15b9d4 and 08405a0f are the requirement; v42's
 cfg `org` and `dates` views are the source for words, order and layout. This record grants no deployment authority.
 
 ## Decisions
@@ -58,7 +58,7 @@ cfg `org` and `dates` views are the source for words, order and layout. This rec
    Group Rewards configuration and not viewing as someone else (`app.reward_org_edit_allowed`), re-checked by each
    definer. PAT saves keep the PAT Inputs owner's own authority (its Role permissions row), so whoever may change PAT on
    PAT Inputs today may change it here; the page offers the cells to Group Rewards. Both tables have row security with no policy and no application grant (the 7630 pattern), reached only
-   through the 7650 definers, so no access-rule text changes. Screen registry entry `rewardDeskOrganisation`
+   through the 7790 definers, so no access-rule text changes. Screen registry entry `rewardDeskOrganisation`
    (`lib/permissions.ts`).
 
 5. **Audit.** Every change appends one Rewards change-log row (`reward_config_change`, area `preparation`, item = the

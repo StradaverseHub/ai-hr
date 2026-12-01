@@ -1,7 +1,7 @@
 'use server';
 /** Board 08405a0f — Eligibility & dates saves. Each keeps the app frame (ADR 0181 decision 4). A change saves the whole
  * settings (the page's values with the one changed date) through packs/rewards/organisation.ts, which runs the checks
- * (nothing is saved while one fails) and the 7650 definer, which checks again, moves the companies' calendar dates that
+ * (nothing is saved while one fails) and the 7790 definer, which checks again, moves the companies' calendar dates that
  * follow the cycle and re-projects the dates into the reviews not yet finally approved. A failed check comes back to the
  * page with the field, the date tried and why. */
 import {redirect} from 'next/navigation';

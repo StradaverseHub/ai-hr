@@ -60,7 +60,7 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  budgets:{transactions:2,statements:9},
  exemptions:{transactions:2,statements:5},
  rules:{transactions:2,statements:5},
- // 7730 (f156ce40): the page also reads its own Role permissions row (one more transaction and two statements, run
+ // 7830 (f156ce40): the page also reads its own Role permissions row (one more transaction and two statements, run
  // 46384724413); recorded in docs/adr/2026-11-30-reward-desk-limits-rules-access.md decision 9.
  matrix:{transactions:4,statements:14},
  budgetsPreview:{transactions:1,statements:5},

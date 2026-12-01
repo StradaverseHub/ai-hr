@@ -119,7 +119,7 @@ export function rewardLibraryHistory(ctx:SessionContext,id:string){
  *    (reward_library_version, ADR 0137): a save makes a new active version, reviews released with an earlier version
  *    keep it, and a reset saves the shipped default as a new version;
  *  - the group merit matrix (talent × range position) and the company / business-unit salary-structure overrides are
- *    revisions of reward_matrix_version (migration 7660), through app.reward_matrix_save;
+ *    revisions of reward_matrix_version (migration 7800), through app.reward_matrix_save;
  *  - the group salary structure stays the year's group-default salary library.
  * The page read is one statement (rewardMatricesView).
  * ────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
