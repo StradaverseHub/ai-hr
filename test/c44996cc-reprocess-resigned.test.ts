@@ -297,19 +297,23 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
     const item = await travelItem();
     const hireAt = async (name: string, code: string, basic: number) => {
       const e = await hireEmployee(ctx, { person: { fullName: name, primaryEmail: `${randomUUID()}@c44996cc.test` }, companyId: base.companyId,
-        departmentId: base.deptA, employmentType: 'full_time', employeeCode: code, hiredOn: `${year - 1}-01-01` });
+        departmentId: base.deptA, employmentType: 'full_time', employeeCode: code, hiredOn: `${year}-10-01` });
       await setStatutoryProfileMY(ctx, { personId: e.personId, icNumber: `900101${++ic}` });
-      await setCompensation(ctx, { employmentId: e.employmentId, basicSalary: basic, monthlyAllowance: 0, effectiveFrom: `${year - 1}-01-01` });
+      await setCompensation(ctx, { employmentId: e.employmentId, basicSalary: basic, monthlyAllowance: 0, effectiveFrom: `${year}-10-01` });
       return e;
     };
     const leaver = await hireAt('Fictional History Leaver', 'N001', 7000);
     const colleague = await hireAt('Fictional History Colleague', 'N002', 3000);
-    const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: period });
-    await setPayrollBatchComponent(ctx, { batchId, employmentId: leaver.employmentId, componentId: item.id, amount: 1500 });
-    await generatePayslips(ctx, { batchId });
+    // Joined in October and paid October and November (both months on record, as Income Tax Recalculation needs).
+    let batchId = '';
+    for (const month of [`${year}-10`, period]) {
+      batchId = (await createBatch(ctx, { companyId: base.companyId, payPeriod: month })).batchId;
+      await setPayrollBatchComponent(ctx, { batchId, employmentId: leaver.employmentId, componentId: item.id, amount: 1500 });
+      await generatePayslips(ctx, { batchId });
+    }
     await owner.db.update(schema.payComponent).set({ pcbExemptionCode: 'PCB_TAXABLE' }).where(eq(schema.payComponent.id, item.id));
     const preview = await previewTaxBasisRecalculation(ctx, { companyId: base.companyId, year, upToMonth: 11, employmentIds: [leaver.employmentId] });
-    expect(preview.eligibleCount).toBe(1);
+    expect(preview.eligibleCount, JSON.stringify(preview).slice(0, 1500)).toBe(1);
     await confirmTaxBasisRecalculation(ctx, { previewId: preview.previewId, previewHash: preview.previewHash });
     const oldSlip = await slip(batchId, leaver.employmentId);
     const saved = await revisionsOf(oldSlip.id);
