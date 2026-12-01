@@ -67,7 +67,8 @@ beforeAll(async()=>{
   }
   const [bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId,code:`HOME-${key}`,name:labels[key],label:labels[key]}).returning();
   for(let i=0;i<(key==='A'?3:1);i++)staff[key].push(await hire(`${key}${i}`,companyId,departmentId,bu.id));
-  units[key]={id:'',companyId,company:names[key],businessUnitId:bu.id,label:labels[key]};
+  // 7662ab33: Reward Desk shows the Business Unit's code (HOME-A), not its short label.
+  units[key]={id:'',companyId,company:names[key],businessUnitId:bu.id,label:bu.code};
  }
  // One approved plan covers the four companies (plan names are unique per tenant); each company's review is created
  // from it, as test/rewards-access-batch.test.ts does for a shared plan.

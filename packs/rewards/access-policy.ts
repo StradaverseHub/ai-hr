@@ -126,6 +126,9 @@ function rewardPageFacts(ctx:SessionContext){
         -- Board 343ae9cf: Cycle readiness is Group Rewards' configuration page; f156ce40 (7830) narrows it by its Role
         -- permissions row inside the page's own authority function.
         coalesce(app.reward_cycle_readiness_allowed(), false) as readiness,
+        -- Boards 3d3b46d4 + 7662ab33: Cycle readiness › Companies for any Rewards configuration editor (Group Rewards, CTRO
+        -- or HR Admin with authority over a company), the predicate app.reward_cycle_companies uses.
+        coalesce(app.reward_config_editor_anywhere(), false) as companies,
         -- Stages 2-5 (Reward Desk v42): each new page's own authority, the same predicate its page and commands use.
         coalesce(app.reward_org_view_allowed(), false) as organisation,
         (coalesce(app.reward_cycle_readiness_allowed(), false) or exists(select 1 from visible_units u where u.kind = 'annual'

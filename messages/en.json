@@ -40970,9 +40970,11 @@
       "back": "All review set-ups",
       "patReadOnly": "PAT and target bonus months are read-only here. They come from",
       "noHistory": "No set-up changes recorded yet.",
-      "beforeTrackingHelp": "This review went to its Company CEO before step tracking began. Its steps show as done before tracking began, and its figures are unchanged."
+      "opened": "Opened to its Company CEO on {date}.",
+      "notOpened": "Not opened to its Company CEO yet. Companies open from Cycle readiness once their checks pass, or with a recorded reason.",
+      "pastDraft": "This review is already with its approvers.",
+      "toCompanies": "Cycle readiness › Companies"
     },
-    "beforeTracking": "Done before tracking began",
     "list": {
       "noAccess": "You don't have access to Review Set-up.",
       "help": "Prepare each unit review, then release it to its Company CEO.",
@@ -40997,7 +40999,6 @@
         "expected": "Expected release date",
         "updatedBy": "Last updated by"
       },
-      "beforeTracking": "Done before tracking began",
       "progress": "{done} of {total} steps done",
       "empty": "No unit reviews match these filters.",
       "pages": "Pages",
@@ -48879,7 +48880,8 @@
     "roles": {
       "gr": "Group Rewards",
       "ctro": "CTRO",
-      "ec": "Executive Chairman"
+      "ec": "Executive Chairman",
+      "payroll": "Payroll"
     },
     "errors": {
       "forbidden": "Only Group Rewards can sign off readiness items and open the cycle.",
@@ -48890,6 +48892,98 @@
     },
     "gate": {
       "releaseRefused": "Open the cycle in Configuration › Cycle readiness before releasing reviews to Company CEOs."
+    },
+    "tabs": {
+      "label": "Cycle readiness views",
+      "checklist": "Checklist",
+      "companies": "Companies {count}",
+      "companiesPlain": "Companies"
+    },
+    "companies": {
+      "description": "Check every company before opening it to its Company CEO. Checks are worked out live from AIHR data.",
+      "cycleClosed": "Companies can be opened once the cycle is open.",
+      "toChecklist": "Go to the Checklist",
+      "filters": {
+        "businessUnit": "Business Unit",
+        "allUnits": "All business units",
+        "status": "Status",
+        "search": "Search",
+        "searchPlaceholder": "Company name"
+      },
+      "status": {
+        "all": "All",
+        "notReady": "Not ready",
+        "ready": "Ready",
+        "opened": "Opened to Company CEO"
+      },
+      "openSelected": "Open selected ({count})",
+      "openReady": "Open all Ready ({count})",
+      "opened": "{count, plural, =0 {No company was opened.} one {# company was opened to its Company CEO.} other {# companies were opened to their Company CEOs.}}",
+      "notOpened": "Not opened: {companies}.",
+      "selectAll": "Select every company shown",
+      "select": "Select {company}",
+      "columns": {
+        "company": "Company",
+        "businessUnit": "Business Unit",
+        "planType": "Plan type",
+        "snapshot": "Snapshot",
+        "checks": "Readiness checks",
+        "status": "Status",
+        "openedOn": "Opened on",
+        "openedBy": "Opened by"
+      },
+      "checks": {
+        "pat": "PAT",
+        "salaryStructure": "Salary structure",
+        "bonusMatrix": "Bonus matrix",
+        "companyCeo": "Company CEO",
+        "buCeo": "BU CEO",
+        "pbp": "PBP",
+        "approvalRoles": "Approval roles",
+        "dataCertified": "Data certified",
+        "dataBlockers": "No blockers",
+        "blockers": "{count, plural, one {# blocker} other {# blockers}}"
+      },
+      "missing": {
+        "pat": "PAT inputs are not confirmed for {year}",
+        "salaryStructure": "No reviewed salary structure is chosen for this company in Review Plans",
+        "bonusMatrix": "No reviewed bonus matrix is chosen for this company in Review Plans",
+        "companyCeo": "No active Company CEO",
+        "buCeo": "No active BU CEO",
+        "pbp": "No active PBP",
+        "approvalRoles": "Approval roles missing: {roles}",
+        "dataCertified": "The data check is not certified on the current data",
+        "dataBlockers": "{count, plural, one {# data blocker} other {# data blockers}} in Data Centre"
+      },
+      "failed": "Not passing:",
+      "passed": "Passing:",
+      "planTypes": {
+        "standard": "Standard",
+        "uploaded": "Uploaded awards",
+        "no_awards": "No awards"
+      },
+      "notRecorded": "Not recorded",
+      "reasonLine": "Reason: {reason}",
+      "noMatch": "No company matches these filters.",
+      "empty": "This cycle has no company review yet.",
+      "help": "Filters apply as you choose them. A red cross is a link to the page where it is fixed (PAT inputs, Review Plans, Organisation & route, Access, Data Centre). Hover a cross to see what is missing.",
+      "dialog": {
+        "titleOne": "Open {company} to its Company CEO?",
+        "titleMany": "Open {count} companies to their Company CEOs?",
+        "failing": "{company} has {count, plural, one {# check} other {# checks}} that do not pass:",
+        "help": "Fix them first, or give a reason to open now. The reason is kept in Activity with your name and the time.",
+        "reason": "Reason",
+        "reasonPlaceholder": "Reason (required to open with failing checks)",
+        "cancel": "Cancel",
+        "submit": "Open with reason"
+      },
+      "errors": {
+        "cycleClosed": "Open the cycle on the Checklist tab before opening companies.",
+        "openForbidden": "You can open only companies you configure, as Group Rewards, CTRO or HR Admin.",
+        "reason": "Give a reason of at least 10 characters to open a company with failing checks.",
+        "invalid": "Those companies were not found in this cycle. Reload the page.",
+        "failed": "The companies were not opened. Try again."
+      }
     }
   },
   "rewardOrganisation": {

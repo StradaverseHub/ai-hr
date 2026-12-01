@@ -19,7 +19,8 @@ import {runBulkJobTick} from '../core/bulk-job-worker';
 import {setupChecker,setupCompanyStructureFixture,setupRewardLibrariesFixture,confirmFixturePat} from './rewards-setup-fixture';
 import {rewardReviewPlans,previewRewardYear,createRewardYear,previewRewardPlanGrid,saveRewardPlanGrid,enqueueRewardPlanReviews,type RewardPlanGridEdit} from '../packs/rewards/review-plans';
 import {rewardPlanReviewsJobHandler} from '../packs/rewards/review-plans-job';
-import {getRewardCreatorSetup,getRewardUnit,rewardReviewSetupList} from '../packs/rewards/service';
+import {getRewardCreatorSetup,getRewardUnit} from '../packs/rewards/service';
+import {rewardCycleCompanies} from '../packs/rewards/readiness';
 import {rewardNavigation} from '../packs/rewards/access-policy';
 import {saveRewardPatBatch} from '../packs/rewards/pat-inputs';
 
@@ -141,19 +142,20 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  expect(notices.map(n=>n.payload.action)).toEqual(['reviews-created']);
  // A rerun of finalize does not tell anyone twice.
  const[jobRow]=await owner.client<{plan:{noticeRecorded?:boolean}}[]>`select plan from bulk_job where id=${job.jobId}::uuid`;expect(jobRow.plan.noticeRecorded).toBe(true);
- // Review Set-up, view only; Group Rewards keep the set-up steps. A whole-group CTRO grant is itself a view place on
- // every review (app.reward_roles, 2250), so this CTRO lists all three reviews through it, as before 9f987772. The
+ // Boards 3d3b46d4 + 7662ab33: the Review Set-up list became Cycle readiness › Companies. A CTRO configures every
+ // company, so this creator sees all three reviews there (not yet opened), without the Group Rewards Checklist. The
  // seatless creator view is checked with the company-scoped HR Admin below.
- const list=await rewardReviewSetupList(c);
- if(!list.allowed)throw Error('The creator must see Review Set-up');
- expect(list.editor).toBe(false);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>r.status==='preparing'&&r.stepsDone===0)).toBe(true);
+ const companies=await rewardCycleCompanies(c);
+ if(!companies.allowed||!companies.value)throw Error('The creator must see Cycle readiness › Companies');
+ const list=companies.value;
+ expect(list.checklist).toBe(false);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>!r.opened)).toBe(true);
  const detail=await getRewardCreatorSetup(c,unitA);expect(detail).toMatchObject({unitId:unitA,released:false,steps:{},expectedRelease:null});
  const serialized=JSON.stringify([list,detail]);expect(serialized).not.toMatch(/Plain person/);
  for(const e of await owner.db.execute<{id:string;employment_id:string}>(sql`select id,employment_id from reward_entry where unit_id in(${unitA}::uuid,${unitB}::uuid)`)){expect(serialized).not.toContain(e.id);expect(serialized).not.toContain(e.employment_id);}
  expect(await getRewardCreatorSetup(c,unitGr)).toBeNull();
  expect(await rewardNavigation(c)).toEqual(expect.arrayContaining(['/admin/rewards/review-plans','/admin/rewards/review-setup']));
  // Group Rewards reach the review through their whole-group grant.
- const grList=await rewardReviewSetupList(gr);if(!grList.allowed)throw Error('Group Rewards must see Review Set-up');expect(grList.editor).toBe(true);expect(grList.rows.map(r=>r.unitId)).toEqual(expect.arrayContaining([unitA,unitB]));
+ const grList=(await rewardCycleCompanies(gr)).value;if(!grList)throw Error('Group Rewards must see Cycle readiness › Companies');expect(grList.rows.map(r=>r.unitId)).toEqual(expect.arrayContaining([unitA,unitB]));
 },240_000);
 
 it('limits a company-scoped HR Admin to their companies, and lets a setup-grant CTRO and a group HR Admin create',async()=>{
@@ -166,10 +168,10 @@ it('limits a company-scoped HR Admin to their companies, and lets a setup-grant 
  expect(await runJob(scoped,[b.companyId,second.companyId])).toMatchObject({state:'completed',result:{created:1}});
  const scopedUnit=await unitOf(b.companyId);expect(scopedUnit).toBeTruthy();expect(await unitOf(second.companyId)).toBeUndefined();
  expect(await members(scopedUnit)).toEqual([]);
- // With no place on the review, the creator follows it in Review Set-up through the creator view only: view only, the
- // unit-level progress, never the people; the review itself does not open for them.
- const list=await rewardReviewSetupList(scoped);if(!list.allowed)throw Error('The creator must see Review Set-up');
- expect(list.editor).toBe(false);expect(list.rows.map(r=>r.unitId)).toEqual([scopedUnit]);
+ // With no place on the review, the creator follows it in Cycle readiness › Companies (their company only) and the
+ // creator view: unit-level progress, never the people; the review itself does not open for them.
+ const list=(await rewardCycleCompanies(scoped)).value;if(!list)throw Error('The creator must see Cycle readiness › Companies');
+ expect(list.checklist).toBe(false);expect(list.rows.map(r=>r.unitId)).toEqual([scopedUnit]);
  const detail=await getRewardCreatorSetup(scoped,scopedUnit);expect(detail).toMatchObject({unitId:scopedUnit,released:false,steps:{},expectedRelease:null});
  const serialized=JSON.stringify([list,detail]);expect(serialized).not.toMatch(/Plain person/);
  for(const e of await owner.db.execute<{id:string;employment_id:string}>(sql`select id,employment_id from reward_entry where unit_id=${scopedUnit}::uuid`)){expect(serialized).not.toContain(e.id);expect(serialized).not.toContain(e.employment_id);}

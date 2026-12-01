@@ -8338,6 +8338,20 @@
       "when": 1795495007870,
       "tag": "7870_payroll_history_closed_issued_artifact",
       "breakpoints": true
+    },
+    {
+      "idx": 11320,
+      "version": "7",
+      "when": 1795495007920,
+      "tag": "7920_reward_company_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 11330,
+      "version": "7",
+      "when": 1795495007930,
+      "tag": "7930_reward_review_7662ab33_correction",
+      "breakpoints": true
     }
   ]
 }

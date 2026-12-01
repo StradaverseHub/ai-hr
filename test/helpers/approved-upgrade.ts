@@ -552,6 +552,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11230,when:1795495007830,tag:'7830_reward_role_grid_v42_rows'},
  // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
+ // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies (new table, function replacements, no column on a populated table).
+ {idx:11320,when:1795495007920,tag:'7920_reward_company_readiness'},
+ // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
+ {idx:11330,when:1795495007930,tag:'7930_reward_review_7662ab33_correction'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -610,6 +614,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7820_reward_midyear_set':'e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5',
  '7800_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
+ '7920_reward_company_readiness':'b93f011dc89ed81d9b13860183f25b106f4d744c6b42aa6b99a72fd7b60e0723',
+ '7930_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

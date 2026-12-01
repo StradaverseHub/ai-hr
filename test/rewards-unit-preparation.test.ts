@@ -9,19 +9,30 @@ import { createAppUser,owner,closeAll,resetDb,migrateTestDb,seedBase,setModule,e
 import { createPreparingRewardUnit as createApprovedRewardUnit,createApprovedRewardUnit as createRetainedRewardUnit } from './rewards-setup-fixture';
 import { initializeRewardGovernanceFixture,refreshRewardFixtureBudget,changeRewardFixtureInputs } from './rewards-governance-fixture';
 import { setRewardMember } from './rewards-access-fixture';
-import { previewRewardPreparationRelease,getRewardUnit,getRewardUnitGovernance,refreshRewardSources,importRewardFacts,getRewardPreparationStatus,getRewardPreparationChecklist,changeRewardPreparation,saveRewardUnitInputs,decideRewardUnit,rewardPreparationNotices,rewardDashboard,getRewardDashboardPreference,saveRewardDashboardPreference,rewardAccessAdministration,previewRewardAccessChange,saveRewardAccessChange } from '../packs/rewards/service';
+import { getRewardUnit,getRewardUnitGovernance,refreshRewardSources,importRewardFacts,getRewardPreparationStatus,getRewardPreparationChecklist,changeRewardPreparation,saveRewardUnitInputs,decideRewardUnit,rewardPreparationNotices,rewardDashboard,getRewardDashboardPreference,saveRewardDashboardPreference,rewardAccessAdministration,previewRewardAccessChange,saveRewardAccessChange } from '../packs/rewards/service';
 import {rewardAccessPageCompanies,rewardAccessPageEntry,rewardNavigation} from '../packs/rewards/access-policy';
 import {dispatchNotificationsFromSweep} from '../core/notifications';
 import { REWARD_PREPARATION_STEPS } from '../packs/rewards/preparation-model';
+import { openRewardCompanies } from '../packs/rewards/readiness';
 
 let base:Base,gr:SessionContext,checker:SessionContext,reviewer:SessionContext,unitId:string,employmentId:string,buId:string;
 const snapshotDate='2026-01-01';
 async function change(ctx:SessionContext,command:Record<string,unknown>){
+ // Boards 3d3b46d4 + 7662ab33: a review opens to its Company CEO only from Cycle readiness › Companies. The cases below
+ // that need a released review open it there, as Group Rewards, with a recorded reason (the fixture's other company
+ // checks, such as Review Plans and the data certification, need not pass).
+ if(command.kind==='release'){
+  const outcome=await openFixtureReview('Fictional preparation reviewed before opening');
+  if(outcome.outcome!=='opened')throw new Error(`Not opened: ${outcome.outcome}`);
+  return outcome;
+ }
  const current=await getRewardPreparationChecklist(ctx,unitId);
- // Board 60f1fdcd: release is high impact; it carries the reviewed summary digest and a reason.
- const review=command.kind==='release'&&!('summaryDigest' in command)?await previewRewardPreparationRelease(ctx,unitId).catch(()=>null):null;
- return changeRewardPreparation(ctx,unitId,current.revision,{...command,...(['confirm','release'].includes(String(command.kind))?{basis:current.basis}:{}),
-  ...(command.kind==='release'?{reason:'Fictional preparation reviewed before release',summaryDigest:review?.digest??'0'.repeat(64),...command}:{})});
+ return changeRewardPreparation(ctx,unitId,current.revision,{...command,...(command.kind==='confirm'?{basis:current.basis}:{})});
+}
+async function fixtureCycle(){return (await owner.db.execute<{id:string}>(sql`select cycle_id::text as id from reward_unit where id=${unitId}::uuid`))[0].id;}
+async function openFixtureReview(reason?:string){
+ const result=await openRewardCompanies(gr,{cycleId:await fixtureCycle(),unitIds:[unitId],...(reason?{reason}:{})});
+ return result.outcomes[0];
 }
 /** Board 343ae9cf: the Cycle readiness open stamp on the fixture review's cycle (set as Group Rewards would by opening it). */
 async function openFixtureCycle(open:boolean){
@@ -73,37 +84,47 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
   expect(records).toEqual([]);
  });
 
- it('refuses an incomplete or stale release and lets the preparer release with a reason (board 60f1fdcd)',async()=>{
-  await expect(change(checker,{kind:'release'})).rejects.toThrow(/Complete/);
+ it('refuses the old release and opens from Companies with a reason, logged once (boards 60f1fdcd, 3d3b46d4, 7662ab33)',async()=>{
   await confirmAll();
-  // A stale summary or a missing reason is refused; the person who confirmed the steps may then release.
-  await expect(change(gr,{kind:'release',summaryDigest:'f'.repeat(64)})).rejects.toThrow(/Review the summary again/);
-  await expect(change(gr,{kind:'release',reason:'short'})).rejects.toThrow();
+  const current=await getRewardPreparationChecklist(gr,unitId);
+  await expect(changeRewardPreparation(gr,unitId,current.revision,{kind:'release',basis:current.basis,reason:'Fictional release attempt the old way',summaryDigest:'0'.repeat(64)}))
+   .rejects.toThrow(/Cycle readiness › Companies/);
+  expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
   const before=await owner.db.select().from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,unitId));
-  await change(gr,{kind:'release'});
-  const [logged]=await owner.db.execute<{n:number;actor:string|null;high:boolean}>(sql`select count(*)::int as n,max(actor_id::text) as actor,bool_and(high_impact) as high from reward_config_change where area='preparation' and item_id=${unitId}::uuid`);
-  expect(logged).toEqual({n:1,actor:gr.userId,high:true});
+  // The fixture's data check is not certified (and some seats are unnamed): without a reason it is refused, listing why.
+  const refused=await openFixtureReview();
+  expect(refused.outcome).toBe('reason-required');expect(refused.failing).toContain('dataCertified');
+  expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
+  await expect(openFixtureReview('short')).rejects.toMatchObject({code:'reason'});
+  expect((await openFixtureReview('Fictional opening agreed before the plans were reviewed')).outcome).toBe('opened');
+  const [logged]=await owner.db.execute<{n:number;actor:string|null;high:boolean;reason:string}>(sql`select count(*)::int as n,max(actor_id::text) as actor,bool_and(high_impact) as high,max(reason) as reason from reward_config_change where area='preparation' and action='released' and ${base.companyId}::uuid=any(company_ids)`);
+  expect(logged).toEqual({n:1,actor:gr.userId,high:true,reason:'Fictional opening agreed before the plans were reviewed'});
+  const [opening]=await owner.db.execute<{opened_by:string;reason:string;failing:string[]}>(sql`select opened_by::text as opened_by,reason,failing from reward_company_opening where unit_id=${unitId}::uuid`);
+  expect(opening).toEqual({opened_by:gr.userId,reason:'Fictional opening agreed before the plans were reviewed',failing:refused.failing});
+  const events=await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,unitId),eq(schema.domainEvent.eventType,'reward-unit.preparation-released')));
+  expect(events).toHaveLength(1);expect(events[0].payload).toEqual({to:'draft'});
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(true);
   expect((await getRewardUnit(reviewer,unitId)).unit.id).toBe(unitId);
   expect(await owner.db.select().from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,unitId))).toEqual(before);
+  expect((await openFixtureReview('Fictional second opening attempt')).outcome).toBe('already-open');
  });
 
- it('refuses the first release until Group Rewards opens the cycle in Cycle readiness (board 343ae9cf)',async()=>{
-  await openFixtureCycle(false);await confirmAll();
-  await expect(change(gr,{kind:'release'})).rejects.toThrow(/Open the cycle in Cycle readiness/);
+ it('refuses opening until Group Rewards opens the cycle in Cycle readiness (board 343ae9cf)',async()=>{
+  await openFixtureCycle(false);
+  await expect(openFixtureReview('Fictional opening before the cycle is open')).rejects.toMatchObject({code:'cycleClosed'});
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
-  await openFixtureCycle(true);await change(gr,{kind:'release'});
+  await openFixtureCycle(true);expect((await openFixtureReview('Fictional opening once the cycle is open')).outcome).toBe('opened');
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(true);
  });
 
- it('refuses the first release while the review has a data blocker (board e19d105a)',async()=>{
-  await confirmAll();
+ it('lists a data blocker among the failing checks and opens only with a reason (boards e19d105a, 3d3b46d4)',async()=>{
   await owner.db.execute(sql`update assignment set cost_center_id=null where employment_id=${employmentId}::uuid`);
-  await expect(change(gr,{kind:'release'})).rejects.toThrow(/Clear the data blockers/);
+  const refused=await openFixtureReview();
+  expect(refused.outcome).toBe('reason-required');expect(refused.failing).toContain('dataBlockers');expect(refused.dataBlockers).toBeGreaterThan(0);
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
-  await owner.db.execute(sql`update assignment set cost_center_id=${base.costCenterId}::uuid where employment_id=${employmentId}::uuid`);
-  await change(gr,{kind:'release'});
-  expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(true);
+  expect((await openFixtureReview('Fictional opening with a known data blocker')).outcome).toBe('opened');
+  const [opening]=await owner.db.execute<{failing:string[]}>(sql`select failing from reward_company_opening where unit_id=${unitId}::uuid`);
+  expect(opening.failing).toContain('dataBlockers');
  });
 
  it('binds a confirmation to its rendered basis and refuses a stale source view',async()=>{

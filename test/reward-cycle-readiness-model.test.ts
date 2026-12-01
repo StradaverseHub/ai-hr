@@ -9,6 +9,8 @@ import {describe,expect,it} from 'vitest';
 import {REWARD_READINESS_CODES,REWARD_READINESS_ITEMS,REWARD_READINESS_LIVE,REWARD_READINESS_PEOPLE,REWARD_READINESS_SECTIONS,REWARD_READINESS_TOTAL,
  REWARD_READINESS_WHERE_INTERIM,REWARD_READINESS_WHERE_LABELS,rewardReadinessChecks,rewardReadinessFilter,rewardReadinessShows,rewardReadinessSummary,rewardReadinessTask,
  type RewardReadinessFacts} from '../packs/rewards/readiness-model';
+import {REWARD_COMPANY_CHECKS,REWARD_COMPANY_CHECK_PAGES,rewardCompanyOpenable,rewardCompanyRows,rewardCompanyRowsShown,rewardCompanyStatus} from '../packs/rewards/readiness-model';
+import enMessages from '../messages/en.json';
 
 const root=join(__dirname,'..');
 const messages=(locale:string)=>JSON.parse(readFileSync(join(root,'messages',`${locale}.json`),'utf8')).rewardReadiness;
@@ -107,5 +109,38 @@ describe('343ae9cf live checks',()=>{
   expect(rewardReadinessShows('open','C01',signed,checks)).toBe(false);expect(rewardReadinessShows('open','C03',signed,checks)).toBe(true);
   expect(rewardReadinessShows('done','D02',signed,checks)).toBe(true);expect(rewardReadinessShows('done','B02',signed,checks)).toBe(false);
   expect(rewardReadinessFilter('issues')).toBe('issues');expect(rewardReadinessFilter('nope')).toBe('all');expect(rewardReadinessFilter(undefined)).toBe('all');
+ });
+});
+
+/* Boards 3d3b46d4 + 7662ab33 — the Companies tab model (pure). */
+describe('3d3b46d4 Companies model',()=>{
+ const row=(over:Record<string,unknown>={})=>({unitId:'u1',companyId:'c1',company:'Fictional Alpha Sdn Bhd',businessUnitCode:'CHCE',businessUnitName:'Fictional Construction',planType:'standard',
+  snapshotDate:'2026-09-30',opened:false,openedAt:null,openedByName:null,openReason:null,failing:[],missingRoles:[],dataBlockers:0,canOpen:true,...over});
+ it('has the nine checks in the approved order, each with a real page to fix it and English words',()=>{
+  expect([...REWARD_COMPANY_CHECKS]).toEqual(['pat','salaryStructure','bonusMatrix','companyCeo','buCeo','pbp','approvalRoles','dataCertified','dataBlockers']);
+  for(const check of REWARD_COMPANY_CHECKS){
+   const path=REWARD_COMPANY_CHECK_PAGES[check].split('?')[0];
+   expect(existsSync(join('app',path,'page.tsx')),`${check} → ${path}`).toBe(true);
+   expect(typeof (enMessages.rewardReadiness.companies.checks as Record<string,string>)[check]).toBe('string');
+   expect(typeof (enMessages.rewardReadiness.companies.missing as Record<string,string>)[check]).toBe('string');
+  }
+ });
+ it('is Opened when opened, else Ready only when no check fails, and opens only what the viewer configures',()=>{
+  expect(rewardCompanyStatus(row())).toBe('ready');
+  expect(rewardCompanyStatus(row({failing:['pat']}))).toBe('notReady');
+  expect(rewardCompanyStatus(row({opened:true,failing:['pat']}))).toBe('opened');
+  expect([rewardCompanyOpenable(row()),rewardCompanyOpenable(row({opened:true})),rewardCompanyOpenable(row({canOpen:false}))]).toEqual([true,false,false]);
+ });
+ it('filters by Business Unit code, status and company name at once',()=>{
+  const rows=rewardCompanyRows([row(),row({unitId:'u2',company:'Fictional Beta Bhd',businessUnitCode:'CHGB',failing:['companyCeo']}),row({unitId:'u3',company:'Fictional Gamma',opened:true})]);
+  expect(rewardCompanyRowsShown(rows,{}).map(r=>r.unitId)).toEqual(['u1','u2','u3']);
+  expect(rewardCompanyRowsShown(rows,{businessUnit:'CHCE'}).map(r=>r.unitId)).toEqual(['u1','u3']);
+  expect(rewardCompanyRowsShown(rows,{status:'notReady'}).map(r=>r.unitId)).toEqual(['u2']);
+  expect(rewardCompanyRowsShown(rows,{status:'opened',businessUnit:'CHCE'}).map(r=>r.unitId)).toEqual(['u3']);
+  expect(rewardCompanyRowsShown(rows,{query:' beta '}).map(r=>r.unitId)).toEqual(['u2']);
+ });
+ it('drops unknown check codes and malformed rows from the database read',()=>{
+  expect(rewardCompanyRows([row({failing:['pat','unknown'],dataBlockers:'3'}),{unitId:1},null])).toEqual([{...row({failing:['pat'],dataBlockers:3})}]);
+  expect(rewardCompanyRows(null)).toEqual([]);
  });
 });

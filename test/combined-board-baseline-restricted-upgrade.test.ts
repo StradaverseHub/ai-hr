@@ -129,6 +129,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11230,version:'7',when:1795495007830,tag:'7830_reward_role_grid_v42_rows',breakpoints:true},
  // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
+ // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies: the per-company readiness owner, the opening record and command.
+ {idx:11320,version:'7',when:1795495007920,tag:'7920_reward_company_readiness',breakpoints:true},
+ // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
+ {idx:11330,version:'7',when:1795495007930,tag:'7930_reward_review_7662ab33_correction',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

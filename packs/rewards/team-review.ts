@@ -90,7 +90,7 @@ export async function rewardActivity(ctx:SessionContext,raw:RewardActivityFilter
   const [counted]=await tx.execute<{counts:Record<string,number>|null;total:number}>(sql`select jsonb_object_agg(kind,n) as counts,coalesce(sum(n),0)::int as total
    from (select kind,count(*)::int as n from app.reward_activity_page(${pageArgs({...f,kind:undefined},null,LIST_COUNT_CAP+1)}) group by kind) k`);
   const scope=[...await tx.execute<{companyId:string;company:string;businessUnitId:string;businessUnit:string}>(sql`
-   select distinct c.id::text as "companyId",c.legal_name as company,b.id::text as "businessUnitId",coalesce(nullif(btrim(b.label),''),b.code) as "businessUnit"
+   select distinct c.id::text as "companyId",c.legal_name as company,b.id::text as "businessUnitId",b.code as "businessUnit"
    from reward_unit u join company c on c.id=u.company_id and c.tenant_id=u.tenant_id join business_unit b on b.id=u.business_unit_id and b.tenant_id=u.tenant_id
    where u.tenant_id=app.current_tenant_id() and u.deleted_at is null and array(select app.reward_roles(u.id))::text[]&&array['gr','ctro','ec','pbp','payroll']
    order by 2,1 limit 1000`)];

@@ -4,7 +4,10 @@
  *  - app/admin/rewards/cycle-readiness/page.tsx — the whole page (cycles, open stamp, sign-offs and the 17 live checks)
  *    in one statement for the cycle;
  *  - actions.ts signReadinessItemAction (tick) and openRewardCycleAction (Open the cycle anyway, with a reason);
- *  - the Home card export rewardCycleReadinessCard, the same single read.
+ *  - the Home card export rewardCycleReadinessCard, the same single read;
+ *  - boards 3d3b46d4 + 7662ab33: the Companies tab (?tab=companies, one statement for every company's nine checks) and
+ *    openCompaniesAction (Open to Company CEO for every chosen company in one command), each the same for 60 companies
+ *    as for one.
  *
  * On the fictional 71-company / 1,000-employment group fixture (test/helpers/ai-centre-scale-fixture.ts) a 2026
  * year-end cycle holds one annual review for each of the 60 staffed companies, an entry for every employment, seats,
@@ -44,8 +47,8 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import CycleReadinessPage from '../app/admin/rewards/cycle-readiness/page';
-import {signReadinessItemAction,openRewardCycleAction} from '../app/admin/rewards/cycle-readiness/actions';
-import {rewardCycleReadiness,rewardCycleReadinessCard} from '../packs/rewards/readiness';
+import {signReadinessItemAction,openRewardCycleAction,openCompaniesAction} from '../app/admin/rewards/cycle-readiness/actions';
+import {rewardCycleCompanies,rewardCycleReadiness,rewardCycleReadinessCard} from '../packs/rewards/readiness';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {hireEmployee} from '../core/org';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
@@ -54,7 +57,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='page'|'card'|'signReadinessItemAction'|'openRewardCycleAction';
+type Key='page'|'card'|'signReadinessItemAction'|'openRewardCycleAction'|'companies'|'openCompaniesAction';
 /** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
  * First values are the ceilings this change was built to; the CI runner's measured values are printed (RD343_BUDGET). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -62,6 +65,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  card:{transactions:1,statements:4},
  signReadinessItemAction:{transactions:1,statements:10},
  openRewardCycleAction:{transactions:1,statements:10},
+ companies:{transactions:1,statements:4},
+ openCompaniesAction:{transactions:1,statements:12},
 };
 let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,expectedMissing=0,staffedCompanies=0;
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -151,4 +156,28 @@ describe('343ae9cf Cycle readiness at group scale',()=>{
   expect((opened.result as {navigate:string}).navigate).toContain('toast=');
   expect((await rewardCycleReadiness(gr,bigCycle)).value!.cycle.openReason).toBe('Fictional scale opening with items still open');
  },120_000);
+});
+
+describe('3d3b46d4 Cycle readiness › Companies at group scale',()=>{
+ it('reads every company in one statement and opens every chosen company in one bounded command, the same for 60 as for one',async()=>{
+  state.session=gr;
+  const render=(cycle:string)=>serverTreeSnapshot(createElement(CycleReadinessPage,{searchParams:Promise.resolve({cycle,tab:'companies'})}));
+  await render(bigCycle);
+  const wide=await measure('companies','60 companies',()=>render(bigCycle)),narrow=await measure('companies','1 company',()=>render(smallCycle));
+  expect(wide.row.statements).toBe(narrow.row.statements);expect(wide.row.transactions).toBe(narrow.row.transactions);
+  const rows=(await rewardCycleCompanies(gr,bigCycle)).value!.rows;
+  expect(rows).toHaveLength(staffedCompanies);
+  // Every review lacks Review Plans choices and a certified data check, so none is Ready (independent of the fixture's people).
+  expect(rows.every(r=>!r.opened&&r.failing.includes('salaryStructure')&&r.failing.includes('dataCertified'))).toBe(true);
+  await owner.db.execute(sql`update reward_cycle set opened_at=coalesce(opened_at,now()),opened_by=coalesce(opened_by,${gr.userId}::uuid) where id in (${bigCycle}::uuid,${smallCycle}::uuid)`);
+  const smallUnits=(await rewardCycleCompanies(gr,smallCycle)).value!.rows.map(r=>r.unitId);
+  const one=await measure('openCompaniesAction','1 company',()=>openCompaniesAction({cycleId:smallCycle,unitIds:smallUnits,reason:'Fictional scale opening of one company'}));
+  const all=await measure('openCompaniesAction','60 companies',()=>openCompaniesAction({cycleId:bigCycle,unitIds:rows.map(r=>r.unitId),reason:'Fictional scale opening of every company'}));
+  expect(all.row.statements).toBe(one.row.statements);
+  expect(one.result).toMatchObject({ok:true,opened:1,refused:[]});expect(all.result).toMatchObject({ok:true,opened:staffedCompanies,refused:[]});
+  expect((await rewardCycleCompanies(gr,bigCycle)).value!.rows.every(r=>r.opened&&r.openReason==='Fictional scale opening of every company')).toBe(true);
+  const [counted]=await owner.db.execute<{openings:number;activity:number}>(sql`select (select count(*)::int from reward_company_opening where cycle_id=${bigCycle}::uuid) as openings,
+   (select count(*)::int from reward_config_change where item_id=${bigCycle}::uuid and action='released' and item_label like 'Open to Company CEO%') as activity`);
+  expect(counted).toEqual({openings:staffedCompanies,activity:1});
+ },300_000);
 });

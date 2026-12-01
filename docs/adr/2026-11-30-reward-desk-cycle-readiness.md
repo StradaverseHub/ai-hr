@@ -58,3 +58,75 @@ efe64e48), migration 7630, not installed. The plan on item 343ae9cf is the appro
 The page and the Home card cost one transaction with one read statement; a tick or an opening costs one transaction.
 Budgets are recorded in `test/reward-cycle-readiness-read-budget.test.ts` on the 71-company / 1,000-employment fixture,
 where the 60-company cycle costs exactly the statements of a one-company cycle.
+
+## Amendment, 1 December 2026: Companies tab and opening per company (boards 3d3b46d4 and 7662ab33)
+
+Approved by the reporter on 1 December 2026 (plan revision 1 of both items). Migrations `7920_reward_company_readiness`
+and `7930_reward_review_7662ab33_correction`.
+
+**Context.** Readiness lived in two places: this Checklist (cycle-wide counts) and Review Set-up (six manual steps per
+review). They could disagree, and every review created before checked preparation (`reward_unit.preparation_required`
+false, migration 3701) showed "Released" with "Done before tracking began" whatever its state; on staging that was
+every review. Release to BU CEO did not check approval-role coverage or PAT.
+
+**Decision.**
+
+1. **One per-company readiness owner.** `app.reward_cycle_company_facts` (internal, no application grant) returns one row
+   per live annual review of a cycle with nine checks: PAT (confirmed for the cycle year, as B02), salary structure and
+   bonus matrix (chosen and reviewed in Review Plans for the cycle year; uploaded and no-award plans need neither),
+   Company CEO, BU CEO and PBP (active seats, as O02 and C04), approval roles (Group Rewards, CTRO, Executive Chairman
+   and Payroll: a seat on the review, or for the first three an active whole-group or set-up grant, as C04), data
+   certified (the cycle's certification is current) and data blockers (the Data check owner, `app.reward_data_issues`).
+   It is set-based over the cycle: no per-company loop and no lock. The Checklist's B02, O02 and C04 review-seat counts
+   are its counts (`app.reward_cycle_readiness` restated), so the two tabs cannot disagree.
+2. **Companies tab.** Cycle readiness has two tabs, Checklist (unchanged) and Companies (`?tab=companies`,
+   `app.reward_cycle_companies`, one statement). Columns: company, Business Unit code with its name, plan type, snapshot,
+   the nine checks (a cross links to the page that fixes it and names what is missing), status (Not ready, Ready, Opened
+   to Company CEO), opened on and by. Filters (Business Unit, status, company name) apply as chosen; there is no Filter
+   button.
+3. **Opening per company replaces the six-step release.** `app.reward_companies_open` (Open selected / Open all Ready)
+   opens chosen reviews of a cycle that is open: a review whose nine checks pass opens without a reason; one with a
+   failing check opens only with a reason of 10 to 2,000 characters, otherwise it is refused for that company with its
+   failing checks listed. The whole request is refused only for authority or an unopened cycle. Opening sets the
+   review's checked preparation to released (the gate every Company CEO reader already uses), makes a legacy review a
+   tracked one, and appends a `reward_company_opening` row (who, when, reason, failing checks; no application grant). The
+   command also appends each review's `reward-unit.preparation-released` notice and one Activity row naming every company
+   opened. `app.reward_preparation_check_guard` admits this release only when written by the owner definer
+   (`app.acting_as_owner()`); every other release path is refused. `changeRewardPreparation` kind `release` is refused
+   and points to the Companies tab. The six manual confirmations and the expected release date no longer gate anything;
+   saved ones stay in each review's history.
+4. **Who may open.** Group Rewards, CTRO or HR Admin with Rewards configuration authority over each chosen company
+   (`app.reward_config_editor`, the predicate the PAT, plan and library writes use). Whole-group Group Rewards sees every
+   company beside the Checklist; any other configuration editor sees the Companies tab for the companies they configure
+   (the Rewards menu shows Cycle readiness to CTRO and HR Admin holders of that authority). Company CEOs, BU CEOs and PBPs
+   cannot read or open.
+5. **Released means released.** A review counts as opened only when it was really opened (checked preparation released)
+   or is past draft. A past-draft review with no opening record shows Opened with "Not recorded" for date and name. The
+   legacy-as-released rule is removed from the Checklist's `releasedReview`, from `app.reward_cycle_release_admitted`
+   and from the new opening gate. "Done before tracking began" is removed.
+6. **Business Unit code.** Reward Desk readers show the Business Unit's code (for example CHCE) rather than its short
+   label (GCHCE); the Companies tab shows the name below the code. The label stays on the Business Unit record.
+
+**Deliberately unchanged.** The per-review set-up page (`/admin/rewards/review-setup/[unitId]`) still hosts the snapshot
+refresh, data import, pay-window exclusions, senior plan selection (linked from Organisation & route) and budget inputs;
+only its step confirmations, expected date, release and "before tracking" wording are removed, and it links to the
+Companies tab. Redirecting it would have removed those editors. A draft legacy review that has not been opened keeps the
+Company CEO visibility it had (`reward_unit.preparation_required` false); it reads Not ready or Ready, and opening it from
+Companies makes it a tracked review. Changing that visibility for every legacy review is a separate decision that needs
+a read of production first.
+
+**Data correction (7662ab33).** Migration 7930 corrects staging review `d6c2c3f0` (2025 cycle, legacy, draft, no
+decisions, one entry, the only review in its cycle): its cycle moves to 2026 and is renamed "2026 Annual Compensation
+Review", its policy year becomes 2026 and it becomes a tracked review, with one system Activity row. Every precondition
+is re-read with the rows locked; if any fails nothing changes, and a rerun changes nothing. On an installation without
+that review it is a no-op. Read the review back after deployment.
+
+**Owner notice before any production release.** Migration 7930 is a data correction aimed at one staging review
+(`d6c2c3f0-3780-49e2-a6ba-177834d2dd0c`, tenant `11111111-1111-1111-1111-111111111111`). It ships in every package that
+contains this change, so it also runs on production. There it finds no such review and changes nothing, unless a
+production review with that exact id meets every precondition. Production was not read for this build; reading it
+needs the owner's permission. The owner should know the correction exists, and confirm it, before any production
+release that carries it.
+
+**Read cost.** The Companies tab is one statement for the cycle; opening any number of companies is one bounded command.
+Both cost the same for 60 companies as for one (`test/reward-cycle-readiness-read-budget.test.ts`).

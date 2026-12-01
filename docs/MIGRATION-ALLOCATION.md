@@ -1,3 +1,26 @@
+# Boards 3d3b46d4 + 7662ab33: Cycle readiness Companies tab and the 7662ab33 review correction, 1 December 2026
+
+Reserve `7920_reward_company_readiness`, journal index `11320`, timestamp `1795495007920`, SQL SHA-256 `b93f011dc89ed81d9b13860183f25b106f4d744c6b42aa6b99a72fd7b60e0723`, and
+`7930_reward_review_7662ab33_correction`, journal index `11330`, timestamp `1795495007930`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
+Built on the Reward Desk stages 2-5 candidate (`claude/rd42-stages2-5-prep`, ledger ending `7870`). First allocated as 7880 and
+7890 by the builder of `claude/rewards-company-readiness-3d3b46d4`; renumbered the same day by the shared staging queue's
+coordinator so each queued candidate's migrations sit above everything before it: Rewards stages 2-5 with PR 403
+(`7780`-`7830`, `7870`), the board follow-up of PRs 400-402 (`7900`), fix D (`7910`), then these two. Depends on 7630, 7800
+and 7830 (7660 and 7730 before the stages 2-5 renumbering; restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted` and 5400's
+`app.reward_preparation_check_guard`). Recheck both installations' watermarks and every competing reservation at
+admission.
+
+7920 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
+one index) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7630 pattern); adds
+the internal `app.reward_company_failing_checks`, `app.reward_cycle_company_facts` and `app.reward_cycle_opening_admitted`
+(no application grant), the company-deletion in-use check `app.reward_company_opening_company_in_use(uuid)` and the
+SECURITY DEFINER `app.reward_cycle_companies(uuid,date)` and
+`app.reward_companies_open(uuid,uuid[],text,date)` (EXECUTE to `ai_hr_app` only, pinned search paths); and restates three
+functions with CREATE OR REPLACE (owners and grants kept). No CREATE POLICY, so no access-rule text changes; no existing
+table, column, row, policy or grant changes; no backfill. 7930 is data only: a guarded correction of one staging review
+that changes nothing elsewhere; it lifts and restores forced row security on three tables only when that review exists.
+This entry carries no deployment authority.
+
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
 
 Reserve `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256

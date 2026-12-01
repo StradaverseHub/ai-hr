@@ -15,7 +15,8 @@ import {createClaimType,saveClaimDraft,submitClaim} from '../../packs/claims/ser
 import * as performance from '../../packs/performance/service';
 import {defaultPolicy} from '../../packs/performance/onehr/model';
 import framework from '../../packs/performance/onehr/framework.json';
-import {getRewardUnit,saveRewardEntry,previewRewardAccessChange,saveRewardAccessChange,decideRewardUnit,getRewardUnitGovernance,previewRewardSeniorMembership,saveRewardSeniorMembership,confirmRewardGovernance,refreshRewardPatBasis,refreshRewardSources,saveRewardUnitInputs,previewRewardPreparationRelease,getRewardPreparationChecklist,changeRewardPreparation} from '../../packs/rewards/service';
+import {getRewardUnit,saveRewardEntry,previewRewardAccessChange,saveRewardAccessChange,decideRewardUnit,getRewardUnitGovernance,previewRewardSeniorMembership,saveRewardSeniorMembership,confirmRewardGovernance,refreshRewardPatBasis,refreshRewardSources,saveRewardUnitInputs,getRewardPreparationChecklist,changeRewardPreparation} from '../../packs/rewards/service';
+import {openRewardCompanies} from '../../packs/rewards/readiness';
 import {REWARD_PREPARATION_STEPS} from '../../packs/rewards/preparation-model';
 import {REWARD_POLICY_GRADES} from '../../packs/rewards/policy-grid-validation';
 import {approvedRewardFixtures} from './reward-approved';
@@ -106,7 +107,11 @@ export async function populateAiDeliveryFinancial(c:AiDeliveryFixtureContext):Pr
  for(const step of REWARD_PREPARATION_STEPS){preparation=await getRewardPreparationChecklist(admin,rewardId);await changeRewardPreparation(admin,rewardId,preparation.revision,{kind:'confirm',step,basis:preparation.basis});}
  // Board 343ae9cf: Group Rewards opens the cycle in Cycle readiness before the first release to Company CEOs (migration 7630).
  await c.owner.db.execute(sql`update reward_cycle set opened_at=now(),opened_by=${admin.userId!}::uuid,open_reason='Fictional browser fixture cycle opened before every readiness sign-off' where id=(select cycle_id from reward_unit where id=${rewardId}::uuid) and opened_at is null`);
- preparation=await getRewardPreparationChecklist(checker,rewardId);const release=await previewRewardPreparationRelease(checker,rewardId);await changeRewardPreparation(checker,rewardId,preparation.revision,{kind:'release',basis:preparation.basis,reason:'Fictional browser review released after checking the summary',summaryDigest:release.digest});
+ // Boards 3d3b46d4 + 7662ab33: the review opens to its Company CEO from Cycle readiness › Companies (migration 7920); the
+ // fixture's checks need not all pass, so the opening carries a recorded reason.
+ const [cycleRow]=await c.owner.db.execute<{cycle:string}>(sql`select cycle_id::text as cycle from reward_unit where id=${rewardId}::uuid`);
+ const opening=await openRewardCompanies(admin,{cycleId:cycleRow.cycle,unitIds:[rewardId],reason:'Fictional browser review opened to its Company CEO after checking'});
+ if(opening.opened!==1)return refuse();
  for(const[role,actor]of memberships)if(!(await getRewardUnit(actor.ctx,rewardId)).roles.includes(role))return refuse();
  const operatorReview=await getRewardUnit(c.actors.operator.ctx,rewardId);if(operatorReview.rows.some(row=>row.source.personId===c.actors.operator.personId))return refuse();
  reward=await getRewardUnit(admin,rewardId);const revision=reward.unit.revision;await decideRewardUnit(c.actors.operator.ctx,rewardId,revision,'submit','Fictional human fixture recommendations');

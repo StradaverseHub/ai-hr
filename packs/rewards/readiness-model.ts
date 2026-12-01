@@ -189,3 +189,55 @@ export function rewardReadinessSummary(signed: ReadonlySet<string>, checks: Part
 export function rewardReadinessShows(filter: RewardReadinessFilter, code: string, signed: ReadonlySet<string>, checks: Partial<Record<string, RewardReadinessCheck>>) {
   return filter === 'all' || (filter === 'open' ? !signed.has(code) : filter === 'issues' ? checks[code]?.status === 'issue' : signed.has(code));
 }
+
+/** Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies. One row per company review of the cycle, read in one
+ * statement from the per-company readiness owner (app.reward_cycle_company_facts, migration 7920), which the
+ * Checklist's B02, O02 and C04 counts also come from. The nine checks, in display order: */
+export const REWARD_COMPANY_CHECKS = ['pat', 'salaryStructure', 'bonusMatrix', 'companyCeo', 'buCeo', 'pbp', 'approvalRoles', 'dataCertified', 'dataBlockers'] as const;
+export type RewardCompanyCheck = typeof REWARD_COMPANY_CHECKS[number];
+export const isRewardCompanyCheck = (value: unknown): value is RewardCompanyCheck => typeof value === 'string' && (REWARD_COMPANY_CHECKS as readonly string[]).includes(value);
+/** Where each failing check is fixed (a cross links here). Salary structure and bonus matrix are chosen and reviewed
+ *  per company on Review Plans, which is the source of those two checks. */
+export const REWARD_COMPANY_CHECK_PAGES: Readonly<Record<RewardCompanyCheck, string>> = Object.freeze({
+  pat: '/admin/rewards/pat-inputs', salaryStructure: '/admin/rewards/review-plans', bonusMatrix: '/admin/rewards/review-plans',
+  companyCeo: '/admin/rewards/organisation', buCeo: '/admin/rewards/organisation', pbp: '/admin/rewards/organisation',
+  approvalRoles: '/admin/rewards/access?tab=users', dataCertified: '/admin/rewards/data-centre?tab=check', dataBlockers: '/admin/rewards/data-centre?tab=check',
+});
+/** Approval roles the check covers (the roles a review needs before its Company CEO can submit, beyond the Company
+ *  CEO and BU CEO checks of their own). */
+export const REWARD_COMPANY_APPROVAL_ROLES = ['gr', 'ctro', 'ec', 'payroll'] as const;
+export type RewardCompanyRow = {
+  unitId: string; companyId: string; company: string; businessUnitCode: string | null; businessUnitName: string | null;
+  planType: string; snapshotDate: string | null; opened: boolean; openedAt: string | null; openedByName: string | null; openReason: string | null;
+  failing: RewardCompanyCheck[]; missingRoles: string[]; dataBlockers: number; canOpen: boolean;
+};
+export type RewardCompanyStatus = 'notReady' | 'ready' | 'opened';
+export const REWARD_COMPANY_STATUSES: readonly RewardCompanyStatus[] = ['notReady', 'ready', 'opened'];
+/** Opened (a real opening, or past draft before tracking), else Ready when every check passes, else Not ready. */
+export const rewardCompanyStatus = (row: Pick<RewardCompanyRow, 'opened' | 'failing'>): RewardCompanyStatus => row.opened ? 'opened' : row.failing.length ? 'notReady' : 'ready';
+/** The rows Open selected / Open all Ready act on: not opened, and the viewer configures the company. */
+export const rewardCompanyOpenable = (row: Pick<RewardCompanyRow, 'opened' | 'canOpen'>) => !row.opened && row.canOpen;
+/** The instant filters (no Filter button): business unit code, status and a company-name search. */
+export function rewardCompanyRowsShown<T extends Pick<RewardCompanyRow, 'company' | 'businessUnitCode' | 'opened' | 'failing'>>(rows: readonly T[],
+  filter: { businessUnit?: string | null; status?: RewardCompanyStatus | 'all' | null; query?: string | null }): T[] {
+  const query = (filter.query ?? '').trim().toLocaleLowerCase();
+  return rows.filter(row => (!filter.businessUnit || row.businessUnitCode === filter.businessUnit)
+    && (!filter.status || filter.status === 'all' || rewardCompanyStatus(row) === filter.status)
+    && (!query || row.company.toLocaleLowerCase().includes(query)));
+}
+/** Shapes the database rows: unknown check codes are dropped, counts are numbers. */
+export function rewardCompanyRows(raw: unknown): RewardCompanyRow[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r): RewardCompanyRow[] => {
+    if (!r || typeof r !== 'object') return [];
+    const x = r as Record<string, unknown>, text = (v: unknown) => typeof v === 'string' ? v : null;
+    if (typeof x.unitId !== 'string' || typeof x.companyId !== 'string') return [];
+    return [{
+      unitId: x.unitId, companyId: x.companyId, company: text(x.company) ?? '', businessUnitCode: text(x.businessUnitCode), businessUnitName: text(x.businessUnitName),
+      planType: text(x.planType) ?? 'standard', snapshotDate: text(x.snapshotDate), opened: x.opened === true, openedAt: text(x.openedAt), openedByName: text(x.openedByName),
+      openReason: text(x.openReason), failing: Array.isArray(x.failing) ? x.failing.filter(isRewardCompanyCheck) : [],
+      missingRoles: Array.isArray(x.missingRoles) ? x.missingRoles.filter((v): v is string => typeof v === 'string') : [],
+      dataBlockers: typeof x.dataBlockers === 'number' ? x.dataBlockers : Number(x.dataBlockers) || 0, canOpen: x.canOpen === true,
+    }];
+  });
+}
