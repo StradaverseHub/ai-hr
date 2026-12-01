@@ -143,7 +143,7 @@ month calculates it again from the current inputs. Before this amendment the pay
 corrections' foreign keys and the administrator saw a generic "still used by other records" message; 25 processed
 runs on production were in that state.
 
-This is a narrow exception to the read-only rule above, and only inside a reset. Migration 7850 gives the two correction
+This is a narrow exception to the read-only rule above, and only inside a reset. Migration 7765 gives the two correction
 tables their own immutability trigger (`app.payroll_tax_basis_immutable`), which refuses every UPDATE and DELETE as
 before except a DELETE by the table owner of a row whose payslip belongs to the run named by the reset. The only caller
 is `app.payroll_reset_remove_tax_corrections`, which the native reset (`resetProcessedBatchTx`) calls inside its

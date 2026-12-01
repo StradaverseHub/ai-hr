@@ -10582,7 +10582,7 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     // replacements go with the payslips they describe, which no longer exist after a reset; reprocessing calculates the
     // month again. Without this the payslip delete below is refused by their foreign keys (production, 25 processed
     // runs). The definer archives every removed row in payroll_tax_basis_reset_removal under this reset's event id
-    // (set above), so the reset event and status-history row keep their exact shape. Migration 7850.
+    // (set above), so the reset event and status-history row keep their exact shape. Migration 7765.
     const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
       sql`select app.payroll_reset_remove_tax_corrections(${p.batchId}::uuid) as removed`,
     );

@@ -308,7 +308,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
  // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
- {idx:11250,version:'7',when:1795495007850,tag:'7850_payroll_reset_tax_corrections',breakpoints:true},
+ {idx:11165,version:'7',when:1795495007765,tag:'7765_payroll_reset_tax_corrections',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1529,7 +1529,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)',app:true},
    {fn:'app.reward_config_creator_unit_ids()',app:true},
    {fn:'app.reward_config_creator_setup_rows()',app:true},
-   // 7850 (production 1 Dec 2026): the scoped immutability trigger of the two correction tables (no EXECUTE needed) and the
+   // 7765 (production 1 Dec 2026): the scoped immutability trigger of the two correction tables (no EXECUTE needed) and the
    // reset definer that archives and removes one processed run's corrections inside its reset.
    {fn:'app.payroll_tax_basis_immutable()',app:false},
    {fn:'app.payroll_reset_remove_tax_corrections(uuid)',app:true},
@@ -2724,7 +2724,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_cycle_readiness_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7710 (9f987772): the per-transaction review creation lease; owner definers only, no application grant.
    'app.reward_config_creation_lease':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
-   // 7850 (production 1 Dec 2026): append-only custody of corrections a reset removed; no application grant, written only by the 7850 definer.
+   // 7765 (production 1 Dec 2026): append-only custody of corrections a reset removed; no application grant, written only by the 7765 definer.
    'payroll_tax_basis_reset_removal':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);

@@ -1,9 +1,10 @@
 # Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
 
-Reserve `7850_payroll_reset_tax_corrections`, journal index `11250`, timestamp `1795495007850`, SQL SHA-256
-`7e4a652145ef26385a25a51426d64147b93a0cf7e19908f3665863d9a1363a42`. Built on main 4afcf2a1f, whose journal ends at
-`7710` (index `11110`). Remote branches hold 7730-7840 (Reward Desk v42, person-admin and board 394-397 builders), so
-this takes the next free number above them. Production's ledger ends at `7620` and depends on none of 7630-7840.
+Reserve `7765_payroll_reset_tax_corrections`, journal index `11165`, timestamp `1795495007765`, SQL SHA-256
+`7e4a652145ef26385a25a51426d64147b93a0cf7e19908f3665863d9a1363a42`. Built on Release B 523f4e481 (queue ticket 411:
+7740, 7750, 7760 on PR 393 and the EA fix), so it installs after them. It sits above 7760 and below 7770-7840, which
+remote branches hold (board 394-397 and Reward Desk v42 stages 2-5), so none of those can be skipped behind it.
+Production's ledger ends at `7620`. Depends on none of 7630-7760's objects.
 Recheck both installations' watermarks and any competing reservation at admission.
 
 Creates the append-only `public.payroll_tax_basis_reset_removal` (tenant FK; plain uuid company, batch, payslip,

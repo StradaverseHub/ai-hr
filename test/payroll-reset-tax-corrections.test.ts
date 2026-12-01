@@ -1,5 +1,5 @@
 /**
- * Reset Payroll Process removes the run's income-tax corrections (owner decision, 1 December 2026; migration 7850).
+ * Reset Payroll Process removes the run's income-tax corrections (owner decision, 1 December 2026; migration 7765).
  *
  * Production, 1 December 2026: a processed run whose payslips carried income-tax corrections (ADR-0167) could not be
  * reset. The payslip delete was refused by payroll_tax_basis_revision_payslip_id_fkey and the user saw "This record is
