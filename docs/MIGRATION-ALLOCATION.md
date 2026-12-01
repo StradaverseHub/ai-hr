@@ -1,7 +1,7 @@
 # ADR 0181 Audit Trail filter reads from the scope anchors, 1 December 2026
 
 Reserve `7940_audit_filter_anchors`, journal index `11340`, timestamp `1795495007940`, SQL SHA-256
-`858a6016906a5f50df19754d9443c5572f7e90ccc85387b5b1bcd70049441cc7`. Reserved by the coordinator after fix D 7910 and company readiness 7920/7930; queue position after fix D.
+`21feb9e23050907ed6c28a37b507ec65341cb1ba1e4050157c725535aa46b358`. Reserved by the coordinator after fix D 7910 and company readiness 7920/7930; queue position after fix D.
 Built on main `5db1156bde`, whose journal ends at `7870` (index `11270`). Admission must recheck both installations'
 ledgers and every competing reservation.
 

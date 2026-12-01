@@ -46,8 +46,10 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
      expect(s1.seqScans,`${label} · ${name} no sequential scan of domain_event`).toBe(0);
      expect(s1.buffers,`${label} · ${name} buffers`).toBeLessThan(l.buffers);
     }else{
-     // Served legacy: the anchor set costs only its early return or the visible set it compared with the cap.
-     expect(s1.buffers,`${label} · ${name} legacy fallback overhead`).toBeLessThanOrEqual(l.buffers*1.2+500);
+     // Served legacy: the anchor set costs at most what it reads before it gives up (the administered companies, or a
+     // non-administrator's visible set), measured on its own, plus a small constant (pins, catalog, the capped count).
+     const before=(await cost(ctx,sql`select cardinality(app.admin_company_ids()),cardinality(app.visible_employment_ids())`)).first.buffers;
+     expect(s1.buffers,`${label} · ${name} legacy fallback overhead`).toBeLessThanOrEqual(l.buffers+before+1000);
     }
    }
   }
