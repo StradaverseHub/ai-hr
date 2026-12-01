@@ -3,9 +3,9 @@
  *  - app/rewards/[unitId]/page.tsx, the Team Review company form: one review's projection (the engine), the People facts
  *    (app.reward_team_people, one statement) and the company tabs (the Home read, two statements). No wider for a viewer of
  *    71 companies than for a viewer of one.
- *  - app/rewards/approvals/page.tsx: set-based stage, due, headcount and route-done reads, plus the engine's figures per
- *    review through the review list summary. Those figures are not stored, so this test records the per-review cost
- *    rather than asserting that 71 companies cost the same as one (docs/adr/2026-11-30-reward-desk-team-review.md).
+ *  - app/rewards/approvals/page.tsx: set-based stage, due, headcount and route-done reads, plus the engine's figures for
+ *    every listed review read set-based by option C (service.ts reviewListSummariesTx). No wider for 61 listed reviews
+ *    than for one (docs/adr/2026-11-30-reward-desk-team-review.md decision 9; owner, 1 December 2026: "Until C").
  *  - app/rewards/activity/page.tsx: one page, the capped counts and the scope choices (three statements), no wider.
  *  - app/admin/rewards/change-log/page.tsx: a redirect to Activity, no read.
  *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell and searchSuccessorsAction.
@@ -61,16 +61,18 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // Measured on the CI runner (alpha-focused-checks run 46378445468, 71 companies / 1,000 employments):
  // the form 7 transactions and 46 statements for every persona and scope, 8 and 49 with the person card open.
  team:{transactions:8,statements:49},
- // Approvals: 4 transactions; 34 statements for one company's PBP, 1,474 for 61 listed reviews (Group Rewards and a
- // company-by-company BU CEO): about 24 statements per review for the engine's figures (review list summary), against the
- // previous board's full projection per review. The set-based part is constant (decision 9 of the ADR).
- approvals:{transactions:4,statements:1474},
+ // Approvals: before option C, 4 transactions and 34 statements for one company's PBP, 1,474 for 61 listed reviews
+ // (alpha-focused-checks run 46378445468: 10 + 24 per review). Option C reads the engine inputs of every listed review in a
+ // fixed number of statements, so the count no longer grows with the reviews. Provisional ceiling until the hosted
+ // measurement is recorded here (RD42_TEAM_BUDGET lines).
+ approvals:{transactions:4,statements:24},
  // Board ab2ec873: Approvals › List adds one transaction of two set-based statements (the cycles in scope, then one page
  // of the reviews off the route with the Group Rewards row-action facts for the board's rows), whatever the number of
  // reviews; the rows off the route carry stage and headcount only (no engine figures). Measured on the CI runner
- // (alpha-focused-checks run 46577573513): Group Rewards 5 transactions and 1,477 statements with or without the reviews
- // off the route (the board's 1,474 plus the transaction's tenant setting and the two reads).
- approvalsList:{transactions:5,statements:1477},
+ // (alpha-focused-checks run 46577573513, before option C): Group Rewards 5 transactions and 1,477 statements with or
+ // without the reviews off the route (the board's 1,474 plus the transaction's tenant setting and the two reads). With
+ // option C: the Approvals ceiling plus those three statements.
+ approvalsList:{transactions:5,statements:27},
  // Board ab2ec873: Approvals › Promotions (the former Promotion nominations page): the scope, one paged nominations read
  // (eight reviews a page through each review's own projection) and, for a viewer with no nominating company, the page
  // facts that refuse it. Measured on the CI runner (run 46579896882): Group Rewards 3 transactions and 256 statements;
@@ -162,7 +164,7 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   await measure('team','form','single','all',()=>teamPage(units.find(u=>u.companyId===fixture.singleCompanyId)!.id));
  },300_000);
 
- it('renders Approvals within its recorded budget and records the per-review figure cost',async()=>{
+ it('renders Approvals within its budget, no wider for 61 listed reviews than for one (option C)',async()=>{
   state.session=personaCtx('group');state.cookies={};await serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})}));
   const group=await measure('approvals','matrix','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
   expect(JSON.stringify(group.result)).toContain('rewardApprovals.title');
@@ -170,8 +172,10 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   await measure('approvalsList','list','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({view:'list'})})));
   const multi=await measure('approvals','matrix','multi','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
   const single=await measure('approvals','matrix','single','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
-  // The set-based part costs the same whatever the number of reviews; the engine runs once per listed review.
-  console.log('RD42_TEAM_APPROVALS_PER_REVIEW '+JSON.stringify({multi:multi.row.statements,single:single.row.statements,reviews:units.filter(u=>u.status!=='posted').length}));
+  // Option C: the engine's figures for every listed review come from a fixed number of statements, so Group Rewards and the
+  // BU CEO of every company (61 listed reviews with figures) cost no more than one company's PBP (one review).
+  noWider(group,single);noWider(multi,single);
+  console.log('RD42_TEAM_APPROVALS_SET_BASED '+JSON.stringify({group:group.row.statements,multi:multi.row.statements,single:single.row.statements,reviews:units.filter(u=>u.status!=='posted').length}));
  },600_000);
 
  it('renders Approvals › List with the reviews off the route, and Approvals › Promotions, within their budgets (board ab2ec873)',async()=>{

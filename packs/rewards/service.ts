@@ -2369,7 +2369,7 @@ function boardRow(v: BoardRowInput, meta: { cycle: string; company: string }, to
   };
 }
 
-type ReviewListSummary = { status: string; route: RewardRole[]; summary: ReturnType<typeof boardSummary>; flags: FinancialProjection['flags']; verified: number };
+type ReviewListSummary = { status: typeof rewardUnit.$inferSelect['status']; route: RewardRole[]; summary: ReturnType<typeof boardSummary>; flags: FinancialProjection['flags']; verified: number };
 function listSummaryFrom(facts: FinancialProjection, posting: RewardPostingAuthority): ReviewListSummary {
   const summary = boardSummary({
     unit: facts.unit, roles: facts.roles, route: facts.route, canEdit: facts.canEdit, uploaded: facts.uploadedReview?.present ?? false,

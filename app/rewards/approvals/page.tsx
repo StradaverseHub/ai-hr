@@ -16,7 +16,7 @@ import {DuePill,HomePill} from '../home/pills';
 /** List view (board ab2ec873, what All reviews offered): cycle, others ("Show finished, cancelled and unreleased
  *  reviews"), after (the next page of those), and the filters old All reviews links carry (stage, waiting, plan). The
  *  Promotions view: company, year, page. deleted / cancelled / deletionError come back from the row actions. */
-type Search={view?:string;bu?:string;co?:string;error?:string;toast?:string;cycle?:string;others?:string;after?:string;stage?:string;waiting?:string;plan?:string;
+type Search={view?:string;bu?:string;co?:string;sort?:string;dir?:string;error?:string;toast?:string;cycle?:string;others?:string;after?:string;stage?:string;waiting?:string;plan?:string;
  company?:string;year?:string;page?:string;deleted?:string;cancelled?:string;deletionError?:string};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id=(value:unknown)=>typeof value==='string'&&UUID.test(value)?value:null;
@@ -27,12 +27,28 @@ const STATUS_TONE:Record<ListStage,RewardHomeTone>={...REWARD_HOME_STAGE_TONE,re
 const STEPS=[['draft','bu'],['bg','bg'],['gr','gr'],['ctro','ctro'],['ec','ec'],['approved','payroll']] as const;
 const ORDER=['draft','returned','bg','gr','ctro','ec','approved'];
 const STEP_NUMBER:Record<string,number>={draft:1,returned:1,bg:2,gr:3,ctro:4,ec:5,approved:6};
+/** v42: every column of the Approvals table sorts (sort=<column>&dir=asc|desc); without a choice, business unit, route
+ *  order, then company. Figures absent ("—": before release or on an unchecked upload) and missing dates sort last. */
+const SORTS=['company','stage','due','people','salary','bonus','exceptions','blocking'] as const;
+type SortKey=typeof SORTS[number];
+const SORT_VALUE:Record<SortKey,(row:RewardApprovalsRow)=>string|number|null>={
+ company:row=>row.company,stage:row=>ORDER.indexOf(row.stage),due:row=>row.stage==='approved'?row.payrollDue:row.due,people:row=>row.headcount,
+ salary:row=>row.figures?.increaseCents??null,bonus:row=>row.figures?.bonusCents??null,exceptions:row=>row.figures?.exceptions??null,blocking:row=>row.figures?.blocking??null};
+const defaultOrder=(a:RewardApprovalsRow,b:RewardApprovalsRow)=>a.businessUnit.localeCompare(b.businessUnit)||ORDER.indexOf(a.stage)-ORDER.indexOf(b.stage)||a.company.localeCompare(b.company)||a.id.localeCompare(b.id);
+function sortRows(rows:RewardApprovalsRow[],sort:SortKey|null,dir:'asc'|'desc'){
+ if(!sort)return [...rows].sort(defaultOrder);
+ const sign=dir==='desc'?-1:1,value=SORT_VALUE[sort];
+ return [...rows].sort((a,b)=>{const x=value(a),y=value(b);
+  if(x==null||y==null)return x==null&&y==null?defaultOrder(a,b):x==null?1:-1;
+  return (typeof x==='string'?x.localeCompare(String(y)):x-(y as number))*sign||defaultOrder(a,b);});
+}
 
 /**
  * Board efe64e48 — Reward Desk › Approvals, as v42's Approvals view: Waiting on you, then Elsewhere on the route, as a Matrix
  * (one column per step of the year-end route) or a List. Stage, due dates, headcount and whose step it is come from the Home
- * read (set-based); salary increase, bonus, exceptions and blocking flags are the engine's figures per review (see
- * packs/rewards/team-review.ts). Decisions open the company form, where the role's action and its rules live.
+ * read (set-based); salary increase, bonus, exceptions and blocking flags are the engine's figures for every listed review,
+ * read set-based by option C (packs/rewards/team-review.ts, service.ts reviewListSummariesTx). Every column sorts.
+ * Decisions open the company form, where the role's action and its rules live; Approve is disabled while a row blocks.
  */
 export default async function RewardApprovalsPage({searchParams}:{searchParams:Promise<Search>}){
  await requireModule('rewards');
@@ -62,9 +78,10 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
   businessUnit:bu??(board.rows.length?null:id(sp.bu)),company:co??(board.rows.length?null:id(sp.co)),after:id(sp.after),currentYear:board.cycle?.year??null}):null;
  // An earlier cycle or a plan's reviews replace the route board (those rows carry stage and headcount only).
  const boardShown=!other||(other.current&&!plan);
- const rows=(boardShown?listed:[]).sort((a,b)=>a.businessUnit.localeCompare(b.businessUnit)||ORDER.indexOf(a.stage)-ORDER.indexOf(b.stage)||a.company.localeCompare(b.company));
+ const sort=(SORTS as readonly string[]).includes(sp.sort??'')?sp.sort as SortKey:null,dir:'asc'|'desc'=sort&&sp.dir==='desc'?'desc':'asc';
+ const rows=sortRows(boardShown?listed:[],sort,dir);
  const mine=rows.filter(row=>row.waiting),rest=waitingOnly?[]:rows.filter(row=>!row.waiting);
- const href=(over:Partial<Record<keyof Search,string|null>>)=>{const q=new URLSearchParams(Object.entries({view:view==='list'?'list':null,bu:bu??null,co:co??null,
+ const href=(over:Partial<Record<keyof Search,string|null>>)=>{const q=new URLSearchParams(Object.entries({view:view==='list'?'list':null,bu:bu??null,co:co??null,sort,dir:sort&&dir==='desc'?'desc':null,
   ...(view==='list'?{cycle:id(sp.cycle),others:sp.others==='1'?'1':null,stage,waiting:waitingOnly?'1':null,plan}:{}),...over}).flatMap(([k,v])=>v?[[k,v]]:[])).toString();return `/rewards/approvals${q?`?${q}`:''}`;};
  // Group Rewards' row actions (View, Edit or Edit deadlines, Cancel, Delete an unused draft), gated as on All reviews by
  // the companies the viewer maintains; every action's service still decides.
@@ -99,8 +116,12 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
   return <div className="text-center text-muted-foreground" aria-label={t('pending')}>○</div>;
  };
  const th='whitespace-normal break-words px-2 py-2 align-bottom text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted-foreground';
+ // A sortable column heading: a link that sorts by it (ascending first, then descending), with aria-sort on the heading.
+ const sortable=(key:SortKey,label:string,className:string,extra:{rowSpan?:number}={})=><th key={key} scope="col" {...extra} className={`${th} ${className}`}
+  aria-sort={sort===key?(dir==='desc'?'descending':'ascending'):undefined} data-sort={key}>
+  <Link href={href({sort:key,dir:sort===key&&dir==='asc'?'desc':null})} className={`inline-flex items-center gap-1 hover:text-foreground ${className.includes('text-right')?'justify-end':''}`}>{label}<span aria-hidden className={sort===key?'text-foreground':'opacity-40'}>{sort===key&&dir==='desc'?'▼':'▲'}</span></Link></th>;
  const matrix=(list:RewardApprovalsRow[])=>{const groups=[...new Set(list.map(row=>row.businessUnit))];return <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[78rem] table-fixed text-sm">
-  <thead><tr><th rowSpan={2} scope="col" className={`${th} w-40 text-left align-bottom`}>{t('company')}</th><th rowSpan={2} scope="col" className={`${th} w-32 text-right`}>{t('salary')}</th><th rowSpan={2} scope="col" className={`${th} w-32 text-right`}>{t('bonus')}</th><th rowSpan={2} scope="col" className={`${th} w-16 text-right align-bottom`}>{t('flags')}</th>
+  <thead><tr>{sortable('company',t('company'),'w-40 text-left align-bottom',{rowSpan:2})}{sortable('salary',t('salary'),'w-32 text-right',{rowSpan:2})}{sortable('bonus',t('bonus'),'w-32 text-right',{rowSpan:2})}{sortable('blocking',t('flags'),'w-16 text-right align-bottom',{rowSpan:2})}
    <th colSpan={6} scope="colgroup" className={`${th} border-b-2 border-primary text-center`}>{t('route')}</th><th rowSpan={2} className="w-28"><span className="sr-only">{t('action')}</span></th></tr>
    <tr>{STEPS.map(([stage,seat],i)=><th key={stage} scope="col" className={`${th} text-center`}><span className="mx-auto mb-0.5 block w-fit rounded-full bg-muted px-1.5 text-[10px]">{i+1}</span><span className="block">{t(`steps.${seat}.name`)}</span><span className="block font-normal normal-case tracking-normal">{t(`steps.${seat}.does`)}</span></th>)}</tr></thead>
   <tbody>{groups.flatMap(group=>[<tr key={`g-${group}`} className="bg-primary/5"><th colSpan={11} scope="colgroup" className="px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-primary">{group}</th></tr>,
@@ -109,7 +130,7 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
     <td className="px-2 py-2 text-right tabular-nums">{salary(row)}</td><td className="px-2 py-2 text-right tabular-nums">{bonus(row)}</td><td className="px-2 py-2 text-right">{flags(row)}</td>
     {STEPS.map((_,i)=><td key={i} className="px-1 py-2">{stepCell(row,i)}</td>)}<td className="px-2 py-2 text-right">{actions(row)}</td></tr>)])}</tbody></table></div>;};
  const list=(items:RewardApprovalsRow[])=><div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[52rem] text-sm">
-  <thead><tr>{['company','stage','dueColumn','peopleColumn','salary','bonus','exceptions','blocking'].map(k=><th key={k} scope="col" className={`${th} ${['peopleColumn','salary','bonus','exceptions','blocking'].includes(k)?'text-right':'text-left'}`}>{t(k)}</th>)}<th scope="col" className={`${th} text-right`}>{t('action')}</th>{manage.size>0&&<th scope="col" className={`${th} text-left`}>{t('others.manage')}</th>}</tr></thead>
+  <thead><tr>{([['company','company'],['stage','stage'],['due','dueColumn'],['people','peopleColumn'],['salary','salary'],['bonus','bonus'],['exceptions','exceptions'],['blocking','blocking']] as const).map(([key,label])=>sortable(key,t(label),['people','salary','bonus','exceptions','blocking'].includes(key)?'text-right':'text-left'))}<th scope="col" className={`${th} text-right`}>{t('action')}</th>{manage.size>0&&<th scope="col" className={`${th} text-left`}>{t('others.manage')}</th>}</tr></thead>
   <tbody className="divide-y divide-border">{items.map(row=>{const due=row.due&&row.stage!=='approved'?rewardHomeDue(row.due,board.today):null;return <tr key={row.id} className="align-top">
    <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.businessUnit}</span></th>
    <td className="px-2 py-2"><HomePill tone={REWARD_HOME_STAGE_TONE[row.stage]}>{h(`stage.${row.stage}`)}</HomePill><span className="block text-xs text-muted-foreground">{t('stepOf',{step:STEP_NUMBER[row.stage]??1,steps:6})}</span></td>
