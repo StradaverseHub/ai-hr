@@ -143,8 +143,12 @@ test('wiring: next.config.ts delegates only for the exact candidate SHA token',(
  assert.equal((text.match(/ignoreBuildErrors/g)??[]).length,2,'one comment mention and one token-gated setting');
  assert.match(text,/ignoreBuildErrors: typeCheckDelegatedToCi,/);
  // Delegated builds bound page-data parallelism under the unchanged 1.5 GiB floor; nothing else changes worker count.
- assert.match(text,/\.\.\.\(typeCheckDelegatedToCi && \{ cpus: 1 \}\),/);
+ // Two workers since 1 Dec 2026 (owner: "Two workers"): one outgrew V8's ~2 GB default worker heap (ADR-0184 decision 4).
+ assert.match(text,/\.\.\.\(typeCheckDelegatedToCi && \{ cpus: 2 \}\),/);
  assert.equal((text.match(/\bcpus\b/g)??[]).length,1);
+ // Delegated builds also drop the page-data workers' source maps, which held ~1.2 GB per worker (ADR-0184 decision 4).
+ assert.match(text,/\.\.\.\(typeCheckDelegatedToCi && \{ enablePrerenderSourceMaps: false \}\),/);
+ assert.equal((text.match(/\benablePrerenderSourceMaps\b/g)??[]).length,1);
 });
 test('wiring: every consumer of the compiler log or config goes through the shared contract',()=>{
  for(const name of ['next-application-cache.mjs','build-recovery-policy.mjs','staging-build-install.mjs']){
