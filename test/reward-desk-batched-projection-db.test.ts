@@ -97,10 +97,13 @@ beforeAll(async()=>{
    expect(await decideRewardUnit(actors[role]!,unitId,rev,'approve',why)).toBe(next);
   }
  };
- for(const [i,stage] of STAGES.entries()){const r=await review('A'+i,'Fictional parity cycle',true,i===0?own:undefined);await move(r.unitId,stage);first.push(r);}
- for(const [i,stage] of STAGES.entries()){const r=await review('B'+i,'Fictional parity cycle',i%2===0);await move(r.unitId,stage);second.push(r);}
- // A posted review in its own cycle, then off-cycle requests against it: company funding and off-cycle limits.
+ // Every review is configured before any is submitted: a submission consumes the year's salary and bonus libraries,
+ // after which a policy save is refused.
+ for(const i of STAGES.keys())first.push(await review('A'+i,'Fictional parity cycle',true,i===0?own:undefined));
+ for(const i of STAGES.keys())second.push(await review('B'+i,'Fictional parity cycle',i%2===0));
  const posted=await review('P','Fictional parity off-cycle source',true);
+ for(const [i,stage] of STAGES.entries()){await move(first[i].unitId,stage);await move(second[i].unitId,stage);}
+ // The posted review, then an off-cycle request against it: company funding and off-cycle limits.
  await move(posted.unitId,'approved');
  const {batchId}=await createBatch(admin,{companyId:posted.companyId,payPeriod:today.slice(0,7)});
  await postRewardUnit(admin,posted.unitId,await revision(posted.unitId),batchId);postedUnit=posted.unitId;postedCompany=posted.companyId;

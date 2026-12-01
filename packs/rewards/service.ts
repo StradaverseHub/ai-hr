@@ -317,7 +317,8 @@ function calculateUnitFrom(unit:typeof rewardUnit.$inferSelect,entries:RewardEnt
     return result;
   }
   const available = facts.available;
-  const result = calculateOffcycle(entries, unit.policy, unit.kind, unit.offcycle!, available, facts.limits);
+  // An off-cycle request's facts are read only for a non-annual review (calculateUnitFactsTx, reviewFinancialProjectionsTx).
+  const result = calculateOffcycle(entries, unit.policy, unit.kind as Exclude<typeof unit.kind, 'annual'>, unit.offcycle!, available, facts.limits);
   if (available.duplicate) result.flags.push({ severity: 'block', code: 'OC-12', message: 'An employee already has an open off-cycle request against this annual review.' });
   return result;
 }

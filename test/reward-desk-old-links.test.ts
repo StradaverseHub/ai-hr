@@ -55,8 +55,8 @@ describe('Reward Desk old addresses (board ab2ec873)',()=>{
   expect((await target(()=>Promotions(sp({company:'not-a-company',year:'1999',page:'x'})))).query).toEqual({view:'promotions'});
  });
 
- it('opens Cycle readiness from the Review Set-up list',async()=>{
-  expect(await target(()=>ReviewSetup())).toEqual({path:'/admin/rewards/cycle-readiness',query:{}});
+ it('opens Cycle readiness › Companies from the Review Set-up list (board 3d3b46d4)',async()=>{
+  expect(await target(()=>ReviewSetup())).toEqual({path:'/admin/rewards/cycle-readiness',query:{tab:'companies'}});
  });
 
  it('keeps the earlier redirects: history upload and salary structure to Data Centre, matrices, budgets and Activity',async()=>{
