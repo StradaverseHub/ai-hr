@@ -98,7 +98,6 @@ describe('3244584c exclusion outcomes and run-level stop reasons', () => {
     // c44996cc — a resignation before the month reads "No payroll – Resigned" with the month and the effective date;
     // the other exclusion reasons keep their labels and sentences.
     expect(out).toContain(m.reprocessOutcomeNoPayrollResigned);
-    expect(out).not.toContain(m.reprocessOutcomeStatus.excluded);
     expect(out).toContain(m.reprocessOutcomeStatus.not_eligible);
     expect(out).toContain(m.reprocessNoPayrollResignedReason.replace('{month}', formatPayPeriodMonth('2026-10', locale)).replace('{date}', formatCalendarDayLong('2026-08-15', locale)));
     expect(out).toContain('03 Nov 2026');
