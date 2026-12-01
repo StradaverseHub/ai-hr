@@ -173,13 +173,17 @@ it('narrows CTRO and HR Admin through the Role permissions grid: View only reads
  * only on a real installation (5580's review creator called two of them). Every app.* function a board-block owner
  * definer names must be executable by ai_hr_owner. */
 it('lets ai_hr_owner execute every function the board owner definers call',async()=>{
+ // app.reward_setup_allowed is purpose-owned; installations grant it to ai_hr_owner as a DBA prerequisite
+ // (deploy/runner-control/rewards-deletion-role-prerequisite.sql, checked by deploy/deploy.sh before activation).
+ // The Review Plans definers are audited too since 7710 re-creates their rows, metadata and activation.
  const prerequisite=new Set(['app.reward_setup_allowed(uuid,text)']);
  const definers=await owner.db.execute<{fn:string;src:string}>(sql`select p.oid::regprocedure::text as fn,p.prosrc as src from pg_proc p
   where p.pronamespace='app'::regnamespace and p.prosecdef and p.proowner=(select proowner from pg_proc where oid='app.reward_config_editor(uuid)'::regprocedure)
    and (p.proname like 'reward\\_config\\_%' or p.proname like 'reward\\_limit\\_%' or p.proname like 'reward\\_offcycle\\_%'
+    or p.proname like 'reward\\_review\\_plan\\_%'
     or p.proname in('reward_actor_holds_role','reward_access_self_change_guard','reward_unit_limit_version'))
   union all select p.oid::regprocedure::text,p.prosrc from pg_proc p where p.oid='app.reward_config_snapshot_pay_change_kind(uuid)'::regprocedure`);
- expect(definers.map(d=>d.fn)).toEqual(expect.arrayContaining(['app.reward_config_create_planned_unit(uuid,uuid,uuid)','app.reward_config_architecture_for_source(uuid,uuid,uuid,date)','app.reward_config_editor(uuid)']));
+ expect(definers.map(d=>d.fn)).toEqual(expect.arrayContaining(['app.reward_config_create_planned_unit(uuid,uuid,uuid)','app.reward_config_architecture_for_source(uuid,uuid,uuid,date)','app.reward_config_editor(uuid)','app.reward_review_plan_rows(integer)','app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)']));
  const refused:string[]=[];
  for(const d of definers){
   const names=[...new Set([...d.src.matchAll(/app\.([a-z_][a-z0-9_]*)\(/g)].map(m=>m[1]))];

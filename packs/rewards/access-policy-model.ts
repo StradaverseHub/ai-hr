@@ -159,3 +159,72 @@ export function rewardLockedOverrides(matrix:RewardPermissionMatrix){
 export function allowedRewardCapability(roles:readonly RewardRole[],capability:RewardCapability,overrides:readonly{role:string;capability:string;allowed:boolean}[]){
  return roles.some(role=>{const native=rolePermission(role,capability);if(['none','never'].includes(native))return false;const override=overrides.find(v=>v.role===role&&v.capability===capability);return override?.allowed??true;});
 }
+
+/* Board f25224d0 (Reward Desk v42 menu). Pure; packs/rewards/access-policy.ts reads the facts in one statement. */
+export type RewardPageFacts={
+ review:boolean;analytics:boolean;approvals:boolean;rules:boolean;promotions:boolean;
+ historyUpload:boolean;manage:boolean;plans:boolean;pat:boolean;salary:boolean;bonus:boolean;access:boolean;bootstrap:boolean;rolePermissions:boolean;
+ setup:boolean;limits:boolean;readiness:boolean;
+ /** Board f25224d0: the v42 seats the viewer holds anywhere (constant cost, no per-unit call). */
+ seatGr:boolean;seatCtro:boolean;seatEc:boolean;seatPbp:boolean;seatPayroll:boolean;seatReviewer:boolean;hrAdmin:boolean;
+};
+/** The pages the viewer may open. Pages also use it as their own guard (All reviews, Promotion nominations). */
+export function rewardPageDestinations(pages:RewardPageFacts|null){
+  if (!pages) return [];
+  return [
+    ...(pages.review ? ['/rewards', '/rewards/reviews', '/rewards/budget', '/rewards/offcycle'] : []),
+    ...(pages.analytics ? ['/rewards/analytics'] : []),
+    ...(pages.approvals ? ['/rewards/approvals'] : []),
+    ...(pages.rules ? ['/rewards/rules'] : []),
+    ...(pages.promotions ? ['/rewards/promotions'] : []),
+    // Board db14e49c: each configuration page also follows its Role permissions row.
+    ...(pages.plans ? ['/admin/rewards/review-plans'] : []),
+    ...(pages.historyUpload ? ['/rewards/history-upload'] : []),
+    ...(pages.salary ? ['/admin/rewards/salary-structures'] : []),
+    ...(pages.bonus ? ['/admin/rewards/bonus-matrices'] : []),
+    ...(pages.pat ? ['/admin/rewards/pat-inputs'] : []),
+    ...(pages.limits ? ['/admin/rewards/limit-controls'] : []),
+    ...(pages.setup ? ['/admin/rewards/review-setup'] : []),
+    ...(pages.readiness ? ['/admin/rewards/cycle-readiness'] : []),
+    ...(pages.manage || pages.salary || pages.bonus || pages.pat ? ['/admin/rewards/change-log'] : []),
+    ...(pages.access || pages.bootstrap || pages.rolePermissions ? ['/admin/rewards/access'] : []),
+  ];
+}
+
+/** Board f25224d0 (Reward Desk v42): the menu lines and Quick actions entries, cut by v42's seats from the pages the
+ * viewer may open. Pure, so the per-role inventory test checks it without a database.
+ *  Managing rewards: Company CEO and BU CEO see Home, Off-Cycle, Analytics; Group Rewards, CTRO and Executive Chairman
+ *  add Approvals and Activity; the PBP team sees the same five (its access is already view only); Payroll sees Home,
+ *  Approvals, Activity. Configuration: Group Rewards sees every line it may open; CTRO, Executive Chairman and the PBP
+ *  team see Rules only. A company-scoped HR administrator (not a v42 seat) keeps the configuration pages it edits.
+ *  Budget (Quick actions only) is offered to Group Rewards, CTRO, Executive Chairman and the PBP team.
+ *  A line never appears for a page the viewer cannot open: every entry must also be in rewardPageDestinations. */
+export function rewardMenuFromFacts(pages:RewardPageFacts|null){
+  if (!pages) return [];
+  const can=new Set(rewardPageDestinations(pages));
+  const route=pages.seatGr||pages.seatCtro||pages.seatEc;
+  const reviewer=pages.seatReviewer||route||pages.seatPbp;
+  const configuration=pages.seatGr||pages.hrAdmin;
+  const lines:[string,boolean][]=[
+    ['/rewards',true],
+    ['/rewards/approvals',route||pages.seatPbp||pages.seatPayroll],
+    ['/rewards/offcycle',reviewer],
+    ['/rewards/analytics',reviewer],
+    ['/admin/rewards/change-log',true],
+    ['/admin/rewards/cycle-readiness',pages.seatGr],
+    ['/admin/rewards/review-plans',configuration],
+    ['/admin/rewards/salary-structures',configuration],
+    ['/rewards/rules',route||pages.seatPbp],
+    ['/admin/rewards/bonus-matrices',configuration],
+    ['/admin/rewards/limit-controls',configuration],
+    ['/admin/rewards/access',configuration||pages.bootstrap],
+    // Quick actions only.
+    ['/rewards/budget',route||pages.seatPbp],
+    ['/rewards/reviews',true],
+    ['/rewards/promotions',true],
+    ['/rewards/history-upload',configuration],
+    ['/admin/rewards/pat-inputs',configuration],
+    ['/admin/rewards/review-setup',configuration],
+  ];
+  return lines.filter(([href,shown])=>shown&&can.has(href)).map(([href])=>href);
+}

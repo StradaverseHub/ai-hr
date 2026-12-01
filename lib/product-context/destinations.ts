@@ -191,6 +191,12 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // b945f0cc: seat-scoped off-cycle flows stay in native navigation.
  '/rewards/offcycle/new',
  '/rewards/offcycle/settings',
+ // Reward Desk v42 stage 1 (boards f25224d0, 343ae9cf): the Off-Cycle and Budget pages read the viewer's seats
+ // (rewardPageFacts), and Cycle readiness admits whole-group Group Rewards configuration only
+ // (app.reward_cycle_readiness_allowed). A coarse role does not say who holds either.
+ '/rewards/offcycle',
+ '/rewards/budget',
+ '/admin/rewards/cycle-readiness',
  '/rewards/promotions',
  '/rewards/rules',
  // ADR-0049 — Recruitment admits HR administrators and the company-scoped Recruiting Partner per company

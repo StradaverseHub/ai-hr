@@ -17,6 +17,9 @@ const LABELS:Record<string,string>={
  // Board 0735d1b7 — login merge and its undo (core/login-merge.ts), recorded on both logins.
  'app-user.merged':'merged',
  'app-user.merge-undone':'mergeUndone',
+ // Board 15c75a96 — Edit sign-in details and Delete account of an External User (core/account-management.ts).
+ 'app-user.account-details-changed':'detailsChanged',
+ 'app-user.account-deleted':'deleted',
 };
 export function historyLabelKey(eventType:string){return LABELS[eventType]??'other';}
 /** Events an administrator performs; the history names that administrator. Others are the person's own or the system's. */

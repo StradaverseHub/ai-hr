@@ -42,7 +42,7 @@ import {pendingPerformanceTasks} from '../packs/performance/service';
 import {pendingRewardTasks} from '../packs/rewards/service';
 import {pendingRecruitmentTasks} from '../packs/recruitment/service';
 import {pendingProbationTasks} from '../packs/probation/service';
-import {RECRUITMENT_TASK_KINDS,type PackTaskAction,type PackTaskItem,type PackTaskKind,type PackTaskProvider,type RecruitmentTaskKind} from '../lib/assigned-work';
+import {RECRUITMENT_TASK_KINDS,type PackTaskAction,type PackTaskRewardFacts,type PackTaskItem,type PackTaskKind,type PackTaskProvider,type RecruitmentTaskKind} from '../lib/assigned-work';
 import type {AccountTaskBundle,AccountTaskModules,AccountTaskRead} from './account-task-bundle';
 
 /** The account task statement, loaded on first use: this file is reached from the root layout and from narrow unit
@@ -81,6 +81,8 @@ export type PendingTaskItem = {
   linkPath: string;
   /** Probation's step code and part (lib/assigned-work.ts PackTaskAction), for a plain-language title; absent elsewhere. */
   action?: PackTaskAction;
+  /** Board f25224d0: Reward Desk v42 wording ("Company 03 is waiting on you", due chip); absent elsewhere. */
+  reward?: PackTaskRewardFacts;
 };
 
 /**
@@ -341,7 +343,7 @@ async function loadPendingTasks(ctx:SessionContext,scopeIds:string[]|undefined,m
     ...profile.map(row=>({id:row.id,kind:'profile' as const,subjectName:row.employee,createdAt:iso(row.createdAt),linkPath:`/admin/personnel/profile-changes?assigned=1&requestId=${row.id}#request-${row.id}`})),
     ...projectTasks(claimResult.items,'claim'),...projectTasks(resignations,'resignation'),
     ...projectTasks(managerReviews,'managerReview'),...projectTasks(hrReviews,'hrReview'),
-    ...packTasks.map(({id,kind,subjectName,createdAt,linkPath,action})=>({id,kind,subjectName,createdAt,linkPath,...(action?{action:{code:action.code,part:action.part}}:{})})),
+    ...packTasks.map(({id,kind,subjectName,createdAt,linkPath,action,reward})=>({id,kind,subjectName,createdAt,linkPath,...(action?{action:{code:action.code,part:action.part}}:{}),...(reward?{reward:{company:reward.company,due:reward.due,returned:reward.returned}}:{})})),
   ];
   items.sort(inboxOrder);
   const omittedClaims=Math.max(0,claimResult.total-claimResult.items.length);

@@ -67,7 +67,7 @@ describe('Role permissions grid (database)',()=>{
   expect(v).toMatchObject({revision:1,action:'saved',saved_by:hr.userId,matrix:{'bu:review.view':'none','gr:salary.view':'view','proxy_bg:offcycle.decide':'none'}});
   const log=await owner.db.execute<{action:string;actor_id:string;version_ref:string;high_impact:boolean;summary:{lines:{label:string;before:string;after:string}[]}}>(sql`select action,actor_id,version_ref,high_impact,summary from reward_config_change where tenant_id=${b.tenantId}::uuid and area='role_permission'`);
   expect(log.map(r=>[r.action,r.actor_id,r.version_ref,r.high_impact])).toEqual([['batch-saved',hr.userId,'1',true]]);
-  expect(log[0].summary.lines.map(l=>`${l.label}: ${l.before} → ${l.after}`)).toEqual(['BU CEO · Reviewing Team Rewards: View only → —','Group Rewards · Salary Structures: Full → View only','Proxy BG CEO · Approve off-cycle request: At their step → —']);
+  expect(log[0].summary.lines.map(l=>`${l.label}: ${l.before} → ${l.after}`)).toEqual(['Company CEO · Reviewing Team Rewards: View only → —','Group Rewards · Salary Structures: Full → View only','Proxy BU CEO · Approve off-cycle request: At their step → —']);
   // Setting a cell back to its default removes the row.
   await save(hr,[{role:'bu',capability:'review.view',after:'view'}]);
   expect((await stored()).map(r=>`${r.role}:${r.capability}`)).toEqual(['gr:salary.view','proxy_bg:offcycle.decide']);
@@ -145,7 +145,7 @@ describe('Role permissions grid (database)',()=>{
    ['PBP (read only) · Rules: View only','PBP (read only) · Rules: —','batch-approved'],
    ['Payroll · Rules: View only','Payroll · Rules: —','batch-lapsed'],
    ['Payroll · Rules: View only','Payroll · Rules: —','batch-rejected'],
-   ['BU CEO · Rewards Analytics: View only','BU CEO · Rewards Analytics: —','batch-saved'],
+   ['Company CEO · Rewards Analytics: View only','Company CEO · Rewards Analytics: —','batch-saved'],
   ]));
   // Narrowing Promotion nominations for Group Rewards removes the menu and the page for that seat.
   // (The fixture's HR Admin also holds a Group Rewards seat on this review, so a whole-group CTRO narrows it.)
