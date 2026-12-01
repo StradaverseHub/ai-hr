@@ -9,7 +9,7 @@ import { formatMoney } from '../../lib/money';
 import { emptyRewardPreparation, REWARD_PREPARATION_STEPS, rewardPreparationStatus } from './preparation-model';
 import {aiCentreActivity} from '../../lib/ai/centre-activity';
 import {assertAiCentreRunningTx} from '../../core/ai-centre-control';
-import {rewardArchitectureForSourceTx,rewardArchitectureForSourcesTx} from './architecture-source';
+import {rewardArchitectureForSourceTx,rewardArchitectureSourceSchema} from './architecture-source';
 import {settleReadGroup} from '../../lib/settle-read-group';
 import {advisorNeedsOverrideReason} from './advisor-model';
 import {calculateUploadedRewards} from './uploaded-awards-model';
@@ -47,7 +47,7 @@ import {setupYear} from './setup-model';
 import {pinRewardLimitsOnSubmitTx,pinRewardOffcycleLimitsOnSubmitTx,rewardLimitsForUnitTx,rewardOffcycleLimitsTx} from './limit-controls';
 import { emptyGovernance, effectiveRewardPolicy, poolStatus, unitInputSchema, confirmedSeniorAwards, seniorGrade, maySeeSeniorAmounts, redactPatPolicy, seniorAwardSchema, governanceBasis,governanceHistoryProjection,seniorSourceFingerprint,type RewardPublicGovernance,type RewardGovernance, type SeniorAward } from './governance-model';
 import { assertRewardPolicyGrids } from './policy-grid-validation';
-import { onehrRewardResultTx, onehrRewardResultsTx } from '../performance/service';
+import { onehrRewardResultTx } from '../performance/service';
 import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState } from './model';
 import {rewardPolicyForReviewTx} from './policy-groups';
 import { deriveConfidentialityTx, sourceWithFloor } from './confidentiality';
@@ -69,7 +69,7 @@ export type {RewardAccessBatch,RewardAccessCopyProposal} from './maintenance';
 import { wholeGroupCoverageTx,activeRewardLogin,missingRewardRoles,rewardRequiredRoles,rewardRoleLabels,rewardUnitCoverage} from './coverage';
 export {rewardRoleLabels,rewardRequiredRoles,rewardUnitCoverage} from './coverage';
 export type {RewardUnitCoverage,RewardRoleCoverage} from './coverage';
-export { rewardNavigation } from './access-policy';
+export { rewardNavigation, rewardMenuDestinations } from './access-policy';
 /** cd72f915 — required-role coverage for the configuration list's "roles missing" badge (same predicate as submission). */
 export async function rewardCoverageForUnits(ctx: SessionContext, unitIds: string[]) { return withRewardsTenant(ctx, tx => rewardUnitCoverage(tx, unitIds)); }
 
@@ -503,7 +503,8 @@ const returnedSeatSql = sql<'bu' | 'bg' | null>`case when ${rewardUnit.status}='
 export async function returnedRewardUnits(ctx: SessionContext, companyIds?: string[]) {
   return withRewardsTenant(ctx, async tx => {
     if (companyIds && !companyIds.length) return [];
-    const rows = await tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, name: businessUnitDisplayName, cycle: rewardCycle.name, toSeat: returnedSeatSql })
+    const rows = await tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, name: businessUnitDisplayName, cycle: rewardCycle.name, toSeat: returnedSeatSql,
+      company: rewardCompanyNameSql, due: rewardStageDueSql })
       .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(businessUnit, eq(businessUnit.id, rewardUnit.businessUnitId))
       .where(and(isNull(rewardUnit.deletedAt), eq(rewardUnit.status, 'draft'), ...(companyIds ? [inArray(rewardUnit.companyId, companyIds)] : []),
         sql`${latestDecisionActionSql}='return'`,
@@ -515,7 +516,7 @@ export async function returnedRewardUnits(ctx: SessionContext, companyIds?: stri
         .from(rewardDecision).leftJoin(appUser, eq(appUser.id, rewardDecision.actorId)).leftJoin(person, eq(person.id, appUser.personId))
         .where(eq(rewardDecision.unitId, row.id)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id)).limit(1);
       const state = returnedState('draft', latest, row.toSeat === 'bg');
-      if (state) out.push({ id: row.id, kind: row.kind, name: row.name, cycle: row.cycle, toSeat: state.toSeat, reason: state.reason, returnedAt: state.at, actorName: latest.actorName ?? null });
+      if (state) out.push({ id: row.id, kind: row.kind, name: row.name, cycle: row.cycle, company: row.company, due: row.due, toSeat: state.toSeat, reason: state.reason, returnedAt: state.at, actorName: latest.actorName ?? null });
     }
     return out;
   });
@@ -713,8 +714,6 @@ export async function createRewardUnit(ctx:SessionContext,raw:PlannedRewardUnitI
  return withRewardsTenant(ctx,tx=>createRewardUnitTx(tx,ctx,raw));
 }
 /** Internal transaction seam used by approved bulk creation; SQL rechecks all authority and frozen bindings. */
-/** Entries written per statement when a planned review is created. */
-const PLANNED_ENTRY_WRITE_BATCH=500;
 export async function createRewardUnitTx(tx:Tx,ctx:SessionContext,raw:PlannedRewardUnitInput){
  const version=idSchema.parse(raw.approvedPlanVersionId),companyId=idSchema.parse(raw.companyId),businessUnitId=idSchema.parse(raw.businessUnitId);
  await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
@@ -731,45 +730,53 @@ export async function createRewardUnitTx(tx:Tx,ctx:SessionContext,raw:PlannedRew
 
 /**
  * The one completion of a review the SQL creator (app.reward_config_create_planned_unit) has just inserted from an
- * approved plan, shared by createRewardUnitTx and the Review Plans job (packs/rewards/review-plans-job.ts). It runs in
- * the creating transaction, after the creator, and takes no lock of its own: each caller keeps its locks. It derives
- * the confidentiality floors (6fd08f37; BG/EC seats assigned later re-derive through the access commit), the OneHR
- * results and job architecture, writes the entries in bounded statements, writes the governance row with its public
- * projection, PAT basis and the unit's governance digest, and stamps reward-unit.created. The plan, libraries and PAT
- * are read from the review's own reward_unit_setup binding, so both callers bind exactly what the creator stored.
+ * approved plan, shared by createRewardUnitTx and the Review Plans job (packs/rewards/review-plans-job.ts), for every
+ * creator: Group Rewards (seated) and, since board 9f987772, CTRO and HR Admin, who hold no seat on the review. It runs
+ * in the creating transaction, after the creator, and takes no lock of its own: each caller keeps its locks.
+ *
+ * The owner reader app.reward_config_created_unit_source admits only the review this transaction's creation lease names
+ * and returns its entries, binding, confidentiality floors (6fd08f37; BG/EC seats assigned later re-derive through the
+ * access commit), OneHR results and job architecture. The engine computes the governance state, the public budget
+ * snapshot and the payroll basis here in TypeScript, exactly as before; app.reward_config_created_unit_complete stores
+ * them (enriched entries, governance row, digest, public projection, PAT basis) and closes the lease. No money is
+ * computed in SQL beyond the PAT basis fingerprint the installed recorder already computes.
  */
 export async function completePlannedRewardUnitTx(tx:Tx,ctx:SessionContext,unitId:string){
- const [unit]=await tx.select().from(rewardUnit).where(eq(rewardUnit.id,idSchema.parse(unitId)));if(!unit)throw new RewardError('The approved review could not be loaded.');
- const [binding]=await tx.execute<{planVersionId:string;salaryVersionId:string;bonusVersionId:string;patVersionId:string;inputs:PatVersion['inputs']}>(sql`select s.plan_version_id as "planVersionId",s.salary_version_id as "salaryVersionId",s.bonus_version_id as "bonusVersionId",s.pat_version_id as "patVersionId",pat.inputs
-  from reward_unit_setup s join reward_pat_version pat on pat.tenant_id=s.tenant_id and pat.id=s.pat_version_id and pat.state='confirmed'
-  where s.tenant_id=${ctx.tenantId}::uuid and s.unit_id=${unit.id}::uuid`);
- if(!binding)throw new RewardError('The approved review could not be loaded.');
- if(await governanceStateTx(tx,unit.id))throw new RewardError('This review is already set up.');
- const entries=await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId,unit.id));
- const floors=await deriveConfidentialityTx(tx,unit.id,entries.map(e=>e.employmentId),unit.snapshotDate);
- // Every entry's OneHR result and architecture from the same SQL owners, one statement each for the whole review, and
- // the entries written in bounded multi-row statements: the exclusive hold no longer grows by three round trips per
- // employee (staging, 11 November 2026). The values written are exactly the per-entry loop's.
- const [onehr,architecture]=await Promise.all([
-  onehrRewardResultsTx(tx,entries.map(e=>e.employmentId),unit.policy.year,unit.id),
-  rewardArchitectureForSourcesTx(tx,unit.id,entries.map(e=>({employmentId:e.employmentId,positionId:e.source.positionId??null})),unit.snapshotDate),
- ]);
- const enriched=entries.map(entry=>{
-  const source=sourceWithFloor({...entry.source,onehr:onehr.get(entry.employmentId)??null,architecture:architecture.get(entry.employmentId)??null},floors.get(entry.employmentId));
-  return {id:entry.id,source,facts:{...entry.facts,confidentiality:source.confidentialityFloor??'standard'}};
+ const [read]=await tx.execute<{value:unknown}>(sql`select app.reward_config_created_unit_source(${idSchema.parse(unitId)}::uuid) as value`);
+ const created=createdUnitSourceSchema.parse(read?.value);
+ const {unit,binding}=created;
+ const entries:RewardEntryRow[]=created.entries.map(entry=>({...entry,createdAt:new Date(entry.createdAt),updatedAt:new Date(entry.updatedAt)}));
+ const floors=new Map(created.floors.map(floor=>[floor.employmentId,{level:floor.level,managerEmploymentId:floor.managerEmploymentId}]));
+ const enriched=entries.map((entry):RewardEntryRow=>{
+  const raw=created.architecture[entry.employmentId],architecture=raw===undefined||raw===null?null:rewardArchitectureSourceSchema.parse(raw);
+  const source=sourceWithFloor({...entry.source,onehr:(created.onehr[entry.employmentId]??null) as RewardEntryRow['source']['onehr'],architecture},floors.get(entry.employmentId));
+  return {...entry,source,facts:{...entry.facts,confidentiality:source.confidentialityFloor??'standard'}};
  });
- for(let offset=0;offset<enriched.length;offset+=PLANNED_ENTRY_WRITE_BATCH){
-  const batch=enriched.slice(offset,offset+PLANNED_ENTRY_WRITE_BATCH);
-  await tx.execute(sql`update ${rewardEntry} as entry set source=batch.source,facts=batch.facts
-   from jsonb_to_recordset(${JSON.stringify(batch)}::text::jsonb) as batch(id uuid,source jsonb,facts jsonb)
-   where entry.id=batch.id`);
- }
  const inputs=binding.inputs,state:RewardGovernance={...emptyGovernance(),inputs:{...inputs,multiplierBp:unit.policy.bonusStructure==='branch'?10000:null,branchRatings:{}},selection:{employmentIds:[],proposedBy:idSchema.parse(ctx.userId),confirmedBy:null,confirmedAt:null}};
- await tx.insert(rewardGovernance).values({tenantId:ctx.tenantId,unitId:unit.id,state});
- await tx.update(rewardUnit).set({policy:{...unit.policy,unitGovernanceDigest:createHash('sha256').update(JSON.stringify(state)).digest('hex')}}).where(eq(rewardUnit.id,unit.id));
- await projectGovernanceTx(tx,ctx,unit.id,state);
+ const digest=createHash('sha256').update(JSON.stringify(state)).digest('hex');
+ const {snapshot,standardPayrollCents,hPayrollCents}=governanceProjection({...unit.policy,unitGovernanceDigest:digest},enriched,state);
+ await tx.execute(sql`select app.reward_config_created_unit_complete(${unit.id}::uuid,${JSON.stringify(enriched.map(e=>({id:e.id,source:e.source,facts:e.facts})))}::text::jsonb,
+  ${JSON.stringify(state)}::text::jsonb,${digest},${JSON.stringify(snapshot)}::text::jsonb,${standardPayrollCents}::bigint,${hPayrollCents}::bigint)`);
  await stamp(tx,ctx,unit.id,'created',{cycleId:unit.cycleId,employeeCount:entries.length,sharedPolicyVersionId:binding.planVersionId,salaryVersionId:binding.salaryVersionId,bonusVersionId:binding.bonusVersionId,patVersionId:binding.patVersionId});
- return binding;
+ return {planVersionId:binding.planVersionId,salaryVersionId:binding.salaryVersionId,bonusVersionId:binding.bonusVersionId,patVersionId:binding.patVersionId};
+}
+type RewardEntryRow=typeof rewardEntry.$inferSelect;
+const createdUnitSourceSchema=z.object({
+ unit:z.object({id:idSchema,cycleId:idSchema,companyId:idSchema,snapshotDate:z.string(),policy:z.custom<RewardPolicy>(value=>!!value&&typeof value==='object')}),
+ binding:z.object({planVersionId:idSchema,salaryVersionId:idSchema,bonusVersionId:idSchema,patVersionId:idSchema,inputs:z.custom<PatVersion['inputs']>(value=>!!value&&typeof value==='object')}),
+ entries:z.array(z.object({id:idSchema,tenantId:idSchema,unitId:idSchema,employmentId:idSchema,source:z.custom<RewardEntryRow['source']>(value=>!!value&&typeof value==='object'),
+  facts:z.custom<RewardEntryRow['facts']>(value=>!!value&&typeof value==='object'),recommendation:z.custom<RewardEntryRow['recommendation']>(value=>!!value&&typeof value==='object'),
+  enactedCompensationId:idSchema.nullable(),createdAt:z.string(),updatedAt:z.string()})),
+ floors:z.array(z.object({employmentId:idSchema,level:z.enum(['bg','ec']),managerEmploymentId:idSchema})),
+ onehr:z.record(z.string(),z.unknown()),architecture:z.record(z.string(),z.unknown()),
+});
+/** The public budget snapshot and the payroll basis of a governance state, computed by the engine (projectGovernanceTx's
+ * calculation, without its writes). Entries are in id order, as projectGovernanceTx reads them. */
+function governanceProjection(unitPolicy:RewardPolicy,unsorted:readonly RewardEntryRow[],state:RewardGovernance){
+ const entries=[...unsorted].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ const policy=effectiveRewardPolicy(unitPolicy,state),result=calculateRewards(entries,policy,{poolStatus:poolStatus(state),seniorAwards:confirmedSeniorAwards(state,entries)});
+ const snapshot:RewardPublicGovernance={status:poolStatus(state),pools:{standard:result.budgets.standard.bonusPoolCents,h:result.budgets.h.bonusPoolCents},targetMonthsBp:policy.targetMonthsBp,multiplierBp:policy.bonusStructure==='branch'?10000:policy.multiplierBp,branchRatings:policy.branchRatings,selectionConfirmed:!!state.selection?.confirmedBy,previousPools:state.previousPools,basis:governanceBasis(unitPolicy,entries)};
+ return {snapshot,standardPayrollCents:result.budgets.standard.bonusPayrollCents,hPayrollCents:result.budgets.h.bonusPayrollCents};
 }
 
 export async function saveRewardPolicy(ctx: SessionContext, unitId: string, revision: number, raw: unknown) {
@@ -1627,10 +1634,15 @@ export async function createOffcycleReview(ctx: SessionContext, parentId: string
   });
 }
 
+/** Board f25224d0 (v42 bell): the due date of the step a unit is waiting at, from its company's reward calendar. */
+const rewardStageDueSql = sql<string | null>`(select (case ${rewardUnit.status} when 'bg' then c.bg_due when 'gr' then c.gr_due when 'ctro' then c.ctro_due when 'ec' then c.ec_due
+  when 'draft' then coalesce(c.returned_due, c.bu_due) end)::text from reward_calendar c where c.tenant_id=${rewardUnit.tenantId} and c.cycle_id=${rewardUnit.cycleId} and c.company_id=${rewardUnit.companyId})`;
+const rewardCompanyNameSql = sql<string>`(select c.legal_name from company c where c.id=${rewardUnit.companyId} and c.tenant_id=${rewardUnit.tenantId})`;
 export async function pendingRewardReviews(ctx: SessionContext, companyIds: string[]) {
   return withRewardsTenant(ctx, async tx => {
     if (!companyIds.length) return [];
-    return tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, status: rewardUnit.status, name: businessUnitDisplayName, cycle: rewardCycle.name })
+    return tx.select({ id: rewardUnit.id, kind: rewardUnit.kind, status: rewardUnit.status, name: businessUnitDisplayName, cycle: rewardCycle.name,
+      company: rewardCompanyNameSql, due: rewardStageDueSql })
       .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(businessUnit, eq(businessUnit.id, rewardUnit.businessUnitId))
       .where(and(inArray(rewardUnit.companyId, companyIds), sql`${rewardUnit.status} in ('bg','gr','ctro','ec')`, sql`${rewardUnit.status} in (select app.reward_roles(${rewardUnit.id}))`))
       .orderBy(asc(rewardUnit.createdAt), asc(rewardUnit.id));
@@ -1713,21 +1725,24 @@ export async function pendingRewardTasks(ctx: SessionContext, scopeIds: string[]
 }
 
 type RewardTaskUnit = { id: string; companyId: string; status: string; createdAt: Date };
-function combineRewardTasks(readable: readonly RewardTaskUnit[], queue: readonly { id: string; name: string; cycle: string }[],
-  returned: readonly { id: string; name: string; cycle: string; returnedAt: string }[]): PackTaskItem[] {
+type RewardTaskRow = { id: string; name: string; cycle: string; company?: string | null; due?: string | null };
+function combineRewardTasks(readable: readonly RewardTaskUnit[], queue: readonly RewardTaskRow[],
+  returned: readonly (RewardTaskRow & { returnedAt: string })[]): PackTaskItem[] {
   const atApproval = readable.filter((u) => u.status !== 'draft');
   const createdAt = new Map(atApproval.map((u) => [u.id, u.createdAt]));
   // A unit that entered the queue between the two reads has no owner time here; it is left to the next
   // read rather than given a guessed age (lib/assigned-work.ts: never a guessed task age).
   const approvals: PackTaskItem[] = queue.flatMap((r) => {
     const at = createdAt.get(r.id);
-    return at ? [{ id: r.id, kind: 'rewardReview' as const, subjectName: `${r.cycle} · ${r.name}`, createdAt: at.toISOString(), linkPath: `/rewards/${r.id}?view=approvals` }] : [];
+    return at ? [{ id: r.id, kind: 'rewardReview' as const, subjectName: `${r.cycle} · ${r.name}`, createdAt: at.toISOString(), linkPath: `/rewards/${r.id}?view=approvals`,
+      ...(r.company ? { reward: { company: r.company, due: r.due ?? null, returned: false } } : {}) }] : [];
   });
   // A unit is a draft or at an approval stage, never both; the reads are separate, so a unit that moved
   // between them is listed once (its approval-stage row wins).
   const listed = new Set(approvals.map((t) => t.id));
   const back: PackTaskItem[] = returned.filter((r) => !listed.has(r.id)).map((r) => ({
     id: r.id, kind: 'rewardReview' as const, subjectName: `${r.cycle} · ${r.name}`, createdAt: r.returnedAt, linkPath: `/rewards/${r.id}`,
+    ...(r.company ? { reward: { company: r.company, due: r.due ?? null, returned: true } } : {}),
   }));
   return [...approvals, ...back];
 }
@@ -1747,10 +1762,10 @@ function rewardTaskUnitWhere() {
 export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
   const scope = scopeIds === undefined ? null : sql`array[${sql.join(scopeIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
   const queueCompanies = scope ?? sql`array(select queue_unit.company_id from ${rewardUnit} queue_unit where queue_unit.id=any(reward_readable.approval_ids))`;
-  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
+  const queue = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql}) order by ${rewardUnit.createdAt},${rewardUnit.id}),'[]'::jsonb)
     from ${rewardUnit} inner join ${rewardCycle} on ${eq(rewardCycle.id, rewardUnit.cycleId)} inner join ${businessUnit} on ${eq(businessUnit.id, rewardUnit.businessUnitId)}
     where ${rewardUnit.companyId}=any(${queueCompanies}) and ${rewardUnit.status} in ('bg','gr','ctro','ec') and ${rewardUnit.status} in (select app.reward_roles(${rewardUnit.id})))`;
-  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'toSeat',${returnedSeatSql},
+  const returned = sql`(select coalesce(jsonb_agg(jsonb_build_object('id',${rewardUnit.id},'name',${businessUnitDisplayName},'cycle',${rewardCycle.name},'company',${rewardCompanyNameSql},'due',${rewardStageDueSql},'toSeat',${returnedSeatSql},
       'latest',(select jsonb_build_object('action',${rewardDecision.action},'fromStage',${rewardDecision.fromStage},'toStage',${rewardDecision.toStage},'reason',${rewardDecision.reason},
         'actorId',${rewardDecision.actorId},'createdAt',${rewardDecision.createdAt}) from ${rewardDecision} where ${eq(rewardDecision.unitId, rewardUnit.id)}
        order by ${rewardDecision.createdAt} desc,${rewardDecision.id} desc limit 1)) order by ${rewardUnit.updatedAt},${rewardUnit.id}),'[]'::jsonb)
@@ -1769,16 +1784,16 @@ export function pendingRewardTasksBundleSql(scopeIds?: readonly string[]) {
     from ${rewardUnit} where reward_probe.due is false and ${rewardTaskUnitWhere()}) reward_readable)`;
 }
 type BundleRewardUnit = { id: string; companyId: string; status: string; createdAt: string };
-type BundleReturnedUnit = { id: string; name: string; cycle: string; toSeat: string | null; latest: { action: string; fromStage: string; toStage: string; reason: string; actorId: string; createdAt: string } | null };
+type BundleReturnedUnit = { id: string; name: string; cycle: string; company?: string | null; due?: string | null; toSeat: string | null; latest: { action: string; fromStage: string; toStage: string; reason: string; actorId: string; createdAt: string } | null };
 export function pendingRewardTasksFromBundle(value: unknown): PackTaskItem[] | null {
-  const section = value as { due: boolean | null; readable: BundleRewardUnit[] | null; queue: { id: string; name: string; cycle: string }[] | null; returned: BundleReturnedUnit[] | null };
+  const section = value as { due: boolean | null; readable: BundleRewardUnit[] | null; queue: RewardTaskRow[] | null; returned: BundleReturnedUnit[] | null };
   if (section.due !== false || !section.readable) return null;
   const readable = section.readable.map((u) => ({ id: u.id, companyId: u.companyId, status: u.status, createdAt: new Date(u.createdAt) }));
   if (!readable.length) return [];
   // returnedRewardUnits' own projection of each draft's latest decision.
   const returned = (section.returned ?? []).flatMap((row) => {
     const state = returnedState('draft', row.latest, row.toSeat === 'bg');
-    return state ? [{ id: row.id, name: row.name, cycle: row.cycle, returnedAt: state.at }] : [];
+    return state ? [{ id: row.id, name: row.name, cycle: row.cycle, company: row.company, due: row.due, returnedAt: state.at }] : [];
   });
   return combineRewardTasks(readable, section.queue ?? [], returned);
 }
@@ -2365,7 +2380,12 @@ export async function rewardReviewSetupList(ctx: SessionContext, raw: RewardSetu
       where u.tenant_id=app.current_tenant_id() and u.deleted_at is null and u.kind='annual'
         and exists(select 1 from app.reward_roles(u.id) r where r in ('gr','ctro','ec'))
         and not exists(select 1 from reward_uploaded_review x where x.unit_id=u.id and x.tenant_id=u.tenant_id)`;
-    const [access] = await tx.execute<{ allowed: boolean; editor: boolean }>(sql`select exists(select 1 ${base}) as allowed, exists(select 1 ${base} and 'gr' in (select app.reward_roles(u.id))) as editor`);
+    // 9f987772: the creator of a review who holds no seat on it (CTRO or HR Admin) also sees it, view only, through the
+    // owner projection app.reward_config_creator_setup_rows: unit-level set-up progress, never entries or pay.
+    const creator = sql`select x.unit_id as "unitId", x.cycle_id as "cycleId", x.business_unit_id as "businessUnitId", x.company, x.unit, x.cycle, x.cycle_year as "cycleYear",
+      x.snapshot_date::text as "snapshotDate", x.legacy, x.year, x.blocked_from as "blockedFrom", x.blocked_to as "blockedTo", x.view as v
+      from app.reward_config_creator_setup_rows() x where not exists(select 1 ${base} and u.id=x.unit_id)`;
+    const [access] = await tx.execute<{ allowed: boolean; editor: boolean }>(sql`select exists(select 1 ${base}) or cardinality(app.reward_config_creator_unit_ids())>0 as allowed, exists(select 1 ${base} and 'gr' in (select app.reward_roles(u.id))) as editor`);
     if (!access?.allowed) return { allowed: false as const };
     const page = filters.page ?? 0;
     // One statement: the preparation view supplies the recorded steps for every seat (CTRO and EC cannot read
@@ -2373,11 +2393,14 @@ export async function rewardReviewSetupList(ctx: SessionContext, raw: RewardSetu
     const rows = await tx.execute<{ unitId: string; company: string; unit: string; cycle: string; snapshotDate: string; status: RewardSetupListRow['status']; legacy: boolean;
       year: number; blockedFrom: string | null; blockedTo: string | null; steps: string[] | null; expectedRelease: string | null; latest: { actorName: string | null; at: string } | null; total: number }>(sql`
       with listed as (
-        select u.id as "unitId", c.legal_name as company, coalesce(nullif(trim(b.label),''),b.code) as unit, cy.name as cycle, cy.year as "cycleYear",
-          u.snapshot_date::text as "snapshotDate", not u.preparation_required as legacy,
-          (u.policy->>'year')::int as year, u.policy->>'blockedFrom' as "blockedFrom", u.policy->>'blockedTo' as "blockedTo",
-          app.reward_preparation_view(u.id) as v
-        ${base} ${filters.cycle ? sql`and u.cycle_id=${filters.cycle}::uuid` : sql``} ${filters.unit ? sql`and u.business_unit_id=${filters.unit}::uuid` : sql``}
+        select * from (
+          select u.id as "unitId", u.cycle_id as "cycleId", u.business_unit_id as "businessUnitId", c.legal_name as company, coalesce(nullif(trim(b.label),''),b.code) as unit, cy.name as cycle, cy.year as "cycleYear",
+            u.snapshot_date::text as "snapshotDate", not u.preparation_required as legacy,
+            (u.policy->>'year')::int as year, u.policy->>'blockedFrom' as "blockedFrom", u.policy->>'blockedTo' as "blockedTo",
+            app.reward_preparation_view(u.id) as v
+          ${base}
+          union all ${creator}
+        ) seat_or_creator where true ${filters.cycle ? sql`and "cycleId"=${filters.cycle}::uuid` : sql``} ${filters.unit ? sql`and "businessUnitId"=${filters.unit}::uuid` : sql``}
       ), statused as (
         select listed.*, array(select jsonb_object_keys(coalesce(v->'preparation'->'steps','{}'::jsonb))) as steps,
           v->>'expectedRelease' as "expectedRelease", v->'history'->0 as latest,
@@ -2389,9 +2412,9 @@ export async function rewardReviewSetupList(ctx: SessionContext, raw: RewardSetu
       select "unitId", company, unit, cycle, "snapshotDate", status, legacy, year, "blockedFrom", "blockedTo", steps, "expectedRelease", latest, count(*) over()::int as total
       from statused where ${filters.status ? sql`status=${filters.status}` : sql`true`}
       order by "cycleYear" desc, cycle, company, unit, "unitId" limit ${REWARD_SETUP_PAGE_SIZE} offset ${page * REWARD_SETUP_PAGE_SIZE}`);
-    const [options] = await tx.execute<{ cycles: { id: string; name: string }[] | null; units: { id: string; name: string }[] | null }>(sql`select
-      (select jsonb_agg(distinct jsonb_build_object('id',cy.id,'name',cy.name)) ${base}) as cycles,
-      (select jsonb_agg(distinct jsonb_build_object('id',b.id,'name',coalesce(nullif(trim(b.label),''),b.code))) ${base}) as units`);
+    const [options] = await tx.execute<{ cycles: { id: string; name: string }[] | null; units: { id: string; name: string }[] | null }>(sql`with creator_rows as materialized (select cycle_id, cycle, business_unit_id, unit from app.reward_config_creator_setup_rows())
+      select (select jsonb_agg(distinct x) from (select jsonb_build_object('id',cy.id,'name',cy.name) as x ${base} union select jsonb_build_object('id',cycle_id,'name',cycle) from creator_rows) cycles) as cycles,
+      (select jsonb_agg(distinct x) from (select jsonb_build_object('id',b.id,'name',coalesce(nullif(trim(b.label),''),b.code)) as x ${base} union select jsonb_build_object('id',business_unit_id,'name',unit) from creator_rows) units) as units`);
     const list: RewardSetupListRow[] = rows.map(row => ({ unitId: row.unitId, company: row.company, unit: row.unit, cycle: row.cycle, snapshotDate: row.snapshotDate, status: row.status, legacy: row.legacy,
       stepsDone: row.legacy ? REWARD_PREPARATION_STEPS.length : (row.steps ?? []).filter(step => (REWARD_PREPARATION_STEPS as readonly string[]).includes(step)).length,
       expectedRelease: row.expectedRelease, lastUpdatedBy: row.latest?.actorName ?? null, lastUpdatedAt: row.latest?.at ?? null,
@@ -2399,6 +2422,25 @@ export async function rewardReviewSetupList(ctx: SessionContext, raw: RewardSetu
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
     return { allowed: true as const, editor: !!access.editor, rows: list, total: rows[0]?.total ?? 0, page, pageSize: REWARD_SETUP_PAGE_SIZE,
       cycles: (options?.cycles ?? []).sort(byName), units: (options?.units ?? []).sort(byName) };
+  });
+}
+
+/** 9f987772: Review Set-up for the creator of a review who holds no seat on it, view only: company, cycle, snapshot,
+ *  each step's confirmation (who and when), expected release, release status and history. Null when the viewer did
+ *  not create it or no longer edits its company. Never entries, checks or budget inputs. */
+export type RewardCreatorSetupView = { unitId: string; company: string; unit: string; cycle: string; snapshotDate: string; legacy: boolean;
+  released: boolean; expectedRelease: string | null; steps: Partial<Record<string, { actorPersonId: string | null; at: string | null }>>;
+  actorNames: Record<string, string>; history: { id: string; kind: string; reason: string; actorName: string | null; at: string }[] };
+export async function getRewardCreatorSetup(ctx: SessionContext, unitId: string): Promise<RewardCreatorSetupView | null> {
+  const id = idSchema.parse(unitId);
+  return withRewardsTenant(ctx, async tx => {
+    const [row] = await tx.execute<{ unitId: string; company: string; unit: string; cycle: string; snapshotDate: string; legacy: boolean; view: { released?: boolean; expectedRelease?: string | null;
+      preparation?: { steps?: RewardCreatorSetupView['steps'] }; actorNames?: Record<string, string>; history?: RewardCreatorSetupView['history'] } }>(sql`select unit_id as "unitId", company, unit, cycle,
+      snapshot_date::text as "snapshotDate", legacy, view from app.reward_config_creator_setup_rows() where unit_id=${id}::uuid`);
+    if (!row) return null;
+    return { unitId: row.unitId, company: row.company, unit: row.unit, cycle: row.cycle, snapshotDate: row.snapshotDate, legacy: row.legacy,
+      released: row.legacy || !!row.view?.released, expectedRelease: row.view?.expectedRelease ?? null, steps: row.view?.preparation?.steps ?? {},
+      actorNames: row.view?.actorNames ?? {}, history: row.view?.history ?? [] };
   });
 }
 
@@ -2442,6 +2484,10 @@ export async function changeRewardPreparation(ctx:SessionContext,unitId:string,r
      const status=rewardPreparationStatus(preparation,basis);
      if(!status.ready||REWARD_PREPARATION_STEPS.some(step=>!checks[step])||!preparation.expectedRelease)
       throw new RewardError('Complete and confirm every current preparation step and set the expected release date.');
+     // Board 343ae9cf: nothing reaches the Company CEOs until Group Rewards opens the cycle in Cycle readiness (a cycle
+     // with an annual review already released before this gate is treated as opened; migration 7630).
+     const [gate]=await tx.execute<{admitted:boolean}>(sql`select app.reward_cycle_release_admitted(${unitId}::uuid) as admitted`);
+     if(!gate?.admitted)throw new RewardError('Open the cycle in Cycle readiness before releasing reviews to Company CEOs.');
      // Board 60f1fdcd: the person who prepared the steps may release. Releasing is high impact: the editor reviews
      // the server summary and gives a reason, and a changed summary refuses.
      const summary=await preparationReleaseSummaryTx(tx,ctx,unit,preparation.expectedRelease);
@@ -2464,7 +2510,7 @@ async function preparationReleaseSummaryTx(tx:Tx,ctx:SessionContext,unit:typeof 
  const label=`${company?.name??'Review'} ${unit.policy.year}`;
  return rewardConfigSummary({area:'preparation',itemLabel:`Release to BU CEO · ${label}`,
   lines:[{key:'state',label:'Unit set-up',before:'Preparing',after:'Released to BU CEO'},{key:'expected',label:'Expected release',before:null,after:expectedRelease??null},
-   ...seats.map(seat=>({key:'bu:'+seat.userId,label:'BU CEO',before:null,after:seat.name??seat.userId}))],
+   ...seats.map(seat=>({key:'bu:'+seat.userId,label:'Company CEO',before:null,after:seat.name??seat.userId}))],
   affected:[{reviewId:unit.id,label,stage:unit.status,consequence:'released-to-bu'}],highImpact:['release-review']});
 }
 export async function previewRewardPreparationRelease(ctx:SessionContext,unitId:string){

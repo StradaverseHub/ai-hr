@@ -22,11 +22,8 @@ vi.mock('../packs/rewards/service', async () => ({
 }));
 vi.mock('../app/rewards/actions', () => ({ createRewardAction: vi.fn(), deleteRewardAction: vi.fn() }));
 vi.mock('../app/admin/rewards/actions', () => ({ cancelRewardAction: vi.fn() }));
-vi.mock('../app/admin/rewards/plans/actions', () => ({ planAction: vi.fn() }));
 import ReviewsPage from '../app/rewards/reviews/page';
 import { RewardReviewCreateForm } from '../app/admin/rewards/create-review-form';
-import { RewardPlanCreationPreview } from '../app/admin/rewards/plans/creation-preview';
-import type { PlanCreationPreview } from '../packs/rewards/plan-configuration';
 
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
 /** Resolve nested async server components (the row actions) before rendering. */
@@ -82,31 +79,6 @@ describe('Rewards configuration list (7a8102a7)', () => {
     const filters = screen.getByRole('form', { name: en.rewards.reviewList.filters });
     for (const name of [en.rewards.cycle, en.rewards.company, en.rewards.unit, en.rewards.stage]) expect(within(filters).getByRole('combobox', { name })).toBeTruthy();
     expect(within(filters).getByRole<HTMLSelectElement>('combobox', { name: en.rewards.unit }).value).toBe('bu-2');
-  });
-});
-
-describe('Approved plan review preview', () => {
-  it('shows a ready company, a skipped company and the stored outcome, then disables creation for the approver', async () => {
-    const input: PlanCreationPreview[] = [
-      { companyId: 'company', businessUnitId: 'bu-1', salaryVersionId: 'salary', bonusVersionId: 'bonus',
-        branchAcknowledged: false, patVersionId: 'pat', status: 'ready', reason: 'ready', existingUnitId: null },
-      { companyId: 'company-2', businessUnitId: 'bu-2', salaryVersionId: 'salary', bonusVersionId: 'bonus',
-        branchAcknowledged: false, patVersionId: null, status: 'skip', reason: 'pat-not-confirmed', existingUnitId: null },
-    ];
-    const props = { names: new Map([['company', 'Fictional Engineering'], ['company-2', 'Fictional Retail']]),
-      units: new Map([['bu-1', 'Engineering'], ['bu-2', 'Retail']]), createdCount: 2 };
-    const preview = { versionId: 'plan', rows: input, digest: 'fresh', mayCreate: true };
-    render(wrap(await resolve(await RewardPlanCreationPreview({ ...props, preview }))));
-    const ready = screen.getByRole('row', { name: /Fictional Engineering/ });
-    expect(within(ready).getByText(en.rewardSetup.creationReady)).toBeTruthy();
-    expect(within(screen.getByRole('row', { name: /Fictional Retail/ })).getByText(en.rewardSetup['pat-not-confirmed'])).toBeTruthy();
-    expect(screen.getByText('2 reviews created')).toBeTruthy();
-    expect(screen.getByRole('link', { name: en.rewardSetup.openCreatedReviews })).toHaveAttribute('href', '/rewards/reviews?plan=plan');
-    expect(screen.getByRole('button', { name: 'Create 1 unit review' })).toBeEnabled();
-    cleanup();
-    render(wrap(await resolve(await RewardPlanCreationPreview({ ...props, preview: { ...preview, mayCreate: false } }))));
-    expect(screen.getByRole('button', { name: 'Create 1 unit review' })).toBeDisabled();
-    expect(screen.getByText(en.rewardSetup.independentCreateHelp)).toBeTruthy();
   });
 });
 

@@ -483,7 +483,7 @@
     "myTeam": "ทีมของฉัน",
     "lifecycle": "ปฐมนิเทศและไอที",
     "lifecycleConfig": "ตั้งค่าปฐมนิเทศและไอที",
-    "rewards": "ค่าตอบแทน",
+    "rewards": "Reward Desk",
     "identityEmail": "การส่งอีเมล",
     "workflowEmail": "การแจ้งเตือนขั้นตอนงาน",
     "applicationHistory": "ประวัติคำขอ",
@@ -509,7 +509,7 @@
     "moduleOnboarding": "การเริ่มงาน/พ้นสภาพ",
     "moduleLeave": "การลา",
     "moduleAttendance": "การเข้างาน",
-    "sectionManagingRewards": "จัดการรางวัล",
+    "sectionManagingRewards": "การจัดการรางวัล",
     "rewardsManageSetup": "จัดการสิทธิ์การตั้งค่า",
     "rewardsReviewing": "ตรวจสอบรางวัลของทีม",
     "rewardsPromotions": "การเสนอชื่อเพื่อเลื่อนตำแหน่ง",
@@ -622,7 +622,40 @@
     "myReferrals": "แนะนำผู้สมัคร",
     "rewardsReviewPlans": "แผนการทบทวน",
     "rewardsHistoryUpload": "อัปโหลดประวัติค่าตอบแทน",
-    "contractPersonnelPostings": "การบันทึกรายการบุคลากร"
+    "contractPersonnelPostings": "การบันทึกรายการบุคลากร",
+    "rewardDeskHome": "หน้าหลัก",
+    "rewardDeskApprovals": "การอนุมัติ",
+    "rewardDeskOffCycle": "นอกรอบ",
+    "rewardDeskAnalytics": "การวิเคราะห์",
+    "rewardDeskActivity": "กิจกรรม",
+    "rewardDeskCycleReadiness": "ความพร้อมของรอบ",
+    "rewardDeskOrganisation": "องค์กรและเส้นทาง",
+    "rewardDeskDataCentre": "ศูนย์ข้อมูล",
+    "rewardDeskRules": "กฎ",
+    "rewardDeskMatrices": "เมทริกซ์",
+    "rewardDeskBudgetsLimits": "งบประมาณและขีดจำกัด",
+    "rewardDeskAccess": "สิทธิ์การเข้าถึง",
+    "rewardDeskBudget": "งบประมาณ",
+    "rewardDeskBudgetSubtitle": "กองทุน งบโบนัส และตัวคูณตามบริษัท",
+    "rewardDeskAllReviews": "การทบทวนทั้งหมด",
+    "rewardDeskAllReviewsSubtitle": "การทบทวนทั้งหมดในขอบเขต พร้อมตัวกรอง",
+    "rewardDeskPromotions": "การเสนอชื่อเลื่อนตำแหน่ง",
+    "rewardDeskPromotionsSubtitle": "การเสนอชื่อและเหตุผลทางธุรกิจ",
+    "rewardDeskHistoryUpload": "อัปโหลดประวัติรางวัล",
+    "rewardDeskHistoryUploadSubtitle": "ศูนย์ข้อมูล · ประวัติรางวัลสามปี",
+    "rewardDeskPatInputs": "ข้อมูล PAT",
+    "rewardDeskPatInputsSubtitle": "องค์กรและเส้นทาง · เป้าหมายและผลจริง PAT ตามบริษัท",
+    "rewardDeskReviewSetup": "การตั้งค่าการทบทวน",
+    "rewardDeskReviewSetupSubtitle": "ความพร้อมของรอบ · สแนปช็อต ตรวจข้อมูล และเผยแพร่ตามบริษัท",
+    "rewardDeskRuleMerit": "เมทริกซ์ผลงาน",
+    "rewardDeskRuleMeritSubtitle": "กฎ · % ผลงานตามคะแนนและตำแหน่งในช่วง",
+    "rewardDeskRuleCatchUp": "CR Catch Up",
+    "rewardDeskRuleCatchUpSubtitle": "กฎ · STAR และ SSTAR ที่ CR ต่ำกว่า 0.90",
+    "rewardDeskRuleLimit": "ขีดจำกัด 10%",
+    "rewardDeskRuleLimitSubtitle": "กฎ · คำเตือนเมื่อไม่มีการเลื่อนตำแหน่ง",
+    "rewardDeskRuleBonusBudget": "งบโบนัส",
+    "rewardDeskRuleBonusBudgetSubtitle": "กฎ · PAT และเพดาน 100%",
+    "rewardDeskOffCycleSubtitle": "การเลื่อนตำแหน่งและการขึ้นเงินเดือนระหว่างปี"
   },
   "dashboard": {
     "viewAll": "ดูทั้งหมด"
@@ -6612,6 +6645,9 @@
       "eaNoMatch": "ไม่พบพนักงานที่ตรงกับการค้นหาของคุณ",
       "eaTooMany": "เลือกได้ครั้งละไม่เกิน {max} คน",
       "eaNoneForYear": "ไม่มีพนักงานของ {company} ที่มีข้อมูลเงินเดือนในปี {year} จึงไม่มีแบบฟอร์ม EA ให้สร้าง กรุณาประมวลผลเงินเดือนของปีนั้นก่อน",
+      "taxBasisRefusedTitle": "ยังไม่สามารถสร้างแบบฟอร์มนี้ได้",
+      "taxBasisRefusedLead": "ไม่สามารถใช้การแก้ไขภาษีเงินได้ที่บันทึกไว้ได้ จึงไม่แสดงแบบฟอร์มนี้ โปรดตรวจสอบการแก้ไขนั้น แล้วเปิดแบบฟอร์มอีกครั้ง",
+      "eaTaxBasisUnavailable": "ยังไม่มี EA:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "หนึ่งใบแจ้งต่อพนักงานหนึ่งคน: ภาษีที่หัก ณ ที่จ่ายแต่ละเดือนและใบเสร็จ",
@@ -6830,6 +6866,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "ไม่สามารถสร้างแบบฟอร์ม EA ได้",
       "layoutFitMessage": "ข้อมูลทั้งหมดไม่พอดีกับกระดาษ A4 หนึ่งหน้าที่อ่านได้ชัดเจน โปรดตรวจสอบข้อมูลที่บันทึกหรือขอให้ตรวจสอบรูปแบบ ไม่มีการสร้าง PDF สำหรับรายการที่เลือกนี้",
+      "taxBasisFailureMessage": "ไม่สามารถใช้การแก้ไขภาษีเงินได้ที่บันทึกไว้ของพนักงานรายนี้ได้ จึงไม่ได้สร้าง PDF สำหรับรายการที่เลือกนี้ โปรดตรวจสอบการแก้ไขนั้น แล้วลองอีกครั้ง",
       "layoutFitSection": "ส่วนที่ได้รับผลกระทบ",
       "layoutFitEmployerSection": "นายจ้างและเจ้าหน้าที่ผู้มีอำนาจ",
       "nonCashSourceIncomplete": "BIK และ VOLA ของนายจ้างรายนี้ไม่มีหลักฐานรายงานประจำปีที่บันทึกไว้อย่างครบถ้วน โปรดตรวจสอบและแก้ไขตัวเลข จำนวนเงินที่ไม่ได้บันทึกไม่ใช่ศูนย์ที่ยืนยันแล้ว"
@@ -7002,6 +7039,21 @@
       "fieldNotes": "หมายเหตุ (ไม่บังคับ)",
       "notesPlaceholder": "เช่น คืนอัตรา EPF ส่วนของพนักงานเป็น 11% ตามงบประมาณ 2027",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "วิธีปัดเศษเงินสมทบ EPF",
+      "epfRoundingIntro": "เลือกวิธีปัดเศษ EPF เมื่อเงินสมทบคำนวณจากเปอร์เซ็นต์ที่ป้อน แต่ละบริษัทยื่น EPF ของตนเอง จึงเลือกแยกตามบริษัท",
+      "epfRoundingCompany": "บริษัท",
+      "epfRoundingTable": "ปัดตามตาราง",
+      "epfRoundingTableHint": "ใช้วิธีปัดเศษตามตารางเงินสมทบ EPF ที่เกี่ยวข้อง รวมถึงกฎช่วงค่าจ้าง RM20 และ RM100 ที่เกี่ยวข้อง",
+      "epfRoundingNextRinggit": "ปัดขึ้นเป็นริงกิตถัดไป",
+      "epfRoundingNextRinggitHint": "ปัดเงินสมทบ EPF ที่คำนวณได้ขึ้นเป็น RM1 เต็มถัดไป",
+      "epfRoundingAppliesTo": "ใช้กับ: กำหนดเอง (ตามเปอร์เซ็นต์), สมทบเพิ่ม (ตัวเลือกเปอร์เซ็นต์เดิม) และกึ่งอัตโนมัติ (อัตราลูกจ้างเท่านั้น)",
+      "epfRoundingNotAffected": "อัตโนมัติ (ตามกฎหมาย) ไม่ได้รับผลกระทบ เงินเดือนที่ปิดและเผยแพร่แล้วจะไม่ถูกคำนวณใหม่ ตัวเลือกนี้มีผลเมื่อประมวลผลหรือประมวลผลซ้ำเงินเดือนที่ยังเปิดอยู่",
+      "epfRoundingSave": "บันทึกวิธีปัดเศษ",
+      "epfRoundingSaved": "บันทึกวิธีปัดเศษ EPF แล้ว",
+      "epfRoundingNoCompany": "ไม่มีบริษัทในมาเลเซียที่คุณดูแลอยู่ในบริษัทที่เลือกไว้ขณะนี้",
+      "epfRoundingErrorForbidden": "เฉพาะผู้ดูแลระบบของบริษัทนี้เท่านั้นที่เปลี่ยนวิธีปัดเศษ EPF ได้",
+      "epfRoundingErrorNotMy": "วิธีปัดเศษ EPF ใช้กับบริษัทในมาเลเซียเท่านั้น",
+      "epfRoundingErrorInvalid": "เลือก ปัดตามตาราง หรือ ปัดขึ้นเป็นริงกิตถัดไป",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — ภาษีเงินได้",
@@ -9310,6 +9362,10 @@
       "epfActualWage": "ค่าจ้างจริงที่ใช้คำนวณ EPF",
       "epfRoundingIncrement": "ช่วงการปัดเศษค่าจ้าง",
       "epfRoundedWage": "ค่าจ้าง EPF ที่ปัดเศษสำหรับอัตราที่ป้อน",
+      "epfRoundingMethod": "วิธีปัดเศษเงินสมทบ EPF",
+      "epfRoundingTable": "ปัดตามตาราง",
+      "epfRoundingNextRinggit": "ปัดขึ้นเป็นริงกิตถัดไป",
+      "epfRateFormula": "การคำนวณตามเปอร์เซ็นต์ (ปัดเงินสมทบขึ้นเป็นริงกิตเต็ม)",
       "epfEmployeeMethod": "วิธีคำนวณส่วนลูกจ้าง",
       "epfEmployeeRate": "อัตราของลูกจ้าง",
       "epfCalculatedEmployee": "เงินสมทบลูกจ้างที่คำนวณได้",
@@ -13129,6 +13185,27 @@
         "resend": "ส่งคำเชิญอีกครั้ง",
         "resendHelp": "ส่งอีกครั้งจะแทนที่คำเชิญนี้ด้วยคำเชิญใหม่และส่งอีเมลอีกครั้ง เพิกถอนจะยกเลิกคำเชิญ",
         "resent": "ส่งคำเชิญอีกครั้งแล้ว",
+        "emailEdit": {
+          "title": "แก้ไขอีเมล",
+          "help": "แก้ไขอีเมลที่ผิดก่อนที่ผู้ใช้ภายนอกรายนี้จะเปิดใช้งาน ระบบจะไม่ส่งสิ่งใดจนกว่าคุณจะส่งคำเชิญ",
+          "helpInvited": "แก้ไขอีเมลที่ผิดก่อนที่ผู้ใช้ภายนอกรายนี้จะเปิดใช้งาน คำเชิญที่ส่งไปแล้วจะใช้ไม่ได้ และคำเชิญใหม่จะส่งไปยังอีเมลที่แก้ไข",
+          "email": "อีเมล",
+          "reason": "เหตุผล",
+          "save": "บันทึกอีเมล",
+          "working": "กำลังดำเนินการ…",
+          "saved": "แก้ไขอีเมลแล้ว",
+          "savedResent": "แก้ไขอีเมลแล้ว และส่งคำเชิญใหม่ไปยังอีเมลนั้นแล้ว",
+          "savedResendFailed": "แก้ไขอีเมลแล้ว แต่ไม่สามารถส่งอีเมลคำเชิญใหม่ได้ ให้ใช้ส่งคำเชิญอีกครั้ง",
+          "error": {
+            "forbidden": "ไม่สามารถเปลี่ยนแปลงบุคคลนี้ที่นี่ได้",
+            "invalid": "กรอกอีเมลที่ถูกต้องและเหตุผล 5 ถึง 500 อักขระ",
+            "unchanged": "นี่คืออีเมลปัจจุบันของบุคคลนี้อยู่แล้ว",
+            "email-taken": "อีเมลนี้ถูกใช้โดยบัญชีหรือคำเชิญอื่นแล้ว",
+            "setup-in-progress": "กำลังตั้งค่าชื่อผู้ใช้และรหัสผ่าน ให้ดำเนินการต่อหรือยกเลิกก่อน",
+            "internal": "บุคคลนี้มีการจ้างงานและเป็นผู้ใช้ภายใน",
+            "failed": "ไม่สามารถบันทึกอีเมลได้ ลองอีกครั้ง"
+          }
+        },
         "resendFailed": "ไม่สามารถส่งคำเชิญอีกครั้งได้ ตรวจสอบบันทึกการส่งอีเมลแล้วลองอีกครั้ง"
       }
     },
@@ -16348,7 +16425,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} กำลังรอคุณ",
+      "rewardReviewReturned": "{company} ถูกส่งกลับมาให้คุณ"
     },
     "tasksEmpty": "ไม่มีรายการที่ต้องดำเนินการ",
     "title": "การแจ้งเตือน",
@@ -16361,7 +16440,14 @@
       "recruitmentBackgroundCheckAuthorisation": "เปิดการตรวจสอบ",
       "recruitmentBackgroundCheckOverdue": "เปิดการตรวจสอบ"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "กำหนด {day} · {relative}",
+      "today": "วันนี้",
+      "tomorrow": "พรุ่งนี้",
+      "inDays": "อีก {count} วัน",
+      "overdue": "เลยกำหนด {count} วัน"
+    }
   },
   "approvalHistory": {
     "title": "ประวัติการอนุมัติ",
@@ -18516,7 +18602,9 @@
     "loadError": "เกิดข้อผิดพลาดขณะโหลด กรุณาลองใหม่",
     "retry": "ลองอีกครั้ง",
     "quickActions": "การดำเนินการด่วน",
-    "goTo": "ไปที่"
+    "goTo": "ไปที่",
+    "sectionApps": "แอป",
+    "sectionRules": "กฎ"
   },
   "delegations": {
     "title": "การมอบหมายการอนุมัติ",
@@ -23449,9 +23537,9 @@
           "notSet": "ไม่ได้กำหนด",
           "days": "{days} วัน",
           "stage": {
-            "bu": "การส่งโดย BU CEO",
+            "bu": "การส่งโดย Company CEO",
             "returned": "การส่งการทบทวนที่ถูกส่งกลับอีกครั้ง",
-            "bg": "การอนุมัติโดย BG CEO",
+            "bg": "การอนุมัติโดย BU CEO",
             "gr": "การอนุมัติโดยฝ่ายรางวัลกลุ่ม",
             "ctro": "การอนุมัติโดย CTRO",
             "ec": "การอนุมัติโดยประธานบริหาร",
@@ -25513,7 +25601,7 @@
     "year": "ปีค่าตอบแทน",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "ทบทวนทีม",
     "budget": "งบประมาณ",
@@ -25568,7 +25656,7 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
     "submit": "ส่งให้ CEO กลุ่มธุรกิจ",
     "approve": "อนุมัติและส่งต่อ",
@@ -25630,7 +25718,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25678,14 +25766,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "บันทึกข้อเสนอ",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25695,8 +25783,8 @@
       "withdrawn": "ถอนแล้ว"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25711,7 +25799,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25731,7 +25819,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "สำหรับคำขอเฉพาะกิจรายบุคคลที่ยอดคงเหลือไม่พอเท่านั้น อธิบายอย่างน้อย 30 ตัวอักษรว่าทำไมรอไม่ได้ คำขอจะส่งแยกผ่าน BG CEO, Group Rewards, CTRO และ EC",
+    "exceptionHelp": "สำหรับคำขอเฉพาะกิจรายบุคคลที่ยอดคงเหลือไม่พอเท่านั้น อธิบายอย่างน้อย 30 ตัวอักษรว่าทำไมรอไม่ได้ คำขอจะส่งแยกผ่าน BU CEO, Group Rewards, CTRO และ EC",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25829,8 +25917,8 @@
       "limitControlsLink": "เปิดการควบคุมขีดจำกัด"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25872,8 +25960,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25924,7 +26012,7 @@
         "approve": "อนุมัติ"
       },
       "returnTo": {
-        "bg": "ส่งคืน BU CEO",
+        "bg": "ส่งคืน Company CEO",
         "gr": "ส่งคืน BG / BU",
         "ctro": "ส่งคืน BG / BU",
         "ec": "ปฏิเสธ · ส่งคืน BG / BU"
@@ -25942,9 +26030,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -26466,7 +26554,7 @@
       "salaryRecord": "บุคคลนี้ต้องมีข้อมูลเงินเดือนรายเดือนปัจจุบันเป็น MYR",
       "noRange": "ยังไม่ได้ตั้งช่วงเงินเดือนสำหรับระดับงานนี้",
       "noBonusMonths": "ยังไม่ได้ตั้งจำนวนเดือนโบนัสสำหรับระดับงานนี้",
-      "caseDecision": "บันทึกการตัดสินใจของ BU CEO และ PBP สำหรับกรณี ER หรือ PIP ของบุคคลนี้",
+      "caseDecision": "บันทึกการตัดสินใจของ Company CEO และ PBP สำหรับกรณี ER หรือ PIP ของบุคคลนี้",
       "caseReason": "ระบุเหตุผลของการตัดสินกรณี ER หรือ PIP",
       "promotionSteps": "การเลื่อนตำแหน่งต้องขึ้นหนึ่งถึงสามระดับงาน",
       "promotionCase": "เขียนเหตุผลทางธุรกิจอย่างน้อย 30 ตัวอักษรสำหรับการเลื่อนตำแหน่งนี้",
@@ -33451,7 +33539,7 @@
     "lastRequiredHelp": "บทบาทอนุมัติที่จำเป็น แก้ไขเพื่อเปลี่ยนบุคคลนี้",
     "coverageTitle": "ความครบถ้วนของบทบาทอนุมัติ",
     "coverageHelp": "การพิจารณาแต่ละรายการต้องมีผู้ที่ใช้งานได้ในทุกบทบาทอนุมัติตามเส้นทางและการส่งต่อเงินเดือน บัญชีที่ถูกปิดใช้งาน ระงับ หรือพ้นสภาพแล้วจะไม่นับรวม",
-    "coverageRule": "BU CEO ส่งไม่ได้จนกว่าจะไม่มีบทบาทใดขาด การนำบุคคลที่ใช้งานได้คนสุดท้ายในบทบาทที่จำเป็นออกจะถูกปฏิเสธ ให้ใช้แก้ไขเพื่อเปลี่ยนบุคคล",
+    "coverageRule": "Company CEO ส่งไม่ได้จนกว่าจะไม่มีบทบาทใดขาด การนำบุคคลที่ใช้งานได้คนสุดท้ายในบทบาทที่จำเป็นออกจะถูกปฏิเสธ ให้ใช้แก้ไขเพื่อเปลี่ยนบุคคล",
     "rolesMissing": "{count, plural, other {ขาด # บทบาท}}",
     "coverageComplete": "มอบหมายครบทุกบทบาท",
     "assigned": "ผู้ได้รับมอบหมาย",
@@ -35592,9 +35680,9 @@
     "clear": "ล้างการเลือก",
     "selected": "{count, plural, other {เลือก # การพิจารณา}}",
     "lockedReview": "ถูกล็อก",
-    "suggestionsTitle": "BU CEO ที่แนะนำ",
+    "suggestionsTitle": "Company CEO ที่แนะนำ",
     "suggestionsHelp": "จากหัวหน้าหน่วยธุรกิจที่บันทึกไว้ใน People คำแนะนำจะถูกเพิ่มเมื่อคุณติ๊กเลือกเท่านั้น",
-    "suggestFor": "{name} เป็น BU CEO สำหรับ {scope}",
+    "suggestFor": "{name} เป็น Company CEO สำหรับ {scope}",
     "suggestedTag": "แนะนำ",
     "newCount": "{count, plural, other {การมอบหมายใหม่ # รายการ}}",
     "presentCount": "{count, plural, other {มีอยู่แล้ว # รายการ}}",
@@ -39801,10 +39889,10 @@
       "ELIG-03": "ขึ้นเงินเดือนต้องเริ่มก่อน {joinedBefore} ยืนยันภายใน {confirmedBy} และทำงาน ณ {activeAsOf} ไม่รวม IMPRO/PIP",
       "ELIG-04": "การเปลี่ยนเงินเดือน {from} ถึง {to} ตัดสิทธิ์ขึ้นเงินเดือนและฐานวงเงิน โบนัสใช้เงินเดือนที่ปรับแล้ว",
       "ELIG-05": "ผลงานขั้นต่ำสำหรับโบนัส: {rating} ไม่รวมผู้แจ้งลาออก: {excludeNotice} ไม่รวมกรณี ER: {excludeEr}",
-      "ELIG-02": "PIP/ER ที่ยังไม่ตัดสินใจจะบล็อกการส่ง BU CEO และ PBP ต้องบันทึกคำตัดสินและเหตุผล",
-      "ACC-02": "เส้นทางอนุมัติ: BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+      "ELIG-02": "PIP/ER ที่ยังไม่ตัดสินใจจะบล็อกการส่ง Company CEO และ PBP ต้องบันทึกคำตัดสินและเหตุผล",
+      "ACC-02": "เส้นทางอนุมัติ: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
       "ACC-01": "ไม่มีใครเห็นรายการของตนเอง ทุกบทบาทยังจำกัดด้วยขอบเขตและความลับ",
-      "ACC-03": "BU CEO ไม่เห็นผู้รายงานตรงต่อ BG CEO ข้อมูล EC และรางวัล Senior ถูกจำกัด",
+      "ACC-03": "Company CEO ไม่เห็นผู้รายงานตรงต่อ BU CEO ข้อมูล EC และรางวัล Senior ถูกจำกัด",
       "ACC-05": "รางวัลที่ EC อนุมัติแล้วถูกล็อก การแก้ไขต้องส่งกลับตามสิทธิ์",
       "OC-01": "บล็อกการเปลี่ยนนอกรอบตั้งแต่ {from} ถึง {to}",
       "UPL-01": "รางวัลอัปโหลดต้องเป็นพนักงานบริษัทที่ถูกต้อง ระดับใช้งาน จำนวนไม่ติดลบ และไม่ลดเงินเดือน",
@@ -39840,7 +39928,7 @@
     "saving": "กำลังบันทึก…",
     "save": "บันทึก",
     "error": "บันทึกไม่ได้ โปรดโหลดใหม่และตรวจสิทธิ์",
-    "stepHelp": "ในขั้นของตน: BU CEO (ฉบับร่าง/ส่งกลับ) → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "stepHelp": "ในขั้นของตน: Company CEO (ฉบับร่าง/ส่งกลับ) → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "viewAs": "ดูในฐานะ",
     "viewingAs": "กำลังดูในฐานะ {name} – อ่านอย่างเดียว",
     "readOnlyHelp": "แสดงแถวที่ผู้ใช้เป้าหมายมีสิทธิ์เห็นและไม่รวมแถวของคุณ ต้องจบเซสชันก่อนแก้ไขรางวัล",
@@ -39863,14 +39951,14 @@
       "governance": "การกำกับ"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "ตัวแทน BG CEO",
+      "proxy_bg": "ตัวแทน BU CEO",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40427,6 +40515,8 @@
       "other": "กิจกรรมบัญชี",
       "byActor": "{event} โดย {actor}",
       "merged": "รวมบัญชีเข้าสู่ระบบแล้ว",
+      "detailsChanged": "เปลี่ยนรายละเอียดการเข้าสู่ระบบแล้ว",
+      "deleted": "ลบบัญชีแล้ว",
       "mergeUndone": "ยกเลิกการรวมบัญชีแล้ว"
     },
     "merge": {
@@ -40464,6 +40554,59 @@
     "preparingHelp": "การตั้งค่าชื่อผู้ใช้และรหัสผ่านของบัญชีนี้ยังไม่เสร็จ",
     "leftHelp": "หากบุคคลนี้กลับมาทำงานอีกครั้ง บัญชีจะเปิดใช้งานอีกครั้งโดยอัตโนมัติ",
     "mergedHelp": "บัญชีนี้ถูกรวมเข้ากับบัญชีหลักแล้ว ใช้ยกเลิกการรวมด้านล่างเพื่อเปิดใช้งานอีกครั้ง",
+    "external": {
+      "detailsTitle": "แก้ไขรายละเอียดการเข้าสู่ระบบ",
+      "detailsHelp": "แก้ไขชื่อผู้ใช้หรืออีเมลที่ผู้ใช้ภายนอกรายนี้ใช้เข้าสู่ระบบ",
+      "username": "ชื่อผู้ใช้",
+      "usernameHelp": "3 ถึง 64 อักขระ: ตัวพิมพ์เล็ก ตัวเลข และ . _ @ + - ต้องไม่ซ้ำกับบัญชีอื่น",
+      "email": "อีเมล",
+      "emailHelp": "ใช้สำหรับเข้าสู่ระบบและอีเมลรีเซ็ตรหัสผ่าน ต้องไม่ซ้ำกับบัญชีอื่น",
+      "reason": "เหตุผล",
+      "signOutNote": "การบันทึกจะนำบุคคลนี้ออกจากระบบทุกที่ รหัสผ่านและแอปยืนยันตัวตนยังคงเหมือนเดิม ระบบไม่ส่งอีเมล จึงควรแจ้งชื่อผู้ใช้ใหม่ให้เขาทราบ",
+      "save": "บันทึกรายละเอียดการเข้าสู่ระบบ",
+      "working": "กำลังดำเนินการ…",
+      "saved": "อัปเดตรายละเอียดการเข้าสู่ระบบแล้ว บุคคลนี้ถูกนำออกจากระบบทุกที่แล้ว",
+      "dangerTitle": "โซนอันตราย",
+      "dangerHelp": "การลบจะนำการเข้าสู่ระบบของผู้ใช้ภายนอกรายนี้และสิทธิ์ทั้งหมดออกอย่างถาวร ข้อมูลพนักงานและข้อมูล HR จะไม่ถูกแตะต้อง",
+      "delete": "ลบบัญชี",
+      "deleteTitle": "ลบบัญชีผู้ใช้ภายนอกนี้อย่างถาวรหรือไม่",
+      "warning": "คุณแน่ใจหรือไม่ว่าต้องการลบบัญชีผู้ใช้ภายนอกนี้อย่างถาวร การดำเนินการนี้จะลบบัญชีเข้าสู่ระบบของผู้ใช้และสิทธิ์การเข้าถึงที่เกี่ยวข้องอย่างถาวร และไม่สามารถย้อนกลับได้",
+      "accountName": "ชื่อ",
+      "keepsHistory": "ระบบเก็บไว้เพียงชื่อของบุคคลนั้น เพื่อให้การอนุมัติและบันทึกตรวจสอบในอดีตยังแสดงว่าใครเป็นผู้ดำเนินการ",
+      "typeUsername": "พิมพ์ชื่อผู้ใช้ {username} เพื่อยืนยัน",
+      "typeUsernameHelp": "ปุ่มลบบัญชีจะใช้ไม่ได้จนกว่าชื่อผู้ใช้จะตรงกัน",
+      "cancel": "ยกเลิก",
+      "confirmDelete": "ลบบัญชีอย่างถาวร",
+      "deleted": "ลบบัญชีผู้ใช้ภายนอกแล้ว",
+      "blocked": {
+        "merge-master": "มีการรวมบัญชีอื่นเข้ากับบัญชีนี้ ให้ใช้ยกเลิกการรวมกับบัญชีเหล่านั้นก่อนลบ"
+      },
+      "statusDeleted": "ลบแล้ว",
+      "deletedTitle": "บัญชีถูกลบแล้ว",
+      "deletedBy": "ลบโดย {name} เมื่อ {at}",
+      "deletedNotice": "บัญชีเข้าสู่ระบบนี้ถูกลบแล้ว",
+      "deletedReason": "เหตุผล: {reason}",
+      "deletedHelp": "บัญชีที่ถูกลบไม่สามารถเข้าสู่ระบบหรือกู้คืนได้ ชื่อผู้ใช้และอีเมลของบัญชีนี้พร้อมใช้กับบัญชีใหม่",
+      "error": {
+        "forbidden": "คุณไม่สามารถเปลี่ยนแปลงบัญชีนี้ได้",
+        "invalid": "ตรวจสอบชื่อผู้ใช้ อีเมล และเหตุผล (5 ถึง 500 อักขระ)",
+        "own-login": "คุณไม่สามารถแก้ไขหรือลบบัญชีของตนเองได้",
+        "internal": "บัญชีนี้เป็นของผู้ใช้ภายใน ผู้ใช้ภายในยังคงใช้กฎบัญชีเดิม",
+        "merged": "บัญชีนี้ถูกรวมเข้ากับบัญชีอื่น ให้ใช้ยกเลิกการรวมก่อน",
+        "merge-master": "มีการรวมบัญชีอื่นเข้ากับบัญชีนี้ ให้ใช้ยกเลิกการรวมกับบัญชีเหล่านั้นก่อน",
+        "higher-authority": "เฉพาะผู้ดูแลที่มีสิทธิ์สูงกว่าเท่านั้นที่เปลี่ยนแปลงบัญชีนี้ได้",
+        "operator": "บัญชีนี้เป็นผู้ดูแลการติดตั้ง และลบที่นี่ไม่ได้",
+        "deleted": "บัญชีนี้ถูกลบไปแล้ว",
+        "username-taken": "ชื่อผู้ใช้นี้ถูกใช้โดยบัญชีอื่นแล้ว",
+        "email-taken": "อีเมลนี้ถูกใช้โดยบัญชีอื่นแล้ว",
+        "unchanged": "ไม่มีการเปลี่ยนแปลง ให้กรอกชื่อผู้ใช้หรืออีเมลที่ต่างออกไป",
+        "confirmation": "ชื่อผู้ใช้ที่พิมพ์ไม่ตรงกัน",
+        "last-admin": "นี่คือผู้ดูแลกลุ่มคนสุดท้าย การลบจะทำให้ทุกคนเข้าระบบไม่ได้",
+        "preparing": "การตั้งค่าบัญชีนี้ยังไม่เสร็จ ให้ดำเนินการต่อหรือยกเลิกการตั้งค่าแทน",
+        "provider": "การเข้าสู่ระบบในการติดตั้งนี้ไม่ได้จัดการโดยระบบเข้าสู่ระบบ HR",
+        "failed": "ไม่สามารถบันทึกการเปลี่ยนแปลงได้ ลองอีกครั้ง"
+      }
+    },
     "noHistory": "ยังไม่มีกิจกรรมของบัญชี"
   },
   "organisationTagging": {
@@ -40683,12 +40826,12 @@
       "back": "การตั้งค่าการพิจารณาทั้งหมด",
       "patReadOnly": "PAT และจำนวนเดือนโบนัสเป้าหมายเป็นแบบอ่านอย่างเดียวที่นี่ โดยมาจาก",
       "noHistory": "ยังไม่มีการบันทึกการเปลี่ยนแปลงการตั้งค่า",
-      "beforeTrackingHelp": "การพิจารณานี้ส่งถึง BU CEO ก่อนเริ่มติดตามขั้นตอน ขั้นตอนจึงแสดงว่าเสร็จก่อนเริ่มติดตาม และตัวเลขไม่เปลี่ยนแปลง"
+      "beforeTrackingHelp": "การพิจารณานี้ส่งถึง Company CEO ก่อนเริ่มติดตามขั้นตอน ขั้นตอนจึงแสดงว่าเสร็จก่อนเริ่มติดตาม และตัวเลขไม่เปลี่ยนแปลง"
     },
     "beforeTracking": "เสร็จก่อนเริ่มติดตาม",
     "list": {
       "noAccess": "คุณไม่มีสิทธิ์เข้าถึงการตั้งค่าการพิจารณา",
-      "help": "เตรียมการพิจารณาของแต่ละหน่วย แล้วเผยแพร่ให้ BU CEO",
+      "help": "เตรียมการพิจารณาของแต่ละหน่วย แล้วเผยแพร่ให้ Company CEO",
       "viewHelp": "คุณดูความคืบหน้าการตั้งค่าได้ การแก้ไขสงวนไว้สำหรับ Group Rewards",
       "cycle": "รอบ",
       "unit": "หน่วยธุรกิจ",
@@ -40718,7 +40861,12 @@
       "next": "ถัดไป",
       "pageOf": "หน้า {page} จาก {pages} · {total} การพิจารณา"
     },
-    "summaryChanged": "การทบทวนนี้มีการเปลี่ยนแปลง ตรวจดูสรุปอีกครั้งก่อนเผยแพร่"
+    "summaryChanged": "การทบทวนนี้มีการเปลี่ยนแปลง ตรวจดูสรุปอีกครั้งก่อนเผยแพร่",
+    "creator": {
+      "help": "คุณเป็นผู้สร้างการทบทวนนี้ จึงติดตามความคืบหน้าการตั้งค่าได้ที่นี่ Group Rewards จะทำขั้นตอนการตั้งค่าให้เสร็จและส่งต่อให้ BU CEO การดูบุคคลและค่าตอบแทนในการทบทวนนี้ต้องมีตำแหน่งในการทบทวนนั้นใน Rewards Access",
+      "released": "ส่งต่อให้ BU CEO แล้ว",
+      "waiting": "การตั้งค่ากำลังรอ Group Rewards"
+    }
   },
   "payComponentCompany": {
     "label": "ใช้กับบริษัท",
@@ -40795,8 +40943,8 @@
       "myRequests": "คำขอของฉัน ({count})",
       "noRequests": "คุณไม่มีคำขอนอกรอบ",
       "back": "ตรวจสอบรางวัลของทีม",
-      "midyearHelp": "เลือกบริษัทและหน่วยธุรกิจ ชุดกลางปียื่นและอนุมัติพร้อมกัน: BU CEO, BG CEO แล้ว Group Rewards",
-      "adhocHelp": "เลือกบริษัทและหน่วยธุรกิจ แล้วเลือกพนักงานหนึ่งคน คำขอเฉพาะกิจส่งถึง BU CEO, BG CEO, Group Rewards และ CTRO และถึงประธานกรรมการบริหารสำหรับ JG 22 ขึ้นไป",
+      "midyearHelp": "เลือกบริษัทและหน่วยธุรกิจ ชุดกลางปียื่นและอนุมัติพร้อมกัน: Company CEO, BU CEO แล้ว Group Rewards",
+      "adhocHelp": "เลือกบริษัทและหน่วยธุรกิจ แล้วเลือกพนักงานหนึ่งคน คำขอเฉพาะกิจส่งถึง Company CEO, BU CEO, Group Rewards และ CTRO และถึงประธานกรรมการบริหารสำหรับ JG 22 ขึ้นไป",
       "noSources": "ไม่มีการพิจารณาสิ้นปีที่โพสต์แล้วในปีนอกรอบที่เปิดอยู่ซึ่งให้คุณยื่นคำขอได้",
       "systemError": "ไม่สามารถบันทึกการตั้งค่านอกรอบได้ โปรดลองอีกครั้ง",
       "noAccess": "คุณไม่มีสิทธิ์เข้าถึงการตั้งค่านอกรอบ",
@@ -40807,6 +40955,155 @@
       "windowTo": "ช่วงกลางปีสิ้นสุด",
       "saveWindow": "บันทึกช่วงกลางปี",
       "openYear": "เปิดปีนอกรอบ"
+    }
+  },
+  "rewardHome": {
+    "eyebrow": "การทบทวนค่าตอบแทน",
+    "eyebrowCycle": "รอบ {cycle}",
+    "dataAsAt": "ข้อมูล ณ {date}",
+    "greeting": {
+      "greetingMorning": "สวัสดีตอนเช้า {name}",
+      "greetingAfternoon": "สวัสดีตอนบ่าย {name}",
+      "greetingEvening": "สวัสดีตอนเย็น {name}",
+      "greetingMorningPlain": "สวัสดีตอนเช้า",
+      "greetingAfternoonPlain": "สวัสดีตอนบ่าย",
+      "greetingEveningPlain": "สวัสดีตอนเย็น"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "กลุ่ม · ทุกบริษัท",
+      "viewOnly": "ดูได้อย่างเดียว",
+      "payroll": "ดูได้อย่างเดียว · โหลดชุดข้อมูลที่อนุมัติแล้ว"
+    },
+    "companyCount": "{count, plural, other {# บริษัท}}",
+    "people": "{count, plural, other {# คน}}",
+    "showing": "แสดง: {scope}",
+    "yearEndReview": "การทบทวนสิ้นปี {cycle}",
+    "yourRole": "บทบาทของคุณ: {roles} · แต่ละบริษัทและแผนใช้งบประมาณของตนเอง",
+    "allBusinessUnits": "หน่วยธุรกิจทั้งหมด",
+    "businessUnit": "หน่วยธุรกิจ",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "รอบสิ้นปีหรือนอกรอบ",
+    "kinds": {
+      "annual": "รอบสิ้นปี",
+      "offcycle": "นอกรอบ"
+    },
+    "offcycleWaiting": "มีรายการนอกรอบที่รอคุณดำเนินการ",
+    "saveFailed": "ไม่สามารถบันทึกตัวเลือกของคุณได้ โปรดลองอีกครั้ง",
+    "companies": "บริษัท · {count}",
+    "waitingBadge": "{count} รายการรอคุณ",
+    "approvedOf": "อนุมัติเข้าเงินเดือนแล้ว {approved} จาก {total}",
+    "caption": "บริษัทที่แสดงพร้อมสถานะ วันครบกำหนด จำนวนพนักงาน และแบบฟอร์มบริษัท",
+    "columns": {
+      "company": "บริษัท",
+      "status": "สถานะ",
+      "due": "ครบกำหนด",
+      "headcount": "จำนวนคน",
+      "waiting": "รอคุณดำเนินการ",
+      "form": "แบบฟอร์มบริษัท"
+    },
+    "exempt": "ได้รับยกเว้น",
+    "stage": {
+      "preparing": "กำลังเตรียม",
+      "draft": "อยู่ที่ Company CEO",
+      "returned": "ส่งคืน Company CEO",
+      "bg": "อยู่ที่ BU CEO",
+      "gr": "อยู่ที่ Group Rewards",
+      "ctro": "อยู่ที่ CTRO",
+      "ec": "อยู่ที่ Executive Chairman",
+      "approved": "อนุมัติแล้ว · ส่งเข้าเงินเดือน",
+      "posted": "อนุมัติแล้ว · ส่งเข้าเงินเดือน"
+    },
+    "dueChip": "ครบกำหนด {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "เลยกำหนด {days} วัน",
+      "today": "วันนี้",
+      "tomorrow": "พรุ่งนี้",
+      "in": "อีก {days} วัน"
+    },
+    "payrollChip": "เงินเดือน {date}",
+    "expected": "คาดว่า {date}",
+    "noDue": "ไม่มีวันครบกำหนด",
+    "noHeadcount": "ไม่แสดง",
+    "notWaiting": "ไม่ได้รอคุณ",
+    "waitingChip": "รอคุณดำเนินการ",
+    "openForm": "เปิดแบบฟอร์ม ›",
+    "openFormLabel": "เปิดแบบฟอร์ม {company} ({unit})",
+    "note": "เปิดแบบฟอร์มจะพาคุณไปยังการทบทวนทีมของบริษัท เมนูบริษัทด้านบนแสดงงบประมาณการขึ้นเงินเดือนและโบนัส",
+    "empty": {
+      "noScope": "Reward Desk ไม่พร้อมใช้งานในขอบเขตบริษัทปัจจุบันของคุณ",
+      "noCycle": "ยังไม่มีการทบทวนสิ้นปีที่เปิดสำหรับบริษัทของคุณ",
+      "noRows": "ไม่มีบริษัทในหน่วยธุรกิจนี้"
+    },
+    "readiness": {
+      "title": "ความพร้อมของรอบ",
+      "signedOff": "ยืนยันแล้ว {done} จาก {total} รายการ",
+      "issues": "{count, plural, other {การตรวจสอบสด # รายการมีปัญหา}}",
+      "clear": "การตรวจสอบสดไม่มีปัญหา",
+      "progress": "รายการความพร้อมของรอบที่ยืนยันแล้ว",
+      "open": "เปิด ›"
+    },
+    "offcycle": {
+      "balance": "ยอดคงเหลือนอกรอบ",
+      "allCompanies": "ทุกบริษัท",
+      "companies": "บริษัท",
+      "basis": "ฐานค่าจ้าง",
+      "monthly": "รายเดือน",
+      "annual": "รายปี",
+      "perMonth": "/เดือน",
+      "perYear": "/ปี",
+      "committed": "ผูกพันแล้ว {share}",
+      "committedMeter": "สัดส่วนยอดคงเหลือนอกรอบที่ผูกพันแล้ว",
+      "budget": "งบประมาณหลังสิ้นปี {cycle}",
+      "utilisation": "การใช้นอกรอบตั้งแต่ต้นปี",
+      "available": "ยอดงบประมาณคงเหลือตั้งแต่ต้นปี",
+      "noBalance": "ยังไม่มียอดคงเหลือของบริษัทที่จะแสดง",
+      "balanceHelp": "หนึ่งงบประมาณต่อบริษัท ใช้ร่วมกันระหว่างข้อเสนอกลางปีและเฉพาะกิจ: คือยอดคงเหลือสิ้นปีทั้งหมด ไม่แยกตามประเภทการขึ้นเงินเดือน",
+      "midyear": {
+        "title": "กลางปี",
+        "subtitle": "การทบทวนกลางปี"
+      },
+      "adhoc": {
+        "title": "เฉพาะกิจ",
+        "subtitle": "นอกรอบ ได้ทุกเวลาในปี"
+      },
+      "setsEyebrow": "ชุดกลางปี · หนึ่งชุดต่อบริษัท",
+      "pendingEyebrow": "ข้อเสนอที่รอดำเนินการ",
+      "tiles": {
+        "waiting": "รอคุณดำเนินการ",
+        "withBg": "อยู่ที่ BU CEO",
+        "withGr": "อยู่ที่ Group Rewards",
+        "preparingReturned": "กำลังเตรียม / ส่งคืน",
+        "withCtroEc": "อยู่ที่ CTRO / EC",
+        "draftReturned": "ร่าง / ส่งคืน"
+      },
+      "nextDue": "ครบกำหนดถัดไป",
+      "noNextDue": "ไม่มีวันครบกำหนด",
+      "noSets": "ยังไม่มีการเริ่มชุดกลางปี",
+      "noOpen": "ไม่มีคำขอเฉพาะกิจที่เปิดอยู่",
+      "openCount": "เปิดอยู่ · {count}",
+      "setTitle": "{company} · {unit} · ชุดกลางปี",
+      "recommendations": "{count, plural, other {# ข้อเสนอ}}",
+      "peopleCount": "{count, plural, other {# คน}}",
+      "kindAdhoc": "เฉพาะกิจ",
+      "budgetException": "ข้อยกเว้นงบประมาณ",
+      "yourAction": "สิ่งที่คุณต้องทำ",
+      "stage": {
+        "draft": "ร่าง",
+        "preparing": "กำลังเตรียม",
+        "returned": "ส่งคืนแล้ว"
+      },
+      "open": "เปิดการทบทวนนอกรอบ ›",
+      "notOpen": "คำขอนอกรอบจะเปิดเมื่อรอบสิ้นปีปิดและ Group Rewards เปิดปีงบประมาณใหม่"
     }
   },
   "maybankPayment": {
@@ -46260,7 +46557,10 @@
     "statuses": {
       "draft": "ร่าง",
       "ready": "พร้อม",
-      "reviews-created": "สร้างการทบทวนแล้ว"
+      "reviews-created": "สร้างการทบทวนแล้ว",
+      "own-pay": "มีค่าตอบแทนของคุณเองรวมอยู่ - ผู้ดูแลระบบคนอื่นต้องเป็นผู้สร้างการทบทวนนี้",
+      "no-group-rewards": "ไม่มีผู้ใดใน Group Rewards ที่เข้าถึงการทบทวนนี้ได้",
+      "uploaded-group-rewards": "รางวัลที่อัปโหลด - Group Rewards เป็นผู้สร้างการทบทวนนี้"
     },
     "sources": {
       "previous-year": "เหมือนปี {year}",
@@ -47539,5 +47839,319 @@
     "records": "บันทึกที่นำเข้า",
     "log": "บันทึกการนำเข้าและการตรวจสอบ",
     "backImport": "กลับไปนำเข้า"
+  },
+  "rewardReadiness": {
+    "title": "ความพร้อมของรอบ",
+    "description": "รายการตรวจสอบก่อนเริ่มรอบสำหรับฝ่ายผลการปฏิบัติงานและผลตอบแทนกลุ่ม พร้อมการตรวจสอบข้อมูลแบบสด ดูแลโดยฝ่ายผลการปฏิบัติงานและผลตอบแทนกลุ่ม ทุกการเปลี่ยนแปลงมีผลทันทีและถูกบันทึกไว้",
+    "note": "ดำเนินการตามรายการนี้ให้ครบก่อนเปิดรอบให้ CEO บริษัท ในส่วนที่โต๊ะทำงานค่าตอบแทนตรวจสอบข้อมูลเองได้ การตรวจสอบสดจะอัปเดตเมื่อคุณแก้ไข ส่วนที่เหลือต้องยืนยันด้วยตนเอง",
+    "noteEditor": "ทำเครื่องหมายรายการเมื่อผู้ตรวจสอบเห็นชอบแล้ว ทุกการยืนยันจะถูกบันทึกไว้",
+    "noAccess": "คุณไม่มีสิทธิ์เข้าถึง",
+    "noAccessHelp": "ความพร้อมของรอบดูแลโดยฝ่ายผลตอบแทนกลุ่ม",
+    "noCycle": "ยังไม่มีรอบผลตอบแทนสิ้นปี รอบจะแสดงที่นี่เมื่อสร้างการพิจารณาประจำปีครั้งแรกของรอบนั้น",
+    "cycle": "รอบ",
+    "show": "แสดง",
+    "tiles": {
+      "signedOff": "ยืนยันแล้ว",
+      "of": "จาก {total}",
+      "liveIssues": "การตรวจสอบสดที่มีปัญหา",
+      "liveIssuesBad": "โต๊ะทำงานค่าตอบแทนพบช่องว่างในข้อมูล",
+      "liveIssuesGood": "ทุกอย่างที่โต๊ะทำงานค่าตอบแทนตรวจสอบได้พร้อมแล้ว",
+      "open": "รายการที่ยังเปิดอยู่",
+      "openHelp": "ยังไม่ได้ยืนยัน",
+      "window": "วันที่เปิดช่วงเวลา",
+      "windowNotSet": "ยังไม่ได้กำหนด",
+      "ceoDue": "กำหนดส่งของ CEO บริษัท {date}",
+      "ceoDueNotSet": "ยังไม่ได้กำหนดวันครบกำหนดของ CEO บริษัท"
+    },
+    "openCycle": {
+      "anyway": "เปิดรอบต่อไป",
+      "open": "เปิดรอบ",
+      "reason": "เหตุผล",
+      "reasonHelp": "ยังมี {count, plural, other {# รายการ}} ที่ยังไม่ได้ยืนยัน ต้องระบุเหตุผลอย่างน้อย 10 ตัวอักษร และจะถูกบันทึกพร้อมการเปิดรอบ",
+      "complete": "ยืนยันครบทุกรายการแล้ว",
+      "closed": "บริษัทต่าง ๆ ยังปิดสำหรับ CEO บริษัทจนกว่าจะเปิดรอบ",
+      "opened": "เปิดเมื่อ {date} โดย {name}",
+      "reasonLine": "เหตุผล: {reason}",
+      "releasedBefore": "เปิดแล้ว: มีการพิจารณาของรอบนี้ถูกปล่อยก่อนมีขั้นตอนตรวจความพร้อม",
+      "toast": "เปิดรอบให้ CEO บริษัทแล้ว"
+    },
+    "filters": {
+      "label": "แสดง",
+      "all": "ทุกรายการ",
+      "issues": "ปัญหาสด",
+      "open": "ยังเปิดอยู่",
+      "done": "ยืนยันแล้ว"
+    },
+    "sectionCount": "ยืนยันแล้ว {done} จาก {total}",
+    "sections": {
+      "cal": "ปฏิทิน การกำกับดูแล และการเข้าถึง",
+      "org": "องค์กร",
+      "data": "ข้อมูลพนักงาน",
+      "mx": "โครงสร้างเงินเดือนและเมทริกซ์",
+      "bud": "งบประมาณและขีดจำกัด",
+      "elig": "กฎคุณสมบัติ",
+      "go": "การทดลองและการเริ่มใช้งาน"
+    },
+    "timings": {
+      "cal": "T-8 ถึง T-6 สัปดาห์",
+      "org": "T-6 สัปดาห์",
+      "data": "T-6 ถึง T-3 สัปดาห์",
+      "mx": "T-5 ถึง T-3 สัปดาห์",
+      "bud": "T-4 ถึง T-2 สัปดาห์",
+      "elig": "T-4 สัปดาห์",
+      "go": "T-2 ถึง T-0"
+    },
+    "columns": {
+      "item": "รายการ",
+      "live": "การตรวจสอบสด",
+      "where": "ที่ไหน",
+      "people": "ผู้ดำเนินการ · ผู้ตรวจสอบ",
+      "timing": "ช่วงเวลา"
+    },
+    "doneWhen": "เสร็จเมื่อ: {text}",
+    "signedOffBy": "ยืนยันโดย {name}, {date}",
+    "groupRewards": "ฝ่ายผลตอบแทนกลุ่ม",
+    "signOff": "ยืนยัน {task}",
+    "checkedBy": "ตรวจสอบโดย {name}",
+    "manual": "ตรวจสอบด้วยตนเอง",
+    "empty": "ไม่มีรายการสำหรับตัวกรองนี้",
+    "where": {
+      "route": "องค์กรและเส้นทาง",
+      "dates": "คุณสมบัติและวันที่",
+      "matrix": "เมทริกซ์การอนุมัติ",
+      "access": "การเข้าถึง",
+      "datacentre": "ศูนย์ข้อมูล",
+      "matrices": "เมทริกซ์",
+      "branchRatings": "ตารางคะแนนสาขา",
+      "limits": "งบประมาณและขีดจำกัด",
+      "exemptions": "ข้อยกเว้น",
+      "home": "หน้าแรก",
+      "activity": "กิจกรรม",
+      "payroll": "กับฝ่ายเงินเดือน",
+      "briefing": "อีเมล · การชี้แจง"
+    },
+    "people": {
+      "analyst": "นักวิเคราะห์ P&R",
+      "lead": "หัวหน้างาน P&R",
+      "head": "หัวหน้าฝ่าย P&R",
+      "ctro": "CTRO",
+      "pbp": "ทีม PBP",
+      "payroll": "ฝ่ายเงินเดือน",
+      "financeLead": "การเงิน · หัวหน้างาน P&R"
+    },
+    "items": {
+      "C01": {
+        "task": "ยืนยันวันที่ของเส้นทางการอนุมัติสิ้นปี",
+        "doneWhen": "ทุกขั้นตอนมีวันครบกำหนดเรียงตามลำดับ และสิ้นสุดที่วันจ่ายเงินเดือน"
+      },
+      "C02": {
+        "task": "กำหนดวันที่สแนปช็อตของการพิจารณาและวันที่ตัดสิน PIP / ER",
+        "doneWhen": "ตกลงสแนปช็อตแล้ว และตัดสินกรณี PIP และ ER ก่อนวันครบกำหนดของ CEO บริษัท"
+      },
+      "C03": {
+        "task": "ยืนยันประเภทการเข้าถึงสำหรับทุกบทบาทและกระบวนการ",
+        "doneWhen": "ทุกบทบาทมีประเภทการเข้าถึงที่ตกลงไว้สำหรับสิ้นปี กลางปี และเฉพาะกิจ"
+      },
+      "C04": {
+        "task": "ทบทวนผู้ใช้ บทบาท และขอบเขต",
+        "doneWhen": "ผู้ใช้ทุกคนใช้งานอยู่พร้อมบริษัทหรือหน่วยธุรกิจที่ถูกต้อง ผู้ที่ลาออกถูกปิดการใช้งาน"
+      },
+      "C05": {
+        "task": "ยืนยันสิทธิ์ของบทบาท",
+        "doneWhen": "ตกลง เต็ม / ที่ขั้นตอนของตน / ดูอย่างเดียว / ไม่มีสิทธิ์ สำหรับทุกแถว"
+      },
+      "O01": {
+        "task": "กระทบยอดหน่วยธุรกิจและบริษัท",
+        "doneWhen": "รายชื่อบริษัทและการจับคู่ BU ตรงกับ Employee Core"
+      },
+      "O02": {
+        "task": "ระบุ CEO บริษัท, BU CEO และ PBP ของแต่ละบริษัท",
+        "doneWhen": "ทั้งสามคนเลือกจากพนักงานที่ยังทำงานอยู่และตรงกับผู้ใช้ที่ลงชื่อเข้าใช้"
+      },
+      "O03": {
+        "task": "กำหนดโครงสร้างโบนัสของแต่ละบริษัท",
+        "doneWhen": "ใช้แบบมาตรฐานทุกที่ ยกเว้นบริษัทที่ใช้ปัจจัยสาขา (PPCH Sdn Bhd)"
+      },
+      "O04": {
+        "task": "ยืนยันรายชื่อแผนโบนัสผู้บริหารระดับสูง",
+        "doneWhen": "รายชื่อบุคคลตกลงกับ CTRO แล้ว และทุกคนยังทำงานอยู่"
+      },
+      "O05": {
+        "task": "ยืนยันเกณฑ์ของประธานบริหารสำหรับนอกรอบ",
+        "doneWhen": "ประธานบริหารอนุมัติคำขอเฉพาะกิจตั้งแต่ระดับที่ตกลงไว้ (JG 22)"
+      },
+      "D01": {
+        "task": "กระทบยอดจำนวนพนักงานของแต่ละบริษัท",
+        "doneWhen": "จำนวนพนักงานของแต่ละบริษัท ณ วันที่สแนปช็อตเท่ากับ Employee Core"
+      },
+      "D02": {
+        "task": "ตรวจสอบฟิลด์บังคับของพนักงาน",
+        "doneWhen": "ระดับ เงินเดือนพื้นฐาน วันเริ่มงานและวันบรรจุ แผนก สาขา และศูนย์ต้นทุน กรอกครบสำหรับทุกคน"
+      },
+      "D03": {
+        "task": "โหลดคะแนนความสามารถและผลการปฏิบัติงานปี {year}",
+        "doneWhen": "ทุกคนที่มีคุณสมบัติมีคะแนนทั้งสองอย่าง และมีประวัติสามปี"
+      },
+      "D04": {
+        "task": "ทำเครื่องหมายกรณีพิเศษในข้อมูลพนักงาน",
+        "doneWhen": "ทำเครื่องหมาย PIP, ER, ช่วงแจ้งลาออก และผู้รายงานตรงต่อ BU CEO และประธานบริหารแล้ว"
+      },
+      "D05": {
+        "task": "กำหนดกลุ่มโบนัสสำหรับพนักงาน PPCH",
+        "doneWhen": "พนักงาน PPCH ที่มีคุณสมบัติทุกคนเป็น ฝ่ายขาย, ไม่ใช่ฝ่ายขาย หรือ ไม่ใช่ผู้บริหาร"
+      },
+      "D06": {
+        "task": "โหลดการเสนอชื่อเลื่อนตำแหน่งจากการปรับเทียบความสามารถ",
+        "doneWhen": "ทุกการเสนอชื่อมีเหตุผลทางธุรกิจ และมีผู้สืบทอดจาก JG 16"
+      },
+      "D07": {
+        "task": "เรียกใช้และรับรองการตรวจสอบข้อมูล",
+        "doneWhen": "เรียกใช้การตรวจสอบข้อมูลสำหรับทุกบริษัทโดยไม่มีอุปสรรคด้านข้อมูลเหลืออยู่"
+      },
+      "M01": {
+        "task": "อัปโหลดและตรวจสอบโครงสร้างเงินเดือน",
+        "doneWhen": "มีค่าต่ำสุด กลาง และสูงสุดสำหรับทุกระดับ พร้อมค่าปรับของบริษัทหรือ BU ที่ตกลงไว้"
+      },
+      "M02": {
+        "task": "อนุมัติเมทริกซ์การขึ้นเงินเดือนตามผลงาน",
+        "doneWhen": "ตกลงและบันทึกเปอร์เซ็นต์ความสามารถ × ตำแหน่งในช่วงแล้ว"
+      },
+      "M03": {
+        "task": "อนุมัติเมทริกซ์จำนวนเดือนโบนัส",
+        "doneWhen": "ตกลงและบันทึกจำนวนเดือนตามระดับ × ผลการปฏิบัติงานแล้ว"
+      },
+      "M04": {
+        "task": "ตกลงปัจจัยสาขาของ PPCH",
+        "doneWhen": "กำหนดหลังผล 9+3 ตกลงกับ CEO บริษัท และอนุมัติโดย CTRO"
+      },
+      "M05": {
+        "task": "บันทึกคะแนนสาขาของ PPCH",
+        "doneWhen": "ทุกสาขาของ PPCH มีคะแนนที่ PBP ให้มา"
+      },
+      "B01": {
+        "task": "ยืนยันวงเงินขึ้นเงินเดือน",
+        "doneWhen": "กำหนดวงเงินมาตรฐานและ JG H แล้ว (ตามผลงาน เลื่อนตำแหน่ง ปรับพิเศษ)"
+      },
+      "B02": {
+        "task": "บันทึกเป้าหมายและผลจริงของ PAT ของทุกบริษัท",
+        "doneWhen": "บันทึก PAT 9+3 แล้ว และตรวจสอบ % ความสำเร็จกับฝ่ายการเงิน"
+      },
+      "B03": {
+        "task": "กำหนดจำนวนเดือนโบนัสเป้าหมาย",
+        "doneWhen": "ยืนยันค่าเริ่มต้นของกลุ่มแล้ว และเพิ่มและอนุมัติความแตกต่างของบริษัทแล้ว"
+      },
+      "B04": {
+        "task": "ยืนยันเพดานโบนัสและเกณฑ์ขั้นต่ำการใช้งาน",
+        "doneWhen": "เพดานและเกณฑ์ขั้นต่ำตามที่ตกลง"
+      },
+      "B05": {
+        "task": "ยืนยันมาตรฐานและขีดจำกัดรายบุคคล",
+        "doneWhen": "ตกลงการขึ้นเงินเดือนเมื่อเลื่อนตำแหน่ง ระดับผู้สืบทอด ขีดจำกัด 10% / 30% และการแจ้งเตือนการไล่ระดับ CR แล้ว"
+      },
+      "B06": {
+        "task": "บันทึกข้อยกเว้นงบประมาณ",
+        "doneWhen": "ทุกบริษัทที่ได้รับยกเว้นมีเหตุผลที่ CTRO อนุมัติ"
+      },
+      "E01": {
+        "task": "กำหนดวันตัดสำหรับพนักงานใหม่และการบรรจุ",
+        "doneWhen": "ตกลงวันที่สำหรับพนักงานใหม่ การบรรจุ และการบรรจุพร้อมปรับเงินเดือนแล้ว"
+      },
+      "E02": {
+        "task": "กำหนดช่วงงดนอกรอบและปีผลการปฏิบัติงาน",
+        "doneWhen": "กำหนดช่วงวันที่ทั้งสองแล้ว พนักงานใหม่ในปีผลการปฏิบัติงานคิดตามสัดส่วน"
+      },
+      "G01": {
+        "task": "ทดลองดำเนินการทุกบริษัท",
+        "doneWhen": "ทุกบริษัทเปิดได้โดยคำนวณงบประมาณแล้ว และมีเฉพาะอุปสรรคที่คาดไว้"
+      },
+      "G02": {
+        "task": "ทบทวนบันทึกการตรวจสอบการกำหนดค่า",
+        "doneWhen": "ทุกการเปลี่ยนแปลงการกำหนดค่าตั้งแต่รอบที่แล้วเป็นไปตามคาดและมีคำอธิบาย"
+      },
+      "G03": {
+        "task": "ตกลงการส่งมอบให้ฝ่ายเงินเดือน",
+        "doneWhen": "ตกลงรูปแบบและเวลาของชุดข้อมูลที่อนุมัติสำหรับวันจ่ายเงินเดือนแล้ว"
+      },
+      "G04": {
+        "task": "ชี้แจง CEO บริษัทและ BU CEO",
+        "doneWhen": "การเปิดช่วงเวลา วันครบกำหนด วิธีเปิดแบบฟอร์มบริษัท และสิ่งที่ทำให้ส่งไม่ได้"
+      }
+    },
+    "checks": {
+      "noIssues": "ไม่พบปัญหา",
+      "C01": {
+        "ok": "วันครบกำหนดหกวันเรียงตามลำดับ จ่ายเงินเดือน {date}",
+        "issue": "วันครบกำหนดขาดหายหรือไม่เรียงลำดับสำหรับ {count, plural, other {# บริษัท}}"
+      },
+      "C02": {
+        "ok": "ตัดสิน PIP / ER ภายใน {date} ก่อนวันครบกำหนดของ CEO บริษัท",
+        "issue": "วันที่ PIP / ER ไม่อยู่ก่อนวันครบกำหนดของ CEO บริษัทสำหรับ {count, plural, other {# บริษัท}}"
+      },
+      "C04": {
+        "ok": "ผู้ใช้ที่ใช้งานอยู่ {count, plural, other {# คน}} ครอบคลุมทุกบริษัทและบทบาท",
+        "issue": "{count, plural, other {# บริษัทหรือ BU}} ไม่มีผู้ใช้ CEO",
+        "roles": "ไม่มีผู้ใช้ {roles} ที่ใช้งานอยู่"
+      },
+      "O02": {
+        "issue": "{count, plural, other {# บริษัท}} ยังไม่ได้เลือก CEO บริษัท, BU CEO หรือ PBP"
+      },
+      "O04": {
+        "ok": "ระบุชื่อแล้ว {count, plural, other {# คน}}",
+        "issue": "บุคคลที่ระบุชื่อ {count, plural, other {# คน}} ไม่ได้ทำงานอยู่แล้ว"
+      },
+      "D02": {
+        "issue": "พนักงาน {count, plural, other {# คน}} มีฟิลด์บังคับที่ขาดหาย"
+      },
+      "D03": {
+        "issue": "พนักงานที่มีคุณสมบัติ {count, plural, other {# คน}} ไม่มีคะแนนความสามารถหรือผลการปฏิบัติงานปี {year}"
+      },
+      "D05": {
+        "issue": "พนักงาน PPCH ที่มีสิทธิ์ได้โบนัส {count, plural, other {# คน}} ไม่มีกลุ่ม"
+      },
+      "D06": {
+        "issue": "การเสนอชื่อ {count, plural, other {# รายการ}} ขาดเหตุผลทางธุรกิจหรือผู้สืบทอดที่จำเป็น"
+      },
+      "D07": {
+        "issue": "อุปสรรคด้านข้อมูล {count, plural, other {# รายการ}} ยังเปิดอยู่ในบริษัทต่าง ๆ"
+      },
+      "M01": {
+        "issue": "{count, plural, other {# ระดับ}} ไม่มีช่วงเงินเดือน"
+      },
+      "M05": {
+        "issue": "สาขา PPCH {count, plural, other {# สาขา}} ไม่มีคะแนน"
+      },
+      "B02": {
+        "issue": "{count, plural, other {# บริษัท}} ไม่มีเป้าหมายและผลจริงของ PAT"
+      },
+      "B06": {
+        "issue": "บริษัทที่ได้รับยกเว้น {count, plural, other {# บริษัท}} ไม่มีเหตุผล"
+      },
+      "E01": {
+        "ok": "กำหนดวันตัดครบทั้งสามแล้ว",
+        "issue": "ขาดวันตัดหนึ่งรายการ"
+      },
+      "E02": {
+        "ok": "กำหนดช่วงวันที่ทั้งสองแล้ว",
+        "issue": "ช่วงวันที่ขาดหายหรือกลับด้าน"
+      },
+      "G01": {
+        "issue": "{count, plural, other {# บริษัท}} คำนวณงบประมาณไม่ได้"
+      }
+    },
+    "roles": {
+      "gr": "ฝ่ายผลตอบแทนกลุ่ม",
+      "ctro": "CTRO",
+      "ec": "ประธานบริหาร"
+    },
+    "errors": {
+      "forbidden": "เฉพาะฝ่ายผลตอบแทนกลุ่มเท่านั้นที่ยืนยันรายการความพร้อมและเปิดรอบได้",
+      "invalid": "ไม่พบรายการหรือรอบนั้น โปรดโหลดหน้าใหม่",
+      "reason": "ระบุเหตุผลอย่างน้อย 10 ตัวอักษรเพื่อเปิดรอบขณะที่ยังมีรายการเปิดอยู่",
+      "opened": "รอบเปิดอยู่แล้ว",
+      "failed": "ไม่ได้บันทึกการเปลี่ยนแปลงนั้น โปรดลองอีกครั้ง"
+    },
+    "gate": {
+      "releaseRefused": "เปิดรอบใน การกำหนดค่า › ความพร้อมของรอบ ก่อนปล่อยการพิจารณาให้ CEO บริษัท"
+    }
   }
 }

@@ -1,3 +1,83 @@
+# Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
+
+Reserve `7710_reward_unit_creation_by_config_editors`, journal index `11110`, timestamp `1795495007710`, SQL SHA-256
+`44ff49fdeac31bdd30c568f24be136901a6661b9994c8b7eb05998a791e08a6a`. Assigned by the 30 November board batch coordinator (7630 and 7640-7680 are held by the
+Rewards v42 session, 7690 and 7700 by sibling builders). Built on main 414bf08 plus the grid completion fix
+(`claude/rewards-grid-review-completion`, no migration). Recheck both installations' watermarks and any competing
+reservation at admission.
+
+Creates the owner-only `app.reward_config_creation_lease` (FORCE row security, policy `reward_config_creation_lease_owner`
+to `ai_hr_owner` with `app.acting_as_owner()`, no grants) and its readers `app.reward_config_creation_company()`,
+`_creation_group()` and `_created_unit(uuid)`. It adds owner policies `reward_config_creation_cycle_read` / `_insert`
+(`reward_setup_cycle`), `reward_config_creation_year_insert` (`reward_company_year_review`) and
+`reward_config_creator_governance_read` / `_history_read` (`reward_governance`, `reward_governance_history`), all to
+`ai_hr_owner` with once-per-statement answers. It adds the definers `app.reward_config_group_rewards_reachable()`,
+`_review_creation_allowed(uuid)`, `_onehr_source(uuid,uuid,integer)`, `_created_unit_source(uuid)`,
+`_created_unit_complete(...)`, `_creator_unit_ids()` and `_creator_setup_rows()`. It replaces only owner-owned
+functions, each restated from its latest body: `app.reward_config_create_planned_unit` and
+`app.reward_policy_binding_guard` (6100), `app.reward_config_architecture_for_source` (5600), and
+`app.reward_review_plan_activate`, `_metadata` and `_rows` (6100, same signatures). EXECUTE goes only to `ai_hr_app` on
+its five entry points and never to PUBLIC. No existing row, column, table or purpose-owned object changes. This entry
+carries no deployment authority.
+
+# Board 15c75a96: External User sign-in details and Delete account, 30 November 2026
+
+Reserve `7700_external_login_deletion`, journal index `11100`, timestamp `1795495007700`, SQL SHA-256
+`ce0a8afcbb6e4bf8d2c5f371f2b3c7807197e96bc0900442ae237c8b19ec5200`. Assigned by the 30 November board batch coordinator (7630-7680 are held by the
+Rewards session; 7690 and 7710 by sibling builders). Built on main 414bf08ca, whose journal ends at `7620` (index
+`11020`). Depends on none of 7630-7710. Recheck both installations' watermarks and any competing reservation at
+admission.
+
+Creates the append-only `public.app_user_deletion` (tenant, deleted login, who, when, reason 5-500; foreign keys to
+tenant and app_user; one row per login; never the actor's own login). Row security is enabled with no policy and
+neither PUBLIC nor `ai_hr_app` holds a table privilege. Adds the nullable `app_manual_identity_enrollment.released_at`
+(NULL on every existing row) and recreates `manual_identity_username_uq` with the same columns plus
+`released_at IS NULL`, so a deleted login's username is free again; every existing row keeps its uniqueness. Adds
+SECURITY DEFINER functions with pinned search paths, EXECUTE to `ai_hr_app` only: `app.external_login_admit`,
+`app.external_login_contact_email`, `app.external_login_change_details`, `app.external_login_delete`,
+`app.internal_auth_forget` (only for a revoked, deleted subject), `app.deleted_login_ids()`,
+`app.released_login_person_ids()` (any tenant administrator, ids only) and `app.login_deletion_fact(uuid)`; and the
+private `app.external_login_rank` and `app.login_email_held` (no application EXECUTE). Re-creates
+`app.create_login_person` (latest body 0676) so a person whose every login is deleted and who holds no employment no
+longer blocks the address; nothing else in it changes. No CREATE POLICY, so no access-rule text changes. No backfill;
+the new table starts empty. This entry carries no deployment authority.
+
+# Board e742b5d2: EPF Contribution Rounding Method for Manual, Top-up and Semi-Auto EPF, 30 November 2026
+
+Reserve `7690_company_epf_rate_rounding`, journal index `11090`, timestamp `1795495007690`, SQL SHA-256
+`25b8a0df33a9bee3d0b76efa3588e6e9bdd886a5a08df7f8494fc57572213bda`. Assigned by the 30 November board batch
+coordinator (7630 is PR 366 and 7640-7680 are held by the Rewards session; 7700 and 7710 are sibling builders of this
+batch). Built on main 414bf08ca, whose journal ends at `7620` (index `11020`). Depends on none of 7630-7680 or 7700-7710.
+Recheck both installations' watermarks and any competing reservation at admission.
+
+Adds the nullable `company_statutory_my.epf_rate_rounding` text column and the CHECK
+`company_statutory_my_epf_rate_rounding_ck` (NULL, `table` or `next_ringgit`). NULL means Round by Table, so every
+existing and new company starts on Round by Table with no backfill and no data script. The writers reviewed before the
+CHECK are `setCompanyStatutoryMY` and `initializeCompanyStatutoryMY` (neither writes the column before this migration);
+7550 and 7590 only read the table. Covered by the table's existing row security (0016) and grants (0015): no table,
+policy, grant, function or row changes. This entry carries no deployment authority.
+
+# Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
+
+Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256
+`313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143`. Allocated by the Reward Desk v42 stage 1 builder (`claude/rd42-readiness`), built on main
+1f36b25548, whose ledger ends at `7620` (index `11020`, timestamp `1795495007620`). A fresh fetch of every remote branch
+(30 November 2026) found no branch holding 7630-8999 (the 9001-9995 files on 10-11 November branches are numbers
+renumbered before merge). Depends on none of 7580-7620. Recheck both installations' watermarks and any competing
+reservation (other v42 stage 1 lanes) at admission.
+
+Adds three nullable columns to the populated `public.reward_cycle` (`opened_at`, `opened_by` FK app_user, `open_reason`)
+with the check `reward_cycle_open_stamp` (all three NULL on every existing cycle, so it validates without a rewrite; no
+existing writer names them). Creates `public.reward_cycle_readiness_signoff` (one row per signed-off item code, PK
+tenant/cycle/code, FK to the cycle) and the append-only `public.reward_cycle_readiness_history` (tick, untick and opening,
+with actor, time, reason and open items), each with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and
+`ai_hr_app` (the 7600 pattern), and one history index. Adds five functions, EXECUTE to `ai_hr_app` only: the security
+invoker predicate `app.reward_cycle_readiness_allowed()` and the SECURITY DEFINER `app.reward_cycle_readiness(uuid,date)`
+(the page read), `app.reward_cycle_readiness_sign(uuid,text,boolean)`, `app.reward_cycle_open(uuid,text[],text)` and
+`app.reward_cycle_release_admitted(uuid)` (the release gate), all owned by the migration owner with pinned search paths.
+No CREATE POLICY, so no access-rule text changes; no existing table, row, policy, function or grant changes; no
+backfill. This entry carries no deployment authority.
+
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
 Reserve `7620_overtime_pattern_planned_eligibility`, journal index `11020`, timestamp `1795495007620`, SQL SHA-256

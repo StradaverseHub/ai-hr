@@ -483,7 +483,7 @@
     "myTeam": "Pasukan Saya",
     "lifecycle": "Orientasi & IT",
     "lifecycleConfig": "Konfigurasi Orientasi & IT",
-    "rewards": "Ganjaran",
+    "rewards": "Reward Desk",
     "identityEmail": "Penghantaran e-mel",
     "workflowEmail": "Pemberitahuan aliran kerja",
     "applicationHistory": "Sejarah Permohonan",
@@ -509,7 +509,7 @@
     "moduleOnboarding": "On/Off Boarding",
     "moduleLeave": "Cuti",
     "moduleAttendance": "Kehadiran",
-    "sectionManagingRewards": "Pengurusan Ganjaran",
+    "sectionManagingRewards": "Mengurus ganjaran",
     "rewardsManageSetup": "Urus kebenaran persediaan",
     "rewardsReviewing": "Semakan Ganjaran Pasukan",
     "rewardsPromotions": "Pencalonan kenaikan pangkat",
@@ -622,7 +622,40 @@
     "myReferrals": "Rujuk calon",
     "rewardsReviewPlans": "Pelan Semakan",
     "rewardsHistoryUpload": "Muat naik sejarah ganjaran",
-    "contractPersonnelPostings": "Pengeposan rekod personel"
+    "contractPersonnelPostings": "Pengeposan rekod personel",
+    "rewardDeskHome": "Laman Utama",
+    "rewardDeskApprovals": "Kelulusan",
+    "rewardDeskOffCycle": "Luar Kitaran",
+    "rewardDeskAnalytics": "Analitik",
+    "rewardDeskActivity": "Aktiviti",
+    "rewardDeskCycleReadiness": "Kesediaan kitaran",
+    "rewardDeskOrganisation": "Organisasi & laluan",
+    "rewardDeskDataCentre": "Pusat Data",
+    "rewardDeskRules": "Peraturan",
+    "rewardDeskMatrices": "Matriks",
+    "rewardDeskBudgetsLimits": "Bajet & had",
+    "rewardDeskAccess": "Akses",
+    "rewardDeskBudget": "Bajet",
+    "rewardDeskBudgetSubtitle": "Kumpulan dana, bajet bonus dan pengganda mengikut syarikat",
+    "rewardDeskAllReviews": "Semua semakan",
+    "rewardDeskAllReviewsSubtitle": "Setiap semakan dalam skop, dengan penapis",
+    "rewardDeskPromotions": "Pencalonan kenaikan pangkat",
+    "rewardDeskPromotionsSubtitle": "Pencalonan dan kes perniagaan",
+    "rewardDeskHistoryUpload": "Muat naik sejarah ganjaran",
+    "rewardDeskHistoryUploadSubtitle": "Pusat Data · sejarah ganjaran tiga tahun",
+    "rewardDeskPatInputs": "Input PAT",
+    "rewardDeskPatInputsSubtitle": "Organisasi & laluan · sasaran dan pencapaian PAT mengikut syarikat",
+    "rewardDeskReviewSetup": "Persediaan Semakan",
+    "rewardDeskReviewSetupSubtitle": "Kesediaan kitaran · syot kilat, semakan data dan pelepasan mengikut syarikat",
+    "rewardDeskRuleMerit": "Matriks merit",
+    "rewardDeskRuleMeritSubtitle": "Peraturan · % merit mengikut penarafan dan kedudukan julat",
+    "rewardDeskRuleCatchUp": "CR Catch Up",
+    "rewardDeskRuleCatchUpSubtitle": "Peraturan · STAR dan SSTAR di bawah CR 0.90",
+    "rewardDeskRuleLimit": "Had 10%",
+    "rewardDeskRuleLimitSubtitle": "Peraturan · amaran tanpa kenaikan pangkat",
+    "rewardDeskRuleBonusBudget": "Bajet bonus",
+    "rewardDeskRuleBonusBudgetSubtitle": "Peraturan · PAT dan had 100%",
+    "rewardDeskOffCycleSubtitle": "Kenaikan pangkat dan kenaikan gaji sepanjang tahun"
   },
   "dashboard": {
     "viewAll": "Lihat semua"
@@ -6612,6 +6645,9 @@
       "eaNoMatch": "Tiada pekerja sepadan dengan carian anda.",
       "eaTooMany": "Pilih tidak lebih daripada {max} orang pada satu masa.",
       "eaNoneForYear": "Tiada sesiapa di {company} mempunyai angka gaji bagi {year}, jadi tiada penyata EA untuk dijana. Jalankan gaji tahun tersebut dahulu.",
+      "taxBasisRefusedTitle": "Borang ini belum boleh dijana",
+      "taxBasisRefusedLead": "Pembetulan cukai pendapatan yang disimpan tidak dapat digunakan, jadi borang ini tidak dipaparkan. Semak pembetulan tersebut, kemudian buka borang ini semula.",
+      "eaTaxBasisUnavailable": "EA belum tersedia:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "Satu penyata bagi setiap pekerja: cukai yang dipotong setiap bulan dan resitnya.",
@@ -6830,6 +6866,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "Borang EA tidak dapat dijana",
       "layoutFitMessage": "Maklumat lengkap tidak muat pada satu halaman A4 yang boleh dibaca. Semak maklumat yang direkodkan atau minta semakan susun atur. Tiada PDF dihasilkan untuk pilihan ini.",
+      "taxBasisFailureMessage": "Pembetulan cukai pendapatan yang disimpan untuk pekerja ini tidak dapat digunakan, jadi tiada PDF dijana untuk pilihan ini. Semak pembetulan tersebut, kemudian cuba lagi.",
       "layoutFitSection": "Bahagian terjejas",
       "layoutFitEmployerSection": "Majikan dan pegawai yang diberi kuasa",
       "nonCashSourceIncomplete": "BIK dan VOLA tidak mempunyai bukti pelaporan tahunan tersimpan yang lengkap bagi majikan ini. Semak dan pinda angka ini; amaun yang tidak direkodkan bukan sifar yang disahkan."
@@ -7002,6 +7039,21 @@
       "fieldNotes": "Nota (pilihan)",
       "notesPlaceholder": "cth. kadar pekerja EPF dipulihkan kepada 11% mengikut Bajet 2027",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "Kaedah Pembundaran Caruman KWSP",
+      "epfRoundingIntro": "Pilih cara KWSP dibundarkan apabila caruman datang daripada peratusan yang dimasukkan. Setiap syarikat memfailkan KWSPnya sendiri, jadi pilihan dibuat bagi setiap syarikat.",
+      "epfRoundingCompany": "Syarikat",
+      "epfRoundingTable": "Bundar mengikut Jadual",
+      "epfRoundingTableHint": "Gunakan kaedah pembundaran jadual caruman KWSP yang berkenaan, termasuk peraturan jalur upah RM20 dan RM100 yang berkaitan.",
+      "epfRoundingNextRinggit": "Bundar ke Ringgit Seterusnya",
+      "epfRoundingNextRinggitHint": "Bundarkan caruman KWSP yang dikira ke atas kepada RM1 penuh yang seterusnya.",
+      "epfRoundingAppliesTo": "Terpakai kepada: Manual (mengikut peratusan), Tambahan (pilihan peratusan sedia ada) dan Separa-Auto (kadar pekerja sahaja).",
+      "epfRoundingNotAffected": "Auto (berkanun) tidak terjejas. Gaji yang telah ditutup dan dikeluarkan tidak akan dikira semula; pilihan ini terpakai apabila gaji yang masih terbuka diproses atau diproses semula.",
+      "epfRoundingSave": "Simpan kaedah pembundaran",
+      "epfRoundingSaved": "Kaedah pembundaran KWSP disimpan",
+      "epfRoundingNoCompany": "Tiada syarikat Malaysia yang anda tadbir dalam pilihan syarikat semasa.",
+      "epfRoundingErrorForbidden": "Hanya pentadbir syarikat ini boleh menukar kaedah pembundaran KWSPnya.",
+      "epfRoundingErrorNotMy": "Kaedah pembundaran KWSP hanya terpakai kepada syarikat Malaysia.",
+      "epfRoundingErrorInvalid": "Pilih Bundar mengikut Jadual atau Bundar ke Ringgit Seterusnya.",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — cukai pendapatan",
@@ -9310,6 +9362,10 @@
       "epfActualWage": "Upah KWSP sebenar",
       "epfRoundingIncrement": "Selang pembundaran upah",
       "epfRoundedWage": "Upah KWSP dibundarkan untuk kadar yang dimasukkan",
+      "epfRoundingMethod": "Kaedah pembundaran caruman KWSP",
+      "epfRoundingTable": "Bundar mengikut Jadual",
+      "epfRoundingNextRinggit": "Bundar ke Ringgit Seterusnya",
+      "epfRateFormula": "Pengiraan peratusan (caruman dibundarkan ke atas kepada ringgit penuh)",
       "epfEmployeeMethod": "Kaedah pekerja",
       "epfEmployeeRate": "Kadar pekerja",
       "epfCalculatedEmployee": "Caruman pekerja yang dikira",
@@ -13129,6 +13185,27 @@
         "resend": "Hantar semula jemputan",
         "resendHelp": "Hantar semula menggantikan jemputan ini dengan yang baharu dan menghantarnya semula melalui e-mel. Batal membatalkan jemputan.",
         "resent": "Jemputan telah dihantar semula.",
+        "emailEdit": {
+          "title": "Betulkan alamat e-mel",
+          "help": "Betulkan alamat e-mel yang salah sebelum Pengguna Luar ini mengaktifkan akaun. Tiada apa-apa dihantar sehingga anda menghantar jemputan.",
+          "helpInvited": "Betulkan alamat e-mel yang salah sebelum Pengguna Luar ini mengaktifkan akaun. Jemputan yang telah dihantar tidak lagi berfungsi dan jemputan baharu dihantar ke alamat yang dibetulkan.",
+          "email": "Alamat E-mel",
+          "reason": "Sebab",
+          "save": "Simpan alamat e-mel",
+          "working": "Sedang diproses…",
+          "saved": "Alamat e-mel dibetulkan.",
+          "savedResent": "Alamat e-mel dibetulkan. Jemputan baharu telah dihantar kepadanya.",
+          "savedResendFailed": "Alamat e-mel dibetulkan, tetapi e-mel jemputan baharu tidak dapat dihantar. Gunakan Hantar semula jemputan.",
+          "error": {
+            "forbidden": "Orang ini tidak boleh ditukar di sini.",
+            "invalid": "Masukkan alamat e-mel yang sah dan sebab 5 hingga 500 aksara.",
+            "unchanged": "Ini sudah pun alamat e-mel orang tersebut.",
+            "email-taken": "Alamat e-mel ini sudah digunakan oleh akaun atau jemputan lain.",
+            "setup-in-progress": "Persediaan nama pengguna dan kata laluan sedang berjalan. Sambung atau batalkannya dahulu.",
+            "internal": "Orang ini mempunyai pekerjaan dan merupakan Pengguna Dalaman.",
+            "failed": "Alamat e-mel tidak dapat disimpan. Cuba lagi."
+          }
+        },
         "resendFailed": "Jemputan tidak dapat dihantar semula. Semak log penghantaran e-mel dan cuba lagi."
       }
     },
@@ -16348,7 +16425,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} menunggu tindakan anda",
+      "rewardReviewReturned": "{company} telah dikembalikan kepada anda"
     },
     "tasksEmpty": "Tiada apa-apa memerlukan tindakan anda",
     "title": "Pemberitahuan",
@@ -16361,7 +16440,14 @@
       "recruitmentBackgroundCheckAuthorisation": "Buka semakan",
       "recruitmentBackgroundCheckOverdue": "Buka semakan"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "Tarikh akhir {day} · {relative}",
+      "today": "hari ini",
+      "tomorrow": "esok",
+      "inDays": "dalam {count} hari",
+      "overdue": "lewat {count} hari"
+    }
   },
   "approvalHistory": {
     "title": "Sejarah Kelulusan",
@@ -18516,7 +18602,9 @@
     "loadError": "Berlaku masalah semasa memuatkan. Sila cuba lagi.",
     "retry": "Cuba lagi",
     "quickActions": "Tindakan pantas",
-    "goTo": "Pergi ke"
+    "goTo": "Pergi ke",
+    "sectionApps": "Aplikasi",
+    "sectionRules": "Peraturan"
   },
   "delegations": {
     "title": "Perwakilan Kelulusan",
@@ -25513,7 +25601,7 @@
     "year": "Tahun ganjaran",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "Semakan pasukan",
     "budget": "Bajet",
@@ -25568,7 +25656,7 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
     "submit": "Hantar kepada CEO BG",
     "approve": "Lulus dan majukan",
@@ -25630,7 +25718,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25678,14 +25766,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Simpan cadangan",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25695,8 +25783,8 @@
       "withdrawn": "Ditarik balik"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25711,7 +25799,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25731,7 +25819,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "Hanya untuk permohonan ad hoc individu yang tidak dapat ditampung oleh baki. Terangkan dalam sekurang-kurangnya 30 aksara mengapa ia tidak boleh menunggu; ia dihantar sendiri melalui BG CEO, Group Rewards, CTRO dan EC.",
+    "exceptionHelp": "Hanya untuk permohonan ad hoc individu yang tidak dapat ditampung oleh baki. Terangkan dalam sekurang-kurangnya 30 aksara mengapa ia tidak boleh menunggu; ia dihantar sendiri melalui BU CEO, Group Rewards, CTRO dan EC.",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25829,8 +25917,8 @@
       "limitControlsLink": "Buka Kawalan Had"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25872,8 +25960,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25924,7 +26012,7 @@
         "approve": "Luluskan"
       },
       "returnTo": {
-        "bg": "Kembalikan kepada BU CEO",
+        "bg": "Kembalikan kepada Company CEO",
         "gr": "Kembalikan kepada BG / BU",
         "ctro": "Kembalikan kepada BG / BU",
         "ec": "Tolak · kembali kepada BG / BU"
@@ -25942,9 +26030,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -33451,7 +33539,7 @@
     "lastRequiredHelp": "Peranan kelulusan wajib. Sunting untuk menggantikan orang ini.",
     "coverageTitle": "Liputan peranan kelulusan",
     "coverageHelp": "Setiap semakan memerlukan seorang yang aktif bagi setiap peranan kelulusan dalam laluannya dan serahan gaji. Log masuk yang dinyahdayakan, digantung atau telah berhenti tidak dikira.",
-    "coverageRule": "BU CEO tidak boleh menghantar sehingga tiada peranan yang kurang. Mengalih keluar orang aktif terakhir dalam peranan wajib akan ditolak; gunakan Sunting untuk menggantikan mereka.",
+    "coverageRule": "Company CEO tidak boleh menghantar sehingga tiada peranan yang kurang. Mengalih keluar orang aktif terakhir dalam peranan wajib akan ditolak; gunakan Sunting untuk menggantikan mereka.",
     "rolesMissing": "{count, plural, other {# peranan tiada}}",
     "coverageComplete": "Semua peranan ditetapkan",
     "assigned": "Ditetapkan",
@@ -35592,9 +35680,9 @@
     "clear": "Kosongkan pilihan",
     "selected": "{count, plural, other {# semakan dipilih}}",
     "lockedReview": "dikunci",
-    "suggestionsTitle": "Cadangan BU CEO",
+    "suggestionsTitle": "Cadangan Company CEO",
     "suggestionsHelp": "Daripada ketua unit perniagaan yang direkodkan dalam People. Cadangan hanya ditambah jika anda menandakannya.",
-    "suggestFor": "{name} sebagai BU CEO untuk {scope}",
+    "suggestFor": "{name} sebagai Company CEO untuk {scope}",
     "suggestedTag": "dicadangkan",
     "newCount": "{count, plural, other {# penugasan baharu}}",
     "presentCount": "{count, plural, other {# sudah sedia ada}}",
@@ -39801,10 +39889,10 @@
       "ELIG-03": "Kenaikan memerlukan tarikh masuk sebelum {joinedBefore}, pengesahan pada {confirmedBy} dan aktif pada {activeAsOf}. IMPRO/PIP dikecualikan.",
       "ELIG-04": "Perubahan gaji {from} hingga {to} menggugurkan kelayakan kenaikan dan asas dana; bonus menggunakan gaji terlaras.",
       "ELIG-05": "Penilaian bonus minimum: {rating}. Dalam notis dikecualikan: {excludeNotice}; kes ER dikecualikan: {excludeEr}.",
-      "ELIG-02": "Kes PIP/ER belum diputuskan menghalang penghantaran. BU CEO dan PBP merekod keputusan dan alasan.",
-      "ACC-02": "Laluan kelulusan: BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+      "ELIG-02": "Kes PIP/ER belum diputuskan menghalang penghantaran. Company CEO dan PBP merekod keputusan dan alasan.",
+      "ACC-02": "Laluan kelulusan: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Tiada siapa melihat baris sendiri. Skop dan kerahsiaan mengehadkan setiap peranan.",
-      "ACC-03": "BU CEO tidak boleh melihat laporan langsung BG CEO. Laporan langsung EC dan anugerah Senior adalah terhad.",
+      "ACC-03": "Company CEO tidak boleh melihat laporan langsung BU CEO. Laporan langsung EC dan anugerah Senior adalah terhad.",
       "ACC-05": "Anugerah diluluskan EC dikunci. Perubahan memerlukan laluan pemulangan yang dibenarkan.",
       "OC-01": "Perubahan luar kitaran dihalang dari {from} hingga {to}.",
       "UPL-01": "Anugerah dimuat naik mesti mempunyai pekerja syarikat sah, gred aktif, amaun tidak negatif dan tiada pengurangan gaji.",
@@ -39840,7 +39928,7 @@
     "saving": "Menyimpan…",
     "save": "Simpan",
     "error": "Perubahan gagal disimpan. Muat semula dan semak akses.",
-    "stepHelp": "Pada langkah sendiri: BU CEO (draf/dikembalikan) → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+    "stepHelp": "Pada langkah sendiri: Company CEO (draf/dikembalikan) → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
     "viewAs": "Lihat sebagai",
     "viewingAs": "Melihat sebagai {name} – baca sahaja",
     "readOnlyHelp": "Menunjukkan baris yang dibenarkan untuk pengguna sasaran dan mengecualikan baris anda. Tamatkan sesi sebelum mengubah ganjaran.",
@@ -39863,14 +39951,14 @@
       "governance": "Tadbir urus"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "Proksi BG CEO",
+      "proxy_bg": "Proksi BU CEO",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40427,6 +40515,8 @@
       "other": "Aktiviti akaun",
       "byActor": "{event} oleh {actor}",
       "merged": "Log masuk digabungkan",
+      "detailsChanged": "Butiran log masuk ditukar",
+      "deleted": "Akaun dipadam",
       "mergeUndone": "Gabungan log masuk dibatalkan"
     },
     "merge": {
@@ -40464,6 +40554,59 @@
     "preparingHelp": "Persediaan nama pengguna dan kata laluan untuk log masuk ini belum selesai.",
     "leftHelp": "Ia dibuka semula secara automatik jika orang itu diambil bekerja semula.",
     "mergedHelp": "Log masuk ini telah digabungkan ke dalam log masuk induk. Gunakan Buat asal gabungan di bawah untuk menghidupkannya semula.",
+    "external": {
+      "detailsTitle": "Edit butiran log masuk",
+      "detailsHelp": "Betulkan nama pengguna atau alamat e-mel yang digunakan oleh Pengguna Luar ini untuk log masuk.",
+      "username": "Nama pengguna",
+      "usernameHelp": "3 hingga 64 aksara: huruf kecil, nombor dan . _ @ + -. Tiada akaun lain boleh menggunakannya.",
+      "email": "Alamat E-mel",
+      "emailHelp": "Digunakan untuk log masuk dan e-mel tetapan semula kata laluan. Tiada akaun lain boleh menggunakannya.",
+      "reason": "Sebab",
+      "signOutNote": "Menyimpan akan melog keluar orang ini di semua tempat. Kata laluan dan pengesah mereka kekal sama. Tiada e-mel dihantar, jadi maklumkan nama pengguna baharu mereka.",
+      "save": "Simpan butiran log masuk",
+      "working": "Sedang diproses…",
+      "saved": "Butiran log masuk dikemas kini. Orang ini telah dilog keluar di semua tempat.",
+      "dangerTitle": "Zon bahaya",
+      "dangerHelp": "Memadam akan membuang log masuk Pengguna Luar ini dan semua aksesnya secara kekal. Rekod pekerja dan HR tidak disentuh.",
+      "delete": "Padam akaun",
+      "deleteTitle": "Padam akaun Pengguna Luar ini secara kekal?",
+      "warning": "Adakah anda pasti mahu memadam akaun Pengguna Luar ini secara kekal? Tindakan ini akan membuang akaun log masuk pengguna dan akses akaun berkaitannya secara kekal. Tindakan ini tidak boleh dibatalkan.",
+      "accountName": "Nama",
+      "keepsHistory": "Hanya nama orang itu disimpan, supaya kelulusan dan entri audit lampau masih menunjukkan siapa yang melakukannya.",
+      "typeUsername": "Taip nama pengguna {username} untuk mengesahkan",
+      "typeUsernameHelp": "Padam akaun tidak tersedia sehingga nama pengguna sepadan.",
+      "cancel": "Batal",
+      "confirmDelete": "Padam akaun secara kekal",
+      "deleted": "Akaun Pengguna Luar telah dipadam.",
+      "blocked": {
+        "merge-master": "Log masuk lain digabungkan ke dalam log masuk ini. Gunakan Batal gabungan pada log masuk tersebut sebelum memadamnya."
+      },
+      "statusDeleted": "Dipadam",
+      "deletedTitle": "Akaun dipadam",
+      "deletedBy": "Dipadam oleh {name} pada {at}.",
+      "deletedNotice": "Log masuk ini telah dipadam.",
+      "deletedReason": "Sebab: {reason}",
+      "deletedHelp": "Log masuk yang dipadam tidak boleh log masuk atau dipulihkan. Nama pengguna dan alamat e-melnya bebas untuk akaun baharu.",
+      "error": {
+        "forbidden": "Anda tidak boleh menukar akaun ini.",
+        "invalid": "Semak nama pengguna, alamat e-mel dan sebab (5 hingga 500 aksara).",
+        "own-login": "Anda tidak boleh mengedit atau memadam log masuk anda sendiri.",
+        "internal": "Log masuk ini milik Pengguna Dalaman. Pengguna Dalaman mengikut peraturan akaun sedia ada.",
+        "merged": "Log masuk ini digabungkan ke dalam log masuk lain. Gunakan Batal gabungan dahulu.",
+        "merge-master": "Log masuk lain digabungkan ke dalam log masuk ini. Gunakan Batal gabungan pada log masuk tersebut dahulu.",
+        "higher-authority": "Hanya pentadbir dengan akses lebih tinggi boleh menukar akaun ini.",
+        "operator": "Log masuk ini ialah pengendali pemasangan dan tidak boleh dipadam di sini.",
+        "deleted": "Log masuk ini sudah dipadam.",
+        "username-taken": "Nama pengguna ini sudah digunakan oleh akaun lain.",
+        "email-taken": "Alamat e-mel ini sudah digunakan oleh akaun lain.",
+        "unchanged": "Tiada perubahan. Masukkan nama pengguna atau alamat e-mel yang berbeza.",
+        "confirmation": "Nama pengguna yang anda taip tidak sepadan.",
+        "last-admin": "Ini pentadbir kumpulan yang terakhir. Memadamnya akan mengunci semua orang.",
+        "preparing": "Persediaan akaun ini belum selesai. Sambung atau batalkan persediaan.",
+        "provider": "Log masuk tidak diurus oleh log masuk HR pada pemasangan ini.",
+        "failed": "Perubahan tidak dapat disimpan. Cuba lagi."
+      }
+    },
     "noHistory": "Belum ada aktiviti akaun."
   },
   "organisationTagging": {
@@ -40718,7 +40861,12 @@
       "next": "Seterusnya",
       "pageOf": "Halaman {page} daripada {pages} · {total} semakan"
     },
-    "summaryChanged": "Semakan ini telah berubah. Semak ringkasan sekali lagi sebelum melepaskan."
+    "summaryChanged": "Semakan ini telah berubah. Semak ringkasan sekali lagi sebelum melepaskan.",
+    "creator": {
+      "help": "Anda mencipta semakan ini, jadi anda boleh mengikuti persediaannya di sini. Group Rewards menyelesaikan langkah persediaan dan melepaskannya kepada BU CEO. Untuk melihat orang dan gaji dalam semakan ini, anda memerlukan tempat padanya dalam Rewards Access.",
+      "released": "Telah dilepaskan kepada BU CEO.",
+      "waiting": "Persediaan sedang menunggu Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Digunakan untuk Syarikat",
@@ -40795,8 +40943,8 @@
       "myRequests": "Permohonan saya ({count})",
       "noRequests": "Anda tiada permohonan luar kitaran.",
       "back": "Menyemak Ganjaran Pasukan",
-      "midyearHelp": "Pilih syarikat dan unit perniagaan. Set pertengahan tahun dihantar dan diluluskan bersama: BU CEO, BG CEO, kemudian Group Rewards.",
-      "adhocHelp": "Pilih syarikat dan unit perniagaan, kemudian seorang individu. Permohonan ad hoc dihantar kepada BU CEO, BG CEO, Group Rewards dan CTRO, serta kepada Pengerusi Eksekutif bagi JG 22 dan ke atas.",
+      "midyearHelp": "Pilih syarikat dan unit perniagaan. Set pertengahan tahun dihantar dan diluluskan bersama: Company CEO, BU CEO, kemudian Group Rewards.",
+      "adhocHelp": "Pilih syarikat dan unit perniagaan, kemudian seorang individu. Permohonan ad hoc dihantar kepada Company CEO, BU CEO, Group Rewards dan CTRO, serta kepada Pengerusi Eksekutif bagi JG 22 dan ke atas.",
       "noSources": "Tiada semakan akhir tahun yang telah diposkan dalam tahun luar kitaran yang dibuka membenarkan anda membuat permohonan.",
       "systemError": "Tetapan luar kitaran tidak dapat disimpan. Cuba lagi.",
       "noAccess": "Anda tiada akses kepada tetapan luar kitaran.",
@@ -40807,6 +40955,155 @@
       "windowTo": "Tempoh pertengahan tahun ditutup",
       "saveWindow": "Simpan tempoh pertengahan tahun",
       "openYear": "Buka tahun luar kitaran"
+    }
+  },
+  "rewardHome": {
+    "eyebrow": "Semakan pampasan",
+    "eyebrowCycle": "Kitaran {cycle}",
+    "dataAsAt": "Data pada {date}",
+    "greeting": {
+      "greetingMorning": "Selamat pagi, {name}",
+      "greetingAfternoon": "Selamat petang, {name}",
+      "greetingEvening": "Selamat malam, {name}",
+      "greetingMorningPlain": "Selamat pagi",
+      "greetingAfternoonPlain": "Selamat petang",
+      "greetingEveningPlain": "Selamat malam"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "Kumpulan · setiap syarikat",
+      "viewOnly": "lihat sahaja",
+      "payroll": "lihat sahaja · memuatkan pek yang diluluskan"
+    },
+    "companyCount": "{count, plural, other {# syarikat}}",
+    "people": "{count, plural, other {# orang}}",
+    "showing": "Dipaparkan: {scope}",
+    "yearEndReview": "Semakan akhir tahun {cycle}",
+    "yourRole": "Peranan anda: {roles} · Setiap syarikat dan pelan mempunyai bajet sendiri.",
+    "allBusinessUnits": "Semua unit perniagaan",
+    "businessUnit": "Unit perniagaan",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "Kitaran akhir tahun atau luar kitaran",
+    "kinds": {
+      "annual": "Kitaran akhir tahun",
+      "offcycle": "Luar kitaran"
+    },
+    "offcycleWaiting": "Ada perkara luar kitaran yang menunggu anda",
+    "saveFailed": "Pilihan anda tidak dapat disimpan. Cuba lagi.",
+    "companies": "Syarikat · {count}",
+    "waitingBadge": "{count} menunggu anda",
+    "approvedOf": "{approved} daripada {total} diluluskan untuk gaji",
+    "caption": "Syarikat yang dipaparkan dengan status, tarikh akhir, bilangan pekerja dan borang syarikat",
+    "columns": {
+      "company": "Syarikat",
+      "status": "Status",
+      "due": "Tarikh akhir",
+      "headcount": "Bil.",
+      "waiting": "Menunggu anda",
+      "form": "Borang syarikat"
+    },
+    "exempt": "Dikecualikan",
+    "stage": {
+      "preparing": "Sedang disediakan",
+      "draft": "Dengan Company CEO",
+      "returned": "Dikembalikan kepada Company CEO",
+      "bg": "Dengan BU CEO",
+      "gr": "Dengan Group Rewards",
+      "ctro": "Dengan CTRO",
+      "ec": "Dengan Executive Chairman",
+      "approved": "Diluluskan · ke gaji",
+      "posted": "Diluluskan · ke gaji"
+    },
+    "dueChip": "Tarikh akhir {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "lewat {days} hari",
+      "today": "hari ini",
+      "tomorrow": "esok",
+      "in": "dalam {days} hari"
+    },
+    "payrollChip": "Gaji {date}",
+    "expected": "Dijangka {date}",
+    "noDue": "Tiada tarikh akhir",
+    "noHeadcount": "Tidak dipaparkan",
+    "notWaiting": "Tidak menunggu anda",
+    "waitingChip": "Menunggu anda",
+    "openForm": "Buka borang ›",
+    "openFormLabel": "Buka borang {company} ({unit})",
+    "note": "Buka borang membawa anda ke Semakan Pasukan syarikat. Menu syarikat di bahagian atas menunjukkan bajet kenaikan gaji dan bonusnya.",
+    "empty": {
+      "noScope": "Reward Desk tidak tersedia dalam skop syarikat semasa anda.",
+      "noCycle": "Belum ada semakan akhir tahun yang dibuka untuk syarikat anda.",
+      "noRows": "Tiada syarikat dalam unit perniagaan ini."
+    },
+    "readiness": {
+      "title": "Kesediaan kitaran",
+      "signedOff": "{done} daripada {total} item disahkan",
+      "issues": "{count, plural, other {# semakan langsung bermasalah}}",
+      "clear": "semakan langsung tiada isu",
+      "progress": "Item kesediaan kitaran yang disahkan",
+      "open": "Buka ›"
+    },
+    "offcycle": {
+      "balance": "Baki luar kitaran",
+      "allCompanies": "Semua syarikat",
+      "companies": "Syarikat",
+      "basis": "Asas gaji",
+      "monthly": "Bulanan",
+      "annual": "Tahunan",
+      "perMonth": "/bln",
+      "perYear": "/thn",
+      "committed": "{share} komited",
+      "committedMeter": "Bahagian baki luar kitaran yang komited",
+      "budget": "Bajet selepas YER {cycle}",
+      "utilisation": "Penggunaan luar kitaran YTD",
+      "available": "Baki bajet YTD",
+      "noBalance": "Belum ada baki syarikat untuk dipaparkan.",
+      "balanceHelp": "Satu bajet bagi setiap syarikat, dikongsi oleh cadangan pertengahan tahun dan ad hoc: jumlah baki akhir tahunnya, tidak dibahagikan mengikut jenis kenaikan.",
+      "midyear": {
+        "title": "Pertengahan tahun",
+        "subtitle": "Semakan pertengahan tahun"
+      },
+      "adhoc": {
+        "title": "Ad hoc",
+        "subtitle": "Luar kitaran, bila-bila masa dalam tahun"
+      },
+      "setsEyebrow": "Set pertengahan tahun · satu bagi setiap syarikat",
+      "pendingEyebrow": "Cadangan belum selesai",
+      "tiles": {
+        "waiting": "Menunggu anda",
+        "withBg": "Dengan BU CEO",
+        "withGr": "Dengan Group Rewards",
+        "preparingReturned": "Sedang disediakan / dikembalikan",
+        "withCtroEc": "Dengan CTRO / EC",
+        "draftReturned": "Draf / dikembalikan"
+      },
+      "nextDue": "Tarikh akhir seterusnya",
+      "noNextDue": "Tiada tarikh akhir",
+      "noSets": "Belum ada set pertengahan tahun dimulakan.",
+      "noOpen": "Tiada permohonan ad hoc terbuka.",
+      "openCount": "Terbuka · {count}",
+      "setTitle": "{company} · {unit} · set pertengahan tahun",
+      "recommendations": "{count, plural, other {# cadangan}}",
+      "peopleCount": "{count, plural, other {# orang}}",
+      "kindAdhoc": "Ad hoc",
+      "budgetException": "Pengecualian bajet",
+      "yourAction": "Tindakan anda",
+      "stage": {
+        "draft": "Draf",
+        "preparing": "Sedang disediakan",
+        "returned": "Dikembalikan"
+      },
+      "open": "Buka Semakan Luar Kitaran ›",
+      "notOpen": "Permohonan luar kitaran dibuka setelah kitaran akhir tahun ditutup dan Group Rewards membuka tahun bajet baharu."
     }
   },
   "maybankPayment": {
@@ -46260,7 +46557,10 @@
     "statuses": {
       "draft": "Draf",
       "ready": "Sedia",
-      "reviews-created": "Semakan dicipta"
+      "reviews-created": "Semakan dicipta",
+      "own-pay": "Termasuk gaji anda sendiri - pentadbir lain mesti mencipta semakan ini",
+      "no-group-rewards": "Tiada sesiapa daripada Group Rewards boleh mencapai semakan ini",
+      "uploaded-group-rewards": "Ganjaran dimuat naik - Group Rewards mencipta semakan ini"
     },
     "sources": {
       "previous-year": "Sama seperti {year}",
@@ -47539,5 +47839,319 @@
     "records": "Rekod import",
     "log": "Log import & audit",
     "backImport": "Kembali ke import"
+  },
+  "rewardReadiness": {
+    "title": "Kesediaan kitaran",
+    "description": "Senarai semak pra-kitaran untuk Prestasi & Ganjaran Kumpulan, dengan semakan langsung pada data. Diselenggara oleh Prestasi & Ganjaran Kumpulan; setiap perubahan berkuat kuasa serta-merta dan direkodkan.",
+    "note": "Lengkapkan senarai ini sebelum kitaran dibuka kepada CEO Syarikat. Jika Meja Ganjaran boleh menyemak data sendiri, semakan langsung dikemas kini apabila anda membetulkannya; selebihnya disahkan secara manual.",
+    "noteEditor": "Tandakan item setelah penyemaknya bersetuju; setiap pengesahan direkodkan.",
+    "noAccess": "Anda tidak mempunyai akses",
+    "noAccessHelp": "Kesediaan kitaran diselenggara oleh Ganjaran Kumpulan.",
+    "noCycle": "Belum ada kitaran ganjaran akhir tahun. Ia dipaparkan di sini sebaik sahaja semakan tahunan pertama sesuatu kitaran dibuat.",
+    "cycle": "Kitaran",
+    "show": "Papar",
+    "tiles": {
+      "signedOff": "Disahkan",
+      "of": "daripada {total}",
+      "liveIssues": "Semakan langsung yang ada isu",
+      "liveIssuesBad": "Meja Ganjaran menemui jurang dalam data",
+      "liveIssuesGood": "Semua yang boleh disemak oleh Meja Ganjaran sudah lengkap",
+      "open": "Item terbuka",
+      "openHelp": "belum disahkan",
+      "window": "Tetingkap dibuka",
+      "windowNotSet": "Belum ditetapkan",
+      "ceoDue": "Tarikh akhir CEO Syarikat {date}",
+      "ceoDueNotSet": "Tarikh akhir CEO Syarikat belum ditetapkan"
+    },
+    "openCycle": {
+      "anyway": "Buka kitaran juga",
+      "open": "Buka kitaran",
+      "reason": "Sebab",
+      "reasonHelp": "{count, plural, other {# item}} belum disahkan. Sebab sekurang-kurangnya 10 aksara diperlukan dan direkodkan bersama pembukaan.",
+      "complete": "Semua item telah disahkan.",
+      "closed": "Syarikat kekal ditutup kepada CEO Syarikat sehingga kitaran dibuka.",
+      "opened": "Dibuka {date} oleh {name}",
+      "reasonLine": "Sebab: {reason}",
+      "releasedBefore": "Terbuka: satu semakan kitaran ini telah dilepaskan sebelum get kesediaan wujud.",
+      "toast": "Kitaran kini terbuka kepada CEO Syarikat."
+    },
+    "filters": {
+      "label": "Papar",
+      "all": "Semua item",
+      "issues": "Isu langsung",
+      "open": "Terbuka",
+      "done": "Disahkan"
+    },
+    "sectionCount": "{done} daripada {total} disahkan",
+    "sections": {
+      "cal": "Kalendar, tadbir urus dan akses",
+      "org": "Organisasi",
+      "data": "Data pekerja",
+      "mx": "Struktur gaji dan matriks",
+      "bud": "Bajet dan had",
+      "elig": "Peraturan kelayakan",
+      "go": "Larian percubaan dan pelancaran"
+    },
+    "timings": {
+      "cal": "T-8 hingga T-6 minggu",
+      "org": "T-6 minggu",
+      "data": "T-6 hingga T-3 minggu",
+      "mx": "T-5 hingga T-3 minggu",
+      "bud": "T-4 hingga T-2 minggu",
+      "elig": "T-4 minggu",
+      "go": "T-2 hingga T-0"
+    },
+    "columns": {
+      "item": "Item",
+      "live": "Semakan langsung",
+      "where": "Di mana",
+      "people": "Pelaksana · penyemak",
+      "timing": "Masa"
+    },
+    "doneWhen": "Selesai apabila: {text}",
+    "signedOffBy": "Disahkan oleh {name}, {date}",
+    "groupRewards": "Ganjaran Kumpulan",
+    "signOff": "Sahkan {task}",
+    "checkedBy": "disemak oleh {name}",
+    "manual": "Semakan manual",
+    "empty": "Tiada apa-apa untuk ditunjukkan bagi penapis ini.",
+    "where": {
+      "route": "Organisasi & laluan",
+      "dates": "Kelayakan & tarikh",
+      "matrix": "Matriks Kelulusan",
+      "access": "Akses",
+      "datacentre": "Pusat Data",
+      "matrices": "Matriks",
+      "branchRatings": "Jadual Penarafan Cawangan",
+      "limits": "Bajet & had",
+      "exemptions": "Pengecualian",
+      "home": "Laman Utama",
+      "activity": "Aktiviti",
+      "payroll": "Bersama Gaji",
+      "briefing": "E-mel · taklimat"
+    },
+    "people": {
+      "analyst": "Penganalisis P&R",
+      "lead": "Ketua pasukan P&R",
+      "head": "Ketua P&R",
+      "ctro": "CTRO",
+      "pbp": "Pasukan PBP",
+      "payroll": "Gaji",
+      "financeLead": "Kewangan · Ketua pasukan P&R"
+    },
+    "items": {
+      "C01": {
+        "task": "Sahkan tarikh laluan kelulusan akhir tahun",
+        "doneWhen": "Setiap langkah mempunyai tarikh akhir mengikut urutan, berakhir pada tarikh gaji."
+      },
+      "C02": {
+        "task": "Tetapkan tarikh petikan semakan dan tarikh keputusan PIP / ER",
+        "doneWhen": "Petikan dipersetujui; kes PIP dan ER diputuskan sebelum tarikh akhir CEO Syarikat."
+      },
+      "C03": {
+        "task": "Sahkan jenis akses bagi setiap peranan dan proses",
+        "doneWhen": "Setiap peranan mempunyai jenis akses yang dipersetujui untuk akhir tahun, pertengahan tahun dan ad hoc."
+      },
+      "C04": {
+        "task": "Semak pengguna, peranan dan skop",
+        "doneWhen": "Setiap pengguna aktif dengan syarikat atau unit perniagaan yang betul; pekerja yang telah berhenti dinyahaktifkan."
+      },
+      "C05": {
+        "task": "Sahkan kebenaran peranan",
+        "doneWhen": "Penuh / Pada langkah mereka / Lihat sahaja / Tiada akses dipersetujui bagi setiap baris."
+      },
+      "O01": {
+        "task": "Selaraskan unit perniagaan dan syarikat",
+        "doneWhen": "Senarai syarikat dan pemetaan BU sepadan dengan Employee Core."
+      },
+      "O02": {
+        "task": "Namakan CEO Syarikat, CEO BU dan PBP bagi setiap syarikat",
+        "doneWhen": "Ketiga-tiganya dipilih daripada pekerja aktif dan sepadan dengan pengguna log masuk."
+      },
+      "O03": {
+        "task": "Tetapkan struktur bonus bagi setiap syarikat",
+        "doneWhen": "Standard di semua tempat kecuali syarikat yang menggunakan faktor cawangan (PPCH Sdn Bhd)."
+      },
+      "O04": {
+        "task": "Sahkan senarai pelan bonus kepimpinan kanan",
+        "doneWhen": "Individu yang dinamakan dipersetujui bersama CTRO; setiap seorang masih aktif."
+      },
+      "O05": {
+        "task": "Sahkan ambang Pengerusi Eksekutif luar kitaran",
+        "doneWhen": "Pengerusi Eksekutif meluluskan permintaan ad hoc daripada gred yang dipersetujui (JG 22)."
+      },
+      "D01": {
+        "task": "Selaraskan bilangan pekerja bagi setiap syarikat",
+        "doneWhen": "Bilangan pekerja sama dengan Employee Core bagi setiap syarikat pada tarikh petikan."
+      },
+      "D02": {
+        "task": "Semak medan wajib pekerja",
+        "doneWhen": "Gred, gaji pokok, tarikh lantikan dan pengesahan, jabatan, cawangan dan pusat kos diisi untuk semua orang."
+      },
+      "D03": {
+        "task": "Muatkan penarafan bakat dan prestasi {year}",
+        "doneWhen": "Setiap orang yang layak mempunyai kedua-dua penarafan; sejarah tiga tahun tersedia."
+      },
+      "D04": {
+        "task": "Tandakan kes khas dalam data kakitangan",
+        "doneWhen": "PIP, ER, notis kerja, laporan langsung CEO BU dan Pengerusi Eksekutif ditandakan."
+      },
+      "D05": {
+        "task": "Tetapkan segmen bonus untuk kakitangan PPCH",
+        "doneWhen": "Setiap pekerja PPCH yang layak ialah Jualan, Bukan jualan atau Bukan eksekutif."
+      },
+      "D06": {
+        "task": "Muatkan pencalonan kenaikan pangkat daripada kalibrasi bakat",
+        "doneWhen": "Setiap pencalonan mempunyai kes perniagaan, dan pengganti daripada JG 16."
+      },
+      "D07": {
+        "task": "Jalankan dan sahkan semakan data",
+        "doneWhen": "Semakan data dijalankan untuk setiap syarikat tanpa penghalang data yang tinggal."
+      },
+      "M01": {
+        "task": "Muat naik dan semak struktur gaji",
+        "doneWhen": "Minimum, pertengahan dan maksimum untuk setiap gred, dengan pengubahsuaian syarikat atau BU yang dipersetujui."
+      },
+      "M02": {
+        "task": "Luluskan matriks merit",
+        "doneWhen": "Peratusan bakat × kedudukan julat dipersetujui dan dimasukkan."
+      },
+      "M03": {
+        "task": "Luluskan matriks bulan bonus",
+        "doneWhen": "Bulan mengikut gred × prestasi dipersetujui dan dimasukkan."
+      },
+      "M04": {
+        "task": "Persetujui faktor cawangan PPCH",
+        "doneWhen": "Ditetapkan selepas keputusan 9+3, dipersetujui bersama CEO Syarikat, diluluskan oleh CTRO."
+      },
+      "M05": {
+        "task": "Masukkan penarafan cawangan PPCH",
+        "doneWhen": "Setiap cawangan PPCH mempunyai penarafan yang dibekalkan oleh PBP."
+      },
+      "B01": {
+        "task": "Sahkan kumpulan wang kenaikan gaji",
+        "doneWhen": "Kumpulan wang standard dan JG H ditetapkan (merit, kenaikan pangkat, pelarasan khas)."
+      },
+      "B02": {
+        "task": "Masukkan sasaran dan pencapaian PAT bagi setiap syarikat",
+        "doneWhen": "PAT 9+3 dimasukkan; % pencapaian disemak bersama Kewangan."
+      },
+      "B03": {
+        "task": "Tetapkan bulan bonus sasaran",
+        "doneWhen": "Lalai kumpulan disahkan; perbezaan syarikat ditambah dan diluluskan."
+      },
+      "B04": {
+        "task": "Sahkan had bonus dan lantai kurang guna",
+        "doneWhen": "Had dan lantai seperti yang dipersetujui."
+      },
+      "B05": {
+        "task": "Sahkan piawaian dan had bagi setiap orang",
+        "doneWhen": "Kenaikan kenaikan pangkat, gred pengganti, had 10% / 30% dan peringatan kejar CR dipersetujui."
+      },
+      "B06": {
+        "task": "Rekod pengecualian bajet",
+        "doneWhen": "Setiap syarikat yang dikecualikan mempunyai sebab yang diluluskan oleh CTRO."
+      },
+      "E01": {
+        "task": "Tetapkan tarikh had pekerja baharu dan pengesahan",
+        "doneWhen": "Tarikh pekerja baharu, pengesahan dan pengesahan dengan perubahan gaji dipersetujui."
+      },
+      "E02": {
+        "task": "Tetapkan tetingkap sekatan luar kitaran dan tahun prestasi",
+        "doneWhen": "Kedua-dua julat tarikh ditetapkan; pekerja baharu dalam tahun prestasi diprorata."
+      },
+      "G01": {
+        "task": "Larian percubaan bagi setiap syarikat",
+        "doneWhen": "Setiap syarikat dibuka dengan bajet dikira dan hanya penghalang yang dijangka."
+      },
+      "G02": {
+        "task": "Semak jejak audit konfigurasi",
+        "doneWhen": "Setiap perubahan konfigurasi sejak kitaran lalu dijangka dan dijelaskan."
+      },
+      "G03": {
+        "task": "Persetujui penyerahan kepada gaji",
+        "doneWhen": "Format dan masa pek yang diluluskan dipersetujui untuk tarikh gaji."
+      },
+      "G04": {
+        "task": "Beri taklimat kepada CEO Syarikat dan CEO BU",
+        "doneWhen": "Pembukaan tetingkap, tarikh akhir, cara membuka borang syarikat dan apa yang menyekat penyerahan."
+      }
+    },
+    "checks": {
+      "noIssues": "Tiada isu ditemui",
+      "C01": {
+        "ok": "Enam tarikh akhir mengikut urutan, gaji {date}",
+        "issue": "Tarikh akhir tiada atau tidak mengikut urutan bagi {count, plural, other {# syarikat}}"
+      },
+      "C02": {
+        "ok": "PIP / ER diputuskan menjelang {date}, sebelum tarikh akhir CEO Syarikat",
+        "issue": "Tarikh PIP / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}"
+      },
+      "C04": {
+        "ok": "{count, plural, other {# pengguna aktif}} meliputi setiap syarikat dan peranan",
+        "issue": "{count, plural, other {# syarikat atau BU}} tanpa pengguna CEO",
+        "roles": "tiada pengguna {roles} yang aktif"
+      },
+      "O02": {
+        "issue": "{count, plural, other {# syarikat}} tanpa CEO Syarikat, CEO BU atau PBP dipilih"
+      },
+      "O04": {
+        "ok": "{count, plural, other {# orang}} dinamakan",
+        "issue": "{count, plural, other {# orang yang dinamakan}} tidak lagi aktif"
+      },
+      "D02": {
+        "issue": "{count, plural, other {# pekerja}} dengan medan wajib yang tiada"
+      },
+      "D03": {
+        "issue": "{count, plural, other {# pekerja layak}} tanpa penarafan bakat atau prestasi {year}"
+      },
+      "D05": {
+        "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa segmen"
+      },
+      "D06": {
+        "issue": "{count, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan"
+      },
+      "D07": {
+        "issue": "{count, plural, other {# penghalang data}} terbuka merentas syarikat"
+      },
+      "M01": {
+        "issue": "{count, plural, other {# gred}} tanpa julat gaji"
+      },
+      "M05": {
+        "issue": "{count, plural, other {# cawangan PPCH}} tanpa penarafan"
+      },
+      "B02": {
+        "issue": "{count, plural, other {# syarikat}} tanpa sasaran dan pencapaian PAT"
+      },
+      "B06": {
+        "issue": "{count, plural, other {# syarikat dikecualikan}} tanpa sebab"
+      },
+      "E01": {
+        "ok": "Ketiga-tiga tarikh had ditetapkan",
+        "issue": "Satu tarikh had tiada"
+      },
+      "E02": {
+        "ok": "Kedua-dua julat tarikh ditetapkan",
+        "issue": "Satu julat tarikh tiada atau terbalik"
+      },
+      "G01": {
+        "issue": "{count, plural, other {# syarikat}} yang bajetnya tidak dapat dikira"
+      }
+    },
+    "roles": {
+      "gr": "Ganjaran Kumpulan",
+      "ctro": "CTRO",
+      "ec": "Pengerusi Eksekutif"
+    },
+    "errors": {
+      "forbidden": "Hanya Ganjaran Kumpulan boleh mengesahkan item kesediaan dan membuka kitaran.",
+      "invalid": "Item atau kitaran itu tidak ditemui. Muat semula halaman.",
+      "reason": "Berikan sebab sekurang-kurangnya 10 aksara untuk membuka kitaran semasa item masih terbuka.",
+      "opened": "Kitaran sudah dibuka.",
+      "failed": "Perubahan itu tidak disimpan. Cuba lagi."
+    },
+    "gate": {
+      "releaseRefused": "Buka kitaran dalam Konfigurasi › Kesediaan kitaran sebelum melepaskan semakan kepada CEO Syarikat."
+    }
   }
 }

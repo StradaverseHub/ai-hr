@@ -1,5 +1,5 @@
 /** Pure presentation policy over server-resolved capabilities; never grants page/service access. */
-import { modulePackById } from '@/packs/registry';
+import { modulePackById, type CommandEntryDescriptor } from '@/packs/registry';
 import { navigationPlacement } from '@/lib/navigation-workspaces';
 import { SECURITY_CENTER, isSecurityDestination, securityDestinationAllowed } from '@/lib/security-center-navigation';
 import { V9_AUTOMATION_NAVIGATION, V9_NAVIGATION, V9_SHARED_NAVIGATION, type V9NavigationPermissions } from '@/lib/lifecycle-v9-navigation';
@@ -80,6 +80,8 @@ export type ShellNavigationFacts = {
 
 export type ShellNavigationResolution = {
   destinations: ChildItem[];
+  /** Board f25224d0: pack Quick actions entries, filtered by the same destination answer as the pack's menu rows. */
+  commandEntries: CommandEntryDescriptor[];
   lifecycleNavigation: ChildItem[];
   canSeeChild: (row: ChildItem) => boolean;
   /**
@@ -204,6 +206,8 @@ export function resolveShellNavigation({
   ];
   const rewardRows = modulePackById('rewards')!.navLinks!
     .filter(row => rewardDestinations.includes(row.href) && moduleAllows(row.href));
+  const commandEntries = (modulePackById('rewards')!.commandEntries ?? [])
+    .filter(entry => rewardDestinations.includes(entry.href) && moduleAllows(entry.href));
   // The lifecycle pack's own builder rows are replaced by the V9 presentation above, including the builder views
   // placed in the shared Configuration section (automationRows), so they are dropped here like every onboarding row.
   // Settings moved placement too: suppress its legacy pack row before mounting it exactly once
@@ -215,5 +219,5 @@ export function resolveShellNavigation({
     return !v9AutomationHrefs.has(row.href) && (!placement || !('module' in placement) || placement.module !== 'onboarding');
   }), ...ADDITIONAL_ROWS.filter(canSeeChild), ...lifecycleNavigation, ...lifecycleShared, ...scopedLifecycleRows, ...automationRows, ...rewardRows];
   const securityLanding = securityDestinationAllowed(SECURITY_CENTER, securityAccess) && destinations.some(row => isSecurityDestination(row.href)) ? SECURITY_CENTER : null;
-  return { destinations, lifecycleNavigation, canSeeChild, securityLanding };
+  return { destinations, commandEntries, lifecycleNavigation, canSeeChild, securityLanding };
 }

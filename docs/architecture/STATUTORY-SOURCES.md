@@ -274,6 +274,24 @@ to these tables is traceable to the exact runs it affects.
   - [ ] Bonus/additional combination rule (band on the base wage + percentage on the excess) matches KWSP
         guidance; >RM20,000 percentage tail confirmed; round-up direction (up to RM1) confirmed.
   - Reviewer: __________________  Date: __________  KWSP doc version verified: __________
+- **Entered-percentage rounding — company setting (board e742b5d2, 30 November 2026; ADR-0158 addendum).**
+  Payroll Settings ▸ Statutory Configuration ▸ EPF ▸ *EPF Contribution Rounding Method*, one choice per company
+  (`company_statutory_my.epf_rate_rounding`, migration 7690; NULL = Round by Table). It applies ONLY to a share that
+  comes from an entered percentage: Manual (by percentage) both shares, Top-up (existing percentage election) any
+  share with a top-up rate, Semi-Auto (employee rate only) the employee share, and an unconverted legacy
+  `voluntary_excess` share with an elected rate. Auto (statutory), Exempt and Manual amount never read it, so the
+  Third Schedule figures above are unchanged (pinned by the sweep in `test/epf-rounding-method.test.ts`).
+  - *Round by Table* (default): the wage goes up to its Third Schedule step — RM20 up to RM5,000, RM100 up to
+    RM20,000, RM1 above — the rate is applied, and the contribution goes up to the next RM1. This mirrors how the
+    Part A/E rows themselves are derived (rate × band upper limit). E.g. RM4,985 at 11% → RM5,000 × 11% = RM550.
+  - *Round to Next Ringgit*: the rate on the actual wage, contribution up to the next RM1 — the KWSP i-Topup
+    member guide's illustration. E.g. RM4,985 at 11% → RM548.35 → RM549; RM124.00 stays RM124; RM124.01 → RM125.
+  - Floors: Top-up keeps max(statutory table amount, formula) under both methods; Semi-Auto under Round to Next
+    Ringgit keeps max(statutory employee amount of the same Part A/C/E/F selection, formula); Manual has no floor.
+  - _Open for sign-off:_ that Round by Table is the KWSP-accepted reading for an elected (i-Topup) rate, and the
+    employee column used as the Semi-Auto floor for pre-October-2025 non-citizen months (Parts B/D taken as the
+    Part A / Part C employee columns). The Top-up default changes Top-up figures (e.g. RM6,250 with +1% employee:
+    RM750 → RM756) from the first payroll processed after release; closed payroll is never recalculated.
 
 ## 3. SOCSO / PERKESO (Act 4) — ✅ Verified to RM6,000 + SKBBK / Lindung 24 Jam (2026.3, #155)
 

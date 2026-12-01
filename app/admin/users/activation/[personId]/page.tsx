@@ -10,6 +10,7 @@ import {retryAccountEmailAction} from '../../../settings/notifications/actions';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {ManualSubmit} from '../../manual-submit';
 import {SecurityPageHeader} from '../../security-page';
+import {PendingEmailForm} from './pending-email-form';
 
 /** Board 0735d1b7 — View/Edit for a Pending Activation row: a person with no login yet. Group administrators only (the
  * people who prepare logins). It offers only what fits: with no invitation, Set Username and Password and Send
@@ -54,5 +55,7 @@ export default async function ActivationPage({params}:{params:Promise<{personId:
      <Link href={`/admin/users/invite?activate=${person.id}`} className={action}>{d('sendInvitation')}</Link>
     </div>}
   </section>
+  {/* Board 15c75a96: an External User (no employment) can have the email corrected before activation. */}
+  {kind==='external'&&!person.setupInProgress&&<PendingEmailForm personId={person.id} email={person.email} invited={Boolean(invitation)}/>}
  </div>;
 }

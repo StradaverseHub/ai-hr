@@ -29,3 +29,41 @@ Approved by the reporter in board item b6dbadc5. Two clauses above are supersede
 3. **Historical elections are converted once, outside the migration.** The sentence "No data migration converts historical elections" is superseded for two-rate (and employer-only) `voluntary_excess` rows. `scripts/convert-epf-topup-percentage.ts` converts each such row to `topup_percentage` with increment = max(0, stored rate − the statutory rate of that side on the employee's latest processed regular payslip, or for the current salary when there is none), through the existing statutory writer so the before/after election is on the event log, and writes an old/new CSV for HR. Where the old election had no effect (Part E, age 75+), the increment is 0 so the result is unchanged. Employee-only rows (Semi-Auto) and null/null rows are left as they are. Equality is guaranteed at the wage the increment was derived from; an employee whose combined wage later crosses the RM5,000 employer step pays statutory + increment at the new step rather than the old total. The script is read-only unless `--apply`, idempotent, and requires the same release gate and populated rehearsal as any calculation change.
 
 4. **Unconverted rows are protected until conversion.** A stored legacy row reopens under Top-up showing its total rates with a short explanation; re-posting exactly those figures (any Personnel, import or reviewed-action save) keeps the stored legacy election, while any other figure is saved as an additive top-up. Bank & Statutory import history recorded before this change cannot be reverted onto a Top-up election, because its recorded rates are totals.
+
+## Addendum — board item e742b5d2 (2026-11-30): company EPF Contribution Rounding Method
+
+Approved by the reporter in board item e742b5d2. The whole-ringgit round-up above is unchanged; what is rounded
+before the rate becomes a company choice.
+
+1. **One owner, company level.** `company_statutory_my.epf_rate_rounding` (migration 7690) holds `table` or
+   `next_ringgit`; NULL is `table`. It is per company because each company files its own EPF. It is written only by
+   `setCompanyStatutoryMY` when the caller names it (the EPF settings card); the Organization statutory forms never
+   post it, so their saves cannot reset it. The owner refuses unless the actor is an administrator for that company
+   (`app.is_admin_for`) and the company is Malaysian; row security (`WITH CHECK app.is_admin_for(company_id)`) is the
+   backstop. Every actual change of the effective method is audited as `{ before: { epfRateRounding }, after: … }` on
+   `company.statutory.my.*`; re-saving the same method is not a change. It is not stored in the EPF slice of
+   `statutory_component_override`: that slice replaces the whole EPF ruleset, so a rounding-only save would freeze
+   statutory rates for Auto employees too.
+2. **Semantics** (`localization/my/payroll.ts`, the only place the money is computed; deterministic, no model).
+   *Round by Table*: the month's EPF wage goes up to its RM20 (≤ RM5,000), RM100 (≤ RM20,000) or RM1 step, the
+   entered rate is applied in integer cents, and the contribution goes up to the next RM1 — Manual and Semi-Auto's
+   behaviour before this item. *Round to Next Ringgit*: the rate on the actual wage, then up to the next RM1 — Top-up's
+   behaviour before this item. The setting rounds the employee and employer shares separately and only where a share
+   comes from an entered percentage: Manual both shares; Top-up any share with a top-up rate; Semi-Auto the employee
+   share (its employer share stays on the table); an unconverted legacy `voluntary_excess` side with an elected rate
+   (the elected rate on the method's wage beside today's raise on the actual wage, so Round to Next Ringgit is
+   byte-identical to before). Auto (statutory), Exempt and Manual amount never read it.
+3. **Floors.** Top-up keeps max(statutory table amount, formula) under both methods. Semi-Auto under Round to Next
+   Ringgit keeps max(the statutory employee amount of the same Part A/C/E/F selection as its employer share, formula);
+   under Round by Table no floor is added, so legacy below-11% Semi-Auto rows keep their figures. Manual keeps no
+   floor (this ADR).
+4. **Top-up default change — accepted.** Round by Table is the starting choice for every company, new and existing,
+   as the reporter asked. Top-up was next-ringgit, so Top-up employees' EPF can rise by a few ringgit from the first
+   payroll processed or reprocessed after release (RM6,250 with +1% employee: RM750 → RM756). Manual and Semi-Auto do
+   not change. Closed and released payroll is never recalculated; the kernel reads the setting once per batch on every
+   process and reprocess.
+5. **Recorded working.** Both working shapes record `rounding`; Round by Table also records the rounded wage and its
+   step (Top-up: single wage stream only). A payslip saved before this item reads as it was charged: an entered-rate
+   working without the field as `table`, a Top-up working without it as `next_ringgit` (`core/statutory-explain.ts`).
+   The multi-cycle replay uses the recorded method, falling back to the company's setting. Statutory Explanation shows
+   the method; Transaction View reads stored payslip figures.

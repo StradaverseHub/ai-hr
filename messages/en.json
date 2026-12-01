@@ -483,7 +483,7 @@
     "myTeam": "My Team",
     "lifecycle": "Onboarding & IT",
     "lifecycleConfig": "Onboarding & IT config",
-    "rewards": "Rewards",
+    "rewards": "Reward Desk",
     "identityEmail": "Email delivery",
     "workflowEmail": "Workflow notifications",
     "applicationHistory": "Application History",
@@ -509,7 +509,7 @@
     "moduleOnboarding": "On/Off Boarding",
     "moduleLeave": "Leave",
     "moduleAttendance": "Attendance",
-    "sectionManagingRewards": "Managing Rewards",
+    "sectionManagingRewards": "Managing rewards",
     "rewardsManageSetup": "Manage setup permissions",
     "rewardsReviewing": "Reviewing Team Rewards",
     "rewardsPromotions": "Promotion nominations",
@@ -622,7 +622,40 @@
     "myReferrals": "Refer a candidate",
     "rewardsReviewPlans": "Review Plans",
     "rewardsHistoryUpload": "Reward history upload",
-    "contractPersonnelPostings": "Personnel postings"
+    "contractPersonnelPostings": "Personnel postings",
+    "rewardDeskHome": "Home",
+    "rewardDeskApprovals": "Approvals",
+    "rewardDeskOffCycle": "Off-Cycle",
+    "rewardDeskAnalytics": "Analytics",
+    "rewardDeskActivity": "Activity",
+    "rewardDeskCycleReadiness": "Cycle readiness",
+    "rewardDeskOrganisation": "Organisation & route",
+    "rewardDeskDataCentre": "Data Centre",
+    "rewardDeskRules": "Rules",
+    "rewardDeskMatrices": "Matrices",
+    "rewardDeskBudgetsLimits": "Budgets & limits",
+    "rewardDeskAccess": "Access",
+    "rewardDeskBudget": "Budget",
+    "rewardDeskBudgetSubtitle": "Pools, bonus budget and multiplier by company",
+    "rewardDeskAllReviews": "All reviews",
+    "rewardDeskAllReviewsSubtitle": "Every review in scope, with filters",
+    "rewardDeskPromotions": "Promotion nominations",
+    "rewardDeskPromotionsSubtitle": "Nominations and business cases",
+    "rewardDeskHistoryUpload": "Reward history upload",
+    "rewardDeskHistoryUploadSubtitle": "Data Centre · three-year reward history",
+    "rewardDeskPatInputs": "PAT Inputs",
+    "rewardDeskPatInputsSubtitle": "Organisation & route · PAT target and achieved by company",
+    "rewardDeskReviewSetup": "Review Set-up",
+    "rewardDeskReviewSetupSubtitle": "Cycle readiness · snapshot, data check and release by company",
+    "rewardDeskRuleMerit": "Merit matrix",
+    "rewardDeskRuleMeritSubtitle": "Rules · merit % by rating and range position",
+    "rewardDeskRuleCatchUp": "CR Catch Up",
+    "rewardDeskRuleCatchUpSubtitle": "Rules · STAR and SSTAR below CR 0.90",
+    "rewardDeskRuleLimit": "10% limit",
+    "rewardDeskRuleLimitSubtitle": "Rules · warning without promotion",
+    "rewardDeskRuleBonusBudget": "Bonus budget",
+    "rewardDeskRuleBonusBudgetSubtitle": "Rules · PAT and the 100% cap",
+    "rewardDeskOffCycleSubtitle": "Promotions and increments during the year"
   },
   "dashboard": {
     "viewAll": "View all"
@@ -7196,6 +7229,9 @@
       "eaNoMatch": "No employee matches your search.",
       "eaTooMany": "Select at most {max} people at a time.",
       "eaNoneForYear": "Nobody at {company} has payroll figures for {year}, so there is no EA statement to produce. Run that year’s payroll first.",
+      "taxBasisRefusedTitle": "This form cannot be produced yet",
+      "taxBasisRefusedLead": "A saved income tax correction could not be applied, so this form is not shown. Review that correction, then open the form again.",
+      "eaTaxBasisUnavailable": "EA not available yet:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "One statement per employee: the tax deducted each month and the receipt for it.",
@@ -7414,6 +7450,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "EA form could not be generated",
       "layoutFitMessage": "The complete information does not fit on one readable A4 page. Review the recorded information or request a layout review. No PDF has been produced for this selection.",
+      "taxBasisFailureMessage": "A saved income tax correction for this employee could not be applied, so no PDF has been produced for this selection. Review that correction, then try again.",
       "layoutFitSection": "Affected section",
       "layoutFitEmployerSection": "Employer and authorised officer",
       "nonCashSourceIncomplete": "BIK and VOLA do not have complete saved annual reporting evidence for this employer. Review and amend these figures; an unrecorded amount is not a confirmed zero."
@@ -7586,6 +7623,21 @@
       "fieldNotes": "Notes (optional)",
       "notesPlaceholder": "e.g. EPF employee rate restored to 11% per Budget 2027",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "EPF Contribution Rounding Method",
+      "epfRoundingIntro": "Choose how EPF is rounded when a contribution comes from an entered percentage. Each company files its own EPF, so the choice is made per company.",
+      "epfRoundingCompany": "Company",
+      "epfRoundingTable": "Round by Table",
+      "epfRoundingTableHint": "Apply the applicable EPF contribution table rounding method, including the relevant RM20 and RM100 wage-band rules.",
+      "epfRoundingNextRinggit": "Round to Next Ringgit",
+      "epfRoundingNextRinggitHint": "Round the calculated EPF contribution up to the next whole RM1.",
+      "epfRoundingAppliesTo": "Applies to: Manual (by percentage), Top-up (existing percentage election) and Semi-Auto (employee rate only).",
+      "epfRoundingNotAffected": "Auto (statutory) is not affected. Closed and released payroll is never recalculated; the choice applies when open payroll is processed or reprocessed.",
+      "epfRoundingSave": "Save rounding method",
+      "epfRoundingSaved": "EPF rounding method saved",
+      "epfRoundingNoCompany": "There is no Malaysian company you administer in the current company selection.",
+      "epfRoundingErrorForbidden": "Only an administrator for this company can change its EPF rounding method.",
+      "epfRoundingErrorNotMy": "The EPF rounding method applies to Malaysian companies only.",
+      "epfRoundingErrorInvalid": "Choose Round by Table or Round to Next Ringgit.",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — income tax",
@@ -9310,6 +9362,10 @@
       "epfActualWage": "Actual EPF wages",
       "epfRoundingIncrement": "Wage rounding increment",
       "epfRoundedWage": "EPF wages rounded for entered rates",
+      "epfRoundingMethod": "EPF contribution rounding method",
+      "epfRoundingTable": "Round by Table",
+      "epfRoundingNextRinggit": "Round to Next Ringgit",
+      "epfRateFormula": "Percentage calculation (contribution rounded up to the next ringgit)",
       "epfEmployeeMethod": "Employee method",
       "epfEmployeeRate": "Employee rate",
       "epfCalculatedEmployee": "Calculated employee contribution",
@@ -13129,6 +13185,27 @@
         "resend": "Resend invitation",
         "resendHelp": "Resend replaces this invitation with a new one and emails it again. Revoke cancels the invitation.",
         "resent": "Invitation sent again.",
+        "emailEdit": {
+          "title": "Correct email address",
+          "help": "Fix a wrong email address before this External User activates. Nothing is sent until you send an invitation.",
+          "helpInvited": "Fix a wrong email address before this External User activates. The invitation already sent stops working and a new one goes to the corrected address.",
+          "email": "Email Address",
+          "reason": "Reason",
+          "save": "Save email address",
+          "working": "Working…",
+          "saved": "Email address corrected.",
+          "savedResent": "Email address corrected. A new invitation was sent to it.",
+          "savedResendFailed": "Email address corrected, but the new invitation email could not be sent. Use Resend invitation.",
+          "error": {
+            "forbidden": "This person cannot be changed here.",
+            "invalid": "Enter a valid email address and a reason of 5 to 500 characters.",
+            "unchanged": "This is already the person’s email address.",
+            "email-taken": "This email address is already used by another account or invitation.",
+            "setup-in-progress": "A username and password setup is in progress. Resume or cancel it first.",
+            "internal": "This person has an employment and is an Internal User.",
+            "failed": "The email address could not be saved. Try again."
+          }
+        },
         "resendFailed": "The invitation could not be resent. Check the email delivery log and try again."
       }
     },
@@ -16348,7 +16425,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} is waiting on you",
+      "rewardReviewReturned": "{company} was returned to you"
     },
     "tasksEmpty": "Nothing needs your action",
     "title": "Notifications",
@@ -16361,7 +16440,14 @@
       "recruitmentBackgroundCheckAuthorisation": "Open check",
       "recruitmentBackgroundCheckOverdue": "Open check"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "Due {day} · {relative}",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "inDays": "in {count} days",
+      "overdue": "{count, plural, one {overdue by # day} other {overdue by # days}}"
+    }
   },
   "approvalHistory": {
     "title": "Approval History",
@@ -18516,7 +18602,9 @@
     "loadError": "Something went wrong while loading. Please try again.",
     "retry": "Try again",
     "quickActions": "Quick actions",
-    "goTo": "Go to"
+    "goTo": "Go to",
+    "sectionApps": "Apps",
+    "sectionRules": "Rules"
   },
   "delegations": {
     "title": "Approval Delegation",
@@ -21223,7 +21311,7 @@
         },
         "unitStates": {
           "draft": "Draft",
-          "bg": "BG CEO review",
+          "bg": "BU CEO review",
           "gr": "Group Rewards review",
           "ctro": "CTRO review",
           "ec": "Executive Chairman review",
@@ -23449,9 +23537,9 @@
           "notSet": "Not set",
           "days": "{days} days",
           "stage": {
-            "bu": "BU CEO submission",
+            "bu": "Company CEO submission",
             "returned": "Returned review resubmission",
-            "bg": "BG CEO approval",
+            "bg": "BU CEO approval",
             "gr": "Group Rewards approval",
             "ctro": "CTRO approval",
             "ec": "Executive Chairman approval",
@@ -23519,7 +23607,7 @@
         "empty": "No cancellable reviews are available.",
         "states": {
           "draft": "Draft",
-          "bg": "BG CEO review",
+          "bg": "BU CEO review",
           "gr": "Group Rewards review",
           "ctro": "CTRO review",
           "ec": "Executive Chairman review",
@@ -23561,7 +23649,7 @@
         "empty": "No cancellable reviews are available.",
         "states": {
           "draft": "Draft",
-          "bg": "BG CEO review",
+          "bg": "BU CEO review",
           "gr": "Group Rewards review",
           "ctro": "CTRO review",
           "ec": "Executive Chairman review",
@@ -25513,7 +25601,7 @@
     "year": "Reward year",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "Team review",
     "budget": "Budget",
@@ -25568,9 +25656,9 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
-    "submit": "Submit to BG CEO",
+    "submit": "Submit to BU CEO",
     "approve": "Approve and route",
     "return": "Return to draft",
     "postHelp": "The assigned payroll reviewer must also have company administrator access. Posting creates salary records and adds bonus awards to the selected draft payroll batch. It preserves existing overtime, deductions and bonus inputs. A posted review cannot be posted twice.",
@@ -25594,7 +25682,7 @@
     "refreshHelp": "Refresh the original snapshot date from Personnel. This clears input verification and requires another review. If an employee left the roster, the refresh is refused rather than silently deleting an award.",
     "refresh": "Refresh source records",
     "confidentialityFloor": {
-      "bg": "Marked BG confidential automatically: reports directly to the BG CEO seat holder in People. It can be made stricter, not lower.",
+      "bg": "Marked BG confidential automatically: reports directly to the BU CEO seat holder in People. It can be made stricter, not lower.",
       "ec": "Marked EC confidential automatically: reports directly to the Executive Chairman seat holder in People. It cannot be lowered."
     },
     "sourceRefresh": {
@@ -25630,7 +25718,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25678,14 +25766,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Save recommendation",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25695,8 +25783,8 @@
       "withdrawn": "Withdrawn"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25711,7 +25799,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25731,7 +25819,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "Only for an individual ad hoc request the remaining balance cannot cover. Explain in at least 30 characters why it cannot wait; it goes on its own through BG CEO, Group Rewards, CTRO and EC.",
+    "exceptionHelp": "Only for an individual ad hoc request the remaining balance cannot cover. Explain in at least 30 characters why it cannot wait; it goes on its own through BU CEO, Group Rewards, CTRO and EC.",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25829,8 +25917,8 @@
       "limitControlsLink": "Open Limit Controls"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25872,8 +25960,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25924,7 +26012,7 @@
         "approve": "Approve"
       },
       "returnTo": {
-        "bg": "Return to BU CEO",
+        "bg": "Return to Company CEO",
         "gr": "Return to BG / BU",
         "ctro": "Return to BG / BU",
         "ec": "Reject · back to BG / BU"
@@ -25942,9 +26030,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -26090,7 +26178,7 @@
         "approveTitle": "Approve this review?",
         "approveHelp": "Your approval is recorded with your reason, and the review moves to the next stage.",
         "returnTitle": "Return this review to draft?",
-        "returnHelp": "The review goes back to the BU CEO to change. Your reason is shown to them, and every approval starts again.",
+        "returnHelp": "The review goes back to the Company CEO to change. Your reason is shown to them, and every approval starts again.",
         "fixBlocks": "{count, plural, one {Fix # blocking flag first} other {Fix # blocking flags first}}",
         "cancel": "Cancel"
       },
@@ -26466,7 +26554,7 @@
       "salaryRecord": "This person needs a current monthly salary record in MYR.",
       "noRange": "No salary range is set up for this job grade.",
       "noBonusMonths": "No bonus months are set up for this job grade.",
-      "caseDecision": "Record the BU CEO and PBP decision on this person's ER or PIP case.",
+      "caseDecision": "Record the Company CEO and PBP decision on this person's ER or PIP case.",
       "caseReason": "Give a reason for the ER or PIP case decision.",
       "promotionSteps": "A promotion must move up one to three job grades.",
       "promotionCase": "Write a business case of at least 30 characters for this promotion.",
@@ -33413,10 +33501,10 @@
       "title": "Confidentiality rules",
       "own": "Nobody sees their own reward line, not even an approver.",
       "ec": "People marked EC confidential are visible only to Group Rewards, CTRO and the Executive Chairman.",
-      "bg": "People marked BG confidential are hidden from the BU CEO and the PBP.",
+      "bg": "People marked BG confidential are hidden from the Company CEO and the PBP.",
       "pbp": "The PBP can read but cannot change or approve anything.",
       "totals": "Unit totals and budgets always include the hidden people.",
-      "derived": "Anyone who reports directly to the person in the BG CEO or Executive Chairman seat is marked automatically from People. Group Rewards can make a marking stricter, never lower."
+      "derived": "Anyone who reports directly to the person in the BU CEO or Executive Chairman seat is marked automatically from People. Group Rewards can make a marking stricter, never lower."
     },
     "unnamed": "Unnamed login account",
     "permissions": {
@@ -33451,7 +33539,7 @@
     "lastRequiredHelp": "Required approval role. Edit to replace this person.",
     "coverageTitle": "Approval role coverage",
     "coverageHelp": "Each review needs an active person in every approval role on its route and the payroll handoff. Disabled, suspended or departed logins do not count.",
-    "coverageRule": "The BU CEO cannot submit until nothing is missing. Removing the last active person in a required role is refused; use Edit to replace them.",
+    "coverageRule": "The Company CEO cannot submit until nothing is missing. Removing the last active person in a required role is refused; use Edit to replace them.",
     "rolesMissing": "{count, plural, one {# role missing} other {# roles missing}}",
     "coverageComplete": "All roles assigned",
     "assigned": "Assigned",
@@ -35592,9 +35680,9 @@
     "clear": "Clear selection",
     "selected": "{count, plural, one {# review selected} other {# reviews selected}}",
     "lockedReview": "locked",
-    "suggestionsTitle": "Suggested BU CEO",
+    "suggestionsTitle": "Suggested Company CEO",
     "suggestionsHelp": "From the business unit head recorded in People. A suggestion is added only if you tick it.",
-    "suggestFor": "{name} as BU CEO for {scope}",
+    "suggestFor": "{name} as Company CEO for {scope}",
     "suggestedTag": "suggested",
     "newCount": "{count, plural, one {# new assignment} other {# new assignments}}",
     "presentCount": "{count, plural, one {# already in place} other {# already in place}}",
@@ -39801,10 +39889,10 @@
       "ELIG-03": "Increment requires join date before {joinedBefore}, confirmation by {confirmedBy} and active status at {activeAsOf}. IMPRO/PIP are excluded.",
       "ELIG-04": "Salary changes from {from} to {to} remove increment eligibility and its pool base; bonus uses adjusted basic.",
       "ELIG-05": "Minimum bonus rating: {rating}. Serving notice excluded: {excludeNotice}; ER cases excluded: {excludeEr}.",
-      "ELIG-02": "Undecided PIP/ER cases block submission. BU CEO and PBP record the decision and reason.",
-      "ACC-02": "Approval route: BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+      "ELIG-02": "Undecided PIP/ER cases block submission. Company CEO and PBP record the decision and reason.",
+      "ACC-02": "Approval route: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Nobody sees their own line. Scope and confidentiality still limit every role.",
-      "ACC-03": "BU CEOs cannot see BG CEO direct reports. EC direct reports and Senior awards are restricted.",
+      "ACC-03": "Company CEOs cannot see BU CEO direct reports. EC direct reports and Senior awards are restricted.",
       "ACC-05": "EC-approved awards are locked. Changes require the authorized return route.",
       "OC-01": "Off-cycle changes are blocked from {from} to {to}.",
       "UPL-01": "Uploaded awards must have valid company employees, active grades, nonnegative amounts and no salary reduction.",
@@ -39840,7 +39928,7 @@
     "saving": "Saving…",
     "save": "Save",
     "error": "The change could not be saved. Reload and check your access.",
-    "stepHelp": "At their step: BU CEO (draft or returned) → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+    "stepHelp": "At their step: Company CEO (draft or returned) → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
     "viewAs": "View as",
     "viewingAs": "Viewing as {name} – read only",
     "readOnlyHelp": "This shows the target user’s permitted rows, also excluding your own line. No Rewards changes can be made until you end this session.",
@@ -39863,14 +39951,14 @@
       "governance": "Governance"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "Proxy BG CEO",
+      "proxy_bg": "Proxy BU CEO",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40427,6 +40515,8 @@
       "other": "Account activity",
       "byActor": "{event} by {actor}",
       "merged": "Login merged",
+      "detailsChanged": "Sign-in details changed",
+      "deleted": "Account deleted",
       "mergeUndone": "Login merge undone"
     },
     "merge": {
@@ -40464,6 +40554,59 @@
     "preparingHelp": "The username and password setup for this login has not been finished.",
     "leftHelp": "It opens again automatically if the person is employed again.",
     "mergedHelp": "This login was merged into a master login. Use Undo merge below to switch it back on.",
+    "external": {
+      "detailsTitle": "Edit sign-in details",
+      "detailsHelp": "Correct the username or email address this External User signs in with.",
+      "username": "Username",
+      "usernameHelp": "3 to 64 characters: lowercase letters, numbers and . _ @ + -. No other account may use it.",
+      "email": "Email Address",
+      "emailHelp": "Used for sign-in and password reset emails. No other account may use it.",
+      "reason": "Reason",
+      "signOutNote": "Saving signs this person out everywhere. Their password and authenticator stay the same. No email is sent, so tell them their new username.",
+      "save": "Save sign-in details",
+      "working": "Working…",
+      "saved": "Sign-in details updated. The person has been signed out everywhere.",
+      "dangerTitle": "Danger zone",
+      "dangerHelp": "Deleting removes this External User’s login and all its access for good. Employee and HR records are not touched.",
+      "delete": "Delete account",
+      "deleteTitle": "Permanently delete this External User account?",
+      "warning": "Are you sure you want to permanently delete this External User account? This action will permanently remove the user login account and its associated account access. This action cannot be undone.",
+      "accountName": "Name",
+      "keepsHistory": "Only the person’s name is kept, so past approvals and audit entries still show who did them.",
+      "typeUsername": "Type the username {username} to confirm",
+      "typeUsernameHelp": "Delete account stays unavailable until the username matches.",
+      "cancel": "Cancel",
+      "confirmDelete": "Delete account permanently",
+      "deleted": "The External User account was deleted.",
+      "blocked": {
+        "merge-master": "Other logins are merged into this login. Use Undo merge on those logins before deleting it."
+      },
+      "statusDeleted": "Deleted",
+      "deletedTitle": "Account deleted",
+      "deletedBy": "Deleted by {name} on {at}.",
+      "deletedNotice": "This login was deleted.",
+      "deletedReason": "Reason: {reason}",
+      "deletedHelp": "A deleted login cannot sign in or be restored. Its username and email address are free for a new account.",
+      "error": {
+        "forbidden": "You cannot change this account.",
+        "invalid": "Check the username, email address and reason (5 to 500 characters).",
+        "own-login": "You cannot edit or delete your own login.",
+        "internal": "This login belongs to an Internal User. Internal Users keep the existing account rules.",
+        "merged": "This login is merged into another login. Use Undo merge first.",
+        "merge-master": "Other logins are merged into this login. Use Undo merge on those logins first.",
+        "higher-authority": "Only an administrator with higher access can change this account.",
+        "operator": "This login is the installation operator and cannot be deleted here.",
+        "deleted": "This login was already deleted.",
+        "username-taken": "This username is already used by another account.",
+        "email-taken": "This email address is already used by another account.",
+        "unchanged": "Nothing changed. Enter a different username or email address.",
+        "confirmation": "The username you typed does not match.",
+        "last-admin": "This is the last group administrator. Deleting it would lock everyone out.",
+        "preparing": "This account’s setup is not finished. Resume or cancel the setup instead.",
+        "provider": "Sign-in is not managed by the HR login on this installation.",
+        "failed": "The change could not be saved. Try again."
+      }
+    },
     "noHistory": "No account activity yet."
   },
   "organisationTagging": {
@@ -40605,7 +40748,7 @@
     "version": "Version {number}",
     "viewApplied": "View applied settings",
     "title": "Unit set-up",
-    "description": "Prepare and release the review to the BU CEO.",
+    "description": "Prepare and release the review to the Company CEO.",
     "review": "Review",
     "setup": "Unit set-up",
     "checklist": "Prepare this review",
@@ -40620,7 +40763,7 @@
     "completedBy": "Confirmed by {name}",
     "groupRewards": "Group Rewards",
     "confirm": "Confirm step",
-    "release": "Release to BU CEO",
+    "release": "Release to Company CEO",
     "missing": "Step {step}: {name} is not confirmed.",
     "setExpected": "Set the expected release date.",
     "independent": "Review the summary and give a reason to release this review.",
@@ -40683,12 +40826,12 @@
       "back": "All review set-ups",
       "patReadOnly": "PAT and target bonus months are read-only here. They come from",
       "noHistory": "No set-up changes recorded yet.",
-      "beforeTrackingHelp": "This review went to its BU CEO before step tracking began. Its steps show as done before tracking began, and its figures are unchanged."
+      "beforeTrackingHelp": "This review went to its Company CEO before step tracking began. Its steps show as done before tracking began, and its figures are unchanged."
     },
     "beforeTracking": "Done before tracking began",
     "list": {
       "noAccess": "You don't have access to Review Set-up.",
-      "help": "Prepare each unit review, then release it to its BU CEO.",
+      "help": "Prepare each unit review, then release it to its Company CEO.",
       "viewHelp": "You can view set-up progress. Editing is reserved for Group Rewards.",
       "cycle": "Cycle",
       "unit": "Business Unit",
@@ -40718,7 +40861,12 @@
       "next": "Next",
       "pageOf": "Page {page} of {pages} · {total} reviews"
     },
-    "summaryChanged": "This review changed. Review the summary again before releasing."
+    "summaryChanged": "This review changed. Review the summary again before releasing.",
+    "creator": {
+      "help": "You created this review, so you can follow its set-up here. Group Rewards finish the set-up steps and release it to the BU CEO. Seeing the people and pay in the review needs a place on it in Rewards Access.",
+      "released": "Released to the BU CEO.",
+      "waiting": "Set-up is waiting for Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Applied for Company",
@@ -40795,8 +40943,8 @@
       "myRequests": "My requests ({count})",
       "noRequests": "You have no off-cycle requests.",
       "back": "Reviewing Team Rewards",
-      "midyearHelp": "Choose the company and business unit. A mid-year set is submitted and approved together: BU CEO, BG CEO, then Group Rewards.",
-      "adhocHelp": "Choose the company and business unit, then one person. Ad hoc requests go to BU CEO, BG CEO, Group Rewards and CTRO, and to the Executive Chairman for JG 22 and above.",
+      "midyearHelp": "Choose the company and business unit. A mid-year set is submitted and approved together: Company CEO, BU CEO, then Group Rewards.",
+      "adhocHelp": "Choose the company and business unit, then one person. Ad hoc requests go to Company CEO, BU CEO, Group Rewards and CTRO, and to the Executive Chairman for JG 22 and above.",
       "noSources": "No posted year-end review in an open off-cycle year lets you raise requests.",
       "systemError": "The off-cycle settings could not be saved. Try again.",
       "noAccess": "You don't have access to off-cycle settings.",
@@ -40807,6 +40955,155 @@
       "windowTo": "Mid-year window closes",
       "saveWindow": "Save mid-year window",
       "openYear": "Open the off-cycle year"
+    }
+  },
+  "rewardHome": {
+    "eyebrow": "Compensation review",
+    "eyebrowCycle": "Cycle {cycle}",
+    "dataAsAt": "Data as at {date}",
+    "greeting": {
+      "greetingMorning": "Good morning, {name}",
+      "greetingAfternoon": "Good afternoon, {name}",
+      "greetingEvening": "Good evening, {name}",
+      "greetingMorningPlain": "Good morning",
+      "greetingAfternoonPlain": "Good afternoon",
+      "greetingEveningPlain": "Good evening"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "Group · every company",
+      "viewOnly": "view only",
+      "payroll": "view only · loads approved packs"
+    },
+    "companyCount": "{count, plural, one {# company} other {# companies}}",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "showing": "Showing: {scope}",
+    "yearEndReview": "Year-end review {cycle}",
+    "yourRole": "Your role: {roles} · Each company and plan keeps its own budget.",
+    "allBusinessUnits": "All business units",
+    "businessUnit": "Business unit",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "Year-end cycle or off-cycle",
+    "kinds": {
+      "annual": "Year-end cycle",
+      "offcycle": "Off-cycle"
+    },
+    "offcycleWaiting": "Something off-cycle is waiting on you",
+    "saveFailed": "Your choice could not be saved. Try again.",
+    "companies": "Companies · {count}",
+    "waitingBadge": "{count} waiting on you",
+    "approvedOf": "{approved} of {total} approved for payroll",
+    "caption": "Companies in view with their status, due date, headcount and company form",
+    "columns": {
+      "company": "Company",
+      "status": "Status",
+      "due": "Due",
+      "headcount": "HC",
+      "waiting": "Waiting on you",
+      "form": "Company form"
+    },
+    "exempt": "Exempt",
+    "stage": {
+      "preparing": "Being prepared",
+      "draft": "With Company CEO",
+      "returned": "Returned to Company CEO",
+      "bg": "With BU CEO",
+      "gr": "With Group Rewards",
+      "ctro": "With CTRO",
+      "ec": "With Executive Chairman",
+      "approved": "Approved · to payroll",
+      "posted": "Approved · to payroll"
+    },
+    "dueChip": "Due {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "overdue by {days, plural, one {# day} other {# days}}",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "in": "in {days, plural, one {# day} other {# days}}"
+    },
+    "payrollChip": "Payroll {date}",
+    "expected": "Expected {date}",
+    "noDue": "No due date",
+    "noHeadcount": "Not shown",
+    "notWaiting": "Not waiting on you",
+    "waitingChip": "Waiting on you",
+    "openForm": "Open form ›",
+    "openFormLabel": "Open the {company} form ({unit})",
+    "note": "Open form takes you to the company’s Team Review. The company menu at the top shows its salary increase and bonus budgets.",
+    "empty": {
+      "noScope": "Reward Desk is not available in your current company scope.",
+      "noCycle": "No year-end review is open for your companies yet.",
+      "noRows": "No company in this business unit."
+    },
+    "readiness": {
+      "title": "Cycle readiness",
+      "signedOff": "{done} of {total} items signed off",
+      "issues": "{count, plural, one {# live check with issues} other {# live checks with issues}}",
+      "clear": "live checks clear",
+      "progress": "Cycle readiness items signed off",
+      "open": "Open ›"
+    },
+    "offcycle": {
+      "balance": "Off-cycle balance",
+      "allCompanies": "All companies",
+      "companies": "Companies",
+      "basis": "Pay basis",
+      "monthly": "Monthly",
+      "annual": "Annual",
+      "perMonth": "/mo",
+      "perYear": "/yr",
+      "committed": "{share} committed",
+      "committedMeter": "Share of the off-cycle balance committed",
+      "budget": "{cycle} post-YER budget",
+      "utilisation": "YTD off-cycle utilisation",
+      "available": "YTD budget balance",
+      "noBalance": "No company balance in view yet.",
+      "balanceHelp": "One budget per company, shared by mid-year and ad hoc recommendations: its total year-end remainder, not split by increase type.",
+      "midyear": {
+        "title": "Mid-year",
+        "subtitle": "Mid-year review"
+      },
+      "adhoc": {
+        "title": "Ad hoc",
+        "subtitle": "Off-cycle, any time in the year"
+      },
+      "setsEyebrow": "Mid-year sets · one per company",
+      "pendingEyebrow": "Pending recommendations",
+      "tiles": {
+        "waiting": "Waiting on you",
+        "withBg": "With BU CEO",
+        "withGr": "With Group Rewards",
+        "preparingReturned": "Being prepared / returned",
+        "withCtroEc": "With CTRO / EC",
+        "draftReturned": "Draft / returned"
+      },
+      "nextDue": "Next due",
+      "noNextDue": "No due date",
+      "noSets": "No mid-year sets started yet.",
+      "noOpen": "No open ad hoc requests.",
+      "openCount": "Open · {count}",
+      "setTitle": "{company} · {unit} · mid-year set",
+      "recommendations": "{count, plural, one {# recommendation} other {# recommendations}}",
+      "peopleCount": "{count, plural, one {# person} other {# people}}",
+      "kindAdhoc": "Ad hoc",
+      "budgetException": "Budget exception",
+      "yourAction": "Your action",
+      "stage": {
+        "draft": "Draft",
+        "preparing": "Being prepared",
+        "returned": "Returned"
+      },
+      "open": "Open Off-Cycle Reviews ›",
+      "notOpen": "Off-cycle requests open once the year-end cycle closes and Group Rewards opens the new budget year."
     }
   },
   "maybankPayment": {
@@ -41695,7 +41992,7 @@
       "released-pat": "PAT changes for a review that has already been released.",
       "released-library": "A released review is affected. Check below whether it keeps its version or is recalculated.",
       "released-limit": "A budget limit changes for a review that has already been released.",
-      "release-review": "Releasing sends this review to the BU CEO.",
+      "release-review": "Releasing sends this review to the Company CEO.",
       "remove-access": "Someone loses access to a review.",
       "open-offcycle": "Opening the off-cycle year makes company balances available to leaders for off-cycle requests.",
       "offcycle-window": "The mid-year window decides when mid-year recommendations can be submitted."
@@ -41712,7 +42009,7 @@
       "repriced": "Recalculated now",
       "recalculation-required": "Recalculated; the current approver is told",
       "keeps-version": "Keeps the version it started with",
-      "released-to-bu": "Released to the BU CEO",
+      "released-to-bu": "Released to the Company CEO",
       "access-removed": "Access removed",
       "none": "No change"
     },
@@ -46260,7 +46557,10 @@
     "statuses": {
       "draft": "Draft",
       "ready": "Ready",
-      "reviews-created": "Reviews created"
+      "reviews-created": "Reviews created",
+      "own-pay": "Includes your own pay - another administrator must create this review",
+      "no-group-rewards": "No Group Rewards person can reach this review",
+      "uploaded-group-rewards": "Uploaded awards - Group Rewards creates this review"
     },
     "sources": {
       "previous-year": "Same as {year}",
@@ -47539,5 +47839,319 @@
     "records": "Imported records",
     "log": "Import log & audit",
     "backImport": "Back to import"
+  },
+  "rewardReadiness": {
+    "title": "Cycle readiness",
+    "description": "The pre-cycle checklist for Group Performance & Rewards, with live checks on the data. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "note": "Work through this list before the cycle opens to Company CEOs. Where Reward Desk can check the data itself, the live check updates as you fix things; the rest are signed off by hand.",
+    "noteEditor": "Tick an item once its checker has agreed it; each sign-off is logged.",
+    "noAccess": "You don't have access",
+    "noAccessHelp": "Cycle readiness is maintained by Group Rewards.",
+    "noCycle": "There is no year-end reward cycle yet. It shows here once the first annual review of a cycle is created.",
+    "cycle": "Cycle",
+    "show": "Show",
+    "tiles": {
+      "signedOff": "Signed off",
+      "of": "of {total}",
+      "liveIssues": "Live checks with issues",
+      "liveIssuesBad": "Reward Desk found gaps in the data",
+      "liveIssuesGood": "Everything Reward Desk can check is in place",
+      "open": "Open items",
+      "openHelp": "not yet signed off",
+      "window": "Window opens",
+      "windowNotSet": "Not set",
+      "ceoDue": "Company CEO due {date}",
+      "ceoDueNotSet": "Company CEO due date not set"
+    },
+    "openCycle": {
+      "anyway": "Open the cycle anyway",
+      "open": "Open the cycle",
+      "reason": "Reason",
+      "reasonHelp": "{count, plural, one {# item is} other {# items are}} not yet signed off. A reason of at least 10 characters is required and is logged with the opening.",
+      "complete": "Every item is signed off.",
+      "closed": "Companies stay closed to Company CEOs until the cycle is opened.",
+      "opened": "Opened {date} by {name}",
+      "reasonLine": "Reason: {reason}",
+      "releasedBefore": "Open: a review of this cycle was released before the readiness gate.",
+      "toast": "The cycle is open to Company CEOs."
+    },
+    "filters": {
+      "label": "Show",
+      "all": "All items",
+      "issues": "Live issues",
+      "open": "Open",
+      "done": "Signed off"
+    },
+    "sectionCount": "{done} of {total} signed off",
+    "sections": {
+      "cal": "Calendar, governance and access",
+      "org": "Organisation",
+      "data": "Employee data",
+      "mx": "Salary structure and matrices",
+      "bud": "Budgets and limits",
+      "elig": "Eligibility rules",
+      "go": "Dry run and go-live"
+    },
+    "timings": {
+      "cal": "T-8 to T-6 weeks",
+      "org": "T-6 weeks",
+      "data": "T-6 to T-3 weeks",
+      "mx": "T-5 to T-3 weeks",
+      "bud": "T-4 to T-2 weeks",
+      "elig": "T-4 weeks",
+      "go": "T-2 to T-0"
+    },
+    "columns": {
+      "item": "Item",
+      "live": "Live check",
+      "where": "Where",
+      "people": "Doer · checker",
+      "timing": "Timing"
+    },
+    "doneWhen": "Done when: {text}",
+    "signedOffBy": "Signed off by {name}, {date}",
+    "groupRewards": "Group Rewards",
+    "signOff": "Sign off {task}",
+    "checkedBy": "checked by {name}",
+    "manual": "Manual check",
+    "empty": "Nothing to show for this filter.",
+    "where": {
+      "route": "Organisation & route",
+      "dates": "Eligibility & dates",
+      "matrix": "Approval Matrix",
+      "access": "Access",
+      "datacentre": "Data Centre",
+      "matrices": "Matrices",
+      "branchRatings": "Branch Rating Table",
+      "limits": "Budgets & limits",
+      "exemptions": "Exemptions",
+      "home": "Home",
+      "activity": "Activity",
+      "payroll": "With Payroll",
+      "briefing": "Email · briefing"
+    },
+    "people": {
+      "analyst": "P&R analyst",
+      "lead": "P&R lead",
+      "head": "Head of P&R",
+      "ctro": "CTRO",
+      "pbp": "PBP team",
+      "payroll": "Payroll",
+      "financeLead": "Finance · P&R lead"
+    },
+    "items": {
+      "C01": {
+        "task": "Confirm the year-end approval route dates",
+        "doneWhen": "Every step has a due date in order, ending on the payroll date."
+      },
+      "C02": {
+        "task": "Set the review snapshot date and the PIP / ER decision date",
+        "doneWhen": "Snapshot agreed; PIP and ER cases decided before the Company CEO due date."
+      },
+      "C03": {
+        "task": "Confirm access types for every role and process",
+        "doneWhen": "Each role has the agreed access type for year-end, mid-year and ad hoc."
+      },
+      "C04": {
+        "task": "Review users, roles and scopes",
+        "doneWhen": "Every user active with the right companies or business units; leavers deactivated."
+      },
+      "C05": {
+        "task": "Confirm role permissions",
+        "doneWhen": "Full / At their step / View only / No access agreed for each row."
+      },
+      "O01": {
+        "task": "Reconcile business units and companies",
+        "doneWhen": "Company list and BU mapping match Employee Core."
+      },
+      "O02": {
+        "task": "Name the Company CEO, BU CEO and PBP for each company",
+        "doneWhen": "All three picked from active employees and matching the sign-in users."
+      },
+      "O03": {
+        "task": "Set the bonus structure for each company",
+        "doneWhen": "Standard everywhere except companies on branch factors (PPCH Sdn Bhd)."
+      },
+      "O04": {
+        "task": "Confirm the senior leadership bonus plan list",
+        "doneWhen": "Named individuals agreed with the CTRO; each still active."
+      },
+      "O05": {
+        "task": "Confirm the off-cycle Executive Chairman threshold",
+        "doneWhen": "Executive Chairman approves ad hoc requests from the agreed grade (JG 22)."
+      },
+      "D01": {
+        "task": "Reconcile headcount per company",
+        "doneWhen": "Headcount equals Employee Core for each company at the snapshot date."
+      },
+      "D02": {
+        "task": "Check mandatory employee fields",
+        "doneWhen": "Grade, basic, hire and confirmation dates, department, branch and cost centre filled for everyone."
+      },
+      "D03": {
+        "task": "Load {year} talent and performance ratings",
+        "doneWhen": "Every eligible person has both ratings; three-year history available."
+      },
+      "D04": {
+        "task": "Flag special cases in the staff data",
+        "doneWhen": "PIP, ER, working notice, BU CEO and Executive Chairman direct reports flagged."
+      },
+      "D05": {
+        "task": "Set the bonus segment for PPCH staff",
+        "doneWhen": "Every eligible PPCH employee is Sales, Non-sales or Non-exec."
+      },
+      "D06": {
+        "task": "Load promotion nominations from talent calibration",
+        "doneWhen": "Each nomination has a business case, and a successor from JG 16."
+      },
+      "D07": {
+        "task": "Run and certify the data check",
+        "doneWhen": "Data check run for every company with no data blockers left."
+      },
+      "M01": {
+        "task": "Upload and check the salary structure",
+        "doneWhen": "Min, mid and max for every grade, with agreed company or BU overrides."
+      },
+      "M02": {
+        "task": "Approve the merit matrix",
+        "doneWhen": "Talent × range position percentages agreed and keyed in."
+      },
+      "M03": {
+        "task": "Approve the bonus months matrix",
+        "doneWhen": "Months by grade × performance agreed and keyed in."
+      },
+      "M04": {
+        "task": "Agree the PPCH branch factors",
+        "doneWhen": "Set after the 9+3 results, agreed with the Company CEO, approved by the CTRO."
+      },
+      "M05": {
+        "task": "Enter the PPCH branch ratings",
+        "doneWhen": "Every PPCH branch has a rating supplied by the PBP."
+      },
+      "B01": {
+        "task": "Confirm salary increase pools",
+        "doneWhen": "Standard and JG H pools set (merit, promotion, special adjustment)."
+      },
+      "B02": {
+        "task": "Enter PAT target and achieved for every company",
+        "doneWhen": "9+3 PAT entered; achievement % checked against Finance."
+      },
+      "B03": {
+        "task": "Set target bonus months",
+        "doneWhen": "Group default confirmed; company differences added and approved."
+      },
+      "B04": {
+        "task": "Confirm bonus cap and under-utilisation floor",
+        "doneWhen": "Cap and floor as agreed."
+      },
+      "B05": {
+        "task": "Confirm per-person standards and limits",
+        "doneWhen": "Promotion increment, successor grade, 10% / 30% limits and CR catch-up reminder agreed."
+      },
+      "B06": {
+        "task": "Record budget exemptions",
+        "doneWhen": "Each exempt company has a reason approved by the CTRO."
+      },
+      "E01": {
+        "task": "Set joiner and confirmation cut-offs",
+        "doneWhen": "Joiner, confirmation and confirmation-with-pay-change dates agreed."
+      },
+      "E02": {
+        "task": "Set the off-cycle blocked window and performance year",
+        "doneWhen": "Both date ranges set; joiners inside the performance year are prorated."
+      },
+      "G01": {
+        "task": "Dry run every company",
+        "doneWhen": "Each company opens with budgets computed and only expected blockers."
+      },
+      "G02": {
+        "task": "Review the configuration audit trail",
+        "doneWhen": "Every configuration change since the last cycle is expected and explained."
+      },
+      "G03": {
+        "task": "Agree the payroll hand-off",
+        "doneWhen": "Format and timing of the approved pack agreed for the payroll date."
+      },
+      "G04": {
+        "task": "Brief Company CEOs and BU CEOs",
+        "doneWhen": "Window opening, due dates, how to open the company form and what blocks submission."
+      }
+    },
+    "checks": {
+      "noIssues": "No issues found",
+      "C01": {
+        "ok": "Six due dates in order, payroll {date}",
+        "issue": "Due dates missing or out of order for {count, plural, one {# company} other {# companies}}"
+      },
+      "C02": {
+        "ok": "PIP / ER decided by {date}, before the Company CEO due date",
+        "issue": "PIP / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}"
+      },
+      "C04": {
+        "ok": "{count, plural, one {# active user covers} other {# active users cover}} every company and role",
+        "issue": "{count, plural, one {# company or BU} other {# companies or BUs}} without a CEO user",
+        "roles": "no active {roles} user"
+      },
+      "O02": {
+        "issue": "{count, plural, one {# company} other {# companies}} without a Company CEO, BU CEO or PBP picked"
+      },
+      "O04": {
+        "ok": "{count, plural, one {# person} other {# people}} named",
+        "issue": "{count, plural, one {# named person is} other {# named people are}} no longer active"
+      },
+      "D02": {
+        "issue": "{count, plural, one {# employee} other {# employees}} with a missing mandatory field"
+      },
+      "D03": {
+        "issue": "{count, plural, one {# eligible employee} other {# eligible employees}} without a {year} talent or performance rating"
+      },
+      "D05": {
+        "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a segment"
+      },
+      "D06": {
+        "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor"
+      },
+      "D07": {
+        "issue": "{count, plural, one {# data blocker} other {# data blockers}} open across companies"
+      },
+      "M01": {
+        "issue": "{count, plural, one {# grade} other {# grades}} without a salary range"
+      },
+      "M05": {
+        "issue": "{count, plural, one {# PPCH branch} other {# PPCH branches}} without a rating"
+      },
+      "B02": {
+        "issue": "{count, plural, one {# company} other {# companies}} without PAT target and achieved"
+      },
+      "B06": {
+        "issue": "{count, plural, one {# exempt company} other {# exempt companies}} without a reason"
+      },
+      "E01": {
+        "ok": "All three cut-offs set",
+        "issue": "A cut-off date is missing"
+      },
+      "E02": {
+        "ok": "Both date ranges set",
+        "issue": "A date range is missing or reversed"
+      },
+      "G01": {
+        "issue": "{count, plural, one {# company} other {# companies}} whose budgets did not compute"
+      }
+    },
+    "roles": {
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman"
+    },
+    "errors": {
+      "forbidden": "Only Group Rewards can sign off readiness items and open the cycle.",
+      "invalid": "That item or cycle was not found. Reload the page.",
+      "reason": "Give a reason of at least 10 characters to open the cycle while items are open.",
+      "opened": "The cycle is already open.",
+      "failed": "That change was not saved. Try again."
+    },
+    "gate": {
+      "releaseRefused": "Open the cycle in Configuration › Cycle readiness before releasing reviews to Company CEOs."
+    }
   }
 }
