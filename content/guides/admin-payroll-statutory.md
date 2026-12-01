@@ -72,6 +72,14 @@ Statutory calculations depend on the effective country configuration, employee c
 
 Use [Payment submission](/payroll/payment-submission) and [Statutory forms](/payroll/statutory-forms). A downloaded file is not evidence that a bank or agency accepted a submission. Keep the external acknowledgement and use available receipt/status fields.
 
+### PERKESO forms and their Detail Listings
+
+Under Statutory forms, the SOCSO / EIS (PERKESO) shelf opens each form after you choose the company, year and month (and, for Borang 8A and the EIS (SIP) schedule, the payroll cycles). Every form preview has **Back** at the top left, which returns to that selection with your choices kept.
+
+[Borang SIP 2](/payroll/sip-2/preview) (Borang Pendaftaran Pekerja) lists the employees who joined in the chosen month. [Borang SIP 2A](/payroll/sip-2a/preview) (Borang Pemberitahuan Pekerja) lists the employees in employment during that month. They are two separate forms. Their details come from People; a box the records cannot fill prints blank, and the preview names the employee and the missing detail. Fix the record in People, or complete the box by hand.
+
+The employee table is not repeated under the form. Use **Detail Listing** on the preview: [Borang 8A](/payroll/borang-8a/listing), [EIS (SIP) schedule](/payroll/sip-contribution/listing), [Borang SIP 2](/payroll/sip-2/listing) and [Borang SIP 2A](/payroll/sip-2a/listing). Each listing pages through every employee on the form, searches by name, identity number or Employee ID across the whole form, and shows the form's totals. Type Borang 8A's S or T statuses on its Detail Listing and select **Apply statuses**; they appear on the form and in every download. **Back to the form** returns to the preview with the same selection.
+
 ### Generate an OCBC payment file
 
 With the required payroll access, open Payment submission and choose the OCBC Salary, KWSP, SOCSO, LHDN or Zakat card. These bank-upload files are separate from government-portal forms.

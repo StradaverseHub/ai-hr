@@ -1,13 +1,30 @@
 /** A loopback-only disposable preview. Signals require the exact detached leader's kernel start time.
  * Turbopack, like `next dev` and `next build` for this app. On hosted runners (focused runs 45213425683 vs 45213462234,
  * 24 Nov 2026) the webpack dev server took 25-37 s to compile the first route of each pair and peaked at 4.6-6.9 GB heap;
- * Turbopack took 14-20 s per pair with a 0.96 GB peak heap and 4.0 GB peak RSS. Pairs are still recycled to bound memory. */
+ * Turbopack took 14-20 s per pair with a 0.96 GB peak heap and 4.0 GB peak RSS. Pairs are still recycled to bound memory.
+ *
+ * One preview per checkout at a time. Next 16 refuses a second `next dev` in the same directory ("Another next dev server
+ * is already running"), and two rendered files that shared port 3164 let the loser's readiness probe answer from the
+ * winner's server, on another worker's fixture database (focused runs 46582241502 and 46585065737, 1 Dec 2026: "expected
+ * 500 to be 200" and "stopped before readiness"). So start() first takes a cross-process lock for this checkout. It then
+ * refuses a port that is already bound, and accepts readiness only while its own child is still running. */
 import {spawn,type ChildProcess} from 'node:child_process';
-import {createWriteStream,readFileSync,type WriteStream} from 'node:fs';
-import {resolve} from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+import {createWriteStream,readFileSync,unlinkSync,writeFileSync,type WriteStream} from 'node:fs';
+import {createServer} from 'node:net';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
 import {finished} from 'node:stream/promises';
 import {performance} from 'node:perf_hooks';
 import {setTimeout as delay} from 'node:timers/promises';
+
+/** How long start() waits for another file's preview in this checkout to finish (each runs for about 1.5 minutes). */
+const PREVIEW_LOCK_WAIT_MS=10*60_000;
+const lockPath=()=>join(tmpdir(),`aihr-visual-preview-${createHash('sha256').update(process.cwd()).digest('hex').slice(0,16)}.lock`);
+const alive=(pid:number)=>{try{process.kill(pid,0);return true;}catch(error){return (error as NodeJS.ErrnoException).code!=='ESRCH';}};
+async function portFree(host:string,port:number){
+ return new Promise<boolean>(done=>{const probe=createServer();probe.once('error',()=>done(false));probe.listen(port,host,()=>probe.close(()=>done(true)));});
+}
 
 export class OwnedVisualPreview{
  private child:ChildProcess|undefined;
@@ -16,6 +33,26 @@ export class OwnedVisualPreview{
  private startTicks:string|undefined;
  private readonly log:WriteStream;
  private logFailed=false;
+ private lockToken:string|undefined;
+ /** Takes this checkout's preview lock: an exclusive file naming this process and a token. A lock whose process has
+  *  ended is stale and is removed; a live one is waited for. */
+ private async acquire(){
+  if(this.lockToken)return;
+  const path=lockPath(),token=randomUUID(),deadline=performance.now()+PREVIEW_LOCK_WAIT_MS;
+  while(true){
+   this.signal.throwIfAborted();
+   try{writeFileSync(path,JSON.stringify({pid:process.pid,token}),{flag:'wx'});this.lockToken=token;return;}
+   catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
+   let holder:{pid?:number}|undefined;try{holder=JSON.parse(readFileSync(path,'utf8'));}catch{}
+   if(holder?.pid&&!alive(holder.pid)){try{unlinkSync(path);}catch{}continue;}
+   if(performance.now()>=deadline)throw Error(`Visual preview lock held by process ${holder?.pid??'unknown'} past ${PREVIEW_LOCK_WAIT_MS} ms`);
+   await delay(1000);
+  }
+ }
+ private release(){
+  const token=this.lockToken;if(!token)return;this.lockToken=undefined;
+  try{const holder=JSON.parse(readFileSync(lockPath(),'utf8'));if(holder?.token===token)unlinkSync(lockPath());}catch{}
+ }
  constructor(readonly origin:string,logPath:string,private signal:AbortSignal,private readonly evidenceDir:string){
   const url=new URL(origin);
   if(process.platform!=='linux'||!['localhost','127.0.0.1'].includes(url.hostname)||url.protocol!=='http:')throw Error('Visual preview requires a Linux loopback fixture');
@@ -36,6 +73,8 @@ export class OwnedVisualPreview{
   if(this.child&&!this.closed)throw Error('Previous visual preview is still running');
   this.closed=false;this.failed=false;this.startTicks=undefined;
   const url=new URL(this.origin);
+  await this.acquire();
+  if(!await portFree(url.hostname,Number(url.port)))throw Error(`Visual preview port ${url.port} is already in use; another server would answer this file's requests`);
   this.child=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname',url.hostname,'--port',url.port],{
    detached:true,cwd:process.cwd(),env:{...process.env,NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',AUTH_PROVIDER:'workos',ALLOW_DEMO_SESSION:'true',DEV_USER_ID:'',DATABASE_URL:process.env.TEST_DATABASE_URL!,MIGRATION_DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL!,NODE_OPTIONS:`--max-old-space-size=12288 --require ${resolve('test/helpers/heap-peak-preload.cjs')}`,AIHR_HEAP_PEAK_DIR:resolve(this.evidenceDir,'operational-preview-heap')},stdio:['ignore','pipe','pipe']});
   const child=this.child;
@@ -44,13 +83,16 @@ export class OwnedVisualPreview{
   const deadline=performance.now()+120000;
   while(performance.now()<deadline){
    this.signal.throwIfAborted();if(this.failed||this.closed)throw Error('Visual preview stopped before readiness');
-   try{const response=await fetch(this.origin+'/login',{signal:AbortSignal.timeout(2000)});if(response.ok)return;}catch{}
+   try{const response=await fetch(this.origin+'/login',{signal:AbortSignal.timeout(2000)});
+    // Ready only while this file's own server is still running: a 200 from any other server is not readiness.
+    if(response.ok){if(this.failed||this.closed||child.exitCode!==null||child.signalCode!==null)throw Error('Visual preview stopped before readiness');return;}}
+   catch(error){if(error instanceof Error&&error.message==='Visual preview stopped before readiness')throw error;}
    await delay(500);
   }
   throw Error('Visual preview readiness deadline exceeded');
  }
  async stop(){
-  const child=this.child;if(!child)return;
+  const child=this.child;if(!child){this.release();return;}
   const pid=child.pid;if(!pid&&!this.failed)throw Error('Visual preview process identity unavailable');
   const deadline=performance.now()+20000;
   const signalOwned=(signal:'SIGTERM'|'SIGKILL')=>{if(!pid||!this.startTicks||this.identity(child)!==this.startTicks)return false;return this.group(pid,signal);};
@@ -62,6 +104,8 @@ export class OwnedVisualPreview{
    await delay(100);present=pid?this.group(pid,0):false;
    if(present&&term&&!escalated&&performance.now()>=termEnd){escalated=true;signalOwned('SIGKILL');}
   }
+  // Released only once this file's server has gone. A server that outlived cleanup keeps the checkout busy anyway.
+  this.release();
  }
  async close(){
   await this.stop();const drained=finished(this.log,{cleanup:true});this.log.end();await drained;

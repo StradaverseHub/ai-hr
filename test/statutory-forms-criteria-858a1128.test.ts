@@ -246,8 +246,9 @@ describe('each form’s criteria step asks for what THAT form needs, and nothing
       'my.cp39',
       'my.sip-contribution',
     ]);
-    // r412 — and exactly one monthly form continues to its own preview WITHOUT cycles: Borang 8B.
-    expect(monthly.filter((r) => r.preview && !r.runSelection).map((r) => r.id)).toEqual(['my.borang-8b']);
+    // r412 — monthly forms that continue to their own preview WITHOUT cycles: Borang 8B, and (board b8b9972e)
+    // Borang SIP 2 and SIP 2A, which are drawn from People, not from a payroll run.
+    expect(monthly.filter((r) => r.preview && !r.runSelection).map((r) => r.id)).toEqual(['my.borang-8b', 'my.sip-2', 'my.sip-2a']);
     expect(reportDestination('x', 'month', null, { action: '/p' }).action).toBe('/p');
     // `runSelection` wins when both are declared.
     expect(reportDestination('x', 'month', { action: '/c' }, { action: '/p' }).action).toBe('/c');

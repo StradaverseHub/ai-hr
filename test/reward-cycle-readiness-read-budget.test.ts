@@ -132,7 +132,7 @@ describe('343ae9cf Cycle readiness at group scale',()=>{
   expect(expectedMissing).toBeGreaterThan(0);
   expect([page.reviews,page.companies]).toEqual([staffedCompanies,staffedCompanies]);
   expect(page.checks.D03).toEqual({status:'issue',count:expectedMissing,messages:[{key:'D03.issue',values:{count:expectedMissing,year:2026}}]});
-  expect(page.checks.C01.status).toBe('ok');expect(page.checks.D07.status).toBe('ok');
+  expect(page.checks.C01.status).toBe('ok');expect(page.checks.D07.status).toBe('issue');
   expect(card.result).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:0,total:34,liveIssues:page.summary.liveIssues,open:34});
   // The default cycle is the latest year's.
   expect((await rewardCycleReadiness(gr,null)).value!.cycle.id).toBe(bigCycle);

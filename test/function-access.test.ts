@@ -71,7 +71,8 @@ function codeWithoutComments(src: string): string {
  */
 // '/admin/ai' forwards to AI management › Provider, where the requireAdmin guard applies.
 // '/rewards/[unitId]/setup' (70d5e7c5) only forwards old links to Configuration › Review Set-up, which applies its own guard.
-const REDIRECT_ONLY_ROUTES = ['/admin/ai', '/payroll/transactions/tp1/[year]', '/rewards/[unitId]/setup'] as const;
+// Board 606b13aa: the old Off-Cycle raise and settings addresses open the v42 Off-Cycle page.
+const REDIRECT_ONLY_ROUTES = ['/admin/ai', '/payroll/transactions/tp1/[year]', '/rewards/[unitId]/setup', '/rewards/offcycle/new', '/rewards/offcycle/settings'] as const;
 
 /** An actual awaited call, not a comment/string bearing an auth helper's name. */
 function hasAssistantSessionGuard(source:string){

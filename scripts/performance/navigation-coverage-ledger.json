@@ -1258,7 +1258,7 @@
       "id": "shell.rewardDeskActivity",
       "sourceOwner": "packs/rewards/index.ts",
       "sourceKey": "shell-slot:rewardDeskActivity",
-      "declaredHref": "/admin/rewards/change-log",
+      "declaredHref": "/rewards/activity",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1276,7 +1276,7 @@
       "id": "shell.rewardDeskOrganisation",
       "sourceOwner": "packs/rewards/index.ts",
       "sourceKey": "shell-slot:rewardDeskOrganisation",
-      "declaredHref": "/admin/rewards/review-plans",
+      "declaredHref": "/admin/rewards/organisation",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1285,7 +1285,7 @@
       "id": "shell.rewardDeskDataCentre",
       "sourceOwner": "packs/rewards/index.ts",
       "sourceKey": "shell-slot:rewardDeskDataCentre",
-      "declaredHref": "/admin/rewards/salary-structures",
+      "declaredHref": "/admin/rewards/data-centre",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1303,7 +1303,7 @@
       "id": "shell.rewardDeskMatrices",
       "sourceOwner": "packs/rewards/index.ts",
       "sourceKey": "shell-slot:rewardDeskMatrices",
-      "declaredHref": "/admin/rewards/bonus-matrices",
+      "declaredHref": "/admin/rewards/matrices",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1312,7 +1312,34 @@
       "id": "shell.rewardDeskBudgetsLimits",
       "sourceOwner": "packs/rewards/index.ts",
       "sourceKey": "shell-slot:rewardDeskBudgetsLimits",
-      "declaredHref": "/admin/rewards/limit-controls",
+      "declaredHref": "/admin/rewards/budgets-limits",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskEligibility",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskEligibility",
+      "declaredHref": "/admin/rewards/eligibility",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskExemptions",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskExemptions",
+      "declaredHref": "/admin/rewards/exemptions",
+      "status": "uncovered",
+      "owner": "packs/rewards/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.rewardDeskApprovalMatrix",
+      "sourceOwner": "packs/rewards/index.ts",
+      "sourceKey": "shell-slot:rewardDeskApprovalMatrix",
+      "declaredHref": "/admin/rewards/approval-matrix",
       "status": "uncovered",
       "owner": "packs/rewards/index.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."

@@ -39,7 +39,11 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // (page:/payroll/borang-a/listing and /payroll/borang-bbcd/listing, semantic+corpus; their guide gaps are closed), beside the
 // Borang A and BBCD previews. Their semantic reads would be a new AI guidance purpose, which the standing staging approval does
 // not cover.
-const CEILING={entries:356,semantic:345,guide:235,readiness:4,corpus:339} as const;
+// Board b8b9972e (owner decision, 1 December 2026, "List like siblings"): six recorded exceptions, +6 entries
+// (page:/payroll/sip-2/preview, /payroll/sip-2a/preview, /payroll/borang-8a/listing, /payroll/sip-contribution/listing,
+// /payroll/sip-2/listing and /payroll/sip-2a/listing, semantic+corpus; their guide gaps are closed), beside the PERKESO
+// previews. Their semantic reads would be a new AI guidance purpose, which the standing staging approval does not cover.
+const CEILING={entries:362,semantic:351,guide:235,readiness:4,corpus:345} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

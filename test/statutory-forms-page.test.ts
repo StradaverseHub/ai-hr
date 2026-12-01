@@ -101,7 +101,8 @@ describe('the pack declares where each form is filed, and by when', () => {
   it('keeps SOCSO and EIS on ONE combined return, which is still the only combined one', () => {
     const perkeso = MY_REPORTS.filter((r) => r.submission?.body === 'perkeso');
     // r412 (item e74af58c, step 2) — Borang 8B and the EIS (SIP) contribution schedule JOINED the shelf.
-    expect(perkeso.map((r) => r.id).sort()).toEqual(['my.borang-8a', 'my.borang-8b', 'my.sip-contribution', 'my.socso-eis']);
+    // Board b8b9972e — Borang SIP 2 and SIP 2A JOINED it, as two forms (neither names SOCSO; both are EIS forms).
+    expect(perkeso.map((r) => r.id).sort()).toEqual(['my.borang-8a', 'my.borang-8b', 'my.sip-2', 'my.sip-2a', 'my.sip-contribution', 'my.socso-eis']);
     // The combined SOCSO+EIS return has not been split, and nothing else claims to be one.
     // r412 — UPDATED, NOT LOOSENED: "claims to be the COMBINED return" is a label naming BOTH SOCSO and EIS.
     // The SIP schedule names EIS alone — it is an EIS-only document — and is pinned below never to name SOCSO.
@@ -221,8 +222,9 @@ describe('the shelves come from the catalog, so a new form needs no screen chang
       // r412 (item e74af58c, step 2) — `perkeso.borang-8b` LEFT (built: `my.borang-8b`, same shelfOrder 3), and
       // `perkeso.sip` ("SIP Forms") LEFT: its contribution schedule is built (`my.sip-contribution`, shelfOrder
       // 4) and what stays unbuilt — SIP 2 / SIP 2A — is planned under its own name, `perkeso.sip-2`.
-      'perkeso.employee-registration',
-      'perkeso.sip-2',
+      // Board b8b9972e — `perkeso.employee-registration` LEFT, NOT built: it was a name with no form behind it and the
+      // reporter asked for it to go. `perkeso.sip-2` LEFT, built as TWO forms: `my.sip-2` (shelfOrder 5) and
+      // `my.sip-2a` (shelfOrder 6). Their four keys are retired, not deleted.
       // r415 — `lhdn.cp21` LEFT, built, to MY_STATUTORY_LINKS as `my.cp21` at the same shelfOrder 8.
       // r413 — `lhdn.cp22a` LEFT, built, to MY_STATUTORY_LINKS as `my.cp22a` at the same shelfOrder 10.
       'lhdn.cp39a',
@@ -1034,6 +1036,9 @@ describe('the four pins', () => {
       // r402 — one entry each (was `.en` / `.ms`).
       'my.ea',
       'my.pcb2ii',
+      // Board b8b9972e — SIP 2 and SIP 2A, each measured off PERKESO's own 2017 file, on our paper.
+      'my.sip-2',
+      'my.sip-2a',
       'my.tp1',
       'my.tp3',
     ]);
@@ -1135,7 +1140,8 @@ describe('what the shelves say about the forms that are not built', () => {
     // stay: the EIS contribution schedule that was built is not a registration form.
     // r415 (item 79f3f64d, step 3) — 'CP21' LEFT this list: it was BUILT (`my.cp21`, a statutory LINK, so it
     // never was and is not a registered report; its name still reaches the screens only through the catalog).
-    'BBCB', 'SIP 2', 'SIP 2A', 'TP3', 'PCB 2(II)', 'CP39A',
+    // Board b8b9972e — 'SIP 2' and 'SIP 2A' LEFT this list: both were BUILT (`my.sip-2`, `my.sip-2a`).
+    'BBCB', 'TP3', 'PCB 2(II)', 'CP39A',
     'HRDF Contribution', 'PTPTN Deduction', 'Tabung Haji Deduction', 'Union Fee',
   ];
 

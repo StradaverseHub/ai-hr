@@ -27,7 +27,10 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
  // Everything else: leave and TOIL sweeps, rosters, attendance recompute, lifecycle recovery, rewards, contracts, the
  // smaller imports and the Payroll Process list's outstanding-employee refresh.
  default:Object.freeze(['lifecycle_personnel_completion_preview','lifecycle_personnel_completion_recovery','lifecycle_manager_recovery',
-  'reward_plan_reviews','reward_person_history','leave_generation','leave_accrual','leave_recalc','leave_a2c','toil_expiry','toil_year_close',
+  'reward_plan_reviews','reward_person_history',
+  // e19d105a — Reward Desk Data Centre: the cycle refresh from Employee Core, one review per step (upkeep, not payroll).
+  'reward_cycle_refresh',
+  'leave_generation','leave_accrual','leave_recalc','leave_a2c','toil_expiry','toil_year_close',
   'roster_bulk','schedule_group_bulk','attendance_recompute_preview','attendance_recompute','system_label_import','section_import',
   'recruitment_candidate_import','contract_preview','contract_automation','contract_setup','contract_schedule','contract_scheduled_automation',
   'contract_posting_apply',

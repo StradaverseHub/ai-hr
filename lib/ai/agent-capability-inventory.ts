@@ -66,6 +66,8 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/users/duplicates/actions.ts":{"mergeLoginsAction":"handoff:access_and_authentication","undoLoginMergeAction":"handoff:access_and_authentication"},
  "app/admin/users/[userId]/account/external-actions.ts":{"changeExternalAccountDetailsAction":"handoff:access_and_authentication","deleteExternalAccountAction":"handoff:access_and_authentication"},
  "app/admin/users/activation/[personId]/actions.ts":{"changePendingActivationEmailAction":"handoff:access_and_authentication"},
+ // Board 179689a3: First-time login temporary password is a human-decided Security Center action, never an AI tool.
+ "app/admin/users/first-login-actions.ts":{"firstLoginPasswordAction":"handoff:access_and_authentication"},
  "app/lifecycle/probation/intake/[employmentId]/evidence/route.ts#route":{"POST":"backlog:approve"},
 // Probation reshape onto shared HR automation (ADR 2026-11-15-probation-shared-automation): the shared builders, Probation
 // access, saved-form import, Personnel postings and routed letter templates. Configuration and postings stay Approve;
@@ -186,13 +188,24 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
   "saveRewardPersonalPageAction":"handoff:access_and_authentication",
  },
  "app/admin/rewards/actions.ts":{"cancelRewardAction":"registered:rewards.cancel_review"},
+ "app/admin/rewards/budgets-limits/actions.ts":{"previewBudgetsAction":"internal:session_and_presentation","saveBudgetsAction":"backlog:approve"},
  "app/admin/rewards/cycle-readiness/actions.ts":{"openRewardCycleAction":"backlog:approve","signReadinessItemAction":"backlog:approve"},
+ "app/rewards/[unitId]/team/team-actions.ts":{"decideTeamAction":"backlog:approve","saveTeamCell":"backlog:approve","searchSuccessorsAction":"internal:session_and_presentation"},
+ "app/admin/rewards/exemptions/actions.ts":{"previewExemptionAction":"internal:session_and_presentation","saveExemptionAction":"backlog:approve"},
+ "app/admin/rewards/eligibility/actions.ts":{"resetEligibilityAction":"backlog:approve","saveEligibilityDateAction":"backlog:approve"},
+ "app/admin/rewards/organisation/actions.ts":{"moveRouteDueAction":"backlog:approve","savePatAction":"backlog:approve","searchOrgEmployeesAction":"internal:session_and_presentation","setEcGradeAction":"backlog:approve","setOrgSeatAction":"backlog:approve"},
+ "app/admin/rewards/data-centre/actions.ts":{
+  "applyCycleRefreshAction":"backlog:approve","certifyDataCheckAction":"backlog:approve","cycleRefreshProgressAction":"internal:session_and_presentation","decideCaseAction":"backlog:approve",
+  "previewCycleRefreshAction":"backlog:automatic","saveSalaryStructureAction":"backlog:approve","uploadSalaryStructureAction":"backlog:approve",
+ },
  "app/admin/rewards/libraries/actions.ts":{
   "decideLibraryAction":"backlog:approve","importLibraryAction":"internal:session_and_presentation","restoreLibraryAction":"backlog:approve","saveLibraryAction":"backlog:approve",
  },
  "app/admin/rewards/limit-controls/actions.ts":{
   "previewLimitSaveAction":"internal:session_and_presentation","previewReapplyAction":"internal:session_and_presentation","reapplyAction":"backlog:approve","saveLimitAction":"backlog:approve",
  },
+ "app/admin/rewards/matrices/actions.ts":{"saveBonusMonthsAction":"backlog:approve","saveBranchFactorsAction":"backlog:approve","saveMeritMatrixAction":"backlog:approve"},
+ "app/admin/rewards/matrices/branch-ratings/actions.ts":{"saveBranchRatingsAction":"backlog:approve"},
  "app/admin/rewards/pat-inputs/actions.ts":{
   "previewPatBatchAction":"internal:session_and_presentation","previewPatImportAction":"internal:session_and_presentation","savePatBatchAction":"backlog:approve",
  },
@@ -430,6 +443,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  },
  "app/rewards/dashboard-actions.ts":{"saveDashboardAction":"internal:session_and_presentation","saveDashboardKindAction":"internal:session_and_presentation"},
  "app/rewards/offcycle/settings/actions.ts":{"previewOffcycleYearAction":"internal:session_and_presentation","saveOffcycleYearAction":"backlog:approve"},
+ "app/rewards/offcycle/actions.ts":{"previewOffcycleAction":"backlog:automatic","listOffcycleCandidatesAction":"backlog:automatic","saveOffcycleRequestAction":"backlog:approve","decideOffcycleAction":"backlog:approve","removeOffcycleRecommendationAction":"backlog:approve"},
  "app/rewards/preparation-actions.ts":{"preparationAction":"backlog:approve"},
  "app/rewards/governance-actions.ts":{"adoptCompanyPatAction":"backlog:approve","refreshCompanyPatBasisAction":"backlog:approve","unitInputsAction":"backlog:approve","exemptionAction":"backlog:approve","confirmGovernanceAction":"backlog:approve","seniorAwardAction":"backlog:approve"},
  "app/rewards/policy-grid-actions.ts":{"loadPreviousRewardPolicyMatrices":"backlog:automatic"},

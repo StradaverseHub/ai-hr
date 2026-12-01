@@ -1,5 +1,5 @@
 import type { getRewardUnit } from '@/packs/rewards/service';
-import { isSeniorPlanMember, type RewardFlag, type Recommendation } from '@/packs/rewards/model';
+import { isSeniorPlanMember, rewardCalibrationNominated, rewardSuccessorRequired, type RewardFlag, type Recommendation } from '@/packs/rewards/model';
 import { rewardHistoryValues } from '@/packs/rewards/person-history-model';
 import { payWindowReasons, sum } from '@/packs/rewards/engine';
 
@@ -14,21 +14,27 @@ export type RewardView = Awaited<ReturnType<typeof getRewardUnit>>;
 type ViewRow = RewardView['rows'][number];
 
 /** Quick filters above the table. They live in the address so the server filters the whole review. */
-export type DeskFilters = { q?: string; f?: 'flags' | 'promotion'; talent?: string; perf?: string; jg?: string; plan?: 'standard' | 'h' };
-export const DESK_FILTER_KEYS = ['q', 'f', 'talent', 'perf', 'jg', 'plan'] as const;
+export type DeskFilters = { q?: string; f?: 'flags' | 'promotion' | 'lump'; talent?: string; perf?: string; jg?: string; plan?: 'standard' | 'h'; dept?: string; loc?: string; cc?: string };
+/** v42 adds Department, Location and Cost centre (filtered on the page with the People facts) and the Lump sum chip. */
+export const DESK_FILTER_KEYS = ['q', 'f', 'talent', 'perf', 'jg', 'plan', 'dept', 'loc', 'cc'] as const;
 const short = (value: unknown, max = 80) => typeof value === 'string' && value.trim() && value.length <= max ? value.trim() : undefined;
 export function parseDeskFilters(raw: Partial<Record<string, unknown>>): DeskFilters {
-  const f = raw.f === 'flags' || raw.f === 'promotion' ? raw.f : undefined;
+  const f = raw.f === 'flags' || raw.f === 'promotion' || raw.f === 'lump' ? raw.f : undefined;
   const plan = raw.plan === 'standard' || raw.plan === 'h' ? raw.plan : undefined;
   return { ...(short(raw.q, 200) ? { q: short(raw.q, 200) } : {}), ...(f ? { f } : {}), ...(short(raw.talent, 10) ? { talent: short(raw.talent, 10) } : {}),
-    ...(short(raw.perf, 10) ? { perf: short(raw.perf, 10) } : {}), ...(short(raw.jg, 30) ? { jg: short(raw.jg, 30) } : {}), ...(plan ? { plan } : {}) };
+    ...(short(raw.perf, 10) ? { perf: short(raw.perf, 10) } : {}), ...(short(raw.jg, 30) ? { jg: short(raw.jg, 30) } : {}), ...(plan ? { plan } : {}),
+    ...(short(raw.dept, 200) ? { dept: short(raw.dept, 200) } : {}), ...(short(raw.loc, 200) ? { loc: short(raw.loc, 200) } : {}), ...(short(raw.cc, 200) ? { cc: short(raw.cc, 200) } : {}) };
 }
-export function filterDeskRows<T extends Pick<ViewRow, 'id' | 'plan' | 'source' | 'facts' | 'recommendation'>>(rows: readonly T[], flags: readonly Pick<RewardFlag, 'entryId'>[], filters: DeskFilters): T[] {
+export function filterDeskRows<T extends Pick<ViewRow, 'id' | 'plan' | 'source' | 'facts' | 'recommendation'> & { lumpEligible?: boolean }>(rows: readonly T[], flags: readonly Pick<RewardFlag, 'entryId'>[], filters: DeskFilters, facts?: Readonly<Record<string, { department: string | null; location: string | null; costCentre: string | null }>>): T[] {
   const flagged = new Set(flags.map(flag => flag.entryId).filter(Boolean));
   const q = filters.q?.toLowerCase();
   return rows.filter(row => (!q || `${row.source.name} ${row.source.employeeCode}`.toLowerCase().includes(q))
     && (filters.f !== 'flags' || flagged.has(row.id))
     && (filters.f !== 'promotion' || !!row.recommendation.promotionGrade)
+    && (filters.f !== 'lump' || !!row.lumpEligible)
+    && (!filters.dept || facts?.[row.id]?.department === filters.dept)
+    && (!filters.loc || facts?.[row.id]?.location === filters.loc)
+    && (!filters.cc || facts?.[row.id]?.costCentre === filters.cc)
     && (!filters.talent || row.facts.talent === filters.talent)
     && (!filters.perf || row.facts.performance === filters.perf)
     && (!filters.jg || row.source.grade === filters.jg)
@@ -57,6 +63,10 @@ export type DeskRow = {
   incrementReason: string; bonusReason: string; businessCase: string; note: string; withhold: NonNullable<Recommendation['withhold']>;
   erCase: boolean; pipCase: boolean; erDecision: string; pipDecision: string; caseReason: string;
   notesEditable: boolean; casesEditable: boolean; viewOnlyStage: string | null;
+  /** 6cf6ad1c promotion rules: nominated in talent calibration (no business case needed), successor required from JG 16. */
+  calibrated: boolean; successorRequired: boolean; successorEmploymentId: string | null;
+  /** v42 tags: EC direct report (outside every company budget), BU CEO direct report, JG H plan, senior leadership plan. */
+  tags: ('ecDr' | 'buDr' | 'jgh' | 'senior')[]; lumpEligible: boolean;
   flag: DeskFlagMark; flagCount: number; unverified: boolean; leftOn: string | null;
 };
 
@@ -97,12 +107,17 @@ export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[])
     rangePosition: r.rangePosition ?? 'in', bonusBasicCents: hidden ? null : r.bonusBasicCents, paidBonusMonthsBp: history?.bonusMonthsBp ?? null, historyIncreaseBp: history?.totalIncreaseBp ?? null,
     meritCents: hidden ? null : r.meritCents, promotionCents: hidden ? null : r.promotionCents, specialCents: hidden ? null : r.specialCents, incrementCents: hidden ? null : r.newBasicCents - r.source.basicCents,
     incrementReason: r.incrementReason, bonusReason: r.bonusReason, businessCase: hidden ? '' : rec.reason, note: hidden ? '' : rec.note ?? '', withhold: hidden ? {} : rec.withhold ?? {},
-    erCase: !!r.facts.erCase, pipCase: !!r.facts.pipCase, erDecision: r.facts.erDecision, pipDecision: r.facts.pipDecision, caseReason: hidden ? '' : r.facts.caseReason,
+    // 112d05a0: the case reason is shown to Group Rewards, the PBP, the CTRO and EC; the Company CEO and BU CEO see the outcome only.
+    erCase: !!r.facts.erCase, pipCase: !!r.facts.pipCase, erDecision: r.facts.erDecision, pipDecision: r.facts.pipDecision, caseReason: hidden || !v.roles.some(role => role === 'gr' || role === 'pbp' || role === 'ctro' || role === 'ec') ? '' : r.facts.caseReason,
     notesEditable: permitted && v.capabilities?.notesAdd !== false,
-    casesEditable: permitted && v.unit.status === 'draft' && v.roles.some(role => role === 'bu' || role === 'gr') && v.capabilities?.casesDecide !== false,
+    // 112d05a0: PIP and ER cases are decided by Group Rewards with the PBP; the form shows the outcome read-only to everyone else.
+    casesEditable: permitted && v.unit.status === 'draft' && v.roles.includes('gr') && v.capabilities?.casesDecide !== false,
     viewOnlyStage: deskCellsEditable(v) ? null : v.unit.status === 'draft' ? v.route[0] : v.unit.status === 'approved' ? 'payroll' : v.unit.status,
     flag: own.some(flag => flag.severity === 'block') ? 'block' : own.length ? 'warn' : null, flagCount: own.length,
     unverified: !r.facts.reviewed, leftOn: r.source.leftOn ?? null,
+    calibrated: rewardCalibrationNominated(r.source), successorRequired: rewardSuccessorRequired(r.source.grade), successorEmploymentId: hidden ? null : rec.successorEmploymentId ?? null,
+    tags: [...(r.plan === 'ec' || (r as { restrictedReadOnly?: boolean }).restrictedReadOnly ? ['ecDr' as const] : []), ...(r.facts.confidentiality === 'bg' ? ['buDr' as const] : []), ...(r.plan === 'h' ? ['jgh' as const] : []), ...(senior ? ['senior' as const] : [])],
+    lumpEligible: !!r.lumpEligible,
   };
 }
 
@@ -112,7 +127,9 @@ export function deskTotals(rows: readonly DeskRow[]): DeskTotals {
     bonusCents: sum(rows.map(r => r.bonusCents ?? 0)), lumpCents: sum(rows.map(r => r.lumpCents)) };
 }
 
-export type DeskPlanBudget = { salaryUsedCents: number; salaryPoolCents: number; bonusUsedCents: number; bonusPoolCents: number };
+export type DeskPlanBudget = { salaryUsedCents: number; salaryPoolCents: number; bonusUsedCents: number; bonusPoolCents: number;
+  /** 6cf6ad1c Section 1: merit, promotion and special adjustment use and pools, and the eligible payroll they are measured on. */
+  used?: number[]; pools?: number[]; payrollCents?: number; people?: number; categoryPeople?: number[] };
 /** The three summary tiles. Pools and use come straight from the calculated budgets. */
 export type DeskSummary = {
   plans: Record<'standard' | 'h', DeskPlanBudget>;
@@ -122,7 +139,11 @@ export type DeskSummary = {
   blocks: number; warnings: number; flags: number;
 };
 export function deskSummary(v: RewardView): DeskSummary {
-  const plan = (p: 'standard' | 'h'): DeskPlanBudget => ({ salaryUsedCents: sum(v.budgets[p].used), salaryPoolCents: sum(v.budgets[p].pools), bonusUsedCents: v.budgets[p].bonusUsedCents, bonusPoolCents: v.budgets[p].bonusPoolCents });
+  // Counting people per category is display only; every amount is the calculated budget's.
+  const inPlan = (p: 'standard' | 'h') => v.rows.filter(r => r.plan === p);
+  const plan = (p: 'standard' | 'h'): DeskPlanBudget => ({ salaryUsedCents: sum(v.budgets[p].used), salaryPoolCents: sum(v.budgets[p].pools), bonusUsedCents: v.budgets[p].bonusUsedCents, bonusPoolCents: v.budgets[p].bonusPoolCents,
+    used: [...v.budgets[p].used], pools: [...v.budgets[p].pools], payrollCents: v.budgets[p].payrollCents, people: inPlan(p).filter(r => r.incrementEligible).length,
+    categoryPeople: [inPlan(p).filter(r => r.meritCents > 0).length, inPlan(p).filter(r => r.promotionCents > 0).length, inPlan(p).filter(r => r.specialCents > 0).length] });
   const policy = v.unit.policy;
   return {
     plans: { standard: plan('standard'), h: plan('h') },

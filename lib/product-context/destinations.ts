@@ -197,6 +197,19 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  '/rewards/offcycle',
  '/rewards/budget',
  '/admin/rewards/cycle-readiness',
+ // Reward Desk v42 stages 2-5 (PR 374): Activity reads the viewer's seats and Role permissions rows
+ // (packs/rewards/activity-access.ts); Organisation & route, Eligibility & dates, Data Centre, Matrices, Exemptions,
+ // Budgets & limits and the Approval matrix admit by their own Role permissions row (Group Rewards by default).
+ // A coarse role does not say who holds either.
+ '/rewards/activity',
+ '/admin/rewards/organisation',
+ '/admin/rewards/eligibility',
+ '/admin/rewards/data-centre',
+ '/admin/rewards/matrices',
+ '/admin/rewards/matrices/branch-ratings',
+ '/admin/rewards/exemptions',
+ '/admin/rewards/budgets-limits',
+ '/admin/rewards/approval-matrix',
  '/rewards/promotions',
  '/rewards/rules',
  // ADR-0049 — Recruitment admits HR administrators and the company-scoped Recruiting Partner per company
@@ -321,7 +334,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/me/document-signing','everyone','lifecycle'],['/me/ea','everyone','payroll'],['/me/home','everyone',null],['/me/letters','everyone','employees'],['/me/lifecycle','everyone','lifecycle'],
  ['/me/notifications','everyone','notifications'],['/me/payroll-readiness','everyone',null],['/me/payslip','everyone','payroll'],['/me/performance','everyone',null],
  ['/me/tax-relief','everyone','payroll'],['/me/tp3','everyone','payroll'],['/notices','everyone',null],['/org','everyone',null],
- ['/payroll','admin','payroll'],['/payroll/back-pay','admin','payroll'],['/payroll/borang-8a/preview','admin','payroll'],
+ ['/payroll','admin','payroll'],['/payroll/back-pay','admin','payroll'],['/payroll/borang-8a/listing','admin','payroll'],['/payroll/borang-8a/preview','admin','payroll'],
  ['/payroll/borang-8b/preview','admin','payroll'],['/payroll/borang-a/listing','admin','payroll'],['/payroll/borang-a/preview','admin','payroll'],
  ['/payroll/borang-bbcd/listing','admin','payroll'],['/payroll/borang-bbcd/preview','admin','payroll'],
  ['/payroll/configuration','admin','payroll'],['/payroll/configuration/eis','admin','payroll'],['/payroll/configuration/epf','admin','payroll'],
@@ -333,7 +346,8 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/payroll/multi-cycle-worksheet','admin','payroll'],['/payroll/payment-submission','admin','payroll'],
  ['/payroll/payslip-information','admin','payroll'],['/payroll/pcb-detail','admin','payroll'],['/payroll/process','admin','payroll'],
  ['/payroll/process/result','admin','payroll'],['/payroll/reconciliation','admin','payroll'],['/payroll/setup','admin','payroll'],['/payroll/setup/correction-controls','admin','payroll'],
- ['/payroll/sip-contribution/preview','admin','payroll'],['/payroll/statutory-adjustment','admin','payroll'],
+ ['/payroll/sip-2/listing','admin','payroll'],['/payroll/sip-2/preview','admin','payroll'],['/payroll/sip-2a/listing','admin','payroll'],
+ ['/payroll/sip-2a/preview','admin','payroll'],['/payroll/sip-contribution/listing','admin','payroll'],['/payroll/sip-contribution/preview','admin','payroll'],['/payroll/statutory-adjustment','admin','payroll'],
  ['/payroll/statutory-detail','admin','payroll'],['/payroll/statutory-forms','admin','payroll'],['/payroll/statutory-forms/ea','admin','payroll'],
  ['/payroll/statutory-forms/ea/view','admin','payroll'],['/payroll/statutory-forms/event','admin','payroll'],
  ['/payroll/statutory-forms/open','admin','payroll'],['/payroll/statutory-forms/pcb2ii','admin','payroll'],
