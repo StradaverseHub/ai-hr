@@ -2079,7 +2079,30 @@
           "correct": "Correct",
           "correctHint": "Correct opens Information-Only Correction with this Effective Date. Choose an earlier Effective Date to move it, or correct the values.",
           "mappingHint": "An organisation structure update cannot be re-dated from this employee’s page. Review it in Organisation settings.",
-          "untaggedHint": "This record was saved without a movement event. Correct corrects its values from its Effective Date."
+          "untaggedHint": "This record was saved without a movement event. Correct corrects its values from its Effective Date.",
+          "editHint": "Edit changes this correction from its Effective Date; the list keeps one line. Delete removes it, and the employee’s record is worked out again from the remaining history.",
+          "earlierVersions": "Earlier versions",
+          "deletedBadge": "Deleted",
+          "deletedBy": "Deleted by {name} on {date} · {reason}",
+          "deletedOn": "Deleted on {date} · {reason}",
+          "deleteReview": {
+            "title": "Delete this Information corrected event?",
+            "intro": "The correction dated {date} will stop applying. From that date the employee’s record goes back to what the remaining history says.",
+            "savedBy": "Saved by {name} on {date}",
+            "savedOn": "Saved on {date}",
+            "savedReason": "Reason",
+            "field": "Field",
+            "now": "Now (with correction)",
+            "after": "After delete",
+            "kept": "stays as it is: a later change owns it",
+            "restoredTitle": "An earlier correction applies again",
+            "restored": "{fields} from {date} comes from the Information corrected event saved on {saved} again.",
+            "closedPayroll": "Payroll for {periods} is already closed. Issued payslips and EA Forms keep the details they were issued with. Open payroll uses the restored details from the next run.",
+            "reason": "Reason (required)",
+            "reasonPlaceholder": "e.g. Created by mistake for the wrong employee",
+            "confirm": "Delete event",
+            "cancel": "Cancel"
+          }
         },
         "rehire": {
           "intro": "Rehired starts a new employment period for {name}. The previous period ({code}, {start} to {end}), resignation, payslips and EA Forms stay exactly as they are. Personal details, IC, EPF/SOCSO/tax numbers, bank details and login carry over.",
@@ -3875,7 +3898,10 @@
       "closedPayroll": "Payroll for {periods} is already closed in the corrected period. Closed payroll, payslips, EA Forms and statutory submissions are not recalculated.",
       "closedPayrollAcknowledge": "I confirm that closed payroll stays as issued.",
       "importClosedPayroll": "These rows correct a period with closed payroll. Confirm below to save them; without the confirmation they are not saved.",
-      "importClosedPayrollRow": "Row {row} · {employee} · {periods}"
+      "importClosedPayrollRow": "Row {row} · {employee} · {periods}",
+      "editKeepsEffectiveDate": "An edit keeps this Effective Date. To use another date, delete this correction and record a new one.",
+      "deletedBadge": "Deleted",
+      "deletedBy": "Deleted by {name} on {date}: {reason}"
     }
   },
   "importErrorLogMovement": {
@@ -7017,7 +7043,15 @@
       "reprocessGroupHeldTitle": "Held for income tax review — {n} employee(s)",
       "reprocessGroupHeldNote": "Not ticked and not counted in Reprocess Required: pressing Reprocess would skip them again until their income tax history is corrected. Correct it in Recalculate Income Tax Value, then tick them or press Process held employees.",
       "reprocessReasonTaxSkipped": "Skipped — income tax recalculation required.",
-      "reprocessNoSkipped": "Nobody on this run is skipped."
+      "reprocessNoSkipped": "Nobody on this run is skipped.",
+      "reprocessOutcomeNoPayrollResigned": "No payroll – Resigned",
+      "reprocessOutcomeNoPayrollResignedPending": "No payroll – Resigned: removal needs approval",
+      "reprocessTotalNoPayrollResigned": "No payroll – Resigned",
+      "reprocessNoPayrollResignedReason": "No payroll transaction for {month}. Employee resigned effective {date}.",
+      "reprocessNoPayrollResignedApproval": "Their payslip for this month is kept, with its old amounts, until it is removed from the run. Removing employees from a run must be switched on for your company, and done by someone with the “Remove employees from this run” permission (by default HR Admin or Super Admin).",
+      "reprocessNotEligibleTaxHistorySource": "Their payslip for this month is kept: its income-tax correction comes from imported payroll history, so it cannot be removed while that history depends on it. Withdraw or correct the payroll history for this month first, or ask your payroll administrator.",
+      "reprocessNotEligibleRemovalScope": "Their payslip for this month is kept, because the employee’s record now belongs to a company whose payroll you do not manage. Someone who manages payroll for that company can remove it.",
+      "removeTaxHistorySource": "A selected employee’s payslip is kept: its income-tax correction comes from imported payroll history, so it cannot be removed while that history depends on it. Nothing was changed."
     },
     "reports": {
       "pageTitle": "Payroll",
@@ -7185,8 +7219,8 @@
       "planned_perkeso_borang_8b_hint": "[retired r412 — said Borang 8B is not built; it is (item e74af58c)]",
       "planned_perkeso_sip": "[retired r412 — \"SIP Forms\": the EIS contribution schedule was built (my.sip-contribution, item e74af58c) and SIP 2 / SIP 2A stay planned as planned_perkeso_sip_2]",
       "planned_perkeso_sip_hint": "[retired r412 — said the EIS forms are not built; the contribution schedule is (item e74af58c). Replaced by planned_perkeso_sip_2_hint]",
-      "planned_perkeso_employee_registration": "Employee Registration Forms",
-      "planned_perkeso_employee_registration_hint": "PERKESO registration for a new employee. Not built.",
+      "planned_perkeso_employee_registration": "[retired b8b9972e — \"Employee Registration Forms\" was a name with no form behind it and was removed at the reporter's request. No data was behind it]",
+      "planned_perkeso_employee_registration_hint": "[retired b8b9972e — said the employee registration form is not built; the card was removed]",
       "planned_lhdn_cp21": "[retired r415 — CP21 was built; see link_cp21]",
       "planned_lhdn_cp21_hint": "[retired r415 — CP21 was built; see link_cp21_hint]",
       "planned_lhdn_cp22a": "[retired r409 — replaced by planned_lhdn_cp22a_cessation; it called CP22A 'tax clearance on cessation', which is wrong: on LHDN's form CP22A is the private-sector employer's notice that an employee has stopped working]",
@@ -7303,8 +7337,8 @@
       "refusal_month_not_ended": "An underpayment can only be declared for a month that has already ended. Choose an earlier month.",
       "desc_sip_contribution": "The EIS (SIP) monthly contribution schedule: one line per person with the employer code, identity card number, contribution month and the EIS employer and employee shares together, taken from the payroll run and never recalculated, with a total. Laid out like the sample you sent; it has no declaration or signature section.",
       "desc_borang_8b": "PERKESO's form for SOCSO contributions under-paid for an earlier month. It opens with your company details and the month filled in; the employee lines and the under-paid amounts are left for you to fill in, because the system holds no record of an underpayment.",
-      "planned_perkeso_sip_2": "SIP 2 / SIP 2A",
-      "planned_perkeso_sip_2_hint": "The EIS registration forms. Not built: PERKESO's forms date from 2017 and still print the old wage limit, and employees are now registered through the ASSIST portal. Ask for them as a new request if your PERKESO office still wants the paper forms.",
+      "planned_perkeso_sip_2": "[retired b8b9972e — \"SIP 2 / SIP 2A\" was built as two forms, my.sip-2 and my.sip-2a]",
+      "planned_perkeso_sip_2_hint": "[retired b8b9972e — said SIP 2 / SIP 2A are not built; both are, as separate forms]",
       "link_cp22_new": "CP22 — notice of a new employee",
       "link_cp22_new_hint": "The notice to LHDN that someone has started work, filed through the e-CP22 service on MyTax. Choose the company and the new joiner, check the form, then download it: it is what you key in, and your own record.",
       "link_cp22a": "CP22A — notice of an employee leaving (private sector)",
@@ -7312,7 +7346,9 @@
       "desc_cp22a": "Filled in on LHDN’s own CP22A [Pin.1/2023] form. The year’s pay so far, tax deducted, zakat and EPF come from processed payroll; boxes the records do not hold are left blank, never 0.00.",
       "link_cp21": "CP21 — notice of an employee leaving Malaysia",
       "link_cp21_hint": "The notice to LHDN at least 30 days before an employee is expected to leave Malaysia. Choose the company and the employee, type the departure details, see the form, then download it.",
-      "desc_cp21": "Filled in on LHDN’s own CP21 [Pin.1/2025] form. You type the departure details; the year’s pay so far, tax deducted, zakat and EPF come from processed payroll. Boxes the records do not hold are left blank, never 0.00."
+      "desc_cp21": "Filled in on LHDN’s own CP21 [Pin.1/2025] form. You type the departure details; the year’s pay so far, tax deducted, zakat and EPF come from processed payroll. Boxes the records do not hold are left blank, never 0.00.",
+      "desc_sip_2": "PERKESO's form to register employees for EIS: the employees who joined in the month you choose, with their details from People. Drawn box for box to PERKESO's 2017 form; anything the records do not hold is left blank and named.",
+      "desc_sip_2a": "PERKESO's employee notification form: the company's employees in employment during the month you choose, with their details from People. Drawn box for box to PERKESO's 2017 form; anything the records do not hold is left blank and named."
     },
     "ea": {
       "backToReports": "Reports",
@@ -9957,7 +9993,9 @@
       "blankSignatureHint": "Signed and stamped by hand after printing, on every sheet.",
       "blankAgent": "Collection agent boxes",
       "blankAgentHint": "The stamp and the payment slip number are filled in by the collection agent, not by the employer.",
-      "blankStatus": "Status column"
+      "blankStatus": "Status column",
+      "detailListing": "Detail Listing",
+      "detailListingHint": "Every employee on this form, with search, pages and the form's totals. Type S or T statuses there."
     },
     "sipContribution": {
       "title": "EIS (SIP) monthly contribution schedule",
@@ -9988,7 +10026,9 @@
       "pageTotal": "Jumlah muka surat ini — sheet {sheet} of {of}",
       "grandTotal": "Total — the whole schedule",
       "previewBlocked": "The schedule is shown here once the gaps listed above are filled.",
-      "downloadPdf": "Download the schedule"
+      "downloadPdf": "Download the schedule",
+      "detailListing": "Detail Listing",
+      "detailListingHint": "Every employee on this schedule, with search, pages and the schedule's totals."
     },
     "borang8b": {
       "title": "Borang 8B — under-paid contributions",
@@ -11401,6 +11441,80 @@
       "caption": "Employee contribution details",
       "totalsHint": "The totals are for the whole form, whatever is searched or filtered, and match the form preview.",
       "filterNote": "Must fix, Check and Ready use each person’s status on the form. In a month with more than one payroll run, a page can show fewer rows than the page size."
+    },
+    "sipRegistration": {
+      "title2": "Borang SIP 2 — Borang Pendaftaran Pekerja",
+      "title2a": "Borang SIP 2A — Borang Pemberitahuan Pekerja",
+      "subtitleMonth": "Month: {month}",
+      "notArtworkTitle": "Drawn to PERKESO's form.",
+      "notArtwork2": "Our drawing of PERKESO's 2017 Borang SIP 2, box for box, on a page of ours, not PERKESO's own file. Like PERKESO's form it still prints the RM4,000 wage line. PERKESO now registers employees mainly through ASSIST, so keep this as the copy you upload or file.",
+      "notArtwork2a": "Our drawing of PERKESO's 2017 Borang SIP 2A, box for box, on a page of ours, not PERKESO's own file. Like PERKESO's form it still prints the RM4,000 wage line. PERKESO now handles employee notifications mainly through ASSIST, so keep this as the copy you upload or file.",
+      "whoTitle": "Who is on this form",
+      "who2": "Employees who joined the company in the chosen month (their join date, or hire date when no join date is recorded).",
+      "who2a": "The company's employees in employment at any time during the chosen month.",
+      "tileMonth": "Month",
+      "tileEmployees": "Employees on the form",
+      "tileSheets": "{count, plural, one {# sheet} other {# sheets}}",
+      "tileEmployerCode": "Employer code: {code}",
+      "headerMissingTitle": "The company is missing details this form needs",
+      "headerField_employerCode": "SOCSO employer code (No. Kod Majikan)",
+      "headerField_companyName": "Company legal name",
+      "headerMissingHint": "Fill these in under Organization, then open the form again.",
+      "previewBlocked": "The form is shown once the company details above are filled in.",
+      "gapsTitle": "{count, plural, one {# employee has boxes the records cannot fill} other {# employees have boxes the records cannot fill}}",
+      "gapsHint": "These boxes print blank. Fix the record in People, or fill them in by hand.",
+      "gapsMore": "and {count} more. See Detail Listing for everyone.",
+      "openRecord": "Open record",
+      "blankTitle": "Left for you to complete",
+      "blankHint": "Tandatangan (signature), Tarikh (date) and No. Faks (fax) are always left blank. The other boxes come from the records.",
+      "noEmployees": "No employees for this month. The form is drawn with empty lines.",
+      "downloadPdf": "Download PDF",
+      "detailListing": "Detail Listing",
+      "detailListingHint": "Every employee on this form, with search and pages."
+    },
+    "perkesoListing": {
+      "back": "Back to the form",
+      "title8a": "Borang 8A — Detail Listing",
+      "titleSip": "EIS (SIP) schedule — Detail Listing",
+      "titleSip2": "Borang SIP 2 — Detail Listing",
+      "titleSip2a": "Borang SIP 2A — Detail Listing",
+      "searchLabel": "Search employees",
+      "searchPlaceholder": "Name, IC or passport number, or Employee ID",
+      "searchSubmit": "Search",
+      "searchClear": "Clear",
+      "totalEmployees": "Employees on the form",
+      "totalEmployerSocso": "Employer SOCSO (RM)",
+      "totalEmployeeSocso": "Employee SOCSO (RM)",
+      "totalEmployerEis": "Employer EIS (RM)",
+      "totalEmployeeEis": "Employee EIS (RM)",
+      "totalContribution": "Total contribution (RM)",
+      "totalNotOnSchedule": "Paid with no EIS (not on the schedule)",
+      "totalsHint": "The totals are for the whole form, whatever is searched, and match the form preview.",
+      "empty": "No employees match this search.",
+      "caption": "Employee details",
+      "colEmployeeId": "Employee ID",
+      "colName": "Employee Name",
+      "colIc": "Identity number",
+      "colStart": "Start date",
+      "colStop": "Stop date",
+      "colStatus": "Status (2)",
+      "colContribution": "Contribution (RM)",
+      "colMonth": "Contribution month",
+      "colIdType": "ID type",
+      "colDob": "Date of birth",
+      "colGender": "Gender (L/P)",
+      "colRace": "Race",
+      "colOccupation": "Occupation",
+      "colOverLine": "Wage over RM4,000",
+      "colAttention": "Needs attention",
+      "yes": "Yes",
+      "no": "No",
+      "notKnown": "Not known",
+      "statusPlaceholder": "S / T",
+      "statusAria": "Status for {name}",
+      "applyStatuses": "Apply statuses",
+      "statusHint": "B, H and M come from the records. Type S or T against a person to put it on the form; it carries to the preview and every download.",
+      "openRecord": "Open record"
     }
   },
   "admin": {
@@ -13322,6 +13436,71 @@
           }
         },
         "resendFailed": "The invitation could not be resent. Check the email delivery log and try again."
+      },
+      "firstLogin": {
+        "title": "First-time login",
+        "help": "Use this when the invitation email has not reached the employee, or to give the sign-in details yourself. Pass the username and temporary password on privately. The employee must choose their own password at first sign-in.",
+        "username": "Username",
+        "usernameHelp": "Starts as the Employee ID. Can be changed until the employee first signs in.",
+        "usernameFromEmployeeIdInvalid": "The Employee ID {code} cannot be used as a username, so enter one. Use 3–64 letters, numbers or . _ @ + -.",
+        "usernameInvalid": "Use 3–64 letters, numbers or . _ @ + -, starting with a letter or number.",
+        "password": "Temporary password",
+        "confirmPassword": "Confirm temporary password",
+        "generate": "Generate",
+        "generateFailed": "A password could not be generated for this Password Policy. Enter one yourself.",
+        "policyHint": "Must meet your Password Policy.",
+        "policy": "Does not meet your Password Policy yet.",
+        "confirmHint": "Enter the same password again.",
+        "mismatch": "The two passwords do not match.",
+        "matches": "Matches · meets Password Policy",
+        "validFor": "Valid for",
+        "hours": {
+          "h24": "24 hours",
+          "h72": "72 hours",
+          "h168": "7 days"
+        },
+        "role": "Role",
+        "company": "Company scope",
+        "groupWide": "Group-wide",
+        "attestation": "I have checked this is the right person and will give them these details privately.",
+        "submit": "Set Temporary Password",
+        "working": "Saving…",
+        "replaceNote": "Setting a new temporary password stops the previous one working straight away. It works once and is never emailed.",
+        "invitationNote": "The invitation stays open; whichever the employee uses first activates the account and the other is withdrawn.",
+        "currentExpiry": "A temporary password is set and valid until {at}.",
+        "currentUsed": "The temporary password has expired or was already used. Set a new one.",
+        "savedTitle": "After saving (shown once)",
+        "savedHelp": "Copy these now. The password will not be shown again once you close this section, and it is never emailed.",
+        "savedEmpty": "The sign-in details appear here after you set the temporary password.",
+        "savedStatus": "Temporary password set.",
+        "validUntil": "Valid until {at}.",
+        "organization": "Organisation code",
+        "copy": "Copy",
+        "copyUsername": "Copy username",
+        "copyPassword": "Copy temporary password",
+        "copied": "Copied",
+        "copyFailed": "Copying did not work. Select the text and copy it yourself.",
+        "after": "At first sign-in {name} must create a new password and set up the authenticator app. The account then turns Active and this section disappears. The Audit Trail records who set it and when, never the password.",
+        "done": "Close and hide the password",
+        "closed": "The login is waiting for the employee's first sign-in.",
+        "backToUsers": "Back to Users",
+        "noEmail": "Add an email address to this person's record before setting a temporary password.",
+        "error": {
+          "provider": "First-time login needs the embedded HR login.",
+          "forbidden": "You cannot set a temporary password for this account.",
+          "invalid": "Check the username, the password, the role and how long it stays valid, and tick the confirmation.",
+          "mismatch": "The two passwords do not match.",
+          "password-policy": "The password does not meet your Password Policy, or was used before.",
+          "username-taken": "This username is already used by another login in your organisation.",
+          "higher-authority": "You cannot give a login a role as high as your own, or act on such an account.",
+          "own-login": "You cannot do this for your own login.",
+          "not-pending": "This account is already active. Use Reset Password instead.",
+          "no-email": "Add an email address to this person's record first.",
+          "setup-in-progress": "A username and password setup is already in progress for this person.",
+          "conflict": "This username is already used, or this person already has a login.",
+          "unavailable": "The temporary password could not be saved. Try again.",
+          "failed": "The temporary password could not be saved. Try again."
+        }
       }
     },
     "audit": {
@@ -40632,7 +40811,11 @@
       "merged": "Login merged",
       "detailsChanged": "Sign-in details changed",
       "deleted": "Account deleted",
-      "mergeUndone": "Login merge undone"
+      "mergeUndone": "Login merge undone",
+      "firstLoginSet": "First-time login password set, valid until {until}",
+      "firstLoginReplaced": "First-time login password replaced, valid until {until}",
+      "firstLoginActivated": "First sign-in completed; account active",
+      "firstLoginWithdrawn": "First-time login withdrawn: the invitation was accepted first"
     },
     "merge": {
       "title": "Login merge",
@@ -40722,7 +40905,8 @@
         "failed": "The change could not be saved. Try again."
       }
     },
-    "noHistory": "No account activity yet."
+    "noHistory": "No account activity yet.",
+    "pendingHelp": "This login is waiting for its first sign-in with a temporary password. A group administrator can set a new one here."
   },
   "organisationTagging": {
     "title": "Group structure and organisation tags",

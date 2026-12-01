@@ -2079,7 +2079,30 @@
           "correct": "Betulkan",
           "correctHint": "Betulkan membuka Pembetulan Maklumat Sahaja dengan Tarikh Berkuat Kuasa ini. Pilih Tarikh Berkuat Kuasa yang lebih awal untuk mengalihkannya, atau betulkan nilainya.",
           "mappingHint": "Tarikh kemas kini struktur organisasi tidak boleh diubah dari halaman pekerja ini. Semaknya dalam tetapan Organisasi.",
-          "untaggedHint": "Rekod ini disimpan tanpa peristiwa pergerakan. Betulkan membetulkan nilainya dari Tarikh Berkuat Kuasanya."
+          "untaggedHint": "Rekod ini disimpan tanpa peristiwa pergerakan. Betulkan membetulkan nilainya dari Tarikh Berkuat Kuasanya.",
+          "editHint": "Sunting mengubah pembetulan ini dari Tarikh Berkuat Kuasanya; senarai kekal satu baris. Padam membuangnya, dan rekod pekerja dikira semula daripada sejarah yang tinggal.",
+          "earlierVersions": "Versi terdahulu",
+          "deletedBadge": "Dipadam",
+          "deletedBy": "Dipadam oleh {name} pada {date} · {reason}",
+          "deletedOn": "Dipadam pada {date} · {reason}",
+          "deleteReview": {
+            "title": "Padam peristiwa Maklumat dibetulkan ini?",
+            "intro": "Pembetulan bertarikh {date} tidak akan terpakai lagi. Mulai tarikh itu rekod pekerja kembali kepada apa yang dinyatakan oleh sejarah yang tinggal.",
+            "savedBy": "Disimpan oleh {name} pada {date}",
+            "savedOn": "Disimpan pada {date}",
+            "savedReason": "Sebab",
+            "field": "Medan",
+            "now": "Kini (dengan pembetulan)",
+            "after": "Selepas padam",
+            "kept": "kekal seperti sedia ada: perubahan kemudian memilikinya",
+            "restoredTitle": "Pembetulan terdahulu terpakai semula",
+            "restored": "{fields} mulai {date} datang semula daripada peristiwa Maklumat dibetulkan yang disimpan pada {saved}.",
+            "closedPayroll": "Gaji untuk {periods} telah ditutup. Slip gaji dan Borang EA yang dikeluarkan mengekalkan butiran semasa ia dikeluarkan. Gaji terbuka menggunakan butiran yang dipulihkan dari larian seterusnya.",
+            "reason": "Sebab (wajib)",
+            "reasonPlaceholder": "cth. Dicipta secara tersilap untuk pekerja yang salah",
+            "confirm": "Padam peristiwa",
+            "cancel": "Batal"
+          }
         },
         "rehire": {
           "intro": "Diambil Semula memulakan tempoh pekerjaan baharu untuk {name}. Tempoh sebelumnya ({code}, {start} hingga {end}), peletakan jawatan, slip gaji dan Borang EA kekal seperti sedia ada. Butiran peribadi, No. KP, nombor KWSP/PERKESO/cukai, butiran bank dan log masuk dibawa ke hadapan.",
@@ -3875,7 +3898,10 @@
       "closedPayroll": "Gaji bagi {periods} sudah ditutup dalam tempoh yang dibetulkan. Gaji yang ditutup, slip gaji, Borang EA dan serahan berkanun tidak dikira semula.",
       "closedPayrollAcknowledge": "Saya mengesahkan bahawa gaji yang ditutup kekal seperti yang dikeluarkan.",
       "importClosedPayroll": "Baris ini membetulkan tempoh yang mempunyai gaji ditutup. Sahkan di bawah untuk menyimpannya; tanpa pengesahan, baris ini tidak disimpan.",
-      "importClosedPayrollRow": "Baris {row} · {employee} · {periods}"
+      "importClosedPayrollRow": "Baris {row} · {employee} · {periods}",
+      "editKeepsEffectiveDate": "Suntingan mengekalkan Tarikh Berkuat Kuasa ini. Untuk menggunakan tarikh lain, padam pembetulan ini dan rekod yang baharu.",
+      "deletedBadge": "Dipadam",
+      "deletedBy": "Dipadam oleh {name} pada {date}: {reason}"
     }
   },
   "importErrorLogMovement": {
@@ -6601,8 +6627,8 @@
       "planned_perkeso_borang_8b_hint": "[retired r412 — said Borang 8B is not built; it is (item e74af58c)]",
       "planned_perkeso_sip": "[retired r412 — \"SIP Forms\": the EIS contribution schedule was built (my.sip-contribution, item e74af58c) and SIP 2 / SIP 2A stay planned as planned_perkeso_sip_2]",
       "planned_perkeso_sip_hint": "[retired r412 — said the EIS forms are not built; the contribution schedule is (item e74af58c). Replaced by planned_perkeso_sip_2_hint]",
-      "planned_perkeso_employee_registration": "Borang Pendaftaran Pekerja",
-      "planned_perkeso_employee_registration_hint": "Pendaftaran PERKESO bagi pekerja baharu. Belum dibina.",
+      "planned_perkeso_employee_registration": "[retired b8b9972e — \"Employee Registration Forms\" was a name with no form behind it and was removed at the reporter's request. No data was behind it]",
+      "planned_perkeso_employee_registration_hint": "[retired b8b9972e — said the employee registration form is not built; the card was removed]",
       "planned_lhdn_cp21": "[retired r415 — CP21 was built; see link_cp21]",
       "planned_lhdn_cp21_hint": "[retired r415 — CP21 was built; see link_cp21_hint]",
       "planned_lhdn_cp22a": "[retired r409 — replaced by planned_lhdn_cp22a_cessation; it called CP22A 'tax clearance on cessation', which is wrong: on LHDN's form CP22A is the private-sector employer's notice that an employee has stopped working]",
@@ -6719,8 +6745,8 @@
       "refusal_month_not_ended": "Kurang bayar hanya boleh diisytiharkan bagi bulan yang telah berakhir. Pilih bulan yang lebih awal.",
       "desc_sip_contribution": "Jadual caruman bulanan SIP (Sistem Insurans Pekerjaan): satu baris bagi setiap orang dengan kod majikan, nombor kad pengenalan, bulan carum dan syer SIP majikan serta pekerja bersama, diambil daripada larian gaji dan tidak dikira semula, dengan jumlah. Disusun seperti contoh yang anda hantar; tiada bahagian akuan atau tandatangan.",
       "desc_borang_8b": "Borang PERKESO bagi caruman PERKESO yang terkurang bayar untuk bulan terdahulu. Ia dibuka dengan butiran syarikat anda dan bulan telah diisi; baris pekerja dan amaun terkurang bayar dibiarkan untuk anda isi, kerana sistem tidak menyimpan rekod kurang bayar.",
-      "planned_perkeso_sip_2": "SIP 2 / SIP 2A",
-      "planned_perkeso_sip_2_hint": "Borang pendaftaran SIP. Belum dibina: borang PERKESO bertarikh 2017 dan masih mencetak had gaji lama, dan pekerja kini didaftarkan melalui portal ASSIST. Mohon sebagai permintaan baharu jika pejabat PERKESO anda masih mahukan borang kertas.",
+      "planned_perkeso_sip_2": "[retired b8b9972e — \"SIP 2 / SIP 2A\" was built as two forms, my.sip-2 and my.sip-2a]",
+      "planned_perkeso_sip_2_hint": "[retired b8b9972e — said SIP 2 / SIP 2A are not built; both are, as separate forms]",
       "link_cp22_new": "CP22 — pemberitahuan pekerja baharu",
       "link_cp22_new_hint": "Pemberitahuan kepada LHDN bahawa seseorang telah mula bekerja, difailkan melalui perkhidmatan e-CP22 di MyTax. Pilih syarikat dan pekerja baharu, semak borang, kemudian muat turun: itulah yang anda masukkan, dan rekod anda sendiri.",
       "link_cp22a": "CP22A — pemberitahuan pemberhentian kerja (swasta)",
@@ -6728,7 +6754,9 @@
       "desc_cp22a": "Diisi pada borang CP22A [Pin.1/2023] LHDN sendiri. Gaji tahun semasa setakat ini, cukai dipotong, zakat dan KWSP diambil daripada gaji yang telah diproses; kotak yang tiada dalam rekod dibiarkan kosong, bukan 0.00.",
       "link_cp21": "CP21 — pemberitahuan pekerja meninggalkan Malaysia",
       "link_cp21_hint": "Pemberitahuan kepada LHDN sekurang-kurangnya 30 hari sebelum pekerja dijangka meninggalkan Malaysia. Pilih syarikat dan pekerja, taip butiran pemergian, lihat borang, kemudian muat turun.",
-      "desc_cp21": "Diisi pada borang CP21 [Pin.1/2025] LHDN sendiri. Anda menaip butiran pemergian; gaji tahun ini setakat ini, cukai dipotong, zakat dan KWSP diambil daripada gaji yang telah diproses. Kotak yang tiada dalam rekod dibiarkan kosong, bukan 0.00."
+      "desc_cp21": "Diisi pada borang CP21 [Pin.1/2025] LHDN sendiri. Anda menaip butiran pemergian; gaji tahun ini setakat ini, cukai dipotong, zakat dan KWSP diambil daripada gaji yang telah diproses. Kotak yang tiada dalam rekod dibiarkan kosong, bukan 0.00.",
+      "desc_sip_2": "Borang PERKESO untuk mendaftarkan pekerja bagi EIS: pekerja yang menyertai syarikat pada bulan yang anda pilih, dengan butiran mereka daripada Kakitangan. Dilukis kotak demi kotak mengikut borang PERKESO 2017; apa-apa yang tiada dalam rekod dibiarkan kosong dan dinyatakan.",
+      "desc_sip_2a": "Borang pemberitahuan pekerja PERKESO: pekerja syarikat yang dalam pekerjaan pada bulan yang anda pilih, dengan butiran mereka daripada Kakitangan. Dilukis kotak demi kotak mengikut borang PERKESO 2017; apa-apa yang tiada dalam rekod dibiarkan kosong dan dinyatakan."
     },
     "ea": {
       "backToReports": "Laporan",
@@ -7763,7 +7791,15 @@
       "reprocessGroupHeldTitle": "Ditahan untuk semakan cukai pendapatan — {n} pekerja",
       "reprocessGroupHeldNote": "Tidak ditandakan dan tidak dikira dalam Perlu Proses Semula: menekan Proses Semula akan melangkau mereka semula sehingga sejarah cukai pendapatan mereka dibetulkan. Betulkan dalam Kira Semula Nilai Cukai Pendapatan, kemudian tandakan mereka atau tekan Proses pekerja yang ditahan.",
       "reprocessReasonTaxSkipped": "Dilangkau — kira semula cukai pendapatan diperlukan.",
-      "reprocessNoSkipped": "Tiada sesiapa dalam larian ini dilangkau."
+      "reprocessNoSkipped": "Tiada sesiapa dalam larian ini dilangkau.",
+      "reprocessOutcomeNoPayrollResigned": "Tiada gaji – Meletak jawatan",
+      "reprocessOutcomeNoPayrollResignedPending": "Tiada gaji – Meletak jawatan: pengeluaran memerlukan kelulusan",
+      "reprocessTotalNoPayrollResigned": "Tiada gaji – Meletak jawatan",
+      "reprocessNoPayrollResignedReason": "Tiada transaksi gaji untuk {month}. Pekerja meletak jawatan berkuat kuasa {date}.",
+      "reprocessNoPayrollResignedApproval": "Slip gaji mereka bagi bulan ini dikekalkan, dengan amaun lamanya, sehingga ia dikeluarkan daripada larian. Pengeluaran pekerja daripada larian mesti dihidupkan untuk syarikat anda dan dilakukan oleh seseorang yang mempunyai kebenaran “Keluarkan pekerja daripada larian ini” (secara lalai HR Admin atau Super Admin).",
+      "reprocessNotEligibleTaxHistorySource": "Slip gaji mereka bagi bulan ini dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tarik balik atau betulkan sejarah gaji bagi bulan ini dahulu, atau minta pentadbir gaji anda.",
+      "reprocessNotEligibleRemovalScope": "Slip gaji mereka bagi bulan ini dikekalkan kerana rekod pekerja kini milik syarikat yang gajinya tidak anda uruskan. Seseorang yang menguruskan gaji syarikat itu boleh mengeluarkannya.",
+      "removeTaxHistorySource": "Slip gaji pekerja yang dipilih dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tiada apa-apa yang diubah."
     },
     "transactions": {
       "title": "Kemasukan Transaksi",
@@ -9957,7 +9993,9 @@
       "blankSignatureHint": "Ditandatangani dan dicop dengan tangan selepas dicetak, pada setiap lembaran.",
       "blankAgent": "Kotak ejen pemungut",
       "blankAgentHint": "Cop dan nombor slip bayaran diisi oleh ejen pemungut, bukan oleh majikan.",
-      "blankStatus": "Ruangan status"
+      "blankStatus": "Ruangan status",
+      "detailListing": "Senarai Terperinci",
+      "detailListingHint": "Setiap pekerja dalam borang ini, dengan carian, halaman dan jumlah borang. Taip status S atau T di sana."
     },
     "sipContribution": {
       "title": "Jadual caruman bulanan SIP (EIS)",
@@ -9988,7 +10026,9 @@
       "pageTotal": "Jumlah muka surat ini — lembaran {sheet} daripada {of}",
       "grandTotal": "Jumlah — keseluruhan jadual",
       "previewBlocked": "Jadual dipaparkan di sini setelah kekurangan di atas diisi.",
-      "downloadPdf": "Muat turun jadual"
+      "downloadPdf": "Muat turun jadual",
+      "detailListing": "Senarai Terperinci",
+      "detailListingHint": "Setiap pekerja dalam jadual ini, dengan carian, halaman dan jumlah jadual."
     },
     "borang8b": {
       "title": "Borang 8B — caruman terkurang bayar",
@@ -11401,6 +11441,80 @@
       "caption": "Butiran caruman pekerja",
       "totalsHint": "Jumlah adalah bagi keseluruhan borang, walau apa pun yang dicari atau ditapis, dan sepadan dengan pratonton borang.",
       "filterNote": "Mesti dibetulkan, Semak dan Sedia menggunakan status setiap orang dalam borang. Dalam bulan yang mempunyai lebih daripada satu larian gaji, satu halaman boleh memaparkan kurang baris daripada saiz halaman."
+    },
+    "sipRegistration": {
+      "title2": "Borang SIP 2 — Borang Pendaftaran Pekerja",
+      "title2a": "Borang SIP 2A — Borang Pemberitahuan Pekerja",
+      "subtitleMonth": "Bulan: {month}",
+      "notArtworkTitle": "Dilukis mengikut borang PERKESO.",
+      "notArtwork2": "Lukisan kami bagi Borang SIP 2 PERKESO 2017, kotak demi kotak, pada halaman kami sendiri, bukan fail asal PERKESO. Seperti borang PERKESO, ia masih mencetak baris gaji RM4,000. PERKESO kini mendaftarkan pekerja terutamanya melalui ASSIST, jadi simpan ini sebagai salinan yang anda muat naik atau failkan.",
+      "notArtwork2a": "Lukisan kami bagi Borang SIP 2A PERKESO 2017, kotak demi kotak, pada halaman kami sendiri, bukan fail asal PERKESO. Seperti borang PERKESO, ia masih mencetak baris gaji RM4,000. PERKESO kini mengendalikan pemberitahuan pekerja terutamanya melalui ASSIST, jadi simpan ini sebagai salinan yang anda muat naik atau failkan.",
+      "whoTitle": "Siapa dalam borang ini",
+      "who2": "Pekerja yang menyertai syarikat pada bulan yang dipilih (tarikh sertai mereka, atau tarikh diambil bekerja jika tiada tarikh sertai direkodkan).",
+      "who2a": "Pekerja syarikat yang dalam pekerjaan pada bila-bila masa sepanjang bulan yang dipilih.",
+      "tileMonth": "Bulan",
+      "tileEmployees": "Pekerja dalam borang",
+      "tileSheets": "{count, plural, one {# helaian} other {# helaian}}",
+      "tileEmployerCode": "Kod majikan: {code}",
+      "headerMissingTitle": "Syarikat tiada butiran yang diperlukan oleh borang ini",
+      "headerField_employerCode": "Kod majikan SOCSO (No. Kod Majikan)",
+      "headerField_companyName": "Nama sah syarikat",
+      "headerMissingHint": "Isikan butiran ini di bawah Organisasi, kemudian buka semula borang.",
+      "previewBlocked": "Borang dipaparkan sebaik sahaja butiran syarikat di atas diisi.",
+      "gapsTitle": "{count, plural, one {# pekerja mempunyai kotak yang tidak dapat diisi oleh rekod} other {# pekerja mempunyai kotak yang tidak dapat diisi oleh rekod}}",
+      "gapsHint": "Kotak ini dicetak kosong. Betulkan rekod dalam Kakitangan, atau isikan dengan tangan.",
+      "gapsMore": "dan {count} lagi. Lihat Senarai Terperinci untuk semua.",
+      "openRecord": "Buka rekod",
+      "blankTitle": "Dibiarkan untuk anda lengkapkan",
+      "blankHint": "Tandatangan, Tarikh dan No. Faks sentiasa dibiarkan kosong. Kotak lain diambil daripada rekod.",
+      "noEmployees": "Tiada pekerja untuk bulan ini. Borang dilukis dengan baris kosong.",
+      "downloadPdf": "Muat turun PDF",
+      "detailListing": "Senarai Terperinci",
+      "detailListingHint": "Setiap pekerja dalam borang ini, dengan carian dan halaman."
+    },
+    "perkesoListing": {
+      "back": "Kembali ke borang",
+      "title8a": "Borang 8A — Senarai Terperinci",
+      "titleSip": "Jadual EIS (SIP) — Senarai Terperinci",
+      "titleSip2": "Borang SIP 2 — Senarai Terperinci",
+      "titleSip2a": "Borang SIP 2A — Senarai Terperinci",
+      "searchLabel": "Cari pekerja",
+      "searchPlaceholder": "Nama, nombor IC atau pasport, atau ID Pekerja",
+      "searchSubmit": "Cari",
+      "searchClear": "Kosongkan",
+      "totalEmployees": "Pekerja dalam borang",
+      "totalEmployerSocso": "SOCSO majikan (RM)",
+      "totalEmployeeSocso": "SOCSO pekerja (RM)",
+      "totalEmployerEis": "EIS majikan (RM)",
+      "totalEmployeeEis": "EIS pekerja (RM)",
+      "totalContribution": "Jumlah caruman (RM)",
+      "totalNotOnSchedule": "Dibayar tanpa EIS (tiada dalam jadual)",
+      "totalsHint": "Jumlah ini adalah untuk keseluruhan borang, tanpa mengira carian, dan sepadan dengan pratonton borang.",
+      "empty": "Tiada pekerja sepadan dengan carian ini.",
+      "caption": "Butiran pekerja",
+      "colEmployeeId": "ID Pekerja",
+      "colName": "Nama Pekerja",
+      "colIc": "Nombor pengenalan",
+      "colStart": "Tarikh mula",
+      "colStop": "Tarikh berhenti",
+      "colStatus": "Status (2)",
+      "colContribution": "Caruman (RM)",
+      "colMonth": "Bulan caruman",
+      "colIdType": "Jenis ID",
+      "colDob": "Tarikh lahir",
+      "colGender": "Jantina (L/P)",
+      "colRace": "Bangsa",
+      "colOccupation": "Pekerjaan",
+      "colOverLine": "Gaji melebihi RM4,000",
+      "colAttention": "Perlu perhatian",
+      "yes": "Ya",
+      "no": "Tidak",
+      "notKnown": "Tidak diketahui",
+      "statusPlaceholder": "S / T",
+      "statusAria": "Status untuk {name}",
+      "applyStatuses": "Guna status",
+      "statusHint": "B, H dan M diambil daripada rekod. Taip S atau T bagi seseorang untuk memasukkannya ke dalam borang; ia dibawa ke pratonton dan setiap muat turun.",
+      "openRecord": "Buka rekod"
     }
   },
   "admin": {
@@ -13322,6 +13436,71 @@
           }
         },
         "resendFailed": "Jemputan tidak dapat dihantar semula. Semak log penghantaran e-mel dan cuba lagi."
+      },
+      "firstLogin": {
+        "title": "Log masuk kali pertama",
+        "help": "Gunakan ini apabila e-mel jemputan tidak sampai kepada pekerja, atau untuk memberikan butiran log masuk sendiri. Serahkan nama pengguna dan kata laluan sementara secara peribadi. Pekerja mesti memilih kata laluan sendiri semasa log masuk kali pertama.",
+        "username": "Nama pengguna",
+        "usernameHelp": "Bermula sebagai ID Pekerja. Boleh ditukar sehingga pekerja log masuk kali pertama.",
+        "usernameFromEmployeeIdInvalid": "ID Pekerja {code} tidak boleh digunakan sebagai nama pengguna, jadi masukkan satu. Gunakan 3–64 huruf, nombor atau . _ @ + -.",
+        "usernameInvalid": "Gunakan 3–64 huruf, nombor atau . _ @ + -, bermula dengan huruf atau nombor.",
+        "password": "Kata laluan sementara",
+        "confirmPassword": "Sahkan kata laluan sementara",
+        "generate": "Jana",
+        "generateFailed": "Kata laluan tidak dapat dijana untuk Polisi Kata Laluan ini. Masukkan sendiri.",
+        "policyHint": "Mesti mematuhi Polisi Kata Laluan anda.",
+        "policy": "Belum mematuhi Polisi Kata Laluan anda.",
+        "confirmHint": "Masukkan kata laluan yang sama sekali lagi.",
+        "mismatch": "Kedua-dua kata laluan tidak sepadan.",
+        "matches": "Sepadan · mematuhi Polisi Kata Laluan",
+        "validFor": "Sah selama",
+        "hours": {
+          "h24": "24 jam",
+          "h72": "72 jam",
+          "h168": "7 hari"
+        },
+        "role": "Peranan",
+        "company": "Skop syarikat",
+        "groupWide": "Seluruh kumpulan",
+        "attestation": "Saya telah menyemak bahawa ini orang yang betul dan akan memberikan butiran ini kepadanya secara peribadi.",
+        "submit": "Tetapkan Kata Laluan Sementara",
+        "working": "Menyimpan…",
+        "replaceNote": "Menetapkan kata laluan sementara baharu menghentikan kata laluan sebelumnya serta-merta. Ia berfungsi sekali sahaja dan tidak pernah dihantar melalui e-mel.",
+        "invitationNote": "Jemputan kekal terbuka; mana-mana yang digunakan pekerja dahulu akan mengaktifkan akaun dan yang satu lagi ditarik balik.",
+        "currentExpiry": "Kata laluan sementara telah ditetapkan dan sah sehingga {at}.",
+        "currentUsed": "Kata laluan sementara telah tamat tempoh atau sudah digunakan. Tetapkan yang baharu.",
+        "savedTitle": "Selepas menyimpan (dipaparkan sekali)",
+        "savedHelp": "Salin sekarang. Kata laluan tidak akan dipaparkan lagi selepas anda menutup bahagian ini, dan ia tidak pernah dihantar melalui e-mel.",
+        "savedEmpty": "Butiran log masuk dipaparkan di sini selepas anda menetapkan kata laluan sementara.",
+        "savedStatus": "Kata laluan sementara ditetapkan.",
+        "validUntil": "Sah sehingga {at}.",
+        "organization": "Kod organisasi",
+        "copy": "Salin",
+        "copyUsername": "Salin nama pengguna",
+        "copyPassword": "Salin kata laluan sementara",
+        "copied": "Disalin",
+        "copyFailed": "Penyalinan tidak berjaya. Pilih teks dan salin sendiri.",
+        "after": "Semasa log masuk kali pertama, {name} mesti mencipta kata laluan baharu dan menyediakan aplikasi pengesah. Akaun kemudian menjadi Aktif dan bahagian ini hilang. Jejak Audit merekodkan siapa yang menetapkannya dan bila, tidak sekali-kali kata laluan.",
+        "done": "Tutup dan sembunyikan kata laluan",
+        "closed": "Log masuk ini menunggu log masuk pertama pekerja.",
+        "backToUsers": "Kembali ke Pengguna",
+        "noEmail": "Tambah alamat e-mel pada rekod orang ini sebelum menetapkan kata laluan sementara.",
+        "error": {
+          "provider": "Log masuk kali pertama memerlukan log masuk HR terbina dalam.",
+          "forbidden": "Anda tidak boleh menetapkan kata laluan sementara untuk akaun ini.",
+          "invalid": "Semak nama pengguna, kata laluan, peranan dan tempoh sah, dan tandakan pengesahan.",
+          "mismatch": "Kedua-dua kata laluan tidak sepadan.",
+          "password-policy": "Kata laluan tidak mematuhi Polisi Kata Laluan anda, atau pernah digunakan.",
+          "username-taken": "Nama pengguna ini sudah digunakan oleh log masuk lain dalam organisasi anda.",
+          "higher-authority": "Anda tidak boleh memberi log masuk peranan setinggi peranan anda, atau bertindak ke atas akaun sedemikian.",
+          "own-login": "Anda tidak boleh melakukan ini untuk log masuk anda sendiri.",
+          "not-pending": "Akaun ini sudah aktif. Gunakan Tetapkan Semula Kata Laluan.",
+          "no-email": "Tambah alamat e-mel pada rekod orang ini dahulu.",
+          "setup-in-progress": "Persediaan nama pengguna dan kata laluan sedang berjalan untuk orang ini.",
+          "conflict": "Nama pengguna ini sudah digunakan, atau orang ini sudah mempunyai log masuk.",
+          "unavailable": "Kata laluan sementara tidak dapat disimpan. Cuba lagi.",
+          "failed": "Kata laluan sementara tidak dapat disimpan. Cuba lagi."
+        }
       }
     },
     "audit": {
@@ -40632,7 +40811,11 @@
       "merged": "Log masuk digabungkan",
       "detailsChanged": "Butiran log masuk ditukar",
       "deleted": "Akaun dipadam",
-      "mergeUndone": "Gabungan log masuk dibatalkan"
+      "mergeUndone": "Gabungan log masuk dibatalkan",
+      "firstLoginSet": "Kata laluan log masuk kali pertama ditetapkan, sah sehingga {until}",
+      "firstLoginReplaced": "Kata laluan log masuk kali pertama diganti, sah sehingga {until}",
+      "firstLoginActivated": "Log masuk pertama selesai; akaun aktif",
+      "firstLoginWithdrawn": "Log masuk kali pertama ditarik balik: jemputan diterima dahulu"
     },
     "merge": {
       "title": "Gabungan log masuk",
@@ -40722,7 +40905,8 @@
         "failed": "Perubahan tidak dapat disimpan. Cuba lagi."
       }
     },
-    "noHistory": "Belum ada aktiviti akaun."
+    "noHistory": "Belum ada aktiviti akaun.",
+    "pendingHelp": "Log masuk ini menunggu log masuk pertamanya dengan kata laluan sementara. Pentadbir kumpulan boleh menetapkan yang baharu di sini."
   },
   "organisationTagging": {
     "title": "Struktur kumpulan dan tag organisasi",

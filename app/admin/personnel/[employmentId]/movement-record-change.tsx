@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { AssignmentRecordSource } from '@/core/assignment-record-source';
 import { InformationCorrectionDrawer } from '../information-correction-form';
 
@@ -6,6 +7,12 @@ import { InformationCorrectionDrawer } from '../information-correction-form';
  * Information-Only Correction, an organisation-structure update or an untagged assignment change). Every caption
  * arrives translated from the page. View opens the record's facts in place; Correct (maintain authority, never for
  * an organisation-structure update) opens Information-Only Correction on the record's Effective Date.
+ *
+ * Board f3d30999 — an Information corrected line has the same three actions as a movement: View (with the earlier
+ * versions of an edited correction), Edit (the same correction form on that correction's Effective Date; the save
+ * names the edited correction, so the list keeps one line) and Delete (the movement delete permission; it opens the
+ * review of what goes back, then asks for the reason). A deleted correction's line is hidden with the other corrected
+ * entries and, when shown, is marked Deleted with who, when and why.
  */
 export type MovementRecordChangeLabels = {
   title: string;
@@ -20,6 +27,15 @@ export type MovementRecordChangeLabels = {
   effectiveDate: string;
   correct: string;
   hint: string;
+  /** Board f3d30999 */
+  edit: string;
+  delete: string;
+  earlierVersions: string;
+  /** Each earlier version's "saved by NAME on DATE", keyed by event id, already formatted. */
+  earlierRecorded: Record<string, string>;
+  deletedBadge: string;
+  /** "Deleted by NAME on DATE · REASON", already formatted; empty unless the correction was deleted. */
+  deleted: string;
 };
 
 export function MovementRecordChangeSummary({ record, fieldLabels, labels }: {
@@ -30,26 +46,40 @@ export function MovementRecordChangeSummary({ record, fieldLabels, labels }: {
   const fields = record.fields.map((f) => fieldLabels[f] ?? f).join(', ');
   return (
     <>
-      <span>{labels.title}</span>
-      <span className="ml-2 rounded border border-indigo-300 bg-indigo-50 px-1.5 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-indigo-800 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300">
-        {labels.badge}
-      </span>
+      <span className={record.withdrawn ? 'line-through' : undefined}>{labels.title}</span>
+      {record.withdrawn ? (
+        <span data-record-deleted="" className="ml-2 rounded border border-red-300 bg-red-50 px-1.5 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
+          {labels.deletedBadge}
+        </span>
+      ) : (
+        <span className="ml-2 rounded border border-indigo-300 bg-indigo-50 px-1.5 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-indigo-800 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300">
+          {labels.badge}
+        </span>
+      )}
       <p className="mt-1 text-xs font-normal text-muted-foreground" data-record-fields="">
-        {fields || labels.noFields}
-        {labels.recorded ? ` · ${labels.recorded}` : ''}
+        {record.withdrawn && labels.deleted ? labels.deleted : <>
+          {fields || labels.noFields}
+          {labels.recorded ? ` · ${labels.recorded}` : ''}
+        </>}
       </p>
     </>
   );
 }
 
-export function MovementRecordChangeActions({ employmentId, record, fieldLabels, labels, effectiveDateText, canCorrect }: {
+export function MovementRecordChangeActions({ employmentId, record, fieldLabels, labels, effectiveDateText, canCorrect, canEdit = false, deleteHref }: {
   employmentId: string;
   record: AssignmentRecordSource;
   fieldLabels: Record<string, string>;
   labels: MovementRecordChangeLabels;
   effectiveDateText: string;
   canCorrect: boolean;
+  /** Board f3d30999 — the projection's correctability of an Information corrected line (row.canEdit). */
+  canEdit?: boolean;
+  /** Board f3d30999 — the Delete review's address, only when the viewer holds the movement delete permission and
+   *  the correction can be deleted (row.canReverse). */
+  deleteHref?: string;
 }) {
+  const correction = record.kind === 'correction';
   return (
     <div className="flex flex-wrap items-start gap-3">
       <details className="max-w-sm text-sm">
@@ -64,11 +94,31 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
             </div>
           ))}
           {labels.recorded && <div><dd className="text-muted-foreground">{labels.recorded}</dd></div>}
+          {record.withdrawn && labels.deleted && <div data-record-deleted-detail=""><dd className="text-muted-foreground">{labels.deleted}</dd></div>}
         </dl>
+        {!!record.earlier?.length && (
+          <section className="mt-2 border-t pt-2 text-xs" data-record-earlier="">
+            <p className="font-medium">{labels.earlierVersions}</p>
+            {record.earlier.map((version) => (
+              <dl key={version.eventId} className="mt-1 space-y-0.5" data-record-earlier-version={version.sequence}>
+                {version.values.map((value) => (
+                  <div key={value.field}>
+                    <dt className="inline text-muted-foreground">{fieldLabels[value.field] ?? value.field}: </dt>
+                    <dd className="inline">{labels.before} {value.before ?? '—'} → {labels.after} {value.after ?? '—'}</dd>
+                  </div>
+                ))}
+                {labels.earlierRecorded[version.eventId] && <div><dd className="text-muted-foreground">{labels.earlierRecorded[version.eventId]}</dd></div>}
+              </dl>
+            ))}
+          </section>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">{labels.hint}</p>
       </details>
-      {canCorrect && record.kind !== 'mapping' && (
-        <InformationCorrectionDrawer employmentId={employmentId} effectiveOn={record.effectiveDate} label={labels.correct} />
+      {!record.withdrawn && canCorrect && record.kind !== 'mapping' && (!correction
+        ? <InformationCorrectionDrawer employmentId={employmentId} effectiveOn={record.effectiveDate} label={labels.correct} />
+        : canEdit && record.eventId && <InformationCorrectionDrawer employmentId={employmentId} effectiveOn={record.effectiveDate} label={labels.edit} editsEventId={record.eventId} />)}
+      {!record.withdrawn && canCorrect && correction && deleteHref && (
+        <Link href={deleteHref} data-record-delete={record.eventId ?? ''} className="text-destructive hover:underline">{labels.delete}</Link>
       )}
     </div>
   );

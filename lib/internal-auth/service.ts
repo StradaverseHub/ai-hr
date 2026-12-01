@@ -84,8 +84,18 @@ async function audit(tx: AuthSql, c: Credential, event: string, refused = false,
     [c.tenantId, rows[0].app_user_id, event, system ? 'system' : refused ? 'external' : 'user', refused || system ? null : rows[0].app_user_id]);
   return true;
 }
+/** Board 179689a3: the first session after a first-time login temporary password. In the session's own transaction,
+ * under the subject lock and after the forced change and authenticator enrolment: the person's open invitations are
+ * revoked (the invitation can no longer create a second way in), the database mark clears, and the account turns Active. */
+async function completeFirstLogin(tx: AuthSql, c: Credential) {
+  await tx.unsafe('select app.manual_identity_first_login_complete($1,$2)', [c.issuer, c.subject]);
+  delete c.pendingActivation;
+  await writeRecord(tx, credentialKey(c.subject), c, c.subject);
+  await audit(tx, c, 'app-user.first-login-activated');
+}
 async function makeSession(tx: AuthSql, c: Credential, native: boolean, recoveryCodes?: string[]): Promise<AuthReply> {
   await assertActiveCredential(tx, c);
+  if (c.pendingActivation) await completeFirstLogin(tx, c);
   const raw = opaque(), family = randomUUID(), expiry = Date.now() + SESSION_LIFE;
   const value: Session = { subject: c.subject, version: c.version, family, native, absoluteExpiry: expiry, ...(native ? {} : { lastActivity: Date.now() }) };
   await writeRecord(tx, `family:${family}`, { subject: c.subject }, c.subject, expiry);
@@ -274,11 +284,18 @@ export async function verifyMfa(raw: string, code: string, native = false, remem
       c.recoveryHashes = codes.map(value => digest(`${c.subject}:${value}`));
       codes = codes.map(value => value.match(/.{8}/g)!.join('-'));
       if (ch.invitation) {
+        // Board 179689a3: a never-used first-time login of the same person is withdrawn by this invitation. Its subject
+        // lock comes first, as sign-in takes it, so the two first sign-ins serialize and exactly one of them wins.
+        const replaceable = await invitationReplaceableSubject(tx, ch.invitation, c.issuer);
+        if (replaceable) await tx.unsafe("select pg_advisory_xact_lock(hashtextextended('internal-auth:'||$1,0))", [replaceable]);
         const usernameKey = loginKey(c.organization, c.username);
         await tx.unsafe("select pg_advisory_xact_lock(hashtextextended('internal-auth:'||$1,0))", [usernameKey]);
-        if (await readRecord(tx, usernameKey, true)) throw new InternalAuthError('conflict');
+        const held = await readRecord<{ subject: string }>(tx, usernameKey, true);
+        if (held && held.subject !== replaceable) throw new InternalAuthError('conflict');
         const accepted = await tx.unsafe('select * from app.consume_identity_invitation($1,$2,$3,$4)', [ch.invitation, c.issuer, c.subject, c.email]);
         if (!accepted[0] || accepted[0].tenant_id !== c.tenantId) throw new InternalAuthError('invalidChallenge');
+        // The withdrawn login's private records (its username index included) went with it; anything still here is not ours.
+        if (await readRecord(tx, usernameKey, true)) throw new InternalAuthError('conflict');
         c.enabled = true; c.emailVerified = true;
         await writeRecord(tx, usernameKey, { subject: c.subject }, c.subject);
         await audit(tx, c, 'app-user.invitation.accepted');
@@ -420,24 +437,39 @@ export async function createDisabledCredential(input: { tenantId: string; userna
     return subject;
   });
 }
-export async function updateDisabledCredential(subject: string, operation: 'password' | 'enable' | 'cancel', password?: string) {
+/** The longest first-time login temporary password an administrator may choose (7 days, board 179689a3). */
+export const FIRST_LOGIN_MAX_MS = 7 * 24 * 3600_000;
+/** Manual setup stages. With firstLogin, the password stage records a first-time login temporary password (board
+ * 179689a3): single use, expiring, and a mandatory change at first sign-in whatever the Password Policy's first-change
+ * switch says; the enabled login stays Pending Activation until its first session. Enable returns whether it is. */
+export async function updateDisabledCredential(subject: string, operation: 'password' | 'enable' | 'cancel', password?: string, firstLogin?: { expiresAt: number }) {
+  if (firstLogin && (operation !== 'password' || !Number.isSafeInteger(firstLogin.expiresAt) || firstLogin.expiresAt <= Date.now() ||
+    firstLogin.expiresAt > Date.now() + FIRST_LOGIN_MAX_MS + 60_000)) throw new InternalAuthError('conflict');
   return authTransaction(subject, async tx => {
     const key = credentialKey(subject), c = await readRecord<Credential>(tx, key, true);
-    if (!c) { if (operation === 'cancel') return; throw new InternalAuthError('conflict'); }
-    if (operation === 'enable' && c.enabled) return;
+    if (!c) { if (operation === 'cancel') return false; throw new InternalAuthError('conflict'); }
+    if (operation === 'enable' && c.enabled) return Boolean(c.pendingActivation);
     if (c.enabled) throw new InternalAuthError('conflict');
     if (operation === 'password') {
       await replacePassword(tx, c, password || ''); c.version = randomUUID();
+      if (firstLogin) { c.pendingActivation = true; c.temporaryPasswordExpiresAt = firstLogin.expiresAt; c.temporaryPasswordUsed = false; }
+      else { delete c.pendingActivation; delete c.temporaryPasswordExpiresAt; delete c.temporaryPasswordUsed; }
     } else if (operation === 'enable') {
       const p = await tx.unsafe('select tenant_id from app.principal_by_identity($1,$2)', [c.issuer, c.subject]);
       if (!c.password || !p[0] || p[0].tenant_id !== c.tenantId || !c.mustChange) throw new InternalAuthError('conflict');
-      c.mustChange=(await effectivePasswordPolicy(tx,c.tenantId)).requirements?.forceFirstChange??true;
+      c.mustChange=c.pendingActivation?true:(await effectivePasswordPolicy(tx,c.tenantId)).requirements?.forceFirstChange??true;
       c.enabled = true;
     } else {
-      await deleteRecord(tx, loginKey(c.organization, c.username)); await deleteRecord(tx, key); return;
+      await deleteRecord(tx, loginKey(c.organization, c.username)); await deleteRecord(tx, key); return false;
     }
     await writeRecord(tx, key, c, c.subject);
+    return Boolean(c.pendingActivation);
   });
+}
+/** Board 179689a3: the subject of the person's never-used first-time login that this invitation would withdraw. */
+export async function invitationReplaceableSubject(tx: AuthSql, token: string, issuer: string): Promise<string | null> {
+  const [row] = await tx.unsafe('select app.identity_invitation_replaceable_subject($1,$2) as subject', [token, issuer]);
+  return typeof row?.subject === 'string' ? row.subject : null;
 }
 
 /** Consumes the verified factor on the locked credential; callers persist it in the same transaction. */

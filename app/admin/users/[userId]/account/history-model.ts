@@ -20,6 +20,11 @@ const LABELS:Record<string,string>={
  // Board 15c75a96 — Edit sign-in details and Delete account of an External User (core/account-management.ts).
  'app-user.account-details-changed':'detailsChanged',
  'app-user.account-deleted':'deleted',
+ // Board 179689a3 — First-time login temporary password (core/first-login-password.ts and the first session).
+ 'app-user.account-first-login-password-set':'firstLoginSet',
+ 'app-user.account-first-login-password-replaced':'firstLoginReplaced',
+ 'app-user.first-login-activated':'firstLoginActivated',
+ 'app-user.first-login-password-withdrawn':'firstLoginWithdrawn',
 };
 export function historyLabelKey(eventType:string){return LABELS[eventType]??'other';}
 /** Events an administrator performs; the history names that administrator. Others are the person's own or the system's. */

@@ -24,8 +24,11 @@ import {MovementHistoryActions} from './movement-history-actions';
 import {MovementRecordChangeActions,MovementRecordChangeSummary,type MovementRecordChangeLabels} from './movement-record-change';
 import {movementRecordAnchor,movementRowAnchor} from '@/lib/assignment-blocked-message';
 import {movementScreenAccess} from '../../../../lib/movement-screen-access';
-import {informationCorrectionHistory} from '@/core/information-correction';
-import {InformationCorrectionAudit} from '../information-correction-form';
+import {informationCorrectionHistory,previewInformationCorrectionWithdrawal,InformationCorrectionError} from '@/core/information-correction';
+import {InformationCorrectionDeleteCard} from './information-correction-delete';
+import {publicErrorMessage} from '@/lib/public-error';
+import {InformationCorrectionAudit,InformationCorrectionDrawer} from '../information-correction-form';
+import {INFORMATION_SCREEN_FIELDS} from '@/lib/information-correction';
 import { getEmploymentCostAllocations,CostAllocationError } from '@/core/employment-cost-allocations';
 import { CostCenterAllocations } from '@/components/personnel/cost-center-allocations';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
@@ -263,6 +266,8 @@ export default async function EmployeePage({
     editMovement?: string;
     // c063eea9: `correctHire=1` opens the Correct hire details form for the Hired row.
     correctHire?: string;
+    // f3d30999: `deleteCorrection=<correction event id>` opens the Delete review of an Information corrected line.
+    deleteCorrection?: string;
     // 95d17761: `showCorrected=1` puts the correction artefacts (reversed / corrected / cancelled /
     // superseded rows) back on the Employment History list. Absent — the default — they are hidden
     // behind a one-line count. A VIEW filter only: movementHistory still returns every row and the
@@ -675,12 +680,17 @@ export default async function EmployeePage({
   const movementTypeByCode = new Map(movementTypes.map((r) => [r.code, r]));
   const salaryTypeControls=readProfileCards&&canMaintainWorkforce?await movementTypeControls(s,movementTypes):null;
   const movementDetailData = admin && spMovement ? await movementDetail(s, employmentId, spMovement) : null;
+  // Board f3d30999 — the Delete review of an Information corrected line: one read-only server review (no row locks).
+  const correctionWithdrawal = admin && movementPage === 'delete-correction' && rawSearchParams.deleteCorrection
+    ? await previewInformationCorrectionWithdrawal(s, { employmentId, eventId: rawSearchParams.deleteCorrection })
+      .then(preview => ({ preview, error: null }), (e: unknown) => ({ preview: null, error: e instanceof InformationCorrectionError ? e.message : publicErrorMessage(e) }))
+    : null;
   // 1d58019a Step 2 — the movement's supporting documents; the service applies history visibility and the
   // table's pay rule, so a document this admin may not see is simply not listed.
   const movementDocuments = movementDetailData && spMovement ? await movementAttachments(s, employmentId, spMovement) : [];
   const resignationInfo = movementProjection?.resignation ?? null;
   const allocationDate=movementPage==='view'?movementDetailData?.row.effectiveDate:movementPage==='edit'?movements.find(row=>row.id===spEditMovement)?.effectiveDate:movementPage==='correct-hire'?emp.hiredOn:undefined;
-  const costAllocationView = (readProfileCards||!!movementPage&&movementPage!=='history') && emp.companyId ? await getEmploymentCostAllocations(s, employmentId,allocationDate).catch(error=>{if(error instanceof CostAllocationError&&error.code==='date')return null;throw error;}) : null;
+  const costAllocationView = (readProfileCards||!!movementPage&&movementPage!=='history'&&movementPage!=='delete-correction') && emp.companyId ? await getEmploymentCostAllocations(s, employmentId,allocationDate).catch(error=>{if(error instanceof CostAllocationError&&error.code==='date')return null;throw error;}) : null;
   /**
    * c063eea9 — the Correct hire details form (?correctHire=1). Read ONLY while it is open, and only where
    * the caller may correct the employment, including after an exit.
@@ -3302,7 +3312,20 @@ export default async function EmployeePage({
     after: t('movement.detail.afterChanges'),
     effectiveDate: tPersonnel('people.informationCorrection.effectiveDate'),
     correct: t('movement.recordChange.correct'),
-    hint: t(record.kind === 'mapping' ? 'movement.recordChange.mappingHint' : record.kind === 'untagged' ? 'movement.recordChange.untaggedHint' : 'movement.recordChange.correctHint'),
+    hint: t(record.kind === 'mapping' ? 'movement.recordChange.mappingHint' : record.kind === 'untagged' ? 'movement.recordChange.untaggedHint' : record.kind === 'correction' ? 'movement.recordChange.editHint' : 'movement.recordChange.correctHint'),
+    // Board f3d30999 — Edit and Delete on an Information corrected line, its earlier versions and the Deleted marker.
+    edit: t('movement.edit'),
+    delete: t('movement.delete'),
+    earlierVersions: t('movement.recordChange.earlierVersions'),
+    earlierRecorded: Object.fromEntries((record.earlier ?? []).map((v) => [v.eventId, v.actorName
+      ? t('movement.recordChange.recordedBy', { name: v.actorName, date: formatDmy(v.recordedAt) })
+      : t('movement.recordChange.recordedOn', { date: formatDmy(v.recordedAt) })])),
+    deletedBadge: t('movement.recordChange.deletedBadge'),
+    deleted: record.withdrawn
+      ? record.withdrawn.actorName
+        ? t('movement.recordChange.deletedBy', { name: record.withdrawn.actorName, date: formatDmy(record.withdrawn.at), reason: record.withdrawn.reason ?? '—' })
+        : t('movement.recordChange.deletedOn', { date: formatDmy(record.withdrawn.at), reason: record.withdrawn.reason ?? '—' })
+      : '',
   });
   const employmentHistoryCard = (
     <Card id="section-assignment-history" className="overflow-hidden">
@@ -3497,7 +3520,8 @@ export default async function EmployeePage({
               <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{m.basic ?? '—'}</td>
               <td className="px-4 py-2.5">
                 {m.recordChange ? <MovementRecordChangeActions employmentId={employmentId} record={m.recordChange} fieldLabels={recordFieldLabels}
-                  labels={recordChangeLabels(m.recordChange)} effectiveDateText={formatDmy(m.effectiveDate)} canCorrect={canCorrectMovement} /> : <>
+                  labels={recordChangeLabels(m.recordChange)} effectiveDateText={formatDmy(m.effectiveDate)} canCorrect={canCorrectMovement}
+                  canEdit={m.canEdit} deleteHref={canDeleteMovement && m.canReverse && m.recordChange.eventId ? movementPageHref(employmentId, 'delete-correction', m.recordChange.eventId, movementContext) : undefined} /> : <>
                 <MovementHistoryActions context={movementContext} employmentId={employmentId} row={m} standalone={movementPage==='history'}
                   eventLabel={`${movementRecordLabel(m.kind, m.superiorChange)} · ${formatDmy(m.effectiveDate)}`}
                   canCorrect={canCorrectMovement} canDelete={canDeleteMovement} reverseAction={reverseMovementEventAction}
@@ -3699,7 +3723,16 @@ export default async function EmployeePage({
           </ul>
         </details>
       )}
-      {movementInformationAudit.length>0&&<div className="border-t border-border p-4"><InformationCorrectionAudit history={movementInformationAudit}/></div>}
+      {movementInformationAudit.length>0&&<div className="border-t border-border p-4"><InformationCorrectionAudit history={movementInformationAudit} labels={{deleted:t('movement.recordChange.deletedBadge')}}
+        actions={Object.fromEntries(movementInformationAudit.filter(event=>canCorrectMovement&&event.block===null&&!event.withdrawn).map(event=>{
+          // Board f3d30999 — a correction shown as "Information corrected" on a movement line is edited and deleted here.
+          const p=(event.payload??{}) as {effectiveOn?:string;fields?:string[]};
+          const screen=(p.fields??[]).every(f=>(INFORMATION_SCREEN_FIELDS as readonly string[]).includes(f));
+          return [event.id,<span key={event.id} className="flex flex-wrap gap-3">
+            {screen&&p.effectiveOn&&<InformationCorrectionDrawer employmentId={employmentId} effectiveOn={p.effectiveOn} label={t('movement.edit')} editsEventId={event.id}/>}
+            {canDeleteMovement&&<Link href={movementPageHref(employmentId,'delete-correction',event.id,movementContext)} data-record-delete={event.id} className="text-destructive hover:underline">{t('movement.delete')}</Link>}
+          </span>];
+        }))}/></div>}
       {movementDocuments.length > 0 && (
         // 1d58019a Step 2 — the supporting documents recorded with this movement.
         <section className="border-t border-border px-4 py-3 text-sm" aria-label={t('movement.detail.documents')}>
@@ -4042,9 +4075,27 @@ export default async function EmployeePage({
   }
 
   if(movementPage){
-    const actionCard=movementPage==='new'?newEventCard:movementPage==='edit'?editEventCard:movementPage==='correct-hire'?hireCorrectionCard:movementPage==='view'?movementDetailCard:null;
+    // Board f3d30999 — the Delete review of an Information corrected line.
+    const withdrawalPreview=correctionWithdrawal?.preview??null;
+    const deleteCorrectionCard=movementPage==='delete-correction'&&correctionWithdrawal?<Card className="overflow-hidden"><InformationCorrectionDeleteCard employmentId={employmentId} preview={withdrawalPreview} error={correctionWithdrawal.error}
+      fieldLabels={Object.fromEntries((withdrawalPreview?.rows??[]).map(r=>[r.field,tPersonnel.has(`people.informationCorrection.fields.${r.field}`)?tPersonnel(`people.informationCorrection.fields.${r.field}`):tPersonnel(`people.detail.employmentInfo.${r.field}`)]))}
+      cancelHref={historyHref} context={movementContext} action={reverseMovementEventAction}
+      labels={{
+        title:t('movement.recordChange.deleteReview.title'),
+        intro:withdrawalPreview?t('movement.recordChange.deleteReview.intro',{date:formatDmy(withdrawalPreview.effectiveOn)}):'',
+        saved:withdrawalPreview?withdrawalPreview.actor?t('movement.recordChange.deleteReview.savedBy',{name:withdrawalPreview.actor,date:formatDmy(withdrawalPreview.savedAt)}):t('movement.recordChange.deleteReview.savedOn',{date:formatDmy(withdrawalPreview.savedAt)}):'',
+        savedReason:t('movement.recordChange.deleteReview.savedReason'),
+        field:t('movement.recordChange.deleteReview.field'),now:t('movement.recordChange.deleteReview.now'),after:t('movement.recordChange.deleteReview.after'),
+        kept:t('movement.recordChange.deleteReview.kept'),restoredTitle:t('movement.recordChange.deleteReview.restoredTitle'),
+        restored:Object.fromEntries((withdrawalPreview?.restoredCorrections??[]).map(c=>[c.sequence,t('movement.recordChange.deleteReview.restored',{
+          fields:c.fields.map(f=>tPersonnel.has(`people.informationCorrection.fields.${f}`)?tPersonnel(`people.informationCorrection.fields.${f}`):f).join(', '),date:formatDmy(c.effectiveOn),saved:formatDmy(c.savedAt)})])),
+        closedPayroll:withdrawalPreview?.closedPayrollPeriods.length?t('movement.recordChange.deleteReview.closedPayroll',{periods:withdrawalPreview.closedPayrollPeriods.join(', ')}):'',
+        reason:t('movement.recordChange.deleteReview.reason'),reasonPlaceholder:t('movement.recordChange.deleteReview.reasonPlaceholder'),
+        confirm:t('movement.recordChange.deleteReview.confirm'),cancel:t('movement.recordChange.deleteReview.cancel'),
+      }}/></Card>:null;
+    const actionCard=movementPage==='new'?newEventCard:movementPage==='edit'?editEventCard:movementPage==='correct-hire'?hireCorrectionCard:movementPage==='view'?movementDetailCard:movementPage==='delete-correction'?deleteCorrectionCard:null;
     if(!actionCard)notFound();
-    const title=movementPage==='new'?t('movement.newEvent'):movementPage==='edit'?t('movement.editTitle'):movementPage==='correct-hire'?t('movement.hireCorrection.title'):t('movement.detail.eventInformation');
+    const title=movementPage==='new'?t('movement.newEvent'):movementPage==='edit'?t('movement.editTitle'):movementPage==='correct-hire'?t('movement.hireCorrection.title'):movementPage==='delete-correction'?t('movement.recordChange.deleteReview.title'):t('movement.detail.eventInformation');
     return <div className="mx-auto max-w-[100rem] space-y-6"><PageHeader back={{href:historyHref,label:t('movement.detail.backToHistory')}} title={title} description={`${emp.name} · ${emp.employeeCode??'—'} · ${emp.company}`}/><ErrorBanner message={error}/><MovementActionShell readOnly={movementPage==='view'}>{actionCard}{costAllocationView&&<CostCenterAllocations key={employmentId+':'+costAllocationView.effectiveDate} value={{...costAllocationView,canEdit:movementPage==='view'?false:costAllocationView.canEdit}}/>}</MovementActionShell></div>;
   }
 

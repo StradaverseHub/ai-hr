@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { listCompanies } from '@/core/read';
@@ -6,7 +7,7 @@ import { listFilableRunsForPeriod } from '@/packs/payroll/service';
 import { scopedAdmin } from '@/lib/scope';
 import { money } from '@/lib/borang-8a';
 import { parseRunSelection } from '@/lib/payroll-run-selection';
-import { Card, PageHeader, SectionHeader, pageWideCls } from '@/components/ui';
+import { Card, PageHeader, SectionHeader, btnPrimary, pageWideCls } from '@/components/ui';
 import { StatutoryPdfViewer } from '@/components/statutory-pdf-viewer';
 import { criteriaHref, criteriaReturnHref, cyclesRefusalHref } from '../../statutory-forms/criteria';
 import { SIP_REPORT_ID, loadSip } from '../shared';
@@ -26,6 +27,9 @@ import { sipDocumentQuery, sipQuery, type Search } from '../query';
  *     from ONE list (`sipDocumentQuery`) that carries the selection.
  *   • NOTHING IS ADDED THAT THE SAMPLE DOES NOT HAVE: no declaration, no signature — so there is no "boxes
  *     left blank" panel either; there are none.
+ *   • Board b8b9972e: Back is FIRST, at the top left (`backPlacement="leading"`), and the employee table that was
+ *     printed again under the form is the Detail Listing now (../listing), a page at a time with the schedule's
+ *     totals. The reconciliation strip and the checks stay here.
  * GATED LIKE ITS SIBLINGS: `scopedAdmin`, registered under `statutoryForms` (lib/permissions.ts).
  */
 export const dynamic = 'force-dynamic';
@@ -102,6 +106,8 @@ export default async function SipContributionPreviewPage({ searchParams }: { sea
   const ready = missing.length === 0 && headerMissing.length === 0;
   const documentQuery = sipDocumentQuery({ companyId, periodKey, runSeqs });
   const backToCriteria = criteriaReturnHref(SIP_REPORT_ID, criteria);
+  // Board b8b9972e — the Detail Listing of THIS schedule and selection.
+  const listingHref = `/payroll/sip-contribution/listing?${documentQuery}`;
   const subtitle = `${companyName} · ${periodLabel} · ${cyclesText}`;
 
   const provenance = (
@@ -183,60 +189,20 @@ export default async function SipContributionPreviewPage({ searchParams }: { sea
       </Card>
     ) : null;
 
-  const rows = form.pages.flatMap((p) => p.rows.map((r, i) => ({ ...r, bil: p.firstBil + i })));
-  const schedule = (
-    <Card className="overflow-hidden">
-      <SectionHeader title={t('scheduleTitle')} count={form.employees} />
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2 text-right font-medium">{t('colBil')}</th>
-              <th className="px-4 py-2 font-medium">{t('colKod')}</th>
-              <th className="px-4 py-2 font-medium">{t('colIc')}</th>
-              <th className="px-4 py-2 font-medium">{t('colName')}</th>
-              <th className="px-4 py-2 text-right font-medium">{t('colMonth')}</th>
-              <th className="px-4 py-2 text-right font-medium">{t('colContribution')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((r) => (
-              <tr key={r.employmentId}>
-                <td className="px-4 py-2 text-right tabular-nums">{r.bil}</td>
-                <td className="px-4 py-2 font-mono text-xs">{r.employerCode || '—'}</td>
-                <td className="px-4 py-2 font-mono text-xs">{r.ic || <span className="text-red-600 dark:text-red-400">—</span>}</td>
-                <td className="px-4 py-2 font-medium">{r.name}</td>
-                <td className="px-4 py-2 text-right font-mono text-xs">{r.contributionMonth}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{money(r.contribution)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="border-t-2 border-border bg-muted/30 text-sm font-semibold">
-            {form.pages.map((p) => (
-              <tr key={p.sheet}>
-                <td colSpan={5} className="px-4 py-2">
-                  {t('pageTotal', { sheet: p.sheet, of: p.of })}
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">{money(p.pageTotal)}</td>
-              </tr>
-            ))}
-            <tr>
-              <td colSpan={5} className="px-4 py-2">
-                {t('grandTotal')}
-              </td>
-              <td className="px-4 py-2 text-right tabular-nums">{money(form.total)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </Card>
+  const detailListing = (
+    <div className="text-xs">
+      <Link href={listingHref} data-detail-listing className={`${btnPrimary} w-full justify-center`}>
+        {t('detailListing')} ({form.employees})
+      </Link>
+      <p className="mt-1.5 text-muted-foreground">{t('detailListingHint')}</p>
+    </div>
   );
 
   if (!ready) {
     // NOT READY: no drawn form and no download — the PDF route refuses it too.
     return (
       <div className={pageWideCls}>
-        <PageHeader title={t('title')} description={subtitle} back={{ href: backToCriteria, label: t('viewerBack') }} />
+        <PageHeader title={t('title')} description={subtitle} back={{ href: backToCriteria, label: tf('viewer_back') }} />
         {provenance}
         {tiles}
         {checks}
@@ -245,8 +211,8 @@ export default async function SipContributionPreviewPage({ searchParams }: { sea
         </p>
         {/* An empty table totalling 0.00 would assert there is no EIS to file — a bonus-only selection holds
             NONE because the selection is wrong, not because nothing is owed. Shown only when it has lines. */}
+        {form.employees > 0 && detailListing}
         {form.employees > 0 && reconciliation}
-        {form.employees > 0 && schedule}
       </div>
     );
   }
@@ -258,19 +224,20 @@ export default async function SipContributionPreviewPage({ searchParams }: { sea
         subtitle={subtitle}
         pdfUrl={`/payroll/sip-contribution/pdf?${documentQuery}&disposition=inline`}
         downloads={[{ href: `/payroll/sip-contribution/pdf?${documentQuery}`, label: t('downloadPdf') }]}
-        back={{ href: backToCriteria, label: t('viewerBack') }}
+        back={{ href: backToCriteria, label: tf('viewer_back') }}
+        backPlacement="leading"
         openInNewTabLabel={tf('viewer_openNewTab')}
         frameTitle={tf('viewer_frameTitle', { form: t('title') })}
         sidePanel={
           <>
             {tiles}
+            {detailListing}
             {provenance}
             {checks}
           </>
         }
       />
       {reconciliation}
-      {schedule}
     </div>
   );
 }

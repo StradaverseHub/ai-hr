@@ -1151,5 +1151,55 @@
       "reason": "Board bc6b5490: chooses whether this CP38 record has a separate last-month amount; it reveals the bound payroll.cp38_deduction.lastmonthamount field, and core/cp38.ts (lib/cp38-form.ts) clears the amount when it is unticked. A form-state chooser, not an employee master fact.",
       "occurrences": 1
     }
+  ],
+  "app/admin/personnel/[employmentId]/information-correction-delete.tsx": [
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "employmentId",
+      "reason": "Board f3d30999: guarded action record/subject pointer (employmentId) for deleting an information correction from Employment History; the server owner checks subject/record scope and the movement delete permission. This does not edit a Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "informationCorrectionEventId",
+      "reason": "Board f3d30999: guarded record pointer to the information correction being deleted; the server re-reads it for this employment and tenant. This does not edit a Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "movementPage",
+      "reason": "Board f3d30999: fixed navigation mode for the action return, as on the Employment History Delete form (MovementHistoryActions)."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "showCorrected",
+      "reason": "Board f3d30999: carries the current history view filter to the return URL, as on the Employment History Delete form."
+    },
+    {
+      "tag": "input",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "from",
+      "reason": "Board f3d30999: carries the validated return destination for the action, as on the Employment History Delete form."
+    },
+    {
+      "tag": "textarea",
+      "context": "InformationCorrectionDeleteCard",
+      "hidden": false,
+      "occurrences": 1,
+      "name": "reason",
+      "reason": "Board f3d30999: mandatory reason for the audited delete (compensating withdrawal) of an information correction; it is audit provenance recorded on the withdrawal event, not an employee master fact (as InformationForm's informationCorrectionReason)."
+    }
   ]
 }

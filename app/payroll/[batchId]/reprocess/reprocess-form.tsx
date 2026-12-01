@@ -169,7 +169,14 @@ export function ReprocessForm({
   taxReviewHref,
   heldHref,
   reprocessedNow,
+  resignedPendingNow,
 }: {
+  /**
+   * c44996cc — the employees the job on screen found had resigned before the month but whose old payslip it could not
+   * remove (removal switched off, not permitted, or tied to tax evidence). They stay on Reprocess Required, labelled
+   * "No payroll – Resigned: removal needs approval" instead of the generic reason.
+   */
+  resignedPendingNow?: string[];
   /**
    * 8a3de8ae — the employees the job on screen reprocessed successfully (its recorded outcomes). Status only: a
    * Processed / No Change row in it reads Reprocessed even when its payslip is at version 1 (the job just added them).
@@ -219,6 +226,9 @@ export function ReprocessForm({
   const td=useTranslations('derivedOrganisation');
   const requiredRows = required ?? [];
   const reprocessedNowIds = new Set(reprocessedNow ?? []);
+  const resignedPendingIds = new Set(resignedPendingNow ?? []);
+  const requiredReason = (employmentId: string) =>
+    resignedPendingIds.has(employmentId) ? t('reprocessOutcomeNoPayrollResignedPending') : t('reprocessReasonRequired');
   // The New rows of this page (with their readiness), and among them the people the run has nothing to pay.
   const additions = requiredRows.filter((r): r is Extract<ReprocessRequiredRow,{kind:'added'}> => r.kind === 'added');
   // a1a80747 r2 — three places for a New row: Nothing payable (the run's skip decision, unless the run says it is owed),
@@ -460,7 +470,7 @@ export function ReprocessForm({
             {isNew ? t('reprocessLabelNew') : t('reprocessLabelChanged')}
           </span>
         </td>
-        <td className="px-3 py-2 text-xs text-muted-foreground">{isNew ? addReason(r) : t('reprocessReasonRequired')}</td>
+        <td className="px-3 py-2 text-xs text-muted-foreground">{isNew ? addReason(r) : requiredReason(r.employmentId)}</td>
       </tr>
     );
   };
@@ -755,7 +765,7 @@ export function ReprocessForm({
                     </td>
                   )}
                   <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {e.stale ? t('reprocessReasonRequired') : reprocessed ? t('reprocessSucceededReason') : t('reprocessReasonProcessed')}
+                    {e.stale ? requiredReason(e.employmentId) : reprocessed ? t('reprocessSucceededReason') : t('reprocessReasonProcessed')}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                     {e.reprocessedTimes > 0 ? t('reprocessAlreadyCount', { n: e.reprocessedTimes }) : '—'}

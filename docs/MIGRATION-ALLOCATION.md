@@ -18,13 +18,59 @@ and serves legacy at run time if any differs. Operator comparison: `app.audit_fi
 or switch authority.
 
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
+# company_organisation_mapping (tenant_id, company_id): the organisation lookup by index, 2 December 2026
 
-Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
-`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number unused on main and on every
-open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
-reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
-ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so the journal order is
-7760, 7765, 7770, 7775, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
+Reserve `7920_company_organisation_mapping_tenant_company`, journal index `11320`, timestamp `1795495007920`, SQL SHA-256
+`3321fbbae91a9908e2cbda8c08e5cff361b6efe94985ed1bfce7336cb9cb7fbd`. Owner "Yes, build it" (2 December 2026, relayed by the
+coordinator through the Release B integrator) for the finding made while measuring Release B fix D. First reserved as
+`8030` (index `11430`, after Reward Desk stages 2-5 and PR 404); the coordinator moved it up the same day to `7920`, free
+again once PR 404 moved to 8010/8020, so it installs right after fix D (7910). The SQL bytes are unchanged by the
+renumber. Built on main `6821026ed3` merged with the f3d30999 candidate `3f85276a8c` (which carries fix D 7910), whose
+journal ends at `7910` (index `11310`). Recheck both installations' watermarks, ordered applied hashes and competing
+reservations at admission.
+
+Adds `company_organisation_mapping_tenant_company_idx` on `company_organisation_mapping (tenant_id, company_id)` through
+`online_migration.index_or_defer` (2103), with ANALYZE: built inline under 8 MB (staging on 2 December 2026: one row,
+8 KB), otherwise CONCURRENTLY by `scripts/post-migrate-online.ts` after the migration. `app.company_org_parent_for_tenant`
+(and through it the legacy administration functions and 7760's per-statement map) then reads a company's mapping rows by
+index instead of the whole table across tenants. No row, policy, function, grant or answer changes. This entry carries
+no deployment authority.
+
+# Release B fix D: person_rls administration arm once per statement, 1 December 2026
+
+Reserve `7910_person_admin_companies`, journal index `11310`, timestamp `1795495007910`, SQL SHA-256
+`34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
+"Yes, after Release B"); first reserved as `7840` (index `11240`), renumbered because `7870` (board 6a93d02e, PR 403)
+merged to main first and reaches staging with Reward Desk stages 2-5, so a 7840 arriving after it would be skipped by
+the timestamp watermark. The SQL bytes are unchanged by the renumber. Queue order: Reward Desk stages 2-5 (7780-7830)
+with 7870, the board follow-up (7900), then this step. The index follows this base's convention (migration number
++ 3,400). Admission must recheck competing reservations and that 7910 sits above both installations' applied top.
+Built on main `bdf1e5bdb8` (Release B with 7760, which this step reuses, plus 7765, 7770, 7775 and 7870, none of which
+touches person_rls or 7760's functions).
+
+Adds the read switch step `person_admin_companies` (7460 machinery, starts `legacy`), the plain PL/pgSQL arm
+`app.person_admin_arm(uuid, jsonb)` (7760's arm body, COST 100) and `app.person_admin_estimate(uuid, integer)` (always
+false, IMMUTABLE, COST 100, reads nothing), and records `person_rls` USING as three pieces, the step's piece being the EXISTS over the person's
+employments whose `app.can_admin_payroll_for(e.company_id) OR app.can_admin_perfcomp_for(e.company_id)` it restates as
+the arm (through 7760's per-statement `app.employment_admin_maps`) OR the estimate function twice, so the planner sees
+the predecessor's three opaque COST 100 calls and keeps its estimates. person_rls applies to PUBLIC, so both functions,
+the maps and
+`app.payroll_read_access_on(text)` are granted EXECUTE to every role holding a privilege on person (today `ai_hr_app`
+and `ai_hr_reward_setup_reader`). No policy, trigger, or row outside the switch tables changes on install; an
+installation adopts it with `app.payroll_read_access_set_mode('person_admin_companies','precomputed')` under its own
+owner go. This entry carries no deployment authority.
+
+# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
+# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
+
+Reserve `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
+`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number
+unused on main and every open branch; confirmed by the staging coordinator on 1 December 2026 (its scan of 7840-7899:
+7840 fix D, this 7870, 7880/7890 on claude/rewards-company-readiness-3d3b46d4; 7850 and 7860 unused). Queue order:
+Reward Desk stages 2-5 (7780-7830), board follow-up 400/401/402 (7835), fix D (7840), then this 7870. Recheck both
+installations' watermarks and ordered applied hashes at admission. Built on main `523f4e481b`; main since carries 7765
+(PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so this branch's journal order is 7760, 7765, 7770,
+7775, 7870.
 
 Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
 (6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
@@ -108,7 +154,7 @@ policy, trigger, or row outside the switch tables changes on install; an install
 Reserve `7775_payroll_removal_tax_corrections`, journal index `11175`, timestamp `1795495007775`, SQL SHA-256
 `c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779`. Assigned by the staging coordinator: built on the board release candidate 1ec87aac2 (board 394/395/397,
 7770, itself on the 7765 candidate c3cf393b0), so it installs after 7770 and below Reward Desk v42 stages 2-5 (7780-7830)
-and fix D (7840). Recheck both installations' watermarks at admission.
+and fix D (7910, first reserved as 7840). Recheck both installations' watermarks at admission.
 
 Adds the SECURITY DEFINER `app.payroll_removal_remove_tax_corrections(uuid,uuid[])` with a pinned search path, EXECUTE to
 `ai_hr_app` only, and a column comment on `payroll_tax_basis_reset_removal.reset_event_id` (now the reset or removal
@@ -134,6 +180,31 @@ Adds the trigger function `app.payroll_tax_basis_immutable()` (no EXECUTE to PUB
 SECURITY DEFINER `app.payroll_reset_remove_tax_corrections(uuid)` with a pinned search path, EXECUTE to `ai_hr_app`
 only. No CREATE POLICY, so no access-rule text changes. No existing row, column, policy or grant changes; no backfill.
 ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
+
+# Board 179689a3: First-time login temporary password for Pending Activation accounts, 1 December 2026
+
+Reserve `7900_first_login_temporary_password`, journal index `11300`, timestamp `1795495007900`, SQL SHA-256
+`003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45`. First granted as 7840, then 7835, by the 1 December board batch
+coordinator; renumbered to 7900 on 1 December 2026 by the staging queue coordinator because PR 403 merged
+`7870_payroll_history_closed_issued_artifact` to main, which rides into staging with Reward Desk stages 2-5 (`7780`-`7830`).
+7900 sits above every slot held or merged on 1 December 2026: `7770` (board combined release, on staging), `7775` (removal
+fix, on main), stages 2-5 `7780`-`7830`, `7870` (PR 403), and the reallocated fix D `7910` and Rewards company readiness
+`7920`/`7930`. `7720` is unaccounted for (not used); `7835`, `7840` and `7850` are no longer held by this entry. This release
+follows stages 2-5 in the staging queue; built on main bdf1e5bdb8 (journal ends `7870`, index `11270`). Depends on 7700 (`released_at`,
+`app.external_login_rank`, deletion and merge facts). Admission must recheck both installations' watermarks and
+ordered applied hashes; a lower timestamp applied after a higher one can be silently skipped.
+
+Adds the nullable `app_manual_identity_enrollment.awaiting_first_login_since` (NULL on every existing row) with the
+CHECK `manual_identity_awaiting_first_login_active` (only an active enrollment awaits a first sign-in; every existing
+writer leaves it NULL). Adds SECURITY DEFINER functions with pinned search paths, EXECUTE to `ai_hr_app` only:
+`app.first_login_role_admitted(text,text,uuid)`, `app.manual_identity_await_first_login(uuid)`,
+`app.first_login_password_admit(uuid,text,text,boolean)`, `app.manual_identity_first_login_complete(text,text)` and
+`app.identity_invitation_replaceable_subject(text,text)`. Re-creates `app.consume_identity_invitation` (latest body
+0526) with the same signature, owner, SECURITY DEFINER, search path and grants; the only change withdraws a never-used
+first-time login of the invited person (binding revoked, its private auth records deleted, username released) and
+refuses when that login carries a grant the invitation does not confer. No CREATE POLICY, no table grant, no backfill.
+If PR 240 (`5128_account_action_authority`) lands first, its `app.account_action_subject` action list needs no new
+entry: this command has its own admission. This entry carries no deployment authority.
 
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 

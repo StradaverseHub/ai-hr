@@ -1,4 +1,5 @@
 import { HR_LOCAL_TZ } from '@/lib/hr-date';
+import { reprocessOutcomeStatusKey } from '@/lib/payroll-reprocess-outcome-label';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -176,8 +177,10 @@ export async function AuditTable({
         const detail = labels ? [] : describePayload(r.payload);
         const recorded = r.eventType === 'payroll-batch.employee-reprocess-outcome' && r.payload
           && typeof r.payload === 'object' && !Array.isArray(r.payload) ? r.payload as Record<string,unknown> : null;
-        const processingStatus = recorded && ['reprocessed','skipped','validation_failed'].includes(String(recorded.status))
-          ? String(recorded.status) : null;
+        // c44996cc — a resignation before the month reads as its own outcome (No payroll – Resigned), never as a failure.
+        const processingStatus = recorded && (['reprocessed','skipped','validation_failed'].includes(String(recorded.status))
+          || recorded.reasonCode === 'RESIGNED_BEFORE_PERIOD' && ['excluded','not_eligible'].includes(String(recorded.status)))
+          ? reprocessOutcomeStatusKey({ status: String(recorded.status), reasonCode: typeof recorded.reasonCode === 'string' ? recorded.reasonCode : null }) : null;
         const action = actionOf(r.eventType);
         const mod = moduleKeyOf(r.aggregateType);
         const highImpact = isHighImpactAction(action);
@@ -201,7 +204,7 @@ export async function AuditTable({
                     </span>
                   )}
                   <span className="font-medium text-foreground">{humanizeEvent(r.eventType)}</span>
-                  {processingStatus && <span className="ml-1 font-medium">· {tp(`reprocessOutcomeStatus.${processingStatus}`)}
+                  {processingStatus && <span className="ml-1 font-medium">· {tp(processingStatus)}
                     {recorded?.reasonCode === 'NOTHING_PAYABLE' ? ` — ${tp('reprocessNothingPayableShort')}` : ''}</span>}{' '}
                   <span className="text-muted-foreground">{t('byActor', { who })}</span>
                 </span>

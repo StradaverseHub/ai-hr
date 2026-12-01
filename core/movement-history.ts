@@ -26,6 +26,7 @@
  * Deleting a history movement is allowed only while every row it inserted is still live; it supersedes them
  * and re-inserts copies of the originals, recording `replacement -> copy` in the same shape.
  */
+import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,WITHDRAWN_CORRECTION_VIEW_TYPE} from '../lib/information-correction-withdrawal';
 import {canWriteMovementHistoryPayTx,normaliseMovementHistoryPay,storeMovementHistoryPayTx} from './movement-history-pay';
 import type {HistoryPayFacts,HistoryPayField} from '../lib/movement-history-pay';
 import {and,asc,eq,inArray,isNull,sql} from 'drizzle-orm';
@@ -233,7 +234,9 @@ export async function reverseHistoryMovementTx(tx:Tx,ctx:SessionContext,e:{id:st
 
 /** Events whose `assignment` replacements Roll Back must follow (see originMapOf / liveIncarnationOf). */
 // An information correction applied from the join date records its replacements in the same shape.
-export const isAssignmentReplacementEvent=(eventType:string,hireCorrected:string)=>eventType===hireCorrected||eventType===HISTORY_START_ALIGNED_EVENT||eventType===MOVEMENT_HISTORY_EVENT||eventType===MOVEMENT_HISTORY_REVERTED_EVENT||eventType===MOVEMENT_HISTORY_EDITED_EVENT||eventType==='employment.information.corrected'||eventType===INFORMATION_BOUNDARY_REAPPLIED_EVENT;
+// Board f3d30999 — a correction withdrawal rewrites dated versions too (its `assignment` replacements), and a withdrawn
+// correction (renamed in the movement projection only) keeps the replacements it recorded.
+export const isAssignmentReplacementEvent=(eventType:string,hireCorrected:string)=>eventType===hireCorrected||eventType===HISTORY_START_ALIGNED_EVENT||eventType===MOVEMENT_HISTORY_EVENT||eventType===MOVEMENT_HISTORY_REVERTED_EVENT||eventType===MOVEMENT_HISTORY_EDITED_EVENT||eventType==='employment.information.corrected'||eventType===INFORMATION_BOUNDARY_REAPPLIED_EVENT||eventType===INFORMATION_CORRECTION_WITHDRAWN_EVENT||eventType===WITHDRAWN_CORRECTION_VIEW_TYPE;
 
 export async function latestHistoryMovementRevisionTx(tx:Tx, employmentId:string, movementId:string){
  const [row] = await tx.select({id:domainEvent.id,payload:domainEvent.payload,eventType:domainEvent.eventType})
@@ -413,16 +416,25 @@ const liveSpan=(v:{validFrom:string;validTo:string|null})=>v.validTo===null||v.v
  * earlier-saved information correction created (and no recorded movement owns for that field). The latest saved
  * correction controls from its Effective Date onward, so it is carried through these instead of stopping there. */
 export type CorrectionCarry=Partial<Record<DatedAssignmentField,readonly string[]>>;
+/** Board f3d30999 — an explicit end per field: the write covers [effectiveOn, end) whatever the versions in between hold
+ * (null: to the current record). Withdrawing a correction writes what the remaining history gives over a span it has
+ * already worked out; the end must be the start of a live version (the span ends on an existing boundary). */
+export type DatedCorrectionEnd=Partial<Record<DatedAssignmentField,string|null>>;
 /** Pure: what a dated correction writes over these live versions (oldest first, zero-length rows excluded). */
-export function planDatedCorrection(versions:readonly DatedVersion[],effectiveOn:string,after:Partial<Record<DatedAssignmentField,string|null>>,carry:CorrectionCarry={}):DatedCorrectionPlan{
+export function planDatedCorrection(versions:readonly DatedVersion[],effectiveOn:string,after:Partial<Record<DatedAssignmentField,string|null>>,carry:CorrectionCarry={},end:DatedCorrectionEnd={}):DatedCorrectionPlan{
  const cover=versions.findIndex(v=>covers(v,effectiveOn));
  if(cover<0)throw new MovementHistoryError('movement_history_no_period');
  const stops:DatedCorrectionPlan['stops']={},ranges:DatedCorrectionPlan['ranges']={};
  for(const f of Object.keys(after) as DatedAssignmentField[]){
   const through=new Set(carry[f]??[]);
   let stop=cover+1;
+  if(f in end){
+   const to=end[f]??null;
+   while(stop<versions.length&&(to===null||versions[stop].validFrom<to))stop++;
+   if(to!==null&&(stop>=versions.length||versions[stop].validFrom!==to))throw new MovementHistoryError('movement_history_no_period');
+  }
   // A field stops where it changes again, unless that change is an earlier-saved correction's boundary.
-  while(stop<versions.length&&(versions[stop][f]===versions[stop-1][f]||through.has(versions[stop].validFrom)))stop++;
+  else while(stop<versions.length&&(versions[stop][f]===versions[stop-1][f]||through.has(versions[stop].validFrom)))stop++;
   stops[f]=stop;ranges[f]={from:effectiveOn,to:stop<versions.length?versions[stop].validFrom:null};
  }
  const last=Math.max(cover+1,...Object.values(stops).map(n=>n??cover+1));
@@ -442,9 +454,9 @@ export async function datedVersionsTx(tx:Tx,employmentId:string,lock=false){
 }
 export type DatedCorrectionWrite={replaced:{supersededId:string;replacementId:string}[];inserted:string[];currentId:string|null;plan:DatedCorrectionPlan};
 /** Writes a dated correction of the placement fields. The caller has checked authority, payroll and labels. */
-export async function writeDatedCorrectionTx(tx:Tx,employmentId:string,effectiveOn:string,after:Partial<Record<DatedAssignmentField,string|null>>,carry:CorrectionCarry={}):Promise<DatedCorrectionWrite>{
+export async function writeDatedCorrectionTx(tx:Tx,employmentId:string,effectiveOn:string,after:Partial<Record<DatedAssignmentField,string|null>>,carry:CorrectionCarry={},end:DatedCorrectionEnd={}):Promise<DatedCorrectionWrite>{
  const rows=await datedVersionsTx(tx,employmentId,true);
- const plan=planDatedCorrection(rows,effectiveOn,after,carry);
+ const plan=planDatedCorrection(rows,effectiveOn,after,carry,end);
  const now=new Date(),replaced:DatedCorrectionWrite['replaced']=[],inserted:string[]=[];
  let currentId:string|null=rows.find(r=>r.validTo===null)?.id??null;
  for(const {index,values} of plan.affected){
@@ -496,7 +508,7 @@ async function liftCorrectionBoundariesBodyTx(tx:Tx,ctx:SessionContext,employmen
  const later=rows.filter(v=>v.validFrom>date);
  if(!later.length)return null;
  const events:BoundaryEvent[]=await tx.select({eventType:domainEvent.eventType,aggregateId:domainEvent.aggregateId,payload:domainEvent.payload}).from(domainEvent)
-  .where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.subjectEmploymentId,employmentId),inArray(domainEvent.eventType,['employment.information.corrected','employment.assignment.changed','assignment.transferred','assignment.entity-backfilled','employment.hire.corrected',MOVEMENT_HISTORY_EVENT,MOVEMENT_HISTORY_REVERTED_EVENT,INFORMATION_BOUNDARY_REAPPLIED_EVENT])))
+  .where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.subjectEmploymentId,employmentId),inArray(domainEvent.eventType,['employment.information.corrected','employment.assignment.changed','assignment.transferred','assignment.entity-backfilled','employment.hire.corrected',MOVEMENT_HISTORY_EVENT,MOVEMENT_HISTORY_REVERTED_EVENT,INFORMATION_BOUNDARY_REAPPLIED_EVENT,INFORMATION_CORRECTION_WITHDRAWN_EVENT])))
   .orderBy(asc(domainEvent.sequence));
  // The Effective Dates of corrections that changed a dated placement field, with the fields each set there.
  const explicit=new Map<string,Set<string>>();
