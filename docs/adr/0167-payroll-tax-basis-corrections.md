@@ -160,5 +160,7 @@ payroll administration of the company, and a reset in progress. It first copies 
 source snapshots), keyed by the reset event, then removes the run's replacements and revisions as set statements. The
 application has no privilege on the copy. The reset event and its status-history row keep their exact shape, so the
 reviewed reset's proof is unchanged. Corrections on other runs, closed runs, issued artifacts, paid PCB and imported
-history are untouched. Later runs that already consumed a removed correction keep their saved references, as they do
+history are untouched. One case keeps the original hold: a correction on a payslip that reviewed payroll history has
+captured as its native baseline (`app.payroll_history_native_capture`) is that history's tax predecessor under the
+maintenance boundary above, so the reset leaves it in place and stays refused until that history is withdrawn. Later runs that already consumed a removed correction keep their saved references, as they do
 for any other later change to an earlier month.
