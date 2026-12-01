@@ -149,32 +149,53 @@ function piece(root:AnalysedNode):Piece|null{
  const loops=n['Actual Loops']??0,own=blocks(n)-initPlans;
  return{buffers:own,initPlans,initLoops,loops,perRow:loops?Math.round(own/loops*100)/100:0,hashed:hashedSubplans(root).has((n['Subplan Name']??'').replace(/^hashed /,''))};
 }
-type Cost={calls:number;buffers:number;ms:number;rows:number;piece:Piece|null;estimateCalls:number};
+/** Blocks this transaction has fetched so far from each relation (pg_stat_get_xact_blocks_fetched), catalog or not. */
+const XACT_BLOCKS=sql`select c.oid::regclass::text as rel,c.relnamespace='pg_catalog'::regnamespace as catalog,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks
+ from pg_class c where pg_stat_get_xact_blocks_fetched(c.oid)>0`;
+/** The tables the measured reads, the policy pieces and the map read, and that this file writes (fixture, switch modes). */
+const MEASURED_TABLES='public.person,public.employment,public.company,public.company_organisation_run,public.company_organisation_mapping,public.payroll_read_access_control';
+const MAX_ATTEMPTS=5;
+/** One EXPLAIN (ANALYZE, BUFFERS) of the statement: its buffers, the catalog blocks it fetched beyond the probe's own
+ * pg_class reads, and every relation's blocks (the per-relation evidence). */
+type Attempt={buffers:number;initPlans:number;catalog:Record<string,number>;relations:Record<string,number>};
+type Cost={calls:number;buffers:number;ms:number;rows:number;piece:Piece|null;estimateCalls:number;attempts:Attempt[]};
+/** One measured statement as the reader, with PR 408's hygiene (the 7450 timing test):
+ *  - VACUUM the measured tables first, so the count does not include row versions this file left behind (its fixture and
+ *    the switch's mode rows), however far autovacuum has got;
+ *  - a plain EXPLAIN first in the same transaction absorbs pending invalidations (setStepMode restates person_rls, which
+ *    invalidates person's relation cache in every pooled backend) and takes the planner's locks before the measurement;
+ *  - a measurement during which the backend refilled its caches from pg_catalog (a pooled backend's first compile of the
+ *    plpgsql arm and map, a relation cache rebuild after another file's DDL or autovacuum) is retaken in the same
+ *    transaction, where the refill is done. A refill is pg_catalog blocks beyond pg_class (the probe's own reads); an
+ *    attempt fetching the same catalog blocks as the one before it is the statement's own steady work and is kept.
+ * Every attempt is returned and printed; the bounds are checked on the kept one. */
 async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<Cost>{
+ await owner.client.unsafe(`vacuum ${MEASURED_TABLES}`);
  return must(await asAppAfter(ctx,null,async tx=>{
-  const before=await calls(tx,LEGACY_FNS),estimateBefore=await calls(tx,['person_admin_estimate']);
-  const[row]=await tx.execute<{'QUERY PLAN':{Plan:AnalysedNode&{'Actual Rows':number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
-  const p=row['QUERY PLAN'][0];
-  return{calls:(await calls(tx,LEGACY_FNS))-before,buffers:blocks(p.Plan),ms:p['Execution Time'],rows:p.Plan['Actual Rows'],piece:piece(p.Plan),
-   estimateCalls:(await calls(tx,['person_admin_estimate']))-estimateBefore};
+  await tx.execute(sql`explain (format json) ${q}`);
+  const attempts:Attempt[]=[];
+  for(let attempt=1;attempt<=MAX_ATTEMPTS;attempt++){
+   const before=await calls(tx,LEGACY_FNS),estimateBefore=await calls(tx,['person_admin_estimate']);
+   const blocksBefore=new Map((await tx.execute<{rel:string;catalog:boolean;blocks:number}>(XACT_BLOCKS)).map(r=>[r.rel,r.blocks]));
+   const[row]=await tx.execute<{'QUERY PLAN':{Plan:AnalysedNode&{'Actual Rows':number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
+   const blocksAfter=await tx.execute<{rel:string;catalog:boolean;blocks:number}>(XACT_BLOCKS);
+   const delta=blocksAfter.map(r=>({...r,blocks:r.blocks-(blocksBefore.get(r.rel)??0)})).filter(r=>r.blocks>0);
+   const catalog=Object.fromEntries(delta.filter(r=>r.catalog&&r.rel!=='pg_class'&&!r.rel.startsWith('pg_class_')).map(r=>[r.rel,r.blocks]));
+   const p=row['QUERY PLAN'][0],pc=piece(p.Plan);
+   attempts.push({buffers:blocks(p.Plan),initPlans:pc?.initPlans??0,catalog,relations:Object.fromEntries(delta.map(r=>[r.rel,r.blocks]))});
+   const previous=attempts.at(-2);
+   const kept=Object.keys(catalog).length===0||(previous!==undefined&&JSON.stringify(previous.catalog)===JSON.stringify(catalog));
+   if(kept)return{calls:(await calls(tx,LEGACY_FNS))-before,buffers:blocks(p.Plan),ms:p['Execution Time'],rows:p.Plan['Actual Rows'],piece:pc,
+    estimateCalls:(await calls(tx,['person_admin_estimate']))-estimateBefore,attempts};
+  }
+  throw new Error(`the caches were refilled during every one of ${MAX_ATTEMPTS} measurements: ${JSON.stringify(attempts.map(a=>({buffers:a.buffers,initPlans:a.initPlans,catalog:a.catalog})))}`);
  }));
 }
-
-/** Buffers are the data's work plus cache misses that only add to it (a pooled backend's first plpgsql compile, catalog
- * reloads after another test file's DDL resets the caches): the least of repeated runs is the data's work. */
-const least=(runs:Cost[],f:(c:Cost)=>number)=>Math.min(...runs.map(f));
-/** The map as the restated policy's InitPlan evaluates it, alone, as this reader (the step precomputed): the bound for
- * what the map may add to a statement, measured here rather than fixed, since it depends on the tenant's companies and
- * the organisation mappings the company walk reads. */
-async function mapAlone(ctx:SessionContext):Promise<number>{
- const once=async()=>must(await asAppAfter(ctx,null,async tx=>{
-  const[row]=await tx.execute<{'QUERY PLAN':{Plan:AnalysedNode}[]}>(sql`explain (analyze, buffers, format json) select app.employment_admin_maps(app.payroll_read_access_on(${STEP}))`);
-  return blocks(row['QUERY PLAN'][0].Plan);
- }));
- await once();const runs:number[]=[];for(let i=0;i<3;i++)runs.push(await once());return Math.min(...runs);
-}
-/** Plan nodes around the InitPlan's call (its Result) beyond the call measured alone. */
-const MAP_SLACK=16;
+/** What a measurement adds to the evidence line: every attempt (buffers, InitPlans, catalog refills) and the kept one's
+ * relations with the most blocks. */
+const evidence=(c:Cost)=>({buffers:c.buffers,piece:c.piece,calls:c.calls,
+ attempts:c.attempts.map(a=>({buffers:a.buffers,initPlans:a.initPlans,catalog:a.catalog})),
+ relations:Object.fromEntries(Object.entries(c.attempts.at(-1)!.relations).sort((x,y)=>y[1]-x[1]).slice(0,12))});
 
 describe('person administration once per statement (7910)',()=>{
  it('installs inert: the step legacy, person_rls as its legacy pieces, the arm executable by the roles person_rls applies to',async()=>{
@@ -244,59 +265,65 @@ describe('person administration once per statement (7910)',()=>{
  it('replaces the per-row legacy calls by the per-statement map for readers who are no administrator (EXPLAIN ANALYZE, 7910)',async()=>{
   const reads={count:sql`select count(*) from person`,joined:sql`select count(*) from employment e join person p on p.id=e.person_id`};
   const report:Record<string,unknown>={};
-  const maps:Record<string,number>={};
+  const mapAdds:Record<string,number>={};
   // With 7760 on, the only per-row legacy calls left in a person read are person_rls's arm.
   await setStepMode(EMPLOYMENT_STEP,'precomputed');
   for(const label of [...NON_ADMIN,'group administrator','three-company administrator'])for(const [name,q] of Object.entries(reads)){
    const ctx=actors[label];
    const measure=async(mode:'legacy'|'precomputed')=>{await setStepMode(STEP,mode);await cost(ctx,q);const runs:Cost[]=[];for(let i=0;i<5;i++)runs.push(await cost(ctx,q));return runs;};
    const legacy=await measure('legacy'),switched=await measure('precomputed');
-   const map=maps[label]??=(await setStepMode(STEP,'precomputed'),await mapAlone(ctx));
    await setStepMode(STEP,'legacy');
    const l=legacy[0],s=switched[0];
-   const pieceLeast=(runs:Cost[],f:(p:Piece)=>number)=>least(runs,r=>r.piece?f(r.piece):Infinity);
-   report[`${label} · ${name}`]={legacy:{calls:l.calls,buffers:least(legacy,r=>r.buffers),ms:median(legacy.map(r=>r.ms)),rows:l.rows,piece:l.piece,
-     pieceBuffers:pieceLeast(legacy,p=>p.buffers),initPlans:pieceLeast(legacy,p=>p.initPlans)},
-    precomputed:{calls:s.calls,buffers:least(switched,r=>r.buffers),ms:median(switched.map(r=>r.ms)),rows:s.rows,piece:s.piece,estimateCalls:s.estimateCalls,
-     pieceBuffers:pieceLeast(switched,p=>p.buffers),initPlans:pieceLeast(switched,p=>p.initPlans),map}};
+   report[`${label} · ${name}`]={legacy:{...evidence(l),ms:median(legacy.map(r=>r.ms)),rows:l.rows},
+    precomputed:{...evidence(s),ms:median(switched.map(r=>r.ms)),rows:s.rows,estimateCalls:s.estimateCalls}};
+   // Printed before any check, so a failing gate still carries the per-relation numbers.
+   console.info('PERSON_ADMIN_COMPANIES_COST_ENTRY',JSON.stringify({[`${label} · ${name}`]:report[`${label} · ${name}`]}));
+   if(l.piece&&s.piece)mapAdds[`${label} · ${name}`]=s.piece.initPlans-l.piece.initPlans;
    expect(s.rows,`${label} ${name}`).toBe(l.rows);
-   // Per-row cost of the piece: the same employment rows read, the term asked from the map instead of the grants and
-   // company tree (no more buffers than legacy); the map evaluated once a statement (its InitPlan runs at most once) and
-   // adding no more than the map costs alone for this reader. Buffers are the least of the five runs (see least).
+   // Deterministic per-row cost of the piece: the same employment rows read, the term asked from the map instead of the
+   // grants and company tree (no more buffers per person row than legacy); the map itself once, within 500 buffers.
    if(l.piece&&s.piece&&s.piece.loops>0){
     expect(s.piece.loops,`${label} ${name} person rows reaching the piece`).toBe(l.piece.loops);
     expect(s.piece.hashed,`${label} ${name} piece hashed as legacy`).toBe(l.piece.hashed);
-    for(const r of [...legacy,...switched])expect(r.piece?.initLoops??0,`${label} ${name} InitPlans run once a statement`).toBeLessThanOrEqual(1);
-    expect(pieceLeast(switched,p=>p.buffers),`${label} ${name} piece buffers`).toBeLessThanOrEqual(pieceLeast(legacy,p=>p.buffers));
-    expect(pieceLeast(switched,p=>p.initPlans)-pieceLeast(legacy,p=>p.initPlans),`${label} ${name} the map, once`).toBeLessThanOrEqual(map+MAP_SLACK);
+    expect(s.piece.buffers,`${label} ${name} piece buffers`).toBeLessThanOrEqual(l.piece.buffers);
+    expect(s.piece.initPlans-l.piece.initPlans,`${label} ${name} the map, once`).toBeLessThanOrEqual(500);
+    // Once a statement, as the plan says: no InitPlan under the piece runs more than once, in any run of either mode.
+    for(const r of [...legacy,...switched])expect(r.piece?.initLoops??0,`${label} ${name} InitPlans run at most once`).toBeLessThanOrEqual(1);
    }
    expect(s.calls,`${label} ${name} calls`).toBeLessThanOrEqual(l.calls);
    if(PARTNERS.slice(0,2).includes(label)){
     // A company-scoped partner reaches the arm on every employment of every person outside its visible set.
     expect(l.calls,`${label} ${name} legacy calls are per row`).toBeGreaterThan(50);
     expect(s.calls*5,`${label} ${name} calls per company, not per row`).toBeLessThan(l.calls);
-    expect(least(switched,r=>r.buffers),`${label} ${name} buffers`).toBeLessThan(least(legacy,r=>r.buffers));
-    expect(pieceLeast(switched,p=>p.perRow),`${label} ${name} piece buffers per person row`).toBeLessThan(pieceLeast(legacy,p=>p.perRow));
-    // The map is real work for a company-scoped partner (the company walk), so the bound above is not vacuous.
-    expect(map,`${label} ${name} the map walks the tenant's companies`).toBeGreaterThan(0);
+    expect(s.buffers,`${label} ${name} buffers`).toBeLessThan(l.buffers);
+    expect(s.piece?.perRow,`${label} ${name} piece buffers per person row`).toBeLessThan(l.piece?.perRow??0);
+    // A company-scoped partner asks the map, so its InitPlan runs: exactly once.
+    expect(switched.map(r=>r.piece?.initLoops),`${label} ${name} the map's InitPlan runs exactly once`).toEqual(switched.map(()=>1));
     // The label is not vacuous: counting every person, the piece runs once, hashed, in both modes.
     if(name==='count')expect([l.piece?.loops,l.piece?.hashed,s.piece?.hashed],`${label} count: piece hashed`).toEqual([1,true,true]);
    }
    expect(median(switched.map(r=>r.ms)),`${label} ${name} execution`).toBeLessThanOrEqual(median(legacy.map(r=>r.ms))*1.25+25);
   }
-  // One statement reading a single person outside the visible set pays for the map once: no more than the map alone
-  // costs this reader beyond legacy (least of three runs after a warm-up in each mode).
+  // One statement reading a single person outside the visible set pays for the map once (deterministic buffers).
   const other=(await owner.client<{id:string}[]>`select e.person_id::text as id from employment e where e.tenant_id=${b.tenantId}::uuid and e.company_id=${a1}::uuid order by e.id limit 1`)[0].id;
   const single=sql`select id from person where id=${other}::uuid`;
   for(const label of ['company Payroll partner (A1)','company performance partner (Beta)','employee']){
-   const runs=async(mode:'legacy'|'precomputed')=>{await setStepMode(STEP,mode);await cost(actors[label],single);const out:Cost[]=[];for(let i=0;i<3;i++)out.push(await cost(actors[label],single));return out;};
-   const legacy=await runs('legacy'),switched=await runs('precomputed');
-   const map=maps[label]??=await mapAlone(actors[label]);
+   await setStepMode(STEP,'legacy');await cost(actors[label],single);const l=await cost(actors[label],single);
+   await setStepMode(STEP,'precomputed');await cost(actors[label],single);const s=await cost(actors[label],single);
    await setStepMode(STEP,'legacy');
-   expect(switched[0].rows,label).toBe(legacy[0].rows);
-   report[`${label} · single person outside the visible set`]={legacy:{...legacy[0],buffers:least(legacy,r=>r.buffers)},precomputed:{...switched[0],buffers:least(switched,r=>r.buffers),map}};
-   for(const r of [...legacy,...switched])expect(r.piece?.initLoops??0,`${label} single person: InitPlans run once`).toBeLessThanOrEqual(1);
-   expect(least(switched,r=>r.buffers),`${label} single person: buffers`).toBeLessThanOrEqual(least(legacy,r=>r.buffers)+map+MAP_SLACK);
+   expect(s.rows,label).toBe(l.rows);
+   report[`${label} · single person outside the visible set`]={legacy:{...evidence(l),rows:l.rows},precomputed:{...evidence(s),rows:s.rows}};
+   console.info('PERSON_ADMIN_COMPANIES_COST_ENTRY',JSON.stringify({[`${label} · single person`]:report[`${label} · single person outside the visible set`]}));
+   if(l.piece&&s.piece)mapAdds[`${label} · single`]=s.piece.initPlans-l.piece.initPlans;
+   expect(s.buffers,`${label} single person: buffers`).toBeLessThanOrEqual(l.buffers+500);
+  }
+  // The map does not grow with the rows read: for the company Payroll partner it adds the same InitPlan buffers to a
+  // statement that brings one person to the piece as to one that brings every person of the tenant to it (within 2
+  // blocks: a page's visibility can differ between the reads).
+  {
+   const label='company Payroll partner (A1)',one=mapAdds[`${label} · single`],every=mapAdds[`${label} · count`];
+   expect([one,every].every(x=>typeof x==='number'&&x>0),`${label}: the map is asked in both reads`).toBe(true);
+   expect(Math.abs(one-every),`${label}: the map adds ${one} buffers for one person, ${every} for every person`).toBeLessThanOrEqual(2);
   }
   await setStepMode(EMPLOYMENT_STEP,'legacy');
   console.info('PERSON_ADMIN_COMPANIES_COST',JSON.stringify(report));
