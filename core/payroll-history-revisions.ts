@@ -272,6 +272,9 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
  const snapshotOf=new Map(f.snapshots.map(r=>[r.id,r])),periodOf=new Map(f.periods),targetOf=new Map(f.targets.map(r=>[r.payslipId,r])),downstreamOf=new Map(f.downstream);
  const runOf=new Map(f.collisionRuns.map(r=>[r.id,r])),closedAdoptedOf=new Map(f.closedAdopted.map(r=>[r.payslipId,r])),cycleNameOf=new Map((facts.cycleRows as {id:string;name:string}[]).map(c=>[c.id,c.name]));
  const cycleMatch=(cycleId:string|null,wanted:string)=>cycleId===null||cycleId===wanted;
+ // Board 6a93d02e — only an UPLOAD (either treatment) over a closed month asks for the closed-month confirmation; a
+ // reviewed edit or removal keeps its own reason, and a revert works as for any other import (approved plan).
+ const closedUpload=maintenance?.mode==='replace'||maintenance?.mode==='update_listed';
  /** Board 6a93d02e — the payroll on file for a row's Pay Cycle: a run of exactly that Pay Cycle when there is one,
   * otherwise a run recorded without a Pay Cycle. The maintenance preprocessing selects its baseline the same way. */
  const cycleCollisions=<T extends {cycleId:string|null}>(rows:T[],wanted:string)=>{const exact=rows.filter(p=>p.cycleId===wanted);return exact.length?exact:rows.filter(p=>p.cycleId===null);};
@@ -339,12 +342,12 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
        otherDeductions:target.otherDeductions,totalDeductions:target.totalDeductions,netPay:target.netPay,employerCost:target.employerCost};
       row.expectedOrdinaryPayslipId=target.id;row.beforeValues=before;row.overwriteSource='processed';
       row.operation=hash(canonical(before))===row.valueHash?'unchanged':'replace';
-      if(maintenance&&target.status==='closed')row.closedTarget={batchId:target.batchId,closedOn:runOf.get(target.batchId)?.closedAt??null,statutoryFiles:[...new Set((periodOf.get(row.companyId+':'+row.period)?.reportTypes??[]).map(statutoryFileLabel))]};
+      if(closedUpload&&target.status==='closed')row.closedTarget={batchId:target.batchId,closedOn:runOf.get(target.batchId)?.closedAt??null,statutoryFiles:[...new Set((periodOf.get(row.companyId+':'+row.period)?.reportTypes??[]).map(statutoryFileLabel))]};
      }
     }else if(row.recordId){
      const first=firstOf.get(row.recordId);
      row.overwriteSource=first?.kind==='adopted'?'processed':'imported';
-     const closed=maintenance&&first?.kind==='adopted'&&first.snapshotId?closedAdoptedOf.get(first.snapshotId):undefined;
+     const closed=closedUpload&&first?.kind==='adopted'&&first.snapshotId?closedAdoptedOf.get(first.snapshotId):undefined;
      if(closed)row.closedTarget={batchId:closed.batchId,closedOn:closed.closedAt??null,statutoryFiles:[...new Set((periodOf.get(row.companyId+':'+row.period)?.reportTypes??[]).map(statutoryFileLabel))]};
     }
     if(!row.reasons.length&&row.operation!=='unchanged'){
