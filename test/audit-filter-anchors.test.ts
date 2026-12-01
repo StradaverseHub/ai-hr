@@ -54,9 +54,13 @@ beforeAll(async()=>{
  actors['company Payroll partner (A1)']=await grantUser([['payroll_partner',a1]]);
  actors['agent principal']={tenantId:b.tenantId,agent:{principalId:randomUUID(),enablements:[]}} as SessionContext;
  const T=b.tenantId,pending=randomUUID();
+ // Written as stored rows with triggers off (as test/helpers/payroll-read-access.ts loads its fixture): the notice
+ // guard would require real notices and receipts, and the import stamp would rewrite the pending attempts.
+ await owner.client.begin(async tx=>{
+ await tx`set local session_replication_role = replica`;
  // Subject events: 18 per employment over twelve record types; a quarter carry the employment's company as payload
  // companyId; every seventh has no user (a system event); a few are import-pending under an attempt never released.
- await owner.client.unsafe(`
+ await tx.unsafe(`
   with e as (select id,company_id,row_number() over (order by employee_code) k from employment where tenant_id=$1::uuid and employee_code like 'EQ0%'),
   u as (select array_agg(id order by id) ids from app_user where tenant_id=$1::uuid)
   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,subject_employment_id,payload,import_pending_attempt_id,occurred_at)
@@ -69,7 +73,7 @@ beforeAll(async()=>{
   from e cross join generate_series(1,18) j cross join u
   cross join lateral (select ($3::text[])[1+((e.k*7+j)%12)::int] t) x`,[T,pending,`{${SUBJECT_TYPES.join(',')}}`]);
  // Payload-company events: twenty per company (notices and their acknowledgements, a clock-policy schedule), no subject.
- await owner.client.unsafe(`
+ await tx.unsafe(`
   with c as (select id,row_number() over (order by id) k from company where tenant_id=$1::uuid),
   u as (select array_agg(id order by id) ids from app_user where tenant_id=$1::uuid)
   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
@@ -80,17 +84,18 @@ beforeAll(async()=>{
    jsonb_build_object('companyId',c.id,'versionId',gen_random_uuid())
   from c cross join generate_series(1,20) m cross join u`,[T,`{${COMPANY_TYPES.join(',')}}`]);
  // Aggregate events: departments and companies (twice each), every third person, every login.
- await owner.client.unsafe(`
+ await tx.unsafe(`
   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
   select $1::uuid,'department',d.id,'department.renamed','system','{}'::jsonb from department d cross join generate_series(1,2) where d.tenant_id=$1::uuid
   union all select $1::uuid,'company',c.id,'company.updated','system','{}'::jsonb from company c cross join generate_series(1,2) where c.tenant_id=$1::uuid
   union all select $1::uuid,'person',e.person_id,'person.updated','system','{}'::jsonb from employment e where e.tenant_id=$1::uuid and e.employee_code like 'EQ0%' and substr(e.employee_code,3)::int%3=0
   union all select $1::uuid,'app-user',u.id,'app-user.logged-in','system','{}'::jsonb from app_user u where u.tenant_id=$1::uuid`,[T]);
  // Group-level events with no company and no user: only a group administrator sees them.
- await owner.client.unsafe(`
+ await tx.unsafe(`
   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
   select $1::uuid,($2::text[])[1+(g%3)],gen_random_uuid(),($2::text[])[1+(g%3)]||'.recorded','system',
    case when g%3=2 then '{"companyId":null}'::jsonb else '{}'::jsonb end from generate_series(1,2100) g`,[T,`{${GROUP_ONLY.join(',')}}`]);
+ });
  await owner.client`analyze domain_event,employment,person,company,app_user,role_assignment,department`;
 },1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
