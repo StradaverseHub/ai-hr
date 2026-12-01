@@ -44,6 +44,18 @@ pieces, the step's piece being the normal branch's `app.can_admin_payroll_for(co
 app.can_admin_perfcomp_for(company_id)`. The point-read branch, WITH CHECK and `person_rls` stay as they are. No
 policy, trigger, or row outside the switch tables changes on install; an installation adopts it with
 `app.payroll_read_access_set_mode('employment_admin_companies','precomputed')` under its own owner go.
+# Owner 1 December 2026: removing an employee from a processed run removes that employee's income-tax corrections
+
+Reserve `7766_payroll_removal_tax_corrections`, journal index `11166`, timestamp `1795495007766`, SQL SHA-256
+`d69dd6878eb3ca2bfd6872ee5481eaa1957411c654b6cf0a800742525d18df11`. Built on the 7765 staging candidate 1e1d850cf (Release B 523f4e481 + 7765). It must install after 7765 and
+before the board release's 7770, so it rides on top of 7765 (the board release or PR 400 takes this branch, or it releases
+alone right after 7765). Recheck both installations' watermarks at admission.
+
+Adds the SECURITY DEFINER `app.payroll_removal_remove_tax_corrections(uuid,uuid[])` with a pinned search path, EXECUTE to
+`ai_hr_app` only, and a column comment on `payroll_tax_basis_reset_removal.reset_event_id` (now the reset or removal
+event). Reuses 7765's custody table and scoped trigger. No CREATE POLICY, no table, column, row, trigger or grant change,
+no backfill. ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
+
 # Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
 
 Reserve `7765_payroll_reset_tax_corrections`, journal index `11165`, timestamp `1795495007765`, SQL SHA-256

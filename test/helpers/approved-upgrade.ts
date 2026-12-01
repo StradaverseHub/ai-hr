@@ -534,6 +534,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11160,when:1795495007760,tag:'7760_employment_admin_companies'},
  // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
  {idx:11165,when:1795495007765,tag:'7765_payroll_reset_tax_corrections'},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11166,when:1795495007766,tag:'7766_payroll_removal_tax_corrections'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -583,6 +585,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7750_payroll_own_payslip_employment_set':'73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0',
  '7760_employment_admin_companies':'40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558',
  '7765_payroll_reset_tax_corrections':'7e4a652145ef26385a25a51426d64147b93a0cf7e19908f3665863d9a1363a42',
+ '7766_payroll_removal_tax_corrections':'d69dd6878eb3ca2bfd6872ee5481eaa1957411c654b6cf0a800742525d18df11',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

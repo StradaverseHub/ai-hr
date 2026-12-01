@@ -111,6 +111,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11160,version:'7',when:1795495007760,tag:'7760_employment_admin_companies',breakpoints:true},
  // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
  {idx:11165,version:'7',when:1795495007765,tag:'7765_payroll_reset_tax_corrections',breakpoints:true},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11166,version:'7',when:1795495007766,tag:'7766_payroll_removal_tax_corrections',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

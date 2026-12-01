@@ -313,6 +313,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11160,version:'7',when:1795495007760,tag:'7760_employment_admin_companies',breakpoints:true},
  // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
  {idx:11165,version:'7',when:1795495007765,tag:'7765_payroll_reset_tax_corrections',breakpoints:true},
+ // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
+ {idx:11166,version:'7',when:1795495007766,tag:'7766_payroll_removal_tax_corrections',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1543,6 +1545,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // reset definer that archives and removes one processed run's corrections inside its reset.
    {fn:'app.payroll_tax_basis_immutable()',app:false},
    {fn:'app.payroll_reset_remove_tax_corrections(uuid)',app:true},
+   // 7766 (owner 1 Dec 2026): the removal definer, the per-employee sibling of the 7765 reset definer.
+   {fn:'app.payroll_removal_remove_tax_corrections(uuid,uuid[])',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

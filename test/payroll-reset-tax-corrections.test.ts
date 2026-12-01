@@ -16,11 +16,11 @@ import * as S from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
-import {createBatch,generatePayslips,reprocessSelectedEmployees,resetProcessedBatch} from '../core/payroll';
+import {createBatch,generatePayslips,removeEmployeePayroll,reprocessSelectedEmployees,resetProcessedBatch} from '../core/payroll';
 import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation} from '../core/payroll-tax-basis';
 import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 
-let b:Base,ctx:SessionContext,employmentId:string,travelId:string,january:string,february:string;
+let b:Base,ctx:SessionContext,employmentId:string,colleagueId:string,travelId:string,january:string,february:string;
 const slip=async(runId:string)=>(await owner.db.select().from(S.payslip).where(and(eq(S.payslip.batchId,runId),eq(S.payslip.employmentId,employmentId))))[0];
 const archive=()=>owner.client<{kind:string;row_id:string;payslip_id:string;batch_id:string;reset_event_id:string;original:Record<string,unknown>}[]>`select kind,row_id,payslip_id,batch_id,reset_event_id,original from payroll_tax_basis_reset_removal order by kind,row_id`;
 
@@ -29,6 +29,9 @@ beforeEach(async()=>{
  await setSetting(b.tenantId,'payroll.reset_enabled',true);ctx=await entitledCtx(b);
  const subject=await hireEmployee(ctx,{person:{fullName:'Fictional reset employee',primaryEmail:'reset-tax-corrections@example.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2025-01-01'});employmentId=subject.employmentId;
  await setCompensation(ctx,{employmentId,basicSalary:5000,effectiveFrom:'2025-01-01'});await setStatutoryProfileMY(ctx,{personId:subject.personId,icNumber:'850202025555',taxCategory:1,numChildren:0});
+ // A colleague with no correction, so removing the corrected employee does not empty the run.
+ const colleague=await hireEmployee(ctx,{person:{fullName:'Fictional reset colleague',primaryEmail:'reset-tax-colleague@example.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2025-01-01'});colleagueId=colleague.employmentId;
+ await setCompensation(ctx,{employmentId:colleagueId,basicSalary:4000,effectiveFrom:'2025-01-01'});await setStatutoryProfileMY(ctx,{personId:colleague.personId,icNumber:'860303035555',taxCategory:1,numChildren:0});
  const [item]=await owner.db.insert(S.payComponent).values({tenantId:b.tenantId,code:'TRV',name:'Fictional travel',kind:'allowance',displayCategory:'allowance',includedInPcb:true,includedInEpf:false,includedInSocsoEis:false,pcbRemunerationType:'normal',pcbExemptionCode:'PCB_NON-TAXABLE'}).returning();travelId=item.id;
  january=(await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-01'})).batchId;
  await setPayrollBatchComponent(ctx,{batchId:january,employmentId,componentId:travelId,amount:500});await generatePayslips(ctx,{batchId:january});
@@ -54,7 +57,7 @@ describe('Reset Payroll Process with income-tax corrections',()=>{
   const febRevision=revisions.find(r=>r.payslipId===febSlip.id)!,janRevision=revisions.find(r=>r.payslipId===janSlip.id)!;
 
   const result=await resetProcessedBatch(ctx,{batchId:february,reason:'Delete to Import'});
-  expect(result.payslipsCleared).toBe(1);
+  expect(result.payslipsCleared).toBe(2);
   const [run]=await owner.db.select().from(S.payrollBatch).where(eq(S.payrollBatch.id,february));expect(run.status).toBe('draft');
   expect(await owner.db.select().from(S.payslip).where(eq(S.payslip.batchId,february))).toEqual([]);
 
@@ -82,6 +85,40 @@ describe('Reset Payroll Process with income-tax corrections',()=>{
   expect(await slip(february)).toBeDefined();
  });
 
+ it('removing a corrected employee from a processed run archives and removes only that employee\'s corrections (7766)',async()=>{
+  const janSlip=await slip(january),febSlip=await slip(february);
+  const revisions=await owner.db.select().from(S.payrollTaxBasisRevision);
+  const febRevision=revisions.find(r=>r.payslipId===febSlip.id)!,janRevision=revisions.find(r=>r.payslipId===janSlip.id)!;
+  // Reprocess first, so a replacement also points at February's payslip, as on production.
+  expect((await reprocessSelectedEmployees(ctx,{batchId:february,employmentIds:[employmentId],idempotencyKey:randomUUID()})).status).toBe('completed');
+  const [replacement]=await owner.client<{id:string}[]>`select id from payroll_tax_basis_replacement`;
+  const colleagueSlip=(await owner.db.select().from(S.payslip).where(and(eq(S.payslip.batchId,february),eq(S.payslip.employmentId,colleagueId))))[0];
+  expect(colleagueSlip).toBeDefined();
+
+  await removeEmployeePayroll(ctx,{batchId:february,employmentIds:[employmentId],reason:'Leaver removed from the run'});
+
+  const [run]=await owner.db.select().from(S.payrollBatch).where(eq(S.payrollBatch.id,february));expect(run.status).toBe('processed');
+  expect(await slip(february)).toBeUndefined();
+  expect((await owner.db.select().from(S.payslip).where(eq(S.payslip.batchId,february))).map(r=>r.id)).toEqual([colleagueSlip.id]);
+  expect(await owner.db.select().from(S.payrollTaxBasisRevision)).toEqual([janRevision]);
+  expect(await owner.client`select id from payroll_tax_basis_replacement`).toHaveLength(0);
+  const [event]=await owner.client<{id:string;payload:Record<string,unknown>}[]>`select id,payload from domain_event where aggregate_id=${february}::uuid and event_type='payroll-batch.employee-payroll-removed'`;
+  expect(event.payload).toMatchObject({employmentIds:[employmentId],payslipsRemoved:1,taxCorrectionsRemoved:1});
+  const copies=await archive();
+  expect(copies.map(c=>[c.kind,c.row_id,c.payslip_id,c.batch_id,c.reset_event_id]).sort()).toEqual([
+   ['replacement',replacement.id,febSlip.id,february,event.id],['revision',febRevision.id,febSlip.id,february,event.id],
+  ].sort());
+  expect(copies.find(c=>c.kind==='revision')!.original).toMatchObject({id:febRevision.id,source_hash:febRevision.sourceHash});
+ });
+
+ it('removing an employee without corrections keeps the removal event shape',async()=>{
+  await removeEmployeePayroll(ctx,{batchId:february,employmentIds:[colleagueId],reason:'Leaver removed from the run'});
+  const [event]=await owner.client<{payload:Record<string,unknown>}[]>`select payload from domain_event where aggregate_id=${february}::uuid and event_type='payroll-batch.employee-payroll-removed'`;
+  expect(event.payload).not.toHaveProperty('taxCorrectionsRemoved');
+  expect(await owner.db.select().from(S.payrollTaxBasisRevision)).toHaveLength(2);
+  expect(await archive()).toEqual([]);
+ });
+
  it('keeps corrections immutable outside a reset and refuses the removal function without a reset in progress',async()=>{
   const janSlip=await slip(january);
   // The application role has no delete privilege, and its update is refused as before.
@@ -93,6 +130,8 @@ describe('Reset Payroll Process with income-tax corrections',()=>{
   // The removal definer refuses outside a reset, for another tenant, and for a run that is not processed.
   await expect(withTenant(ctx,tx=>tx.execute(sql`select app.payroll_reset_remove_tax_corrections(${january}::uuid)`))).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/authority unavailable/)})});
   await expect(withTenant({...ctx,tenantId:randomUUID()},tx=>tx.execute(sql`select set_config('app.payroll_reset_event',${randomUUID()},true), app.payroll_reset_remove_tax_corrections(${january}::uuid)`))).rejects.toThrow();
+  await expect(withTenant(ctx,tx=>tx.execute(sql`select app.payroll_removal_remove_tax_corrections(${january}::uuid,array[${employmentId}::uuid])`))).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/removal authority unavailable/)})});
+  await expect(withTenant(ctx,async tx=>{await tx.execute(sql`select set_config('app.payroll_removal_event',${randomUUID()},true)`);await tx.execute(sql`select app.payroll_removal_remove_tax_corrections(${january}::uuid,array[]::uuid[])`);})).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/removal authority unavailable/)})});
   const draft=(await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-03'})).batchId;
   await expect(withTenant(ctx,async tx=>{await tx.execute(sql`select set_config('app.payroll_reset_event',${randomUUID()},true)`);await tx.execute(sql`select app.payroll_reset_remove_tax_corrections(${draft}::uuid)`);})).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/authority unavailable/)})});
   expect(await owner.db.select().from(S.payrollTaxBasisRevision)).toHaveLength(2);

@@ -162,3 +162,11 @@ application has no privilege on the copy. The reset event and its status-history
 reviewed reset's proof is unchanged. Corrections on other runs, closed runs, issued artifacts, paid PCB and imported
 history are untouched. Later runs that already consumed a removed correction keep their saved references, as they do
 for any other later change to an earlier month.
+
+The same day the owner extended this ("Yes, extend it") to removing an employee from a processed run: the "Remove
+employee from payroll" action and a reprocess that drops a leaver (both `removeEmployeePayrollTx`) hit the same
+foreign-key refusal for a corrected employee. Migration 7766 adds `app.payroll_removal_remove_tax_corrections`, the
+per-employee sibling of the reset definer, with the same checks and a removal in progress instead of a reset. It archives
+and removes only the named employees' corrections and replacements on that run, under the removal event's id; the run
+stays processed and every other employee's corrections are untouched. The removal event records `taxCorrectionsRemoved`
+only when it is not zero, so earlier events keep their shape.

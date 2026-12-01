@@ -12506,6 +12506,16 @@ export async function removeEmployeePayrollTx(
   });
 
   // ── 5a. Delete the payslips. ──
+  // Owner decision of 1 December 2026 ("Yes, extend it", ADR-0167 amendment): the removed employees' income-tax
+  // corrections and reprocess replacements on this run go with their payslips, exactly as Reset's do (7765). Without
+  // this the delete below is refused by their foreign keys (board c44996cc: a reprocess dropping a corrected leaver).
+  // The definer archives every removed row under this removal's event id, which the event below reuses. Migration 7766.
+  const removalEventId = randomUUID();
+  await tx.execute(sql`select set_config('app.payroll_removal_event',${removalEventId},true)`);
+  const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+    sql`select app.payroll_removal_remove_tax_corrections(${p.batchId}::uuid, array[${sql.join(removedIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]) as removed`,
+  );
+  const taxCorrectionsRemoved = taxRemoval?.removed.revisions ?? 0;
   await tx
     .delete(nativePayrollPayslipWrite)
     .where(and(eq(nativePayrollPayslipWrite.batchId, p.batchId), inArray(nativePayrollPayslipWrite.employmentId, removedIds)));
@@ -12623,10 +12633,12 @@ export async function removeEmployeePayrollTx(
       statutoryFiled: downstream.statutoryFiled,
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       laterProcessedPeriods,
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
 
   await appendEvent(tx, {
+    id: removalEventId,
     tenantId: ctx.tenantId,
     aggregateType: 'payroll-batch',
     aggregateId: p.batchId,
@@ -12655,8 +12667,11 @@ export async function removeEmployeePayrollTx(
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       statutoryReportsForPeriod: downstream.statutoryReportCount,
       laterProcessedPeriods,
+      // 7766: present only when this removal archived and removed income-tax corrections, so every earlier event keeps its shape.
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
+  await tx.execute(sql`select set_config('app.payroll_removal_event','',true)`);
 
   return {
     historyIds,
