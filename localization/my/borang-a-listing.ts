@@ -87,7 +87,8 @@ export async function borangAListing(ctx: SessionContext, params: ReportListingP
       // JavaScript's `trim()` and "blank after trim", in SQL (btrim only strips spaces; a tab is whitespace too).
       const trimmed = (col: SQL) => sql`regexp_replace(coalesce(${col}, ''), '^\\s+|\\s+$', '', 'g')`;
       const blank = (col: SQL) => sql`coalesce(${col}, '') ~ '^\\s*$'`;
-      const stamped = sql`jsonb_typeof(payslip.statutory -> 'bases') = 'object'`;
+      // Never null: a slip with no `bases` key at all is "not stamped" (false), so `not stamped` is true for it.
+      const stamped = sql`coalesce(jsonb_typeof(payslip.statutory -> 'bases') = 'object', false)`;
       // A JSON number (or a numeric string) as numeric, anything else as null — `Number(v ?? 0)` without the throw.
       const num = (j: SQL) => sql`(case jsonb_typeof(${j}) when 'number' then (${j} #>> '{}')::numeric
         when 'string' then case when btrim(${j} #>> '{}') ~ '^[+-]?([0-9]+[.]?[0-9]*|[.][0-9]+)$' then btrim(${j} #>> '{}')::numeric end end)`;

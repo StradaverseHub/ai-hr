@@ -66,8 +66,10 @@ type Key='borangA'|'bbcd';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona and scope below. Budgets only
  * go down; raising one needs an ADR note (ADR 0181). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- borangA:{transactions:12,statements:40},
- bbcd:{transactions:12,statements:40},
+ // Measured on the CI runner (alpha-focused-checks run 46579967128), the same for every persona, scope, filter and
+ // search: 5 transactions and 17 statements (an out-of-scope administrator: 2 and 5, redirected before any read).
+ borangA:{transactions:5,statements:17},
+ bbcd:{transactions:5,statements:17},
 };
 let b:Base,fixture:ScaleFixture,companyId:string,ctx:SessionContext;
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -114,12 +116,13 @@ afterAll(async()=>{console.log('KWSP_LISTING_BUDGET_SUMMARY '+JSON.stringify(mea
 const PAGE={limit:25,size:25 as const,last:false,exactCount:false};
 type Status='all'|'error'|'warning'|'ready'|'off';
 /** Every page of the listing, by following Next exactly as the pager does (the read's cursor ids). */
-async function allPages(p:{runSeqs?:number[];status?:Status;search?:string}){
+async function allPages(p:{runSeqs?:number[];status?:Status;search?:string;limit?:number}){
+ const PAGE_=p.limit?{...PAGE,limit:p.limit}:PAGE;
  const rows:ReportListingRow[]=[];let after:string|undefined;let pages=0;let short=0;let last;
  for(;;){
-  const read=await reportListing(ctx,{companyId,reportId:'my.borang-a',periodKey:PERIOD,runSeqs:p.runSeqs,status:p.status,search:p.search,page:{...PAGE,after}});
+  const read=await reportListing(ctx,{companyId,reportId:'my.borang-a',periodKey:PERIOD,runSeqs:p.runSeqs,status:p.status,search:p.search,page:{...PAGE_,after}});
   rows.push(...read.rows);pages++;last=read;
-  if(read.rows.length<PAGE.limit&&read.hasNext)short++;
+  if(read.rows.length<PAGE_.limit&&read.hasNext)short++;
   const cursor=read.cursorIds??read.rows.map(r=>r.employmentId);
   if(!read.hasNext)break;
   after=cursor[cursor.length-1];
@@ -144,7 +147,8 @@ describe('6bffcfc9: the Detail Listing pages the form in SQL and is the form',()
   it(`${label}: every page together is the form, row for row, with the form's exact totals`,async()=>{
    const f=await theForm(runSeqs as number[]|undefined);
    expect(f.rows.length,'a non-trivial form').toBeGreaterThan(runSeqs?10:60);
-   const listed=await allPages({runSeqs:runSeqs as number[]|undefined});
+   // Run 2 alone is ~20 people: five a page, so it pages too.
+   const listed=await allPages({runSeqs:runSeqs as number[]|undefined,limit:runSeqs?5:undefined});
    expect(listed.pages).toBeGreaterThan(1);
    expect(listed.rows.map(x=>x.employmentId)).toEqual(f.rows.map(x=>x.employmentId));
    expect(new Set(listed.rows.map(x=>x.employmentId)).size,'no row twice').toBe(listed.rows.length);
@@ -162,7 +166,7 @@ describe('6bffcfc9: the Detail Listing pages the form in SQL and is the form',()
   it(`${label}: the quick filters partition the form exactly as the validation panel does`,async()=>{
    const f=await theForm(runSeqs as number[]|undefined);
    for(const status of ['error','warning','ready'] as const){
-    const listed=await allPages({runSeqs:runSeqs as number[]|undefined,status});
+    const listed=await allPages({runSeqs:runSeqs as number[]|undefined,status,limit:runSeqs?5:undefined});
     const expected=f.rows.filter(x=>f.level.get(x.employmentId)===status).map(x=>x.employmentId);
     expect(listed.rows.map(x=>x.employmentId),status).toEqual(expected);
     expect(listed.rows.every(x=>x.level===status),status).toBe(true);
