@@ -6591,6 +6591,9 @@
       "eaNoMatch": "没有员工符合您的搜索条件。",
       "eaTooMany": "每次最多选择 {max} 位员工。",
       "eaNoneForYear": "{company} 在 {year} 没有任何薪资数据，因此无法生成 EA 表格。请先完成该年度的薪资运算。",
+      "taxBasisRefusedTitle": "暂时无法生成此表格",
+      "taxBasisRefusedLead": "已保存的所得税更正无法套用，因此不显示此表格。请检查该更正，然后重新打开此表格。",
+      "eaTaxBasisUnavailable": "EA 暂不可用：",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "每位员工一份报表：每月扣缴的税款及其收据。",
@@ -6809,6 +6812,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "无法生成 EA 表格",
       "layoutFitMessage": "完整信息无法以清晰可读的方式放入一页 A4。请检查已记录的信息或申请版式审核。本次选择未生成 PDF。",
+      "taxBasisFailureMessage": "此员工已保存的所得税更正无法套用，因此未为此选择生成 PDF。请检查该更正，然后重试。",
       "layoutFitSection": "受影响的部分",
       "layoutFitEmployerSection": "雇主及授权人员",
       "nonCashSourceIncomplete": "该雇主的 BIK 和 VOLA 缺少完整的已保存年度申报依据。请核对并修订这些金额；未记录金额并不代表已确认的零。"
