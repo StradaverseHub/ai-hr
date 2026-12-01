@@ -124,7 +124,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
  {idx:11320,version:'7',when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company',breakpoints:true},
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
- {idx:11340,version:'7',when:1795495007940,tag:'7940_audit_filter_anchors',breakpoints:true},
+ {idx:11440,version:'7',when:1795495008040,tag:'8040_audit_filter_anchors',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

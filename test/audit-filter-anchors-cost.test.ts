@@ -1,5 +1,5 @@
 /**
- * ADR 0181 Audit Trail filter reads (migration 7940): cost and comparison on the same fixture as
+ * ADR 0181 Audit Trail filter reads (migration 8040): cost and comparison on the same fixture as
  * test/audit-filter-anchors.test.ts (helpers/audit-filter-anchors-fixture.ts: the 7240 persona fixture, 70 fictional
  * companies, 1,000 employments, about 22,000 fictional audit events). Split from that file so the two run in parallel
  * worker databases within the focused job limit.
@@ -21,7 +21,7 @@ import {MEASURED,STEP,buildAuditFilterFixture,cost,look,traced} from './helpers/
 beforeAll(buildAuditFilterFixture,1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
 
-describe('Audit Trail filter reads from the scope anchors: cost and comparison (7940)',()=>{
+describe('Audit Trail filter reads from the scope anchors: cost and comparison (8040)',()=>{
  it('reads fewer buffers and never scans domain_event where the step serves (EXPLAIN ANALYZE BUFFERS)',traced('reads fewer buffers and never scans domain_event where the step serves (EXPLAIN ANALYZE BUFFERS)',async()=>{
   const reads={types:sql`select * from app.audit_filter_types()`,users:sql`select * from app.audit_filter_actors(null::text[],false)`};
   const report:Record<string,unknown>={};

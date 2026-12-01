@@ -1,4 +1,4 @@
-/** Shared fixture and readers for the 7940 tests (test/audit-filter-anchors.test.ts, test/audit-filter-anchors-cost.test.ts):
+/** Shared fixture and readers for the 8040 tests (test/audit-filter-anchors.test.ts, test/audit-filter-anchors-cost.test.ts):
  * the 7240 persona fixture plus fictional audit events (see the test headers). Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
@@ -11,7 +11,7 @@ import {actors,b,buildVisibilityFixture,settle} from '../access-visible-employme
 import {asApp,must,plain} from './payroll-read-access';
 
 export const STEP='audit_filter_anchors';
-export const MIGRATION='db/migrations/7940_audit_filter_anchors.sql';
+export const MIGRATION='db/migrations/8040_audit_filter_anchors.sql';
 export const SUBJECT_TYPES=['employment','payslip','feedback','leave-request','employee-statutory','compensation','attendance','holiday-replacement',
  'employment-tax-selection','teras-loop-reminder','onboarding-case','payroll-individual-txn'];
 export const COMPANY_TYPES=['payroll-access','position','pay-component','reward-unit','notice'];
@@ -134,7 +134,7 @@ export async function buildAuditFilterFixture(){
     from e cross join generate_series(1,300) g returning 1)
    insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
    select $1::uuid,'app-user',u.id,'app-user.logged-in','system'::actor_type,'{}'::jsonb from u cross join generate_series(1,50)`,
-   [T,lhCompany.id,`{${SUBJECT_TYPES.join(',')}}`,lhAdmin.userId]);
+   [T,lhCompany.id,`{${SUBJECT_TYPES.join(',')}}`,lhAdmin.userId!]);
   await tx.unsafe(`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
    select $1::uuid,'payroll-access',gen_random_uuid(),'lh.recorded','system'::actor_type,jsonb_build_object('companyId',$2::uuid) from generate_series(1,600)`,[T,lhCompany.id]);
  });
@@ -148,7 +148,7 @@ export async function buildAuditFilterFixture(){
  await owner.client`analyze`;
 }
 
-/** The 27 November statements, verbatim from core/read.ts before 7940 (scope and area as auditWhere built them). */
+/** The 27 November statements, verbatim from core/read.ts before 8040 (scope and area as auditWhere built them). */
 export const scope=sql`(not (select app.is_admin()) or (select app.is_group_admin())
  or "domain_event"."actor_id" = app.current_user_id()
  or "domain_event"."subject_employment_id" in (select unnest(app.visible_employment_ids()))

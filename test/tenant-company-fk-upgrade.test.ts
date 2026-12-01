@@ -326,7 +326,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
  {idx:11320,version:'7',when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company',breakpoints:true},
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
- {idx:11340,version:'7',when:1795495007940,tag:'7940_audit_filter_anchors',breakpoints:true},
+ {idx:11440,version:'7',when:1795495008040,tag:'8040_audit_filter_anchors',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1572,7 +1572,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.first_login_password_admit(uuid,text,text,boolean)',app:true},
    {fn:'app.manual_identity_first_login_complete(text,text)',app:true},
    {fn:'app.identity_invitation_replaceable_subject(text,text)',app:true},
-   // 7940 (ADR 0181 Audit Trail filter reads): the dispatchers, both readers, the anchor set and the mode are read by the
+   // 8040 (ADR 0181 Audit Trail filter reads): the dispatchers, both readers, the anchor set and the mode are read by the
    // application role; the policy digest, the pins and the every-user comparison are owner only.
    {fn:'app.audit_filter_policy_digest()',app:false},
    {fn:'app.audit_filter_pins_hold()',app:false},

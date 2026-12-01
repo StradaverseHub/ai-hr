@@ -1,5 +1,5 @@
 /**
- * ADR 0181 Audit Trail filter reads (migration 7940): the record-type and user dropdowns read from the viewer's scope
+ * ADR 0181 Audit Trail filter reads (migration 8040): the record-type and user dropdowns read from the viewer's scope
  * anchors instead of proving every type and user absent event by event, inert behind its own step of the 7460 read
  * switch ('audit_filter_anchors').
  *
@@ -35,7 +35,7 @@ import {COMPANY_TYPES,GROUP_ONLY,MIGRATION,STEP,SUBJECT_TYPES,buildAuditFilterFi
 beforeAll(buildAuditFilterFixture,1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
 
-describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
+describe('Audit Trail filter reads from the scope anchors (8040)',()=>{
  it('installs inert: the step legacy, the readers executable by the application role, the comparison by operators only',traced('installs inert: the step legacy, the readers executable by the application role, the comparison by operators only',async()=>{
   expect(await owner.client`select mode from payroll_read_access_control where step=${STEP}`).toEqual([{mode:'legacy'}]);
   expect(await owner.client`select count(*)::int as n from payroll_read_access_fragment where step=${STEP}`).toEqual([{n:0}]);

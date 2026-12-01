@@ -1,7 +1,7 @@
 # ADR 0181 Audit Trail filter reads from the scope anchors, 1 December 2026
 
-Reserve `7940_audit_filter_anchors`, journal index `11340`, timestamp `1795495007940`, SQL SHA-256
-`d3a7bf506829a8b23b9e6c5cddfc41768510817ff2c1719b4cadd56a7a05a1b8`. Reserved by the coordinator after fix D 7910 and company readiness 7920/7930; queue position after fix D.
+Reserve `8040_audit_filter_anchors`, journal index `11440`, timestamp `1795495008040`, SQL SHA-256
+`d3a7bf506829a8b23b9e6c5cddfc41768510817ff2c1719b4cadd56a7a05a1b8`. First reserved as 7940 by the coordinator after fix D 7910 and company readiness 7920/7930; renumbered to 8040 on 2 December 2026 when Rewards stages 2-5 (7950-8020) moved ahead of it in the queue.
 Built on main `5db1156bde`, whose journal ends at `7870` (index `11270`). Admission must recheck both installations'
 ledgers and every competing reservation.
 
