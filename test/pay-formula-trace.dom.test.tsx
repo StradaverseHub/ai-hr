@@ -11,13 +11,14 @@ import type {FormulaBuilderOptions,FormulaBuilderView} from '../app/payroll/form
 import type {PayFormulaEvaluationDetail} from '../lib/pay-formula-model';
 import {parsePayFormula} from '../lib/pay-formula-language';
 import {captureAiReviewScreenshots,aiReviewDomHtml} from './helpers/ai-review-screenshots';
+import {typedCatalogues} from './helpers/message-catalogues';
 const state=vi.hoisted(()=>({read:vi.fn(),requireAdmin:vi.fn(),notFound:vi.fn(),refresh:vi.fn(),push:vi.fn(),replace:vi.fn()}));
 vi.mock('../packs/payroll/service',()=>({getFormulaEvaluation:state.read}));
 vi.mock('../lib/authz',()=>({requireAdmin:state.requireAdmin}));
 vi.mock('next-intl/server',()=>({getTranslations:async()=>createTranslator({locale:'en',messages:en,namespace:'payFormula'})}));
 vi.mock('next/navigation',()=>({notFound:()=>{state.notFound();throw new Error('NEXT_NOT_FOUND');},useRouter:()=>({push:state.push,refresh:state.refresh,replace:state.replace})}));
 vi.mock('../app/payroll/formula-builder/actions',()=>({saveFormulaAction:vi.fn(),testFormulaAction:vi.fn(),formulaStateAction:vi.fn(),deleteFormulaAction:vi.fn(),saveAccumulationAction:vi.fn(),searchFormulaEmployeesAction:vi.fn(),listFormulaBatchesAction:vi.fn()}));
-const catalogues={en,ms,zh,ta,th,vi:vietnamese};
+const catalogues=typedCatalogues({en,ms,zh,ta,th,vi:vietnamese});
 const detail:FormulaTraceViewData={companyName:'Fictional paying company',employeeCode:'FICT-001',employeeName:'Fictional payroll employee',formulaId:'FICTIONAL_OT',revisionId:'immutable-revision-2',ordinal:2,contentHash:'d'.repeat(64),componentCode:'FICT_OT',period:'2026-10',amount:'215.67',createdAt:'2026-10-30T04:00:00Z',explanations:['Fictional overtime calculation','<script>never execute explanation</script>'],reads:[{code:'Basic',args:[],loc:{line:2,column:1},value:{type:'decimal',value:'1234.567890123456'}},{code:'EmployeeInformation',args:[{type:'string',value:'nationality'}],loc:{line:3,column:1},value:{type:'string',value:'Fictional nationality'}},{code:'JoinDate',args:[],loc:{line:4,column:1},value:{type:'date',value:'2020-02-29'}},{code:'JoinedThisMonth',args:[],loc:{line:5,column:1},value:{type:'boolean',value:false}}]};
 const serviceDetail:PayFormulaEvaluationDetail={...detail,id:'evaluation-1',batchId:'private-batch-id',companyId:'private-company-id',employmentId:'private-employment-id',payload:{explanations:detail.explanations,reads:detail.reads,sources:{privateContext:'INTERNAL_CONTEXT_MUST_NOT_SERIALIZE'}}};
 function mount(node:React.ReactNode,locale:keyof typeof catalogues='en'){return render(<NextIntlClientProvider locale={locale} messages={catalogues[locale]}>{node}</NextIntlClientProvider>);}

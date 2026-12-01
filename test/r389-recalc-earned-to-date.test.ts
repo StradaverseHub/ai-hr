@@ -71,8 +71,9 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 
-const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
+const CATALOGUES = typedCatalogues({ en, ms, ta, th, vi, zh });
 
 /** Production's own rounding table (measured 2026-09-24, test/r335-earned-to-date-rounding.test.ts). */
 const PRODUCTION_BANDS: RoundingBand[] = [

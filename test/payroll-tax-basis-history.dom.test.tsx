@@ -15,6 +15,7 @@ import {TaxBasisWorkflow,type TaxBasisOptions} from '../app/payroll/income-tax-r
 import {TaxBasisHistory} from '../app/payroll/income-tax-recalculation/history-table';
 import TaxBasisPage from '../app/payroll/income-tax-recalculation/page';
 import type {TaxBasisHistoryRow} from '../lib/payroll-tax-basis';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const mocks=vi.hoisted(()=>({groupPreview:vi.fn(),groupConfirm:vi.fn(),groupProgress:vi.fn(),push:vi.fn(),refresh:vi.fn(),options:vi.fn(),get:vi.fn(),history:vi.fn(),queued:vi.fn()}));
 vi.mock('../app/payroll/income-tax-recalculation/actions',()=>({queueTaxBasisGroupPreviewAction:mocks.groupPreview,taxBasisGroupProgressAction:mocks.groupProgress,queueTaxBasisGroupConfirmationAction:mocks.groupConfirm,searchCurrentTaxBasisEmployeesAction:vi.fn(async()=>[])}));
@@ -23,7 +24,7 @@ vi.mock('../lib/authz',()=>({requirePayrollAccess:async()=>({tenantId:'tenant-a'
 vi.mock('next/navigation',()=>({useRouter:()=>({push:mocks.push,refresh:mocks.refresh}),notFound:()=>{throw Error('NEXT_NOT_FOUND');}}));
 vi.mock('next/link',()=>({default:({href,children,...props}:any)=><a href={href} {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:string)=>createTranslator({locale:'en',messages:en,namespace:namespace as never}),getFormatter:async()=>createFormatter({locale:'en',timeZone:'Asia/Kuala_Lumpur'})}));
-const catalogs={en,ms,zh,ta,th,vi:viMessages};
+const catalogs=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 const T=en.payrollTaxBasis;
 function wrap(child:ReactNode,locale:keyof typeof catalogs='en'){return <NextIntlClientProvider locale={locale} messages={catalogs[locale]} timeZone="Asia/Kuala_Lumpur">{child}</NextIntlClientProvider>;}
 const companies:TaxBasisOptions['companies']=[

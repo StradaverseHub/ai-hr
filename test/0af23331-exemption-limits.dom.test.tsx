@@ -12,8 +12,9 @@ import viMessages from '../messages/vi.json';
 import {TaxBasisResults} from '../app/payroll/income-tax-recalculation/results';
 import {formatMoney} from '../lib/money';
 import type {TaxBasisEmployee,TaxBasisLedgerEntry,TaxBasisMonth} from '../lib/payroll-tax-basis';
+import {typedCatalogues} from './helpers/message-catalogues';
 
-const catalogs={en,ms,zh,ta,th,vi:viMessages};
+const catalogs=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 type Locale=keyof typeof catalogs;
 afterEach(cleanup);
 

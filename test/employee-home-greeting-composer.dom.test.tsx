@@ -12,6 +12,7 @@ import ms from '../messages/ms.json';
 import viMessages from '../messages/vi.json';
 import th from '../messages/th.json';
 import ta from '../messages/ta.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const sender='00000000-0000-4000-8000-000000000001',recipient='00000000-0000-4000-8000-000000000002';
 const greeting='00000000-0000-4000-8000-000000000004';
@@ -26,7 +27,7 @@ function view(props:Partial<Props>={},locale='en',messages:typeof en=en){
 }
 
 describe('employee explicitly composes and sends a celebration greeting',()=>{
- it.each(Object.entries({en,zh,ms,vi:viMessages,th,ta}))('opens an editable, accessible %s draft and cancels without a command',async(locale,messages)=>{
+ it.each(Object.entries(typedCatalogues({en,zh,ms,vi:viMessages,th,ta})))('opens an editable, accessible %s draft and cancels without a command',async(locale,messages)=>{
   const user=userEvent.setup(),send=vi.fn(),t=createTranslator({locale,messages,namespace:'employeeHome.greetingSend'});
   render(view({send},locale,messages as typeof en));
   const trigger=screen.getByRole('button',{name:t('sayHi')});await user.click(trigger);

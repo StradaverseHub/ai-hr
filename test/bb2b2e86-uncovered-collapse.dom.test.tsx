@@ -40,12 +40,13 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 // jsdom rewrites `import.meta.url` to a non-file URL, so the node suite's `new URL('..', import.meta.url)`
 // idiom throws here. Vitest's cwd is the project root (precedent: test/personnel-row-click.dom.test.tsx).
 const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
 
-const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
+const CATALOGUES = typedCatalogues({ en, ms, ta, th, vi: vi_, zh });
 type LocaleKey = keyof typeof CATALOGUES;
 const LOCALE_KEYS = Object.keys(CATALOGUES) as LocaleKey[];
 type Dict = Record<string, unknown>;
