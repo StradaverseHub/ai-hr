@@ -184,7 +184,7 @@ BEGIN
  c:=app.admin_company_ids();companies:=c;
  -- The cap first, cheaply: at most 65 employments of the administered companies are read to decide it.
  IF (SELECT count(*) FROM (SELECT 1 FROM public.employment e WHERE e.tenant_id=v_tenant AND e.company_id=ANY(c) LIMIT 65) x)>64 THEN
-  companies:=NULL;RETURN NEXT;RETURN;
+  kind:='legacy';companies:=NULL;RETURN NEXT;RETURN;
  END IF;
  -- app.visible_employment_ids() for an administrator: the employments of every administered company that has one,
  -- and the precomputed visible employments; no NULL, ordered.
