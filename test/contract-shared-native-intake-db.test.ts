@@ -10,7 +10,8 @@ import {addEmployeeDocument} from '../core/employee-documents';
 import {v9Setup,v9Workspace,v9SaveConfig,v9CreateOffboarding,v9Command} from '../packs/lifecycle/service';
 import {seedPayComponentCatalog,listPayComponents,setEmploymentPayComponent} from '../packs/payroll/service';
 import * as C from '../packs/contracts/service';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarMonths,todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarDays} from '../lib/hr-date-calendar';
 import type {SessionContext} from '../db/client';
 import {closeAll,migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,owner,type Base} from './harness';
 let b:Base,admin:SessionContext;
@@ -20,7 +21,9 @@ async function saveBusinessPartners(rules:BusinessPartnerRule[]){
  await saveAutomationBusinessPartners(admin,{expectedRevision:current.revision,rules,reason:'Reviewed fictional Contract and Probation Business Partner responsibilities'});
 }
 
-const year=Number(todayInKualaLumpur().slice(0,4)),start=`${year}-01-01`,end=`${year+1}-12-31`;
+// The 24-month term starts on the first of the month eleven months before the current Kuala Lumpur month, so a native
+// pay correction one month into the term is already current, whatever the calendar month.
+const start=addCalendarMonths(`${todayInKualaLumpur().slice(0,7)}-01`,-11),end=addCalendarDays(addCalendarMonths(start,24),-1);
 beforeAll(migrateTestDb);afterAll(closeAll);
 beforeEach(async()=>{await resetDb();b=await seedBase();for(const m of ['lifecycle','payroll','typed_pay_components'] as const)await setModule(b.tenantId,m,'active');admin=await entitledCtx(b);const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional verified Contract administrator',${randomUUID()+'@intake.test'}) returning id`);await owner.db.execute(sql`update app_user set person_id=${person.id}::uuid where tenant_id=${b.tenantId}::uuid and id=${admin.userId}::uuid`);admin={...admin,personId:person.id};});
 async function account(name:string){const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,${name},${randomUUID()+'@intake.test'}) returning id`);const userId=await createAppUser(b.tenantId,person.id,'employee');return {...admin,userId,personId:person.id,roles:['employee'],grants:undefined} as SessionContext;}
@@ -28,8 +31,8 @@ async function document(employmentId:string,title:string){const pdf=await PDFDoc
 async function fixture(){
  const pbp=await account('Fictional capturing PBP'),gbs=await account('Fictional independent verifier');
  await v9Setup(admin);const cfg=(await v9Workspace(admin)).config!,groupId=randomUUID();await v9SaveConfig(admin,cfg.revision,{...cfg,groups:[...cfg.groups,{id:groupId,name:'Actual native intake owners',members:[gbs.userId!],limit:10}],peopleOpsGroup:groupId});await saveBusinessPartners([{rules:{company:[b.companyId]},userId:pbp.userId!}]);
- const previous=await hireEmployee(admin,{person:{fullName:'Fictional returning retiree',primaryEmail:randomUUID()+'@intake.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:`${year-2}-01-01`});
- const retirementCaseId=await v9CreateOffboarding(admin,{employmentId:previous.employmentId,type:'Retirement',noticeDate:`${year-1}-11-01`,lastDay:`${year-1}-12-31`});await v9Command(admin,retirementCaseId,1,{type:'submit'});
+ const previous=await hireEmployee(admin,{person:{fullName:'Fictional returning retiree',primaryEmail:randomUUID()+'@intake.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:addCalendarMonths(start,-24)});
+ const retirementCaseId=await v9CreateOffboarding(admin,{employmentId:previous.employmentId,type:'Retirement',noticeDate:addCalendarMonths(start,-2),lastDay:addCalendarDays(start,-1)});await v9Command(admin,retirementCaseId,1,{type:'submit'});
  const manager=await hireEmployee(admin,{person:{fullName:'Fictional line manager',primaryEmail:randomUUID()+'@intake.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:start});
  const subject=await hireEmployee(admin,{person:{id:previous.personId},companyId:b.companyId,departmentId:b.deptA,employmentType:'contract',hiredOn:start,provisionalEndOn:end,reportingManagerEmploymentId:manager.employmentId});
  await setEmploymentInfo(admin,{employmentId:subject.employmentId,contractStartDate:start,contractEndDate:end,contractNumber:1});
@@ -52,7 +55,7 @@ describe('shared Contract preserves the native first post-retirement intake',()=
   expect(row).toMatchObject({caseId:null,sourceIssue:'native_intake_required',canOpen:false});const period=await C.contractSharedPeriodContext(viewer,f.subject.employmentId);
   expect(period).toMatchObject({sourceIssue:'native_intake_required',canOpen:false,source:{nativeIntakeRequired:true}});expect(JSON.stringify(period)).not.toMatch(/health_pending|healthDocument|approvalDocument|salaryCents|500000/);
   await expect(C.openContractSharedPeriod(admin,{employmentId:f.subject.employmentId,sourceRevision:row.sourceRevision!})).rejects.toMatchObject({code:'conflict'});expect(await counts()).toEqual(before);
-  await setCompensation(admin,{employmentId:f.subject.employmentId,basicSalary:5100,effectiveFrom:`${year}-02-01`,remarks:'Legitimate native pay correction changes the custody source'});
+  await setCompensation(admin,{employmentId:f.subject.employmentId,basicSalary:5100,effectiveFrom:addCalendarMonths(start,1),remarks:'Legitimate native pay correction changes the custody source'});
   expect(await privateHold(f.subject.employmentId)).toEqual({actual:null,projected:null});
  });
  it('keeps independently verified proof on the native intake path rather than inventing a generic first term',async()=>{

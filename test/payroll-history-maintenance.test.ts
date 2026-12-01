@@ -14,12 +14,14 @@ import {readEffectiveTaxBasesTx} from '../core/payroll-tax-basis-read';
 import {previewTaxBasisRecalculation} from '../core/payroll-tax-basis';
 import {PAYROLL_HISTORY_HEADERS} from '../lib/payroll-history-import-schema';
 import {toCsv} from '../lib/csv';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {MY_STATUTORY_VERSION} from '../localization/my/statutory-tables';
 import type {PayrollHistoryMaintenanceRequest} from '../lib/payroll-history-maintenance';
 import type {HistoryContributionState} from '../lib/payroll-history-maintenance-lineage';
 import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 let b:Base,ctx:SessionContext,employmentId:string,trvId:string,otherId:string;
-const year=Number(todayInKualaLumpur().slice(0,4)),period=year+'-01';
+// Historical tax replay needs verified rules for the assessment year itself, so the fixture uses the bundled
+// statutory year rather than today's: from 1 January after that year, today's year has no verified rules.
+const year=Number(MY_STATUTORY_VERSION.slice(0,4)),period=year+'-01';
 const csv=(lines:readonly [string,string][],month=period)=>Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS),...lines.map(([code,amount])=>['F001',month,'ME',code,'CO',amount])]));
 const upload=(lines:readonly [string,string][],mode?:'replace'|'update_listed')=>previewPayrollHistoryUpload(ctx,{name:'fictional.csv',content:csv(lines),...(mode?{maintenance:{version:1,mode,reason:'Reviewed fictional history maintenance'}}:{})});
 const commit=(review:Awaited<ReturnType<typeof upload>>)=>confirmPayrollHistoryUpload(ctx,{attemptId:review.attemptId,previewHash:review.plan.previewHash,confirmReplacement:true});
