@@ -528,6 +528,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11100,when:1795495007700,tag:'7700_external_login_deletion'},
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors'},
+ {idx:11140,when:1795495007740,tag:'7740_payroll_original_employer_set_by_company'},
+ {idx:11150,when:1795495007750,tag:'7750_payroll_own_payslip_employment_set'},
+ // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
+ {idx:11160,when:1795495007760,tag:'7760_employment_admin_companies'},
+ // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
+ {idx:11165,when:1795495007765,tag:'7765_payroll_reset_tax_corrections'},
+ // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
+ {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -573,6 +581,11 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7690_company_epf_rate_rounding':'25b8a0df33a9bee3d0b76efa3588e6e9bdd886a5a08df7f8494fc57572213bda',
  '7700_external_login_deletion':'ce0a8afcbb6e4bf8d2c5f371f2b3c7807197e96bc0900442ae237c8b19ec5200',
  '7710_reward_unit_creation_by_config_editors':'44ff49fdeac31bdd30c568f24be136901a6661b9994c8b7eb05998a791e08a6a',
+ '7740_payroll_original_employer_set_by_company':'fc328b0d8941b096fa5196d392c270a16a7551e376e481f43bf7b657c20a3987',
+ '7750_payroll_own_payslip_employment_set':'73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0',
+ '7760_employment_admin_companies':'40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558',
+ '7765_payroll_reset_tax_corrections':'87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2',
+ '7770_personnel_leaver_display_day':'4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

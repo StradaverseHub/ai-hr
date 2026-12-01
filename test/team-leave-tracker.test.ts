@@ -75,7 +75,7 @@ describe('the Leave Team row stays ungated — the access the move must not remo
     expect(sidebar).toContain('const LEAVE_TRACKER_ROW');
     expect(sidebar).toContain('LEAVE_TRACKER_ROW,');
     expect(navigationPlacement('/leave/tracker')).toEqual({area:'ops',module:'leave',section:'team'});
-    expect(navigationPlacement('/manage/my-team')).toEqual({area:'ops',module:'people',section:'team'});
+    expect(navigationPlacement('/manage/my-team')).toEqual({area:'ops',module:'attendance',section:'team'});
     // Mounted from the pack, not re-declared: the same property test/leave-pack.test.ts asserts for /leave.
     expect(countQuoted(sidebar, '/leave/tracker')).toBe(0);
   });

@@ -42,6 +42,9 @@ const profileNamespaces = [
   'letters.reports', 'labelExcelRoundTrip',
   // 736b7f288 added the Maybank V7.4 payment-file fields to the profile's bank card (components/bank-info-card.tsx).
   'maybankPayment',
+  // ADR 0181 rule 4: the CP38 card's Delete posts through <ActionNavigateForm>, whose feedback toast
+  // (components/ui/toast-trigger.tsx useActionFeedbackToast) reads the database-error reasons and the approval seal label.
+  'common.databaseErrorReason', 'approvals',
 ] as const;
 type ProfileNamespace = (typeof profileNamespaces)[number];
 function profileTranslator(
@@ -78,6 +81,7 @@ function profileTranslator(
       currencySelect: messages.currencySelect, pagination: messages.pagination,
       letters: { reports: messages.letters.reports }, labelExcelRoundTrip: messages.labelExcelRoundTrip,
       maybankPayment: messages.maybankPayment,
+      approvals: { dateStatus: messages.approvals.dateStatus },
     },
     namespace,
     timeZone: 'Asia/Kuala_Lumpur',

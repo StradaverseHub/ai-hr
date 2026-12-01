@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {REWARD_DASHBOARD_KINDS,type RewardDashboardKind} from '@/packs/rewards/dashboard-model';
 import {saveDashboardKindAction} from './dashboard-actions';
+import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 
 /** b945f0cc: the Year-end cycle / Off-cycle switch at the top of the landing page. The choice is saved for this login. */
 export function RewardsDashboardKindSwitch({kind}:{kind:RewardDashboardKind}){
@@ -12,7 +13,7 @@ export function RewardsDashboardKindSwitch({kind}:{kind:RewardDashboardKind}){
  const choose=(next:RewardDashboardKind)=>{
   if(next===current)return;
   setCurrent(next);setFailed(false);
-  startTransition(async()=>{try{await saveDashboardKindAction(next);router.refresh();}catch{setFailed(true);setCurrent(kind);}});
+  startTransition(async()=>{try{await saveDashboardKindAction(next);redrawPageKeepingFrame(router);}catch{setFailed(true);setCurrent(kind);}});
  };
  return <div className="space-y-2"><div role="group" aria-label={t('kindSwitch')} aria-busy={pending} className="inline-flex rounded-md border border-border p-0.5 text-sm">
   {REWARD_DASHBOARD_KINDS.map(option=><button key={option} type="button" aria-pressed={current===option} onClick={()=>choose(option)}
