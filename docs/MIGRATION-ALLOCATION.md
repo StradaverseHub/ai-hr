@@ -71,7 +71,7 @@ policy, trigger, or row outside the switch tables changes on install; an install
 # Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
 
 Reserve `7765_payroll_reset_tax_corrections`, journal index `11165`, timestamp `1795495007765`, SQL SHA-256
-`7e4a652145ef26385a25a51426d64147b93a0cf7e19908f3665863d9a1363a42`. Built on Release B 523f4e481 (queue ticket 411:
+`87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2`. Built on Release B 523f4e481 (queue ticket 411:
 7740, 7750, 7760 on PR 393 and the EA fix), so it installs after them. It sits above 7760 and below 7770-7840, which
 remote branches hold (board 394-397 and Reward Desk v42 stages 2-5), so none of those can be skipped behind it.
 Production's ledger ends at `7620`. Depends on none of 7630-7760's objects.
