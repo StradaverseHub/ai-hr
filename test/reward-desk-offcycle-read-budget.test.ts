@@ -109,7 +109,9 @@ beforeAll(async()=>{
      recommendation:{...emptyRecommendation(),meritBp:100,reason:'Fictional retention case',reasonCategory:'retention' as const,effectiveFrom:`${year+1}-03-01`}})) as never);
     offcycle.push({unitId:unit.id,companyId,people:list,kind});
    };
-   await make('adhoc',ADHOC[n++%ADHOC.length],people.slice(0,1));
+   // The stages rotate in employment-id order, which is random; the single-company persona (a view-only PBP, who is never
+   // shown drafts) must find its own company's request, so that company's request is always at the BU CEO step.
+   await make('adhoc',companyId===fixture.singleCompanyId?'bg':ADHOC[n++%ADHOC.length],people.slice(0,1));
    if(people.length>1)await make('midyear','draft',people.slice(1,4));
   }
   await tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${group.userId!}::uuid,'gr',true,1)`);
