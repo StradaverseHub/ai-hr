@@ -6967,55 +6967,47 @@ export function auditEventsPage(
 
 /** The distinct aggregate types present in the tenant's log — drives the filter dropdown. */
 export function auditAggregateTypes(ctx: SessionContext): Promise<{ aggregateType: string }[]> {
-  // 27 Nov 2026: `select distinct` read every visible event (30,000 rows on a large-group fixture, 1.3 s). The distinct
-  // types are walked by domain_event_aggregate_idx (tenant_id, aggregate_type), a few index probes per type, and a
-  // type is kept when one of its events passes the caller's scope: the same rows, under the same row security.
+  // 27 Nov 2026: `select distinct` read every visible event (30,000 rows on a large-group fixture, 1.3 s); the types were
+  // then walked by domain_event_aggregate_idx and kept when one of their events passes the caller's scope.
+  // 1 Dec 2026 (migration 7920, read switch step audit_filter_anchors): the statement moved into the database
+  // unchanged (app.audit_filter_types_legacy). Precomputed mode reads the caller's scope anchors instead of proving
+  // every type absent event by event: the same types in the same order, under the same row security.
   return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ aggregateType: string }>(sql`
-    with recursive types(t) as (
-      (select ${domainEvent.aggregateType} from ${domainEvent} where ${domainEvent.tenantId} = app.current_tenant_id()
-        order by ${domainEvent.aggregateType} limit 1)
-      union all
-      select (select ${domainEvent.aggregateType} from ${domainEvent} where ${domainEvent.tenantId} = app.current_tenant_id()
-        and ${domainEvent.aggregateType} > types.t order by ${domainEvent.aggregateType} limit 1)
-      from types where types.t is not null)
-    select types.t as "aggregateType" from types
-    where types.t is not null and exists (select 1 from ${domainEvent} where ${domainEvent.tenantId} = app.current_tenant_id()
-      and ${domainEvent.aggregateType} = types.t and ${auditCompanyScope()})
-    order by types.t`)));
+    select types.t as "aggregateType" from app.audit_filter_types() with ordinality types(t, n) order by types.n`)));
+}
+
+/** The record types of an Audit Trail area as the user readers take them: null for every area, otherwise the types
+ *  and whether the area is their complement (`other`, the residual bucket). An empty list matches nothing, as an
+ *  empty `inArray` does. */
+function auditAreaTypes(module: AuditFilters['module']): { types: SQL; exclude: boolean } {
+  if (!module) return { types: sql`null::text[]`, exclude: false };
+  const types = module === 'other' ? [...MAPPED_AGGREGATE_TYPES] : aggregateTypesForModule(module);
+  return {
+    types: types.length ? sql`array[${sql.join(types.map((t) => sql`${t}`), sql`, `)}]::text[]` : sql`'{}'::text[]`,
+    exclude: module === 'other',
+  };
 }
 
 /** 4ec5a940 — the distinct actors who appear in the log, with their resolved display name; drives the
  *  User filter dropdown. SYSTEM/AGENT/unlinked principals surface as a null name (the UI labels them).
  *  f1b994e3 — narrowed by AREA rather than by a caller-supplied aggregate list: the User dropdown on the
- *  Audit Trail must offer exactly the people who appear in the area on screen, and reusing `auditWhere`
- *  means it resolves an area the same way the rows do (including `other`, the residual bucket, which an
- *  aggregate-type list could not express). */
+ *  Audit Trail must offer exactly the people who appear in the area on screen, resolved the same way the rows
+ *  resolve an area (including `other`, the residual bucket, which an aggregate-type list could not express). */
 export function auditActors(
   ctx: SessionContext,
   f: Pick<AuditFilters, 'module'> = {},
 ): Promise<{ actorId: string | null; actorName: string | null }[]> {
-  // 27 Nov 2026: as auditAggregateTypes. The distinct actors are walked by domain_event_actor_idx (7580), and the
-  // system/unlinked principal (a null actor) is checked once; an actor is kept when one of its events passes the same
-  // auditWhere (scope and area) the rows use. Name resolution and order are unchanged.
-  const where = auditWhere({ module: f.module });
+  // 27 Nov 2026: the distinct actors were walked by domain_event_actor_idx (7580) and kept when one of their events
+  // passes the rows' scope and area. 1 Dec 2026 (7920): that statement moved into the database unchanged
+  // (app.audit_filter_actors_legacy); precomputed mode reads the caller's scope anchors. Name resolution and order
+  // are unchanged; the user id breaks a tie between equal names (the order was unspecified there before).
+  const area = auditAreaTypes(f.module);
   return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ actorId: string | null; actorName: string | null }>(sql`
-    with recursive actors(a) as (
-      (select ${domainEvent.actorId} from ${domainEvent} where ${domainEvent.tenantId} = app.current_tenant_id()
-        and ${domainEvent.actorId} is not null order by ${domainEvent.actorId} limit 1)
-      union all
-      select (select ${domainEvent.actorId} from ${domainEvent} where ${domainEvent.tenantId} = app.current_tenant_id()
-        and ${domainEvent.actorId} > actors.a order by ${domainEvent.actorId} limit 1)
-      from actors where actors.a is not null),
-    present(actor_id) as (
-      select actors.a from actors where actors.a is not null and exists (select 1 from ${domainEvent}
-        where ${domainEvent.tenantId} = app.current_tenant_id() and ${domainEvent.actorId} = actors.a and ${where})
-      union all
-      select null::uuid where exists (select 1 from ${domainEvent}
-        where ${domainEvent.tenantId} = app.current_tenant_id() and ${domainEvent.actorId} is null and ${where}))
-    select present.actor_id as "actorId", ${person.fullName} as "actorName" from present
+    select present.actor_id as "actorId", ${person.fullName} as "actorName"
+    from app.audit_filter_actors(${area.types}, ${area.exclude}::boolean) present(actor_id)
     left join ${appUser} on ${appUser.id} = present.actor_id
     left join ${person} on ${person.id} = ${appUser.personId}
-    order by ${person.fullName}`)));
+    order by ${person.fullName}, present.actor_id`)));
 }
 
 // ─── Approval activity history (bell History tab + /approvals/history) ───────────────────────────────

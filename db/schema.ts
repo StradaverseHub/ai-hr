@@ -3342,7 +3342,16 @@ export const domainEvent = pgTable(
   },
   (t) => [
     index('domain_event_aggregate_idx').on(t.tenantId, t.aggregateType, t.aggregateId),
-    index('domain_event_subject_idx').on(t.tenantId, t.subjectEmploymentId),
+    // 7920: per subject employment its record types and users, so the Audit Trail's filter lists walk a viewer's own
+    // employments (core/read.ts auditAggregateTypes / auditActors, read switch step audit_filter_anchors).
+    index('domain_event_subject_idx').on(t.tenantId, t.subjectEmploymentId, t.aggregateType, t.actorId),
+    // 7920: payload-company events, read by the SECURITY DEFINER app.audit_filter_anchor_set() (jsonb ->> is not
+    // leakproof, so it cannot drive an index under row security), and the two event types whose policy arms read
+    // another table under the caller's own row security, read by the invoker.
+    index('domain_event_payload_company_idx').on(t.tenantId, sql`(payload->>'companyId')`, t.aggregateType, t.actorId)
+      .where(sql`(payload->>'companyId') IS NOT NULL`),
+    index('domain_event_audit_invoker_arm_idx').on(t.tenantId, t.aggregateType, t.actorId)
+      .where(sql`event_type IN ('attendance-rule.clock-policy.scheduled','notice.acknowledged')`),
     index('domain_event_chain_idx').on(t.tenantId, t.chainSeq),
     // 7580: the Audit Trail's actor filter list walks the distinct actors by this index (core/read.ts auditActors).
     index('domain_event_actor_idx').on(t.tenantId, t.actorId),
