@@ -2,7 +2,7 @@
  * Pure and client-safe: no database, session or pay value (PAT figures are company configuration and only reach the
  * pages for Group Rewards, CTRO and the Executive Chairman).
  *
- * The cycle settings are owned by reward_cycle_setting (migration 7790); per-company route dates by reward_calendar;
+ * The cycle settings are owned by reward_cycle_setting (migration 7960); per-company route dates by reward_calendar;
  * each review's applied dates by its policy (re-projected into open reviews on save). This module holds the settings
  * shape, v42's defaults, the checks Group Rewards sees (the same rules app.reward_cycle_setting_valid re-checks), the
  * approval-route timeline geometry. The off-cycle readers that take the settings in place of today's fixed months are in

@@ -133,7 +133,7 @@ describe('Rules',()=>{
  },120_000);
 });
 
-describe('f156ce40 Role permissions rows (7830)',()=>{
+describe('f156ce40 Role permissions rows (8000)',()=>{
  it('mirrors the new rows in SQL and narrows Cycle readiness by its row',async()=>{
   const level=(who:SessionContext,capability:string)=>withTenant(who,async tx=>(await tx.execute<{level:string}>(sql`select app.reward_actor_page_level(${capability}) as level`))[0].level);
   expect([await level(f.admin,'readiness.manage'),await level(f.admin,'approvalmatrix.view'),await level(f.admin,'budget.view'),await level(f.who.ctro,'budget.view'),await level(f.who.ctro,'readiness.manage')])

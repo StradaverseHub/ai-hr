@@ -23,7 +23,7 @@ map: Rules, Approval Matrix, Access) and the Access / Approval Matrix parts of f
    Bonus budget card shows the group default (2.00 months, the PAT owner's default) and the companies whose active PAT
    for the year differs, read-only with a link to PAT inputs. Deviation from the ce856fee build note ("company target
    months differences as versioned columns"), recorded here; the add button v42 shows is therefore on the PAT page.
-4. **Exemptions have their own owner: `reward_budget_exemption` (migration 7810).** One row per company and year-end
+4. **Exemptions have their own owner: `reward_budget_exemption` (migration 7980).** One row per company and year-end
    cycle: active flag, reason (10–2,000 characters, required to exempt and to remove), revision, who and when. RLS on
    with no policy and no `ai_hr_app` grant (7600/7630 pattern); reached only through four definers:
    `app.reward_budget_exemption_page(cycle)` (one statement for the page; Limit Controls access),
@@ -66,7 +66,7 @@ map: Rules, Approval Matrix, Access) and the Access / Approval Matrix parts of f
    roles and personal pages stay below it unchanged. The old "Approval role coverage" tab is the Users tab's coverage
    detail.
 
-9. **v42's remaining grid rows (migration 7830).** The catalogue gains offcycle.view, budget.view, activity.view,
+9. **v42's remaining grid rows (migration 8000).** The catalogue gains offcycle.view, budget.view, activity.view,
    datacentre.view, readiness.manage, eligibility.manage, approvalmatrix.view, override.annual and override.midyear, each
    defaulting to v42's level for the role (the ceiling; narrower options only), in TypeScript
    (`packs/rewards/access-policy-model.ts`) and SQL (`app.reward_role_default_level`, `_level_options`,

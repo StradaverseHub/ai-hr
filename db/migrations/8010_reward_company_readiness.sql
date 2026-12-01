@@ -1,5 +1,5 @@
 -- Boards 3d3b46d4 (Cycle readiness › Companies tab) and 7662ab33 (a review shown Released while its approval roles and
--- PAT were incomplete). Built on the Reward Desk v42 stages (7630, 7780-7830). docs/adr/2026-11-30-reward-desk-cycle-readiness.md
+-- PAT were incomplete). Built on the Reward Desk v42 stages (7630, 7950-8000). docs/adr/2026-11-30-reward-desk-cycle-readiness.md
 -- (amended 1 December 2026) records the decision.
 --
 -- One table, three internal helpers, two application definers and three replaced functions:

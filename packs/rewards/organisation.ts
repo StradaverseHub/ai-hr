@@ -14,7 +14,7 @@ export * from './organisation-model';
  * (docs/adr/2026-11-30-reward-desk-organisation-eligibility.md).
  *
  * Authority. Viewing either page: whole-group Group Rewards configuration, or the CTRO or Executive Chairman role
- * (app.reward_org_view_allowed, migration 7790: app.reward_actor_holds_role, a whole-group grant, setup grant or seat); others read null. PAT figures are part of that view, so only Group
+ * (app.reward_org_view_allowed, migration 7960: app.reward_actor_holds_role, a whole-group grant, setup grant or seat); others read null. PAT figures are part of that view, so only Group
  * Rewards, CTRO and the Executive Chairman see them. Every command: Group Rewards configuration
  * (app.reward_org_edit_allowed = app.reward_cycle_readiness_allowed and not viewing as someone else), re-checked by the
  * definer in its transaction.

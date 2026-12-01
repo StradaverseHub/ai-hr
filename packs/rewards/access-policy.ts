@@ -123,7 +123,7 @@ function rewardPageFacts(ctx:SessionContext){
         app.reward_limit_controls_access() is not null as limits,
         app.reward_role_permission_immediate() as "rolePermissions",
         (exists(${groupRewardsAccessCompanyScope}) or exists(${maintenanceAccessCompanyScope})) as access,
-        -- Board 343ae9cf: Cycle readiness is Group Rewards' configuration page; f156ce40 (7830) narrows it by its Role
+        -- Board 343ae9cf: Cycle readiness is Group Rewards' configuration page; f156ce40 (8000) narrows it by its Role
         -- permissions row inside the page's own authority function.
         coalesce(app.reward_cycle_readiness_allowed(), false) as readiness,
         -- Boards 3d3b46d4 + 7662ab33: Cycle readiness › Companies for any Rewards configuration editor (Group Rewards, CTRO

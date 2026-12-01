@@ -42,7 +42,7 @@ it('preserves populated Rewards history, seats, shared policies and both notific
     return legacy;
    }),
    members:await storage.client.unsafe(`select ${legacyMemberColumns} from reward_member where tenant_id=$1 order by id`,[ids.tenant]),
-   // 7820 (606b13aa) adds the nullable reward_decision.role_summary_confirmed: present and NULL on every existing row
+   // 7990 (606b13aa) adds the nullable reward_decision.role_summary_confirmed: present and NULL on every existing row
    // (scale rule 10), then compared on the columns the rows had before.
    decisions:(await storage.client`select * from reward_decision where tenant_id=${ids.tenant} order by id`).map(row=>{
     if('role_summary_confirmed' in row){expect(row.role_summary_confirmed).toBeNull();const {role_summary_confirmed:_,...rest}=row;return rest;}

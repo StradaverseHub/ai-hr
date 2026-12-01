@@ -61,8 +61,8 @@ where the 60-company cycle costs exactly the statements of a one-company cycle.
 
 ## Amendment, 1 December 2026: Companies tab and opening per company (boards 3d3b46d4 and 7662ab33)
 
-Approved by the reporter on 1 December 2026 (plan revision 1 of both items). Migrations `7920_reward_company_readiness`
-and `7930_reward_review_7662ab33_correction`.
+Approved by the reporter on 1 December 2026 (plan revision 1 of both items). Migrations `8010_reward_company_readiness`
+and `8020_reward_review_7662ab33_correction`.
 
 **Context.** Readiness lived in two places: this Checklist (cycle-wide counts) and Review Set-up (six manual steps per
 review). They could disagree, and every review created before checked preparation (`reward_unit.preparation_required`
@@ -115,13 +115,13 @@ Company CEO visibility it had (`reward_unit.preparation_required` false); it rea
 Companies makes it a tracked review. Changing that visibility for every legacy review is a separate decision that needs
 a read of production first.
 
-**Data correction (7662ab33).** Migration 7930 corrects staging review `d6c2c3f0` (2025 cycle, legacy, draft, no
+**Data correction (7662ab33).** Migration 8020 corrects staging review `d6c2c3f0` (2025 cycle, legacy, draft, no
 decisions, one entry, the only review in its cycle): its cycle moves to 2026 and is renamed "2026 Annual Compensation
 Review", its policy year becomes 2026 and it becomes a tracked review, with one system Activity row. Every precondition
 is re-read with the rows locked; if any fails nothing changes, and a rerun changes nothing. On an installation without
 that review it is a no-op. Read the review back after deployment.
 
-**Owner notice before any production release.** Migration 7930 is a data correction aimed at one staging review
+**Owner notice before any production release.** Migration 8020 is a data correction aimed at one staging review
 (`d6c2c3f0-3780-49e2-a6ba-177834d2dd0c`, tenant `11111111-1111-1111-1111-111111111111`). It ships in every package that
 contains this change, so it also runs on production. There it finds no such review and changes nothing, unless a
 production review with that exact id meets every precondition. Production was not read for this build; reading it

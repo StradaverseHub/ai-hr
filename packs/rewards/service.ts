@@ -1829,7 +1829,7 @@ async function offcycleFundingParentTx(tx: Tx, companyId: string, employmentId: 
 }
 /** Adds one person to the company's mid-year set of the cycle, creating the set on the first recommendation. The
  * company's posted annual reviews are locked first (the order app.reward_offcycle_company_funding uses), so two adds
- * serialize; migration 7820 refuses a second open set as a backstop. */
+ * serialize; migration 7990 refuses a second open set as a backstop. */
 async function addToMidyearSetTx(tx: Tx, ctx: SessionContext, parent: { unitId: string; entryId: string; cycleId: string }, companyId: string, effectiveFrom: string) {
   await tx.execute(sql`select 1 from reward_unit p where p.tenant_id=app.current_tenant_id() and p.cycle_id=${parent.cycleId}::uuid and p.company_id=${companyId}::uuid
    and p.kind='annual' and p.status='posted' and p.deleted_at is null order by p.id for update`);
@@ -2644,7 +2644,7 @@ export async function getRewardPreparationChecklist(ctx:SessionContext,unitId:st
 }
 
 /** 70d5e7c5's Review Set-up list was replaced by Cycle readiness › Companies (board 3d3b46d4, packs/rewards/readiness.ts,
- *  migration 7920): readiness per company is the live checks, and Released means really opened. */
+ *  migration 8010): readiness per company is the live checks, and Released means really opened. */
 /** 9f987772: Review Set-up for the creator of a review who holds no seat on it, view only: company, cycle, snapshot,
  *  each step's confirmation (who and when), expected release, release status and history. Null when the viewer did
  *  not create it or no longer edits its company. Never entries, checks or budget inputs. */

@@ -233,7 +233,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   { screenKey: 'rewardsReviewSetup', href: '/admin/rewards/review-setup', labelKey: 'nav.rewardsReviewSetup', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/review-setup', '/admin/rewards/review-setup/[unitId]'] },
   // Boards ae15b9d4 / 08405a0f (Reward Desk v42 Configuration): Organisation & route and Eligibility & dates. Every
   // signed-in person reaches the address; the page shows its content only to Group Rewards configuration (editing) and
-  // the CTRO and Executive Chairman roles (reading), app.reward_org_view_allowed / app.reward_org_edit_allowed (7790).
+  // the CTRO and Executive Chairman roles (reading), app.reward_org_view_allowed / app.reward_org_edit_allowed (7960).
   { screenKey: 'rewardDeskOrganisation', href: '/admin/rewards/organisation', labelKey: 'nav.rewardDeskOrganisation', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/organisation', '/admin/rewards/eligibility'] },
   // ── Everyday screens (scopedSession: every role reaches, data is scoped) ──
   { screenKey: 'dashboard', href: '/', labelKey: 'nav.dashboard', guard: 'scopedSession', routes: ['/'] },
@@ -1466,6 +1466,17 @@ export const SCREENS: readonly ScreenEntry[] = [
       // their `pdf` siblings are route handlers, and `shared.ts` / `query.ts` plain modules, so not listed.
       '/payroll/sip-contribution/preview',
       '/payroll/borang-8b/preview',
+      // Board b8b9972e: Borang SIP 2 and SIP 2A — two separate forms, each with its own preview (the form in the
+      // shared viewer) — and the Detail Listings of Borang 8A, the EIS (SIP) schedule, SIP 2 and SIP 2A: every person
+      // on the form with their identity number (and, for SIP 2 / 2A, date of birth, gender, race and position;
+      // for 8A and SIP, contributions), paged. Same scopedAdmin key as the PERKESO previews above. Their `pdf`
+      // siblings are route handlers, and sip-registration / perkeso-listing plain modules, so not listed.
+      '/payroll/sip-2/preview',
+      '/payroll/sip-2a/preview',
+      '/payroll/borang-8a/listing',
+      '/payroll/sip-contribution/listing',
+      '/payroll/sip-2/listing',
+      '/payroll/sip-2a/listing',
       // 9c8dad7a: the Borang A review step, between the EPF shelf's figures screen and the THREE downloads
       // (the drawn form, its readable text twin and the i-Akaun upload file). Same scopedAdmin key as the
       // directory that links to it and as the [formId] screen above — it lists every employee's name,

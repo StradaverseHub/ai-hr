@@ -11,11 +11,12 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,within} from '@testing-library/react';
 import {createTranslator,NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';
-const m=vi.hoisted(()=>({group:true,internal:true,overview:vi.fn(),account:vi.fn(),history:vi.fn(),merge:vi.fn()}));
+const m=vi.hoisted(()=>({group:true,internal:true,overview:vi.fn(),account:vi.fn(),history:vi.fn(),merge:vi.fn(),settings:vi.fn(),
+ ctx:{tenantId:'fictional',userId:'admin'} as Record<string,unknown>}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next/navigation',()=>({notFound:()=>{throw new Error('NEXT_NOT_FOUND');},redirect:(p:string)=>{throw new Error('REDIRECT '+p);},useRouter:()=>({replace:vi.fn(),refresh:vi.fn()})}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async(namespace?:string)=>createTranslator({locale:'en',messages:en,namespace:namespace as never})}));
-vi.mock('../lib/authz',()=>({requireAdmin:async()=>({tenantId:'fictional',userId:'admin'}),isGroupAdmin:()=>m.group}));
+vi.mock('../lib/authz',()=>({requireAdmin:async()=>m.ctx,isGroupAdmin:()=>m.group}));
 vi.mock('../lib/internal-auth/config',async importOriginal=>({...await importOriginal<typeof import('../lib/internal-auth/config')>(),internalSelected:()=>m.internal}));
 vi.mock('../core/account-management',async importOriginal=>({...await importOriginal<typeof import('../core/account-management')>(),
  readAccountOverview:m.overview,readManagedAccount:m.account,readManagedAccountHistory:m.history}));
@@ -30,6 +31,9 @@ vi.mock('../app/admin/users/[userId]/account/actions',()=>({accountAction:vi.fn(
 vi.mock('../app/admin/users/data',()=>({ROLES:['employee','hr_admin']}));
 // Board 15c75a96: the External User panel's saves are synthetic ports here (test/external-account-panel.dom.test.tsx).
 vi.mock('../app/admin/users/[userId]/account/external-actions',()=>({changeExternalAccountDetailsAction:vi.fn(),deleteExternalAccountAction:vi.fn()}));
+// Board 179689a3: the First-time login save is a synthetic port here (test/first-login-panel.dom.test.tsx).
+vi.mock('../app/admin/users/first-login-actions',()=>({firstLoginPasswordAction:vi.fn()}));
+vi.mock('../core/first-login-password',()=>({readFirstLoginSettings:m.settings}));
 import AccountPage from '../app/admin/users/[userId]/account/page';
 import {passwordLockedAt} from '../core/account-management';
 
@@ -41,7 +45,7 @@ const a=en.accountManagement,u=en.admin.users,d=en.admin.users.directory;
 async function show(){return render(<NextIntlClientProvider locale="en" messages={en} onError={error=>{throw error;}}>{await AccountPage({params:Promise.resolve({userId:ID})})}</NextIntlClientProvider>);}
 const section=(name:string)=>screen.getByRole('heading',{level:2,name}).closest('section') as HTMLElement;
 const buttons=(el:HTMLElement)=>within(el).queryAllByRole('button').map(b=>b.textContent);
-beforeEach(()=>{vi.clearAllMocks();m.group=true;m.internal=true;m.overview.mockResolvedValue(overview());m.account.mockResolvedValue(account());m.history.mockResolvedValue([]);m.merge.mockResolvedValue({mergedInto:null,mergedLogins:[],history:[]});});
+beforeEach(()=>{vi.clearAllMocks();m.group=true;m.internal=true;m.ctx={tenantId:'fictional',userId:'admin'};m.settings.mockResolvedValue({organization:'example',requirements:null});m.overview.mockResolvedValue(overview());m.account.mockResolvedValue(account());m.history.mockResolvedValue([]);m.merge.mockResolvedValue({mergedInto:null,mergedLogins:[],history:[]});});
 afterEach(cleanup);
 
 describe('account page sections and status-filtered actions (board 0735d1b7)',()=>{
@@ -106,6 +110,25 @@ describe('account page sections and status-filtered actions (board 0735d1b7)',()
   const actions=section(a.section.actions);
   expect(within(actions).getByRole('link',{name:u.resumeActivation})).toHaveAttribute('href','/admin/users/create');expect(buttons(actions)).toEqual([]);
   expect(buttons(section(a.section.edit))).toEqual([]);
+ });
+ it('pending first sign-in (board 179689a3): the First-time login section for a higher-ranked group administrator only',async()=>{
+  m.ctx={tenantId:'fictional',userId:'admin',grants:[{role:'hr_admin',companyId:null}]};
+  m.overview.mockResolvedValue(overview({roles:[{id:'r1',role:'employee',companyId:null,company:null}]}));
+  m.account.mockResolvedValue(account({status:'pending',mustChange:true,temporaryPasswordExpiresAt:Date.now()+3600_000,temporaryPasswordUsed:false}));
+  await show();
+  expect(within(section(a.section.information)).getByText(d.tier.pending)).toBeTruthy();
+  const actions=section(a.section.actions);
+  expect(within(actions).getByTestId('first-login-panel')).toBeTruthy();
+  expect(within(actions).getByLabelText(u.firstLogin.username)).toHaveValue('aina.r');
+  expect(within(actions).queryByRole('button',{name:a.resetPassword.open})).toBeNull();
+  expect(buttons(section(a.section.edit))).not.toContain(a.suspend);
+  expect(m.settings).toHaveBeenCalledTimes(1);cleanup();
+  // A target ranked the same as the actor, or a company-level administrator, gets the explanation only.
+  m.overview.mockResolvedValue(overview({roles:[{id:'r2',role:'hr_admin',companyId:null,company:null}]}));await show();
+  expect(within(section(a.section.actions)).queryByTestId('first-login-panel')).toBeNull();
+  expect(within(section(a.section.actions)).getByText(a.pendingHelp)).toBeTruthy();cleanup();
+  m.group=false;m.overview.mockResolvedValue(overview({roles:[{id:'r1',role:'employee',companyId:null,company:null}]}));await show();
+  expect(within(section(a.section.actions)).queryByTestId('first-login-panel')).toBeNull();
  });
  it('a login outside the administrator’s credential scope still shows its summary and roles with the reason',async()=>{
   m.account.mockRejectedValue(new Error('forbidden'));m.history.mockRejectedValue(new Error('forbidden'));await show();

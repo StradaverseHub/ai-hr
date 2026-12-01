@@ -1,25 +1,42 @@
 # Boards 3d3b46d4 + 7662ab33: Cycle readiness Companies tab and the 7662ab33 review correction, 1 December 2026
 
-Reserve `7920_reward_company_readiness`, journal index `11320`, timestamp `1795495007920`, SQL SHA-256 `b93f011dc89ed81d9b13860183f25b106f4d744c6b42aa6b99a72fd7b60e0723`, and
-`7930_reward_review_7662ab33_correction`, journal index `11330`, timestamp `1795495007930`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
-Built on the Reward Desk stages 2-5 candidate (`claude/rd42-stages2-5-prep`, ledger ending `7870`). First allocated as 7880 and
-7890 by the builder of `claude/rewards-company-readiness-3d3b46d4`; renumbered the same day by the shared staging queue's
-coordinator so each queued candidate's migrations sit above everything before it: Rewards stages 2-5 with PR 403
-(`7780`-`7830`, `7870`), the board follow-up of PRs 400-402 (`7900`), fix D (`7910`), then these two. Depends on 7630, 7800
-and 7830 (7660 and 7730 before the stages 2-5 renumbering; restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted` and 5400's
+Reserve `8010_reward_company_readiness`, journal index `11410`, timestamp `1795495008010`, SQL SHA-256 `3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48`, and
+`8020_reward_review_7662ab33_correction`, journal index `11420`, timestamp `1795495008020`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
+Ships with the Reward Desk stages 2-5 candidate as one combined release (coordinator, 2 December 2026): merged on its
+renumbered head `e6c1762057` (stages 2-5 at 7950-8000 on main 6821026ed3, with 7870 and 7900). First allocated as 7880 and
+7890 by the builder of `claude/rewards-company-readiness-3d3b46d4`, then 7920 and 7930, and renumbered for the combined
+release so they follow stages 2-5's 8000. Depends on 7630, 7970 and 8000 (stages 2-5's Data Centre and role-grid
+migrations; restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted` and 5400's
 `app.reward_preparation_check_guard`). Recheck both installations' watermarks and every competing reservation at
 admission.
 
-7920 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
+8010 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
 one index) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7630 pattern); adds
 the internal `app.reward_company_failing_checks`, `app.reward_cycle_company_facts` and `app.reward_cycle_opening_admitted`
 (no application grant), the company-deletion in-use check `app.reward_company_opening_company_in_use(uuid)` and the
 SECURITY DEFINER `app.reward_cycle_companies(uuid,date)` and
 `app.reward_companies_open(uuid,uuid[],text,date)` (EXECUTE to `ai_hr_app` only, pinned search paths); and restates three
 functions with CREATE OR REPLACE (owners and grants kept). No CREATE POLICY, so no access-rule text changes; no existing
-table, column, row, policy or grant changes; no backfill. 7930 is data only: a guarded correction of one staging review
+table, column, row, policy or grant changes; no backfill. 8020 is data only: a guarded correction of one staging review
 that changes nothing elsewhere; it lifts and restores forced row security on three tables only when that review exists.
 This entry carries no deployment authority.
+# Reward Desk v42 stages 2-5 (PR 374): renumbered again to 7950-8000, 2 December 2026
+
+The staging coordinator moved PR 374 behind the releases that apply 7870 (PR 403), 7900, 7910, 7920 and 7940 and
+assigned 7950-8000, order kept (the earlier 7780-7830 reservation below is released). PR 404 (boards 3d3b46d4 + 7662ab33)
+joins this release with 8010 and 8020 (its own entry). Recheck staging's applied top and ordered hashes at admission.
+
+| Was | Now | Journal idx | when | SQL SHA-256 |
+| --- | --- | --- | --- | --- |
+| `7780_reward_desk_team_review` | `7950_reward_desk_team_review` | 11350 | 1795495007950 | `f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f` |
+| `7790_reward_organisation_eligibility` | `7960_reward_organisation_eligibility` | 11360 | 1795495007960 | `ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70` |
+| `7800_reward_data_centre_matrices` | `7970_reward_data_centre_matrices` | 11370 | 1795495007970 | `c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1` |
+| `7810_reward_budget_exemption` | `7980_reward_budget_exemption` | 11380 | 1795495007980 | `67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d` |
+| `7820_reward_midyear_set` | `7990_reward_midyear_set` | 11390 | 1795495007990 | `e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5` |
+| `7830_reward_role_grid_v42_rows` | `8000_reward_role_grid_v42_rows` | 11400 | 1795495008000 | `76023c6351ccd28c920bb711dc49fc51c620c47adbb0fcc264233a01e6e62f64` |
+
+Only `8000_reward_role_grid_v42_rows` changes bytes (its comments named its own number); none of the six is applied
+anywhere. `7980_reward_budget_exemption` keeps its advisory lock key 7670.
 
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
 
@@ -157,6 +174,31 @@ PR 374's six migrations have not been applied on any installation. Staging now a
 | `7670_reward_budget_exemption` | `7810_reward_budget_exemption` | 11210 | 1795495007810 | `67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d` |
 | `7680_reward_midyear_set` | `7820_reward_midyear_set` | 11220 | 1795495007820 | `e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5` |
 | `7730_reward_role_grid_v42_rows` | `7830_reward_role_grid_v42_rows` | 11230 | 1795495007830 | `776da649d606caf8c386cb9c4972b18038c0e7702a6dcca4ba81aaf647404caf` |
+
+# Board 179689a3: First-time login temporary password for Pending Activation accounts, 1 December 2026
+
+Reserve `7900_first_login_temporary_password`, journal index `11300`, timestamp `1795495007900`, SQL SHA-256
+`003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45`. First granted as 7840, then 7835, by the 1 December board batch
+coordinator; renumbered to 7900 on 1 December 2026 by the staging queue coordinator because PR 403 merged
+`7870_payroll_history_closed_issued_artifact` to main, which rides into staging with Reward Desk stages 2-5 (`7780`-`7830`).
+7900 sits above every slot held or merged on 1 December 2026: `7770` (board combined release, on staging), `7775` (removal
+fix, on main), stages 2-5 `7780`-`7830`, `7870` (PR 403), and the reallocated fix D `7910` and Rewards company readiness
+`7920`/`7930`. `7720` is unaccounted for (not used); `7835`, `7840` and `7850` are no longer held by this entry. This release
+follows stages 2-5 in the staging queue; built on main bdf1e5bdb8 (journal ends `7870`, index `11270`). Depends on 7700 (`released_at`,
+`app.external_login_rank`, deletion and merge facts). Admission must recheck both installations' watermarks and
+ordered applied hashes; a lower timestamp applied after a higher one can be silently skipped.
+
+Adds the nullable `app_manual_identity_enrollment.awaiting_first_login_since` (NULL on every existing row) with the
+CHECK `manual_identity_awaiting_first_login_active` (only an active enrollment awaits a first sign-in; every existing
+writer leaves it NULL). Adds SECURITY DEFINER functions with pinned search paths, EXECUTE to `ai_hr_app` only:
+`app.first_login_role_admitted(text,text,uuid)`, `app.manual_identity_await_first_login(uuid)`,
+`app.first_login_password_admit(uuid,text,text,boolean)`, `app.manual_identity_first_login_complete(text,text)` and
+`app.identity_invitation_replaceable_subject(text,text)`. Re-creates `app.consume_identity_invitation` (latest body
+0526) with the same signature, owner, SECURITY DEFINER, search path and grants; the only change withdraws a never-used
+first-time login of the invited person (binding revoked, its private auth records deleted, username released) and
+refuses when that login carries a grant the invitation does not confer. No CREATE POLICY, no table grant, no backfill.
+If PR 240 (`5128_account_action_authority`) lands first, its `app.account_action_subject` action list needs no new
+entry: this command has its own admission. This entry carries no deployment authority.
 
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 

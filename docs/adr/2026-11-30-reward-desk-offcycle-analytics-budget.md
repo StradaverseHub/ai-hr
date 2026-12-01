@@ -49,7 +49,7 @@ Controls; other seats cannot read `reward_limit_version`, so their preview uses 
 checked again; the saved request and its submission use the year's version through `app.reward_offcycle_limit_version`.
 
 **One mid-year set per company and cycle.** "Add mid-year recommendation" appends to the company's set (created on the
-first recommendation) under the company lock (the posted annual reviews in id order). Migration 7820 adds a BEFORE INSERT
+first recommendation) under the company lock (the posted annual reviews in id order). Migration 7990 adds a BEFORE INSERT
 trigger refusing a second mid-year set that is not withdrawn or rejected, serialized by a transaction advisory lock; it
 checks new rows only, so a company that already holds more than one set keeps them and new recommendations join the most
 recent. The staging/production count of existing sets was not run by this lane (no installation access); the trigger was
@@ -74,7 +74,7 @@ deterministic `compareRoleDescriptions` in the browser to pick out the changed l
 (new role and at least 30 characters of change) or, for older requests, the two legacy summaries.
 
 **Acknowledgement record.** The approve-time gate is unchanged; an approval that confirmed reading the role change
-summary is kept on the decision (`reward_decision.role_summary_confirmed`, migration 7820, NULL on every existing row)
+summary is kept on the decision (`reward_decision.role_summary_confirmed`, migration 7990, NULL on every existing row)
 and in the routed event payload, and the sheet's history shows "confirmed reading the role change summary".
 
 **Not built in this stage.** The BU CEO adding direct reports to a mid-year set while it is with them (v42 "Add direct

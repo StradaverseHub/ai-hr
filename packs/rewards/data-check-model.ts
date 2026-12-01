@@ -1,5 +1,5 @@
 /** Boards e19d105a / 112d05a0 — the Data check's browser-safe vocabulary: filters, blocker and reason codes, where
- *  each problem is fixed, and the page shape returned by app.reward_data_check (migration 7800). No money anywhere. */
+ *  each problem is fixed, and the page shape returned by app.reward_data_check (migration 7970). No money anywhere. */
 
 export const REWARD_DATA_CHECK_PAGE_SIZE = 50;
 export const REWARD_DATA_CHECK_FILTERS = ['all', 'out', 'tag', 'blockers', 'cases'] as const;

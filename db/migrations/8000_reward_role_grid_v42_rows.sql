@@ -34,7 +34,7 @@ CREATE OR REPLACE FUNCTION app.reward_role_default_level(wanted_role text,wanted
   WHEN wanted_capability IN('figures.edit','notes.add','review.decide','review.batch') THEN CASE WHEN r='gr' THEN 'full' WHEN r IN('bu','bg','ctro','ec') THEN 'step' ELSE 'none' END
   WHEN wanted_capability='offcycle.raise' THEN CASE WHEN r='gr' THEN 'full' WHEN r IN('bu','bg') THEN 'step' ELSE 'none' END
   WHEN wanted_capability='offcycle.decide' THEN CASE WHEN r='gr' THEN 'full' WHEN r IN('bg','ctro','ec') THEN 'step' ELSE 'none' END
-  -- 7830 (f156ce40): v42's remaining pages and the override switches.
+  -- 8000 (f156ce40): v42's remaining pages and the override switches.
   WHEN wanted_capability='offcycle.view' THEN CASE WHEN r IN('bu','bg','gr') THEN 'full' WHEN r IN('ctro','ec','pbp') THEN 'view' ELSE 'none' END
   WHEN wanted_capability='budget.view' THEN CASE WHEN r IN('gr','ctro','ec') THEN 'full' WHEN r='pbp' THEN 'view' ELSE 'none' END
   WHEN wanted_capability IN('datacentre.view','readiness.manage','eligibility.manage') THEN CASE WHEN r='gr' THEN 'full' ELSE 'none' END
@@ -48,7 +48,7 @@ $$;
 CREATE OR REPLACE FUNCTION app.reward_role_level_options(wanted_role text,wanted_capability text) RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,app AS $$
  SELECT CASE WHEN d='none' THEN ARRAY['none']
   WHEN wanted_capability='restricted.view' THEN ARRAY['step','view']
-  -- 7830 (f156ce40): offcycle.view and budget.view added.
+  -- 8000 (f156ce40): offcycle.view and budget.view added.
   WHEN d='full' AND wanted_capability IN('salary.view','bonus.view','senior.manage','limits.view','plans.manage','offcycle.view','budget.view') THEN ARRAY['full','view','none']
   ELSE ARRAY[d,'none'] END
  FROM (SELECT app.reward_role_default_level(wanted_role,wanted_capability) AS d) x
@@ -57,7 +57,7 @@ $$;
 CREATE OR REPLACE FUNCTION app.reward_role_permission_locked(wanted_role text,wanted_capability text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,app AS $$
  SELECT wanted_capability NOT IN('review.view','promotions.view','analytics.view','approvals.view','rules.view','plans.manage','salary.view','bonus.view','pat.manage','limits.view','access.manage',
    'figures.edit','cases.decide','notes.add','review.decide','review.batch','senior.manage','restricted.view','offcycle.raise','offcycle.decide','data.check','snapshot.refresh',
-   -- 7830 (f156ce40): the new editable rows.
+   -- 8000 (f156ce40): the new editable rows.
    'offcycle.view','budget.view','activity.view','datacentre.view','readiness.manage','eligibility.manage','approvalmatrix.view','override.annual','override.midyear')
   OR wanted_role NOT IN('bu','bg','proxy_bg','gr','ctro','ec','pbp','hr_admin','payroll')
   OR (wanted_role='gr' AND wanted_capability='access.manage')
@@ -70,6 +70,6 @@ $$;
 CREATE OR REPLACE FUNCTION app.reward_cycle_readiness_allowed() RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT app.current_tenant_id() IS NOT NULL AND app.current_user_id() IS NOT NULL
   AND coalesce(app.reward_setup_allowed(NULL,'manage'),false) AND coalesce(app.reward_actor_holds_role('gr'),false)
-  -- 7830 (f156ce40): the Cycle readiness row.
+  -- 8000 (f156ce40): the Cycle readiness row.
   AND coalesce(app.reward_level_rank(app.reward_actor_page_level('readiness.manage')),0)>=3
 $$;

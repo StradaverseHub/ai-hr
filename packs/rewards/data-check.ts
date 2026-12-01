@@ -46,7 +46,7 @@ export async function rewardPrelaunchDataCheck(ctx: SessionContext, unitId: stri
 /* ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  * Board e19d105a — the cycle-level Data check (Reward Desk › Configuration › Data Centre › Data check) and its
  * certification; board 112d05a0 — the PIP / ER decision strip. One statement per page read (app.reward_data_check,
- * migration 7800), whatever the number of companies or people; filters, search and paging run in SQL. The projection
+ * migration 7970), whatever the number of companies or people; filters, search and paging run in SQL. The projection
  * carries no salary, budget, award or recommendation value (asserted in test/reward-data-centre.test.ts).
  * ────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 export * from './data-check-model';

@@ -114,7 +114,7 @@ export type RewardReadinessFacts = {
   c04Reviews: number; c04MissingRoles: string[]; c04Users: number; o02: number; o04Named: number; o04Inactive: number;
   d02: number; d03: number; d05: number; d06: number; d07: number; m01: number; m05: number;
   b02: number; b06: number; e01: number; e02: number; g01: number;
-  /** e19d105a — the Data check owner (migration 7800): the cycle's data blockers and whether its current data is
+  /** e19d105a — the Data check owner (migration 7970): the cycle's data blockers and whether its current data is
    *  certified. When present, D07 reads these instead of d07. */
   d07Blockers?: number; d07Certified?: boolean;
 };
@@ -191,7 +191,7 @@ export function rewardReadinessShows(filter: RewardReadinessFilter, code: string
 }
 
 /** Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies. One row per company review of the cycle, read in one
- * statement from the per-company readiness owner (app.reward_cycle_company_facts, migration 7920), which the
+ * statement from the per-company readiness owner (app.reward_cycle_company_facts, migration 8010), which the
  * Checklist's B02, O02 and C04 counts also come from. The nine checks, in display order: */
 export const REWARD_COMPANY_CHECKS = ['pat', 'salaryStructure', 'bonusMatrix', 'companyCeo', 'buCeo', 'pbp', 'approvalRoles', 'dataCertified', 'dataBlockers'] as const;
 export type RewardCompanyCheck = typeof REWARD_COMPANY_CHECKS[number];

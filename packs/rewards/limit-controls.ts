@@ -252,7 +252,7 @@ export async function reapplyRewardLimits(ctx:SessionContext,raw:unknown){
 }
 
 /* Board ce856fee — Configuration › Exemptions: companies exempt from the budget limits, per company and year-end cycle
- * (migration 7810, docs/adr/2026-11-30-reward-desk-limits-rules-access.md). The owner is reward_budget_exemption,
+ * (migration 7980, docs/adr/2026-11-30-reward-desk-limits-rules-access.md). The owner is reward_budget_exemption,
  * reached only through its definers. An exempt company may exceed only its budget limits: the merit, promotion and
  * special adjustment pools (standard and JG H) and the 100% bonus cap; packs/rewards/engine.ts turns those blocking
  * flags into notes and leaves every other check alone. Group Rewards edits (Limit Controls edit authority), CTRO and EC
