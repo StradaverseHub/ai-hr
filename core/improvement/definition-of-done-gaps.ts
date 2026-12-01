@@ -40,6 +40,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 038c304b (owner exception, 26 Nov 2026, "List it like its siblings"): the CP38 Deduction page ships with its guide link;
  // its semantic read would be a new AI guidance purpose, so it waits beside Zakat, Fixed, TP1 and TP3 until one is approved.
  'page:/payroll/transactions/cp38',
+ // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
+ // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
+ 'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',
  // Existing guide links now cover these routes; their remaining requirements stay explicit.
  'page:/lifecycle/v9','page:/tasks',
  // AI Centre restructure (owner decisions 26–29, 4 Nov 2026), truthfully: the setup co-pilot's page was this one by mistake
