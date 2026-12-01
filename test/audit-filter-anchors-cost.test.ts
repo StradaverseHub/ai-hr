@@ -54,7 +54,9 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   console.info('AUDIT_FILTER_ANCHORS_COST',JSON.stringify(report));
   // Who is served: company-scoped administrators and narrow viewers; group administrators and wide viewers stay legacy.
   const kind=(label:string)=>(report[`${label} · types`] as {kind:string}).kind;
-  expect(kind('leaf administrator')).toBe('admin');expect(kind('three-company administrator')).toBe('admin');
+  expect(kind('leaf administrator')).toBe('admin');
+  // About 140 visible employments: past the 64-employment cap, served legacy (its walk read more than legacy).
+  expect(kind('three-company administrator')).toBe('legacy');
   expect(kind('manager EQ100')).toBe('member');expect(kind('employee')).toBe('member');
   expect(kind('group administrator')).toBe('legacy');expect(kind('manager EQ1')).toBe('legacy');
   // The cases staging measured: a narrow administrator and a line manager read a small fraction of the legacy buffers.

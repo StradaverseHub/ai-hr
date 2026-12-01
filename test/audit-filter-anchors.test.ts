@@ -249,8 +249,8 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   expect(leafKeys.c).toEqual([leaf]);
   expect(leafKeys.k).toContain('probe-leaf-payload');
   for(const t of ['probe-beta-payload','probe-pending-payload','probe-pending-employment'])expect(leafKeys.k,t).not.toContain(t);
-  const betaKeys=await read('second-tree administrator (Beta)');
-  expect(betaKeys.k).toContain('probe-beta-payload');expect(betaKeys.k).not.toContain('probe-leaf-payload');
+  // Beta's subtree administrator sees more than 64 employments and is served legacy: no keys at all.
+  expect((await read('second-tree administrator (Beta)')).k).toBeNull();
   // Independently: every key the leaf administrator gets is a record type of a leaf payload event.
   const leafTypes=(await owner.client<{t:string}[]>`select distinct aggregate_type as t from domain_event where tenant_id=${b.tenantId}::uuid and payload->>'companyId'=${leaf}`).map(r=>r.t);
   for(const k of leafKeys.k??[])expect(leafTypes,k).toContain(k);

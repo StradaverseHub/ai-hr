@@ -35,9 +35,9 @@
 --   * The set-up is computed once: the administered companies once; the admin aggregates and the administrator's
 --     visible employments derived from them by the bodies of app.audit_admin_aggregates() and
 --     app.visible_employment_ids() (pinned below; a changed body serves legacy at run time).
--- Served legacy: viewers of more than 256 employments (the walk costs a few index probes per visible employment and
--- record type, so past that the legacy reader, which finds a visible event of most types at once for such a viewer,
--- is the cheaper one), group administrators (already fast), sessions without a user, agent principals, a tenant the
+-- Served legacy: viewers of more than 64 employments (the walk costs a few index probes per visible employment and
+-- record type; on the 70-company fixture, where every employment carries twelve record types, an administrator of
+-- about 140 employments read more buffers anchored than legacy, so the walk serves only narrow viewers, the slow case), group administrators (already fast), sessions without a user, agent principals, a tenant the
 -- comparison marked untrusted, and any installation whose domain_event policies or pinned bodies differ from those
 -- reviewed here (app.audit_filter_pins_hold(), read once per statement). The legacy readers below are the
 -- 27 November core/read.ts statements unchanged, so shadow mode and the comparison run both.
@@ -174,9 +174,9 @@ BEGIN
  END IF;
  IF NOT app.is_admin() THEN
   visible:=app.visible_employment_ids();
-  -- The walk costs a few probes per visible employment and record type; past 256 employments the legacy reader,
-  -- which finds a visible event of most types at once for such a viewer, is the cheaper one.
-  IF cardinality(visible)>256 THEN visible:=NULL;RETURN NEXT;RETURN; END IF;
+  -- The walk costs a few probes per visible employment and record type; past 64 employments the legacy reader is the
+  -- cheaper one (see the header).
+  IF cardinality(visible)>64 THEN visible:=NULL;RETURN NEXT;RETURN; END IF;
   kind:='member';
   RETURN NEXT;RETURN;
  END IF;
@@ -188,7 +188,7 @@ BEGIN
   SELECT e.id FROM public.employment e WHERE e.tenant_id=v_tenant AND e.company_id=ANY(c)
   UNION
   SELECT y FROM unnest(app.access_visible_employment_ids()) y) z WHERE z.id IS NOT NULL;
- IF cardinality(visible)>256 THEN kind:='legacy';visible:=NULL;companies:=NULL;RETURN NEXT;RETURN; END IF;
+ IF cardinality(visible)>64 THEN kind:='legacy';visible:=NULL;companies:=NULL;RETURN NEXT;RETURN; END IF;
  -- app.audit_admin_aggregates() with its company scope computed once.
  SELECT array_agg(a.aggregate_type),array_agg(a.aggregate_id) INTO aggregate_types,aggregate_ids FROM (
   WITH scope AS (SELECT unnest(c) AS company_id),

@@ -16,8 +16,8 @@ export const SUBJECT_TYPES=['employment','payslip','feedback','leave-request','e
  'employment-tax-selection','teras-loop-reminder','onboarding-case','payroll-individual-txn'];
 export const COMPANY_TYPES=['payroll-access','position','pay-component','reward-unit','notice'];
 export const GROUP_ONLY=['job-document','lifecycle-v9-config','attendance-recompute'];
-/** Measured for cost: the cases staging measured (a narrow administrator, a line manager), a three-company administrator,
- * an employee, and two served legacy (a group administrator; a manager seeing more than 256 employments). */
+/** Measured for cost: the cases staging measured (a narrow administrator, a line manager), an employee, and three served
+ * legacy (a three-company administrator and a manager past the 64-employment cap; a group administrator). */
 export const MEASURED=['leaf administrator','three-company administrator','manager EQ100','employee','group administrator','manager EQ1'];
 
 export async function grantUser(roles:[string,string|null][]):Promise<SessionContext>{
