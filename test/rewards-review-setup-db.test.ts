@@ -7,18 +7,18 @@ import { type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
-import { getRewardPreparationChecklist, getRewardUnit, rewardNavigation, rewardReviewSetupList, saveRewardEntry } from '../packs/rewards/service';
+import { getRewardPreparationChecklist, getRewardUnit, saveRewardEntry } from '../packs/rewards/service';
 import { emptyFacts, type RewardRole } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 /**
- * 70d5e7c5 — Configuration › Review Set-up: Group Rewards edits, CTRO and EC view, every other seat is refused;
- * reviews from before step tracking list as Released; an exclusion window outside the review year is flagged
- * and blocks its step.
+ * 70d5e7c5 — a review's set-up flags an exclusion window outside the review year and blocks its step. The Review Set-up
+ * list was replaced by Cycle readiness › Companies (boards 3d3b46d4 + 7662ab33; test/reward-cycle-readiness.test.ts
+ * covers who sees it and that reviews from before tracking are no longer listed as Released).
  */
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
-describe('Review Set-up list and checks (70d5e7c5)', () => {
+describe('Review set-up exclusion window check (70d5e7c5)', () => {
   let b: Base, admin: SessionContext, unitId: string;
   const actors: Partial<Record<RewardRole, SessionContext>> = {};
   const view = () => getRewardUnit(admin, unitId);
@@ -48,40 +48,9 @@ describe('Review Set-up list and checks (70d5e7c5)', () => {
   });
   afterAll(closeAll);
 
-  it('lists the review for Group Rewards (edit), CTRO and EC (view) and refuses BU CEO, BG CEO and PBP', async () => {
-    const gr = await rewardReviewSetupList(admin);
-    expect(gr.allowed).toBe(true);
-    if (!gr.allowed) return;
-    expect(gr.editor).toBe(true);
-    expect(gr.rows.map(row => row.unitId)).toEqual([unitId]);
-    // A review created before step tracking already went to its BU CEO: Released, steps done before tracking.
-    expect(gr.rows[0]).toMatchObject({ status: 'released', legacy: true, stepsDone: 6, unit: 'SET', windowOutsideYear: false });
-    expect(gr.total).toBe(1);
-    for (const role of ['ctro', 'ec'] as const) {
-      const seen = await rewardReviewSetupList(actors[role]!);
-      expect(seen).toMatchObject({ allowed: true, editor: false });
-    }
-    for (const role of ['bu', 'bg', 'pbp'] as const) expect(await rewardReviewSetupList(actors[role]!)).toEqual({ allowed: false });
-    expect(await rewardNavigation(admin)).toContain('/admin/rewards/review-setup');
-    expect(await rewardNavigation(actors.bu!)).not.toContain('/admin/rewards/review-setup');
-  });
-
-  it('derives Preparing for a tracked review and filters by status in SQL', async () => {
-    await owner.db.execute(sql`update public.reward_unit set preparation_required=true where id=${unitId}::uuid`);
-    const all = await rewardReviewSetupList(admin);
-    expect(all.allowed && all.rows[0]).toMatchObject({ status: 'preparing', legacy: false, stepsDone: 0 });
-    const released = await rewardReviewSetupList(admin, { status: 'released' });
-    expect(released.allowed && released.rows).toEqual([]);
-    expect(released.allowed && released.total).toBe(0);
-    // While it is being prepared, the BU CEO seat is withheld, so the list stays closed to them.
-    expect(await rewardReviewSetupList(actors.bu!)).toEqual({ allowed: false });
-  });
-
   it("flags an exclusion window outside the review's own year and keeps that step from completing", async () => {
     await owner.db.execute(sql`update public.reward_unit set preparation_required=true,
       policy=jsonb_set(jsonb_set(policy,'{blockedFrom}',to_jsonb(${`${year - 1}-10-01`}::text)),'{blockedTo}',to_jsonb(${`${year - 1}-12-31`}::text)) where id=${unitId}::uuid`);
-    const list = await rewardReviewSetupList(admin);
-    expect(list.allowed && list.rows[0].windowOutsideYear).toBe(true);
     const checklist = await getRewardPreparationChecklist(admin, unitId);
     expect(checklist.exclusionWindow).toEqual({ from: `${year - 1}-10-01`, to: `${year - 1}-12-31`, outsideYear: true });
     expect(checklist.checks?.excluded).toBe(false);
