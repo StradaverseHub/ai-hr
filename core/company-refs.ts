@@ -288,6 +288,7 @@ export const COMPANY_REFERRERS: readonly CompanyRef[] = [
   { table: 'reward_plan_year_company', column: 'company_id', disposition: 'other', existsFunction: 'app.reward_plan_company_in_use', note: 'Retain annual company participation and plan choices, including drafts and no-award reasons.' },
   { table: 'reward_unit', column: 'company_id', disposition: 'payroll', note: 'A salary and bonus review with employee snapshots, funding and approval history. Preserve it even before posting.' },
   { table: 'reward_calendar', column: 'company_id', disposition: 'payroll', note: 'The reward approval deadlines set for a cycle in this company. They belong to the reward review history; preserve them with the reviews.' },
+  { table: 'reward_company_opening', column: 'company_id', disposition: 'payroll', existsFunction: 'app.reward_company_opening_company_in_use', note: 'Each opening of the company\'s annual review to its Company CEO (3d3b46d4): who, when, the reason and the checks that failed. Reward review history; preserve it with the reviews.' },
   { table: 'reward_company_exclusion', column: 'company_id', disposition: 'other', note: 'Company-year participation decisions retain their exclusion and ending reasons as audit history, including after a company is brought back.' },
 
   { table: 'reward_company_year_review', column: 'company_id', disposition: 'payroll', existsFunction: 'app.expansion_reward_company_in_use', note: 'Company-year admission retains every planned or uploaded annual review.' },

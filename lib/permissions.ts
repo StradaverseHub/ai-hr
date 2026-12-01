@@ -116,6 +116,10 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'aiCentrePolicies',href:'/policies',labelKey:'nav.policies',guard:'scopedSession',routes:['/policies'],hasScopeNote:true},
   {screenKey:'assistantWorkspace',href:'/assistant',labelKey:'nav.assistant',guard:'assistantSession',routes:['/assistant','/assistant/leave','/assistant/notifications','/assistant/profile','/assistant/performance','/assistant/claims','/assistant/testing','/assistant/org','/assistant/knowledge-base','/assistant/lifecycle','/assistant/toil','/assistant/approvals','/assistant/hr','/assistant/attendance','/assistant/pay-codes','/assistant/rewards','/assistant/payroll-close','/assistant/statutory','/assistant/payroll-runs','/assistant/bank','/assistant/compensation','/assistant/cost-allocation','/assistant/day-schedule','/assistant/document-details','/assistant/emergency-contacts','/assistant/employee-code','/assistant/employee-draft-discard','/assistant/employee-drafts','/assistant/family','/assistant/fixed-item-archive','/assistant/offboarding-case-cancel','/assistant/offboarding-step','/assistant/offboarding-step-undo','/assistant/org-departments','/assistant/org-employee-id','/assistant/org-people-general','/assistant/org-positions','/assistant/passport','/assistant/payment-method','/assistant/payroll-reopen','/assistant/payroll-reset','/assistant/performance/checkins','/assistant/performance/checkins/complete','/assistant/performance/checkins/schedule','/assistant/performance/goals','/assistant/profile-request-rejection','/assistant/qualifications','/assistant/rewards/calendar','/assistant/rewards/cancel','/assistant/rewards/return','/assistant/schedule-group','/assistant/tp3-opening','/assistant/workforce-profile'],hasScopeNote:true},
   {screenKey:'jobDescriptions',href:'/admin/job-descriptions',labelKey:'nav.jobDescriptions',guard:'requireAdmin',routes:['/admin/job-descriptions','/admin/job-descriptions/new','/admin/job-descriptions/configuration','/admin/job-descriptions/[id]','/admin/job-descriptions/[id]/print']},
+  // ce856fee / efe64e48 / f156ce40 (Reward Desk v42 Configuration): Budgets & limits and Exemptions (Limit Controls
+  // access: Group Rewards edits, CTRO and EC view) and the Approval Matrix (Role permissions readers). Each page and
+  // command checks its owner's authority; everyone else sees "You don't have access".
+  {screenKey:'rewardDeskConfiguration',href:'/admin/rewards/budgets-limits',labelKey:'rewardDeskBudgets.title',guard:'scopedSession',conditionalAccess:true,routes:['/admin/rewards/budgets-limits','/admin/rewards/exemptions','/admin/rewards/approval-matrix']},
   {screenKey:'rewardsAccess',href:'/admin/rewards/access',labelKey:'rewardsAccess.title',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:['/admin/rewards/access','/admin/rewards/access/view-as','/admin/rewards/uploaded']},
   // 82748f92: People › Settings, the card page for the six People setup screens. Its own column (navigation only):
   // each section keeps its own column below/above, and the page shows only the cards the viewer may open.
@@ -181,6 +185,8 @@ export const SCREENS: readonly ScreenEntry[] = [
     '/rewards/[unitId]/advisor/fairness','/rewards/[unitId]/uploaded','/rewards/analytics','/rewards/promotions','/rewards/rules','/rewards/offcycle/new','/rewards/offcycle/settings','/rewards/offcycle','/rewards/budget',
   ]},
   { screenKey: 'rewardsApprovals', href: '/rewards/approvals', labelKey: 'rewards.board.title', guard: 'scopedSession', routes: ['/rewards/approvals'] },
+  // Boards efe64e48 / f156ce40: Reward Desk › Activity. Who sees which entries is app.reward_activity_page's (seat or whole-group roles, change-log readers).
+  { screenKey: 'rewardsActivity', href: '/rewards/activity', labelKey: 'nav.rewardDeskActivity', guard: 'scopedSession', conditionalAccess: true, routes: ['/rewards/activity'] },
   // Role eligibility is conditional: the native plan owner derives current setup and company authority.
   { screenKey: 'rewardsAdmin', href: '/admin/rewards', labelKey: 'rewards.adminTitle', guard: 'rewardReviewPlans', conditionalAccess:true, hasScopeNote:true, routes: ['/admin/rewards','/admin/rewards/review-plans','/admin/rewards/earlier-plans'] },
   { screenKey: 'rewardsHistoryUpload', href: '/rewards/history-upload', labelKey: 'nav.rewardsHistoryUpload', guard: 'scopedSession', conditionalAccess:true, hasScopeNote:true, routes: ['/rewards/history-upload'] },
@@ -220,7 +226,15 @@ export const SCREENS: readonly ScreenEntry[] = [
     '/recruitment/rewards','/recruitment/agency-portal',
   ]},
   // 70d5e7c5: Configuration › Review Set-up. Group Rewards edits; CTRO and EC view; the review seat decides.
+  // Boards e19d105a / 5cbc73b6 — Reward Desk › Configuration › Data Centre (Group Rewards; PBP Data check of own
+  // companies) and Matrices (Salary Structures / Bonus Matrices viewers). The owners re-check every read and command.
+  { screenKey: 'rewardsDataCentre', href: '/admin/rewards/data-centre', labelKey: 'admin.users.screen.rewardsDataCentre', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/data-centre'] },
+  { screenKey: 'rewardsMatrices', href: '/admin/rewards/matrices', labelKey: 'admin.users.screen.rewardsMatrices', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/matrices', '/admin/rewards/matrices/branch-ratings'] },
   { screenKey: 'rewardsReviewSetup', href: '/admin/rewards/review-setup', labelKey: 'nav.rewardsReviewSetup', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/review-setup', '/admin/rewards/review-setup/[unitId]'] },
+  // Boards ae15b9d4 / 08405a0f (Reward Desk v42 Configuration): Organisation & route and Eligibility & dates. Every
+  // signed-in person reaches the address; the page shows its content only to Group Rewards configuration (editing) and
+  // the CTRO and Executive Chairman roles (reading), app.reward_org_view_allowed / app.reward_org_edit_allowed (7960).
+  { screenKey: 'rewardDeskOrganisation', href: '/admin/rewards/organisation', labelKey: 'nav.rewardDeskOrganisation', guard: 'scopedSession', conditionalAccess: true, routes: ['/admin/rewards/organisation', '/admin/rewards/eligibility'] },
   // ── Everyday screens (scopedSession: every role reaches, data is scoped) ──
   { screenKey: 'dashboard', href: '/', labelKey: 'nav.dashboard', guard: 'scopedSession', routes: ['/'] },
   {

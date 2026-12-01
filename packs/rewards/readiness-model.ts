@@ -94,17 +94,15 @@ export const rewardReadinessTask = (code: string, year: number) => (rewardReadin
  * which swap these addresses here and nowhere else. Null means the work happens outside the system (v42 shows plain
  * text). The link text stays the v42 label (REWARD_READINESS_WHERE_LABELS).
  */
-export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze({
-  C01: '/admin/rewards/review-plans', C02: '/admin/rewards/review-plans', C03: '/admin/rewards/access', C04: '/admin/rewards/access', C05: '/admin/rewards/access',
-  O01: '/admin/rewards/review-plans', O02: '/admin/rewards/access', O03: '/admin/rewards/review-plans', O04: '/admin/rewards/review-setup', O05: '/admin/rewards/review-plans',
-  D01: '/admin/rewards/review-setup', D02: '/admin/rewards/review-setup', D03: '/admin/rewards/review-setup', D04: '/admin/rewards/review-setup',
-  D05: '/admin/rewards/review-setup', D06: '/rewards/promotions', D07: '/admin/rewards/review-setup',
-  M01: '/admin/rewards/salary-structures', M02: '/admin/rewards/bonus-matrices', M03: '/admin/rewards/bonus-matrices', M04: '/admin/rewards/bonus-matrices', M05: '/admin/rewards/review-setup',
-  B01: '/admin/rewards/limit-controls', B02: '/admin/rewards/pat-inputs', B03: '/admin/rewards/limit-controls', B04: '/admin/rewards/limit-controls',
-  B05: '/admin/rewards/limit-controls', B06: '/admin/rewards/limit-controls',
-  E01: '/admin/rewards/review-plans', E02: '/admin/rewards/review-plans',
-  G01: '/rewards', G02: '/admin/rewards/change-log', G03: null, G04: null,
+/** Stages 2-5: v42's "Where" for each item opens its v42 page (the export name is kept for existing callers). */
+export const REWARD_READINESS_WHERE_PAGES: Readonly<Record<RewardReadinessWhere, string | null>> = Object.freeze({
+  route: '/admin/rewards/organisation', dates: '/admin/rewards/eligibility', matrix: '/admin/rewards/approval-matrix',
+  access: '/admin/rewards/access?tab=users', datacentre: '/admin/rewards/data-centre?tab=check', matrices: '/admin/rewards/matrices',
+  branchRatings: '/admin/rewards/matrices', limits: '/admin/rewards/budgets-limits', exemptions: '/admin/rewards/exemptions', home: '/rewards',
+  activity: '/rewards/activity?type=configuration', payroll: null, briefing: null,
 });
+export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze(
+  Object.fromEntries(REWARD_READINESS_ITEMS.map(item => [item.code, REWARD_READINESS_WHERE_PAGES[item.where]])));
 
 /** The 17 v42 live checks (rdChecks). */
 export const REWARD_READINESS_LIVE = ['C01', 'C02', 'C04', 'O02', 'O04', 'D02', 'D03', 'D05', 'D06', 'D07', 'M01', 'M05', 'B02', 'B06', 'E01', 'E02', 'G01'] as const;
@@ -116,6 +114,9 @@ export type RewardReadinessFacts = {
   c04Reviews: number; c04MissingRoles: string[]; c04Users: number; o02: number; o04Named: number; o04Inactive: number;
   d02: number; d03: number; d05: number; d06: number; d07: number; m01: number; m05: number;
   b02: number; b06: number; e01: number; e02: number; g01: number;
+  /** e19d105a — the Data check owner (migration 7970): the cycle's data blockers and whether its current data is
+   *  certified. When present, D07 reads these instead of d07. */
+  d07Blockers?: number; d07Certified?: boolean;
 };
 /** One message part, a key under rewardReadiness.checks with its values. */
 export type RewardReadinessMessage = { key: string; values?: Record<string, string | number> };
@@ -157,10 +158,18 @@ export function rewardReadinessChecks(facts: Partial<RewardReadinessFacts> | nul
     if (count === null) return MANUAL;
     return count > 0 ? { status: 'issue', count, messages: [{ key: `${code}.issue`, values: { count } }] } : { status: 'ok', count: 0, messages: [{ key: `${code}.ok` }] };
   };
+  // e19d105a: D07 "Run and certify the data check" is done when the Data check shows no blocker and Certify was pressed
+  // on the current data (a later refresh or data change clears it).
+  const d07 = ((): RewardReadinessCheck => {
+    const blockers = num(f.d07Blockers);
+    if (blockers === null || typeof f.d07Certified !== 'boolean') return counted('D07', f.d07);
+    if (blockers > 0) return { status: 'issue', count: blockers, messages: [{ key: 'D07.blockers', values: { count: blockers } }] };
+    return f.d07Certified ? { status: 'ok', count: 0, messages: [{ key: 'D07.certified' }] } : { status: 'issue', count: 1, messages: [{ key: 'D07.uncertified' }] };
+  })();
   return {
     C01: dated('C01', f.c01Bad, f.c01Payroll), C02: dated('C02', f.c02Bad, f.c02CaseDue), C04: c04,
     O02: counted('O02', f.o02), O04: o04,
-    D02: counted('D02', f.d02), D03: counted('D03', f.d03, { year }), D05: counted('D05', f.d05), D06: counted('D06', f.d06), D07: counted('D07', f.d07),
+    D02: counted('D02', f.d02), D03: counted('D03', f.d03, { year }), D05: counted('D05', f.d05), D06: counted('D06', f.d06), D07: d07,
     M01: counted('M01', f.m01), M05: counted('M05', f.m05), B02: counted('B02', f.b02), B06: counted('B06', f.b06),
     E01: plain('E01', f.e01), E02: plain('E02', f.e02), G01: counted('G01', f.g01),
   };
@@ -179,4 +188,56 @@ export function rewardReadinessSummary(signed: ReadonlySet<string>, checks: Part
 /** v42 cfgReady's filter: which items a filter shows. */
 export function rewardReadinessShows(filter: RewardReadinessFilter, code: string, signed: ReadonlySet<string>, checks: Partial<Record<string, RewardReadinessCheck>>) {
   return filter === 'all' || (filter === 'open' ? !signed.has(code) : filter === 'issues' ? checks[code]?.status === 'issue' : signed.has(code));
+}
+
+/** Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies. One row per company review of the cycle, read in one
+ * statement from the per-company readiness owner (app.reward_cycle_company_facts, migration 8010), which the
+ * Checklist's B02, O02 and C04 counts also come from. The nine checks, in display order: */
+export const REWARD_COMPANY_CHECKS = ['pat', 'salaryStructure', 'bonusMatrix', 'companyCeo', 'buCeo', 'pbp', 'approvalRoles', 'dataCertified', 'dataBlockers'] as const;
+export type RewardCompanyCheck = typeof REWARD_COMPANY_CHECKS[number];
+export const isRewardCompanyCheck = (value: unknown): value is RewardCompanyCheck => typeof value === 'string' && (REWARD_COMPANY_CHECKS as readonly string[]).includes(value);
+/** Where each failing check is fixed (a cross links here). Salary structure and bonus matrix are chosen and reviewed
+ *  per company on Review Plans, which is the source of those two checks. */
+export const REWARD_COMPANY_CHECK_PAGES: Readonly<Record<RewardCompanyCheck, string>> = Object.freeze({
+  pat: '/admin/rewards/pat-inputs', salaryStructure: '/admin/rewards/review-plans', bonusMatrix: '/admin/rewards/review-plans',
+  companyCeo: '/admin/rewards/organisation', buCeo: '/admin/rewards/organisation', pbp: '/admin/rewards/organisation',
+  approvalRoles: '/admin/rewards/access?tab=users', dataCertified: '/admin/rewards/data-centre?tab=check', dataBlockers: '/admin/rewards/data-centre?tab=check',
+});
+/** Approval roles the check covers (the roles a review needs before its Company CEO can submit, beyond the Company
+ *  CEO and BU CEO checks of their own). */
+export const REWARD_COMPANY_APPROVAL_ROLES = ['gr', 'ctro', 'ec', 'payroll'] as const;
+export type RewardCompanyRow = {
+  unitId: string; companyId: string; company: string; businessUnitCode: string | null; businessUnitName: string | null;
+  planType: string; snapshotDate: string | null; opened: boolean; openedAt: string | null; openedByName: string | null; openReason: string | null;
+  failing: RewardCompanyCheck[]; missingRoles: string[]; dataBlockers: number; canOpen: boolean;
+};
+export type RewardCompanyStatus = 'notReady' | 'ready' | 'opened';
+export const REWARD_COMPANY_STATUSES: readonly RewardCompanyStatus[] = ['notReady', 'ready', 'opened'];
+/** Opened (a real opening, or past draft before tracking), else Ready when every check passes, else Not ready. */
+export const rewardCompanyStatus = (row: Pick<RewardCompanyRow, 'opened' | 'failing'>): RewardCompanyStatus => row.opened ? 'opened' : row.failing.length ? 'notReady' : 'ready';
+/** The rows Open selected / Open all Ready act on: not opened, and the viewer configures the company. */
+export const rewardCompanyOpenable = (row: Pick<RewardCompanyRow, 'opened' | 'canOpen'>) => !row.opened && row.canOpen;
+/** The instant filters (no Filter button): business unit code, status and a company-name search. */
+export function rewardCompanyRowsShown<T extends Pick<RewardCompanyRow, 'company' | 'businessUnitCode' | 'opened' | 'failing'>>(rows: readonly T[],
+  filter: { businessUnit?: string | null; status?: RewardCompanyStatus | 'all' | null; query?: string | null }): T[] {
+  const query = (filter.query ?? '').trim().toLocaleLowerCase();
+  return rows.filter(row => (!filter.businessUnit || row.businessUnitCode === filter.businessUnit)
+    && (!filter.status || filter.status === 'all' || rewardCompanyStatus(row) === filter.status)
+    && (!query || row.company.toLocaleLowerCase().includes(query)));
+}
+/** Shapes the database rows: unknown check codes are dropped, counts are numbers. */
+export function rewardCompanyRows(raw: unknown): RewardCompanyRow[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r): RewardCompanyRow[] => {
+    if (!r || typeof r !== 'object') return [];
+    const x = r as Record<string, unknown>, text = (v: unknown) => typeof v === 'string' ? v : null;
+    if (typeof x.unitId !== 'string' || typeof x.companyId !== 'string') return [];
+    return [{
+      unitId: x.unitId, companyId: x.companyId, company: text(x.company) ?? '', businessUnitCode: text(x.businessUnitCode), businessUnitName: text(x.businessUnitName),
+      planType: text(x.planType) ?? 'standard', snapshotDate: text(x.snapshotDate), opened: x.opened === true, openedAt: text(x.openedAt), openedByName: text(x.openedByName),
+      openReason: text(x.openReason), failing: Array.isArray(x.failing) ? x.failing.filter(isRewardCompanyCheck) : [],
+      missingRoles: Array.isArray(x.missingRoles) ? x.missingRoles.filter((v): v is string => typeof v === 'string') : [],
+      dataBlockers: typeof x.dataBlockers === 'number' ? x.dataBlockers : Number(x.dataBlockers) || 0, canOpen: x.canOpen === true,
+    }];
+  });
 }

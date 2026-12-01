@@ -197,6 +197,19 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  '/rewards/offcycle',
  '/rewards/budget',
  '/admin/rewards/cycle-readiness',
+ // Reward Desk v42 stages 2-5 (PR 374): Activity reads the viewer's seats and Role permissions rows
+ // (packs/rewards/activity-access.ts); Organisation & route, Eligibility & dates, Data Centre, Matrices, Exemptions,
+ // Budgets & limits and the Approval matrix admit by their own Role permissions row (Group Rewards by default).
+ // A coarse role does not say who holds either.
+ '/rewards/activity',
+ '/admin/rewards/organisation',
+ '/admin/rewards/eligibility',
+ '/admin/rewards/data-centre',
+ '/admin/rewards/matrices',
+ '/admin/rewards/matrices/branch-ratings',
+ '/admin/rewards/exemptions',
+ '/admin/rewards/budgets-limits',
+ '/admin/rewards/approval-matrix',
  '/rewards/promotions',
  '/rewards/rules',
  // ADR-0049 — Recruitment admits HR administrators and the company-scoped Recruiting Partner per company

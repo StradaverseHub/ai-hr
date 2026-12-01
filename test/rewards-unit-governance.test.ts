@@ -47,9 +47,22 @@ describe('unit-owned PAT and independently checked Senior plan',()=>{
   const result=calculateRewards([entry()],{...policy(),exemptReason:'Approved special exemption'},{poolStatus:'final',bonusPools:{standard:1,h:0}});
   expect(result.flags).toContainEqual(expect.objectContaining({severity:'block',code:'CFG-01'}));
  });
- it('makes PPCH branch UA nil even when an individual override attempts to supply a multiplier',()=>{
-  const e=entry();e.facts.branch='A';e.facts.segment='S';e.recommendation.multiplierBp=20000;
-  const result=calculateRewards([e],{...policy(),bonusStructure:'branch',branchRatings:{A:'UA'},branchFactors:{S:[10000,10000,10000,10000,10000]}});
-  expect(result.rows[0].bonusCents).toBe(0);expect(result.rows[0].bonusMultiplierBp).toBe(0);
+ // Board 5cbc73b6 (owner: "Follow v42", docs/adr/2026-11-30-reward-desk-data-centre-matrices.md): a UA-rated branch no
+ // longer zeroes the bonus. Its segment's UA factor applies, and an individual multiplier is honoured as at any other
+ // rating. Only a branch without a rating (or a person without a segment) stays nil and blocks (PPCH-01).
+ it('prices branch UA by the segment factor as v42, honours an individual override, and keeps an unrated branch nil',()=>{
+  const branch=(ratings:Record<string,'UA'|'ME'>,multiplierBp?:number)=>{
+   const e=entry();e.facts.branch='A';e.facts.segment='S';if(multiplierBp!==undefined)e.recommendation.multiplierBp=multiplierBp;
+   return calculateRewards([e],{...policy(),bonusStructure:'branch',branchRatings:ratings,branchFactors:{S:[4000,10000,10000,10000,10000]}});
+  };
+  const ua=branch({A:'UA'}).rows[0],me=branch({A:'ME'}).rows[0];
+  expect(ua.suggestedMultiplierBp).toBe(4000);expect(ua.bonusMultiplierBp).toBe(4000);
+  expect(me.bonusMultiplierBp).toBe(10000);expect(me.bonusCents).toBeGreaterThan(0);
+  expect(ua.bonusCents).toBe(Math.floor(me.bonusCents*4000/10000/100)*100);
+  const override=branch({A:'UA'},20000).rows[0];
+  expect(override.suggestedMultiplierBp).toBe(4000);expect(override.bonusMultiplierBp).toBe(20000);expect(override.bonusCents).toBe(me.bonusCents*2);
+  const unrated=branch({});
+  expect(unrated.rows[0].suggestedMultiplierBp).toBe(0);expect(unrated.rows[0].bonusCents).toBe(0);
+  expect(unrated.flags.filter(f=>f.code==='PPCH-01').map(f=>f.severity)).toEqual(['block']);
  });
 });

@@ -1,0 +1,79 @@
+/** Boards e19d105a / 112d05a0 — the Data check's browser-safe vocabulary: filters, blocker and reason codes, where
+ *  each problem is fixed, and the page shape returned by app.reward_data_check (migration 7970). No money anywhere. */
+
+export const REWARD_DATA_CHECK_PAGE_SIZE = 50;
+export const REWARD_DATA_CHECK_FILTERS = ['all', 'out', 'tag', 'blockers', 'cases'] as const;
+export type RewardDataCheckFilter = typeof REWARD_DATA_CHECK_FILTERS[number];
+
+/** Blocker codes in the order the blockers list explains them. */
+export const REWARD_DATA_BLOCKERS = ['grade', 'basic', 'hire', 'confirmation', 'department', 'branch', 'costCentre',
+  'gradeCode', 'departmentCode', 'branchCode', 'costCentreCode', 'duplicate', 'case'] as const;
+export type RewardDataBlocker = typeof REWARD_DATA_BLOCKERS[number];
+/** Where each problem is fixed: Employee Core (the person's record), System Labels, or the Data check itself. */
+/** Where a blocker is fixed, as an in-app address (null: on this page). */
+export function rewardDataBlockerHref(code: RewardDataBlocker, employmentId: string): string | null {
+  const fix = REWARD_DATA_BLOCKER_FIX[code];
+  return fix === 'employee' ? `/admin/personnel/${employmentId}` : fix === 'labels' || fix === 'jobGrades' ? '/admin/settings/system-labels' : fix === 'duplicate' ? '/admin/personnel/duplicates' : null;
+}
+export const REWARD_DATA_BLOCKER_FIX: Record<RewardDataBlocker, 'employee' | 'labels' | 'jobGrades' | 'decide' | 'duplicate'> = {
+  grade: 'employee', basic: 'employee', hire: 'employee', confirmation: 'employee', department: 'employee', branch: 'employee', costCentre: 'employee',
+  gradeCode: 'jobGrades', departmentCode: 'labels', branchCode: 'labels', costCentreCode: 'labels', duplicate: 'duplicate', case: 'decide',
+};
+/** The engine's increment and bonus reasons (packs/rewards/engine.ts), as stable codes. */
+export const REWARD_INCREMENT_REASONS = ['left', 'senior', 'notice', 'joined', 'confirmed', 'confirmationPay', 'payWindow', 'noTalent', 'erCase', 'pipCase', 'nil'] as const;
+export const REWARD_BONUS_REASONS = ['left', 'senior', 'notice', 'erCase', 'confirmed', 'noPerformance', 'belowMinimum'] as const;
+export type RewardIncrementReason = typeof REWARD_INCREMENT_REASONS[number];
+export type RewardBonusReason = typeof REWARD_BONUS_REASONS[number];
+/** The engine's own wording for each code, so the SQL mirror can be compared with calculateRewards one to one. */
+export const REWARD_INCREMENT_REASON_TEXT: Record<RewardIncrementReason, string> = {
+  left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', joined: 'Joined after the increment cutoff',
+  confirmed: 'Not confirmed by the cutoff', confirmationPay: 'Confirmation included a pay change', payWindow: 'Pay change in the exclusion window',
+  noTalent: 'No talent rating', erCase: 'ER case held or awaiting decision', pipCase: 'PIP confirmed or awaiting decision', nil: 'Nil increment rating',
+};
+export const REWARD_BONUS_REASON_TEXT: Record<RewardBonusReason, string> = {
+  left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', erCase: 'ER case',
+  confirmed: 'Not confirmed by the cutoff', noPerformance: 'No performance rating', belowMinimum: 'Below the minimum bonus rating',
+};
+
+export type RewardDataCheckRow = {
+  entryId: string; unitId: string; revision: number; companyId: string; company: string; employeeCode: string; name: string; grade: string;
+  talent: string | null; performance: string | null; incrementReason: RewardIncrementReason | null; bonusReason: RewardBonusReason | null;
+  joinedBefore: string | null; confirmedBy: string | null; left: boolean; opened: boolean;
+  flags: { pip: boolean; er: boolean; notice: boolean; senior: boolean; bgDirect: boolean; ecDirect: boolean };
+  case: { er: boolean; pip: boolean; erDecision: 'pending' | 'in' | 'out'; pipDecision: 'pending' | 'lift' | 'confirm'; reason: string | null;
+    decidedAt: string | null; decidedByName: string | null; agreedWith: string | null };
+  blockers: RewardDataBlocker[];
+};
+export type RewardDataCertificationState = { blockers: number; digest: string; certified: boolean; certifiedAt: string | null; certifiedByName: string | null;
+  cleared: 'refresh' | 'recertified' | 'data-changed' | null };
+export type RewardDataCheck = {
+  cycles: { id: string; name: string; year: number }[]; cycleId: string | null; canAct: boolean;
+  companies: { unitId: string; companyId: string; company: string; businessUnitId: string; businessUnit: string; opened: boolean; revision: number;
+    headcount: number; blockers: number; pbps: { userId: string; name: string | null }[] }[];
+  tiles: { incrementEligible: number; incrementNil: number; notInIncrement: number; bonusEligible: number; bonusOut: number; flagged: number;
+    pip: number; er: number; senior: number; blockerPeople: number; blockers: number; people: number };
+  cases: { total: number; decided: number; due: string | null };
+  filters: Record<RewardDataCheckFilter, number>; total: number; rows: RewardDataCheckRow[];
+  blockers: { entryId: string; unitId: string; company: string; employeeCode: string; name: string; code: RewardDataBlocker; employmentId: string }[];
+  sets: { people: number; companies: number; businessUnits: number; rated: number; snapshot: string | null };
+  digest: string | null; certification: RewardDataCertificationState | null; page: number; pageSize: number;
+};
+
+/** The increment pill: Eligible, Nil (IMPRO / PIP or PIP stands), Decide (an undecided case) or Not eligible. */
+export function rewardIncrementState(row: Pick<RewardDataCheckRow, 'incrementReason' | 'case'>): 'eligible' | 'nil' | 'decide' | 'out' {
+  if (row.case.er && row.case.erDecision === 'pending' || row.case.pip && row.case.pipDecision === 'pending') return 'decide';
+  if (!row.incrementReason) return 'eligible';
+  if (row.incrementReason === 'nil' || row.incrementReason === 'pipCase' && row.case.pipDecision === 'confirm') return 'nil';
+  return 'out';
+}
+/** The decision strip: decided of total, whole days left to the PIP / ER decision date, and the overdue state. */
+export function rewardCaseStrip(cases: RewardDataCheck['cases'], today: string) {
+  const open = Math.max(0, cases.total - cases.decided);
+  const daysLeft = cases.due ? Math.round((Date.parse(`${cases.due.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
+  return { ...cases, open, daysLeft, overdue: daysLeft !== null && daysLeft < 0 && open > 0 };
+}
+/** Readiness D07 "Run and certify the data check": done when no data blocker is left and the current data is certified. */
+export function rewardDataCheckD07(state: Pick<RewardDataCertificationState, 'blockers' | 'certified'> | null | undefined) {
+  if (!state) return null;
+  return { blockers: state.blockers, certified: state.certified, done: state.blockers === 0 && state.certified };
+}

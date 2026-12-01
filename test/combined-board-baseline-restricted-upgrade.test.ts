@@ -123,6 +123,22 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11310,version:'7',when:1795495007910,tag:'7910_person_admin_companies',breakpoints:true},
  // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
  {idx:11320,version:'7',when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company',breakpoints:true},
+ // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
+ {idx:11350,version:'7',when:1795495007950,tag:'7950_reward_desk_team_review',breakpoints:true},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
+ {idx:11360,version:'7',when:1795495007960,tag:'7960_reward_organisation_eligibility',breakpoints:true},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: certification, matrix revisions, the cycle refresh kind and definers.
+ {idx:11370,version:'7',when:1795495007970,tag:'7970_reward_data_centre_matrices',breakpoints:true},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
+ {idx:11380,version:'7',when:1795495007980,tag:'7980_reward_budget_exemption',breakpoints:true},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
+ {idx:11390,version:'7',when:1795495007990,tag:'7990_reward_midyear_set',breakpoints:true},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
+ {idx:11400,version:'7',when:1795495008000,tag:'8000_reward_role_grid_v42_rows',breakpoints:true},
+ // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies: the per-company readiness owner, the opening record and command.
+ {idx:11410,version:'7',when:1795495008010,tag:'8010_reward_company_readiness',breakpoints:true},
+ // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
+ {idx:11420,version:'7',when:1795495008020,tag:'8020_reward_review_7662ab33_correction',breakpoints:true},
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
  {idx:11440,version:'7',when:1795495008040,tag:'8040_audit_filter_anchors',breakpoints:true},
 ];

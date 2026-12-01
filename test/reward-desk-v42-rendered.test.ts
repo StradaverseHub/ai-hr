@@ -30,12 +30,14 @@ const nav=en.nav as Record<string,string>;
 const MENU:Record<string,{managing:string[];configuration:string[];budget:boolean;readiness:boolean}>={
  ceoA:{managing:['Home','Off-Cycle','Analytics'],configuration:[],budget:false,readiness:false},
  buCeo:{managing:['Home','Off-Cycle','Analytics'],configuration:[],budget:false,readiness:false},
- gr:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Cycle readiness','Organisation & route','Data Centre','Rules','Matrices','Budgets & limits','Access'],budget:true,readiness:true},
+ gr:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Cycle readiness','Organisation & route','Data Centre','Rules','Matrices','Budgets & limits','Eligibility & dates','Exemptions','Approval Matrix','Access'],budget:true,readiness:true},
  // CTRO edits salary structures, bonus matrices and PAT, so today's change log (Activity) opens for it, as v42 shows.
- ctro:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Rules'],budget:true,readiness:false},
- ec:{managing:['Home','Approvals','Off-Cycle','Analytics'],configuration:['Rules'],budget:true,readiness:false},
- pbp:{managing:['Home','Approvals','Off-Cycle','Analytics'],configuration:['Rules'],budget:true,readiness:false},
- payroll:{managing:['Home','Approvals'],configuration:[],budget:false,readiness:false},
+ // Boards 3d3b46d4 + 7662ab33 (PR 404): a CTRO with configuration authority (here, the CTRO seat on the reviews) opens the
+ // companies it configures from Cycle readiness › Companies, so the menu shows Cycle readiness.
+ ctro:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Cycle readiness','Rules'],budget:true,readiness:false},
+ ec:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Rules'],budget:true,readiness:false},
+ pbp:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Rules'],budget:true,readiness:false},
+ payroll:{managing:['Home','Approvals','Activity'],configuration:[],budget:false,readiness:false},
 };
 
 async function settle(page:Page){
@@ -102,7 +104,7 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   if(persona==='ceoA')await page.getByText(`${f.units.A.company} was returned to you`).first().waitFor();
   await page.screenshot({path:join(evidence,`rd42-bell-${persona}.png`)});
   await page.keyboard.press('Escape');
-  // Cycle readiness: Group Rewards only.
+  // Cycle readiness: Group Rewards sees the checklist; a CTRO with configuration authority sees the Companies tab only.
   const readiness=await page.goto(origin+'/admin/rewards/cycle-readiness',{waitUntil:'domcontentloaded',timeout:180000});
   if(want.readiness){
    expect(readiness?.status()).toBe(200);
@@ -115,6 +117,15 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
    await page.getByText(/^Signed off by /).first().waitFor({timeout:30000});
    expect(await page.locator('#rd-C03').isChecked()).toBe(true);
    await page.screenshot({path:join(evidence,`rd42-cycle-readiness-ticked-${persona}.png`)});
+  }else if(persona==='ctro'){
+   // Boards 3d3b46d4 + 7662ab33 (PR 404): a CTRO with configuration authority reaches the Companies tab only, never the
+   // Group Rewards checklist.
+   expect(readiness?.status()).toBe(200);
+   await page.getByRole('tab',{name:new RegExp(`^${en.rewardReadiness.tabs.companiesPlain}`)}).first().waitFor();await settle(page);
+   expect(await page.getByRole('tab',{name:en.rewardReadiness.tabs.checklist,exact:true}).count(),'ctro must not see the Checklist tab').toBe(0);
+   expect(await page.locator('#rd-C03').count(),'ctro must not see the readiness checklist').toBe(0);
+   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
+   await page.screenshot({path:join(evidence,`rd42-cycle-readiness-companies-${persona}.png`),fullPage:true});
   }else{
    await page.getByText(en.rewardReadiness.noAccess,{exact:true}).first().waitFor();await settle(page);
    expect(await page.locator('main table').count(),`${persona} must not see the readiness checklist`).toBe(0);

@@ -18,6 +18,46 @@ and serves legacy at run time if any differs. Operator comparison: `app.audit_fi
 or switch authority.
 
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
+# Boards 3d3b46d4 + 7662ab33: Cycle readiness Companies tab and the 7662ab33 review correction, 1 December 2026
+
+Reserve `8010_reward_company_readiness`, journal index `11410`, timestamp `1795495008010`, SQL SHA-256 `3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48`, and
+`8020_reward_review_7662ab33_correction`, journal index `11420`, timestamp `1795495008020`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
+Ships with the Reward Desk stages 2-5 candidate as one combined release (coordinator, 2 December 2026): merged on its
+renumbered head `e6c1762057` (stages 2-5 at 7950-8000 on main 6821026ed3, with 7870 and 7900). First allocated as 7880 and
+7890 by the builder of `claude/rewards-company-readiness-3d3b46d4`, then 7920 and 7930, and renumbered for the combined
+release so they follow stages 2-5's 8000. Depends on 7630, 7970 and 8000 (stages 2-5's Data Centre and role-grid
+migrations; restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted` and 5400's
+`app.reward_preparation_check_guard`). Recheck both installations' watermarks and every competing reservation at
+admission.
+
+8010 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
+one index) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7630 pattern); adds
+the internal `app.reward_company_failing_checks`, `app.reward_cycle_company_facts` and `app.reward_cycle_opening_admitted`
+(no application grant), the company-deletion in-use check `app.reward_company_opening_company_in_use(uuid)` and the
+SECURITY DEFINER `app.reward_cycle_companies(uuid,date)` and
+`app.reward_companies_open(uuid,uuid[],text,date)` (EXECUTE to `ai_hr_app` only, pinned search paths); and restates three
+functions with CREATE OR REPLACE (owners and grants kept). No CREATE POLICY, so no access-rule text changes; no existing
+table, column, row, policy or grant changes; no backfill. 8020 is data only: a guarded correction of one staging review
+that changes nothing elsewhere; it lifts and restores forced row security on three tables only when that review exists.
+This entry carries no deployment authority.
+# Reward Desk v42 stages 2-5 (PR 374): renumbered again to 7950-8000, 2 December 2026
+
+The staging coordinator moved PR 374 behind the releases that apply 7870 (PR 403), 7900, 7910, 7920 and 7940 and
+assigned 7950-8000, order kept (the earlier 7780-7830 reservation below is released). PR 404 (boards 3d3b46d4 + 7662ab33)
+joins this release with 8010 and 8020 (its own entry). Recheck staging's applied top and ordered hashes at admission.
+
+| Was | Now | Journal idx | when | SQL SHA-256 |
+| --- | --- | --- | --- | --- |
+| `7780_reward_desk_team_review` | `7950_reward_desk_team_review` | 11350 | 1795495007950 | `f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f` |
+| `7790_reward_organisation_eligibility` | `7960_reward_organisation_eligibility` | 11360 | 1795495007960 | `ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70` |
+| `7800_reward_data_centre_matrices` | `7970_reward_data_centre_matrices` | 11370 | 1795495007970 | `c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1` |
+| `7810_reward_budget_exemption` | `7980_reward_budget_exemption` | 11380 | 1795495007980 | `67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d` |
+| `7820_reward_midyear_set` | `7990_reward_midyear_set` | 11390 | 1795495007990 | `e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5` |
+| `7830_reward_role_grid_v42_rows` | `8000_reward_role_grid_v42_rows` | 11400 | 1795495008000 | `76023c6351ccd28c920bb711dc49fc51c620c47adbb0fcc264233a01e6e62f64` |
+
+Only `8000_reward_role_grid_v42_rows` changes bytes (its comments named its own number); none of the six is applied
+anywhere. `7980_reward_budget_exemption` keeps its advisory lock key 7670.
+
 # company_organisation_mapping (tenant_id, company_id): the organisation lookup by index, 2 December 2026
 
 Reserve `7920_company_organisation_mapping_tenant_company`, journal index `11320`, timestamp `1795495007920`, SQL SHA-256
@@ -180,6 +220,23 @@ Adds the trigger function `app.payroll_tax_basis_immutable()` (no EXECUTE to PUB
 SECURITY DEFINER `app.payroll_reset_remove_tax_corrections(uuid)` with a pinned search path, EXECUTE to `ai_hr_app`
 only. No CREATE POLICY, so no access-rule text changes. No existing row, column, policy or grant changes; no backfill.
 ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
+# Reward Desk v42 stages 2–5 (PR 374): renumbered above staging's applied top, 1 December 2026
+
+PR 374's six migrations have not been applied on any installation. Staging now applies up to `7710`, the combined release of 1 December 2026 (lease 212). The old numbers would have been silently skipped there, so they move above every reservation held on 1 December 2026.
+- Already held: `7720` is unaccounted for, `7740`–`7760` belong to Release B, and `7770` is PR 395 (board 02b53b36), which ships first.
+- The release coordinator assigned the numbers on 1 December 2026, after a scan of every origin branch. Their order is unchanged.
+- Only `7830`'s bytes change, because its comments name its own number. The other five keep their SQL hashes; `7810` keeps its advisory-lock key, `7670`.
+- Admission must recheck that all six sit above both installations' applied tops, and check the ordered applied hashes.
+- This entry carries no deployment authority.
+
+| Old | New | Journal index | Timestamp | SQL SHA-256 |
+|---|---|---|---|---|
+| `7640_reward_desk_team_review` | `7780_reward_desk_team_review` | 11180 | 1795495007780 | `f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f` |
+| `7650_reward_organisation_eligibility` | `7790_reward_organisation_eligibility` | 11190 | 1795495007790 | `ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70` |
+| `7660_reward_data_centre_matrices` | `7800_reward_data_centre_matrices` | 11200 | 1795495007800 | `c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1` |
+| `7670_reward_budget_exemption` | `7810_reward_budget_exemption` | 11210 | 1795495007810 | `67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d` |
+| `7680_reward_midyear_set` | `7820_reward_midyear_set` | 11220 | 1795495007820 | `e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5` |
+| `7730_reward_role_grid_v42_rows` | `7830_reward_role_grid_v42_rows` | 11230 | 1795495007830 | `776da649d606caf8c386cb9c4972b18038c0e7702a6dcca4ba81aaf647404caf` |
 
 # Board 179689a3: First-time login temporary password for Pending Activation accounts, 1 December 2026
 
@@ -264,6 +321,117 @@ existing and new company starts on Round by Table with no backfill and no data s
 CHECK are `setCompanyStatutoryMY` and `initializeCompanyStatutoryMY` (neither writes the column before this migration);
 7550 and 7590 only read the table. Covered by the table's existing row security (0016) and grants (0015): no table,
 policy, grant, function or row changes. This entry carries no deployment authority.
+# Board f156ce40: Reward Desk v42 Role permissions rows, 30 November 2026
+
+Reserve `7830_reward_role_grid_v42_rows` (renumbered on 1 December 2026 from `7730_reward_role_grid_v42_rows`, index `11130`; see the renumbering entry at the top), journal index `11230`, timestamp `1795495007830`, SQL SHA-256
+`776da649d606caf8c386cb9c4972b18038c0e7702a6dcca4ba81aaf647404caf`. Number assigned by the Reward Desk v42 stage 2 integration owner (session
+xenodochial-poitras-abbb33) to the limits lane (`claude/rd42-limits`), on top of `7670_reward_budget_exemption` (index
+`11070`). Coordinated with the other session's `7710`, which does not redefine any function below; recheck both
+installations' watermarks and every competing reservation at admission.
+
+Owner-owned `CREATE OR REPLACE` of four functions, each restated from its latest definition on this base with only the
+marked lines changed: `app.reward_role_default_level(text,text)` (from 6100; branches for offcycle.view, budget.view,
+activity.view, datacentre.view, readiness.manage, eligibility.manage, approvalmatrix.view, override.annual,
+override.midyear), `app.reward_role_level_options(text,text)` (from 6100; offcycle.view and budget.view offer View only),
+`app.reward_role_permission_locked(text,text)` (from 5520; the new rows are editable) and
+`app.reward_cycle_readiness_allowed()` (from 7630; also requires the Cycle readiness row at Full). None is called in a
+policy's text. No table, row, policy or grant changes (CREATE OR REPLACE keeps owner and EXECUTE grants); no data. This
+entry carries no deployment authority.
+
+# Boards ce856fee + efe64e48: Reward Desk Exemptions owner and Rules read, 30 November 2026
+
+Reserve `7810_reward_budget_exemption` (renumbered on 1 December 2026 from `7670_reward_budget_exemption`, index `11070`; see the renumbering entry at the top), journal index `11210`, timestamp `1795495007810`, SQL SHA-256
+`67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d`. Number assigned by the Reward Desk v42 stage 2 integration owner
+(session xenodochial-poitras-abbb33) to the limits lane (`claude/rd42-limits`), built on the stage 1 head 92ed7f9d7f whose
+ledger ends at `7630` (index `11030`); the stage 2 brief reserves 7670 for this lane. Recheck both installations'
+watermarks and every competing reservation at admission.
+
+Creates `public.reward_budget_exemption` (one row per tenant, year-end cycle and company: active, reason 10-2,000
+characters, revision, changed by/person/at; PK tenant/cycle/company; FK to the cycle; no company foreign key, the save
+admits only a company with an annual review in the cycle) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM
+PUBLIC and `ai_hr_app` (the 7600/7630 pattern). Adds four SECURITY DEFINER functions, EXECUTE to `ai_hr_app` only, with
+pinned search paths: `app.reward_budget_exemption_page(uuid)`, `app.reward_save_budget_exemption(uuid,uuid,boolean,text,integer)`,
+`app.reward_unit_budget_exemption(uuid)` and `app.reward_rules_page(uuid)`. No CREATE POLICY, so no access-rule text
+changes; no existing table, row, policy, function or grant changes; no backfill (earlier review-level exemptions keep
+applying until a row exists). This entry carries no deployment authority.
+
+# Boards ae15b9d4 and 08405a0f: Reward Desk Organisation & route and Eligibility & dates, 30 November 2026
+
+Reserve `7790_reward_organisation_eligibility` (renumbered on 1 December 2026 from `7650_reward_organisation_eligibility`, index `11050`; see the renumbering entry at the top), journal index `11190`, timestamp `1795495007790`, SQL SHA-256
+`ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70`. Number assigned by the Reward Desk v42 stage 2 integrator to the builder of
+`claude/rd42-orgdates`, built on stage 1 head 92ed7f9d7f (ledger ends at `7630`, index `11030`). Depends on 7630
+(`app.reward_cycle_readiness_allowed`, `reward_cycle(tenant_id,id)`). Recheck both installations' watermarks and the other
+stage 2 lanes' reservations at admission.
+
+Creates `public.reward_org_seat` (named Company CEO, BU CEO and PBP per cycle; PK tenant/cycle/seat/scope, FKs to the
+cycle and the employment, one index) and `public.reward_cycle_setting` (one revisioned settings row per cycle with a CHECK
+through the new IMMUTABLE `app.reward_cycle_setting_valid(jsonb)`), each with ENABLE ROW LEVEL SECURITY, no policy and
+REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7600/7630 pattern). Adds the security invoker predicates
+`app.reward_org_view_allowed()` and `app.reward_org_edit_allowed()` and the SECURITY DEFINER functions
+`app.reward_org_readiness_facts(uuid,date)` (no grant), `app.reward_org_route(uuid,date)`,
+`app.reward_org_employee_search(text,date)`, `app.reward_org_seat_set(uuid,text,uuid,uuid,date)`,
+`app.reward_cycle_setting_save(uuid,integer,jsonb,date)` and `app.reward_route_company_due_save(uuid,uuid,integer,jsonb)`,
+EXECUTE to `ai_hr_app` only, owned by the migration owner with pinned search paths. The save definers write existing
+rows only through their owners' columns: `reward_calendar` due and case dates, and the date keys of open reviews'
+`reward_unit.policy` (draft to EC; approved, posted, withdrawn and rejected untouched). No CREATE POLICY, so no
+access-rule text changes; no existing table, column, row, policy, function or grant changes; no backfill. This entry
+carries no deployment authority.
+
+# Boards 6cf6ad1c / efe64e48 / f156ce40: Reward Desk Team Review, Approvals and Activity, 30 November 2026
+
+Reserve `7780_reward_desk_team_review` (renumbered on 1 December 2026 from `7640_reward_desk_team_review`, index `11040`; see the renumbering entry at the top), journal index `11180`, timestamp `1795495007780`, SQL SHA-256
+`f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f`. Assigned to the Reward Desk v42 stage 2 Team Review builder (`claude/rd42-team`) by the
+stage 2 integration owner (session xenodochial-poitras-abbb33), built on stage 1 head 92ed7f9d7f, whose ledger ends at
+`7630` (index `11030`). origin/main and origin/alpha end at `7620` on 30 November 2026. Depends on 7630 only through
+ordering. Recheck both installations' watermarks and any competing reservation (other v42 stage 2 lanes) at admission.
+
+Creates the append-only `public.reward_decision_override` (one row per CTRO override decision: the review, the entry and
+the changed fields with their values before and after; FK to reward_decision, reward_entry and reward_unit), with
+ENABLE ROW LEVEL SECURITY, no policy, REVOKE ALL FROM PUBLIC and `ai_hr_app`, one index, and a BEFORE UPDATE OR DELETE
+trigger (`app.reward_decision_override_append_only`) that refuses every change for every role. Adds four functions,
+EXECUTE to `ai_hr_app` only, owned by the migration owner with pinned search paths: the SECURITY DEFINER writer
+`app.reward_override_record(uuid,uuid,jsonb)` (the caller's own 'override' decision of this transaction at the CTRO step),
+and the SECURITY DEFINER readers `app.reward_team_people(uuid)`, `app.reward_successor_candidates(uuid,uuid,text,uuid,integer)`
+and `app.reward_activity_page(...)`. No CREATE POLICY, so no access-rule text changes; no existing table, column, row,
+policy, function or grant changes; no backfill. This entry carries no deployment authority.
+
+# Board 606b13aa: Reward Desk Off-Cycle mid-year set, 30 November 2026
+
+Reserve `7820_reward_midyear_set` (renumbered on 1 December 2026 from `7680_reward_midyear_set`, index `11080`; see the renumbering entry at the top), journal index `11220`, timestamp `1795495007820`, SQL SHA-256
+`e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5`. Reserved for the Reward Desk v42 stage 3 builder (`claude/rd42-offcycle`) by the v42 integration owner, built on
+stage 1 head 92ed7f9d7f, whose ledger ends at `7630` (index `11030`). Numbers 7640-7670 are held by the other v42 stage
+2-5 lanes; this file depends on none of them. Recheck both installations' watermarks and every competing reservation at
+admission.
+
+Adds the SECURITY DEFINER trigger function `app.reward_midyear_set_single()` and the BEFORE INSERT trigger
+`reward_unit_midyear_set_single` on `public.reward_unit` (only for `kind='midyear'`): a new mid-year set is refused while
+the company has one in the cycle that is not withdrawn or rejected, serialized by a transaction advisory lock. Existing
+rows are never checked, so companies that already hold more than one set keep them. Adds the SECURITY DEFINER
+`app.reward_midyear_remove_entry(uuid,uuid)` (EXECUTE to `ai_hr_app` only) that removes one not-yet-enacted
+recommendation from a mid-year set being prepared, for a Company CEO or Group Rewards seat with `offcycle.raise`. Adds
+the nullable `reward_decision.role_summary_confirmed` boolean (NULL on every existing decision; only decideRewardUnitTx
+names it; the table keeps its SELECT, INSERT grants). No table, policy, grant or existing function changes; no backfill.
+This entry carries no deployment authority.
+
+# Boards e19d105a / 112d05a0 / 5cbc73b6: Reward Desk Data Centre and Matrices, 30 November 2026
+
+Reserve `7800_reward_data_centre_matrices` (renumbered on 1 December 2026 from `7660_reward_data_centre_matrices`, index `11060`; see the renumbering entry at the top), journal index `11200`, timestamp `1795495007800`, SQL SHA-256
+`c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1`. Allocated by the Reward Desk v42 stage 2 builder (`claude/rd42-datacentre`), built on stage 1 head 92ed7f9d7f,
+whose ledger ends at `7630` (index `11030`). The number was reserved for this lane by the stage 2 integration owner.
+Recheck both installations' watermarks and competing reservations at admission.
+
+Creates `public.reward_data_certification` (Data check certifications, append-only apart from the one-time clearing
+stamp; FK to the cycle) and `public.reward_matrix_version` (group merit matrix and company / business-unit salary
+structure revisions, append-only), each with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and
+`ai_hr_app` (the 7630 pattern), with one index each. Inserts one `bulk_job_kind` row, `reward_cycle_refresh` (tenant
+exclusive, default worker lane). Adds nine functions owned by the migration owner with pinned search paths: the internal
+SECURITY DEFINER helpers `app.reward_data_issues(uuid[])` and `app.reward_data_digest(uuid)` (no application grant), and,
+EXECUTE to `ai_hr_app` only, `app.reward_data_check(uuid,uuid,uuid,text,text,integer,integer)`,
+`app.reward_data_certification_state(uuid)`, `app.reward_data_certify(uuid,text)`, `app.reward_data_certification_clear(uuid)`,
+`app.reward_unit_data_blockers(uuid)`, `app.reward_matrices(integer)` and
+`app.reward_matrix_save(integer,text,text,uuid,jsonb,text,text)`, each checking the tenant and its own authority. No CREATE
+POLICY, so no access-rule text changes; no existing table, column, row, policy, function or grant changes; no backfill.
+This entry carries no deployment authority.
 
 # Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
 

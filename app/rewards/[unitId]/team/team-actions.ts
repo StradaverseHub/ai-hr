@@ -1,0 +1,65 @@
+'use server';
+/** Board 6cf6ad1c (Reward Desk v42 Team Review): the company form's decision, override-cell and successor actions. Every
+ * rule stays in the review owner (packs/rewards/service.ts decideRewardUnit / saveRewardEntry): the route, the role, the
+ * blocking flags, the 10-character return reason, the return target and the override reason are checked there. The
+ * decision keeps the app frame (ADR 0181 decision 4): from an <ActionNavigateForm> it returns where to go. */
+import {redirect} from 'next/navigation';
+import {getTranslations} from 'next-intl/server';
+import {ZodError} from 'zod';
+import {getBrowserCommandSession,getSession} from '@/lib/session';
+import {publicErrorMessage} from '@/lib/public-error';
+import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
+import {decideRewardUnit,saveRewardEntryCell} from '@/packs/rewards/service';
+import {rewardSuccessorCandidates,type RewardSuccessorCandidate} from '@/packs/rewards/team-review';
+import {isSalaryReductionAttempt} from '@/packs/rewards/model';
+import {parseRewardCellValue,RewardCellInputError,type RewardCellField} from '@/packs/rewards/review-cell';
+import {deskRow,deskSummary,deskTotals,filterDeskRows,parseDeskFilters} from '../desk/desk-model';
+import type {RewardCellResult} from '../../actions';
+
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const go=(data:FormData,href:string):ActionNavigation=>{if(requestsClientNavigation(data))return{navigate:href,refreshShellApprovals:true};redirect(href);};
+async function errorText(error:unknown){
+ if(isSalaryReductionAttempt(error))return (await getTranslations('rewards'))('unitBonus.noReduction');
+ return error instanceof ZodError?error.issues.map(i=>i.message).join('; '):publicErrorMessage(error);
+}
+
+/** Submit / Approve / Send on / Return (to the Company CEO or the BU CEO) from the company form or the Approvals page. */
+export async function decideTeamAction(data:FormData):Promise<ActionNavigation>{
+ const unitId=String(data.get('unitId')??''),back=String(data.get('back')??'');
+ const page=back==='approvals'?'/rewards/approvals':`/rewards/${encodeURIComponent(unitId)}`;
+ const action=String(data.get('action')??''),returnTo=data.get('returnTo')==='bg'?'bg':'bu';
+ if(!UUID.test(unitId)||!['submit','approve','return'].includes(action))return go(data,`${page}?error=${encodeURIComponent((await getTranslations('rewardTeamReview'))('errors.invalid'))}`);
+ const t=await getTranslations('rewardTeamReview');
+ try{
+  await decideRewardUnit(await getBrowserCommandSession(),unitId,Number(data.get('revision')),action as 'submit'|'approve'|'return',String(data.get('reason')??''),false,returnTo);
+ }catch(error){
+  return go(data,`${page}?error=${encodeURIComponent(await errorText(error))}`);
+ }
+ return go(data,`${page}?toast=${encodeURIComponent(t(`toast.${action==='return'?(returnTo==='bg'?'returnedBg':'returnedBu'):action}`))}`);
+}
+
+/** A cell save at the CTRO step: the same owner as saveRewardCell, carrying the override reason. */
+export async function saveTeamCell(unitId:string,revision:number,entryId:string,field:RewardCellField,value:string,rawFilters:unknown,overrideReason:string):Promise<RewardCellResult>{
+ const t=await getTranslations('rewards');
+ try{
+  if(!Number.isInteger(revision))throw new RewardCellInputError('percent');
+  parseRewardCellValue(field,value);
+  const after=await saveRewardEntryCell(await getSession(),unitId,revision,entryId,field,value,String(overrideReason??'').slice(0,2000));
+  if(!after)throw new Error(t('desk.cell.unavailable'));
+  const raw=rawFilters&&typeof rawFilters==='object'?rawFilters as Record<string,unknown>:{};
+  const filtered=filterDeskRows(after.rows,after.flags,parseDeskFilters(raw)).map(r=>deskRow(after,r,after.flags));
+  const updated=after.rows.find(r=>r.id===entryId);
+  return {ok:true,revision:after.unit.revision,row:updated?deskRow(after,updated,after.flags):null,summary:deskSummary(after),totals:deskTotals(filtered),flags:after.flags};
+ }catch(error){
+  if(error instanceof RewardCellInputError)return {ok:false,stale:false,error:t(`desk.cell.invalid.${error.kind}`)};
+  const message=error instanceof Error?error.message:'';
+  if(/changed in another session/.test(message))return {ok:false,stale:true,error:t('desk.cell.stale')};
+  return {ok:false,stale:false,error:await errorText(error)};
+ }
+}
+
+/** The successor picker's search: name, job title, grade and company of active staff in the review's business unit. */
+export async function searchSuccessorsAction(unitId:string,entryId:string,search:string):Promise<{ok:true;people:RewardSuccessorCandidate[]}|{ok:false;error:string}>{
+ try{return {ok:true,people:await rewardSuccessorCandidates(await getSession(),unitId,entryId,String(search??'').slice(0,80))};}
+ catch(error){return {ok:false,error:await errorText(error)};}
+}

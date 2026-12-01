@@ -35,7 +35,7 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
  return withRewardsTenant(ctx,async tx=>{
   const units=await tx.execute<UnitRow>(sql`
    select u.id::text as id,u.company_id::text as "companyId",c.legal_name as company,u.business_unit_id::text as "businessUnitId",
-    coalesce(nullif(trim(b.label),''),b.code) as "businessUnit",u.status,y.name as cycle,y.year,u.snapshot_date::text as snapshot,r.roles,
+    b.code as "businessUnit",u.status,y.name as cycle,y.year,u.snapshot_date::text as snapshot,r.roles,
     (u.status='draft' and (select d.action from reward_decision d where d.unit_id=u.id and d.tenant_id=u.tenant_id order by d.created_at desc,d.id desc limit 1)='return') as returned,
     -- Group Rewards, CTRO and EC hold their seats before release; every other seat exists only on a released review.
     case when u.preparation_required and r.roles&&array['gr','ctro','ec'] then coalesce((app.reward_preparation_view(u.id)->>'released')::boolean,false) else true end as released,
