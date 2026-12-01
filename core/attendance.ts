@@ -111,7 +111,7 @@ export {OvertimeBackdateNotAllowedError} from '../lib/overtime-backdate';
 import {HR_LOCAL_TZ} from '../lib/hr-date';
 import {overtimeUuid,overtimeDate} from '../lib/overtime-pattern-schema';
 import { approvedLeaveDates, approvedLeavePresenceByEmploymentTx } from './leave';
-import type { CalendarWindowInputs } from './calendar-window-inputs';
+import { calendarWindowInputsFor, type CalendarWindowInputs } from './calendar-window-inputs';
 // cf21e554 stage 2 — the shift's own clock-time overtime windows. Pure, DB-free arithmetic in its own
 // module (see its header): this file reads the rows and hands them over, it does not restate the rule.
 import { otMinutesFromWindows, type ShiftOtWindowSpec } from './shift-ot-window';
@@ -3455,9 +3455,17 @@ export async function attendanceForEmploymentRange(
 }
 
 /** Records presentation: one authorized snapshot, canonical day derivation for only the
- * visible dates and matching punch details. Legacy full-range/export owners stay unchanged. */
+ * visible dates and matching punch details. Legacy full-range/export owners stay unchanged.
+ *
+ * `calendarWindow` (Employee Today's week, core/employee-today-reads.ts readOwnWeek): the page's approved leave and
+ * holiday calendar are answered from ONE calendar window statement over the visible dates (core/calendar-window-inputs.ts
+ * calendarWindowInputsFor, or the Home stream's declared window when it covers them) through calendarWindowDatedFacts,
+ * the seam the Before payroll bundle already uses, instead of the live owners' staged reads. The live holiday owner reads
+ * per calendar year, so a week across 31 December cost more statements than any other week (route read budget, owner
+ * decision 1 Dec 2026: "Fix the read"); the window statement reads both years at once. Same rows: each owner runs its
+ * own resolution over the window, and a request the window does not answer reads the live owners. */
 export async function attendanceEmploymentRangePage(
- ctx:SessionContext,employmentId:string,from:string,to:string,requested:PageQuery,
+ ctx:SessionContext,employmentId:string,from:string,to:string,requested:PageQuery,opts:{calendarWindow?:boolean}={},
 ):Promise<{dayPage:AttendanceRangeRow[];pgState:PageState;total:number;punchesByAttendance:Map<string,AttendancePunchRow[]>}>{
  const days=isCalendarDate(from)&&isCalendarDate(to)&&from<=to
   ?Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000)+1:0;
@@ -3473,7 +3481,8 @@ export async function attendanceEmploymentRangePage(
   if(page.offset>=total)return {dayPage:[],pgState:pageState(page,total,0),total,punchesByAttendance:new Map()};
   const dayAt=(offset:number)=>new Date(Date.parse(from+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
   const first=dayAt(page.offset),last=dayAt(Math.min(total,page.offset+page.limit)-1);
-  const dayPage=(await attendanceForEmploymentsRangeTx(tx,ctx,[employmentId],first,last)).get(employmentId)??[];
+  const pre=opts.calendarWindow?await calendarWindowInputsFor(tx,employmentId,first,last,{presence:true}):null;
+  const dayPage=(await attendanceForEmploymentsRangeTx(tx,ctx,[employmentId],first,last,pre?{facts:calendarWindowDatedFacts(pre)}:{})).get(employmentId)??[];
   const punchesByAttendance=await attendancePunchesForRangeTx(tx,employmentId,first,last);
   return {dayPage,pgState:pageState(page,total,dayPage.length),total,punchesByAttendance};
  },{readOnlySnapshot:true});
@@ -3539,8 +3548,10 @@ type AttendanceRangeInputs={
 
 async function attendanceForEmploymentsRangeTx(
   tx: Tx, ctx: SessionContext, employmentIds: string[], from: string, to: string,
-  opts: {includePunchReviews?:boolean} = {},
+  opts: {includePunchReviews?:boolean;facts?:AttendanceRangeDatedFacts} = {},
 ): Promise<Map<string, AttendanceRangeRow[]>> {
+    // The two date-local facts another owner reads (AttendanceRangeDatedFacts): live unless a caller holds a window.
+    const facts=opts.facts??LIVE_ATTENDANCE_RANGE_DATED_FACTS;
     const result = new Map<string, AttendanceRangeRow[]>();
     if (from > to || employmentIds.length === 0) return result;
     const employees = await rangeEmployeesTx(tx,employmentIds);
@@ -3557,8 +3568,8 @@ async function attendanceForEmploymentsRangeTx(
         } : {}),
       }).from(attendance).where(rangeDayWhere(ids,from,to)) as unknown as Promise<RangeDay[]>,
       ()=>rangePoliciesTx(tx,companyIds),
-      ()=>approvedLeaveDates(tx,ids,from,to),
-      ()=>holidayDatesByEmployment(tx,{employmentIds:ids,startDate:from,endDate:to}),
+      ()=>facts.approvedLeaveDates(tx,ids,from,to),
+      ()=>facts.holidayDates(tx,{employmentIds:ids,startDate:from,endDate:to}),
       ()=>rangeRostersTx(tx,ids,from,to),
       ()=>liveArrangementsTx(tx,ids),()=>deductAbsentDaysByEmployment(tx,ids),
     ]);
