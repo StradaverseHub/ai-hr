@@ -41,8 +41,8 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   expect(await owner.client`select count(*)::int as n from payroll_read_access_fragment where step=${STEP}`).toEqual([{n:0}]);
   const fns=await owner.client<{fn:string;app:boolean;pub:boolean;definer:boolean}[]>`select p.oid::regprocedure::text as fn,has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,
    exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as pub,p.prosecdef as definer
-   from pg_proc p where p.pronamespace='app'::regnamespace and p.proname like 'audit\\_filter\\_%' order by 1`;
-  expect(fns).toEqual([
+   from pg_proc p where p.pronamespace='app'::regnamespace and p.proname like 'audit\\_filter\\_%'`;
+  expect([...fns].sort((x,y)=>x.fn<y.fn?-1:1)).toEqual([
    {fn:'app.audit_filter_actors(text[],boolean)',app:true,pub:false,definer:false},
    {fn:'app.audit_filter_actors_anchored(text[],boolean)',app:true,pub:false,definer:false},
    {fn:'app.audit_filter_actors_legacy(text[],boolean)',app:true,pub:false,definer:false},
@@ -59,7 +59,7 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   const indexes=await owner.client<{name:string;def:string}[]>`select indexname as name,indexdef as def from pg_indexes where tablename='domain_event'
    and indexname in ('domain_event_subject_idx','domain_event_subject_type_idx','domain_event_payload_company_idx','domain_event_audit_invoker_arm_idx') order by 1`;
   // Built inside the migration here (domain_event was under 8 MB); a populated installation builds them concurrently.
-  expect(indexes.map(i=>i.name)).toEqual(['domain_event_audit_invoker_arm_idx','domain_event_payload_company_idx','domain_event_subject_idx','domain_event_subject_type_idx']);
+  expect(indexes.map(i=>i.name).sort()).toEqual(['domain_event_audit_invoker_arm_idx','domain_event_payload_company_idx','domain_event_subject_idx','domain_event_subject_type_idx']);
   expect(indexes.find(i=>i.name==='domain_event_subject_idx')!.def).toContain('(tenant_id, subject_employment_id)');
   expect(indexes.find(i=>i.name==='domain_event_subject_type_idx')!.def).toContain('(tenant_id, subject_employment_id, aggregate_type, actor_id)');
   expect(await owner.client`select count(*)::int as n from online_migration.deferred_index where index_name in ('domain_event_subject_type_idx','domain_event_payload_company_idx','domain_event_audit_invoker_arm_idx')`).toEqual([{n:0}]);
@@ -187,7 +187,7 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   const rule=randomUUID(),version=randomUUID(),foreignVersion=randomUUID();
   await writeRows(async tx=>{
    await tx`insert into attendance_clock_policy_revision(id,tenant_id,company_id,rule_id,ordinal,effective_from,policy,reason,created_by_user_id)
-    values(${foreignVersion}::uuid,${b.tenantId}::uuid,${beta}::uuid,${rule}::uuid,1,'2025-01-06','{}'::jsonb,'Fictional revision of another company',${author.id}::uuid)`;
+    values(${foreignVersion}::uuid,${b.tenantId}::uuid,${beta}::uuid,${rule}::uuid,1,'2025-01-06','{"pairing":{"normal":"auto","rest":"auto","off":"auto","publicHoliday":"auto"},"minimumIntervalMinutes":5}'::jsonb,'Fictional revision of another company',${author.id}::uuid)`;
    await tx`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
     values(${b.tenantId}::uuid,'attendance-rule',${rule}::uuid,'attendance-rule.clock-policy.scheduled','user',${author.id}::uuid,
      ${JSON.stringify({companyId:leaf,versionId:foreignVersion,scope:'company'})}::jsonb)`;
@@ -197,7 +197,7 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   expect(leafView.users).not.toContain(author.id);
   await writeRows(async tx=>{
    await tx`insert into attendance_clock_policy_revision(id,tenant_id,company_id,rule_id,ordinal,effective_from,policy,reason,created_by_user_id)
-    values(${version}::uuid,${b.tenantId}::uuid,${leaf}::uuid,${rule}::uuid,2,'2025-02-03','{}'::jsonb,'Fictional revision',${author.id}::uuid)`;
+    values(${version}::uuid,${b.tenantId}::uuid,${leaf}::uuid,${rule}::uuid,2,'2025-02-03','{"pairing":{"normal":"auto","rest":"auto","off":"auto","publicHoliday":"auto"},"minimumIntervalMinutes":5}'::jsonb,'Fictional revision',${author.id}::uuid)`;
    await tx`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
     values(${b.tenantId}::uuid,'attendance-rule',${rule}::uuid,'attendance-rule.clock-policy.scheduled','user',${author.id}::uuid,
      ${JSON.stringify({companyId:leaf,versionId:version,scope:'company'})}::jsonb)`;

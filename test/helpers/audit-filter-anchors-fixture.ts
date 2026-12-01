@@ -75,6 +75,12 @@ export async function buildAuditFilterFixture(){
   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
   select $1::uuid,($2::text[])[1+(g%3)],gen_random_uuid(),($2::text[])[1+(g%3)]||'.recorded','system'::actor_type,
    case when g%3=2 then '{"companyId":null}'::jsonb else '{}'::jsonb end from generate_series(1,2100) g`,[T,`{${GROUP_ONLY.join(',')}}`]);
+  // Record types the narrow viewers cannot see, as staging has (182 types, most absent for a company administrator or a
+  // line manager): 150 types of 40 group-level events each, no subject, no company, no user. The legacy reader proves
+  // each absent by reading all its events; the anchored reader never visits them.
+  await tx.unsafe(`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+   select $1::uuid,'absent-'||lpad((g%150)::text,3,'0'),gen_random_uuid(),'absent.recorded','system'::actor_type,'{}'::jsonb
+   from generate_series(1,6000) g`,[T]);
   // Denial probes: payload events of the leaf company and of Beta (a leaf administrator must get keys of the first
   // only), and import-pending rows under an attempt never released: an import-pending employment in the leaf company
   // with its own pending events, and a pending payload event of the leaf company.
@@ -143,6 +149,8 @@ export async function lookAll(){const out:Record<string,Awaited<ReturnType<typeo
 export type Cost={buffers:number;ms:number;rows:number;seqScans:number;kind:string|null};
 export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<Cost>{
  return must(await asApp(ctx,'1',async tx=>{
+  // A measurement that has not finished in a minute is a defect to report, not a reason to stall the focused job.
+  await tx.execute(sql`set local statement_timeout = '60s'`);
   const[{kind}]=await tx.execute<{kind:string|null}>(sql`select kind from app.audit_filter_anchor_set()`);
   const scans=async()=>Number((await tx.execute<{n:number}>(sql`select coalesce(sum(seq_scan),0)::int as n from pg_stat_xact_user_tables where relname='domain_event'`))[0].n);
   const before=await scans();

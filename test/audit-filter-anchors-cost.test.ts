@@ -29,8 +29,12 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
    const ctx=actors[label];
    for(const [name,q] of Object.entries(reads)){
     // One warm-up per mode, then one measured legacy run and two precomputed runs (the second proves the buffers stable).
-    await setStepMode(STEP,'legacy');await cost(ctx,q);const l=await cost(ctx,q);
-    await setStepMode(STEP,'precomputed');await cost(ctx,q);const s1=await cost(ctx,q),s2=await cost(ctx,q);
+    const step=async(mode:'legacy'|'precomputed',n:number)=>{
+     console.info('AUDIT_FILTER_ANCHORS_COST_STEP',JSON.stringify({actor:label,read:name,mode,n}));
+     return cost(ctx,q);
+    };
+    await setStepMode(STEP,'legacy');await step('legacy',0);const l=await step('legacy',1);
+    await setStepMode(STEP,'precomputed');await step('precomputed',0);const s1=await step('precomputed',1),s2=await step('precomputed',2);
     await setStepMode(STEP,'legacy');
     const row={kind:s1.kind,legacy:{buffers:l.buffers,ms:l.ms,rows:l.rows,seqScans:l.seqScans},
      precomputed:{buffers:s1.buffers,ms:median([s1.ms,s2.ms]),rows:s1.rows,seqScans:s1.seqScans}};
