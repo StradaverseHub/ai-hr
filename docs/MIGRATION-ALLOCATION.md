@@ -5,8 +5,12 @@ Reserve `7770_personnel_leaver_display_day`, journal index `11170`, timestamp `1
 after a scan of every origin branch on 1 December 2026, which found 7630-7760 in use (7630 and 7640-7680 Reward Desk
 v42, 7690-7710 board release 2, 7730 the Reward Desk limits branch, 7740-7760 release B); 7630 and 7690-7710 have since
 merged, and 7640-7680, 7730 and 7740-7760 are still held by other open branches. Built on main 4afcf2a1fb, whose journal
-ends at `7710` (index `11110`). Depends on none of 7640-7760. Admission must recheck both installations'
+ends at `7710` (index `11110`); the combined staging candidate also carries Release B (7740-7760) and PR 399 (7765), so
+the journal order there is 7740, 7750, 7760, 7765, 7770. Depends on none of 7640-7760. Admission must recheck both installations'
 watermarks and ordered applied hashes: a lower number arriving after a higher one is applied would be silently skipped.
+Staging queue order (coordinator, 1 December 2026): this combined board release (PRs 394, 395, 397) follows DB revamp
+Release B (7740-7760) and precedes Reward Desk stages 2-5, renumbered to 7780-7830. 7720 is unaccounted for; leave it
+unused.
 
 Adds the owner-only IMMUTABLE SQL helper `app.personnel_display_day(date,date,date)` (invoker, no SET clause so the
 planner inlines it; REVOKE ALL FROM PUBLIC and `ai_hr_app`). Replaces eight owner-owned SECURITY DEFINER readers, each
@@ -64,6 +68,24 @@ pieces, the step's piece being the normal branch's `app.can_admin_payroll_for(co
 app.can_admin_perfcomp_for(company_id)`. The point-read branch, WITH CHECK and `person_rls` stay as they are. No
 policy, trigger, or row outside the switch tables changes on install; an installation adopts it with
 `app.payroll_read_access_set_mode('employment_admin_companies','precomputed')` under its own owner go.
+# Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
+
+Reserve `7765_payroll_reset_tax_corrections`, journal index `11165`, timestamp `1795495007765`, SQL SHA-256
+`87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2`. Built on Release B 523f4e481 (queue ticket 411:
+7740, 7750, 7760 on PR 393 and the EA fix), so it installs after them. It sits above 7760 and below 7770-7840, which
+remote branches hold (board 394-397 and Reward Desk v42 stages 2-5), so none of those can be skipped behind it.
+Production's ledger ends at `7620`. Depends on none of 7630-7760's objects.
+Recheck both installations' watermarks and any competing reservation at admission.
+
+Creates the append-only `public.payroll_tax_basis_reset_removal` (tenant FK; plain uuid company, batch, payslip,
+employment and actor columns so the copy outlives the draft run; one row per removed revision or replacement), with ENABLE
+ROW LEVEL SECURITY, no policy, REVOKE ALL FROM PUBLIC and `ai_hr_app`, one index and the shared immutability trigger.
+Adds the trigger function `app.payroll_tax_basis_immutable()` (no EXECUTE to PUBLIC) and re-creates the existing
+`tax_basis_immutable` trigger on `payroll_tax_basis_revision` and `replacement_immutable` on
+`payroll_tax_basis_replacement` with it; `app.payroll_history_immutable` and its other triggers are unchanged. Adds the
+SECURITY DEFINER `app.payroll_reset_remove_tax_corrections(uuid)` with a pinned search path, EXECUTE to `ai_hr_app`
+only. No CREATE POLICY, so no access-rule text changes. No existing row, column, policy or grant changes; no backfill.
+ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
 
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 

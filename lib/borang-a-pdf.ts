@@ -79,7 +79,7 @@
  * and never payroll-derived; the specimen leaves every one of them blank too. Pre-filling a payment
  * method or stamping a signature box would be inventing a fact about a filing.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFImage } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import {
   BORANG_A_CATATAN,
   BORANG_A_CITATION,
@@ -251,16 +251,49 @@ export function borangAProvenance(form: Pick<BorangAForm, 'contributionMonth' | 
 }
 
 /**
+ * Board 6bffcfc9 — THE DRAFT BAND. A preview of a Borang A (or its BBCD) that still has gaps is drawn so HR can see
+ * the form while they fix them, and every sheet of it says, in Malay and English, that it is not to be filed. Drawn
+ * in the TOP MARGIN, above the outer frame of both forms (their frames start 28pt below the page's top edge), so it
+ * covers nothing of the form itself. Only the draft route asks for it; the download routes never do.
+ */
+export const KWSP_DRAFT_BAND = 'DRAF - BUKAN UNTUK DIHANTAR KE KWSP / DRAFT - NOT FOR SUBMISSION';
+/** What a draft PDF's metadata says about itself, ahead of the form's own provenance sentence. */
+export const KWSP_DRAFT_SUBJECT = 'DRAFT - NOT FOR SUBMISSION TO KWSP. Preview generated with validation warnings.';
+
+/** Draw the band at the top of one A4 sheet. The page's top margin is 28pt; the band sits inside it. */
+export function drawKwspDraftBand(page: PDFPage, bold: PDFFont): void {
+  const { width, height } = page.getSize();
+  const size = 9;
+  const h = 16;
+  const y = height - 4 - h;
+  page.drawRectangle({ x: 28, y, width: width - 56, height: h, color: rgb(0.99, 0.91, 0.91), borderColor: rgb(0.75, 0.1, 0.1), borderWidth: 0.8 });
+  const w = bold.widthOfTextAtSize(KWSP_DRAFT_BAND, size);
+  page.drawText(KWSP_DRAFT_BAND, { x: (width - w) / 2, y: y + 4.6, size, font: bold, color: rgb(0.7, 0.08, 0.08) });
+}
+
+/**
  * Draw the form. `opts.logo` is the official KWSP logo's PNG bytes (lib/kwsp-logo.ts `readKwspLogo()`), or
  * absent/null when no acceptable file is installed. Pass only bytes `readKwspLogo()` accepted:
  * pdf-lib does not return on a truncated PNG, and that function refuses one before it gets here — the sheet is then the same, with the logo box empty.
  */
-export async function renderBorangAPdf(form: BorangAForm, opts: { logo?: Uint8Array | null } = {}): Promise<Uint8Array> {
+export async function renderBorangAPdf(
+  form: BorangAForm,
+  opts: { logo?: Uint8Array | null; draft?: boolean } = {},
+): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Borang A — ${form.employerName} — ${form.contributionMonth}`);
+  // Board 6bffcfc9 — a draft says so in its title, subject and keywords as well as on every sheet. Without
+  // `draft` every call below is the one it always was, so the download's bytes do not move.
+  doc.setTitle(`${opts.draft ? 'DRAF — ' : ''}Borang A — ${form.employerName} — ${form.contributionMonth}`);
   doc.setProducer('AI HR');
-  doc.setSubject(borangAProvenance(form));
-  doc.setKeywords(['KWSP', 'Borang A', 'KWSP 6', `bulan caruman ${form.contributionPeriodKey}`, `bulan upah ${form.payrollPeriodKey}`]);
+  doc.setSubject(opts.draft ? `${KWSP_DRAFT_SUBJECT} ${borangAProvenance(form)}` : borangAProvenance(form));
+  doc.setKeywords([
+    ...(opts.draft ? ['DRAFT', 'DRAF'] : []),
+    'KWSP',
+    'Borang A',
+    'KWSP 6',
+    `bulan caruman ${form.contributionPeriodKey}`,
+    `bulan upah ${form.payrollPeriodKey}`,
+  ]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   // Embedded ONCE and drawn on every sheet. A file that pdf-lib cannot read is not drawn (and said so in the
@@ -314,6 +347,7 @@ export async function renderBorangAPdf(form: BorangAForm, opts: { logo?: Uint8Ar
   for (const pageData of form.pages) {
     const page = doc.addPage([W, H]);
     const last = pageData.sheet === pageData.of;
+    if (opts.draft) drawKwspDraftBand(page, bold);
 
     const at = (s: string, x: number, yy: number, size: number, f = font, color = ink) =>
       page.drawText(safe(s), { x, y: yy, size, font: f, color });
