@@ -538,7 +538,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
  // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
  {idx:11175,when:1795495007775,tag:'7775_payroll_removal_tax_corrections'},
- // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.

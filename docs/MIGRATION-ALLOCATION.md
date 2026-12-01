@@ -1,11 +1,13 @@
-# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
+# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
 
-Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
-`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number unused on main and on every
-open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
-reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
-ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so the journal order is
-7760, 7765, 7770, 7775, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
+Reserve `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
+`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number
+unused on main and every open branch; confirmed by the staging coordinator on 1 December 2026 (its scan of 7840-7899:
+7840 fix D, this 7870, 7880/7890 on claude/rewards-company-readiness-3d3b46d4; 7850 and 7860 unused). Queue order:
+Reward Desk stages 2-5 (7780-7830), board follow-up 400/401/402 (7835), fix D (7840), then this 7870. Recheck both
+installations' watermarks and ordered applied hashes at admission. Built on main `523f4e481b`; main since carries 7765
+(PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so this branch's journal order is 7760, 7765, 7770,
+7775, 7870.
 
 Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
 (6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
