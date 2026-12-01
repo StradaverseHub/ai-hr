@@ -223,6 +223,21 @@ packet. Its result and timings are in the job log and step summary. Measured on 
 page passed under the previous controller (`46468897842`). Like every focused result, a pass is development evidence
 only.
 
+## Opt-in test clock sweep (diagnostic, 1 December 2026)
+
+On 1 December 2026 `test/delegation-org-scope.test.ts` failed on every branch because a hard-coded "active today" window expired. To find every such fixture before it costs a gate, the suite can run as if today were another Kuala Lumpur day. `AIHR_TEST_FAKE_TODAY=YYYY-MM-DD` moves the Node clock in each test worker and in the Node processes it spawns (`test/fake-clock.ts`, installed from `test/env.ts` and `test/dom-setup.ts`). It also moves the PostgreSQL wall clock: the owned CI server runs the pinned image with the reviewed shim `.github/ci/pg-clock-offset.c` preloaded into the final server only, shifted by the same whole number of days. Time of day, clock rate, timers, `lock_timeout` and `statement_timeout` stay real. libfaketime was tried first and rejected, because the server's lock and statement timeouts stopped firing under it. `postgres.sh` and `test/global-setup.ts` both refuse to run tests unless PostgreSQL reports the target day.
+
+Use it only as a diagnostic:
+
+```bash
+gh workflow run alpha-staging.yml --repo StradaverseHub/ai-hr --ref <controller-branch> \
+  -f candidate_ref=<branch> -f expected_sha=<sha> -f test_clock=2027-01-02
+```
+
+The run is titled `Clock sweep · <branch>`. It runs resolution, the plan and every Node/DOM/DB unit. It skips the compiler, migrations, controller tests, build, browsers and `verify`, so no gate receipt exists. Each unit report carries `testClock` and `releaseAuthorized:false`, and `verify-shards.mjs` refuses such reports, so a recovery route cannot reuse them. Focused reruns take the same `test_clock` input (`Focused clock sweep · <branch>`). The mode is off by default. `run-unit.mjs` and `postgres.sh` refuse it outside `workflow_dispatch`, and `scripts/gate.sh` refuses it locally. Fix an expiring fixture by deriving its dates from `todayInKualaLumpur()`, not by choosing a later literal.
+
+Known limits: the clock moves only for Node processes started with the test environment and for the owned PostgreSQL server. A shell tool such as `date` keeps the real clock. So `test/r291-backup-and-restore-rehearsal.test.ts` fails in every sweep (`scripts/backup-lib.sh` stamps and prunes with `date -u`), while it passes on every real day. Treat it as expected in sweep results. A Node process spawned with an environment that drops `NODE_OPTIONS` also keeps the real clock.
+
 ## Change control
 
 The final controller is frozen before the fresh whole pilot. A repair to verification or orchestration requires a new reviewed controller and whole validation witness; successful phases from older runs are not substituted. Changes to the policy's acceptance guarantees require an explicit version change. Candidate application source remains unchanged by CI setup or the operator adapter. Automatic staging and main deployment switches remain false throughout this pilot.

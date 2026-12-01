@@ -101,6 +101,11 @@ test('manual workflow input inventories stay nonempty, unique and within GitHub 
  }
 });
 
+test('clock-sweep unit reports never verify as gate coverage',()=>{
+ const {plan,report}=sample();assert.equal(verifyReports(plan,[report]).tests,1);
+ for(const extra of [{testClock:'2027-01-02',releaseAuthorized:false},{testClock:''},{releaseAuthorized:false}])assert.throws(()=>verifyReports(plan,[{...structuredClone(report),...extra}]),/never gate coverage/);
+});
+
 test('independent v12 report verification rejects absent or foreign per-unit dependency setup proof',()=>{
  const {plan,report}=sample();plan.pdfTooling={strategy:'audited-external-pdf-suite-v1'};plan.units[0].pdfTools=false;assert.throws(()=>verifyReports(plan,[report]));
  report.pdfToolSetup={kind:'NO_EXTERNAL_PDF_TOOLS_REQUIRED_FOR_COMPLETE_UNIT',candidate:plan.sha,controller:plan.controller,fingerprint:plan.fingerprint,unit:plan.units[0].id,pdfToolsRequired:false,steps:[],releaseAuthorized:false};assert.equal(verifyReports(plan,[report]).tests,1);
