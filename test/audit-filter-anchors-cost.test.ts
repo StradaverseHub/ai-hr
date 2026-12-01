@@ -60,7 +60,9 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   // About 140 visible employments: past the 64-employment cap, served legacy (its walk read more than legacy).
   expect(kind('three-company administrator')).toBe('legacy');
   expect(kind('manager EQ100')).toBe('member');expect(kind('employee')).toBe('member');
-  expect(kind('group administrator')).toBe('legacy');expect(kind('manager EQ1')).toBe('legacy');
+  expect(kind('group administrator')).toBe('legacy');
+  // The root manager: the precomputed reporting tree gives them at most 64 visible employments here, so served.
+  expect(kind('manager EQ1')).toBe('member');
   // The cases staging measured: a narrow administrator and a line manager read a small fraction of the legacy buffers.
   for(const label of ['leaf administrator','manager EQ100']){
    const r=report[`${label} · types`] as {legacy:{buffers:number};precomputed:{buffers:number}};
