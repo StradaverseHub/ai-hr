@@ -62,6 +62,21 @@ afterAll(closeAll);
 
 const TERMS=['tan','TAN','Bulk 0123','bk-0042','fictional person 01','fx-0','rahman','zzzz-none','a%c','b_l','am','tâm','ⅰ'];
 const allCompanies=async(ctx:SessionContext)=>(await allowedCompanies(ctx)).map(c=>c.id);
+/** One 7530 cost measurement: the medians of the interleaved rounds of the search now and the read before 7320. */
+type CostRow={before7320:{medianMs:number;buffers:number};now7530:{medianMs:number;buffers:number}};
+/**
+ * The 7530 cost verdict. Primary and deterministic: shared buffers (a narrowed search reads no more than before 7320, a
+ * declined call adds at most `declinedBuffers`). Secondary, a ceiling only: runner timing, +25% +3 ms. Only a timing-only
+ * breach (buffers within their bound) may be measured again; a buffer breach fails at once and is never retaken.
+ */
+const costVerdict=(row:CostRow,narrowed:boolean,declinedBuffers:number)=>{
+ const extra=row.now7530.buffers-row.before7320.buffers;
+ const buffers=(narrowed?extra>0:extra>declinedBuffers)?`${row.now7530.buffers} buffers against ${row.before7320.buffers} before 7320`:null;
+ const timing=row.now7530.medianMs>row.before7320.medianMs*1.25+3?`${row.now7530.medianMs} ms > ${row.before7320.medianMs} ms before 7320 (+25% +3 ms)`:null;
+ return {buffers,timing,retake:buffers===null&&timing!==null};
+};
+/** How many more times a timing-only breach is measured (every attempt printed); the buffer bound is never retaken. */
+const TIMING_RETAKES=2;
 
 /** The directory's rows before 7320: the same row-secured ILIKE predicate, without the candidates. */
 async function directoryExpected(ctx:SessionContext,companyIds:string[],q:string){
@@ -257,34 +272,60 @@ describe('employee search trigram candidates (7320)',()=>{
     continue;
    }
    const identity=await identityOf(c.ctx);
-   const runs={before7320:{ms:[] as number[],buffers:[] as number[]},now7530:{ms:[] as number[],buffers:[] as number[]}};
-   const jit=new Set<string>();
-   // One discarded warm-up of each variant first: the first measurement of a run carried cold-cache noise (focused
-   // run 45816990865: identical statements +7%), which interleaved medians alone did not remove.
-   for(const variant of ['before7320','now7530'] as const)await timed(identity,variant==='now7530'?c.search.now:c.search.before);
-   for(let round=0;round<ROUNDS;round++){
-    for(const variant of (round%2?['now7530','before7320']:['before7320','now7530']) as (keyof typeof runs)[]){
-     const r=await timed(identity,variant==='now7530'?c.search.now:c.search.before);
-     runs[variant].ms.push(r.ms);runs[variant].buffers.push(r.buffers);jit.add(r.jit);
+   /** Interleaved medians of ROUNDS rounds after one discarded warm-up of each variant. */
+   const measure=async():Promise<{row:CostRow;jit:string[]}>=>{
+    const runs={before7320:{ms:[] as number[],buffers:[] as number[]},now7530:{ms:[] as number[],buffers:[] as number[]}};
+    const jit=new Set<string>();
+    // One discarded warm-up of each variant first: the first measurement of a run carried cold-cache noise (focused
+    // run 45816990865: identical statements +7%), which interleaved medians alone did not remove.
+    for(const variant of ['before7320','now7530'] as const)await timed(identity,variant==='now7530'?c.search.now:c.search.before);
+    for(let round=0;round<ROUNDS;round++){
+     for(const variant of (round%2?['now7530','before7320']:['before7320','now7530']) as (keyof typeof runs)[]){
+      const r=await timed(identity,variant==='now7530'?c.search.now:c.search.before);
+      runs[variant].ms.push(r.ms);runs[variant].buffers.push(r.buffers);jit.add(r.jit);
+     }
     }
-   }
-   // The app's identity statement turns JIT off for every transaction (db/client.ts), so both run as the app runs.
-   expect([...jit],`${c.caller} ${c.screen}: JIT as the app sets it`).toEqual(['off']);
-   const row={before7320:{medianMs:Math.round(median(runs.before7320.ms)*100)/100,buffers:median(runs.before7320.buffers)},
-    now7530:{medianMs:Math.round(median(runs.now7530.ms)*100)/100,buffers:median(runs.now7530.buffers)}};
-   console.log('SEARCH_COST_7530 '+JSON.stringify({caller:c.caller,screen:c.screen,narrowed:c.search.narrowed,asked,statements:c.search.now.length,jit:[...jit].join(','),...row}));
+    return {row:{before7320:{medianMs:Math.round(median(runs.before7320.ms)*100)/100,buffers:median(runs.before7320.buffers)},
+     now7530:{medianMs:Math.round(median(runs.now7530.ms)*100)/100,buffers:median(runs.now7530.buffers)}},jit:[...jit]};
+   };
    // Primary, deterministic: shared buffers. A narrowed search reads no more than the read before 7320; a declined call
    // adds only its own bounded checks (one index-planned count, the scope's authority questions: about 100 buffers
-   // measured, 45810044527).
-   const extra=row.now7530.buffers-row.before7320.buffers;
-   if(c.search.narrowed?extra>0:extra>DECLINED_BUFFERS)failures.push(`${c.caller} ${c.screen}: ${row.now7530.buffers} buffers against ${row.before7320.buffers} before 7320`);
-   // Secondary, a ceiling only: runner timing. Identical statements measured up to +17% between interleaved medians
-   // on shared runners (slot 7 focused run 45829033597, six cases with equal buffers), so +25% or +3 ms.
-   if(row.now7530.medianMs>row.before7320.medianMs*1.25+3)failures.push(`${c.caller} ${c.screen}: ${row.now7530.medianMs} ms > ${row.before7320.medianMs} ms before 7320 (+25% +3 ms)`);
+   // measured, 45810044527). Secondary, a ceiling only: runner timing. Identical statements measured up to +17% between
+   // interleaved medians on shared runners (slot 7 focused run 45829033597, six cases with equal buffers), so +25% +3 ms;
+   // a single run still breached it with equal-cost statements (gate 46707311155: 637 -> 653 buffers, 33.97 -> 47.02 ms),
+   // so a timing-only breach is measured again, at most TIMING_RETAKES times, every attempt printed. A buffer breach is
+   // never retaken (costVerdict; the negative control below).
+   for(let attempt=0;;attempt++){
+    const {row,jit}=await measure();
+    // The app's identity statement turns JIT off for every transaction (db/client.ts), so both run as the app runs.
+    expect(jit,`${c.caller} ${c.screen}: JIT as the app sets it`).toEqual(['off']);
+    const verdict=costVerdict(row,c.search.narrowed,DECLINED_BUFFERS);
+    console.log('SEARCH_COST_7530 '+JSON.stringify({caller:c.caller,screen:c.screen,narrowed:c.search.narrowed,asked,statements:c.search.now.length,jit:jit.join(','),attempt,...row,
+     ...(verdict.buffers||verdict.timing?{breach:{buffers:verdict.buffers,timing:verdict.timing}}:{})}));
+    if(verdict.retake&&attempt<TIMING_RETAKES)continue;
+    if(verdict.buffers)failures.push(`${c.caller} ${c.screen}: ${verdict.buffers}`);
+    if(verdict.timing)failures.push(`${c.caller} ${c.screen}: ${verdict.timing}${attempt?` (after ${attempt} timing retake${attempt>1?'s':''})`:''}`);
+    break;
+   }
   }
   expect(failures).toEqual([]);
  },900_000);
 
+ it('7530 cost verdict: a buffer breach fails at once and is never retaken; only a timing-only breach is measured again',()=>{
+  const row=(before:[number,number],now:[number,number]):CostRow=>({before7320:{medianMs:before[0],buffers:before[1]},now7530:{medianMs:now[0],buffers:now[1]}});
+  // Declined call over its buffer allowance, timing fine: fails, no retake.
+  expect(costVerdict(row([30,600],[31,1101]),false,500)).toMatchObject({retake:false,timing:null,buffers:expect.stringContaining('1101 buffers')});
+  // Narrowed search reading one buffer more than before 7320: fails, no retake.
+  expect(costVerdict(row([30,600],[30,601]),true,500)).toMatchObject({retake:false,buffers:expect.stringContaining('601 buffers')});
+  // Both breached: the buffer breach decides, no retake (a slow AND costly search is never given another try).
+  expect(costVerdict(row([30,600],[80,1200]),false,500)).toMatchObject({retake:false,buffers:expect.any(String),timing:expect.any(String)});
+  // Timing-only breach with buffers inside the bound (gate 46707311155's row): retaken.
+  expect(costVerdict(row([33.97,637],[47.02,653]),false,500)).toEqual({buffers:null,timing:expect.stringContaining('47.02 ms'),retake:true});
+  // Within both bounds: passes, no retake; exactly at the bounds still passes.
+  expect(costVerdict(row([33.97,637],[40,653]),false,500)).toEqual({buffers:null,timing:null,retake:false});
+  expect(costVerdict(row([40,600],[53,1100]),false,500)).toEqual({buffers:null,timing:null,retake:false});
+  expect(costVerdict(row([40,600],[40,600]),true,500)).toEqual({buffers:null,timing:null,retake:false});
+ });
  it('measures each index build (the migration\'s CREATE INDEX holds a SHARE lock: reads continue, writes wait)',async()=>{
   const [{people,employments}]=await owner.client<{people:number;employments:number}[]>`select (select count(*) from person)::int as people,(select count(*) from employment)::int as employments`;
   for(const index of ['person_full_name_search_trgm','person_primary_email_search_trgm','employment_code_search_trgm',
