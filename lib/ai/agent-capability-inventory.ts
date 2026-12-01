@@ -188,13 +188,24 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
   "saveRewardPersonalPageAction":"handoff:access_and_authentication",
  },
  "app/admin/rewards/actions.ts":{"cancelRewardAction":"registered:rewards.cancel_review"},
+ "app/admin/rewards/budgets-limits/actions.ts":{"previewBudgetsAction":"internal:session_and_presentation","saveBudgetsAction":"backlog:approve"},
  "app/admin/rewards/cycle-readiness/actions.ts":{"openRewardCycleAction":"backlog:approve","signReadinessItemAction":"backlog:approve"},
+ "app/rewards/[unitId]/team/team-actions.ts":{"decideTeamAction":"backlog:approve","saveTeamCell":"backlog:approve","searchSuccessorsAction":"internal:session_and_presentation"},
+ "app/admin/rewards/exemptions/actions.ts":{"previewExemptionAction":"internal:session_and_presentation","saveExemptionAction":"backlog:approve"},
+ "app/admin/rewards/eligibility/actions.ts":{"resetEligibilityAction":"backlog:approve","saveEligibilityDateAction":"backlog:approve"},
+ "app/admin/rewards/organisation/actions.ts":{"moveRouteDueAction":"backlog:approve","savePatAction":"backlog:approve","searchOrgEmployeesAction":"internal:session_and_presentation","setEcGradeAction":"backlog:approve","setOrgSeatAction":"backlog:approve"},
+ "app/admin/rewards/data-centre/actions.ts":{
+  "applyCycleRefreshAction":"backlog:approve","certifyDataCheckAction":"backlog:approve","cycleRefreshProgressAction":"internal:session_and_presentation","decideCaseAction":"backlog:approve",
+  "previewCycleRefreshAction":"backlog:automatic","saveSalaryStructureAction":"backlog:approve","uploadSalaryStructureAction":"backlog:approve",
+ },
  "app/admin/rewards/libraries/actions.ts":{
   "decideLibraryAction":"backlog:approve","importLibraryAction":"internal:session_and_presentation","restoreLibraryAction":"backlog:approve","saveLibraryAction":"backlog:approve",
  },
  "app/admin/rewards/limit-controls/actions.ts":{
   "previewLimitSaveAction":"internal:session_and_presentation","previewReapplyAction":"internal:session_and_presentation","reapplyAction":"backlog:approve","saveLimitAction":"backlog:approve",
  },
+ "app/admin/rewards/matrices/actions.ts":{"saveBonusMonthsAction":"backlog:approve","saveBranchFactorsAction":"backlog:approve","saveMeritMatrixAction":"backlog:approve"},
+ "app/admin/rewards/matrices/branch-ratings/actions.ts":{"saveBranchRatingsAction":"backlog:approve"},
  "app/admin/rewards/pat-inputs/actions.ts":{
   "previewPatBatchAction":"internal:session_and_presentation","previewPatImportAction":"internal:session_and_presentation","savePatBatchAction":"backlog:approve",
  },
@@ -432,6 +443,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  },
  "app/rewards/dashboard-actions.ts":{"saveDashboardAction":"internal:session_and_presentation","saveDashboardKindAction":"internal:session_and_presentation"},
  "app/rewards/offcycle/settings/actions.ts":{"previewOffcycleYearAction":"internal:session_and_presentation","saveOffcycleYearAction":"backlog:approve"},
+ "app/rewards/offcycle/actions.ts":{"previewOffcycleAction":"backlog:automatic","listOffcycleCandidatesAction":"backlog:automatic","saveOffcycleRequestAction":"backlog:approve","decideOffcycleAction":"backlog:approve","removeOffcycleRecommendationAction":"backlog:approve"},
  "app/rewards/preparation-actions.ts":{"preparationAction":"backlog:approve"},
  "app/rewards/governance-actions.ts":{"adoptCompanyPatAction":"backlog:approve","refreshCompanyPatBasisAction":"backlog:approve","unitInputsAction":"backlog:approve","exemptionAction":"backlog:approve","confirmGovernanceAction":"backlog:approve","seniorAwardAction":"backlog:approve"},
  "app/rewards/policy-grid-actions.ts":{"loadPreviousRewardPolicyMatrices":"backlog:automatic"},

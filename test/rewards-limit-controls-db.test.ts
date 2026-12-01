@@ -96,7 +96,7 @@ describe('Rewards Limit Controls',()=>{
   const [version]=await owner.db.execute<{created_by:string;created_by_person_id:string;limit_values:Record<string,{value:number;type:string}>}>(sql`select created_by,created_by_person_id,limit_values from reward_limit_version where tenant_id=${b.tenantId}::uuid and year=${year}`);
   expect(version).toMatchObject({created_by:admin.userId,created_by_person_id:admin.personId});expect(version.limit_values['increase.withoutPromotion']).toEqual({value:1200,type:'exception'});
   const rows=await changeRows();
-  expect(rows.map(r=>[r.action,r.high_impact,r.actor_id,r.item_label])).toEqual([['saved',true,admin.userId,`Limit Controls ${year}`]]);
+  expect(rows.map(r=>[r.action,r.high_impact,r.actor_id,r.item_label])).toEqual([['saved',true,admin.userId,`Budgets & limits ${year}`]]);
   expect(rows[0].summary.lines).toEqual(expect.arrayContaining([{key:'increase.withoutPromotion:value',label:'Total increase without promotion · Value',before:'10%',after:'12%'},{key:'increase.withoutPromotion:type',label:'Total increase without promotion · Type',before:'Warning',after:'Exception'}]));
   const page=await rewardLimitControls(admin,year);
   expect(page.history['increase.withoutPromotion']).toMatchObject({changedBy:'Fictional Group Rewards editor',revision:1});

@@ -12,9 +12,9 @@ const mocks = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock('next/link', () => ({ default: ({ children, prefetch: _prefetch, scroll: _scroll, ...props }: React.ComponentProps<'a'> & { prefetch?: boolean; scroll?: boolean }) => <a {...props}>{children}</a> }));
 vi.mock('next-intl/server', () => ({
   getLocale: async () => 'en-MY',
-  getTranslations: async (namespace: 'rewardsAnalytics' | 'nav') => createTranslator({ locale: 'en', messages: en, namespace }),
+  getTranslations: async (namespace: 'rewardDeskAnalytics' | 'nav') => createTranslator({ locale: 'en', messages: en, namespace }),
 }));
-vi.mock('../app/rewards/analytics/refresh-button', () => ({ AnalyticsRefresh: ({ label }: { label: string }) => <button type="button">{label}</button> }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock('../app/rewards/analytics/report', () => ({
   loadRewardsAnalytics: mocks.load,
   analyticsQuery: (filters: RewardsAnalyticsFilters) => new URLSearchParams({ view: filters.view, basis: filters.basis, breakdown: filters.breakdown }),
@@ -48,13 +48,22 @@ async function show(data: RewardsAnalyticsReport, params: Record<string, string>
 }
 
 describe('Rewards Analytics rendered views', () => {
-  it('renders live salary figures, heat cells, scope controls and drill links without employee names in the overview', async () => {
+  it('renders the v42 salary view: title, tabs, frame head, heat cells and drill links without employee names in the overview', async () => {
     const view = await show(report);
-    expect(screen.getByRole('heading', { name: en.nav.rewardsAnalytics })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: en.rewardsAnalytics.positionByGrade })).toBeTruthy();
+    const a = en.rewardDeskAnalytics;
+    expect(screen.getByRole('heading', { name: en.nav.rewardDeskAnalytics })).toBeTruthy();
+    expect(screen.getByText(a.subtitle)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: a.salary }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: a.bonus }).getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('heading', { name: a.positionByGrade })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: a.rangeOverview })).toBeTruthy();
     expect(screen.getAllByText(/▲ 20%/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('navigation', { name: 'Business group' })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Review cycle' })).toBeTruthy();
+    // v42 frame head: company chips and the Showing line; no business-group or cycle controls.
+    expect(screen.getByRole('navigation', { name: a.companies })).toBeTruthy();
+    expect(screen.getByTestId('reward-desk-showing').textContent).toContain('Showing:');
+    expect(screen.queryByRole('navigation', { name: 'Business group' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Review cycle' })).toBeNull();
+    expect(screen.getByRole('tab', { name: a.unit }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toContain('digest=' + report.digest);
     expect(screen.queryByText(row.name)).toBeNull();
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'rewards-analytics-salary');
@@ -63,8 +72,9 @@ describe('Rewards Analytics rendered views', () => {
   it('renders bonus distribution, no unauthorized PAT and no export while totals are refreshing', async () => {
     const view = await show({ ...report, reconciled: false, filters: { ...report.filters, view: 'bonus' } });
     expect(screen.getByRole('heading', { name: 'Spread of bonus months' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Pool utilisation by unit' })).toBeTruthy();
-    expect(screen.getByText('Branch factors')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Pool utilisation by company' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Average bonus months by job grade and performance rating' })).toBeTruthy();
+    expect(screen.getByText('branch factors')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toContain('Figures being refreshed');
     expect(screen.queryByRole('link', { name: 'Download Excel' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'PAT achievement' })).toBeNull();
