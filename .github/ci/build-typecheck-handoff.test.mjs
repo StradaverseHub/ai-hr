@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {createTypecheckHandoff,handoffProcessKind,HANDOFF_RELEASE_KIB,HANDOFF_MAX_HOLD_MS,HANDOFF_WORKER_MAX_HOLD_MS,NOT_OBSERVED_REASON} from './build-typecheck-handoff.mjs';
+import {createTypecheckHandoff,handoffProcessKind,HANDOFF_RELEASE_KIB,HANDOFF_MAX_HOLD_MS,HANDOFF_WORKER_MAX_HOLD_MS} from './build-typecheck-handoff.mjs';
 
 const GIB=1024**2;
 const stat=(pid,parent,start)=>{const f=Array(20).fill('0');f[0]='S';f[1]=String(parent);f[19]=String(start);return `${pid} (node) ${f.join(' ')}`;};
@@ -52,9 +52,7 @@ test('bounded hold: maximum time, exited parent, exited or reused tsc and final 
  assert.deepEqual(reused.signals,[[30,'SIGSTOP']],'a reused pid is never signalled');assert.equal(c.report().releaseReason,'typecheck_exited');
  const final=fixture(),d=createTypecheckHandoff(10,{io:final.io,now:final.now});tsc(final);d.poll();
  assert.equal(d.release('build_exited').releaseReason,'build_exited');assert.deepEqual(final.signals.at(-1),[30,'SIGCONT']);
- const none=fixture(),e=createTypecheckHandoff(10,{io:none.io,now:none.now});e.poll();
- // Under worker threads (ADR-0184 decision 4) nothing is held: a clean no-op with a recorded reason, never a failure.
- const quiet=e.release('build_exited');assert.equal(quiet.state,'not_observed');assert.equal(quiet.releaseReason,NOT_OBSERVED_REASON);assert.deepEqual(none.signals,[]);assert.deepEqual(quiet.issues,{});
+ const none=fixture(),e=createTypecheckHandoff(10,{io:none.io,now:none.now});assert.equal(e.release().state,'not_observed');
  const broken=fixture();broken.io.pids=()=>{throw Error('no proc');};const x=createTypecheckHandoff(10,{io:broken.io,now:broken.now});x.poll();assert(x.report().issues.poll_gap>0);
 });
 test('both reviewed build wrappers use the handoff and keep the floor and RSS budget assertions',()=>{

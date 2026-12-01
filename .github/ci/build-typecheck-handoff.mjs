@@ -22,12 +22,7 @@
  * builds of the combined Rewards candidate c2a212c3 then reached 0.89/1.10 GiB available (46496645351, 46491007804).
  * The handoff therefore also holds that worker, for at most WORKER_MAX_HOLD_MS (well under Next's 60 s static worker
  * timeout), with the same identity re-proof and release rules. A worker first seen while `next` is still small (an
- * early helper) is ignored, not taken as "not needed", so the page-data worker is still held. One hold per build.
- *
- * ADR-0184 decision 4, amended 1 Dec 2026 (owner: "Worker threads" / "Threads flag"): delegated CI builds run page data
- * as one worker THREAD inside `next` (experimental.cpus: 1, workerThreads: true), so there is no `tsc` and no
- * page-data worker process to hold. The handoff then stays a watching no-op and ends `not_observed` with the recorded
- * reason NOT_OBSERVED_REASON; it never fails the build, and the floor and RSS budget still decide. */
+ * early helper) is ignored, not taken as "not needed", so the page-data worker is still held. One hold per build. */
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync,openSync,readSync,closeSync} from 'node:fs';
 import {parseProcessStat,parseProcessMemory,buildProcessKind} from './build-process-memory.mjs';
@@ -36,8 +31,6 @@ export const HANDOFF_RELEASE_KIB=2*1024**2;
 export const HANDOFF_MAX_HOLD_MS=90000;
 export const HANDOFF_POLL_MS=250;
 export const HANDOFF_WORKER_MAX_HOLD_MS=30000;
-/** Nothing to hold: no `tsc` and no page-data worker process (a delegated build runs page data in a worker thread). */
-export const NOT_OBSERVED_REASON='no_typecheck_or_page_data_worker_process';
 const NEXT_WORKER=/\/next\/dist\/compiled\/jest-worker\/processChild\.js$/;
 // Next 16 replaces its argv with the fixed title `next-build (vX)` shortly after start.
 export function handoffProcessKind(cmdline){
@@ -122,6 +115,6 @@ export function createTypecheckHandoff(rootPid,{io=systemIo,now=Date.now,release
   }catch{issue('poll_gap');}
  }
  /** Always safe to call; resumes a held process. */
- function release(reason='finished'){try{resume(reason);}catch{issue('release_gap');}if(report.state==='watching')Object.assign(report,{state:'not_observed',releaseReason:NOT_OBSERVED_REASON});return report;}
+ function release(reason='finished'){try{resume(reason);}catch{issue('release_gap');}if(report.state==='watching')report.state='not_observed';return report;}
  return {poll,release,report:()=>report};
 }

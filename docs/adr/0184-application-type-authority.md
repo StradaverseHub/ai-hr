@@ -102,17 +102,12 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
 
    The runner had memory to spare both times; each worker process hit V8's ~2 GB default heap. Asked to choose between
    worker threads, three workers, or keeping two workers and trimming what each worker loads, the owner answered
-   **"Worker threads"** (1 December 2026, in the stages 2–5 release session). Asked by the release coordinator "For
-   the stages 2–5 build: the threads flag, three helpers, or trim the pages first?", the owner answered **"Threads
-   flag"** (relayed verbatim, 1 December 2026).
+   **"Worker threads"** (1 December 2026, in the stages 2–5 release session).
    - Delegated CI builds therefore set `experimental.cpus: 1, workerThreads: true`. Page data runs as one thread inside
      `next`, so it is not bound by the stripped per-process heap. The heap, RSS budget, floor and runner are unchanged.
-     The flag is accepted by Next's config schema but is not in the installed Next docs, so it is undocumented and
-     experimental. **Re-check it on every Next upgrade:** that the schema still accepts it, that page data still runs
-     as a thread inside `next`, and the canonical margin.
+     The flag is accepted by Next's config schema but is not in the installed Next docs.
    - There is no page-data worker process for the decision 5 hold to pause, so under delegation the hold does not
-     apply. `build-typecheck-handoff.mjs` stays in place as a clean no-op: it watches, holds nothing, and ends
-     `not_observed` with the recorded reason `no_typecheck_or_page_data_worker_process`. It never fails the build. The canonical margin with the wrapper is therefore measured again (canonical build-only run)
+     engage on the worker. The canonical margin with the wrapper is therefore measured again (canonical build-only run)
      before the gate. The earlier focused measurement (46593077267, before PR 403) was 3.17 GiB minimum available in 172 s.
    - Reducing what page data loads (the (c) footprint follow-up) stays the next lever if the threaded build's margin
      ever thins.
