@@ -116,8 +116,8 @@ const planNodes=(n:PlanNode):PlanNode[]=>[n,...(n.Plans??[]).flatMap(planNodes)]
 const joinTreeOf=(n:PlanNode):string=>`${n['Node Type']}${n['Join Type']?` ${n['Join Type']}`:''}${n['Relation Name']?` ${n['Relation Name']} ${n.Alias??''}`:''}`
  +`${n['Index Name']?` using ${n['Index Name']}`:''}`
  +(n.Plans??[]).filter(c=>c['Parent Relationship']!=='InitPlan'&&c['Parent Relationship']!=='SubPlan').map(c=>`(${joinTreeOf(c)})`).join('');
-/** Blocks this transaction has fetched so far from each relation (pg_stat_get_xact_blocks_fetched). */
-const BLOCKS_FETCHED=sql`select c.relname as rel,c.relnamespace='pg_catalog'::regnamespace as catalog,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks
+/** Blocks this transaction has fetched so far from each relation (pg_stat_get_xact_blocks_fetched), by qualified name. */
+const BLOCKS_FETCHED=sql`select c.oid::regclass::text as rel,c.relnamespace='pg_catalog'::regnamespace as catalog,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks
  from pg_class c where pg_stat_get_xact_blocks_fetched(c.oid)>0`;
 const MAX_ATTEMPTS=5;
 type Measure={buffers:number;catalog:Record<string,number>};
