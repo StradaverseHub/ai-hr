@@ -49594,6 +49594,78 @@
       "notes": "หมายเหตุ"
     }
   },
+  "rewardApprovals": {
+    "title": "การอนุมัติ",
+    "yourStep": "ขั้นตอนของคุณ: {action}{returns, select, yes { หรือส่งกลับ} other {}}",
+    "followOnly": "คุณติดตามเส้นทางที่นี่ ไม่มีขั้นตอนอนุมัติที่เป็นของคุณ",
+    "viewLabel": "มุมมอง",
+    "views": {
+      "matrix": "เมทริกซ์",
+      "list": "รายการ"
+    },
+    "businessUnit": "หน่วยธุรกิจ",
+    "allBusinessUnits": "ทุกหน่วยธุรกิจ",
+    "apply": "ใช้",
+    "companies": "บริษัท",
+    "allCompanies": "ทุกบริษัท",
+    "people": "{count, plural, other {# คน}}",
+    "showing": "แสดง: {scope} · {count, plural, other {# บริษัท}} · การทบทวนสิ้นปี {cycle}",
+    "waiting": "รอคุณดำเนินการ · {count}",
+    "elsewhere": "อยู่ที่อื่นในเส้นทาง · {count}",
+    "nothingWaiting": "ไม่มีรายการรอคุณ",
+    "empty": "ไม่มีการทบทวนสิ้นปีในเส้นทางสำหรับบริษัทของคุณ",
+    "company": "บริษัท",
+    "salary": "การขึ้นเงินเดือน · % ของกองทุน",
+    "bonus": "โบนัส · % ของกองทุน",
+    "flags": "ธง",
+    "route": "เส้นทางสิ้นปี · อนุมัติการขึ้นเงินเดือนและโบนัสพร้อมกัน",
+    "action": "การดำเนินการ",
+    "stage": "ขั้น",
+    "dueColumn": "กำหนด",
+    "peopleColumn": "คน",
+    "exceptions": "ข้อยกเว้น",
+    "blocking": "ขัดขวาง",
+    "steps": {
+      "bu": {
+        "name": "Company CEO",
+        "does": "เสนอ · ส่ง"
+      },
+      "bg": {
+        "name": "BU CEO",
+        "does": "อนุมัติ"
+      },
+      "gr": {
+        "name": "Group Rewards",
+        "does": "ตรวจ · ส่งต่อ"
+      },
+      "ctro": {
+        "name": "CTRO",
+        "does": "ปรับให้สอดคล้อง · HR เห็นชอบ"
+      },
+      "ec": {
+        "name": "Executive Chairman",
+        "does": "อนุมัติขั้นสุดท้าย"
+      },
+      "payroll": {
+        "name": "Payroll",
+        "does": "จ่ายในวันจ่ายเงินเดือน"
+      }
+    },
+    "done": "เสร็จ",
+    "ready": "พร้อม",
+    "payOn": "จ่าย {date}",
+    "returned": "ส่งกลับแล้ว",
+    "yourStepCell": "ขั้นตอนของคุณ",
+    "withThem": "อยู่กับผู้อื่น",
+    "due": "กำหนด {date}",
+    "overdue": "เลยกำหนด {date}",
+    "pending": "ยังไม่ถึง",
+    "ofPool": "{percent} ของกองทุน",
+    "stepOf": "ขั้นที่ {step} จาก {steps}",
+    "open": "เปิด ›",
+    "return": "ส่งกลับ",
+    "footnote": "การขึ้นเงินเดือนเป็น MYR ต่อเดือน โบนัสเป็น MYR แถวจะเปิดบริษัทในการทบทวนทีม % กองทุนสีแดง: เกินวงเงินของหมวด"
+  },
   "rewardActivity": {
     "title": "กิจกรรม",
     "subtitle": "ทุกการส่ง การอนุมัติ การส่งกลับ การแก้ไขทับ และการเปลี่ยนแปลง แก้ไขรายการไม่ได้",

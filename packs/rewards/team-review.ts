@@ -3,18 +3,24 @@
  *  - rewardTeamPeople: the company form's People facts (job title, department, location, cost centre, two earlier years'
  *    ratings, the named successor) for every entry the viewer may see, in ONE statement (app.reward_team_people).
  *  - rewardSuccessorCandidates: the successor picker (name, title, grade, company; never pay), one bounded statement.
- *  - The v42 Approvals page is held back until the engine figures are read set-based (owner, 1 December 2026: "Until C").
- *    /rewards/approvals keeps the existing board (service.ts rewardApprovalsBoard).
+ *  - rewardApprovalsV42: the v42 Approvals page. Stage, due dates, headcount and whose step it is come from the Home read
+ *    (packs/rewards/home.ts: two set-based statements); the route's Done dates from one set-based decision read. The
+ *    money columns (salary increase and bonus against the pools, exceptions, blocking flags) are the deterministic
+ *    engine's figures for every listed review, read set-based by option C (service.ts reviewListSummariesTx: a fixed
+ *    number of statements however many reviews; owner, 1 December 2026: "Until C"). The constant count is measured in
+ *    test/reward-desk-team-read-budget.test.ts and recorded in the ADR.
  *  - rewardActivity: the Activity page (app.reward_activity_page), keyset paged, with capped counts per kind.
  * Every read holds only the shared Access lock (docs/SCALE-AND-RELEASE-RULES.md rule 1). */
 import 'server-only';
 import {sql} from 'drizzle-orm';
 import {z} from 'zod';
-import type {SessionContext,Tx} from '../../db/client';
+import type {SessionContext} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {lockAccessConfigurationReadTx} from '../../core/access-configuration-lock';
 import {LIST_COUNT_CAP,cappedTotal,type ListTotal} from '../../lib/pagination';
+import {reviewListSummariesTx} from './service';
 import {rewardHome} from './home';
+import type {RewardHomeRow} from './home-model';
 import {REWARD_ACTIVITY_KINDS,type RewardActivityFilter,type RewardActivityKind,type RewardActivityRow} from './team-review-model';
 export * from './team-review-model';
 
@@ -54,6 +60,54 @@ export async function rewardTeamTabs(ctx:SessionContext,companyIds:readonly stri
  if(!home.cycle||home.cycle.year!==current.year)return [];
  const rows=home.rows.filter(row=>row.stage!=='preparing'&&(!home.wholeGroup||row.businessUnitId===current.businessUnitId));
  return rows.map(row=>({id:row.id,company:row.company,businessUnit:row.businessUnit,headcount:row.headcount,waiting:row.waiting}));
+}
+
+export type RewardApprovalsFigures={people:number;increaseCents:number;poolCents:number;poolShareBp:number|null;salaryOver:boolean;
+ bonusCents:number;bonusBudgetCents:number;bonusShareBp:number|null;bonusOver:boolean;exceptions:number;blocking:number;firstBlock:string|null};
+export type RewardApprovalsRow=Pick<RewardHomeRow,'id'|'companyId'|'company'|'businessUnitId'|'businessUnit'|'stage'|'due'|'payrollDue'|'headcount'|'waiting'|'roles'>&{
+ /** When each step of the route was done (the latest submit/approve from that step), keyed by stage. */
+ done:Partial<Record<'draft'|'bg'|'gr'|'ctro'|'ec',string>>;
+ figures:RewardApprovalsFigures|null;
+};
+export type RewardApprovals={today:string;cycle:{year:number;names:string[]}|null;snapshot:string|null;roles:string[];rows:RewardApprovalsRow[]};
+const ROUTE_STAGES=['draft','returned','bg','gr','ctro','ec','approved'] as const;
+/** The v42 Approvals board for the companies in scope (current year-end cycle, every review on the route). */
+export async function rewardApprovalsV42(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null}={}):Promise<RewardApprovals>{
+ const home=await rewardHome(ctx,companyIds,options);
+ const listed=home.rows.filter(row=>(ROUTE_STAGES as readonly string[]).includes(row.stage));
+ if(!listed.length)return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows:[]};
+ return withRewardsTenant(ctx,async tx=>{
+  await lockAccessConfigurationReadTx(tx,ctx.tenantId);
+  const ids=listed.map(row=>row.id);
+  // One statement: the Approvals capability per review (the Role permissions grid, as the previous board) and the latest
+  // forward decision from each stage (reward_decision row security applies).
+  const [read]=await tx.execute<{allowed:string[]|null;decided:{unitId:string;stage:string;at:string}[]|null}>(sql`
+   with wanted as (select unnest(string_to_array(${ids.join(',')},',')::uuid[]) as id)
+   select (select array_agg(w.id::text) from wanted w where app.reward_capability(w.id,'approvals.view')) as allowed,
+    (select jsonb_agg(jsonb_build_object('unitId',x.unit_id,'stage',x.from_stage,'at',x.at)) from (
+     select d.unit_id,d.from_stage,max(d.created_at) as at from reward_decision d join wanted w on w.id=d.unit_id
+     where d.tenant_id=app.current_tenant_id() and d.action in ('submit','approve') group by d.unit_id,d.from_stage) x) as decided`);
+  const allowed=new Set(read?.allowed??[]),decided=read?.decided??[];
+  const shown=listed.filter(item=>allowed.has(item.id));
+  // Option C: the engine's figures for every shown review in a fixed number of statements (the review list's summary, set-based).
+  // As the review list: no figures before release or on an upload still awaiting its check (no headcount there).
+  const summaries=await reviewListSummariesTx(tx,ctx,shown.filter(row=>row.headcount!=null).map(row=>row.id));
+  const rows:RewardApprovalsRow[]=shown.map(row=>{
+   const done=Object.fromEntries(decided.filter(d=>d.unitId===row.id).map(d=>[d.stage,d.at])) as RewardApprovalsRow['done'];
+   const summary=summaries.get(row.id);
+   return {id:row.id,companyId:row.companyId,company:row.company,businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,stage:row.stage,
+    due:row.due,payrollDue:row.payrollDue,headcount:row.headcount,waiting:row.waiting,roles:row.roles,done,figures:summary?approvalsFigures(summary):null};
+  });
+  return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows};
+ });
+}
+/** The engine's figures for one review, from the review list's summary (same visibility, flags and pools). */
+function approvalsFigures({summary,flags}:{summary:{people:number;salary:{increaseCents:number;poolCents:number;poolShareBp:number|null;overLimit:boolean}|null;
+ bonus:{totalCents:number;budgetCents:number;budgetShareBp:number|null;overLimit:boolean}|null;exceptions:number;blocking:number};flags:readonly {severity:string;code:string}[]}):RewardApprovalsFigures{
+ const block=flags.find(flag=>flag.severity==='block');
+ return {people:summary.people,increaseCents:summary.salary?.increaseCents??0,poolCents:summary.salary?.poolCents??0,poolShareBp:summary.salary?.poolShareBp??null,
+  salaryOver:!!summary.salary?.overLimit,bonusCents:summary.bonus?.totalCents??0,bonusBudgetCents:summary.bonus?.budgetCents??0,bonusShareBp:summary.bonus?.budgetShareBp??null,
+  bonusOver:!!summary.bonus?.overLimit,exceptions:summary.exceptions,blocking:summary.blocking,firstBlock:block?.code??null};
 }
 
 /** Who may open Activity: a Group Rewards, CTRO, EC, PBP or Payroll seat on any review, a whole-group grant, or the

@@ -1,116 +1,114 @@
-import {rewardReviewCompanyGroups} from '@/packs/rewards/group-roles';
-import {rewardVisibleCompanies} from '@/packs/rewards/access-policy';
 import Link from 'next/link';
-import { getLocale, getTranslations } from 'next-intl/server';
-import { scopedSession,getScopeIds } from '@/lib/scope';
-import { requireModule } from '@/lib/authz';
-import { rewardApprovalsBoard, rewardDueWording, type RewardBoardRow } from '@/packs/rewards/service';
-import { Badge, ErrorBanner, PageHeader, tableWrapCls, tbodyCls, theadCls, thCls } from '@/components/ui';
-import { SEGMENTED_BTN, SEGMENTED_BTN_ACTIVE, SEGMENTED_BTN_INACTIVE, SEGMENTED_GROUP } from '@/lib/segmented-control';
-import { RewardSubmit } from '../submit-button';
-import { sendReadyAction } from './actions';
-import { BoardAction, BoardBonus, BoardSalary, BoardUnitLink, RewardBoardMatrix, boardDueDate, boardStepPhrase } from './board-parts';
+import {getLocale,getTranslations} from 'next-intl/server';
+import {scopedSession,getScopeIds} from '@/lib/scope';
+import {requireModule} from '@/lib/authz';
+import {ErrorBanner} from '@/components/ui';
+import {formatMoney} from '@/lib/money';
+import {dateTimeFormatter} from '@/lib/date-time-formatter';
+import {rewardVisibleCompanies} from '@/packs/rewards/access-policy';
+import {rewardApprovalsV42,REWARD_TEAM_ACTION,rewardReturnTargets,type RewardApprovalsRow} from '@/packs/rewards/team-review';
+import {rewardHomeDue,REWARD_HOME_STAGE_TONE} from '@/packs/rewards/home-model';
+import type {RewardRole} from '@/packs/rewards/model';
+import {DuePill,HomePill} from '../home/pills';
 
-const COLUMNS = ['unit', 'stage', 'due', 'people', 'salary', 'bonus', 'exceptions', 'blocking', 'action'] as const;
+type Search={view?:string;bu?:string;co?:string;error?:string;toast?:string};
+const STEPS=[['draft','bu'],['bg','bg'],['gr','gr'],['ctro','ctro'],['ec','ec'],['approved','payroll']] as const;
+const ORDER=['draft','returned','bg','gr','ctro','ec','approved'];
+const STEP_NUMBER:Record<string,number>={draft:1,returned:1,bg:2,gr:3,ctro:4,ec:5,approved:6};
 
 /**
- * P1 WP-G — the Rewards approvals board. Every number comes from rewardApprovalsBoard, which reads each review
- * through the review page's own projection: a row shows only what this viewer may see on that review.
- * Two views of the same rows: Matrix (default; one column per step of each route) and List.
+ * Board efe64e48 — Reward Desk › Approvals, as v42's Approvals view: Waiting on you, then Elsewhere on the route, as a Matrix
+ * (one column per step of the year-end route) or a List. Stage, due dates, headcount and whose step it is come from the Home
+ * read (set-based); salary increase, bonus, exceptions and blocking flags are the engine's figures per review (see
+ * packs/rewards/team-review.ts). Decisions open the company form, where the role's action and its rules live.
  */
-export default async function RewardApprovalsPage({ searchParams }: { searchParams: Promise<{ view?: string; group?: string; cycle?:string; unit?:string; businessGroup?:string; error?: string; decided?: string; sent?: string; skipped?: string; refused?: string; refusedDetail?: string }> }) {
-  await requireModule('rewards');
-  const { s } = await scopedSession();const companies=await rewardVisibleCompanies(s),allowedIds=companies.map(c=>c.id),scopeIds=companies.some(c=>c.wholeGroup)?allowedIds:await getScopeIds(allowedIds);
-  const sp = await searchParams;
-  const t = await getTranslations('rewards');
-  const nav = await getTranslations('nav');
-  const locale = await getLocale();
-  const [all, companyGroups] = await Promise.all([rewardApprovalsBoard(s, scopeIds), rewardReviewCompanyGroups(s, scopeIds)]);
-  const choices = {
-    cycle: [...new Map(all.flatMap(row=>row.cycleId?[[row.cycleId,row.cycle] as const]:[])).entries()],
-    unit: [...new Map(all.flatMap(row=>row.businessUnitId?[[row.businessUnitId,row.name] as const]:[])).entries()],
-    businessGroup: [...new Map(Object.values(companyGroups).map(row=>[row.groupId,row.groupName])).entries()],
-  };
-  const groups = [...new Map(all.map(r => [r.companyId, r.company])).entries()].sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
-  const group = groups.some(([id]) => id === sp.group) ? sp.group : undefined;
-  const view: 'matrix' | 'list' = sp.view === 'list' ? 'list' : 'matrix';
-  const href = (next: { view: 'matrix' | 'list'; group: string | undefined }) => {
-    const q = new URLSearchParams({ ...(next.view === 'list' ? { view: 'list' } : {}), ...(next.group ? { group: next.group } : {}), ...(sp.cycle ? { cycle:sp.cycle } : {}), ...(sp.unit ? { unit:sp.unit } : {}), ...(sp.businessGroup ? { businessGroup:sp.businessGroup } : {}) }).toString();
-    return q ? `/rewards/approvals?${q}` : '/rewards/approvals';
-  };
-  const rows = all.filter(row=>(!group||row.companyId===group)&&(!sp.cycle||row.cycleId===sp.cycle)
-    &&(!sp.unit||row.businessUnitId===sp.unit)&&(!sp.businessGroup||companyGroups[row.companyId]?.groupId===sp.businessGroup));
-  const waiting = rows.filter(r => r.waiting), elsewhere = rows.filter(r => !r.waiting);
-  const sendable = waiting.filter(r => r.action === 'approve'&&r.batchAllowed!==false);
-  const ready = sendable.filter(r => r.ready);
-  // One phrase per distinct step waiting on the viewer, in the words of its decision: "Send to CTRO or return to BG / BU".
-  const steps = [...new Set(all.filter(r => r.waiting).map(r => boardStepPhrase(t, locale, r)))];
-  const dueDate = (iso: string) => boardDueDate(locale, iso);
-  let refusedDetail: [string, string][] = [];
-  try { refusedDetail = sp.refusedDetail ? JSON.parse(sp.refusedDetail) : []; } catch { refusedDetail = []; }
-
-  const relative = (n: number) => { const w = rewardDueWording(n); return t(`board.${w.key}`, { days: w.days }); };
-  const cell = (r: RewardBoardRow, key: typeof COLUMNS[number]) => {
-    switch (key) {
-      case 'unit': return <><BoardUnitLink r={r} /><div className="text-xs text-muted-foreground">{r.company}</div></>;
-      case 'stage': return <>
-        <Badge className="whitespace-nowrap normal-case" variant={r.returnedTo ? 'warning' : r.waiting ? 'accent' : 'default'}>{r.returnedTo ? t(`returnedTo.${r.returnedTo}`) : r.seat ? t('board.with', { seat: t(`board.seat.${r.seat}`) }) : t(`stages.${r.status}`)}</Badge>
-        {r.step && <div className="mt-1 text-xs text-muted-foreground">{t('board.stepOf', r.step)}</div>}
-      </>;
-      case 'due': return r.due && r.daysUntilDue !== null ? <>
-        <div className="tabular-nums">{dueDate(r.due)}</div>
-        <div className={`text-xs ${r.daysUntilDue < 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{relative(r.daysUntilDue)}</div>
-      </> : <span className="text-muted-foreground">—</span>;
-      case 'people': return <span className="tabular-nums">{r.people}</span>;
-      case 'salary': return <BoardSalary r={r} />;
-      case 'bonus': return <BoardBonus r={r} />;
-      case 'exceptions': return <span className={`tabular-nums ${r.exceptions ? '' : 'text-muted-foreground'}`}>{r.exceptions}</span>;
-      case 'blocking': return <span className={`tabular-nums ${r.blocking ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{r.blocking}</span>;
-      case 'action': return <BoardAction r={r} />;
-    }
-  };
-  const table = (list: RewardBoardRow[]) => <div className={tableWrapCls}><table className="w-full text-sm">
-    <thead className={theadCls}><tr>{COLUMNS.map(k => <th key={k} scope="col" className={`${thCls} ${['people', 'salary', 'bonus', 'exceptions', 'blocking', 'action'].includes(k) ? 'text-right' : ''}`}>{t(`board.columns.${k}`)}</th>)}</tr></thead>
-    <tbody className={tbodyCls}>{list.map(r => <tr key={r.id} className="align-top">{COLUMNS.map(k => <td key={k} className={`px-3 py-3 ${['people', 'salary', 'bonus', 'exceptions', 'blocking', 'action'].includes(k) ? 'text-right' : ''}`}>{cell(r, k)}</td>)}</tr>)}</tbody>
-  </table></div>;
-  const section = (list: RewardBoardRow[], name: string) => view === 'matrix' ? <RewardBoardMatrix rows={list} section={name} /> : table(list);
-
-  return <div className="w-full space-y-6">
-
-    <PageHeader title={nav('rewardsApprovalsBoard')} description={steps.length ? t('board.yourStep', { steps: steps.join('; ') }) : t('board.nothingYours')}
-      actions={<>
-        {all.length > 0 && <nav aria-label={t('board.view.label')} className={SEGMENTED_GROUP}>{(['matrix', 'list'] as const).map(v =>
-          <Link key={v} href={href({ view: v, group })} aria-current={view === v ? 'page' : undefined} className={`${SEGMENTED_BTN} ${view === v ? SEGMENTED_BTN_ACTIVE : SEGMENTED_BTN_INACTIVE}`}>{t(`board.view.${v}`)}</Link>)}</nav>}
-        {ready.length > 0 && <form action={sendReadyAction}>{sendable.map(r => <input key={r.id} type="hidden" name="seen" value={`${r.id}:${r.revision}`} />)}<RewardSubmit type="submit">{t('board.sendAll', { count: ready.length })}</RewardSubmit></form>}
-      </>} />
-    <ErrorBanner message={sp.error} />
-    {sp.decided && <p role="status" className="text-sm">{t('board.decided')}</p>}
-    {sp.sent !== undefined && <div role="status" className="space-y-1 text-sm">
-      <p>{t('board.sendResult', { sent: Number(sp.sent) || 0, skipped: Number(sp.skipped) || 0, refused: Number(sp.refused) || 0 })}</p>
-      {refusedDetail.length > 0 && <ul className="list-disc pl-5 text-muted-foreground">{refusedDetail.map(([name, message], i) => <li key={i}>{t('board.refusedItem', { name, message })}</li>)}</ul>}
-    </div>}
-    {all.length>0&&<form method="get" className="flex flex-wrap items-end gap-3">
-      {view==='list'&&<input type="hidden" name="view" value={view}/>}
-      {group&&<input type="hidden" name="group" value={group}/>}
-      {(['cycle','unit','businessGroup'] as const).map(key=><label className="space-y-1 text-sm" key={key}>
-        <span className="block">{key==='businessGroup'?t('reviewList.businessGroup'):t(key)}</span>
-        <select className="rounded-md border border-border bg-background px-3 py-2" name={key} defaultValue={sp[key]??''}>
-          <option value="">{t('reviewList.all')}</option>
-          {choices[key].map(([id,name])=><option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>)}
-      <RewardSubmit type="submit">{t('reviewList.apply')}</RewardSubmit>
-    </form>}
-    {groups.length > 1 && <nav aria-label={t('board.groups')} className="flex flex-wrap gap-2">
-      {[[undefined, t('board.allGroups'), all.length] as const, ...groups.map(([id, name]) => [id, name, all.filter(r => r.companyId === id).length] as const)].map(([id, name, count]) =>
-        <Link key={id ?? 'all'} href={href({ view, group: id })} aria-current={group === id ? 'page' : undefined}
-          className={`rounded-full border px-3 py-1 text-sm ${group === id ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border text-muted-foreground hover:bg-accent'}`}>{name} <span className="tabular-nums">{count}</span></Link>)}
-    </nav>}
-    {!all.length ? <p className="max-w-2xl text-sm text-muted-foreground">{t('board.empty')}</p> : <>
-      <section className="space-y-2"><h2 className="text-base font-semibold">{t('board.waiting', { count: waiting.length })}</h2>
-        {waiting.length ? section(waiting, 'waiting') : <p className="text-sm text-muted-foreground">{t('board.noneWaiting')}</p>}</section>
-      {elsewhere.length > 0 && <section className="space-y-2"><h2 className="text-base font-semibold">{t('board.elsewhere', { count: elsewhere.length })}</h2>{section(elsewhere, 'elsewhere')}</section>}
-      <p className="max-w-3xl text-xs text-muted-foreground">{t('board.footer')}</p>
-    </>}
-  </div>;
+export default async function RewardApprovalsPage({searchParams}:{searchParams:Promise<Search>}){
+ await requireModule('rewards');
+ const {s}=await scopedSession(),sp=await searchParams;
+ const companies=await rewardVisibleCompanies(s),allowedIds=companies.map(c=>c.id),scopeIds=companies.some(c=>c.wholeGroup)?allowedIds:await getScopeIds(allowedIds);
+ const board=await rewardApprovalsV42(s,scopeIds);
+ const t=await getTranslations('rewardApprovals'),h=await getTranslations('rewardHome'),team=await getTranslations('rewardTeamReview'),locale=await getLocale();
+ const tag=locale==='en'?'en-GB':locale;
+ const when=(iso:string)=>dateTimeFormatter(tag,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(iso));
+ const money=(cents:number)=>formatMoney(cents===0?0:cents/100,'MYR',locale);
+ const percent=(bp:number|null)=>bp==null?'—':`${new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1}).format(bp/100)}%`;
+ const view=sp.view==='list'?'list':'matrix';
+ const units=[...new Map(board.rows.map(row=>[row.businessUnitId,row.businessUnit])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+ const bu=units.some(([id])=>id===sp.bu)?sp.bu:undefined;
+ const inBu=board.rows.filter(row=>!bu||row.businessUnitId===bu);
+ const co=inBu.some(row=>row.companyId===sp.co)?sp.co:undefined;
+ const rows=inBu.filter(row=>!co||row.companyId===co).sort((a,b)=>a.businessUnit.localeCompare(b.businessUnit)||ORDER.indexOf(a.stage)-ORDER.indexOf(b.stage)||a.company.localeCompare(b.company));
+ const mine=rows.filter(row=>row.waiting),rest=rows.filter(row=>!row.waiting);
+ const href=(over:Partial<Record<keyof Search,string|null>>)=>{const q=new URLSearchParams(Object.entries({view:view==='list'?'list':null,bu:bu??null,co:co??null,...over}).flatMap(([k,v])=>v?[[k,v]]:[])).toString();return `/rewards/approvals${q?`?${q}`:''}`;};
+ // The viewer's own step phrase (v42 "Your step: Send to CTRO or return to BU / company.").
+ const seats=(board.roles as RewardRole[]).filter(role=>REWARD_TEAM_ACTION[role]);
+ const stepPhrase=seats.length?t('yourStep',{action:seats.map(role=>team(`actions.${REWARD_TEAM_ACTION[role]}`)).join(' / '),returns:seats.some(role=>role!=='bu')?'yes':'no'}):t('followOnly');
+ const actions=(row:RewardApprovalsRow)=>{
+  if(!row.waiting)return <Link href={`/rewards/${row.id}`} className="text-sm text-muted-foreground hover:text-primary">{t('open')}</Link>;
+  const seat=row.stage==='draft'||row.stage==='returned'?'bu':row.stage as RewardRole;
+  const label=REWARD_TEAM_ACTION[seat],blocked=(row.figures?.blocking??0)>0,returns=rewardReturnTargets(row.stage==='returned'?'draft':row.stage as 'draft',row.roles);
+  return <span className="inline-flex flex-col items-end gap-1">
+   {returns.length>0&&<Link href={`/rewards/${row.id}?decide=return`} className="rounded-md border border-destructive/40 px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/5">{t('return')}</Link>}
+   {label&&(blocked?<span title={team('actions.blocked',{count:row.figures!.blocking})} aria-disabled className="rounded-md bg-primary/40 px-3 py-1 text-xs font-semibold text-primary-foreground">{team(`short.${label}`)}</span>
+    :<Link href={`/rewards/${row.id}?decide=${seat==='bu'?'submit':'approve'}`} className="rounded-md bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90">{team(`short.${label}`)}</Link>)}
+  </span>;
+ };
+ const salary=(row:RewardApprovalsRow)=>row.figures?<>{money(row.figures.increaseCents)}<span className={`block text-xs ${row.figures.salaryOver?'font-semibold text-destructive':'text-muted-foreground'}`}>{t('ofPool',{percent:percent(row.figures.poolShareBp)})}</span></>:'—';
+ const bonus=(row:RewardApprovalsRow)=>row.figures?<>{money(row.figures.bonusCents)}<span className="block"><HomePill tone={row.figures.bonusOver?'block':(row.figures.bonusShareBp??0)<8000?'warn':'ok'}>{percent(row.figures.bonusShareBp)}</HomePill></span></>:'—';
+ const flags=(row:RewardApprovalsRow)=>!row.figures?'—':<span className="inline-flex gap-1">{row.figures.blocking>0&&<HomePill tone="block" title={t('blocking')}>{row.figures.blocking}</HomePill>}{row.figures.exceptions>0&&<HomePill tone="exc" title={t('exceptions')}>{row.figures.exceptions}</HomePill>}{!row.figures.blocking&&!row.figures.exceptions&&<span className="text-muted-foreground">0</span>}</span>;
+ const stepCell=(row:RewardApprovalsRow,index:number)=>{
+  const current=STEPS.findIndex(([stage])=>stage===(row.stage==='returned'?'draft':row.stage));
+  const [stage,seat]=STEPS[index];
+  if(index<current){const done=row.done[stage as 'draft'];return <div className="rounded-md bg-emerald-50 px-2 py-1 text-center text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"><b>✓ {t('done')}</b><small className="block">{done?when(done):' '}</small></div>;}
+  if(index===current){
+   if(row.stage==='approved')return <div className="rounded-md bg-emerald-100 px-2 py-1 text-center text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t('ready')}<small className="block font-normal">{row.payrollDue?t('payOn',{date:dateTimeFormatter(tag,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(`${row.payrollDue}T00:00:00Z`))}):' '}</small></div>;
+   const due=row.due?rewardHomeDue(row.due,board.today):null,mineStep=row.waiting&&row.roles.includes(seat as RewardRole);
+   return <div className={`rounded-md border px-2 py-1 text-center text-xs ${mineStep?'border-primary bg-primary text-primary-foreground':row.stage==='returned'?'border-amber-400 text-amber-900 dark:text-amber-200':'border-primary/50 text-primary'}`}>
+    <b>{row.stage==='returned'?`↩ ${t('returned')}`:mineStep?`● ${t('yourStepCell')}`:`● ${t('withThem')}`}</b><small className="block">{due?(due.days<0?t('overdue',{date:dateTimeFormatter(tag,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(`${due.date}T00:00:00Z`))}):t('due',{date:dateTimeFormatter(tag,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(`${due.date}T00:00:00Z`))})):' '}</small></div>;
+  }
+  return <div className="text-center text-muted-foreground" aria-label={t('pending')}>○</div>;
+ };
+ const th='whitespace-normal break-words px-2 py-2 align-bottom text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted-foreground';
+ const matrix=(list:RewardApprovalsRow[])=>{const groups=[...new Set(list.map(row=>row.businessUnit))];return <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[78rem] table-fixed text-sm">
+  <thead><tr><th rowSpan={2} scope="col" className={`${th} w-40 text-left align-bottom`}>{t('company')}</th><th rowSpan={2} scope="col" className={`${th} w-32 text-right`}>{t('salary')}</th><th rowSpan={2} scope="col" className={`${th} w-32 text-right`}>{t('bonus')}</th><th rowSpan={2} scope="col" className={`${th} w-16 text-right align-bottom`}>{t('flags')}</th>
+   <th colSpan={6} scope="colgroup" className={`${th} border-b-2 border-primary text-center`}>{t('route')}</th><th rowSpan={2} className="w-28"><span className="sr-only">{t('action')}</span></th></tr>
+   <tr>{STEPS.map(([stage,seat],i)=><th key={stage} scope="col" className={`${th} text-center`}><span className="mx-auto mb-0.5 block w-fit rounded-full bg-muted px-1.5 text-[10px]">{i+1}</span><span className="block">{t(`steps.${seat}.name`)}</span><span className="block font-normal normal-case tracking-normal">{t(`steps.${seat}.does`)}</span></th>)}</tr></thead>
+  <tbody>{groups.flatMap(group=>[<tr key={`g-${group}`} className="bg-primary/5"><th colSpan={11} scope="colgroup" className="px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-primary">{group}</th></tr>,
+   ...list.filter(row=>row.businessUnit===group).map(row=><tr key={row.id} className={`border-t border-border align-top ${row.waiting&&(row.figures?.blocking??0)>0?'bg-red-50/60 dark:bg-red-950/20':''}`}>
+    <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.headcount==null?'—':t('people',{count:row.headcount})}</span></th>
+    <td className="px-2 py-2 text-right tabular-nums">{salary(row)}</td><td className="px-2 py-2 text-right tabular-nums">{bonus(row)}</td><td className="px-2 py-2 text-right">{flags(row)}</td>
+    {STEPS.map((_,i)=><td key={i} className="px-1 py-2">{stepCell(row,i)}</td>)}<td className="px-2 py-2 text-right">{actions(row)}</td></tr>)])}</tbody></table></div>;};
+ const list=(items:RewardApprovalsRow[])=><div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[52rem] text-sm">
+  <thead><tr>{['company','stage','dueColumn','peopleColumn','salary','bonus','exceptions','blocking'].map(k=><th key={k} scope="col" className={`${th} ${['peopleColumn','salary','bonus','exceptions','blocking'].includes(k)?'text-right':'text-left'}`}>{t(k)}</th>)}<th scope="col" className={`${th} text-right`}>{t('action')}</th></tr></thead>
+  <tbody className="divide-y divide-border">{items.map(row=>{const due=row.due&&row.stage!=='approved'?rewardHomeDue(row.due,board.today):null;return <tr key={row.id} className="align-top">
+   <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.businessUnit}</span></th>
+   <td className="px-2 py-2"><HomePill tone={REWARD_HOME_STAGE_TONE[row.stage]}>{h(`stage.${row.stage}`)}</HomePill><span className="block text-xs text-muted-foreground">{t('stepOf',{step:STEP_NUMBER[row.stage]??1,steps:6})}</span></td>
+   <td className="px-2 py-2">{due?<DuePill due={due} prefix={false}/>:<span className="text-muted-foreground">—</span>}</td>
+   <td className="px-2 py-2 text-right tabular-nums">{row.headcount??'—'}</td><td className="px-2 py-2 text-right tabular-nums">{salary(row)}</td><td className="px-2 py-2 text-right tabular-nums">{bonus(row)}</td>
+   <td className="px-2 py-2 text-right">{row.figures?.exceptions?<HomePill tone="exc">{row.figures.exceptions}</HomePill>:<span className="text-muted-foreground">0</span>}</td>
+   <td className="px-2 py-2 text-right">{row.figures?.blocking?<HomePill tone="block">{row.figures.blocking}</HomePill>:<span className="text-muted-foreground">0</span>}</td>
+   <td className="px-2 py-2 text-right">{actions(row)}</td></tr>;})}</tbody></table></div>;
+ const show=(items:RewardApprovalsRow[])=>view==='list'?list(items):matrix(items);
+ const companyChips=[...new Map(inBu.map(row=>[row.companyId,row])).values()].sort((a,b)=>a.company.localeCompare(b.company));
+ return <div className="w-full space-y-5" data-reward-approvals>
+  <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+   <div><h1 className="text-2xl font-semibold">{t('title')}</h1><p className="text-sm text-muted-foreground">{stepPhrase}</p></div>
+   <div role="tablist" aria-label={t('viewLabel')} className="inline-flex rounded-lg border border-border p-0.5">{(['matrix','list'] as const).map(key=>
+    <Link key={key} role="tab" aria-selected={view===key} href={href({view:key==='list'?'list':null})} className={`rounded-md px-3 py-1.5 text-sm font-medium ${view===key?'bg-primary text-primary-foreground':'text-muted-foreground hover:text-foreground'}`}>{t(`views.${key}`)}</Link>)}</div>
+  </header>
+  <ErrorBanner message={sp.error}/>
+  {units.length>1&&<form className="space-y-1"><label className="block text-sm font-medium" htmlFor="approvals-bu">{t('businessUnit')}</label>
+   {view==='list'&&<input type="hidden" name="view" value="list"/>}
+   <select id="approvals-bu" name="bu" defaultValue={bu??''} className="h-9 rounded-md border border-border bg-background px-2 text-sm"><option value="">{t('allBusinessUnits')}</option>{units.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
+   <button type="submit" className="ml-2 h-9 rounded-md border border-border px-3 text-sm">{t('apply')}</button></form>}
+  {companyChips.length>1&&<nav aria-label={t('companies')} className="flex flex-wrap gap-2">
+   <Link href={href({co:null})} aria-current={!co?'true':undefined} className={`rounded-full border px-3 py-1 text-sm ${!co?'border-primary bg-primary/5 font-semibold text-primary':'border-border hover:bg-accent'}`}>{t('allCompanies')}</Link>
+   {companyChips.map(row=><Link key={row.companyId} href={href({co:row.companyId})} aria-current={co===row.companyId?'true':undefined} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${co===row.companyId?'border-primary bg-primary/5 font-semibold text-primary':'border-border hover:bg-accent'}`}>{row.company}{row.headcount!=null&&<span className="text-xs text-muted-foreground">{t('people',{count:row.headcount})}</span>}{(row.figures?.blocking??0)>0&&<span aria-label={t('blocking')} className="size-1.5 rounded-full bg-destructive"/>}</Link>)}
+  </nav>}
+  {board.cycle&&<p className="text-sm">{t('showing',{scope:co?rows[0]?.company??'':bu?units.find(([id])=>id===bu)?.[1]??'':t('allBusinessUnits'),count:new Set(rows.map(row=>row.companyId)).size,cycle:board.cycle.names.join(' · ')})}</p>}
+  <section className="space-y-2"><h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('waiting',{count:mine.length})}</h2>{mine.length?show(mine):<p className="rounded-md bg-muted/50 px-3 py-2 text-sm">{t('nothingWaiting')}</p>}</section>
+  {rest.length>0&&<section className="space-y-2"><h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('elsewhere',{count:rest.length})}</h2>{show(rest)}
+   <p className="text-xs text-muted-foreground">{t('footnote')}</p></section>}
+  {!board.rows.length&&<p className="text-sm text-muted-foreground">{t('empty')}</p>}
+ </div>;
 }

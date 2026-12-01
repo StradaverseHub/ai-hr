@@ -1888,7 +1888,6 @@
  "app/rewards/actions.ts#saveSourceRefreshAction",
  "app/rewards/approvals/actions.ts#boardDecideAction",
  "app/rewards/approvals/actions.ts#sendReadyAction",
- "app/rewards/approvals/page.tsx",
  "app/rewards/dashboard-actions.ts#saveDashboardAction",
  "app/rewards/dashboard-actions.ts#saveDashboardKindAction",
  "app/rewards/governance-actions.ts#adoptCompanyPatAction",

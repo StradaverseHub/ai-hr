@@ -49594,6 +49594,78 @@
       "notes": "Ghi chú"
     }
   },
+  "rewardApprovals": {
+    "title": "Phê duyệt",
+    "yourStep": "Bước của bạn: {action}{returns, select, yes { hoặc trả lại} other {}}.",
+    "followOnly": "Bạn theo dõi quy trình ở đây. Không có bước phê duyệt nào thuộc về bạn.",
+    "viewLabel": "Chế độ xem",
+    "views": {
+      "matrix": "Ma trận",
+      "list": "Danh sách"
+    },
+    "businessUnit": "Đơn vị kinh doanh",
+    "allBusinessUnits": "Tất cả đơn vị kinh doanh",
+    "apply": "Áp dụng",
+    "companies": "Công ty",
+    "allCompanies": "Tất cả công ty",
+    "people": "{count, plural, other {# người}}",
+    "showing": "Đang hiển thị: {scope} · {count, plural, other {# công ty}} · Đánh giá cuối năm {cycle}",
+    "waiting": "Đang chờ bạn · {count}",
+    "elsewhere": "Ở nơi khác trên quy trình · {count}",
+    "nothingWaiting": "Không có mục nào đang chờ bạn.",
+    "empty": "Không có đánh giá cuối năm nào trên quy trình cho các công ty của bạn.",
+    "company": "Công ty",
+    "salary": "Tăng lương · % quỹ",
+    "bonus": "Thưởng · % quỹ",
+    "flags": "Cờ",
+    "route": "Quy trình cuối năm · tăng lương và thưởng được duyệt cùng nhau",
+    "action": "Thao tác",
+    "stage": "Giai đoạn",
+    "dueColumn": "Hạn",
+    "peopleColumn": "Số người",
+    "exceptions": "Ngoại lệ",
+    "blocking": "Chặn",
+    "steps": {
+      "bu": {
+        "name": "Company CEO",
+        "does": "Đề xuất · gửi"
+      },
+      "bg": {
+        "name": "BU CEO",
+        "does": "Phê duyệt"
+      },
+      "gr": {
+        "name": "Group Rewards",
+        "does": "Kiểm tra · chuyển tiếp"
+      },
+      "ctro": {
+        "name": "CTRO",
+        "does": "Thống nhất · HR đồng ý"
+      },
+      "ec": {
+        "name": "Executive Chairman",
+        "does": "Phê duyệt cuối"
+      },
+      "payroll": {
+        "name": "Payroll",
+        "does": "Trả vào ngày lương"
+      }
+    },
+    "done": "Xong",
+    "ready": "Sẵn sàng",
+    "payOn": "trả {date}",
+    "returned": "Đã trả lại",
+    "yourStepCell": "Bước của bạn",
+    "withThem": "Ở người khác",
+    "due": "Hạn {date}",
+    "overdue": "Quá hạn {date}",
+    "pending": "Chưa tới",
+    "ofPool": "{percent} quỹ",
+    "stepOf": "Bước {step}/{steps}",
+    "open": "Mở ›",
+    "return": "Trả lại",
+    "footnote": "Tăng lương tính bằng MYR mỗi tháng, thưởng tính bằng MYR. Một dòng mở công ty trong Đánh giá nhóm. % quỹ màu đỏ: vượt hạn mức hạng mục."
+  },
   "rewardActivity": {
     "title": "Hoạt động",
     "subtitle": "Mọi lần gửi, phê duyệt, trả lại, ghi đè và thay đổi. Không thể sửa các mục.",

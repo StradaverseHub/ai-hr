@@ -49594,6 +49594,78 @@
       "notes": "备注"
     }
   },
+  "rewardApprovals": {
+    "title": "审批",
+    "yourStep": "您的步骤：{action}{returns, select, yes {，或退回} other {}}。",
+    "followOnly": "您在此关注流程。没有审批步骤由您处理。",
+    "viewLabel": "视图",
+    "views": {
+      "matrix": "矩阵",
+      "list": "列表"
+    },
+    "businessUnit": "业务单位",
+    "allBusinessUnits": "所有业务单位",
+    "apply": "应用",
+    "companies": "公司",
+    "allCompanies": "所有公司",
+    "people": "{count, plural, other {# 人}}",
+    "showing": "显示：{scope} · {count, plural, other {# 家公司}} · 年终评审 {cycle}",
+    "waiting": "等待您处理 · {count}",
+    "elsewhere": "流程中的其他位置 · {count}",
+    "nothingWaiting": "没有等待您处理的事项。",
+    "empty": "您的公司没有处于流程中的年终评审。",
+    "company": "公司",
+    "salary": "加薪 · 资金池占比",
+    "bonus": "奖金 · 资金池占比",
+    "flags": "标记",
+    "route": "年终流程 · 加薪与奖金一并审批",
+    "action": "操作",
+    "stage": "阶段",
+    "dueColumn": "截止",
+    "peopleColumn": "人数",
+    "exceptions": "例外",
+    "blocking": "阻断",
+    "steps": {
+      "bu": {
+        "name": "Company CEO",
+        "does": "建议 · 提交"
+      },
+      "bg": {
+        "name": "BU CEO",
+        "does": "批准"
+      },
+      "gr": {
+        "name": "Group Rewards",
+        "does": "检查 · 发送"
+      },
+      "ctro": {
+        "name": "CTRO",
+        "does": "对齐 · HR 同意"
+      },
+      "ec": {
+        "name": "Executive Chairman",
+        "does": "最终批准"
+      },
+      "payroll": {
+        "name": "Payroll",
+        "does": "于发薪日支付"
+      }
+    },
+    "done": "完成",
+    "ready": "就绪",
+    "payOn": "{date} 支付",
+    "returned": "已退回",
+    "yourStepCell": "您的步骤",
+    "withThem": "在对方处",
+    "due": "{date} 截止",
+    "overdue": "已逾期 {date}",
+    "pending": "尚未到达",
+    "ofPool": "占资金池 {percent}",
+    "stepOf": "第 {step} 步，共 {steps} 步",
+    "open": "打开 ›",
+    "return": "退回",
+    "footnote": "加薪以每月 MYR 显示，奖金以 MYR 显示。点击一行可在团队评审中打开公司。红色资金池百分比：某类别超出限额。"
+  },
   "rewardActivity": {
     "title": "活动记录",
     "subtitle": "每一次提交、批准、退回、覆盖和更改。记录不可编辑。",

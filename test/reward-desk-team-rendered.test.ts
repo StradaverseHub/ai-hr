@@ -95,7 +95,7 @@ it('renders the Reward Desk v42 Team Review, Approvals and Activity for each of 
   if(step.approvals){
    const approvals=await page.goto(`${origin}/rewards/approvals`,{waitUntil:'domcontentloaded',timeout:180000});
    expect(approvals?.status()).toBe(200);
-   await page.getByRole('heading',{level:1,name:en.nav.rewardsApprovalsBoard}).waitFor();await settle(page);
+   await page.getByRole('heading',{level:1,name:en.rewardApprovals.title}).waitFor();await settle(page);
    const text=await page.locator('main').innerText();
    expect(text).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
    // The v42 Approvals page is held back (owner, 1 December 2026: "Until C"); /rewards/approvals is the existing board,
