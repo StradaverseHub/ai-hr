@@ -52,7 +52,10 @@ beforeAll(async()=>{
   const id=personId??(await person(label)).id,userId=await createAppUser(b.tenantId,id,role);
   return {...admin,userId,personId:id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
  };
- for(const role of ['bu','bg','ctro','ec','payroll'] as const)actors[role]=await account(role+' reviewer',undefined,role==='payroll'?'hr_admin':'employee');
+ for(const role of ['bg','ctro','ec','payroll'] as const)actors[role]=await account(role+' reviewer',undefined,role==='payroll'?'hr_admin':'employee');
+ // A Company CEO seat needs a current assignment in the review's company and business unit, so each review has its own
+ // Company CEO (the access fixture gives a new CEO login that employment). The first review's CEO is the bu persona.
+ const ceoOf=new Map<string,SessionContext>();
  seatless=await account('seatless HR',undefined,'hr_admin');
  const [grade]=await owner.db.insert(s.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Fictional grade 12'}).returning();
  const revision=async(id:string)=>(await getRewardUnit(admin,id)).unit.revision;
@@ -73,7 +76,9 @@ beforeAll(async()=>{
   const c=existing??await company(label);
   // The fixture names the approved plan after the cycle, and plan names are unique: one name per review.
   const unitId=await createApprovedRewardUnit(admin,{name:`${cycle} ${label}`,year,companyId:c.companyId,businessUnitId:c.businessUnitId,snapshotDate:today});
-  for(const role of ['bu','bg','ctro','ec','payroll'] as const)await setRewardMember(admin,unitId,await revision(unitId),actors[role]!.userId!,role);
+  const ceo=await account('Company CEO '+label);ceoOf.set(unitId,ceo);actors.bu??=ceo;
+  await setRewardMember(admin,unitId,await revision(unitId),ceo.userId!,'bu');
+  for(const role of ['bg','ctro','ec','payroll'] as const)await setRewardMember(admin,unitId,await revision(unitId),actors[role]!.userId!,role);
   await setRewardMember(admin,unitId,await revision(unitId),admin.userId!,'payroll');
   if(pbpSeat)await setRewardMember(admin,unitId,await revision(unitId),pbp.userId!,'pbp');
   let detail=await getRewardUnit(admin,unitId);
@@ -92,7 +97,7 @@ beforeAll(async()=>{
  const move=async(unitId:string,stage:typeof STAGES[number])=>{
   if(stage==='draft')return;
   const rev=await revision(unitId);
-  expect(await decideRewardUnit(actors.bu!,unitId,rev,'submit',why)).toBe('bg');
+  expect(await decideRewardUnit(ceoOf.get(unitId)!,unitId,rev,'submit',why)).toBe('bg');
   for(const [role,next] of [['bg','gr'],['gr','ctro'],['ctro','ec'],['ec','approved']] as const){
    if(STAGES.indexOf(stage)<STAGES.indexOf(next))break;
    expect(await decideRewardUnit(actors[role]!,unitId,rev,'approve',why)).toBe(next);
@@ -110,11 +115,12 @@ beforeAll(async()=>{
  await postRewardUnit(admin,posted.unitId,await revision(posted.unitId),batchId);postedUnit=posted.unitId;postedCompany=posted.companyId;
  await openRewardOffcycleYearFixture(b.tenantId,(await getRewardUnit(admin,posted.unitId)).unit.cycleId,admin.userId!);
  // The Company CEO raises one ad-hoc request for the standard record and submits it (outside the blackout).
- const entry=(await getRewardUnit(actors.bu!,posted.unitId)).rows.find(r=>r.facts.confidentiality==='standard')!;
- const id=await createOffcycleReview(actors.bu!,posted.unitId,{kind:'adhoc',entryIds:[entry.id],effectiveFrom:`${year+1}-02-01`,exceptionReason:''});
- const v=await getRewardUnit(actors.bu!,id);
- await saveRewardEntry(actors.bu!,id,v.unit.revision,v.rows[0].id,{...v.rows[0].recommendation,meritBp:200,reason:'Fictional expanded responsibilities'});
- await outsideOffcycleBlackout(async()=>decideRewardUnit(actors.bu!,id,(await getRewardUnit(actors.bu!,id)).unit.revision,'submit','Fictional reviewed request'));
+ const postedCeo=ceoOf.get(posted.unitId)!;
+ const entry=(await getRewardUnit(postedCeo,posted.unitId)).rows.find(r=>r.facts.confidentiality==='standard')!;
+ const id=await createOffcycleReview(postedCeo,posted.unitId,{kind:'adhoc',entryIds:[entry.id],effectiveFrom:`${year+1}-02-01`,exceptionReason:''});
+ const v=await getRewardUnit(postedCeo,id);
+ await saveRewardEntry(postedCeo,id,v.unit.revision,v.rows[0].id,{...v.rows[0].recommendation,meritBp:200,reason:'Fictional expanded responsibilities'});
+ await outsideOffcycleBlackout(async()=>decideRewardUnit(postedCeo,id,(await getRewardUnit(postedCeo,id)).unit.revision,'submit','Fictional reviewed request'));
  offcycleIds=[id];
 },900_000);
 afterAll(closeAll);
