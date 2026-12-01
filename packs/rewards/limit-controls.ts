@@ -34,7 +34,7 @@ async function requireAccessTx(tx:Tx,needed:'view'|'edit'){
  return access;
 }
 
-type StoredVersion={id:string;revision:number;year:number;values:unknown};
+export type StoredVersion={id:string;revision:number;year:number;values:unknown};
 /** The limits a review calculates with. The database function authorizes through the review's own row security,
  * so the reviewers' calculation uses the confirmed values without exposing them to the reviewers' pages. */
 export async function rewardLimitsForUnitTx(tx:Tx,unit:{id:string;policy?:Pick<RewardPolicy,'standardPools'|'hPools'|'lumpShareBp'|'lumpStepCents'|'lumpCapCents'>|null}):Promise<RewardLimits>{
@@ -46,8 +46,19 @@ export async function rewardLimitsForUnitTx(tx:Tx,unit:{id:string;policy?:Pick<R
  const [row]=await tx.execute<{value:{mode:'current'|'pinned'|'legacy';year:number;version:StoredVersion|null}|null;exempt:boolean|null}>(ready.exemption
   ?sql`select app.reward_unit_limit_version(${unit.id}::uuid) as value,app.reward_unit_budget_exemption(${unit.id}::uuid) as exempt`
   :sql`select app.reward_unit_limit_version(${unit.id}::uuid) as value,null::boolean as exempt`);
- const version=row?.value?.version;
- return{...(version?versionRewardLimits(version):baselineRewardLimits(unit.policy)),budgetExemption:row?.exempt??null};
+ return rewardUnitLimitsFrom(unit,row?.value??null,row?.exempt??null);
+}
+type LimitUnit={policy?:Pick<RewardPolicy,'standardPools'|'hPools'|'lumpShareBp'|'lumpStepCents'|'lumpCapCents'>|null};
+/** The pure part of rewardLimitsForUnitTx: the limits from app.reward_unit_limit_version and app.reward_unit_budget_exemption.
+ *  One owner for the per-review reader above and the set-based review reader (service.ts reviewFinancialProjectionsTx). */
+export function rewardUnitLimitsFrom(unit:LimitUnit,value:{version:StoredVersion|null}|null,exempt:boolean|null):RewardLimits{
+ const version=value?.version;
+ return{...(version?versionRewardLimits(version):baselineRewardLimits(unit.policy)),budgetExemption:exempt??null};
+}
+/** The pure part of rewardOffcycleLimitsTx (app.reward_offcycle_limit_version), shared the same way. */
+export function rewardOffcycleLimitsFrom(unit:LimitUnit,value:{version:StoredVersion|null}|null):RewardLimits{
+ const version=value?.version;
+ return version?versionRewardLimits(version):baselineRewardLimits(unit.policy);
 }
 /** The current confirmed version of a reward year, for Limit Controls readers; null when the year has none. */
 export async function rewardLimitsForYearTx(tx:Tx,year:number):Promise<RewardLimits|null>{
@@ -61,8 +72,7 @@ export async function rewardOffcycleLimitsTx(tx:Tx,unit:{id:string;policy?:Pick<
  const [ready]=await tx.execute<{ready:boolean}>(sql`select to_regprocedure('app.reward_offcycle_limit_version(uuid)') is not null as ready`);
  if(!ready?.ready)return baselineRewardLimits(unit.policy);
  const [row]=await tx.execute<{value:{mode:'current'|'pinned'|'legacy';year:number;version:StoredVersion|null}|null}>(sql`select app.reward_offcycle_limit_version(${unit.id}::uuid) as value`);
- const version=row?.value?.version;
- return version?versionRewardLimits(version):baselineRewardLimits(unit.policy);
+ return rewardOffcycleLimitsFrom(unit,row?.value??null);
 }
 /** Submitting an off-cycle request keeps the version it was checked with (reward_unit_limit_pin). */
 export async function pinRewardOffcycleLimitsOnSubmitTx(tx:Tx,unitId:string,limits:RewardLimits){

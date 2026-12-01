@@ -45,7 +45,7 @@ import type {PatVersion} from './setup-query-owner';
 import {setupAuthority,setupLock} from './setup-data';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigSummary,rewardConfigSummaryDigest,type RewardConfigSummary} from './config-change';
 import {setupYear} from './setup-model';
-import {pinRewardLimitsOnSubmitTx,pinRewardOffcycleLimitsOnSubmitTx,rewardLimitsForUnitTx,rewardOffcycleLimitsTx} from './limit-controls';
+import {pinRewardLimitsOnSubmitTx,pinRewardOffcycleLimitsOnSubmitTx,rewardLimitsForUnitTx,rewardOffcycleLimitsTx,rewardOffcycleLimitsFrom,rewardUnitLimitsFrom} from './limit-controls';
 import { emptyGovernance, effectiveRewardPolicy, poolStatus, unitInputSchema, confirmedSeniorAwards, seniorGrade, maySeeSeniorAmounts, redactPatPolicy, seniorAwardSchema, governanceBasis,governanceHistoryProjection,seniorSourceFingerprint,type RewardPublicGovernance,type RewardGovernance, type SeniorAward } from './governance-model';
 import { assertRewardPolicyGrids } from './policy-grid-validation';
 import { onehrRewardResultTx, onehrRewardResultsTx } from '../performance/service';
@@ -256,7 +256,7 @@ export async function readRewardSeniorEvidence(ctx:SessionContext,unitId:string,
  * An annual review returns zeros without locking anything. */
 async function funding(tx: Tx, unitId: string, lock = false): Promise<OffcycleBalance & { duplicate: boolean }> {
   const [r] = await tx.execute<{ value: { frozen: number | string; committed: number | string; available: number | string; duplicate: boolean } }>(sql`select app.reward_offcycle_company_funding(${unitId}::uuid, ${lock}) as value`);
-  return { frozenCents: Number(r.value.frozen), committedCents: Number(r.value.committed), availableCents: Number(r.value.available), duplicate: r.value.duplicate };
+  return fundingFrom(r.value);
 }
 export async function annualRewardCalculationTx(tx:Tx,unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],posting=false){
     const state=await governanceStateTx(tx,unit.id),publicState=await governancePublicTx(tx,unit.id),awards=await seniorAwardsTx(tx,unit.id,posting);
@@ -273,22 +273,56 @@ export function annualRewardCalculationInputs(unit:{policy:RewardPolicy},entries
     const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits};
     return {policy,controls,publicState};
 }
-async function calculateUnit(tx: Tx, unit: typeof rewardUnit.$inferSelect, entries: RewardEntry[],posting=false) {
-  const [upload]=await tx.execute<{present:boolean}>(sql`select exists(select 1 from reward_uploaded_review where unit_id=${unit.id}::uuid and tenant_id=app.current_tenant_id()) as present`);
-  if(upload?.present){const awards=posting?(await tx.execute<{value:import('./uploaded-awards-model').UploadedAward[]}>(sql`select app.reward_uploaded_awards_for_post(${unit.id}::uuid) as value`))[0]?.value??[]:(await tx.execute<{award:import('./uploaded-awards-model').UploadedAward}>(sql`select award from reward_uploaded_award where unit_id=${unit.id}::uuid and tenant_id=app.current_tenant_id()`)).map(r=>r.award);const grades=await tx.execute<{code:string}>(sql`select app.architecture_grade(code) as code from job_grade where tenant_id=app.current_tenant_id() and app.architecture_grade_assignable(id) and app.architecture_grade(code) is not null group by app.architecture_grade(code) having count(*)=1`);const appliedGrades=unit.status==='posted'?[...new Set(awards.flatMap(award=>award.newGrade?[award.newGrade]:[]))]:grades.map(g=>g.code);const result=calculateUploadedRewards(entries,unit.policy,awards,appliedGrades);
+type UploadedAward=import('./uploaded-awards-model').UploadedAward;
+type RewardLimitsValue=import('./limit-controls-model').RewardLimits;
+/** Board efe64e48, option C ("Until C"): everything calculateUnit reads for one review. calculateUnitFactsTx reads it for one
+ * review; reviewFinancialProjectionsTx reads the same function and table values for many reviews in a fixed number of
+ * statements. calculateUnitFrom is the one calculation over these facts, so both paths share every figure and flag. */
+type UnitCalculationFacts=
+ |{source:'uploaded';awards:UploadedAward[];grades:string[];validation:{valid:boolean;warnings:boolean}|null}
+ |{source:'annual';state:RewardGovernance|null;publicState:RewardPublicGovernance|null;seniorAwards:Record<string,SeniorAward>;limits:RewardLimitsValue}
+ |{source:'offcycle';available:OffcycleBalance&{duplicate:boolean};limits:RewardLimitsValue};
+const uploadedPresentSql=(unitId:string)=>sql`select exists(select 1 from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()) as present`;
+/** The architecture grades an uploaded award may name (tenant-wide; the same statement for every review). */
+const uploadedGradesSql=sql`select app.architecture_grade(code) as code from job_grade where tenant_id=app.current_tenant_id() and app.architecture_grade_assignable(id) and app.architecture_grade(code) is not null group by app.architecture_grade(code) having count(*)=1`;
+function fundingFrom(value:{frozen:number|string;committed:number|string;available:number|string;duplicate:boolean}):OffcycleBalance&{duplicate:boolean}{
+  return { frozenCents: Number(value.frozen), committedCents: Number(value.committed), availableCents: Number(value.available), duplicate: value.duplicate };
+}
+async function calculateUnitFactsTx(tx:Tx,unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],posting=false):Promise<UnitCalculationFacts>{
+  const [upload]=await tx.execute<{present:boolean}>(uploadedPresentSql(unit.id));
+  if(upload?.present){
+    const awards=posting?(await tx.execute<{value:UploadedAward[]}>(sql`select app.reward_uploaded_awards_for_post(${unit.id}::uuid) as value`))[0]?.value??[]:(await tx.execute<{award:UploadedAward}>(sql`select award from reward_uploaded_award where unit_id=${unit.id}::uuid and tenant_id=app.current_tenant_id()`)).map(r=>r.award);
+    const grades=(await tx.execute<{code:string}>(uploadedGradesSql)).map(g=>g.code);
+    if(unit.status==='posted')return {source:'uploaded',awards,grades,validation:null};
+    const [validation]=await tx.execute<{value:{valid:boolean;warnings:boolean}}>(sql`select app.reward_uploaded_validation(${unit.id}::uuid) as value`);
+    return {source:'uploaded',awards,grades,validation:validation?.value??null};
+  }
+  if(unit.kind==='annual'){
+    const state=await governanceStateTx(tx,unit.id),publicState=await governancePublicTx(tx,unit.id),seniorAwards=await seniorAwardsTx(tx,unit.id,posting);
+    return {source:'annual',state,publicState,seniorAwards,limits:await rewardLimitsForUnitTx(tx,unit)};
+  }
+  const available=await funding(tx,unit.id);
+  return {source:'offcycle',available,limits:await rewardOffcycleLimitsTx(tx,unit)};
+}
+/** The deterministic calculation of one review from its facts (no reads). The engine stays the money owner. */
+function calculateUnitFrom(unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],facts:UnitCalculationFacts,posting=false){
+  if(facts.source==='uploaded'){const awards=facts.awards;const appliedGrades=unit.status==='posted'?[...new Set(awards.flatMap(award=>award.newGrade?[award.newGrade]:[]))]:facts.grades;const result=calculateUploadedRewards(entries,unit.policy,awards,appliedGrades);
   if(unit.status==='posted'){result.flags=result.flags.filter(flag=>flag.code!=='UPL-01');return result;}
-  const [validation]=await tx.execute<{value:{valid:boolean;warnings:boolean}}>(sql`select app.reward_uploaded_validation(${unit.id}::uuid) as value`);if(validation?.value.valid)result.flags=result.flags.filter(f=>f.code!=='UPL-01'||!f.message.startsWith('Upload and independently'));else if(!result.flags.some(f=>f.severity==='block'))result.flags.push({severity:'block',code:'UPL-01',message:'An uploaded record needs correction by its authorized reviewer.'});if(validation?.value.warnings&&!result.flags.some(f=>f.code==='UPL-02'))result.flags.push({severity:'warning',code:'UPL-02',message:'restricted'});if(posting){const authorizedIds=new Set(awards.map(a=>a.employmentId));result.rows=result.rows.filter(row=>authorizedIds.has(row.source.employmentId));}return result;}
+  const validation=facts.validation;if(validation?.valid)result.flags=result.flags.filter(f=>f.code!=='UPL-01'||!f.message.startsWith('Upload and independently'));else if(!result.flags.some(f=>f.severity==='block'))result.flags.push({severity:'block',code:'UPL-01',message:'An uploaded record needs correction by its authorized reviewer.'});if(validation?.warnings&&!result.flags.some(f=>f.code==='UPL-02'))result.flags.push({severity:'warning',code:'UPL-02',message:'restricted'});if(posting){const authorizedIds=new Set(awards.map(a=>a.employmentId));result.rows=result.rows.filter(row=>authorizedIds.has(row.source.employmentId));}return result;}
 
-  if (unit.kind === 'annual') {
-    const {policy,controls,publicState}=await annualRewardCalculationTx(tx,unit,entries,posting);
+  if (facts.source === 'annual') {
+    const {policy,controls,publicState}=annualRewardCalculationInputs(unit,entries,facts.state,facts.publicState,facts.seniorAwards,facts.limits);
     const result=calculateRewards(entries,policy,controls);
     if(publicState&&publicState.basis!==governanceBasis(unit.policy,entries))result.flags.push({severity:'block',code:'PAT-STALE',message:'Eligibility or employee source facts changed. Group Rewards must review and refresh the unit budget inputs.'});
     return result;
   }
-  const available = await funding(tx, unit.id);
-  const result = calculateOffcycle(entries, unit.policy, unit.kind, unit.offcycle!, available, await rewardOffcycleLimitsTx(tx, unit));
+  const available = facts.available;
+  const result = calculateOffcycle(entries, unit.policy, unit.kind, unit.offcycle!, available, facts.limits);
   if (available.duplicate) result.flags.push({ severity: 'block', code: 'OC-12', message: 'An employee already has an open off-cycle request against this annual review.' });
   return result;
+}
+async function calculateUnit(tx: Tx, unit: typeof rewardUnit.$inferSelect, entries: RewardEntry[],posting=false) {
+  return calculateUnitFrom(unit,entries,await calculateUnitFactsTx(tx,unit,entries,posting),posting);
 }
 /**
  * Who may post a fully approved review to payroll (H1). The ONE owner of this rule: postRewardUnit's guard
@@ -300,7 +334,12 @@ export type RewardPostingAuthority = 'allowed' | 'no-seat' | 'needs-admin';
 async function rewardPostingAuthorityTx(tx: Tx, unit: { companyId: string }, roles: readonly RewardRole[]): Promise<RewardPostingAuthority> {
   if (!roles.includes('payroll')) return 'no-seat';
   const [r] = await tx.execute<{ ok: boolean }>(sql`select app.reward_admin(${unit.companyId}::uuid) as ok`);
-  return r?.ok ? 'allowed' : 'needs-admin';
+  return rewardPostingAuthorityFrom(roles, r?.ok ?? null);
+}
+/** The pure part: the payroll seat, then app.reward_admin of the review's company (read only for a payroll seat). */
+function rewardPostingAuthorityFrom(roles: readonly RewardRole[], admin: boolean | null): RewardPostingAuthority {
+  if (!roles.includes('payroll')) return 'no-seat';
+  return admin ? 'allowed' : 'needs-admin';
 }
 /** The posting predicate for a caller without a transaction. True only when postRewardUnit's guard passes. */
 export async function canPostRewardUnit(ctx: SessionContext, unitId: string): Promise<boolean> {
@@ -349,8 +388,14 @@ async function load(tx: Tx, unitId: string, lock = false,capability:import('./ac
   // Board db14e49c: the Role permissions rows for restricted (EC) direct reports and Senior plan amounts. At their
   // step keeps the existing entry rule; View only shows the rows without entering them; Senior amounts need View only.
   const [levels]=await tx.execute<{restricted:number;senior:number}>(sql`select app.reward_level_rank(app.reward_unit_level(${unitId}::uuid,'restricted.view')) as restricted,app.reward_level_rank(app.reward_unit_level(${unitId}::uuid,'senior.manage')) as senior`);
-  const restrictedHidden=(levels?.restricted??0)<1,restrictedReadOnly=(levels?.restricted??0)<2,seniorAmounts=maySeeSeniorAmounts(roles)&&(levels?.senior??0)>=1;
-  return { unit, roles, seniorAmounts, entries:entries.map(e=>({...e,groupEcDirectReport:directReports.has(e.employmentId),restrictedHidden,restrictedReadOnly,uploadedAward:awards.find(a=>a.entryId===e.id)?.award??null})) };
+  return { unit, roles, ...loadedEntriesFrom(roles,entries,directReports,levels,awards) };
+}
+/** The pure part of load: each entry's Group EC direct report, restricted (EC) and uploaded-award facts, and whether the
+ *  viewer may see Senior plan amounts. Shared by load and reviewFinancialProjectionsTx (board efe64e48, option C). */
+function loadedEntriesFrom<E extends {id:string;employmentId:string}>(roles:readonly RewardRole[],entries:readonly E[],directReports:ReadonlySet<string>,
+  levels:{restricted:number|null;senior:number|null}|undefined,awards:readonly {entryId:string;award:import('./uploaded-awards-model').UploadedAward}[]){
+  const restrictedHidden=(levels?.restricted??0)<1,restrictedReadOnly=(levels?.restricted??0)<2,seniorAmounts=maySeeSeniorAmounts([...roles])&&(levels?.senior??0)>=1;
+  return { seniorAmounts, entries:entries.map(e=>({...e,groupEcDirectReport:directReports.has(e.employmentId),restrictedHidden,restrictedReadOnly,uploadedAward:awards.find(a=>a.entryId===e.id)?.award??null})) };
 }
 function assertRevision(unit: typeof rewardUnit.$inferSelect, revision: number) {
   if (!Number.isInteger(revision) || unit.revision !== revision) throw new RewardError('This review changed in another session. Reload before saving.');
@@ -370,13 +415,28 @@ async function touch(tx: Tx, unitId: string) {
  * already grants this viewer. The actor's name is joined through person RLS (never widened): when the
  * viewer cannot read that person, the screen falls back to the actor's Reward Desk role on this unit.
  */
+const decisionColumns = { id: rewardDecision.id, action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, actorId: rewardDecision.actorId, actorName: person.fullName, reason: rewardDecision.reason, createdAt: rewardDecision.createdAt, revision: rewardDecision.revision, roleSummaryConfirmed: rewardDecision.roleSummaryConfirmed };
+type DecisionRead = { actorId: string | null; fromStage: string };
+const withActorRole = <D extends DecisionRead>(rows: D[], members: readonly { role: string; userId: string }[]) =>
+  rows.map(d => ({ ...d, actorRole: decisionActorRole(d.fromStage, members.filter(m => m.userId === d.actorId).map(m => m.role as RewardRole)) }));
 async function decisionHistory(tx: Tx, unitId: string, members: { role: string; userId: string }[]) {
-  const rows = await tx.select({ id: rewardDecision.id, action: rewardDecision.action, fromStage: rewardDecision.fromStage, toStage: rewardDecision.toStage, actorId: rewardDecision.actorId, actorName: person.fullName, reason: rewardDecision.reason, createdAt: rewardDecision.createdAt, revision: rewardDecision.revision, roleSummaryConfirmed: rewardDecision.roleSummaryConfirmed })
+  const rows = await tx.select(decisionColumns)
     .from(rewardDecision).leftJoin(appUser, eq(appUser.id, rewardDecision.actorId)).leftJoin(person, eq(person.id, appUser.personId))
     .where(eq(rewardDecision.unitId, unitId)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id));
-  return rows.map(d => ({ ...d, actorRole: decisionActorRole(d.fromStage, members.filter(m => m.userId === d.actorId).map(m => m.role as RewardRole)) }));
+  return withActorRole(rows, members);
 }
 type DecisionRow = Awaited<ReturnType<typeof decisionHistory>>[number];
+/** Returned state and due dates of one review from its decisions (newest first) and its company calendar. One owner for
+ *  the review page and the set-based Approvals board. */
+function reviewDueFrom(unit: typeof rewardUnit.$inferSelect, decisions: DecisionRow[], calendar: RewardCalendarValues | null) {
+  const returned = returnedProjection(unit, decisions[0]);
+  // The latest decision is the one that moved the review to its current step (or returned it).
+  const entered = decisions[0] && decisions[0].toStage === unit.status ? todayInKualaLumpur(new Date(decisions[0].createdAt)) : null;
+  const due = rewardStageDue(calendar, { kind: unit.kind, status: unit.status, returned: !!returned, enteredOn: entered });
+  // The payroll step's calendar date, whatever the current step (annual only; an off-cycle request has none).
+  const payrollDue = rewardStageDue(calendar, { kind: unit.kind, status: 'approved', returned: false, enteredOn: null });
+  return { returned, due, payrollDue };
+}
 function returnedProjection(unit: typeof rewardUnit.$inferSelect, latest: DecisionRow | undefined) {
   const state = returnedState(unit.status, latest, offcycleReturnSeat(unit.offcycle) === 'bg');
   return state && latest ? { reason: state.reason, at: state.at, fromStage: state.fromStage, toSeat: state.toSeat, actorName: latest.actorName ?? null, actorRole: latest.actorRole } : null;
@@ -402,13 +462,27 @@ export function exportRewardReview(ctx:SessionContext,unitId:string,format:'revi
  * independent Senior confirmation and hidden-record flags. Nothing here is cached between calls. */
 async function reviewFinancialProjectionTx(tx: Tx, ctx: SessionContext, unitId: string, capability: import('./access-policy-model').RewardCapability = 'review.view') {
   const { unit, roles, entries, seniorAmounts } = await load(tx, unitId, false, capability);
-  const [caps]=await tx.execute<{value:{figuresEdit:boolean;reviewDecide:boolean;batch:boolean;dataCheck:boolean;snapshotRefresh:boolean;offcycleRaise:boolean;notesAdd:boolean;casesDecide:boolean}}>(sql`select jsonb_build_object('figuresEdit',app.reward_capability(${unitId}::uuid,'figures.edit') and (not exists(select 1 from app.reward_current_group_roles()) or app.reward_group_figures_stage_allowed(${unitId}::uuid)),'reviewDecide',app.reward_capability(${unitId}::uuid,'review.decide'),'batch',app.reward_capability(${unitId}::uuid,'review.batch'),'dataCheck',app.reward_capability(${unitId}::uuid,'data.check'),'snapshotRefresh',app.reward_capability(${unitId}::uuid,'snapshot.refresh'),'offcycleRaise',app.reward_capability(${unitId}::uuid,'offcycle.raise'),'notesAdd',app.reward_capability(${unitId}::uuid,'notes.add'),'casesDecide',app.reward_capability(${unitId}::uuid,'cases.decide')) as value`);
+  const [caps]=await tx.execute<{value:RewardReviewCaps}>(sql`select ${reviewCapsSql(sql`${unitId}::uuid`)} as value`);
   const [uploadedReview]=await tx.execute<{present:boolean;pending:boolean}>(sql`select true as present,(current_version=0 or checked_version is distinct from current_version) as pending from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()`);
   const [groupScope]=await tx.execute<{wholeGroup:boolean}>(sql`select exists(select 1 from app.reward_current_group_roles()) as "wholeGroup"`);
-  if(uploadedReview?.pending&&!roles.includes('gr')&&!groupScope?.wholeGroup)throw new RewardError('This upload is a draft. Group Rewards must make it active before the BU review opens.');
-
+  assertUploadOpen(uploadedReview,roles,groupScope);
   const calculated = await calculateUnit(tx, unit, entries);
-  const state=await governanceStateTx(tx,unitId),publicState=await governancePublicTx(tx,unitId),effectivePolicy=state?effectiveRewardPolicy(unit.policy,state):publicState?{...unit.policy,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,targetMonthsBp:publicState.targetMonthsBp}:unit.policy;
+  const state=await governanceStateTx(tx,unitId),publicState=await governancePublicTx(tx,unitId);
+  return financialProjectionFrom(ctx,{unit,roles,entries,seniorAmounts,caps,uploadedReview,groupScope,calculated,state,publicState});
+}
+type RewardReviewCaps={figuresEdit:boolean;reviewDecide:boolean;batch:boolean;dataCheck:boolean;snapshotRefresh:boolean;offcycleRaise:boolean;notesAdd:boolean;casesDecide:boolean};
+/** The review's capability facts (Role permissions grid), as one SQL value for one review or, in the set-based reader, each. */
+const reviewCapsSql=(unit:ReturnType<typeof sql>)=>sql`jsonb_build_object('figuresEdit',app.reward_capability(${unit},'figures.edit') and (not exists(select 1 from app.reward_current_group_roles()) or app.reward_group_figures_stage_allowed(${unit})),'reviewDecide',app.reward_capability(${unit},'review.decide'),'batch',app.reward_capability(${unit},'review.batch'),'dataCheck',app.reward_capability(${unit},'data.check'),'snapshotRefresh',app.reward_capability(${unit},'snapshot.refresh'),'offcycleRaise',app.reward_capability(${unit},'offcycle.raise'),'notesAdd',app.reward_capability(${unit},'notes.add'),'casesDecide',app.reward_capability(${unit},'cases.decide'))`;
+function assertUploadOpen(uploadedReview:{pending:boolean}|undefined,roles:readonly RewardRole[],groupScope:{wholeGroup:boolean}|undefined){
+  if(uploadedReview?.pending&&!roles.includes('gr')&&!groupScope?.wholeGroup)throw new RewardError('This upload is a draft. Group Rewards must make it active before the BU review opens.');
+}
+type FinancialProjectionInput={unit:typeof rewardUnit.$inferSelect;roles:RewardRole[];entries:Awaited<ReturnType<typeof load>>['entries'];seniorAmounts:boolean;
+  caps:{value:RewardReviewCaps}|undefined;uploadedReview:{present:boolean;pending:boolean}|undefined;groupScope:{wholeGroup:boolean}|undefined;
+  calculated:ReturnType<typeof calculateUnitFrom>;state:RewardGovernance|null;publicState:RewardPublicGovernance|null};
+/** The pure part of the financial projection: visibility, Senior plan concealment, flags, route and edit right. One owner for
+ *  the per-review read above and the set-based reader below. */
+function financialProjectionFrom(ctx:SessionContext,{unit,roles,entries,seniorAmounts,caps,uploadedReview,groupScope,calculated,state,publicState}:FinancialProjectionInput){
+  const effectivePolicy=state?effectiveRewardPolicy(unit.policy,state):publicState?{...unit.policy,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,targetMonthsBp:publicState.targetMonthsBp}:unit.policy;
   if(publicState&&!publicState.selectionConfirmed&&roles.includes('bu')&&!roles.includes('gr'))throw new RewardError('Senior plan membership is a draft. Group Rewards must make it active before the BU review can open.');
   const visible = calculated.rows.filter(e => visibleEntry(e, roles, ctx.personId)).map(entry=>{
     if(seniorAmounts||!isSeniorPlanMember(unit.policy,entry.facts,entry.source.grade))return entry;
@@ -421,6 +495,82 @@ async function reviewFinancialProjectionTx(tx: Tx, ctx: SessionContext, unitId: 
   const route: RewardRole[] = unit.kind === 'annual' ? ['bu', 'bg', 'gr', 'ctro', 'ec'] : offcycleRoute(unit.kind, unit.offcycle!, entries);
   const canEdit = !!caps?.value.figuresEdit && (canEditStage(unit.status, roles) || unit.kind !== 'annual' && unit.status === 'draft' && roles.includes('bg'));
   return { unit, roles, entries, calculated, state, publicState, effectivePolicy, visible, visibleIds, flags, route, canEdit, caps, uploadedReview, groupScope, seniorAmounts };
+}
+type FinancialProjection=ReturnType<typeof financialProjectionFrom>;
+type ReviewFacts={id:string;preparation:{uploaded?:boolean;released?:boolean;canInspect?:boolean}|null;roles:RewardRole[];allowed:boolean|null;
+  ecReports:string[];restricted:number|null;senior:number|null;caps:RewardReviewCaps|null;uploadedReview:{present:boolean;pending:boolean}|null;wholeGroup:boolean;
+  state:RewardGovernance|null;publicState:RewardPublicGovernance|null;seniorAwards:Record<string,SeniorAward>|null;
+  unitLimit:{version:import('./limit-controls').StoredVersion|null}|null;budgetExemption:boolean|null;offcycleLimit:{version:import('./limit-controls').StoredVersion|null}|null;
+  funding:{frozen:number|string;committed:number|string;available:number|string;duplicate:boolean}|null;validation:{valid:boolean;warnings:boolean}|null;payrollAdmin:boolean|null};
+/**
+ * Board efe64e48, option C (owner, 1 December 2026: "Until C"): the financial projection of MANY reviews in a fixed number
+ * of statements, whatever their number (docs/SCALE-AND-RELEASE-RULES.md rule 2). It reads exactly what the per-review path
+ * (load, the capability and level reads, governance, uploads and calculateUnit's reads) reads, as set-based statements:
+ *  1. per review, in one statement: preparation state, seats, the capability, Group EC direct reports, restricted and Senior
+ *     levels, the capability grid facts, upload state and validation, governance state and public snapshot, Senior plan
+ *     awards, Limit Controls (annual) or off-cycle limits and company funding (off-cycle), and the posting administrator
+ *     check. Functions that refuse a viewer without a seat run only where the per-review path would call them;
+ *  2. the reviews; 3. their entries; 4. their uploaded awards; 5. the uploaded grade list, only when a review has an upload.
+ * Then calculateUnitFrom and financialProjectionFrom, the same pure code as the per-review path, run in memory per review.
+ * Results are in the order of `unitIds`; a review that the per-review path would refuse throws the same error, the first
+ * in that order. Parity with the per-review path: test/reward-desk-batched-projection-db.test.ts.
+ */
+async function reviewFinancialProjectionsTx(tx:Tx,ctx:SessionContext,unitIds:readonly string[],capability:import('./access-policy-model').RewardCapability='review.view'):Promise<(FinancialProjection&{posting:RewardPostingAuthority})[]>{
+  const ids=[...new Set(unitIds)];
+  for(const id of ids)idSchema.parse(id);
+  if(!ids.length)return [];
+  const wanted=sql`unnest(string_to_array(${ids.join(',')},',')::uuid[]) with ordinality as w(id,ord)`;
+  const upload=sql`exists(select 1 from reward_uploaded_review x where x.unit_id=w.id and x.tenant_id=app.current_tenant_id())`;
+  const facts=[...await tx.execute<ReviewFacts>(sql`
+   select w.id::text as id,
+    (select jsonb_build_object('uploaded',pv.v->'uploaded','released',pv.v->'released','canInspect',pv.v->'canInspect') from (select app.reward_preparation_view(w.id) as v) pv where pv.v is not null) as preparation,
+    r.roles,app.reward_capability(w.id,${capability}) as allowed,
+    array(select app.reward_group_ec_direct_reports(w.id))::text[] as "ecReports",
+    app.reward_level_rank(app.reward_unit_level(w.id,'restricted.view')) as restricted,app.reward_level_rank(app.reward_unit_level(w.id,'senior.manage')) as senior,
+    ${reviewCapsSql(sql`w.id`)} as caps,
+    (select jsonb_build_object('present',true,'pending',(x.current_version=0 or x.checked_version is distinct from x.current_version)) from reward_uploaded_review x where x.unit_id=w.id and x.tenant_id=app.current_tenant_id()) as "uploadedReview",
+    exists(select 1 from app.reward_current_group_roles()) as "wholeGroup",
+    (select g.state from reward_governance g where g.unit_id=w.id) as state,
+    (select p.snapshot from reward_governance_public p where p.unit_id=w.id) as "publicState",
+    (select jsonb_object_agg(a.entry_id::text,a.award) from reward_senior_award a where a.unit_id=w.id) as "seniorAwards",
+    case when u.kind='annual' then app.reward_unit_limit_version(w.id) end as "unitLimit",
+    case when u.kind='annual' then app.reward_unit_budget_exemption(w.id) end as "budgetExemption",
+    case when u.kind<>'annual' then app.reward_offcycle_limit_version(w.id) end as "offcycleLimit",
+    case when u.kind<>'annual' and cardinality(r.roles)>0 and not ${upload} then app.reward_offcycle_company_funding(w.id,false) end as funding,
+    case when cardinality(r.roles)>0 and u.status<>'posted' and ${upload} then app.reward_uploaded_validation(w.id) end as validation,
+    case when 'payroll'=any(r.roles) then app.reward_admin(u.company_id) end as "payrollAdmin"
+   from ${wanted}
+   left join reward_unit u on u.id=w.id
+   cross join lateral (select array(select app.reward_roles(w.id))::text[] as roles) r
+   order by w.ord`)];
+  const units=new Map((await tx.select().from(rewardUnit).where(inArray(rewardUnit.id,ids))).map(unit=>[unit.id,unit]));
+  const entryRows=await tx.select().from(rewardEntry).where(inArray(rewardEntry.unitId,ids)).orderBy(asc(rewardEntry.unitId),asc(rewardEntry.id));
+  // The per-review reads take uploaded awards in table order; ctid keeps that order within each review.
+  const awardRows=[...await tx.execute<{unitId:string;entryId:string;award:UploadedAward}>(sql`select unit_id::text as "unitId",entry_id::text as "entryId",award
+   from reward_uploaded_award where tenant_id=app.current_tenant_id() and unit_id=any(string_to_array(${ids.join(',')},',')::uuid[]) order by unit_id,ctid`)];
+  const grades=facts.some(f=>f.uploadedReview?.present)?(await tx.execute<{code:string}>(uploadedGradesSql)).map(g=>g.code):[];
+  const entriesOf=new Map<string,(typeof entryRows)[number][]>(),awardsOf=new Map<string,typeof awardRows>();
+  for(const row of entryRows){const list=entriesOf.get(row.unitId)??[];list.push(row);entriesOf.set(row.unitId,list);}
+  for(const row of awardRows){const list=awardsOf.get(row.unitId)??[];list.push(row);awardsOf.set(row.unitId,list);}
+  return facts.map(f=>{
+    // load's refusals, in its order.
+    if(f.preparation?.uploaded&&!f.preparation.released&&!f.preparation.canInspect)throw new RewardError('This uploaded review needs an independent current-file check before it is available.');
+    const unit=units.get(f.id);
+    if (!unit || unit.deletedAt) throw new RewardError('Reward unit not found or access has been removed.');
+    if(!f.allowed)throw new Error('Your Rewards role does not permit this action.');
+    const roles=f.roles;
+    if (!roles.length) throw new RewardError('Ask an administrator to assign your Reward Desk role for this unit.');
+    const unitAwards=awardsOf.get(f.id)??[];
+    const {entries,seniorAmounts}=loadedEntriesFrom(roles,entriesOf.get(f.id)??[],new Set(f.ecReports),{restricted:f.restricted,senior:f.senior},unitAwards);
+    const caps=f.caps?{value:f.caps}:undefined,uploadedReview=f.uploadedReview??undefined,groupScope={wholeGroup:f.wholeGroup};
+    assertUploadOpen(uploadedReview,roles,groupScope);
+    const calculationFacts:UnitCalculationFacts=uploadedReview?.present?{source:'uploaded',awards:unitAwards.map(a=>a.award),grades,validation:unit.status==='posted'?null:f.validation}
+      :unit.kind==='annual'?{source:'annual',state:f.state,publicState:f.publicState,seniorAwards:f.seniorAwards??{},limits:rewardUnitLimitsFrom(unit,f.unitLimit,f.budgetExemption)}
+      :{source:'offcycle',available:fundingFrom(f.funding!),limits:rewardOffcycleLimitsFrom(unit,f.offcycleLimit)};
+    const calculated=calculateUnitFrom(unit,entries,calculationFacts);
+    const projection=financialProjectionFrom(ctx,{unit,roles,entries,seniorAmounts,caps,uploadedReview,groupScope,calculated,state:f.state,publicState:f.publicState});
+    return {...projection,posting:rewardPostingAuthorityFrom(roles,f.payrollAdmin)};
+  });
 }
 
 /**
@@ -438,13 +588,7 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
     const [co] = await tx.select({ name: company.legalName }).from(company).where(eq(company.id, unit.companyId));
     const members = await tx.select({ id: rewardMember.id, role: rewardMember.role, userId: rewardMember.userId }).from(rewardMember).where(eq(rewardMember.unitId, unitId)).orderBy(asc(rewardMember.role), asc(rewardMember.userId));
     const decisions = await decisionHistory(tx, unitId, members);
-    const returned = returnedProjection(unit, decisions[0]);
-    // The latest decision is the one that moved the review to its current step (or returned it).
-    const entered = decisions[0] && decisions[0].toStage === unit.status ? todayInKualaLumpur(new Date(decisions[0].createdAt)) : null;
-    const calendar = await calendarTx(tx, unit.cycleId, unit.companyId);
-    const due = rewardStageDue(calendar, { kind: unit.kind, status: unit.status, returned: !!returned, enteredOn: entered });
-    // The payroll step's calendar date, whatever the current step (annual only; an off-cycle request has none).
-    const payrollDue = rewardStageDue(calendar, { kind: unit.kind, status: 'approved', returned: false, enteredOn: null });
+    const { returned, due, payrollDue } = reviewDueFrom(unit, decisions, await calendarTx(tx, unit.cycleId, unit.companyId));
     // EC totals are derived ONLY from the rows the viewer may see (including the own-person exclusion).
     const ecRows = visible.filter(e => e.plan === 'ec');
     const bonusCounts = (plan: 'standard' | 'h') => {
@@ -2210,7 +2354,10 @@ function boardSummary(v: BoardSummaryInput): Pick<RewardBoardRow, 'waiting' | 'a
   };
 }
 
-function boardRow(v: ReviewProjection, meta: { cycle: string; company: string }, today: string): RewardBoardRow {
+type BoardRowInput = BoardSummaryInput & Pick<ReviewProjection, 'name' | 'decisions' | 'returned' | 'due' | 'payrollDue'> & {
+  unit: Pick<ReviewProjection['unit'], 'id' | 'kind' | 'status' | 'revision' | 'cycleId' | 'businessUnitId' | 'companyId'>;
+};
+function boardRow(v: BoardRowInput, meta: { cycle: string; company: string }, today: string): RewardBoardRow {
   const { unit } = v, status = unit.status as typeof BOARD_STAGES[number];
   const seat = rewardStageSeat(unit.status, v.route), step = rewardStageStep(unit.status, v.route);
   return {
@@ -2222,44 +2369,92 @@ function boardRow(v: ReviewProjection, meta: { cycle: string; company: string },
   };
 }
 
-/** Lists need financial checks, not full detail names, participant/history DTOs or per-unit calendars. */
-export async function reviewListSummaryTx(tx: Tx, ctx: SessionContext, unitId: string) {
-  const facts = await reviewFinancialProjectionTx(tx, ctx, unitId);
+type ReviewListSummary = { status: string; route: RewardRole[]; summary: ReturnType<typeof boardSummary>; flags: FinancialProjection['flags']; verified: number };
+function listSummaryFrom(facts: FinancialProjection, posting: RewardPostingAuthority): ReviewListSummary {
   const summary = boardSummary({
     unit: facts.unit, roles: facts.roles, route: facts.route, canEdit: facts.canEdit, uploaded: facts.uploadedReview?.present ?? false,
     capabilities: facts.caps?.value,
     rows: facts.visible, flags: facts.flags,
     budgets: { standard: facts.calculated.budgets.standard, h: facts.calculated.budgets.h },
-    posting: await rewardPostingAuthorityTx(tx, facts.unit, facts.roles),
+    posting,
   });
   return { status: facts.unit.status, route: facts.route, summary, flags: facts.flags, verified: facts.visible.filter(row => row.facts.reviewed).length };
 }
+/** One review's list summary, read per review. Kept as the parity reference of reviewListSummariesTx (option C). */
+export async function reviewListSummaryTx(tx: Tx, ctx: SessionContext, unitId: string): Promise<ReviewListSummary> {
+  const facts = await reviewFinancialProjectionTx(tx, ctx, unitId);
+  return listSummaryFrom(facts, await rewardPostingAuthorityTx(tx, facts.unit, facts.roles));
+}
+/** Board efe64e48, option C: the list summaries of many reviews in a fixed number of statements (reviewFinancialProjectionsTx),
+ *  equal field for field to reviewListSummaryTx per review. Keyed by review id; the same refusals in the order given. */
+export async function reviewListSummariesTx(tx: Tx, ctx: SessionContext, unitIds: readonly string[]): Promise<Map<string, ReviewListSummary>> {
+  const projections = await reviewFinancialProjectionsTx(tx, ctx, unitIds);
+  return new Map(projections.map(p => [p.unit.id, listSummaryFrom(p, p.posting)]));
+}
 
+/** The board's detail reads for many reviews (option C): business unit names, seats, decisions and company calendars, one
+ *  statement each, then the same pure row as the per-review board. */
+async function boardRowsTx(tx: Tx, ctx: SessionContext, units: readonly { id: string; cycle: string; company: string }[], today: string): Promise<RewardBoardRow[]> {
+  if (!units.length) return [];
+  const projections = await reviewFinancialProjectionsTx(tx, ctx, units.map(u => u.id), 'approvals.view');
+  const ids = projections.map(p => p.unit.id);
+  const buNames = new Map((await tx.select({ id: businessUnit.id, name: businessUnitDisplayName }).from(businessUnit)
+    .where(inArray(businessUnit.id, [...new Set(projections.map(p => p.unit.businessUnitId))]))).map(row => [row.id, row.name]));
+  const members = await tx.select({ unitId: rewardMember.unitId, id: rewardMember.id, role: rewardMember.role, userId: rewardMember.userId }).from(rewardMember)
+    .where(inArray(rewardMember.unitId, ids)).orderBy(asc(rewardMember.unitId), asc(rewardMember.role), asc(rewardMember.userId));
+  const decisions = await tx.select({ unitId: rewardDecision.unitId, ...decisionColumns })
+    .from(rewardDecision).leftJoin(appUser, eq(appUser.id, rewardDecision.actorId)).leftJoin(person, eq(person.id, appUser.personId))
+    .where(inArray(rewardDecision.unitId, ids)).orderBy(desc(rewardDecision.createdAt), desc(rewardDecision.id));
+  const calendars = new Map((await tx.select().from(rewardCalendar).where(inArray(rewardCalendar.cycleId, [...new Set(projections.map(p => p.unit.cycleId))])))
+    .map(c => [`${c.cycleId}:${c.companyId}`, calendarValues(c)]));
+  const meta = new Map(units.map(u => [u.id, u]));
+  return projections.map(p => {
+    const unit = p.unit;
+    const history = withActorRole(decisions.filter(d => d.unitId === unit.id).map(({ unitId: _unit, ...d }) => d), members.filter(m => m.unitId === unit.id));
+    const { returned, due, payrollDue } = reviewDueFrom(unit, history, calendars.get(`${unit.cycleId}:${unit.companyId}`) ?? null);
+    return boardRow({ unit, name: buNames.get(unit.businessUnitId) ?? 'Business unit', decisions: history, returned, due, payrollDue,
+      flags: p.flags, budgets: { standard: p.calculated.budgets.standard, h: p.calculated.budgets.h }, roles: p.roles, route: p.route, canEdit: p.canEdit,
+      posting: p.posting, uploaded: p.uploadedReview?.present ?? false, capabilities: p.caps?.value, rows: p.visible }, meta.get(unit.id)!, today);
+  });
+}
+
+const boardUnitsSql = (companyIds: string[]) => and(inArray(rewardUnit.companyId, companyIds), isNull(rewardUnit.deletedAt), inArray(rewardUnit.status, [...BOARD_STAGES]),
+  sql`app.reward_capability(${rewardUnit.id},'approvals.view')`, sql`(exists(select 1 from app.reward_current_group_roles()) or not exists(
+    select 1 from reward_uploaded_review r where r.unit_id=${rewardUnit.id}
+    and (r.current_version=0 or r.checked_version is distinct from r.current_version)))`);
+async function boardUnitsTx(tx: Tx, companyIds: string[]) {
+  return tx.select({ id: rewardUnit.id, cycle: rewardCycle.name, company: company.legalName })
+    .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(company, eq(company.id, rewardUnit.companyId))
+    .where(boardUnitsSql(companyIds))
+    .orderBy(asc(company.legalName), asc(rewardCycle.name), asc(rewardUnit.id));
+}
 /**
  * The Approvals board (RW-03 WP-7): every live review on the route on which the viewer holds a Reward Desk
- * seat, in the companies of the viewer's current scope. Each review is read through reviewProjectionTx — the
- * review page's own read — so membership, entry visibility and flags cannot drift between the two screens.
+ * seat, in the companies of the viewer's current scope. Option C (board efe64e48): the reviews are read set-based
+ * (reviewFinancialProjectionsTx and boardRowsTx, a fixed number of statements however many reviews), with the same pure
+ * calculation, visibility and flags as the review page's own read (reviewProjectionTx), so the two screens cannot drift.
  */
 export async function rewardApprovalsBoard(ctx: SessionContext, companyIds: string[]) {
   await withRewardsTenant(ctx,tx=>tx.execute(sql`select app.reward_access_observe(NULL::uuid)`));
   return withRewardsTenant(ctx, async tx => {
     if (!companyIds.length) return [] as RewardBoardRow[];
-    const units = await tx.select({ id: rewardUnit.id, cycle: rewardCycle.name, company: company.legalName })
-      .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(company, eq(company.id, rewardUnit.companyId))
-      .where(and(inArray(rewardUnit.companyId, companyIds), isNull(rewardUnit.deletedAt), inArray(rewardUnit.status, [...BOARD_STAGES]),
-        sql`app.reward_capability(${rewardUnit.id},'approvals.view')`,sql`(exists(select 1 from app.reward_current_group_roles()) or not exists(
-          select 1 from reward_uploaded_review r where r.unit_id=${rewardUnit.id}
-          and (r.current_version=0 or r.checked_version is distinct from r.current_version)))`))
-      .orderBy(asc(company.legalName), asc(rewardCycle.name), asc(rewardUnit.id));
-    const today = todayInKualaLumpur();
-    const rows: RewardBoardRow[] = [];
-    for (const u of units) rows.push(boardRow(await reviewProjectionTx(tx, ctx, u.id,'approvals.view'), u, today));
-    return rows;
+    return boardRowsTx(tx, ctx, await boardUnitsTx(tx, companyIds), todayInKualaLumpur());
+  });
+}
+/** Parity reference for option C (test/reward-desk-batched-projection-db.test.ts only; no page calls it): the board and list
+ *  summaries as the per-review path read them before option C, through the review page's own projection. */
+export async function rewardPerReviewParityReference(ctx: SessionContext, companyIds: string[], unitIds: readonly string[]) {
+  return withRewardsTenant(ctx, async tx => {
+    const today = todayInKualaLumpur(), board: RewardBoardRow[] = [], summaries = new Map<string, ReviewListSummary>();
+    for (const u of companyIds.length ? await boardUnitsTx(tx, companyIds) : []) board.push(boardRow(await reviewProjectionTx(tx, ctx, u.id, 'approvals.view'), u, today));
+    for (const id of unitIds) summaries.set(id, await reviewListSummaryTx(tx, ctx, id));
+    return { board, summaries };
   });
 }
 
 /** 9040c2eb / b4729de7: the list shares the canonical review/board financial and privacy projection.
- * Detail-only metadata is not hydrated just to discard it.
+ * Detail-only metadata is not hydrated just to discard it. Option C (board efe64e48): seats and the review.view capability
+ * are read for every listed review in one statement, and the financial summaries set-based (reviewListSummariesTx).
  * An administrator without a seat receives metadata only. Empty-state scope checks return booleans,
  * never names or counts from reviews outside the selected company scope. */
 export async function listRewardReviewStatus(ctx:SessionContext,companyIds:string[],{includeCreationPlan=false}:{includeCreationPlan?:boolean}={}){
@@ -2270,14 +2465,21 @@ export async function listRewardReviewStatus(ctx:SessionContext,companyIds:strin
    select unit_id as "unitId",plan_version_id as "planVersionId" from reward_unit_setup
    where tenant_id=app.current_tenant_id() and unit_id in (${sql.join(units.map(unit=>sql`${unit.id}::uuid`),sql`, `)})`):[];
   const planByUnit=new Map(bindings.map(binding=>[binding.unitId,binding.planVersionId]));
+  // The viewer's seats on every listed review, and review.view where a seat exists (as the per-review rolesFor + capability).
+  const access=new Map(units.length?(await tx.execute<{id:string;roles:RewardRole[];allowed:boolean|null}>(sql`
+   select w.id::text as id,r.roles,case when cardinality(r.roles)>0 then app.reward_capability(w.id,'review.view') end as allowed
+   from unnest(string_to_array(${units.map(unit=>unit.id).join(',')},',')::uuid[]) with ordinality as w(id,ord)
+   cross join lateral (select array(select app.reward_roles(w.id))::text[] as roles) r order by w.ord`)).map(row=>[row.id,row]):[]);
+  const rolesOf=(id:string)=>access.get(id)?.roles??[];
+  const listed=units.filter(unit=>!rolesOf(unit.id).length||access.get(unit.id)?.allowed);
+  const summaries=await reviewListSummariesTx(tx,ctx,listed.filter(unit=>rolesOf(unit.id).length&&!(unit.uploadPending&&!rolesOf(unit.id).includes('gr'))).map(unit=>unit.id));
   const rows=[];
-  for(const row of units){
+  for(const row of listed){
    const unit={...row,...(includeCreationPlan?{creationPlanVersionId:planByUnit.get(row.id)??null}:{})};
-   const roles=await rolesFor(tx,unit.id);
-   if(roles.length){const [cap]=await tx.execute<{allowed:boolean}>(sql`select app.reward_capability(${unit.id}::uuid,'review.view') as allowed`);if(!cap?.allowed)continue;}
+   const roles=rolesOf(unit.id);
    if(unit.uploadPending&&!roles.includes('gr')){rows.push({...unit,people:null,verified:null,roles,waiting:false,salary:null,bonus:null,blocking:null,exceptions:null,laterSeats:[] as RewardRole[]});continue;}
    if(!roles.length){rows.push({...unit,roles,waiting:false,salary:null,bonus:null,blocking:null,exceptions:null,laterSeats:[] as RewardRole[]});continue;}
-   const projection=await reviewListSummaryTx(tx,ctx,unit.id),board=projection.summary;
+   const projection=summaries.get(unit.id)!,board=projection.summary;
    const step=rewardStageStep(projection.status,projection.route);
    const laterSeats=step?([...projection.route,'payroll'] as RewardRole[]).filter((seat,index)=>index>=step.step&&roles.includes(seat)):[];
    const byRule=new Map<string,{code:string;severity:(typeof projection.flags)[number]['severity'];count:number}>();
