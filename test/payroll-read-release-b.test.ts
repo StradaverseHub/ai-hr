@@ -206,6 +206,28 @@ describe('Release B: payroll original-employer map by company (7740) and own pay
   await modes({});
  },1_800_000);
 
+ it('B: with P4 still legacy, P3 switched does not move a company administrator\'s History read to a payslip scan (deterministic)',async()=>{
+  // The regression 7480's first draft and 7750's first build both caused: with P4's per-row history chain still live, a
+  // cheap own-payslip arm made the planner scan every payslip first. Held here without wall time: the switched plan may
+  // not seq-scan payslip where the legacy plan does not, and its buffers stay within 10% (+100) of the legacy read.
+  await modes({});
+  const analysed=async(ctx:SessionContext)=>must(await asApp(ctx,'1',async tx=>{
+   const lines=(await tx.execute<{'QUERY PLAN':string}>(sql`explain (analyze, buffers, costs off, timing off, summary off) ${HOT.history}`)).map(r=>r['QUERY PLAN']);
+   const top=/Buffers: shared hit=(\d+)(?: read=(\d+))?/.exec(lines.find(l=>l.includes('Buffers:'))??'');
+   return{plan:lines.join('\n'),buffers:top?Number(top[1])+Number(top[2]??0):NaN};
+  }));
+  for(const name of ['narrow','multi','partner'] as const){
+   await setStepMode('p3_own_payslips','legacy');const legacy=await analysed(who[name]());
+   await setStepMode('p3_own_payslips','precomputed');const switched=await analysed(who[name]());
+   await setStepMode('p3_own_payslips','legacy');
+   console.info('PAYROLL_READ_RELEASE_B_HISTORY_P4_LEGACY',JSON.stringify({persona:name,legacyBuffers:legacy.buffers,switchedBuffers:switched.buffers}));
+   const seq=(plan:string)=>/Seq Scan on payslip p\b/.test(plan);
+   if(!seq(legacy.plan))expect(seq(switched.plan),`${name}: switched plan seq-scans payslip\n${switched.plan}`).toBe(false);
+   expect(Number.isFinite(legacy.buffers)&&Number.isFinite(switched.buffers),name).toBe(true);
+   expect(switched.buffers,`${name} buffers`).toBeLessThanOrEqual(legacy.buffers*1.1+100);
+  }
+ },600_000);
+
  it('B: the every-user comparison of the new piece is clean',async()=>{
   const [c]=await owner.client<{r:Record<string,unknown>}[]>`select app.payroll_read_access_compare('p3_own_payslips',${f.b.tenantId}::uuid) as r`;
   expect(c.r).toMatchObject({valuesDiffer:0,raisesDiffer:0});
