@@ -91,6 +91,22 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    - The thin margin makes the (c) footprint follow-up the next lever: reduce what each page-data worker loads, so
      the build depends less on worker count.
 
+   **Worker threads tried and reverted, 1 December 2026; two workers stay pending footprint work.** Once PR 403
+   (board 6a93d02e, payroll history pages) joined the stages 2–5 candidate, two worker processes hit the ~2 GB worker
+   heap in "Collecting page data" (46646093263 at about 2,043 MB; 46649348686 at about 2,046 MB, peak RSS 10.52 GiB,
+   3.03 GiB available). The owner chose worker threads ("Worker threads"; relayed as "Threads flag"), on condition of
+   the canonical margin. Delegated builds were set to `experimental.cpus: 1, workerThreads: true` (candidate
+   af4e0b4e45, kept on `claude/rd42-stages2-5-threads-evidence`).
+   - Focused build 46651821645: passed. One worker thread, peak RSS 10.56 GiB, 3.86 GiB available.
+   - **Canonical build-only 46651829977: failed.** Peak RSS **13.20 GiB** (fail above 12.50) and **0.96 GiB** minimum
+     available (floor 1.50). With threads, page data runs inside `next` and overlapped its ~10.5 GiB compile peak in
+     one process. The decision 5 hold had no worker process to pause ("state=not_observed").
+
+   Threads failed the canonical floor, so delegated CI builds revert to `experimental.cpus: 2` and decision 4 stands
+   at two workers. The owner then let other releases go ahead while the stages 2–5 build is slimmed down ("Yes, others
+   go ahead", relayed by the release coordinator, 1 December 2026). Reducing what each page-data worker loads (the (c)
+   footprint work) is now the route to a two-worker canonical build with real margin.
+
 5. **The page-data worker waits for `next` to release memory.** Even with one worker, the overlap at compile end left
    the canonical builds of the combined Rewards candidate `c2a212c3` at 0.89 and 1.10 GiB available (46496645351,
    46491007804). The canonical wrapper's extra resident processes add about 0.86 GiB to the owned tree. The
