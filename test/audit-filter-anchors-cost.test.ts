@@ -16,13 +16,13 @@ import {owner} from './harness';
 import {teardownFixture} from './access-effective-company-fixture';
 import {actors,b} from './access-visible-employment-fixture';
 import {median,setStepMode} from './helpers/payroll-read-access';
-import {MEASURED,STEP,buildAuditFilterFixture,cost,look} from './helpers/audit-filter-anchors-fixture';
+import {MEASURED,STEP,buildAuditFilterFixture,cost,look,traced} from './helpers/audit-filter-anchors-fixture';
 
 beforeAll(buildAuditFilterFixture,1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
 
 describe('Audit Trail filter reads from the scope anchors: cost and comparison (7940)',()=>{
- it('reads fewer buffers and never scans domain_event where the step serves (EXPLAIN ANALYZE BUFFERS)',async()=>{
+ it('reads fewer buffers and never scans domain_event where the step serves (EXPLAIN ANALYZE BUFFERS)',traced('reads fewer buffers and never scans domain_event where the step serves (EXPLAIN ANALYZE BUFFERS)',async()=>{
   const reads={types:sql`select * from app.audit_filter_types()`,users:sql`select * from app.audit_filter_actors(null::text[],false)`};
   const report:Record<string,unknown>={};
   for(const label of MEASURED){
@@ -63,11 +63,17 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
    const r=report[`${label} · types`] as {legacy:{buffers:number};precomputed:{buffers:number}};
    expect(r.precomputed.buffers*2,`${label} · types at most half the legacy buffers`).toBeLessThan(r.legacy.buffers);
   }
- },1_200_000);
+ }),1_200_000);
 
- it('the every-user comparison is clean; an untrusted tenant is served the legacy reader with the same answer',async()=>{
+ it('the every-user comparison is clean; an untrusted tenant is served the legacy reader with the same answer',traced('the every-user comparison is clean; an untrusted tenant is served the legacy reader with the same answer',async()=>{
   const[{users}]=await owner.client<{users:number}[]>`select count(*)::int as users from app_user where tenant_id=${b.tenantId}`;
-  const[result]=await owner.client<{r:Record<string,unknown>}[]>`select app.audit_filter_compare(${b.tenantId}::uuid) as r`;
+  console.info('AUDIT_FILTER_ANCHORS_COMPARE_START',JSON.stringify({users}));
+  const t0=Date.now();
+  const result=await owner.client.begin(async tx=>{
+   await tx`set local statement_timeout = '600s'`;
+   return (await tx<{r:Record<string,unknown>}[]>`select app.audit_filter_compare(${b.tenantId}::uuid) as r`)[0];
+  });
+  console.info('AUDIT_FILTER_ANCHORS_COMPARE',JSON.stringify({ms:Date.now()-t0,result:result.r}));
   expect(result.r).toMatchObject({step:STEP,users,sessions:users+2,differ:0,trusted:true});
   // Per session (every user, one without a user, one agent principal): the record types and the users for every
   // area, half the types and their complement. The two sessions without a user are served legacy.
@@ -88,9 +94,9 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   // The comparison leaves the operator's own settings as they were.
   const[after]=await owner.client<{user:string}[]>`select current_user as user`;
   expect(after.user).not.toBe('ai_hr_app');
- },1_800_000);
+ }),1_800_000);
 
- it('logs the index builds on this fixture (the production window decision; no timing assertion)',async()=>{
+ it('logs the index builds on this fixture (the production window decision; no timing assertion)',traced('logs the index builds on this fixture (the production window decision; no timing assertion)',async()=>{
   const out:Record<string,unknown>={};
   await owner.client.begin(async tx=>{
    const[shape]=await tx<{rows:number;size:string}[]>`select count(*)::int as rows,pg_size_pretty(pg_total_relation_size('public.domain_event')) as size from domain_event`;
@@ -105,6 +111,6 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   }).catch(e=>{if(!String(e).includes('rolled back'))throw e;});
   console.info('AUDIT_FILTER_ANCHORS_INDEX_BUILD_MS',JSON.stringify(out));
   expect(out.domainEvent).toBeTruthy();
- });
+ }));
 
 });

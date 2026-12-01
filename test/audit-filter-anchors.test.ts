@@ -30,13 +30,13 @@ import {owner} from './harness';
 import {beta,leaf,teardownFixture} from './access-effective-company-fixture';
 import {actors,b,setMode as setVisibilityMode} from './access-visible-employment-fixture';
 import {asApp,must,setStepMode} from './helpers/payroll-read-access';
-import {COMPANY_TYPES,GROUP_ONLY,MIGRATION,STEP,SUBJECT_TYPES,buildAuditFilterFixture,look,lookAll,previousActors,previousTypes} from './helpers/audit-filter-anchors-fixture';
+import {COMPANY_TYPES,GROUP_ONLY,MIGRATION,STEP,SUBJECT_TYPES,buildAuditFilterFixture,look,lookAll,previousActors,previousTypes,traced} from './helpers/audit-filter-anchors-fixture';
 
 beforeAll(buildAuditFilterFixture,1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
 
 describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
- it('installs inert: the step legacy, the readers executable by the application role, the comparison by operators only',async()=>{
+ it('installs inert: the step legacy, the readers executable by the application role, the comparison by operators only',traced('installs inert: the step legacy, the readers executable by the application role, the comparison by operators only',async()=>{
   expect(await owner.client`select mode from payroll_read_access_control where step=${STEP}`).toEqual([{mode:'legacy'}]);
   expect(await owner.client`select count(*)::int as n from payroll_read_access_fragment where step=${STEP}`).toEqual([{n:0}]);
   const fns=await owner.client<{fn:string;app:boolean;pub:boolean;definer:boolean}[]>`select p.oid::regprocedure::text as fn,has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,
@@ -70,9 +70,9 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   expect(plan).toMatch(/domain_event_subject(_type)?_idx/);
   // No write-path maintenance: no trigger calls any of the new functions.
   expect(await owner.client`select t.tgname from pg_trigger t join pg_proc p on p.oid=t.tgfoid where not t.tgisinternal and p.proname like 'audit\\_filter\\_%'`).toEqual([]);
- });
+ }));
 
- it('pins the policies and bodies the anchors rely on; a changed domain_event policy serves legacy',async()=>{
+ it('pins the policies and bodies the anchors rely on; a changed domain_event policy serves legacy',traced('pins the policies and bodies the anchors rely on; a changed domain_event policy serves legacy',async()=>{
   const migration=readFileSync(MIGRATION,'utf8');
   const pinned=[...new Map([...migration.matchAll(/\('(app\.[a-z_]+\([a-z_,]*\))','([0-9a-f]{32})'\)/g)].map(m=>[m[1],{fn:m[1],md5:m[2]}])).values()];
   expect(pinned.map(p=>p.fn).sort()).toEqual(['app.access_tax_audit_read(uuid)','app.access_visible_employment_ids()','app.admin_company_ids()',
@@ -124,9 +124,9 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
    }).catch(e=>{if(!String(e).includes('rolled back'))throw e;});
   }
   expect(await owner.client`select app.audit_filter_pins_hold() as held`).toEqual([{held:true}]);
- });
+ }));
 
- it('reads the same types in order and the same users for every area, for every actor, with 7240 legacy and precomputed',async()=>{
+ it('reads the same types in order and the same users for every area, for every actor, with 7240 legacy and precomputed',traced('reads the same types in order and the same users for every area, for every actor, with 7240 legacy and precomputed',async()=>{
   for(const visibility of ['legacy','precomputed'] as const){
    await setVisibilityMode(visibility);
    await setStepMode(STEP,'legacy');
@@ -168,9 +168,9 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
     types:Object.fromEntries(Object.entries(before).map(([k,v])=>[k,Array.isArray(v.types)?v.types.length:v.types]))}));
   }
   await setVisibilityMode('legacy');
- },3_600_000);
+ }),3_600_000);
 
- it('the two invoker-context policy arms decide the answer the same way in both modes (clock-policy schedule, notice acknowledgement)',async()=>{
+ it('the two invoker-context policy arms decide the answer the same way in both modes (clock-policy schedule, notice acknowledgement)',traced('the two invoker-context policy arms decide the answer the same way in both modes (clock-policy schedule, notice acknowledgement)',async()=>{
   const both=async(ctx:SessionContext)=>{
    await setStepMode(STEP,'legacy');const legacy=await look(ctx);
    await setStepMode(STEP,'precomputed');const anchored=await look(ctx);
@@ -238,9 +238,9 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   // The two arms are read by the invoker, never returned by the definer.
   const keys=must(await asApp(acknowledger,'1',async tx=>(await tx.execute<{k:string[]|null}>(sql`select key_types as k from app.audit_filter_anchor_set()`))[0].k??[]));
   expect(keys).not.toContain('probe-notice-ack');expect(keys).not.toContain('attendance-rule');
- },1_800_000);
+ }),1_800_000);
 
- it('the definer returns keys of the caller\'s own companies only, and never of an import-pending event',async()=>{
+ it('the definer returns keys of the caller\'s own companies only, and never of an import-pending event',traced('the definer returns keys of the caller\'s own companies only, and never of an import-pending event',async()=>{
   const read=async(label:string)=>must(await asApp(actors[label],'1',async tx=>(await tx.execute<{kind:string;k:string[]|null;c:string[]|null}>(sql`
    select kind,key_types as k,companies::text[] as c from app.audit_filter_anchor_set()`))[0]));
   const leafKeys=await read('leaf administrator');
@@ -255,12 +255,12 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   for(const k of leafKeys.k??[])expect(leafTypes,k).toContain(k);
   // Not a group administrator, an employee or a session without a user: no keys at all.
   for(const label of ['group administrator','employee','manager EQ100']){const r=await read(label);expect(r.k,label).toBeNull();}
- });
+ }));
 
- it('restates no policy and changes no other function',async()=>{
+ it('restates no policy and changes no other function',traced('restates no policy and changes no other function',async()=>{
   const migration=readFileSync(MIGRATION,'utf8');
   expect(migration).not.toMatch(/\b(CREATE|ALTER|DROP)\s+POLICY\b/i);
   expect(migration).not.toMatch(/CREATE\s+OR\s+REPLACE\s+FUNCTION/i);
   for(const fn of [...migration.matchAll(/CREATE FUNCTION (app\.[a-z_]+)\(/g)].map(m=>m[1]))expect(fn).toMatch(/^app\.audit_filter_/);
- });
+ }));
 });

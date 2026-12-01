@@ -160,3 +160,13 @@ export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<
  }));
 }
 
+
+/** Runs a test body and logs its failure at once (vitest prints failures only when the whole run ends, and a cancelled
+ * focused job never gets there). */
+export function traced(name:string,body:()=>Promise<void>):()=>Promise<void>{
+ return async()=>{
+  const t=Date.now();
+  try{await body();console.info('AUDIT_FILTER_ANCHORS_TEST_DONE',JSON.stringify({name,ms:Date.now()-t}));}
+  catch(e){console.info('AUDIT_FILTER_ANCHORS_TEST_FAIL',JSON.stringify({name,ms:Date.now()-t,error:String((e as Error)?.stack??e).slice(0,3000)}));throw e;}
+ };
+}
