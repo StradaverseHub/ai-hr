@@ -33,6 +33,8 @@
  "app/approvals/page.tsx": "test/route-read-budget.test.ts",
  "app/page.tsx": "test/route-read-budget.test.ts",
  "app/payroll/[batchId]/page.tsx": "test/route-read-budget.test.ts",
+ "app/payroll/borang-a/listing/page.tsx": "test/kwsp-detail-listing-scale-6bffcfc9.test.ts",
+ "app/payroll/borang-bbcd/listing/page.tsx": "test/kwsp-detail-listing-scale-6bffcfc9.test.ts",
  "app/payroll/outstanding-actions.ts#readPayrollOutstandingRefreshAction": "test/payroll-board-20261125-action-read-budget.test.ts",
  "app/payroll/outstanding-actions.ts#requestPayrollOutstandingRefreshAction": "test/payroll-board-20261125-action-read-budget.test.ts",
  "app/payroll/transactions/cp38/actions.ts#deleteCp38DialogAction": "test/cp38-read-budget-038c304b.test.ts",

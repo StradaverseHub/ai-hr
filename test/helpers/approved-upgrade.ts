@@ -532,6 +532,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11150,when:1795495007750,tag:'7750_payroll_own_payslip_employment_set'},
  // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
  {idx:11160,when:1795495007760,tag:'7760_employment_admin_companies'},
+ // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
+ {idx:11165,when:1795495007765,tag:'7765_payroll_reset_tax_corrections'},
+ // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
+ {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
  {idx:11235,when:1795495007835,tag:'7835_first_login_temporary_password'},
 ] as const;
@@ -582,6 +586,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7740_payroll_original_employer_set_by_company':'fc328b0d8941b096fa5196d392c270a16a7551e376e481f43bf7b657c20a3987',
  '7750_payroll_own_payslip_employment_set':'73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0',
  '7760_employment_admin_companies':'40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558',
+ '7765_payroll_reset_tax_corrections':'87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2',
+ '7770_personnel_leaver_display_day':'4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9',
  '7835_first_login_temporary_password':'cc42da0466c09b48848e7649dd1790ca076e6f8b66995cab486ee739e43227bf',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',

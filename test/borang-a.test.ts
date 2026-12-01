@@ -98,6 +98,9 @@ const PREVIEW_CODE = code('app/payroll/borang-a/preview/page.tsx');
 const PDF_ROUTE_CODE = code('app/payroll/borang-a/pdf/route.ts');
 const TEXT_ROUTE_CODE = code('app/payroll/borang-a/text/route.ts');
 const FILE_ROUTE_CODE = code('app/payroll/borang-a/file/route.ts');
+// Board 6bffcfc9 — the draft frame and the Detail Listing (where the review table went).
+const DRAFT_ROUTE_CODE = code('app/payroll/borang-a/draft/route.ts');
+const LISTING_CODE = code('app/payroll/borang-a/listing/kwsp-listing.tsx');
 
 const row = (p: Partial<BorangARow> & { employmentId: string }): BorangARow => ({
   memberNo: '17955667',
@@ -371,9 +374,11 @@ describe('Upah is the EPF-liable wage and never gross pay', () => {
     expect(DERIVATION).toContain('r.epf');
     expect(DERIVATION).toContain('r.epfAdditional');
     expect(DERIVATION, 'the derivation must not know what gross pay is').not.toMatch(/gross/i);
-    // …and the screen prints a refusal rather than a zero for a row with no recorded basis.
-    expect(PREVIEW_CODE).toContain('r.wageRecorded ?');
-    expect(PREVIEW_CODE).toContain("t('wageNotRecorded')");
+    // …and the screen prints a refusal rather than a zero for a row with no recorded basis. Board 6bffcfc9: the
+    // employee lines moved from the preview to the Detail Listing, and the rule moved with them.
+    expect(LISTING_CODE).toContain("r.values.wageRecorded === 'yes' ?");
+    expect(LISTING_CODE).toContain("t('wageNotRecorded')");
+    expect(PREVIEW_CODE).not.toContain('<table');
   });
 
   it('the read blocks on a missing wage basis exactly as it blocks on a missing member number', () => {
@@ -518,6 +523,9 @@ describe('the four surfaces cannot disagree', () => {
     expect(REGISTERED_ROUTES.has('/payroll/borang-a/pdf')).toBe(false);
     expect(REGISTERED_ROUTES.has('/payroll/borang-a/text')).toBe(false);
     expect(REGISTERED_ROUTES.has('/payroll/borang-a/file')).toBe(false);
+    // Board 6bffcfc9 — the Detail Listing is a guarded page; the draft frame is a route.
+    expect(REGISTERED_ROUTES.has('/payroll/borang-a/listing')).toBe(true);
+    expect(REGISTERED_ROUTES.has('/payroll/borang-a/draft')).toBe(false);
   });
 
   it('routes every surface through the one loader, and none of them through the pack', () => {
@@ -526,6 +534,7 @@ describe('the four surfaces cannot disagree', () => {
       ['pdf', PDF_ROUTE_CODE],
       ['text', TEXT_ROUTE_CODE],
       ['file', FILE_ROUTE_CODE],
+      ['draft', DRAFT_ROUTE_CODE],
     ] as const) {
       expect(src, `${name} must go through the shared loader`).toMatch(/loadBorangA(File)?\(/);
       // ADR-0080 D1: app/ reaches the pack only through core/reporting.
@@ -543,6 +552,10 @@ describe('the four surfaces cannot disagree', () => {
     for (const src of [PDF_ROUTE_CODE, TEXT_ROUTE_CODE, FILE_ROUTE_CODE]) {
       expect(src, 'a download route must never ask for incomplete rows').not.toContain('includeIncomplete');
     }
+    // Board 6bffcfc9 — the ONE route that does is the draft frame: inline only, banded, never an attachment.
+    expect(DRAFT_ROUTE_CODE).toContain('includeIncomplete: true');
+    expect(DRAFT_ROUTE_CODE).toContain('draft: true');
+    expect(DRAFT_ROUTE_CODE).not.toContain('attachment');
     // Scope, not `isAdmin` — an hr_admin grant on ANY company would otherwise export another company's
     // employee names, identity card numbers and contributions.
     expect(SHARED_CODE).toContain('scopedAdmin');
