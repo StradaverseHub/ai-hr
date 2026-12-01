@@ -13,6 +13,9 @@
  *  - 7500 (F): the effective-run view served from imported-history run summaries (with P2 and P4 switched in both
  *    measures; the fixture's runs are native, so this times the view's added check; serving itself is proven with real
  *    imports in test/payroll-read-access-f.test.ts).
+ * Release B (provisional 7740 and 7750, 1 December 2026) restates P2's original-employer map (7740: the 7470 row times
+ * it, since the map is read once per statement in P2's text) and P3's own-payslip piece (7750: the 7480 row times the
+ * new piece against the legacy EXISTS, because 7750 replaces the text P3 switches to).
  *  - 7760 (Release B fix C): the employment_rls administration arm once per statement; it adds an employment count and
  *    the employment-person list to the statements (test/employment-admin-companies.test.ts holds its equivalence).
  * Later steps add their rows to STEPS below.

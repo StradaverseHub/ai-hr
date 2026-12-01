@@ -1,3 +1,32 @@
+# Release B fix A: payroll original-employer map asks the permission only where it can hold, 1 December 2026
+
+Reserve `7740_payroll_original_employer_set_by_company`, journal index `11140`, timestamp `1795495007740`, SQL SHA-256
+`fc328b0d8941b096fa5196d392c270a16a7551e376e481f43bf7b657c20a3987`. Confirmed provisionally by the coordinator through the integrator (database revamp session); 7720 is held and
+7760 is fix C. Built on main `12f23ae80`. Reconcile with the installed ledgers before freezing.
+
+Replaces the body of `app.payroll_original_employer_set()` (7470, P2's once-per-statement map for
+`payslip_original_employer_read`), guarded by its 7470 body and by `app.payroll_tax_basis_permission` still requiring
+`app.can_admin_payroll_for`: the permission is asked only for companies the caller administers (it is false elsewhere),
+then those companies' runs are mapped. The function, like the legacy reader, runs as the owner of `payroll_batch` and
+`company` (no forced row security), so no run is filtered by visibility in either. An absent run answers false, as
+legacy. No policy, grant or other function changes. Measured cause: on staging (fictional data, ~74 companies) a
+company-scoped administrator's map cost 52,575 buffers per statement in the permission, asked once per company. Owner:
+"Yes, build them" (1 December 2026). This entry carries no deployment authority.
+
+# Release B fix B: P3 own-payslip arm as a once-per-statement set (provisional), 1 December 2026
+
+Provisional `7750_payroll_own_payslip_employment_set`, journal index `11150`, timestamp `1795495007750`, SQL SHA-256 `73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0`.
+Number given by the integrator pending the coordinator's confirmation; reconcile before freezing. Requires 7740 and
+7480.
+
+Adds the SECURITY INVOKER `app.payroll_self_employment_ids()` (the caller's own employments, under employment's row
+security, read once per statement; NULL only for a session with no signed-in user, the agent case, which keeps the legacy per-row check; a signed-in user without a person gets an empty set) and
+`app.payroll_self_employment_arm(uuid, uuid[])` (COST 4000, the planner cost of the sub-plan it replaces), and replaces P3's restated piece
+of `payslip_rls` with a membership test against that set. Where P3 is `precomputed` the migration moves `payslip_rls` to
+the new text in its transaction, guarded by the deparse of the previous composition; elsewhere no policy changes.
+Measured cause: on staging a company-scoped administrator's payslip read spent 638,817 of 699,111 buffers in the
+correlated employment lookup. Owner: "Yes, build them" (1 December 2026). This entry carries no deployment authority.
+
 # Release B fix C: employment_rls administration arm once per statement, 1 December 2026
 
 Reserve `7760_employment_admin_companies`, journal index `11160`, timestamp `1795495007760`, SQL SHA-256
