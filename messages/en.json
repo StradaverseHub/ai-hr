@@ -7229,6 +7229,9 @@
       "eaNoMatch": "No employee matches your search.",
       "eaTooMany": "Select at most {max} people at a time.",
       "eaNoneForYear": "Nobody at {company} has payroll figures for {year}, so there is no EA statement to produce. Run that year’s payroll first.",
+      "taxBasisRefusedTitle": "This form cannot be produced yet",
+      "taxBasisRefusedLead": "A saved income tax correction could not be applied, so this form is not shown. Review that correction, then open the form again.",
+      "eaTaxBasisUnavailable": "EA not available yet:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "One statement per employee: the tax deducted each month and the receipt for it.",
@@ -7447,6 +7450,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "EA form could not be generated",
       "layoutFitMessage": "The complete information does not fit on one readable A4 page. Review the recorded information or request a layout review. No PDF has been produced for this selection.",
+      "taxBasisFailureMessage": "A saved income tax correction for this employee could not be applied, so no PDF has been produced for this selection. Review that correction, then try again.",
       "layoutFitSection": "Affected section",
       "layoutFitEmployerSection": "Employer and authorised officer",
       "nonCashSourceIncomplete": "BIK and VOLA do not have complete saved annual reporting evidence for this employer. Review and amend these figures; an unrecorded amount is not a confirmed zero."

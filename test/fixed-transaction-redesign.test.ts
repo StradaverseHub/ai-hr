@@ -84,7 +84,17 @@ describe('cc8bd87f — View/Edit is a POP-UP over the list (was f3ae3245\'s sepa
     // Code only: the file header quotes the `<form action={…}>` shape it avoids.
     expect(codeOnly(dialogSrc)).not.toMatch(/<form[^>]*\saction=/);
     expect(dialogSrc).toContain('disabled={pending}');
-    expect(dialogSrc).toContain('r.refresh();');
+    // ADR 0181 rule 4: a save redraws the list below the frame, never the whole tree (router.refresh()).
+    expect(dialogSrc).toContain('redrawPageKeepingFrame(r);');
+    expect(codeOnly(dialogSrc)).not.toContain('.refresh()');
+    // Nor do the pop-up's actions revalidate: from an action that redraws the whole tree in its response.
+    const code = codeOnly(actionsSrc);
+    const start = code.indexOf('export async function saveFixedTransactionDialogAction');
+    const removeAt = code.indexOf('export async function removeFixedTransactionDialogAction');
+    const end = code.indexOf('\nexport ', removeAt + 1);
+    expect(start).toBeGreaterThan(0);
+    expect(removeAt).toBeGreaterThan(start);
+    expect(code.slice(start, end < 0 ? undefined : end)).not.toContain('revalidatePath');
     // No service layer in the browser bundle.
     expect(dialogSrc).not.toMatch(/from '@\/core\//);
     expect(dialogSrc).not.toMatch(/from '@\/packs\//);

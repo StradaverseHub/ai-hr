@@ -9,7 +9,7 @@ import {Card,ErrorBanner,PageHeader,btnGhost,btnPrimary,tableWrapCls,tbodyCls,th
 import {bulkJobActive,bulkJobPercent} from '@/lib/bulk-job';
 import {InvitationBatchError,readInvitationBatch,type InvitationOutcome} from '@/core/account-invitation-batch';
 import {cancelInvitationBatchAction,retryFailedInvitationsAction} from '../actions';
-import {RefreshWhileRunning} from './refresh-while-running';
+import {BulkJobWatch} from '@/components/bulk-job-watch';
 
 /**
  * Board 0735d1b7 — one invitation batch: its progress while it runs, then who was sent, who failed and why, who was
@@ -33,7 +33,7 @@ export default async function InvitationBatchPage({params,searchParams}:{params:
  return <div className="mx-auto w-full max-w-6xl space-y-6">
   <PageHeader title={t(result?.mode==='retry'?'retryTitle':'resultsTitle')} back={{href:BASE,label:t('title')}}
    description={t('startedAt',{at:formatter.dateTime(new Date(job.createdAt),{dateStyle:'medium',timeStyle:'short'})})}/>
-  <RefreshWhileRunning running={active}/>
+  <BulkJobWatch running={active}/>
   {problem&&<div role="alert"><ErrorBanner message={t(`problem.${problem}`,{count:0})}/></div>}
   {Number.isSafeInteger(dropped)&&dropped>0&&<p role="status" className="rounded-lg border border-border p-4 text-sm">{t('dropped',{count:dropped})}</p>}
   <Card className="space-y-3 p-4">
