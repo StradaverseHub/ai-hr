@@ -278,20 +278,6 @@ export function HistoryTable({
                             {tSlip('earnings')}
                           </h3>
                           <Row label={tSlip('basicSalary')} value={rm(b.basic)} />
-                          {/* d8da094f — a month paid at more than one Basic Salary rate lists each date range. */}
-                          {b.basicSegments.length > 0 && (
-                            <ul className="mb-1 ms-3 border-s border-border/60 ps-3" data-testid="basic-segments">
-                              {b.basicSegments.map((sg) => (
-                                <li key={sg.from} className="flex items-baseline justify-between gap-4 py-0.5 text-xs text-muted-foreground">
-                                  <span>{t('view.history.basicSegment', { from: sg.from, to: sg.to })}</span>
-                                  <span className="flex items-baseline gap-4">
-                                    <span className="tabular-nums">{t('view.history.basicSegmentWorking', { rate: rm(sg.rate), days: sg.days, divisor: sg.divisor })}</span>
-                                    <span className="tabular-nums">{rm(sg.amount)}</span>
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
                           {/* f3148da1 — converted OT excess is folded into stored allowance; show base allowance
                               net of it, then a dedicated line for the pay item, so gross still reconciles. */}
                           <Row label={tSlip('allowances')} value={rm(b.allowanceNet)} />

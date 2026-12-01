@@ -132,6 +132,7 @@ function configFromForm(fd: FormData, policyType: string): PayrollPolicyConfig {
     // f3148da1 Step 3 — the New-Hire / Resigned per-event overrides (omitted ⇒ inherit `proration`).
     ...(prorationHire ? { prorationHire } : {}),
     ...(prorationResign ? { prorationResign } : {}),
+    salaryIncrementProration: checked(fd, 'salaryIncrementProration'),
     negativeNet: String(fd.get('negativeNet') ?? 'retain'),
     overtime: {
       multiplier: numOrUndef(fd, 'otMultiplier'),

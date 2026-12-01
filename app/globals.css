@@ -298,19 +298,6 @@ body {
   border-radius: var(--radius-sm, 4px);
 }
 
-/* Text-entry fields keep their focus outline ON their own edge. The theme rules (this base rule, Monolith,
-   Atelier, onboarding, sign-in) push the outline 2–4px outward, which reaches into the 4–6px gap above a field
-   and draws over its label. Offset 0 keeps the ring flush with the border on every theme; checkboxes, radios,
-   buttons and links keep their offset ring. `!important` because five theme selectors of differing
-   specificity set the offset; this is the one invariant they must all respect. */
-:is(
-    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
-    select,
-    textarea
-  ):focus-visible {
-  outline-offset: 0 !important;
-}
-
 /* A chat composer (data-ui-composer) draws one ring around its whole frame; its borderless textarea must not
    add a second outline that covers only the text area. `:root` outranks Monolith's own :focus-visible rule. */
 :root [data-ui-composer] textarea:focus-visible {

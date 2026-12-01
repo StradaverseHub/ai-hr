@@ -13,9 +13,8 @@ import { amendDirectSuperior } from '@/core/information-correction';
 import { correctDirectSuperiorPeriod } from '@/core/direct-superior-periods';
 import { DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError, ReportingCycleError } from '@/core/org';
 // Board eb01800b — a refusal that names the later assignment record and links to its line.
-import { AssignmentBeforeCurrentStartError, ReportingLineAfterTerminationError } from '@/core/org';
+import { AssignmentBeforeCurrentStartError } from '@/core/org';
 import { assignmentBlockedMessage, withMovementRecordMarker } from '@/lib/assignment-blocked-message';
-import { reportingLineBlockedMessage, withReportingLineBlockedLink } from '@/lib/reporting-line-blocked-message';
 import { reportingLinesFor } from '@/core/read';
 import { isCalendarDate } from '@/lib/calendar-date';
 import {movementNeedsEntitlementReprojection} from '@/core/movement-kinds';
@@ -695,7 +694,7 @@ export async function editMovementEventAction(formData: FormData) {
         changeEffectiveOn: result.effectiveDate,
       });
   } catch (e) {
-    if(formData.get('movementPage'))throw new Error(withReportingLineLink(e, await compensationErrorMessage(e)));
+    if(formData.get('movementPage'))throw new Error(await compensationErrorMessage(e));
     // r374 — the SAME translator as the create path, for the same reason and not a second one. A
     // correction is a rollback plus a REPLAY through the writer the New Event form uses, so it inherits
     // every refusal that path can raise, this one included (`editMovementEvent`'s own header says so).
@@ -974,21 +973,7 @@ async function compensationErrorMessage(e: unknown): Promise<string> {
     return assignmentBlockedMessage(blocked.source, blocked.date, t as unknown as Parameters<typeof assignmentBlockedMessage>[2],
       (field) => fields(field as 'departmentId'), (date) => formatDmy(date));
   }
-  // Board 2f9404ea — a later reporting line blocks the termination: name each record (whose line, what created it,
-  // its Effective Date). Another employee's ID and name arrive only when this actor may view them.
-  const lines = reportingLineBlockedSource(e);
-  if (lines) {
-    const t = await getTranslations('people.detail');
-    return reportingLineBlockedMessage(lines.blockers, lines.date, t as unknown as Parameters<typeof reportingLineBlockedMessage>[2],
-      (date) => formatDmy(date), lines.total);
-  }
   return publicErrorMessage(e);
-}
-/** The named lines behind a ReportingLineAfterTerminationError, when the writer resolved them. */
-function reportingLineBlockedSource(e: unknown) {
-  if (!(e instanceof ReportingLineAfterTerminationError) && (e as Error)?.name !== 'ReportingLineAfterTerminationError') return null;
-  const error = e as ReportingLineAfterTerminationError;
-  return error.blockers?.length ? { blockers: error.blockers, date: error.terminationDate, total: error.total ?? error.blockers.length } : null;
 }
 /** The named record behind an AssignmentBeforeCurrentStartError, when the writer resolved one. */
 function assignmentBlockedSource(e: unknown) {
@@ -1000,14 +985,7 @@ function assignmentBlockedSource(e: unknown) {
  *  mapping or untagged record (board eb01800b). Not a second translator — it only marks the translated text. */
 function withBlockedRecordLink(e: unknown, message: string): string {
   const blocked = assignmentBlockedSource(e);
-  if (blocked) return blocked.source.kind !== 'movement' ? withMovementRecordMarker(message, blocked.source.versionId) : message;
-  return withReportingLineLink(e, message);
-}
-/** Board 2f9404ea — the link to the first blocking reporting line (own Movement row, Direct Superior card, or the
- *  other employee's Employment History when this actor may view them). Used by New Event and by Edit. */
-function withReportingLineLink(e: unknown, message: string): string {
-  const lines = reportingLineBlockedSource(e);
-  return lines ? withReportingLineBlockedLink(message, lines.blockers) : message;
+  return blocked && blocked.source.kind !== 'movement' ? withMovementRecordMarker(message, blocked.source.versionId) : message;
 }
 
 /** Salary Add and Edit share an explicit recording choice. The canonical composite command saves salary,

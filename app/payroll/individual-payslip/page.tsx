@@ -761,15 +761,6 @@ export default async function IndividualPayslipPage({
           <Block title={tSlip('earnings')} tone="earn" aligned>
             <div className="mb-2 grid grid-cols-[2fr_1fr_1fr] gap-2 text-xs text-muted-foreground"><span>{tSlip('descriptionColumn')}</span><span className="text-right">{tSlip('quantityColumn')}</span><span className="text-right">{tSlip('amountColumn')}</span></div>
             {b.basic !== 0 && <Row label={tSlip('basicSalary')} value={rm(b.basic)} />}
-            {/* d8da094f — a month paid at more than one Basic Salary rate lists each date range, from this
-                payslip's own `basicSegments` stamp (the same derivation Transaction View renders). */}
-            {b.basicSegments.map((sg) => (
-              <p key={`basic-${sg.from}`} data-testid="basic-segment" className="grid grid-cols-[2fr_1fr_1fr] gap-2 ps-3 text-xs text-muted-foreground">
-                <span className="min-w-0 break-words">{tTxn('view.history.basicSegment', { from: sg.from, to: sg.to })}<span className="block">{tTxn('view.history.basicSegmentWorking', { rate: rm(sg.rate), days: sg.days, divisor: sg.divisor })}</span></span>
-                <span />
-                <span className="text-right tabular-nums">{rm(sg.amount)}</span>
-              </p>
-            ))}
             {/* a96d320c rev 2 — AN EARNING LINE WITH NOTHING ON IT IS NOT SHOWN. This screen is the admin
                 REVIEW COPY of the payslip and it is where the PDF is downloaded from, so it follows the
                 document: lib/payslip-pdf.ts stops printing a zero Allowance / Overtime / Bonus in the same

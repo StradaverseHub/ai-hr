@@ -365,7 +365,7 @@ describe('2.1.1 default-equals-legacy golden matrix + non-default measurably cha
     expect(cfg.netPay).toEqual(legacy.netPay);
   });
 
-  it('d8da094f: every monthly employee is paid a mid-period raise part by part; the retired switch is ignored', async () => {
+  it('1c salary-increment proration: a mid-period raise blends two comp rows (vs single open-row legacy)', async () => {
     const period = '2026-06'; // 30-day month; raise on the 16th ⇒ 15 old days + 15 new days = even split
     const mk = async (name: string) => {
       const e = await hireEmployee(a, {
@@ -383,23 +383,18 @@ describe('2.1.1 default-equals-legacy golden matrix + non-default measurably cha
     };
     const eLegacy = await mk('IncrLegacy');
     const eCfg = await mk('IncrCfg');
-    // An old saved `true` is dropped by the cleaner and changes nothing.
-    expect(cleanPayrollPolicyConfig({ salaryIncrementProration: true })?.salaryIncrementProration).toBeUndefined();
-    const { id } = await createPolicy(a, { companyId: b.companyId, name: `Incr ${randomUUID().slice(0, 6)}`, policyType: 'monthly', config: { salaryIncrementProration: true } });
+    const { id } = await createPolicy(a, { companyId: b.companyId, name: `Incr ${randomUUID().slice(0, 6)}`, policyType: 'monthly', config: cleanPayrollPolicyConfig({ salaryIncrementProration: true }) });
     await assignPolicy(a, { employmentId: eCfg.employmentId, policyId: id });
     const { batchId } = await createBatch(a, { companyId: b.companyId, payPeriod: period, scope: { employmentIds: [eLegacy.employmentId, eCfg.employmentId] } });
     await generatePayslips(a, { batchId });
 
-    const legacySlip = await slipOf(batchId, eLegacy.employmentId);
-    const cfgSlip = await slipOf(batchId, eCfg.employmentId);
-    // 4000 × 15/30 + 6000 × 15/30 = 5000.00, with or without a policy.
-    for (const slip of [legacySlip, cfgSlip]) {
-      expect(slip.basicSalary).toBe('5000.00');
-      expect((slip.statutory as { basicSegments?: unknown }).basicSegments).toEqual([
-        { from: `${period}-01`, to: `${period}-15`, rate: 4000, days: 15, divisor: 30, amount: 2000 },
-        { from: `${period}-16`, to: `${period}-30`, rate: 6000, days: 15, divisor: 30, amount: 3000 },
-      ]);
-    }
-    expect(numbers(cfgSlip)).toEqual(numbers(legacySlip));
+    const legacy = numbers(await slipOf(batchId, eLegacy.employmentId));
+    const cfg = numbers(await slipOf(batchId, eCfg.employmentId));
+    // Legacy reads only the OPEN row ⇒ basic = 6000.
+    expect(Number(legacy.basicSalary)).toBeCloseTo(6000, 2);
+    // Blend: 4000×15/30 + 6000×15/30 = 5000 (between the two, strictly).
+    expect(Number(cfg.basicSalary)).toBeGreaterThan(4000);
+    expect(Number(cfg.basicSalary)).toBeLessThan(6000);
+    expect(Number(cfg.basicSalary)).toBeCloseTo(5000, 0);
   });
 });

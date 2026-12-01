@@ -147,8 +147,7 @@ it('uses the Native period-end salary owner when testing an existing run',async(
  const tested=await activate('Return {#Basic} / 10');expect(tested.amount).toBe('620');
  await generatePayslips(ctx,{batchId});
  const [slip]=await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,batchId));
- // d8da094f — the Basic line is paid part by part: 5000 × 15/31 + 6200 × 16/31; {#Basic} stays the period-end rate.
- expect(slip.basicSalary).toBe('5619.35');expect((slip.statutory as {componentLines:{code:string;amount:number}[]}).componentLines.find(l=>l.code===item.code)?.amount).toBe(620);
+ expect(slip.basicSalary).toBe('6200.00');expect((slip.statutory as {componentLines:{code:string;amount:number}[]}).componentLines.find(l=>l.code===item.code)?.amount).toBe(620);
 });
 
 it('uses stable Company identities for both EBAC-style overtime branches through the native source owner',async()=>{

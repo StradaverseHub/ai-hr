@@ -34,8 +34,6 @@ import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { closeBatch, createBatch, generatePayslips } from '../core/payroll';
 import {
   FixedTransactionPaidError,
-  FixedTransactionUsedInClosedRunError,
-  addFixedTransaction,
   archiveEmploymentPayComponent,
   endEmploymentPayComponent,
   listEmploymentPayComponents,
@@ -270,87 +268,5 @@ describe('2aed39d4 — a recurring item freezes on a CLOSED run, not on a proces
     await expect(archiveEmploymentPayComponent(a, { id, employmentId })).rejects.toBeInstanceOf(
       FixedTransactionPaidError,
     );
-  });
-
-  // ── 5f2c842d — REMOVE asks whether a closed run actually USED the row, not whether one covers its dates ──
-  // The reporter's EEC38 was added with a 1 July start AFTER the July run was worked out and closed
-  // (addFixedTransaction deliberately lets a new item start inside closed payroll), so July never paid it,
-  // yet 2aed39d4's "a closed run covers the window" refused its removal.
-
-  it('5f2c842d — ALLOWS removing an item added after the covering run was worked out and closed (EEC38)', async () => {
-    const { a, employmentId, batchId } = await payAnAllowance();
-    await closeBatch(a, { batchId });
-    const { id } = await addFixedTransaction(a, {
-      employmentId,
-      componentId: await codeId(a, 'DEDUCTION'),
-      amount: 219,
-      effectiveFrom: '2026-05-01',
-      effectiveTo: '2026-12-31',
-    });
-    // The closed May slip predates the row, and does not itemise it.
-    const st = (await slipOf(batchId)).statutory as { componentLines?: { code: string }[] };
-    expect(st.componentLines?.map((l) => l.code)).not.toContain('DEDUCTION');
-    await expect(archiveEmploymentPayComponent(a, { id, employmentId })).resolves.toMatchObject({ id });
-    expect((await listEmploymentPayComponents(a, employmentId)).some((r) => r.id === id)).toBe(false);
-    // The audit event names the pay item that was removed.
-    const [ev] = await owner.db
-      .select({ payload: schema.domainEvent.payload })
-      .from(schema.domainEvent)
-      .where(eq(schema.domainEvent.eventType, 'employment-pay-component.archived'));
-    expect(ev.payload).toMatchObject({ employmentId, code: 'DEDUCTION', componentId: await codeId(a, 'DEDUCTION') });
-  });
-
-  it('5f2c842d — the same late-added item is refused once a closed run is worked out AFTER it was entered', async () => {
-    // Same row shape as above; the only difference is that the June run is calculated after the row exists
-    // and pays it. Pins that the allowance above is the TIMING rule, not a blanket pass for added items.
-    const { a, employmentId, batchId } = await payAnAllowance();
-    await closeBatch(a, { batchId });
-    const { id } = await addFixedTransaction(a, {
-      employmentId,
-      componentId: await codeId(a, 'DEDUCTION'),
-      amount: 219,
-      effectiveFrom: '2026-05-01',
-      effectiveTo: '2026-12-31',
-    });
-    const { batchId: june } = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-06' });
-    await generatePayslips(await typedComponentsCtx(base), { batchId: june });
-    await closeBatch(a, { batchId: june });
-    const err = await archiveEmploymentPayComponent(a, { id, employmentId }).catch((x) => x);
-    expect(err).toBeInstanceOf(FixedTransactionUsedInClosedRunError);
-    expect(err).toBeInstanceOf(FixedTransactionPaidError);
-    // Only June used it: May closed before the row was entered.
-    expect(err).toMatchObject({ code: 'DEDUCTION', payPeriod: '2026-06', periods: ['2026-06'] });
-  });
-
-  it('5f2c842d — names EVERY closed run that paid the item, first and latest, and writes nothing', async () => {
-    const { a, employmentId, id, batchId } = await payAnAllowance('2026-05');
-    await closeBatch(a, { batchId });
-    const { batchId: june } = await createBatch(a, { companyId: base.companyId, payPeriod: '2026-06' });
-    await generatePayslips(await typedComponentsCtx(base), { batchId: june });
-    await closeBatch(a, { batchId: june });
-    const err = (await archiveEmploymentPayComponent(a, { id, employmentId }).catch((x) => x)) as FixedTransactionUsedInClosedRunError;
-    expect(err).toBeInstanceOf(FixedTransactionUsedInClosedRunError);
-    expect(err.periods).toEqual(['2026-05', '2026-06']);
-    expect(err.firstPeriod).toBe('2026-05');
-    expect(err.latestPeriod).toBe('2026-06');
-    expect(err.componentName.length).toBeGreaterThan(0);
-    const [row] = await owner.db.select().from(schema.employmentPayComponent).where(eq(schema.employmentPayComponent.id, id));
-    expect(row.supersededAt).toBeNull();
-  });
-
-  it('5f2c842d — a closed slip whose itemised lines do not name the item is not a use', async () => {
-    // Evidence in the ALLOWING direction only where the slip actually itemises its lines: strip the code
-    // from a stamped list and the closed run stops counting. (Stripping the WHOLE list falls back to timing
-    // and still refuses — the "NO stored line detail" case above.)
-    const { a, employmentId, id, batchId } = await payAnAllowance();
-    const slip = await slipOf(batchId);
-    const st = slip.statutory as { componentLines: { code: string }[] } & Record<string, unknown>;
-    expect(Array.isArray(st.componentLines)).toBe(true);
-    await owner.db
-      .update(schema.payslip)
-      .set({ statutory: { ...st, componentLines: st.componentLines.filter((l) => l.code !== 'ALLOWANCE') } })
-      .where(eq(schema.payslip.id, slip.id));
-    await closeBatch(a, { batchId });
-    await expect(archiveEmploymentPayComponent(a, { id, employmentId })).resolves.toMatchObject({ id });
   });
 });

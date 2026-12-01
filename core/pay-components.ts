@@ -2555,79 +2555,6 @@ async function assertNoClosedRunCovers(
 }
 
 /**
- * 5f2c842d — REMOVE refused because closed pay runs actually USED this row. A subclass of
- * FixedTransactionPaidError on purpose: every caller that already handles "a closed run stands in the way"
- * (import, personnel editor, assistant parity) keeps working, and `payPeriod` is still the earliest one.
- * The screen reads the richer fields: the pay item's name and every period that paid it, in order.
- */
-export class FixedTransactionUsedInClosedRunError extends FixedTransactionPaidError {
-  constructor(
-    code: string,
-    public readonly componentName: string,
-    public readonly periods: readonly string[],
-  ) {
-    super(code, periods[0]);
-    this.message = `Pay item "${code}" was paid in closed pay run(s) ${periods.join(', ')}, so it cannot be removed. End it from a date instead.`;
-    this.name = 'FixedTransactionUsedInClosedRunError';
-  }
-  get firstPeriod(): string { return this.periods[0]; }
-  get latestPeriod(): string { return this.periods[this.periods.length - 1]; }
-}
-
-/**
- * 5f2c842d — the CLOSED pay periods whose payslip for this employee actually used this fixed-item row,
- * earliest first. REMOVE refuses only on these; a closed month inside the row's dates is no longer
- * evidence on its own (the reporter's EEC38: keyed with a 1 July start after the July run was worked out,
- * refused under 2aed39d4 although July never paid it).
- *
- * WHAT "USED" MEANS. There is still no stored link from a payslip to the employment_pay_component row that
- * produced its money (see closedRunCovering). Two facts that ARE recorded for every run decide it:
- *   1. TIMING — the row existed when the payslip was worked out: recorded_at <= payslip.created_at.
- *      payslip.created_at is the LAST calculation instant, because reprocessing deletes and re-inserts the
- *      slips it recalculates (core/payroll.ts replaceIds; the same reading core/individual-txn-status.ts
- *      relies on). A row recorded after the slip was calculated cannot be in it.
- *   2. ITEMISATION — where the slip carries `statutory.componentLines` (stamped since 862ed0ad), a list
- *      that does not name the row's pay item code means the item paid nothing on that slip.
- * Used = (1) AND NOT (the slip itemises its lines AND the code is absent). A slip without a line list (runs
- * worked out before 2026-08-01) falls back to timing alone, in the SAFE direction: an item that existed
- * when such a slip was calculated counts as used. That is why this cannot become the old coin flip
- * 2aed39d4 removed: missing evidence never ALLOWS a removal, it only means timing decides.
- *
- * A closed run with no payslip for this employee did not pay them anything, so it is not a use.
- * Same month-window rule as closedRunCovering (the row's inclusive valid_to). Read-only, one indexed query
- * over one employee's closed payslips, grouped by period.
- */
-async function closedRunsThatUsedRow(
-  tx: Tx,
-  p: { employmentId: string; code: string; validFrom: string; validTo: string | null; recordedAt: Date },
-): Promise<string[]> {
-  const fromPeriod = p.validFrom.slice(0, 7);
-  const toPeriod = p.validTo == null ? null : p.validTo.slice(0, 7);
-  const recordedAt = new Date(p.recordedAt).toISOString();
-  const itemised = JSON.stringify([{ code: p.code }]);
-  const rows = await tx.execute<{ period: string; used: boolean }>(sql`
-    select b.pay_period as period,
-      bool_or(
-        ${recordedAt}::timestamptz <= s.created_at
-        -- coalesce is load-bearing: a slip with NO line list makes the inner test NULL, and NOT NULL would
-        -- drop the slip from bool_or, silently ALLOWING removal. Missing evidence must mean "timing decides".
-        and not coalesce(
-          jsonb_typeof(s.statutory->'componentLines') = 'array'
-            and not ((s.statutory->'componentLines') @> ${itemised}::jsonb),
-          false)
-      ) as used
-    from payslip s
-    join payroll_batch b on b.id = s.batch_id and b.tenant_id = s.tenant_id
-    where s.employment_id = ${p.employmentId}::uuid
-      and b.status = 'closed'
-      and b.pay_period >= ${fromPeriod}
-      and (${toPeriod}::text is null or b.pay_period <= ${toPeriod}::text)
-    group by b.pay_period
-    order by b.pay_period`);
-  return Array.from(rows).filter((r) => r.used).map((r) => r.period);
-}
-
-/**
  * Enhancement (feedback 1e2704f2) — REMOVE/ARCHIVE (void) a recurring fixed item: set `supersededAt = now()`.
  * The kernel then excludes it ENTIRELY (its select requires supersededAt IS NULL) and
  * listEmploymentPayComponents drops it from the screen — the true "delete/archive ⇒ no longer used in
@@ -2735,12 +2662,10 @@ export function archiveEmploymentPayComponent(
     const [row] = await tx
       .select({
         id: employmentPayComponent.id,
-        componentId: employmentPayComponent.componentId,
         code: payComponent.code,
         name: payComponent.name,
         validFrom: employmentPayComponent.validFrom,
         validTo: employmentPayComponent.validTo,
-        recordedAt: employmentPayComponent.recordedAt,
       })
       .from(employmentPayComponent)
       .innerJoin(payComponent, eq(payComponent.id, employmentPayComponent.componentId))
@@ -2753,18 +2678,16 @@ export function archiveEmploymentPayComponent(
       )
       .limit(1);
     if (!row) throw new FixedTransactionNotFoundError();
-    // 2aed39d4 — a PROCESSED run is never a refusal (the reporter's "processed -> delete -> reprocess").
-    // 5f2c842d — and a CLOSED run is a refusal only when it actually USED this row: a closed month inside
-    // the row's dates is no longer evidence on its own. Refused BEFORE any write, naming every closed run
-    // that paid it. See closedRunsThatUsedRow for what "used" means and why.
-    const used = await closedRunsThatUsedRow(tx, {
+    // 2aed39d4 — REFUSE only when a CLOSED run covers this row's window. A run that is merely PROCESSED
+    // is deliberately NOT a refusal: the reporter's expected-behaviour point 7 asks for exactly the
+    // sequence "payroll processed -> HR finds the wrong item -> delete -> reprocess", and this used to
+    // refuse it (unevenly — see FixedTransactionPaidError). Refused BEFORE any write.
+    const closedPeriod = await closedRunCovering(tx, {
       employmentId: p.employmentId,
-      code: row.code,
       validFrom: row.validFrom,
       validTo: row.validTo,
-      recordedAt: row.recordedAt,
     });
-    if (used.length) throw new FixedTransactionUsedInClosedRunError(row.code, row.name, used);
+    if (closedPeriod) throw new FixedTransactionPaidError(row.code, closedPeriod);
     const [written]=await tx.update(employmentPayComponent).set({supersededAt:new Date()})
       .where(eq(employmentPayComponent.id,p.id)).returning({archiveRowHash:sql<string>`encode(sha256(convert_to(to_jsonb(employment_pay_component)::text,'UTF8')),'hex')`});
     if(!written)throw new FixedTransactionNotFoundError();
@@ -2777,9 +2700,7 @@ export function archiveEmploymentPayComponent(
       eventType: 'employment-pay-component.archived',
       actor: actorOf(ctx),
       subjectEmploymentId: p.employmentId,
-      // 5f2c842d — the pay item rides along (catalog id and code: references, not amounts or remarks), so
-      // the audit trail names what was removed without a join to a row that is now superseded.
-      payload: { employmentId: p.employmentId,componentId:row.componentId,code:row.code,archiveRowHash:written.archiveRowHash },
+      payload: { employmentId: p.employmentId,archiveRowHash:written.archiveRowHash },
     },{returnId:true});
     return { id: p.id,eventId };
   };return outerTx?run(outerTx):withTenant(ctx,run);

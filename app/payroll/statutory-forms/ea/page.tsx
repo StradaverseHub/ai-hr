@@ -9,6 +9,7 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
 import { EaEmployeePicker, type EaPickerRow } from './employee-picker';
 import { defaultVersion } from '../criteria';
 import { MAX_EA_SELECTION } from './limits';
+import { TaxBasisRefusal, readOrTaxBasisRefusal } from '../tax-basis-refusal';
 
 /**
  * r256 (item 858a1128) — THE C.P.8A (EA)'s SECOND STEP: pick the people, then generate.
@@ -93,7 +94,20 @@ export default async function EaEmployeeSelectionPage({
 
   // The SHARED generator, resolved through the same seam every other statutory screen uses. No second
   // implementation of the year population lives here — 241817ef spent two rounds undoing exactly that.
-  const population = await reportPreview(s, { companyId, reportId, periodKey: year });
+  //
+  // 2026-12-01 ADR — a refusal for the whole read is shown as its reason; a refusal for one person is flagged
+  // on their row below. Neither may become the generic error page this screen showed 36 companies that day.
+  const read = await readOrTaxBasisRefusal(() => reportPreview(s, { companyId, reportId, periodKey: year }));
+  if (!read.ok) {
+    return (
+      <TaxBasisRefusal
+        message={read.message}
+        backHref={`/payroll/statutory-forms/open?form=${encodeURIComponent(entry.id)}&lang=${lang}`}
+      />
+    );
+  }
+  const population = read.value;
+  const unavailable = new Map((population.meta.taxBasisUnavailable ?? []).map((u) => [u.employmentId, u.reason]));
   const roster = new Map((await listEmployees(s, [companyId])).map((e) => [e.employmentId, e]));
 
   const rows: EaPickerRow[] = population.rows
@@ -116,6 +130,7 @@ export default async function EaEmployeeSelectionPage({
         department: person?.department ?? '',
         status,
         statusLabel: tStatus(status as 'active'),
+        ...(unavailable.has(employmentId) ? { unavailable: unavailable.get(employmentId) } : {}),
       };
     })
     .filter((r): r is EaPickerRow => r !== null);
@@ -168,7 +183,8 @@ export default async function EaEmployeeSelectionPage({
                  serves the download's own bytes `inline` — see ./shared.ts, which both doors are four
                  lines over, so the preview cannot become a lighter gate onto the same tax figures. */
               previewAction="/payroll/statutory-forms/ea/view"
-              initialSelected={initialSelected}
+              /* 2026-12-01 ADR — someone whose statement cannot be produced never arrives ticked. */
+              initialSelected={initialSelected.filter((id) => !unavailable.has(id))}
               hidden={[
                 { name: 'companyId', value: companyId },
                 { name: 'year', value: year },
@@ -188,6 +204,7 @@ export default async function EaEmployeeSelectionPage({
                 // that borrows a string named after another statutory document is the defect r328 fixed in
                 // the other direction, and this one is a plain verb in all six locales.
                 preview: t('eaPreview'),
+                unavailable: t('eaTaxBasisUnavailable'),
                 colSelect: t('eaColSelect'),
                 colCode: t('eaColCode'),
                 colName: t('colEmployee'),

@@ -10,7 +10,7 @@ import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAt
 import {payFormulaRowInputs} from '../lib/pay-formula-input';
 import {repriceIndividualLedgerTx,PayItemFormulaRepriceError,type RepricedPayItem} from '../packs/payroll/individual-calculation';
 import { captureRunInputsAtProcessingTx } from './payroll-audit/inputs';
-import {eligibleWorkingDays,payrollBasicSplit,payrollRateBasic,payrollRoundAmount as roundAmount,type PayrollBasicSplit} from '../lib/payroll-basic';
+import {eligibleWorkingDays,payrollIncrementBasic,payrollRateBasic,payrollRoundAmount as roundAmount} from '../lib/payroll-basic';
 import {preparePayFormulaRuntimeTx} from './pay-formula-runtime';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {divideFormulaDecimal,applyFormulaAmount} from '../lib/pay-formula-language';
@@ -5339,50 +5339,40 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       }
     }
 
-    // d8da094f — Basic Salary split by rate, the standard for every monthly-rated employee (it replaces the
-    // per-policy "salary increment proration" switch, whose saved key is now ignored). One set-based read of
-    // the non-superseded compensation records overlapping any employee's salary window; payrollBasicSplit
-    // cuts that employee's paid window at every Basic Salary change and prices each part with the employee's
-    // own proration options. A month with a single rate, or whose records leave a paid day uncovered or
-    // covered twice, is not in the map and keeps its existing figure.
-    // Daily and hourly overrides still win in the loop (D4: a pay mode never changes mid-period), and a
-    // window holding a non-monthly record is left alone. Only records present at generate time count
-    // (snapshot immutability, ADR-0036).
-    const basicSplitByEmp = new Map<string, PayrollBasicSplit>();
-    if (emps.length) {
-      let splitFrom = periodStart, splitTo = periodEnd;
-      for (const o of prorationOptsByEmp.values()) {
-        if (o.window && o.window.start < splitFrom) splitFrom = o.window.start;
-        if (o.window && o.window.end > splitTo) splitTo = o.window.end;
-      }
+    // 1c — salary-increment proration: the two straddling compensation rows (superseded old + open new) for
+    // any employment whose policy enables it AND that has a mid-period increment. Resolved once; the loop
+    // reads a per-employee blended basic. Default (off / single row) ⇒ the kernel's single period-effective row is
+    // untouched. Only fires when the new comp row exists at generate time (snapshot immutability, ADR-0036).
+    const incrementBasicByEmp = new Map<string, number>();
+    const incrementEmpIds = emps
+      .filter((e) => policyConfigByEmp.get(e.employmentId)?.salaryIncrementProration)
+      .map((e) => e.employmentId);
+    if (incrementEmpIds.length) {
       const straddleRows = await tx
         .select({
           employmentId: compensation.employmentId,
           basic: compensation.basicSalary,
           validFrom: compensation.validFrom,
           validTo: compensation.validTo,
-          payMode: compensation.payMode,
         })
         .from(compensation)
         .where(
           and(
-            inArray(compensation.employmentId, emps.map((e) => e.employmentId)),
+            inArray(compensation.employmentId, incrementEmpIds),
             isNull(compensation.supersededAt),
-            lte(compensation.validFrom, splitTo),
-            or(isNull(compensation.validTo), gt(compensation.validTo, splitFrom)),
+            lte(compensation.validFrom, periodEnd),
+            or(isNull(compensation.validTo), gte(compensation.validTo, periodStart)),
           ),
         );
-      const byEmp = new Map<string, { basic: number; validFrom: string; validTo: string | null; payMode: string }[]>();
+      const byEmp = new Map<string, { basic: number; validFrom: string; validTo: string | null }[]>();
       for (const r of straddleRows) {
         const list = byEmp.get(r.employmentId) ?? [];
-        list.push({ basic: Number(r.basic), validFrom: r.validFrom, validTo: r.validTo, payMode: r.payMode });
+        list.push({ basic: Number(r.basic), validFrom: r.validFrom, validTo: r.validTo });
         byEmp.set(r.employmentId, list);
       }
-      for (const e of emps) {
-        const rows = byEmp.get(e.employmentId);
-        if (!rows || rows.length < 2 || rows.some((r) => r.payMode !== 'monthly')) continue;
-        const split = payrollBasicSplit(rows, payPeriod, segHiredOn(e), segTerminatedOn(e), prorationOptsByEmp.get(e.employmentId));
-        if (split) basicSplitByEmp.set(e.employmentId, split);
+      for (const [employmentId, rows] of byEmp) {
+        const blended=payrollIncrementBasic(rows,periodStart,periodEnd,dim);
+        if(blended!==undefined)incrementBasicByEmp.set(employmentId,blended);
       }
     }
 
@@ -5984,7 +5974,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       recurringByEmp.delete(id);batchCompByEmp.delete(id);carryForwardByEmp.delete(id);
       overtimeByEmp.delete(id);bonusByEmp.delete(id);claimAllowanceByEmp.delete(id);loanByEmp.delete(id);
       unpaidByEmp.delete(id);absentByEmp.delete(id);unpaidTimeOffByEmp.delete(id);
-      basicSplitByEmp.delete(id);dailyPayByEmp.delete(id);
+      incrementBasicByEmp.delete(id);dailyPayByEmp.delete(id);
     }
     // ── f1564110 Phase 3 — individual (one-off) transaction consumption (amends ADR-0056) ──
     // GATED by INDIVIDUAL_TXN_PAY_ENABLED (default OFF ⇒ the ledger stays record-only and every payslip is
@@ -6396,8 +6386,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         const claim = round2(claimAllowanceByEmp.get(e.employmentId) ?? 0);
         return {
           basicRaw,
-          // d8da094f — a month with more than one Basic Salary rate is paid part by part.
-          basicGross: basicSplitByEmp.get(e.employmentId)?.amount ?? round2(basicRaw * factor),
+          basicGross: round2(basicRaw * factor),
           allowanceApplied: round2(allowRaw * factor + claim),
           hrdfAllowApplied: round2(allowRaw * factor),
           overtime: round2(overtimeByEmp.get(e.employmentId) ?? 0),
@@ -6605,10 +6594,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       rscope.basic = compensationBasic;
       rscope.components = { BASIC: compensationBasic }; // pinned — see the rscope comment above
       basicRaw = compensationBasic;
-      // d8da094f — a month with more than one Basic Salary rate is paid part by part, so `prorated_basic`
-      // and the payslip's Basic line read the same split figure. `basic` (percent-of rules) stays the
-      // period-effective monthly rate, as before.
-      basicGross = basicSplitByEmp.get(e.employmentId)?.amount ?? round2(compensationBasic * factor);
+      basicGross = round2(compensationBasic * factor);
       // e318eaec — the `prorated_basic` operand IS basicGross. Assigned from the same expression rather
       // than recomputed, so a formula reading it and the payslip's own basic line can never disagree.
       rscope.proratedBasic = basicGross;
@@ -6625,7 +6611,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const builderComponents=comps.some(c=>c.rule?.kind==='formula_builder');
       const ratio=builderComponents?payrollProrationRatio(payPeriod,segHiredOn(e),segTerminatedOn(e),prorationOptsByEmp.get(e.employmentId)):null;
       const exactFactor=ratio?divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)):'1';
-      const effectivePaidBasic=dailyPayByEmp.get(e.employmentId)?.basic??hourlyPayByEmp.get(e.employmentId)?.basic;
+      const effectivePaidBasic=dailyPayByEmp.get(e.employmentId)?.basic??hourlyPayByEmp.get(e.employmentId)?.basic??incrementBasicByEmp.get(e.employmentId);
       const formulaRuntime=builderComponents?await preparePayFormulaRuntimeTx(tx,ctx,{companyId:batch.companyId,employmentId:e.employmentId,period:payPeriod,cycleId:batch.payrollCycleId??'',asOf:segmentByEmp.get(e.employmentId)?.to??periodEnd,currentCode:'',input:'0'},
         {components:comps,scope:rscope,basic:String(e.basic??'0'),proratedBasic:String(effectivePaidBasic??basicGross),legacyFactor:factor,factor:exactFactor,batchId:batch.id}):null;
       if(formulaRuntime)rscope.formulaBuilder=formulaRuntime.runtime;
@@ -7499,12 +7485,21 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // Earnings come from the typed components (flag on) or compensation + payroll_input (flag off).
       // Either way these reproduce the same variables, so the agency-base math below is unchanged.
       const en = await earningsOf(e, factor);
-      // d8da094f — a month with more than one Basic Salary rate: `en.basicGross` is already the sum of its
-      // parts (payrollBasicSplit), and the per-day valuations below (unpaid leave, absence) use the rates
-      // weighted by the days each was paid. Daily and hourly modes override both, as before.
-      const basicSplit = daily || hourly ? undefined : basicSplitByEmp.get(e.employmentId);
-      const basicRaw = daily ? daily.basic : hourly ? hourly.basic : (basicSplit?.rate ?? en.basicRaw);
-      const basic = daily ? daily.basic : hourly ? hourly.basic : en.basicGross;
+      // 1c — salary-increment proration: when the policy enables it AND a mid-period increment straddles the
+      // period, the basic is the two-row blend (already day-weighted across the increment date), NOT
+      // basic×factor. Default (off / no straddle) ⇒ undefined ⇒ the kernel's normal basicGross is used.
+      // 2.1.2 — for a daily pay mode, basic = per-day rate × eligible days (no proration, no increment
+      // blend); hourly = per-hour rate × worked hours. D4's period-boundary rule means a mode never changes
+      // mid-period, so these overrides and the increment blend cannot both legitimately fire.
+      const incrementBasic = incrementBasicByEmp.get(e.employmentId);
+      const basicRaw = daily ? daily.basic : hourly ? hourly.basic : (incrementBasic ?? en.basicRaw);
+      const basic = daily
+        ? daily.basic
+        : hourly
+          ? hourly.basic
+          : incrementBasic !== undefined
+            ? round2(incrementBasic)
+            : en.basicGross;
       // 1e — OT caps: wrap the prefilled/keyed OT figure with the policy's caps (eligible day types, max
       // hours, max amount, floored multiplier). Default (no overtime config) ⇒ the figure is unchanged.
       // f1564110 Phase 3 — one-off 'overtime' ledger rows ADD to the OT figure BEFORE the caps (flag off ⇒
@@ -8789,9 +8784,6 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           ...(savedHrdfWorking ? { hrdfWorking: savedHrdfWorking } : {}),
           ...(formulaRefsByEmp.has(e.employmentId)?{formulaEvaluations:formulaRefsByEmp.get(e.employmentId)!.filter(ref=>stampComponentLines.some(line=>line.code===ref.componentCode))}:{}),
           ...statutoryProvenance,
-          // d8da094f — how a month with more than one Basic Salary rate was paid: each date range, its rate,
-          // days, divisor and amount. Their amounts sum to the Basic line. Absent on a single-rate month.
-          ...(!isAdditionalRun && basicSplit ? { basicSegments: basicSplit.segments } : {}),
           // Saved selection input, before existing proration. Back-pay reads this new contract rather
           // than pricing a new period-effective slip from a future revision visible at processing.
           // No stamp is inferred or backfilled on any untouched historical payslip.

@@ -23,7 +23,6 @@ import {joinWorkforceBarrierTx,lockEmploymentLeaveDependenciesTx,lockOrgReportin
 import {assertWorkforceCompanyTx,assertWorkforceEmploymentTx,assertWorkforcePersonTx} from './workforce-access';
 import {assertContractPostingHistoryWriteTx} from './contract-posting-history-source';
 import {blockingAssignmentSourceTx,type AssignmentRecordField,type AssignmentRecordSource} from './assignment-record-source';
-import {reportingLineBlockersTx,type ReportingLineBlocker} from './reporting-line-blocker';
 import {setWorkforceEmployeeCode} from './workforce-code';
 import {personnelField} from '../lib/personnel-field-registry';
 import {personnelScalarIssue} from '../lib/personnel-import-contract';
@@ -138,24 +137,10 @@ function assignmentRecordSentence(source: AssignmentRecordSource): string {
 }
 /** A termination dated before a reporting line (as manager or subordinate) that is still open began. */
 export class ReportingLineAfterTerminationError extends Error {
-  /** Board 2f9404ea — `blockers` names every blocking line (earliest first): whose line, what created it and its
-   *  Effective Date (core/reporting-line-blocker.ts). Another employee's code and name are present only when the actor
-   *  may view them. `lineStart` stays the earliest start. Screens translate it (people.detail.reportingLineBlocked). */
-  constructor(readonly lineStart: string, readonly terminationDate: string, readonly blockers: readonly ReportingLineBlocker[] = [], readonly total: number = blockers.length) {
-    super(`The date ${displayCalendarDate(terminationDate)} is before a reporting line for this employee, which starts on ${displayCalendarDate(lineStart)}. Verify the termination date. If it is correct, review and correct the later reporting line before recording the termination.${blockers[0] ? reportingLineBlockerSentence(blockers[0], total) : ''}`);
+  constructor(readonly lineStart: string, readonly terminationDate: string) {
+    super(`The date ${displayCalendarDate(terminationDate)} is before a reporting line for this employee, which starts on ${displayCalendarDate(lineStart)}. Verify the termination date. If it is correct, review and correct the later reporting line before recording the termination.`);
     this.name = 'ReportingLineAfterTerminationError';
   }
-}
-/** The English sentence naming the first blocking line (logs, imports and any screen that does not translate it). */
-function reportingLineBlockerSentence(b: ReportingLineBlocker, total: number): string {
-  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior event' : 'a Direct Superior correction';
-  const who = [b.otherCode, b.otherName].filter(Boolean).join(' ');
-  const what = b.role === 'own'
-    ? `this employee’s own Direct Superior change (${b.kind === 'hire' ? 'set when this employee was hired' : source})`
-    : b.otherVisible ? `${who ? `employee ${who}` : 'another employee'} starting to report to this employee (${source})`
-    : 'an employee in a company you do not manage starting to report to this employee';
-  const more = total > 1 ? ` ${total - 1} more reporting ${total - 1 === 1 ? 'line also starts' : 'lines also start'} after this date.` : '';
-  return ` The later reporting line is ${what}, effective ${displayCalendarDate(b.effectiveDate)}.${more}`;
 }
 const DISPLAY_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** A calendar date as the date pickers show it (14-Nov-2026), from its parts so no timezone can shift it. */
@@ -918,11 +903,24 @@ export async function terminateEmploymentTx(
   // The recursive helper also filters terminated_on at each hop (belt-and-suspenders); ending the edges
   // keeps the graph itself clean for the org chart and approver lookups. Each closure is evented.
   // Board 2026-11-14: the same refusal for a reporting line that starts after the termination date.
-  // Board 2f9404ea: one set-based read of EVERY blocking line, naming whose line it is and what created it, so HR
-  // can find a line saved in another employee's history. Same predicate as before; still after lockOrgReportingTx,
-  // no exclusive Access lock. The view decision for the other employee is made inside that read.
-  const later = await reportingLineBlockersTx(tx, ctx.tenantId, p.employmentId, p.terminationDate);
-  if (later.blockers.length) throw new ReportingLineAfterTerminationError(later.blockers[0].effectiveDate, p.terminationDate, later.blockers, later.total);
+  const [laterLine] = await tx
+    .select({ validFrom: reportingLine.validFrom })
+    .from(reportingLine)
+    .where(
+      and(
+        eq(reportingLine.lineType, 'administrative'),
+        isNull(reportingLine.validTo),
+        isNull(reportingLine.supersededAt),
+        gt(reportingLine.validFrom, p.terminationDate),
+        or(
+          eq(reportingLine.managerEmploymentId, p.employmentId),
+          eq(reportingLine.subordinateEmploymentId, p.employmentId),
+        ),
+      ),
+    )
+    .orderBy(desc(reportingLine.validFrom))
+    .limit(1);
+  if (laterLine) throw new ReportingLineAfterTerminationError(laterLine.validFrom, p.terminationDate);
   const endedLines = await tx
     .update(reportingLine)
     .set({ validTo: p.terminationDate })
