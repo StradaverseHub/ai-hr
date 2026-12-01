@@ -33,7 +33,8 @@ describe('efe64e48: Reward Desk Budget, set-based, by role',()=>{
   expect(keysOf(gr)).toEqual(['A','B','C','D']);
   expect(gr.rows.map(r=>r.company)).toEqual([...gr.rows.map(r=>r.company)].sort((a,b)=>a.localeCompare(b)));
   expect(gr.withheld).toEqual([]);
-  expect(gr.businessUnits.map(b=>b.label)).toEqual(['Fictional BU Alpha','Fictional BU Beta','Fictional BU Delta','Fictional BU Gamma']);
+  // 7662ab33: Reward Desk shows the Business Unit's code, not its short label.
+  expect(gr.businessUnits.map(b=>b.label)).toEqual(['HOME-A','HOME-B','HOME-C','HOME-D']);
   expect(gr.companies.map(c=>c.people)).toEqual([3,1,1,1]);
   for(const p of ['ctro','ec'] as RewardDeskPersona[])expect(keysOf(await rewardBudget(f.who[p],companies)),p).toEqual(['A','B','C','D']);
   // The PBP sits on A and B and is an employee of A: A's budget is withheld whole, B is shown, C and D are not theirs.

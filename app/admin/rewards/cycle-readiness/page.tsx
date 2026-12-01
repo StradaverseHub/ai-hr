@@ -5,13 +5,44 @@ import {requireModule} from '@/lib/authz';
 import {getSession} from '@/lib/session';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Card,ErrorBanner,Field,PageHeader,inputCls,tableWrapCls,tbodyCls,thCls,theadCls} from '@/components/ui';
-import {rewardCycleReadiness} from '@/packs/rewards/readiness';
+import {rewardCycleCompanies,rewardCycleReadiness} from '@/packs/rewards/readiness';
 import {REWARD_READINESS_FILTERS,REWARD_READINESS_ITEMS,REWARD_READINESS_SECTIONS,REWARD_READINESS_WHERE_INTERIM,rewardReadinessFilter,rewardReadinessShows,
  type RewardReadinessCheck,type RewardReadinessFilter} from '@/packs/rewards/readiness-model';
 import {ReadinessTick} from './tick';
 import {openRewardCycleAction} from './actions';
+import {CompaniesTable} from './companies';
 
-type Search={cycle?:string;filter?:string;error?:string};
+type Search={cycle?:string;filter?:string;error?:string;tab?:string};
+type T=Awaited<ReturnType<typeof getTranslations<'rewardReadiness'>>>;
+
+/** Boards 3d3b46d4 + 7662ab33: the Checklist and Companies tabs (?tab=companies). Whole-group Group Rewards sees both; a
+ *  Rewards configuration editor without the Checklist (CTRO, HR Admin, a company-scoped Group Rewards) sees Companies for
+ *  the companies they configure. */
+function Tabs({t,active,cycleId,companies,checklist}:{t:T;active:'checklist'|'companies';cycleId:string|null;companies:number|null;checklist:boolean}){
+ const q=(tab:'checklist'|'companies')=>{const p=new URLSearchParams({...(cycleId?{cycle:cycleId}:{}),...(tab==='companies'?{tab}:{})}).toString();return `/admin/rewards/cycle-readiness${p?`?${p}`:''}`;};
+ const link=(tab:'checklist'|'companies',label:string)=><Link role="tab" aria-selected={active===tab} href={q(tab)}
+  className={`-mb-px border-b-2 px-4 py-2.5 text-[15px] font-semibold ${active===tab?'border-primary text-foreground':'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}</Link>;
+ return<div role="tablist" aria-label={t('tabs.label')} className="flex gap-2 border-b border-border">
+  {checklist&&link('checklist',t('tabs.checklist'))}
+  {link('companies',companies===null?t('tabs.companiesPlain'):t('tabs.companies',{count:companies}))}
+ </div>;
+}
+
+async function CompaniesView({s,sp,t}:{s:Awaited<ReturnType<typeof requireModule>>;sp:Search;t:T}){
+ const read=await rewardCycleCompanies(s,sp.cycle??null);
+ if(!read.allowed)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
+ const data=read.value;
+ if(!data)return<div className="space-y-4"><PageHeader title={t('title')} description={t('companies.description')}/><Card className="p-5 text-sm text-muted-foreground">{t('noCycle')}</Card></div>;
+ const locale=await getLocale();
+ return<div className="w-full space-y-4">
+  <PageHeader title={t('title')} description={t('companies.description')}/>
+  <Tabs t={t} active="companies" cycleId={sp.cycle===data.cycle.id?data.cycle.id:null} companies={data.rows.length} checklist={data.checklist}/>
+  {data.cycles.length>1&&<form className="flex flex-wrap items-end gap-3"><input type="hidden" name="tab" value="companies"/>
+   <Field label={t('cycle')}><select name="cycle" defaultValue={data.cycle.id} className={inputCls}>{data.cycles.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+   <Button variant="outline">{t('show')}</Button></form>}
+  <CompaniesTable key={data.cycle.id} cycleId={data.cycle.id} year={data.cycle.year} cycleOpen={data.cycle.open} rows={data.rows} locale={locale} checklist={data.checklist}/>
+ </div>;
+}
 
 /** Board 343ae9cf — Reward Desk › Configuration › Cycle readiness, as v42 cfgReady: the grey note, four tiles, the filter
  * (All items · Live issues · Open · Signed off, a URL parameter rendered on the server), the 34 items in their seven
@@ -21,8 +52,10 @@ type Search={cycle?:string;filter?:string;error?:string};
  * is one statement (packs/rewards/readiness.ts). */
 export default async function CycleReadinessPage({searchParams}:{searchParams:Promise<Search>}){
  const s=await requireModule('rewards'),sp=await searchParams,t=await getTranslations('rewardReadiness');
+ if(sp.tab==='companies')return<CompaniesView s={s} sp={sp} t={t}/>;
  const read=await rewardCycleReadiness(s,sp.cycle??null);
- if(!read.allowed)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
+ // Without the Checklist, a Rewards configuration editor still has the Companies tab for the companies they configure.
+ if(!read.allowed)return<CompaniesView s={s} sp={sp} t={t}/>;
  const data=read.value;
  if(!data)return<div className="space-y-4"><PageHeader title={t('title')} description={t('description')}/><Card className="p-5 text-sm text-muted-foreground">{t('noCycle')}</Card></div>;
  const locale=await getLocale(),filter=rewardReadinessFilter(sp.filter),year=data.cycle.year;
@@ -83,6 +116,7 @@ export default async function CycleReadinessPage({searchParams}:{searchParams:Pr
  }).filter(Boolean);
  return<div className="w-full space-y-4">
   <PageHeader title={t('title')} description={t('description')}/>
+  <Tabs t={t} active="checklist" cycleId={sp.cycle&&sp.cycle===data.cycle.id?data.cycle.id:null} companies={data.companies} checklist/>
   {data.cycles.length>1&&<form className="flex flex-wrap items-end gap-3">
    <Field label={t('cycle')}><select name="cycle" defaultValue={data.cycle.id} className={inputCls}>{data.cycles.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
    {filter!=='all'&&<input type="hidden" name="filter" value={filter}/>}<Button variant="outline">{t('show')}</Button></form>}

@@ -7,7 +7,7 @@ import {redirect} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {openRewardCycle,signRewardReadinessItem,RewardReadinessError} from '@/packs/rewards/readiness';
+import {openRewardCompanies,openRewardCycle,signRewardReadinessItem,RewardReadinessError,type RewardCompanyOpenOutcome} from '@/packs/rewards/readiness';
 import {isRewardReadinessCode,rewardReadinessFilter} from '@/packs/rewards/readiness-model';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,4 +41,20 @@ export async function openRewardCycleAction(data:FormData):Promise<ActionNavigat
   return go(data,page(data,{error:t(`errors.${errorKey(error)}`)}));
  }
  return go(data,page(data,{toast:t('openCycle.toast')}));
+}
+
+/** Boards 3d3b46d4 + 7662ab33 — Companies tab: Open to Company CEO for the chosen reviews. Called from the client table
+ * (companies.tsx), which then opens the tab again in-app. The owner (openRewardCompanies, migration 8010) re-checks the
+ * authority, the open cycle, every company's live checks and the reason in its transaction. */
+export type OpenCompaniesResult={ok:true;opened:number;refused:Pick<RewardCompanyOpenOutcome,'unitId'|'company'|'outcome'|'failing'|'missingRoles'|'dataBlockers'>[]}|{ok:false;error:string};
+export async function openCompaniesAction(input:{cycleId:string;unitIds:string[];reason?:string}):Promise<OpenCompaniesResult>{
+ const t=await getTranslations('rewardReadiness');
+ try{
+  const result=await openRewardCompanies(await getBrowserCommandSession(),{cycleId:input.cycleId,unitIds:input.unitIds,...(input.reason?.trim()?{reason:input.reason}:{})});
+  return{ok:true,opened:result.opened,refused:result.outcomes.filter(o=>o.outcome!=='opened').map(({unitId,company,outcome,failing,missingRoles,dataBlockers})=>({unitId,company,outcome,failing,missingRoles,dataBlockers}))};
+ }catch(error){
+  if(!(error instanceof RewardReadinessError))console.error('Open to Company CEO failed',error);
+  const key=error instanceof RewardReadinessError?(error.code==='cycleClosed'?'cycleClosed':error.code==='forbidden'?'openForbidden':error.code==='reason'?'reason':'invalid'):'failed';
+  return{ok:false,error:t(`companies.errors.${key}`)};
+ }
 }

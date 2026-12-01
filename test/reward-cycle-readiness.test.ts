@@ -23,7 +23,7 @@ import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
-import {REWARD_READINESS_CODES,REWARD_READINESS_LIVE,RewardReadinessError,openRewardCycle,rewardCycleReadiness,rewardCycleReadinessCard,signRewardReadinessItem} from '../packs/rewards/readiness';
+import {REWARD_READINESS_CODES,REWARD_READINESS_LIVE,RewardReadinessError,openRewardCompanies,openRewardCycle,rewardCycleCompanies,rewardCycleReadiness,rewardCycleReadinessCard,signRewardReadinessItem} from '../packs/rewards/readiness';
 
 type Actor={userId:string;personId:string;employmentId:string;ctx:SessionContext};
 let b:Base,gr:Actor,ctro:Actor,ec:Actor,cycleId:string,unitA:string,unitB:string,companyB:string;
@@ -202,10 +202,146 @@ describe('343ae9cf sign-off, authority, opening and the release gate',()=>{
   await stateSet(unitB,governance({preparation:{version:1,state:'released',expectedRelease:'2026-11-02',steps:{}}}));expect(await admitted()).toBe(true);
   expect((await read()).cycle.releasedReview).toBe(true);
   await stateSet(unitB,governance());expect(await admitted()).toBe(false);
-  await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=false where id=${unitB}::uuid`));expect(await admitted()).toBe(true);
+  // 7662ab33: a draft review from before checked preparation is not released, so it no longer admits the cycle.
+  await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=false where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
+  expect((await read()).cycle.releasedReview).toBe(false);
   await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=true where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
   // A deleted review never admits; opening the cycle does.
   await raw(tx=>tx.execute(sql`update reward_unit set status='bg',deleted_at=now(),deleted_by=${gr.ctx.userId!}::uuid where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
   await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional opening for the release gate'});expect(await admitted()).toBe(true);
  },60_000);
+});
+
+/* Boards 3d3b46d4 + 7662ab33: Cycle readiness › Companies and Open to Company CEO (migration 8010). */
+let payroll:Actor;
+/** Everything the nine checks need for unit A: Review Plans choices, a Payroll seat on both reviews, no people on unit A
+ *  (so it has no data blocker) and a certification of the current data. Unit B keeps its people. */
+async function makeReady(){
+ payroll=await actor('Fictional payroll handler');
+ await raw(async tx=>{
+  for(const companyId of [b.companyId,companyB])await tx.execute(sql`insert into reward_plan_year_company(tenant_id,year,company_id,salary_version_id,bonus_version_id,salary_reviewed,bonus_reviewed)
+   values(${b.tenantId}::uuid,${year},${companyId}::uuid,gen_random_uuid(),gen_random_uuid(),true,true)`);
+  await tx.insert(schema.rewardMember).values([unitA,unitB].map(unitId=>({tenantId:b.tenantId,unitId,userId:payroll.userId,role:'payroll' as 'bu'})));
+  await tx.execute(sql`delete from reward_entry where unit_id=${unitA}::uuid`);
+ });
+ await certify();
+}
+const certify=()=>raw(tx=>tx.execute(sql`insert into reward_data_certification(tenant_id,cycle_id,certified_by,certified_by_person_id,data_digest,companies,people)
+ values(${b.tenantId}::uuid,${cycleId}::uuid,${gr.userId}::uuid,${gr.personId}::uuid,app.reward_data_digest(${cycleId}::uuid),2,2)`));
+const blockersOf=async(unitId:string)=>Number((await raw(tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from app.reward_data_issues(ARRAY[${unitId}::uuid])`)))[0].n);
+const companies=async(ctx:SessionContext=gr.ctx)=>{const r=await rewardCycleCompanies(ctx,cycleId);expect(r.allowed).toBe(true);return r.value!;};
+/** The checked preparation gate every Company CEO reader uses (app.reward_preparation_released): tracked and released. */
+const released=async(unitId:string)=>(await owner.db.execute<{v:boolean}>(sql`select u.preparation_required and coalesce(g.state->'preparation'->>'state'='released',false) as v
+ from reward_unit u left join reward_governance g on g.unit_id=u.id where u.id=${unitId}::uuid`))[0].v;
+const rowOf=async(unitId:string,ctx?:SessionContext)=>(await companies(ctx)).rows.find(r=>r.unitId===unitId)!;
+async function staffActor(name:string,role:'hr_admin'|'employee',companyId:string|null=null){
+ const a=await actor(name);
+ if(role==='hr_admin')await owner.db.execute(sql`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${b.tenantId}::uuid,${a.userId}::uuid,'hr_admin',${companyId}::uuid)`);
+ return{...a,ctx:{...a.ctx,roles:[role,'employee'],grants:[{role,companyId},{role:'employee',companyId:null}]} as SessionContext};
+}
+
+describe('3d3b46d4 Companies: per-company checks from the one owner',()=>{
+ beforeAll(build,180_000);
+ it('reads nine checks per company, each failing alone, and the Checklist counts agree',async()=>{
+  const raw0=await companies();
+  expect(raw0.checklist).toBe(true);expect(raw0.cycle).toEqual({id:cycleId,name:'Fictional 2026 year-end',year,open:false});
+  expect(raw0.rows.map(r=>[r.company,r.businessUnitCode,r.businessUnitName,r.planType,r.snapshotDate,r.opened]).sort()).toEqual([
+   ['Fictional Second Sdn Bhd','RD-B','Fictional unit B','standard',snapshot,false],[raw0.rows.find(r=>r.unitId===unitA)!.company,'RD-A','Fictional unit A','standard',snapshot,false]].sort());
+  // Before Review Plans, a Payroll seat and a certified data check, every company fails those checks.
+  for(const row of raw0.rows){expect(row.failing).toEqual(expect.arrayContaining(['salaryStructure','bonusMatrix','approvalRoles','dataCertified']));expect(row.missingRoles).toEqual(['payroll']);}
+  await makeReady();
+  const blockersB=await blockersOf(unitB);
+  expect((await rowOf(unitA)).failing).toEqual([]);
+  expect((await rowOf(unitB)).failing).toEqual(blockersB>0?['dataBlockers']:[]);expect((await rowOf(unitB)).dataBlockers).toBe(blockersB);
+  const gap=async(check:string,apply:()=>Promise<unknown>,undo:()=>Promise<unknown>,extra?:(row:Awaited<ReturnType<typeof rowOf>>)=>void)=>{
+   await apply();const row=await rowOf(unitA);expect(row.failing,check).toEqual([check]);extra?.(row);await undo();expect((await rowOf(unitA)).failing,check+' restored').toEqual([]);};
+  await gap('pat',()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=inputs-'targetCents' where company_id=${b.companyId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=inputs||'{"targetCents":100000000}'::jsonb where company_id=${b.companyId}::uuid`)));
+  await gap('salaryStructure',()=>raw(tx=>tx.execute(sql`update reward_plan_year_company set salary_reviewed=false where company_id=${b.companyId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_plan_year_company set salary_reviewed=true where company_id=${b.companyId}::uuid`)));
+  await gap('bonusMatrix',()=>raw(tx=>tx.execute(sql`update reward_plan_year_company set bonus_version_id=null where company_id=${b.companyId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_plan_year_company set bonus_version_id=gen_random_uuid() where company_id=${b.companyId}::uuid`)));
+  for(const [check,role] of [['companyCeo','bu'],['buCeo','bg'],['pbp','pbp']] as const)
+   await gap(check,()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2030-01-01' where role=${role} and unit_id=${unitA}::uuid`)),
+    ()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2020-01-01' where role=${role} and unit_id=${unitA}::uuid`)));
+  // A Payroll seat that starts only in 2030 is not held today.
+  await gap('approvalRoles',()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2030-01-01' where role='payroll' and unit_id=${unitA}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2020-01-01' where role='payroll' and unit_id=${unitA}::uuid`)),row=>expect(row.missingRoles).toEqual(['payroll']));
+  // A whole-group Executive Chairman grant covers every review; without it both miss the role.
+  await raw(tx=>tx.execute(sql`update reward_group_role_grant set active=false where role='ec'`));
+  for(const unitId of [unitA,unitB]){const row=await rowOf(unitId);expect(row.failing).toContain('approvalRoles');expect(row.missingRoles).toEqual(['ec']);}
+  await raw(tx=>tx.execute(sql`update reward_group_role_grant set active=true`));
+  await gap('dataCertified',()=>raw(tx=>tx.execute(sql`update reward_data_certification set cleared_at=now(),cleared_reason='refresh' where cycle_id=${cycleId}::uuid`)),certify);
+  // The Checklist's B02 and O02 are the counts of companies failing PAT and a named seat (one owner).
+  await raw(tx=>tx.execute(sql`update reward_pat_version set inputs=jsonb_set(inputs,'{forecastCents}','null') where company_id=${companyB}::uuid`));
+  await raw(tx=>tx.execute(sql`update reward_member set valid_from='2030-01-01' where role='pbp'`));
+  const [checklist,rows]=[await read(),(await companies()).rows];
+  expect(checklist.checks.B02.count).toBe(rows.filter(r=>r.failing.includes('pat')).length);expect(checklist.checks.B02.count).toBe(1);
+  expect(checklist.checks.O02.count).toBe(rows.filter(r=>r.failing.some(c=>c==='companyCeo'||c==='buCeo'||c==='pbp')).length);expect(checklist.checks.O02.count).toBe(2);
+ },180_000);
+});
+
+describe('3d3b46d4 + 7662ab33 Open to Company CEO',()=>{
+ beforeEach(async()=>{await build();await makeReady();},180_000);
+ it('opens a Ready company straight away and a failing one only with a reason, recorded and reaching the Company CEO',async()=>{
+  // Company B also misses its PAT, so it certainly has a failing check.
+  await raw(tx=>tx.execute(sql`update reward_pat_version set inputs=jsonb_set(inputs,'{forecastCents}','null') where company_id=${companyB}::uuid`));
+  await expect(openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitA]})).rejects.toMatchObject({code:'cycleClosed'});
+  await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional opening of the cycle for the Companies tab'});
+  expect((await companies()).cycle.open).toBe(true);
+  const first=await openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitA,unitB]});
+  expect(first.opened).toBe(1);
+  expect(Object.fromEntries(first.outcomes.map(o=>[o.unitId,o.outcome]))).toEqual({[unitA]:'opened',[unitB]:'reason-required'});
+  expect(first.outcomes.find(o=>o.unitId===unitB)!.failing).toContain('pat');
+  expect([await released(unitA),await released(unitB)]).toEqual([true,false]);
+  const a=await rowOf(unitA);expect([a.opened,a.openedByName,a.openReason,a.canOpen]).toEqual([true,'Fictional Group Rewards lead',null,false]);expect(a.openedAt).not.toBeNull();
+  await expect(openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitB],reason:'too short'})).rejects.toMatchObject({code:'reason'});
+  const second=await openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitA,unitB],reason:'Fictional PAT follows; the board agreed to open now'});
+  expect(Object.fromEntries(second.outcomes.map(o=>[o.unitId,o.outcome]))).toEqual({[unitA]:'already-open',[unitB]:'opened'});
+  const bRow=await rowOf(unitB);expect([bRow.opened,bRow.openReason]).toEqual([true,'Fictional PAT follows; the board agreed to open now']);
+  const openings=await owner.db.execute<{unit_id:string;opened_by:string;reason:string|null;failing:string[]}>(sql`select unit_id::text,opened_by::text,reason,failing from reward_company_opening where tenant_id=${b.tenantId}::uuid order by opened_at,id`);
+  expect(openings.map(o=>[o.unit_id,o.opened_by,o.reason])).toEqual([[unitA,gr.userId,null],[unitB,gr.userId,'Fictional PAT follows; the board agreed to open now']]);
+  expect(openings[0].failing).toEqual([]);expect(openings[1].failing).toContain('pat');
+  const activity=(await log()).filter(r=>r.item_label.startsWith('Open to Company CEO'));
+  expect(activity.map(r=>[r.area,r.action,r.actor_id,r.item_id,r.reason])).toEqual([
+   ['preparation','released',gr.userId,cycleId,'Opened to the Company CEO with every readiness check passing.'],
+   ['preparation','released',gr.userId,cycleId,'Fictional PAT follows; the board agreed to open now']]);
+  expect(activity[1].summary.lines.map(l=>[l.key,l.after])).toEqual([[unitB,'Opened to Company CEO']]);
+  expect(activity[1].summary.lines[0].before).toMatch(/^Not ready: .*PAT/);
+  const events=await owner.db.execute<{aggregate_id:string}>(sql`select aggregate_id::text from domain_event where tenant_id=${b.tenantId}::uuid and event_type='reward-unit.preparation-released' order by sequence`);
+  expect(events.map(e=>e.aggregate_id)).toEqual([unitA,unitB]);
+ },120_000);
+ it('lets Group Rewards, CTRO and HR Admin open what they configure, and no one else',async()=>{
+  await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional opening of the cycle for the Companies tab'});
+  const hrA=await staffActor('Fictional HR Admin of company A','hr_admin',b.companyId);
+  const hrAll=await staffActor('Fictional HR Admin of the group','hr_admin');
+  // A Company CEO and a PBP are neither on the Companies tab nor able to open.
+  for(const other of [seats.buA,seats.pbpA]){
+   expect(await rewardCycleCompanies(other.ctx,cycleId)).toEqual({allowed:false,checklist:false,value:null});
+   await expect(openRewardCompanies(other.ctx,{cycleId,unitIds:[unitA]})).rejects.toMatchObject({code:'forbidden'});
+  }
+  // A company HR Admin sees and opens only their company, and the whole request is refused for another.
+  const scoped=await companies(hrA.ctx);expect(scoped.checklist).toBe(false);expect(scoped.rows.map(r=>r.unitId)).toEqual([unitA]);
+  await expect(openRewardCompanies(hrA.ctx,{cycleId,unitIds:[unitA,unitB]})).rejects.toMatchObject({code:'forbidden'});
+  await expect(openRewardCompanies(hrA.ctx,{cycleId,unitIds:[randomUUID()]})).rejects.toMatchObject({code:'forbidden'});
+  expect((await openRewardCompanies(hrA.ctx,{cycleId,unitIds:[unitA]})).opened).toBe(1);
+  expect((await rowOf(unitA)).openedByName).toBe('Fictional HR Admin of company A');
+  expect((await companies(hrAll.ctx)).rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB].sort());
+  expect((await openRewardCompanies(ctro.ctx,{cycleId,unitIds:[unitB],reason:'Fictional CTRO opening with known gaps'})).opened).toBe(1);
+  expect((await rowOf(unitB)).openedByName).toBe('Fictional CTRO');
+  // The application role reaches the opening record only through the definers.
+  await expect(withTenant(gr.ctx,tx=>tx.execute(sql`select * from reward_company_opening`))).rejects.toMatchObject({cause:{code:'42501'}});
+ },120_000);
+ it('shows a draft review from before tracking from its checks and one past draft as Opened, Not recorded (7662ab33)',async()=>{
+  await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=false where id=${unitA}::uuid`));
+  const draft=await rowOf(unitA);expect([draft.opened,draft.failing,draft.openedAt]).toEqual([false,[],null]);
+  await raw(tx=>tx.execute(sql`update reward_unit set status='bg' where id=${unitA}::uuid`));
+  const routed=await rowOf(unitA);expect([routed.opened,routed.openedAt,routed.openedByName,routed.canOpen]).toEqual([true,null,null,false]);
+  // A legacy draft opened from Companies becomes a tracked review.
+  await raw(tx=>tx.execute(sql`update reward_unit set status='draft' where id=${unitA}::uuid`));
+  await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional opening of the cycle for the Companies tab'});
+  expect((await openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitA]})).opened).toBe(1);
+  expect((await owner.db.execute<{p:boolean}>(sql`select preparation_required as p from reward_unit where id=${unitA}::uuid`))[0].p).toBe(true);
+  expect(await released(unitA)).toBe(true);
+ },120_000);
 });

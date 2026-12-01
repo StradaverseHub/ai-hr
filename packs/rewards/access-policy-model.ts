@@ -183,6 +183,8 @@ export type RewardPageFacts={
  review:boolean;analytics:boolean;approvals:boolean;rules:boolean;promotions:boolean;
  historyUpload:boolean;manage:boolean;plans:boolean;pat:boolean;salary:boolean;bonus:boolean;access:boolean;bootstrap:boolean;rolePermissions:boolean;
  setup:boolean;limits:boolean;readiness:boolean;
+ /** Boards 3d3b46d4 + 7662ab33: a Rewards configuration editor somewhere opens Cycle readiness › Companies. */
+ companies?:boolean;
  /** Stages 2-5: Organisation & route / Eligibility & dates, Data Centre, Approval Matrix and Activity authority. */
  organisation:boolean;dataCentre:boolean;approvalMatrix:boolean;activity:boolean;
  /** Board f25224d0: the v42 seats the viewer holds anywhere (constant cost, no per-unit call). */
@@ -205,7 +207,7 @@ export function rewardPageDestinations(pages:RewardPageFacts|null){
     ...(pages.pat ? ['/admin/rewards/pat-inputs'] : []),
     ...(pages.limits ? ['/admin/rewards/limit-controls'] : []),
     ...(pages.setup ? ['/admin/rewards/review-setup'] : []),
-    ...(pages.readiness ? ['/admin/rewards/cycle-readiness'] : []),
+    ...(pages.readiness || pages.companies ? ['/admin/rewards/cycle-readiness'] : []),
     ...(pages.organisation ? ['/admin/rewards/organisation', '/admin/rewards/eligibility'] : []),
     ...(pages.dataCentre ? ['/admin/rewards/data-centre'] : []),
     ...(pages.bonus || pages.salary ? ['/admin/rewards/matrices'] : []),
@@ -237,7 +239,8 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
     ['/rewards/offcycle',reviewer],
     ['/rewards/analytics',reviewer],
     ['/rewards/activity',route||pages.seatPbp||pages.seatPayroll],
-    ['/admin/rewards/cycle-readiness',pages.seatGr],
+    // Boards 3d3b46d4 + 7662ab33: CTRO and HR Admin open companies they configure from Cycle readiness › Companies.
+    ['/admin/rewards/cycle-readiness',pages.seatGr||(!!pages.companies&&(pages.seatCtro||pages.hrAdmin))],
     ['/admin/rewards/organisation',configuration],
     ['/admin/rewards/data-centre',configuration],
     ['/rewards/rules',route||pages.seatPbp],

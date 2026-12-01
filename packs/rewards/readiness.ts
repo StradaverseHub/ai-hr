@@ -4,9 +4,10 @@ import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {appendEvents,actorOf} from '../../db/events';
 import {recordRewardConfigChangeTx,rewardConfigSummary} from './config-change';
-import {REWARD_READINESS_CODES,isRewardReadinessCode,rewardReadinessChecks,rewardReadinessSummary,rewardReadinessTask,
- type RewardReadinessCheck,type RewardReadinessFacts,type RewardReadinessLiveCode} from './readiness-model';
+import {REWARD_READINESS_CODES,isRewardReadinessCode,isRewardCompanyCheck,rewardCompanyRows,rewardReadinessChecks,rewardReadinessSummary,rewardReadinessTask,
+ type RewardCompanyCheck,type RewardCompanyRow,type RewardReadinessCheck,type RewardReadinessFacts,type RewardReadinessLiveCode} from './readiness-model';
 export * from './readiness-model';
 
 /** Board 343ae9cf — Cycle readiness (docs/adr/2026-11-30-reward-desk-cycle-readiness.md).
@@ -53,7 +54,7 @@ export type RewardCycleReadiness={
 type Raw={cycles:{id:string;name:string;year:number}[];cycle:RewardCycleReadinessCycle|null;companies?:number;reviews?:number;companyCeoDue?:string|null;windowOpens?:string|null;
  signoffs?:{code:string;at:string;byName:string|null}[];facts?:Partial<RewardReadinessFacts>};
 const uuid=z.uuid();
-export class RewardReadinessError extends Error{constructor(public code:'forbidden'|'invalid'|'reason'|'opened'|'notFound',message:string){super(message);this.name='RewardReadinessError';}}
+export class RewardReadinessError extends Error{constructor(public code:'forbidden'|'invalid'|'reason'|'opened'|'notFound'|'cycleClosed',message:string){super(message);this.name='RewardReadinessError';}}
 
 async function readTx(tx:Tx,cycleId:string|null){
  // e19d105a: the same statement also reads the cycle's Data check certification (migration 7970) for D07.
@@ -133,5 +134,72 @@ export async function openRewardCycle(ctx:SessionContext,raw:unknown){
    reason:reason??'Cycle opened to Company CEOs with every readiness item signed off.',
    summary:rewardConfigSummary({area:'preparation',itemLabel,lines:[{key:'open',label:'Cycle',before:'Not open',after:'Open to Company CEOs'},{key:'openItems',label:'Items not signed off',before:null,after:String(openItems)}]})});
   return{openItems};
+ });
+}
+
+/* Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies (docs/adr/2026-11-30-reward-desk-cycle-readiness.md, amended
+ * 1 December 2026).
+ *
+ * Who: whole-group Group Rewards (every company of the cycle, beside the Checklist), and any Rewards configuration
+ * editor (Group Rewards, CTRO or HR Admin with authority over a company, app.reward_config_editor) for the companies
+ * they configure. Read: one statement, app.reward_cycle_companies (migration 8010), whatever the number of companies.
+ * Open to Company CEO: app.reward_companies_open in the command transaction, then the reward-unit.preparation-released
+ * notices (one multi-row insert) and ONE Activity row naming every company opened, the reason and the failing checks. */
+export type RewardCycleCompanies={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number;open:boolean};checklist:boolean;rows:RewardCompanyRow[]};
+type RawCompanies={cycles?:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number;open:boolean}|null;checklist?:boolean;rows?:unknown};
+export async function rewardCycleCompanies(ctx:SessionContext,cycleId?:string|null):Promise<{allowed:boolean;checklist:boolean;value:RewardCycleCompanies|null}>{
+ const id=cycleId&&uuid.safeParse(cycleId).success?cycleId:null;
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{value:RawCompanies|null}>(sql`select app.reward_cycle_companies(${id}::uuid,${todayInKualaLumpur()}::date) as value`);
+  const raw=row?.value??null;
+  if(!raw)return{allowed:false,checklist:false,value:null};
+  if(!raw.cycle)return{allowed:true,checklist:!!raw.checklist,value:null};
+  return{allowed:true,checklist:!!raw.checklist,value:{cycles:raw.cycles??[],cycle:{...raw.cycle,open:!!raw.cycle.open},checklist:!!raw.checklist,rows:rewardCompanyRows(raw.rows)}};
+ });
+}
+
+export type RewardCompanyOpenOutcome={unitId:string;companyId:string;company:string;outcome:'opened'|'reason-required'|'already-open'|'uploaded';failing:RewardCompanyCheck[];missingRoles:string[];dataBlockers:number};
+const openCompaniesSchema=z.object({cycleId:uuid,unitIds:z.array(uuid).min(1).max(500),reason:z.string().trim().max(2000).optional()}).strict();
+const CHECK_LABEL:Record<RewardCompanyCheck,string>={pat:'PAT',salaryStructure:'Salary structure',bonusMatrix:'Bonus matrix',companyCeo:'Company CEO',buCeo:'BU CEO',pbp:'PBP',
+ approvalRoles:'Approval roles',dataCertified:'Data certified',dataBlockers:'No data blockers'};
+function openRefused(error:unknown):never{
+ const code=(error as {code?:unknown})?.code??(error as {cause?:{code?:unknown}})?.cause?.code;
+ if(code==='42501')throw new RewardReadinessError('forbidden','You can open only companies you configure, as Group Rewards, CTRO or HR Admin.');
+ if(code==='55000')throw new RewardReadinessError('cycleClosed','Open the cycle on the Checklist tab before opening companies.');
+ if(code==='23514')throw new RewardReadinessError('reason','Give a reason of 10 to 2,000 characters.');
+ if(code==='22023')throw new RewardReadinessError('invalid','Choose companies of this cycle.');
+ throw error;
+}
+/** Open to Company CEO for the chosen reviews of one cycle. A review whose nine checks pass opens without a reason; one
+ *  with a failing check opens only with a reason of at least 10 characters (refused per company otherwise, listing what
+ *  fails). Refused as a whole only for authority or an unopened cycle. */
+export async function openRewardCompanies(ctx:SessionContext,raw:unknown):Promise<{opened:number;outcomes:RewardCompanyOpenOutcome[]}>{
+ const p=openCompaniesSchema.safeParse(raw);if(!p.success)throw new RewardReadinessError('invalid','Choose companies of this cycle and give a reason of at most 2,000 characters.');
+ const reason=p.data.reason?.trim()||null;
+ if(reason!==null&&reason.length<10)throw new RewardReadinessError('reason','Give a reason of at least 10 characters.');
+ const unitIds=[...new Set(p.data.unitIds)];
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{value:{unitId:string;companyId:string;outcome:RewardCompanyOpenOutcome['outcome'];failing:unknown;missingRoles:unknown;dataBlockers:number;written:boolean}[]|null;name:string|null}>(sql`
+   select app.reward_companies_open(${p.data.cycleId}::uuid,ARRAY[${sql.join(unitIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[],${reason},${todayInKualaLumpur()}::date) as value,
+    c.name from (select 1) one left join reward_cycle c on c.id=${p.data.cycleId}::uuid and c.tenant_id=app.current_tenant_id()`).catch(openRefused);
+  const results=row?.value??[];
+  const companyIds=[...new Set(results.map(r=>r.companyId))];
+  const names=companyIds.length?new Map((await tx.execute<{id:string;name:string}>(sql`select id::text as id,legal_name as name from company
+   where tenant_id=app.current_tenant_id() and id=any(ARRAY[${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[])`)).map(r=>[r.id,r.name])):new Map<string,string>();
+  const outcomes:RewardCompanyOpenOutcome[]=results.map(r=>({unitId:r.unitId,companyId:r.companyId,company:names.get(r.companyId)??'',outcome:r.outcome,
+   failing:Array.isArray(r.failing)?r.failing.filter(isRewardCompanyCheck):[],missingRoles:Array.isArray(r.missingRoles)?r.missingRoles.filter((v):v is string=>typeof v==='string'):[],
+   dataBlockers:Number(r.dataBlockers)||0})).sort((a,b)=>a.company.localeCompare(b.company)||a.unitId.localeCompare(b.unitId));
+  const opened=outcomes.filter(o=>o.outcome==='opened');
+  if(opened.some(o=>!results.find(r=>r.unitId===o.unitId)?.written))throw new Error('An opening was not recorded.');
+  if(!opened.length)return{opened:0,outcomes};
+  // The Company CEO's notice for each opened review (core/notification-registry: reward-unit.preparation-released).
+  await appendEvents(tx,opened.map(o=>({tenantId:ctx.tenantId,aggregateType:'reward-unit',aggregateId:o.unitId,eventType:'reward-unit.preparation-released',actor:actorOf(ctx),payload:{to:'draft'}})));
+  const itemLabel=`Open to Company CEO · ${row?.name??'Cycle'}`;
+  await recordRewardConfigChangeTx(tx,ctx,{area:'preparation',action:'released',itemId:p.data.cycleId,itemLabel,companyIds:opened.map(o=>o.companyId),
+   reason:reason??'Opened to the Company CEO with every readiness check passing.',
+   summary:rewardConfigSummary({area:'preparation',itemLabel,
+    lines:opened.map(o=>({key:o.unitId,label:o.company||o.unitId,before:o.failing.length?`Not ready: ${o.failing.map(c=>CHECK_LABEL[c]).join(', ')}`:'Ready',after:'Opened to Company CEO'})),
+    affected:opened.map(o=>({reviewId:o.unitId,label:o.company||o.unitId,stage:'draft',consequence:'released-to-bu' as const})),highImpact:['release-review']})});
+  return{opened:opened.length,outcomes};
  });
 }

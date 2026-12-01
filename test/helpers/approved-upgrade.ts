@@ -554,6 +554,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11390,when:1795495007990,tag:'7990_reward_midyear_set'},
  // Board f156ce40 — the Reward Desk v42 Role permissions rows (function replacements only, no column on a populated table).
  {idx:11400,when:1795495008000,tag:'8000_reward_role_grid_v42_rows'},
+ // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies (new table, function replacements, no column on a populated table).
+ {idx:11410,when:1795495008010,tag:'8010_reward_company_readiness'},
+ // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
+ {idx:11420,when:1795495008020,tag:'8020_reward_review_7662ab33_correction'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -613,6 +617,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7970_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
  '7900_first_login_temporary_password':'003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45',
+ '8010_reward_company_readiness':'3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48',
+ '8020_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

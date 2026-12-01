@@ -1,0 +1,59 @@
+VERDICT: Not built yet   ·   SIZE: Moderate
+
+THE SITUATION TODAY
+
+The Chin Hin Construction Engineering review shows Released, with "Done before tracking began" and no date or name. Nobody released it. Reviews created before set-up tracking existed are all shown as Released, whatever state they are in. On staging that is every review.
+
+The real release action also does not check approval roles or PAT. A review could be released with no Company CEO, no BU CEO, no Executive Chairman, no Payroll person and no PAT inputs.
+
+This particular review was also created under a 2025 cycle, and its Business Unit shows the short label GCHCE instead of the code CHCE.
+
+WHAT WE'LL CHANGE
+
+- A review counts as Released (opened to the Company CEO) only when someone actually opened it. Its date and the person's name are shown.
+
+- A review is opened only when its checks pass: every required approval role has an active person (Company CEO, BU CEO, Group Rewards, CTRO, Executive Chairman, Payroll), PAT inputs are confirmed for the reward year, and there are no data blockers. Otherwise it needs a recorded reason, and the message lists what is missing.
+
+- Older reviews show their real status instead of "Done before tracking began". A review still in draft shows Not ready or Ready from its checks. One that already went to its Company CEO before tracking shows Released with "Not recorded" for the date and name.
+
+- Business Units show their code, CHCE, with the full name underneath, on the Reward Desk pages.
+
+- This review is corrected: it moves to the 2026 reward year, its status becomes Not ready, and its Business Unit shows as CHCE.
+
+- An automatic test confirms that opening is refused when any required approval role is missing or PAT is not set.
+
+WHAT YOU'LL GET
+
+Released means released. You can see who opened each review and when, and a review cannot reach a Company CEO with roles or PAT missing unless someone has recorded why.
+
+GOOD TO KNOW
+
+- Request 3d3b46d4 moves this screen into a Companies tab on Cycle readiness. If both are approved they are built as one change, and this fix shows there as "Opened to Company CEO".
+
+- The correction of this review changes only its reward year, cycle name and status. It is still a draft and has never been submitted or approved, so nothing else depends on it. Its one employee entry is kept. We check this again just before correcting it.
+
+- The Business Unit code CHCE comes from the Business Unit's own record. The short label GCHCE stays saved on that record and is still used where other modules show it.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Root cause (origin/main 523f4e481b). reward_unit.preparation_required was added default false for existing rows (db/migrations/3701_rewards_unit_preparation.sql 3-4); rewardReviewSetupList (packs/rewards/service.ts 2373-2425) sets legacy = not preparation_required (2398) and status released when legacy OR released (2407); detail page app/admin/rewards/review-setup/[unitId]/page.tsx 41, 48, 96, 114. Legacy rows also count as released in app.reward_cycle_readiness (7630 141-142) and admit cycle release (258-266). Staging read 2026-12-01 (read-only): all 10 reward_unit rows have preparation_required false; unit d6c2c3f0 (company Chin Hin Construction Engineering Sdn Bhd, BU code CHCE label GCHCE) is draft, cycle year 2025 "2025 Annual Compensation Review", policy year 2025, snapshot 2026-11-04. It has 1 reward_entry, 0 reward_decision rows, and is the only unit in its cycle. A separate 2026 unit fb738d15 exists for the upper-case company record. Production not read; check legacy counts there with the owner's permission before release.
+
+Release guard: changeRewardPreparation kind release (service.ts 2447-2504) checks the six steps, preparationReadinessTx (2329-2343), expected date, cycle admitted, reason and digest; not rewardUnitCoverage (packs/rewards/coverage.ts 27-45, enforced only at submit service.ts 1299) and not confirmed PAT (reward_pat_version, 7630 183-184).
+
+Base. Build on PR 396 (contains PR 374), which adds app.reward_unit_data_blockers as a release guard and redirects the Review Set-up list. If 3d3b46d4 is approved, build both together: its openRewardCompanies command and per-company readiness are where this guard lives; this item then adds only the data correction and tests.
+
+Change (standalone form).
+1. Release guard: add approval-role coverage (required bu, bg, gr, ctro, ec, payroll; whole-group roles counted per 5785648f) and confirmed PAT for policy year to the release preconditions, in the same transaction as the existing checks; failing checks refuse unless a reason override is given (reason recorded with the failing list, Activity via recordRewardConfigChangeTx). One shared predicate with submit coverage.
+2. Status: released only when releasedAt is set, or unit status past draft (shown as released, Not recorded). Draft legacy units compute ready/not ready from checks; remove beforeTracking copy (messages rewardsPreparation.beforeTracking, list.beforeTracking, detail.beforeTrackingHelp in six locales). Fix 7630 legacy-as-released in a CREATE OR REPLACE of app.reward_cycle_readiness (start from the PR 374/396 body).
+3. BU display: Rewards readers use business_unit.code with name as secondary text instead of coalesce(label, code) (service.ts 2397, 7710 364 and the v42 readers in PR 374).
+4. Data correction (staging; production only if the unit exists there): data migration or verified operator script as ai_hr_owner, guarded by exact preconditions (unit d6c2c3f0 draft, no reward_decision rows, no posted batch, only unit in its cycle; its reward_entry rows are kept and re-read at the 2026 policy): move to the reward year 2026 by setting reward_cycle.year 2026 and name "2026 Annual Compensation Review" for its single-unit cycle and policy year 2026 if the cycle holds only this unit, otherwise reattach the unit to the 2026 cycle for the same tenant; set preparation_required true and clear legacy preparation state. Append an Activity record with the reason (board 7662ab33). Read back before and after; deployment does not imply it ran.
+
+Tests.
+- Release refused when any of bu, bg, gr, ctro, ec, payroll is missing, and when PAT is not confirmed; allowed with a reason, logged with failing checks; allowed without reason when all pass (the test the reporter asked for).
+- Legacy draft unit not shown as released; legacy approved unit shown released with Not recorded; legacy units do not admit cycle release.
+- BU code display in list and readiness.
+- Data correction script: preconditions refuse on a non-draft or multi-unit case; idempotent on rerun.
+
+Mockup: 7662ab33-released-only-when-ready.png (the "now" row is the reporter's screenshot content).

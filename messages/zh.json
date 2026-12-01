@@ -41128,9 +41128,11 @@
       "back": "所有审核设置",
       "patReadOnly": "PAT 和目标奖金月数在此处为只读，来源于",
       "noHistory": "尚无设置变更记录。",
-      "beforeTrackingHelp": "此审核在开始步骤跟踪之前已交给业务单位总裁。其步骤显示为跟踪开始前已完成，数据未改变。"
+      "opened": "已于 {date} 向公司 CEO 开放。",
+      "notOpened": "尚未向公司 CEO 开放。检查通过后，或附上记录的原因，即可从周期就绪中开放公司。",
+      "pastDraft": "此审核已在审批人处。",
+      "toCompanies": "周期就绪 › 公司"
     },
-    "beforeTracking": "跟踪开始前已完成",
     "list": {
       "noAccess": "您无权访问审核设置。",
       "help": "准备每个单位审核，然后发布给业务单位总裁。",
@@ -41155,7 +41157,6 @@
         "expected": "预计发布日期",
         "updatedBy": "最后更新人"
       },
-      "beforeTracking": "跟踪开始前已完成",
       "progress": "已完成 {done}/{total} 步",
       "empty": "没有符合这些筛选条件的单位审核。",
       "pages": "页码",
@@ -49037,7 +49038,8 @@
     "roles": {
       "gr": "集团薪酬",
       "ctro": "CTRO",
-      "ec": "执行主席"
+      "ec": "执行主席",
+      "payroll": "薪资"
     },
     "errors": {
       "forbidden": "只有集团薪酬可以确认就绪项目并开放周期。",
@@ -49048,6 +49050,98 @@
     },
     "gate": {
       "releaseRefused": "请先在 配置 › 周期就绪 中开放周期，再向公司 CEO 发布评审。"
+    },
+    "tabs": {
+      "label": "周期就绪视图",
+      "checklist": "检查清单",
+      "companies": "公司 {count}",
+      "companiesPlain": "公司"
+    },
+    "companies": {
+      "description": "在向公司 CEO 开放之前检查每家公司。检查结果根据 AIHR 数据实时计算。",
+      "cycleClosed": "周期开放后才能开放公司。",
+      "toChecklist": "前往检查清单",
+      "filters": {
+        "businessUnit": "业务单元",
+        "allUnits": "所有业务单元",
+        "status": "状态",
+        "search": "搜索",
+        "searchPlaceholder": "公司名称"
+      },
+      "status": {
+        "all": "全部",
+        "notReady": "未就绪",
+        "ready": "就绪",
+        "opened": "已向公司 CEO 开放"
+      },
+      "openSelected": "开放所选 ({count})",
+      "openReady": "开放所有就绪 ({count})",
+      "opened": "{count, plural, =0 {没有开放任何公司。} other {已向公司 CEO 开放 # 家公司。}}",
+      "notOpened": "未开放：{companies}。",
+      "selectAll": "选择显示的所有公司",
+      "select": "选择 {company}",
+      "columns": {
+        "company": "公司",
+        "businessUnit": "业务单元",
+        "planType": "方案类型",
+        "snapshot": "快照",
+        "checks": "就绪检查",
+        "status": "状态",
+        "openedOn": "开放日期",
+        "openedBy": "开放人"
+      },
+      "checks": {
+        "pat": "PAT",
+        "salaryStructure": "薪资结构",
+        "bonusMatrix": "奖金矩阵",
+        "companyCeo": "公司 CEO",
+        "buCeo": "BU CEO",
+        "pbp": "PBP",
+        "approvalRoles": "审批角色",
+        "dataCertified": "数据已认证",
+        "dataBlockers": "无阻碍",
+        "blockers": "{count, plural, other {# 个阻碍}}"
+      },
+      "missing": {
+        "pat": "{year} 年的 PAT 输入尚未确认",
+        "salaryStructure": "审核方案中尚未为该公司选择已审核的薪资结构",
+        "bonusMatrix": "审核方案中尚未为该公司选择已审核的奖金矩阵",
+        "companyCeo": "没有在职的公司 CEO",
+        "buCeo": "没有在职的 BU CEO",
+        "pbp": "没有在职的 PBP",
+        "approvalRoles": "缺少审批角色：{roles}",
+        "dataCertified": "当前数据的数据检查尚未认证",
+        "dataBlockers": "数据中心有 {count, plural, other {# 个数据阻碍}}"
+      },
+      "failed": "未通过：",
+      "passed": "通过：",
+      "planTypes": {
+        "standard": "标准",
+        "uploaded": "上传的奖励",
+        "no_awards": "无奖励"
+      },
+      "notRecorded": "未记录",
+      "reasonLine": "原因：{reason}",
+      "noMatch": "没有符合这些筛选条件的公司。",
+      "empty": "此周期尚无公司审核。",
+      "help": "筛选条件选择后立即生效。红色叉号是指向修复页面的链接（PAT 输入、审核方案、组织与流程、访问权限、数据中心）。将鼠标悬停在叉号上可查看缺少的内容。",
+      "dialog": {
+        "titleOne": "向公司 CEO 开放 {company}？",
+        "titleMany": "向各自的公司 CEO 开放 {count} 家公司？",
+        "failing": "{company} 有 {count, plural, other {# 项检查}}未通过：",
+        "help": "请先修复，或提供现在开放的原因。该原因会连同您的姓名和时间保存在活动记录中。",
+        "reason": "原因",
+        "reasonPlaceholder": "原因（在检查未通过时开放必须填写）",
+        "cancel": "取消",
+        "submit": "附原因开放"
+      },
+      "errors": {
+        "cycleClosed": "请先在检查清单选项卡中开放周期，再开放公司。",
+        "openForbidden": "您只能以 Group Rewards、CTRO 或 HR Admin 身份开放您所配置的公司。",
+        "reason": "请提供至少 10 个字符的原因，以开放检查未通过的公司。",
+        "invalid": "在此周期中找不到这些公司。请刷新页面。",
+        "failed": "公司未开放。请重试。"
+      }
     }
   },
   "rewardOrganisation": {

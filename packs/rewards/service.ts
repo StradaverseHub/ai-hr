@@ -7,7 +7,7 @@ export {runRewardPlanCompanyTick} from './review-plans-outbox';
 import { applyRewardCell, parseRewardCellValue, type RewardCellField } from './review-cell';
 import { recordRewardPersonHistoryTx } from './person-history';
 import { formatMoney } from '../../lib/money';
-import { emptyRewardPreparation, REWARD_PREPARATION_STEPS, rewardPreparationStatus } from './preparation-model';
+import { emptyRewardPreparation, REWARD_PREPARATION_STEPS } from './preparation-model';
 import {aiCentreActivity} from '../../lib/ai/centre-activity';
 import {assertAiCentreRunningTx} from '../../core/ai-centre-control';
 import {rewardArchitectureForSourceTx,rewardArchitectureSourceSchema} from './architecture-source';
@@ -2643,70 +2643,8 @@ export async function getRewardPreparationChecklist(ctx:SessionContext,unitId:st
  });
 }
 
-/** 70d5e7c5 — Configuration › Review Set-up. One bounded, ordered page of annual reviews the viewer prepares or
- *  inspects (Group Rewards edits, CTRO and EC view), filtered and counted in SQL. Seat visibility is the native
- *  reward_roles owner, which keeps preparing reviews visible only to gr / ctro / ec. Set-up progress per row comes
- *  from the same preparation view the detail page uses; the release command still re-checks every step against
- *  the review's current basis. */
-export const REWARD_SETUP_PAGE_SIZE = 50;
-export type RewardSetupListFilters = { cycle?: string; unit?: string; status?: 'preparing' | 'ready' | 'released'; page?: number };
-export type RewardSetupListRow = { unitId: string; company: string; unit: string; cycle: string; snapshotDate: string; stepsDone: number;
-  status: 'preparing' | 'ready' | 'released'; legacy: boolean; expectedRelease: string | null; lastUpdatedBy: string | null; lastUpdatedAt: string | null; windowOutsideYear: boolean };
-export async function rewardReviewSetupList(ctx: SessionContext, raw: RewardSetupListFilters = {}) {
-  ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
-  const filters = z.object({ cycle: idSchema.optional(), unit: idSchema.optional(), status: z.enum(['preparing', 'ready', 'released']).optional(), page: z.number().int().min(0).max(10000).optional() }).parse(raw);
-  return withRewardsTenant(ctx, async tx => {
-    const base = sql`from reward_unit u join company c on c.id=u.company_id and c.tenant_id=u.tenant_id
-      join business_unit b on b.id=u.business_unit_id and b.tenant_id=u.tenant_id
-      join reward_cycle cy on cy.id=u.cycle_id and cy.tenant_id=u.tenant_id
-      where u.tenant_id=app.current_tenant_id() and u.deleted_at is null and u.kind='annual'
-        and exists(select 1 from app.reward_roles(u.id) r where r in ('gr','ctro','ec'))
-        and not exists(select 1 from reward_uploaded_review x where x.unit_id=u.id and x.tenant_id=u.tenant_id)`;
-    // 9f987772: the creator of a review who holds no seat on it (CTRO or HR Admin) also sees it, view only, through the
-    // owner projection app.reward_config_creator_setup_rows: unit-level set-up progress, never entries or pay.
-    const creator = sql`select x.unit_id as "unitId", x.cycle_id as "cycleId", x.business_unit_id as "businessUnitId", x.company, x.unit, x.cycle, x.cycle_year as "cycleYear",
-      x.snapshot_date::text as "snapshotDate", x.legacy, x.year, x.blocked_from as "blockedFrom", x.blocked_to as "blockedTo", x.view as v
-      from app.reward_config_creator_setup_rows() x where not exists(select 1 ${base} and u.id=x.unit_id)`;
-    const [access] = await tx.execute<{ allowed: boolean; editor: boolean }>(sql`select exists(select 1 ${base}) or cardinality(app.reward_config_creator_unit_ids())>0 as allowed, exists(select 1 ${base} and 'gr' in (select app.reward_roles(u.id))) as editor`);
-    if (!access?.allowed) return { allowed: false as const };
-    const page = filters.page ?? 0;
-    // One statement: the preparation view supplies the recorded steps for every seat (CTRO and EC cannot read
-    // the raw governance row), status is derived from it, and filtering, counting and paging agree.
-    const rows = await tx.execute<{ unitId: string; company: string; unit: string; cycle: string; snapshotDate: string; status: RewardSetupListRow['status']; legacy: boolean;
-      year: number; blockedFrom: string | null; blockedTo: string | null; steps: string[] | null; expectedRelease: string | null; latest: { actorName: string | null; at: string } | null; total: number }>(sql`
-      with listed as (
-        select * from (
-          select u.id as "unitId", u.cycle_id as "cycleId", u.business_unit_id as "businessUnitId", c.legal_name as company, coalesce(nullif(trim(b.label),''),b.code) as unit, cy.name as cycle, cy.year as "cycleYear",
-            u.snapshot_date::text as "snapshotDate", not u.preparation_required as legacy,
-            (u.policy->>'year')::int as year, u.policy->>'blockedFrom' as "blockedFrom", u.policy->>'blockedTo' as "blockedTo",
-            app.reward_preparation_view(u.id) as v
-          ${base}
-          union all ${creator}
-        ) seat_or_creator where true ${filters.cycle ? sql`and "cycleId"=${filters.cycle}::uuid` : sql``} ${filters.unit ? sql`and "businessUnitId"=${filters.unit}::uuid` : sql``}
-      ), statused as (
-        select listed.*, array(select jsonb_object_keys(coalesce(v->'preparation'->'steps','{}'::jsonb))) as steps,
-          v->>'expectedRelease' as "expectedRelease", v->'history'->0 as latest,
-          case when legacy or coalesce((v->>'released')::boolean,false) then 'released'
-            when (select count(*) from jsonb_object_keys(coalesce(v->'preparation'->'steps','{}'::jsonb)))=${REWARD_PREPARATION_STEPS.length} and v->>'expectedRelease' is not null then 'ready'
-            else 'preparing' end as status
-        from listed
-      )
-      select "unitId", company, unit, cycle, "snapshotDate", status, legacy, year, "blockedFrom", "blockedTo", steps, "expectedRelease", latest, count(*) over()::int as total
-      from statused where ${filters.status ? sql`status=${filters.status}` : sql`true`}
-      order by "cycleYear" desc, cycle, company, unit, "unitId" limit ${REWARD_SETUP_PAGE_SIZE} offset ${page * REWARD_SETUP_PAGE_SIZE}`);
-    const [options] = await tx.execute<{ cycles: { id: string; name: string }[] | null; units: { id: string; name: string }[] | null }>(sql`with creator_rows as materialized (select cycle_id, cycle, business_unit_id, unit from app.reward_config_creator_setup_rows())
-      select (select jsonb_agg(distinct x) from (select jsonb_build_object('id',cy.id,'name',cy.name) as x ${base} union select jsonb_build_object('id',cycle_id,'name',cycle) from creator_rows) cycles) as cycles,
-      (select jsonb_agg(distinct x) from (select jsonb_build_object('id',b.id,'name',coalesce(nullif(trim(b.label),''),b.code)) as x ${base} union select jsonb_build_object('id',business_unit_id,'name',unit) from creator_rows) units) as units`);
-    const list: RewardSetupListRow[] = rows.map(row => ({ unitId: row.unitId, company: row.company, unit: row.unit, cycle: row.cycle, snapshotDate: row.snapshotDate, status: row.status, legacy: row.legacy,
-      stepsDone: row.legacy ? REWARD_PREPARATION_STEPS.length : (row.steps ?? []).filter(step => (REWARD_PREPARATION_STEPS as readonly string[]).includes(step)).length,
-      expectedRelease: row.expectedRelease, lastUpdatedBy: row.latest?.actorName ?? null, lastUpdatedAt: row.latest?.at ?? null,
-      windowOutsideYear: !!row.blockedFrom && !!row.blockedTo && exclusionWindowOutsideYear({ year: row.year, blockedFrom: row.blockedFrom, blockedTo: row.blockedTo }) }));
-    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-    return { allowed: true as const, editor: !!access.editor, rows: list, total: rows[0]?.total ?? 0, page, pageSize: REWARD_SETUP_PAGE_SIZE,
-      cycles: (options?.cycles ?? []).sort(byName), units: (options?.units ?? []).sort(byName) };
-  });
-}
-
+/** 70d5e7c5's Review Set-up list was replaced by Cycle readiness › Companies (board 3d3b46d4, packs/rewards/readiness.ts,
+ *  migration 8010): readiness per company is the live checks, and Released means really opened. */
 /** 9f987772: Review Set-up for the creator of a review who holds no seat on it, view only: company, cycle, snapshot,
  *  each step's confirmation (who and when), expected release, release status and history. Null when the viewer did
  *  not create it or no longer edits its company. Never entries, checks or budget inputs. */
@@ -2721,7 +2659,8 @@ export async function getRewardCreatorSetup(ctx: SessionContext, unitId: string)
       snapshot_date::text as "snapshotDate", legacy, view from app.reward_config_creator_setup_rows() where unit_id=${id}::uuid`);
     if (!row) return null;
     return { unitId: row.unitId, company: row.company, unit: row.unit, cycle: row.cycle, snapshotDate: row.snapshotDate, legacy: row.legacy,
-      released: row.legacy || !!row.view?.released, expectedRelease: row.view?.expectedRelease ?? null, steps: row.view?.preparation?.steps ?? {},
+      // 7662ab33: a review from before checked preparation is not released by that alone.
+      released: !row.legacy && !!row.view?.released, expectedRelease: row.view?.expectedRelease ?? null, steps: row.view?.preparation?.steps ?? {},
       actorNames: row.view?.actorNames ?? {}, history: row.view?.history ?? [] };
   });
 }
@@ -2734,6 +2673,9 @@ export async function changeRewardPreparation(ctx:SessionContext,unitId:string,r
   z.object({kind:z.literal('release'),basis:z.string().regex(/^[a-f0-9]{64}$/),reason:z.string().trim().min(10).max(2000),summaryDigest:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
   z.object({kind:z.literal('reopen'),reason:z.string().trim().min(10).max(2000)}).strict(),
  ]).parse(raw);
+ // Board 3d3b46d4 / 7662ab33: an annual review opens to its Company CEO only from Cycle readiness › Companies, through
+ // the live per-company checks (approval roles, PAT, data) and a recorded reason when any fails (openRewardCompanies).
+ if(command.kind==='release')throw new RewardError('Open this company to its Company CEO from Cycle readiness › Companies.');
  return withRewardsTenant(ctx,async tx=>{
   await assertRewardWritableTx(tx);
   const {unit,roles,entries}=await load(tx,unitId,true);
@@ -2745,7 +2687,6 @@ export async function changeRewardPreparation(ctx:SessionContext,unitId:string,r
   const before=await governanceStateTx(tx,unitId),after=structuredClone(before??emptyGovernance());
   const preparation=after.preparation??emptyRewardPreparation();after.preparation=preparation;
   const actor=idSchema.parse(ctx.userId),basis=preparationBasis(unit,entries,after);
-  let releaseChange:{summary:RewardConfigSummary;reason:string}|null=null;
   const [identity]=await tx.execute<{value:RewardPreparationView}>(sql`select app.reward_preparation_view(${unitId}::uuid) as value`);
   const actorPersonId=identity?.value?.personId;
   if(!actorPersonId)throw new RewardError('A person-backed Group Rewards account is required.');
@@ -2759,56 +2700,16 @@ export async function changeRewardPreparation(ctx:SessionContext,unitId:string,r
    else{
     if(command.basis!==basis)throw new RewardError('This review changed in another session. Reload before confirming preparation.');
     const checks=await preparationReadinessTx(tx,ctx,unit,roles,entries,after);
-    if(command.kind==='confirm'){
-     if(!checks[command.step])throw new RewardError(`Complete the ${command.step} preparation requirement before confirming it.`);
-     preparation.steps[command.step]={basis,actorId:actor,actorPersonId,at:new Date().toISOString()};
-    }else{
-     const status=rewardPreparationStatus(preparation,basis);
-     if(!status.ready||REWARD_PREPARATION_STEPS.some(step=>!checks[step])||!preparation.expectedRelease)
-      throw new RewardError('Complete and confirm every current preparation step and set the expected release date.');
-     // Board 343ae9cf: nothing reaches the Company CEOs until Group Rewards opens the cycle in Cycle readiness (a cycle
-     // with an annual review already released before this gate is treated as opened; migration 7630).
-     const [gate]=await tx.execute<{admitted:boolean}>(sql`select app.reward_cycle_release_admitted(${unitId}::uuid) as admitted`);
-     if(!gate?.admitted)throw new RewardError('Open the cycle in Cycle readiness before releasing reviews to Company CEOs.');
-     // Board e19d105a / 112d05a0: a review with a data blocker (missing field, code not in System Labels, suspected
-     // duplicate or an undecided PIP / ER case) never opens to its Company CEO (migration 7970, the Data check owner).
-     const [blocked]=await tx.execute<{count:number|null}>(sql`select app.reward_unit_data_blockers(${unitId}::uuid) as count`);
-     if(blocked?.count==null||blocked.count>0)throw new RewardError('Clear the data blockers for this company on the Data check before releasing it to the Company CEO.');
-     // Board 60f1fdcd: the person who prepared the steps may release. Releasing is high impact: the editor reviews
-     // the server summary and gives a reason, and a changed summary refuses.
-     const summary=await preparationReleaseSummaryTx(tx,ctx,unit,preparation.expectedRelease);
-     releaseChange={summary,reason:assertRewardConfigReviewed(summary,{reason:command.reason,digest:command.summaryDigest})};
-     preparation.state='released';preparation.releasedBy=actor;preparation.releasedByPersonId=actorPersonId;preparation.releasedAt=new Date().toISOString();preparation.releaseBasis=basis;
-    }
+    if(!checks[command.step])throw new RewardError(`Complete the ${command.step} preparation requirement before confirming it.`);
+    preparation.steps[command.step]={basis,actorId:actor,actorPersonId,at:new Date().toISOString()};
    }
   }
   await saveGovernanceTx(tx,ctx,unitId,before,after,'preparation-'+command.kind,command.kind==='reopen'?command.reason:'Group Rewards preparation '+command.kind,command.kind==='reopen'&&unit.status!=='draft');
-  if(command.kind==='release'){await stamp(tx,ctx,unitId,'preparation-released',{to:unit.status});if(releaseChange)await recordGovernanceChangeTx(tx,ctx,unit,'preparation','released','Release to BU CEO',releaseChange.reason,[],[],releaseChange.summary);}
   if(command.kind==='reopen')await stamp(tx,ctx,unitId,'preparation-changed',{to:unit.status});
   return {unitId,revision:revision+1};
  });
 }
 
-/** "Review before saving" for Release to BU CEO: the review, its BU CEO seats and what happens next. */
-async function preparationReleaseSummaryTx(tx:Tx,ctx:SessionContext,unit:typeof rewardUnit.$inferSelect,expectedRelease:string|null|undefined){
- const [company]=await tx.execute<{name:string|null}>(sql`select legal_name as name from company where id=${unit.companyId}::uuid and tenant_id=${ctx.tenantId}::uuid`);
- const seats=await tx.execute<{userId:string;name:string|null}>(sql`select m.user_id as "userId",p.full_name as name from reward_member m join app_user u on u.id=m.user_id and u.tenant_id=m.tenant_id left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where m.unit_id=${unit.id}::uuid and m.tenant_id=${ctx.tenantId}::uuid and m.role='bu' and (m.valid_to is null or m.valid_to>=${todayInKualaLumpur()}::date) order by p.full_name,m.user_id`);
- const label=`${company?.name??'Review'} ${unit.policy.year}`;
- return rewardConfigSummary({area:'preparation',itemLabel:`Release to BU CEO · ${label}`,
-  lines:[{key:'state',label:'Unit set-up',before:'Preparing',after:'Released to BU CEO'},{key:'expected',label:'Expected release',before:null,after:expectedRelease??null},
-   ...seats.map(seat=>({key:'bu:'+seat.userId,label:'Company CEO',before:null,after:seat.name??seat.userId}))],
-  affected:[{reviewId:unit.id,label,stage:unit.status,consequence:'released-to-bu'}],highImpact:['release-review']});
-}
-export async function previewRewardPreparationRelease(ctx:SessionContext,unitId:string){
- ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
- idSchema.parse(unitId);
- return withRewardsTenant(ctx,async tx=>{
-  const {unit,roles}=await load(tx,unitId);if(!roles.includes('gr'))throw new RewardError('Group Rewards access to this review is required.');
-  const state=await governanceStateTx(tx,unitId);
-  const summary=await preparationReleaseSummaryTx(tx,ctx,unit,state?.preparation?.expectedRelease);
-  return{summary,digest:rewardConfigSummaryDigest(summary)};
- });
-}
 async function assertRewardPreparationMutableTx(tx:Tx,unitId:string){
  const [row]=await tx.execute<{value:RewardPreparationView|null}>(sql`select app.reward_preparation_view(${unitId}::uuid) as value`);
  if(row?.value?.required&&row.value.released)throw new RewardError('Unit set-up is locked. Request a controlled change and give a reason.');
