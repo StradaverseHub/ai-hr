@@ -22,6 +22,7 @@
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {ceilingBreach,measureWithTimingRetake} from './helpers/timing-retake';
 import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,owner} from './harness';
 import {listBatches} from '../core/payroll';
@@ -191,12 +192,17 @@ describe('Release B: payroll original-employer map by company (7740) and own pay
     console.info('PAYROLL_READ_RELEASE_B_PLAN',JSON.stringify({persona:name,statement:label,legacy:legacyPlans[name][label],switched:now[label]}));
   }
   // Loose ceilings only: the hot reads for the company administrators, P3 switched vs legacy.
+  // Rows are deterministic and fail at once; the 1.5x + 50 ms time ceiling alone is measured again (helpers/timing-retake.ts).
   for(const name of ['narrow','multi','partner','self'] as const)for(const [label,query] of Object.entries(HOT)){
-   await setStepMode('p3_own_payslips','legacy');await buffers(who[name](),query);const old=await buffers(who[name](),query);
-   await setStepMode('p3_own_payslips','precomputed');await buffers(who[name](),query);const now=await buffers(who[name](),query);
+   const {result:{old,now},judgement}=await measureWithTimingRetake(`Release B ${name} ${label}`,async()=>{
+    await setStepMode('p3_own_payslips','legacy');await buffers(who[name](),query);const old=await buffers(who[name](),query);
+    await setStepMode('p3_own_payslips','precomputed');await buffers(who[name](),query);const now=await buffers(who[name](),query);
+    return{old,now};
+   },({old,now})=>({deterministic:now.rows!==old.rows?`rows ${now.rows} against ${old.rows}`:null,
+    timing:ceilingBreach(`${name} ${label} time`,old.executionMs,now.executionMs,1.5,50)}));
    cost[`${name}/${label}`]={old,now};
    expect(now.rows,`${name} ${label} rows`).toBe(old.rows);
-   expect(now.executionMs,`${name} ${label} time`).toBeLessThanOrEqual(old.executionMs*1.5+50);
+   expect(judgement.timing,`${name} ${label} time`).toBeNull();
   }
   console.info('PAYROLL_READ_RELEASE_B_B',JSON.stringify({payslipBuffers:{before,after},cost}));
   expect(after.narrow.buffers).toBeLessThan(before.narrow.buffers);

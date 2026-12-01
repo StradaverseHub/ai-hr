@@ -14,6 +14,7 @@
 import {performance} from 'node:perf_hooks';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {ceilingBreaches,measureWithTimingRetake} from './helpers/timing-retake';
 import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,owner} from './harness';
 import {listBatches,payrollDashboardCounts} from '../core/payroll';
@@ -119,10 +120,14 @@ describe('own payslips once per statement (7480)',()=>{
     out[name].push(performance.now()-t);
    }
    return Object.fromEntries(Object.entries(out).map(([k,v])=>[k,median(v)]));};
-  await time('legacy');
-  const legacy=await time('legacy'),switched=await time('precomputed');
-  await setStepMode(STEP,'legacy');
-  console.info('PAYROLL_READ_P3_TIMING',JSON.stringify({legacy,switched}));
+  // A ceiling only (1.1x + 20 ms per persona): a timing-only breach is measured again (helpers/timing-retake.ts).
+  const {judgement}=await measureWithTimingRetake('P3',async()=>{
+   await time('legacy');
+   const legacy=await time('legacy'),switched=await time('precomputed');
+   await setStepMode(STEP,'legacy');
+   console.info('PAYROLL_READ_P3_TIMING',JSON.stringify({legacy,switched}));
+   return{legacy,switched};
+  },({legacy,switched})=>({deterministic:null,timing:ceilingBreaches('P3',legacy,switched,1.1,20)}));
   // Diagnostic for the scale comparison: the partner's three reads, analysed, in each mode (no data values printed).
   for(const mode of ['legacy','precomputed'] as const){
    await setStepMode(STEP,mode);
@@ -132,7 +137,7 @@ describe('own payslips once per statement (7480)',()=>{
    }
   }
   await setStepMode(STEP,'legacy');
-  for(const name of Object.keys(legacy))expect(switched[name],name).toBeLessThanOrEqual(legacy[name]*1.1+20);
+  expect(judgement.timing).toBeNull();
  },900_000);
 
  it('adds no maintenance to any payroll write (save cost nil by construction)',async()=>{

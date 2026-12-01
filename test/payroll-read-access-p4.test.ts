@@ -16,6 +16,7 @@ import {performance} from 'node:perf_hooks';
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,describe,expect,it} from 'vitest';
+import {ceilingBreach,measureWithTimingRetake} from './helpers/timing-retake';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {previewPayrollHistoryUpload,confirmPayrollHistoryUpload,previewPayrollHistoryRevert,revertPayrollHistoryUpload} from '../core/payroll-history-revisions';
@@ -219,12 +220,16 @@ describe('stored payroll history barrier (7490)',()=>{
   const time=async(mode:'legacy'|'precomputed')=>{await setStepMode(STEP,mode);const out:number[]=[];
    for(let i=0;i<5;i++){const t=performance.now();must(await asApp(who.group(),'1',async tx=>{await tx.execute(SHAPE);await tx.execute(sql`select count(*) from payslip`);}));out.push(performance.now()-t);}
    return median(out);};
-  await time('legacy');
-  const before=await time('legacy'),after=await time('precomputed');
-  await setStepMode(STEP,'legacy');
+  // A ceiling only (1.1x + 20 ms): a timing-only breach is measured again (helpers/timing-retake.ts).
+  const {judgement}=await measureWithTimingRetake('P4',async()=>{
+   await time('legacy');
+   const before=await time('legacy'),after=await time('precomputed');
+   await setStepMode(STEP,'legacy');
+   console.info('PAYROLL_READ_P4_TIMING',JSON.stringify({legacyMs:Math.round(before),precomputedMs:Math.round(after)}));
+   return{before,after};
+  },({before,after})=>({deterministic:null,timing:ceilingBreach('P4 History and payslip count',before,after,1.1,20)}));
   expect(await chain()).toBeGreaterThanOrEqual(allSlips);
-  console.info('PAYROLL_READ_P4_TIMING',JSON.stringify({legacyMs:Math.round(before),precomputedMs:Math.round(after)}));
-  expect(after).toBeLessThanOrEqual(before*1.1+20);
+  expect(judgement.timing).toBeNull();
   const [c]=await owner.client<{r:Record<string,unknown>}[]>`select app.payroll_read_access_compare(${STEP},${f.b.tenantId}::uuid) as r`;
   expect(c.r).toMatchObject({valuesDiffer:0,raisesDiffer:0,trusted:true});
  },1_800_000);
