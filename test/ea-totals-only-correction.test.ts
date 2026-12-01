@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  accumulateEaRouting,
-  eaIncomePartsForSource,
-  hasCompleteHistoricalEaProvenance,
-  hasNoStoredEaLines,
-} from '../localization/my/ea-routing';
+import { accumulateEaRouting, eaIncomePartsForSource, hasCompleteHistoricalEaProvenance } from '../localization/my/ea-routing';
+import { hasNoStoredEaLines } from '../localization/my/ea-correction-evidence';
 import { EA_LINE_TO_FIELD } from '../localization/my/reports';
 
 /**
