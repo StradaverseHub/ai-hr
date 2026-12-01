@@ -125,15 +125,24 @@ it('keeps the response bounded while all five thousand direct reports remain rea
   .then(rows=>console.info('ORG_CHART_WINDOW_WATCHDOG',JSON.stringify({at:Math.round(performance.now()-started),phases,rows})),()=>{});},30_000);
  try{
  await resetDb();const b=await seedBase(),ctx=adminCtx(b),count=5000,personPrefix=randomUUID().slice(0,24),employmentPrefix=randomUUID().slice(0,24);
- await owner.client`insert into person(id,tenant_id,full_name,primary_email)
+ const root=employmentPrefix+'000000000000';
+ // The 5,001 people, employments and reporting lines are fixture rows for the bounded READ this case measures. They
+ // are written in one owner transaction with triggers off (session_replication_role=replica, as other scale fixtures
+ // do): the read needs none of what the employment triggers maintain (an administrator's visibility resolves through
+ // the admin company in app.visible_employment_ids), and the ~20 per-row employment triggers were most of this case's
+ // time and grew with runner load (6–12 s of 13–23 s in runs 46560210158/219111/228330; the case stalled to its 600 s
+ // timeout in gate 46549327353). The rows are consistent, so skipping the FK triggers checks nothing away.
+ await owner.client.begin(async tx=>{
+ await tx`set local session_replication_role = replica`;
+ await tx`insert into person(id,tenant_id,full_name,primary_email)
   select(${personPrefix}||lpad(n::text,12,'0'))::uuid,${b.tenantId}::uuid,'Bounded Org Person '||lpad(n::text,6,'0'),(${personPrefix}||n::text)||'@example.invalid'from generate_series(0,${count}::integer)n`;
  mark('person');
- await owner.client`insert into employment(id,tenant_id,person_id,company_id,employee_code,hired_on)
+ await tx`insert into employment(id,tenant_id,person_id,company_id,employee_code,hired_on)
   select(${employmentPrefix}||lpad(n::text,12,'0'))::uuid,${b.tenantId}::uuid,(${personPrefix}||lpad(n::text,12,'0'))::uuid,${b.companyId}::uuid,'ORG'||n,'2020-01-01'::date from generate_series(0,${count}::integer)n`;
  mark('employment');
- const root=employmentPrefix+'000000000000';
- await owner.client`insert into reporting_line(tenant_id,manager_employment_id,subordinate_employment_id,line_type,valid_from)
+ await tx`insert into reporting_line(tenant_id,manager_employment_id,subordinate_employment_id,line_type,valid_from)
   select ${b.tenantId}::uuid,${root}::uuid,(${employmentPrefix}||lpad(n::text,12,'0'))::uuid,'administrative','2020-01-01'::date from generate_series(1,${count}::integer)n`;
+ });
  mark('reporting_line');
  for(const table of ['person','employment','reporting_line'])await owner.client.unsafe('analyze '+table);
  mark('analyze');
