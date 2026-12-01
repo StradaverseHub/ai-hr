@@ -78,7 +78,7 @@ export async function rewardOffcycleDesk(ctx:SessionContext,companyIds:readonly 
    where b.company_id=any(${scope}) order by c.legal_name,b.company_id`)).map(b=>({...b,frozenCents:Number(b.frozenCents),heldCents:Number(b.heldCents),consumedCents:Number(b.consumedCents),availableCents:Number(b.availableCents)}));
   const rows=await tx.execute<RequestRow>(sql`
    select u.id::text as id,u.kind,u.status,u.company_id::text as "companyId",c.legal_name as company,u.business_unit_id::text as "businessUnitId",
-    coalesce(nullif(trim(b.label),''),b.code) as "businessUnit",u.policy,u.offcycle,u.reserved_cents as reserved,u.revision,
+    b.code as "businessUnit",u.policy,u.offcycle,u.reserved_cents as reserved,u.revision,
     u.created_by=app.current_user_id() as mine,r.roles,v.ec_reports as "ecReports",v.restricted,
     app.reward_capability(u.id,'offcycle.decide') as decide,app.reward_capability(u.id,'offcycle.raise') as raise,
     d.action as "lastAction",d.reason as "lastReason",(d.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "lastOn",

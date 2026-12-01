@@ -313,6 +313,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11080,version:'7',when:1795495007680,tag:'7680_reward_midyear_set',breakpoints:true},
  // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
  {idx:11130,version:'7',when:1795495007730,tag:'7730_reward_role_grid_v42_rows',breakpoints:true},
+ // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies: the per-company readiness owner, the opening record and command.
+ {idx:11280,version:'7',when:1795495007880,tag:'7880_reward_company_readiness',breakpoints:true},
+ // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
+ {idx:11290,version:'7',when:1795495007890,tag:'7890_reward_review_7662ab33_correction',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1544,6 +1548,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7680 (board 606b13aa): the one-mid-year-set insert trigger function (no EXECUTE grant) and the remove-from-set definer.
    {fn:'app.reward_midyear_set_single()',app:false},
    {fn:'app.reward_midyear_remove_entry(uuid,uuid)',app:true},
+   // 7880 (3d3b46d4 + 7662ab33): Cycle readiness › Companies. The Companies read and Open to Company CEO check the tenant and
+   // the Rewards configuration authority per company; the failing-check helper, the per-company owner and the cycle gate are internal.
+   {fn:'app.reward_company_failing_checks(boolean,boolean,boolean,boolean,boolean,boolean,text[],boolean,integer)',app:false},
+   {fn:'app.reward_cycle_company_facts(uuid,date,uuid[],boolean)',app:false},
+   {fn:'app.reward_cycle_opening_admitted(uuid)',app:false},
+   {fn:'app.reward_cycle_companies(uuid,date)',app:true},
+   {fn:'app.reward_companies_open(uuid,uuid[],text,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2731,6 +2742,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7630 (343ae9cf): Cycle readiness sign-offs and their append-only history; no application grant, reached only through the 7630 definers.
    'reward_cycle_readiness_signoff':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_cycle_readiness_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7880 (3d3b46d4 + 7662ab33): one row per opening to a Company CEO; no application grant, written by app.reward_companies_open only.
+   'reward_company_opening':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7640 (6cf6ad1c): the CTRO override detail rows; append-only, no application grant (written by the 7640 definer).
    'reward_decision_override':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7650 (ae15b9d4 + 08405a0f): named seats per company and cycle settings; no application grant (7650 definers only).

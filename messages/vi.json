@@ -40734,9 +40734,11 @@
       "back": "Tất cả thiết lập đánh giá",
       "patReadOnly": "PAT và số tháng thưởng mục tiêu chỉ đọc ở đây. Chúng lấy từ",
       "noHistory": "Chưa ghi nhận thay đổi thiết lập nào.",
-      "beforeTrackingHelp": "Đánh giá này đã đến CEO BU trước khi bắt đầu theo dõi từng bước. Các bước được hiển thị là đã xong trước khi theo dõi, và số liệu không thay đổi."
+      "opened": "Đã mở cho CEO Công ty vào {date}.",
+      "notOpened": "Chưa mở cho CEO Công ty. Các công ty được mở từ Mức sẵn sàng của chu kỳ khi kiểm tra đạt, hoặc kèm lý do được ghi nhận.",
+      "pastDraft": "Đánh giá này đã ở chỗ người phê duyệt.",
+      "toCompanies": "Mức sẵn sàng của chu kỳ › Công ty"
     },
-    "beforeTracking": "Đã xong trước khi bắt đầu theo dõi",
     "list": {
       "noAccess": "Bạn không có quyền truy cập Thiết lập đánh giá.",
       "help": "Chuẩn bị từng đánh giá đơn vị, rồi phát hành cho CEO BU.",
@@ -40761,7 +40763,6 @@
         "expected": "Ngày dự kiến phát hành",
         "updatedBy": "Cập nhật lần cuối bởi"
       },
-      "beforeTracking": "Đã xong trước khi bắt đầu theo dõi",
       "progress": "Đã xong {done}/{total} bước",
       "empty": "Không có đánh giá đơn vị nào khớp bộ lọc.",
       "pages": "Trang",
@@ -48615,7 +48616,8 @@
     "roles": {
       "gr": "Nhóm Đãi ngộ",
       "ctro": "CTRO",
-      "ec": "Chủ tịch điều hành"
+      "ec": "Chủ tịch điều hành",
+      "payroll": "Bảng lương"
     },
     "errors": {
       "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể xác nhận các mục sẵn sàng và mở chu kỳ.",
@@ -48626,6 +48628,98 @@
     },
     "gate": {
       "releaseRefused": "Hãy mở chu kỳ trong Cấu hình › Sẵn sàng chu kỳ trước khi phát hành đợt xét cho CEO công ty."
+    },
+    "tabs": {
+      "label": "Chế độ xem mức sẵn sàng của chu kỳ",
+      "checklist": "Danh sách kiểm tra",
+      "companies": "Công ty {count}",
+      "companiesPlain": "Công ty"
+    },
+    "companies": {
+      "description": "Kiểm tra từng công ty trước khi mở cho CEO Công ty. Các kiểm tra được tính trực tiếp từ dữ liệu AIHR.",
+      "cycleClosed": "Có thể mở công ty khi chu kỳ đã được mở.",
+      "toChecklist": "Đến Danh sách kiểm tra",
+      "filters": {
+        "businessUnit": "Đơn vị kinh doanh",
+        "allUnits": "Tất cả đơn vị kinh doanh",
+        "status": "Trạng thái",
+        "search": "Tìm kiếm",
+        "searchPlaceholder": "Tên công ty"
+      },
+      "status": {
+        "all": "Tất cả",
+        "notReady": "Chưa sẵn sàng",
+        "ready": "Sẵn sàng",
+        "opened": "Đã mở cho CEO Công ty"
+      },
+      "openSelected": "Mở mục đã chọn ({count})",
+      "openReady": "Mở tất cả mục Sẵn sàng ({count})",
+      "opened": "{count, plural, =0 {Không có công ty nào được mở.} other {Đã mở # công ty cho CEO Công ty.}}",
+      "notOpened": "Chưa mở: {companies}.",
+      "selectAll": "Chọn mọi công ty đang hiển thị",
+      "select": "Chọn {company}",
+      "columns": {
+        "company": "Công ty",
+        "businessUnit": "Đơn vị kinh doanh",
+        "planType": "Loại kế hoạch",
+        "snapshot": "Ảnh chụp dữ liệu",
+        "checks": "Kiểm tra sẵn sàng",
+        "status": "Trạng thái",
+        "openedOn": "Ngày mở",
+        "openedBy": "Người mở"
+      },
+      "checks": {
+        "pat": "PAT",
+        "salaryStructure": "Cơ cấu lương",
+        "bonusMatrix": "Ma trận thưởng",
+        "companyCeo": "CEO Công ty",
+        "buCeo": "CEO BU",
+        "pbp": "PBP",
+        "approvalRoles": "Vai trò phê duyệt",
+        "dataCertified": "Dữ liệu đã xác nhận",
+        "dataBlockers": "Không có điểm chặn",
+        "blockers": "{count, plural, other {# điểm chặn}}"
+      },
+      "missing": {
+        "pat": "Dữ liệu PAT chưa được xác nhận cho năm {year}",
+        "salaryStructure": "Chưa chọn cơ cấu lương đã rà soát cho công ty này trong Kế hoạch đánh giá",
+        "bonusMatrix": "Chưa chọn ma trận thưởng đã rà soát cho công ty này trong Kế hoạch đánh giá",
+        "companyCeo": "Không có CEO Công ty đang hoạt động",
+        "buCeo": "Không có CEO BU đang hoạt động",
+        "pbp": "Không có PBP đang hoạt động",
+        "approvalRoles": "Thiếu vai trò phê duyệt: {roles}",
+        "dataCertified": "Kiểm tra dữ liệu chưa được xác nhận trên dữ liệu hiện tại",
+        "dataBlockers": "{count, plural, other {# điểm chặn dữ liệu}} trong Trung tâm dữ liệu"
+      },
+      "failed": "Không đạt:",
+      "passed": "Đạt:",
+      "planTypes": {
+        "standard": "Tiêu chuẩn",
+        "uploaded": "Phần thưởng tải lên",
+        "no_awards": "Không có phần thưởng"
+      },
+      "notRecorded": "Không được ghi nhận",
+      "reasonLine": "Lý do: {reason}",
+      "noMatch": "Không có công ty nào khớp với bộ lọc này.",
+      "empty": "Chu kỳ này chưa có đánh giá công ty nào.",
+      "help": "Bộ lọc áp dụng ngay khi bạn chọn. Dấu gạch chéo màu đỏ là liên kết đến trang khắc phục (Dữ liệu PAT, Kế hoạch đánh giá, Tổ chức & luồng duyệt, Quyền truy cập, Trung tâm dữ liệu). Di chuột lên dấu gạch chéo để xem thiếu gì.",
+      "dialog": {
+        "titleOne": "Mở {company} cho CEO Công ty?",
+        "titleMany": "Mở {count} công ty cho CEO Công ty của từng công ty?",
+        "failing": "{company} có {count, plural, other {# kiểm tra}} không đạt:",
+        "help": "Hãy khắc phục trước, hoặc nêu lý do để mở ngay. Lý do được lưu trong Hoạt động cùng tên của bạn và thời gian.",
+        "reason": "Lý do",
+        "reasonPlaceholder": "Lý do (bắt buộc khi mở với kiểm tra không đạt)",
+        "cancel": "Hủy",
+        "submit": "Mở kèm lý do"
+      },
+      "errors": {
+        "cycleClosed": "Hãy mở chu kỳ ở thẻ Danh sách kiểm tra trước khi mở công ty.",
+        "openForbidden": "Bạn chỉ có thể mở các công ty mà bạn cấu hình, với vai trò Group Rewards, CTRO hoặc HR Admin.",
+        "reason": "Hãy nêu lý do ít nhất 10 ký tự để mở công ty có kiểm tra không đạt.",
+        "invalid": "Không tìm thấy các công ty đó trong chu kỳ này. Hãy tải lại trang.",
+        "failed": "Chưa mở được các công ty. Hãy thử lại."
+      }
     }
   },
   "rewardOrganisation": {

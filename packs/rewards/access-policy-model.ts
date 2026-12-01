@@ -183,6 +183,8 @@ export type RewardPageFacts={
  review:boolean;analytics:boolean;approvals:boolean;rules:boolean;promotions:boolean;
  historyUpload:boolean;manage:boolean;plans:boolean;pat:boolean;salary:boolean;bonus:boolean;access:boolean;bootstrap:boolean;rolePermissions:boolean;
  setup:boolean;limits:boolean;readiness:boolean;
+ /** Boards 3d3b46d4 + 7662ab33: a Rewards configuration editor somewhere opens Cycle readiness › Companies. */
+ companies?:boolean;
  /** Stages 2-5: Organisation & route, Data Centre, Approval Matrix and Activity authority. */
  organisation:boolean;dataCentre:boolean;approvalMatrix:boolean;activity:boolean;
  /** Board ab2ec873: Off-Cycle, Budget and Eligibility & dates, each also narrowed by its own Role permissions row
@@ -213,7 +215,7 @@ export function rewardPageDestinations(pages:RewardPageFacts|null){
     ...(pages.pat ? ['/admin/rewards/pat-inputs'] : []),
     ...(pages.limits ? ['/admin/rewards/limit-controls'] : []),
     ...(pages.setup ? ['/admin/rewards/review-setup'] : []),
-    ...(pages.readiness ? ['/admin/rewards/cycle-readiness'] : []),
+    ...(pages.readiness || pages.companies ? ['/admin/rewards/cycle-readiness'] : []),
     ...(pages.organisation ? ['/admin/rewards/organisation'] : []),
     // Board ab2ec873: Eligibility & dates follows its own row (eligibility.manage), split from Organisation & route.
     ...(pages.eligibility ? ['/admin/rewards/eligibility'] : []),
@@ -247,7 +249,8 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
     ['/rewards/offcycle',reviewer],
     ['/rewards/analytics',reviewer],
     ['/rewards/activity',route||pages.seatPbp||pages.seatPayroll],
-    ['/admin/rewards/cycle-readiness',pages.seatGr],
+    // Boards 3d3b46d4 + 7662ab33: CTRO and HR Admin open companies they configure from Cycle readiness › Companies.
+    ['/admin/rewards/cycle-readiness',pages.seatGr||(!!pages.companies&&(pages.seatCtro||pages.hrAdmin))],
     ['/admin/rewards/organisation',configuration],
     ['/admin/rewards/data-centre',configuration],
     ['/rewards/rules',route||pages.seatPbp],

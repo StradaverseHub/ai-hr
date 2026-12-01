@@ -5,8 +5,8 @@ const redirect=vi.hoisted(()=>vi.fn((url:string)=>{throw Object.assign(new Error
 vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),redirect}));
 import ReviewSetupList from '../app/admin/rewards/review-setup/page';
 describe('Review Set-up list (70d5e7c5, ab2ec873)',()=>{
- it('opens Cycle readiness from the old address',async()=>{
-  await expect(ReviewSetupList()).rejects.toThrow('NEXT_REDIRECT /admin/rewards/cycle-readiness');
-  expect(redirect).toHaveBeenCalledExactlyOnceWith('/admin/rewards/cycle-readiness');
+ it('opens Cycle readiness › Companies from the old address (3d3b46d4)',async()=>{
+  await expect(ReviewSetupList()).rejects.toThrow('NEXT_REDIRECT /admin/rewards/cycle-readiness?tab=companies');
+  expect(redirect).toHaveBeenCalledExactlyOnceWith('/admin/rewards/cycle-readiness?tab=companies');
  });
 });

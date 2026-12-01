@@ -85,7 +85,7 @@ async function versionsTx(tx:Tx,year:number){
 }
 /** Reviews of the year that a change reaches: one bounded, set-wise read. */
 async function yearReviewsTx(tx:Tx,year:number):Promise<RewardLimitReviewStage[]>{
- return [...await tx.execute<RewardLimitReviewStage>(sql`select u.id as "reviewId",coalesce(c.legal_name,'Review')||' · '||coalesce(nullif(trim(b.label),''),b.code,'')||' '||${String(year)} as label,u.status as stage,
+ return [...await tx.execute<RewardLimitReviewStage>(sql`select u.id as "reviewId",coalesce(c.legal_name,'Review')||' · '||coalesce(b.code,'')||' '||${String(year)} as label,u.status as stage,
    (u.status<>'draft' or not coalesce(u.preparation_required,false) or g.state->'preparation'->>'state'='released') as released,
    p.unit_id is not null as pinned,v.revision as "pinnedRevision"
   from reward_unit u left join company c on c.id=u.company_id and c.tenant_id=u.tenant_id left join business_unit b on b.id=u.business_unit_id and b.tenant_id=u.tenant_id
@@ -294,7 +294,7 @@ async function exemptionSummaryTx(tx:Tx,p:z.output<typeof exemptionSchema>){
  if(!p.active&&!before?.active)throw new RewardSetupError('invalid','This company is not exempt.');
  if(p.active&&before?.active&&!before.legacy&&reason&&before.reason===reason)throw new RewardSetupError('invalid','Nothing changed.');
  // The reviews of the company in the cycle: one bounded, set-wise read. A review past Draft is checked again at its next decision.
- const reviews=await tx.execute<{reviewId:string;label:string;stage:string}>(sql`select u.id as "reviewId",coalesce(c.legal_name,'Review')||' · '||coalesce(nullif(trim(b.label),''),b.code,'') as label,u.status as stage
+ const reviews=await tx.execute<{reviewId:string;label:string;stage:string}>(sql`select u.id as "reviewId",coalesce(c.legal_name,'Review')||' · '||coalesce(b.code,'') as label,u.status as stage
   from reward_unit u left join company c on c.id=u.company_id and c.tenant_id=u.tenant_id left join business_unit b on b.id=u.business_unit_id and b.tenant_id=u.tenant_id
   where u.tenant_id=app.current_tenant_id() and u.cycle_id=${p.cycleId}::uuid and u.company_id=${p.companyId}::uuid and u.kind='annual' and u.deleted_at is null and u.status not in('withdrawn','rejected')
   order by 2,1 limit 50`);

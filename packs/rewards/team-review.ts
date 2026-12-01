@@ -142,7 +142,7 @@ export async function rewardApprovalsOther(ctx:SessionContext,companyIds:readonl
   const cycleFilter=chosen?sql`u.cycle_id=${chosen.id}::uuid`:p.plan?sql`true`:currentYear!=null?sql`y.year=${currentYear}`:sql`false`;
   const live=sql`string_to_array(${p.liveIds.join(',')},',')::uuid[]`;
   const returned=sql`(u.status='draft' and coalesce((select d.action from reward_decision d where d.unit_id=u.id and d.tenant_id=u.tenant_id order by d.created_at desc,d.id desc limit 1)='return',false))`;
-  const label=sql`coalesce(nullif(trim(b.label),''),b.code)`;
+  const label=sql`b.code`;
   const columns=sql`u.id::text as id,y.id::text as "cycleId",y.name as cycle,y.year,u.company_id::text as "companyId",c.legal_name as company,
    u.business_unit_id::text as "businessUnitId",${label} as unit,u.status,u.revision,${returned} as returned,
    -- As the review list: no headcount on a draft not yet released or, except for Group Rewards, on an upload awaiting its check.
@@ -227,7 +227,7 @@ export async function rewardActivity(ctx:SessionContext,raw:RewardActivityFilter
   const [counted]=await tx.execute<{counts:Record<string,number>|null;total:number}>(sql`select jsonb_object_agg(kind,n) as counts,coalesce(sum(n),0)::int as total
    from (select kind,count(*)::int as n from app.reward_activity_page(${pageArgs({...f,kind:undefined},null,LIST_COUNT_CAP+1)}) group by kind) k`);
   const scope=[...await tx.execute<{companyId:string;company:string;businessUnitId:string;businessUnit:string}>(sql`
-   select distinct c.id::text as "companyId",c.legal_name as company,b.id::text as "businessUnitId",coalesce(nullif(btrim(b.label),''),b.code) as "businessUnit"
+   select distinct c.id::text as "companyId",c.legal_name as company,b.id::text as "businessUnitId",b.code as "businessUnit"
    from reward_unit u join company c on c.id=u.company_id and c.tenant_id=u.tenant_id join business_unit b on b.id=u.business_unit_id and b.tenant_id=u.tenant_id
    where u.tenant_id=app.current_tenant_id() and u.deleted_at is null and array(select app.reward_roles(u.id))::text[]&&array['gr','ctro','ec','pbp','payroll']
    order by 2,1 limit 1000`)];

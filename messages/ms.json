@@ -40734,9 +40734,11 @@
       "back": "Semua persediaan semakan",
       "patReadOnly": "PAT dan bulan bonus sasaran hanya boleh dibaca di sini. Ia datang daripada",
       "noHistory": "Belum ada perubahan persediaan direkodkan.",
-      "beforeTrackingHelp": "Semakan ini telah dihantar kepada CEO BU sebelum penjejakan langkah bermula. Langkahnya ditunjukkan sebagai selesai sebelum penjejakan bermula, dan angkanya tidak berubah."
+      "opened": "Dibuka kepada CEO Syarikatnya pada {date}.",
+      "notOpened": "Belum dibuka kepada CEO Syarikatnya. Syarikat dibuka dari Kesediaan kitaran apabila semakannya lulus, atau dengan sebab yang direkodkan.",
+      "pastDraft": "Semakan ini sudah berada dengan pelulusnya.",
+      "toCompanies": "Kesediaan kitaran › Syarikat"
     },
-    "beforeTracking": "Selesai sebelum penjejakan bermula",
     "list": {
       "noAccess": "Anda tidak mempunyai akses kepada Persediaan Semakan.",
       "help": "Sediakan setiap semakan unit, kemudian lepaskan kepada CEO BU.",
@@ -40761,7 +40763,6 @@
         "expected": "Tarikh jangkaan pelepasan",
         "updatedBy": "Dikemas kini terakhir oleh"
       },
-      "beforeTracking": "Selesai sebelum penjejakan bermula",
       "progress": "{done} daripada {total} langkah selesai",
       "empty": "Tiada semakan unit sepadan dengan penapis ini.",
       "pages": "Halaman",
@@ -48615,7 +48616,8 @@
     "roles": {
       "gr": "Ganjaran Kumpulan",
       "ctro": "CTRO",
-      "ec": "Pengerusi Eksekutif"
+      "ec": "Pengerusi Eksekutif",
+      "payroll": "Penggajian"
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengesahkan item kesediaan dan membuka kitaran.",
@@ -48626,6 +48628,98 @@
     },
     "gate": {
       "releaseRefused": "Buka kitaran dalam Konfigurasi › Kesediaan kitaran sebelum melepaskan semakan kepada CEO Syarikat."
+    },
+    "tabs": {
+      "label": "Paparan kesediaan kitaran",
+      "checklist": "Senarai semak",
+      "companies": "Syarikat {count}",
+      "companiesPlain": "Syarikat"
+    },
+    "companies": {
+      "description": "Semak setiap syarikat sebelum membukanya kepada CEO Syarikatnya. Semakan dikira secara langsung daripada data AIHR.",
+      "cycleClosed": "Syarikat boleh dibuka sebaik sahaja kitaran dibuka.",
+      "toChecklist": "Pergi ke Senarai semak",
+      "filters": {
+        "businessUnit": "Unit Perniagaan",
+        "allUnits": "Semua unit perniagaan",
+        "status": "Status",
+        "search": "Cari",
+        "searchPlaceholder": "Nama syarikat"
+      },
+      "status": {
+        "all": "Semua",
+        "notReady": "Belum sedia",
+        "ready": "Sedia",
+        "opened": "Dibuka kepada CEO Syarikat"
+      },
+      "openSelected": "Buka yang dipilih ({count})",
+      "openReady": "Buka semua yang Sedia ({count})",
+      "opened": "{count, plural, =0 {Tiada syarikat dibuka.} other {# syarikat dibuka kepada CEO Syarikat.}}",
+      "notOpened": "Tidak dibuka: {companies}.",
+      "selectAll": "Pilih setiap syarikat yang dipaparkan",
+      "select": "Pilih {company}",
+      "columns": {
+        "company": "Syarikat",
+        "businessUnit": "Unit Perniagaan",
+        "planType": "Jenis pelan",
+        "snapshot": "Petikan",
+        "checks": "Semakan kesediaan",
+        "status": "Status",
+        "openedOn": "Dibuka pada",
+        "openedBy": "Dibuka oleh"
+      },
+      "checks": {
+        "pat": "PAT",
+        "salaryStructure": "Struktur gaji",
+        "bonusMatrix": "Matriks bonus",
+        "companyCeo": "CEO Syarikat",
+        "buCeo": "CEO BU",
+        "pbp": "PBP",
+        "approvalRoles": "Peranan kelulusan",
+        "dataCertified": "Data diperakui",
+        "dataBlockers": "Tiada penghalang",
+        "blockers": "{count, plural, other {# penghalang}}"
+      },
+      "missing": {
+        "pat": "Input PAT belum disahkan untuk {year}",
+        "salaryStructure": "Tiada struktur gaji yang disemak dipilih untuk syarikat ini dalam Pelan Semakan",
+        "bonusMatrix": "Tiada matriks bonus yang disemak dipilih untuk syarikat ini dalam Pelan Semakan",
+        "companyCeo": "Tiada CEO Syarikat yang aktif",
+        "buCeo": "Tiada CEO BU yang aktif",
+        "pbp": "Tiada PBP yang aktif",
+        "approvalRoles": "Peranan kelulusan tiada: {roles}",
+        "dataCertified": "Semakan data belum diperakui pada data semasa",
+        "dataBlockers": "{count, plural, other {# penghalang data}} dalam Pusat Data"
+      },
+      "failed": "Tidak lulus:",
+      "passed": "Lulus:",
+      "planTypes": {
+        "standard": "Standard",
+        "uploaded": "Anugerah dimuat naik",
+        "no_awards": "Tiada anugerah"
+      },
+      "notRecorded": "Tidak direkodkan",
+      "reasonLine": "Sebab: {reason}",
+      "noMatch": "Tiada syarikat yang sepadan dengan penapis ini.",
+      "empty": "Kitaran ini belum mempunyai semakan syarikat.",
+      "help": "Penapis digunakan sebaik sahaja anda memilihnya. Pangkah merah ialah pautan ke halaman tempat ia dibetulkan (Input PAT, Pelan Semakan, Organisasi & laluan, Akses, Pusat Data). Letakkan tetikus pada pangkah untuk melihat apa yang tiada.",
+      "dialog": {
+        "titleOne": "Buka {company} kepada CEO Syarikatnya?",
+        "titleMany": "Buka {count} syarikat kepada CEO Syarikat masing-masing?",
+        "failing": "{company} mempunyai {count, plural, other {# semakan}} yang tidak lulus:",
+        "help": "Betulkan dahulu, atau berikan sebab untuk membuka sekarang. Sebab itu disimpan dalam Aktiviti bersama nama anda dan masanya.",
+        "reason": "Sebab",
+        "reasonPlaceholder": "Sebab (wajib untuk membuka dengan semakan yang gagal)",
+        "cancel": "Batal",
+        "submit": "Buka dengan sebab"
+      },
+      "errors": {
+        "cycleClosed": "Buka kitaran pada tab Senarai semak sebelum membuka syarikat.",
+        "openForbidden": "Anda hanya boleh membuka syarikat yang anda konfigurasikan, sebagai Group Rewards, CTRO atau HR Admin.",
+        "reason": "Berikan sebab sekurang-kurangnya 10 aksara untuk membuka syarikat dengan semakan yang gagal.",
+        "invalid": "Syarikat tersebut tidak ditemui dalam kitaran ini. Muat semula halaman.",
+        "failed": "Syarikat tidak dibuka. Cuba lagi."
+      }
     }
   },
   "rewardOrganisation": {
