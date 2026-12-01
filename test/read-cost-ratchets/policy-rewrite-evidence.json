@@ -11,5 +11,6 @@
  "7710_reward_unit_creation_by_config_editors.sql": "test/rewards-config-editor-7710-policy-timing.test.ts",
  "7740_payroll_original_employer_set_by_company.sql": "test/payroll-read-policy-timing.test.ts",
  "7750_payroll_own_payslip_employment_set.sql": "test/payroll-read-policy-timing.test.ts",
- "7760_employment_admin_companies.sql": "test/payroll-read-policy-timing.test.ts"
+ "7760_employment_admin_companies.sql": "test/payroll-read-policy-timing.test.ts",
+ "7840_person_admin_companies.sql": "test/payroll-read-policy-timing.test.ts"
 }

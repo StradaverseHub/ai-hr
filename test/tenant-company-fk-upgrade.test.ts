@@ -311,6 +311,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11150,version:'7',when:1795495007750,tag:'7750_payroll_own_payslip_employment_set',breakpoints:true},
  // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
  {idx:11160,version:'7',when:1795495007760,tag:'7760_employment_admin_companies',breakpoints:true},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11240,version:'7',when:1795495007840,tag:'7840_person_admin_companies',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1444,7 +1446,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_admin_aggregates()',app:true},
    // 7460 (ADR 0181 payroll read addendum, P1): the step check and P1's two guard arms are evaluated by row security as
    // the application role; the composer, the policy check, the mode setter and the every-user comparison are owner only.
-   {fn:'app.payroll_read_access_on(text)',app:true},
+   {fn:'app.payroll_read_access_on(text)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.payroll_tax_basis_reader_arm(uuid,uuid,boolean)',app:true},
    {fn:'app.payroll_import_tax_reader_arm(uuid,uuid,jsonb,boolean)',app:true},
    {fn:'app.payroll_read_access_forced(text)',app:false},
@@ -1535,8 +1537,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_self_employment_ids()',app:true},
    {fn:'app.payroll_self_employment_arm(uuid,uuid[])',app:true},
    // 7760 (Release B fix C): the employment_rls administration maps and arm, evaluated by the application role.
-   {fn:'app.employment_admin_maps(boolean)',app:true},
+   // 7840 also grants the maps and the switch reader to every role person_rls applies to (person's readers).
+   {fn:'app.employment_admin_maps(boolean)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
+   // 7840 (Release B fix D): the person_rls administration arm, evaluated under every role that reads person.
+   {fn:'app.person_admin_arm(uuid,jsonb)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

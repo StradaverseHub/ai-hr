@@ -1,3 +1,22 @@
+# Release B fix D: person_rls administration arm once per statement, 1 December 2026
+
+Reserve `7840_person_admin_companies`, journal index `11240`, timestamp `1795495007840`, SQL SHA-256
+`c5f83c3438bc6b00b76f52d4252ffe7f93d0e67ed30659e5fd979b08a51409b1`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
+"Yes, after Release B"). Queue order: Release B (7740-7760), board 7770, PR 390, Rewards stages 2-5 (7780-7830), then
+this step; it releases on its own after Release B hands back. The index follows this base's convention (migration number
++ 3,400). Recheck competing reservations and both installations' ledger maximum before admission. Built on
+`claude/slow-pages-b` 523f4e481 (Release B with 7760, which this step reuses).
+
+Adds the read switch step `person_admin_companies` (7460 machinery, starts `legacy`) and the plain PL/pgSQL arm
+`app.person_admin_arm(uuid, jsonb)` (7760's arm body, its own function for its COST), and records `person_rls` USING
+as three pieces, the step's piece being the EXISTS over the person's employments whose
+`app.can_admin_payroll_for(e.company_id) OR app.can_admin_perfcomp_for(e.company_id)` it restates through 7760's
+per-statement `app.employment_admin_maps`. person_rls applies to PUBLIC, so the arm, the maps and
+`app.payroll_read_access_on(text)` are granted EXECUTE to every role holding a privilege on person (today `ai_hr_app`
+and `ai_hr_reward_setup_reader`). No policy, trigger, or row outside the switch tables changes on install; an
+installation adopts it with `app.payroll_read_access_set_mode('person_admin_companies','precomputed')` under its own
+owner go. This entry carries no deployment authority.
+
 # Release B fix A: payroll original-employer map asks the permission only where it can hold, 1 December 2026
 
 Reserve `7740_payroll_original_employer_set_by_company`, journal index `11140`, timestamp `1795495007740`, SQL SHA-256
