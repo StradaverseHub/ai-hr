@@ -95,6 +95,13 @@ export async function buildAuditFilterFixture(){
     ($1::uuid,'probe-pending-payload',gen_random_uuid(),'probe.recorded','system',null,jsonb_build_object('companyId',$3::uuid),$4::uuid)`,[T,pendingEmployment.id,leaf,pending]);
  });
  await owner.client`analyze domain_event,employment,person,company,app_user,role_assignment,department`;
+ // Fixed statistics for the measurements: an autovacuum analyse between two runs would re-plan them (this test worker
+ // database only).
+ await owner.client.unsafe(`do $$ declare t text; begin
+  for t in select format('%I.%I',schemaname,tablename) from pg_tables where schemaname='public' loop
+   begin execute format('alter table %s set (autovacuum_enabled = false)',t); exception when insufficient_privilege then null; end;
+  end loop; end $$`);
+ await owner.client`analyze`;
 }
 
 /** The 27 November statements, verbatim from core/read.ts before 7940 (scope and area as auditWhere built them). */

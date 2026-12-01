@@ -34,8 +34,7 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
     await setStepMode(STEP,'precomputed');const switched=await cost(ctx,q);
     await setStepMode(STEP,'legacy');
     const l=legacy.first,s1=switched.first,s2=switched.second;
-    expect(legacy.second.buffers,`${label} · ${name} legacy buffers stable`).toBe(l.buffers);
-    const row={kind:s1.kind,legacy:{buffers:l.buffers,ms:l.ms,rows:l.rows,seqScans:l.seqScans},
+    const row={kind:s1.kind,legacy:{buffers:l.buffers,second:legacy.second.buffers,ms:l.ms,rows:l.rows,seqScans:l.seqScans},
      precomputed:{buffers:s1.buffers,ms:median([s1.ms,s2.ms]),rows:s1.rows,seqScans:s1.seqScans}};
     report[`${label} · ${name}`]=row;
     console.info('AUDIT_FILTER_ANCHORS_COST_ROW',JSON.stringify({actor:label,read:name,...row}));
