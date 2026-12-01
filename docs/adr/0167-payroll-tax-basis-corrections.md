@@ -134,6 +134,13 @@ through the normal monthly formula. That consequence follows the report-first ru
 runs the read-only affected-employee report (`scripts/payroll-noncash-base-report.ts`) on the target installation and
 hands the list to the owner and the reporter; deploying the change remains separately authorized.
 
+## Amendment, 1 December 2026: EA reads corrections over totals-only originals
+
+A corrected payslip with no saved Pay Item lines (imported history, some older processed payslips) is reversed on its
+totals before the corrected items are added; payslips with lines keep the complete-evidence rule. CP8D reads every
+corrected employee in one set-based read and flags, rather than fails on, an employee it still cannot read. See
+[2026-12-01-ea-corrected-income-totals-only-originals.md](2026-12-01-ea-corrected-income-totals-only-originals.md).
+
 ## Amendment, 1 December 2026: Reset Payroll Process removes the run's corrections
 
 On 1 December 2026 the owner decided ("Delete corrections on reset"), after a production reset of a processed run failed,
