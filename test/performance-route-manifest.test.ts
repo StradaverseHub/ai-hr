@@ -28,7 +28,8 @@ it('requires the complete current native role union on exactly the four primary 
  }
  const observed=nativeRenderedRows();expect(requireNativeRenderedUnion(observed)).toEqual({total:195,usable:17,scopedDenials:1,renderedOnly:177});
  expect(observed.filter(row=>row.view!==null)).toHaveLength(14);
- expect(observed.filter(row=>row.redirectStatus!==null)).toHaveLength(10);
+ // Board ab2ec873: /rewards/reviews joins the compatibility redirects (companyHR and groupHR).
+ expect(observed.filter(row=>row.redirectStatus!==null)).toHaveLength(12);
  expect(()=>requireNativeRenderedUnion(observed.slice(1))).toThrow(/incomplete/);
  expect(()=>requireNativeRenderedUnion([...observed,observed[0]])).toThrow(/incomplete/);
  expect(()=>requireNativeRenderedUnion([observed[1],...observed.slice(1)])).toThrow(/Duplicate/);

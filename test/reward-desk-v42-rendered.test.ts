@@ -151,7 +151,9 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   const page=await context.newPage();page.setDefaultTimeout(90000);
   for(const link of OLD){
    signal.throwIfAborted();
-   await page.goto(origin+link.from,{waitUntil:'domcontentloaded',timeout:180000});await settle(page);
+   await page.goto(origin+link.from,{waitUntil:'domcontentloaded',timeout:180000});
+   // Some old pages keep a loading boundary, so their redirect completes in the browser after the first response.
+   await page.waitForURL(url=>url.pathname===link.path,{timeout:60000}).catch(()=>undefined);await settle(page);
    const at=new URL(page.url());
    expect(at.pathname,`${persona} ${link.from}`).toBe(link.path);
    if(link.search)expect(decodeURIComponent(at.search),`${persona} ${link.from} filters`).toMatch(link.search);

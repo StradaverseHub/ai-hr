@@ -67,9 +67,10 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  approvals:{transactions:4,statements:1474},
  // Board ab2ec873: Approvals › List adds one transaction of two set-based statements (the cycles in scope, then one page
  // of the reviews off the route with the Group Rewards row-action facts for the board's rows), whatever the number of
- // reviews; the rows off the route carry stage and headcount only (no engine figures). Upper bound until the CI runner
- // records it: the board's list plus those two statements.
- approvalsList:{transactions:5,statements:1476},
+ // reviews; the rows off the route carry stage and headcount only (no engine figures). Measured on the CI runner
+ // (alpha-focused-checks run 46577573513): Group Rewards 5 transactions and 1,477 statements with or without the reviews
+ // off the route (the board's 1,474 plus the transaction's tenant setting and the two reads).
+ approvalsList:{transactions:5,statements:1477},
  // Board ab2ec873: Approvals › Promotions (the former Promotion nominations page): the scope, one paged nominations read
  // (eight reviews a page through each review's own projection) and, for a viewer with no nominating company, the page
  // facts that refuse it. Upper bound until the CI runner records it.
