@@ -46,4 +46,11 @@ describe('EA picker · an employee whose correction cannot be applied', () => {
       expect(container.textContent).not.toMatch(/MISSING_MESSAGE/);
     });
   }
+  it('a returning selection never re-ticks the unavailable person', () => {
+    const { container } = render(
+      <EaEmployeePicker rows={rows} strings={strings('en')} hidden={hidden} action="/payroll/statutory-forms/ea/download"
+        initialSelected={['synthetic-held', 'synthetic-ready']} />,
+    );
+    expect(new FormData(container.querySelector('form')!).getAll('id')).toEqual(['synthetic-ready']);
+  });
 });

@@ -183,8 +183,7 @@ export default async function EaEmployeeSelectionPage({
                  serves the download's own bytes `inline` — see ./shared.ts, which both doors are four
                  lines over, so the preview cannot become a lighter gate onto the same tax figures. */
               previewAction="/payroll/statutory-forms/ea/view"
-              /* 2026-12-01 ADR — someone whose statement cannot be produced never arrives ticked. */
-              initialSelected={initialSelected.filter((id) => !unavailable.has(id))}
+              initialSelected={initialSelected}
               hidden={[
                 { name: 'companyId', value: companyId },
                 { name: 'year', value: year },

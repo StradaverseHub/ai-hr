@@ -135,7 +135,10 @@ export function EaEmployeePicker({
   const [selectedDate, setSelectedDate] = useState(selectedDateField?.value ?? '');
   const [nameQuery, setNameQuery] = useState('');
   const [codeQuery, setCodeQuery] = useState('');
-  const [selected, setSelected] = useState<string[]>(() => [...new Set(initialSelected ?? [])]);
+  // 2026-12-01 ADR — someone whose statement cannot be produced never arrives ticked, whoever the caller is.
+  const [selected, setSelected] = useState<string[]>(() =>
+    [...new Set(initialSelected ?? [])].filter((id) => !rows.some((r) => r.employmentId === id && r.unavailable)),
+  );
 
   // The matching itself lives in `./filter` — pure, so test/statutory-forms-criteria-858a1128.test.ts can
   // run it over rows and prove the employee-ID box really matches on the employee ID. A predicate written
