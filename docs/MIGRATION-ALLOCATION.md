@@ -1,18 +1,19 @@
 # Release B fix C: employment_rls administration arm once per statement, 1 December 2026
 
 Reserve `7760_employment_admin_companies`, journal index `11160`, timestamp `1795495007760`, SQL SHA-256
-`b348a44390f39a67d6820701268a4dc2a17e485e33775d1a4e5a72caf3142dfd`. Provisionally confirmed by the coordinator through the Release B integrator on 1 December 2026
+`40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558`. Provisionally confirmed by the coordinator through the Release B integrator on 1 December 2026
 (fixes A 7740 / idx 11140 and B 7750 / idx 11150 are built in the payroll session; 7720 is held and not used). The
 index follows this base's convention (migration number + 3,400). Recheck competing reservations above 7620 and both
 installations' ledger maximum before admission. Built on main 12f23ae80.
 
-Adds the read switch step `employment_admin_companies` (7460 machinery, starts `legacy`), two definer maps
-(`app.employment_admin_company_set()`, `app.employment_perfcomp_role_set()`), the per-statement bundle
-`app.employment_admin_maps(boolean)` (with 7470's `payroll_admin_company_set`) and the plain PL/pgSQL arm
+Adds the read switch step `employment_admin_companies` (7460 machinery, starts `legacy`), the definer
+`app.employment_admin_maps(boolean)` (once per statement: complete company maps for the payroll, administrator and
+performance-partner grants, built downwards from the granted companies over each tenant company's parent as
+`app.company_org_parent_for_tenant` reads it; no table read for group-wide grants) and the plain PL/pgSQL arm
 `app.employment_admin_arm(uuid, jsonb)`, EXECUTE to `ai_hr_app` only, and records `employment_rls` USING as three
-pieces: the normal branch's `app.can_admin_payroll_for(company_id) OR app.can_admin_perfcomp_for(company_id)` is the
-step's piece. The point-read branch, WITH CHECK and `person_rls` stay as they are. No policy, trigger, or row outside
-the switch tables changes on install; an installation adopts it with
+pieces, the step's piece being the normal branch's `app.can_admin_payroll_for(company_id) OR
+app.can_admin_perfcomp_for(company_id)`. The point-read branch, WITH CHECK and `person_rls` stay as they are. No
+policy, trigger, or row outside the switch tables changes on install; an installation adopts it with
 `app.payroll_read_access_set_mode('employment_admin_companies','precomputed')` under its own owner go.
 
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026

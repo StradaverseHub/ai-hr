@@ -9,7 +9,9 @@
  * holders, claims narrower and wider than the grant, archived and login-blocked administrators, group-wide Payroll and
  * performance-and-compensation partners, line managers and department heads at several depths, an employee), plus:
  * an administrator of three companies in different trees (one with children), a company-scoped Payroll partner (A1 and
- * its children), a company-scoped performance-and-compensation partner (Beta) and an agent principal.
+ * its children), a company-scoped performance-and-compensation partner (Beta) and an agent principal; and three
+ * re-parented companies: one moved by its parent column, one by a published organisation run effective today (into the
+ * three-company administrator's A2 subtree) and one by a run effective tomorrow (still under A2 today).
  *
  * Proves, for every actor, with 7240 legacy and precomputed: the same employment, person and assignment rows in the same
  * order, the same visible sets, the same picker page and the same point-read rows, step legacy against step
@@ -19,13 +21,14 @@
  * tenant; and no write-path maintenance. Fictional data only; expectations come from the fixture, never the readers.
  */
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import {owner} from './harness';
-import {a1,beta,betaChild,leaf,level1,teardownFixture} from './access-effective-company-fixture';
-import {actors,b,buildVisibilityFixture,observe,setMode as setVisibilityMode,settle} from './access-visible-employment-fixture';
+import {a1,beta,betaChild,leaf,level1,level2,teardownFixture} from './access-effective-company-fixture';
+import {actors,b,buildVisibilityFixture,day,observe,setMode as setVisibilityMode,settle} from './access-visible-employment-fixture';
 import {asApp,calls,median,must,plain,setStepMode} from './helpers/payroll-read-access';
 
 const STEP='employment_admin_companies';
@@ -46,6 +49,25 @@ beforeAll(async()=>{
  actors['company Payroll partner (A1)']=await grantUser([['payroll_partner',a1]]);
  actors['company performance partner (Beta)']=await grantUser([['performance_comp_partner',beta]]);
  actors['agent principal']={tenantId:b.tenantId,agent:{principalId:randomUUID(),enablements:[]}} as SessionContext;
+ // Re-parented companies: the maps must read the parent the legacy company-tree walk reads.
+ const moved=level2[3],mappedToday=level2[4],mappedTomorrow=level2[10];
+ await owner.client`update company set parent_company_id=${beta}::uuid where id=${moved}::uuid`;
+ for(const [company,parent] of [[mappedToday,level1[1]],[mappedTomorrow,beta]] as const){
+  const[run]=await owner.client<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,published_at)
+   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${company}}`}::uuid[],${`{${company}}`}::uuid[],'{}'::jsonb,0,${'fictional-'+company},${b.adminUserId}::uuid,now()) returning id`;
+  await owner.client`insert into company_organisation_mapping(run_id,tenant_id,company_id,parent_company_id) values(${run.id}::uuid,${b.tenantId}::uuid,${company}::uuid,${parent}::uuid)`;
+  if(company===mappedToday)await owner.client.begin(async tx=>{
+   await tx`alter table company_organisation_run disable trigger user`;
+   await tx`update company_organisation_run set effective_on=${day(0)}::date where id=${run.id}::uuid`;
+   await tx`alter table company_organisation_run enable trigger user`;
+  });
+ }
+ // Independent check of the fixture: the walk the legacy functions use sees each move.
+ const[walk]=await owner.client<{moved:boolean;today:boolean;tomorrow:boolean}[]>`select
+  app.company_org_descendant_for_tenant(${b.tenantId}::uuid,${moved}::uuid,${beta}::uuid) as moved,
+  app.company_org_descendant_for_tenant(${b.tenantId}::uuid,${mappedToday}::uuid,${level1[1]}::uuid) as today,
+  app.company_org_descendant_for_tenant(${b.tenantId}::uuid,${mappedTomorrow}::uuid,${level1[1]}::uuid) as tomorrow`;
+ expect(walk).toEqual({moved:true,today:true,tomorrow:true});
  await owner.client`analyze company,person,employment,assignment,department,reporting_line,app_user,role_assignment`;
 },900_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
@@ -106,13 +128,23 @@ describe('employment administration once per statement (7760)',()=>{
   expect(ok.ok).toBe(true);
   const fns=await owner.client<{fn:string;app:boolean;pub:boolean}[]>`select p.oid::regprocedure::text as fn,has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,
    exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as pub
-   from pg_proc p where p.pronamespace='app'::regnamespace and p.proname in ('employment_admin_company_set','employment_perfcomp_role_set','employment_admin_maps','employment_admin_arm') order by 1`;
+   from pg_proc p where p.pronamespace='app'::regnamespace and p.proname in ('employment_admin_maps','employment_admin_arm') order by 1`;
   expect(fns).toEqual([
    {fn:'app.employment_admin_arm(uuid,jsonb)',app:true,pub:false},
-   {fn:'app.employment_admin_company_set()',app:true,pub:false},
    {fn:'app.employment_admin_maps(boolean)',app:true,pub:false},
-   {fn:'app.employment_perfcomp_role_set()',app:true,pub:false},
   ]);
+ });
+
+ it('pins the functions the maps re-derive (a change to any of them must revisit app.employment_admin_maps)',async()=>{
+  const migration=readFileSync('db/migrations/7760_employment_admin_companies.sql','utf8');
+  const pinned=[...migration.matchAll(/\('(app\.[a-z_]+\([a-z_,]*\))','([0-9a-f]{32})'/g)].map(m=>({fn:m[1],md5:m[2]}));
+  expect(pinned.map(p=>p.fn).sort()).toEqual(['app.can_admin_payroll_for(uuid)','app.can_admin_perfcomp_for(uuid)','app.company_org_descendant_for_tenant(uuid,uuid,uuid)',
+   'app.company_org_parent_for_tenant(uuid,uuid)','app.current_grants()','app.grants_have_role_for(jsonb,text,uuid)','app.has_role_for(text,uuid)','app.is_admin_for(uuid)',
+   'app.is_company_descendant(uuid,uuid)','app.payroll_read_access_on(text)']);
+  for(const p of pinned){
+   const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${p.fn})`;
+   expect(row?.md5,p.fn).toBe(p.md5);
+  }
  });
 
  it('reads the same rows, order, visible sets, picker page and point reads for every actor, with 7240 legacy and precomputed',async()=>{
@@ -173,7 +205,8 @@ describe('employment administration once per statement (7760)',()=>{
    }
    expect(median(switched.map(r=>r.ms)),`${label} execution`).toBeLessThanOrEqual(median(legacy.map(r=>r.ms))*1.25+25);
   }
-  // The trade the map makes: one statement reading a single row outside the visible set pays for every company once.
+  // One statement reading a single row outside the visible set pays for the map once: bounded by the companies the
+  // grants reach, never by every company with every legacy function (deterministic buffers).
   const other=(await owner.client<{id:string}[]>`select id::text from employment where tenant_id=${b.tenantId}::uuid and company_id=${a1}::uuid order by id limit 1`)[0].id;
   const single=sql`select id from employment where id=${other}::uuid`;
   for(const label of ['three-company administrator','company performance partner (Beta)']){
@@ -182,6 +215,7 @@ describe('employment administration once per statement (7760)',()=>{
    await setStepMode(STEP,'legacy');
    expect(s.rows,label).toBe(l.rows);
    report[`${label} · single row outside the visible set`]={legacy:l,precomputed:s};
+   expect(s.buffers,`${label} single row: buffers`).toBeLessThanOrEqual(l.buffers+500);
   }
   console.info('EMPLOYMENT_ADMIN_COMPANIES_COST',JSON.stringify(report));
  },1_800_000);

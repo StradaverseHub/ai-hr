@@ -7,50 +7,65 @@
 -- company-scoped administrator: 87,138 buffers for a 974-row employment read, about 95,000 for the Home payment
 -- method check. For every row outside app.visible_employment_ids() the normal branch asks
 --   app.can_admin_payroll_for(company_id) OR app.can_admin_perfcomp_for(company_id)
--- and each of those walks the session's grants, calling the SECURITY DEFINER app.is_company_descendant (and, for the
--- performance-and-compensation arm, app.has_role_for) per company-scoped grant, per row.
+-- which the planner expands to can_admin_payroll_for OR is_admin_for OR has_role_for('performance_comp_partner', ...);
+-- each walks the session's grants and calls the SECURITY DEFINER company-tree walk per company-scoped grant, per row.
 --
--- The restated piece passes one map built once per statement (an InitPlan, evaluated only if a row reaches it) to one
--- plain PL/pgSQL arm, as 7470 does for payroll. app.employment_admin_maps(serves) returns NULL unless the step serves
--- the tenant (its argument is app.payroll_read_access_on('employment_admin_companies')), else
--- {"p": 7470's app.payroll_admin_company_set(), "a": app.employment_admin_company_set(), "r": app.employment_perfcomp_role_set()}:
---   * p: {company: can_admin_payroll_for(company)}, or {"none": true} without an hr_admin, super_admin or payroll_partner grant;
---   * a: {company: is_admin_for(company)}, or {"none": true} without an hr_admin or super_admin grant;
---   * r: {company: has_role_for('performance_comp_partner', company)}, or {"none": true} without that grant.
--- app.employment_admin_arm(company_id, maps) answers can_admin_payroll_for OR is_admin_for OR has_role_for (which is
--- can_admin_payroll_for(company_id) OR can_admin_perfcomp_for(company_id), the latter inlined) from the maps. A company
--- a map does not hold calls that part's legacy function, and NULL maps (the step does not serve the tenant) call the
--- legacy pair. The maps call the legacy functions themselves, once per company of the tenant, and STABLE functions are
--- fixed within a statement, so no answer changes.
+-- The restated piece is app.employment_admin_arm(company_id, maps), where maps is built once per statement (an
+-- InitPlan, evaluated only if a row reaches the arm) by app.employment_admin_maps(serves), serves being
+-- app.payroll_read_access_on('employment_admin_companies') (NULL maps, the step not serving the tenant, call the legacy
+-- pair). The maps are complete, derived from the grants exactly as the legacy functions read them:
+--   {"none": true}                 no hr_admin, super_admin, payroll_partner or performance_comp_partner grant;
+--   {"p": part, "a": part, "r": part} for can_admin_payroll_for (hr_admin, super_admin, payroll_partner), is_admin_for
+--                                  (hr_admin, super_admin) and has_role_for('performance_comp_partner'), each part
+--                                  {"none": true} (no such grant), {"all": true} (such a grant without a company, which
+--                                  every legacy function answers true for any company) or {"ids": {company: true}}:
+--                                  every granted company, and every company of the tenant whose company-tree walk
+--                                  (app.company_org_descendant_for_tenant: up through app.company_org_parent_for_tenant,
+--                                  each step a company of the tenant, stopping on a loop) reaches a granted company
+--                                  of the tenant. That set is built downwards from the granted companies over each
+--                                  tenant company's parent, read once through app.company_org_parent_for_tenant itself
+--                                  (so published organisation runs and their effective dates count as they do today).
+-- A company absent from a part answers false, as every legacy function would for it. The parent reader is asked once
+-- per tenant company, and only when a company-scoped grant exists; a group or super administrator's maps read no table.
 --
--- Left legacy on purpose: the point-read branch (app.bank_import_point_read = 'on', a handful of rows by design, where
--- a per-statement map over every company would cost more than it saves), WITH CHECK, and person_rls.
+-- Left legacy on purpose: the point-read branch (app.bank_import_point_read = 'on'), WITH CHECK, and person_rls.
 --
 -- Planner view (the 7240/7245 and 7280 lessons). The whole USING sits under a CASE on the point-read setting, so the
--- row estimates of employment reads do not depend on these terms. Their per-row cost does: the planner inlines
--- can_admin_perfcomp_for and charges three function calls of cost 100 (can_admin_payroll_for, is_admin_for and
--- has_role_for; the first two hold sub-queries and are not inlined). The arm is one PL/pgSQL call of COST 300, the same
--- charge. The maps' InitPlan is the switch reader plus one call of COST 1: person_rls reads employment in a correlated
--- sub-query, and the planner charges that sub-query's InitPlans on every person row (they run once a statement); the
--- first build's three InitPlans moved the employment-person join from a hash join to a nested loop.
--- test/employment-admin-companies.test.ts holds the main plan trees and estimates equal for every actor.
+-- row estimates of employment reads do not depend on these terms; their per-row cost does. The arm is one PL/pgSQL call
+-- of COST 300, the three cost-100 calls it stands for. The maps' InitPlan is the switch reader plus one call of COST 1:
+-- person_rls reads employment in a correlated sub-query, and the planner charges that sub-query's InitPlans on every
+-- person row although they run once a statement; a dearer InitPlan moved the employment-person join from a hash join
+-- to a nested loop in an earlier build of this migration. test/employment-admin-companies.test.ts holds the main plan
+-- trees and estimates equal for every actor, and pins the functions these maps re-derive (a change to any of them must
+-- revisit app.employment_admin_maps; the operator's every-user comparison would also find the difference and fall back).
 DO $employment_admin_companies_predecessor$
 DECLARE r record;p pg_catalog.pg_proc%ROWTYPE;
 BEGIN
  IF to_regclass('public.payroll_read_access_control') IS NULL THEN
   RAISE EXCEPTION 'The 7460 read switch is missing' USING ERRCODE='55000';
  END IF;
+ -- The rule the maps re-derive, body by body.
  FOR r IN SELECT * FROM (VALUES
-  ('app.is_admin_for(uuid)','8a83ceba9a9ccfcc503bf3591a38d6ef',false,'sql','boolean'),
-  ('app.can_admin_payroll_for(uuid)','fc01a7300d64de6a324c63d973b98fd5',false,'sql','boolean'),
-  ('app.can_admin_perfcomp_for(uuid)','57f094709f0279dfb4c21c4002d064c1',false,'sql','boolean'),
-  ('app.has_role_for(text,uuid)','e8a6315d53cf3e89b21852823e1d3589',true,'sql','boolean'),
-  ('app.payroll_admin_company_set()','d81ceb10d5b0cbe09e839afb1116f321',true,'plpgsql','jsonb'),
-  ('app.payroll_read_access_on(text)','437a7e7d9d32a852f5cd0bac7098ebf3',true,'plpgsql','boolean')) v(fn,body,definer,lang,ret) LOOP
+  ('app.current_grants()','679ec30dd6af3cbb0062da878bb11a8e'),
+  ('app.grants_have_role_for(jsonb,text,uuid)','3f18bf0fb0482ea472c649521198989c'),
+  ('app.is_company_descendant(uuid,uuid)','c2eef5afe581a29e6d041200bdcac85c'),
+  ('app.company_org_descendant_for_tenant(uuid,uuid,uuid)','611ae737787339a50c98e136d4b0e964'),
+  ('app.company_org_parent_for_tenant(uuid,uuid)','3ae3f6628230ba9775a4a5609922e1e2'),
+  ('app.payroll_read_access_on(text)','437a7e7d9d32a852f5cd0bac7098ebf3')) v(fn,body) LOOP
+  IF to_regprocedure(r.fn) IS NULL OR (SELECT md5(x.prosrc) FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fn)) IS DISTINCT FROM r.body THEN
+   RAISE EXCEPTION 'Unexpected % predecessor; review before restating it',r.fn USING ERRCODE='55000';
+  END IF;
+ END LOOP;
+ -- The three calls the arm stands for, with the planner attributes its COST 300 assumes.
+ FOR r IN SELECT * FROM (VALUES
+  ('app.is_admin_for(uuid)','8a83ceba9a9ccfcc503bf3591a38d6ef',false),
+  ('app.can_admin_payroll_for(uuid)','fc01a7300d64de6a324c63d973b98fd5',false),
+  ('app.can_admin_perfcomp_for(uuid)','57f094709f0279dfb4c21c4002d064c1',false),
+  ('app.has_role_for(text,uuid)','e8a6315d53cf3e89b21852823e1d3589',true)) v(fn,body,definer) LOOP
   SELECT * INTO p FROM pg_catalog.pg_proc WHERE oid=to_regprocedure(r.fn);
   IF NOT FOUND OR md5(p.prosrc) IS DISTINCT FROM r.body OR p.prosecdef IS DISTINCT FROM r.definer OR p.provolatile<>'s' OR p.proretset
-   OR p.prorettype IS DISTINCT FROM (r.ret::regtype)::oid OR p.procost<>100 OR p.proparallel<>'u'
-   OR p.prolang IS DISTINCT FROM (SELECT l.oid FROM pg_catalog.pg_language l WHERE l.lanname=r.lang) THEN
+   OR p.prorettype IS DISTINCT FROM ('boolean'::regtype)::oid OR p.procost<>100 OR p.proparallel<>'u'
+   OR p.prolang IS DISTINCT FROM (SELECT l.oid FROM pg_catalog.pg_language l WHERE l.lanname='sql') THEN
    RAISE EXCEPTION 'Unexpected % predecessor; review before restating it',r.fn USING ERRCODE='55000';
   END IF;
  END LOOP;
@@ -61,66 +76,69 @@ BEGIN
 END;
 $employment_admin_companies_predecessor$;
 --> statement-breakpoint
--- The legacy functions read the session's grants and the company tree only; as definers these read every company of
--- the tenant (an administrator of three companies cannot see the others under company row security).
-CREATE FUNCTION app.employment_admin_company_set() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-BEGIN
- IF NOT EXISTS(SELECT 1 FROM app.current_grants() g WHERE g.role IN ('hr_admin','super_admin')) THEN RETURN '{"none":true}'::jsonb; END IF;
- RETURN coalesce((SELECT jsonb_object_agg(c.id::text,app.is_admin_for(c.id)) FROM public.company c WHERE c.tenant_id=app.current_tenant_id()),'{}'::jsonb);
-END;
-$$;
---> statement-breakpoint
-CREATE FUNCTION app.employment_perfcomp_role_set() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-BEGIN
- IF NOT EXISTS(SELECT 1 FROM app.current_grants() g WHERE g.role='performance_comp_partner') THEN RETURN '{"none":true}'::jsonb; END IF;
- RETURN coalesce((SELECT jsonb_object_agg(c.id::text,app.has_role_for('performance_comp_partner',c.id)) FROM public.company c WHERE c.tenant_id=app.current_tenant_id()),'{}'::jsonb);
-END;
-$$;
---> statement-breakpoint
-REVOKE ALL ON FUNCTION app.employment_admin_company_set(),app.employment_perfcomp_role_set() FROM PUBLIC;
---> statement-breakpoint
--- Once per statement, given whether the step serves the tenant (the switch reader stays in the policy text, so the
--- every-user comparison can force it). COST 1: the planner charges an InitPlan on every execution of a correlated
--- sub-plan that holds it (person_rls reads employment that way), although it runs once a statement. Not a definer:
--- the three maps are executable by the application role.
+-- A definer: it reads every company of the tenant (an administrator of three companies cannot see the others under
+-- company row security). COST 1: see the planner note above.
 CREATE FUNCTION app.employment_admin_maps(p_serves boolean) RETURNS jsonb
-LANGUAGE plpgsql STABLE COST 1 AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER COST 1 SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid;result jsonb;
 BEGIN
  IF p_serves IS NOT TRUE THEN RETURN NULL; END IF;
- RETURN jsonb_build_object('p',app.payroll_admin_company_set(),'a',app.employment_admin_company_set(),'r',app.employment_perfcomp_role_set());
+ IF NOT EXISTS(SELECT 1 FROM app.current_grants() g WHERE g.role IN ('hr_admin','super_admin','payroll_partner','performance_comp_partner')) THEN
+  RETURN '{"none":true}'::jsonb;
+ END IF;
+ t:=app.current_tenant_id();
+ WITH RECURSIVE
+ grants AS MATERIALIZED (
+  SELECT g.company_id,g.role IN ('hr_admin','super_admin','payroll_partner') AS p,g.role IN ('hr_admin','super_admin') AS a,
+   g.role='performance_comp_partner' AS r
+  FROM app.current_grants() g WHERE g.role IN ('hr_admin','super_admin','payroll_partner','performance_comp_partner')),
+ scoped AS MATERIALIZED (SELECT DISTINCT g.company_id FROM grants g WHERE g.company_id IS NOT NULL),
+ parents AS MATERIALIZED (SELECT c.id,app.company_org_parent_for_tenant(t,c.id) AS parent FROM public.company c WHERE c.tenant_id=t),
+ -- Downwards from each granted company of the tenant: (ancestor, company) for every company whose walk reaches it.
+ down(ancestor,id) AS (
+  SELECT s.company_id,s.company_id FROM scoped s JOIN parents p ON p.id=s.company_id
+  UNION
+  SELECT d.ancestor,p.id FROM down d JOIN parents p ON p.parent=d.id
+ ),
+ -- A granted company answers true for itself even outside the tenant (the legacy functions compare it first).
+ reach AS MATERIALIZED (SELECT d.ancestor,d.id FROM down d UNION SELECT s.company_id,s.company_id FROM scoped s)
+ SELECT jsonb_build_object(
+  'p',CASE WHEN EXISTS(SELECT 1 FROM grants g WHERE g.p AND g.company_id IS NULL) THEN '{"all":true}'::jsonb
+           WHEN NOT EXISTS(SELECT 1 FROM grants g WHERE g.p) THEN '{"none":true}'::jsonb
+           ELSE jsonb_build_object('ids',(SELECT coalesce(jsonb_object_agg(x.id::text,true),'{}'::jsonb)
+            FROM (SELECT DISTINCT h.id FROM reach h JOIN grants g ON g.company_id=h.ancestor AND g.p) x)) END,
+  'a',CASE WHEN EXISTS(SELECT 1 FROM grants g WHERE g.a AND g.company_id IS NULL) THEN '{"all":true}'::jsonb
+           WHEN NOT EXISTS(SELECT 1 FROM grants g WHERE g.a) THEN '{"none":true}'::jsonb
+           ELSE jsonb_build_object('ids',(SELECT coalesce(jsonb_object_agg(x.id::text,true),'{}'::jsonb)
+            FROM (SELECT DISTINCT h.id FROM reach h JOIN grants g ON g.company_id=h.ancestor AND g.a) x)) END,
+  'r',CASE WHEN EXISTS(SELECT 1 FROM grants g WHERE g.r AND g.company_id IS NULL) THEN '{"all":true}'::jsonb
+           WHEN NOT EXISTS(SELECT 1 FROM grants g WHERE g.r) THEN '{"none":true}'::jsonb
+           ELSE jsonb_build_object('ids',(SELECT coalesce(jsonb_object_agg(x.id::text,true),'{}'::jsonb)
+            FROM (SELECT DISTINCT h.id FROM reach h JOIN grants g ON g.company_id=h.ancestor AND g.r) x)) END)
+ INTO result;
+ RETURN result;
 END;
 $$;
 --> statement-breakpoint
--- can_admin_payroll_for(p_company) OR is_admin_for(p_company) OR has_role_for('performance_comp_partner', p_company),
--- in that order, each part from its map when the map holds the company. COST 300: the three calls it stands for.
+-- can_admin_payroll_for(p_company) OR is_admin_for(p_company) OR has_role_for('performance_comp_partner', p_company)
+-- from the maps. COST 300: the three calls it stands for. Not a definer, and without SET: a plain PL/pgSQL entry.
 CREATE FUNCTION app.employment_admin_arm(p_company uuid,p_maps jsonb) RETURNS boolean
 LANGUAGE plpgsql STABLE COST 300 AS $$
-DECLARE k text:=p_company::text;v text;
+DECLARE k text:=p_company::text;
 BEGIN
  IF p_maps IS NULL THEN RETURN app.can_admin_payroll_for(p_company) OR app.can_admin_perfcomp_for(p_company); END IF;
- IF (p_maps->'p') IS NULL OR NOT (p_maps->'p') ? 'none' THEN
-  v:=p_maps->'p'->>k;
-  IF coalesce(v::boolean,app.can_admin_payroll_for(p_company)) THEN RETURN true; END IF;
- END IF;
- IF (p_maps->'a') IS NULL OR NOT (p_maps->'a') ? 'none' THEN
-  v:=p_maps->'a'->>k;
-  IF coalesce(v::boolean,app.is_admin_for(p_company)) THEN RETURN true; END IF;
- END IF;
- IF (p_maps->'r') IS NULL OR NOT (p_maps->'r') ? 'none' THEN
-  v:=p_maps->'r'->>k;
-  IF coalesce(v::boolean,app.has_role_for('performance_comp_partner',p_company)) THEN RETURN true; END IF;
- END IF;
- RETURN false;
+ IF p_maps ? 'none' THEN RETURN false; END IF;
+ RETURN coalesce((p_maps->'p') ? 'all' OR (p_maps->'p'->'ids') ? k,false)
+     OR coalesce((p_maps->'a') ? 'all' OR (p_maps->'a'->'ids') ? k,false)
+     OR coalesce((p_maps->'r') ? 'all' OR (p_maps->'r'->'ids') ? k,false);
 END;
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.employment_admin_maps(boolean),app.employment_admin_arm(uuid,jsonb) FROM PUBLIC;
 --> statement-breakpoint
--- employment_rls applies TO ai_hr_app only, so only that role evaluates the piece (7470's payroll map and the switch
--- reader are already granted to it).
-GRANT EXECUTE ON FUNCTION app.employment_admin_company_set(),app.employment_perfcomp_role_set(),app.employment_admin_maps(boolean),app.employment_admin_arm(uuid,jsonb) TO ai_hr_app;
+-- employment_rls applies TO ai_hr_app only, so only that role evaluates the piece (the switch reader is already
+-- granted to it).
+GRANT EXECUTE ON FUNCTION app.employment_admin_maps(boolean),app.employment_admin_arm(uuid,jsonb) TO ai_hr_app;
 --> statement-breakpoint
 INSERT INTO public.payroll_read_access_control(step,mode) VALUES('employment_admin_companies','legacy');
 --> statement-breakpoint
