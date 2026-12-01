@@ -21,6 +21,7 @@ Production refuses: the installation must match the root-pinned staging machine 
 signed source's own deploy that activated its build and failed only at the final worker check.
 No entry point or source imports here; the bundle supplies fmt, base, update and stmt.
 """
+from datetime import datetime
 import fcntl
 import hashlib
 import json
@@ -67,6 +68,15 @@ RESUMABLE_DRAIN = {'authenticated-worker.zip', 'release', 'drained.json'}
 # a live matching worker, and only this helper can provide one without the owner's sudo.
 RESUME_PHASE = 'ci-build-health'
 RESUME_LEASE_PHASE = 'installing'
+# deploy.sh sets phase ci-build-health BEFORE staging-build-install.mjs confirm-runtime, so the phase alone cannot tell a
+# worker-check failure from a failed runtime/ledger proof. The installer's own persisted proof can: confirm-runtime
+# writes ~/.aihr-ci-builds/<installId>/runtime.json only after the runtime contract, byte inventory, boot, PID, health
+# and full migration ledger verified, and deploy.sh reaches the worker check only after that.
+CI_INSTALL_STORE = '.aihr-ci-builds'
+RUNTIME_KIND = 'CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL'
+INSTALL_ID = re.compile('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+MAX_CI_INSTALLS = 512
+MAX_RUNTIME_RECORD = 1024 * 1024
 SIGNER_LINE = re.compile(r'([A-Za-z0-9._-]+) namespaces="([a-z0-9-]+)" ssh-ed25519 ([A-Za-z0-9+/]+={0,2})( [ -~]{0,200})?\n')
 MAX_CHILD_OUTPUT = 65536
 
@@ -291,28 +301,84 @@ def running_build(base):
     return base.read_bounded(Path(base.SOURCE) / '.next/BUILD_ID', 1024).decode('ascii', 'replace').strip()
 
 
-def web_release(base, source):
+def epoch_seconds(base, value, what):
+    refuse(base, isinstance(value, str) and re.fullmatch('[0-9]{1,12}', value) is not None, what + ' required')
+    return int(value)
+
+
+def verified_runtime(base, home, source, build, started, finished):
+    """Exactly one installer runtime proof for this deploy: kind CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL for the
+    exact source and build, full migration ledger verified, health 200, verified within the failed deploy's own
+    [started_at, finished_at]. A failed confirm-runtime leaves none, so it refuses. Returns (path, raw)."""
+    store = Path(home) / CI_INSTALL_STORE
+    try:
+        info = store.lstat()
+    except FileNotFoundError:
+        info = None
+    refuse(base, info is not None and stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode),
+           'the CI installation store is absent')
+    found = []
+    with os.scandir(store) as entries:
+        for count, entry in enumerate(entries):
+            refuse(base, count < MAX_CI_INSTALLS, 'the CI installation store exceeds its bound')
+            if not INSTALL_ID.fullmatch(entry.name) or not entry.is_dir(follow_symlinks=False):
+                continue
+            path = Path(entry.path) / 'runtime.json'
+            try:
+                record_info = path.lstat()
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(record_info.st_mode):
+                continue
+            raw = base.read_bounded(path, MAX_RUNTIME_RECORD)
+            try:
+                record = json.loads(raw)
+            except ValueError:
+                record = None
+            if not isinstance(record, dict) or record.get('source') != source or record.get('nextBuildId') != build:
+                continue
+            try:
+                verified = datetime.fromisoformat(str(record.get('verifiedAt')).replace('Z', '+00:00')).timestamp()
+            except ValueError:
+                verified = None
+            if verified is None or not started <= verified <= finished:
+                continue  # Another deploy of the same build, not this one.
+            refuse(base, record.get('kind') == RUNTIME_KIND and record.get('installId') == entry.name and
+                   record.get('healthStatus') == 200 and record.get('fullMigrationLedgerVerified') is True and
+                   record.get('releaseAuthorized') is False,
+                   'this deploy\'s runtime proof did not verify the active service and full migration ledger')
+            found.append((path, raw))
+    refuse(base, len(found) == 1, 'exactly one verified runtime proof of this deploy is required')
+    return found[0]
+
+
+def web_release(base, source, home):
     """The exact web source/build this helper may treat as running, and how it was admitted.
 
     Normally that is the last successful deploy (`last-ok`; the reviewed staging deployment-record check runs later in
     healthy_web_state). The ONE other admitted state is "resume after activation": `current` is the signed source's own
     deploy, failed at `ci-build-health` while its exact build is the one running. The previous release stays in
-    `last-ok`. Every other failed or unfinished record refuses, as before. Returns (source, build, previous), where
-    previous is None normally and the pinned (source, build) of last-ok when resuming.
+    `last-ok`, exit code 1, and the installer's runtime proof of that deploy exists (verified_runtime). Every other failed
+    or unfinished record refuses, as before. Returns (source, build, resumed), where resumed is None normally and
+    ((previous source, build), (runtime proof path, raw)) when resuming.
     """
     _, current, last_ok = deployment_records(base)
     previous = (last_ok.get('ref'), last_ok.get('build_id'))
     refuse(base, exact_identity(*previous), 'exact running web identity required')
     if current.get('result') == 'ok':
         return previous[0], previous[1], None
-    refuse(base, current.get('result') == 'failed' and current.get('phase') == RESUME_PHASE,
+    refuse(base, current.get('result') == 'failed' and current.get('phase') == RESUME_PHASE and current.get('exit_code') == '1',
            'the current deploy record is neither successful nor a failure at its final worker check')
     resumed = (current.get('ref'), current.get('build_id'))
     refuse(base, exact_identity(*resumed), 'exact running web identity required')
     refuse(base, resumed[0] == source, 'the signed source is not the web source staging runs now')
     refuse(base, resumed[0] != previous[0], 'resume after activation needs a previous release in last-ok')
     refuse(base, running_build(base) == resumed[1], 'the running build is not the failed deploy\'s activated build')
-    return resumed[0], resumed[1], previous
+    started = epoch_seconds(base, current.get('started_at'), 'deploy start time')
+    finished = epoch_seconds(base, current.get('finished_at'), 'deploy finish time')
+    refuse(base, started <= finished, 'deploy times are inverted')
+    runtime = verified_runtime(base, home, resumed[0], resumed[1], started, finished)
+    return resumed[0], resumed[1], (previous, runtime)
 
 
 class ResumeWeb:
@@ -321,8 +387,9 @@ class ResumeWeb:
     ci-build-health with its build running; last-ok = the pinned previous release) and returns the raw records, so the
     update flow's equality brackets still refuse any change. healthy_web_state still requires `aihr` active and /health ok."""
 
-    def __init__(self, base, source, build, previous):
-        object.__setattr__(self, '_pinned', (base, source, build, previous))
+    def __init__(self, base, source, build, resumed):
+        previous, runtime = resumed
+        object.__setattr__(self, '_pinned', (base, source, build, previous, runtime))
 
     def __getattr__(self, name):
         return getattr(object.__getattribute__(self, '_pinned')[0], name)
@@ -335,12 +402,13 @@ class ResumeWeb:
         delattr(object.__getattribute__(self, '_pinned')[0], name)
 
     def deployment_state(self, source, build):
-        base, pinned_source, pinned_build, previous = object.__getattribute__(self, '_pinned')
+        base, pinned_source, pinned_build, previous, runtime = object.__getattribute__(self, '_pinned')
         refuse(base, (source, build) == (pinned_source, pinned_build), 'resume after activation admits only its own web identity')
         raws, current, last_ok = deployment_records(base)
-        refuse(base, current.get('result') == 'failed' and current.get('phase') == RESUME_PHASE and
+        refuse(base, current.get('result') == 'failed' and current.get('phase') == RESUME_PHASE and current.get('exit_code') == '1' and
                current.get('ref') == source and current.get('build_id') == build,
                'the failed deploy record changed during resume after activation')
+        refuse(base, base.read_bounded(runtime[0], MAX_RUNTIME_RECORD) == runtime[1], 'the runtime proof changed during resume after activation')
         refuse(base, (last_ok.get('ref'), last_ok.get('build_id')) == previous, 'last-ok changed during resume after activation')
         refuse(base, running_build(base) == build, 'running build identity changed')
         return raws
@@ -397,9 +465,10 @@ def run(argv, fmt, base, update, stmt, now=time.time):
         verify_signature(base, stmt, private, statement_raw, signature_raw)
         statement = stmt.validate(statement_raw, now=now())
         source = statement['source']
-        web_source, web_build, resumed_from = web_release(base, source)
+        web_source, web_build, resumed = web_release(base, source, account.pw_dir)
         refuse(base, web_source == source, 'the signed source is not the web source staging runs now')
-        web = base if resumed_from is None else ResumeWeb(base, web_source, web_build, resumed_from)
+        web = base if resumed is None else ResumeWeb(base, web_source, web_build, resumed)
+        resumed_from = None if resumed is None else resumed[0]
         required_phase = None if resumed_from is None else RESUME_LEASE_PHASE
         state = update.healthy_web_state(web, web_source, web_build)
         refuse(base, lease['candidate'] == source, 'the held lease is for a different source')
@@ -434,6 +503,7 @@ def run(argv, fmt, base, update, stmt, now=time.time):
                    'leaseEpoch': lease['epoch'], 'leasePhase': phase, 'resume': resume, 'journeyVerified': False,
                    'webState': 'arrived' if resumed_from is None else 'resume-after-activation',
                    'previousWebSource': None if resumed_from is None else resumed_from[0],
+                   'runtimeProof': None if resumed is None else resumed[1][0].parent.name,
                    'releaseAuthorized': False}
         refuse(base, update.healthy_web_state(web, web_source, web_build) == state, 'web changed during verification')
         if mode == 'check':

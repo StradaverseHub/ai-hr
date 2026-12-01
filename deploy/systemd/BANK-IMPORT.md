@@ -430,8 +430,12 @@ helper's SHA256. The caller supplies nothing else: no hash, path, unit, environm
 
 **Resume after activation (ADR-0185 amendment, 2 December 2026).** "The healthy web source staging runs now" is
 normally `last-ok`. The helper admits one other state, exactly:
-- `current` is the signed source's own deploy with `result=failed` and `phase=ci-build-health`, and its `build_id` is the
-  running `.next/BUILD_ID`;
+- `current` is the signed source's own deploy with `result=failed`, `phase=ci-build-health` and `exit_code=1`, and its
+  `build_id` is the running `.next/BUILD_ID`;
+- exactly one installer runtime proof of that deploy exists: `~deployUser/.aihr-ci-builds/<installId>/runtime.json`,
+  kind `CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL`, same source and build, health 200,
+  `fullMigrationLedgerVerified: true`, verified between the deploy's start and finish. A failed `confirm-runtime`
+  leaves none, so it refuses;
 - `last-ok` is a different previous release;
 - no deploy is pending; `aihr` is active and `/health` is ok;
 - the lease is held for that candidate in phase **`installing`**;

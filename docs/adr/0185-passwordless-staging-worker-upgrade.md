@@ -102,8 +102,14 @@ import-worker check: the old worker cannot serve the new kind (gate 46755383677,
 The release could finish only through unreviewed root steps.
 
 **Decision.** The helper admits exactly one more web state, and nothing wider:
-- `current`: `result=failed`, `phase=ci-build-health`, `ref` = the signed source, `build_id` = the running
-  `.next/BUILD_ID`;
+- `current`: `result=failed`, `phase=ci-build-health`, `exit_code=1`, `ref` = the signed source, `build_id` = the
+  running `.next/BUILD_ID`;
+- the installer's own runtime proof of that deploy: exactly one `~deployUser/.aihr-ci-builds/<installId>/runtime.json`
+  with kind `CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL`, the same source and `nextBuildId`, health 200,
+  `fullMigrationLedgerVerified: true`, and `verifiedAt` within that deploy's `started_at`..`finished_at`.
+  `deploy.sh` sets `ci-build-health` *before* `confirm-runtime`, so the phase alone cannot tell a worker-check failure
+  from a failed runtime or ledger proof; a failed `confirm-runtime` writes no `runtime.json`. This is the evidence
+  `resume-arrival` also requires (independent review of PR 413);
 - `last-ok`: a different, exact previous release;
 - no pending deploy;
 - `aihr` active and `/health` ok (the unchanged `healthy_web_state`);
@@ -111,13 +117,18 @@ The release could finish only through unreviewed root steps.
 - the installed worker on `last-ok`'s source.
 
 For that state the helper runs the unchanged `drain` and `activate` on a pinned view of the bundle (`ResumeWeb`).
-Its `deployment_state` admits only that exact record pair and returns the raw records, so the update flow's equality
-brackets still refuse any change. Everything else is the bundle's own; attribute writes, such as the drain deadline,
+Its `deployment_state` admits only that exact record pair and the pinned runtime proof bytes, and returns the raw records,
+so the update flow's equality brackets still refuse any change. Everything else is the bundle's own; attribute writes, such as the drain deadline,
 reach the bundle. Every other failed, running or unfinished record refuses as before, and the normal `arrived` path
 is unchanged. After the worker activates, the session runs the unchanged `verify-resume-arrival` and
 `resume-arrival`, which finish the original deploy record.
 
-**Controls.** `test/fixtures/aihr-worker-signed-upgrade-tests.py` covers:
+**Controls.** `test/fixtures/aihr-worker-signed-upgrade-tests.py` (58 controls) covers:
+- the REAL `update.upgrade` drain and activate on a `ResumeWeb` with deterministic systemd/HTTP adapters (the drained
+  identity, the deadline reaching the bundle, the health brackets), and activation refusing a changed record, runtime
+  proof, build or health after the drain;
+- an absent, other-deploy, unverified, mismatched or duplicate runtime proof, and any exit code but 1;
+- the lease leaving `installing` between drain and activate, and a rerun resuming its own complete drain;
 - the positive drain and activate, and check mode;
 - refusals for: a different source; a different running or recorded build; any other phase or an unfinished record;
   a successful record naming the wrong release; no previous release; a pending deploy; every lease phase but
