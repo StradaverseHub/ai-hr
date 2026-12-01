@@ -73,11 +73,14 @@ const QUERIES:Record<string,ReturnType<typeof sql>>={
  person:sql`select id from person order by id`,
 };
 async function plans(ctx:SessionContext){
- const out:Record<string,{tree:unknown;text:string}>={};
+ const out:Record<string,{tree:unknown;text:string;cost:number;noNestLoop:number;noHashJoin:number}>={};
  for(const [name,q] of Object.entries(QUERIES))out[name]=must(await asApp(ctx,'1',async tx=>{
-  const[row]=await tx.execute<{'QUERY PLAN':{Plan:PlanNode}[]}>(sql`explain (format json) ${q}`);
-  const[text]=await tx.execute<{'QUERY PLAN':string}>(sql`explain (format json, costs true) ${q}`);
-  return{tree:tree(row['QUERY PLAN'][0].Plan),text:JSON.stringify(text['QUERY PLAN'])};
+  const explain=async()=>(await tx.execute<{'QUERY PLAN':{Plan:PlanNode&{'Total Cost':number}}[]}>(sql`explain (format json) ${q}`))[0]['QUERY PLAN'][0].Plan;
+  const plan=await explain();
+  // The competing join's cost in this mode, so a changed choice shows its margin.
+  await tx.execute(sql`set local enable_nestloop=off`);const noNestLoop=(await explain())['Total Cost'];await tx.execute(sql`set local enable_nestloop=on`);
+  await tx.execute(sql`set local enable_hashjoin=off`);const noHashJoin=(await explain())['Total Cost'];await tx.execute(sql`set local enable_hashjoin=on`);
+  return{tree:tree(plan),text:JSON.stringify(plan),cost:plan['Total Cost'],noNestLoop,noHashJoin};
  }));
  return out;
 }
@@ -96,18 +99,18 @@ describe('employment administration once per statement (7760)',()=>{
  it('installs inert: the step legacy, employment_rls as its legacy pieces, the arms executable by the application role only',async()=>{
   expect(await owner.client`select mode from payroll_read_access_control where step=${STEP}`).toEqual([{mode:'legacy'}]);
   const pieces=await owner.client<{t:string;p:string;n:number}[]>`select table_name as t,policy_name as p,count(*)::int as n from payroll_read_access_fragment where step=${STEP} group by 1,2`;
-  expect(pieces).toEqual([{t:'employment',p:'employment_rls',n:2}]);
+  expect(pieces).toEqual([{t:'employment',p:'employment_rls',n:1}]);
   const[q]=await owner.client<{q:string}[]>`select pg_get_expr(polqual,polrelid) as q from pg_policy where polrelid='public.employment'::regclass and polname='employment_rls'`;
   expect(q.q).toContain('app.can_admin_perfcomp_for(company_id)');expect(q.q).not.toContain('_arm(');
   const[ok]=await owner.client<{ok:boolean}[]>`select app.payroll_read_access_installed_as('employment','employment_rls',app.payroll_read_access_policy_text('employment','employment_rls',null)) as ok`;
   expect(ok.ok).toBe(true);
   const fns=await owner.client<{fn:string;app:boolean;pub:boolean}[]>`select p.oid::regprocedure::text as fn,has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,
    exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as pub
-   from pg_proc p where p.pronamespace='app'::regnamespace and p.proname in ('employment_admin_company_set','employment_perfcomp_role_set','employment_admin_company_arm','employment_perfcomp_role_arm') order by 1`;
+   from pg_proc p where p.pronamespace='app'::regnamespace and p.proname in ('employment_admin_company_set','employment_perfcomp_role_set','employment_admin_maps','employment_admin_arm') order by 1`;
   expect(fns).toEqual([
-   {fn:'app.employment_admin_company_arm(uuid,jsonb)',app:true,pub:false},
+   {fn:'app.employment_admin_arm(uuid,jsonb)',app:true,pub:false},
    {fn:'app.employment_admin_company_set()',app:true,pub:false},
-   {fn:'app.employment_perfcomp_role_arm(uuid,jsonb)',app:true,pub:false},
+   {fn:'app.employment_admin_maps(boolean)',app:true,pub:false},
    {fn:'app.employment_perfcomp_role_set()',app:true,pub:false},
   ]);
  });
@@ -140,6 +143,7 @@ describe('employment administration once per statement (7760)',()=>{
    await setStepMode(STEP,'legacy');const before=await plans(actors[label]);
    await setStepMode(STEP,'precomputed');const after=await plans(actors[label]);
    await setStepMode(STEP,'legacy');
+   console.info('EMPLOYMENT_ADMIN_COMPANIES_PLAN_COSTS',JSON.stringify({actor:label,costs:Object.fromEntries(Object.keys(QUERIES).map(n=>[n,{legacy:[before[n].cost,before[n].noNestLoop,before[n].noHashJoin],precomputed:[after[n].cost,after[n].noNestLoop,after[n].noHashJoin]}]))}));
    for(const name of Object.keys(QUERIES))if(JSON.stringify(after[name].tree)!==JSON.stringify(before[name].tree)){
     differences.push(`${label} · ${name}`);
     console.info('EMPLOYMENT_ADMIN_COMPANIES_PLAN_DIFF',JSON.stringify({actor:label,query:name,legacy:before[name].text,precomputed:after[name].text}));
@@ -187,8 +191,8 @@ describe('employment administration once per statement (7760)',()=>{
   const[{companies}]=await owner.client<{companies:number}[]>`select count(distinct company_id)::int as companies from employment where tenant_id=${b.tenantId}`;
   const[result]=await owner.client<{r:Record<string,unknown>}[]>`select app.payroll_read_access_compare(${STEP},${b.tenantId}::uuid) as r`;
   expect(result.r).toMatchObject({step:STEP,users,valuesDiffer:0,raisesDiffer:0,trusted:true});
-  // Per user and reader setting: two pieces, each on every distinct company of the tenant's employments.
-  expect(Number(result.r.evaluations)).toBe(users*2*2*companies);
+  // Per user and reader setting: the one piece on every distinct company of the tenant's employments.
+  expect(Number(result.r.evaluations)).toBe(users*2*companies);
   const ctx=actors['three-company administrator'],count=sql`select count(*) from employment`;
   await setStepMode(STEP,'precomputed');
   const served=await cost(ctx,count);

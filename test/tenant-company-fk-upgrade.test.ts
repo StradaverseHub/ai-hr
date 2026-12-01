@@ -1490,11 +1490,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.login_merge_facts(uuid)',app:true},
    // 7620 (board 4197534a): the planned-Eligibility reference trigger function; triggers need no EXECUTE grant.
    {fn:'app.check_overtime_planned_eligibility()',app:false},
-   // 7760 (Release B fix C): the employment_rls administration maps and arms, evaluated by the application role.
+   // 7760 (Release B fix C): the employment_rls administration maps and arm, evaluated by the application role.
    {fn:'app.employment_admin_company_set()',app:true},
    {fn:'app.employment_perfcomp_role_set()',app:true},
-   {fn:'app.employment_admin_company_arm(uuid,jsonb)',app:true},
-   {fn:'app.employment_perfcomp_role_arm(uuid,jsonb)',app:true},
+   {fn:'app.employment_admin_maps(boolean)',app:true},
+   {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

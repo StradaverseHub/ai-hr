@@ -10,27 +10,30 @@
 -- and each of those walks the session's grants, calling the SECURITY DEFINER app.is_company_descendant (and, for the
 -- performance-and-compensation arm, app.has_role_for) per company-scoped grant, per row.
 --
--- The restated pieces pass a map built once per statement (an InitPlan, evaluated only if a row reaches it) to a plain
--- PL/pgSQL arm, as 7470 does for payroll:
---   * can_admin_payroll_for(company_id): 7470's app.payroll_admin_company_set() and app.payroll_admin_company_arm,
---     unchanged ({company: can_admin_payroll_for(company)}, or {"none": true} without an hr_admin, super_admin or
---     payroll_partner grant);
---   * can_admin_perfcomp_for(company_id), which is is_admin_for(company) OR has_role_for('performance_comp_partner',
---     company): app.employment_admin_company_set() ({company: is_admin_for(company)}, or {"none": true} without an
---     hr_admin or super_admin grant) and app.employment_perfcomp_role_set() ({company: has_role_for(...)}, or
---     {"none": true} without a performance_comp_partner grant).
--- A company the map does not hold calls the legacy function, as does a statement where the step does not serve the
--- tenant (the map is then NULL). The maps call the legacy functions themselves, once per company of the tenant, and
--- STABLE functions are fixed within a statement, so no answer changes.
+-- The restated piece passes one map built once per statement (an InitPlan, evaluated only if a row reaches it) to one
+-- plain PL/pgSQL arm, as 7470 does for payroll. app.employment_admin_maps(serves) returns NULL unless the step serves
+-- the tenant (its argument is app.payroll_read_access_on('employment_admin_companies')), else
+-- {"p": 7470's app.payroll_admin_company_set(), "a": app.employment_admin_company_set(), "r": app.employment_perfcomp_role_set()}:
+--   * p: {company: can_admin_payroll_for(company)}, or {"none": true} without an hr_admin, super_admin or payroll_partner grant;
+--   * a: {company: is_admin_for(company)}, or {"none": true} without an hr_admin or super_admin grant;
+--   * r: {company: has_role_for('performance_comp_partner', company)}, or {"none": true} without that grant.
+-- app.employment_admin_arm(company_id, maps) answers can_admin_payroll_for OR is_admin_for OR has_role_for (which is
+-- can_admin_payroll_for(company_id) OR can_admin_perfcomp_for(company_id), the latter inlined) from the maps. A company
+-- a map does not hold calls that part's legacy function, and NULL maps (the step does not serve the tenant) call the
+-- legacy pair. The maps call the legacy functions themselves, once per company of the tenant, and STABLE functions are
+-- fixed within a statement, so no answer changes.
 --
 -- Left legacy on purpose: the point-read branch (app.bank_import_point_read = 'on', a handful of rows by design, where
 -- a per-statement map over every company would cost more than it saves), WITH CHECK, and person_rls.
 --
--- Planner view (the 7240/7245 and 7280 lessons): can_admin_payroll_for and is_admin_for are inlinable SQL functions,
--- planned as EXISTS sub-plans; each restated piece wraps its arm in CASE, which the planner estimates the same way (as
--- 7470's batch piece does). has_role_for is a SECURITY DEFINER function (never inlined); its arm is a plain PL/pgSQL
--- function with the same cost (100), volatility and parallel safety. The OR structure of the inlined
--- can_admin_perfcomp_for is kept. test/employment-admin-companies.test.ts holds the plan shapes and estimates equal.
+-- Planner view (the 7240/7245 and 7280 lessons). The whole USING sits under a CASE on the point-read setting, so the
+-- row estimates of employment reads do not depend on these terms. Their per-row cost does: the planner inlines
+-- can_admin_perfcomp_for and charges three function calls of cost 100 (can_admin_payroll_for, is_admin_for and
+-- has_role_for; the first two hold sub-queries and are not inlined). The arm is one PL/pgSQL call of COST 300, the same
+-- charge. The maps' InitPlan is the switch reader plus one call of COST 1: person_rls reads employment in a correlated
+-- sub-query, and the planner charges that sub-query's InitPlans on every person row (they run once a statement); the
+-- first build's three InitPlans moved the employment-person join from a hash join to a nested loop.
+-- test/employment-admin-companies.test.ts holds the main plan trees and estimates equal for every actor.
 DO $employment_admin_companies_predecessor$
 DECLARE r record;p pg_catalog.pg_proc%ROWTYPE;
 BEGIN
@@ -43,7 +46,6 @@ BEGIN
   ('app.can_admin_perfcomp_for(uuid)','57f094709f0279dfb4c21c4002d064c1',false,'sql','boolean'),
   ('app.has_role_for(text,uuid)','e8a6315d53cf3e89b21852823e1d3589',true,'sql','boolean'),
   ('app.payroll_admin_company_set()','d81ceb10d5b0cbe09e839afb1116f321',true,'plpgsql','jsonb'),
-  ('app.payroll_admin_company_arm(uuid,jsonb)','a30e8fc3246dbdb42bd8a74ac27cf24b',false,'plpgsql','boolean'),
   ('app.payroll_read_access_on(text)','437a7e7d9d32a852f5cd0bac7098ebf3',true,'plpgsql','boolean')) v(fn,body,definer,lang,ret) LOOP
   SELECT * INTO p FROM pg_catalog.pg_proc WHERE oid=to_regprocedure(r.fn);
   IF NOT FOUND OR md5(p.prosrc) IS DISTINCT FROM r.body OR p.prosecdef IS DISTINCT FROM r.definer OR p.provolatile<>'s' OR p.proretset
@@ -79,52 +81,56 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.employment_admin_company_set(),app.employment_perfcomp_role_set() FROM PUBLIC;
 --> statement-breakpoint
-CREATE FUNCTION app.employment_admin_company_arm(p_company uuid,p_set jsonb) RETURNS boolean
-LANGUAGE plpgsql STABLE COST 100 AS $$
-DECLARE v text;
+-- Once per statement, given whether the step serves the tenant (the switch reader stays in the policy text, so the
+-- every-user comparison can force it). COST 1: the planner charges an InitPlan on every execution of a correlated
+-- sub-plan that holds it (person_rls reads employment that way), although it runs once a statement. Not a definer:
+-- the three maps are executable by the application role.
+CREATE FUNCTION app.employment_admin_maps(p_serves boolean) RETURNS jsonb
+LANGUAGE plpgsql STABLE COST 1 AS $$
 BEGIN
- IF p_set IS NOT NULL THEN
-  IF p_set ? 'none' THEN RETURN false; END IF;
-  v:=p_set->>p_company::text;
-  IF v IS NOT NULL THEN RETURN v::boolean; END IF;
- END IF;
- RETURN app.is_admin_for(p_company);
+ IF p_serves IS NOT TRUE THEN RETURN NULL; END IF;
+ RETURN jsonb_build_object('p',app.payroll_admin_company_set(),'a',app.employment_admin_company_set(),'r',app.employment_perfcomp_role_set());
 END;
 $$;
 --> statement-breakpoint
-CREATE FUNCTION app.employment_perfcomp_role_arm(p_company uuid,p_set jsonb) RETURNS boolean
-LANGUAGE plpgsql STABLE COST 100 AS $$
-DECLARE v text;
+-- can_admin_payroll_for(p_company) OR is_admin_for(p_company) OR has_role_for('performance_comp_partner', p_company),
+-- in that order, each part from its map when the map holds the company. COST 300: the three calls it stands for.
+CREATE FUNCTION app.employment_admin_arm(p_company uuid,p_maps jsonb) RETURNS boolean
+LANGUAGE plpgsql STABLE COST 300 AS $$
+DECLARE k text:=p_company::text;v text;
 BEGIN
- IF p_set IS NOT NULL THEN
-  IF p_set ? 'none' THEN RETURN false; END IF;
-  v:=p_set->>p_company::text;
-  IF v IS NOT NULL THEN RETURN v::boolean; END IF;
+ IF p_maps IS NULL THEN RETURN app.can_admin_payroll_for(p_company) OR app.can_admin_perfcomp_for(p_company); END IF;
+ IF (p_maps->'p') IS NULL OR NOT (p_maps->'p') ? 'none' THEN
+  v:=p_maps->'p'->>k;
+  IF coalesce(v::boolean,app.can_admin_payroll_for(p_company)) THEN RETURN true; END IF;
  END IF;
- RETURN app.has_role_for('performance_comp_partner',p_company);
+ IF (p_maps->'a') IS NULL OR NOT (p_maps->'a') ? 'none' THEN
+  v:=p_maps->'a'->>k;
+  IF coalesce(v::boolean,app.is_admin_for(p_company)) THEN RETURN true; END IF;
+ END IF;
+ IF (p_maps->'r') IS NULL OR NOT (p_maps->'r') ? 'none' THEN
+  v:=p_maps->'r'->>k;
+  IF coalesce(v::boolean,app.has_role_for('performance_comp_partner',p_company)) THEN RETURN true; END IF;
+ END IF;
+ RETURN false;
 END;
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.employment_admin_company_arm(uuid,jsonb),app.employment_perfcomp_role_arm(uuid,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.employment_admin_maps(boolean),app.employment_admin_arm(uuid,jsonb) FROM PUBLIC;
 --> statement-breakpoint
--- employment_rls applies TO ai_hr_app only, so only that role evaluates the pieces (7470's payroll map and arm and the
--- switch reader are already granted to it).
-GRANT EXECUTE ON FUNCTION app.employment_admin_company_set(),app.employment_perfcomp_role_set(),app.employment_admin_company_arm(uuid,jsonb),app.employment_perfcomp_role_arm(uuid,jsonb) TO ai_hr_app;
+-- employment_rls applies TO ai_hr_app only, so only that role evaluates the piece (7470's payroll map and the switch
+-- reader are already granted to it).
+GRANT EXECUTE ON FUNCTION app.employment_admin_company_set(),app.employment_perfcomp_role_set(),app.employment_admin_maps(boolean),app.employment_admin_arm(uuid,jsonb) TO ai_hr_app;
 --> statement-breakpoint
 INSERT INTO public.payroll_read_access_control(step,mode) VALUES('employment_admin_companies','legacy');
 --> statement-breakpoint
 INSERT INTO public.payroll_read_access_fragment(table_name,policy_name,ordinal,step,legacy_text,restated_text,inputs) VALUES
  ('employment','employment_rls',1,NULL,$q$(voided_at IS NULL) AND (tenant_id = app.current_tenant_id()) AND CASE WHEN ((SELECT current_setting('app.bank_import_point_read'::text, true)) = 'on'::text) THEN CASE WHEN (app.is_admin_for(company_id) OR app.can_admin_payroll_for(company_id)) THEN true ELSE ((voided_at IS NULL) AND ((tenant_id = app.current_tenant_id()) AND ((id IN (SELECT unnest((SELECT app.visible_employment_ids())))) OR app.can_admin_payroll_for(company_id) OR app.can_admin_perfcomp_for(company_id)))) END ELSE ((voided_at IS NULL) AND ((tenant_id = app.current_tenant_id()) AND ((id IN (SELECT unnest((SELECT app.visible_employment_ids())))) OR $q$,NULL,NULL),
  ('employment','employment_rls',2,'employment_admin_companies',
-  $q$app.can_admin_payroll_for(company_id)$q$,
-  $q$CASE WHEN app.payroll_admin_company_arm(company_id, (SELECT CASE WHEN app.payroll_read_access_on('employment_admin_companies') THEN app.payroll_admin_company_set() END)) THEN true ELSE false END$q$,
+  $q$app.can_admin_payroll_for(company_id) OR app.can_admin_perfcomp_for(company_id)$q$,
+  $q$app.employment_admin_arm(company_id, (SELECT app.employment_admin_maps(app.payroll_read_access_on('employment_admin_companies'))))$q$,
   ARRAY['company_id']),
- ('employment','employment_rls',3,NULL,$q$ OR $q$,NULL,NULL),
- ('employment','employment_rls',4,'employment_admin_companies',
-  $q$app.can_admin_perfcomp_for(company_id)$q$,
-  $q$(CASE WHEN app.employment_admin_company_arm(company_id, (SELECT CASE WHEN app.payroll_read_access_on('employment_admin_companies') THEN app.employment_admin_company_set() END)) THEN true ELSE false END OR app.employment_perfcomp_role_arm(company_id, (SELECT CASE WHEN app.payroll_read_access_on('employment_admin_companies') THEN app.employment_perfcomp_role_set() END)))$q$,
-  ARRAY['company_id']),
- ('employment','employment_rls',5,NULL,$q$))) END$q$,NULL,NULL);
+ ('employment','employment_rls',3,NULL,$q$))) END$q$,NULL,NULL);
 --> statement-breakpoint
 -- employment_rls must be installed exactly as its pieces say (legacy).
 DO $employment_admin_companies_policy$
