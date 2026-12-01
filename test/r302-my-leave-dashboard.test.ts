@@ -169,7 +169,10 @@ describe('EARNED MONTHLY Annual Leave, mid-year: Earned so far is what is POSTED
       .select({ days: schema.leaveLedger.days, effectiveOn: schema.leaveLedger.effectiveOn })
       .from(schema.leaveLedger)
       .where(eq(schema.leaveLedger.employmentId, emp.employmentId));
-    const accrued = posted.reduce((n, r) => n + Number(r.days), 0);
+    // Summed in hundredths: the ledger holds 2-decimal days, and a binary-float sum (or `accrued - 2` below) drifts
+    // off the decimal figure in some months — 1.17 − 2 is −0.8300000000000001, not the −0.83 the ledger means.
+    const accruedHundredths = posted.reduce((n, r) => n + Math.round(Number(r.days) * 100), 0);
+    const accrued = accruedHundredths / 100;
     expect(accrued, 'the engine credited something by mid-year').toBeGreaterThan(0);
     expect(accrued, 'and not the whole year').toBeLessThan(14);
     expect(posted.every((r) => r.effectiveOn <= MID), 'no credit is dated after today').toBe(true);
@@ -204,9 +207,10 @@ describe('EARNED MONTHLY Annual Leave, mid-year: Earned so far is what is POSTED
     expect(card.earnedSoFar).not.toBe(card.entitlement);
     expect(card.taken, 'approved leave later this year is Taken').toBe(2);
     expect(card.pending).toBe(1);
-    expect(card.balance).toBe(accrued - 2);
+    expect(card.balance).toBe((accruedHundredths - 200) / 100);
     expect(card.canApplyFor, 'You can apply for = the Apply form’s figure').toBe(guard);
-    expect(card.balance! - card.pending!).toBe(card.canApplyFor);
+    // Balance and Pending are 2-decimal figures, so their difference is taken in hundredths, as the screen reads it.
+    expect((Math.round(card.balance! * 100) - Math.round(card.pending! * 100)) / 100).toBe(card.canApplyFor);
   });
 });
 

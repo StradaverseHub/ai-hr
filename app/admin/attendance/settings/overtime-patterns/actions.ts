@@ -128,13 +128,15 @@ export async function deleteOvertimePatternAction(input:{patternId:string;expect
   return {ok:true as const,value:{...result.value,navigate:`${PAGE}?notice=deleted`}};
 }
 /** Cancel an Eligibility that has not started yet. */
+/** Ending or cancelling an assignment keeps the app frame (ADR 0181 rule 4): no revalidatePath here, the workspace
+ * redraws the page below the frame itself (redrawPageKeepingFrame). */
 export async function cancelOvertimeAssignmentAction(input:Parameters<typeof cancelOvertimePatternAssignment>[1]) {
   const {s}=await scopedAdmin();
-  return run(()=>cancelOvertimePatternAssignment(s,input),true);
+  return run(()=>cancelOvertimePatternAssignment(s,input),false);
 }
 export async function closeOvertimeAssignmentAction(input:Parameters<typeof closeOvertimePatternAssignment>[1]) {
   const {s}=await scopedAdmin();
-  return run(()=>closeOvertimePatternAssignment(s,input),true);
+  return run(()=>closeOvertimePatternAssignment(s,input),false);
 }
 /** Employee search for named employees, within the companies chosen in Eligibility (or the company selection). */
 export async function overtimeChoicesAction(input:{employeeSearch?:string;employeeIds?:string[];employeeCursor?:string;companyIds?:string[]}) {

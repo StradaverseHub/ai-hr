@@ -271,14 +271,25 @@ export type StatutoryItemExplanation = {
   provenance: StatutoryProvenance;
 };
 
+/** Board e742b5d2 — the EPF Contribution Rounding Method the run charged the entered percentage under. */
+const epfRoundingSchema = z.enum(['table', 'next_ringgit']);
+
 const epfEnteredWorkingSchema = z.object({
   actualWage: z.number().nonnegative(),
+  // Board e742b5d2 — absent on every payslip saved before the setting; every such entered-rate payslip was
+  // charged on the rounded wage, so `readEpfWorking` reads it as 'table'.
+  rounding: epfRoundingSchema.optional(),
   roundedWage: z.number().nonnegative(),
-  increment: z.number().positive(),
+  // The RM20 / RM100 / RM1 wage step: recorded under Round by Table only.
+  increment: z.number().positive().optional(),
   employee: z.object({
     method: z.literal('entered_rate'),
     rate: z.number().nonnegative(),
     amount: z.number().nonnegative(),
+    // Board e742b5d2 — Semi-Auto under Round to Next Ringgit: the percentage result and the statutory employee
+    // amount it may not fall below; `amount` is the larger.
+    formulaAmount: z.number().nonnegative().optional(),
+    statutoryAmount: z.number().nonnegative().optional(),
   }),
   employer: z.discriminatedUnion('method', [
     z.object({ method: z.literal('entered_rate'), rate: z.number().nonnegative(), amount: z.number().nonnegative() }),
@@ -322,6 +333,12 @@ const epfWorkingSchema = z.union([
   z.object({
     category: z.literal('topup_percentage'),
     actualWage: z.number().nonnegative(),
+    // Board e742b5d2 — absent on every Top-up payslip saved before the setting; every one of those applied the
+    // rate to the actual wage, so `readEpfWorking` reads it as 'next_ringgit'. Round by Table also records the
+    // rounded wage and its step (single wage stream only; a split month carries them on each side's `parts`).
+    rounding: epfRoundingSchema.optional(),
+    roundedWage: z.number().nonnegative().optional(),
+    increment: z.number().positive().optional(),
     employee: epfTopupSideSchema,
     employer: epfTopupSideSchema,
     schedulePart: z.enum(['A', 'C', 'E', 'F']).optional(),
@@ -377,11 +394,36 @@ function readHrdfWorking(raw: unknown, base: number | null, levy: number): HrdfW
   return { ...w, levySetByHand: Math.abs(w.levy - w.calculatedLevy) >= 0.005 };
 }
 
-/** The recorded calculation plus the final EPF amounts from the same payslip. */
+/** The recorded calculation plus the final EPF amounts from the same payslip. `rounding` is always resolved:
+ *  board e742b5d2 reads a payslip saved before the setting by what that payslip actually did. */
 export type EpfWorkingExplanation = z.infer<typeof epfWorkingSchema> & {
+  rounding: 'table' | 'next_ringgit';
   finalEmployee: number;
   finalEmployer: number;
 };
+
+/**
+ * Board e742b5d2 — read the recorded EPF working, resolving its rounding method. A working saved before the
+ * setting carries no `rounding`: an entered-rate (Manual / Semi-Auto) working was charged on the rounded wage,
+ * so it reads as 'table'; a Top-up working applied the rate to the actual wage, so it reads as 'next_ringgit'.
+ * A Round by Table entered-rate working that has lost its wage step does not explain itself and reads as null.
+ */
+function readEpfWorking(raw: unknown) {
+  const parsed = epfWorkingSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const w = parsed.data;
+  if ('category' in w) return { ...w, rounding: w.rounding ?? ('next_ringgit' as const) };
+  const rounding = w.rounding ?? ('table' as const);
+  if (rounding === 'table' && w.increment == null) return null;
+  return { ...w, rounding };
+}
+
+/** Board e742b5d2 — the rounding method a payslip's recorded EPF working was charged under (an old payslip read
+ *  as above), or null when it recorded no entered-rate / Top-up working. Read by the multi-cycle replay so it
+ *  replays each month on the method that month was actually paid under. */
+export function recordedEpfWorkingRounding(raw: unknown): 'table' | 'next_ringgit' | null {
+  return readEpfWorking(raw)?.rounding ?? null;
+}
 
 export type StatutoryExplanation = {
   items: StatutoryItemExplanation[];
@@ -682,12 +724,12 @@ export function explainStatutory(statutory: unknown, runType: string): Statutory
     };
   };
 
-  const epfWorking = epfWorkingSchema.safeParse(st.epfWorking);
+  const epfWorking = readEpfWorking(st.epfWorking);
   const items: StatutoryItemExplanation[] = [
     // EPF is a SCHEDULE item, not a rate one: the normal monthly wage is looked up in the KWSP Third
     // Schedule band table for every wage up to RM20,000. See the `ruleKind` note above for why the
     // first cut's 'rate' was wrong and what it printed.
-    item('epf', epfWorking.success ? 'epf_working' : 'schedule', epfBase, n(st.epfEmployee), n(st.epfEmployer), eb.borne.epf, epfAdditional, epfTotalBase),
+    item('epf', epfWorking ? 'epf_working' : 'schedule', epfBase, n(st.epfEmployee), n(st.epfEmployer), eb.borne.epf, epfAdditional, epfTotalBase),
     item('socso', 'schedule', socsoEisBase, n(st.socsoEmployee), n(st.socsoEmployer), eb.borne.socso),
     // SKBBK (Lindung 24 Jam) is an employee-side leg of the same PERKESO schedule, gated independently of
     // SOCSO (item 5a461b99). Employer share 0 — it has none, which is why 0 here is a fact and not a gap.
@@ -732,8 +774,8 @@ export function explainStatutory(statutory: unknown, runType: string): Statutory
 
   return {
     items,
-    epfWorking: epfWorking.success
-      ? { ...epfWorking.data, finalEmployee: items[0].employeeReported, finalEmployer: items[0].employer }
+    epfWorking: epfWorking
+      ? { ...epfWorking, finalEmployee: items[0].employeeReported, finalEmployer: items[0].employer }
       : null,
     hrdfWorking,
     trace: traced.trace,

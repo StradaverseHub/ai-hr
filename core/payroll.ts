@@ -4379,12 +4379,17 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
 
     // HRD Corp levy registration band for this employer (Wave 2A). Default not_registered = no levy,
     // so a company that hasn't set its band produces byte-identical payroll to pre-HRDF.
+    // Board e742b5d2 — the same one-row read carries the company's EPF Contribution Rounding Method, read ONCE
+    // per batch and handed to the pack on every employee's election (NULL / no row ⇒ Round by Table). The pack
+    // reads it only for entered-percentage categories; Auto (statutory) never does. Every process and reprocess
+    // reads the latest saved value here; closed and released batches never reach this code.
     const [coStat] = await tx
-      .select({ hrdfStatus: companyStatutoryMy.hrdfStatus })
+      .select({ hrdfStatus: companyStatutoryMy.hrdfStatus, epfRateRounding: companyStatutoryMy.epfRateRounding })
       .from(companyStatutoryMy)
       .where(eq(companyStatutoryMy.companyId, batch.companyId))
       .limit(1);
     const hrdfStatus = coStat?.hrdfStatus ?? 'not_registered';
+    const epfRateRounding: 'table' | 'next_ringgit' = coStat?.epfRateRounding === 'next_ringgit' ? 'next_ringgit' : 'table';
 
     // Period-active employees with period-effective compensation.
     const { payPeriod } = batch;
@@ -7841,6 +7846,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           employerRate: e.epfEmployerRate != null ? Number(e.epfEmployerRate) : null,
           employeeAmount: e.epfEmployeeAmount != null ? Number(e.epfEmployeeAmount) : null,
           employerAmount: e.epfEmployerAmount != null ? Number(e.epfEmployerAmount) : null,
+          // Board e742b5d2 — the company's rounding method (one read per batch, above).
+          rounding: epfRateRounding,
         },
         // Feedback 017d9c25 (r187) — the pay-item EPF / SOCSO-EIS ticks, carried through as base carve-outs.
         // `wagesExOt` already has `unpaidDeduction` taken off it, so a carve-out can in principle exceed the
@@ -10571,6 +10578,14 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     // ── 3. Clear the calculation results; 4. back to draft ──
     // (Per-payslip history lives on the earlier processed-batch events; the batch-level reset event
     // below records the count — same convention as teardownDraftChildren's child deletes.)
+    // Owner decision of 1 December 2026 (ADR-0167 amendment): the run's income-tax corrections and their reprocess
+    // replacements go with the payslips they describe, which no longer exist after a reset; reprocessing calculates the
+    // month again. Without this the payslip delete below is refused by their foreign keys (production, 25 processed
+    // runs). The definer archives every removed row in payroll_tax_basis_reset_removal under this reset's event id
+    // (set above), so the reset event and status-history row keep their exact shape. Migration 7765.
+    const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+      sql`select app.payroll_reset_remove_tax_corrections(${p.batchId}::uuid) as removed`,
+    );
     const clearedSlips = await tx.delete(nativePayrollPayslipWrite).where(eq(nativePayrollPayslipWrite.batchId, p.batchId)).returning({ id: nativePayrollPayslipWrite.id });
     // 0db616f3 (0437) — the payslips that justified the consumed marker have just been deleted, so the
     // one-off lines this run paid are unpaid again and the corrected re-run must pay them. Without this
@@ -10653,6 +10668,7 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     await tx.execute(sql`select set_config('app.payroll_reset_event','',true)`);
     return {
       statusHistoryId,resetEventId,loansReopened,
+      taxCorrectionsRemoved: taxRemoval?.removed.revisions ?? 0,
       payslipsCleared: clearedSlips.length,
       loanInstalmentsReversed,
       claimsReverted: revertedClaims.length,
@@ -12490,6 +12506,16 @@ export async function removeEmployeePayrollTx(
   });
 
   // ── 5a. Delete the payslips. ──
+  // Owner decision of 1 December 2026 ("Yes, extend it", ADR-0167 amendment): the removed employees' income-tax
+  // corrections and reprocess replacements on this run go with their payslips, exactly as Reset's do (7765). Without
+  // this the delete below is refused by their foreign keys (board c44996cc: a reprocess dropping a corrected leaver).
+  // The definer archives every removed row under this removal's event id, which the event below reuses. Migration 7775.
+  const removalEventId = randomUUID();
+  await tx.execute(sql`select set_config('app.payroll_removal_event',${removalEventId},true)`);
+  const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+    sql`select app.payroll_removal_remove_tax_corrections(${p.batchId}::uuid, array[${sql.join(removedIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]) as removed`,
+  );
+  const taxCorrectionsRemoved = taxRemoval?.removed.revisions ?? 0;
   await tx
     .delete(nativePayrollPayslipWrite)
     .where(and(eq(nativePayrollPayslipWrite.batchId, p.batchId), inArray(nativePayrollPayslipWrite.employmentId, removedIds)));
@@ -12607,10 +12633,12 @@ export async function removeEmployeePayrollTx(
       statutoryFiled: downstream.statutoryFiled,
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       laterProcessedPeriods,
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
 
   await appendEvent(tx, {
+    id: removalEventId,
     tenantId: ctx.tenantId,
     aggregateType: 'payroll-batch',
     aggregateId: p.batchId,
@@ -12639,8 +12667,11 @@ export async function removeEmployeePayrollTx(
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       statutoryReportsForPeriod: downstream.statutoryReportCount,
       laterProcessedPeriods,
+      // 7775: present only when this removal archived and removed income-tax corrections, so every earlier event keeps its shape.
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
+  await tx.execute(sql`select set_config('app.payroll_removal_event','',true)`);
 
   return {
     historyIds,

@@ -40,10 +40,12 @@ import type {TaxBasisCorrectionRef} from '../../packs/payroll/service';
  * of both are part of the answer.
  */
 import { and, eq, inArray, like } from 'drizzle-orm';
+import { anyUuid } from '../../db/sql-arrays';
 import { type SessionContext, type Tx } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
 import {
   company,
+  companyStatutoryMy,
   employeeStatutoryMy,
   employment,
   payPeriod,
@@ -63,6 +65,8 @@ import {
   type TaxProfile,
 } from './payroll';
 import { explainPcb } from '../../core/pcb-explain';
+import { recordedEpfWorkingRounding } from '../../core/statutory-explain';
+import { effectiveEpfRateRounding, type EpfRateRounding } from './epf-rounding';
 import { pricesChildReliefFromGrid } from '../../core/dependents';
 import { computeMonthlyRuns, type MonthRunInput, type RunType } from './multicycle';
 import { pcbNonCashStreams } from '../noncash-benefits';
@@ -416,6 +420,15 @@ export async function multiCycleWorksheetMY(
 
     const employmentIds = [...new Set(slips.map((s) => s.employmentId))];
     const profiles = await loadProfiles(tx, employmentIds);
+    // Board e742b5d2 — each company's EPF Contribution Rounding Method, one statement for every company. Used only
+    // for a month whose payslips recorded no EPF working to say which method they were paid under.
+    const roundingByCompany = new Map(
+      (await tx
+        .select({ companyId: companyStatutoryMy.companyId, epfRateRounding: companyStatutoryMy.epfRateRounding })
+        .from(companyStatutoryMy)
+        .where(anyUuid(companyStatutoryMy.companyId, p.companyIds)))
+        .map((r) => [r.companyId, effectiveEpfRateRounding(r.epfRateRounding)] as const),
+    );
     const years = [...new Set(slips.map((s) => s.period.slice(0, 4)))];
     const correctionEvidence: {refs:TaxBasisCorrectionRef[];prior:{employmentId:string;period:string;accumulators:PcbAccumulators}[]} = {refs:[],prior:[]};
     const priorAcc = await loadPriorAccumulators(tx, ctx, employmentIds, years, rules, correctionEvidence);
@@ -436,6 +449,7 @@ export async function multiCycleWorksheetMY(
       const outcome = replayEmployeeMonth({
         runs,
         rules,
+        rounding: roundingByCompany.get(runs[0].companyId) ?? 'table',
         profile: profiles.get(runs[0].employmentId),
         priorAcc: priorAcc.get(`${runs[0].companyId}|${runs[0].employmentId}|${runs[0].period}`),
         adjusted,
@@ -513,6 +527,8 @@ type Replayed = { row: WorksheetRow } | { reason: WorksheetSkipReason; excluded:
 function replayEmployeeMonth(p: {
   runs: SlipRow[];
   rules: StatutoryRuleset;
+  /** Board e742b5d2 — the company's current EPF rounding method; a recorded EPF working overrides it. */
+  rounding: EpfRateRounding;
   profile: ProfileRow | undefined;
   priorAcc: PcbAccumulators | undefined;
   adjusted: Set<string>;
@@ -590,7 +606,10 @@ function replayEmployeeMonth(p: {
   }
 
   const profile = taxProfileOf(p.profile, rules);
-  const opts = statutoryOptsOf(p.profile, first.period);
+  // Board e742b5d2 — replay on the rounding method the month was PAID under: the one its payslips' EPF working
+  // recorded (an old payslip read as it was charged), falling back to the company's setting.
+  const recordedRounding = runs.map((r) => recordedEpfWorkingRounding(r.statutory.epfWorking)).find((x) => x != null);
+  const opts = statutoryOptsOf(p.profile, first.period, recordedRounding ?? p.rounding);
   // Today's profile or revoked approval cannot reinterpret paid history. The canonical recorded
   // reader validates incentive version, working and declaration provenance before replay is allowed.
   const schemes = recorded.map(x => x.kind==='not_subject'
@@ -749,7 +768,7 @@ function taxProfileOf(e: ProfileRow, rules: StatutoryRuleset): TaxProfile {
  * (it matches neither reading) and, because `unexplained` sorts second, print a fabricated ringgit
  * difference near the top of the sign-off document. Any change here must move with the kernel.
  */
-function statutoryOptsOf(e: ProfileRow, period: string): NonNullable<Parameters<typeof statutory>[5]> {
+function statutoryOptsOf(e: ProfileRow, period: string, rounding: EpfRateRounding = 'table'): NonNullable<Parameters<typeof statutory>[5]> {
   const age = ageAt(e.dateOfBirth, periodEndOf(period));
   const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
   const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
@@ -774,6 +793,8 @@ function statutoryOptsOf(e: ProfileRow, period: string): NonNullable<Parameters<
       employerRate: e.epfEmployerRate,
       employeeAmount: e.epfEmployeeAmount,
       employerAmount: e.epfEmployerAmount,
+      // Board e742b5d2 — the EPF rounding method travels with the election, as it does in the kernel.
+      rounding,
     },
   };
 }

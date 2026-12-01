@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import {createTranslator} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import th from '../messages/th.json';import ta from '../messages/ta.json';import viMessages from '../messages/vi.json';
 const mocks=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'th'|'ta'|'vi',access:vi.fn(),queue:vi.fn(),detail:vi.fn(),decide:vi.fn(),delegate:vi.fn(),bulk:vi.fn()}));
-const catalogues={en,ms,zh,th,ta,vi:viMessages};
+const catalogues=typedCatalogues({en,ms,zh,th,ta,vi:viMessages});
 vi.mock('../lib/authz',()=>({requireModule:async()=>({})}));
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{tenantId:'fixture',userId:'actual-user'},scopeIds:['00000000-0000-4000-8000-000000000001']})}));
 vi.mock('../core/letters',()=>({letterCompanyAccess:mocks.access,listLetterApprovalQueue:mocks.queue,getStaffLetter:mocks.detail}));
@@ -13,6 +13,7 @@ vi.mock('next/navigation',()=>({notFound:()=>{throw new Error('NOT_FOUND');}}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>mocks.locale,getTranslations:async(namespace:'letters.automation'|'letters.errors'|'letters.approval'|'letters.templates'|'letters.fields'|'letters.reports')=>{const c=catalogues[mocks.locale];return createTranslator({locale:mocks.locale,messages:{letters:{automation:c.letters.automation,errors:c.letters.errors,approval:c.letters.approval,templates:c.letters.templates,fields:c.letters.fields,reports:{states:c.letters.reports.states}}},namespace});}}));
 import ApprovalPage from '../app/letters/approval/page';
 import DetailPage from '../app/letters/approval/[letterId]/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 const companyId='00000000-0000-4000-8000-000000000001',letterId='00000000-0000-4000-8000-000000000002',revisionId='00000000-0000-4000-8000-000000000003',otherId='00000000-0000-4000-8000-000000000004';
 function detail(){return {record:{id:letterId,companyId,reference:'HR/0001',state:'submitted',lockVersion:4,stageIndex:0},metadata:{title:'Fictional frozen letter',category:'confirmation',companyName:'Fictional company'},employee:{name:'Fictional employee',code:'0007'},revision:{id:revisionId,document:{version:1,language:'en',blocks:[{type:'paragraph',content:[{type:'text',text:'Exact frozen wording'}]}]}},policy:{stages:[{key:'review',label:'First review'},{key:'signatory',label:'Authorised signatory'}]},canAct:true,canDelegate:true,final:false,decisions:[{id:'decision',stageIndex:0,action:'delegate',actorName:'Fictional previous reviewer',createdAt:new Date('2026-01-01T00:00:00Z'),comment:'Recorded delegation reason'}],nextDecisionCursor:otherId};}
 function queue(){return {rows:[{record:{id:letterId,currentRevisionId:revisionId,lockVersion:4,reference:'HR/0001'},employeeName:'Fictional employee',employeeCode:'0007',title:'Fictional frozen letter',stageLabel:'Authorised signatory',dueAt:new Date('2020-01-01T00:00:00Z'),final:true},{record:{id:otherId,currentRevisionId:revisionId,lockVersion:6,reference:'HR/0002'},employeeName:'Second employee',employeeCode:'0008',title:'Second frozen letter',stageLabel:'First review',dueAt:new Date('2099-01-01T00:00:00Z'),final:false}],nextCursor:otherId};}

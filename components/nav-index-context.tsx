@@ -25,8 +25,13 @@ export type NavIndexEntry = {
   parentHref: string | null;
 };
 
+/** Board f25224d0: a module's Quick actions entry (translated), already filtered by the rail's own destination answer. */
+export type NavCommandEntry = { href: string; label: string; subtitle: string; section: 'apps' | 'rules'; keywords: readonly string[]; queryOnly: boolean };
+
 type NavIndex = {
   entries: readonly NavIndexEntry[];
+  /** Quick actions entries the rail does not show as rows (Reward Desk Budget, Rules shortcuts). */
+  commands?: readonly NavCommandEntry[];
   /** The row that reads as the current page in the rail, or null. */
   active: NavIndexEntry | null;
 };
@@ -53,16 +58,16 @@ export function useNavIndex(): NavIndex {
     if(!hideAssignedOnly)return index;
     // The publisher runs in an effect. Do not expose a previous approval link in that gap
     // when a new scope starts streaming or refuses the viewer's old assignment.
-    return {entries:index.entries.filter(entry=>entry.href!=='/approvals'),active:index.active?.href==='/approvals'?null:index.active};
+    return {...index,entries:index.entries.filter(entry=>entry.href!=='/approvals'),active:index.active?.href==='/approvals'?null:index.active};
   },[index,hideAssignedOnly]);
 }
 
 /** The rail calls this every render; it republishes only when the visible set or the active row changed. */
-export function usePublishNavIndex(entries: readonly NavIndexEntry[], active: NavIndexEntry | null) {
+export function usePublishNavIndex(entries: readonly NavIndexEntry[], active: NavIndexEntry | null, commands: readonly NavCommandEntry[] = []) {
   const { publish } = useContext(NavIndexContext);
-  const key = JSON.stringify([entries, active?.href ?? null]);
+  const key = JSON.stringify([entries, active?.href ?? null, commands]);
   useEffect(() => {
-    publish({ entries, active });
+    publish({ entries, active, commands });
     // `key` is the identity of the published value; entries/active are fresh arrays every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, publish]);

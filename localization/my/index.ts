@@ -68,7 +68,7 @@ import {
   validateStatutoryRuleset,
 } from './statutory-config';
 import { companyRegistrationReadinessMY } from './company-registration-readiness';
-import { initializeCompanyStatutoryMY, getCompanyStatutoryMY, listCompanyStatutoryMY, setCompanyStatutoryMY } from './company-statutory';
+import { initializeCompanyStatutoryMY, getCompanyStatutoryMY, listCompanyEpfRoundingMY, listCompanyStatutoryMY, setCompanyStatutoryMY } from './company-statutory';
 import { eaCompaniesInYear, eaStatement, MY_PLANNED_FORMS, MY_REPORTS, MY_STATUTORY_LINKS } from './reports';
 import { cp39PaymentFile } from './cp39-file';
 import { pcb2iiStatement } from './pcb2ii';
@@ -159,6 +159,8 @@ export const myPack: CountryPack = {
     // Rung 5c — the group Organization admin panel reads every company's statutory row through the pack.
     list: listCompanyStatutoryMY,
     readiness: companyRegistrationReadinessMY,
+    // Board e742b5d2 — Payroll Settings ▸ Statutory Configuration ▸ EPF: the rounding-method card.
+    listEpfRounding: listCompanyEpfRoundingMY,
   },
   leave: {
     types: MY_LEAVE_TYPES,

@@ -10,7 +10,7 @@ import viCopy from '../messages/vi.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import {captureAiReviewScreenshots,aiReviewDomHtml} from './helpers/ai-review-screenshots';
-const copies={en,ms,zh,vi:viCopy,ta,th};
+const copies=typedCatalogues({en,ms,zh,vi:viCopy,ta,th});
 const m=vi.hoisted(()=>({locale:'en' as keyof typeof copies,access:{admin:true,configure:true,provision:true,passwordPolicy:true},load:vi.fn(),guard:vi.fn(),replace:vi.fn(),enabled:true}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next/navigation',()=>({redirect:(path:string)=>{throw new Error('REDIRECT '+path);},useRouter:()=>({replace:m.replace,refresh:vi.fn()})}));
@@ -30,6 +30,7 @@ import Create from '../app/admin/users/create/page';
 import Invite from '../app/admin/users/invite/page';
 import Functions from '../app/admin/users/function-access/page';
 import {LegacySecurityNavigation} from '../app/admin/users/legacy-navigation';
+import {typedCatalogues} from './helpers/message-catalogues';
 const person={id:'11111111-2222-3333-4444-555555555555',name:'Fictional Person',email:'person@example.test',code:'F-001'};
 /** Resolve only async server components; React renders client components and their hooks normally. */
 async function serverTree(node:ReactNode):Promise<ReactNode>{

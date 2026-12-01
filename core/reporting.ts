@@ -54,6 +54,8 @@ import type {
   FormOutput,
   PlannedFormDef,
   ReportDef,
+  ReportListing,
+  ReportListingParams,
   ReportResult,
   StatutoryFormLink,
 } from '../localization/country-pack';
@@ -71,6 +73,7 @@ import { daysInMonth, resolvePayrollPermission } from './payroll';
 
 import { assertModuleGate } from './module-gate';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { PayrollTaxBasisError } from '../lib/payroll-tax-basis';
 
 async function companyCountry(ctx: SessionContext, companyId: string): Promise<string | null> {
   return withTenant(ctx, async (tx) => {
@@ -356,6 +359,29 @@ export async function reportPreview(
   return def.generate(ctx, { companyId: p.companyId, periodKey: p.periodKey, runSeqs: p.runSeqs });
 }
 
+/**
+ * Board 6bffcfc9 — A FORM'S DETAIL LISTING: one page of its people, searched and filtered in SQL, plus the exact
+ * statutory totals of the selection. The generic seam `app/` reaches it through (ADR-0080 D1), like `reportPreview`.
+ *
+ * Fails closed like `reportPreview`: a form the company's jurisdiction does not register throws, and so does a form
+ * that has no listing — the caller answers both with the same not-found it gives an out-of-scope company.
+ */
+export async function reportListing(
+  ctx: SessionContext,
+  p: Omit<ReportListingParams, 'companyId'> & { companyId: string; reportId: string },
+): Promise<ReportListing> {
+  const def = await resolveDef(ctx, p.companyId, p.reportId);
+  if (!def.listing) throw new Error(`Report '${p.reportId}' has no detail listing`);
+  return def.listing(ctx, {
+    companyId: p.companyId,
+    periodKey: p.periodKey,
+    runSeqs: p.runSeqs,
+    search: p.search,
+    status: p.status,
+    page: p.page,
+  });
+}
+
 /** Generate and RECORD a report: persist a statutory_report artefact + append a domain event. */
 export async function recordReport(
   ctx: SessionContext,
@@ -378,6 +404,16 @@ export async function recordReport(
     periodKey: p.periodKey,
     runSeqs: p.runSeqs,
   });
+  // 2026-12-01 ADR (EA corrected income) — a return whose corrected income could not be read for named people
+  // is not recorded: its rowCount and totals would leave their income out. The preview lists them; this says who.
+  const unavailable = result.meta.taxBasisUnavailable ?? [];
+  if (unavailable.length) {
+    throw new PayrollTaxBasisError(
+      `This return cannot be recorded yet: the corrected income tax could not be applied for ${unavailable
+        .map((u) => u.name)
+        .join(', ')}. ${unavailable[0].reason}`,
+    );
+  }
   const country = await companyCountry(ctx, p.companyId);
   return withTenant(statutoryCtx(ctx, def), async (tx) => {
     const [row] = await tx

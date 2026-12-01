@@ -43,10 +43,19 @@ function enteredRows(
 ) {
   const rows = [
     { label: t('epfActualWage'), value: money(working.actualWage) },
-    { label: t('epfRoundingIncrement'), value: money(working.increment) },
-    { label: t('epfRoundedWage'), value: money(working.roundedWage) },
+    roundingRow(working.rounding, t),
+    // Board e742b5d2 — the wage step and the rounded wage exist only under Round by Table.
+    ...(working.rounding === 'table' && working.increment != null ? [
+      { label: t('epfRoundingIncrement'), value: money(working.increment) },
+      { label: t('epfRoundedWage'), value: money(working.roundedWage) },
+    ] : []),
     { label: t('epfEmployeeMethod'), value: t(methodLabels[working.employee.method]) },
     { label: t('epfEmployeeRate'), value: percent.format(working.employee.rate) },
+    // Semi-Auto under Round to Next Ringgit: the percentage result beside the statutory minimum it may not go below.
+    ...(working.employee.statutoryAmount != null && working.employee.formulaAmount != null ? [
+      { label: t('epfRateFormula'), value: `${money(working.roundedWage)} × ${percent.format(working.employee.rate)} → ${money(working.employee.formulaAmount)}` },
+      { label: t('epfStatutoryAmount'), value: money(working.employee.statutoryAmount) },
+    ] : []),
     { label: t('epfCalculatedEmployee'), value: money(working.employee.amount) },
     { label: t('epfEmployerMethod'), value: t(methodLabels[working.employer.method]) },
   ];
@@ -76,7 +85,15 @@ function topupRows(
   const rows = [
     { label: t('epfCategory'), value: t('epfTopupCategory') },
     { label: t('epfActualWage'), value: money(working.actualWage) },
+    roundingRow(working.rounding, t),
   ];
+  // Board e742b5d2 — Round by Table records the wage step and the rounded wage the top-up rate was applied to.
+  if (working.rounding === 'table' && working.increment != null && working.roundedWage != null) {
+    rows.push(
+      { label: t('epfRoundingIncrement'), value: money(working.increment) },
+      { label: t('epfRoundedWage'), value: money(working.roundedWage) },
+    );
+  }
   if (working.schedulePart) rows.push({ label: t('epfSchedulePart'), value: working.schedulePart });
 
   for (const [side, labels] of [
@@ -91,7 +108,7 @@ function topupRows(
     );
     if (side.rate != null && side.formulaAmount != null) {
       rows.push({ label: t(rateLabel), value: percent.format(side.rate) });
-      const parts = side.parts ?? [{ wage: working.actualWage, amount: side.formulaAmount }];
+      const parts = side.parts ?? [{ wage: working.roundedWage ?? working.actualWage, amount: side.formulaAmount }];
       for (const part of parts) {
         rows.push({
           label: t('epfTopupFormula'),
@@ -102,4 +119,9 @@ function topupRows(
     rows.push({ label: t(amountLabel), value: money(side.amount) });
   }
   return rows;
+}
+
+/** Board e742b5d2 — the EPF Contribution Rounding Method the run used (old payslips are resolved by the reader). */
+function roundingRow(rounding: 'table' | 'next_ringgit', t: (key: string) => string) {
+  return { label: t('epfRoundingMethod'), value: t(rounding === 'table' ? 'epfRoundingTable' : 'epfRoundingNextRinggit') };
 }

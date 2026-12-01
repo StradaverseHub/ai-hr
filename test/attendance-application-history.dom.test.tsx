@@ -14,7 +14,7 @@ const { service, scope, language } = vi.hoisted(() => ({
   scope: vi.fn(),
   language: { current: 'en' as 'en' | 'ms' | 'zh' | 'ta' | 'th' | 'vi' },
 }));
-const catalogues = { en, ms, zh, ta, th, vi: viMessages };
+const catalogues = typedCatalogues({ en, ms, zh, ta, th, vi: viMessages });
 vi.mock('../lib/scope', () => ({ scopedAdmin: scope }));
 vi.mock('../packs/attendance/service', () => service);
 vi.mock('next-intl/server', () => ({
@@ -34,6 +34,7 @@ vi.mock('../app/attendance/application-history/actions', () => ({ attendanceHist
 // The existing workflow tests cover progress. This regression renders the actual history page/list.
 vi.mock('../components/attendance-workflow-progress', () => ({ AttendanceWorkflowProgress: () => <div /> }));
 import Page from '../app/attendance/application-history/[id]/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const companyId = '00000000-0000-0000-0000-000000000001';
 const applicationId = '00000000-0000-0000-0000-000000000002';

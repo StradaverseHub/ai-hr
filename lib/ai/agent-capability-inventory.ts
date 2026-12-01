@@ -64,6 +64,8 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // Board 0735d1b7: batch invitation and login merge are human-decided Security Center actions, never AI tools.
  "app/admin/users/invitations/batch/actions.ts":{"cancelInvitationBatchAction":"handoff:access_and_authentication","retryFailedInvitationsAction":"handoff:access_and_authentication","startInvitationBatchAction":"handoff:access_and_authentication"},
  "app/admin/users/duplicates/actions.ts":{"mergeLoginsAction":"handoff:access_and_authentication","undoLoginMergeAction":"handoff:access_and_authentication"},
+ "app/admin/users/[userId]/account/external-actions.ts":{"changeExternalAccountDetailsAction":"handoff:access_and_authentication","deleteExternalAccountAction":"handoff:access_and_authentication"},
+ "app/admin/users/activation/[personId]/actions.ts":{"changePendingActivationEmailAction":"handoff:access_and_authentication"},
  "app/lifecycle/probation/intake/[employmentId]/evidence/route.ts#route":{"POST":"backlog:approve"},
 // Probation reshape onto shared HR automation (ADR 2026-11-15-probation-shared-automation): the shared builders, Probation
 // access, saved-form import, Personnel postings and routed letter templates. Configuration and postings stay Approve;
@@ -184,6 +186,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
   "saveRewardPersonalPageAction":"handoff:access_and_authentication",
  },
  "app/admin/rewards/actions.ts":{"cancelRewardAction":"registered:rewards.cancel_review"},
+ "app/admin/rewards/cycle-readiness/actions.ts":{"openRewardCycleAction":"backlog:approve","signReadinessItemAction":"backlog:approve"},
  "app/admin/rewards/libraries/actions.ts":{
   "decideLibraryAction":"backlog:approve","importLibraryAction":"internal:session_and_presentation","restoreLibraryAction":"backlog:approve","saveLibraryAction":"backlog:approve",
  },
@@ -192,10 +195,6 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  },
  "app/admin/rewards/pat-inputs/actions.ts":{
   "previewPatBatchAction":"internal:session_and_presentation","previewPatImportAction":"internal:session_and_presentation","savePatBatchAction":"backlog:approve",
- },
- "app/admin/rewards/plans/actions.ts":{
-  "createManualPlanAction":"backlog:approve","planAction":"backlog:approve","planSettingsAction":"backlog:approve",
-  "previewManualPlanAction":"backlog:automatic","uncoveredPlanAction":"backlog:approve","uniformPlanAction":"backlog:approve",
  },
  "app/admin/rewards/review-plans/actions.ts":{
   "previewYearAction":"backlog:automatic","createYearAction":"backlog:approve",
@@ -385,7 +384,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/payroll/[batchId]/leave-followup-actions.ts":{"resolveLeavePayrollExceptionAction":"backlog:approve"},
  "app/payroll/actions.ts":{"closeAction":"registered:payroll.close","deleteDraftBatchAction":"backlog:approve","evaluateAnomaliesAction":"backlog:approve","generateAction":"backlog:approve","narrateAnomalyAction":"backlog:approve","prefillClaimsAction":"backlog:approve","prefillFixedZakatAction":"backlog:approve","prefillLoansAction":"backlog:approve","prefillOvertimeAction":"backlog:approve","prefillShiftDifferentialAction":"backlog:approve","prefillTp1Action":"backlog:approve","proposeHypothesesAction":"backlog:approve","removeEmployeePayrollAction":"handoff:payroll_reversal","reprocessSelectedAction":"backlog:approve","resetAction":"registered:payroll.reset","resolveAnomalyAction":"backlog:approve","setPayrollInputAction":"backlog:approve","transferAllowancesAction":"backlog:approve","unlockAction":"registered:payroll.reopen"},
  "app/payroll/back-pay/actions.ts":{"approveAndPostBackPayAction":"backlog:approve","calculateBackPayAction":"backlog:approve","cancelBackPayAction":"backlog:approve","verifyBackPayAction":"backlog:approve"},
- "app/payroll/configuration/actions.ts":{"archiveStatutoryAction":"backlog:approve","archiveStatutoryComponentAction":"backlog:approve","saveStatutoryAction":"backlog:approve","setStatutoryComponentAction":"backlog:approve"},
+ "app/payroll/configuration/actions.ts":{"archiveStatutoryAction":"backlog:approve","archiveStatutoryComponentAction":"backlog:approve","saveStatutoryAction":"backlog:approve","setEpfRoundingAction":"backlog:approve","setStatutoryComponentAction":"backlog:approve"},
  "app/payroll/history-import/upload/route.ts#route":{"POST":"backlog:approve"},
  "app/payroll/payment-submission/bank-file/route.ts#route":{"POST":"backlog:approve"},
  "app/payroll/history-import/maintenance-actions.ts":{"previewHistoryMaintenanceAction":"backlog:approve","confirmHistoryMaintenanceAction":"handoff:payroll_reversal"},

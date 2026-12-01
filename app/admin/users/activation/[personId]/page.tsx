@@ -7,8 +7,10 @@ import {formatDmyTime} from '@/lib/date-display';
 import {btnGhost} from '@/components/ui';
 import {revokeInvitationAction} from '../../../actions';
 import {retryAccountEmailAction} from '../../../settings/notifications/actions';
+import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {ManualSubmit} from '../../manual-submit';
 import {SecurityPageHeader} from '../../security-page';
+import {PendingEmailForm} from './pending-email-form';
 
 /** Board 0735d1b7 — View/Edit for a Pending Activation row: a person with no login yet. Group administrators only (the
  * people who prepare logins). It offers only what fits: with no invitation, Set Username and Password and Send
@@ -43,7 +45,7 @@ export default async function ActivationPage({params}:{params:Promise<{personId:
        {invitation.deliveryStatus==='failed'&&invitation.deliveryError&&<span className="block text-xs text-muted-foreground">{t('deliveryError',{code:invitation.deliveryError})}</span>}</dd></div>
      </dl>
      <div className="flex flex-wrap gap-3">
-      {invitation.deliveryId&&(invitation.deliveryStatus==='sent'||invitation.deliveryStatus==='failed')&&<form action={retryAccountEmailAction}><input type="hidden" name="deliveryId" value={invitation.deliveryId}/><input type="hidden" name="acknowledged" value="true"/><input type="hidden" name="kind" value="invitation"/><input type="hidden" name="returnTo" value={returnTo}/><ManualSubmit variant="outline">{t('resend')}</ManualSubmit></form>}
+      {invitation.deliveryId&&(invitation.deliveryStatus==='sent'||invitation.deliveryStatus==='failed')&&<ActionNavigateForm action={retryAccountEmailAction}><input type="hidden" name="deliveryId" value={invitation.deliveryId}/><input type="hidden" name="acknowledged" value="true"/><input type="hidden" name="kind" value="invitation"/><input type="hidden" name="returnTo" value={returnTo}/><ManualSubmit variant="outline">{t('resend')}</ManualSubmit></ActionNavigateForm>}
       <form action={revokeInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><ManualSubmit variant="outline">{u('revokeInvitation')}</ManualSubmit></form>
      </div>
      <p className="text-xs text-muted-foreground">{t('resendHelp')}</p>
@@ -53,5 +55,7 @@ export default async function ActivationPage({params}:{params:Promise<{personId:
      <Link href={`/admin/users/invite?activate=${person.id}`} className={action}>{d('sendInvitation')}</Link>
     </div>}
   </section>
+  {/* Board 15c75a96: an External User (no employment) can have the email corrected before activation. */}
+  {kind==='external'&&!person.setupInProgress&&<PendingEmailForm personId={person.id} email={person.email} invited={Boolean(invitation)}/>}
  </div>;
 }

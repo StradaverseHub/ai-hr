@@ -40,6 +40,14 @@ A login that HR merged under a Master Login Account. It is switched off, keeps i
 and can be restored with Undo merge. A merge combines logins only; Personnel Profiles and employments never change.
 _Avoid_: Deleted user, merged employee, merged profile
 
+**Deleted login**:
+An External user's login that a group administrator deleted for good. It can never sign in again, every way in
+(credential, identity binding, sessions, roles and AI assistant access) is removed, it leaves the Users listings, and
+its username and email are free for a new account. The login keeps its ID and the person keeps their name, so past
+approvals and audit entries still say who did them. It cannot be restored, and a new account with the same username
+or email is a different login that inherits nothing. Internal users are never deleted this way.
+_Avoid_: Archived login, removed employee, deleted person, deleted profile
+
 ## Employee submissions
 
 **Reported clock attempt**:

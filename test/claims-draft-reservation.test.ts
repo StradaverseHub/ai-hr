@@ -1,4 +1,5 @@
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarDays} from '../lib/hr-date-calendar';
 /**
  * e7eb5d83 stage 1 — DRAFT claims + limit RESERVATION.
  *
@@ -77,6 +78,18 @@ function track<T>(p: Promise<T>): { promise: Promise<T>; settled: () => boolean 
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * A receipt date `daysBack` days before today, kept inside TODAY's calendar year (1 January at the earliest) and
+ * never in the future. The balance panel (`getEmployeeClaimTypes`) counts the claims incurred in the year of
+ * today, so a fixed date silently leaves that pot — and every used/remaining assertion here with it — the
+ * moment the calendar rolls past its year.
+ */
+const claimDay = (daysBack: number): string => {
+  const today = todayInKualaLumpur();
+  const day = addCalendarDays(today, -daysBack);
+  return day.slice(0, 4) === today.slice(0, 4) ? day : `${today.slice(0, 4)}-01-01`;
+};
 
 describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
   let base: Base;
@@ -198,7 +211,7 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
 
   it('the 0392 CHECK refuses a draft that carries payout provenance', async () => {
     const { me, E, typeId } = await setup({ budget: 1000 });
-    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: '2026-06-01' });
+    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: claimDay(1) });
     // The OWNER connection, so this is the constraint refusing and not RLS.
     const err = await owner.db
       .update(schema.claimRequest)
@@ -213,7 +226,7 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
 
   it('a saved draft holds none of the limit, and is invisible to the approver', async () => {
     const { a, me, E, typeId } = await setup({ budget: 1000 });
-    await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 900, incurredOn: '2026-06-01' });
+    await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 900, incurredOn: claimDay(1) });
 
     const bal = await balanceOf(me, E.employmentId, typeId);
     expect(bal.usedThisYear).toBe(0);
@@ -222,13 +235,13 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
     expect(await listPendingClaims(a)).toHaveLength(0);
 
     // …and because it holds nothing, the whole limit is still spendable elsewhere.
-    await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 1000, incurredOn: '2026-06-02' });
+    await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 1000, incurredOn: claimDay(0) });
     expect((await balanceOf(me, E.employmentId, typeId)).remainingThisYear).toBe(0);
   });
 
   it('submitting the draft is what reserves — and rejecting it releases', async () => {
     const { a, me, E, typeId } = await setup({ budget: 1000 });
-    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 900, incurredOn: '2026-06-01' });
+    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 900, incurredOn: claimDay(1) });
 
     await submitDraftClaims(me, { ids: [id] });
     expect(await statusOf(id)).toBe('pending');
@@ -250,7 +263,7 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
   it('a draft is priced and limit-checked at SUBMIT, against the policy in force then', async () => {
     const { a, me, E, typeId } = await setup({ budget: 1000 });
     // Saved happily at 900 — a draft is not checked against anything.
-    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 900, incurredOn: '2026-06-01' });
+    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 900, incurredOn: claimDay(1) });
     // HR then halves the budget.
     await setClaimPolicy(a, { claimTypeId: typeId, annualBudget: 400, perClaimCap: null, effectiveFrom: '2026-01-01' });
     await expect(submitDraftClaims(me, { ids: [id] })).rejects.toThrow(/annual limit/);
@@ -261,8 +274,8 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
 
   it('submits several drafts together, checking each against the ones before it in the batch', async () => {
     const { me, E, typeId } = await setup({ budget: 1000 });
-    const d1 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 400, incurredOn: '2026-06-01' });
-    const d2 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 500, incurredOn: '2026-06-02' });
+    const d1 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 400, incurredOn: claimDay(1) });
+    const d2 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 500, incurredOn: claimDay(0) });
     const { submitted } = await submitDraftClaims(me, { ids: [d1.id, d2.id] });
     expect(submitted).toBe(2);
     expect(await statusOf(d1.id)).toBe('pending');
@@ -272,8 +285,8 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
 
   it('a batch that fits individually but not collectively is refused ENTIRELY — no partial submit', async () => {
     const { me, E, typeId } = await setup({ budget: 1000 });
-    const d1 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: '2026-06-01' });
-    const d2 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: '2026-06-02' });
+    const d1 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: claimDay(1) });
+    const d2 = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: claimDay(0) });
     // Either 600 alone fits under 1000; together they do not.
     await expect(submitDraftClaims(me, { ids: [d1.id, d2.id] })).rejects.toThrow(/annual limit/);
     // THE POINT: the first one did not sneak through. A partial result would mean the system chose which
@@ -285,7 +298,7 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
 
   it('a submitted claim cannot be re-submitted through the draft path', async () => {
     const { me, E, typeId } = await setup({ budget: 1000 });
-    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: '2026-06-01' });
+    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: claimDay(1) });
     await submitDraftClaims(me, { ids: [id] });
     await expect(submitDraftClaims(me, { ids: [id] })).rejects.toThrow(/no longer a draft/);
     expect((await balanceOf(me, E.employmentId, typeId)).usedThisYear).toBe(100); // reserved once, not twice
@@ -295,12 +308,12 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
 
   it('an admin who can SEE a draft still cannot edit, submit or delete it', async () => {
     const { a, me, E, typeId } = await setup({ budget: 1000 });
-    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: '2026-06-01' });
+    const { id } = await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: claimDay(1) });
     // Visible through RLS…
     expect((await listClaimsForEmployment(a, E.employmentId)).map((c) => c.id)).toContain(id);
     // …and untouchable. An admin acting on someone's unsubmitted claim is indistinguishable from filing
     // one in their name.
-    await expect(saveClaimDraft(a, { employmentId: E.employmentId, claimTypeId: typeId, amount: 5, incurredOn: '2026-06-01', id })).rejects.toThrow(/only the claimant/i);
+    await expect(saveClaimDraft(a, { employmentId: E.employmentId, claimTypeId: typeId, amount: 5, incurredOn: claimDay(1), id })).rejects.toThrow(/only the claimant/i);
     await expect(submitDraftClaims(a, { ids: [id] })).rejects.toThrow(/only the claimant/i);
     await expect(deleteClaimDraft(a, id)).rejects.toThrow(/only the claimant/i);
     expect(await statusOf(id)).toBe('draft');
@@ -310,7 +323,7 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
     const { me, E, typeId } = await setup({ budget: 1000 });
     const { id } = await saveClaimDraft(
       me,
-      { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: '2026-06-01' },
+      { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: claimDay(1) },
       { fileName: 'r.pdf', mimeType: 'application/pdf', content: Buffer.from('%PDF-1.4 receipt') },
     );
     await saveClaimDraft(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 250, incurredOn: '2026-06-03', description: 'fixed', id });
@@ -347,7 +360,7 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
     });
     await lockTaken;
 
-    const submit = track(submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: '2026-06-01' }));
+    const submit = track(submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 100, incurredOn: claimDay(1) }));
     await sleep(600);
     expect(submit.settled(), 'submitClaim did not wait for the limit lock — the reservation is not serialized').toBe(false);
 
@@ -367,8 +380,8 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
     const { me, E, typeId } = await setup({ budget: 1000 });
     // 600 + 600 = 1200 > 1000. Unserialized, both read used=0 and both can commit.
     const results = await Promise.allSettled([
-      submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: '2026-06-01' }),
-      submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: '2026-06-02' }),
+      submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: claimDay(1) }),
+      submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: claimDay(0) }),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
@@ -380,8 +393,8 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
   it('two SIMULTANEOUS approvals cannot both pass the same remaining balance', async () => {
     const { a, me, E, typeId } = await setup({ budget: 2000 });
     // Both filed legitimately while the budget was 2000.
-    const c1 = await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: '2026-06-01' });
-    const c2 = await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: '2026-06-02' });
+    const c1 = await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: claimDay(1) });
+    const c2 = await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 600, incurredOn: claimDay(0) });
     // HR then lowers the annual budget to 1000 — now only one of the two can be approved.
     await setClaimPolicy(a, { claimTypeId: typeId, annualBudget: 1000, perClaimCap: null, effectiveFrom: '2026-01-01' });
 
@@ -398,7 +411,7 @@ describe('e7eb5d83 stage 1 — draft claims and limit reservation', () => {
 
   it('one claim cannot be approved and cancelled at once — the release happens exactly once', async () => {
     const { a, me, E, typeId } = await setup({ budget: 1000 });
-    const { id } = await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 400, incurredOn: '2026-06-01' });
+    const { id } = await submitClaim(me, { employmentId: E.employmentId, claimTypeId: typeId, amount: 400, incurredOn: claimDay(1) });
 
     const results = await Promise.allSettled([
       decideClaim(a, { claimRequestId: id, decision: 'approve' }),

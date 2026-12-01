@@ -7994,9 +7994,9 @@
       "version": "7",
       "when": 1795495007200,
       "tag": "7200_information_documents_planned_with_values",
-        "breakpoints": true
-      },
-      {
+      "breakpoints": true
+    },
+    {
       "idx": 10610,
       "version": "7",
       "when": 1795495007210,
@@ -8218,6 +8218,76 @@
       "version": "7",
       "when": 1795495007620,
       "tag": "7620_overtime_pattern_planned_eligibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 11030,
+      "version": "7",
+      "when": 1795495007630,
+      "tag": "7630_reward_cycle_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 11090,
+      "version": "7",
+      "when": 1795495007690,
+      "tag": "7690_company_epf_rate_rounding",
+      "breakpoints": true
+    },
+    {
+      "idx": 11100,
+      "version": "7",
+      "when": 1795495007700,
+      "tag": "7700_external_login_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 11110,
+      "version": "7",
+      "when": 1795495007710,
+      "tag": "7710_reward_unit_creation_by_config_editors",
+      "breakpoints": true
+    },
+    {
+      "idx": 11140,
+      "version": "7",
+      "when": 1795495007740,
+      "tag": "7740_payroll_original_employer_set_by_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 11150,
+      "version": "7",
+      "when": 1795495007750,
+      "tag": "7750_payroll_own_payslip_employment_set",
+      "breakpoints": true
+    },
+    {
+      "idx": 11160,
+      "version": "7",
+      "when": 1795495007760,
+      "tag": "7760_employment_admin_companies",
+      "breakpoints": true
+    },
+    {
+      "idx": 11165,
+      "version": "7",
+      "when": 1795495007765,
+      "tag": "7765_payroll_reset_tax_corrections",
+      "breakpoints": true
+    },
+    {
+      "idx": 11170,
+      "version": "7",
+      "when": 1795495007770,
+      "tag": "7770_personnel_leaver_display_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 11175,
+      "version": "7",
+      "when": 1795495007775,
+      "tag": "7775_payroll_removal_tax_corrections",
       "breakpoints": true
     }
   ]

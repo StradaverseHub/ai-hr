@@ -65,7 +65,9 @@ export function navigationPlacement(href:string):NavigationPlacement | undefined
   if(path.startsWith('/me/letters'))return modulePlacement('eLetter','mine');
   if(path.startsWith('/letters/settings'))return modulePlacement('eLetter','config');
   if(path.startsWith('/letters'))return modulePlacement('eLetter','hr');
-  if(path==='/manage/my-team')return modulePlacement('people','team');
+  // 3f7f9416: My Team sits under Attendance > Team. Placement only: the row stays declared by the leave pack, so it is
+  // not gated on the attendance entitlement, and its canAccessTeam gate and address are unchanged.
+  if(path==='/manage/my-team')return modulePlacement('attendance','team');
   if(path.startsWith('/admin/personnel')||path.startsWith('/admin/job-descriptions')||path==='/admin/notice-board')return modulePlacement('people','hr');
   // Issue 17: every /control-tower page (Operations, and Administration under /control-tower/agents) renders inside
   // AI Centre, so it is placed with the shared AI Centre row, which owns these addresses in the sidebar.
@@ -92,6 +94,8 @@ export function navigationPlacement(href:string):NavigationPlacement | undefined
   // Performance admin: the cycle list (no cycle yet) and the admin area of one cycle, /performance/<cycle>/….
   if(path==='/performance'||PERFORMANCE_CYCLE_PATH.test(path))return modulePlacement('performanceAdmin','hr');
   if(path.startsWith('/performance'))return modulePlacement('performance','mine');
+  // Board f25224d0: Reward Desk v42 shows Activity (today's change log) under Managing rewards.
+  if(path==='/admin/rewards/change-log')return modulePlacement('rewards','mine');
   if(path==='/rewards/rules'||path.startsWith('/admin/rewards'))return modulePlacement('rewards','config');
   if(path.startsWith('/rewards'))return modulePlacement('rewards','mine');
   if(path==='/me/referrals'||path.startsWith('/me/referrals/'))return modulePlacement('recruitment','mine');

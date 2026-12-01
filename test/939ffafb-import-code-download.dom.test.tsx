@@ -7,13 +7,14 @@ import { SectionImport } from '../app/admin/personnel/import/section-import';
 import { EMPLOYEE_XLSX_COLUMNS } from '../lib/import-template-xlsx';
 import { sectionTemplateColumns } from '../lib/import-sections';
 import type { BuildXlsxOptions } from '../lib/spreadsheet';
+import {typedCatalogues} from './helpers/message-catalogues';
 const mocks=vi.hoisted(()=>({build:vi.fn(),allocations:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}));
 vi.mock('../lib/spreadsheet',()=>({buildXlsx:mocks.build}));
 vi.mock('../app/admin/personnel/import/actions',()=>({validateImportAction:vi.fn(),commitImportAction:vi.fn()}));
 vi.mock('../app/admin/personnel/import/cost-allocation-actions',()=>({allocationWorkbookReferencesAction:mocks.allocations}));
 vi.mock('../app/admin/personnel/import/section-actions',()=>({validateSectionAction:vi.fn(),commitSectionAction:vi.fn(),registerRecordsAction:vi.fn()}));
-const locales={en,ms,zh,ta,th,vi:viMessages};
+const locales=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 const reference:ImportReference={departments:['D001'],positions:['P001'],costCenters:['C001'],states:[],countries:[],nationalities:[],relationships:[],familyRelationships:['child'],
  organisationByCompany:{company:{department:['D001'],position:['P001'],cost_center:['C001'],business_unit:['B001'],job_grade:['G001']}},
  organisationOptionsByCompany:{company:{department:[{value:'D001',label:'People department'}],position:[{value:'P001',label:'People partner'}],cost_center:[{value:'C001',label:'Central costs'}],business_unit:[{value:'B001',label:'Operations'}],job_grade:[{value:'G001',label:'Specialist'}]}},

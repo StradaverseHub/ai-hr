@@ -11,7 +11,7 @@ import en from '../messages/en.json'; import ms from '../messages/ms.json'; impo
 import th from '../messages/th.json'; import ta from '../messages/ta.json'; import viCopy from '../messages/vi.json';
 import { AI_FEATURES } from '../lib/ai/features';
 
-const copies = { en, ms, zh, th, ta, vi: viCopy };
+const copies = typedCatalogues({ en, ms, zh, th, ta, vi: viCopy });
 type Locale = keyof typeof copies;
 const state = vi.hoisted(() => ({ locale: 'en' as string, tasks: [] as unknown[], reduce: true }));
 const messagesFor = (locale: string) => withAiCentre(locale, copies[locale as Locale] as Record<string, unknown>) as Record<string, any>;
@@ -55,6 +55,7 @@ import { HowItWorks } from '../components/ai-centre/how-it-works';
 import { AiManagementScreen } from '../app/control-tower/agents/screen';
 import AssistantBankPage from '../app/assistant/bank/page';
 import { AssistantLauncher } from '../components/assistant/assistant-launcher';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const session = { tenantId: 'fictional', userId: 'fictional', roles: ['hr_admin'] } as never;
 const FICTION = 'real components; fictional data owners; no authenticated server journey';

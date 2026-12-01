@@ -19,7 +19,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as typeof en & {aiCentre:Record<string,any>};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,payroll:true,reads:0}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
@@ -52,6 +52,7 @@ vi.mock('../core/record-readiness',()=>({PEOPLE_PER_GAP:25,recordReadiness:async
 import ReadinessPage from '../app/control-tower/readiness/page';
 import {AiCentreTabs} from '../components/ai-centre/centre-tabs';
 import {isAdmin} from '../lib/authz-model';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const TENANT='00000000-0000-4000-8000-0000000000a1',COMPANY='00000000-0000-4000-8000-0000000000c1';
 const SESSIONS={

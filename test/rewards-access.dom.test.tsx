@@ -132,12 +132,12 @@ describe('Central Rewards access journey', () => {
         expect(ports.batchSave).toHaveBeenCalledWith({ changes: [{ unitId: 'review', revision: 4, before: null, after: { userId: 'user', role: 'pbp', validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } }],reason:'Fictional reviewed access change' }, 'b'.repeat(64));
         expect(ports.refresh).not.toHaveBeenCalled();
     });
-    it('f38e5d8e: offers the business-unit head as BU CEO only as an unticked suggestion', async () => {
+    it('f38e5d8e: offers the business-unit head as Company CEO only as an unticked suggestion', async () => {
         show();
         fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
         pick('New Reviewer');
         fireEvent.click(screen.getByRole('checkbox', { name: /Operations/ }));
-        const suggestion = screen.getByRole('checkbox', { name: /Rewards Lead as BU CEO for Example Company \/ Operations/ }) as HTMLInputElement;
+        const suggestion = screen.getByRole('checkbox', { name: /Rewards Lead as Company CEO for Example Company \/ Operations/ }) as HTMLInputElement;
         expect(suggestion.checked).toBe(false);
         fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
         fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));

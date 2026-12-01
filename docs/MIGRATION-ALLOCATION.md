@@ -1,3 +1,185 @@
+# Board 02b53b36: Personnel Management shows a resigned employee's last job details, 1 December 2026
+
+Reserve `7770_personnel_leaver_display_day`, journal index `11170`, timestamp `1795495007770`, SQL SHA-256
+`4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9`. Assigned by the 1 December board batch coordinator
+after a scan of every origin branch on 1 December 2026, which found 7630-7760 in use (7630 and 7640-7680 Reward Desk
+v42, 7690-7710 board release 2, 7730 the Reward Desk limits branch, 7740-7760 release B); 7630 and 7690-7710 have since
+merged, and 7640-7680, 7730 and 7740-7760 are still held by other open branches. Built on main 4afcf2a1fb, whose journal
+ends at `7710` (index `11110`); the combined staging candidate also carries Release B (7740-7760) and PR 399 (7765), so
+the journal order there is 7740, 7750, 7760, 7765, 7770. Depends on none of 7640-7760. Admission must recheck both installations'
+watermarks and ordered applied hashes: a lower number arriving after a higher one is applied would be silently skipped.
+Staging queue order (coordinator, 1 December 2026): this combined board release (PRs 394, 395, 397) follows DB revamp
+Release B (7740-7760) and precedes Reward Desk stages 2-5, renumbered to 7780-7830. 7720 is unaccounted for; leave it
+unused.
+
+Adds the owner-only IMMUTABLE SQL helper `app.personnel_display_day(date,date,date)` (invoker, no SET clause so the
+planner inlines it; REVOKE ALL FROM PUBLIC and `ai_hr_app`). Replaces eight owner-owned SECURITY DEFINER readers, each
+restated from its installed body (checked by md5 before replacement) with only the dated assignment and
+reporting-line predicates changed, and the same signature, owner, search path, planner settings and grants:
+`app._personnel_employment_tags`, `app.personnel_overview_facts`, `app.personnel_overview_filter_fields` and
+`app.personnel_list_rows` / `_for_ids` (5121, with 5696's in-force bound where it applies), `app.personnel_filter_rows`
+and `app.personnel_overview_page_rows_typed` (5020), and `app.personnel_overview_page_rows` (5010 with 5012's rewrite).
+No table, column, constraint, policy, grant or row changes; no backfill or data script. This entry carries no
+deployment authority.
+
+# Release B fix A: payroll original-employer map asks the permission only where it can hold, 1 December 2026
+
+Reserve `7740_payroll_original_employer_set_by_company`, journal index `11140`, timestamp `1795495007740`, SQL SHA-256
+`fc328b0d8941b096fa5196d392c270a16a7551e376e481f43bf7b657c20a3987`. Confirmed provisionally by the coordinator through the integrator (database revamp session); 7720 is held and
+7760 is fix C. Built on main `12f23ae80`. Reconcile with the installed ledgers before freezing.
+
+Replaces the body of `app.payroll_original_employer_set()` (7470, P2's once-per-statement map for
+`payslip_original_employer_read`), guarded by its 7470 body and by `app.payroll_tax_basis_permission` still requiring
+`app.can_admin_payroll_for`: the permission is asked only for companies the caller administers (it is false elsewhere),
+then those companies' runs are mapped. The function, like the legacy reader, runs as the owner of `payroll_batch` and
+`company` (no forced row security), so no run is filtered by visibility in either. An absent run answers false, as
+legacy. No policy, grant or other function changes. Measured cause: on staging (fictional data, ~74 companies) a
+company-scoped administrator's map cost 52,575 buffers per statement in the permission, asked once per company. Owner:
+"Yes, build them" (1 December 2026). This entry carries no deployment authority.
+
+# Release B fix B: P3 own-payslip arm as a once-per-statement set (provisional), 1 December 2026
+
+Provisional `7750_payroll_own_payslip_employment_set`, journal index `11150`, timestamp `1795495007750`, SQL SHA-256 `73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0`.
+Number given by the integrator pending the coordinator's confirmation; reconcile before freezing. Requires 7740 and
+7480.
+
+Adds the SECURITY INVOKER `app.payroll_self_employment_ids()` (the caller's own employments, under employment's row
+security, read once per statement; NULL only for a session with no signed-in user, the agent case, which keeps the legacy per-row check; a signed-in user without a person gets an empty set) and
+`app.payroll_self_employment_arm(uuid, uuid[])` (COST 4000, the planner cost of the sub-plan it replaces), and replaces P3's restated piece
+of `payslip_rls` with a membership test against that set. Where P3 is `precomputed` the migration moves `payslip_rls` to
+the new text in its transaction, guarded by the deparse of the previous composition; elsewhere no policy changes.
+Measured cause: on staging a company-scoped administrator's payslip read spent 638,817 of 699,111 buffers in the
+correlated employment lookup. Owner: "Yes, build them" (1 December 2026). This entry carries no deployment authority.
+
+# Release B fix C: employment_rls administration arm once per statement, 1 December 2026
+
+Reserve `7760_employment_admin_companies`, journal index `11160`, timestamp `1795495007760`, SQL SHA-256
+`40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558`. Provisionally confirmed by the coordinator through the Release B integrator on 1 December 2026
+(fixes A 7740 / idx 11140 and B 7750 / idx 11150 are built in the payroll session; 7720 is held and not used). The
+index follows this base's convention (migration number + 3,400). Recheck competing reservations above 7620 and both
+installations' ledger maximum before admission. Built on main 12f23ae80.
+
+Adds the read switch step `employment_admin_companies` (7460 machinery, starts `legacy`), the definer
+`app.employment_admin_maps(boolean)` (once per statement: complete company maps for the payroll, administrator and
+performance-partner grants, built downwards from the granted companies over each tenant company's parent as
+`app.company_org_parent_for_tenant` reads it; no table read for group-wide grants) and the plain PL/pgSQL arm
+`app.employment_admin_arm(uuid, jsonb)`, EXECUTE to `ai_hr_app` only, and records `employment_rls` USING as three
+pieces, the step's piece being the normal branch's `app.can_admin_payroll_for(company_id) OR
+app.can_admin_perfcomp_for(company_id)`. The point-read branch, WITH CHECK and `person_rls` stay as they are. No
+policy, trigger, or row outside the switch tables changes on install; an installation adopts it with
+`app.payroll_read_access_set_mode('employment_admin_companies','precomputed')` under its own owner go.
+# Owner 1 December 2026: removing an employee from a processed run removes that employee's income-tax corrections
+
+Reserve `7775_payroll_removal_tax_corrections`, journal index `11175`, timestamp `1795495007775`, SQL SHA-256
+`c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779`. Assigned by the staging coordinator: built on the board release candidate 1ec87aac2 (board 394/395/397,
+7770, itself on the 7765 candidate c3cf393b0), so it installs after 7770 and below Reward Desk v42 stages 2-5 (7780-7830)
+and fix D (7840). Recheck both installations' watermarks at admission.
+
+Adds the SECURITY DEFINER `app.payroll_removal_remove_tax_corrections(uuid,uuid[])` with a pinned search path, EXECUTE to
+`ai_hr_app` only, and a column comment on `payroll_tax_basis_reset_removal.reset_event_id` (now the reset or removal
+event). Reuses 7765's custody table and scoped trigger, with 7765's exclusion of captured native history sources. No
+CREATE POLICY, no table, column, row, trigger or grant change, no backfill. Owner "Yes, extend it" (1 December 2026);
+ADR-0167 amendment. This entry carries no deployment authority.
+
+# Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
+
+Reserve `7765_payroll_reset_tax_corrections`, journal index `11165`, timestamp `1795495007765`, SQL SHA-256
+`87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2`. Built on Release B 523f4e481 (queue ticket 411:
+7740, 7750, 7760 on PR 393 and the EA fix), so it installs after them. It sits above 7760 and below 7770-7840, which
+remote branches hold (board 394-397 and Reward Desk v42 stages 2-5), so none of those can be skipped behind it.
+Production's ledger ends at `7620`. Depends on none of 7630-7760's objects.
+Recheck both installations' watermarks and any competing reservation at admission.
+
+Creates the append-only `public.payroll_tax_basis_reset_removal` (tenant FK; plain uuid company, batch, payslip,
+employment and actor columns so the copy outlives the draft run; one row per removed revision or replacement), with ENABLE
+ROW LEVEL SECURITY, no policy, REVOKE ALL FROM PUBLIC and `ai_hr_app`, one index and the shared immutability trigger.
+Adds the trigger function `app.payroll_tax_basis_immutable()` (no EXECUTE to PUBLIC) and re-creates the existing
+`tax_basis_immutable` trigger on `payroll_tax_basis_revision` and `replacement_immutable` on
+`payroll_tax_basis_replacement` with it; `app.payroll_history_immutable` and its other triggers are unchanged. Adds the
+SECURITY DEFINER `app.payroll_reset_remove_tax_corrections(uuid)` with a pinned search path, EXECUTE to `ai_hr_app`
+only. No CREATE POLICY, so no access-rule text changes. No existing row, column, policy or grant changes; no backfill.
+ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
+
+# Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
+
+Reserve `7710_reward_unit_creation_by_config_editors`, journal index `11110`, timestamp `1795495007710`, SQL SHA-256
+`44ff49fdeac31bdd30c568f24be136901a6661b9994c8b7eb05998a791e08a6a`. Assigned by the 30 November board batch coordinator (7630 and 7640-7680 are held by the
+Rewards v42 session, 7690 and 7700 by sibling builders). Built on main 414bf08 plus the grid completion fix
+(`claude/rewards-grid-review-completion`, no migration). Recheck both installations' watermarks and any competing
+reservation at admission.
+
+Creates the owner-only `app.reward_config_creation_lease` (FORCE row security, policy `reward_config_creation_lease_owner`
+to `ai_hr_owner` with `app.acting_as_owner()`, no grants) and its readers `app.reward_config_creation_company()`,
+`_creation_group()` and `_created_unit(uuid)`. It adds owner policies `reward_config_creation_cycle_read` / `_insert`
+(`reward_setup_cycle`), `reward_config_creation_year_insert` (`reward_company_year_review`) and
+`reward_config_creator_governance_read` / `_history_read` (`reward_governance`, `reward_governance_history`), all to
+`ai_hr_owner` with once-per-statement answers. It adds the definers `app.reward_config_group_rewards_reachable()`,
+`_review_creation_allowed(uuid)`, `_onehr_source(uuid,uuid,integer)`, `_created_unit_source(uuid)`,
+`_created_unit_complete(...)`, `_creator_unit_ids()` and `_creator_setup_rows()`. It replaces only owner-owned
+functions, each restated from its latest body: `app.reward_config_create_planned_unit` and
+`app.reward_policy_binding_guard` (6100), `app.reward_config_architecture_for_source` (5600), and
+`app.reward_review_plan_activate`, `_metadata` and `_rows` (6100, same signatures). EXECUTE goes only to `ai_hr_app` on
+its five entry points and never to PUBLIC. No existing row, column, table or purpose-owned object changes. This entry
+carries no deployment authority.
+
+# Board 15c75a96: External User sign-in details and Delete account, 30 November 2026
+
+Reserve `7700_external_login_deletion`, journal index `11100`, timestamp `1795495007700`, SQL SHA-256
+`ce0a8afcbb6e4bf8d2c5f371f2b3c7807197e96bc0900442ae237c8b19ec5200`. Assigned by the 30 November board batch coordinator (7630-7680 are held by the
+Rewards session; 7690 and 7710 by sibling builders). Built on main 414bf08ca, whose journal ends at `7620` (index
+`11020`). Depends on none of 7630-7710. Recheck both installations' watermarks and any competing reservation at
+admission.
+
+Creates the append-only `public.app_user_deletion` (tenant, deleted login, who, when, reason 5-500; foreign keys to
+tenant and app_user; one row per login; never the actor's own login). Row security is enabled with no policy and
+neither PUBLIC nor `ai_hr_app` holds a table privilege. Adds the nullable `app_manual_identity_enrollment.released_at`
+(NULL on every existing row) and recreates `manual_identity_username_uq` with the same columns plus
+`released_at IS NULL`, so a deleted login's username is free again; every existing row keeps its uniqueness. Adds
+SECURITY DEFINER functions with pinned search paths, EXECUTE to `ai_hr_app` only: `app.external_login_admit`,
+`app.external_login_contact_email`, `app.external_login_change_details`, `app.external_login_delete`,
+`app.internal_auth_forget` (only for a revoked, deleted subject), `app.deleted_login_ids()`,
+`app.released_login_person_ids()` (any tenant administrator, ids only) and `app.login_deletion_fact(uuid)`; and the
+private `app.external_login_rank` and `app.login_email_held` (no application EXECUTE). Re-creates
+`app.create_login_person` (latest body 0676) so a person whose every login is deleted and who holds no employment no
+longer blocks the address; nothing else in it changes. No CREATE POLICY, so no access-rule text changes. No backfill;
+the new table starts empty. This entry carries no deployment authority.
+
+# Board e742b5d2: EPF Contribution Rounding Method for Manual, Top-up and Semi-Auto EPF, 30 November 2026
+
+Reserve `7690_company_epf_rate_rounding`, journal index `11090`, timestamp `1795495007690`, SQL SHA-256
+`25b8a0df33a9bee3d0b76efa3588e6e9bdd886a5a08df7f8494fc57572213bda`. Assigned by the 30 November board batch
+coordinator (7630 is PR 366 and 7640-7680 are held by the Rewards session; 7700 and 7710 are sibling builders of this
+batch). Built on main 414bf08ca, whose journal ends at `7620` (index `11020`). Depends on none of 7630-7680 or 7700-7710.
+Recheck both installations' watermarks and any competing reservation at admission.
+
+Adds the nullable `company_statutory_my.epf_rate_rounding` text column and the CHECK
+`company_statutory_my_epf_rate_rounding_ck` (NULL, `table` or `next_ringgit`). NULL means Round by Table, so every
+existing and new company starts on Round by Table with no backfill and no data script. The writers reviewed before the
+CHECK are `setCompanyStatutoryMY` and `initializeCompanyStatutoryMY` (neither writes the column before this migration);
+7550 and 7590 only read the table. Covered by the table's existing row security (0016) and grants (0015): no table,
+policy, grant, function or row changes. This entry carries no deployment authority.
+
+# Board 343ae9cf: Reward Desk Cycle readiness, 30 November 2026
+
+Reserve `7630_reward_cycle_readiness`, journal index `11030`, timestamp `1795495007630`, SQL SHA-256
+`313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143`. Allocated by the Reward Desk v42 stage 1 builder (`claude/rd42-readiness`), built on main
+1f36b25548, whose ledger ends at `7620` (index `11020`, timestamp `1795495007620`). A fresh fetch of every remote branch
+(30 November 2026) found no branch holding 7630-8999 (the 9001-9995 files on 10-11 November branches are numbers
+renumbered before merge). Depends on none of 7580-7620. Recheck both installations' watermarks and any competing
+reservation (other v42 stage 1 lanes) at admission.
+
+Adds three nullable columns to the populated `public.reward_cycle` (`opened_at`, `opened_by` FK app_user, `open_reason`)
+with the check `reward_cycle_open_stamp` (all three NULL on every existing cycle, so it validates without a rewrite; no
+existing writer names them). Creates `public.reward_cycle_readiness_signoff` (one row per signed-off item code, PK
+tenant/cycle/code, FK to the cycle) and the append-only `public.reward_cycle_readiness_history` (tick, untick and opening,
+with actor, time, reason and open items), each with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and
+`ai_hr_app` (the 7600 pattern), and one history index. Adds five functions, EXECUTE to `ai_hr_app` only: the security
+invoker predicate `app.reward_cycle_readiness_allowed()` and the SECURITY DEFINER `app.reward_cycle_readiness(uuid,date)`
+(the page read), `app.reward_cycle_readiness_sign(uuid,text,boolean)`, `app.reward_cycle_open(uuid,text[],text)` and
+`app.reward_cycle_release_admitted(uuid)` (the release gate), all owned by the migration owner with pinned search paths.
+No CREATE POLICY, so no access-rule text changes; no existing table, row, policy, function or grant changes; no
+backfill. This entry carries no deployment authority.
+
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
 Reserve `7620_overtime_pattern_planned_eligibility`, journal index `11020`, timestamp `1795495007620`, SQL SHA-256

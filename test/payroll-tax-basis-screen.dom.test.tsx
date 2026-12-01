@@ -15,6 +15,7 @@ import {TaxBasisProgress} from '../app/payroll/income-tax-recalculation/progress
 import TaxBasisPage from '../app/payroll/income-tax-recalculation/page';
 import TaxBasisBatchPage from '../app/payroll/income-tax-recalculation/[id]/page';
 import type {TaxBasisBatch,TaxBasisEmployee,TaxBasisPreview,TaxBasisSelection} from '../lib/payroll-tax-basis';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const mocks=vi.hoisted(()=>({preview:vi.fn(),groupPreview:vi.fn(),groupConfirm:vi.fn(),groupProgress:vi.fn(),confirm:vi.fn(),recover:vi.fn(),continue:vi.fn(),push:vi.fn(),refresh:vi.fn(),options:vi.fn(),list:vi.fn(),get:vi.fn()}));
 vi.mock('../app/payroll/income-tax-recalculation/actions',()=>({previewTaxBasisAction:mocks.preview,confirmTaxBasisAction:mocks.confirm,recoverTaxBasisAction:mocks.recover,continueTaxBasisAction:mocks.continue,queueTaxBasisGroupPreviewAction:mocks.groupPreview,taxBasisGroupProgressAction:mocks.groupProgress,queueTaxBasisGroupConfirmationAction:mocks.groupConfirm}));
@@ -23,7 +24,7 @@ vi.mock('../lib/authz',()=>({requirePayrollAccess:async()=>({tenantId:'tenant-a'
 vi.mock('next/navigation',()=>({useRouter:()=>({push:mocks.push,refresh:mocks.refresh}),notFound:()=>{throw Error('NEXT_NOT_FOUND');}}));
 vi.mock('next/link',()=>({default:({href,children,...props}:any)=><a href={href} {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:string)=>createTranslator({locale:'en',messages:en,namespace:namespace as never}),getFormatter:async()=>createFormatter({locale:'en',timeZone:'Asia/Kuala_Lumpur'})}));
-const catalogs={en,ms,zh,ta,th,vi:viMessages};
+const catalogs=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 const batchId='b1111111-1111-4111-8111-111111111111';
 const options:TaxBasisOptions={companies:[{id:'company-a',name:'Example Company'},{id:'company-b',name:'Other Company'}],employees:[{id:'employee-a',companyId:'company-a',employeeNo:'E001',name:'Aina'},{id:'employee-b',companyId:'company-a',employeeNo:'E002',name:'Daniel'},{id:'employee-c',companyId:'company-b',employeeNo:'X001',name:'Outside company'}],years:[2026,2025],canRecalculate:true};
 function employee(overrides:Partial<TaxBasisEmployee>={}):TaxBasisEmployee{return {id:'employee-a',employeeNo:'E001',name:'Aina',status:'ready',reason:null,recordCount:1,beforeTaxable:5000,taxable:5500,difference:500,beforeExempt:500,exempt:0,months:[{payslipId:'slip-a',period:'2026-01',sourceHash:'source-a',beforeTaxable:5000,taxable:5500,difference:500,beforeExempt:500,exempt:0,ytdTaxable:5500,ytdExempt:0,items:[{code:'TRV',name:'Travel',amount:500,previousTreatment:'Non-Taxable',latestTreatment:'Taxable',taxable:500,exempt:0}],basis:{version:1,pcb:5500,exemptionUsed:{},items:[],rulesHash:'rules-a'}}],...overrides};}

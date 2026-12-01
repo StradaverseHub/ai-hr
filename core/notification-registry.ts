@@ -185,6 +185,8 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
       const item=typeof payload?.itemLabel==='string'?payload.itemLabel:'Rewards configuration';
       const count=typeof payload?.changedCount==='number'&&Number.isSafeInteger(payload.changedCount)&&payload.changedCount>0?` (${payload.changedCount} ${payload.changedCount===1?'value':'values'})`:'';
       const reason=typeof payload?.reason==='string'&&payload.reason?`, reason: ${payload.reason}`:'';
+      // Board 9f987772: one notice per Review Plans run in which CTRO or HR Admin created reviews without a seat.
+      if(payload?.action==='reviews-created')return {severity:'action',title:'rewardConfig.notificationTitle',body:`Reviews created by ${actor} from ${item} - set-up waiting`.slice(0,500),linkPath:'/admin/rewards/review-setup'};
       return {severity:'info',title:'rewardConfig.notificationTitle',body:`${actor} changed ${item}${count}${reason}`.slice(0,500),linkPath:'/admin/rewards/change-log'};
     },
     recipientPort:'rewardConfigChanged',recipients:readers.rewardConfigChanged,

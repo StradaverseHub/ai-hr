@@ -331,6 +331,11 @@ payroll truth stays in its source tables.
   `docs/architecture/FUTURE-BUILD-CONTRACT.md` ("Database read cost"). They are enforced by shrink-only ratchets,
   `test/read-cost-ratchets.test.ts` and `test/read-cost-policy-authority.test.ts`, with allowlists in
   `test/read-cost-ratchets/`. A raised route budget is recorded here or in the area's ADR, in the same PR.
+- Whole-tree redraw ratchet (1 December 2026). A review of the work merged after the standard found five saves or job
+  pages that redrew the frame through a page-level `revalidatePath` or `router.refresh()`, which the layout-only
+  ratchet did not count. They were converted (`redrawPageKeepingFrame` and `components/bulk-job-watch.tsx` in
+  `lib/action-navigation.ts`'s pattern), and `frame-redraw.json` now holds every remaining page-level
+  `revalidatePath`, tag revalidation, `next/cache` `refresh()` and `router.refresh()` so that none is added.
 - Raised budget, board 124a979e (26 November 2026): `removeFixedTransactionDialogAction` 21 -> 22 statements
   (test/payroll-board-20261125-action-read-budget.test.ts, alpha-focused-checks run 45770342651). The extra statement
   is the one bounded `INSERT ... SELECT` every recalculation mark now makes to record a pending mark for an employee
@@ -367,11 +372,11 @@ parses and plans it each time (and the driver parses it twice, describing it fir
   connection ends (six hours), whereas an unnamed statement frees them after the call. The first full gate of this
   change (run 45850704112) was OOM-killed in its 2 GiB PostgreSQL container for that reason. Measured per backend and
   per statement text (`test/planning-cost-prepared-reads.test.ts`, through a test-only login holding the application
-  role and `pg_read_all_stats`): about 7.0 MB for an account task text and for the largest Before payroll text, at
-  most 1.22 MB for a request preamble, 0.92 MB for the recruitment to-dos, 1.34 MB and 0.40 MB for the payroll
+  role and `pg_read_all_stats`): about 7.5 MB for an account task text (7.0 MB before the Reward Desk v42 bell facts; the
+  owner approved recording 7.6 MB on 1 December 2026) and 7.0 MB for the largest Before payroll text, at most 1.22 MB for a request preamble, 0.92 MB for the recruitment to-dos, 1.34 MB and 0.40 MB for the payroll
   freshness reads. These statements have several texts each, so a process prepares only the first few texts of each
   (`PREPARED_READ_TEXT_LIMITS`: 2, 2, 3, 4, 1, 1) and sends later ones unnamed, as before. One backend then retains at
-  most about 38 MB, 47.7 MB with a 25% margin (`PREPARED_READ_BACKEND_BOUND_BYTES`); the scale test fails if a text
+  most about 39.2 MB, 48.9 MB with a 25% margin (`PREPARED_READ_BACKEND_BOUND_BYTES`); the scale test fails if a text
   grows beyond its recorded size. Multiply by the backends that serve web processes: direct connections are web
   processes × `AIHR_DB_POOL_MAX`; through PgBouncer, at most `default_pool_size + reserve_pool_size` server connections
   (2 × cores + 2 + reserve) times the number of web processes.

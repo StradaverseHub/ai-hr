@@ -8,8 +8,9 @@ import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { EaEmployeePicker, type EaPickerStrings } from '../app/payroll/statutory-forms/ea/employee-picker';
+import {typedCatalogues} from './helpers/message-catalogues';
 
-const catalogs = { en, ms, ta, th, vi, zh };
+const catalogs = typedCatalogues({ en, ms, ta, th, vi, zh });
 function strings(locale: keyof typeof catalogs): EaPickerStrings {
   const t = createTranslator({ locale, messages: catalogs[locale], namespace: 'payroll.statutoryForms' });
   return { searchName: t('eaSearchName'), searchNamePlaceholder: t('eaSearchNamePlaceholder'), searchCode: t('eaSearchCode'), searchCodePlaceholder: t('eaSearchCodePlaceholder'), selectAll: t('eaSelectAll'), clear: t('eaClear'), selectedTemplate: t('eaSelectedCount', { count: '{count}' }), generate: t('pcb2iiGenerate'), preview: t('pcb2iiPreview'), colSelect: t('eaColSelect'), colCode: t('eaColCode'), colName: t('colEmployee'), colDepartment: t('eaColDepartment'), colStatus: t('colStatus'), noMatch: t('eaNoMatch'), tooMany: t('eaTooMany', { max: 200 }) };

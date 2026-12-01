@@ -7,8 +7,9 @@ import {PERFORMANCE_AREA_TABS} from '../packs/performance/onehr/tab-model';
 describe('composed application navigation declarations, not permission or execution proof',()=>{
  it('preserves every existing shell identity and composes published owner references',()=>{
   const app=declaredApplicationNavigationCatalogue(),shell=declaredNavigationCatalogue();
-  // The combined inventory contains 225 durable identities (board 8fa0a31d retired the duplicate Security Center overview row), including Contract and Offboarding postings, Recruitment and employee referrals.
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(225);
+  // The combined inventory contains 222 durable identities (board 8fa0a31d retired the duplicate Security Center overview row; board f25224d0's
+  // Reward Desk v42 menu has 12 Rewards lines where there were 15), including Contract and Offboarding postings, Recruitment and employee referrals.
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(222);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
   // revision-2 menu order.
@@ -24,16 +25,16 @@ describe('composed application navigation declarations, not permission or execut
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
   expect(sources).toHaveLength(59);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(225);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(225);
-  expect(app.declarations.find(row=>row.id==='shell.rewardsAllReviews')).toMatchObject({
-   sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardsAllReviews',declaredHref:'/rewards/reviews',
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(222);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(222);
+  // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
+   sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',
   });
-  expect(app.declarations.find(row=>row.id==='shell.rewardsPromotions')).toMatchObject({
-   sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardsPromotions',declaredHref:'/rewards/promotions',
-  });
-  expect(app.declarations.find(row=>row.id==='shell.rewardsSharedConfiguration')).toMatchObject({sourceKey:'shell-slot:rewardsSharedConfiguration',declaredHref:'/admin/rewards/review-plans'});
-  expect(app.declarations.find(row=>row.id==='shell.rewardsHistoryUpload')).toMatchObject({sourceKey:'shell-slot:rewardsHistoryUpload',declaredHref:'/rewards/history-upload'});
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskCycleReadiness')).toMatchObject({sourceKey:'shell-slot:rewardDeskCycleReadiness',declaredHref:'/admin/rewards/cycle-readiness'});
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskOrganisation')).toMatchObject({sourceKey:'shell-slot:rewardDeskOrganisation',declaredHref:'/admin/rewards/review-plans'});
+  expect(app.declarations.find(row=>row.id==='shell.rewardDeskDataCentre')).toMatchObject({sourceKey:'shell-slot:rewardDeskDataCentre',declaredHref:'/admin/rewards/salary-structures'});
+  expect(app.declarations.some(row=>row.id==='shell.rewardsAllReviews'||row.id==='shell.rewardsPromotions'||row.id==='shell.rewardsHistoryUpload')).toBe(false);
   expect(app.declarations.some(row=>row.id==='shell.rewardsReviewCycles'||row.id.startsWith('submenu.rewards.'))).toBe(false);
  });
  it('names the actual static-tab renderers while retaining their native policy owners',()=>{

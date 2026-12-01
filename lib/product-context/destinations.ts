@@ -191,6 +191,12 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // b945f0cc: seat-scoped off-cycle flows stay in native navigation.
  '/rewards/offcycle/new',
  '/rewards/offcycle/settings',
+ // Reward Desk v42 stage 1 (boards f25224d0, 343ae9cf): the Off-Cycle and Budget pages read the viewer's seats
+ // (rewardPageFacts), and Cycle readiness admits whole-group Group Rewards configuration only
+ // (app.reward_cycle_readiness_allowed). A coarse role does not say who holds either.
+ '/rewards/offcycle',
+ '/rewards/budget',
+ '/admin/rewards/cycle-readiness',
  '/rewards/promotions',
  '/rewards/rules',
  // ADR-0049 — Recruitment admits HR administrators and the company-scoped Recruiting Partner per company
@@ -316,7 +322,8 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/me/notifications','everyone','notifications'],['/me/payroll-readiness','everyone',null],['/me/payslip','everyone','payroll'],['/me/performance','everyone',null],
  ['/me/tax-relief','everyone','payroll'],['/me/tp3','everyone','payroll'],['/notices','everyone',null],['/org','everyone',null],
  ['/payroll','admin','payroll'],['/payroll/back-pay','admin','payroll'],['/payroll/borang-8a/preview','admin','payroll'],
- ['/payroll/borang-8b/preview','admin','payroll'],['/payroll/borang-a/preview','admin','payroll'],['/payroll/borang-bbcd/preview','admin','payroll'],
+ ['/payroll/borang-8b/preview','admin','payroll'],['/payroll/borang-a/listing','admin','payroll'],['/payroll/borang-a/preview','admin','payroll'],
+ ['/payroll/borang-bbcd/listing','admin','payroll'],['/payroll/borang-bbcd/preview','admin','payroll'],
  ['/payroll/configuration','admin','payroll'],['/payroll/configuration/eis','admin','payroll'],['/payroll/configuration/epf','admin','payroll'],
  ['/payroll/configuration/hrdf','admin','payroll'],['/payroll/configuration/pcb','admin','payroll'],
  ['/payroll/configuration/skbbk','admin','payroll'],['/payroll/configuration/socso','admin','payroll'],['/payroll/control-tower','admin','payroll'],

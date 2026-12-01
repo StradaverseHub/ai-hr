@@ -177,6 +177,43 @@ export function scanLayoutRevalidate(root:string):Site[]{
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Ratchet: every other whole-tree redraw after a save (ADR 0181 decision 4, contract rule 4). From a server action,
+// revalidatePath (any path), revalidateTag, updateTag and next/cache refresh() make Next draw the whole tree again in
+// the action's response; from the client, router.refresh() does the same. Saves return their result or next address
+// and the client navigates in-app (ActionNavigateForm, redrawPageKeepingFrame in lib/action-navigation.ts), which
+// draws only the page below the shared layouts. Layout-wide revalidatePath keeps its own list above and is not
+// counted again here.
+
+const ANY_REVALIDATE=/\brevalidatePath\s*\(/g;
+const TAG_REDRAW=/(?<![\w$.])(revalidateTag|updateTag)\s*\(/g;
+/** A refresh() imported from next/cache (the server action form). */
+const CACHE_REFRESH_IMPORT=/import\s*\{[^}]*\brefresh\b[^}]*\}\s*from\s*['"]next\/cache['"]/;
+const CACHE_REFRESH=/(?<![\w$.])refresh\s*\(\s*\)/g;
+/** router.refresh(), routerRef.current.refresh(), nextRouter?.refresh(): a receiver named for the router. */
+const ROUTER_REFRESH=/(?<![\w$.])[A-Za-z_$]*[Rr]outer[\w$]*(?:\.current)?\??\.refresh\s*\(\s*\)/g;
+
+export function frameRedrawSites(file:string,raw:string):Site[]{
+ const masked=mask(raw,{strings:false});
+ const layout=new Set<number>();
+ const layoutRe=new RegExp(LAYOUT_REVALIDATE.source,'g');
+ for(let m;(m=layoutRe.exec(masked));)layout.add(m.index);
+ const sites:Site[]=[];
+ const any=new RegExp(ANY_REVALIDATE.source,'g');
+ for(let m;(m=any.exec(masked));){
+  if(!layout.has(m.index))sites.push({key:`${file} | page revalidatePath`,file,line:lineAt(raw,m.index),text:lineText(raw,m.index)});
+ }
+ const tags=new RegExp(TAG_REDRAW.source,'g');
+ for(let m;(m=tags.exec(masked));)sites.push({key:`${file} | ${m[1]}`,file,line:lineAt(raw,m.index),text:lineText(raw,m.index)});
+ // An import is not a comment, so the masked text still shows it.
+ if(CACHE_REFRESH_IMPORT.test(masked))sites.push(...sitesOf(file,raw,masked,new RegExp(CACHE_REFRESH.source,'g'),`${file} | cache refresh`));
+ sites.push(...sitesOf(file,raw,masked,new RegExp(ROUTER_REFRESH.source,'g'),`${file} | router refresh`));
+ return sites;
+}
+export function scanFrameRedraw(root:string):Site[]{
+ return sourceFiles(root,REVALIDATE_DIRS).flatMap(file=>frameRedrawSites(file,read(root,file)));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Ratchet: per-company or per-row loops in a request (scale rule 2).
 
 /** Request-path code: pages, layouts, route handlers, server actions and server components, plus the mobile API.

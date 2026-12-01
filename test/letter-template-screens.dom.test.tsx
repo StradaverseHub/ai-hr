@@ -10,7 +10,7 @@ import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
 import {todayInKualaLumpur} from '../lib/hr-date';
 const mocks=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi',scopeIds:[] as string[],access:vi.fn(),list:vi.fn(),detail:vi.fn(),history:vi.fn(),save:vi.fn(),update:vi.fn(),preview:vi.fn()}));
-const catalogues={en,ms,zh,ta,th,vi:viMessages};
+const catalogues=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 vi.mock('../lib/authz',()=>({requireModule:async()=>({})}));
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{tenantId:'fixture',userId:'current-user'},scopeIds:mocks.scopeIds,allowedCount:2})}));
 vi.mock('../core/letters',()=>({letterCompanyAccess:mocks.access,listLetterTemplates:mocks.list,getLetterTemplate:mocks.detail,listLetterTemplateVersions:mocks.history}));
@@ -20,6 +20,7 @@ import TemplatesPage from '../app/letters/templates/page';
 import TemplatePage from '../app/letters/templates/[versionId]/page';
 import NewPage from '../app/letters/templates/new/page';
 import EditPage from '../app/letters/templates/[versionId]/edit/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 const companyId='00000000-0000-4000-8000-000000000001',versionId='00000000-0000-4000-8000-000000000002',templateId='00000000-0000-4000-8000-000000000003',fieldId='00000000-0000-4000-8000-000000000004';
 const day=todayInKualaLumpur(),definition={key:'employeeName',label:'Employee name',description:'Canonical name',kind:'text',source:'employee.name',required:true,editable:false,sensitive:false};
 function detail(){return {root:{id:templateId,companyId,revision:4,code:'LETTER',deactivated:false},version:{id:versionId,ordinal:2,name:'Fictional template',category:'confirmation',effectiveFrom:day,status:'submitted',createdBy:'other-author',document:{version:1,language:'en',blocks:[{type:'paragraph',content:[{type:'text',text:'<script>untrusted literal</script>',marks:['bold']},{type:'field',key:'employeeName'}]}]},presentation:{letterheadAssetId:null,signatoryUserId:'signer'}},fields:[{id:fieldId,definition,active:true,ordinal:3}],appearance:{letterhead_name:null,signatory_name:'Fictional signer'}};}

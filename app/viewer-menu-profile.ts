@@ -17,7 +17,8 @@ import { lifecycleModuleNavigation } from './lifecycle/workflow-availability';
  */
 export type ViewerMenuProfile = {
   shellAccess: Awaited<ReturnType<typeof readShellNavigationAccess>>;
-  rewardDestinations: Awaited<ReturnType<typeof import('@/packs/rewards/service').rewardNavigation>>;
+  // Board f25224d0: the Reward Desk v42 menu lines and Quick actions entries (narrower than page access).
+  rewardDestinations: Awaited<ReturnType<typeof import('@/packs/rewards/service').rewardMenuDestinations>>;
   lifecycleNavigation: Awaited<ReturnType<typeof lifecycleModuleNavigation>>;
   offboardingPostingsAccess: boolean;
 };
@@ -76,7 +77,7 @@ export function viewerMenuProfile(session: SessionContext, version: Promise<stri
     const [shellAccess, rewardDestinations, lifecycleNavigation, offboardingPostingsAccess] = await Promise.all([
       readShellNavigationAccess(session, !isAdmin(session), isAdmin(session)),
       rewardsEnabled
-        ? import('@/packs/rewards/service').then(({ rewardNavigation }) => rewardNavigation(session)).catch(() => { degraded = true; return []; })
+        ? import('@/packs/rewards/service').then(({ rewardMenuDestinations }) => rewardMenuDestinations(session)).catch(() => { degraded = true; return []; })
         : Promise.resolve([]),
       lifecycleModuleNavigation(session),
       lifecycleEnabled ? offboardingPostingAccess(session).catch(() => { degraded = true; return false; }) : Promise.resolve(false),

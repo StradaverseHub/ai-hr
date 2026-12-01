@@ -35,6 +35,7 @@ import {headcountFilters,parsePersonnelListQuery,type PersonnelSearchParams} fro
 import {EMPLOYEE_COLUMN_KEYS} from '../lib/employee-columns';
 import {pgSqlState} from '../lib/db-error';
 import {closeAll,migrateTestDb,owner} from './harness';
+import {installPersonnelLeaverOwners} from './helpers/personnel-leaver-owners';
 import {sql} from 'drizzle-orm';
 import type {TransactionSql} from 'postgres';
 import {withTenant} from '../db/client';
@@ -68,7 +69,8 @@ beforeAll(async()=>{
  // The oracle state: the Personnel owners exactly as they were before 5020.
  reapplyMigration=await installPreMigrationOwners();
 },240_000);
-afterAll(async()=>{try{await reapplyMigration?.();await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
+// The oracle replays 5020 only; re-install 7770's Personnel readers (board 02b53b36) for the next file in this worker.
+afterAll(async()=>{try{await reapplyMigration?.();await installPersonnelLeaverOwners();await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
 async function migrate9880(){if(reapplyMigration){const reapply=reapplyMigration;reapplyMigration=undefined;await reapply();}}
 
 /** The pre-5020 exact owner's answers. */

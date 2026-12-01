@@ -23,7 +23,8 @@ const caption='text-xs font-medium uppercase tracking-wide text-muted-foreground
 const readOnlyCls=`${inputCls} min-h-11 border-dashed bg-muted text-muted-foreground`;
 const button=(cls:string)=>`${cls.replace('h-9','min-h-11')} whitespace-normal`;
 
-function Shell({open,onOpenChange,trigger,triggerClassName,title,description,children}:{open:boolean;onOpenChange:(open:boolean)=>void;trigger:string;triggerClassName:string;title:string;description?:string;children:ReactNode}){
+/** Also the shell of the Delete account confirmation (external-account-panel.tsx, board 15c75a96). */
+export function Shell({open,onOpenChange,trigger,triggerClassName,title,description,children}:{open:boolean;onOpenChange:(open:boolean)=>void;trigger:string;triggerClassName:string;title:string;description?:string;children:ReactNode}){
  const t=useTranslations('accountManagement');
  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
   <Dialog.Trigger asChild><button type="button" className={triggerClassName}>{trigger}</button></Dialog.Trigger>

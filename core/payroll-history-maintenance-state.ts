@@ -31,9 +31,15 @@ export function maintenanceNativeItems(values:ImportedPayrollValues,codes:Readon
  for(const [dest,value]of [['allowance',values.allowance],['overtime',values.overtimePay],['bonus',values.bonus],['other_deduction',values.otherDeductions]] as const)if(sum(dest)!==historyMoneyCents(value))fail('The original native Pay Item detail does not reconcile. Its baseline is preserved; item maintenance requires unambiguous source detail.');
  return items.map(item=>({...item,sourceRows:[]}));
 }
+/** Where the payroll engine's cash buckets land on a native payslip. Untaxed paid earnings ('reimburse': an allowance
+ * with every statutory tick off, or the exempt part of one) are paid inside the payslip's `allowance` figure
+ * (core/payroll.ts, `allowance = allowanceApplied + reimburse + ...`), so they share the allowance destination. A line
+ * split between `wage` and `reimburse` therefore still has one destination. */
+type CashDestination='allowance'|'overtime'|'bonus'|'other_deduction';
+const cashBucketDestination:Record<string,CashDestination>={wage:'allowance',reimburse:'allowance',ot:'overtime',bonus:'bonus',deduct:'other_deduction'};
 function retainedHistoryCodes(values:ImportedPayrollValues,codes:ReadonlyMap<string,ImportCodeEntry>):Map<string,ImportCodeEntry>{
  const retained=new Map(codes),lines=values.statutory.importedLines??values.statutory.componentLines;
- if(Array.isArray(lines))for(const line of lines){if(!line||typeof line.code!=='string'||!Array.isArray(line.buckets))continue;const buckets=[...new Set(line.buckets.map((bucket:{bucket?:string})=>bucket.bucket).filter((bucket:unknown)=>['wage','ot','bonus','deduct'].includes(String(bucket))))];if(buckets.length!==1)fail('The original cash item destination is ambiguous.');const current=codes.get(upper(line.code));if(!current)fail(`Original Pay Item ${line.code} is archived or unmapped.`);const destination=buckets[0]==='wage'?'allowance':buckets[0]==='ot'?'overtime':buckets[0]==='bonus'?'bonus':'other_deduction';retained.set(upper(line.code),{...current,destination,direction:destination==='other_deduction'?'deduction':'earning'});}
+ if(Array.isArray(lines))for(const line of lines){if(!line||typeof line.code!=='string'||!Array.isArray(line.buckets))continue;const destinations=[...new Set<CashDestination>((line.buckets as {bucket?:unknown}[]).flatMap(bucket=>{const destination=cashBucketDestination[String(bucket?.bucket)];return destination?[destination]:[];}))];if(destinations.length!==1)fail('The original cash item destination is ambiguous.');const current=codes.get(upper(line.code));if(!current)fail(`Original Pay Item ${line.code} is archived or unmapped.`);const destination=destinations[0];retained.set(upper(line.code),{...current,destination,direction:destination==='other_deduction'?'deduction':'earning'});}
  return retained;
 }
 

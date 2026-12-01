@@ -4,7 +4,7 @@ import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
-import {type RewardCapability} from './access-policy-model';
+import {type RewardCapability,type RewardPageFacts,rewardPageDestinations,rewardMenuFromFacts} from './access-policy-model';
 export async function rewardSetupAuthorityTx(tx:Tx,_ctx:SessionContext,companyId:string|null|undefined,operation:'library_view'|'manage'){
  const [r]=await tx.execute<{allowed:boolean}>(sql`select app.reward_setup_allowed(${companyId??null}::uuid,${operation}) as allowed`);
  if(!r?.allowed)throw new Error('This Rewards configuration is not available to you.');
@@ -88,14 +88,10 @@ export async function rewardSetupEntry(ctx:SessionContext){return withRewardsTen
 export async function rewardSetupGrantAdministration(ctx:SessionContext){return withRewardsTenant(ctx,async tx=>{const [actor]=await tx.execute<{allowed:boolean}>(sql`select app.is_group_admin() as allowed`);if(!actor?.allowed)throw Error('Group administrator authority is required.');const users=await tx.execute<{id:string;name:string;active:boolean}>(sql`select u.id,p.full_name as name,(u.archived_at is null and not app.login_blocked(u.id)) as active from app_user u join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.tenant_id=app.current_tenant_id() and app.access_workforce_person(p.id,'workforce.view') order by p.full_name,u.id`);const companies=await tx.execute<{id:string;name:string}>(sql`select id,legal_name as name from company where tenant_id=app.current_tenant_id() and archived_at is null order by legal_name`);const grants=await tx.execute<{id:string;userId:string;companyId:string|null;role:'gr'|'ctro';validFrom:string;validTo:string|null;active:boolean;reason:string;revision:number}>(sql`select id,user_id as "userId",company_id as "companyId",role,valid_from::text as "validFrom",valid_to::text as "validTo",active,reason,revision from reward_setup_grant where tenant_id=app.current_tenant_id() order by created_at desc,id`);return{users,companies,grants};});}
 export async function saveRewardSetupGrant(ctx:SessionContext,raw:unknown){const p=z.object({id:z.uuid().nullable(),revision:z.number().int().nonnegative(),userId:z.uuid(),companyId:z.uuid().nullable(),role:z.enum(['gr','ctro']),validFrom:z.iso.date(),validTo:z.iso.date().nullable(),active:z.boolean(),reason:z.string().trim().min(10).max(4000)}).strict().parse(raw);if(p.validTo&&p.validTo<p.validFrom)throw Error('End date must follow start date.');return withRewardsTenant(ctx,async tx=>{const{lockAccessConfigurationWriteTx}=await import('../../core/access-configuration-lock');await lockAccessConfigurationWriteTx(tx,ctx.tenantId);await assertRewardWritableTx(tx);const [actor]=await tx.execute<{allowed:boolean}>(sql`select app.is_group_admin() as allowed`);if(!actor?.allowed)throw Error('Group administrator authority is required.');const [user]=await tx.execute<{allowed:boolean}>(sql`select exists(select 1 from app_user u join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.id=${p.userId}::uuid and u.tenant_id=app.current_tenant_id() and u.archived_at is null and not app.login_blocked(u.id) and app.access_workforce_person(p.id,'workforce.view')) as allowed`);if(p.active&&!user?.allowed)throw Error('Choose a currently authorized login.');if(p.active){const [overlap]=await tx.execute<{exists:boolean}>(sql`select exists(select 1 from reward_setup_grant g where g.tenant_id=app.current_tenant_id() and g.user_id=${p.userId}::uuid and g.company_id is not distinct from ${p.companyId}::uuid and g.role=${p.role} and g.active and g.id is distinct from ${p.id}::uuid and coalesce(g.valid_to,'infinity'::date)>=${p.validFrom}::date and coalesce(${p.validTo}::date,'infinity'::date)>=g.valid_from) as exists`);if(overlap?.exists)throw Error('An active grant already overlaps this user, role and scope.');}let before:unknown=null,id=p.id;if(id){const [old]=await tx.execute<{revision:number;userId:string;companyId:string|null;role:string}>(sql`select revision,user_id as "userId",company_id as "companyId",role,valid_from,valid_to,active,reason from reward_setup_grant where id=${id}::uuid and tenant_id=app.current_tenant_id() for update`);if(!old||old.revision!==p.revision||old.userId!==p.userId||old.companyId!==p.companyId||old.role!==p.role)throw Error('This setup grant changed. Reload before saving.');before=old;await tx.execute(sql`update reward_setup_grant set valid_from=${p.validFrom}::date,valid_to=${p.validTo}::date,active=${p.active},reason=${p.reason},revision=revision+1,updated_at=now() where id=${id}::uuid`);}else{if(p.revision!==0)throw Error('New grants must start at revision zero.');const [added]=await tx.execute<{id:string}>(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,valid_to,active,created_by,reason) values(app.current_tenant_id(),${p.userId}::uuid,${p.companyId}::uuid,${p.role},${p.validFrom}::date,${p.validTo}::date,${p.active},app.current_user_id(),${p.reason}) returning id`);id=added.id;}await policyAuditTx(tx,'setup-authority.changed',id!,{before,after:{...p,id,revision:p.revision+1},reason:p.reason});return id!;});}
 
-/** Menu visibility follows the same capabilities and setup authority as the destination pages. */
-export function rewardNavigation(ctx: SessionContext) {
+/** One statement: every page fact and the seats the v42 menu is cut by. Shared by the page-access list and the menu. */
+function rewardPageFacts(ctx:SessionContext){
   return withRewardsTenant(ctx, async tx => {
-    const [pages] = await tx.execute<{
-      review: boolean; analytics: boolean; approvals: boolean; rules: boolean; promotions: boolean;
-      historyUpload: boolean; manage: boolean; plans: boolean; pat: boolean; salary: boolean; bonus: boolean; access: boolean; bootstrap: boolean; rolePermissions: boolean;
-      setup: boolean; limits: boolean;
-    }>(sql`
+    const [pages] = await tx.execute<RewardPageFacts>(sql`
       with visible_units as (
         select id, company_id, kind from reward_unit
         where tenant_id = app.current_tenant_id() and deleted_at is null
@@ -118,30 +114,33 @@ export function rewardNavigation(ctx: SessionContext) {
         app.reward_config_page_allowed(null, 'bonus.view', 'library_view') as bonus,
         app.is_group_admin() as bootstrap,
         -- 70d5e7c5: Review Set-up for Group Rewards (edit), CTRO and EC (view) on an annual review.
-        exists(select 1 from visible_units u where u.kind = 'annual'
-          and exists(select 1 from app.reward_roles(u.id) r where r in ('gr','ctro','ec'))) as setup,
+        (exists(select 1 from visible_units u where u.kind = 'annual'
+          and exists(select 1 from app.reward_roles(u.id) r where r in ('gr','ctro','ec')))
+          -- 9f987772: the creator of a review who holds no seat on it, view only.
+          or cardinality(app.reward_config_creator_unit_ids()) > 0) as setup,
         -- fc804e8c + db14e49c: Limit Controls follows its Role permissions row inside app.reward_limit_controls_access().
         app.reward_limit_controls_access() is not null as limits,
         app.reward_role_permission_immediate() as "rolePermissions",
-        (exists(${groupRewardsAccessCompanyScope}) or exists(${maintenanceAccessCompanyScope})) as access
+        (exists(${groupRewardsAccessCompanyScope}) or exists(${maintenanceAccessCompanyScope})) as access,
+        -- Board 343ae9cf: Cycle readiness is Group Rewards' configuration page (the history-upload authority).
+        app.reward_setup_allowed(null, 'manage') and app.reward_actor_holds_role('gr') as readiness,
+        app.reward_actor_holds_role('gr') as "seatGr",
+        app.reward_actor_holds_role('ctro') as "seatCtro",
+        app.reward_actor_holds_role('ec') as "seatEc",
+        app.reward_actor_holds_role('pbp') as "seatPbp",
+        app.reward_actor_holds_role('payroll') as "seatPayroll",
+        (app.reward_actor_holds_role('bu') or app.reward_actor_holds_role('bg') or app.reward_actor_holds_role('proxy_bg')) as "seatReviewer",
+        app.reward_actor_holds_role('hr_admin') as "hrAdmin"
     `);
-    if (!pages) return [];
-    return [
-      ...(pages.review ? ['/rewards', '/rewards/reviews'] : []),
-      ...(pages.analytics ? ['/rewards/analytics'] : []),
-      ...(pages.approvals ? ['/rewards/approvals'] : []),
-      ...(pages.rules ? ['/rewards/rules'] : []),
-      ...(pages.promotions ? ['/rewards/promotions'] : []),
-      // Board db14e49c: each configuration page also follows its Role permissions row.
-      ...(pages.plans ? ['/admin/rewards/review-plans'] : []),
-      ...(pages.historyUpload ? ['/rewards/history-upload'] : []),
-      ...(pages.salary ? ['/admin/rewards/salary-structures'] : []),
-      ...(pages.bonus ? ['/admin/rewards/bonus-matrices'] : []),
-      ...(pages.pat ? ['/admin/rewards/pat-inputs'] : []),
-      ...(pages.limits ? ['/admin/rewards/limit-controls'] : []),
-      ...(pages.setup ? ['/admin/rewards/review-setup'] : []),
-      ...(pages.manage || pages.salary || pages.bonus || pages.pat ? ['/admin/rewards/change-log'] : []),
-      ...(pages.access || pages.bootstrap || pages.rolePermissions ? ['/admin/rewards/access'] : []),
-    ];
+    return pages ?? null;
   });
+}
+
+/** The pages the viewer may open (page guards use it). Board f25224d0 narrows only the menu, never this list. */
+export function rewardNavigation(ctx: SessionContext) {
+  return rewardPageFacts(ctx).then(rewardPageDestinations);
+}
+
+export function rewardMenuDestinations(ctx: SessionContext) {
+  return rewardPageFacts(ctx).then(rewardMenuFromFacts);
 }

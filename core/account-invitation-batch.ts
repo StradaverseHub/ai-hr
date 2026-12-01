@@ -60,9 +60,11 @@ export function normalizeBatchSearch(raw:unknown){return typeof raw==='string'?r
 function population(ctx:SessionContext,setup:readonly string[],search:string):{held:SQL;from:SQL;eligible:SQL;ineligible:SQL}{
  const held=sql`held as materialized (
   select lower(i.email) as email,i.person_id from app_invitation i where i.tenant_id=${ctx.tenantId}::uuid and i.status in ('pending','accepted')
+   and (i.person_id is null or i.person_id not in (select r.person_id from app.released_login_person_ids() r))
   union all
   select lower(trim(q.primary_email)),q.id from app_user u join person q on q.id=u.person_id and q.tenant_id=u.tenant_id
-   where u.tenant_id=${ctx.tenantId}::uuid and coalesce(trim(q.primary_email),'')<>'')`;
+   where u.tenant_id=${ctx.tenantId}::uuid and coalesce(trim(q.primary_email),'')<>''
+   and u.id not in (select d.app_user_id from app.deleted_login_ids() d))`;
  const q=search?likeOf(search):null;
  const from=sql`from person p where p.tenant_id=${ctx.tenantId}::uuid
   and not exists(select 1 from app_user u where u.tenant_id=p.tenant_id and u.person_id=p.id)

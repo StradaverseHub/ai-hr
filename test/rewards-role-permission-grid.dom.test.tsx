@@ -18,7 +18,7 @@ const grid=(over:Partial<RolePermissionGridView>={}):RolePermissionGridView=>({m
  requests:[],...over});
 const show=(value=grid(),locale:keyof typeof copies='en')=>render(<NextIntlClientProvider locale={locale} messages={copies[locale]} onError={error=>{throw error;}}><RewardRolePermissions grid={value} holders={[{role:'gr',name:'Fictional Rewards lead',proxy:false}]}/></NextIntlClientProvider>);
 const cell=(name:RegExp)=>screen.getByRole('combobox',{name}) as HTMLSelectElement;
-beforeEach(()=>{ports.preview.mockResolvedValue({ok:true,mode:'apply',digest:'a'.repeat(64),summary:{area:'role_permission',itemLabel:'Role permissions',lines:[{key:'proxy_bg:offcycle.decide',label:'Proxy BG CEO · Approve off-cycle request',before:'At their step',after:'—'}],changedCount:1,affected:[],highImpact:['remove-access']}});
+beforeEach(()=>{ports.preview.mockResolvedValue({ok:true,mode:'apply',digest:'a'.repeat(64),summary:{area:'role_permission',itemLabel:'Role permissions',lines:[{key:'proxy_bg:offcycle.decide',label:'Proxy BU CEO · Approve off-cycle request',before:'At their step',after:'—'}],changedCount:1,affected:[],highImpact:['remove-access']}});
  ports.save.mockResolvedValue({ok:true,mode:'applied'});HTMLDialogElement.prototype.showModal??=function(this:HTMLDialogElement){this.setAttribute('open','');};HTMLDialogElement.prototype.close??=function(this:HTMLDialogElement){this.removeAttribute('open');};});
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 
@@ -36,24 +36,24 @@ describe('Role permissions grid',()=>{
   // Migration 5600: CTRO and HR Admin edit Salary Structures, Bonus Matrices and PAT, so their default is Full.
   expect([...cell(/^CTRO · Salary Structures$/).options].map(o=>o.textContent)).toEqual(['Full','View only','—']);
   expect([...cell(/^HR Admin · PAT Inputs$/).options].map(o=>o.textContent)).toEqual(['Full','—']);
-  expect([...cell(/^Proxy BG CEO · Approve off-cycle request$/).options].map(o=>o.textContent)).toEqual(['At their step','—']);
+  expect([...cell(/^Proxy BU CEO · Approve off-cycle request$/).options].map(o=>o.textContent)).toEqual(['At their step','—']);
   expect([...cell(/^Executive Chairman · Senior plan amounts$/).options].map(o=>o.value)).toEqual(['view','none']);
  });
  it('greys locked cells with the reason, including the role the editor holds, and flags an older setting that breaks a lock',()=>{
   show();
   const gr=screen.getByLabelText(/^Group Rewards · Rewards Access: Full\. Group Rewards keeps Rewards Access so it can't lock itself out\.$/);
   expect(gr.getAttribute('title')).toBe("Group Rewards keeps Rewards Access so it can't lock itself out.");
-  expect(screen.getByLabelText(/^BU CEO · See or set own reward: Never\. See or set own reward is always Never\.$/)).toBeTruthy();
+  expect(screen.getByLabelText(/^Company CEO · See or set own reward: Never\. See or set own reward is always Never\.$/)).toBeTruthy();
   expect(screen.getByLabelText(/^Group Rewards · Reviewing Team Rewards: View only\. You hold this role/)).toBeTruthy();
   expect(screen.queryByRole('combobox',{name:/^Group Rewards · /})).toBeNull();
-  // The legacy saved setting that removed BU CEO's Submit or approve.
+  // The legacy saved setting that removed Company CEO's Submit or approve.
   expect(screen.getByRole('status').textContent).toMatch(/1 older saved setting removes a fixed approval step/);
-  expect(screen.getByLabelText(/^BU CEO · Submit or approve: —\. Submit or approve stays on/).textContent).toContain('An older saved setting differs');
+  expect(screen.getByLabelText(/^Company CEO · Submit or approve: —\. Submit or approve stays on/).textContent).toContain('An older saved setting differs');
  });
  it('highlights an edit with its old value, counts net changes, discards and filters changed rows',()=>{
   show();
   expect(screen.queryByRole('region',{name:'Unsaved changes'})).toBeNull();
-  const proxy=cell(/^Proxy BG CEO · Approve off-cycle request$/);
+  const proxy=cell(/^Proxy BU CEO · Approve off-cycle request$/);
   fireEvent.change(proxy,{target:{value:'none'}});
   expect(proxy.getAttribute('title')).toBe('Was: At their step');expect(proxy.dataset.changed).toBe('true');
   const bar=screen.getByRole('region',{name:'Unsaved changes'});expect(within(bar).getByText('1 change')).toBeTruthy();
@@ -68,7 +68,7 @@ describe('Role permissions grid',()=>{
  });
  it('needs a reason, shows the server summary in this language and saves the whole batch with the reviewed digest',async()=>{
   show();
-  fireEvent.change(cell(/^Proxy BG CEO · Approve off-cycle request$/),{target:{value:'none'}});
+  fireEvent.change(cell(/^Proxy BU CEO · Approve off-cycle request$/),{target:{value:'none'}});
   const bar=screen.getByRole('region',{name:'Unsaved changes'});
   fireEvent.click(within(bar).getByRole('button',{name:'Save changes'}));
   expect(screen.getByRole('alert').textContent).toBe('Give a reason of at least 10 characters.');expect(ports.preview).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe('Role permissions grid',()=>{
   fireEvent.click(within(bar).getByRole('button',{name:'Save changes'}));
   await waitFor(()=>expect(ports.preview).toHaveBeenCalledWith({baseRevision:3,changes:[{role:'proxy_bg',capability:'offcycle.decide',after:'none'}],reason:'Proxy no longer approves off-cycle',digest:null,action:'saved',restoredFrom:null}));
   const dialog=await screen.findByRole('dialog');
-  expect(within(dialog).getByRole('rowheader',{name:'Proxy BG CEO · Approve off-cycle request'}).closest('tr')!.textContent).toBe('Proxy BG CEO · Approve off-cycle requestAt their step—');
+  expect(within(dialog).getByRole('rowheader',{name:'Proxy BU CEO · Approve off-cycle request'}).closest('tr')!.textContent).toBe('Proxy BU CEO · Approve off-cycle requestAt their step—');
   expect((within(dialog).getByRole('textbox') as HTMLTextAreaElement).value).toBe('Proxy no longer approves off-cycle');
   const confirm=await waitFor(()=>{const button=within(dialog).getByRole('button',{name:'Save changes'});expect(button.hasAttribute('disabled')).toBe(false);return button;});
   fireEvent.click(confirm);
@@ -149,7 +149,7 @@ describe('Role permissions grid',()=>{
   for(const locale of ['ms','zh','ta','th','vi'] as const){show(grid(),locale);expect(screen.getAllByRole('combobox').length).toBeGreaterThan(10);cleanup();}
  });
  it('captures the grid with an edit and the pinned save bar',async()=>{
-  const view=show();fireEvent.change(cell(/^Proxy BG CEO · Approve off-cycle request$/),{target:{value:'none'}});
+  const view=show();fireEvent.change(cell(/^Proxy BU CEO · Approve off-cycle request$/),{target:{value:'none'}});
   await captureAiReviewScreenshots(aiReviewDomHtml(view.container),'en','rewards-role-permissions','Actual role permission grid with one edit and the save bar; fictional role holder and write port.');
  },60000);
 });

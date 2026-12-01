@@ -28,8 +28,9 @@ import {
   type ApprovalTrailFull,
   type HistoryLineDeps,
 } from '../lib/my-leave-history';
+import {typedCatalogues} from './helpers/message-catalogues';
 
-const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
+const CATALOGUES = typedCatalogues({ en, ms, ta, th, vi, zh });
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
 

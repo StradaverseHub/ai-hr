@@ -483,7 +483,7 @@
     "myTeam": "Nhóm của tôi",
     "lifecycle": "Tiếp nhận & IT",
     "lifecycleConfig": "Cấu hình Tiếp nhận & IT",
-    "rewards": "Đãi ngộ",
+    "rewards": "Reward Desk",
     "identityEmail": "Gửi email",
     "workflowEmail": "Thông báo quy trình",
     "applicationHistory": "Lịch sử đơn",
@@ -509,7 +509,7 @@
     "moduleOnboarding": "Tiếp nhận/Thôi việc",
     "moduleLeave": "Nghỉ phép",
     "moduleAttendance": "Chấm công",
-    "sectionManagingRewards": "Quản lý đãi ngộ",
+    "sectionManagingRewards": "Quản lý thưởng",
     "rewardsManageSetup": "Quản lý quyền thiết lập",
     "rewardsReviewing": "Xét duyệt đãi ngộ của nhóm",
     "rewardsPromotions": "Đề cử thăng chức",
@@ -622,7 +622,40 @@
     "myReferrals": "Giới thiệu ứng viên",
     "rewardsReviewPlans": "Kế hoạch đánh giá",
     "rewardsHistoryUpload": "Tải lịch sử đãi ngộ",
-    "contractPersonnelPostings": "Ghi nhận thay đổi nhân sự"
+    "contractPersonnelPostings": "Ghi nhận thay đổi nhân sự",
+    "rewardDeskHome": "Trang chủ",
+    "rewardDeskApprovals": "Phê duyệt",
+    "rewardDeskOffCycle": "Ngoài chu kỳ",
+    "rewardDeskAnalytics": "Phân tích",
+    "rewardDeskActivity": "Hoạt động",
+    "rewardDeskCycleReadiness": "Sẵn sàng chu kỳ",
+    "rewardDeskOrganisation": "Tổ chức & quy trình",
+    "rewardDeskDataCentre": "Trung tâm dữ liệu",
+    "rewardDeskRules": "Quy tắc",
+    "rewardDeskMatrices": "Ma trận",
+    "rewardDeskBudgetsLimits": "Ngân sách & giới hạn",
+    "rewardDeskAccess": "Quyền truy cập",
+    "rewardDeskBudget": "Ngân sách",
+    "rewardDeskBudgetSubtitle": "Quỹ, ngân sách thưởng và hệ số theo công ty",
+    "rewardDeskAllReviews": "Tất cả đợt xét",
+    "rewardDeskAllReviewsSubtitle": "Mọi đợt xét trong phạm vi, có bộ lọc",
+    "rewardDeskPromotions": "Đề cử thăng chức",
+    "rewardDeskPromotionsSubtitle": "Đề cử và lý do kinh doanh",
+    "rewardDeskHistoryUpload": "Tải lên lịch sử thưởng",
+    "rewardDeskHistoryUploadSubtitle": "Trung tâm dữ liệu · lịch sử thưởng ba năm",
+    "rewardDeskPatInputs": "Dữ liệu PAT",
+    "rewardDeskPatInputsSubtitle": "Tổ chức & quy trình · mục tiêu và thực đạt PAT theo công ty",
+    "rewardDeskReviewSetup": "Thiết lập đợt xét",
+    "rewardDeskReviewSetupSubtitle": "Sẵn sàng chu kỳ · ảnh chụp, kiểm tra dữ liệu và phát hành theo công ty",
+    "rewardDeskRuleMerit": "Ma trận tăng lương theo thành tích",
+    "rewardDeskRuleMeritSubtitle": "Quy tắc · % tăng theo xếp loại và vị trí trong khung",
+    "rewardDeskRuleCatchUp": "Bù CR",
+    "rewardDeskRuleCatchUpSubtitle": "Quy tắc · STAR và SSTAR có CR dưới 0.90",
+    "rewardDeskRuleLimit": "Giới hạn 10%",
+    "rewardDeskRuleLimitSubtitle": "Quy tắc · cảnh báo khi không thăng chức",
+    "rewardDeskRuleBonusBudget": "Ngân sách thưởng",
+    "rewardDeskRuleBonusBudgetSubtitle": "Quy tắc · PAT và trần 100%",
+    "rewardDeskOffCycleSubtitle": "Thăng chức và tăng lương trong năm"
   },
   "dashboard": {
     "viewAll": "Xem tất cả"
@@ -6612,6 +6645,9 @@
       "eaNoMatch": "Không có nhân viên nào khớp với tìm kiếm của bạn.",
       "eaTooMany": "Mỗi lần chỉ chọn tối đa {max} nhân viên.",
       "eaNoneForYear": "Không ai tại {company} có số liệu lương cho năm {year}, nên không có biểu mẫu EA nào để tạo. Hãy chạy lương của năm đó trước.",
+      "taxBasisRefusedTitle": "Chưa thể tạo biểu mẫu này",
+      "taxBasisRefusedLead": "Không thể áp dụng một điều chỉnh thuế thu nhập đã lưu, nên biểu mẫu này không được hiển thị. Hãy kiểm tra điều chỉnh đó rồi mở lại biểu mẫu.",
+      "eaTaxBasisUnavailable": "Chưa có EA:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "Mỗi nhân viên một bản kê: thuế khấu trừ hằng tháng và biên lai tương ứng.",
@@ -6830,6 +6866,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "Không thể tạo mẫu EA",
       "layoutFitMessage": "Toàn bộ thông tin không vừa một trang A4 dễ đọc. Hãy kiểm tra thông tin đã lưu hoặc yêu cầu xem xét bố cục. Không có PDF nào được tạo cho lựa chọn này.",
+      "taxBasisFailureMessage": "Không thể áp dụng điều chỉnh thuế thu nhập đã lưu của nhân viên này, nên chưa tạo PDF cho lựa chọn này. Hãy kiểm tra điều chỉnh đó rồi thử lại.",
       "layoutFitSection": "Phần bị ảnh hưởng",
       "layoutFitEmployerSection": "Người sử dụng lao động và người được ủy quyền",
       "nonCashSourceIncomplete": "BIK và VOLA chưa có đầy đủ chứng cứ báo cáo năm đã lưu cho người sử dụng lao động này. Hãy kiểm tra và điều chỉnh các số liệu này; khoản chưa ghi nhận không phải là số không đã xác nhận."
@@ -7002,6 +7039,21 @@
       "fieldNotes": "Ghi chú (tùy chọn)",
       "notesPlaceholder": "ví dụ: mức EPF của nhân viên khôi phục về 11% theo Ngân sách 2027",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "Phương pháp làm tròn khoản đóng EPF",
+      "epfRoundingIntro": "Chọn cách làm tròn EPF khi khoản đóng được tính từ tỷ lệ phần trăm đã nhập. Mỗi công ty tự nộp EPF của mình, vì vậy lựa chọn được đặt riêng cho từng công ty.",
+      "epfRoundingCompany": "Công ty",
+      "epfRoundingTable": "Làm tròn theo bảng",
+      "epfRoundingTableHint": "Áp dụng phương pháp làm tròn theo bảng đóng EPF tương ứng, bao gồm các quy tắc bậc lương RM20 và RM100 liên quan.",
+      "epfRoundingNextRinggit": "Làm tròn lên ringgit kế tiếp",
+      "epfRoundingNextRinggitHint": "Làm tròn khoản đóng EPF đã tính lên RM1 nguyên kế tiếp.",
+      "epfRoundingAppliesTo": "Áp dụng cho: Thủ công (theo phần trăm), Đóng thêm (lựa chọn tỷ lệ hiện có) và Bán tự động (chỉ tỷ lệ người lao động).",
+      "epfRoundingNotAffected": "Tự động (luật định) không bị ảnh hưởng. Bảng lương đã đóng và đã phát hành không bao giờ được tính lại; lựa chọn này áp dụng khi bảng lương đang mở được xử lý hoặc xử lý lại.",
+      "epfRoundingSave": "Lưu phương pháp làm tròn",
+      "epfRoundingSaved": "Đã lưu phương pháp làm tròn EPF",
+      "epfRoundingNoCompany": "Không có công ty Malaysia nào bạn quản trị trong lựa chọn công ty hiện tại.",
+      "epfRoundingErrorForbidden": "Chỉ quản trị viên của công ty này mới có thể thay đổi phương pháp làm tròn EPF của công ty.",
+      "epfRoundingErrorNotMy": "Phương pháp làm tròn EPF chỉ áp dụng cho công ty Malaysia.",
+      "epfRoundingErrorInvalid": "Hãy chọn Làm tròn theo bảng hoặc Làm tròn lên ringgit kế tiếp.",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — thuế thu nhập",
@@ -9310,6 +9362,10 @@
       "epfActualWage": "Lương thực tế tính EPF",
       "epfRoundingIncrement": "Bước làm tròn lương",
       "epfRoundedWage": "Lương tính EPF đã làm tròn cho tỷ lệ đã nhập",
+      "epfRoundingMethod": "Phương pháp làm tròn khoản đóng EPF",
+      "epfRoundingTable": "Làm tròn theo bảng",
+      "epfRoundingNextRinggit": "Làm tròn lên ringgit kế tiếp",
+      "epfRateFormula": "Tính theo phần trăm (làm tròn mức đóng lên ringgit nguyên)",
       "epfEmployeeMethod": "Phương pháp tính phần người lao động",
       "epfEmployeeRate": "Tỷ lệ của người lao động",
       "epfCalculatedEmployee": "Khoản đóng của người lao động đã tính",
@@ -10032,7 +10088,11 @@
       "downloadsBlocked": "Việc tải xuống bị chặn cho đến khi mọi dòng đầy đủ.",
       "cyclesAll": "Tất cả chu kỳ trả lương",
       "viewerBack": "Đổi lựa chọn",
-      "previewBlocked": "Biểu mẫu sẽ hiển thị ở đây khi các thiếu sót nêu trên được bổ sung."
+      "previewBlocked": "Biểu mẫu sẽ hiển thị ở đây khi các thiếu sót nêu trên được bổ sung.",
+      "detailListing": "Danh sách chi tiết",
+      "detailListingHint": "Mọi nhân viên trên biểu mẫu này, kèm tìm kiếm, bộ lọc và tổng đóng góp.",
+      "uploadSettingsTitle": "Cài đặt tệp tải lên",
+      "draftNotice": "Bản nháp xem trước — không dùng để nộp cho KWSP. Hãy sửa các mục trong Cảnh báo kiểm tra, rồi mở lại biểu mẫu."
     },
     "borangBbcd": {
       "title": "BBCD — Borang Bayaran Caruman Bulanan (KWSP)",
@@ -10061,7 +10121,10 @@
       "headerField_employerName": "Tên pháp lý của công ty",
       "openBorangA": "Mở Borang A cho lựa chọn này",
       "previewBlocked": "Biểu mẫu sẽ hiển thị ở đây khi Borang A cho cùng lựa chọn có thể lập được.",
-      "downloadPdf": "Tải PDF"
+      "downloadPdf": "Tải PDF",
+      "detailListing": "Danh sách chi tiết",
+      "detailListingHint": "Mọi nhân viên trên Borang A của BBCD này, kèm tìm kiếm, bộ lọc và tổng đóng góp.",
+      "draftNotice": "Bản nháp xem trước — không dùng để nộp cho KWSP. Hãy sửa các mục trong Cảnh báo kiểm tra, rồi mở lại biểu mẫu."
     },
     "cp39Form": {
       "title": "CP39 — bảng kê khấu trừ PCB / MTD hằng tháng (LHDN)",
@@ -11230,6 +11293,114 @@
       "previousPage": "Trước",
       "nextPage": "Tiếp",
       "pending": "Chưa nhập"
+    },
+    "kwspValidation": {
+      "title": "Cảnh báo kiểm tra",
+      "statusReady": "Sẵn sàng tải xuống",
+      "statusWarnings": "Đã tạo bản xem trước kèm cảnh báo",
+      "statusReadyHint": "Mọi nhân viên trên biểu mẫu đều có thông tin KWSP cần. Hãy kiểm tra biểu mẫu trước khi nộp.",
+      "statusErrorsHint": "Đây là bản nháp, không phải biểu mẫu để nộp. Hãy sửa các mục được đánh dấu Phải sửa, rồi mở lại biểu mẫu. PDF, bản văn bản và tệp i-Akaun sẽ xuất hiện khi không còn gì cần sửa.",
+      "statusWarningsHint": "Có thể tải biểu mẫu xuống. Tệp tải lên i-Akaun chưa tải được cho đến khi các mục được đánh dấu Cần kiểm tra được sửa.",
+      "levelErrorTitle": "Phải sửa ({count})",
+      "levelWarningTitle": "Cần kiểm tra ({count})",
+      "levelErrorHint": "Không thể tải biểu mẫu xuống cho đến khi các mục này được sửa.",
+      "levelWarningHint": "Có thể tải biểu mẫu xuống. Tệp tải lên i-Akaun chưa tải được cho đến khi các mục này được sửa.",
+      "employeeLine": "Mã nhân viên: {id} – Tên nhân viên: {name}",
+      "noEmployeeId": "(không có mã nhân viên)",
+      "companyLine": "Công ty",
+      "openRecord": "Mở Ngân hàng & Pháp định",
+      "openCompany": "Mở thông tin pháp định của công ty",
+      "moreInListing": "và {count} mục khác – xem trong Danh sách chi tiết",
+      "leftOffTitle": "Không có trên biểu mẫu này – không có đóng góp KWSP ({count})",
+      "leftOffHint": "Phần của chủ lao động và nhân viên đều là RM0.00 trong các kỳ lương đã chọn. Hãy kiểm tra thiết lập KWSP của họ nếu điều này không như mong đợi.",
+      "field_epf_member_missing": "Số thành viên KWSP",
+      "field_identity_ic": "Số IC",
+      "field_identity_mypr": "Số MyPR",
+      "field_identity_passport": "Số hộ chiếu",
+      "field_identity_ic_or_passport": "Số IC hoặc hộ chiếu",
+      "field_epf_wage_not_recorded": "Lương KWSP (Upah)",
+      "field_epf_wage_inconsistent": "Lương KWSP (Upah)",
+      "field_employer_ref_missing": "Số tham chiếu chủ lao động KWSP",
+      "field_employer_name_missing": "Tên chủ lao động",
+      "field_header_other": "Phần đầu biểu mẫu",
+      "field_file_member_blank": "Số thành viên KWSP",
+      "field_file_member_not_digits": "Số thành viên KWSP",
+      "field_file_member_too_long": "Số thành viên KWSP",
+      "field_file_ic_missing": "Số IC (tệp i-Akaun)",
+      "field_file_ic_passport_only": "Số IC (tệp i-Akaun)",
+      "field_file_ic_length": "Số IC (tệp i-Akaun)",
+      "field_file_ref_not_numeric": "Số tham chiếu chủ lao động KWSP",
+      "field_file_ref_too_long": "Số tham chiếu chủ lao động KWSP",
+      "field_file_other": "Tệp tải lên i-Akaun",
+      "reason_epf_member_missing": "Thiếu số thành viên KWSP.",
+      "reason_identity_missing": "Thiếu số định danh mà KWSP cần cho nhân viên này.",
+      "reason_epf_wage_not_recorded": "Thiếu thông tin đóng góp KWSP bắt buộc: lần chạy lương không ghi lại mức lương dùng để tính KWSP.",
+      "reason_epf_wage_inconsistent": "Các lần chạy lương trong tháng tính KWSP trên các mức lương khác nhau, nên không có một mức lương duy nhất cho tháng.",
+      "reason_employer_ref_missing": "Công ty chưa có số tham chiếu chủ lao động KWSP.",
+      "reason_employer_name_missing": "Công ty chưa có tên trong hồ sơ.",
+      "reason_header_other": "Một trường ở phần đầu biểu mẫu đang trống: {detail}.",
+      "reason_file_member_blank": "Số thành viên KWSP đang trống.",
+      "reason_file_member_not_digits": "Số thành viên KWSP “{value}” không chỉ gồm chữ số, nên tệp i-Akaun không thể chứa.",
+      "reason_file_member_too_long": "Số thành viên KWSP “{value}” dài hơn {width} chữ số.",
+      "reason_file_ic_missing": "Hồ sơ không có số chứng minh thư, trong khi tệp i-Akaun cần số này.",
+      "reason_file_ic_passport_only": "Hồ sơ chỉ có số hộ chiếu. Tệp i-Akaun cần số chứng minh thư 12 chữ số.",
+      "reason_file_ic_length": "Số chứng minh thư có {digits} chữ số, không phải {width}.",
+      "reason_file_ref_not_numeric": "Số tham chiếu chủ lao động KWSP “{value}” không phải là số.",
+      "reason_file_ref_too_long": "Số tham chiếu chủ lao động KWSP “{value}” có {digits} chữ số. Tệp chỉ chứa {width}.",
+      "action_epf_member_missing": "Thêm số thành viên KWSP ở thẻ Ngân hàng & Pháp định của nhân viên, rồi mở lại biểu mẫu.",
+      "action_identity_missing": "Thêm số định danh ở thẻ Ngân hàng & Pháp định của nhân viên, rồi mở lại biểu mẫu.",
+      "action_epf_wage_not_recorded": "Tháng lương {month}, {cycles}: hãy liên hệ người phụ trách bảng lương. Màn hình này không thay đổi lần chạy lương đã xử lý.",
+      "action_epf_wage_inconsistent": "Tháng lương {month}, {cycles}: hãy liên hệ người phụ trách bảng lương. Màn hình này không thay đổi lần chạy lương đã xử lý.",
+      "action_employer_ref_missing": "Thêm số này trong thông tin pháp định của công ty ở mục Tổ chức, rồi mở lại biểu mẫu.",
+      "action_employer_name_missing": "Thêm tên trong hồ sơ công ty ở mục Tổ chức, rồi mở lại biểu mẫu.",
+      "action_header_other": "Kiểm tra thông tin pháp định của công ty ở mục Tổ chức, rồi mở lại biểu mẫu.",
+      "action_file_member_blank": "Sửa số thành viên KWSP ở thẻ Ngân hàng & Pháp định của nhân viên.",
+      "action_file_member_not_digits": "Sửa số thành viên KWSP ở thẻ Ngân hàng & Pháp định của nhân viên.",
+      "action_file_member_too_long": "Sửa số thành viên KWSP ở thẻ Ngân hàng & Pháp định của nhân viên.",
+      "action_file_ic_missing": "Thêm số chứng minh thư ở thẻ Ngân hàng & Pháp định của nhân viên.",
+      "action_file_ic_passport_only": "Có thể nộp biểu mẫu in. Với tệp i-Akaun, hãy thêm số chứng minh thư nếu nhân viên có, hoặc nhập nhân viên này thủ công trong i-Akaun.",
+      "action_file_ic_length": "Sửa số chứng minh thư ở thẻ Ngân hàng & Pháp định của nhân viên.",
+      "action_file_ref_not_numeric": "Sửa số tham chiếu chủ lao động KWSP trong thông tin pháp định của công ty ở mục Tổ chức.",
+      "action_file_ref_too_long": "Sửa số tham chiếu chủ lao động KWSP trong thông tin pháp định của công ty ở mục Tổ chức.",
+      "action_file_other": "Hãy kiểm tra hồ sơ được nêu ở đây trước khi tải tệp lên."
+    },
+    "kwspListing": {
+      "titleA": "Borang A — Danh sách chi tiết",
+      "titleBbcd": "BBCD — Danh sách chi tiết",
+      "back": "Quay lại biểu mẫu",
+      "searchLabel": "Tìm nhân viên",
+      "searchPlaceholder": "Mã nhân viên, tên hoặc số thành viên KWSP",
+      "searchSubmit": "Tìm",
+      "searchClear": "Xóa",
+      "filtersLabel": "Hiển thị",
+      "filterAll": "Tất cả",
+      "filterError": "Phải sửa",
+      "filterWarning": "Cần kiểm tra",
+      "filterReady": "Sẵn sàng",
+      "filterOff": "Không có trên biểu mẫu này",
+      "totalEmployees": "Nhân viên trên biểu mẫu",
+      "totalEmployer": "KWSP chủ lao động (RM)",
+      "totalEmployee": "KWSP nhân viên (RM)",
+      "totalContribution": "Tổng đóng góp (RM)",
+      "totalNotOnForm": "Không có trên biểu mẫu này",
+      "colEmployeeId": "Mã nhân viên",
+      "colName": "Tên nhân viên",
+      "colMember": "Số thành viên KWSP",
+      "colIdentity": "Số định danh",
+      "colWage": "Lương KWSP (RM)",
+      "colEmployer": "KWSP chủ lao động (RM)",
+      "colEmployee": "KWSP nhân viên (RM)",
+      "colStatus": "Trạng thái",
+      "colAttention": "Cần xử lý",
+      "statusError": "Phải sửa",
+      "statusWarning": "Cần kiểm tra",
+      "statusReady": "Sẵn sàng",
+      "statusOff": "Không có trên biểu mẫu này",
+      "wageNotRecorded": "(tiada) – chưa ghi nhận",
+      "empty": "Không có nhân viên nào khớp với tìm kiếm hoặc bộ lọc này.",
+      "caption": "Chi tiết đóng góp của nhân viên",
+      "totalsHint": "Các tổng là của toàn bộ biểu mẫu, bất kể tìm kiếm hay bộ lọc, và khớp với bản xem trước biểu mẫu.",
+      "filterNote": "Phải sửa, Cần kiểm tra và Sẵn sàng dùng trạng thái của từng người trên biểu mẫu. Trong tháng có nhiều lần chạy lương, một trang có thể hiển thị ít dòng hơn kích thước trang."
     }
   },
   "admin": {
@@ -13129,6 +13300,27 @@
         "resend": "Gửi lại lời mời",
         "resendHelp": "Gửi lại sẽ thay lời mời này bằng lời mời mới và gửi email lại. Thu hồi sẽ hủy lời mời.",
         "resent": "Đã gửi lại lời mời.",
+        "emailEdit": {
+          "title": "Sửa địa chỉ email",
+          "help": "Sửa địa chỉ email sai trước khi Người dùng bên ngoài này kích hoạt. Không có gì được gửi cho đến khi bạn gửi lời mời.",
+          "helpInvited": "Sửa địa chỉ email sai trước khi Người dùng bên ngoài này kích hoạt. Lời mời đã gửi sẽ không còn hiệu lực và một lời mời mới được gửi tới địa chỉ đã sửa.",
+          "email": "Địa chỉ email",
+          "reason": "Lý do",
+          "save": "Lưu địa chỉ email",
+          "working": "Đang xử lý…",
+          "saved": "Đã sửa địa chỉ email.",
+          "savedResent": "Đã sửa địa chỉ email. Một lời mời mới đã được gửi tới địa chỉ đó.",
+          "savedResendFailed": "Đã sửa địa chỉ email, nhưng không thể gửi email lời mời mới. Hãy dùng Gửi lại lời mời.",
+          "error": {
+            "forbidden": "Không thể thay đổi người này tại đây.",
+            "invalid": "Hãy nhập địa chỉ email hợp lệ và lý do từ 5 đến 500 ký tự.",
+            "unchanged": "Đây đã là địa chỉ email của người này.",
+            "email-taken": "Địa chỉ email này đã được tài khoản hoặc lời mời khác sử dụng.",
+            "setup-in-progress": "Đang thiết lập tên đăng nhập và mật khẩu. Hãy tiếp tục hoặc hủy trước.",
+            "internal": "Người này có quan hệ việc làm và là Người dùng nội bộ.",
+            "failed": "Không thể lưu địa chỉ email. Hãy thử lại."
+          }
+        },
         "resendFailed": "Không thể gửi lại lời mời. Hãy kiểm tra nhật ký gửi email rồi thử lại."
       }
     },
@@ -16348,7 +16540,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} đang chờ bạn",
+      "rewardReviewReturned": "{company} đã được trả lại cho bạn"
     },
     "tasksEmpty": "Không có mục nào cần bạn xử lý",
     "title": "Thông báo",
@@ -16361,7 +16555,14 @@
       "recruitmentBackgroundCheckAuthorisation": "Mở thẩm tra",
       "recruitmentBackgroundCheckOverdue": "Mở thẩm tra"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "Hạn {day} · {relative}",
+      "today": "hôm nay",
+      "tomorrow": "ngày mai",
+      "inDays": "còn {count} ngày",
+      "overdue": "quá hạn {count} ngày"
+    }
   },
   "approvalHistory": {
     "title": "Lịch sử phê duyệt",
@@ -18516,7 +18717,9 @@
     "loadError": "Đã xảy ra lỗi khi tải. Vui lòng thử lại.",
     "retry": "Thử lại",
     "quickActions": "Thao tác nhanh",
-    "goTo": "Đi tới"
+    "goTo": "Đi tới",
+    "sectionApps": "Ứng dụng",
+    "sectionRules": "Quy tắc"
   },
   "delegations": {
     "title": "Ủy quyền phê duyệt",
@@ -23449,9 +23652,9 @@
           "notSet": "Chưa đặt",
           "days": "{days} ngày",
           "stage": {
-            "bu": "BU CEO gửi",
+            "bu": "Company CEO gửi",
             "returned": "Gửi lại đợt xét duyệt bị trả về",
-            "bg": "BG CEO phê duyệt",
+            "bg": "BU CEO phê duyệt",
             "gr": "Bộ phận khen thưởng tập đoàn phê duyệt",
             "ctro": "CTRO phê duyệt",
             "ec": "Chủ tịch điều hành phê duyệt",
@@ -25513,7 +25716,7 @@
     "year": "Năm đãi ngộ",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "Xét duyệt nhóm",
     "budget": "Ngân sách",
@@ -25568,7 +25771,7 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
     "submit": "Gửi CEO nhóm kinh doanh",
     "approve": "Phê duyệt và chuyển tiếp",
@@ -25630,7 +25833,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25678,14 +25881,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Lưu đề xuất",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25695,8 +25898,8 @@
       "withdrawn": "Đã rút lại"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25711,7 +25914,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25731,7 +25934,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "Chỉ cho yêu cầu đột xuất cá nhân mà số dư còn lại không đủ. Giải thích ít nhất 30 ký tự vì sao không thể chờ; yêu cầu đi riêng qua BG CEO, Group Rewards, CTRO và EC.",
+    "exceptionHelp": "Chỉ cho yêu cầu đột xuất cá nhân mà số dư còn lại không đủ. Giải thích ít nhất 30 ký tự vì sao không thể chờ; yêu cầu đi riêng qua BU CEO, Group Rewards, CTRO và EC.",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25829,8 +26032,8 @@
       "limitControlsLink": "Mở Kiểm soát giới hạn"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25872,8 +26075,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25924,7 +26127,7 @@
         "approve": "Phê duyệt"
       },
       "returnTo": {
-        "bg": "Trả lại BU CEO",
+        "bg": "Trả lại Company CEO",
         "gr": "Trả lại BG / BU",
         "ctro": "Trả lại BG / BU",
         "ec": "Từ chối · trả lại BG / BU"
@@ -25942,9 +26145,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -33451,7 +33654,7 @@
     "lastRequiredHelp": "Vai trò phê duyệt bắt buộc. Chỉnh sửa để thay thế người này.",
     "coverageTitle": "Mức độ đầy đủ vai trò phê duyệt",
     "coverageHelp": "Mỗi đợt xét duyệt cần một người đang hoạt động cho mỗi vai trò phê duyệt trên quy trình và bàn giao bảng lương. Tài khoản bị vô hiệu hóa, tạm ngưng hoặc đã nghỉ việc không được tính.",
-    "coverageRule": "BU CEO không thể gửi cho đến khi không còn vai trò nào thiếu. Việc gỡ người đang hoạt động cuối cùng của một vai trò bắt buộc sẽ bị từ chối; hãy dùng Chỉnh sửa để thay thế.",
+    "coverageRule": "Company CEO không thể gửi cho đến khi không còn vai trò nào thiếu. Việc gỡ người đang hoạt động cuối cùng của một vai trò bắt buộc sẽ bị từ chối; hãy dùng Chỉnh sửa để thay thế.",
     "rolesMissing": "{count, plural, other {Thiếu # vai trò}}",
     "coverageComplete": "Đã phân công đủ vai trò",
     "assigned": "Người được phân công",
@@ -35592,9 +35795,9 @@
     "clear": "Bỏ chọn",
     "selected": "{count, plural, other {Đã chọn # đợt xét duyệt}}",
     "lockedReview": "đã khóa",
-    "suggestionsTitle": "BU CEO được đề xuất",
+    "suggestionsTitle": "Company CEO được đề xuất",
     "suggestionsHelp": "Lấy từ trưởng đơn vị kinh doanh được ghi nhận trong People. Đề xuất chỉ được thêm khi bạn đánh dấu chọn.",
-    "suggestFor": "{name} làm BU CEO cho {scope}",
+    "suggestFor": "{name} làm Company CEO cho {scope}",
     "suggestedTag": "đề xuất",
     "newCount": "{count, plural, other {# phân công mới}}",
     "presentCount": "{count, plural, other {# đã có sẵn}}",
@@ -39801,10 +40004,10 @@
       "ELIG-03": "Tăng lương cần vào trước {joinedBefore}, xác nhận trước {confirmedBy} và đang làm tại {activeAsOf}. Loại IMPRO/PIP.",
       "ELIG-04": "Đổi lương từ {from} đến {to} loại khỏi tăng lương và cơ sở quỹ; thưởng dùng lương đã điều chỉnh.",
       "ELIG-05": "Xếp hạng thưởng tối thiểu: {rating}. Loại người đang báo nghỉ: {excludeNotice}; loại hồ sơ ER: {excludeEr}.",
-      "ELIG-02": "PIP/ER chưa quyết định sẽ chặn gửi. BU CEO và PBP ghi quyết định cùng lý do.",
-      "ACC-02": "Luồng duyệt: BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+      "ELIG-02": "PIP/ER chưa quyết định sẽ chặn gửi. Company CEO và PBP ghi quyết định cùng lý do.",
+      "ACC-02": "Luồng duyệt: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Không ai xem được dòng của mình. Mọi vai trò vẫn chịu phạm vi và bảo mật.",
-      "ACC-03": "BU CEO không thấy nhân viên trực thuộc BG CEO. Nhân viên EC và thưởng Senior bị hạn chế.",
+      "ACC-03": "Company CEO không thấy nhân viên trực thuộc BU CEO. Nhân viên EC và thưởng Senior bị hạn chế.",
       "ACC-05": "Thưởng đã được EC duyệt bị khóa. Muốn đổi phải trả lại theo luồng được phép.",
       "OC-01": "Chặn thay đổi ngoài kỳ từ {from} đến {to}.",
       "UPL-01": "Thưởng tải lên cần nhân viên đúng công ty, bậc đang dùng, số tiền không âm và không giảm lương.",
@@ -39840,7 +40043,7 @@
     "saving": "Đang lưu…",
     "save": "Lưu",
     "error": "Không lưu được. Tải lại và kiểm tra quyền.",
-    "stepHelp": "Tại bước của mình: BU CEO (nháp/trả lại) → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+    "stepHelp": "Tại bước của mình: Company CEO (nháp/trả lại) → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
     "viewAs": "Xem dưới vai trò",
     "viewingAs": "Đang xem như {name} – chỉ đọc",
     "readOnlyHelp": "Hiện các dòng người dùng đích được phép xem và loại dòng của bạn. Không thể sửa thưởng trước khi kết thúc phiên.",
@@ -39863,14 +40066,14 @@
       "governance": "Quản trị"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "BG CEO ủy quyền",
+      "proxy_bg": "BU CEO ủy quyền",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40427,6 +40630,8 @@
       "other": "Hoạt động tài khoản",
       "byActor": "{event} bởi {actor}",
       "merged": "Đã gộp tài khoản đăng nhập",
+      "detailsChanged": "Đã thay đổi thông tin đăng nhập",
+      "deleted": "Đã xóa tài khoản",
       "mergeUndone": "Đã hoàn tác gộp tài khoản"
     },
     "merge": {
@@ -40464,6 +40669,59 @@
     "preparingHelp": "Việc thiết lập tên đăng nhập và mật khẩu cho tài khoản này chưa hoàn tất.",
     "leftHelp": "Tài khoản sẽ tự động mở lại nếu người này được tuyển dụng lại.",
     "mergedHelp": "Tài khoản này đã được gộp vào tài khoản chính. Dùng Hoàn tác gộp bên dưới để bật lại.",
+    "external": {
+      "detailsTitle": "Sửa thông tin đăng nhập",
+      "detailsHelp": "Sửa tên đăng nhập hoặc địa chỉ email mà Người dùng bên ngoài này dùng để đăng nhập.",
+      "username": "Tên đăng nhập",
+      "usernameHelp": "3 đến 64 ký tự: chữ thường, số và . _ @ + -. Không tài khoản nào khác được dùng.",
+      "email": "Địa chỉ email",
+      "emailHelp": "Dùng để đăng nhập và nhận email đặt lại mật khẩu. Không tài khoản nào khác được dùng.",
+      "reason": "Lý do",
+      "signOutNote": "Khi lưu, người này sẽ bị đăng xuất ở mọi nơi. Mật khẩu và ứng dụng xác thực vẫn giữ nguyên. Hệ thống không gửi email, vì vậy hãy báo cho họ tên đăng nhập mới.",
+      "save": "Lưu thông tin đăng nhập",
+      "working": "Đang xử lý…",
+      "saved": "Đã cập nhật thông tin đăng nhập. Người này đã bị đăng xuất ở mọi nơi.",
+      "dangerTitle": "Vùng nguy hiểm",
+      "dangerHelp": "Xóa sẽ gỡ vĩnh viễn tài khoản đăng nhập của Người dùng bên ngoài này cùng mọi quyền truy cập. Hồ sơ nhân viên và hồ sơ HR không bị ảnh hưởng.",
+      "delete": "Xóa tài khoản",
+      "deleteTitle": "Xóa vĩnh viễn tài khoản Người dùng bên ngoài này?",
+      "warning": "Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản Người dùng bên ngoài này không? Thao tác này sẽ xóa vĩnh viễn tài khoản đăng nhập của người dùng và quyền truy cập tài khoản liên quan. Thao tác này không thể hoàn tác.",
+      "accountName": "Họ tên",
+      "keepsHistory": "Chỉ tên của người này được giữ lại để các phê duyệt và mục nhật ký kiểm tra trước đây vẫn cho biết ai đã thực hiện.",
+      "typeUsername": "Nhập tên đăng nhập {username} để xác nhận",
+      "typeUsernameHelp": "Nút Xóa tài khoản chỉ dùng được khi tên đăng nhập khớp.",
+      "cancel": "Hủy",
+      "confirmDelete": "Xóa tài khoản vĩnh viễn",
+      "deleted": "Đã xóa tài khoản Người dùng bên ngoài.",
+      "blocked": {
+        "merge-master": "Có tài khoản khác đã được gộp vào tài khoản này. Hãy dùng Hoàn tác gộp trên các tài khoản đó trước khi xóa."
+      },
+      "statusDeleted": "Đã xóa",
+      "deletedTitle": "Tài khoản đã bị xóa",
+      "deletedBy": "{name} đã xóa lúc {at}.",
+      "deletedNotice": "Tài khoản đăng nhập này đã bị xóa.",
+      "deletedReason": "Lý do: {reason}",
+      "deletedHelp": "Tài khoản đã xóa không thể đăng nhập hay khôi phục. Tên đăng nhập và địa chỉ email của nó có thể dùng cho tài khoản mới.",
+      "error": {
+        "forbidden": "Bạn không thể thay đổi tài khoản này.",
+        "invalid": "Hãy kiểm tra tên đăng nhập, địa chỉ email và lý do (5 đến 500 ký tự).",
+        "own-login": "Bạn không thể sửa hoặc xóa tài khoản đăng nhập của chính mình.",
+        "internal": "Tài khoản này thuộc về Người dùng nội bộ. Người dùng nội bộ vẫn theo quy tắc tài khoản hiện có.",
+        "merged": "Tài khoản này đã được gộp vào tài khoản khác. Hãy dùng Hoàn tác gộp trước.",
+        "merge-master": "Có tài khoản khác đã được gộp vào tài khoản này. Hãy dùng Hoàn tác gộp trên các tài khoản đó trước.",
+        "higher-authority": "Chỉ quản trị viên có quyền cao hơn mới thay đổi được tài khoản này.",
+        "operator": "Tài khoản này là người vận hành bản cài đặt và không thể xóa ở đây.",
+        "deleted": "Tài khoản này đã bị xóa.",
+        "username-taken": "Tên đăng nhập này đã được tài khoản khác sử dụng.",
+        "email-taken": "Địa chỉ email này đã được tài khoản khác sử dụng.",
+        "unchanged": "Không có thay đổi. Hãy nhập tên đăng nhập hoặc địa chỉ email khác.",
+        "confirmation": "Tên đăng nhập bạn nhập không khớp.",
+        "last-admin": "Đây là quản trị viên nhóm cuối cùng. Xóa sẽ khiến mọi người bị khóa ngoài.",
+        "preparing": "Việc thiết lập tài khoản này chưa xong. Hãy tiếp tục hoặc hủy thiết lập.",
+        "provider": "Việc đăng nhập trên bản cài đặt này không do hệ thống đăng nhập HR quản lý.",
+        "failed": "Không thể lưu thay đổi. Hãy thử lại."
+      }
+    },
     "noHistory": "Chưa có hoạt động tài khoản."
   },
   "organisationTagging": {
@@ -40718,7 +40976,12 @@
       "next": "Sau",
       "pageOf": "Trang {page}/{pages} · {total} đánh giá"
     },
-    "summaryChanged": "Đợt đánh giá này đã thay đổi. Hãy xem lại tóm tắt trước khi phát hành."
+    "summaryChanged": "Đợt đánh giá này đã thay đổi. Hãy xem lại tóm tắt trước khi phát hành.",
+    "creator": {
+      "help": "Bạn đã tạo đánh giá này nên có thể theo dõi tiến độ thiết lập tại đây. Group Rewards sẽ hoàn tất các bước thiết lập và chuyển đánh giá cho BU CEO. Để xem nhân sự và lương trong đánh giá, bạn cần có một vị trí trong đó tại Rewards Access.",
+      "released": "Đã chuyển cho BU CEO.",
+      "waiting": "Thiết lập đang chờ Group Rewards."
+    }
   },
   "payComponentCompany": {
     "label": "Áp dụng cho công ty",
@@ -40795,8 +41058,8 @@
       "myRequests": "Yêu cầu của tôi ({count})",
       "noRequests": "Bạn không có yêu cầu ngoài chu kỳ nào.",
       "back": "Xét duyệt thưởng của nhóm",
-      "midyearHelp": "Chọn công ty và đơn vị kinh doanh. Bộ đề xuất giữa năm được nộp và phê duyệt cùng nhau: BU CEO, BG CEO, rồi Group Rewards.",
-      "adhocHelp": "Chọn công ty và đơn vị kinh doanh, rồi chọn một người. Yêu cầu đột xuất đi qua BU CEO, BG CEO, Group Rewards và CTRO, và tới Chủ tịch điều hành với JG 22 trở lên.",
+      "midyearHelp": "Chọn công ty và đơn vị kinh doanh. Bộ đề xuất giữa năm được nộp và phê duyệt cùng nhau: Company CEO, BU CEO, rồi Group Rewards.",
+      "adhocHelp": "Chọn công ty và đơn vị kinh doanh, rồi chọn một người. Yêu cầu đột xuất đi qua Company CEO, BU CEO, Group Rewards và CTRO, và tới Chủ tịch điều hành với JG 22 trở lên.",
       "noSources": "Không có đợt xét duyệt cuối năm đã ghi sổ nào trong năm ngoài chu kỳ đang mở cho phép bạn tạo yêu cầu.",
       "systemError": "Không thể lưu cài đặt ngoài chu kỳ. Hãy thử lại.",
       "noAccess": "Bạn không có quyền truy cập cài đặt ngoài chu kỳ.",
@@ -40807,6 +41070,155 @@
       "windowTo": "Khoảng giữa năm kết thúc",
       "saveWindow": "Lưu khoảng giữa năm",
       "openYear": "Mở năm ngoài chu kỳ"
+    }
+  },
+  "rewardHome": {
+    "eyebrow": "Xét duyệt đãi ngộ",
+    "eyebrowCycle": "Chu kỳ {cycle}",
+    "dataAsAt": "Dữ liệu tính đến {date}",
+    "greeting": {
+      "greetingMorning": "Chào buổi sáng, {name}",
+      "greetingAfternoon": "Chào buổi chiều, {name}",
+      "greetingEvening": "Chào buổi tối, {name}",
+      "greetingMorningPlain": "Chào buổi sáng",
+      "greetingAfternoonPlain": "Chào buổi chiều",
+      "greetingEveningPlain": "Chào buổi tối"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "Tập đoàn · mọi công ty",
+      "viewOnly": "chỉ xem",
+      "payroll": "chỉ xem · tải các gói đã phê duyệt"
+    },
+    "companyCount": "{count, plural, other {# công ty}}",
+    "people": "{count, plural, other {# người}}",
+    "showing": "Đang hiển thị: {scope}",
+    "yearEndReview": "Xét duyệt cuối năm {cycle}",
+    "yourRole": "Vai trò của bạn: {roles} · Mỗi công ty và kế hoạch giữ ngân sách riêng.",
+    "allBusinessUnits": "Tất cả đơn vị kinh doanh",
+    "businessUnit": "Đơn vị kinh doanh",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "Chu kỳ cuối năm hoặc ngoài chu kỳ",
+    "kinds": {
+      "annual": "Chu kỳ cuối năm",
+      "offcycle": "Ngoài chu kỳ"
+    },
+    "offcycleWaiting": "Có mục ngoài chu kỳ đang chờ bạn",
+    "saveFailed": "Không thể lưu lựa chọn của bạn. Hãy thử lại.",
+    "companies": "Công ty · {count}",
+    "waitingBadge": "{count} đang chờ bạn",
+    "approvedOf": "{approved} trên {total} đã được duyệt vào bảng lương",
+    "caption": "Các công ty đang hiển thị cùng trạng thái, hạn, số nhân sự và biểu mẫu công ty",
+    "columns": {
+      "company": "Công ty",
+      "status": "Trạng thái",
+      "due": "Hạn",
+      "headcount": "Số người",
+      "waiting": "Đang chờ bạn",
+      "form": "Biểu mẫu công ty"
+    },
+    "exempt": "Được miễn",
+    "stage": {
+      "preparing": "Đang chuẩn bị",
+      "draft": "Đang ở Company CEO",
+      "returned": "Đã trả lại Company CEO",
+      "bg": "Đang ở BU CEO",
+      "gr": "Đang ở Group Rewards",
+      "ctro": "Đang ở CTRO",
+      "ec": "Đang ở Executive Chairman",
+      "approved": "Đã duyệt · chuyển bảng lương",
+      "posted": "Đã duyệt · chuyển bảng lương"
+    },
+    "dueChip": "Hạn {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "quá hạn {days} ngày",
+      "today": "hôm nay",
+      "tomorrow": "ngày mai",
+      "in": "còn {days} ngày"
+    },
+    "payrollChip": "Bảng lương {date}",
+    "expected": "Dự kiến {date}",
+    "noDue": "Chưa đặt hạn",
+    "noHeadcount": "Không hiển thị",
+    "notWaiting": "Không chờ bạn",
+    "waitingChip": "Đang chờ bạn",
+    "openForm": "Mở biểu mẫu ›",
+    "openFormLabel": "Mở biểu mẫu {company} ({unit})",
+    "note": "Mở biểu mẫu sẽ đưa bạn tới phần Xét duyệt nhóm của công ty. Menu công ty ở trên cùng hiển thị ngân sách tăng lương và thưởng của công ty.",
+    "empty": {
+      "noScope": "Reward Desk không khả dụng trong phạm vi công ty hiện tại của bạn.",
+      "noCycle": "Chưa có đợt xét duyệt cuối năm nào được mở cho các công ty của bạn.",
+      "noRows": "Không có công ty nào trong đơn vị kinh doanh này."
+    },
+    "readiness": {
+      "title": "Mức sẵn sàng của chu kỳ",
+      "signedOff": "Đã xác nhận {done} trên {total} mục",
+      "issues": "{count, plural, other {# kiểm tra trực tiếp có vấn đề}}",
+      "clear": "kiểm tra trực tiếp không có vấn đề",
+      "progress": "Các mục sẵn sàng của chu kỳ đã xác nhận",
+      "open": "Mở ›"
+    },
+    "offcycle": {
+      "balance": "Số dư ngoài chu kỳ",
+      "allCompanies": "Tất cả công ty",
+      "companies": "Công ty",
+      "basis": "Cơ sở lương",
+      "monthly": "Hàng tháng",
+      "annual": "Hàng năm",
+      "perMonth": "/tháng",
+      "perYear": "/năm",
+      "committed": "Đã cam kết {share}",
+      "committedMeter": "Tỷ lệ số dư ngoài chu kỳ đã cam kết",
+      "budget": "Ngân sách sau cuối năm {cycle}",
+      "utilisation": "Đã dùng ngoài chu kỳ từ đầu năm",
+      "available": "Số dư ngân sách từ đầu năm",
+      "noBalance": "Chưa có số dư công ty để hiển thị.",
+      "balanceHelp": "Mỗi công ty một ngân sách, dùng chung cho đề xuất giữa năm và đột xuất: tổng phần còn lại cuối năm, không chia theo loại tăng lương.",
+      "midyear": {
+        "title": "Giữa năm",
+        "subtitle": "Xét duyệt giữa năm"
+      },
+      "adhoc": {
+        "title": "Đột xuất",
+        "subtitle": "Ngoài chu kỳ, bất kỳ lúc nào trong năm"
+      },
+      "setsEyebrow": "Bộ giữa năm · mỗi công ty một bộ",
+      "pendingEyebrow": "Đề xuất đang chờ",
+      "tiles": {
+        "waiting": "Đang chờ bạn",
+        "withBg": "Đang ở BU CEO",
+        "withGr": "Đang ở Group Rewards",
+        "preparingReturned": "Đang chuẩn bị / trả lại",
+        "withCtroEc": "Đang ở CTRO / EC",
+        "draftReturned": "Bản nháp / trả lại"
+      },
+      "nextDue": "Hạn tiếp theo",
+      "noNextDue": "Chưa đặt hạn",
+      "noSets": "Chưa có bộ giữa năm nào được bắt đầu.",
+      "noOpen": "Không có yêu cầu đột xuất nào đang mở.",
+      "openCount": "Đang mở · {count}",
+      "setTitle": "{company} · {unit} · bộ giữa năm",
+      "recommendations": "{count, plural, other {# đề xuất}}",
+      "peopleCount": "{count, plural, other {# người}}",
+      "kindAdhoc": "Đột xuất",
+      "budgetException": "Ngoại lệ ngân sách",
+      "yourAction": "Việc của bạn",
+      "stage": {
+        "draft": "Bản nháp",
+        "preparing": "Đang chuẩn bị",
+        "returned": "Đã trả lại"
+      },
+      "open": "Mở Xét duyệt ngoài chu kỳ ›",
+      "notOpen": "Yêu cầu ngoài chu kỳ mở khi chu kỳ cuối năm kết thúc và Group Rewards mở năm ngân sách mới."
     }
   },
   "maybankPayment": {
@@ -46260,7 +46672,10 @@
     "statuses": {
       "draft": "Nháp",
       "ready": "Sẵn sàng",
-      "reviews-created": "Đã tạo đánh giá"
+      "reviews-created": "Đã tạo đánh giá",
+      "own-pay": "Bao gồm lương của chính bạn - một quản trị viên khác phải tạo đánh giá này",
+      "no-group-rewards": "Không có ai thuộc Group Rewards có thể truy cập đánh giá này",
+      "uploaded-group-rewards": "Thưởng đã tải lên - Group Rewards tạo đánh giá này"
     },
     "sources": {
       "previous-year": "Giống năm {year}",
@@ -47539,5 +47954,319 @@
     "records": "Bản ghi đã nhập",
     "log": "Nhật ký nhập & kiểm toán",
     "backImport": "Quay lại nhập"
+  },
+  "rewardReadiness": {
+    "title": "Sẵn sàng chu kỳ",
+    "description": "Danh sách kiểm tra trước chu kỳ cho Hiệu suất & Đãi ngộ Tập đoàn, kèm kiểm tra trực tiếp trên dữ liệu. Do Hiệu suất & Đãi ngộ Tập đoàn duy trì; mọi thay đổi có hiệu lực ngay và được ghi nhật ký.",
+    "note": "Hoàn thành danh sách này trước khi chu kỳ mở cho CEO công ty. Ở những mục Bàn làm việc thưởng tự kiểm tra được dữ liệu, kiểm tra trực tiếp sẽ cập nhật khi bạn sửa; các mục còn lại được xác nhận thủ công.",
+    "noteEditor": "Đánh dấu một mục khi người kiểm tra đã đồng ý; mỗi lần xác nhận đều được ghi nhật ký.",
+    "noAccess": "Bạn không có quyền truy cập",
+    "noAccessHelp": "Sẵn sàng chu kỳ do Nhóm Đãi ngộ duy trì.",
+    "noCycle": "Chưa có chu kỳ thưởng cuối năm. Chu kỳ sẽ hiển thị ở đây khi đợt xét hằng năm đầu tiên của chu kỳ được tạo.",
+    "cycle": "Chu kỳ",
+    "show": "Hiển thị",
+    "tiles": {
+      "signedOff": "Đã xác nhận",
+      "of": "trên {total}",
+      "liveIssues": "Kiểm tra trực tiếp có vấn đề",
+      "liveIssuesBad": "Bàn làm việc thưởng phát hiện thiếu sót trong dữ liệu",
+      "liveIssuesGood": "Mọi thứ Bàn làm việc thưởng kiểm tra được đều đã sẵn sàng",
+      "open": "Mục còn mở",
+      "openHelp": "chưa xác nhận",
+      "window": "Ngày mở cửa sổ",
+      "windowNotSet": "Chưa đặt",
+      "ceoDue": "Hạn của CEO công ty {date}",
+      "ceoDueNotSet": "Chưa đặt hạn của CEO công ty"
+    },
+    "openCycle": {
+      "anyway": "Vẫn mở chu kỳ",
+      "open": "Mở chu kỳ",
+      "reason": "Lý do",
+      "reasonHelp": "{count, plural, other {# mục}} chưa được xác nhận. Cần lý do tối thiểu 10 ký tự và lý do được ghi nhật ký cùng lần mở.",
+      "complete": "Tất cả các mục đã được xác nhận.",
+      "closed": "Các công ty vẫn đóng với CEO công ty cho đến khi chu kỳ được mở.",
+      "opened": "Đã mở ngày {date} bởi {name}",
+      "reasonLine": "Lý do: {reason}",
+      "releasedBefore": "Đang mở: một đợt xét của chu kỳ này đã được phát hành trước khi có bước kiểm tra sẵn sàng.",
+      "toast": "Chu kỳ đã mở cho CEO công ty."
+    },
+    "filters": {
+      "label": "Hiển thị",
+      "all": "Tất cả mục",
+      "issues": "Vấn đề trực tiếp",
+      "open": "Còn mở",
+      "done": "Đã xác nhận"
+    },
+    "sectionCount": "Đã xác nhận {done} trên {total}",
+    "sections": {
+      "cal": "Lịch, quản trị và truy cập",
+      "org": "Tổ chức",
+      "data": "Dữ liệu nhân viên",
+      "mx": "Cơ cấu lương và ma trận",
+      "bud": "Ngân sách và giới hạn",
+      "elig": "Quy tắc đủ điều kiện",
+      "go": "Chạy thử và đưa vào sử dụng"
+    },
+    "timings": {
+      "cal": "T-8 đến T-6 tuần",
+      "org": "T-6 tuần",
+      "data": "T-6 đến T-3 tuần",
+      "mx": "T-5 đến T-3 tuần",
+      "bud": "T-4 đến T-2 tuần",
+      "elig": "T-4 tuần",
+      "go": "T-2 đến T-0"
+    },
+    "columns": {
+      "item": "Mục",
+      "live": "Kiểm tra trực tiếp",
+      "where": "Ở đâu",
+      "people": "Người thực hiện · người kiểm tra",
+      "timing": "Thời điểm"
+    },
+    "doneWhen": "Hoàn thành khi: {text}",
+    "signedOffBy": "Đã xác nhận bởi {name}, {date}",
+    "groupRewards": "Nhóm Đãi ngộ",
+    "signOff": "Xác nhận {task}",
+    "checkedBy": "kiểm tra bởi {name}",
+    "manual": "Kiểm tra thủ công",
+    "empty": "Không có gì để hiển thị với bộ lọc này.",
+    "where": {
+      "route": "Tổ chức & quy trình",
+      "dates": "Điều kiện & ngày",
+      "matrix": "Ma trận phê duyệt",
+      "access": "Truy cập",
+      "datacentre": "Trung tâm dữ liệu",
+      "matrices": "Ma trận",
+      "branchRatings": "Bảng xếp hạng chi nhánh",
+      "limits": "Ngân sách & giới hạn",
+      "exemptions": "Miễn trừ",
+      "home": "Trang chủ",
+      "activity": "Hoạt động",
+      "payroll": "Cùng bộ phận Lương",
+      "briefing": "Email · buổi phổ biến"
+    },
+    "people": {
+      "analyst": "Chuyên viên phân tích P&R",
+      "lead": "Trưởng nhóm P&R",
+      "head": "Trưởng bộ phận P&R",
+      "ctro": "CTRO",
+      "pbp": "Nhóm PBP",
+      "payroll": "Bộ phận Lương",
+      "financeLead": "Tài chính · Trưởng nhóm P&R"
+    },
+    "items": {
+      "C01": {
+        "task": "Xác nhận các ngày của quy trình phê duyệt cuối năm",
+        "doneWhen": "Mỗi bước có hạn theo đúng thứ tự, kết thúc vào ngày trả lương."
+      },
+      "C02": {
+        "task": "Đặt ngày chốt dữ liệu của đợt xét và ngày quyết định PIP / ER",
+        "doneWhen": "Đã thống nhất ngày chốt; các trường hợp PIP và ER được quyết định trước hạn của CEO công ty."
+      },
+      "C03": {
+        "task": "Xác nhận loại quyền truy cập cho mọi vai trò và quy trình",
+        "doneWhen": "Mỗi vai trò có loại quyền truy cập đã thống nhất cho cuối năm, giữa năm và đột xuất."
+      },
+      "C04": {
+        "task": "Rà soát người dùng, vai trò và phạm vi",
+        "doneWhen": "Mọi người dùng đang hoạt động với đúng công ty hoặc đơn vị kinh doanh; người nghỉ việc đã bị vô hiệu hóa."
+      },
+      "C05": {
+        "task": "Xác nhận quyền của vai trò",
+        "doneWhen": "Đã thống nhất Toàn quyền / Tại bước của họ / Chỉ xem / Không truy cập cho mỗi dòng."
+      },
+      "O01": {
+        "task": "Đối chiếu đơn vị kinh doanh và công ty",
+        "doneWhen": "Danh sách công ty và ánh xạ BU khớp với Employee Core."
+      },
+      "O02": {
+        "task": "Chỉ định CEO công ty, BU CEO và PBP cho mỗi công ty",
+        "doneWhen": "Cả ba được chọn từ nhân viên đang làm việc và khớp với người dùng đăng nhập."
+      },
+      "O03": {
+        "task": "Đặt cơ cấu thưởng cho mỗi công ty",
+        "doneWhen": "Tiêu chuẩn ở mọi nơi, trừ các công ty dùng hệ số chi nhánh (PPCH Sdn Bhd)."
+      },
+      "O04": {
+        "task": "Xác nhận danh sách kế hoạch thưởng lãnh đạo cấp cao",
+        "doneWhen": "Các cá nhân được nêu tên đã thống nhất với CTRO; mỗi người vẫn đang làm việc."
+      },
+      "O05": {
+        "task": "Xác nhận ngưỡng Chủ tịch điều hành ngoài chu kỳ",
+        "doneWhen": "Chủ tịch điều hành phê duyệt các yêu cầu đột xuất từ ngạch đã thống nhất (JG 22)."
+      },
+      "D01": {
+        "task": "Đối chiếu số lượng nhân sự của mỗi công ty",
+        "doneWhen": "Số lượng nhân sự của mỗi công ty tại ngày chốt bằng Employee Core."
+      },
+      "D02": {
+        "task": "Kiểm tra các trường bắt buộc của nhân viên",
+        "doneWhen": "Ngạch, lương cơ bản, ngày vào làm và ngày chính thức, phòng ban, chi nhánh và trung tâm chi phí được điền cho tất cả mọi người."
+      },
+      "D03": {
+        "task": "Tải xếp hạng năng lực và hiệu suất năm {year}",
+        "doneWhen": "Mọi người đủ điều kiện đều có cả hai xếp hạng; có lịch sử ba năm."
+      },
+      "D04": {
+        "task": "Đánh dấu các trường hợp đặc biệt trong dữ liệu nhân viên",
+        "doneWhen": "Đã đánh dấu PIP, ER, thời gian báo trước nghỉ việc, cấp dưới trực tiếp của BU CEO và Chủ tịch điều hành."
+      },
+      "D05": {
+        "task": "Đặt nhóm thưởng cho nhân viên PPCH",
+        "doneWhen": "Mọi nhân viên PPCH đủ điều kiện thuộc Bán hàng, Không bán hàng hoặc Không phải điều hành."
+      },
+      "D06": {
+        "task": "Tải các đề cử thăng chức từ hiệu chỉnh nhân tài",
+        "doneWhen": "Mỗi đề cử có lý do kinh doanh và một người kế nhiệm từ JG 16."
+      },
+      "D07": {
+        "task": "Chạy và xác nhận kiểm tra dữ liệu",
+        "doneWhen": "Đã chạy kiểm tra dữ liệu cho mọi công ty và không còn vướng mắc dữ liệu nào."
+      },
+      "M01": {
+        "task": "Tải lên và kiểm tra cơ cấu lương",
+        "doneWhen": "Mức tối thiểu, giữa và tối đa cho mọi ngạch, cùng các điều chỉnh đã thống nhất của công ty hoặc BU."
+      },
+      "M02": {
+        "task": "Phê duyệt ma trận tăng lương theo thành tích",
+        "doneWhen": "Tỷ lệ năng lực × vị trí trong khung đã được thống nhất và nhập."
+      },
+      "M03": {
+        "task": "Phê duyệt ma trận số tháng thưởng",
+        "doneWhen": "Số tháng theo ngạch × hiệu suất đã được thống nhất và nhập."
+      },
+      "M04": {
+        "task": "Thống nhất hệ số chi nhánh PPCH",
+        "doneWhen": "Đặt sau kết quả 9+3, thống nhất với CEO công ty, được CTRO phê duyệt."
+      },
+      "M05": {
+        "task": "Nhập xếp hạng chi nhánh PPCH",
+        "doneWhen": "Mọi chi nhánh PPCH đều có xếp hạng do PBP cung cấp."
+      },
+      "B01": {
+        "task": "Xác nhận quỹ tăng lương",
+        "doneWhen": "Đã đặt quỹ tiêu chuẩn và JG H (thành tích, thăng chức, điều chỉnh đặc biệt)."
+      },
+      "B02": {
+        "task": "Nhập mục tiêu và kết quả đạt được của PAT cho mọi công ty",
+        "doneWhen": "Đã nhập PAT 9+3; tỷ lệ % đạt được đã đối chiếu với Tài chính."
+      },
+      "B03": {
+        "task": "Đặt số tháng thưởng mục tiêu",
+        "doneWhen": "Mặc định của tập đoàn đã được xác nhận; khác biệt của công ty đã được thêm và phê duyệt."
+      },
+      "B04": {
+        "task": "Xác nhận trần thưởng và mức sàn sử dụng thiếu",
+        "doneWhen": "Trần và sàn như đã thống nhất."
+      },
+      "B05": {
+        "task": "Xác nhận tiêu chuẩn và giới hạn cho từng người",
+        "doneWhen": "Đã thống nhất mức tăng khi thăng chức, ngạch người kế nhiệm, giới hạn 10% / 30% và nhắc nhở bắt kịp CR."
+      },
+      "B06": {
+        "task": "Ghi nhận miễn trừ ngân sách",
+        "doneWhen": "Mỗi công ty được miễn trừ có lý do được CTRO phê duyệt."
+      },
+      "E01": {
+        "task": "Đặt ngày chốt cho người mới vào và chính thức",
+        "doneWhen": "Đã thống nhất các ngày cho người mới vào, chính thức và chính thức kèm thay đổi lương."
+      },
+      "E02": {
+        "task": "Đặt cửa sổ chặn ngoài chu kỳ và năm hiệu suất",
+        "doneWhen": "Đã đặt cả hai khoảng ngày; người mới vào trong năm hiệu suất được tính theo tỷ lệ."
+      },
+      "G01": {
+        "task": "Chạy thử mọi công ty",
+        "doneWhen": "Mỗi công ty mở với ngân sách đã tính và chỉ còn các vướng mắc dự kiến."
+      },
+      "G02": {
+        "task": "Rà soát nhật ký kiểm toán cấu hình",
+        "doneWhen": "Mọi thay đổi cấu hình kể từ chu kỳ trước đều được dự kiến và giải thích."
+      },
+      "G03": {
+        "task": "Thống nhất bàn giao cho bộ phận Lương",
+        "doneWhen": "Đã thống nhất định dạng và thời điểm của gói được phê duyệt cho ngày trả lương."
+      },
+      "G04": {
+        "task": "Phổ biến cho CEO công ty và BU CEO",
+        "doneWhen": "Ngày mở cửa sổ, các hạn, cách mở biểu mẫu công ty và những gì chặn việc gửi."
+      }
+    },
+    "checks": {
+      "noIssues": "Không phát hiện vấn đề",
+      "C01": {
+        "ok": "Sáu hạn theo đúng thứ tự, trả lương {date}",
+        "issue": "Thiếu hạn hoặc sai thứ tự ở {count, plural, other {# công ty}}"
+      },
+      "C02": {
+        "ok": "PIP / ER được quyết định trước {date}, trước hạn của CEO công ty",
+        "issue": "Ngày PIP / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}"
+      },
+      "C04": {
+        "ok": "{count, plural, other {# người dùng đang hoạt động}} bao phủ mọi công ty và vai trò",
+        "issue": "{count, plural, other {# công ty hoặc BU}} không có người dùng CEO",
+        "roles": "không có người dùng {roles} đang hoạt động"
+      },
+      "O02": {
+        "issue": "{count, plural, other {# công ty}} chưa chọn CEO công ty, BU CEO hoặc PBP"
+      },
+      "O04": {
+        "ok": "Đã nêu tên {count, plural, other {# người}}",
+        "issue": "{count, plural, other {# người được nêu tên}} không còn làm việc"
+      },
+      "D02": {
+        "issue": "{count, plural, other {# nhân viên}} thiếu trường bắt buộc"
+      },
+      "D03": {
+        "issue": "{count, plural, other {# nhân viên đủ điều kiện}} chưa có xếp hạng năng lực hoặc hiệu suất năm {year}"
+      },
+      "D05": {
+        "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có nhóm"
+      },
+      "D06": {
+        "issue": "{count, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc"
+      },
+      "D07": {
+        "issue": "{count, plural, other {# vướng mắc dữ liệu}} còn mở trên các công ty"
+      },
+      "M01": {
+        "issue": "{count, plural, other {# ngạch}} không có khung lương"
+      },
+      "M05": {
+        "issue": "{count, plural, other {# chi nhánh PPCH}} không có xếp hạng"
+      },
+      "B02": {
+        "issue": "{count, plural, other {# công ty}} không có mục tiêu và kết quả đạt được của PAT"
+      },
+      "B06": {
+        "issue": "{count, plural, other {# công ty được miễn trừ}} không có lý do"
+      },
+      "E01": {
+        "ok": "Đã đặt cả ba ngày chốt",
+        "issue": "Thiếu một ngày chốt"
+      },
+      "E02": {
+        "ok": "Đã đặt cả hai khoảng ngày",
+        "issue": "Một khoảng ngày bị thiếu hoặc bị đảo ngược"
+      },
+      "G01": {
+        "issue": "{count, plural, other {# công ty}} không tính được ngân sách"
+      }
+    },
+    "roles": {
+      "gr": "Nhóm Đãi ngộ",
+      "ctro": "CTRO",
+      "ec": "Chủ tịch điều hành"
+    },
+    "errors": {
+      "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể xác nhận các mục sẵn sàng và mở chu kỳ.",
+      "invalid": "Không tìm thấy mục hoặc chu kỳ đó. Hãy tải lại trang.",
+      "reason": "Nhập lý do tối thiểu 10 ký tự để mở chu kỳ khi vẫn còn mục chưa xác nhận.",
+      "opened": "Chu kỳ đã được mở.",
+      "failed": "Thay đổi đó chưa được lưu. Hãy thử lại."
+    },
+    "gate": {
+      "releaseRefused": "Hãy mở chu kỳ trong Cấu hình › Sẵn sàng chu kỳ trước khi phát hành đợt xét cho CEO công ty."
+    }
   }
 }

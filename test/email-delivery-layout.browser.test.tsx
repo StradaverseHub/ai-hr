@@ -6,12 +6,13 @@ import {cleanup,render,screen} from '@testing-library/react';
 import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
+import {asCatalogue} from './helpers/message-catalogues';
 import type {EmailSettingsView} from '../lib/identity/email-model';
 import '../app/globals.css';
 import '../app/atelier.css';
 
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ta',view:null as EmailSettingsView|null}));
-vi.mock('next-intl/server',()=>({getLocale:async()=>state.locale,getTranslations:async(namespace:'identityEmail'|'accountEmail'|'internalAuth')=>createTranslator({locale:state.locale,messages:state.locale==='en'?en:ta,namespace})}));
+vi.mock('next-intl/server',()=>({getLocale:async()=>state.locale,getTranslations:async(namespace:'identityEmail'|'accountEmail'|'internalAuth')=>createTranslator({locale:state.locale,messages:asCatalogue(state.locale==='en'?en:ta),namespace})}));
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{userId:'fixture-admin',tenantId:'fixture-tenant'}})}));
 vi.mock('../lib/authz',()=>({isAdmin:()=>true}));
 vi.mock('../lib/demo-mode',()=>({demoSwitcherEnabled:()=>false}));

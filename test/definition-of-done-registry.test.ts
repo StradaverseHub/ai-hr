@@ -35,7 +35,11 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // (page:/admin/users/duplicates/email, /identity, /merge and page:/admin/users/invitations/batch, semantic+guide+corpus each),
 // beside /admin/users/access, create, function-access and invite under the same group-administrator guard. Their semantic
 // reads would be a new AI guidance purpose, which the standing staging approval does not cover.
-const CEILING={entries:354,semantic:343,guide:235,readiness:4,corpus:337} as const;
+// Board 6bffcfc9 (owner decision, 1 December 2026, "List like siblings"): two recorded exceptions, +2 entries
+// (page:/payroll/borang-a/listing and /payroll/borang-bbcd/listing, semantic+corpus; their guide gaps are closed), beside the
+// Borang A and BBCD previews. Their semantic reads would be a new AI guidance purpose, which the standing staging approval does
+// not cover.
+const CEILING={entries:356,semantic:345,guide:235,readiness:4,corpus:339} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

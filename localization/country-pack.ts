@@ -88,6 +88,9 @@ import type {
   FormOutput,
   PlannedFormDef,
   ReportDef,
+  ReportListing,
+  ReportListingParams,
+  ReportListingRow,
   ReportResult,
   StatutoryBodyKey,
   StatutoryFormLink,
@@ -108,6 +111,9 @@ export type {
   HrdfStatus,
   PlannedFormDef,
   ReportDef,
+  ReportListing,
+  ReportListingParams,
+  ReportListingRow,
   ReportResult,
   PcbExemptionTable,
   PcbRemunerationType,
@@ -509,6 +515,8 @@ export interface CountryPack {
     list: MyCompanyStatutoryModule['listCompanyStatutoryMY'];
     /** Country-owned completeness and actual zero-levy registration predicate. */
     readiness?: (row: Awaited<ReturnType<MyCompanyStatutoryModule['getCompanyStatutoryMY']>> | null | undefined) => { missing: readonly string[]; levyUnavailable: boolean };
+    /** Board e742b5d2 — the EPF settings card's companies with their EPF Contribution Rounding Method, one read. */
+    listEpfRounding?: MyCompanyStatutoryModule['listCompanyEpfRoundingMY'];
   };
 
   /** Statutory leave vocabulary + entitlement hooks the leave engine dispatches through. */

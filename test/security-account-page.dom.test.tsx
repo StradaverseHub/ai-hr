@@ -28,6 +28,8 @@ vi.mock('../app/admin/actions',()=>({archiveUserAction:vi.fn(),assignRoleAction:
 vi.mock('../app/admin/users/password-unlock-actions',()=>({unlockPasswordAccountAction:vi.fn()}));
 vi.mock('../app/admin/users/[userId]/account/actions',()=>({accountAction:vi.fn(async()=>({status:'saved'})),generatePasswordAction:vi.fn(),accountHistoryAction:vi.fn(async()=>({status:'ok',entries:[]}))}));
 vi.mock('../app/admin/users/data',()=>({ROLES:['employee','hr_admin']}));
+// Board 15c75a96: the External User panel's saves are synthetic ports here (test/external-account-panel.dom.test.tsx).
+vi.mock('../app/admin/users/[userId]/account/external-actions',()=>({changeExternalAccountDetailsAction:vi.fn(),deleteExternalAccountAction:vi.fn()}));
 import AccountPage from '../app/admin/users/[userId]/account/page';
 import {passwordLockedAt} from '../core/account-management';
 
