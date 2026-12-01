@@ -33,13 +33,23 @@ BEGIN
 END;
 $release_b_b_predecessor$;
 --> statement-breakpoint
+-- NULL for a caller with no person of their own (an agent principal, an administrator without an employment): the arm
+-- then runs the legacy EXISTS per payslip, so a session whose reading of employment raises (employment's row security
+-- for an agent) still raises exactly where it raised before. With a person, employment's row security is applied to
+-- that person's employments here, once.
 CREATE FUNCTION app.payroll_self_employment_ids() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT coalesce(array_agg(e.id ORDER BY e.id),'{}'::uuid[]) FROM public.employment e WHERE e.person_id = ANY (app.payroll_self_person_ids());
+ SELECT CASE WHEN cardinality(s.ids)=0 THEN NULL
+  ELSE (SELECT coalesce(array_agg(e.id ORDER BY e.id),'{}'::uuid[]) FROM public.employment e WHERE e.person_id = ANY (s.ids)) END
+ FROM (SELECT app.payroll_self_person_ids() AS ids) s;
 $$;
 --> statement-breakpoint
+-- COST 4000: the planner cost of the correlated sub-plan this replaces (an employment index probe plus its row
+-- security, about ten units a payslip). With the cost of a plain function (0.25 a row) the planner judged the payslip
+-- filter cheap and scanned every payslip first while P4's per-row history chain was still legacy: a single-company
+-- administrator's History read went from 0.28 s to 2.8 s on the 71-company fixture (CI run 46569915720), the 7480 lesson.
 CREATE FUNCTION app.payroll_self_employment_arm(p_employment uuid,p_ids uuid[]) RETURNS boolean
-LANGUAGE plpgsql STABLE COST 100 AS $$
+LANGUAGE plpgsql STABLE COST 4000 AS $$
 BEGIN
  IF p_ids IS NULL THEN
   RETURN EXISTS(SELECT 1 FROM public.employment e WHERE e.id = p_employment AND app.is_self_person(e.person_id));

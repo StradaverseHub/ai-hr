@@ -1,11 +1,12 @@
 # Release B fix B: P3 own-payslip arm as a once-per-statement set (provisional), 1 December 2026
 
-Provisional `7750_payroll_own_payslip_employment_set`, journal index `11150`, timestamp `1795495007750`, SQL SHA-256 `05d676e5b0a3b055bcb607fd6f1383c5ab9edd9fcf8aa60654d5532c368b1a57`.
+Provisional `7750_payroll_own_payslip_employment_set`, journal index `11150`, timestamp `1795495007750`, SQL SHA-256 `6a5e0268c014baafc3f8964ef57e569cd12efbd08c329adfed3b9a753187f4f3`.
 Number given by the integrator pending the coordinator's confirmation; reconcile before freezing. Requires 7740 and
 7480.
 
 Adds the SECURITY INVOKER `app.payroll_self_employment_ids()` (the caller's own employments, under employment's row
-security, read once per statement) and `app.payroll_self_employment_arm(uuid, uuid[])`, and replaces P3's restated piece
+security, read once per statement; NULL for a caller with no person, who keeps the legacy per-row check) and
+`app.payroll_self_employment_arm(uuid, uuid[])` (COST 4000, the planner cost of the sub-plan it replaces), and replaces P3's restated piece
 of `payslip_rls` with a membership test against that set. Where P3 is `precomputed` the migration moves `payslip_rls` to
 the new text in its transaction, guarded by the deparse of the previous composition; elsewhere no policy changes.
 Measured cause: on staging a company-scoped administrator's payslip read spent 638,817 of 699,111 buffers in the
