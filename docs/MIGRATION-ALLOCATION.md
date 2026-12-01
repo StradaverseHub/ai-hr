@@ -1,3 +1,23 @@
+# Board 02b53b36: Personnel Management shows a resigned employee's last job details, 1 December 2026
+
+Reserve `7770_personnel_leaver_display_day`, journal index `11170`, timestamp `1795495007770`, SQL SHA-256
+`4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9`. Assigned by the 1 December board batch coordinator
+after a scan of every origin branch on 1 December 2026, which found 7630-7760 in use (7630 and 7640-7680 Reward Desk
+v42, 7690-7710 board release 2, 7730 the Reward Desk limits branch, 7740-7760 release B); 7630 and 7690-7710 have since
+merged, and 7640-7680, 7730 and 7740-7760 are still held by other open branches. Built on main 4afcf2a1fb, whose journal
+ends at `7710` (index `11110`). Depends on none of 7640-7760. Admission must recheck both installations'
+watermarks and ordered applied hashes: a lower number arriving after a higher one is applied would be silently skipped.
+
+Adds the owner-only IMMUTABLE SQL helper `app.personnel_display_day(date,date,date)` (invoker, no SET clause so the
+planner inlines it; REVOKE ALL FROM PUBLIC and `ai_hr_app`). Replaces eight owner-owned SECURITY DEFINER readers, each
+restated from its installed body (checked by md5 before replacement) with only the dated assignment and
+reporting-line predicates changed, and the same signature, owner, search path, planner settings and grants:
+`app._personnel_employment_tags`, `app.personnel_overview_facts`, `app.personnel_overview_filter_fields` and
+`app.personnel_list_rows` / `_for_ids` (5121, with 5696's in-force bound where it applies), `app.personnel_filter_rows`
+and `app.personnel_overview_page_rows_typed` (5020), and `app.personnel_overview_page_rows` (5010 with 5012's rewrite).
+No table, column, constraint, policy, grant or row changes; no backfill or data script. This entry carries no
+deployment authority.
+
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 
 Reserve `7710_reward_unit_creation_by_config_editors`, journal index `11110`, timestamp `1795495007710`, SQL SHA-256

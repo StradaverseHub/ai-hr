@@ -307,6 +307,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11100,version:'7',when:1795495007700,tag:'7700_external_login_deletion',breakpoints:true},
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
+ // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
+ {idx:11170,version:'7',when:1795495007770,tag:'7770_personnel_leaver_display_day',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1527,6 +1529,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)',app:true},
    {fn:'app.reward_config_creator_unit_ids()',app:true},
    {fn:'app.reward_config_creator_setup_rows()',app:true},
+   // 7770 (board 02b53b36): the inlined display-day helper, called only inside the owner's Personnel readers.
+   {fn:'app.personnel_display_day(date,date,date)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
