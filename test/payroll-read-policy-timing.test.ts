@@ -123,11 +123,36 @@ async function analyse(ctx:SessionContext,query:ReturnType<typeof sql>):Promise<
  throw new Error('the analysed transaction did not run');
 }
 const setMode=async(step:string,mode:'legacy'|'precomputed')=>{await owner.client`select app.payroll_read_access_set_mode(${step},${mode})`;};
+/**
+ * The verdict on one old/new pair. Deterministic: the same row count, which fails at once and is never measured again.
+ * A ceiling only: runner timing, the new execution within 1.25x + 25 ms of the warm old one. Identical work measured past
+ * it on a shared gate runner (gate 46746882286: 7910 group count 332.319 ms against 313.376), so only a timing-only
+ * breach (rows equal) is measured again, at most TIMING_RETAKES times, every attempt printed; the ceiling is unchanged.
+ */
+const timingVerdict=(before:Pick<Measure,'executionMs'|'rows'>,after:Pick<Measure,'executionMs'|'rows'>)=>{
+ const rows=after.rows!==before.rows?`rows ${after.rows} against ${before.rows}`:null;
+ const ceiling=before.executionMs*1.25+25;
+ const timing=after.executionMs>ceiling?`execution ${after.executionMs} ms > ${Math.round(ceiling*1000)/1000} ms (1.25x + 25 ms of ${before.executionMs})`:null;
+ return {rows,timing,retake:rows===null&&timing!==null};
+};
+const TIMING_RETAKES=2;
 
 describe('payroll read steps: old vs new rule text at 71 companies and 1,000 employments',()=>{
  it('the fixture holds the payroll the reads walk',async()=>{
   expect(slips).toBeGreaterThanOrEqual(3900);
   expect(fixture.personas.group.grants).toEqual([{role:'hr_admin',companyId:null}]);
+ });
+
+ it('the verdict: a row difference fails at once and is never retaken; only a timing-only breach is measured again',()=>{
+  // Rows differ, timing fine: fails, no retake.
+  expect(timingVerdict({executionMs:100,rows:10},{executionMs:100,rows:11})).toMatchObject({retake:false,timing:null,rows:expect.stringContaining('rows 11 against 10')});
+  // Rows differ and slow: the row difference decides, no retake.
+  expect(timingVerdict({executionMs:100,rows:10},{executionMs:500,rows:9})).toMatchObject({retake:false,rows:expect.any(String),timing:expect.any(String)});
+  // Timing-only breach with equal rows (gate 46746882286's row): retaken.
+  expect(timingVerdict({executionMs:230.7,rows:1},{executionMs:332.319,rows:1})).toEqual({rows:null,timing:expect.stringContaining('332.319 ms'),retake:true});
+  // Inside the ceiling, and exactly at it: passes, no retake.
+  expect(timingVerdict({executionMs:100,rows:5},{executionMs:140,rows:5})).toEqual({rows:null,timing:null,retake:false});
+  expect(timingVerdict({executionMs:100,rows:5},{executionMs:150,rows:5})).toEqual({rows:null,timing:null,retake:false});
  });
 
  for(const s of STEPS)it(`${s.migration} (${s.step}): the same rows, no slower`,async()=>{
@@ -136,19 +161,24 @@ describe('payroll read steps: old vs new rule text at 71 companies and 1,000 emp
   for(const need of s.needs)await setMode(need,'precomputed');
   try{
    for(const [persona,ctx] of personas)for(const [label,query] of Object.entries({...STATEMENTS,...(s.extra??{})})){
-    // Warm both texts first, then measure old and new back to back.
-    await setMode(s.step,'legacy');await analyse(ctx,query);const before=await analyse(ctx,query);
-    await setMode(s.step,'precomputed');await analyse(ctx,query);const after=await analyse(ctx,query);
-    await setMode(s.step,'legacy');
-    const{tree:oldTree,...old}=before,{tree:newTree,...changed}=after;
-    console.info(`POLICY_TIMING_${s.migration}`,JSON.stringify({step:s.step,persona,statement:label,old,new:changed}));
-    if(s.samePlan&&JSON.stringify(newTree)!==JSON.stringify(oldTree)){
-     planDiffs.push(`${persona} ${label}`);
-     console.info(`POLICY_PLAN_DIFF_${s.migration}`,JSON.stringify({persona,statement:label,old:oldTree,new:newTree}));
+    for(let attempt=0;;attempt++){
+     // Warm both texts first, then measure old and new back to back.
+     await setMode(s.step,'legacy');await analyse(ctx,query);const before=await analyse(ctx,query);
+     await setMode(s.step,'precomputed');await analyse(ctx,query);const after=await analyse(ctx,query);
+     await setMode(s.step,'legacy');
+     const{tree:oldTree,...old}=before,{tree:newTree,...changed}=after;
+     const verdict=timingVerdict(before,after);
+     console.info(`POLICY_TIMING_${s.migration}`,JSON.stringify({step:s.step,persona,statement:label,attempt,old,new:changed,...(verdict.rows||verdict.timing?{breach:{rows:verdict.rows,timing:verdict.timing}}:{})}));
+     if(attempt===0&&s.samePlan&&JSON.stringify(newTree)!==JSON.stringify(oldTree)){
+      planDiffs.push(`${persona} ${label}`);
+      console.info(`POLICY_PLAN_DIFF_${s.migration}`,JSON.stringify({persona,statement:label,old:oldTree,new:newTree}));
+     }
+     if(verdict.retake&&attempt<TIMING_RETAKES)continue;
+     expect(after.rows,`${s.migration} ${persona} ${label} rows`).toBe(before.rows);
+     if(persona!=='single'&&persona!=='partner'&&label!=='view')expect(before.rows,`${s.migration} ${persona} ${label} non-vacuous`).toBeGreaterThan(0);
+     expect(verdict.timing,`${s.migration} ${persona} ${label} execution${attempt?` (after ${attempt} timing retake${attempt>1?'s':''})`:''}`).toBeNull();
+     break;
     }
-    expect(after.rows,`${s.migration} ${persona} ${label} rows`).toBe(before.rows);
-    if(persona!=='single'&&persona!=='partner'&&label!=='view')expect(before.rows,`${s.migration} ${persona} ${label} non-vacuous`).toBeGreaterThan(0);
-    expect(after.executionMs,`${s.migration} ${persona} ${label} execution`).toBeLessThanOrEqual(before.executionMs*1.25+25);
    }
    expect(planDiffs,`${s.migration} plan trees`).toEqual([]);
   }finally{
