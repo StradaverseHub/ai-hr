@@ -264,8 +264,9 @@ describe('3d3b46d4 Companies: per-company checks from the one owner',()=>{
   for(const [check,role] of [['companyCeo','bu'],['buCeo','bg'],['pbp','pbp']] as const)
    await gap(check,()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2030-01-01' where role=${role} and unit_id=${unitA}::uuid`)),
     ()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2020-01-01' where role=${role} and unit_id=${unitA}::uuid`)));
-  await gap('approvalRoles',()=>raw(tx=>tx.execute(sql`update reward_member set valid_to='2020-12-31' where role='payroll' and unit_id=${unitA}::uuid`)),
-   ()=>raw(tx=>tx.execute(sql`update reward_member set valid_to=null where role='payroll' and unit_id=${unitA}::uuid`)),row=>expect(row.missingRoles).toEqual(['payroll']));
+  // A Payroll seat that starts only in 2030 is not held today.
+  await gap('approvalRoles',()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2030-01-01' where role='payroll' and unit_id=${unitA}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2020-01-01' where role='payroll' and unit_id=${unitA}::uuid`)),row=>expect(row.missingRoles).toEqual(['payroll']));
   // A whole-group Executive Chairman grant covers every review; without it both miss the role.
   await raw(tx=>tx.execute(sql`update reward_group_role_grant set active=false where role='ec'`));
   for(const unitId of [unitA,unitB]){const row=await rowOf(unitId);expect(row.failing).toContain('approvalRoles');expect(row.missingRoles).toEqual(['ec']);}

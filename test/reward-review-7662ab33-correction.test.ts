@@ -16,7 +16,7 @@ import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/mod
 
 const TARGET='d6c2c3f0-3780-49e2-a6ba-177834d2dd0c',STAGING_TENANT='11111111-1111-1111-1111-111111111111';
 const MIGRATION=readFileSync('db/migrations/7890_reward_review_7662ab33_correction.sql','utf8');
-let b:Base,cycleId:string,buId:string;
+let b:Base,cycleId:string;
 const run=()=>owner.db.execute(sql.raw(MIGRATION.split(STAGING_TENANT).join(b.tenantId)));
 const raw=<T,>(fn:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<T>)=>owner.db.transaction(async tx=>{
  await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);return fn(tx);});
@@ -32,7 +32,7 @@ const activity=()=>owner.db.execute<{area:string;action:string;actor_kind:string
 async function build(){
  await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');
  await raw(async tx=>{
-  const [bu]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'CHCE-FX',name:'Fictional construction unit',label:'GCHCE-FX'}).returning();buId=bu.id;
+  const [bu]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'CHCE-FX',name:'Fictional construction unit',label:'GCHCE-FX'}).returning();
   const [cycle]=await tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:'2025 Annual Compensation Review',year:2025,createdBy:b.adminUserId}).returning();cycleId=cycle.id;
   await tx.insert(schema.rewardUnit).values({id:TARGET,tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:bu.id,policy:defaultPolicy(2025),snapshotDate:'2026-11-04',
    createdBy:b.adminUserId});
@@ -67,7 +67,11 @@ describe('7662ab33 review correction (migration 7890)',()=>{
   await raw(tx=>tx.execute(sql`update reward_unit set status='bg' where id=${TARGET}::uuid`));
   const routed=await state();await run();expect(await state()).toEqual(routed);expect(await activity()).toEqual([]);
   await raw(tx=>tx.execute(sql`update reward_unit set status='draft' where id=${TARGET}::uuid`));
-  await raw(tx=>tx.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:buId,policy:defaultPolicy(2025),snapshotDate:'2026-11-04',createdBy:b.adminUserId}));
+  // One annual review per company and Business Unit in a cycle: the other review is for another Business Unit.
+  await raw(async tx=>{
+   const [other]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'OTHER-FX',name:'Fictional other unit'}).returning();
+   await tx.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:other.id,policy:defaultPolicy(2025),snapshotDate:'2026-11-04',createdBy:b.adminUserId});
+  });
   const shared=await state();await run();expect(await state()).toEqual(shared);expect(await activity()).toEqual([]);
  },60_000);
  it('changes nothing on an installation without the review',async()=>{
