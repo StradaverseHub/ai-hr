@@ -27,6 +27,7 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFImage } from 'pdf-lib';
 import { money } from './borang-a';
+import { KWSP_DRAFT_SUBJECT, drawKwspDraftBand } from './borang-a-pdf';
 import {
   BBCD_CATATAN,
   BBCD_CITATION,
@@ -102,15 +103,26 @@ export function borangBbcdProvenance(form: Pick<BorangBbcdForm, 'contributionMon
  * absent/null when no acceptable file is installed. Pass only bytes `readKwspLogo()` accepted:
  * pdf-lib does not return on a truncated PNG, and that function refuses one before it gets here — the page is then the same, with the logo box empty.
  */
-export async function renderBorangBbcdPdf(form: BorangBbcdForm, opts: { logo?: Uint8Array | null } = {}): Promise<Uint8Array> {
+export async function renderBorangBbcdPdf(
+  form: BorangBbcdForm,
+  opts: { logo?: Uint8Array | null; draft?: boolean } = {},
+): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`BBCD — ${form.employerName} — ${form.contributionMonthName}`);
+  // Board 6bffcfc9 — the draft band and metadata are Borang A's (lib/borang-a-pdf.ts): one wording for both forms.
+  doc.setTitle(`${opts.draft ? 'DRAF — ' : ''}BBCD — ${form.employerName} — ${form.contributionMonthName}`);
   doc.setProducer('AI HR');
-  doc.setSubject(borangBbcdProvenance(form));
-  doc.setKeywords(['KWSP', 'BBCD', `bulan caruman ${form.contributionPeriodKey}`, `bulan upah ${form.payrollPeriodKey}`]);
+  doc.setSubject(opts.draft ? `${KWSP_DRAFT_SUBJECT} ${borangBbcdProvenance(form)}` : borangBbcdProvenance(form));
+  doc.setKeywords([
+    ...(opts.draft ? ['DRAFT', 'DRAF'] : []),
+    'KWSP',
+    'BBCD',
+    `bulan caruman ${form.contributionPeriodKey}`,
+    `bulan upah ${form.payrollPeriodKey}`,
+  ]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const page = doc.addPage([W, H]);
+  if (opts.draft) drawKwspDraftBand(page, bold);
   let logo: PDFImage | null = null;
   if (opts.logo) {
     try {

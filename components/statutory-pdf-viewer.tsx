@@ -56,8 +56,12 @@ export type StatutoryPdfViewerProps = {
   /** Download links; the first renders as the primary button. */
   downloads: StatutoryPdfDownload[];
   back: { href: string; label: string };
-  /** "Open in new tab" — some phone and tablet browsers show only the first page of a framed PDF. */
-  openInNewTabLabel: string;
+  /**
+   * "Open in new tab" — some phone and tablet browsers show only the first page of a framed PDF. Board 6bffcfc9:
+   * OPTIONAL — absent ⇒ no such link. A draft preview (Borang A / BBCD with gaps) omits it, so the only thing on
+   * screen is the framed draft and nothing that looks like a copy to keep.
+   */
+  openInNewTabLabel?: string;
   /** The frame's accessible name. */
   frameTitle: string;
   /** Controls beside the title, e.g. the Version switch. */
@@ -160,16 +164,18 @@ export function StatutoryPdfViewer({
             title={frameTitle}
             className={`mx-auto block ${PAGE_SHAPE_CLS[pageShape]} w-full max-w-5xl border border-border bg-white shadow-sm monolith:border-hairline monolith:shadow-none`}
           />
-          <p className="text-center">
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-primary underline-offset-4 hover:underline monolith:border-b monolith:border-ink monolith:text-ink monolith:no-underline"
-            >
-              {openInNewTabLabel}
-            </a>
-          </p>
+          {openInNewTabLabel && (
+            <p className="text-center">
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-primary underline-offset-4 hover:underline monolith:border-b monolith:border-ink monolith:text-ink monolith:no-underline"
+              >
+                {openInNewTabLabel}
+              </a>
+            </p>
+          )}
         </div>
         {sidePanel && <aside className="min-w-0 space-y-4">{sidePanel}</aside>}
       </div>

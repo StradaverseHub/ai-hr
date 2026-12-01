@@ -142,7 +142,10 @@ describe('commit 2 — Back, at the top left of Borang A and BBCD', () => {
       const viewer = slice(page, '<StatutoryPdfViewer', 'openInNewTabLabel=', 100);
       expect(viewer).toContain("back={{ href: backToCriteria, label: tf('viewer_back') }}");
       expect(viewer).toContain('backPlacement="leading"');
-      expect(page).toContain("<PageHeader title={t('title')} description={subtitle} back={{ href: backToCriteria, label: tf('viewer_back') }} />");
+      // Board 6bffcfc9 — there is no separate not-ready screen any more: a form with gaps is framed as a DRAFT in the
+      // same viewer, so the one viewer is the one way back, ready or not.
+      expect(page).not.toContain('<PageHeader');
+      expect((page.match(/<StatutoryPdfViewer/g) ?? []).length).toBe(1);
       expect(page).not.toContain("t('viewerBack')");
     },
   );
