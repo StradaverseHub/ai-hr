@@ -10,7 +10,8 @@
 --  * app.payroll_history_native_batch_override reports such a closed run, so readBatchHeaderTx shows its physical
 --    (issued) totals. payroll_history_effective_batch already derives totals for this run through
 --    payroll_history_batch_adopted, so the view's result does not change.
--- No table, policy, grant, owner or signature changes. CREATE OR REPLACE keeps each function's OID and ACL.
+-- No table, policy, grant, owner or signature changes. CREATE OR REPLACE keeps each function's OID and ACL. The
+-- payroll_history bulk-job kind accepts one more optional input key (closedMonths), below.
 CREATE OR REPLACE FUNCTION app.payroll_history_native_artifact_allowed(subject_batch uuid,subject_employment uuid,subject_payslip uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT app.payroll_history_native_module() AND EXISTS(SELECT 1 FROM public.payroll_batch b
  WHERE b.id=subject_batch AND b.tenant_id=app.current_tenant_id()
@@ -37,3 +38,11 @@ CREATE OR REPLACE FUNCTION app.payroll_history_native_batch_override(subject uui
  OR EXISTS(SELECT 1 FROM public.payroll_batch b JOIN public.payslip p ON p.batch_id=b.id AND p.tenant_id=b.tenant_id JOIN public.payroll_history_import_snapshot s ON s.id=p.id AND s.tenant_id=p.tenant_id
  WHERE b.id=subject AND b.tenant_id=app.current_tenant_id() AND b.history_import_attempt_id IS NULL AND b.status::text='closed' AND app.can_admin_payroll_for(b.company_id)))
 $$;
+--> statement-breakpoint
+-- The Import Payroll History job carries the closed-month acknowledgement (reason and tick) to its release, where it is
+-- checked again and recorded. One optional object key on the existing kind; refuses an unexpected installed shape.
+DO $migration$ BEGIN
+ IF (SELECT input_shape FROM public.bulk_job_kind WHERE kind='payroll_history') IS DISTINCT FROM '{"operation":"string","attemptId":"string","previewHash":"string","confirmReplacement":"boolean?","skipReplacements":"boolean?","selectedRecordKeys":"array?","acknowledgeWarnings":"boolean?","expectedCompanyId":"string?"}'::jsonb
+ THEN RAISE EXCEPTION 'Unexpected payroll_history job input shape';END IF;
+ UPDATE public.bulk_job_kind SET input_shape=input_shape||'{"closedMonths":"object?"}'::jsonb WHERE kind='payroll_history';
+END $migration$;

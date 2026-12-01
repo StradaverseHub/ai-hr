@@ -1,7 +1,7 @@
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
 
 Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
-`38cc857794a2358df6bf065f38fba1e2e07368fd200d12e4921d333e0e6ad5e2`. Chosen by the 6a93d02e builder as the next number unused on main and on every
+`21b427dec37ddacde020f4fc7f2d6dea5d26af4c97425035579befe3f432d63b`. Chosen by the 6a93d02e builder as the next number unused on main and on every
 open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
 reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
 ledgers and any competing reservation before freezing. Built on main `523f4e481b`.
@@ -9,7 +9,8 @@ ledgers and any competing reservation before freezing. Built on main `523f4e481b
 Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
 (6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
 the payslip as issued (register, payslip print, header totals) to its payroll administrators. CREATE OR REPLACE keeps
-OIDs, owners, ACLs and search paths. No table, policy, grant or signature changes; effective reads are unchanged. See
+OIDs, owners, ACLs and search paths. It also adds the optional `closedMonths` key to the `payroll_history` bulk-job input
+shape (guarded by the 5055 shape). No table, policy, grant or signature changes; effective reads are unchanged. See
 ADR-0186. Owner approval of the board plan (1 December 2026) carries no deployment authority.
 
 # Release B fix A: payroll original-employer map asks the permission only where it can hold, 1 December 2026

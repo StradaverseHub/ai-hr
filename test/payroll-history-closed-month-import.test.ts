@@ -84,7 +84,8 @@ describe('Import Payroll History over a closed month (board 6a93d02e)',()=>{
   expect(confirmed.detail).toMatchObject({closedMonths:{reason:ack.reason,runs:[{batchId,period,employmentIds:[employmentId]}]}});
   // The same file again changes nothing.
   const again=await upload([['N001',period,'ME','BASIC','CLOSED','6000.00'],...statutoryZero(period)]);
-  expect(again.plan.counts).toMatchObject({replaced:0,invalid:0});
+  const differs=(a:unknown,b:unknown,path=''):string[]=>{if(JSON.stringify(a)===JSON.stringify(b))return[];if(a&&b&&typeof a==='object'&&typeof b==='object')return[...new Set([...Object.keys(a),...Object.keys(b)])].flatMap(k=>differs((a as Record<string,unknown>)[k],(b as Record<string,unknown>)[k],path+'.'+k));return[path+': '+JSON.stringify(a)+' -> '+JSON.stringify(b)];};
+  expect(again.plan.counts,JSON.stringify(again.plan.rows.map(r=>({op:r.operation,items:r.itemChanges?.map(i=>i.code+':'+i.operation),diff:differs(r.beforeValues,r.values).slice(0,20)})))).toMatchObject({replaced:0,invalid:0});
  });
 
  it('treats a later import of the same closed month as a closed-month change, in Update listed Pay Item totals too',async()=>{
