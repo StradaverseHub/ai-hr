@@ -136,6 +136,9 @@ export async function PerkesoDetailListingPage({
     if (listing.selectionEmpty) redirect(cyclesRefusalHref(f.reportId, criteria, 'cycles_no_data'));
     // Nobody on the form for this selection: the preview owns that refusal and says why.
     if (listing.totals.employees === 0) redirect(previewHref);
+  } else if (!listing.hasBatch) {
+    // SIP 2 / 2A: not an administrator of this company (the read's `app.is_admin_for`).
+    redirect(criteriaHref(f.reportId));
   }
 
   const companies = await listCompanies(s);

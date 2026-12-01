@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const loaded = await loadSip2({ companyId: q.get('companyId') ?? '', periodKey: q.get('periodKey') ?? '' });
   if (!loaded.ok) {
-    if (loaded.reason === 'not-found') return new Response('Not found', { status: 404 });
+    if (loaded.reason === 'not-found' || loaded.reason === 'no-access') return new Response('Not found', { status: 404 });
     return new Response(`Cannot produce Borang SIP 2: the company is missing: ${loaded.headerMissing.join(', ')}.`, { status: 422 });
   }
   const pdf = await renderSip2Pdf(loaded.form, { logo: readPerkesoLogo() });

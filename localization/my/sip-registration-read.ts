@@ -170,6 +170,17 @@ export async function sipEmployeeFacts(
   });
 }
 
+/**
+ * FAILS CLOSED ON ADMINISTRATION, NOT ONLY ON VISIBILITY. The company context lists a company a principal merely
+ * WORKS at (core/read.ts `allowedCompanies`), and these forms are not drawn from payroll runs, so there is no run
+ * read to come back empty for an administrator of another company (the gate Borang 8A and the SIP schedule have).
+ * One keyed statement, `app.is_admin_for` — the database's own rule (the bank-file route's check) — decides.
+ */
+export async function sipAdminFor(tx: Tx, companyId: string): Promise<boolean> {
+  const [row] = Array.from(await tx.execute<{ ok: boolean }>(sql`select app.is_admin_for(${companyId}::uuid) as ok`));
+  return row?.ok === true;
+}
+
 /** The employer block both forms print. Five keyed statements, whatever the head count. */
 export async function sipEmployerHeader(tx: Tx, p: { companyId: string; periodKey: string }): Promise<Record<string, string>> {
   const [co] = Array.from(

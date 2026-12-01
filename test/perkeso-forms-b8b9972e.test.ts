@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { AGENCY_LOGOS, PERKESO_LOGO_MIN_PX, PERKESO_LOGO_PATH, agencyLogoRefusal, pngSize } from '../lib/agency-logo';
 import { KWSP_LOGO_MIN_PX, KWSP_LOGO_PATH, kwspLogoRefusal } from '../lib/kwsp-logo';
@@ -71,7 +72,11 @@ function readPdf(buf: Buffer): Sheet[] {
   }
   return pages;
 }
-const metadata = (buf: Uint8Array) => Buffer.from(buf).toString('latin1');
+/** The document's Subject and Keywords, as pdf-lib reads them back. */
+const metadata = async (buf: Uint8Array) => {
+  const doc = await PDFDocument.load(buf, { updateMetadata: false });
+  return `${doc.getSubject() ?? ''} | ${doc.getKeywords() ?? ''}`;
+};
 
 const HEADER_8A = {
   employerCode: 'B3201005082P',
@@ -234,7 +239,8 @@ describe('Borang 8A and 8B: the logo where PERKESO prints it, the corner marks, 
       // Nothing drawn below the corner marks' row at the foot (the old provenance lines sat at y 33 and lower).
       expect(sheet.texts.filter((t) => t.y < 40), label).toEqual([]);
       expect(provenance).toMatch(/not a PERKESO-printed form/);
-      expect(metadata(pdf), label).toContain('PERKESO');
+      expect(await metadata(pdf), label).toContain(provenance);
+      expect(await metadata(pdf), label).toContain('PERKESO');
       expect(sheet.images, label).toHaveLength(1);
       expect(inBox(sheet.images[0], box), label).toBe(true);
     }
@@ -374,7 +380,7 @@ describe('Borang SIP 2: its own model and drawing, measured off PERKESO\'s 2017 
     const pdf = await renderSip2Pdf(sip2From({ header: SIP2_HEADER, rows: Array.from({ length: 12 }, (_, i) => sip2Row(i)) }), { logo: LOGO });
     const sheets = readPdf(Buffer.from(pdf));
     expect(sheets).toHaveLength(2);
-    expect(Buffer.from(pdf).toString('latin1')).toMatch(/\/MediaBox \[ 0 0 792 612 \]/);
+    expect((await PDFDocument.load(pdf)).getPage(0).getSize()).toEqual({ width: 792, height: 612 });
     const [sheet] = sheets;
     const text = sheet.texts.map((t) => t.text);
     for (const s of ['BORANG SIP 2', 'BORANG PENDAFTARAN PEKERJA', 'PERATURAN-PERATURAN SISTEM INSURANS PEKERJAAN (PENDAFTARAN DAN CARUMAN) 2017', '(Peraturan 4)',

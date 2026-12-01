@@ -7,7 +7,8 @@
  * answered the same way for both.
  *
  * REFUSALS: not-found (a malformed company id or month, a company outside this admin's scope — `scopedAdmin`, never
- * `isAdmin` — or a jurisdiction without the form: ONE answer, so the URL enumerates nothing) and not-ready (No. Kod
+ * `isAdmin` — or a jurisdiction without the form: ONE answer, so the URL enumerates nothing), no-access (a company
+ * in the context only because the admin works there, not one they administer: the read says so) and not-ready (No. Kod
  * Majikan or the company's name is missing: the screen says which, and the download is refused). A person with a
  * blank box does NOT hold the form: SIP 2 / 2A are completed by hand where the records are silent, so the screen
  * names them and the box prints empty.
@@ -29,6 +30,8 @@ export type SipGap = { employmentId: string; name: string; missing: string[] };
 
 export type SipRegistrationLoad<F> =
   | { ok: false; reason: 'not-found' }
+  /** Not an administrator of this company (the read's `app.is_admin_for`): the screen goes to the criteria step. */
+  | { ok: false; reason: 'no-access' }
   | { ok: false; reason: 'not-ready'; headerMissing: string[] }
   | { ok: true; form: F; headerMissing: string[]; gaps: SipGap[]; notes: string[] };
 
@@ -47,6 +50,7 @@ async function load<F>(
   } catch {
     return { ok: false, reason: 'not-found' };
   }
+  if (!result.meta.hasBatch) return { ok: false, reason: 'no-access' };
   const headerMissing = missingHeader(result.meta.formHeader);
   if (headerMissing.length > 0 && !p.includeIncomplete) return { ok: false, reason: 'not-ready', headerMissing };
   return {

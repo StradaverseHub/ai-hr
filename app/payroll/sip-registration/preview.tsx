@@ -73,7 +73,11 @@ export async function SipRegistrationPreview({
     which === 'sip2'
       ? await loadSip2({ companyId, periodKey, includeIncomplete: true })
       : await loadSip2a({ companyId, periodKey, includeIncomplete: true });
-  if (!loaded.ok) notFound();
+  if (!loaded.ok) {
+    // An administrator of another company (the company is in their context only because they work there).
+    if (loaded.reason === 'no-access') redirect(criteriaHref(f.reportId));
+    notFound();
+  }
   const { form, headerMissing, gaps } = loaded;
   const ready = headerMissing.length === 0;
 

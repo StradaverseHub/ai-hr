@@ -71,12 +71,14 @@ const PERIOD='2026-07';
 type Key='b8aListing'|'sipListing'|'sip2Listing'|'sip2aListing'|'sip2Preview'|'sip2aPreview';
 type ReportId='my.borang-8a'|'my.sip-contribution'|'my.sip-2'|'my.sip-2a';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona and scope below. Budgets only
- * go down; raising one needs an ADR note (ADR 0181). First measured on the CI runner; see the PR. */
+ * go down; raising one needs an ADR note (ADR 0181). Measured on the CI runner (alpha-focused-checks run 46592655464):
+ * 8A and SIP listings 5 / 21 (22 on a later page: the cursor's anchor); SIP 2 / 2A listings 4 / 14 and previews 5 / 15,
+ * each plus the one `app.is_admin_for` statement added after that run. The same for every persona, scope and search. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- b8aListing:{transactions:6,statements:24},
- sipListing:{transactions:6,statements:24},
- sip2Listing:{transactions:5,statements:16},
- sip2aListing:{transactions:5,statements:16},
+ b8aListing:{transactions:5,statements:22},
+ sipListing:{transactions:5,statements:22},
+ sip2Listing:{transactions:4,statements:15},
+ sip2aListing:{transactions:4,statements:15},
  sip2Preview:{transactions:5,statements:16},
  sip2aPreview:{transactions:5,statements:16},
 };

@@ -14,7 +14,15 @@ import type { SessionContext } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
 import { sip2aIdType, sip2aOverWageLine } from '../../lib/sip-2a';
 import { keysetIdsPage, likeTerm } from './perkeso-keyset';
-import { monthBounds, sipEmployeeFacts, sipEmployerHeader, sipPopulationSource, sipSearchWhere, type SipEmployeeFacts } from './sip-registration-read';
+import {
+  monthBounds,
+  sipAdminFor,
+  sipEmployeeFacts,
+  sipEmployerHeader,
+  sipPopulationSource,
+  sipSearchWhere,
+  type SipEmployeeFacts,
+} from './sip-registration-read';
 import { MY_STATUTORY_VERSION } from './statutory-tables';
 import type {
   ReportColumn,
@@ -69,6 +77,10 @@ export function sip2aReport(ctx: SessionContext, params: ReportParams): Promise<
   return withTenant(
     ctx,
     async (tx): Promise<ReportResult> => {
+      // Not an administrator of this company ⇒ no form (`hasBatch: false`); the screen sends them to the criteria step.
+      if (!(await sipAdminFor(tx, params.companyId))) {
+        return { columns: SIP_2A_COLUMNS, rows: [], totals: {}, readiness: [], meta: { hasBatch: false, statutoryVersion: MY_STATUTORY_VERSION } };
+      }
       const header = await sipEmployerHeader(tx, params);
       const facts = await sipEmployeeFacts(tx, { companyId: params.companyId, periodKey: params.periodKey, population: 'employed' });
       const lines = facts.map(sip2aLine);
@@ -93,6 +105,9 @@ export function sip2aListing(ctx: SessionContext, params: ReportListingParams): 
   return withTenant(
     ctx,
     async (tx): Promise<ReportListing> => {
+      if (!(await sipAdminFor(tx, params.companyId))) {
+        return { hasBatch: false, rows: [], totals: { employees: 0, employer: 0, employee: 0, total: 0, notOnForm: 0 }, total: { count: 0, capped: false }, hasPrev: false, hasNext: false, anchorFound: true };
+      }
       const source = sipPopulationSource({ companyId: params.companyId, periodKey: params.periodKey, population: 'employed' });
       const page = await keysetIdsPage(tx, { source, where: sipSearchWhere(params.search, likeTerm), page: params.page });
       const facts = await sipEmployeeFacts(tx, { companyId: params.companyId, periodKey: params.periodKey, population: 'employed', ids: page.ids });
