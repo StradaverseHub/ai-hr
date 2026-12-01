@@ -84,6 +84,8 @@ export async function borangAListing(ctx: SessionContext, params: ReportListingP
 
       const rel = (k: 'payslip' | 'employment' | 'person' | 'employee_statutory_my') =>
         informationReportRelation(k, params.companyId, params.periodKey);
+      // JavaScript's `trim()` and "blank after trim", in SQL (btrim only strips spaces; a tab is whitespace too).
+      const trimmed = (col: SQL) => sql`regexp_replace(coalesce(${col}, ''), '^\\s+|\\s+$', '', 'g')`;
       const blank = (col: SQL) => sql`coalesce(${col}, '') ~ '^\\s*$'`;
       const stamped = sql`jsonb_typeof(payslip.statutory -> 'bases') = 'object'`;
       // A JSON number (or a numeric string) as numeric, anything else as null — `Number(v ?? 0)` without the throw.
@@ -104,14 +106,16 @@ export async function borangAListing(ctx: SessionContext, params: ReportListingP
           coalesce(employee_statutory_my.epf_number, '') as member_no,
           sum(${share('epfEmployer')}) filter (where ${picked}) as er,
           sum(${share('epfEmployee')}) filter (where ${picked}) as ee,
-          ${blank(sql`employee_statutory_my.epf_number`)} or employee_statutory_my.epf_number is null as member_missing,
+          -- The form's own test (!a.memberNo): only an absent or EMPTY number is missing. A number of spaces is on the
+          -- form and is the upload file's problem (file_problem below), exactly as borangAFileReadiness words it.
+          coalesce(employee_statutory_my.epf_number, '') = '' as member_missing,
           -- statutoryIdentityFor (./statutory-identity.ts), stated in SQL: which number applies, and is it blank.
           case
             when employee_statutory_my.epf_citizenship = 'non_citizen' then ${blank(sql`employee_statutory_my.passport_number`)}
             when employee_statutory_my.epf_citizenship = 'pr' then ${blank(sql`employee_statutory_my.ic_number`)}
             when not ${blank(sql`employee_statutory_my.ic_number`)} then false
             else not (not ${blank(sql`person.nationality`)}
-              and lower(btrim(person.nationality)) not in ('malaysian', 'malaysia', 'my', 'mys')
+              and lower(${trimmed(sql`person.nationality`)}) not in ('malaysian', 'malaysia', 'my', 'mys')
               and not ${blank(sql`employee_statutory_my.passport_number`)})
           end as identity_missing,
           coalesce(bool_or(not ${stamped}) filter (where ${picked}), false) as wage_unrecorded,
@@ -121,8 +125,8 @@ export async function borangAListing(ctx: SessionContext, params: ReportListingP
             - min(${base('epfAdditional')}) filter (where ${stamped}), 0) > ${TOLERANCE}
             as wage_maybe_inconsistent,
           -- The upload file's own checks on the member number and the stored IC field (borangAFileReadiness).
-          btrim(coalesce(employee_statutory_my.epf_number, '')) !~ '^[0-9]+$'
-          or length(btrim(coalesce(employee_statutory_my.epf_number, ''))) > ${memberWidth}
+          ${trimmed(sql`employee_statutory_my.epf_number`)} !~ '^[0-9]+$'
+          or length(${trimmed(sql`employee_statutory_my.epf_number`)}) > ${memberWidth}
           or length(regexp_replace(coalesce(employee_statutory_my.ic_number, ''), '[^0-9]', '', 'g')) <> ${icWidth}
             as file_problem
         from ${rel('payslip')}

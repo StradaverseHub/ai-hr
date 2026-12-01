@@ -85,12 +85,12 @@ beforeAll(async()=>{
   .where(and(eq(schema.payrollBatch.companyId,companyId),eq(schema.payrollBatch.payPeriod,PERIOD),eq(schema.payrollBatch.runSeq,1)));
  expect(run1,'the fixture holds a processed July run for the largest company').toBeTruthy();
  const staff=await owner.db.select({id:schema.employment.id,code:schema.employment.employeeCode,personId:schema.employment.personId}).from(schema.employment)
-  .where(and(eq(schema.employment.companyId,companyId),sql`${schema.employment.employeeCode} like 'FX-%'`));
+  .where(and(eq(schema.employment.companyId,companyId),sql`${schema.employment.employeeCode} ~ '^FX-[0-9]{4}$'`));
  for(const s of staff)staffN.set(s.id,Number(String(s.code).slice(3)));
  expect(staff.length,'the largest company is large enough to page').toBeGreaterThan(80);
  // Every third person gets a member number the upload file can carry, so some rows are Ready.
  await owner.db.execute(sql`update employee_statutory_my s set epf_number = lpad((10000000 + substr(e.employee_code, 4)::int)::text, 8, '0')
-  from employment e where e.person_id = s.person_id and e.company_id = ${companyId}::uuid and e.employee_code like 'FX-%'
+  from employment e where e.person_id = s.person_id and e.company_id = ${companyId}::uuid and e.employee_code ~ '^FX-[0-9]{4}$'
   and substr(e.employee_code, 4)::int % 3 = 0`);
  const stat=(n:number,extra:Record<string,unknown>={})=>{
   const wage=2500+(n%40)*100;
