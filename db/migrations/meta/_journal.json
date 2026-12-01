@@ -8249,6 +8249,34 @@
       "breakpoints": true
     },
     {
+      "idx": 11140,
+      "version": "7",
+      "when": 1795495007740,
+      "tag": "7740_payroll_original_employer_set_by_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 11150,
+      "version": "7",
+      "when": 1795495007750,
+      "tag": "7750_payroll_own_payslip_employment_set",
+      "breakpoints": true
+    },
+    {
+      "idx": 11160,
+      "version": "7",
+      "when": 1795495007760,
+      "tag": "7760_employment_admin_companies",
+      "breakpoints": true
+    },
+    {
+      "idx": 11165,
+      "version": "7",
+      "when": 1795495007765,
+      "tag": "7765_payroll_reset_tax_corrections",
+      "breakpoints": true
+    },
+    {
       "idx": 11170,
       "version": "7",
       "when": 1795495007770,

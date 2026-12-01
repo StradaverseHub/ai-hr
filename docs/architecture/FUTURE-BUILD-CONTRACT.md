@@ -106,9 +106,15 @@ how to shrink each list.
 4. **Saves keep the frame.** A new save form uses the shared save helper (`lib/action-navigation.ts` with
    `components/action-navigate-form.tsx`). The action writes, returns its result and the next address, and the
    client navigates in-app. It calls no `revalidatePath`, `refresh()` or `redirect()`: from a server action, any of
-   these redraws the whole tree, including the frame. Writes for many rows are set-based, as the import groups are
-   (`core/import-set-group.ts`). Check: the layout-wide `revalidatePath` ratchet (`layout-revalidate.json`). Page-level
-   `revalidatePath` calls are not counted yet.
+   these redraws the whole tree, including the frame. So does `router.refresh()` from the client, including a timer
+   that keeps a job's page current. An island whose action answers with a value (a pop-up's `useActionState`, a
+   workspace's own save, a job page following its job) calls `redrawPageKeepingFrame(router)` instead
+   (`lib/action-navigation.ts`, `components/bulk-job-watch.tsx`): an in-app navigation to the current address, which
+   draws only the page below the shared layouts. Writes for many rows are set-based, as the import groups are
+   (`core/import-set-group.ts`). Checks: the layout-wide `revalidatePath` ratchet (`layout-revalidate.json`), and the
+   whole-tree redraw ratchet (`frame-redraw.json`, from 1 December 2026), which counts every other `revalidatePath`,
+   `revalidateTag`, `updateTag`, `refresh()` from `next/cache` and `router.refresh()`. A plain-form fallback in an
+   action that also serves `<ActionNavigateForm>` redirects without revalidating.
 5. **Every background job kind declares a worker lane.** Place the kind in `core/bulk-job-lanes.ts` when its handler
    is added. Long or bulk work runs on the bulk-job kernel, not in the request (scale rule 4). Check:
    `test/bulk-job-lanes.test.ts`, which already fails a handler kind that is in no lane or in two.
