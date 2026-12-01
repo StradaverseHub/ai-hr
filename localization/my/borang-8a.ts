@@ -63,7 +63,7 @@ import {employmentInformationAt,informationReportRelation} from '../../core/info
  * Everyone who neither joined nor left keeps a blank box, as the agency form does.
  */
 import { and, eq, inArray } from 'drizzle-orm';
-import { type SessionContext } from '../../db/client';
+import { type SessionContext, type Tx } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
 import {
   company,
@@ -187,333 +187,353 @@ function addressLines(c: {
 export function borang8AReport(ctx: SessionContext, params: ReportParams): Promise<ReportResult> {
   // Throws on a malformed period rather than reading it as a literal batch key — "2026-13" would otherwise
   // produce a plausible-looking empty form.
+  contributionPeriodFor(params.periodKey);
+  return withTenant(ctx, (tx) => borang8AReportIn(tx, params));
+}
+
+/**
+ * Board b8b9972e — THE SAME READ, INSIDE A CALLER'S TRANSACTION, OPTIONALLY FOR SOME EMPLOYMENTS ONLY. The Detail
+ * Listings of Borang 8A and the EIS (SIP) schedule (./borang-8a-listing.ts) page their people in SQL and then derive
+ * each page's rows HERE, through this very function, for that page's employment ids — so every figure on a listing
+ * row is the figure on the form. Without `employmentIds` it is, statement for statement, the read it always was.
+ * Every per-row figure is per employment (the month's wage is resolved per employment by `monthWagesFrom`), so
+ * restricting the payslips to some employments changes nothing on their rows. The form-wide `summary` and `totals`
+ * of a restricted read describe only those employments; the listing does not use them.
+ */
+export async function borang8AReportIn(
+  tx: Tx,
+  params: ReportParams,
+  opts: { employmentIds?: readonly string[] } = {},
+): Promise<ReportResult> {
   const periodKey = contributionPeriodFor(params.periodKey);
   // Annotated, not inferred: the no-batch branch returns `totals: {}`, which infers as
   // `{ contribution?: undefined }` and stops being assignable to `Record<string, number>`.
-  return withTenant(ctx, async (tx): Promise<ReportResult> => {
-    const [co] = await tx
-      .select({
-        legalName: company.legalName,
-        addressLine1: company.addressLine1,
-        addressLine2: company.addressLine2,
-        addressLine3: company.addressLine3,
-        postcode: company.postcode,
-        city: company.city,
-        state: company.state,
-      })
-      .from(company)
-      .where(eq(company.id, params.companyId))
-      .limit(1);
-    const [stat] = await tx
-      .select({ code: companyStatutoryMy.socsoEmployerCode, ssm: companyStatutoryMy.ssmRegistrationNo })
-      .from(companyStatutoryMy)
-      .where(eq(companyStatutoryMy.companyId, params.companyId))
-      .limit(1);
+  const [co] = await tx
+    .select({
+      legalName: company.legalName,
+      addressLine1: company.addressLine1,
+      addressLine2: company.addressLine2,
+      addressLine3: company.addressLine3,
+      postcode: company.postcode,
+      city: company.city,
+      state: company.state,
+    })
+    .from(company)
+    .where(eq(company.id, params.companyId))
+    .limit(1);
+  const [stat] = await tx
+    .select({ code: companyStatutoryMy.socsoEmployerCode, ssm: companyStatutoryMy.ssmRegistrationNo })
+    .from(companyStatutoryMy)
+    .where(eq(companyStatutoryMy.companyId, params.companyId))
+    .limit(1);
 
-    const header: Record<string, string> = {
-      employerCode: stat?.code ?? '',
-      mycoid: stat?.ssm ?? '',
-      employerName: co?.legalName ?? '',
-      // Scalar, because ReportResult.meta values are scalars; lib/borang-8a.ts splits it back into lines.
-      employerAddress: co ? addressLines(co).join('\n') : '',
-      contributionMonth: contributionMonthLabel(periodKey),
-      contributionPeriodKey: periodKey,
-      payrollPeriodKey: params.periodKey,
-      paymentDueDate: paymentDueDateFor(periodKey),
-    };
+  const header: Record<string, string> = {
+    employerCode: stat?.code ?? '',
+    mycoid: stat?.ssm ?? '',
+    employerName: co?.legalName ?? '',
+    // Scalar, because ReportResult.meta values are scalars; lib/borang-8a.ts splits it back into lines.
+    employerAddress: co ? addressLines(co).join('\n') : '',
+    contributionMonth: contributionMonthLabel(periodKey),
+    contributionPeriodKey: periodKey,
+    payrollPeriodKey: params.periodKey,
+    paymentDueDate: paymentDueDateFor(periodKey),
+  };
 
-    // ⚠️ r372 (item f022dd70) — THE WHOLE MONTH IS READ EVEN WHEN THE OPERATOR PICKED SOME OF ITS RUNS.
-    // See the same note on `borangAReport`: the EPF additional stream is cumulative across `run_seq`, so
-    // the selection is applied below, against a complete month, and never in this query.
-    const batches = await tx
-      .select({ id: payrollBatch.id, status: payrollBatch.status, runSeq: payrollBatch.runSeq })
-      .from(payrollBatch)
-      .where(and(eq(payrollBatch.companyId, params.companyId), eq(payrollBatch.payPeriod, periodKey)));
+  // ⚠️ r372 (item f022dd70) — THE WHOLE MONTH IS READ EVEN WHEN THE OPERATOR PICKED SOME OF ITS RUNS.
+  // See the same note on `borangAReport`: the EPF additional stream is cumulative across `run_seq`, so
+  // the selection is applied below, against a complete month, and never in this query.
+  const batches = await tx
+    .select({ id: payrollBatch.id, status: payrollBatch.status, runSeq: payrollBatch.runSeq })
+    .from(payrollBatch)
+    .where(and(eq(payrollBatch.companyId, params.companyId), eq(payrollBatch.payPeriod, periodKey)));
 
-    const baseMeta = {
-      statutoryVersion: MY_STATUTORY_VERSION,
-      formHeader: header,
-      notes: [NOTE_NOT_ARTWORK, NOTE_NO_OFFSET, NOTE_STATUS],
-    };
-    if (batches.length === 0) {
-      return {
-        columns: BORANG_8A_COLUMNS,
-        rows: [],
-        totals: {},
-        readiness: [],
-        meta: { hasBatch: false, ...baseMeta },
-      };
-    }
-    // ABSENT ⇒ undefined ⇒ every branch below takes the path it took before this feature existed.
-    const selection = runSelectionSet(params.runSeqs);
-    const selectedBatches = selection ? batches.filter((b) => selection.has(b.runSeq)) : batches;
-    if (selectedBatches.length === 0) {
-      // The month HAS runs; none of them is one that was ticked. A different sentence from "run payroll".
-      return {
-        columns: BORANG_8A_COLUMNS,
-        rows: [],
-        totals: {},
-        readiness: [],
-        meta: { hasBatch: true, selectionEmpty: true, ...baseMeta },
-      };
-    }
-    const batchIds = batches.map((b) => b.id);
-    // RECOMPUTED OVER THE SELECTED RUNS, never over the month — an unticked draft run would otherwise
-    // caption a filed set of runs as a draft. r372.
-    const batchStatus = selectedBatches.every((b) => b.status === 'closed')
-      ? 'closed'
-      : selectedBatches.some((b) => b.status === 'draft')
-        ? 'draft'
-        : 'processed';
-
-    const slips = await tx
-      .select({
-        employmentId: payslip.employmentId,
-        name: person.fullName,
-        ic: employeeStatutoryMy.icNumber,
-        // r418 — the three facts `statutoryIdentityFor` decides column (3) from. LEFT joined: a person with
-        // no statutory row reads null throughout, which the rule treats as a citizen with nothing on file.
-        passportNumber: employeeStatutoryMy.passportNumber,
-        epfCitizenship: employeeStatutoryMy.epfCitizenship,
-        nationality: person.nationality,
-        joinDate: employmentInformationAt('joinDate',sql`${payrollBatch.payPeriod} || '-01'`,sql`${employment.joinDate}`),
-        hiredOn: employmentInformationAt('hiredOn',sql`${payrollBatch.payPeriod} || '-01'`,sql`${employment.hiredOn}`),
-        terminatedOn: employment.terminatedOn,
-        // r408 — column (2)'s M: a termination of type 'death' inside the month.
-        terminationType: employment.terminationType,
-        statutory: payslip.statutory,
-        // r372 — WHICH RUN OF THE MONTH WROTE THIS PAYSLIP. Joined rather than mapped off `batches` so the
-        // pairing is an invariant of the query and cannot acquire a "?? 1" fallback that silently decides
-        // a wage. `run_seq` is NOT NULL DEFAULT 1 and unique per (pay_period_id, run_seq).
-        runSeq: payrollBatch.runSeq,
-        // r372 (item f022dd70) — and WHICH KIND of run. SOCSO, EIS and SKBBK are charged once for the
-        // month on the REGULAR run (ADR-0024: an additional run adds 0), so a selection without one has
-        // no PERKESO money in it at all. NOT NULL DEFAULT 'regular'.
-        runType: payrollBatch.runType,
-      })
-      .from(informationReportRelation('payslip',params.companyId,params.periodKey))
-      .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
-      .innerJoin(informationReportRelation('employment',params.companyId,params.periodKey), eq(employment.id, payslip.employmentId))
-      .innerJoin(informationReportRelation('person',params.companyId,params.periodKey), eq(person.id, employment.personId))
-      .leftJoin(informationReportRelation('employee_statutory_my',params.companyId,params.periodKey), eq(employeeStatutoryMy.personId, employment.personId))
-      .where(inArray(payslip.batchId, batchIds))
-      .orderBy(person.fullName);
-
-    // THE MONTH'S SALARY BASE, ONCE. Resolved from the whole month BEFORE the accumulation loop, because
-    // "which run stamped the wage the file carries" is a property of the month and not of a row the loop
-    // happens to be standing on. The fold is order-independent, so the `orderBy` above is presentation.
-    // r372 (item f022dd70) — TWO ENTRY POINTS, ONE DERIVATION. With no selection this is byte-for-byte the
-    // call it has always been; with one, the scoped fold decides whether the selected runs charged the
-    // PERKESO salary at all. See `scopedMonthWagesFrom`'s header.
-    const monthWages = selection
-      ? scopedMonthWagesFrom(
-          slips.map((s) => ({
-            employmentId: s.employmentId,
-            runSeq: s.runSeq,
-            runType: s.runType,
-            statutory: s.statutory,
-          })),
-          selection,
-        )
-      : monthWagesFrom(
-          slips.map((s) => ({ employmentId: s.employmentId, runSeq: s.runSeq, statutory: s.statutory })),
-        );
-
-    type Acc = {
-      employmentId: string;
-      name: string;
-      /** The IC field as stored — the PERKESO ASSIST file's identity box reads THIS, never the passport. */
-      ic: string | null;
-      /** r418 — what column (3) prints, and why not when it cannot (`statutoryIdentityFor`). */
-      identity: StatutoryIdentity;
-      startIso: string | null;
-      stopIso: string | null;
-      terminationType: string | null;
-      socso: number;
-      eis: number;
-      skbbk: number;
-      /**
-       * 18c1d92b — THE FOUR LEGS, KEPT APART. The printed Borang 8A carries ONE combined figure per
-       * employee (column 5) and this read has always added the pairs before anybody downstream saw them.
-       * The PERKESO ASSIST upload file has a separate six-character box for each of the four, so the
-       * paper form's sum is not enough. Same payslip figures, not re-derived — only not collapsed.
-       */
-      socsoEmployer: number;
-      socsoEmployee: number;
-      eisEmployer: number;
-      eisEmployee: number;
-      /**
-       * The SOCSO/EIS WAGE the contributions were worked out from (`statutory.bases.socsoEis`) — the
-       * MONTH'S figure ONCE, from the month's greatest `run_seq`, NOT a sum across the runs. r372 / item
-       * d4f6848f: it used to be summed like the contributions beside it, and because the base is the whole
-       * month's figure on every run of the month that put one extra month in the salary box per extra run.
-       *
-       * ⚠️ NULL WHEN NO RUN IN THE PERIOD STAMPED A BASE. `bases` arrived in r187 and 34 of the 109
-       * payslips on production predate it. The upload file has a mandatory salary box, so a missing base
-       * must REFUSE the file for that employee by name — never fall back to gross pay, which is a
-       * different number, and never write zero, which asserts the employee earned nothing.
-       */
-      wage: number | null;
-      /**
-       * r372 — the month's runs were charged on DIFFERENT SOCSO/EIS wages (a mid-month change), so no
-       * single salary figure is the month's. Named on the review screen and the document is HELD; see the
-       * readiness list below. A `null` would be the wrong refusal: it says "no base was recorded", and
-       * `lib/perkeso-socso-file.ts` words its message that way. Two bases WERE recorded; they disagree.
-       */
-      wageInconsistent: boolean;
-      /**
-       * r372 (item f022dd70) — the payroll cycles the operator ticked charged NO SOCSO/EIS, so the salary
-       * beside this flag is the month's and not the selection's. See the readiness list below.
-       */
-      wageOutsideSelection: boolean;
-    };
-    const byEmp = new Map<string, Acc>();
-    const versions = new Set<string>();
-    // Summed straight off the payslips, INDEPENDENTLY of the per-employee aggregation below, so the
-    // reconciliation strip compares two different paths to the same number rather than printing one
-    // number twice. A divergence here means the grouping dropped or double-counted somebody.
-    let runSocso = 0;
-    for (const s of slips) {
-      // r372 (item f022dd70) — a run the operator did not tick contributes nothing. It was still READ,
-      // because the wage derivation above needs the whole month; it is not part of this filing.
-      if (selection && !selection.has(s.runSeq)) continue;
-      const st = (s.statutory ?? {}) as Record<string, number> & { version?: string };
-      if (st.version) versions.add(st.version);
-      runSocso = round2(runSocso + num(st.socsoEmployee) + num(st.socsoEmployer));
-      let r = byEmp.get(s.employmentId);
-      if (!r) {
-        const w = monthWageFor(monthWages, s.employmentId);
-        r = {
-          employmentId: s.employmentId,
-          name: s.name,
-          ic: s.ic,
-          identity: statutoryIdentityFor({
-            epfCitizenship: s.epfCitizenship,
-            nationality: s.nationality,
-            icNumber: s.ic,
-            passportNumber: s.passportNumber,
-          }),
-          // The date they joined THIS employer, not the group service date — the same distinction Form E
-          // Part A makes, and the one an entity transfer moves.
-          startIso: s.joinDate ?? s.hiredOn,
-          stopIso: s.terminatedOn,
-          terminationType: s.terminationType ?? null,
-          socso: 0,
-          eis: 0,
-          skbbk: 0,
-          socsoEmployer: 0,
-          socsoEmployee: 0,
-          eisEmployer: 0,
-          eisEmployee: 0,
-          // THE WAGE IS ASSIGNED ONCE, HERE, AND NEVER ACCUMULATED. See the Acc comment above.
-          wage: w.socsoEis,
-          wageInconsistent: w.socsoEisInconsistent,
-          wageOutsideSelection: w.socsoEisOutsideSelection,
-        };
-        byEmp.set(s.employmentId, r);
-      }
-      // Summed across the period's runs (ADR-0024: a month may hold a regular plus an off-cycle run, and
-      // the statutory legs are deltas), so this is the month's true figure and is identical to the single
-      // stored value when there is only one run.
-      r.socso = round2(r.socso + num(st.socsoEmployee) + num(st.socsoEmployer));
-      r.eis = round2(r.eis + num(st.eisEmployee) + num(st.eisEmployer));
-      r.skbbk = round2(r.skbbk + num(st.socsoSkbbk));
-      // 18c1d92b — the same four numbers the two lines above add in pairs, kept apart for the upload
-      // file. Deliberately summed from the SAME `st` in the SAME loop: a second pass over the slips
-      // could drift from the paper form's total, and the two must always describe one month.
-      r.socsoEmployer = round2(r.socsoEmployer + num(st.socsoEmployer));
-      r.socsoEmployee = round2(r.socsoEmployee + num(st.socsoEmployee));
-      r.eisEmployer = round2(r.eisEmployer + num(st.eisEmployer));
-      r.eisEmployee = round2(r.eisEmployee + num(st.eisEmployee));
-      // NOTHING TOUCHES `r.wage` HERE, AND THAT IS THE ROUND (r372 / item d4f6848f). `bases.socsoEis` is
-      // the WHOLE MONTH'S figure on every run of the month, so adding it up put one extra month in the
-      // salary box per extra run. Absent on EVERY run ⇒ still null, and the upload file still refuses this
-      // employee by name; present on ANY run ⇒ the month's figure from the greatest `run_seq`. Both rules
-      // live in `monthWagesFrom` and are read in at `byEmp` init above.
-    }
-
-    const accs = [...byEmp.values()].sort((a, b) => a.name.localeCompare(b.name));
-    const rows: ReportRow[] = accs.map((a) => {
-      // Filled ONLY when the event falls inside the contribution month — the specimen leaves both blank
-      // for a continuing employee, and a joining date printed every month would read as a new joiner.
-      const started = fallsInMonth(a.startIso, periodKey);
-      const stopped = fallsInMonth(a.stopIso, periodKey);
-      const row: Borang8ARow = {
-        employmentId: a.employmentId,
-        startDate: started ? formDate(a.startIso) : '',
-        stopDate: stopped ? formDate(a.stopIso) : '',
-        // r408 — B / H / M from the records (PERKESO's own code list); S and T only when typed on the
-        // review screen, which overlays this in the loader.
-        status: borang8AStatusFor(a, periodKey),
-        // r418 (item e74af58c) — column (3) follows the EPF citizenship status: IC, MyPR number or passport.
-        ic: a.identity.value,
-        idKind: a.identity.kind ?? '',
-        // The IC field as stored, for the ASSIST upload file only: PERKESO's field 3 is "Identification
-        // Number / SOCSO Foreign Worker Number" — not a passport — so that file is NOT changed by r418.
-        icNumber: a.ic ?? '',
-        name: a.name,
-        contribution: a.socso,
-        socsoEmployer: a.socsoEmployer,
-        socsoEmployee: a.socsoEmployee,
-        eisEmployer: a.eisEmployer,
-        eisEmployee: a.eisEmployee,
-        wage: a.wage,
-        // r296 — the same `a.skbbk` the reconciliation strip below totals, now also carried to the upload
-        // file. Summed once, in the loop above, so the strip and the file can never describe two months.
-        skbbk: a.skbbk,
-      };
-      return { ...row };
-    });
-
-    const total = round2(rows.reduce((acc, r) => acc + num(r.contribution), 0));
-    const eisTotal = round2(accs.reduce((acc, a) => acc + a.eis, 0));
-    const skbbkTotal = round2(accs.reduce((acc, a) => acc + a.skbbk, 0));
-
+  const baseMeta = {
+    statutoryVersion: MY_STATUTORY_VERSION,
+    formHeader: header,
+    notes: [NOTE_NOT_ARTWORK, NOTE_NO_OFFSET, NOTE_STATUS],
+  };
+  if (batches.length === 0) {
     return {
       columns: BORANG_8A_COLUMNS,
-      rows,
-      totals: { contribution: total },
-      // WHAT STOPS A ROW GOING ON A FILED RETURN. Named before the download, not discovered after it.
-      //
-      // r372 ADDED THE SECOND REASON, AND IT IS NOT AN ABSENCE. The IC is something we do not have; an
-      // inconsistent wage is a month whose own runs disagree, where we have TWO figures and neither is the
-      // month's. The existing gate (app/payroll/borang-8a/shared.ts) blocks the PDF, the text export and
-      // the PERKESO upload file on ANY entry in this list, so naming it here is what holds the document —
-      // and the review screen still renders the table, which is the only way the person gets named.
-      readiness: accs
-        .map((a) => ({
-          employmentId: a.employmentId,
-          name: a.name,
-          missing: [
-            // r418 (item e74af58c) — the PRECISE number that applies and is absent: "IC", "MyPR number",
-            // "Passport number" or "IC or passport number". A non-citizen with a passport is no longer here.
-            a.identity.missing,
-            a.wageInconsistent ? SOCSO_WAGE_INCONSISTENT_REASON : null,
-            // r372 (item f022dd70) — THE THIRD REASON, AND IT IS A SELECTION FACT RATHER THAN A DATA ONE.
-            // The salary stamped on a bonus or off-cycle run is the whole month's, because the kernel
-            // re-derives it from compensation on every run; the SOCSO and EIS charged on that run are
-            // zero. Filing it would put a full month's salary beside contributions of nothing. Held here
-            // so the person is NAMED, which is the only thing that tells the operator what to tick.
-            a.wageOutsideSelection ? SOCSO_NOT_IN_SELECTION_REASON : null,
-          ].filter((m): m is string => m !== null),
-        }))
-        .filter((r) => r.missing.length > 0),
-      meta: {
-        hasBatch: true,
-        batchStatus,
-        statutoryVersion: versions.size ? [...versions].sort().join(',') : MY_STATUTORY_VERSION,
-        formHeader: header,
-        notes: [NOTE_NOT_ARTWORK, NOTE_NO_OFFSET, NOTE_STATUS],
-        // THE RECONCILIATION STRIP the build notes asked for: the run's own figures beside the form's, so
-        // any divergence is visible BEFORE filing rather than at the counter. `Amaun Caruman` is the form
-        // total; the two beneath it are what this form deliberately does not carry.
-        summary: [
-          { label: 'Amaun Caruman (form)', value: total.toFixed(2) },
-          { label: 'SOCSO in this run (EE+ER)', value: runSocso.toFixed(2) },
-          { label: 'EIS — filed separately', value: eisTotal.toFixed(2) },
-          { label: 'SKBBK — not on this form', value: skbbkTotal.toFixed(2) },
-        ],
-      },
+      rows: [],
+      totals: {},
+      readiness: [],
+      meta: { hasBatch: false, ...baseMeta },
     };
+  }
+  // ABSENT ⇒ undefined ⇒ every branch below takes the path it took before this feature existed.
+  const selection = runSelectionSet(params.runSeqs);
+  const selectedBatches = selection ? batches.filter((b) => selection.has(b.runSeq)) : batches;
+  if (selectedBatches.length === 0) {
+    // The month HAS runs; none of them is one that was ticked. A different sentence from "run payroll".
+    return {
+      columns: BORANG_8A_COLUMNS,
+      rows: [],
+      totals: {},
+      readiness: [],
+      meta: { hasBatch: true, selectionEmpty: true, ...baseMeta },
+    };
+  }
+  const batchIds = batches.map((b) => b.id);
+  // RECOMPUTED OVER THE SELECTED RUNS, never over the month — an unticked draft run would otherwise
+  // caption a filed set of runs as a draft. r372.
+  const batchStatus = selectedBatches.every((b) => b.status === 'closed')
+    ? 'closed'
+    : selectedBatches.some((b) => b.status === 'draft')
+      ? 'draft'
+      : 'processed';
+
+  const slips = await tx
+    .select({
+      employmentId: payslip.employmentId,
+      name: person.fullName,
+      ic: employeeStatutoryMy.icNumber,
+      // r418 — the three facts `statutoryIdentityFor` decides column (3) from. LEFT joined: a person with
+      // no statutory row reads null throughout, which the rule treats as a citizen with nothing on file.
+      passportNumber: employeeStatutoryMy.passportNumber,
+      epfCitizenship: employeeStatutoryMy.epfCitizenship,
+      nationality: person.nationality,
+      joinDate: employmentInformationAt('joinDate',sql`${payrollBatch.payPeriod} || '-01'`,sql`${employment.joinDate}`),
+      hiredOn: employmentInformationAt('hiredOn',sql`${payrollBatch.payPeriod} || '-01'`,sql`${employment.hiredOn}`),
+      terminatedOn: employment.terminatedOn,
+      // r408 — column (2)'s M: a termination of type 'death' inside the month.
+      terminationType: employment.terminationType,
+      statutory: payslip.statutory,
+      // r372 — WHICH RUN OF THE MONTH WROTE THIS PAYSLIP. Joined rather than mapped off `batches` so the
+      // pairing is an invariant of the query and cannot acquire a "?? 1" fallback that silently decides
+      // a wage. `run_seq` is NOT NULL DEFAULT 1 and unique per (pay_period_id, run_seq).
+      runSeq: payrollBatch.runSeq,
+      // r372 (item f022dd70) — and WHICH KIND of run. SOCSO, EIS and SKBBK are charged once for the
+      // month on the REGULAR run (ADR-0024: an additional run adds 0), so a selection without one has
+      // no PERKESO money in it at all. NOT NULL DEFAULT 'regular'.
+      runType: payrollBatch.runType,
+    })
+    .from(informationReportRelation('payslip',params.companyId,params.periodKey))
+    .innerJoin(payrollBatch, eq(payrollBatch.id, payslip.batchId))
+    .innerJoin(informationReportRelation('employment',params.companyId,params.periodKey), eq(employment.id, payslip.employmentId))
+    .innerJoin(informationReportRelation('person',params.companyId,params.periodKey), eq(person.id, employment.personId))
+    .leftJoin(informationReportRelation('employee_statutory_my',params.companyId,params.periodKey), eq(employeeStatutoryMy.personId, employment.personId))
+    .where(
+      opts.employmentIds
+        ? and(inArray(payslip.batchId, batchIds), inArray(payslip.employmentId, [...opts.employmentIds]))
+        : inArray(payslip.batchId, batchIds),
+    )
+    .orderBy(person.fullName);
+
+  // THE MONTH'S SALARY BASE, ONCE. Resolved from the whole month BEFORE the accumulation loop, because
+  // "which run stamped the wage the file carries" is a property of the month and not of a row the loop
+  // happens to be standing on. The fold is order-independent, so the `orderBy` above is presentation.
+  // r372 (item f022dd70) — TWO ENTRY POINTS, ONE DERIVATION. With no selection this is byte-for-byte the
+  // call it has always been; with one, the scoped fold decides whether the selected runs charged the
+  // PERKESO salary at all. See `scopedMonthWagesFrom`'s header.
+  const monthWages = selection
+    ? scopedMonthWagesFrom(
+        slips.map((s) => ({
+          employmentId: s.employmentId,
+          runSeq: s.runSeq,
+          runType: s.runType,
+          statutory: s.statutory,
+        })),
+        selection,
+      )
+    : monthWagesFrom(
+        slips.map((s) => ({ employmentId: s.employmentId, runSeq: s.runSeq, statutory: s.statutory })),
+      );
+
+  type Acc = {
+    employmentId: string;
+    name: string;
+    /** The IC field as stored — the PERKESO ASSIST file's identity box reads THIS, never the passport. */
+    ic: string | null;
+    /** r418 — what column (3) prints, and why not when it cannot (`statutoryIdentityFor`). */
+    identity: StatutoryIdentity;
+    startIso: string | null;
+    stopIso: string | null;
+    terminationType: string | null;
+    socso: number;
+    eis: number;
+    skbbk: number;
+    /**
+     * 18c1d92b — THE FOUR LEGS, KEPT APART. The printed Borang 8A carries ONE combined figure per
+     * employee (column 5) and this read has always added the pairs before anybody downstream saw them.
+     * The PERKESO ASSIST upload file has a separate six-character box for each of the four, so the
+     * paper form's sum is not enough. Same payslip figures, not re-derived — only not collapsed.
+     */
+    socsoEmployer: number;
+    socsoEmployee: number;
+    eisEmployer: number;
+    eisEmployee: number;
+    /**
+     * The SOCSO/EIS WAGE the contributions were worked out from (`statutory.bases.socsoEis`) — the
+     * MONTH'S figure ONCE, from the month's greatest `run_seq`, NOT a sum across the runs. r372 / item
+     * d4f6848f: it used to be summed like the contributions beside it, and because the base is the whole
+     * month's figure on every run of the month that put one extra month in the salary box per extra run.
+     *
+     * ⚠️ NULL WHEN NO RUN IN THE PERIOD STAMPED A BASE. `bases` arrived in r187 and 34 of the 109
+     * payslips on production predate it. The upload file has a mandatory salary box, so a missing base
+     * must REFUSE the file for that employee by name — never fall back to gross pay, which is a
+     * different number, and never write zero, which asserts the employee earned nothing.
+     */
+    wage: number | null;
+    /**
+     * r372 — the month's runs were charged on DIFFERENT SOCSO/EIS wages (a mid-month change), so no
+     * single salary figure is the month's. Named on the review screen and the document is HELD; see the
+     * readiness list below. A `null` would be the wrong refusal: it says "no base was recorded", and
+     * `lib/perkeso-socso-file.ts` words its message that way. Two bases WERE recorded; they disagree.
+     */
+    wageInconsistent: boolean;
+    /**
+     * r372 (item f022dd70) — the payroll cycles the operator ticked charged NO SOCSO/EIS, so the salary
+     * beside this flag is the month's and not the selection's. See the readiness list below.
+     */
+    wageOutsideSelection: boolean;
+  };
+  const byEmp = new Map<string, Acc>();
+  const versions = new Set<string>();
+  // Summed straight off the payslips, INDEPENDENTLY of the per-employee aggregation below, so the
+  // reconciliation strip compares two different paths to the same number rather than printing one
+  // number twice. A divergence here means the grouping dropped or double-counted somebody.
+  let runSocso = 0;
+  for (const s of slips) {
+    // r372 (item f022dd70) — a run the operator did not tick contributes nothing. It was still READ,
+    // because the wage derivation above needs the whole month; it is not part of this filing.
+    if (selection && !selection.has(s.runSeq)) continue;
+    const st = (s.statutory ?? {}) as Record<string, number> & { version?: string };
+    if (st.version) versions.add(st.version);
+    runSocso = round2(runSocso + num(st.socsoEmployee) + num(st.socsoEmployer));
+    let r = byEmp.get(s.employmentId);
+    if (!r) {
+      const w = monthWageFor(monthWages, s.employmentId);
+      r = {
+        employmentId: s.employmentId,
+        name: s.name,
+        ic: s.ic,
+        identity: statutoryIdentityFor({
+          epfCitizenship: s.epfCitizenship,
+          nationality: s.nationality,
+          icNumber: s.ic,
+          passportNumber: s.passportNumber,
+        }),
+        // The date they joined THIS employer, not the group service date — the same distinction Form E
+        // Part A makes, and the one an entity transfer moves.
+        startIso: s.joinDate ?? s.hiredOn,
+        stopIso: s.terminatedOn,
+        terminationType: s.terminationType ?? null,
+        socso: 0,
+        eis: 0,
+        skbbk: 0,
+        socsoEmployer: 0,
+        socsoEmployee: 0,
+        eisEmployer: 0,
+        eisEmployee: 0,
+        // THE WAGE IS ASSIGNED ONCE, HERE, AND NEVER ACCUMULATED. See the Acc comment above.
+        wage: w.socsoEis,
+        wageInconsistent: w.socsoEisInconsistent,
+        wageOutsideSelection: w.socsoEisOutsideSelection,
+      };
+      byEmp.set(s.employmentId, r);
+    }
+    // Summed across the period's runs (ADR-0024: a month may hold a regular plus an off-cycle run, and
+    // the statutory legs are deltas), so this is the month's true figure and is identical to the single
+    // stored value when there is only one run.
+    r.socso = round2(r.socso + num(st.socsoEmployee) + num(st.socsoEmployer));
+    r.eis = round2(r.eis + num(st.eisEmployee) + num(st.eisEmployer));
+    r.skbbk = round2(r.skbbk + num(st.socsoSkbbk));
+    // 18c1d92b — the same four numbers the two lines above add in pairs, kept apart for the upload
+    // file. Deliberately summed from the SAME `st` in the SAME loop: a second pass over the slips
+    // could drift from the paper form's total, and the two must always describe one month.
+    r.socsoEmployer = round2(r.socsoEmployer + num(st.socsoEmployer));
+    r.socsoEmployee = round2(r.socsoEmployee + num(st.socsoEmployee));
+    r.eisEmployer = round2(r.eisEmployer + num(st.eisEmployer));
+    r.eisEmployee = round2(r.eisEmployee + num(st.eisEmployee));
+    // NOTHING TOUCHES `r.wage` HERE, AND THAT IS THE ROUND (r372 / item d4f6848f). `bases.socsoEis` is
+    // the WHOLE MONTH'S figure on every run of the month, so adding it up put one extra month in the
+    // salary box per extra run. Absent on EVERY run ⇒ still null, and the upload file still refuses this
+    // employee by name; present on ANY run ⇒ the month's figure from the greatest `run_seq`. Both rules
+    // live in `monthWagesFrom` and are read in at `byEmp` init above.
+  }
+
+  const accs = [...byEmp.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const rows: ReportRow[] = accs.map((a) => {
+    // Filled ONLY when the event falls inside the contribution month — the specimen leaves both blank
+    // for a continuing employee, and a joining date printed every month would read as a new joiner.
+    const started = fallsInMonth(a.startIso, periodKey);
+    const stopped = fallsInMonth(a.stopIso, periodKey);
+    const row: Borang8ARow = {
+      employmentId: a.employmentId,
+      startDate: started ? formDate(a.startIso) : '',
+      stopDate: stopped ? formDate(a.stopIso) : '',
+      // r408 — B / H / M from the records (PERKESO's own code list); S and T only when typed on the
+      // review screen, which overlays this in the loader.
+      status: borang8AStatusFor(a, periodKey),
+      // r418 (item e74af58c) — column (3) follows the EPF citizenship status: IC, MyPR number or passport.
+      ic: a.identity.value,
+      idKind: a.identity.kind ?? '',
+      // The IC field as stored, for the ASSIST upload file only: PERKESO's field 3 is "Identification
+      // Number / SOCSO Foreign Worker Number" — not a passport — so that file is NOT changed by r418.
+      icNumber: a.ic ?? '',
+      name: a.name,
+      contribution: a.socso,
+      socsoEmployer: a.socsoEmployer,
+      socsoEmployee: a.socsoEmployee,
+      eisEmployer: a.eisEmployer,
+      eisEmployee: a.eisEmployee,
+      wage: a.wage,
+      // r296 — the same `a.skbbk` the reconciliation strip below totals, now also carried to the upload
+      // file. Summed once, in the loop above, so the strip and the file can never describe two months.
+      skbbk: a.skbbk,
+    };
+    return { ...row };
   });
+
+  const total = round2(rows.reduce((acc, r) => acc + num(r.contribution), 0));
+  const eisTotal = round2(accs.reduce((acc, a) => acc + a.eis, 0));
+  const skbbkTotal = round2(accs.reduce((acc, a) => acc + a.skbbk, 0));
+
+  return {
+    columns: BORANG_8A_COLUMNS,
+    rows,
+    totals: { contribution: total },
+    // WHAT STOPS A ROW GOING ON A FILED RETURN. Named before the download, not discovered after it.
+    //
+    // r372 ADDED THE SECOND REASON, AND IT IS NOT AN ABSENCE. The IC is something we do not have; an
+    // inconsistent wage is a month whose own runs disagree, where we have TWO figures and neither is the
+    // month's. The existing gate (app/payroll/borang-8a/shared.ts) blocks the PDF, the text export and
+    // the PERKESO upload file on ANY entry in this list, so naming it here is what holds the document —
+    // and the review screen still renders the table, which is the only way the person gets named.
+    readiness: accs
+      .map((a) => ({
+        employmentId: a.employmentId,
+        name: a.name,
+        missing: [
+          // r418 (item e74af58c) — the PRECISE number that applies and is absent: "IC", "MyPR number",
+          // "Passport number" or "IC or passport number". A non-citizen with a passport is no longer here.
+          a.identity.missing,
+          a.wageInconsistent ? SOCSO_WAGE_INCONSISTENT_REASON : null,
+          // r372 (item f022dd70) — THE THIRD REASON, AND IT IS A SELECTION FACT RATHER THAN A DATA ONE.
+          // The salary stamped on a bonus or off-cycle run is the whole month's, because the kernel
+          // re-derives it from compensation on every run; the SOCSO and EIS charged on that run are
+          // zero. Filing it would put a full month's salary beside contributions of nothing. Held here
+          // so the person is NAMED, which is the only thing that tells the operator what to tick.
+          a.wageOutsideSelection ? SOCSO_NOT_IN_SELECTION_REASON : null,
+        ].filter((m): m is string => m !== null),
+      }))
+      .filter((r) => r.missing.length > 0),
+    meta: {
+      hasBatch: true,
+      batchStatus,
+      statutoryVersion: versions.size ? [...versions].sort().join(',') : MY_STATUTORY_VERSION,
+      formHeader: header,
+      notes: [NOTE_NOT_ARTWORK, NOTE_NO_OFFSET, NOTE_STATUS],
+      // THE RECONCILIATION STRIP the build notes asked for: the run's own figures beside the form's, so
+      // any divergence is visible BEFORE filing rather than at the counter. `Amaun Caruman` is the form
+      // total; the two beneath it are what this form deliberately does not carry.
+      summary: [
+        { label: 'Amaun Caruman (form)', value: total.toFixed(2) },
+        { label: 'SOCSO in this run (EE+ER)', value: runSocso.toFixed(2) },
+        { label: 'EIS — filed separately', value: eisTotal.toFixed(2) },
+        { label: 'SKBBK — not on this form', value: skbbkTotal.toFixed(2) },
+      ],
+    },
+  };
 }

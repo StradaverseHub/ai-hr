@@ -71,15 +71,16 @@ export type StatutoryPdfViewerProps = {
   /**
    * r413 — the page's TRUE shape. Absent ⇒ A4 (210:297), which is every form before CP22A, so their markup
    * is unchanged. LHDN publishes CP22A [Pin.1/2023] on US Letter (612 × 792 pt), and framing it at A4 would
-   * show it stretched — the thing the reporter asked this viewer never to do.
+   * show it stretched — the thing the reporter asked this viewer never to do. Board b8b9972e: PERKESO publishes
+   * Borang SIP 2 and SIP 2A on Letter turned to LANDSCAPE (792 × 612 pt), framed at that shape.
    */
-  pageShape?: 'a4' | 'letter';
+  pageShape?: 'a4' | 'letter' | 'letter-landscape';
   /** Board 66175cd2 — where Back sits. Absent ⇒ 'trailing' (after the downloads), every form before 66175cd2. */
   backPlacement?: 'leading' | 'trailing';
 };
 
 /** Literal class strings, so Tailwind sees them. */
-const PAGE_SHAPE_CLS = { a4: 'aspect-[210/297]', letter: 'aspect-[612/792]' } as const;
+const PAGE_SHAPE_CLS = { a4: 'aspect-[210/297]', letter: 'aspect-[612/792]', 'letter-landscape': 'aspect-[792/612]' } as const;
 
 /**
  * The frame's source: the inline route exactly, plus a PDF open parameter asking the browser's viewer to

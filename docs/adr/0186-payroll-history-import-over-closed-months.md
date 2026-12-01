@@ -3,7 +3,7 @@
 - Date: 2026-12-01
 - Status: implementation candidate for approved feedback 6a93d02e (plan revision 1, approved 1 December 2026 15:43 MYT). Not merged, installed or accepted.
 - Amends: the planner refusal "This workbook row matches a closed payroll result. Closed payroll records cannot be replaced through Import Payroll History" (Import Payroll History only). Builds on [ADR-0164](0164-movement-corrections-behind-closed-payroll.md) (closed payroll stays as issued) and the 16 November 2026 owner decision for board 8cff7fef (a read-only notice, never an automatic change to closed figures).
-- Migration: `7870_payroll_history_closed_issued_artifact` (provisional number; see docs/MIGRATION-ALLOCATION.md).
+- Migration: `7870_payroll_history_closed_issued_artifact` (number confirmed by the staging coordinator on 1 December 2026; see docs/MIGRATION-ALLOCATION.md).
 
 ## Context
 

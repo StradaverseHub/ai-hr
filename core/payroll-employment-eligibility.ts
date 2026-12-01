@@ -12,10 +12,15 @@ export type PayrollEligibilityRun={companyId:string;payPeriod:string;id?:string;
 export const payrollEmploymentEnd=sql<string|null>`coalesce(least(${employment.terminatedOn},${employment.resignationDate}),${employment.lastWorkingDate})`;
 export function payrollPeriodBounds(period:string){const[y,m]=period.split('-').map(Number);return{start:period+'-01',end:period+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0')};}
 /** Only committed explicit positive cash transactions can admit a former employee.
- * Exact cycle, employer, source date and consumption custody are checked again at calculation. */
-export function outstandingPaymentPredicate(run:PayrollEligibilityRun,enabled:boolean):SQL{
+ * Exact cycle, employer, source date and consumption custody are checked again at calculation.
+ * c44996cc — `attachedOnly`: only the transactions already on THIS run (attached to it, paid by it or waiting on it).
+ * A selective RECALCULATION collects nothing new (generatePayslipsTx attaches only for a full generation or an
+ * addition), so for a leaver already on the run these are the only items the recalculation can pay. A transaction
+ * still waiting with no run is not this payslip's: it stays outstanding for the existing outstanding-payment route. */
+export function outstandingPaymentPredicate(run:PayrollEligibilityRun,enabled:boolean,opts:{attachedOnly?:boolean}={}):SQL{
  if(!enabled)return sql`false`;
  const{start,end}=payrollPeriodBounds(run.payPeriod),id=run.id??run.batchId??null;
+ if(opts.attachedOnly&&!id)return sql`false`;
  const cycle=(run.runType??'regular')==='regular'
   ?sql`(t.intended_cycle_id is null or exists(select 1 from payroll_cycle pc where pc.id=t.intended_cycle_id and pc.company_id=${run.companyId}::uuid and pc.tenant_id=t.tenant_id and pc.run_type='regular'))`
   :run.payrollCycleId?sql`t.intended_cycle_id=${run.payrollCycleId}::uuid`:sql`false`;
@@ -24,7 +29,7 @@ export function outstandingPaymentPredicate(run:PayrollEligibilityRun,enabled:bo
   where t.tenant_id=${employment.tenantId} and t.employment_id=${employment.id} and t.company_id=${run.companyId}::uuid and t.pay_period=${run.payPeriod}
    and (t.kind='overtime' or (t.kind='earning' and (t.component_id is null or (item.id is not null and item.archived_at is null and not item.is_non_payable))))
    and t.amount>0 and t.txn_date>=${employment.hiredOn} and t.txn_date<=${end}::date
-   and (t.batch_id is null or t.batch_id=${id}::uuid) and (t.consumed_batch_id is null or t.consumed_batch_id=${id}::uuid)
+   and ${opts.attachedOnly?sql`t.batch_id=${id}::uuid`:sql`(t.batch_id is null or t.batch_id=${id}::uuid)`} and (t.consumed_batch_id is null or t.consumed_batch_id=${id}::uuid)
    and ${cycle} and (${employment.companyId}=${run.companyId}::uuid or exists(select 1 from assignment a where a.employment_id=${employment.id} and a.tenant_id=t.tenant_id and a.company_id=t.company_id and a.superseded_at is null and a.valid_from<=t.txn_date and (a.valid_to is null or a.valid_to>t.txn_date)))
  ))`;
 }

@@ -24,7 +24,7 @@ import {revokeAssistantTx} from './assistant-grant';
 import {assertGroupAdminRemainsTx} from './auth';
 
 /** Adapt parameterized canonical auth IO to the existing RLS transaction. Never interpolate values as SQL. */
-function authSql(tx:Tx):AuthSql {
+export function authSql(tx:Tx):AuthSql {
  return {unsafe:async(query:string,values:unknown[]=[])=>{
   const parts=query.split(/(\$\d+)/g);
   return tx.execute(sql.join(parts.map(part=>/^\$\d+$/.test(part)?sql`${values[Number(part.slice(1))-1]}`:sql.raw(part)),sql``));
@@ -45,7 +45,10 @@ async function withAccount<T>(ctx:SessionContext,userId:string,operation:(tx:Tx,
   return operation(tx,auth,c);
  });
 }
-export type AccountSummary={name?:string|null;username:string;email:string;status:'active'|'suspended'|'expired'|'preparing';activeUntil:string|null;mustChange:boolean;temporaryPasswordExpiresAt:number|null;exemptionUntil:number|null;
+/** status 'pending' (board 179689a3): a first-time login temporary password is set and the login has never been used. */
+export type AccountSummary={name?:string|null;username:string;email:string;status:'active'|'suspended'|'expired'|'preparing'|'pending';activeUntil:string|null;mustChange:boolean;temporaryPasswordExpiresAt:number|null;exemptionUntil:number|null;
+ /** Board 179689a3: the current first-time login temporary password was already used at a sign-in that did not finish. */
+ temporaryPasswordUsed?:boolean;
  /** Board 0735d1b7: when the password was locked by failed attempts (epoch ms), or null when it is not locked now. A lock
   *  the Password Policy's automatic unlock has already released reads as not locked (the next sign-in clears it). */
  lockedAt?:number|null};
@@ -57,7 +60,7 @@ export function passwordLockedAt(failures:LoginFailures|null,requirements:{locko
  if(requirements.autoUnlock&&now>=failures.lockedAt+requirements.unlockMinutes*60_000)return null;
  return failures.lockedAt;
 }
-const accountStatus=(c:Credential):AccountSummary['status']=>!c.enabled?'preparing':c.suspended?'suspended':!accountAvailable(c)?'expired':'active';
+const accountStatus=(c:Credential):AccountSummary['status']=>!c.enabled?'preparing':c.pendingActivation?'pending':c.suspended?'suspended':!accountAvailable(c)?'expired':'active';
 /** The read settles an ended authenticator pause (deleted and audited once as expired) under the account lock. */
 export function readManagedAccount(ctx:SessionContext,userId:string){return withAccount(ctx,userId,async(tx,auth,c):Promise<AccountSummary>=>{
  const exemption=await settleRecoveryExemption(auth,c);
@@ -65,11 +68,11 @@ export function readManagedAccount(ctx:SessionContext,userId:string){return with
  const failures=await readRecord<LoginFailures>(auth,loginFailuresKey(c.subject)),policy=await effectivePasswordPolicy(auth,c.tenantId);
  const [person]=await tx.execute(sql`select p.full_name from app_user au left join person p on p.id=au.person_id and p.tenant_id=au.tenant_id where au.id=${userId}::uuid and au.tenant_id=${ctx.tenantId}::uuid`) as unknown as {full_name:string|null}[];
  return {name:person?.full_name??null,username:c.username,email:c.email,status:accountStatus(c),activeUntil:c.accountActiveUntil??null,mustChange:c.mustChange,temporaryPasswordExpiresAt:c.temporaryPasswordExpiresAt??null,exemptionUntil:exemption?.expiresAt??null,
-  lockedAt:passwordLockedAt(failures,policy.requirements)};
+  temporaryPasswordUsed:Boolean(c.temporaryPasswordUsed),lockedAt:passwordLockedAt(failures,policy.requirements)};
 });}
 /** A policy-conforming candidate for the Reset Password dialog. Nothing is stored or audited; the admin may edit it. */
 export function generateManagedAccountPassword(ctx:SessionContext,userId:string){return withAccount(ctx,userId,async(_tx,auth,c)=>{
- if(!c.enabled||!accountAvailable(c))throw Error('invalid');
+ if(!c.enabled||c.pendingActivation||!accountAvailable(c))throw Error('invalid');
  return generateTemporaryPassword(auth,c);
 });}
 export type AccountCommand=
@@ -90,7 +93,9 @@ export async function manageAccount(ctx:SessionContext,userId:string,command:Acc
  const reason=(command.reason??'').trim();
  if((reason.length>0||!OPTIONAL_REASON.has(command.type))&&(reason.length<5||reason.length>500))throw Error('invalid');
  const result=await withAccount(ctx,userId,async(tx,auth,c)=>{
-  if(!c.enabled)throw Error('invalid'); // Provisioning/activation retains its existing owner.
+  // Provisioning/activation retains its existing owner; a login still Pending Activation has its own First-time login
+  // owner (core/first-login-password.ts, board 179689a3).
+  if(!c.enabled||c.pendingActivation)throw Error('invalid');
   let password:string|undefined;
   if(command.type==='recovery-exemption-cancel'){
    // Restoring the check changes no credential, so sessions stay. Nothing active means nothing to audit.
@@ -214,7 +219,9 @@ export async function readManagedAccountDirectory(ctx:SessionContext,userIds:str
  });
 }
 /** Security history beyond the account-* commands. Payload fields are an allowlist (reason, expiresAt); no secret is ever read. */
-const HISTORY_EVENTS=['app-user.recovery-exemption-consumed','app-user.recovery-exemption-expired','app-user.logged-in','app-user.password-reset','app-user.mfa-enrolled','app-user.password-unlocked','app-user.merged','app-user.merge-undone'];
+const HISTORY_EVENTS=['app-user.recovery-exemption-consumed','app-user.recovery-exemption-expired','app-user.logged-in','app-user.password-reset','app-user.mfa-enrolled','app-user.password-unlocked','app-user.merged','app-user.merge-undone',
+ // Board 179689a3: the first session after a first-time login temporary password, and an invitation withdrawing it.
+ 'app-user.first-login-activated','app-user.first-login-password-withdrawn'];
 export type AccountHistoryEvent={event_type:string;occurred_at:Date|string;actor_id:string|null;actor_name:string|null;reason:string|null;expires_at:string|null};
 export function readManagedAccountHistory(ctx:SessionContext,userId:string,limit=50){
  const bounded=Math.max(1,Math.min(50,Math.trunc(limit)||50));
@@ -303,7 +310,7 @@ export async function changeExternalAccountDetails(ctx:SessionContext,userId:str
   await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
   const {auth,c,issuer}=await admitExternalTx(tx,ctx,userId,'edit');
   // An unfinished manual setup keeps its existing owner (Resume / Cancel).
-  if(!c.enabled)throw new ExternalAccountError('preparing');
+  if(!c.enabled||c.pendingActivation)throw new ExternalAccountError('preparing');
   const before={username:c.username,email:c.email};
   const username=rawUsername&&rawUsername!==c.username?rawUsername:null;
   const email=rawEmail&&rawEmail!==c.email?rawEmail:null;
