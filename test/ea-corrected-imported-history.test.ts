@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
-import {reportPreview} from '../core/reporting';
+import {recordReport,reportPreview} from '../core/reporting';
 import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
 import {previewPayrollHistoryUpload,confirmPayrollHistoryUpload} from '../core/payroll-history-revisions';
 import {previewTaxBasisRecalculation,confirmTaxBasisRecalculation} from '../core/payroll-tax-basis';
@@ -133,6 +133,10 @@ describe('EA and CP8D read income-tax corrections over imported history',()=>{
   const flagged=result.readiness.find(r=>r.employmentId===corrected);
   expect(flagged?.missing).toContain('Corrected income tax');
   expect(result.readiness.find(r=>r.employmentId===untouched)?.missing??[]).not.toContain('Corrected income tax');
+  // Recording the return would save totals that leave their income out: refused, naming them.
+  const recordedBefore=await owner.db.select().from(schema.statutoryReport);
+  await expect(recordReport(ctx,{companyId:b.companyId,reportId:'my.cp8d',periodKey:'2026'})).rejects.toThrow(/cannot be recorded yet.*Fictional Aina/);
+  expect(await owner.db.select().from(schema.statutoryReport)).toEqual(recordedBefore);
  });
 });
 

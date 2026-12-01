@@ -35,7 +35,8 @@ EA statement and the first refusal ended the whole request.
    fixed number of statements however many employees there are (scale rule 2). An employee whose correction still
    cannot be read keeps their row with no gross figure and gets a named readiness issue, so agency files stay blocked
    for them exactly as for a missing tax number, and the screens list everyone else. The EA picker marks that person and
-   does not let them be ticked.
+   does not let them be ticked. Exporting or recording that return refuses, naming them, rather than leave their income
+   out of a filed total.
 4. **Screens catch the refusal.** A `PayrollTaxBasisError` that is not tied to one employee (for example a malformed
    saved correction) is shown as its plain message on the statutory screens and EA downloads, not as a generic error.
 
