@@ -40,7 +40,6 @@ import { previewTaxBasisRecalculation, confirmTaxBasisRecalculation } from '../c
 import { previewPayrollHistoryUpload, confirmPayrollHistoryUpload } from '../core/payroll-history-revisions';
 import { PAYROLL_HISTORY_HEADERS } from '../lib/payroll-history-import-schema';
 import { toCsv } from '../lib/csv';
-import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const NOV = '2026-11';
@@ -289,9 +288,10 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
   });
 
   it('a leaver whose corrected payslip is the source of captured payroll history is kept by name; the job continues', async () => {
-    // The payroll-history fixture of test/payroll-history-open-native-db.test.ts: a native month two years back,
-    // retained (captured) by a payroll history correction after its income tax was corrected.
-    const year = Number(todayInKualaLumpur().slice(0, 4)) - 2, period = `${year}-11`;
+    // The payroll-history fixture of test/payroll-history-open-native-db.test.ts: a native month retained (captured) by a
+    // payroll history correction after its income tax was corrected. November 2026, as the other cases: Income Tax
+    // Recalculation needs verified assessment-year rules (run 46645504594 refused 2024 for that reason).
+    const year = 2026, period = NOV;
     await owner.db.update(schema.company).set({ companyLabel: 'NATIVE' }).where(eq(schema.company.id, base.companyId));
     await owner.db.insert(schema.payComponent).values({ tenantId: base.tenantId, code: 'BASIC', name: 'Basic salary', kind: 'allowance', displayCategory: 'basic' });
     const item = await travelItem();
