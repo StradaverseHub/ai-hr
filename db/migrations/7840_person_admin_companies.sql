@@ -27,10 +27,10 @@
 -- legacy term is, as the planner sees it, three opaque calls of COST 100 (can_admin_payroll_for, and
 -- can_admin_perfcomp_for inlined to is_admin_for OR has_role_for), so it estimates 1 - (2/3)^3 of a person's employments
 -- admitted. A single arm would estimate 1/3 (705 against 334 employments on the 1,000-employment fixture, a dearer
--- EXISTS for every person row). So the restated term keeps three opaque COST 100 calls: the arm, which answers the
--- whole question, and app.person_admin_estimate twice, which answers false and exists only so the estimate and the
--- per-row cost stay the predecessor's (reached only when the arm answers false). The remaining difference is the maps'
--- InitPlan (the switch reader and the COST 1 maps), about 0.26 per sub-plan run, as in 7760.
+-- EXISTS for every person row), and no COST changes a selectivity. So the restated term keeps three opaque COST 100
+-- calls: the arm, which answers the whole question, and app.person_admin_estimate twice, which answers false, reads
+-- nothing and exists only so the estimate and the per-row cost stay the predecessor's (see its comment). The remaining
+-- difference is the maps' InitPlan (the switch reader and the COST 1 maps), about 0.26 per sub-plan run, as in 7760.
 -- test/person-admin-companies.test.ts holds the plan trees, sub-plans and their estimates included, equal for every
 -- actor with 7760 legacy and precomputed, and test/payroll-read-policy-timing.test.ts the Transaction View History plans
 -- and timings at scale.
@@ -77,11 +77,17 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- The other two of the three opaque COST 100 calls: always false, so the term answers exactly as the arm does. Its
--- arguments are the row's company and the term's position, so the planner neither folds it nor treats the two calls as
--- one. Not a definer, and without SET.
+-- Why this function exists: only so the planner keeps person_rls's estimates. It answers false, reads nothing and
+-- calls nothing, and runs only for an employment row whose arm answered false. The legacy term is three opaque calls of
+-- COST 100 to the planner, so it estimates 1 - (2/3)^3 of a person's employments admitted; the arm alone is one call,
+-- estimated at 1/3, and no COST can move a selectivity (fix C's arm needed only its COST, because employment_rls's USING
+-- sits under a CASE, which hides the selectivity of everything inside it; this term is a filter of the EXISTS's own
+-- employment scan). So the restated term is the arm OR this function twice: three COST 100 calls, the predecessor's
+-- estimate and per-row cost. IMMUTABLE because it is: with a row's company as its argument it is still never folded
+-- (only calls on constants are), so the planner keeps it. The second argument is the term's position, so the two calls
+-- are distinct expressions. Not a definer, and without SET.
 CREATE FUNCTION app.person_admin_estimate(p_company uuid,p_term integer) RETURNS boolean
-LANGUAGE plpgsql STABLE COST 100 AS $$
+LANGUAGE plpgsql IMMUTABLE COST 100 AS $$
 BEGIN
  RETURN false;
 END;
@@ -90,7 +96,7 @@ $$;
 REVOKE ALL ON FUNCTION app.person_admin_arm(uuid,jsonb),app.person_admin_estimate(uuid,integer) FROM PUBLIC;
 --> statement-breakpoint
 -- person_rls applies TO PUBLIC, so its readers are evaluated under every role holding a privilege on person (and the
--- owner where row security is forced), as 7240 grants its policy readers: the arm, the maps and the switch reader are
+-- owner where row security is forced), as 7240 grants its policy readers: both functions, the maps and the switch reader are
 -- executable by exactly those roles. A role granted person later needs these grants too; without them the restated
 -- policy fails closed (permission denied), never open.
 DO $person_admin_companies_grants$

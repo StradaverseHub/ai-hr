@@ -128,13 +128,31 @@ async function plans(ctx:SessionContext,prelude:ReturnType<typeof sql>|null=null
  return out;
 }
 
-type Cost={calls:number;buffers:number;ms:number;rows:number};
+/** person_rls's EXISTS sub-plan (the employment scan under the person scan): its buffers without its InitPlans (the
+ * piece's per-row work: the employment rows it reads and the term it asks), the InitPlans' (the maps, once a
+ * statement), and how many person rows ran it. */
+type Piece={buffers:number;initPlans:number;loops:number;perRow:number};
+type AnalysedNode={'Relation Name'?:string;'Parent Relationship'?:string;'Actual Loops'?:number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;Plans?:AnalysedNode[]};
+const blocks=(n:AnalysedNode)=>(n['Shared Hit Blocks']??0)+(n['Shared Read Blocks']??0);
+function piece(root:AnalysedNode):Piece|null{
+ const find=(n:AnalysedNode,underPerson:boolean):AnalysedNode|null=>{
+  if(underPerson&&n['Parent Relationship']==='SubPlan'&&n['Relation Name']==='employment')return n;
+  for(const c of n.Plans??[]){const hit=find(c,underPerson||n['Relation Name']==='person');if(hit)return hit;}
+  return null;
+ };
+ const n=find(root,false);if(!n)return null;
+ const initPlans=(n.Plans??[]).filter(c=>c['Parent Relationship']==='InitPlan').reduce((t,c)=>t+blocks(c),0);
+ const loops=n['Actual Loops']??0,own=blocks(n)-initPlans;
+ return{buffers:own,initPlans,loops,perRow:loops?Math.round(own/loops*100)/100:0};
+}
+type Cost={calls:number;buffers:number;ms:number;rows:number;piece:Piece|null;estimateCalls:number};
 async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<Cost>{
  return must(await asAppAfter(ctx,null,async tx=>{
-  const before=await calls(tx,LEGACY_FNS);
-  const[row]=await tx.execute<{'QUERY PLAN':{Plan:{'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
+  const before=await calls(tx,LEGACY_FNS),estimateBefore=await calls(tx,['person_admin_estimate']);
+  const[row]=await tx.execute<{'QUERY PLAN':{Plan:AnalysedNode&{'Actual Rows':number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
   const p=row['QUERY PLAN'][0];
-  return{calls:(await calls(tx,LEGACY_FNS))-before,buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0),ms:p['Execution Time'],rows:p.Plan['Actual Rows']};
+  return{calls:(await calls(tx,LEGACY_FNS))-before,buffers:blocks(p.Plan),ms:p['Execution Time'],rows:p.Plan['Actual Rows'],piece:piece(p.Plan),
+   estimateCalls:(await calls(tx,['person_admin_estimate']))-estimateBefore};
  }));
 }
 
@@ -214,14 +232,23 @@ describe('person administration once per statement (7840)',()=>{
    const legacy=await measure('legacy'),switched=await measure('precomputed');
    await setStepMode(STEP,'legacy');
    const l=legacy[0],s=switched[0];
-   report[`${label} · ${name}`]={legacy:{calls:l.calls,buffers:l.buffers,ms:median(legacy.map(r=>r.ms)),rows:l.rows},precomputed:{calls:s.calls,buffers:s.buffers,ms:median(switched.map(r=>r.ms)),rows:s.rows}};
+   report[`${label} · ${name}`]={legacy:{calls:l.calls,buffers:l.buffers,ms:median(legacy.map(r=>r.ms)),rows:l.rows,piece:l.piece},
+    precomputed:{calls:s.calls,buffers:s.buffers,ms:median(switched.map(r=>r.ms)),rows:s.rows,piece:s.piece,estimateCalls:s.estimateCalls}};
    expect(s.rows,`${label} ${name}`).toBe(l.rows);
+   // Deterministic per-row cost of the piece: the same employment rows read, the term asked from the map instead of the
+   // grants and company tree (no more buffers per person row than legacy); the map itself once, within 500 buffers.
+   if(l.piece&&s.piece&&s.piece.loops>0){
+    expect(s.piece.loops,`${label} ${name} person rows reaching the piece`).toBe(l.piece.loops);
+    expect(s.piece.buffers,`${label} ${name} piece buffers`).toBeLessThanOrEqual(l.piece.buffers);
+    expect(s.piece.initPlans-l.piece.initPlans,`${label} ${name} the map, once`).toBeLessThanOrEqual(500);
+   }
    expect(s.calls,`${label} ${name} calls`).toBeLessThanOrEqual(l.calls);
    if(PARTNERS.slice(0,2).includes(label)){
     // A company-scoped partner reaches the arm on every employment of every person outside its visible set.
     expect(l.calls,`${label} ${name} legacy calls are per row`).toBeGreaterThan(50);
     expect(s.calls*5,`${label} ${name} calls per company, not per row`).toBeLessThan(l.calls);
     expect(s.buffers,`${label} ${name} buffers`).toBeLessThan(l.buffers);
+    expect(s.piece?.perRow,`${label} ${name} piece buffers per person row`).toBeLessThan(l.piece?.perRow??0);
    }
    expect(median(switched.map(r=>r.ms)),`${label} ${name} execution`).toBeLessThanOrEqual(median(legacy.map(r=>r.ms))*1.25+25);
   }

@@ -1,7 +1,7 @@
 # Release B fix D: person_rls administration arm once per statement, 1 December 2026
 
 Reserve `7840_person_admin_companies`, journal index `11240`, timestamp `1795495007840`, SQL SHA-256
-`fd25d625c04e476bebf00e48f7b404d01bb300d200577b4f6f2a52a363dff72b`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
+`34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
 "Yes, after Release B"). Queue order: Release B (7740-7760), board 7770, PR 390, Rewards stages 2-5 (7780-7830), then
 this step; it releases on its own after Release B hands back. The index follows this base's convention (migration number
 + 3,400). Recheck competing reservations and both installations' ledger maximum before admission. Built on
@@ -9,7 +9,7 @@ this step; it releases on its own after Release B hands back. The index follows 
 
 Adds the read switch step `person_admin_companies` (7460 machinery, starts `legacy`), the plain PL/pgSQL arm
 `app.person_admin_arm(uuid, jsonb)` (7760's arm body, COST 100) and `app.person_admin_estimate(uuid, integer)` (always
-false, COST 100), and records `person_rls` USING as three pieces, the step's piece being the EXISTS over the person's
+false, IMMUTABLE, COST 100, reads nothing), and records `person_rls` USING as three pieces, the step's piece being the EXISTS over the person's
 employments whose `app.can_admin_payroll_for(e.company_id) OR app.can_admin_perfcomp_for(e.company_id)` it restates as
 the arm (through 7760's per-statement `app.employment_admin_maps`) OR the estimate function twice, so the planner sees
 the predecessor's three opaque COST 100 calls and keeps its estimates. person_rls applies to PUBLIC, so both functions,
