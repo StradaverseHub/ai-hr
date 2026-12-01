@@ -47743,6 +47743,26 @@
     "pushField": "Push {field} to Personnel Management"
   },
   "payrollHistoryMaintenance": {
+    "closedMonth": {
+      "title": "Closed month: {period} · {company}",
+      "closedOn": "Closed in Payroll on {date}. The payslip as issued is kept. Your file becomes this month's figures for year-to-date, tax and EA.",
+      "closedNoDate": "Closed in Payroll. The payslip as issued is kept. Your file becomes this month's figures for year-to-date, tax and EA.",
+      "producedLabel": "Already produced for this month:",
+      "produced": "{files}. They are not resent. If these corrections change them, arrange the amendment with the authority.",
+      "afterLabel": "After import:",
+      "after": "the {period} run shows \"Figures for {count, plural, one {# employee} other {# employees}} changed by Import Payroll History\". Open or processed runs later in {year} are marked Reprocess required. Nothing is recalculated automatically.",
+      "reason": "Reason (required)",
+      "acknowledge": "I understand this changes a closed month ({months})",
+      "badge": "Closed {date}",
+      "badgeNoDate": "Closed",
+      "itemCounts": "Pay items: {updated} updated · {added} added · {removed} removed · {unchanged} unchanged",
+      "failedRows": "{count, plural, =0 {no rows failed} one {# row failed} other {# rows failed}}",
+      "runNoticeTitle": "Changed by Import Payroll History",
+      "runNotice": "Figures for {count, plural, one {# employee} other {# employees}} changed by Import Payroll History on {date}. The payslips as issued stay on this run.",
+      "runNoticeReverted": "(this import was later reverted)",
+      "runNoticeLink": "See what changed",
+      "logLine": "Closed months changed: {months}. Reason: {reason}"
+    },
     "laterCorrectionRecorded": "Later correction recorded",
     "itemsUnavailable": "Pay Item breakdown unavailable.",
     "sourceLimited": "The original file requires access to the complete import batch.",

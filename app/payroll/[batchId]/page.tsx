@@ -10,7 +10,7 @@ import { formatPayPeriodMonth } from '@/lib/hr-date';
 import { requireAdmin } from '@/lib/authz';
 import { payrollRunRegisterPage, payrollHasRetiredAttendanceFormulaInputs, listBatchRecalcPayslipIdentities, listRecalcChangeCategories, listReprocessEmployeeOutcomes, leaverAdvisory, preProcessAdvisory, type PreProcessAdvisory, type BatchScope } from '@/core/payroll';
 import { payrollReadiness, type PayrollReadiness } from '@/core/payroll-readiness';
-import {batchScopeHeadcount} from '@/packs/payroll/service';
+import {batchScopeHeadcount,listClosedRunHistoryChanges} from '@/packs/payroll/service';
 import { reverseRetiredAttendanceFormulaAction } from './retired-attendance-formula-action';
 import {PendingMoneyStatus,PendingOvertimeCashAmount,PendingOvertimeCashDetails} from './pending-overtime';
 import { payrollPrecheckProfileHref } from '@/lib/payroll-precheck-profile';
@@ -328,6 +328,10 @@ export default async function BatchPage({
   // requireAdmin-gated and unlockClosedBatch re-asserts the granular payroll.unlock permission
   // (hr_admin + super_admin by default, per-company configurable — feedback 62e85140).
   const unlockOn = settingEnabledOrDefault(s, 'payroll.unlock_enabled');
+  // Board 6a93d02e — a CLOSED run whose figures Import Payroll History later changed says so, read-only. The run is
+  // not reopened or recalculated; its issued payslips stay on it.
+  const historyChanges = batch.status === 'closed' && !batch.historyImportAttemptId ? await listClosedRunHistoryChanges(s, batch.id) : [];
+  const th = await getTranslations('payrollHistoryMaintenance.closedMonth');
   // Access events share the run ID, so look up the latest actual close independently of view traffic.
   const [closeEv] = pubState === 'published' || pubState === 'scheduled'
     ? await auditEvents(s, { aggregateType: 'payroll-batch', aggregateId: batchId, eventType: 'payroll-batch.closed', limit: 1 })
@@ -747,6 +751,21 @@ export default async function BatchPage({
           mandatory reason before flipping Closed→Processed; the service warns if payment was disbursed or
           statutory returns were filed. Gated by PAYROLL_UNLOCK_ENABLED and the granular payroll.unlock
           permission (re-asserted server-side). */}
+      {historyChanges.length > 0 && (
+        <Card className="overflow-hidden" data-closed-run-history-notice>
+          <SectionHeader title={th('runNoticeTitle')} />
+          <ul className="space-y-2 px-4 py-4 text-sm">
+            {historyChanges.map((change) => (
+              <li key={change.attemptId + change.at.toISOString()}>
+                {th('runNotice', { count: change.count, date: change.at.toLocaleDateString('en-CA', { timeZone: HR_LOCAL_TZ }) })}
+                {change.reverted && <span className="text-muted-foreground"> {th('runNoticeReverted')}</span>}{' '}
+                <Link className="font-medium text-primary underline" href={'/payroll/history-import/logs/' + change.attemptId}>{th('runNoticeLink')}</Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {batch.status === 'closed' && !batch.historyImportAttemptId && unlockOn && (
         <Card className="overflow-hidden border-amber-300 dark:border-amber-500/40">
           <SectionHeader title={t('unlockTitle')} />
