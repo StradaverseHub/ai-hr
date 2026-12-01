@@ -16,6 +16,9 @@ const originalConstructor = Object.getOwnPropertyDescriptor(RealDate.prototype, 
 // property itself (not just its value) is put back afterwards.
 const originalGlobalDate = Object.getOwnPropertyDescriptor(globalThis, 'Date')!;
 const DAY = 86_400_000;
+/** A complete process environment for a case: ProcessEnv requires NODE_ENV (Next's global types), so every env this file
+ * hands to the clock or to a child process is built here rather than as a bare object literal. */
+const testEnv = (vars: Record<string, string | undefined> = {}): NodeJS.ProcessEnv => ({ ...vars, NODE_ENV: 'test' });
 
 function onRealClock() {
   Object.defineProperty(globalThis, 'Date', { value: RealDate, writable: true, configurable: true, enumerable: false });
@@ -29,12 +32,12 @@ afterEach(() => {
 
 describe('fake test clock', () => {
   it('is off unless the variable names a real calendar day', () => {
-    expect(fakeTodayFromEnv({})).toBeNull();
-    expect(fakeTodayFromEnv({ [FAKE_TODAY_ENV]: '' })).toBeNull();
-    expect(fakeTodayFromEnv({ [FAKE_TODAY_ENV]: '2027-01-02' })).toBe('2027-01-02');
-    for (const bad of ['2027-02-30', '02/01/2027', 'tomorrow', '2027-1-2']) expect(() => fakeTodayFromEnv({ [FAKE_TODAY_ENV]: bad })).toThrow(FAKE_TODAY_ENV);
+    expect(fakeTodayFromEnv(testEnv())).toBeNull();
+    expect(fakeTodayFromEnv(testEnv({ [FAKE_TODAY_ENV]: '' }))).toBeNull();
+    expect(fakeTodayFromEnv(testEnv({ [FAKE_TODAY_ENV]: '2027-01-02' }))).toBe('2027-01-02');
+    for (const bad of ['2027-02-30', '02/01/2027', 'tomorrow', '2027-1-2']) expect(() => fakeTodayFromEnv(testEnv({ [FAKE_TODAY_ENV]: bad }))).toThrow(FAKE_TODAY_ENV);
     onRealClock();
-    expect(installFakeTestClockFromEnv({})).toBeNull();
+    expect(installFakeTestClockFromEnv(testEnv())).toBeNull();
     expect(globalThis.Date).toBe(RealDate);
   });
 
@@ -116,20 +119,20 @@ describe('fake test clock', () => {
 
   it('hands the same day to Node child processes through NODE_OPTIONS', () => {
     onRealClock();
-    const env: NodeJS.ProcessEnv = { [FAKE_TODAY_ENV]: '2027-01-02', PATH: process.env.PATH };
+    const env = testEnv({ [FAKE_TODAY_ENV]: '2027-01-02', PATH: process.env.PATH });
     installFakeTestClockFromEnv(env);
     const childToday = execFileSync(process.execPath, ['-e', "process.stdout.write(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur'}).format(new Date()))"], { env, encoding: 'utf8' });
     expect(childToday).toBe('2027-01-02');
     // Without the variables a child keeps the real clock.
-    const realChild = execFileSync(process.execPath, ['-e', 'process.stdout.write(String(Date.now()))'], { env: { PATH: process.env.PATH }, encoding: 'utf8' });
+    const realChild = execFileSync(process.execPath, ['-e', 'process.stdout.write(String(Date.now()))'], { env: testEnv({ PATH: process.env.PATH }), encoding: 'utf8' });
     expect(Math.abs(Number(realChild) - RealDate.now())).toBeLessThan(60_000);
   });
 
   it('moves todayInKualaLumpur to the requested day', () => {
     onRealClock();
-    expect(installFakeTestClockFromEnv({ [FAKE_TODAY_ENV]: '2027-01-02' })).toMatchObject({ today: '2027-01-02' });
+    expect(installFakeTestClockFromEnv(testEnv({ [FAKE_TODAY_ENV]: '2027-01-02' }))).toMatchObject({ today: '2027-01-02' });
     expect(todayInKualaLumpur()).toBe('2027-01-02');
     // A second setup file in the same worker keeps the installed clock instead of reading a zero offset.
-    expect(installFakeTestClockFromEnv({ [FAKE_TODAY_ENV]: '2027-01-02' })).toMatchObject({ today: '2027-01-02' });
+    expect(installFakeTestClockFromEnv(testEnv({ [FAKE_TODAY_ENV]: '2027-01-02' }))).toMatchObject({ today: '2027-01-02' });
   });
 });
