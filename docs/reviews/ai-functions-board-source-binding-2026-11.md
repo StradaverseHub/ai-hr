@@ -2002,3 +2002,9 @@ Re-bind after repairing the PR 374 merge (1 December 2026, staging only; same ap
 - `lib/product-context/destinations.ts` adds the nine Reward Desk stages 2–5 pages to the native-scope-only list, so the AI Centre stops offering them to a coarse role. This narrows linkable destinations.
 
 No provider root, outbound field, transform, purpose or transport changes. The 28 digests move `7d61bd48…` -> `f9c18e841a87aa1f29ce498df3c8ebfb0a7324f62ebcfa499538d5dea1a59d6d`. The module-agent manifest moves `71ff026d…` -> `15bfd9b824f2b1118067ad7dac7adee03589b2c6b7bfaf592466099b3500a057` (497 files). Both `--check` commands pass. No production authority.
+
+Re-bind after holding back the v42 Approvals page from PR 374 (1 December 2026, staging only; same approvals as above; owner decision "Until C" relayed by the release coordinator). Two covered sources change:
+- `packs/rewards/team-review.ts` loses `rewardApprovalsV42` and its per-review figure read.
+- The `messages/*.json` catalogues lose the unused `rewardApprovals` namespace.
+
+`/rewards/approvals` keeps main's existing board. No provider root, outbound field, transform, purpose or transport changes. The 28 digests move `f9c18e84…` -> `58a3da9694b7e9542057fe0a5c2a8a5808bacc2c4420a22d1642b29e7975a4ba`. The module-agent manifest moves to `14145b3c4a90792f282831b6ca6840c88c691c781e388e0946df132a24605d83` (497 files). Both `--check` commands pass. No production authority.

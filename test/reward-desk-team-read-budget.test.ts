@@ -3,9 +3,8 @@
  *  - app/rewards/[unitId]/page.tsx, the Team Review company form: one review's projection (the engine), the People facts
  *    (app.reward_team_people, one statement) and the company tabs (the Home read, two statements). No wider for a viewer of
  *    71 companies than for a viewer of one.
- *  - app/rewards/approvals/page.tsx: set-based stage, due, headcount and route-done reads, plus the engine's figures per
- *    review through the review list summary. Those figures are not stored, so this test records the per-review cost
- *    rather than asserting that 71 companies cost the same as one (docs/adr/2026-11-30-reward-desk-team-review.md).
+ *  - app/rewards/approvals/page.tsx is not measured here: the v42 Approvals page is held back until the engine figures
+ *    are read set-based (owner, 1 December 2026: "Until C"), and /rewards/approvals keeps the existing board.
  *  - app/rewards/activity/page.tsx: one page, the capped counts and the scope choices (three statements), no wider.
  *  - app/admin/rewards/change-log/page.tsx: a redirect to Activity, no read.
  *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell and searchSuccessorsAction.
@@ -40,7 +39,6 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import TeamReviewRoute from '../app/rewards/[unitId]/page';
-import ApprovalsRoute from '../app/rewards/approvals/page';
 import ActivityRoute from '../app/rewards/activity/page';
 import ChangeLogRoute from '../app/admin/rewards/change-log/page';
 import {decideTeamAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
@@ -54,17 +52,13 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='team'|'approvals'|'activity'|'changeLog'|'decide'|'cell'|'successors';
+type Key='team'|'activity'|'changeLog'|'decide'|'cell'|'successors';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // Measured on the CI runner (alpha-focused-checks run 46378445468, 71 companies / 1,000 employments):
  // the form 7 transactions and 46 statements for every persona and scope, 8 and 49 with the person card open.
  team:{transactions:8,statements:49},
- // Approvals: 4 transactions; 34 statements for one company's PBP, 1,474 for 61 listed reviews (Group Rewards and a
- // company-by-company BU CEO): about 24 statements per review for the engine's figures (review list summary), against the
- // previous board's full projection per review. The set-based part is constant (decision 9 of the ADR).
- approvals:{transactions:4,statements:1474},
  // Activity: 2 transactions and 8 statements for every persona, filtered or not.
  activity:{transactions:2,statements:8},
  changeLog:{transactions:0,statements:0},
@@ -150,17 +144,6 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   await measure('team','person-card','group','all',()=>teamPage(unit.id,{person:entry.id}));
   await measure('team','form','single','all',()=>teamPage(units.find(u=>u.companyId===fixture.singleCompanyId)!.id));
  },300_000);
-
- it('renders Approvals within its recorded budget and records the per-review figure cost',async()=>{
-  state.session=personaCtx('group');state.cookies={};await serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})}));
-  const group=await measure('approvals','matrix','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
-  expect(JSON.stringify(group.result)).toContain('rewardApprovals.title');
-  await measure('approvals','list','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({view:'list'})})));
-  const multi=await measure('approvals','matrix','multi','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
-  const single=await measure('approvals','matrix','single','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
-  // The set-based part costs the same whatever the number of reviews; the engine runs once per listed review.
-  console.log('RD42_TEAM_APPROVALS_PER_REVIEW '+JSON.stringify({multi:multi.row.statements,single:single.row.statements,reviews:units.filter(u=>u.status!=='posted').length}));
- },600_000);
 
  it('renders Activity within its budget, no wider for 71 companies than for one',async()=>{
   const page=(sp:Record<string,string>={})=>serverTreeSnapshot(createElement(ActivityRoute,{searchParams:Promise.resolve(sp)}));

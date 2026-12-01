@@ -60,18 +60,24 @@ CEO, CTRO overrides, an Approvals view and an Activity trail.
    the two earlier years' calibrated ratings (reward_person_history) and the named successor for every entry the viewer may
    see (the review's entry rule, as `app.reward_person_history`).
 
-9. **Approvals.** Stage, due dates, headcount and whose step it is come from the Home read; the route's Done dates and the
-   Approvals capability from one set-based statement. The money columns (salary increase and bonus against the pools,
-   exceptions, blocking flags) are the engine's figures, worked out at read time and not stored, so they cannot be read
-   set-based: the page runs the review list's summary (`reviewListSummaryTx`, made exported) once per listed review instead
-   of the previous board's full detail projection per review. Measured on the 71-company / 1,000-employment fixture
-   (alpha-focused-checks run 46378445468): 4 transactions; 34 statements for one company's PBP and 1,474 for 61 listed
-   reviews, about 24 statements per review (test/reward-desk-team-read-budget.test.ts, `RD42_TEAM_APPROVALS_PER_REVIEW`).
-   For comparison, the stage 1 interim Budget page (the same per-review projection pattern) measured 2,328 statements for
-   71 companies. The company form measured 7 transactions and 46 statements for every persona and scope (8 and 49 with the
-   person card open); Activity 2 and 8. A stored per-review figure summary is the way to make it set-based; it is not built
-   here. Decisions open the company form (`?decide=approve|return`), where the actions and their rules live; "Send all" is
-   not offered in v42's Approvals view and is not built.
+9. **Approvals: held back until the engine figures are read in one pass (owner decision, 1 December 2026).** The v42
+   Approvals table shows, on every company row, Salary increase (amount and % of pool), Bonus (amount and % of budget),
+   Exceptions and Blocking, all sortable, and Approve is disabled while a row has blocking flags. Those are the engine's
+   figures, worked out at read time and not stored.
+   - The built page ran the review list's summary once per listed review. On the 71-company / 1,000-employment fixture
+     (alpha-focused-checks run 46378445468) it measured 4 transactions: 34 statements for one review and 1,474 for 61.
+     That is 10 + 24 per review, a per-review loop in a request, which docs/SCALE-AND-RELEASE-RULES.md forbids.
+   - The options were put to the owner: drop the figure columns, cap them, keep a recorded budget as a temporary
+     exception, or batch the engine inputs. The owner answered "Until C".
+   - So stages 2–5 ship without the new Approvals page. `/rewards/approvals` keeps the existing board
+     (`rewardApprovalsBoard`), unchanged and still listed in `unbudgeted-routes.json`, and the v42 menu links to it.
+   - The v42 reader (`rewardApprovalsV42`), its page, strings, DB test and read budget are removed. They remain in commit
+     f8dae27326 for reference.
+   - Next release, C: read the engine inputs (`load`, capability and level reads, governance, uploads and `calculateUnit`'s
+     reads) in one pass over all review ids, with the calculation in memory. It needs parity tests against the per-review
+     path and a measured statement count that stays constant as reviews grow.
+   - C also replaces the same per-review loop in All reviews (`listRewardReviewStatus`) and the existing board. The v42
+     Approvals page with all its columns then ships on top of C.
 
 10. **Activity.** `app.reward_activity_page` merges the existing owners only (no copy table): `reward_decision` with the
     override detail, the review owner's `reward-unit.recommendation-updated` events (figures edited; text fields named,
