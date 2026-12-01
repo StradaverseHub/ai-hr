@@ -31,6 +31,7 @@ let b:Base,ctx:SessionContext,employee:SessionContext,employmentId:string,batchI
 const year=Number(todayInKualaLumpur().slice(0,4))-2,period=`${year}-01`;
 const physical=()=>withTenant(ctx,tx=>tx.select().from(nativePayrollPayslip).where(eq(nativePayrollPayslip.batchId,batchId)));
 const effective=()=>withTenant(ctx,tx=>tx.select().from(s.payslip).where(eq(s.payslip.employmentId,employmentId)));
+const effectiveIn=(month:string)=>withTenant(ctx,tx=>tx.select({gross:s.payslip.grossPay}).from(s.payslip).innerJoin(s.payrollBatch,eq(s.payrollBatch.id,s.payslip.batchId)).where(and(eq(s.payslip.employmentId,employmentId),eq(s.payrollBatch.payPeriod,month))));
 const statutoryZero=(targetPeriod:string)=>['EEEPF','EESOCSO','EEEIS','PCB'].map(code=>['N001',targetPeriod,'ME',code,'CLOSED','0.00']);
 async function upload(rows:string[][],mode:'replace'|'update_listed'='replace'){
  const preview=await previewPayrollHistoryUpload(ctx,{name:'fictional-closed-history.csv',content:Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS),...rows])),maintenance:{version:1,mode,reason:'Correct fictional closed-month figures'}});
@@ -126,7 +127,7 @@ describe('Import Payroll History over a closed month (board 6a93d02e)',()=>{
   const job=await requestPayrollHistoryConfirm(ctx,{...input,closedMonths:ack});if(!('jobId' in job))throw Error('Expected a staged confirm');
   let state='';for(let n=0;n<100&&state!=='completed'&&state!=='failed';n++){await runBulkJobTick(owner.client,{handlers:[payrollHistoryJobHandler]});[{state}]=await owner.client<{state:string}[]>`select state from public.bulk_job where id=${job.jobId}::uuid`;}
   expect(state).toBe('completed');
-  expect((await effective()).map(p=>p.grossPay)).toEqual(['6000.00']);
+  expect((await effectiveIn(period)).map(p=>p.gross)).toEqual(['6000.00']);
   expect(await listClosedRunHistoryChanges(ctx,batchId)).toEqual([expect.objectContaining({attemptId:preview.attemptId,count:1})]);
   // The staged release marks the later processed run exactly as the single transaction does; never the closed run.
   const runs=await owner.db.select({id:s.payrollBatch.id,at:s.payrollBatch.needsRecalcAt}).from(s.payrollBatch).where(eq(s.payrollBatch.companyId,b.companyId));
@@ -149,6 +150,6 @@ describe('Import Payroll History over a closed month (board 6a93d02e)',()=>{
   await owner.db.update(s.payrollBatch).set({status:'processed'}).where(eq(s.payrollBatch.id,secondId));
   const preview=await upload([['N001',period,'ME','BASIC','CLOSED','6000.00'],...statutoryZero(period)]);
   const [row]=preview.plan.rows;expect(row.operation).toBe('invalid');
-  expect(row.reasons.join(' ')).toMatch(/This employee has 2 payroll results for .*Regular run 1.*Off-cycle run 2.*Fill in the Pay Cycle column/);
+  expect(row.reasons.join(' ')).toMatch(/This employee has 2 payroll results for .*: Regular run 1 \(no Pay Cycle\), Off-cycle run 2 \(no Pay Cycle\)\. Fill in the Pay Cycle column/);
  });
 });

@@ -72,7 +72,14 @@ export async function preprocessHistoryMaintenanceTx(tx:Tx,ctx:SessionContext,gr
   if(withdrawal){restoreSnapshotId=after.baselineSnapshotId;restoreValues=restoreSnapshotId?baselines.get(restoreSnapshotId)??fail('The adopted native baseline is unavailable.'):null;after=restoreValues?retainedNativeHistoryBaseline(before):baselineState(null,[]);items=effectiveHistoryItems(after);}
   const changes=historyContributionChanges(before,after,request?.operation==='remove_batch'?request.attemptId:undefined);
   metadata.set(key,{sourceRows:[...new Set(month.records.map(source=>source.row))].sort((a,b)=>a-b),...(detachedNativeBaseline?{detachedNativeBaseline}:{}),before,after,beforeValues,withdrawal,restoreSnapshotId,restoreValues,itemChanges:changes});
-  if(month.subject){const list=historical.get(group)??[];list.push({...month.subject});historical.set(group,list);}
+  // Board 6a93d02e — a record whose first revision adopted a processed payslip has no retained calendar segment (the
+  // payslip carried none), so a later upload of the same month would drop the segment the accepted import saved and an
+  // identical file would plan a change. Reuse the accepted snapshot's own segment when it is valid for this company and
+  // month; any other evidence is unchanged.
+  if(month.subject){const list=historical.get(group)??[],saved=(beforeValues?.statutory as {segment?:unknown}|undefined)?.segment as {companyId?:unknown;from?:unknown;to?:unknown}|undefined;
+   const first=identity.period+'-01',last=identity.period+'-31';
+   const reuse=month.subject.calendarEvidence==='retained_record'&&!month.subject.segment&&saved&&saved.companyId===identity.companyId&&typeof saved.from==='string'&&typeof saved.to==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(saved.from)&&/^\d{4}-\d{2}-\d{2}$/.test(saved.to)&&saved.from>=first&&saved.to>=saved.from&&saved.to<=last;
+   list.push(reuse?{...month.subject,calendarEvidence:'retained_segment',segment:{companyId:identity.companyId,from:saved!.from as string,to:saved!.to as string}}:{...month.subject});historical.set(group,list);}
   const canonicalCodes=new Map<string,string>();for(const item of items){const collision=canonicalCodes.get(up(item.code));if(collision&&collision!==item.key)fail(`Pay Item ${item.code} now identifies a different original owner.`);canonicalCodes.set(up(item.code),item.key);}
   const rows:HistoryOwnedItem[]=items.length?items:[{key:'destination:basic',code:'BASIC',label:'Basic salary',originalCodes:['BASIC'],amount:'0.00',destination:'basic',direction:'earning',sourceRows:[]},{key:'statutory:pcb',code:'PCB',label:'PCB',originalCodes:['PCB'],amount:'0.00',destination:'pcb',direction:'statutory',sourceRows:[]}];
   // A reviewed removal can intentionally leave no statutory owner. The analysis marker
