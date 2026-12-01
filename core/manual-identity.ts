@@ -3,6 +3,7 @@ import {validatePassword,decryptRecord} from '../lib/internal-auth/crypto';
 import {DEFAULT_PASSWORD_POLICY,passwordPolicyKey,validatePasswordPolicy,passwordMeetsRequirements,type PasswordPolicyState} from '../lib/password-policy';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { appendEvent, actorOf } from '../db/events';
 import { keycloakConfig, keycloakSelected } from '../lib/identity/config';
 import { canonicalUuid, ManualIdentityError, manualIdentityError, validateTemporaryPassword, type ManualIdentityEnrollment } from '../lib/identity/manual-model';
 import { manualAccountProvider, type ManualAccountProvider } from '../lib/identity/manual-provider';
@@ -40,7 +41,10 @@ export async function listManualIdentityEnrollments(ctx:SessionContext) {
 }
 export type CreateManualAccountInput={id:string;personId:string|null;fullName?:string;username:string;email:string;role:string;companyId:string|null;password:string;ownershipAttested:boolean};
 
-export async function createManualAccount(ctx:SessionContext,input:CreateManualAccountInput,provider?:ManualAccountProvider) {
+/** Board 179689a3: a first-time login temporary password (core/first-login-password.ts). The login stays Pending
+ * Activation until its first session; finishing records the database mark and the audited set event in one transaction. */
+export type FirstLoginSetup={expiresAt:number;invitationOpen?:boolean};
+export async function createManualAccount(ctx:SessionContext,input:CreateManualAccountInput,provider?:ManualAccountProvider,firstLogin?:FirstLoginSetup) {
   try {
     const issuer=await authorized(ctx);
     const username=input.username.trim().toLowerCase(),email=input.email.trim().toLowerCase();
@@ -53,10 +57,10 @@ export async function createManualAccount(ctx:SessionContext,input:CreateManualA
     await withTenant(ctx,tx=>input.personId===null
       ? tx.execute(sql`select * from app.manual_identity_reserve_new_person(${input.id}::uuid,${issuer},${input.fullName!.trim()},${username},${email},${input.role},${input.companyId}::uuid)`)
       : tx.execute(sql`select * from app.manual_identity_reserve(${input.id}::uuid,${issuer},${input.personId}::uuid,${username},${email},${input.role},${input.companyId}::uuid)`));
-    return await resumeManualAccount(ctx,input.id,input.password,provider);
+    return await resumeManualAccount(ctx,input.id,input.password,provider,firstLogin);
   } catch(e) {throw manualIdentityError(e);}
 }
-export async function resumeManualAccount(ctx:SessionContext,id:string,password:string,provider?:ManualAccountProvider) {
+export async function resumeManualAccount(ctx:SessionContext,id:string,password:string,provider?:ManualAccountProvider,firstLogin?:FirstLoginSetup) {
   try {
     const issuer=await authorized(ctx); const identity=provider??manualAccountProvider();
     // Hold the enrollment row lock across each bounded provider stage; independent workers cannot
@@ -72,7 +76,7 @@ export async function resumeManualAccount(ctx:SessionContext,id:string,password:
     await withTenant(ctx,async tx=>{
       const e=await read(tx,id); if(e.status!=='prepared')return;
       await validateInitialPassword(ctx,tx,password,e.username,e.email);
-      await identity.setPassword(e,password);
+      await (firstLogin?identity.setPassword(e,password,{expiresAt:firstLogin.expiresAt}):identity.setPassword(e,password));
       await tx.execute(sql`select app.manual_identity_link(${id}::uuid,${e.subject})`);
     });
     return await withTenant(ctx,async tx=>{
@@ -80,8 +84,14 @@ export async function resumeManualAccount(ctx:SessionContext,id:string,password:
       if(e.status==='active')return e.app_user_id!;
       if(e.status!=='linked')throw new ManualIdentityError('conflict');
       // The exact subject/person/grants binding committed in the preceding transaction.
-      await identity.enable(e);
+      const awaitingFirstLogin=await identity.enable(e);
       await tx.execute(sql`select app.manual_identity_finish(${id}::uuid,false)`);
+      if(awaitingFirstLogin===true){
+       await tx.execute(sql`select app.manual_identity_await_first_login(${id}::uuid)`);
+       // The password itself is never an event field (ADR-0117).
+       if(firstLogin)await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'app-user',aggregateId:e.app_user_id!,eventType:'app-user.account-first-login-password-set',
+        actor:actorOf(ctx),payload:{expiresAt:firstLogin.expiresAt,username:e.username,invitationOpen:Boolean(firstLogin.invitationOpen)}});
+      }
       return e.app_user_id!;
     });
   } catch(e) {throw manualIdentityError(e);}

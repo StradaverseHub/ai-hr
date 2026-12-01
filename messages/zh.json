@@ -13402,6 +13402,71 @@
           }
         },
         "resendFailed": "无法重新发送邀请。请查看邮件发送日志后重试。"
+      },
+      "firstLogin": {
+        "title": "首次登录",
+        "help": "当邀请邮件未送达员工，或您想亲自提供登录信息时使用。请私下转交用户名和临时密码。员工首次登录时必须设置自己的密码。",
+        "username": "用户名",
+        "usernameHelp": "默认为员工编号。在员工首次登录前可以更改。",
+        "usernameFromEmployeeIdInvalid": "员工编号 {code} 不能用作用户名，请输入一个。可使用 3–64 个字母、数字或 . _ @ + -。",
+        "usernameInvalid": "请使用 3–64 个字母、数字或 . _ @ + -，并以字母或数字开头。",
+        "password": "临时密码",
+        "confirmPassword": "确认临时密码",
+        "generate": "生成",
+        "generateFailed": "无法按此密码策略生成密码。请自行输入。",
+        "policyHint": "必须符合您的密码策略。",
+        "policy": "尚未符合您的密码策略。",
+        "confirmHint": "请再次输入相同的密码。",
+        "mismatch": "两次输入的密码不一致。",
+        "matches": "一致 · 符合密码策略",
+        "validFor": "有效期",
+        "hours": {
+          "h24": "24 小时",
+          "h72": "72 小时",
+          "h168": "7 天"
+        },
+        "role": "角色",
+        "company": "公司范围",
+        "groupWide": "全集团",
+        "attestation": "我已确认此人身份无误，并会私下将这些信息交给本人。",
+        "submit": "设置临时密码",
+        "working": "正在保存…",
+        "replaceNote": "设置新的临时密码后，之前的临时密码立即失效。临时密码只能使用一次，且绝不会通过邮件发送。",
+        "invitationNote": "邀请仍保持有效；员工先使用哪一种方式，就由哪一种激活账户，另一种将被撤回。",
+        "currentExpiry": "已设置临时密码，有效期至 {at}。",
+        "currentUsed": "临时密码已过期或已被使用。请设置新的临时密码。",
+        "savedTitle": "保存后（仅显示一次）",
+        "savedHelp": "请立即复制。关闭此区域后将不再显示密码，且密码绝不会通过邮件发送。",
+        "savedEmpty": "设置临时密码后，登录信息将显示在这里。",
+        "savedStatus": "临时密码已设置。",
+        "validUntil": "有效期至 {at}。",
+        "organization": "组织代码",
+        "copy": "复制",
+        "copyUsername": "复制用户名",
+        "copyPassword": "复制临时密码",
+        "copied": "已复制",
+        "copyFailed": "复制失败。请选中文字后自行复制。",
+        "after": "首次登录时，{name} 必须设置新密码并设置身份验证器应用。之后账户变为“启用”，此区域将消失。审计记录会记下设置人和时间，但绝不记录密码。",
+        "done": "关闭并隐藏密码",
+        "closed": "此登录正在等待员工首次登录。",
+        "backToUsers": "返回用户列表",
+        "noEmail": "设置临时密码前，请先在此人的记录中添加电子邮件地址。",
+        "error": {
+          "provider": "首次登录需要使用内置 HR 登录。",
+          "forbidden": "您不能为此账户设置临时密码。",
+          "invalid": "请检查用户名、密码、角色和有效期，并勾选确认。",
+          "mismatch": "两次输入的密码不一致。",
+          "password-policy": "密码不符合您的密码策略，或以前用过。",
+          "username-taken": "此用户名已被您组织中的其他登录使用。",
+          "higher-authority": "您不能为登录授予与您同级或更高的角色，也不能操作此类账户。",
+          "own-login": "您不能对自己的登录执行此操作。",
+          "not-pending": "此账户已启用。请改用“重置密码”。",
+          "no-email": "请先在此人的记录中添加电子邮件地址。",
+          "setup-in-progress": "此人的用户名和密码设置已在进行中。",
+          "conflict": "此用户名已被使用，或此人已有登录。",
+          "unavailable": "无法保存临时密码。请重试。",
+          "failed": "无法保存临时密码。请重试。"
+        }
       }
     },
     "audit": {
@@ -40712,7 +40777,11 @@
       "merged": "登录账户已合并",
       "detailsChanged": "登录信息已更改",
       "deleted": "账户已删除",
-      "mergeUndone": "登录账户合并已撤销"
+      "mergeUndone": "登录账户合并已撤销",
+      "firstLoginSet": "已设置首次登录密码，有效期至 {until}",
+      "firstLoginReplaced": "已更换首次登录密码，有效期至 {until}",
+      "firstLoginActivated": "已完成首次登录；账户已启用",
+      "firstLoginWithdrawn": "首次登录已撤回：邀请先被接受"
     },
     "merge": {
       "title": "登录账户合并",
@@ -40802,7 +40871,8 @@
         "failed": "无法保存更改，请重试。"
       }
     },
-    "noHistory": "暂无账户活动。"
+    "noHistory": "暂无账户活动。",
+    "pendingHelp": "此登录正在等待使用临时密码进行首次登录。集团管理员可以在此设置新的临时密码。"
   },
   "organisationTagging": {
     "title": "集团结构与组织标签",

@@ -8296,6 +8296,13 @@
       "when": 1795495007870,
       "tag": "7870_payroll_history_closed_issued_artifact",
       "breakpoints": true
+    },
+    {
+      "idx": 11300,
+      "version": "7",
+      "when": 1795495007900,
+      "tag": "7900_first_login_temporary_password",
+      "breakpoints": true
     }
   ]
 }
