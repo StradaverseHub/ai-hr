@@ -16,7 +16,7 @@ import {owner} from './harness';
 import {other,teardownFixture} from './access-effective-company-fixture';
 import {actors,b} from './access-visible-employment-fixture';
 import {median,setStepMode} from './helpers/payroll-read-access';
-import {MEASURED,STEP,buildAuditFilterFixture,cost,look,traced} from './helpers/audit-filter-anchors-fixture';
+import {MEASURED,STEP,buildAuditFilterFixture,cost,evidence,look,traced} from './helpers/audit-filter-anchors-fixture';
 
 beforeAll(buildAuditFilterFixture,1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
@@ -37,7 +37,9 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
     const row={kind:s1.kind,legacy:{buffers:l.buffers,second:legacy.second.buffers,ms:l.ms,rows:l.rows,seqScans:l.seqScans},
      precomputed:{buffers:s1.buffers,ms:median([s1.ms,s2.ms]),rows:s1.rows,seqScans:s1.seqScans}};
     report[`${label} · ${name}`]=row;
-    console.info('AUDIT_FILTER_ANCHORS_COST_ROW',JSON.stringify({actor:label,read:name,...row}));
+    // Printed before any check, with every attempt and the kept runs' top relations, so a failing gate carries them.
+    console.info('AUDIT_FILTER_ANCHORS_COST_ROW',JSON.stringify({actor:label,read:name,...row,
+     evidence:{legacy:[evidence(legacy.first),evidence(legacy.second)],precomputed:[evidence(s1),evidence(s2)]}}));
     expect(s1.rows,`${label} · ${name} rows`).toBe(l.rows);
     // Deterministic: buffers and scan counts do not depend on the runner. Timing is logged only.
     expect(s2.buffers,`${label} · ${name} buffers stable`).toBe(s1.buffers);

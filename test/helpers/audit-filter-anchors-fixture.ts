@@ -197,27 +197,65 @@ export async function look(ctx:SessionContext){
 }
 export async function lookAll(){const out:Record<string,Awaited<ReturnType<typeof look>>>={};for(const [label,ctx] of Object.entries(actors))out[label]=await look(ctx);return out;}
 
-export type Cost={buffers:number;ms:number;rows:number;seqScans:number;kind:string|null};
-/** One read measured deterministically: in one transaction (one connection, so the same plan cache and catalog
- * caches), with custom plans forced, two warm-up runs, then two measured EXPLAIN (ANALYZE, BUFFERS) runs that must
- * agree. Sequential scans of domain_event are counted over the first measured run. */
+export type Cost={buffers:number;ms:number;rows:number;seqScans:number;kind:string|null;attempts:Attempt[]};
+/** One EXPLAIN (ANALYZE, BUFFERS) attempt: its buffers, the pg_catalog blocks it fetched beyond the probe's own
+ * pg_class reads (a cache refill), and every relation's blocks (the per-relation evidence). */
+export type Attempt={buffers:number;catalog:Record<string,number>;relations:Record<string,number>};
+/** Blocks this transaction has fetched so far from each relation (pg_stat_get_xact_blocks_fetched), catalog or not. */
+const XACT_BLOCKS=sql`select c.oid::regclass::text as rel,c.relnamespace='pg_catalog'::regnamespace as catalog,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks
+ from pg_class c where pg_stat_get_xact_blocks_fetched(c.oid)>0`;
+/** The tables the readers, the anchor set and the switch read, and that the fixture and the switch write. */
+const MEASURED_TABLES=['domain_event','employment','person','company','app_user','role_assignment','department','assignment','reporting_line',
+ 'employee_statutory_my','compensation','notice','notice_acknowledgement','attendance_clock_policy_revision','payroll_read_access_control',
+ 'payroll_read_access_tenant'].map(t=>`public.${t}`).join(',');
+const MAX_ATTEMPTS=5;
+/** One read measured as the reader with PR 408's hygiene (the 7450 timing test; as 7910's test, dc7d42a5e):
+ *  - VACUUM the measured tables first, so no count includes row versions this file (or a neighbour) left behind;
+ *  - in one transaction (one backend), custom plans forced, a plain EXPLAIN first (absorbs pending invalidations,
+ *    takes the planner's locks), then two EXPLAIN (ANALYZE, BUFFERS) runs as warm-up;
+ *  - each measured run reads pg_stat_get_xact_blocks_fetched for every relation around the statement; a run during
+ *    which the backend refilled its caches from pg_catalog (blocks beyond pg_class, the probe's own) is retaken in the
+ *    same transaction, up to five attempts; an attempt fetching the same catalog blocks as the one before is the
+ *    statement's own steady work and is kept. Two kept runs are returned, every attempt with them.
+ * Sequential scans of domain_event are counted over the first kept run. */
 export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<{first:Cost;second:Cost}>{
+ await owner.client.unsafe(`vacuum ${MEASURED_TABLES}`);
  return must(await asApp(ctx,'1',async tx=>{
   // A measurement that has not finished in a minute is a defect to report, not a reason to stall the focused job.
   await tx.execute(sql`set local statement_timeout = '60s'`);
   await tx.execute(sql`set local plan_cache_mode = force_custom_plan`);
   const[{kind}]=await tx.execute<{kind:string|null}>(sql`select kind from app.audit_filter_anchor_set()`);
+  await tx.execute(sql`explain (format json) ${q}`);
   const scans=async()=>Number((await tx.execute<{n:number}>(sql`select coalesce(sum(seq_scan),0)::int as n from pg_stat_xact_user_tables where relname='domain_event'`))[0].n);
-  const run=async():Promise<Cost>=>{
-   const before=await scans();
+  const explain=async()=>{
    const[row]=await tx.execute<{'QUERY PLAN':{Plan:{'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
-   const p=row['QUERY PLAN'][0];
-   return{buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0),ms:p['Execution Time'],rows:p.Plan['Actual Rows'],seqScans:(await scans())-before,kind};
+   return row['QUERY PLAN'][0];
   };
-  await run();await run();
+  await explain();await explain();
+  const run=async():Promise<Cost>=>{
+   const attempts:Attempt[]=[];
+   for(let attempt=1;attempt<=MAX_ATTEMPTS;attempt++){
+    const scansBefore=await scans();
+    const blocksBefore=new Map((await tx.execute<{rel:string;catalog:boolean;blocks:number}>(XACT_BLOCKS)).map(r=>[r.rel,r.blocks]));
+    const p=await explain();
+    const blocksAfter=await tx.execute<{rel:string;catalog:boolean;blocks:number}>(XACT_BLOCKS);
+    const delta=blocksAfter.map(r=>({...r,blocks:r.blocks-(blocksBefore.get(r.rel)??0)})).filter(r=>r.blocks>0);
+    const catalog=Object.fromEntries(delta.filter(r=>r.catalog&&r.rel!=='pg_class'&&!r.rel.startsWith('pg_class_')).map(r=>[r.rel,r.blocks]));
+    const buffers=(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0);
+    attempts.push({buffers,catalog,relations:Object.fromEntries(delta.map(r=>[r.rel,r.blocks]))});
+    const previous=attempts.at(-2);
+    if(Object.keys(catalog).length===0||(previous!==undefined&&JSON.stringify(previous.catalog)===JSON.stringify(catalog)))
+     return{buffers,ms:p['Execution Time'],rows:p.Plan['Actual Rows'],seqScans:(await scans())-scansBefore,kind,attempts};
+   }
+   throw new Error(`the caches were refilled during every one of ${MAX_ATTEMPTS} measurements: ${JSON.stringify(attempts.map(a=>({buffers:a.buffers,catalog:a.catalog})))}`);
+  };
   return{first:await run(),second:await run()};
  }));
 }
+/** What a measurement adds to the evidence line: every attempt (buffers, catalog refills) and the kept one's
+ * relations with the most blocks. */
+export const evidence=(c:Cost)=>({buffers:c.buffers,attempts:c.attempts.map(a=>({buffers:a.buffers,catalog:a.catalog})),
+ relations:Object.fromEntries(Object.entries(c.attempts.at(-1)!.relations).sort((x,y)=>y[1]-x[1]).slice(0,12))});
 
 /** Runs a test body and logs its failure at once (vitest prints failures only when the whole run ends, and a cancelled
  * focused job never gets there). */
