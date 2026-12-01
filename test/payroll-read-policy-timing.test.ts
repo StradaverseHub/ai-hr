@@ -18,6 +18,11 @@
  * new piece against the legacy EXISTS, because 7750 replaces the text P3 switches to).
  *  - 7760 (Release B fix C): the employment_rls administration arm once per statement; it adds an employment count and
  *    the employment-person list to the statements (test/employment-admin-companies.test.ts holds its equivalence).
+ *  - 7910 (Release B fix D): person_rls's administration arm once per statement, timed with 7760 switched in both measures;
+ *    it adds a person count and the employment-person list, a company-scoped Payroll partner (the administrators never
+ *    reach the arm: person_rls admits them first) and holds every statement's plan tree, policy sub-plans included,
+ *    for every persona (the 7240/7245 lesson: person_rls's cost reordered the History joins). Equivalence:
+ *    test/person-admin-companies.test.ts.
  * Later steps add their rows to STEPS below.
  *
  * Statements, each in the application role (ai_hr_app, row security on) under the persona's own identity statement, in
@@ -34,7 +39,7 @@ import type {SessionContext,Tx} from '../db/client';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 
-type Step={migration:string;step:string;needs:readonly string[];extra?:Record<string,ReturnType<typeof sql>>};
+type Step={migration:string;step:string;needs:readonly string[];extra?:Record<string,ReturnType<typeof sql>>;partner?:boolean;samePlan?:boolean};
 const STEPS:readonly Step[]=[
  {migration:'7460',step:'p1_tax_reader_guards',needs:[]},
  {migration:'7470',step:'p2_admin_companies',needs:[]},
@@ -43,6 +48,10 @@ const STEPS:readonly Step[]=[
  {migration:'7500',step:'f_history_summary',needs:['p2_admin_companies','p4_history_filter']},
  {migration:'7760',step:'employment_admin_companies',needs:[],extra:{
   employment:sql`select count(*) from employment`,
+  employmentPerson:sql`select e.id from employment e join person p on p.id=e.person_id order by p.full_name,e.id`,
+ }},
+ {migration:'7910',step:'person_admin_companies',needs:['employment_admin_companies'],partner:true,samePlan:true,extra:{
+  person:sql`select count(*) from person`,
   employmentPerson:sql`select e.id from employment e join person p on p.id=e.person_id order by p.full_name,e.id`,
  }},
 ];
@@ -56,7 +65,7 @@ const STATEMENTS:Record<string,ReturnType<typeof sql>>={
  view:sql`select id,employee_count,totals from payroll_history_effective_batch`,
 };
 
-let b:Base,fixture:ScaleFixture,slips=0;
+let b:Base,fixture:ScaleFixture,slips=0,partner:SessionContext;
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
  await setModule(b.tenantId,'payroll','active');
@@ -76,6 +85,10 @@ beforeAll(async()=>{
    where e.tenant_id=${T}::uuid and pb.pay_period=any(${[...PERIODS]}::text[])`;
  });
  slips=Number((await owner.client<{n:number}[]>`select count(*)::int as n from payslip where tenant_id=${b.tenantId}`)[0].n);
+ // A Payroll partner of the single administrator's company: no administrator anywhere, so person_rls reaches its arm.
+ const[u]=await owner.client<{id:string}[]>`insert into app_user(tenant_id,workos_user_id) values(${b.tenantId}::uuid,${'fixture_partner_'+fixture.singleCompanyId}) returning id::text`;
+ await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${b.tenantId}::uuid,${u.id}::uuid,'payroll_partner',${fixture.singleCompanyId}::uuid)`;
+ partner={...fixture.personas.single,userId:u.id,personId:undefined,roles:['payroll_partner'],grants:[{role:'payroll_partner',companyId:fixture.singleCompanyId}]};
  await owner.client`analyze company,person,employment,pay_period,payroll_batch,payslip,app_user,role_assignment`;
 },600_000);
 afterAll(async()=>{
@@ -83,8 +96,16 @@ afterAll(async()=>{
  finally{await closeAll();}
 });
 
-type Measure={executionMs:number;planningMs:number;rows:number;buffers:number};
-type PlanNode={'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};
+type Measure={executionMs:number;planningMs:number;rows:number;buffers:number;tree:unknown};
+type PlanNode={'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;'Node Type':string;'Relation Name'?:string;'Plan Rows':number;
+ 'Parent Relationship'?:string;'Join Type'?:string;'Subplan Name'?:string;Plans?:PlanNode[]};
+/** Sub-plans the plan runs hashed. EXPLAIN (PostgreSQL 16) names a sub-plan 'SubPlan N' and shows that it is hashed only
+ * where an expression uses it ("(hashed SubPlan N)"), so the label is read from the whole plan's text. */
+const hashedSubplans=(plan:unknown)=>new Set([...JSON.stringify(plan).matchAll(/hashed (SubPlan \d+)/g)].map(m=>m[1]));
+/** The plan tree with policy sub-plans (and whether each is hashed), without InitPlans; row estimates included. */
+const tree=(node:PlanNode,hashed=hashedSubplans(node)):unknown=>({type:node['Node Type'],rel:node['Relation Name']??null,join:node['Join Type']??null,rows:node['Plan Rows'],
+ sub:node['Parent Relationship']==='SubPlan'?hashed.has((node['Subplan Name']??'').replace(/^hashed /,''))?'hashed':'per-row':null,
+ children:(node.Plans??[]).filter(c=>c['Parent Relationship']!=='InitPlan').map(c=>tree(c,hashed))});
 /** One analysed statement as the application role under the persona's identity, rolled back. */
 async function analyse(ctx:SessionContext,query:ReturnType<typeof sql>):Promise<Measure>{
  class Done{constructor(readonly value:Measure){}}
@@ -96,7 +117,7 @@ async function analyse(ctx:SessionContext,query:ReturnType<typeof sql>):Promise<
     set_config('app.payroll_tax_basis_reader','1',true),set_config('app.payroll_import_tax_basis_reader','1',true),set_config('jit','off',true)`);
    const [row]=await (tx as unknown as Tx).execute<{'QUERY PLAN':{Plan:PlanNode;'Execution Time':number;'Planning Time':number}[]}>(sql`explain (analyze, buffers, format json) ${query}`);
    const p=row['QUERY PLAN'][0];
-   throw new Done({executionMs:p['Execution Time'],planningMs:p['Planning Time'],rows:p.Plan['Actual Rows'],buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0)});
+   throw new Done({executionMs:p['Execution Time'],planningMs:p['Planning Time'],rows:p.Plan['Actual Rows'],buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0),tree:tree(p.Plan)});
   });
  }catch(error){if(error instanceof Done)return error.value;throw error;}
  throw new Error('the analysed transaction did not run');
@@ -110,7 +131,8 @@ describe('payroll read steps: old vs new rule text at 71 companies and 1,000 emp
  });
 
  for(const s of STEPS)it(`${s.migration} (${s.step}): the same rows, no slower`,async()=>{
-  const personas=Object.entries(fixture.personas) as [string,SessionContext][];
+  const personas=[...Object.entries(fixture.personas),...(s.partner?[['partner',partner]]:[])] as [string,SessionContext][];
+  const planDiffs:string[]=[];
   for(const need of s.needs)await setMode(need,'precomputed');
   try{
    for(const [persona,ctx] of personas)for(const [label,query] of Object.entries({...STATEMENTS,...(s.extra??{})})){
@@ -118,11 +140,17 @@ describe('payroll read steps: old vs new rule text at 71 companies and 1,000 emp
     await setMode(s.step,'legacy');await analyse(ctx,query);const before=await analyse(ctx,query);
     await setMode(s.step,'precomputed');await analyse(ctx,query);const after=await analyse(ctx,query);
     await setMode(s.step,'legacy');
-    console.info(`POLICY_TIMING_${s.migration}`,JSON.stringify({step:s.step,persona,statement:label,old:before,new:after}));
+    const{tree:oldTree,...old}=before,{tree:newTree,...changed}=after;
+    console.info(`POLICY_TIMING_${s.migration}`,JSON.stringify({step:s.step,persona,statement:label,old,new:changed}));
+    if(s.samePlan&&JSON.stringify(newTree)!==JSON.stringify(oldTree)){
+     planDiffs.push(`${persona} ${label}`);
+     console.info(`POLICY_PLAN_DIFF_${s.migration}`,JSON.stringify({persona,statement:label,old:oldTree,new:newTree}));
+    }
     expect(after.rows,`${s.migration} ${persona} ${label} rows`).toBe(before.rows);
-    if(persona!=='single'&&label!=='view')expect(before.rows,`${s.migration} ${persona} ${label} non-vacuous`).toBeGreaterThan(0);
+    if(persona!=='single'&&persona!=='partner'&&label!=='view')expect(before.rows,`${s.migration} ${persona} ${label} non-vacuous`).toBeGreaterThan(0);
     expect(after.executionMs,`${s.migration} ${persona} ${label} execution`).toBeLessThanOrEqual(before.executionMs*1.25+25);
    }
+   expect(planDiffs,`${s.migration} plan trees`).toEqual([]);
   }finally{
    await setMode(s.step,'legacy');
    for(const need of [...s.needs].reverse())await setMode(need,'legacy');

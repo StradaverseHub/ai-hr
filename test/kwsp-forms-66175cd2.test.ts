@@ -150,14 +150,10 @@ describe('commit 2 — Back, at the top left of Borang A and BBCD', () => {
     },
   );
 
+  // Board b8b9972e — Borang 8A, 8B, the SIP schedule and SIP 2 / 2A took the leading Back too
+  // (test/perkeso-forms-b8b9972e.test.ts); the LHDN forms keep their trailing link.
   it('leaves every other form on the trailing link it had', () => {
-    for (const f of [
-      'app/payroll/borang-8a/preview/page.tsx',
-      'app/payroll/borang-8b/preview/page.tsx',
-      'app/payroll/cp39/preview/page.tsx',
-      'app/payroll/cp8d/preview/page.tsx',
-      'app/payroll/sip-contribution/preview/page.tsx',
-    ]) {
+    for (const f of ['app/payroll/cp39/preview/page.tsx', 'app/payroll/cp8d/preview/page.tsx']) {
       expect(code(f), f).not.toContain('backPlacement');
     }
     expect(code('components/statutory-pdf-viewer.tsx')).toContain("backPlacement = 'trailing',");

@@ -7,7 +7,13 @@ export type RewardKind = 'annual' | 'adhoc' | 'midyear';
  * off-cycle balance is their sum per company (board b945f0cc, docs/adr/2026-11-12-rewards-offcycle-company-balance.md). */
 export type Funding = { standard: number; h: number };
 /** `yearEndExclusion` is recorded at final approval when the effective date falls between 1 October and 31 December. */
-export type OffcycleDetails = { exceptionReason: string; bgOrigin: boolean; yearEndExclusion?: number | null };
+export type OffcycleDetails = { exceptionReason: string; bgOrigin: boolean; yearEndExclusion?: number | null;
+  /** 606b13aa: the Executive Chairman threshold grade pinned when the request was submitted (route fixed at submit).
+   * Absent on drafts and on requests submitted before this change, which use OFFCYCLE_EC_GRADE. */
+  ecFromGrade?: number };
+/** The Executive Chairman threshold for off-cycle requests (JG 22, current or new grade). The setting moves to
+ * Organisation & route (board ae15b9d4); until it ships this constant is the current value. */
+export const OFFCYCLE_EC_GRADE = 22;
 export const emptyFunding = (): Funding => ({ standard: 0, h: 0 });
 /** The company balance one request is checked against: frozen annual remainders less every other request's held and
  * consumed amounts. Computed by the database (app.reward_offcycle_company_funding), never by a model. */
@@ -40,7 +46,10 @@ export function calculateOffcycle(entries: RewardEntry[], policy: RewardPolicy, 
         const severity = limitSeverity(limits, !Number.isInteger(jump) || jump < 1 || jump > maxGrades ? 'promotion.maxGrades' : 'promotion.maxGrade');
         add(severity, 'OC-06', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id);
       }
-      if (r.currentRoleSummary.length < 30 || r.proposedRoleSummary.length < 30 || r.currentRoleSummary.trim().toLowerCase() === r.proposedRoleSummary.trim().toLowerCase()) add('block', 'OC-07', 'Provide distinct current and proposed job-description summaries (at least 30 characters each).', e.id);
+      // 606b13aa: one role change summary (new requests); older requests keep their two summaries.
+      if (r.roleChange ? r.roleChange.whatChanges.trim().length + r.roleChange.newInRole.trim().length < 30 || !r.roleChange.toTitle.trim()
+        : r.currentRoleSummary.length < 30 || r.proposedRoleSummary.length < 30 || r.currentRoleSummary.trim().toLowerCase() === r.proposedRoleSummary.trim().toLowerCase())
+        add('block', 'OC-07', r.roleChange ? 'Write the role change summary: the new role title and what changes (at least 30 characters).' : 'Provide distinct current and proposed job-description summaries (at least 30 characters each).', e.id);
     }
     const meritCents = increase(s.basicCents, meritBp), promotionCents = increase(s.basicCents, promotionBp), specialCents = increase(s.basicCents, specialBp);
     const delta = sum([meritCents, promotionCents, specialCents]);
@@ -79,7 +88,8 @@ export function calculateOffcycle(entries: RewardEntry[], policy: RewardPolicy, 
 export function offcycleRoute(kind: 'adhoc' | 'midyear', details: OffcycleDetails, entries: RewardEntry[]): RewardRole[] {
   if (kind === 'midyear') return ['bu', 'bg', 'gr'];
   if (details.exceptionReason) return ['bg', 'gr', 'ctro', 'ec'];
-  const needsEC = entries.some(e => offcycleGrade(e.source.grade) >= 22 || offcycleGrade(e.recommendation.promotionGrade) >= 22 || e.facts.confidentiality === 'ec');
+  const threshold = details.ecFromGrade ?? OFFCYCLE_EC_GRADE;
+  const needsEC = entries.some(e => offcycleGrade(e.source.grade) >= threshold || offcycleGrade(e.recommendation.promotionGrade) >= threshold || e.facts.confidentiality === 'ec');
   return [...(details.bgOrigin ? ['bg' as const] : ['bu' as const, 'bg' as const]), 'gr', 'ctro', ...(needsEC ? ['ec' as const] : [])];
 }
 /** Numeric job grade, NaN for non-numeric grades such as H. */
@@ -110,6 +120,20 @@ export function offcycleYearEndExclusion(effectiveFrom: string): number | null {
   const month = Number(effectiveFrom.slice(5, 7));
   return month >= 10 && month <= 12 ? Number(effectiveFrom.slice(0, 4)) : null;
 }
+/** 606b13aa: a recommendation's own effective date (mid-year sets keep one per recommendation); otherwise the request's. */
+export const offcycleEntryEffectiveFrom = (policy: Pick<RewardPolicy, 'effectiveFrom'>, recommendation: { effectiveFrom?: string }) => recommendation.effectiveFrom ?? policy.effectiveFrom;
+/** The year-end exclusion of a request: the first recommendation effective between 1 October and 31 December. */
+export function offcycleUnitYearEndExclusion(policy: Pick<RewardPolicy, 'effectiveFrom'>, entries: { recommendation: { effectiveFrom?: string } }[]): number | null {
+  for (const e of entries) { const year = offcycleYearEndExclusion(offcycleEntryEffectiveFrom(policy, e.recommendation)); if (year) return year; }
+  return entries.length ? null : offcycleYearEndExclusion(policy.effectiveFrom);
+}
+/** v42 ocCalc yearCost: the monthly increase times the whole calendar months from the effective month to December of
+ * the same year (integer cents). */
+export function offcycleCostRestOfYear(monthlyDeltaCents: number, effectiveFrom: string) {
+  const months = 13 - Number(effectiveFrom.slice(5, 7));
+  return { months, cents: monthlyDeltaCents * months };
+}
+
 /** The mid-year window admits submissions on its dates inclusive. */
 export const offcycleMidyearOpen = (window: { from: string | null; to: string | null } | null, today: string) => !!window?.from && !!window.to && today >= window.from && today <= window.to;
 

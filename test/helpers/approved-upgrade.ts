@@ -538,8 +538,24 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11170,when:1795495007770,tag:'7770_personnel_leaver_display_day'},
  // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
  {idx:11175,when:1795495007775,tag:'7775_payroll_removal_tax_corrections'},
- // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
+ {idx:11180,when:1795495007780,tag:'7780_reward_desk_team_review'},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates (new tables, no column on a populated table).
+ {idx:11190,when:1795495007790,tag:'7790_reward_organisation_eligibility'},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: two append-only tables, the cycle refresh kind and definers (no column on a populated table).
+ {idx:11200,when:1795495007800,tag:'7800_reward_data_centre_matrices'},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (new table, no column on a populated table) and the Rules read.
+ {idx:11210,when:1795495007810,tag:'7810_reward_budget_exemption'},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle (insert trigger) and the remove-from-set definer.
+ {idx:11220,when:1795495007820,tag:'7820_reward_midyear_set'},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (function replacements only, no column on a populated table).
+ {idx:11230,when:1795495007830,tag:'7830_reward_role_grid_v42_rows'},
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
+ // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
+ {idx:11300,when:1795495007900,tag:'7900_first_login_temporary_password'},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,when:1795495007910,tag:'7910_person_admin_companies'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -591,7 +607,15 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7765_payroll_reset_tax_corrections':'87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2',
  '7770_personnel_leaver_display_day':'4faa0e4798b94be1f98d75d1a1e9a0ceb1cd2bb776e03ececed972b190086df9',
  '7775_payroll_removal_tax_corrections':'c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779',
+ '7830_reward_role_grid_v42_rows':'776da649d606caf8c386cb9c4972b18038c0e7702a6dcca4ba81aaf647404caf',
+ '7810_reward_budget_exemption':'67e571e85a4d541f78ffb33865a8bfbfda0fefafef8a91ef243f0aac1387b28d',
+ '7780_reward_desk_team_review':'f693511cdd65cda62ee10bec7feca9a92e3c0b8f86f652aacd12bafa07c72b3f',
+ '7790_reward_organisation_eligibility':'ad81858f3c00ee0b374971a05e29a753ec56bdde983764b244bdc79f13ca9e70',
+ '7820_reward_midyear_set':'e748daaeb4eb4f54e1fc77b59b1f267135449022552d9fadac8671312b505eb5',
+ '7800_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
+ '7900_first_login_temporary_password':'003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45',
+ '7910_person_admin_companies':'34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
@@ -1038,6 +1062,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 606b13aa: the role change summary confirmation of an off-cycle decision; NULL on every existing decision.
+ {tag:'7820_reward_midyear_set',table:'reward_decision',columns:['role_summary_confirmed']},
  // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.
  {tag:'7630_reward_cycle_readiness',table:'reward_cycle',columns:['opened_at','opened_by','open_reason']},
  // e742b5d2: the company's EPF Contribution Rounding Method; NULL (Round by Table) on every existing company row.

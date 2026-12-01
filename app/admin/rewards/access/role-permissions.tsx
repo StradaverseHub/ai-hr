@@ -9,11 +9,12 @@ import {Lock} from 'lucide-react';
 import {Button,Card,Field,inputCls,tableWrapCls} from '@/components/ui';
 import {useUnsavedChangesGuard} from '@/components/ui/unsaved-changes';
 import {
- permissionRows,rewardAccessRoles,rewardPermissionCategories,rewardCellKey,rewardCellLock,rewardDefaultLevel,rewardLevelOptions,rewardScopeLabel,effectiveRewardLevel,
+ permissionRows,rewardAccessRoles,rewardCellKey,rewardCellLock,rewardDefaultLevel,rewardLevelOptions,rewardScopeLabel,effectiveRewardLevel,
  rolePermission,compareRewardPermissionMatrices,rewardLockedOverrides,type RewardAccessRole,type RewardCapability,type RewardLevel,type RewardPermissionChange,type RewardPermissionMatrix,
 } from '@/packs/rewards/access-policy-model';
 import type {RewardConfigSummary} from '@/packs/rewards/config-change-model';
 import {ReviewBeforeSavingDialog} from '../review-before-saving';
+import {V42_GROUPS,V42_ROLE_INITIALS,V42_ROLE_ORDER,v42RowKey} from './v42-grid';
 import {previewRewardRolePermissionBatchAction,saveRewardRolePermissionBatchAction,decideRewardRolePermissionRequestAction,type RolePermissionActionError} from './policy-actions';
 
 export type RolePermissionVersionView={revision:number;action:'saved'|'reset'|'restored'|'approved';savedAt:string;savedBy:string|null;reason:string;changes:RewardPermissionChange[];matrix:RewardPermissionMatrix;restoredFrom:number|null};
@@ -23,7 +24,7 @@ type Edit={after:RewardLevel};
 type Holder={role:string;name:string|null;proxy:boolean};
 
 export function RewardRolePermissions({grid,holders=[]}:{grid:RolePermissionGridView;holders?:Holder[]}){
- const t=useTranslations('rewardAccessPolicy'),g=useTranslations('rewardAccessPolicy.grid'),router=useRouter();
+ const t=useTranslations('rewardAccessPolicy'),g=useTranslations('rewardAccessPolicy.grid'),v=useTranslations('rewardDeskAccess'),router=useRouter();
  const canEdit=(grid.immediate||grid.proposer)&&!grid.viewingAs;
  const [edits,setEdits]=useState<Record<string,Edit>>({}),[reason,setReason]=useState(''),[changedOnly,setChangedOnly]=useState(false);
  const [action,setAction]=useState<{kind:'saved'|'reset'|'restored';restoredFrom:number|null}>({kind:'saved',restoredFrom:null});
@@ -38,7 +39,7 @@ export function RewardRolePermissions({grid,holders=[]}:{grid:RolePermissionGrid
  const dirty=changes.length>0;
  useUnsavedChangesGuard(dirty,g('unsaved'));
  const levelName=(level:string)=>t(`levels.${level}`);
- const cellName=(role:string,capability:string)=>`${t(`roles.${role}`)} · ${t(`permissions.${capability}`)}`;
+ const cellName=(role:string,capability:string)=>`${v(`roles.${role}`)} · ${v(`rows.${v42RowKey(capability)}`)}`;
  const setCell=(role:RewardAccessRole,capability:RewardCapability,after:RewardLevel)=>setEdits(current=>{const key=rewardCellKey(role,capability),next={...current};
   if(after===saved(role,capability))delete next[key];else next[key]={after};return next;});
  const lockedOverrides=rewardLockedOverrides(grid.matrix);
@@ -62,11 +63,13 @@ export function RewardRolePermissions({grid,holders=[]}:{grid:RolePermissionGrid
   if(result.ok){setReview(null);discard();setMessage(result.mode==='applied'?g('saved'):g('requested'));router.refresh();}else setError(errorText(result.error));});
  // The dialog shows the server's summary (its digest is what the save carries) with the cell names in this language.
  const shown=review?{...review.summary,lines:review.summary.lines.map(line=>{const c=changes.find(x=>rewardCellKey(x.role,x.capability)===line.key);return c?{...line,label:cellName(c.role,c.capability),before:levelName(c.before),after:levelName(c.after)}:line;})}:null;
- const holderNames=(role:RewardAccessRole)=>[...new Set(holders.filter(h=>role==='proxy_bg'?h.proxy:h.role===role&&!h.proxy).map(h=>h.name).filter(Boolean))].join(', ');
+ const holderNames=(role:RewardAccessRole)=>[...new Set(holders.filter(h=>role==='proxy_bg'?h.proxy:h.role===role&&!h.proxy).map(h=>h.name).filter(Boolean))];
  const compared=compare===null?null:grid.versions.find(v=>v.revision===compare);
  return<div className="space-y-4 pb-24">
+  <p role="note" className="rounded-lg bg-muted px-4 py-3 text-sm">{v('note')}</p>
   <div className="flex flex-wrap items-start justify-between gap-3">
-   <ul aria-label={g('legend')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{(['full','step','view','none'] as const).map(level=><li key={level}><span className="font-medium">{levelName(level)}</span> <span className="text-muted-foreground">{g(`legendHelp.${level}`)}</span></li>)}</ul>
+   <ul aria-label={g('legend')} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]"><li className="text-muted-foreground" aria-hidden>{v('legend')}</li>{(['full','step','view','none'] as const).map(level=><li key={level} className="inline-flex items-center gap-1"><span className={`rounded-full px-2 py-0.5 font-semibold ${LEVEL_TONE[level]}`}>{levelName(level)}</span> <span className="text-muted-foreground">{g(`legendHelp.${level}`)}</span></li>)}
+    <li className="inline-flex items-center gap-1 text-muted-foreground" aria-hidden><Lock className="size-3"/>{v('locked')}</li></ul>
    <div className="flex flex-wrap items-center gap-3">
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={changedOnly} onChange={e=>setChangedOnly(e.target.checked)}/>{g('changedOnly')}</label>
     {canEdit&&<Button type="button" variant="outline" disabled={pending} onClick={resetDefaults}>{t('reset')}</Button>}
@@ -78,16 +81,21 @@ export function RewardRolePermissions({grid,holders=[]}:{grid:RolePermissionGrid
   <div className={tableWrapCls+' max-h-[70vh] overflow-auto'} role="region" aria-label={t('rolePermissions')} tabIndex={0}>
    <table className="w-full border-separate border-spacing-0 text-sm">
     <thead className="sticky top-0 z-20 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground"><tr>
-     <th scope="col" className="sticky left-0 z-30 bg-muted px-3 py-2 font-medium">{t('permission')}</th>
-     {rewardAccessRoles.map(role=><th key={role} scope="col" className="px-2 py-2 font-medium"><span className="block whitespace-nowrap">{t(`roles.${role}`)}</span>{holders.length>0&&<span className="mt-1 block max-w-40 font-normal normal-case text-muted-foreground">{holderNames(role)||'—'}</span>}</th>)}
+     <th scope="col" className="sticky left-0 z-30 bg-muted px-3 py-2 font-medium">{v('access')}</th>
+     {V42_ROLE_ORDER.map(role=>{const names=holderNames(role),held=grid.heldRoles.includes(role);return<th key={role} scope="col" className="px-2 py-2 align-bottom font-medium normal-case tracking-normal">
+      <span className="flex items-center gap-1.5"><span aria-hidden className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-foreground/80 text-[9px] font-bold text-background">{V42_ROLE_INITIALS[role]}</span>
+       <span className="text-[13px] font-semibold text-foreground">{v(`roles.${role}`)}</span></span>
+      {holders.length>0&&<span className="mt-0.5 block max-w-40 text-[11px] font-normal text-muted-foreground" title={names.join(', ')||undefined}>{held?v('youHold'):v('holders',{count:names.length})}</span>}</th>;})}
     </tr></thead>
-    <tbody>{rewardPermissionCategories.map(category=>{const inCategory=rows.filter(row=>row.category===category);if(!inCategory.length)return null;return<Fragment key={category}>
-     <tr><th colSpan={rewardAccessRoles.length+1} scope="colgroup" className="sticky left-0 bg-muted/60 px-3 py-2 text-left font-semibold">{t(`categories.${category}`)}</th></tr>
-     {inCategory.map(row=><tr key={row.id} className="border-t border-border">
-      <th scope="row" className="sticky left-0 z-10 border-t border-border bg-card px-3 py-2 text-left font-medium">{t(`permissions.${row.id}`)}</th>
-      {rewardAccessRoles.map(role=><td key={role} className="border-t border-border px-2 py-2 text-center">{row.id==='scope'
-       ?<span className="text-xs text-muted-foreground">{g(`scopes.${rewardScopeLabel(role)}`)}</span>
-       :<Cell role={role} capability={row.id} current={edits[rewardCellKey(role,row.id)]?.after??saved(role,row.id)} before={saved(role,row.id)} lock={lockOf(role,row.id)} canEdit={canEdit&&!pending} onChange={after=>setCell(role,row.id,after)}/>}</td>)}
+    <tbody>{V42_GROUPS.map(group=>{const inGroup=group.rows.flatMap(id=>rows.filter(row=>row.id===id));if(!inGroup.length)return null;return<Fragment key={group.key}>
+     <tr><th colSpan={V42_ROLE_ORDER.length+1} scope="colgroup" className="sticky left-0 bg-primary/5 px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.1em] text-primary">{v(`groups.${group.key}.title`)}
+      {group.key!=='configuration'&&group.key!=='offcycle'&&group.key!=='data'&&<span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground">{v(`groups.${group.key}.sub`)}</span>}</th></tr>
+     {inGroup.map(row=><tr key={row.id} className="border-t border-border">
+      <th scope="row" className="sticky left-0 z-10 min-w-[230px] border-t border-border bg-card px-3 py-2 text-left font-semibold">{v(`rows.${v42RowKey(row.id)}`)}</th>
+      {V42_ROLE_ORDER.map(role=><td key={role} className="border-t border-border px-2 py-2">{row.id==='scope'
+       ?<span className="text-[12.5px]">{g(`scopes.${rewardScopeLabel(role)}`)}</span>
+       :row.id==='route'?<span className="text-[12.5px]">{v(`routeSteps.${role}`)}</span>
+       :<Cell role={role} capability={row.id} current={edits[rewardCellKey(role,row.id)]?.after??saved(role,row.id)} before={saved(role,row.id)} lock={lockOf(role,row.id)} canEdit={canEdit&&!pending} onChange={after=>setCell(role,row.id,after)} label={cellName(role,row.id)}/>}</td>)}
      </tr>)}
     </Fragment>;})}</tbody>
    </table>
@@ -118,19 +126,24 @@ export function RewardRolePermissions({grid,holders=[]}:{grid:RolePermissionGrid
  </div>;
 }
 
-function Cell({role,capability,current,before,lock,canEdit,onChange}:{role:RewardAccessRole;capability:RewardCapability;current:RewardLevel;before:RewardLevel;lock:ReturnType<typeof rewardCellLock>;canEdit:boolean;onChange:(after:RewardLevel)=>void}){
- const t=useTranslations('rewardAccessPolicy'),g=useTranslations('rewardAccessPolicy.grid');
- const fixed=rolePermission(role,capability),label=`${t(`roles.${role}`)} · ${t(`permissions.${capability}`)}`;
+/** v42 cell colours: Full green, At their step accent, View only grey, no access plain. */
+const LEVEL_TONE:Record<string,string>={full:'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',step:'bg-primary/10 text-primary',view:'bg-muted text-foreground',none:'text-muted-foreground',
+ never:'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',always:'bg-muted text-muted-foreground',fixed:'text-muted-foreground'};
+function Cell({role,capability,current,before,lock,canEdit,onChange,label}:{role:RewardAccessRole;capability:RewardCapability;current:RewardLevel;before:RewardLevel;lock:ReturnType<typeof rewardCellLock>;canEdit:boolean;onChange:(after:RewardLevel)=>void;label:string}){
+ const t=useTranslations('rewardAccessPolicy'),g=useTranslations('rewardAccessPolicy.grid'),v=useTranslations('rewardDeskAccess');
+ // v42: Payroll's Activity is approvals only (Activity shows Payroll the approval steps of packs approved for payroll).
+ const levelText=(level:string)=>role==='payroll'&&capability==='activity.view'&&level==='view'?v('approvalsOnly'):t(`levels.${level}`);
+ const fixed=rolePermission(role,capability);
  if(fixed==='never'||fixed==='always'||fixed==='fixed'||lock||!canEdit){
   const shown=fixed==='never'||fixed==='always'||fixed==='fixed'?fixed:current,reason=lock?g(`locks.${lock}`):undefined;
   const breaks=lock&&lock!=='notApplicable'&&lock!=='heldRole'&&current!==rewardDefaultLevel(role,capability)&&fixed!=='never'&&fixed!=='always'&&fixed!=='fixed';
-  return<span title={reason} aria-label={reason?`${label}: ${t(`levels.${shown}`)}. ${reason}`:undefined} className={`inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs ${lock?'bg-muted/60 text-muted-foreground':''} ${shown==='never'?'text-destructive':''} ${breaks?'ring-1 ring-amber-500':''}`}>
-   {lock&&lock!=='notApplicable'&&<Lock aria-hidden className="size-3"/>}{t(`levels.${shown}`)}{breaks&&<span className="sr-only">{g('breaksLock')}</span>}</span>;
+  return<span title={reason} aria-label={reason?`${label}: ${levelText(shown)}. ${reason}`:undefined} className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium ${LEVEL_TONE[shown]} ${lock?'opacity-75':''} ${breaks?'ring-1 ring-amber-500':''}`}>
+   {lock&&lock!=='notApplicable'&&<Lock aria-hidden className="size-3"/>}{levelText(shown)}{breaks&&<span className="sr-only">{g('breaksLock')}</span>}</span>;
  }
  const changed=current!==before;
- return<select aria-label={label} title={changed?g('was',{level:t(`levels.${before}`)}):undefined} value={current} onChange={e=>onChange(e.target.value as RewardLevel)}
-  className={`min-h-9 rounded-md border px-1 text-sm ${changed?'border-primary bg-primary/10 font-medium':'border-transparent hover:border-border'} ${current!==rewardDefaultLevel(role,capability)&&!changed?'underline decoration-dotted':''}`} data-changed={changed||undefined}>
-  {rewardLevelOptions(role,capability).map(level=><option key={level} value={level}>{t(`levels.${level}`)}</option>)}
+ return<select aria-label={label} title={changed?g('was',{level:levelText(before)}):undefined} value={current} onChange={e=>onChange(e.target.value as RewardLevel)}
+  className={`min-h-9 rounded-md border px-1.5 text-[13px] font-medium ${LEVEL_TONE[current]} ${changed?'border-amber-500 ring-2 ring-amber-400/60':'border-border/70 hover:border-border'} ${current!==rewardDefaultLevel(role,capability)&&!changed?'underline decoration-dotted':''}`} data-changed={changed||undefined}>
+  {rewardLevelOptions(role,capability).map(level=><option key={level} value={level}>{levelText(level)}</option>)}
  </select>;
 }
 

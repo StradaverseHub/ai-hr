@@ -22,6 +22,8 @@ import {AuthenticatorControlDialog,ResetPasswordDialog} from './account-dialogs'
 import {historyLabelKey,historyShowsActor} from './history-model';
 import {LoginMergePanel} from './merge-panel';
 import {ExternalAccountPanel} from './external-account-panel';
+import {readFirstLoginSettings} from '@/core/first-login-password';
+import {FirstLoginPanel} from '../../first-login-panel';
 
 /** Board 0735d1b7 — one page per login, opened by View/Edit on Security Center > Users: Account information, Account
  * actions (only those that fit the account's status), Edit account information (everything the old in-list Edit panel
@@ -49,7 +51,7 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
  const mergedAway=Boolean(mergeState?.mergedInto);
  const deletion=overview.deletion??null;
  const status:Status=overview.archivedAt?'archived':overview.leftEmployment?'left':account?.status??'active';
- const tier:Tier=status==='preparing'?'pending':status==='active'?'active':'inactive';
+ const tier:Tier=status==='preparing'||status==='pending'?'pending':status==='active'?'active':'inactive';
  const name=overview.name??(account?.name||null)??u('unlinkedLogin',{id:overview.loginSuffix??''});
  const action=`${btnGhost.replace('h-9','min-h-11')} whitespace-normal`;
  const returnTo=`/admin/users/${overview.id}/account`;
@@ -58,12 +60,17 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
  const signedIn=lastSignIns[overview.id];
  // Board 15c75a96: Edit sign-in details and Delete account, for an External login only (Internal logins keep the
  // existing rules). The owner and the database re-check every condition.
- const external=groupAdmin&&internal&&kind==='external'&&!deletion&&!mergedAway&&Boolean(account)&&status!=='preparing'
+ const external=groupAdmin&&internal&&kind==='external'&&!deletion&&!mergedAway&&Boolean(account)&&status!=='preparing'&&status!=='pending'
   &&overview.id.toLowerCase()!==String(ctx.userId??'').toLowerCase()
   &&rank(overview.roles.map(r=>({role:r.role,companyId:r.companyId})))<rank(ctx.grants??(ctx.roles??[]).map(role=>({role,companyId:null})));
  // The account's own commands, by status (board 07c98c36 owners). Reactivate and expiry need an enabled credential.
  const accountCommands:EditCommand[]=!account?[]:status==='active'?['reset-email']:status==='suspended'?['reactivate']:[];
- const editCommands:EditCommand[]=!account||status==='archived'||status==='left'||status==='preparing'?[]:status==='active'?['suspend','expiry']:['expiry'];
+ const editCommands:EditCommand[]=!account||status==='archived'||status==='left'||status==='preparing'||status==='pending'?[]:status==='active'?['suspend','expiry']:['expiry'];
+ // Board 179689a3: First-time login while the login has never been used. Group administration, never the actor's own
+ // login, and only for a target ranked strictly below the actor (the owner and the database re-check every condition).
+ const firstLogin=status==='pending'&&account&&groupAdmin&&internal&&!mergedAway&&overview.id.toLowerCase()!==String(ctx.userId??'').toLowerCase()
+  &&rank(overview.roles.map(r=>({role:r.role,companyId:r.companyId})))<rank(ctx.grants??(ctx.roles??[]).map(role=>({role,companyId:null})))
+  ?await readFirstLoginSettings(ctx).catch(()=>null):null;
  const unavailable=!account&&tier!=='inactive'?d(internal?'unavailableScope':'unavailableProvider'):null;
  const roleOptions:readonly string[]=groupAdmin?ROLES:['hr_admin'];
  const canEditRoles=status==='active'&&!mergedAway;
@@ -96,6 +103,9 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
   {status==='active'&&account?.lockedAt&&groupAdmin&&internal&&<PasswordUnlock userId={userId} lockedAt={account.lockedAt}/>}
   {status==='expired'&&<p className="text-sm text-muted-foreground">{t('expiredHelp')}</p>}
   {status==='preparing'&&<div className="space-y-2"><p className="text-sm text-muted-foreground">{t('preparingHelp')}</p>{groupAdmin&&<Link href="/admin/users/create" className={action}>{u('resumeActivation')}</Link>}</div>}
+  {status==='pending'&&!firstLogin&&<p className="text-sm text-muted-foreground">{t('pendingHelp')}</p>}
+  {status==='pending'&&firstLogin&&account&&<FirstLoginPanel mode="replace" targetId={overview.id} name={name} organization={firstLogin.organization} email={account.email}
+   requirements={firstLogin.requirements} defaultUsername={account.username} currentExpiresAt={account.temporaryPasswordExpiresAt} currentUsed={Boolean(account.temporaryPasswordUsed)}/>}
   {status==='left'&&<p className="rounded-lg border border-border bg-muted/40 p-4 text-sm">{u('archivedCauseLeft')} {t('leftHelp')}</p>}
   {status==='archived'&&!mergedAway&&<div className="space-y-2"><p className="text-sm text-muted-foreground">{u('archivedCauseManual')}</p>
    {groupAdmin&&<form action={archiveUserAction}><input type="hidden" name="appUserId" value={overview.id}/><input type="hidden" name="archived" value="false"/><input type="hidden" name="returnTo" value={returnTo}/><ManualSubmit variant="outline">{u('restore')}</ManualSubmit></form>}</div>}

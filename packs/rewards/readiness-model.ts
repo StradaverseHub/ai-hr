@@ -94,17 +94,15 @@ export const rewardReadinessTask = (code: string, year: number) => (rewardReadin
  * which swap these addresses here and nowhere else. Null means the work happens outside the system (v42 shows plain
  * text). The link text stays the v42 label (REWARD_READINESS_WHERE_LABELS).
  */
-export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze({
-  C01: '/admin/rewards/review-plans', C02: '/admin/rewards/review-plans', C03: '/admin/rewards/access', C04: '/admin/rewards/access', C05: '/admin/rewards/access',
-  O01: '/admin/rewards/review-plans', O02: '/admin/rewards/access', O03: '/admin/rewards/review-plans', O04: '/admin/rewards/review-setup', O05: '/admin/rewards/review-plans',
-  D01: '/admin/rewards/review-setup', D02: '/admin/rewards/review-setup', D03: '/admin/rewards/review-setup', D04: '/admin/rewards/review-setup',
-  D05: '/admin/rewards/review-setup', D06: '/rewards/promotions', D07: '/admin/rewards/review-setup',
-  M01: '/admin/rewards/salary-structures', M02: '/admin/rewards/bonus-matrices', M03: '/admin/rewards/bonus-matrices', M04: '/admin/rewards/bonus-matrices', M05: '/admin/rewards/review-setup',
-  B01: '/admin/rewards/limit-controls', B02: '/admin/rewards/pat-inputs', B03: '/admin/rewards/limit-controls', B04: '/admin/rewards/limit-controls',
-  B05: '/admin/rewards/limit-controls', B06: '/admin/rewards/limit-controls',
-  E01: '/admin/rewards/review-plans', E02: '/admin/rewards/review-plans',
-  G01: '/rewards', G02: '/admin/rewards/change-log', G03: null, G04: null,
+/** Stages 2-5: v42's "Where" for each item opens its v42 page (the export name is kept for existing callers). */
+export const REWARD_READINESS_WHERE_PAGES: Readonly<Record<RewardReadinessWhere, string | null>> = Object.freeze({
+  route: '/admin/rewards/organisation', dates: '/admin/rewards/eligibility', matrix: '/admin/rewards/approval-matrix',
+  access: '/admin/rewards/access?tab=users', datacentre: '/admin/rewards/data-centre?tab=check', matrices: '/admin/rewards/matrices',
+  branchRatings: '/admin/rewards/matrices', limits: '/admin/rewards/budgets-limits', exemptions: '/admin/rewards/exemptions', home: '/rewards',
+  activity: '/rewards/activity?type=configuration', payroll: null, briefing: null,
 });
+export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze(
+  Object.fromEntries(REWARD_READINESS_ITEMS.map(item => [item.code, REWARD_READINESS_WHERE_PAGES[item.where]])));
 
 /** The 17 v42 live checks (rdChecks). */
 export const REWARD_READINESS_LIVE = ['C01', 'C02', 'C04', 'O02', 'O04', 'D02', 'D03', 'D05', 'D06', 'D07', 'M01', 'M05', 'B02', 'B06', 'E01', 'E02', 'G01'] as const;
@@ -116,6 +114,9 @@ export type RewardReadinessFacts = {
   c04Reviews: number; c04MissingRoles: string[]; c04Users: number; o02: number; o04Named: number; o04Inactive: number;
   d02: number; d03: number; d05: number; d06: number; d07: number; m01: number; m05: number;
   b02: number; b06: number; e01: number; e02: number; g01: number;
+  /** e19d105a — the Data check owner (migration 7800): the cycle's data blockers and whether its current data is
+   *  certified. When present, D07 reads these instead of d07. */
+  d07Blockers?: number; d07Certified?: boolean;
 };
 /** One message part, a key under rewardReadiness.checks with its values. */
 export type RewardReadinessMessage = { key: string; values?: Record<string, string | number> };
@@ -157,10 +158,18 @@ export function rewardReadinessChecks(facts: Partial<RewardReadinessFacts> | nul
     if (count === null) return MANUAL;
     return count > 0 ? { status: 'issue', count, messages: [{ key: `${code}.issue`, values: { count } }] } : { status: 'ok', count: 0, messages: [{ key: `${code}.ok` }] };
   };
+  // e19d105a: D07 "Run and certify the data check" is done when the Data check shows no blocker and Certify was pressed
+  // on the current data (a later refresh or data change clears it).
+  const d07 = ((): RewardReadinessCheck => {
+    const blockers = num(f.d07Blockers);
+    if (blockers === null || typeof f.d07Certified !== 'boolean') return counted('D07', f.d07);
+    if (blockers > 0) return { status: 'issue', count: blockers, messages: [{ key: 'D07.blockers', values: { count: blockers } }] };
+    return f.d07Certified ? { status: 'ok', count: 0, messages: [{ key: 'D07.certified' }] } : { status: 'issue', count: 1, messages: [{ key: 'D07.uncertified' }] };
+  })();
   return {
     C01: dated('C01', f.c01Bad, f.c01Payroll), C02: dated('C02', f.c02Bad, f.c02CaseDue), C04: c04,
     O02: counted('O02', f.o02), O04: o04,
-    D02: counted('D02', f.d02), D03: counted('D03', f.d03, { year }), D05: counted('D05', f.d05), D06: counted('D06', f.d06), D07: counted('D07', f.d07),
+    D02: counted('D02', f.d02), D03: counted('D03', f.d03, { year }), D05: counted('D05', f.d05), D06: counted('D06', f.d06), D07: d07,
     M01: counted('M01', f.m01), M05: counted('M05', f.m05), B02: counted('B02', f.b02), B06: counted('B06', f.b06),
     E01: plain('E01', f.e01), E02: plain('E02', f.e02), G01: counted('G01', f.g01),
   };

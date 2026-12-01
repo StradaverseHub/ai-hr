@@ -11,7 +11,7 @@ import { SaveStatus } from './header-actions';
 import { flagText } from './flag-text';
 
 /** Text edits share the table's revision queue and preserve a refused draft for correction. */
-function TextEdit({ row, field, label, value, max, editable }: { row: DeskRow; field: 'note' | 'reason' | 'caseReason'; label: string; value: string; max: number; editable: boolean }) {
+export function TextEdit({ row, field, label, value, max, editable }: { row: DeskRow; field: 'note' | 'reason' | 'caseReason'; label: string; value: string; max: number; editable: boolean }) {
   const { save } = useReviewDesk();
   const [draft, setDraft] = useState(value), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { setDraft(value); setError(''); }, [value, row.id]);
@@ -23,7 +23,7 @@ function TextEdit({ row, field, label, value, max, editable }: { row: DeskRow; f
   </label>;
 }
 
-function Withhold({ row, award, editable }: { row: DeskRow; award: 'increase' | 'bonus' | 'lump'; editable: boolean }) {
+export function Withhold({ row, award, editable }: { row: DeskRow; award: 'increase' | 'bonus' | 'lump'; editable: boolean }) {
   const { save } = useReviewDesk();
   const t = useTranslations('rewards.desk.panel');
   const saved = row.withhold?.[award] ?? '';
@@ -43,7 +43,7 @@ function Withhold({ row, award, editable }: { row: DeskRow; award: 'increase' | 
   </div>;
 }
 
-function CaseDecision({ row, field }: { row: DeskRow; field: 'erDecision' | 'pipDecision' }) {
+export function CaseDecision({ row, field }: { row: DeskRow; field: 'erDecision' | 'pipDecision' }) {
   const t = useTranslations('rewards');
   const { save } = useReviewDesk();
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -101,7 +101,7 @@ export function PersonPanel({ entryId, year, history, noteMax }: { entryId: stri
   </div>;
 }
 
-function PersonHistory({ row, year, history }: { row: DeskRow; year: number; history: readonly RewardPersonHistoryRow[] }) {
+export function PersonHistory({ row, year, history }: { row: DeskRow; year: number; history: readonly RewardPersonHistoryRow[] }) {
   const t = useTranslations('rewards.desk.panel'), r = useTranslations('rewards');
   const locale = useLocale();
   const money = (cents: number | null | undefined) => cents == null ? '—' : formatMoney(cents / 100, 'MYR', locale);

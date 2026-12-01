@@ -27,6 +27,7 @@ import { ReprocessForm, type ReprocessCandidate, type ReprocessRequiredRow, type
 // The href is spent on the EMPLOYEE NAME (rev.2, below) — the destination did not change, only what
 // the operator clicks to reach it.
 import { ReprocessOutcomePanel, reprocessStoppedMessageKey } from './outcomes';
+import { isNoPayrollResignedPending } from '@/lib/payroll-reprocess-outcome-label';
 import { ReprocessJobPanel } from './reprocess-progress';
 
 /**
@@ -311,6 +312,8 @@ export default async function ReprocessPage({
   // 8a3de8ae — the employees THIS job reprocessed successfully (its own recorded outcomes, already fenced to this run),
   // so Processed / No Change can say Reprocessed for an employee the job just ADDED (their payslip is at version 1).
   const reprocessedNow = outcomes?.filter((o) => o.status === 'reprocessed').map((o) => o.employmentId) ?? [];
+  // c44996cc — resigned before the month, old payslip still on the run: labelled on Reprocess Required.
+  const resignedPendingNow = outcomes?.filter(isNoPayrollResignedPending).map((o) => o.employmentId) ?? [];
 
   const money = (n: unknown) => formatMoney(n, currency);
   /** What moved, in the words of the diff: gross first when it moved, then each statutory line. */
@@ -385,6 +388,7 @@ export default async function ReprocessPage({
             key={formKey}
             batchId={batchId}
             reprocessedNow={reprocessedNow}
+            resignedPendingNow={resignedPendingNow}
             employees={candidates}
             required={requiredRows}
             focusIds={focus}

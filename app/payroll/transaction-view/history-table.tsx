@@ -8,6 +8,7 @@ import { ClientPager, useClientPageQuery } from '@/components/client-pager';
 import { useTranslations } from 'next-intl';
 import { tableAmountCls, tableDateCls, Badge, EmployeeName } from '@/components/ui';
 import type { ReprocessEmployeeOutcome } from '@/packs/payroll/service';
+import { isNoPayrollResignedPending, reprocessOutcomeStatusKey } from '@/lib/payroll-reprocess-outcome-label';
 import type { ProcessedPayslipViewRow } from '@/core/payroll-view';
 import { deriveHistoryBreakdown, type BreakdownSubLine } from './history-breakdown';
 // 6b134681 / 417d4937 — one label format for a pay item, shared with the ESS payslip and the printed
@@ -258,12 +259,13 @@ export function HistoryTable({
                   <td className={`px-4 py-2.5 text-muted-foreground ${tableAmountCls}`}>{rm(b.employerBorne.employee.pcb)}</td>
                   <td className={`px-4 py-2.5 text-muted-foreground ${tableAmountCls}`}>{rm(r.totalDeductions)}</td>
                   <td className="px-4 py-2.5">{outcome ? <Badge variant={outcome.status==='reprocessed'?'success':outcome.status==='skipped'?'default':'warning'}>
-                    {tBatch(`reprocessOutcomeStatus.${outcome.status}`)}</Badge> : '—'}</td>
+                    {tBatch(reprocessOutcomeStatusKey(outcome))}</Badge> : '—'}</td>
                   <td className="min-w-56 max-w-sm px-4 py-2.5 text-xs">
                     {outcome ? <><p title={outcome.status==='skipped'?tBatch('reprocessNothingPayableFull'):undefined}>
                       {outcome.status==='reprocessed'&&outcome.taxCorrectionsReplaced?.length
                         ? tBatch('reprocessTaxCorrectionReplacedByImport',{periods:outcome.taxCorrectionsReplaced.map(entry=>entry.period).join(', ')})
-                        : tBatch(outcome.status==='skipped'?'reprocessNothingPayableShort':outcome.status==='reprocessed'?'reprocessSucceededReason':'reprocessConfigurationReason')}</p>
+                        : tBatch(outcome.status==='skipped'?'reprocessNothingPayableShort':outcome.status==='reprocessed'?'reprocessSucceededReason'
+                          :isNoPayrollResignedPending(outcome)?'reprocessNoPayrollResignedApproval':'reprocessConfigurationReason')}</p>
                       {outcome.resultRetained && <p className="mt-1 font-medium text-amber-800 dark:text-amber-300">{tBatch('reprocessPreviousResultRetained')}</p>}
                     </> : '—'}
                   </td>

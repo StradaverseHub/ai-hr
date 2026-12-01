@@ -126,7 +126,7 @@ describe('Rewards administration and review destinations', () => {
 
     expect(ports.scope).toHaveBeenCalledWith(['company']);
     expect(ports.accessAdministration).toHaveBeenCalledWith(session, ['company']);
-    expect(screen.getByRole('heading', { name: en.rewardsAccess.title })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: en.rewardDeskAccess.title })).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: en.rewardAccessPolicy.tabs })).toBeNull();
     expect(screen.queryByText(en.rewardsAccess.permissionsTitle)).toBeNull();
     expect(document.querySelector('a[href="/admin/rewards/access/export"]')).toBeNull();

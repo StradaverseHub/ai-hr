@@ -317,8 +317,24 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11170,version:'7',when:1795495007770,tag:'7770_personnel_leaver_display_day',breakpoints:true},
  // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
  {idx:11175,version:'7',when:1795495007775,tag:'7775_payroll_removal_tax_corrections',breakpoints:true},
- // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
+ {idx:11180,version:'7',when:1795495007780,tag:'7780_reward_desk_team_review',breakpoints:true},
+ // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
+ {idx:11190,version:'7',when:1795495007790,tag:'7790_reward_organisation_eligibility',breakpoints:true},
+ // Boards e19d105a / 112d05a0 / 5cbc73b6 — Reward Desk Data Centre and Matrices: certification, matrix revisions, the cycle refresh kind and definers.
+ {idx:11200,version:'7',when:1795495007800,tag:'7800_reward_data_centre_matrices',breakpoints:true},
+ // Boards ce856fee + efe64e48 — Reward Desk Exemptions owner (budget-limit exemption per company and cycle) and the Rules read.
+ {idx:11210,version:'7',when:1795495007810,tag:'7810_reward_budget_exemption',breakpoints:true},
+ // Board 606b13aa — Reward Desk Off-Cycle: one mid-year set per company and cycle, and the remove-from-set definer.
+ {idx:11220,version:'7',when:1795495007820,tag:'7820_reward_midyear_set',breakpoints:true},
+ // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
+ {idx:11230,version:'7',when:1795495007830,tag:'7830_reward_role_grid_v42_rows',breakpoints:true},
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued.
  {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
+ // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
+ {idx:11300,version:'7',when:1795495007900,tag:'7900_first_login_temporary_password',breakpoints:true},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,version:'7',when:1795495007910,tag:'7910_person_admin_companies',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1452,7 +1468,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_admin_aggregates()',app:true},
    // 7460 (ADR 0181 payroll read addendum, P1): the step check and P1's two guard arms are evaluated by row security as
    // the application role; the composer, the policy check, the mode setter and the every-user comparison are owner only.
-   {fn:'app.payroll_read_access_on(text)',app:true},
+   {fn:'app.payroll_read_access_on(text)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.payroll_tax_basis_reader_arm(uuid,uuid,boolean)',app:true},
    {fn:'app.payroll_import_tax_reader_arm(uuid,uuid,jsonb,boolean)',app:true},
    {fn:'app.payroll_read_access_forced(text)',app:false},
@@ -1543,8 +1559,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_self_employment_ids()',app:true},
    {fn:'app.payroll_self_employment_arm(uuid,uuid[])',app:true},
    // 7760 (Release B fix C): the employment_rls administration maps and arm, evaluated by the application role.
-   {fn:'app.employment_admin_maps(boolean)',app:true},
+   // 7910 also grants the maps and the switch reader to every role person_rls applies to (person's readers).
+   {fn:'app.employment_admin_maps(boolean)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
+   // 7910 (Release B fix D): the person_rls administration arm, evaluated under every role that reads person.
+   {fn:'app.person_admin_arm(uuid,jsonb)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.person_admin_estimate(uuid,integer)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    // 7765 (production 1 Dec 2026): the scoped immutability trigger of the two correction tables (no EXECUTE needed) and the
    // reset definer that archives and removes one processed run's corrections inside its reset.
    {fn:'app.payroll_tax_basis_immutable()',app:false},
@@ -1553,6 +1573,48 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_removal_remove_tax_corrections(uuid,uuid[])',app:true},
    // 7770 (board 02b53b36): the inlined display-day helper, called only inside the owner's Personnel readers.
    {fn:'app.personnel_display_day(date,date,date)',app:false},
+   // 7780 (6cf6ad1c / efe64e48): the CTRO override writer, the People, successor and Activity readers and the append-only trigger.
+   {fn:'app.reward_decision_override_append_only()',app:false},
+   {fn:'app.reward_override_record(uuid,uuid,jsonb)',app:true},
+   {fn:'app.reward_team_people(uuid)',app:true},
+   {fn:'app.reward_successor_candidates(uuid,uuid,text,uuid,integer)',app:true},
+   {fn:'app.reward_activity_page(text,uuid,uuid,text,text,date,date,timestamp with time zone,uuid,integer)',app:true},
+   // 7790 (ae15b9d4 + 08405a0f): Organisation & route and Eligibility & dates reads and saves; two internal helpers have no grant.
+   {fn:'app.reward_cycle_setting_valid(jsonb)',app:false},
+   {fn:'app.reward_org_view_allowed()',app:true},
+   {fn:'app.reward_org_edit_allowed()',app:true},
+   {fn:'app.reward_org_readiness_facts(uuid,date)',app:false},
+   {fn:'app.reward_org_route(uuid,date)',app:true},
+   {fn:'app.reward_org_employee_search(text,date)',app:true},
+   {fn:'app.reward_org_seat_set(uuid,text,uuid,uuid,date)',app:true},
+   {fn:'app.reward_cycle_setting_save(uuid,integer,jsonb,date)',app:true},
+   {fn:'app.reward_route_company_due_save(uuid,uuid,integer,jsonb)',app:true},
+   // 7800 (boards e19d105a / 112d05a0 / 5cbc73b6): the Data check, its certification, the release gate and the Matrices owner. Each
+   // application definer checks the tenant and its own authority; the two internal helpers have no application grant.
+   {fn:'app.reward_data_issues(uuid[])',app:false},
+   {fn:'app.reward_data_digest(uuid)',app:false},
+   {fn:'app.reward_data_check(uuid,uuid,uuid,text,text,integer,integer)',app:true},
+   {fn:'app.reward_data_certification_state(uuid)',app:true},
+   {fn:'app.reward_data_certify(uuid,text)',app:true},
+   {fn:'app.reward_data_certification_clear(uuid)',app:true},
+   {fn:'app.reward_unit_data_blockers(uuid)',app:true},
+   {fn:'app.reward_matrices(integer)',app:true},
+   {fn:'app.reward_matrix_save(integer,text,text,uuid,jsonb,text,text)',app:true},
+   // 7810 (ce856fee + efe64e48): the Exemptions owner's page read, its save, the review calculation read and the Rules read.
+   {fn:'app.reward_budget_exemption_page(uuid)',app:true},
+   {fn:'app.reward_save_budget_exemption(uuid,uuid,boolean,text,integer)',app:true},
+   {fn:'app.reward_unit_budget_exemption(uuid)',app:true},
+   {fn:'app.reward_rules_page(uuid)',app:true},
+   // 7820 (board 606b13aa): the one-mid-year-set insert trigger function (no EXECUTE grant) and the remove-from-set definer.
+   {fn:'app.reward_midyear_set_single()',app:false},
+   {fn:'app.reward_midyear_remove_entry(uuid,uuid)',app:true},
+   // 7900 (board 179689a3): First-time login definers; each re-proves the tenant and group administration, or (sign-in)
+   // the exact bound identity; the invitation helper needs the raw token.
+   {fn:'app.first_login_role_admitted(text,text,uuid)',app:true},
+   {fn:'app.manual_identity_await_first_login(uuid)',app:true},
+   {fn:'app.first_login_password_admit(uuid,text,text,boolean)',app:true},
+   {fn:'app.manual_identity_first_login_complete(text,text)',app:true},
+   {fn:'app.identity_invitation_replaceable_subject(text,text)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2746,6 +2808,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.reward_config_creation_lease':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7765 (production 1 Dec 2026): append-only custody of corrections a reset removed; no application grant, written only by the 7765 definer.
    'payroll_tax_basis_reset_removal':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7780 (6cf6ad1c): the CTRO override detail rows; append-only, no application grant (written by the 7780 definer).
+   'reward_decision_override':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7790 (ae15b9d4 + 08405a0f): named seats per company and cycle settings; no application grant (7790 definers only).
+   'reward_org_seat':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_cycle_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7800 (e19d105a / 5cbc73b6): Data check certifications and Matrices revisions; no application grant, reached only through the 7800 definers.
+   'reward_data_certification':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_matrix_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 7810 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7810 definers.
+   'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

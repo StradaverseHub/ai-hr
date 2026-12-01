@@ -48,6 +48,15 @@ approvals and audit entries still say who did them. It cannot be restored, and a
 or email is a different login that inherits nothing. Internal users are never deleted this way.
 _Avoid_: Archived login, removed employee, deleted person, deleted profile
 
+**First-time login temporary password**:
+A password a group administrator sets for a login that is still Pending Activation, to hand to the person directly
+when the invitation email does not reach them. It works once, expires after 24 hours, 72 hours or 7 days, and must be
+replaced by the person's own password, followed by authenticator set-up, before any session; the login turns Active
+only then. A newer one stops the previous one at once. An open invitation stays valid: whichever the person completes
+first activates the login and withdraws the other. Not the same as the Reset Password temporary password of an Active
+login.
+_Avoid_: Default password, initial password, one-time password (OTP)
+
 ## Employee submissions
 
 **Reported clock attempt**:
