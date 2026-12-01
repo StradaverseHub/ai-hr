@@ -366,10 +366,11 @@ describe('420ebab5 part two — one Save per tab on Personnel → Profile', () =
       'removePersonPhotoAction',
     ];
 
-    /** Every `<form …>` OPENING TAG on the page, which is where both `action` and the marker live. */
+    /** Every `<form …>` OPENING TAG on the page, which is where both `action` and the marker live. An
+     *  <ActionNavigateForm> is a drop-in <form> that keeps the app frame (ADR 0181 rule 4), so it counts too. */
     const formTags = (src: string) =>
       src
-        .split('<form')
+        .split(/<(?:form|ActionNavigateForm)\b/)
         .slice(1)
         .map((chunk) => chunk.slice(0, chunk.indexOf('>')));
 

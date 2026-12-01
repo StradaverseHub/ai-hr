@@ -3,6 +3,7 @@
 import { ActionButton } from '@/components/ui/action-button';
 import {useEffect,useMemo,useRef,useState,useTransition,type ReactNode} from 'react';
 import {useRouter} from 'next/navigation';
+import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {useTranslations} from 'next-intl';
 import {Field,inputCls,btnPrimary} from '@/components/ui';
 import {AttendanceSettingsNavigation} from '@/components/attendance-settings-navigation';
@@ -172,7 +173,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const today=todayInKualaLumpur();
   return <div className="space-y-5">
     <AttendanceSettingsNavigation formId="overtime-definition" savedRevision={savedRevision}/>
-    {failure?<div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm"><p>{refusalText(failure)}</p><OvertimeIssues issues={failure.issues??[]}/>{failure.reference?<p className="mt-1 text-xs">{t('reference',{reference:failure.reference})}</p>:null}{failure.code==='stale'?<button type="button" className={button} onClick={()=>{if(!dirty||window.confirm(t('leaveUnsaved')))router.refresh();}}>{t('reload')}</button>:null}</div>:null}
+    {failure?<div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm"><p>{refusalText(failure)}</p><OvertimeIssues issues={failure.issues??[]}/>{failure.reference?<p className="mt-1 text-xs">{t('reference',{reference:failure.reference})}</p>:null}{failure.code==='stale'?<button type="button" className={button} onClick={()=>{if(!dirty||window.confirm(t('leaveUnsaved')))redrawPageKeepingFrame(router);}}>{t('reload')}</button>:null}</div>:null}
     {notice?<p role="status" className="text-sm">{t(notice)}</p>:null}
     {version?<details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-medium">{t('versionHistory')} · {version.ordinal} · {t(`status.${version.status}`)}</summary><p className="mt-2 break-all text-xs text-muted-foreground">{t('versionId',{id:version.id})}</p><ol className="mt-3 space-y-2 text-sm">{version.states.map(state=><li key={state.id}>{state.effectiveFrom} · {t(`status.${state.state}`)} · {state.reason}</li>)}</ol></details>:null}
     {!editable&&version?.activatedAt&&detail?.writable&&!archived&&!readOnly?<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4 text-sm"><span>{t('editor.activeHelp')}</span><button type="button" className={btnPrimary} disabled={pending} onClick={editActive}>{t('editor.editActive')}</button></div>:null}
@@ -206,7 +207,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
         {detail?.writable&&!readOnly?<div className="flex flex-wrap items-end gap-3">
           {started?<Field label={t('editor.endFrom')}><input type="date" className={inputCls} value={closeDate} onChange={event=>setCloseDate(event.target.value)}/></Field>:null}
           <Field label={t('reason')}><input className={inputCls} maxLength={500} value={closeReason} onChange={event=>setCloseReason(event.target.value)}/></Field>
-          <ActionButton guardNavigation aria-busy={pending} type="button" className={button} disabled={pending||!closeReason.trim()||started&&!closeDate} onClick={()=>perform(async()=>{const result=started?await closeOvertimeAssignmentAction({assignmentId:assignment.id,expectedRevision:assignment.revision,effectiveTo:closeDate,reason:closeReason}):await cancelOvertimeAssignmentAction({assignmentId:assignment.id,expectedRevision:assignment.revision,reason:closeReason});if(succeeded(result)){setNotice(started?'assignmentClosed':'editor.assignmentCancelled');router.refresh();}})}>{t(started?'editor.endEligibility':'editor.cancelEligibility')}</ActionButton>
+          <ActionButton guardNavigation aria-busy={pending} type="button" className={button} disabled={pending||!closeReason.trim()||started&&!closeDate} onClick={()=>perform(async()=>{const result=started?await closeOvertimeAssignmentAction({assignmentId:assignment.id,expectedRevision:assignment.revision,effectiveTo:closeDate,reason:closeReason}):await cancelOvertimeAssignmentAction({assignmentId:assignment.id,expectedRevision:assignment.revision,reason:closeReason});if(succeeded(result)){setNotice(started?'assignmentClosed':'editor.assignmentCancelled');redrawPageKeepingFrame(router);}})}>{t(started?'editor.endEligibility':'editor.cancelEligibility')}</ActionButton>
         </div>:null}
       </div></details>;})}
     </section>:null}

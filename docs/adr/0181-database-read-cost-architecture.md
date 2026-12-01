@@ -331,6 +331,11 @@ payroll truth stays in its source tables.
   `docs/architecture/FUTURE-BUILD-CONTRACT.md` ("Database read cost"). They are enforced by shrink-only ratchets,
   `test/read-cost-ratchets.test.ts` and `test/read-cost-policy-authority.test.ts`, with allowlists in
   `test/read-cost-ratchets/`. A raised route budget is recorded here or in the area's ADR, in the same PR.
+- Whole-tree redraw ratchet (1 December 2026). A review of the work merged after the standard found five saves or job
+  pages that redrew the frame through a page-level `revalidatePath` or `router.refresh()`, which the layout-only
+  ratchet did not count. They were converted (`redrawPageKeepingFrame` and `components/bulk-job-watch.tsx` in
+  `lib/action-navigation.ts`'s pattern), and `frame-redraw.json` now holds every remaining page-level
+  `revalidatePath`, tag revalidation, `next/cache` `refresh()` and `router.refresh()` so that none is added.
 - Raised budget, board 124a979e (26 November 2026): `removeFixedTransactionDialogAction` 21 -> 22 statements
   (test/payroll-board-20261125-action-read-budget.test.ts, alpha-focused-checks run 45770342651). The extra statement
   is the one bounded `INSERT ... SELECT` every recalculation mark now makes to record a pending mark for an employee

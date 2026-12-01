@@ -8,7 +8,7 @@ import { bulkJobActive, bulkJobPercent } from '@/lib/bulk-job';
 import { TP3_IMPORT_LOG } from '@/lib/tp3-import-columns';
 import { scopedAdmin } from '@/lib/scope';
 import { tp3ColumnLabel, tp3RowResult } from '../../tp3-import-text';
-import { RefreshWhileRunning } from './refresh-while-running';
+import { BulkJobWatch } from '@/components/bulk-job-watch';
 
 /**
  * 5084d02e — one Form TP3 import: its progress while it runs, its totals, and every row's result with its reason.
@@ -42,7 +42,7 @@ export default async function Tp3ImportPage({ params }: { params: Promise<{ id: 
           </a>
         )}
       />
-      <RefreshWhileRunning running={active} />
+      <BulkJobWatch running={active} />
       <Card className="space-y-2 p-4">
         <p className="font-medium">{t(`status.${job.status}`)}</p>
         <p className="text-sm text-muted-foreground">

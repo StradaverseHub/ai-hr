@@ -7,6 +7,7 @@ import {formatDmyTime} from '@/lib/date-display';
 import {btnGhost} from '@/components/ui';
 import {revokeInvitationAction} from '../../../actions';
 import {retryAccountEmailAction} from '../../../settings/notifications/actions';
+import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {ManualSubmit} from '../../manual-submit';
 import {SecurityPageHeader} from '../../security-page';
 
@@ -43,7 +44,7 @@ export default async function ActivationPage({params}:{params:Promise<{personId:
        {invitation.deliveryStatus==='failed'&&invitation.deliveryError&&<span className="block text-xs text-muted-foreground">{t('deliveryError',{code:invitation.deliveryError})}</span>}</dd></div>
      </dl>
      <div className="flex flex-wrap gap-3">
-      {invitation.deliveryId&&(invitation.deliveryStatus==='sent'||invitation.deliveryStatus==='failed')&&<form action={retryAccountEmailAction}><input type="hidden" name="deliveryId" value={invitation.deliveryId}/><input type="hidden" name="acknowledged" value="true"/><input type="hidden" name="kind" value="invitation"/><input type="hidden" name="returnTo" value={returnTo}/><ManualSubmit variant="outline">{t('resend')}</ManualSubmit></form>}
+      {invitation.deliveryId&&(invitation.deliveryStatus==='sent'||invitation.deliveryStatus==='failed')&&<ActionNavigateForm action={retryAccountEmailAction}><input type="hidden" name="deliveryId" value={invitation.deliveryId}/><input type="hidden" name="acknowledged" value="true"/><input type="hidden" name="kind" value="invitation"/><input type="hidden" name="returnTo" value={returnTo}/><ManualSubmit variant="outline">{t('resend')}</ManualSubmit></ActionNavigateForm>}
       <form action={revokeInvitationAction}><input type="hidden" name="invitationId" value={invitation.id}/><ManualSubmit variant="outline">{u('revokeInvitation')}</ManualSubmit></form>
      </div>
      <p className="text-xs text-muted-foreground">{t('resendHelp')}</p>
