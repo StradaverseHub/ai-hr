@@ -25,7 +25,7 @@
  * ── NOTHING IS MADE UP ────────────────────────────────────────────────────────────────────────────────
  * Every value is a record's. A fact the records do not hold prints as an empty box and is named on the readiness
  * list (who, which field). Column (9) compares the month's SOCSO/EIS wage, TAKEN from the payslips by
- * `monthWagesFrom` (localization/my/statutory-month-wage.ts), with the RM4,000.00 PERKESO prints on this 2017 form;
+ * `monthWagesFrom` (the Malaysia pack's month-wage read), with the RM4,000.00 PERKESO prints on this 2017 form;
  * no payslip wage for the month leaves the box blank and names the person. Tarikh, Tandatangan and No. Faks are the
  * employer's to complete.
  */
