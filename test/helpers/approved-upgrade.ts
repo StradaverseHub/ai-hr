@@ -542,6 +542,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
  {idx:11300,when:1795495007900,tag:'7900_first_login_temporary_password'},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,when:1795495007910,tag:'7910_person_admin_companies'},
+ // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
+ {idx:11320,when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company'},
  // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
  {idx:11350,when:1795495007950,tag:'7950_reward_desk_team_review'},
  // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates (new tables, no column on a populated table).
@@ -617,6 +621,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7970_reward_data_centre_matrices':'c7f3f3b8b508397047c45260bad3cf0bb1b343a9771cb45f04e3e9b3d889d2c1',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
  '7900_first_login_temporary_password':'003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45',
+ '7910_person_admin_companies':'34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb',
+ '7920_company_organisation_mapping_tenant_company':'3321fbbae91a9908e2cbda8c08e5cff361b6efe94985ed1bfce7336cb9cb7fbd',
  '8010_reward_company_readiness':'3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48',
  '8020_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',

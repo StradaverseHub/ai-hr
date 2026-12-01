@@ -36,3 +36,32 @@ Import History lists every attempt and every section run (Profile, Family, Quali
 ## Superseded in part (board 4604dccc, 2026-11-15)
 
 "Assignment changes start on the business day of correction" is superseded by [dated information-only corrections](2026-11-15-dated-information-corrections.md): a correction applies from its Effective Date until each field's next recorded change.
+
+## Amendment — Edit and Delete of a correction (approved feedback f3d30999, plan revision 2, 2026)
+
+Status: implementation candidate; not merged, installed or accepted.
+
+"There is no destructive revert; a further reasoned correction restores a value" is amended. There is still no
+destructive revert: no correction event, assignment version or reporting line is updated in place or deleted. A
+correction can now also be withdrawn by a compensating operation, matching the movement delete of
+[ADR 2026-11-17](2026-11-17-comprehensive-movement-workflow.md):
+
+- **Delete** (Employment History, on an Information corrected line or on the correction history of a movement line)
+  needs the company-scoped movement delete permission (`workforce.movement.delete`, `assertMovementDeleteTx`) besides
+  the correction's own maintain and HR-administration checks, and a reason. It appends
+  `employment.information.correction-withdrawn` naming the withdrawn correction and the earlier versions it edited
+  (`withdrawnSequences`, `withdrawnEventIds`), with the reason, the values before and after, the earlier corrections
+  that apply again, the closed payroll in the changed period and the payslip snapshot count. The original event,
+  reason, actor and time stay in the audit trail and the correction history, marked deleted.
+- A withdrawn correction leaves the set of controlling corrections. The values it set are written again from what the
+  remaining corrections and recorded movements give from its Effective Date, through the owners a correction uses
+  (dated assignment writer, `setEmploymentInfo`, the employment row, the reporting line, organisation tags), after
+  `app.preserve_information_payroll`. See the dated-corrections ADR, revision 5, for the rule.
+- Closed payroll is a notice, as for a movement delete, and is never recalculated; issued payslips keep their preserved
+  snapshot. A closed month in the restored company period paid under another company refuses the delete.
+- **Edit** opens the same correction form on the correction's Effective Date and saves an ordinary correction that
+  names the one it edits (`editsSequence`). An edit keeps the Effective Date; another date is a delete plus a new
+  correction. Employment History shows the chain as one line (the latest version) with the earlier versions under View;
+  deleting that line withdraws the whole chain. Corrections recorded by another owner (Direct Superior amendment,
+  Organisation Hire Correction) and Group Join Date corrections (which align every dated record) are not edited or
+  deleted here.

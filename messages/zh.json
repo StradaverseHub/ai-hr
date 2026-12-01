@@ -2082,7 +2082,30 @@
           "correct": "更正",
           "correctHint": "“更正”会以此生效日期打开仅信息更正。选择更早的生效日期即可移动它，或更正其值。",
           "mappingHint": "无法在此员工页面上更改组织架构更新的日期。请在组织设置中检查。",
-          "untaggedHint": "此记录保存时没有异动事件。“更正”会从其生效日期起更正其值。"
+          "untaggedHint": "此记录保存时没有异动事件。“更正”会从其生效日期起更正其值。",
+          "editHint": "编辑会从生效日期起修改此更正；列表仍只保留一行。删除会移除此更正，员工记录将根据剩余历史重新得出。",
+          "earlierVersions": "较早版本",
+          "deletedBadge": "已删除",
+          "deletedBy": "由 {name} 于 {date} 删除 · {reason}",
+          "deletedOn": "于 {date} 删除 · {reason}",
+          "deleteReview": {
+            "title": "删除此“资料已更正”事件？",
+            "intro": "日期为 {date} 的更正将不再适用。自该日期起，员工记录将恢复为剩余历史所示的内容。",
+            "savedBy": "由 {name} 于 {date} 保存",
+            "savedOn": "于 {date} 保存",
+            "savedReason": "原因",
+            "field": "字段",
+            "now": "当前（含更正）",
+            "after": "删除后",
+            "kept": "保持不变：由之后的变更决定",
+            "restoredTitle": "较早的更正将再次适用",
+            "restored": "自 {date} 起的 {fields} 将再次采用于 {saved} 保存的“资料已更正”事件。",
+            "closedPayroll": "{periods} 的薪资已结算。已发出的工资单和 EA 表格保留发出时的资料。未结算的薪资将在下次运行时使用恢复后的资料。",
+            "reason": "原因（必填）",
+            "reasonPlaceholder": "例如：误为错误的员工创建",
+            "confirm": "删除事件",
+            "cancel": "取消"
+          }
         },
         "rehire": {
           "intro": "重新雇用将为 {name} 开始新的雇用期。上一雇用期（{code}，{start} 至 {end}）、辞职、工资单和 EA 表格均保持不变。个人资料、身份证、EPF/SOCSO/税号、银行资料和登录账号将沿用。",
@@ -3878,7 +3901,10 @@
       "closedPayroll": "更正期间内 {periods} 的薪资已关闭。已关闭的薪资、工资单、EA 表格和法定申报不会重新计算。",
       "closedPayrollAcknowledge": "我确认已关闭的薪资保持原样发放。",
       "importClosedPayroll": "这些行更正的期间包含已关闭的薪资。请在下方确认以保存；未确认时这些行不会保存。",
-      "importClosedPayrollRow": "第 {row} 行 · {employee} · {periods}"
+      "importClosedPayrollRow": "第 {row} 行 · {employee} · {periods}",
+      "editKeepsEffectiveDate": "编辑会保留此生效日期。如需使用其他日期，请删除此更正并记录新的更正。",
+      "deletedBadge": "已删除",
+      "deletedBy": "由 {name} 于 {date} 删除：{reason}"
     }
   },
   "importErrorLogMovement": {

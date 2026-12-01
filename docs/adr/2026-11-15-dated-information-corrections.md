@@ -157,3 +157,34 @@ Consequences:
   that the Consequences above record for these readers is superseded for the before-image choice; they still prefer
   the before-image over the dated record, as before.
 - New and changed translations need translation review.
+
+## Revision 5 — withdrawing a correction (board f3d30999, plan revision 2)
+
+Delete of an Information-Only Correction is a compensating withdrawal (ADR-0163 amendment f3d30999). Under the
+latest-saved rule of revision 4:
+
+1. **Controlling set.** A withdrawn correction, and every earlier version it edited, leaves the set of controlling
+   corrections. Every reader that decides which correction controls (`earlierCorrectionsTx` and so `correctionCarry`,
+   `superiorCorrectionLines`, `replacedCorrectionsOf`; the Employment History projection, where a withdrawn correction
+   is read under a projection-only type so company and grade replay, row decoration and the rollback guard skip it;
+   the record-source resolver) leaves it out. Its `assignment` replacement chains are still followed.
+2. **Recompute.** For each dated placement field it set, from its Effective Date to the field's next recorded movement:
+   per span between the remaining corrections' Effective Dates, the latest saved remaining correction covering the
+   span gives the value if it was saved before the withdrawn one (it applies again and the review names it); a span a
+   later-saved correction controls is left alone; otherwise the value before the withdrawn chain, followed back through
+   corrections withdrawn earlier. Each span is written by `writeDatedCorrectionTx` with an explicit end
+   (`planDatedCorrection`'s `end`), and the boundary the correction created is merged back when it no longer changes
+   anything and no other record owns its date. Undated facts, labels, periods and Confirmation Date go back to the value
+   before the chain only while they still hold the withdrawn value and no later-saved correction set them. The Direct
+   Superior line the correction wrote is replaced by the value before it (the earlier line is extended where it ended
+   on that date) and the lines of earlier corrections it replaced are put back.
+3. **Before-image readers.** `employmentInformationAt` and the SQL company-on-date owners (5696) read before-images,
+   which a later-dated correction of the same fact would have taken while the withdrawn one applied. A Company, Join
+   Date or derived Business Unit correction with a later-dated live correction of the same fact is therefore not
+   deleted (correct it again instead); in every other case the withdrawn correction's before-image is exactly the
+   restored value, so those readers stay right without a migration. Moving them to the dated record remains the
+   follow-up noted in the Consequences above.
+4. **Payroll** as revision 3: snapshots first, closed payroll stays as issued (a notice, as for a movement delete),
+   open payroll uses the restored details from its next run.
+
+New and changed translations need translation review.

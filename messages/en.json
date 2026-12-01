@@ -2082,7 +2082,30 @@
           "correct": "Correct",
           "correctHint": "Correct opens Information-Only Correction with this Effective Date. Choose an earlier Effective Date to move it, or correct the values.",
           "mappingHint": "An organisation structure update cannot be re-dated from this employee’s page. Review it in Organisation settings.",
-          "untaggedHint": "This record was saved without a movement event. Correct corrects its values from its Effective Date."
+          "untaggedHint": "This record was saved without a movement event. Correct corrects its values from its Effective Date.",
+          "editHint": "Edit changes this correction from its Effective Date; the list keeps one line. Delete removes it, and the employee’s record is worked out again from the remaining history.",
+          "earlierVersions": "Earlier versions",
+          "deletedBadge": "Deleted",
+          "deletedBy": "Deleted by {name} on {date} · {reason}",
+          "deletedOn": "Deleted on {date} · {reason}",
+          "deleteReview": {
+            "title": "Delete this Information corrected event?",
+            "intro": "The correction dated {date} will stop applying. From that date the employee’s record goes back to what the remaining history says.",
+            "savedBy": "Saved by {name} on {date}",
+            "savedOn": "Saved on {date}",
+            "savedReason": "Reason",
+            "field": "Field",
+            "now": "Now (with correction)",
+            "after": "After delete",
+            "kept": "stays as it is: a later change owns it",
+            "restoredTitle": "An earlier correction applies again",
+            "restored": "{fields} from {date} comes from the Information corrected event saved on {saved} again.",
+            "closedPayroll": "Payroll for {periods} is already closed. Issued payslips and EA Forms keep the details they were issued with. Open payroll uses the restored details from the next run.",
+            "reason": "Reason (required)",
+            "reasonPlaceholder": "e.g. Created by mistake for the wrong employee",
+            "confirm": "Delete event",
+            "cancel": "Cancel"
+          }
         },
         "rehire": {
           "intro": "Rehired starts a new employment period for {name}. The previous period ({code}, {start} to {end}), resignation, payslips and EA Forms stay exactly as they are. Personal details, IC, EPF/SOCSO/tax numbers, bank details and login carry over.",
@@ -3878,7 +3901,10 @@
       "closedPayroll": "Payroll for {periods} is already closed in the corrected period. Closed payroll, payslips, EA Forms and statutory submissions are not recalculated.",
       "closedPayrollAcknowledge": "I confirm that closed payroll stays as issued.",
       "importClosedPayroll": "These rows correct a period with closed payroll. Confirm below to save them; without the confirmation they are not saved.",
-      "importClosedPayrollRow": "Row {row} · {employee} · {periods}"
+      "importClosedPayrollRow": "Row {row} · {employee} · {periods}",
+      "editKeepsEffectiveDate": "An edit keeps this Effective Date. To use another date, delete this correction and record a new one.",
+      "deletedBadge": "Deleted",
+      "deletedBy": "Deleted by {name} on {date}: {reason}"
     }
   },
   "importErrorLogMovement": {

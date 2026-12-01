@@ -8,11 +8,11 @@ export const PDF_TOOL_CONSUMERS=Object.freeze(['test/payslip-pdf.test.ts','test/
 // Each comment-only source lists every reviewed byte digest. Review note, 1 December 2026, board b8b9972e (PR 401,
 // PERKESO forms: official PERKESO logo, corner marks, no footer): lib/borang-8a-pdf.ts and lib/borang-8b-pdf.ts are
 // redrawn renderers whose only tool mention is still the header comment citing how PERKESO's blank pages were measured
-// (`mutool trace`, `pdftotext -bbox`); neither file executes or imports a PDF tool. The second digest of each is that
-// reviewed source; the first stays until that release reaches main, then drop it in the same change that confirms it.
+// (`mutool trace`, `pdftotext -bbox`); neither file executes or imports a PDF tool. The digest of each is that
+// reviewed source. That release reached main and staging on 2 December 2026 (6821026ed3), so the old digests are dropped.
 const commentOnly=Object.freeze({
- 'lib/borang-8a-pdf.ts':Object.freeze(['955f239bf0a2dc56d5618414add516b65b98835d28f51917f3a96b2e55912ba0','b51e84aef3073628a0bcc35a863f755deae76c759bd602b07d02b408e54c9991']),
- 'lib/borang-8b-pdf.ts':Object.freeze(['97a44acc65b1daebc55735efaa46cb4afccd2ee167265164c765ab974d1f1853','e4921983bd2ea291c38e565b50722ff14fe05ed6e5388e7b7cc7d9fbfd783cce']),
+ 'lib/borang-8a-pdf.ts':Object.freeze(['b51e84aef3073628a0bcc35a863f755deae76c759bd602b07d02b408e54c9991']),
+ 'lib/borang-8b-pdf.ts':Object.freeze(['e4921983bd2ea291c38e565b50722ff14fe05ed6e5388e7b7cc7d9fbfd783cce']),
  'lib/cp21-fields.ts':Object.freeze(['8d5c68602bfe772d37a20db2b805b2c455779798e692fcfdb52b28ee313667e7']),
  'lib/cp22a-fields.ts':Object.freeze(['17270092f35270177c53d07988af23accffaff333d329a2116514d70e93003df']),
 });

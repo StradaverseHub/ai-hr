@@ -321,6 +321,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
  {idx:11300,version:'7',when:1795495007900,tag:'7900_first_login_temporary_password',breakpoints:true},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,version:'7',when:1795495007910,tag:'7910_person_admin_companies',breakpoints:true},
+ // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
+ {idx:11320,version:'7',when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company',breakpoints:true},
  // Boards 6cf6ad1c / efe64e48 / f156ce40 — Reward Desk Team Review: the CTRO override detail table and the People, successor and Activity readers.
  {idx:11350,version:'7',when:1795495007950,tag:'7950_reward_desk_team_review',breakpoints:true},
  // Boards ae15b9d4 + 08405a0f — Reward Desk Organisation & route and Eligibility & dates: named seats and cycle settings.
@@ -1470,7 +1474,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_admin_aggregates()',app:true},
    // 7460 (ADR 0181 payroll read addendum, P1): the step check and P1's two guard arms are evaluated by row security as
    // the application role; the composer, the policy check, the mode setter and the every-user comparison are owner only.
-   {fn:'app.payroll_read_access_on(text)',app:true},
+   {fn:'app.payroll_read_access_on(text)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.payroll_tax_basis_reader_arm(uuid,uuid,boolean)',app:true},
    {fn:'app.payroll_import_tax_reader_arm(uuid,uuid,jsonb,boolean)',app:true},
    {fn:'app.payroll_read_access_forced(text)',app:false},
@@ -1561,8 +1565,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_self_employment_ids()',app:true},
    {fn:'app.payroll_self_employment_arm(uuid,uuid[])',app:true},
    // 7760 (Release B fix C): the employment_rls administration maps and arm, evaluated by the application role.
-   {fn:'app.employment_admin_maps(boolean)',app:true},
+   // 7910 also grants the maps and the switch reader to every role person_rls applies to (person's readers).
+   {fn:'app.employment_admin_maps(boolean)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
+   // 7910 (Release B fix D): the person_rls administration arm, evaluated under every role that reads person.
+   {fn:'app.person_admin_arm(uuid,jsonb)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.person_admin_estimate(uuid,integer)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
    // 7765 (production 1 Dec 2026): the scoped immutability trigger of the two correction tables (no EXECUTE needed) and the
    // reset definer that archives and removes one processed run's corrections inside its reset.
    {fn:'app.payroll_tax_basis_immutable()',app:false},

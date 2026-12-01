@@ -27,7 +27,9 @@ it('keeps passive Org evidence outside the original native Movement business-eve
  expect(start).toBeGreaterThan(0);expect(end).toBeGreaterThan(start);
  const list=source.slice(start,end);
  let legacyList=list;
- for(const recorded of ['MOVEMENT_HISTORY_EDITED_EVENT', "'reporting-line.superseded'", "'reporting-line.ended'"]){
+ // Board f3d30999 — INFORMATION_CORRECTION_WITHDRAWN_EVENT (a deleted information correction) is recorded Movement
+ // evidence about an Information-Only Correction, not passive Org evidence; it is stripped like the recorded events above.
+ for(const recorded of ['MOVEMENT_HISTORY_EDITED_EVENT', "'reporting-line.superseded'", "'reporting-line.ended'", 'INFORMATION_CORRECTION_WITHDRAWN_EVENT']){
   const entry='  '+recorded+',\n';
   expect(legacyList.split(entry)).toHaveLength(2);
   legacyList=legacyList.replace(entry,'');

@@ -28,12 +28,13 @@ export async function informationContextAction(employmentId: string, effectiveOn
 }
 
 /** Board 4604dccc — the Effective Date replaces the "from the join date" tickbox: the join date is the earliest choice. */
-export async function previewInformationAction(input: { employmentId: string; changes: InformationChanges; reason: string; effectiveOn?: string }) {
+/** Board f3d30999 — `editsEventId`: Edit on an Information corrected line; the new correction names the one it edits. */
+export async function previewInformationAction(input: { employmentId: string; changes: InformationChanges; reason: string; effectiveOn?: string; editsEventId?: string }) {
   const ctx = await requireAdmin();
-  return withCorrectionFeedback(() => previewInformationCorrection(ctx, { employmentId: input.employmentId, changes: input.changes, reason: input.reason, ...(typeof input.effectiveOn === 'string' ? { effectiveOn: input.effectiveOn } : {}) }));
+  return withCorrectionFeedback(() => previewInformationCorrection(ctx, { employmentId: input.employmentId, changes: input.changes, reason: input.reason, ...(typeof input.effectiveOn === 'string' ? { effectiveOn: input.effectiveOn } : {}), ...(typeof input.editsEventId === 'string' && input.editsEventId ? { editsEventId: input.editsEventId } : {}) }));
 }
 
-export async function saveInformationAction(input: { employmentId: string; changes: InformationChanges; reason: string; fingerprint: string; effectiveOn?: string; acknowledgeClosedPayroll?: boolean }) {
+export async function saveInformationAction(input: { employmentId: string; changes: InformationChanges; reason: string; fingerprint: string; effectiveOn?: string; acknowledgeClosedPayroll?: boolean; editsEventId?: string }) {
   const ctx = await requireAdmin();
   return withCorrectionFeedback(async () => {
     const result = await correctInformation(ctx, {
@@ -44,6 +45,7 @@ export async function saveInformationAction(input: { employmentId: string; chang
       method: 'manual',
       ...(typeof input.effectiveOn === 'string' ? { effectiveOn: input.effectiveOn } : {}),
       acknowledgeClosedPayroll: input.acknowledgeClosedPayroll === true,
+      ...(typeof input.editsEventId === 'string' && input.editsEventId ? { editsEventId: input.editsEventId } : {}),
     });
     revalidatePath('/admin/personnel');
     revalidatePath('/admin/personnel/' + input.employmentId);

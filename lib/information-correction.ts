@@ -39,6 +39,8 @@ export type InformationReplacedCorrection={sequence:number;effectiveOn:string;sa
 export type InformationPreview={effectiveOn:string;employmentId:string;employeeCode:string;name:string;fingerprint:string;before:InformationValues;after:InformationValues;beforeLabels:InformationValues;afterLabels:InformationValues;reason:string;changed:InformationField[];
  /** Board 154511c4 — the correction reaches back to the start of the dated history. Kept on events for older readers. */
  fromJoinDate?:true;warnings?:InformationWarning[];
+ /** Board f3d30999 — this correction is an Edit of the correction saved at this sequence (same Effective Date). */
+ editsSequence?:number;
  /** Board 154511c4 — saving moves the start of the dated records (company/position, salary, reporting line) to the Group Join Date. */
  alignStart?:{from:string;to:string};
  /** Board 4604dccc — the earliest Effective Date (the start of the employee's dated history, the Group Join Date). */

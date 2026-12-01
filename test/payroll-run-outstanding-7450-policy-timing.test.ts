@@ -37,7 +37,10 @@ import {isIdentityStatement,observeStatements,type Captured} from './helpers/sta
  * worst of the two administrators: read 22 ms / 46 ms planning / 2,055 buffers; claim 44 ms / 163 ms / 2,127; job
  * upsert 16 ms / 90 ms / 207; delete 4 ms / 35 ms / 71. Re-measured 26 Nov 2026 on both SHAs (runs 45748576040,
  * 45748594554, 45748603419): claim group 2,107-2,111 buffers, company-scoped 1,053; the 4,775 of gate 45745276929 was
- * stale payslip statistics (see the analyze in beforeAll), not the rules, so the bound is unchanged. Time ceilings leave room for runner variance; buffer ceilings
+ * stale payslip statistics (see the analyze in beforeAll), not the rules, so the bound is unchanged. Likewise 1 Dec 2026:
+ * the 2,466 job upsert of gate 46664915214 and the 3,394 group claim of gate 46500137353 were relation-cache rebuilds and
+ * this file's own dead row versions (see explainRolledBack), with the same plan, nodes and loops, so the bounds are
+ * unchanged. Time ceilings leave room for runner variance; buffer ceilings
  * are about 1.5 times the measure, so the policy's EXISTS running once per element of the stored id lists (700 probes)
  * instead of once per stored row would exceed them. Planning is dominated by payroll_batch's own row-security policies,
  * which every EXISTS on payroll_batch expands again (about 100 subplan nodes per reference, almost none executed). */
@@ -101,23 +104,60 @@ async function identityOf(ctx:SessionContext):Promise<Captured>{
  expect(identity,'identity statement').toBeTruthy();
  return identity!;
 }
-/** EXPLAIN (ANALYZE, BUFFERS) of one statement in the application role, after the identity statement, rolled back. */
-async function explainRolledBack(identity:Captured,statement:{sql:string;params:readonly unknown[]}):Promise<Explained&{profile:{role:string;bypass:boolean;rowSecurity:string;jit:string}}>{
- let out:(Explained&{profile:{role:string;bypass:boolean;rowSecurity:string;jit:string}})|undefined;
- await client.begin(async tx=>{
-  await tx.unsafe(identity.sql,identity.params as never[]);
-  const [profile]=await tx.unsafe(`select current_user as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
-   current_setting('row_security') as "rowSecurity",current_setting('jit') as jit`) as unknown as {role:string;bypass:boolean;rowSecurity:string;jit:string}[];
-  const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
-  const plan=(rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode;'Execution Time':number;'Planning Time':number;Triggers?:unknown}];
-  out={plan:plan[0].Plan,executionMs:plan[0]['Execution Time'],planningMs:plan[0]['Planning Time'],triggers:plan[0].Triggers??null,profile};
-  throw ROLLBACK;
- }).catch(error=>{if(error!==ROLLBACK)throw error;});
- return out!;
+/** Blocks this transaction has fetched so far from each pg_catalog relation (pg_stat_get_xact_blocks_fetched). */
+const CATALOG_BLOCKS=`select c.relname as rel,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks from pg_class c
+ where c.relnamespace='pg_catalog'::regnamespace and pg_stat_get_xact_blocks_fetched(c.oid)>0`;
+/** A measurement is retried only when the relation cache was rebuilt inside it, never because of its buffers. */
+const MAX_ATTEMPTS=5;
+type Attempt={buffers:number;rebuiltCatalogBlocks:Record<string,number>};
+type Measured=Explained&{profile:{role:string;bypass:boolean;rowSecurity:string;jit:string};attempts:Attempt[]};
+
+/** EXPLAIN (ANALYZE, BUFFERS) of one statement in the application role, after the identity statement, rolled back.
+ *
+ * Shared buffers count every page the backend touches while executing, including catalog pages it reads to rebuild its
+ * relation cache. Two things made that count depend on the rest of the gate rather than on the rules (alpha-focused-checks
+ * 46679161496, 46679168600 and 46679179018, gate units of 46664915214 and 46500137353, per-relation counts):
+ *  - cache rebuilds: autovacuum, analyze and other worker databases' TRUNCATE storms (the invalidation queue is shared
+ *    by the whole cluster) invalidate this backend's relation cache. The next statement rebuilds it while it executes,
+ *    reading pg_trigger, pg_attribute, pg_index and pg_statistic. The same plan, nodes and loops then counted
+ *    1,006 instead of 210 (job upsert) and 2,764 instead of 937 (company-scoped claim); gate 46664915214's 2,466 is
+ *    this. A plain EXPLAIN first, in the same transaction, absorbs pending invalidations and keeps the planner's locks.
+ *    The measured statement then takes no new lock on those relations, so it processes no invalidation for them. Function
+ *    bodies still take their own locks, so a rebuild inside the measurement is detected and the measurement retaken
+ *    (up to MAX_ATTEMPTS). Detection: pg_catalog blocks other than the plan's own relations and pg_class (the probe
+ *    reads it). Every attempt is printed in the evidence line, and the bound is checked on the undisturbed one.
+ *  - the test's own dead row versions: allDue() and every rolled-back claim rewrite the 70 stored answers, so the
+ *    claim's arbiter and policy probes walked 576 to 1,592 payroll_run_outstanding blocks depending on whether
+ *    autovacuum had come by (group claim 2,063 to 3,021; gate 46500137353's 3,394 is the same). Vacuuming that
+ *    70-row table before each measurement removes only versions this file created, so the count is the rules' own. */
+async function explainRolledBack(identity:Captured,statement:{sql:string;params:readonly unknown[]}):Promise<Measured>{
+ const attempts:Attempt[]=[];
+ for(let attempt=1;attempt<=MAX_ATTEMPTS;attempt++){
+  await owner.client.unsafe('vacuum public.payroll_run_outstanding');
+  let out:Measured|undefined;
+  await client.begin(async tx=>{
+   await tx.unsafe(identity.sql,identity.params as never[]);
+   const [profile]=await tx.unsafe(`select current_user as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
+    current_setting('row_security') as "rowSecurity",current_setting('jit') as jit`) as unknown as {role:string;bypass:boolean;rowSecurity:string;jit:string}[];
+   await tx.unsafe(`explain (format json) ${statement.sql}`,statement.params as never[]);
+   const before=new Map((await tx.unsafe(CATALOG_BLOCKS) as unknown as {rel:string;blocks:number}[]).map(r=>[r.rel,r.blocks]));
+   const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
+   const after=await tx.unsafe(CATALOG_BLOCKS) as unknown as {rel:string;blocks:number}[];
+   const plan=(rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode;'Execution Time':number;'Planning Time':number;Triggers?:unknown}];
+   const own=new Set(nodes(plan[0].Plan).flatMap(n=>[n['Relation Name'],n['Index Name']]).filter(Boolean));
+   const rebuilt=Object.fromEntries(after.map(r=>[r.rel,r.blocks-(before.get(r.rel)??0)] as const)
+    .filter(([rel,blocks])=>blocks>0&&!own.has(rel)&&rel!=='pg_class'&&!rel.startsWith('pg_class_')));
+   attempts.push({buffers:(plan[0].Plan['Shared Hit Blocks']??0)+(plan[0].Plan['Shared Read Blocks']??0),rebuiltCatalogBlocks:rebuilt});
+   out={plan:plan[0].Plan,executionMs:plan[0]['Execution Time'],planningMs:plan[0]['Planning Time'],triggers:plan[0].Triggers??null,profile,attempts};
+   throw ROLLBACK;
+  }).catch(error=>{if(error!==ROLLBACK)throw error;});
+  if(Object.keys(attempts.at(-1)!.rebuiltCatalogBlocks).length===0)return out!;
+ }
+ throw new Error(`the relation cache was rebuilt during every one of ${MAX_ATTEMPTS} measurements: ${JSON.stringify(attempts)}`);
 }
 
 /** The bounds every 7450 plan meets, and its evidence line. */
-function expectBounded(kind:Kind,label:string,explained:Explained&{profile:{role:string;bypass:boolean;rowSecurity:string;jit:string}},storedRows:number){
+function expectBounded(kind:Kind,label:string,explained:Measured,storedRows:number){
  expect(explained.profile,`${label} runs as the application role under row security`).toEqual({role:'ai_hr_app',bypass:false,rowSecurity:'on',jit:'off'});
  const all=nodes(explained.plan);
  const policyNodes=all.filter(n=>n['Relation Name']==='payroll_run_outstanding'||n['Relation Name']==='payroll_batch');
@@ -127,7 +167,7 @@ function expectBounded(kind:Kind,label:string,explained:Explained&{profile:{role
  const row={kind,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
   maxPolicyNodeLoops:maxLoops,storedRows,subplans,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,
-   filter:n.Filter?n.Filter.slice(0,200):null})),triggers:explained.triggers};
+   filter:n.Filter?n.Filter.slice(0,200):null})),triggers:explained.triggers,attempts:explained.attempts};
  console.log('POLICY_TIMING_7450 '+JSON.stringify(row));
  expect(policyNodes.length,`${label}: the plan reads payroll_run_outstanding or payroll_batch`).toBeGreaterThan(0);
  expect(maxLoops,`${label}: a node over payroll_run_outstanding / payroll_batch loops at most once per stored answer`).toBeLessThanOrEqual(storedRows);
