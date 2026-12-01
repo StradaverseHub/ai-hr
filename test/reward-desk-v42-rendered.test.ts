@@ -32,7 +32,9 @@ const MENU:Record<string,{managing:string[];configuration:string[];budget:boolea
  buCeo:{managing:['Home','Off-Cycle','Analytics'],configuration:[],budget:false,readiness:false},
  gr:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Cycle readiness','Organisation & route','Data Centre','Rules','Matrices','Budgets & limits','Eligibility & dates','Exemptions','Approval Matrix','Access'],budget:true,readiness:true},
  // CTRO edits salary structures, bonus matrices and PAT, so today's change log (Activity) opens for it, as v42 shows.
- ctro:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Rules'],budget:true,readiness:false},
+ // Boards 3d3b46d4 + 7662ab33 (PR 404): a CTRO with configuration authority (here, the CTRO seat on the reviews) opens the
+ // companies it configures from Cycle readiness › Companies, so the menu shows Cycle readiness.
+ ctro:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Cycle readiness','Rules'],budget:true,readiness:false},
  ec:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Rules'],budget:true,readiness:false},
  pbp:{managing:['Home','Approvals','Off-Cycle','Analytics','Activity'],configuration:['Rules'],budget:true,readiness:false},
  payroll:{managing:['Home','Approvals','Activity'],configuration:[],budget:false,readiness:false},
