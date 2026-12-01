@@ -29,6 +29,16 @@ const nextConfig: NextConfig = {
   },
 
   /**
+   * ADR-0184 decision 4 (footprint work, 1 Dec 2026): Next runs its page-data and prerender workers with
+   * --enable-source-maps while this is true (its default since 16.3), and Node then keeps the parsed source map of every
+   * server chunk a worker loads. Measured on the stages 2-5 build (474feadebf) by calling Next's own isPageStatic over
+   * each half of the 976 routes in one process: 1.91 and 1.96 GB of live heap with maps, against V8's ~2 GB worker
+   * limit; 0.71 GB for a half and 0.97 GB for all routes without. Delegated CI builds turn it off. It changes no output,
+   * only how a build-time prerender error's stack trace is printed. Every other build keeps Next's default.
+   */
+  ...(typeCheckDelegatedToCi && { enablePrerenderSourceMaps: false }),
+
+  /**
    * 5b2a7f0f — `fontkit` IS REQUIRED AT RUNTIME, NOT BUNDLED, AND THAT IS NOT A PREFERENCE.
    *
    * `lib/payslip-pdf-fonts.ts` loads fontkit so pdf-lib can subset the Unicode faces the payslip needs.
