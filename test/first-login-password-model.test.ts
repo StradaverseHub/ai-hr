@@ -21,7 +21,7 @@ describe('first-time login rules',()=>{
  it('ranks roles as the database admissions do and offers only manual-setup roles',()=>{
   expect([roleRank('super_admin',null),roleRank('hr_admin',null),roleRank('hr_admin','c'),roleRank('employee',null),roleRank('payroll_partner','c')]).toEqual([3,2,1,0,0]);
   expect(grantsRank([{role:'employee',companyId:null},{role:'hr_admin',companyId:'c'}])).toBe(1);expect(grantsRank([])).toBe(0);
-  expect([...FIRST_LOGIN_ROLES]).toEqual(['employee','manager','hr_admin','super_admin','payroll_partner','performance_comp_partner']);
+  expect([...FIRST_LOGIN_ROLES]).toEqual(['employee','manager','hr_admin','super_admin','payroll_partner','performance_comp_partner','performance_partner','recruiting_partner']);
  });
  it('applies the legacy rule exactly as the server does when no policy is saved',()=>{
   const samples=['Thirteen chars','Fourteen chars','x'.repeat(128),'x'.repeat(129),'Has the user nur.example inside','Contains nur@example.test here','中文密码中文密码中文密码中文密码'];
