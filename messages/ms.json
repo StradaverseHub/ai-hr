@@ -2079,7 +2079,30 @@
           "correct": "Betulkan",
           "correctHint": "Betulkan membuka Pembetulan Maklumat Sahaja dengan Tarikh Berkuat Kuasa ini. Pilih Tarikh Berkuat Kuasa yang lebih awal untuk mengalihkannya, atau betulkan nilainya.",
           "mappingHint": "Tarikh kemas kini struktur organisasi tidak boleh diubah dari halaman pekerja ini. Semaknya dalam tetapan Organisasi.",
-          "untaggedHint": "Rekod ini disimpan tanpa peristiwa pergerakan. Betulkan membetulkan nilainya dari Tarikh Berkuat Kuasanya."
+          "untaggedHint": "Rekod ini disimpan tanpa peristiwa pergerakan. Betulkan membetulkan nilainya dari Tarikh Berkuat Kuasanya.",
+          "editHint": "Sunting mengubah pembetulan ini dari Tarikh Berkuat Kuasanya; senarai kekal satu baris. Padam membuangnya, dan rekod pekerja dikira semula daripada sejarah yang tinggal.",
+          "earlierVersions": "Versi terdahulu",
+          "deletedBadge": "Dipadam",
+          "deletedBy": "Dipadam oleh {name} pada {date} · {reason}",
+          "deletedOn": "Dipadam pada {date} · {reason}",
+          "deleteReview": {
+            "title": "Padam peristiwa Maklumat dibetulkan ini?",
+            "intro": "Pembetulan bertarikh {date} tidak akan terpakai lagi. Mulai tarikh itu rekod pekerja kembali kepada apa yang dinyatakan oleh sejarah yang tinggal.",
+            "savedBy": "Disimpan oleh {name} pada {date}",
+            "savedOn": "Disimpan pada {date}",
+            "savedReason": "Sebab",
+            "field": "Medan",
+            "now": "Kini (dengan pembetulan)",
+            "after": "Selepas padam",
+            "kept": "kekal seperti sedia ada: perubahan kemudian memilikinya",
+            "restoredTitle": "Pembetulan terdahulu terpakai semula",
+            "restored": "{fields} mulai {date} datang semula daripada peristiwa Maklumat dibetulkan yang disimpan pada {saved}.",
+            "closedPayroll": "Gaji untuk {periods} telah ditutup. Slip gaji dan Borang EA yang dikeluarkan mengekalkan butiran semasa ia dikeluarkan. Gaji terbuka menggunakan butiran yang dipulihkan dari larian seterusnya.",
+            "reason": "Sebab (wajib)",
+            "reasonPlaceholder": "cth. Dicipta secara tersilap untuk pekerja yang salah",
+            "confirm": "Padam peristiwa",
+            "cancel": "Batal"
+          }
         },
         "rehire": {
           "intro": "Diambil Semula memulakan tempoh pekerjaan baharu untuk {name}. Tempoh sebelumnya ({code}, {start} hingga {end}), peletakan jawatan, slip gaji dan Borang EA kekal seperti sedia ada. Butiran peribadi, No. KP, nombor KWSP/PERKESO/cukai, butiran bank dan log masuk dibawa ke hadapan.",
@@ -3875,7 +3898,10 @@
       "closedPayroll": "Gaji bagi {periods} sudah ditutup dalam tempoh yang dibetulkan. Gaji yang ditutup, slip gaji, Borang EA dan serahan berkanun tidak dikira semula.",
       "closedPayrollAcknowledge": "Saya mengesahkan bahawa gaji yang ditutup kekal seperti yang dikeluarkan.",
       "importClosedPayroll": "Baris ini membetulkan tempoh yang mempunyai gaji ditutup. Sahkan di bawah untuk menyimpannya; tanpa pengesahan, baris ini tidak disimpan.",
-      "importClosedPayrollRow": "Baris {row} · {employee} · {periods}"
+      "importClosedPayrollRow": "Baris {row} · {employee} · {periods}",
+      "editKeepsEffectiveDate": "Suntingan mengekalkan Tarikh Berkuat Kuasa ini. Untuk menggunakan tarikh lain, padam pembetulan ini dan rekod yang baharu.",
+      "deletedBadge": "Dipadam",
+      "deletedBy": "Dipadam oleh {name} pada {date}: {reason}"
     }
   },
   "importErrorLogMovement": {

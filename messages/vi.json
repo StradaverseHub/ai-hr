@@ -2079,7 +2079,30 @@
           "correct": "Sửa",
           "correctHint": "Sửa sẽ mở Chỉ chỉnh sửa thông tin với Ngày hiệu lực này. Chọn Ngày hiệu lực sớm hơn để dời nó, hoặc sửa các giá trị.",
           "mappingHint": "Không thể đổi ngày của cập nhật cơ cấu tổ chức từ trang của nhân viên này. Hãy xem lại trong phần cài đặt Tổ chức.",
-          "untaggedHint": "Bản ghi này được lưu mà không có sự kiện biến động. Sửa sẽ sửa các giá trị kể từ Ngày hiệu lực của nó."
+          "untaggedHint": "Bản ghi này được lưu mà không có sự kiện biến động. Sửa sẽ sửa các giá trị kể từ Ngày hiệu lực của nó.",
+          "editHint": "Sửa thay đổi lần hiệu chỉnh này từ Ngày hiệu lực của nó; danh sách vẫn giữ một dòng. Xóa sẽ loại bỏ nó, và hồ sơ nhân viên được xác định lại từ lịch sử còn lại.",
+          "earlierVersions": "Các phiên bản trước",
+          "deletedBadge": "Đã xóa",
+          "deletedBy": "Đã xóa bởi {name} vào {date} · {reason}",
+          "deletedOn": "Đã xóa vào {date} · {reason}",
+          "deleteReview": {
+            "title": "Xóa sự kiện \"Đã hiệu chỉnh thông tin\" này?",
+            "intro": "Lần hiệu chỉnh ngày {date} sẽ không còn áp dụng. Từ ngày đó, hồ sơ nhân viên trở về theo lịch sử còn lại.",
+            "savedBy": "Lưu bởi {name} vào {date}",
+            "savedOn": "Lưu vào {date}",
+            "savedReason": "Lý do",
+            "field": "Trường",
+            "now": "Hiện tại (có hiệu chỉnh)",
+            "after": "Sau khi xóa",
+            "kept": "giữ nguyên: một thay đổi sau quyết định giá trị này",
+            "restoredTitle": "Một lần hiệu chỉnh trước được áp dụng lại",
+            "restored": "{fields} từ {date} lại lấy theo sự kiện \"Đã hiệu chỉnh thông tin\" được lưu vào {saved}.",
+            "closedPayroll": "Bảng lương {periods} đã được đóng. Phiếu lương và Mẫu EA đã phát hành giữ nguyên thông tin khi phát hành. Bảng lương đang mở dùng thông tin đã khôi phục từ lần chạy tiếp theo.",
+            "reason": "Lý do (bắt buộc)",
+            "reasonPlaceholder": "vd. Tạo nhầm cho sai nhân viên",
+            "confirm": "Xóa sự kiện",
+            "cancel": "Hủy"
+          }
         },
         "rehire": {
           "intro": "Tái tuyển dụng bắt đầu một giai đoạn làm việc mới cho {name}. Giai đoạn trước ({code}, {start} đến {end}), việc nghỉ việc, phiếu lương và Biểu mẫu EA được giữ nguyên. Thông tin cá nhân, số CMND/IC, số EPF/SOCSO/thuế, thông tin ngân hàng và tài khoản đăng nhập được giữ lại.",
@@ -3875,7 +3898,10 @@
       "closedPayroll": "Bảng lương cho {periods} đã đóng trong giai đoạn được sửa. Bảng lương đã đóng, phiếu lương, Mẫu EA và hồ sơ nộp theo luật định không được tính lại.",
       "closedPayrollAcknowledge": "Tôi xác nhận bảng lương đã đóng được giữ nguyên như đã phát hành.",
       "importClosedPayroll": "Các dòng này sửa một giai đoạn có bảng lương đã đóng. Xác nhận bên dưới để lưu; nếu không xác nhận, các dòng này sẽ không được lưu.",
-      "importClosedPayrollRow": "Dòng {row} · {employee} · {periods}"
+      "importClosedPayrollRow": "Dòng {row} · {employee} · {periods}",
+      "editKeepsEffectiveDate": "Khi sửa, Ngày hiệu lực này được giữ nguyên. Để dùng ngày khác, hãy xóa lần hiệu chỉnh này và ghi nhận lần mới.",
+      "deletedBadge": "Đã xóa",
+      "deletedBy": "Đã xóa bởi {name} vào {date}: {reason}"
     }
   },
   "importErrorLogMovement": {
