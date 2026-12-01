@@ -91,10 +91,10 @@ describe('Reset Payroll Process with income-tax corrections',()=>{
   await expect(owner.client.begin(async tx=>{await tx`select set_config('app.payroll_tax_basis_reset_batch',${february},true)`;await tx`delete from payroll_tax_basis_revision where payslip_id=${janSlip.id}::uuid`;})).rejects.toThrow(/immutable/);
   await expect(owner.client`delete from payroll_tax_basis_revision where payslip_id=${janSlip.id}::uuid`).rejects.toThrow(/immutable/);
   // The removal definer refuses outside a reset, for another tenant, and for a run that is not processed.
-  await expect(withTenant(ctx,tx=>tx.execute(sql`select app.payroll_reset_remove_tax_corrections(${january}::uuid)`))).rejects.toThrow(/authority unavailable/);
+  await expect(withTenant(ctx,tx=>tx.execute(sql`select app.payroll_reset_remove_tax_corrections(${january}::uuid)`))).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/authority unavailable/)})});
   await expect(withTenant({...ctx,tenantId:randomUUID()},tx=>tx.execute(sql`select set_config('app.payroll_reset_event',${randomUUID()},true), app.payroll_reset_remove_tax_corrections(${january}::uuid)`))).rejects.toThrow();
   const draft=(await createBatch(ctx,{companyId:b.companyId,payPeriod:'2026-03'})).batchId;
-  await expect(withTenant(ctx,async tx=>{await tx.execute(sql`select set_config('app.payroll_reset_event',${randomUUID()},true)`);await tx.execute(sql`select app.payroll_reset_remove_tax_corrections(${draft}::uuid)`);})).rejects.toThrow(/authority unavailable/);
+  await expect(withTenant(ctx,async tx=>{await tx.execute(sql`select set_config('app.payroll_reset_event',${randomUUID()},true)`);await tx.execute(sql`select app.payroll_reset_remove_tax_corrections(${draft}::uuid)`);})).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/authority unavailable/)})});
   expect(await owner.db.select().from(S.payrollTaxBasisRevision)).toHaveLength(2);
   expect(await archive()).toEqual([]);
   // The custody table is closed to the application and immutable.
