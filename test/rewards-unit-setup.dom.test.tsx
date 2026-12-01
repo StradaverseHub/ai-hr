@@ -7,7 +7,7 @@ import {captureAiReviewScreenshots,aiReviewDomHtml} from './helpers/ai-review-sc
 import {resolveServerTree} from './helpers/server-tree';
 import {emptyRewardPreparation} from '../packs/rewards/preparation-model';
 // 70d5e7c5 — Configuration › Review Set-up for one review: checklist, one step at a time, release bar.
-const copies={en,ms,zh,ta,th,vi:viCopy};
+const copies=typedCatalogues({en,ms,zh,ta,th,vi:viCopy});
 const state=vi.hoisted(()=>({locale:'en' as keyof typeof copies,canEdit:true,isGr:true,required:true,outsideYear:false,checks:true,steps:{} as Record<string,unknown>,previews:0}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()}),redirect:vi.fn()}));
@@ -30,6 +30,7 @@ vi.mock('../packs/rewards/service',()=>({
  getRewardUnit:async()=>({companyName:'Fictional Company',name:'Fictional Unit',cycle:{name:'2026 Annual Compensation Review'},unit:{policy:{blockedFrom:'2026-10-01',blockedTo:'2026-12-31',payWindowKeep:{}}},rows:[]}),
 }));
 import SetupPage from '../app/admin/rewards/review-setup/[unitId]/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(()=>{cleanup();Object.assign(state,{locale:'en',canEdit:true,isGr:true,required:true,outsideYear:false,checks:true,steps:{},previews:0});});
 async function show(searchParams:Record<string,string>={}){const tree=await resolveServerTree(await SetupPage({params:Promise.resolve({unitId:'unit'}),searchParams:Promise.resolve(searchParams)}));return render(<NextIntlClientProvider locale={state.locale} messages={copies[state.locale]} onError={error=>{throw error;}}>{tree}</NextIntlClientProvider>);}
 describe('Review Set-up detail (70d5e7c5)',()=>{

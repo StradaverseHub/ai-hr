@@ -12,7 +12,7 @@ import viMessages from '../messages/vi.json';
 import th from '../messages/th.json';
 import ta from '../messages/ta.json';
 
-const catalogues = { en, ms, zh, vi: viMessages, th, ta };
+const catalogues = typedCatalogues({ en, ms, zh, vi: viMessages, th, ta });
 const state = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ms' | 'zh' | 'vi' | 'th' | 'ta' }));
 vi.mock('server-only', () => ({}));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: any) => <a {...props}>{children}</a> }));
@@ -25,6 +25,7 @@ vi.mock('../core/ai-config', () => ({ getAiConfigView: async () => ({ storable: 
 vi.mock('../core/entitlements', () => ({ isModuleEnabledOrFalse: () => false }));
 vi.mock('../components/ai-config-form', () => ({ AiConfigForm: () => null }));
 import { AiProviderScreen as AiConfigPage } from '../app/admin/ai/provider-screen';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 describe('/admin/ai privacy note', () => {
   it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('renders the all-features note in %s', async locale => {

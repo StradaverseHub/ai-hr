@@ -26,7 +26,7 @@ import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const LOCALES=['en','ms','zh','vi','ta','th'] as const;
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as typeof en & {aiCentre:Record<string,any>};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',view:null as unknown,setup:null as unknown,reads:[] as unknown[],
  // The measured part of the former Opportunities page: one fictional process, 12 staff actions per 30 days.
@@ -65,6 +65,7 @@ import {AiCentreInsights} from '../components/ai-centre/insights';
 import {resolveServerTree} from './helpers/server-tree';
 import {AiCentreTabs} from '../components/ai-centre/centre-tabs';
 import {isAdmin} from '../lib/authz-model';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const C1='00000000-0000-4000-8000-0000000000c1',C2='00000000-0000-4000-8000-0000000000c2';
 const COMPANIES=[{id:C1,name:'Fictional Alpha Sdn Bhd'},{id:C2,name:'Fictional Beta Sdn Bhd'}];

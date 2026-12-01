@@ -21,7 +21,7 @@ import th from '../messages/th.json';
 
 type Locale = 'en' | 'ms' | 'zh' | 'vi' | 'ta' | 'th';
 const LOCALES = ['en', 'ms', 'zh', 'vi', 'ta', 'th'] as const;
-const CATALOGUES = { en, ms, zh, vi: vi_, ta, th };
+const CATALOGUES = typedCatalogues({ en, ms, zh, vi: vi_, ta, th });
 const state = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ms' | 'zh' | 'vi' | 'ta' | 'th' }));
 const mark = vi.hoisted(() => ({ action: vi.fn() }));
 vi.mock('next/link', () => ({ default: ({ children, prefetch: _prefetch, ...props }: any) => <a {...props}>{children}</a> }));
@@ -36,6 +36,7 @@ vi.mock('next-intl/server', async () => {
 });
 vi.mock('../app/assistant/learning-actions', () => ({ markAnswerAction: mark.action, recordCardSignalAction: vi.fn() }));
 import { ConversationReply } from '../components/ai-centre/conversation-reply';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const messagesFor = (locale: Locale) => withAiCentre(locale, CATALOGUES[locale] as Record<string, unknown>) as Record<string, any>;
 const turn = (over: Record<string, unknown> = {}) => ({ turnId: randomUUID(), reply: 'You have 12 days of annual leave.', mode: 'answer', slot: null, suggestion: null, proposals: [],

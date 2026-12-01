@@ -10,7 +10,7 @@ import th from '../messages/th.json';
 import ta from '../messages/ta.json';
 import { captureAiReviewScreenshots } from './helpers/ai-review-screenshots';
 import type { FeedbackRow } from '../core/feedback';
-const copies = { en, ms, zh, vi: viCopy, th, ta };
+const copies = typedCatalogues({ en, ms, zh, vi: viCopy, th, ta });
 const state = vi.hoisted(() => ({ locale: 'en' as keyof typeof copies, rows: [] as FeedbackRow[], query: vi.fn(), counts: undefined as { status: string; count: number }[] | undefined }));
 vi.mock('next/link', () => ({ default: ({ children, scroll, ...props }: any) => <a {...props}>{children}</a> }));
 vi.mock('../components/intent-link', () => ({ default: ({ children, scroll, ...props }: any) => <a {...props}>{children}</a> }));
@@ -22,6 +22,7 @@ vi.mock('../app/feedback/actions', () => ({ submitFeedbackAction: vi.fn(), bulkR
 vi.mock('../core/feedback', () => ({ FEEDBACK_LIST_LIMIT: 200, feedbackBoardCounts: async () => state.counts ?? Object.entries(state.rows.reduce((acc, row) => { const key = feedbackBoardStatus(row); acc[key] = (acc[key] ?? 0) + 1; return acc; }, {} as Record<string, number>)).map(([status, count]) => ({ status, count })), listFeedback: (...args: any[]) => { state.query(...args); return Promise.resolve(state.rows); } }));
 import FeedbackPage from '../app/feedback/page';
 import { feedbackBoardStatus } from '../lib/feedback-release';
+import {typedCatalogues} from './helpers/message-catalogues';
 function fixtures(): FeedbackRow[] {
   return ['staging', 'production_ready', 'production', 'deployed', 'blocked', 'building'].map((st, i) => ({
     id: `00000000-0000-0000-0000-00000000000${i}`, title: ['Improve claim receipt uploads', 'Clarify leave balance', 'Show payroll approval history', 'Historical deployment', 'Awaiting a decision', 'Improve feedback search'][i],

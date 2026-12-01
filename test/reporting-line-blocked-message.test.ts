@@ -12,6 +12,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 /** Board 2f9404ea — the pure parts of the named reporting-line refusal: what created a line, the sentence in every
  *  locale, the link marker and the Movement import code. Fictional ids and names; the database read is proven in
@@ -60,7 +61,7 @@ describe('the named refusal',()=>{
   expect(reportingLineBlockedMessage([],'2026-11-13',t,dmy)).toBe('');
  });
  it('never names an employee the actor may not view',()=>{
-  for(const [locale,messages] of Object.entries({en,ms,ta,th,vi,zh})){
+  for(const [locale,messages] of Object.entries(typedCatalogues({en,ms,ta,th,vi,zh}))){
    const text=reportingLineBlockedMessage([hidden],'2026-11-13',translator(locale,messages),dmy);
    expect(text,locale).toContain('20-Nov-2026');
    expect(text,locale).toContain('13-Nov-2026');
@@ -70,7 +71,7 @@ describe('the named refusal',()=>{
   }
  });
  it('says every kind in every locale, with both dates and the employee',()=>{
-  for(const [locale,messages] of Object.entries({en,ms,ta,th,vi,zh})){
+  for(const [locale,messages] of Object.entries(typedCatalogues({en,ms,ta,th,vi,zh}))){
    const t=translator(locale,messages),m=messages.people.detail.reportingLineBlocked;
    for(const kind of ['hire','directSuperiorChange','correction'] as const){
     const r=reportingLineBlockedMessage([reports({kind})],'2026-11-13',t,dmy),o=reportingLineBlockedMessage([own({kind})],'2026-11-13',t,dmy);

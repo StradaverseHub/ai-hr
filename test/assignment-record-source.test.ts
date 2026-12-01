@@ -13,6 +13,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const base={companyId:'co-a',employmentType:'full_time',businessUnitId:'bu-a',departmentId:'dept-a',positionId:'pos-a'};
 const v=(id:string,validFrom:string,validTo:string|null,over:Partial<AssignmentRecordVersion>={}):AssignmentRecordVersion=>({id,validFrom,validTo,...base,...over});
@@ -79,7 +80,7 @@ describe('the named refusal',()=>{
  const record={versionId:'0b7c6f2e-8d3a-4c51-9a8e-1f2d3c4b5a69',kind:'correction' as const,effectiveDate:'2026-11-12',fields:['departmentId','positionId']};
  const dmy=(d:string)=>({'2026-11-12':'12-Nov-2026','2026-11-02':'02-Nov-2026'} as Record<string,string>)[d]??d;
  it('names what the record is, its date and what it changed, in every locale',()=>{
-  for(const [locale,messages] of Object.entries({en,ms,ta,th,vi,zh})){
+  for(const [locale,messages] of Object.entries(typedCatalogues({en,ms,ta,th,vi,zh}))){
    const t=translator(locale,messages,'people.detail'),fields=translator(locale,messages,'people.informationCorrection.fields');
    for(const kind of ['correction','mapping','movement','untagged'] as const){
     const text=assignmentBlockedMessage({...record,kind},'2026-11-02',t,fields,dmy);

@@ -9,9 +9,10 @@ import {NotificationCenter} from '../components/notification-center';
 import {withAiCentre} from './helpers/ai-centre-messages';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viMessages from '../messages/vi.json';
 import aiEn from '../messages/ai-centre/en.json';import aiMs from '../messages/ai-centre/ms.json';
+import {typedCatalogues} from './helpers/message-catalogues';
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}));
 vi.mock('../app/notification-actions',()=>({markAllNotificationsReadAction:vi.fn(),markNotificationReadAction:vi.fn()}));
-const catalogues={en,ms,zh,ta,th,vi:viMessages};
+const catalogues=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 afterEach(cleanup);
 
 type Reminder={title:Record<'lead5'|'lead2'|'lead1'|'soon',string>;body:Record<'own'|'approvals'|'both',string>};

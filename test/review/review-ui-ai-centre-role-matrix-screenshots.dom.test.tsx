@@ -29,7 +29,7 @@ import { withAiCentre } from '../helpers/ai-centre-messages';
 import en from '../../messages/en.json'; import ms from '../../messages/ms.json'; import zh from '../../messages/zh.json';
 import th from '../../messages/th.json'; import ta from '../../messages/ta.json'; import viCopy from '../../messages/vi.json';
 
-const copies = { en, ms, zh, vi: viCopy, ta, th };
+const copies = typedCatalogues({ en, ms, zh, vi: viCopy, ta, th });
 type Locale = keyof typeof copies;
 type Role = 'employee' | 'manager' | 'hr_admin' | 'group_admin' | 'payroll_partner';
 const ROLES: readonly Role[] = ['employee', 'manager', 'hr_admin', 'group_admin', 'payroll_partner'];
@@ -47,6 +47,7 @@ vi.mock('next/navigation', () => ({ redirect: vi.fn(), usePathname: () => '/assi
 import { AiCentreTabs } from '../../components/ai-centre/centre-tabs';
 import { AiCentreDelegatedJobs } from '../../components/ai-centre/delegated-jobs';
 import { HowItWorks } from '../../components/ai-centre/how-it-works';
+import {typedCatalogues} from '../helpers/message-catalogues';
 
 const FICTION = 'real components; fictional data owners; dark (classic tokens); no authenticated server journey';
 beforeEach(() => {

@@ -6,7 +6,7 @@ import {cleanup,render,screen,within} from '@testing-library/react';
 import {createTranslator,NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viCopy from '../messages/vi.json';
 import {resolveServerTree} from './helpers/server-tree';
-const copies={en,ms,zh,ta,th,vi:viCopy};
+const copies=typedCatalogues({en,ms,zh,ta,th,vi:viCopy});
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi',denied:false,filters:[] as unknown[]}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>state.locale,getTranslations:async(namespace:string)=>createTranslator({locale:state.locale,messages:copies[state.locale],namespace:namespace as 'rewardConfig'})}));
@@ -21,6 +21,7 @@ vi.mock('../packs/rewards/config-change',async()=>({
  ]};},
 }));
 import Page from '../app/admin/rewards/change-log/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(()=>{cleanup();state.denied=false;state.filters=[];state.locale='en';});
 async function show(params:Record<string,string>={}){const tree=await resolveServerTree(await Page({searchParams:Promise.resolve(params)}));return render(<NextIntlClientProvider locale={state.locale} messages={copies[state.locale]} onError={error=>{throw error;}}>{tree}</NextIntlClientProvider>);}
 

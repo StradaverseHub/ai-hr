@@ -25,7 +25,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
-const CATALOGUES={en,ms,zh,vi:vi_,ta,th};
+const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as typeof en & {aiCentre:Record<string,any>};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as string[],scope:'group' as 'group'|'company',runs:[] as unknown[],
  salaryView:null as unknown}));
@@ -132,6 +132,7 @@ vi.mock('../core/loops/payroll-cycle-views',()=>({PayrollCycleRefused:fx.Payroll
 import PayrollCyclePage from '../app/control-tower/loops/payroll-cycle/page';
 import SalaryLoopPage from '../app/control-tower/loops/payroll-cycle/salary/page';
 import PayrollLoopSettingsPage from '../app/control-tower/loops/payroll-cycle/settings/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 const TENANT='00000000-0000-4000-8000-0000000000a1';
 const SESSIONS={

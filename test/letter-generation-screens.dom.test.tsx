@@ -5,7 +5,7 @@ import {createTranslator} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viMessages from '../messages/vi.json';
 import {todayInKualaLumpur} from '../lib/hr-date';
 const mocks=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'ta'|'th'|'vi',access:vi.fn(),templates:vi.fn(),batches:vi.fn(),template:vi.fn(),batch:vi.fn(),create:vi.fn(),update:vi.fn(),detail:vi.fn()}));
-const catalogues={en,ms,zh,ta,th,vi:viMessages};
+const catalogues=typedCatalogues({en,ms,zh,ta,th,vi:viMessages});
 vi.mock('../lib/authz',()=>({requireModule:async()=>({})}));
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{tenantId:'fixture',userId:'actual-user'},scopeIds:['00000000-0000-4000-8000-000000000001']})}));
 vi.mock('../core/letters',()=>({letterCompanyAccess:mocks.access,listLetterTemplates:mocks.templates,listLetterGenerationBatches:mocks.batches,getLetterTemplate:mocks.template,getLetterGenerationBatch:mocks.batch,getStaffLetter:mocks.detail}));
@@ -16,6 +16,7 @@ vi.mock('next-intl/server',()=>({getLocale:async()=>mocks.locale,getTranslations
 import GeneratePage from '../app/letters/generate/page';
 import NewPage from '../app/letters/generate/new/page';
 import BatchPage from '../app/letters/generate/[batchId]/page';
+import {typedCatalogues} from './helpers/message-catalogues';
 const companyId='00000000-0000-4000-8000-000000000001',versionId='00000000-0000-4000-8000-000000000002',batchId='00000000-0000-4000-8000-000000000003',employeeId='00000000-0000-4000-8000-000000000004',letterId='00000000-0000-4000-8000-000000000005';
 const field={key:'note',label:'Note',description:'Explicit custom note',source:'custom.text',kind:'text',required:false,editable:true,sensitive:false};
 function template(){return {root:{id:'root',companyId,code:'FICTIONAL',deactivated:false},version:{id:versionId,name:'Fictional template',category:'confirmation',ordinal:1,status:'approved',effectiveFrom:todayInKualaLumpur()},fields:[{id:'mapping',definition:field}]};}

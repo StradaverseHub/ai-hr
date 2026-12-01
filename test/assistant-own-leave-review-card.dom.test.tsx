@@ -12,7 +12,7 @@ import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
-const catalogues = { en, ms, zh, ta, th, vi: viMessages };
+const catalogues = typedCatalogues({ en, ms, zh, ta, th, vi: viMessages });
 let locale: keyof typeof catalogues = 'en';
 vi.mock('next/link', () => ({ default: ({ children, ...props }: ComponentProps<'a'>) => <a {...props}>{children}</a> }));
 vi.mock('next-intl/server', () => ({
@@ -26,6 +26,7 @@ vi.mock('next-intl/server', () => ({
   }),
 }));
 import { OwnLeaveReviewCard } from '../components/assistant/own-leave-review-card';
+import {typedCatalogues} from './helpers/message-catalogues';
 
 afterEach(() => { cleanup(); locale = 'en'; });
 function review() {
