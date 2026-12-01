@@ -428,6 +428,24 @@ helper's SHA256. The caller supplies nothing else: no hash, path, unit, environm
   unit and environment digests are read by root from root-owned files. An environment edited after the last
   activation refuses and needs the owner's `--previous-worker-env-sha256` route below.
 
+**Resume after activation (ADR-0185 amendment, 2 December 2026).** "The healthy web source staging runs now" is
+normally `last-ok`. The helper admits one other state, exactly:
+- `current` is the signed source's own deploy with `result=failed` and `phase=ci-build-health`, and its `build_id` is the
+  running `.next/BUILD_ID`;
+- `last-ok` is a different previous release;
+- no deploy is pending; `aihr` is active and `/health` is ok;
+- the lease is held for that candidate in phase **`installing`**;
+- the installed worker runs `last-ok`'s source.
+
+That is what `deploy.sh` leaves when a release adds a bulk-job kind the old worker cannot serve and
+`AIHR_IMPORT_WORKER_REQUIRED=1` fails the final check. Then run `check` and `upgrade` as below, followed by
+`verify-resume-arrival` and `resume-arrival` ([policy](../../docs/CI-STAGING-VERIFICATION-POLICY.md#resume-after-activation--aihr-resume-arrivalv1)).
+Every other failed or unfinished record refuses.
+
+**Before claiming the lease:** check whether the candidate adds a `bulk_job_kind` (`lib/bulk-job.ts`, or a migration
+inserting into `bulk_job_kind`). If it does, plan the worker route first: this resume path, or the owner's drain → web →
+activate sequence.
+
 It then runs the unchanged reviewed `drain` and `activate` above, with previous web = new web (the web is installed
 first): graceful SIGTERM drain with the 330-second deadline and no SIGKILL, re-extraction, atomic unit replacement,
 three stable observations and the `worker-install-v2.json` receipt. It reads `/etc/aihr/import-worker.env` only to
@@ -436,7 +454,8 @@ directory. If activation is interrupted after a complete drain, a later `upgrade
 other existing attempt refuses into the normal administrator recovery. `check` runs every admission check without
 touching the worker. Neither mode restarts the web, edits configuration or grants acceptance.
 
-**Each release (sessions, no password).** After the web arrived under the held lease:
+**Each release (sessions, no password).** After the web arrived under the held lease, or in the resume-after-activation
+state above (lease `installing`):
 
 ```bash
 gh workflow run bank-import-worker-package.yml --repo StradaverseHub/ai-hr --ref alpha -f candidate=FULL_RUNNING_SHA
@@ -606,8 +625,10 @@ cover that window, and a worker that keeps hanging after each restart.
   ([policy](../../docs/CI-STAGING-VERIFICATION-POLICY.md#resume-after-activation--aihr-resume-arrivalv1)). Do not
   hand-write `deploy-state.sh finish`. Run the worker upgrade helper only after that arrival.
 - If the new release adds a bulk-job kind the old worker cannot serve, neither the watchdog nor a restart can pass
-  the check. That is a worker upgrade, not a hung worker. Plan the drain/activate sequence before the web deploy
-  instead.
+  the check. That is a worker upgrade, not a hung worker. Plan it before claiming the lease. Either use the owner's
+  drain/activate sequence before the web deploy, or, after the deploy failed only at this check, the signed helper's
+  resume-after-activation state ([above](#passwordless-staging-worker-upgrade-aihr-worker-upgrade-adr-0185)) and
+  then `resume-arrival`.
 
 ## Production first activation (`production-first-install`)
 

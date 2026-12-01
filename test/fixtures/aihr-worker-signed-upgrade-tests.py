@@ -40,6 +40,7 @@ SSH_KEYGEN = Path('/usr/bin/ssh-keygen')
 NEW = 'a' * 40
 OLD = 'b' * 40
 BUILD = 'fictionalBuild1'
+OLD_BUILD = 'fictionalBuild0'
 MACHINE = '0123456789abcdef0123456789abcdef'
 
 
@@ -455,6 +456,146 @@ class SignedUpgradeTests(unittest.TestCase):
     def test_refuses_an_environment_changed_after_activation_and_points_to_the_owner_route(self):
         self.host.env.write_text('DATABASE_URL="fictional"\nAIHR_WORKER_LANES="payroll"\n')
         self.refused('previous-worker-env-sha256')
+
+    # ADR-0185 amendment: resume after activation. deploy.sh activated the signed source's exact build and failed only at its
+    # final worker check (the release adds a bulk-job kind the old worker cannot serve). That one failed record is admitted;
+    # every near miss refuses exactly as before, with no drain or activation.
+    def resume(self, ref=NEW, build=BUILD, result='failed', phase='ci-build-health', running=BUILD, last_ok=(OLD, OLD_BUILD),
+               lease_phase='installing'):
+        t = self.host.tmp
+        (t / 'state/current').write_text('result=' + result + '\nref=' + ref + '\nbuild_id=' + build + '\nphase=' + phase + '\n')
+        (t / 'state/last-ok').write_text('result=ok\nref=' + last_ok[0] + '\nbuild_id=' + last_ok[1] + '\n')
+        (t / 'app/.next/BUILD_ID').write_text(running + '\n')
+        self.host.held['phase'] = lease_phase
+        self.host.write_held()
+
+    @contextlib.contextmanager
+    def through_deployment_state(self, healthy=True):
+        """The update flow's own web checks reach base.deployment_state (the helper's ResumeWeb when resuming)."""
+        seen = []
+        def health(base, source, build):
+            state = base.deployment_state(source, build)
+            if not healthy:
+                raise ValueError('current web health is not confirmed')
+            return state
+        def upgrade(argv, fmt_module, base, ci=None):
+            self.host.calls.append(list(argv))
+            seen.append(base)
+            arguments = dict(zip(argv[1::2], argv[2::2]))
+            base.deployment_state(arguments['--source'], arguments['--build-id'])
+            if argv[0] == 'drain':
+                (base.ROOT / 'upgrades' / NEW).mkdir()
+        with patch.object(update, 'healthy_web_state', side_effect=health), patch.object(update, 'upgrade', side_effect=upgrade):
+            yield seen
+
+    def run_resume(self, mode='upgrade', healthy=True):
+        with self.host.patched(), self.through_deployment_state(healthy) as seen, contextlib.redirect_stdout(io.StringIO()) as out:
+            summary = signed.run([mode], fmt, self.host.base, update, stmt)
+        return summary, out.getvalue(), seen
+
+    def refused_resume(self, pattern, healthy=True):
+        with self.assertRaisesRegex(ValueError, pattern):
+            self.run_resume(healthy=healthy)
+        self.assertEqual(self.host.calls, [], 'a refusal must happen before any drain or activation')
+
+    def test_resume_after_activation_drains_then_activates_the_signed_source(self):
+        self.resume()
+        summary, out, seen = self.run_resume()
+        self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
+        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        self.assertEqual((drain['--source'], drain['--build-id'], drain['--previous-web-source'], drain['--previous-web-build']),
+                         (NEW, BUILD, NEW, BUILD))
+        self.assertEqual(drain['--previous-worker-source'], OLD)
+        self.assertTrue(all(isinstance(base, signed.ResumeWeb) for base in seen), 'the update flow ran on the pinned resume state')
+        self.assertEqual((summary['webState'], summary['previousWebSource'], summary['leasePhase']), ('resume-after-activation', OLD, 'installing'))
+        self.assertFalse(summary['releaseAuthorized'])
+        self.assertEqual(json.loads((self.host.tmp / 'opt/upgrades' / NEW / 'signed-upgrade.json').read_bytes())['webState'],
+                         'resume-after-activation')
+
+    def test_resume_check_mode_admits_without_any_drain_or_activation(self):
+        self.resume()
+        summary, out, _ = self.run_resume('check')
+        self.assertEqual(self.host.calls, [])
+        self.assertTrue(json.loads(out)['admitted'])
+
+    def test_normal_arrived_state_is_unchanged_and_reports_it(self):
+        summary, _ = self.host.run('check')
+        self.assertEqual((summary['webState'], summary['previousWebSource']), ('arrived', None))
+
+    def test_resume_wrapper_forwards_the_drain_deadline_to_the_bundle_and_pins_its_records(self):
+        self.resume()
+        with self.host.patched():
+            web = signed.ResumeWeb(self.host.base, NEW, BUILD, (OLD, OLD_BUILD))
+            web.VERIFIED_OPERATION_DEADLINE = 12.5
+            self.assertEqual(self.host.base.VERIFIED_OPERATION_DEADLINE, 12.5, 'the bundle itself bounds its commands')
+            web.VERIFIED_OPERATION_DEADLINE = None
+            state = web.deployment_state(NEW, BUILD)
+            self.assertEqual(state[1], (self.host.tmp / 'state/last-ok').read_bytes())
+            for args in ((OLD, BUILD), (NEW, 'otherBuild'), (OLD, OLD_BUILD)):
+                with self.subTest(args=args), self.assertRaisesRegex(ValueError, 'only its own web identity'):
+                    web.deployment_state(*args)
+            (self.host.tmp / 'state/last-ok').write_text('result=ok\nref=' + 'c' * 40 + '\nbuild_id=' + OLD_BUILD + '\n')
+            with self.assertRaisesRegex(ValueError, 'last-ok changed'):
+                web.deployment_state(NEW, BUILD)
+            self.resume(result='ok')
+            with self.assertRaisesRegex(ValueError, 'failed deploy record changed'):
+                web.deployment_state(NEW, BUILD)
+
+    def test_resume_refuses_a_failed_deploy_of_a_different_source(self):
+        self.resume(ref='c' * 40)
+        self.refused_resume('not the web source staging runs now')
+
+    def test_resume_refuses_a_different_running_build(self):
+        self.resume(running='anotherBuild')
+        self.refused_resume('running build is not')
+        self.resume(build='anotherBuild')
+        self.refused_resume('running build is not')
+
+    def test_resume_refuses_a_failure_at_any_other_phase_or_an_unfinished_deploy(self):
+        for result, phase in (('failed', 'restart'), ('failed', 'migrate'), ('failed', ''), ('running', 'ci-build-health'), ('', 'ci-build-health')):
+            with self.subTest(result=result, phase=phase):
+                self.resume(result=result, phase=phase)
+                self.refused_resume('neither successful nor a failure at its final worker check')
+
+    def test_resume_refuses_a_successful_record_that_names_the_wrong_release(self):
+        # current ok for the signed source while last-ok still names the old release: the normal path, not a resume.
+        self.resume(result='ok')
+        self.refused_resume('not the web source staging runs now')
+
+    def test_resume_refuses_without_a_previous_release_in_last_ok(self):
+        self.resume(last_ok=(NEW, BUILD))
+        self.refused_resume('needs a previous release in last-ok')
+
+    def test_resume_refuses_a_pending_deploy(self):
+        self.resume()
+        (self.host.tmp / 'state/pending').write_text('x\n')
+        self.refused_resume('deployment pending')
+
+    def test_resume_refuses_any_lease_phase_but_installing(self):
+        for phase in ('claimed', 'arrived', 'accepting', 'capturing'):
+            with self.subTest(phase=phase):
+                self.resume(lease_phase=phase)
+                self.refused_resume('installing lease|phase does not admit')
+
+    def test_resume_refuses_without_a_held_lease_or_for_another_candidate(self):
+        self.resume()
+        self.host.held['token'] = 'someone-else'
+        self.host.write_held()
+        self.refused_resume('lease is not held by this caller')
+        self.resume()
+        self.host.held['token'] = 'fictional-token'
+        self.host.held['candidate'] = 'c' * 40
+        self.host.write_held()
+        self.refused_resume('not held for the running source')
+
+    def test_resume_refuses_an_unhealthy_web(self):
+        self.resume()
+        self.refused_resume('current web health is not confirmed', healthy=False)
+
+    def test_resume_refuses_a_worker_on_a_third_source(self):
+        self.resume()
+        self.host.unit.write_text(self.host.base.service_unit('c' * 40))
+        self.refused_resume('needs the worker on the last-ok release')
 
     # Production and other hosts.
     def test_refuses_on_a_production_host(self):
