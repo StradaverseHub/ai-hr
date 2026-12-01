@@ -7,7 +7,7 @@ import {todayInKualaLumpur} from '../../lib/hr-date';
 import {parseRewardPolicyGroupVersion,type RewardPolicyGroupVersion} from './policy-group-model';
 import {libraryVersionTx,libraryCandidates,rewardLibraries,type RewardLibraryVersion} from './libraries';
 import {latestConfirmedPatTx,rewardSetupCompaniesTx} from './pat-inputs';
-import {setupPersonTx,setupAuthority,setupPageLevelAuthority,setupTenant,setupReadTenant,setupSharedTenant,setupLock,setupEvent,setupCompanyEligible} from './setup-data';
+import {setupPersonTx,setupAuthority,setupPageLevelAuthority,setupTenant,setupReadTenant,setupLock,setupEvent,setupCompanyEligible} from './setup-data';
 import {setupUuid,setupYear,setupReason,RewardSetupError,libraryPolicyProjection,suggestRewardLibrary,patProjection,type PatInput} from './setup-model';
 import {policySchema,type RewardPolicy} from './model';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigSummary} from './config-change';
@@ -44,72 +44,6 @@ export async function reserveRewardCompanyYearTx(tx:Tx,ctx:SessionContext,p:{com
 }
 export async function approvedPlanPolicyTx(tx:Tx,ctx:SessionContext,versionId:string,companyId:string,businessUnitId:string){const p=await setupPlanTx(tx,ctx,versionId),source=await setupPolicySourceTx(tx,versionId);if(!p||p.state!=='approved')throw new RewardSetupError('invalid','Create reviews from an independently approved shared rewards plan.');const [assigned]=await tx.execute<{ok:boolean}>(sql`select exists(select 1 from reward_plan_company where tenant_id=${ctx.tenantId}::uuid and company_id=${companyId}::uuid and year=${p.year} and plan_version_id=${versionId}::uuid) as ok`);if(!assigned?.ok)throw new RewardSetupError('changed','Use the current approved company-year plan assignment.');const binding=p.bindings.find(b=>b.companyId===companyId&&b.businessUnitId===businessUnitId);if(!binding)throw new RewardSetupError('invalid','The company and Business unit are not assigned to this approved plan.');await setupAuthority(tx,companyId,'manage');await setupCompanyEligible(tx,companyId,p.year);const [structure]=await tx.execute<{tags:{status:string;businessUnitId:string|null}}>(sql`select app.reward_company_structure(${companyId}::uuid,${p.snapshotDate}::date) as tags`);if(structure?.tags?.status!=='ready'||structure.tags.businessUnitId!==businessUnitId)throw new RewardSetupError('missing','Confirm the company Business unit at the plan snapshot date.');const [salary,bonus]=await Promise.all([libraryVersionTx(tx,ctx,binding.salaryVersionId,true),libraryVersionTx(tx,ctx,binding.bonusVersionId,true)]),pat=await latestConfirmedPatTx(tx,ctx,companyId,p.year);if(salary.data.kind!=='salary'||bonus.data.kind!=='bonus'||!pat||patProjection(pat.inputs).status==='not-set')throw new RewardSetupError('missing','Confirm the company PAT inputs and both library versions before creating reviews.');const policy=policySchema.parse({...source.policy,...libraryPolicyProjection(salary.data,bonus.data),patTarget:pat.inputs.targetCents!,patActual:Math.max(0,pat.inputs.actualCents??pat.inputs.forecastCents??0),targetMonthsBp:pat.inputs.targetMonthsBp,multiplierBp:bonus.data.type==='branch'?10000:null});return{setup:p,source,binding,pat,policy};}
 export async function appliedPublicReferencesTx(tx:Tx,unitId:string){const[r]=await tx.execute<{value:unknown}>(sql`select app.reward_applied_public_references(${setupUuid.parse(unitId)}::uuid) as value`);return r?.value??null;}
-export type PlanCreationPreview = RewardPlanBinding & {
-  patVersionId: string | null;
-  status: 'ready' | 'skip';
-  reason: 'ready' | 'already-reviewed' | 'structure-not-ready' | 'pat-not-confirmed' | 'company-unavailable' | 'plan-assignment-changed';
-  existingUnitId: string | null;
-};
-
-async function creationPreviewTx(tx: Tx, ctx: SessionContext, versionId: string) {
-  const { plan, source } = await creationPlanTx(tx, ctx, versionId);
-  const rows: PlanCreationPreview[] = [];
-  for (const binding of plan.bindings) rows.push(await creationPreviewRowTx(tx, ctx, versionId, plan, binding));
-  return { plan, rows, sourceRevision: source.revision, digest: digest({ versionId, planRevision: plan.revision,
-    snapshotDate: plan.snapshotDate, rows, sourceRevision: source.revision }) };
-}
-
-async function creationPlanTx(tx: Tx, ctx: SessionContext, versionId: string) {
-  const plan = await setupPlanTx(tx, ctx, versionId);
-  const source = await setupPolicySourceTx(tx, versionId);
-  if (!plan || plan.state !== 'approved') {
-    throw new RewardSetupError('invalid', 'Approve the shared rewards plan before creating reviews.');
-  }
-  return { plan, source };
-}
-
-/** One binding's creation preview row, exactly as the plan preview reads it. */
-async function creationPreviewRowTx(tx: Tx, ctx: SessionContext, versionId: string, plan: RewardSetupPlan,
-  binding: RewardSetupPlan['bindings'][number]): Promise<PlanCreationPreview> {
-  await setupAuthority(tx, binding.companyId, 'manage');
-  const [existing] = await tx.execute<{review: {exists: boolean; unitId: string | null}}>(
-    sql`select app.reward_setup_company_review(${binding.companyId}::uuid,${plan.year}) as review`,
-  );
-  let patVersionId: string | null = null;
-  let reason: PlanCreationPreview['reason'] = 'ready';
-  if (existing?.review.exists) {
-    reason = 'already-reviewed';
-  } else {
-    const [structure] = await tx.execute<{tags: {status: string; businessUnitId: string | null}}>(
-      sql`select app.reward_company_structure(${binding.companyId}::uuid,${plan.snapshotDate}::date) as tags`,
-    );
-    if (structure?.tags?.status !== 'ready' || structure.tags.businessUnitId !== binding.businessUnitId) {
-      reason = 'structure-not-ready';
-    } else {
-      try {
-        patVersionId = (await approvedPlanPolicyTx(tx, ctx, versionId, binding.companyId, binding.businessUnitId)).pat.id;
-      } catch (error) {
-        if (!(error instanceof RewardSetupError)) throw error;
-        if (error.code === 'missing') reason = 'pat-not-confirmed';
-        else if (error.code === 'invalid') reason = 'company-unavailable';
-        else if (error.code === 'changed') reason = 'plan-assignment-changed';
-        else throw error;
-      }
-    }
-  }
-  return { ...binding, patVersionId, status: reason === 'ready' ? 'ready' : 'skip', reason,
-    existingUnitId: existing?.review.unitId ?? null };
-}
-
-export function previewRewardPlanCreation(ctx: SessionContext, versionId: string) {
-  return setupReadTenant(ctx, async tx => {
-    const { plan, rows, digest } = await creationPreviewTx(tx, ctx, setupUuid.parse(versionId));
-    await setupPersonTx(tx);
-    // Board 60f1fdcd: whoever made the plan active may create its reviews (app.reward_config_create_planned_unit).
-    return { versionId, rows, digest, mayCreate: !!plan.approvedBy && !!plan.approvedByPersonId };
-  });
-}
-
 /** Count only reviews whose authoritative creation binding names this exact plan version. */
 export function rewardApprovedPlanReviewSummaries(ctx: SessionContext) {
   const tenantId = ctx.tenantId;
@@ -129,53 +63,8 @@ export function rewardApprovedPlanReviewSummaries(ctx: SessionContext) {
   `)));
 }
 
-/**
- * Creates the plan's reviews, one company per transaction (staging, 11 November 2026: one transaction for every
- * company held the tenant's exclusive Access lock for the whole plan, about 25 s at 71 companies).
- *
- * The preview the user confirmed (its digest) is checked once, under the shared Access lock and the plans lock. Each
- * company then gets its own short exclusive transaction that first re-reads the plan and that company's preview row and
- * refuses as "changed" unless both are still exactly what the confirmed preview showed, so a concurrent creation, a
- * plan edit or a company change between the two still refuses. The rows, the events and their order are the single
- * transaction's. A run stopped part way leaves the companies it finished as reviewed; the next preview shows them as
- * already reviewed and creates the rest.
- */
-export async function createRewardPlanReviews(ctx: SessionContext, versionId: string, expectedDigest: string) {
-  const id = setupUuid.parse(versionId);
-  const confirmed = await setupSharedTenant(ctx, async tx => {
-    await setupLock(tx, ctx, 'plans');
-    const preview = await creationPreviewTx(tx, ctx, id);
-    if (preview.digest !== expectedDigest) throw new RewardSetupError('changed', 'The creation preview changed. Review it again.');
-    return preview;
-  });
-  const anchor = digest({ versionId: id, planRevision: confirmed.plan.revision, snapshotDate: confirmed.plan.snapshotDate,
-    bindings: confirmed.plan.bindings, sourceRevision: confirmed.sourceRevision });
-  const created: string[] = [];
-  const { createRewardUnitTx } = await import('./service');
-  for (const [index, row] of confirmed.rows.entries()) {
-    await setupTenant(ctx, async tx => {
-      await setupLock(tx, ctx, 'plans');
-      const { plan, source } = await creationPlanTx(tx, ctx, id);
-      const binding = plan.bindings[index];
-      const current = digest({ versionId: id, planRevision: plan.revision, snapshotDate: plan.snapshotDate,
-        bindings: plan.bindings, sourceRevision: source.revision });
-      if (current !== anchor || !binding || binding.companyId !== row.companyId
-        || digest(await creationPreviewRowTx(tx, ctx, id, plan, binding)) !== digest(row)) {
-        throw new RewardSetupError('changed', 'The creation preview changed. Review it again.');
-      }
-      if (row.status === 'skip') {
-        await setupEvent(tx, ctx, 'review.skipped', versionId, { companyId: row.companyId,
-          reason: row.reason, existingUnitId: row.existingUnitId });
-        return;
-      }
-      created.push(await createRewardUnitTx(tx, ctx, {
-        name: plan.cycleName, year: plan.year, companyId: row.companyId, businessUnitId: row.businessUnitId,
-        snapshotDate: plan.snapshotDate, approvedPlanVersionId: versionId,
-      }));
-    });
-  }
-  return { created, skipped: confirmed.rows.filter(row => row.status === 'skip') };
-}
+// Board 9f987772: the plan page's preview-then-create (previewRewardPlanCreation, createRewardPlanReviews) was removed
+// with that page. Reviews are created by createRewardUnitTx and the Review Plans job (packs/rewards/review-plans-job.ts).
 export function rewardPlanSuggestions(ctx:SessionContext,year:number,companyIds:readonly string[],asOf?:string){setupYear.parse(year);return setupReadTenant(ctx,tx=>rewardPlanSuggestionsTx(tx,ctx,year,companyIds,asOf));}
 async function legacySuggestionDataTx(tx:Tx,year:number,asOf?:string){const today=todayInKualaLumpur(),day=asOf?z.iso.date().parse(asOf):year<Number(today.slice(0,4))?`${year}-12-31`:today;const[r]=await tx.execute<{data:{companies:import('./setup-query-owner').PatCompany[];candidates:import('./setup-model').LibraryCandidate[];previous:{companyId:string;salaryLibraryId:string;bonusLibraryId:string;branch:boolean}[];covered:string[]}}>(sql`select app.reward_review_plan_legacy_suggestion_data(${year},${day}::date) as data`);if(!r?.data)throw new RewardSetupError('forbidden','This Rewards configuration is not available to you.');return r.data;}
 async function rewardPlanSuggestionsTx(tx:Tx,ctx:SessionContext,year:number,companyIds:readonly string[],asOf?:string){const data=await legacySuggestionDataTx(tx,year,asOf);return data.companies.filter(company=>companyIds.includes(company.id)).map(company=>{const previous=data.previous.find(p=>p.companyId===company.id),businessUnit=company.structureStatus==='ready'?company.businessUnitName??'':'';return{company,salary:suggestRewardLibrary(data.candidates,{kind:'salary',year,businessUnit,previousLibraryId:previous?.salaryLibraryId??null,branchAllowed:!!previous?.branch}),bonus:suggestRewardLibrary(data.candidates,{kind:'bonus',year,businessUnit,previousLibraryId:previous?.bonusLibraryId??null,branchAllowed:!!previous?.branch}),businessUnitId:company.structureStatus==='ready'?company.businessUnitId:null};});}

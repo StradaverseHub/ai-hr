@@ -5,7 +5,7 @@ import { scopedSession } from '@/lib/scope';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { formatMoney } from '@/lib/money';
 import { Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
-import { getRewardPreparationChecklist, getRewardSeniorMembership, getRewardUnit, getRewardUnitGovernance, previewRewardPreparationRelease, RewardError } from '@/packs/rewards/service';
+import { getRewardCreatorSetup, getRewardPreparationChecklist, getRewardSeniorMembership, getRewardUnit, getRewardUnitGovernance, previewRewardPreparationRelease, RewardError, type RewardCreatorSetupView } from '@/packs/rewards/service';
 import { REWARD_PREPARATION_STEPS, type RewardPreparationStep } from '@/packs/rewards/preparation-model';
 import { RewardSubmit } from '@/app/rewards/submit-button';
 import { preparationAction } from '@/app/rewards/preparation-actions';
@@ -30,7 +30,13 @@ export default async function ReviewSetupDetail({ params, searchParams }: { para
   const t = await getTranslations('rewardsPreparation'), rt = await getTranslations('rewards'), onehr = await getTranslations('onehr'), nav = await getTranslations('nav');
   let value: Awaited<ReturnType<typeof getRewardPreparationChecklist>>;
   try { value = await getRewardPreparationChecklist(s, unitId); }
-  catch (error) { if (!(error instanceof RewardError)) throw error; return <div className="space-y-3"><PageHeader title={nav('rewardsReviewSetup')} /><p role="status">{t('list.noAccess')}</p><Link href="/admin/rewards/review-setup" className="text-primary hover:underline">{t('detail.back')}</Link></div>; }
+  catch (error) {
+    if (!(error instanceof RewardError)) throw error;
+    // 9f987772: the creator of a review who holds no seat on it reads its set-up progress here, view only.
+    const created = await getRewardCreatorSetup(s, unitId);
+    if (created) return <CreatorSetup value={created} />;
+    return <div className="space-y-3"><PageHeader title={nav('rewardsReviewSetup')} /><p role="status">{t('list.noAccess')}</p><Link href="/admin/rewards/review-setup" className="text-primary hover:underline">{t('detail.back')}</Link></div>;
+  }
   const { preparation, basis, checks, canEdit, access } = value;
   const released = !access.required || preparation.state === 'released';
   const editable = canEdit && !released;
@@ -108,5 +114,28 @@ export default async function ReviewSetupDetail({ params, searchParams }: { para
       {released && <p role="status" className="text-sm">{t('released', { date: preparation.releasedAt?.slice(0, 10) ?? '' })}</p>}
       {value.canReopen && (released || value.needsReopen) && <form action={preparationAction} className="space-y-3">{fields(step)}<input type="hidden" name="kind" value="reopen" /><Field label={t('changeReason')}><textarea name="reason" required minLength={10} maxLength={2000} className={inputCls} /></Field><RewardSubmit variant="secondary">{t('requestChange')}</RewardSubmit></form>}
     </Card>}
+  </div>;
+}
+
+/** 9f987772 — the creator's view: each step with who confirmed it and when, the expected release and release status,
+ *  and the set-up history. No link into the review: the people and the pay need a seat on it. */
+async function CreatorSetup({ value }: { value: RewardCreatorSetupView }) {
+  const t = await getTranslations('rewardsPreparation'), locale = await getLocale();
+  const time = (iso: string) => new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  return <div className="w-full space-y-5">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <PageHeader title={t('detail.title')} description={`${value.company} · ${value.unit} · ${value.cycle}`} />
+      <Link href="/admin/rewards/review-setup" className="text-sm text-primary hover:underline">{t('detail.back')}</Link>
+    </div>
+    <p role="note" className="text-sm text-muted-foreground">{t('creator.help')}</p>
+    <Card className="min-w-0 p-5"><ol className="divide-y divide-border text-sm">{steps.map((x, index) => {
+      const proof = value.steps[x], done = value.legacy || !!proof;
+      return <li key={x} className="flex flex-wrap items-start justify-between gap-3 py-3"><span>{index + 1}. {t(`steps.${x}`)}{proof?.at && <span className="block text-xs text-muted-foreground">{t('completedBy', { name: (proof.actorPersonId && value.actorNames[proof.actorPersonId]) || t('groupRewards') })} · {time(proof.at)}</span>}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${done ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'bg-muted text-foreground'}`}>{t(value.legacy ? 'beforeTracking' : done ? 'done' : 'notStarted')}</span></li>;
+    })}</ol></Card>
+    <Card className="space-y-2 p-5 text-sm"><p>{t('snapshotDate', { date: value.snapshotDate })}</p><p>{t('expected')}: {value.expectedRelease ?? t('notSet')}</p>
+      <p role="status">{value.released ? t('creator.released') : t('creator.waiting')}</p></Card>
+    <Card className="space-y-3 p-5"><h2 className="text-lg font-semibold">{t('changeLog')}</h2>{!value.history.length && <p className="text-sm text-muted-foreground">{t('detail.noHistory')}</p>}
+      <ol className="divide-y divide-border text-sm">{value.history.map(event => <li key={event.id} className="space-y-1 py-3"><p>{event.kind === 'preparation-invalidated' ? t('sourceChanged') : event.reason}</p><p className="text-muted-foreground">{event.actorName ?? t('system')} · {time(event.at)}</p></li>)}</ol></Card>
   </div>;
 }

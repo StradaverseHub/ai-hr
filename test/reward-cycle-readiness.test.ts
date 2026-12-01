@@ -1,0 +1,206 @@
+/** Board 343ae9cf — Reward Desk › Configuration › Cycle readiness against the database (migration 7630 and
+ * packs/rewards/readiness.ts). Fictional tenant data only.
+ *
+ * The fixture is a 2026 year-end cycle with two companies, each with one annual review, written directly (owner, with
+ * triggers off, so each live check's source can be set to exactly one gap): Company CEO, BU CEO and PBP seats held by
+ * employed users, CTRO and EC whole-group roles, ordered calendars, a confirmed PAT, budget inputs and complete entries.
+ * It proves:
+ *  - every one of the 17 live checks reads "in place" on the clean fixture, and turns into its issue, alone, with an
+ *    independently known count, when exactly its source has a gap; the tiles' dates come from the calendar and the
+ *    expected release;
+ *  - a Group Rewards tick and untick each write one sign-off change, one append-only history row and one change-log row
+ *    (shown on Configuration › Change log), and a repeated tick writes nothing;
+ *  - nobody else can view, tick, open or read the tables (CTRO, a Company CEO seat, the raw definers and the tables);
+ *  - Open the cycle refuses without a reason while items are open, opens with one (logged), refuses a second opening,
+ *    and opens without a reason once all 34 are signed off;
+ *  - the release gate refuses an unopened cycle and admits an opened one, or one with a review already released;
+ *  - the Home card reads the same figures, and is null for everyone else. */
+import {randomUUID} from 'node:crypto';
+import {sql} from 'drizzle-orm';
+import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {withTenant,type SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import {hireEmployee} from '../core/org';
+import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
+import {REWARD_READINESS_CODES,REWARD_READINESS_LIVE,RewardReadinessError,openRewardCycle,rewardCycleReadiness,rewardCycleReadinessCard,signRewardReadinessItem} from '../packs/rewards/readiness';
+
+type Actor={userId:string;personId:string;employmentId:string;ctx:SessionContext};
+let b:Base,gr:Actor,ctro:Actor,ec:Actor,cycleId:string,unitA:string,unitB:string,companyB:string;
+const seats:Record<string,Actor>={};const staff:{unitId:string;actor:Actor}[]=[];
+const year=2026,snapshot='2026-10-31';
+
+/** Fixture writes and gap injections: owner, tenant set, triggers off. */
+const raw=<T,>(fn:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<T>)=>owner.db.transaction(async tx=>{
+ await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);return fn(tx);});
+async function actor(name:string):Promise<Actor>{
+ const hired=await hireEmployee(adminCtx(b),{person:{fullName:name,primaryEmail:randomUUID()+'@readiness.test'},companyId:b.companyId,departmentId:b.deptA,costCenterId:b.costCenterId,
+  employmentType:'full_time',employeeCode:'RD-'+randomUUID().slice(0,8),hiredOn:'2024-01-01'});
+ const userId=await createAppUser(b.tenantId,hired.personId,'employee');
+ await owner.db.execute(sql`update employment set org_branch='Kuala Lumpur',confirmation_date='2024-04-01' where id=${hired.employmentId}::uuid`);
+ return{userId,personId:hired.personId,employmentId:hired.employmentId,ctx:{...adminCtx(b),userId,personId:hired.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]}};
+}
+const source=(a:Actor,grade='12')=>({employmentId:a.employmentId,personId:a.personId,compensationId:randomUUID(),employeeCode:'RD',name:'Fictional reviewee',grade,gradeId:null,
+ basicCents:450000,currency:'MYR',payMode:'monthly',hiredOn:'2024-01-01',confirmedOn:'2024-04-01',notice:false,lastPayChange:null,confirmationPayChange:false,performanceReviewId:null,performanceRating:null});
+const inputs={targetCents:100000000,forecastCents:90000000,actualCents:null,targetMonthsBp:20000,multiplierBp:10000,branchRatings:{}};
+const governance=(extra:Record<string,unknown>={})=>({version:1,inputs,selection:null,exemption:null,awards:{},previousPools:null,...extra});
+
+async function build(){
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');staff.length=0;
+ gr=await actor('Fictional Group Rewards lead');ctro=await actor('Fictional CTRO');ec=await actor('Fictional Executive Chairman');
+ for(const key of ['buA','bgA','pbpA','buB','bgB','pbpB'])seats[key]=await actor(`Fictional seat ${key}`);
+ const people=[await actor('Fictional reviewee 1'),await actor('Fictional reviewee 2'),await actor('Fictional reviewee 3'),await actor('Fictional reviewee 4')];
+ await raw(async tx=>{
+  await tx.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason) values(${b.tenantId}::uuid,${gr.userId}::uuid,'gr','2000-01-01',${b.adminUserId}::uuid,'Fictional whole-group Group Rewards editor')`);
+  await tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${ctro.userId}::uuid,'ctro',true,1),(${b.tenantId}::uuid,${ec.userId}::uuid,'ec',true,1)`);
+  const [company]=await tx.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Second Sdn Bhd'}).returning();companyB=company.id;
+  const [buA]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'RD-A',name:'Fictional unit A'}).returning();
+  const [buB]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:companyB,code:'RD-B',name:'Fictional unit B'}).returning();
+  const [cycle]=await tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:'Fictional 2026 year-end',year,createdBy:gr.userId}).returning();cycleId=cycle.id;
+  const policy={...defaultPolicy(year),ranges:{'12':[300000,400000,500000] as [number,number,number]}};
+  const units=await tx.insert(schema.rewardUnit).values([{tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:buA.id,policy,snapshotDate:snapshot,createdBy:gr.userId},
+   {tenantId:b.tenantId,cycleId,companyId:companyB,businessUnitId:buB.id,policy,snapshotDate:snapshot,createdBy:gr.userId}]).returning({id:schema.rewardUnit.id});
+  unitA=units[0].id;unitB=units[1].id;
+  await tx.insert(schema.rewardMember).values([['buA','bu',unitA],['bgA','bg',unitA],['pbpA','pbp',unitA],['buB','bu',unitB],['bgB','bg',unitB],['pbpB','pbp',unitB]]
+   .map(([key,role,unitId])=>({tenantId:b.tenantId,unitId,userId:seats[key].userId,role:role as 'bu'})));
+  for(const companyId of [b.companyId,companyB])await tx.insert(schema.rewardCalendar).values({tenantId:b.tenantId,cycleId,companyId,buDue:'2026-12-11',bgDue:'2026-12-18',grDue:'2027-01-05',
+   ctroDue:'2027-01-12',ecDue:'2027-01-19',payrollDue:'2027-01-25',caseDue:'2026-12-10',updatedBy:gr.userId});
+  people.forEach((p,i)=>staff.push({unitId:i<2?unitA:unitB,actor:p}));
+  await tx.insert(schema.rewardEntry).values(staff.map(s=>({tenantId:b.tenantId,unitId:s.unitId,employmentId:s.actor.employmentId,source:source(s.actor) as never,
+   facts:{...emptyFacts(),talent:'STAR' as const,performance:'ME' as const,reviewed:true},recommendation:emptyRecommendation()})));
+  await tx.insert(schema.rewardGovernance).values([unitA,unitB].map(unitId=>({tenantId:b.tenantId,unitId,state:governance() as never})));
+  for(const companyId of [b.companyId,companyB])await tx.execute(sql`insert into reward_pat_version(tenant_id,company_id,year,revision,inputs,state,created_by,created_by_person_id,confirmed_by,confirmed_by_person_id,confirmed_at,reason)
+   values(${b.tenantId}::uuid,${companyId}::uuid,${year},1,${JSON.stringify({targetCents:100000000,forecastCents:90000000,actualCents:null,targetMonthsBp:20000})}::jsonb,'confirmed',
+   ${ctro.userId}::uuid,${ctro.personId}::uuid,${gr.userId}::uuid,${gr.personId}::uuid,now(),'Fictional confirmed PAT for readiness')`);
+ });
+}
+const read=async(ctx:SessionContext=gr.ctx)=>{const r=await rewardCycleReadiness(ctx,cycleId);expect(r.allowed).toBe(true);return r.value!;};
+const issues=async()=>Object.entries((await read()).checks).filter(([,c])=>c.status==='issue').map(([code,c])=>[code,c.count]);
+const entrySet=(unitId:string,path:string,value:unknown,which=0)=>raw(tx=>tx.execute(sql`update reward_entry set ${sql.raw(path.split('.')[0])}=jsonb_set(${sql.raw(path.split('.')[0])},${`{${path.split('.')[1]}}`}::text[],${JSON.stringify(value)}::jsonb)
+ where id=(select id from reward_entry where unit_id=${unitId}::uuid order by employment_id offset ${which} limit 1)`));
+const policySet=(unitId:string,key:string,value:unknown)=>raw(tx=>tx.execute(sql`update reward_unit set policy=jsonb_set(policy,${`{${key}}`}::text[],${JSON.stringify(value)}::jsonb) where id=${unitId}::uuid`));
+const stateSet=(unitId:string,state:unknown)=>raw(tx=>tx.execute(sql`update reward_governance set state=${JSON.stringify(state)}::jsonb where unit_id=${unitId}::uuid`));
+const log=()=>owner.db.execute<{area:string;action:string;actor_id:string;item_id:string;item_label:string;reason:string;summary:{lines:{key:string;before:string|null;after:string|null}[]}}>(sql`select area,action,actor_id,item_id,item_label,reason,summary from reward_config_change where tenant_id=${b.tenantId}::uuid order by at,id`);
+const history=()=>owner.db.execute<{item_code:string|null;action:string;actor_id:string;reason:string|null;open_items:number|null}>(sql`select item_code,action,actor_id,reason,open_items from reward_cycle_readiness_history where tenant_id=${b.tenantId}::uuid order by at,id`);
+
+beforeAll(migrateTestDb);afterAll(closeAll);
+
+describe('343ae9cf Cycle readiness live checks',()=>{
+ beforeAll(build,180_000);
+ it('reads every live check from its own source, one gap at a time',async()=>{
+  const clean=await read();
+  expect(clean.cycle).toMatchObject({id:cycleId,name:'Fictional 2026 year-end',year,openedAt:null,releasedReview:false});
+  expect([clean.companies,clean.reviews,clean.companyCeoDue,clean.windowOpens]).toEqual([2,2,'2026-12-11',null]);
+  expect(Object.keys(clean.checks).sort()).toEqual([...REWARD_READINESS_LIVE].sort());
+  expect(Object.entries(clean.checks).filter(([,c])=>c.status!=='ok')).toEqual([]);
+  expect(clean.checks.C01.messages).toEqual([{key:'C01.ok',values:{date:'2027-01-25'}}]);
+  expect(clean.checks.C02.messages).toEqual([{key:'C02.ok',values:{date:'2026-12-10'}}]);
+  // Six seat holders and the CTRO and EC whole-group holders are active users.
+  expect(clean.checks.C04.messages).toEqual([{key:'C04.ok',values:{count:8}}]);
+  expect(clean.summary).toEqual({total:34,signedOff:0,open:34,liveIssues:0});
+
+  const gap=async(code:string,count:number,apply:()=>Promise<unknown>,undo:()=>Promise<unknown>)=>{await apply();expect(await issues(),code).toEqual([[code,count]]);await undo();expect(await issues(),code+' restored').toEqual([]);};
+  await gap('C01',1,()=>raw(tx=>tx.execute(sql`update reward_calendar set gr_due='2026-12-17' where company_id=${companyB}::uuid`)),()=>raw(tx=>tx.execute(sql`update reward_calendar set gr_due='2027-01-05'`)));
+  await gap('C02',2,()=>raw(tx=>tx.execute(sql`update reward_calendar set case_due='2026-12-11'`)),()=>raw(tx=>tx.execute(sql`update reward_calendar set case_due='2026-12-10'`)));
+  await gap('C04',1,()=>raw(tx=>tx.execute(sql`update reward_group_role_grant set active=false where role='ec'`)),()=>raw(tx=>tx.execute(sql`update reward_group_role_grant set active=true`)));
+  // A PBP seat that starts only in 2030 is not held today.
+  await gap('O02',1,()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2030-01-01' where role='pbp' and unit_id=${unitB}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_member set valid_from='2020-01-01' where role='pbp' and unit_id=${unitB}::uuid`)));
+  // A Company CEO seat whose login was archived: the review has no CEO user (C04) and no Company CEO picked from active users (O02).
+  await raw(tx=>tx.execute(sql`update app_user set archived_at=now() where id=${seats.buA.userId}::uuid`));
+  expect(await issues()).toEqual([['C04',1],['O02',1]]);
+  await raw(tx=>tx.execute(sql`update app_user set archived_at=null where id=${seats.buA.userId}::uuid`));
+  await entrySet(unitA,'facts.seniorPlan',true);
+  expect((await read()).checks.O04).toEqual({status:'ok',count:0,messages:[{key:'O04.ok',values:{count:1}}]});
+  await gap('O04',1,()=>entrySet(unitA,'source.notice',true),()=>entrySet(unitA,'source.notice',false));
+  await entrySet(unitA,'facts.seniorPlan',false);
+  await gap('D02',1,()=>raw(tx=>tx.execute(sql`update assignment set cost_center_id=null where employment_id=${staff[3].actor.employmentId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update assignment set cost_center_id=${b.costCenterId}::uuid where employment_id=${staff[3].actor.employmentId}::uuid`)));
+  await gap('D02',1,()=>entrySet(unitB,'source.hiredOn',null),()=>entrySet(unitB,'source.hiredOn','2024-01-01'));
+  await gap('D03',1,()=>entrySet(unitB,'facts.performance',null,1),()=>entrySet(unitB,'facts.performance','ME',1));
+  // Branch structure: both unit A entries are eligible PPCH staff without a segment (D05); then with one, a branch without a rating (M05).
+  await gap('D05',2,()=>policySet(unitA,'bonusStructure','branch'),()=>policySet(unitA,'bonusStructure','standard'));
+  await policySet(unitA,'bonusStructure','branch');await entrySet(unitA,'facts.segment','Sales',0);await entrySet(unitA,'facts.segment','Sales',1);
+  await gap('M05',1,()=>entrySet(unitA,'facts.branch','Fictional Ipoh'),()=>stateSet(unitA,governance({inputs:{...inputs,branchRatings:{'Fictional Ipoh':'ME'}}})));
+  await policySet(unitA,'bonusStructure','standard');
+  await gap('D06',1,()=>entrySet(unitB,'recommendation.promotionGrade','13'),()=>entrySet(unitB,'recommendation.reason','Fictional business case of more than thirty characters'));
+  await gap('D07',1,()=>entrySet(unitA,'facts.reviewed',false),()=>entrySet(unitA,'facts.reviewed',true));
+  await gap('M01',1,()=>entrySet(unitB,'source.grade','15'),()=>entrySet(unitB,'source.grade','12'));
+  await gap('B02',1,()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=jsonb_set(inputs,'{forecastCents}','null') where company_id=${companyB}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=jsonb_set(inputs,'{actualCents}','95000000') where company_id=${companyB}::uuid`)));
+  await gap('B06',1,()=>stateSet(unitB,governance({exemption:{reason:'',proposedBy:gr.userId,confirmedBy:null,confirmedAt:null}})),
+   ()=>stateSet(unitB,governance({exemption:{reason:'Fictional exemption agreed with the CTRO',proposedBy:gr.userId,confirmedBy:ctro.userId,confirmedAt:'2026-11-01T00:00:00Z'}})));
+  await gap('E01',1,()=>policySet(unitA,'joinedBefore','2025-10-01'),()=>policySet(unitA,'joinedBefore','2026-10-01'));
+  await gap('E02',1,()=>policySet(unitB,'blockedFrom','2027-01-01'),()=>policySet(unitB,'blockedFrom','2026-10-01'));
+  await gap('G01',1,()=>stateSet(unitA,governance({inputs:{...inputs,targetCents:null,forecastCents:null}})),()=>stateSet(unitA,governance()));
+  // The Window opens tile reads the earliest expected release.
+  await stateSet(unitB,governance({preparation:{version:1,state:'preparing',expectedRelease:'2026-11-02',steps:{}}}));
+  expect((await read()).windowOpens).toBe('2026-11-02');
+ },180_000);
+});
+
+describe('343ae9cf sign-off, authority, opening and the release gate',()=>{
+ beforeEach(build,180_000);
+ it('logs each tick and untick once and shows who signed off',async()=>{
+  expect(await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:true})).toEqual({changed:true});
+  expect(await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:true})).toEqual({changed:false});
+  const signed=await read();
+  expect(signed.signoffs.C01.byName).toBe('Fictional Group Rewards lead');expect(signed.summary).toMatchObject({signedOff:1,open:33});
+  expect(await rewardCycleReadinessCard(gr.ctx)).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:1,total:34,liveIssues:0,open:33});
+  expect(await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:false})).toEqual({changed:true});
+  expect((await read()).signoffs).toEqual({});
+  expect((await history()).map(h=>[h.item_code,h.action,h.actor_id])).toEqual([['C01','signed-off',gr.userId],['C01','sign-off-removed',gr.userId]]);
+  const rows=await log();
+  expect(rows.map(r=>[r.area,r.action,r.actor_id,r.item_id])).toEqual([['preparation','saved',gr.userId,cycleId],['preparation','changed',gr.userId,cycleId]]);
+  expect(rows[0].item_label).toBe('Cycle readiness · Fictional 2026 year-end · C01 Confirm the year-end approval route dates');
+  expect(rows[0].summary.lines).toEqual([{key:'C01',label:'C01 Confirm the year-end approval route dates',before:'Open',after:'Signed off'}]);
+  expect(rows[1].reason).toBe('Cycle readiness: C01 sign-off removed.');
+  await expect(signRewardReadinessItem(gr.ctx,{cycleId,code:'Z99',signed:true})).rejects.toBeInstanceOf(RewardReadinessError);
+ },60_000);
+ it('refuses everyone but Group Rewards, through the service and the database',async()=>{
+  for(const other of [ctro,seats.buA]){
+   expect(await rewardCycleReadiness(other.ctx,cycleId)).toEqual({allowed:false,value:null});
+   expect(await rewardCycleReadinessCard(other.ctx)).toBeNull();
+   await expect(signRewardReadinessItem(other.ctx,{cycleId,code:'C01',signed:true})).rejects.toMatchObject({code:'forbidden'});
+   await expect(openRewardCycle(other.ctx,{cycleId,reason:'Fictional attempt to open without authority'})).rejects.toMatchObject({code:'forbidden'});
+   expect((await withTenant(other.ctx,tx=>tx.execute<{v:unknown}>(sql`select app.reward_cycle_readiness(${cycleId}::uuid,'2026-11-30'::date) as v`)))[0].v).toBeNull();
+   await expect(withTenant(other.ctx,tx=>tx.execute(sql`select app.reward_cycle_readiness_sign(${cycleId}::uuid,'C01',true)`))).rejects.toMatchObject({cause:{code:'42501'}});
+  }
+  // The application role reaches the tables only through the definers, even as Group Rewards.
+  await expect(withTenant(gr.ctx,tx=>tx.execute(sql`select * from reward_cycle_readiness_signoff`))).rejects.toMatchObject({cause:{code:'42501'}});
+  await expect(withTenant(gr.ctx,tx=>tx.execute(sql`insert into reward_cycle_readiness_history(tenant_id,cycle_id,action,actor_id) values(app.current_tenant_id(),${cycleId}::uuid,'opened',app.current_user_id())`))).rejects.toMatchObject({cause:{code:'42501'}});
+  expect(await history()).toEqual([]);expect(await log()).toEqual([]);
+ },60_000);
+ it('opens the cycle once: a reason while items are open, none when all 34 are signed off',async()=>{
+  await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:true});
+  await expect(openRewardCycle(gr.ctx,{cycleId})).rejects.toMatchObject({code:'reason'});
+  await expect(openRewardCycle(gr.ctx,{cycleId,reason:'too short'})).rejects.toMatchObject({code:'reason'});
+  await expect(withTenant(gr.ctx,tx=>tx.execute(sql`select app.reward_cycle_open(${cycleId}::uuid,ARRAY['C01','C02']::text[],null)`))).rejects.toMatchObject({cause:{code:'23514'}});
+  expect(await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional board approved opening before every sign-off'})).toEqual({openItems:33});
+  const [cycle]=await owner.db.execute<{opened_at:string|null;opened_by:string;open_reason:string}>(sql`select opened_at,opened_by,open_reason from reward_cycle where id=${cycleId}::uuid`);
+  expect(cycle.opened_at).not.toBeNull();expect([cycle.opened_by,cycle.open_reason]).toEqual([gr.userId,'Fictional board approved opening before every sign-off']);
+  const opened=await read();expect(opened.cycle.openedByName).toBe('Fictional Group Rewards lead');expect(opened.open).toBe(true);
+  await expect(openRewardCycle(gr.ctx,{cycleId,reason:'Fictional second opening attempt'})).rejects.toMatchObject({code:'opened'});
+  expect((await history()).filter(h=>h.action==='opened')).toEqual([{item_code:null,action:'opened',actor_id:gr.userId,reason:'Fictional board approved opening before every sign-off',open_items:33}]);
+  expect((await log()).filter(r=>r.action==='released').map(r=>[r.area,r.reason])).toEqual([['preparation','Fictional board approved opening before every sign-off']]);
+  // A second cycle with every item signed off opens without a reason.
+  const [second]=await raw(tx=>tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:'Fictional 2027 year-end',year:2027,createdBy:gr.userId}).returning());
+  for(const code of REWARD_READINESS_CODES)await signRewardReadinessItem(gr.ctx,{cycleId:second.id,code,signed:true});
+  expect(await openRewardCycle(gr.ctx,{cycleId:second.id})).toEqual({openItems:0});
+  expect((await owner.db.execute<{open_reason:string|null}>(sql`select open_reason from reward_cycle where id=${second.id}::uuid`))[0].open_reason).toBeNull();
+ },120_000);
+ it('gates the first-stage release on the open cycle, admitting a cycle with a review already released',async()=>{
+  const admitted=async()=>(await withTenant(gr.ctx,tx=>tx.execute<{v:boolean}>(sql`select app.reward_cycle_release_admitted(${unitA}::uuid) as v`)))[0].v;
+  expect(await admitted()).toBe(false);
+  await raw(tx=>tx.execute(sql`update reward_unit set status='bg' where id=${unitB}::uuid`));expect(await admitted()).toBe(true);
+  await raw(tx=>tx.execute(sql`update reward_unit set status='draft' where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
+  await stateSet(unitB,governance({preparation:{version:1,state:'released',expectedRelease:'2026-11-02',steps:{}}}));expect(await admitted()).toBe(true);
+  expect((await read()).cycle.releasedReview).toBe(true);
+  await stateSet(unitB,governance());expect(await admitted()).toBe(false);
+  await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=false where id=${unitB}::uuid`));expect(await admitted()).toBe(true);
+  await raw(tx=>tx.execute(sql`update reward_unit set preparation_required=true where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
+  // A deleted review never admits; opening the cycle does.
+  await raw(tx=>tx.execute(sql`update reward_unit set status='bg',deleted_at=now(),deleted_by=${gr.ctx.userId!}::uuid where id=${unitB}::uuid`));expect(await admitted()).toBe(false);
+  await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional opening for the release gate'});expect(await admitted()).toBe(true);
+ },60_000);
+});

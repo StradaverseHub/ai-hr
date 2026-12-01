@@ -8,6 +8,7 @@ import { listUsers } from '@/core/admin';
 import { listAssistantGrants } from '@/core/assistant-grant';
 import { listPendingInvitations } from '@/core/auth';
 import { listActiveMergedLogins } from '@/core/login-merge';
+import { listDeletedLoginIds } from '@/core/account-management';
 import { adminCompanies, listCompanies, listEmployees } from '@/core/read';
 
 import type { SessionContext } from '@/db/client';
@@ -33,7 +34,7 @@ export async function loadUsersData(s: SessionContext) {
   // company-scoped admin sees the users list with no invitation rows. Archive is group-admin-only
   // anyway (the 0016 app_user WITH CHECK), so a delegated admin's view of this screen is read-only.
   // Widening invitation visibility is a new authz surface and out of scope here.
-  const [userList, assistantGrants, companies, invitations, employees, manualEnrollments, activationCandidates, mergedAway] = await Promise.all([
+  const [userList, assistantGrants, companies, invitations, employees, manualEnrollments, activationCandidates, mergedAway, deleted] = await Promise.all([
     listUsers(s, { includeArchived: true }),
     // ADR-0082 §2.8 — who currently holds an assistant grant. One read for the page, not one per row.
     listAssistantGrants(s),
@@ -45,9 +46,12 @@ export async function loadUsersData(s: SessionContext) {
     // Board 0735d1b7: logins merged under a master leave All Users (their account page stays reachable from the
     // master's page). One statement through the merge owner's definer.
     listActiveMergedLogins(s),
+    // Board 15c75a96: deleted (tombstoned) External logins leave every Users listing. One statement through the
+    // deletion owner's definer (migration 7700); their account page stays reachable by its address.
+    listDeletedLoginIds(s),
   ]);
   const { users: allUsers } = userList;
-  const users = allUsers.filter((u) => !mergedAway.has(u.id));
+  const users = allUsers.filter((u) => !mergedAway.has(u.id) && !deleted.has(u.id));
   // LIVE grants only. listAssistantGrants deliberately returns every grant EVER, revoked rows included
   // ("who could ask the assistant last March" is the reason revocation is a stamp rather than a delete),
   // so filtering on revokedAt is load-bearing: without it a revoked user reads as still granted and the

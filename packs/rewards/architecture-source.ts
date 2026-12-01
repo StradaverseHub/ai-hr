@@ -3,7 +3,9 @@ import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {Tx} from '../../db/client';
 import type {RewardArchitectureSource} from './model';
-const source=z.object({positionId:z.uuid(),mappingRevision:z.number().int().positive(),catalogueRevision:z.number().int().positive(),jobUnitId:z.uuid(),jobUnitTitle:z.string().max(160),classification:z.array(z.string().max(160)).max(4),gradeId:z.uuid(),gradeCode:z.string().max(16)}).strict();
+/** The architecture source shape; the review completion validates the owner reader's values with it too. */
+export const rewardArchitectureSourceSchema=z.object({positionId:z.uuid(),mappingRevision:z.number().int().positive(),catalogueRevision:z.number().int().positive(),jobUnitId:z.uuid(),jobUnitTitle:z.string().max(160),classification:z.array(z.string().max(160)).max(4),gradeId:z.uuid(),gradeCode:z.string().max(16)}).strict();
+const source=rewardArchitectureSourceSchema;
 /** Bounded SQL owner rechecks the unit, employment, assignment date and approved revisions. */
 export async function rewardArchitectureForSourceTx(tx:Tx,unitId:string,employmentId:string,positionId:string|null,asOf:string):Promise<RewardArchitectureSource|null>{
  if(!positionId)return null;

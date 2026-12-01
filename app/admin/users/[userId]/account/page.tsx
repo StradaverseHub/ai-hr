@@ -21,6 +21,7 @@ import {AccountControls,type EditCommand} from './account-controls';
 import {AuthenticatorControlDialog,ResetPasswordDialog} from './account-dialogs';
 import {historyLabelKey,historyShowsActor} from './history-model';
 import {LoginMergePanel} from './merge-panel';
+import {ExternalAccountPanel} from './external-account-panel';
 
 /** Board 0735d1b7 — one page per login, opened by View/Edit on Security Center > Users: Account information, Account
  * actions (only those that fit the account's status), Edit account information (everything the old in-list Edit panel
@@ -29,6 +30,9 @@ import {LoginMergePanel} from './merge-panel';
  * companies, or sign-in owned by another provider) still shows its summary and roles, with the reason the credential
  * actions are unavailable, instead of a missing page. */
 type Tier='active'|'pending'|'inactive';
+/** Board 15c75a96 — the same ranking as the database admission (migration 7700): super_admin 3, group hr_admin 2,
+ * company hr_admin 1, others 0. Edit sign-in details and Delete account are offered only for a lower-ranked target. */
+const rank=(grants:readonly {role:string;companyId:string|null}[])=>Math.max(0,...grants.map(g=>g.role==='super_admin'?3:g.role==='hr_admin'?(g.companyId?1:2):0));
 type Status=AccountSummary['status']|'archived'|'left';
 export default async function AccountPage({params}:{params:Promise<{userId:string}>}){
  const ctx=await requireAdmin(),{userId}=await params;
@@ -43,6 +47,7 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
   groupAdmin?listCompanies(ctx):adminCompanies(ctx),
  ]);
  const mergedAway=Boolean(mergeState?.mergedInto);
+ const deletion=overview.deletion??null;
  const status:Status=overview.archivedAt?'archived':overview.leftEmployment?'left':account?.status??'active';
  const tier:Tier=status==='preparing'?'pending':status==='active'?'active':'inactive';
  const name=overview.name??(account?.name||null)??u('unlinkedLogin',{id:overview.loginSuffix??''});
@@ -51,6 +56,11 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
  const companyName=(id:string|null,known:string|null)=>id?known??companies.find(c=>c.id===id)?.name??d('unknownCompany'):u('groupWide');
  const kind=overview.personId&&overview.hasEmployment?'internal':'external';
  const signedIn=lastSignIns[overview.id];
+ // Board 15c75a96: Edit sign-in details and Delete account, for an External login only (Internal logins keep the
+ // existing rules). The owner and the database re-check every condition.
+ const external=groupAdmin&&internal&&kind==='external'&&!deletion&&!mergedAway&&Boolean(account)&&status!=='preparing'
+  &&overview.id.toLowerCase()!==String(ctx.userId??'').toLowerCase()
+  &&rank(overview.roles.map(r=>({role:r.role,companyId:r.companyId})))<rank(ctx.grants??(ctx.roles??[]).map(role=>({role,companyId:null})));
  // The account's own commands, by status (board 07c98c36 owners). Reactivate and expiry need an enabled credential.
  const accountCommands:EditCommand[]=!account?[]:status==='active'?['reset-email']:status==='suspended'?['reactivate']:[];
  const editCommands:EditCommand[]=!account||status==='archived'||status==='left'||status==='preparing'?[]:status==='active'?['suspend','expiry']:['expiry'];
@@ -62,7 +72,8 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
   [t('username'),<span key="u" className="break-all font-mono text-sm">{account?.username??'—'}</span>],
   [d('email'),<span key="e" className="break-all">{account?.email??overview.email??'—'}</span>],
   ...(groupAdmin?[[d('userTypeColumn'),d(`userTypeValue.${kind}`)] as [string,ReactNode]]:[]),
-  [d('accountStatus'),<span key="s">{d(`tier.${tier}`)}{status!==tier&&<span className="block text-sm text-muted-foreground">{t(`statusDetail.${status}`)}</span>}</span>],
+  [d('accountStatus'),<span key="s">{d(`tier.${deletion?'inactive':tier}`)}{deletion?<span className="block text-sm text-muted-foreground">{t('external.statusDeleted')}</span>
+   :status!==tier&&<span className="block text-sm text-muted-foreground">{t(`statusDetail.${status}`)}</span>}</span>],
   [d('lastLogin'),signedIn?formatDmyTime(signedIn):d('neverLoggedIn')],
   [t('activeUntil'),account?.activeUntil?formatDmy(account.activeUntil):'—'],
   [t('authenticator.requirement'),account?.exemptionUntil?t('pausedUntil',{until:formatDmyTime(new Date(account.exemptionUntil))}):account?t('authenticator.statusRequired'):'—'],
@@ -72,6 +83,12 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
   <dl className="grid gap-4 rounded-lg border border-border p-5 sm:grid-cols-2 lg:grid-cols-4">{info.map(([label,value])=><div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}
    {overview.profileEmploymentId&&<div className="sm:col-span-2 lg:col-span-4"><dt className="text-sm text-muted-foreground">{t('personnelProfile')}</dt><dd><Link href={`/admin/personnel/${overview.profileEmploymentId}`} className="text-primary underline underline-offset-4">{t('openPersonnelProfile')}</Link></dd></div>}
   </dl></section>
+ {deletion&&<section aria-labelledby="account-deleted" className="space-y-3"><h2 id="account-deleted" className="font-medium">{t('external.deletedTitle')}</h2>
+  <div role="status" className="space-y-1 rounded-lg border border-border bg-muted/40 p-5 text-sm">
+   <p>{deletion.deletedAt?t('external.deletedBy',{name:deletion.deletedByName??t('system'),at:formatDmyTime(deletion.deletedAt)}):t('external.deletedNotice')}</p>
+   {deletion.reason&&<p>{t('external.deletedReason',{reason:deletion.reason})}</p>}
+   <p className="text-muted-foreground">{t('external.deletedHelp')}</p></div></section>}
+ {!deletion&&<>
  <section aria-labelledby="account-actions" className="space-y-3"><h2 id="account-actions" className="font-medium">{t('section.actions')}</h2>
   {unavailable&&<p className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">{unavailable}</p>}
   {status==='active'&&account&&<div className="flex flex-wrap gap-2"><ResetPasswordDialog userId={userId} name={name} username={account.username} triggerClassName={action}/><AuthenticatorControlDialog userId={userId} name={name} exemptionUntil={account.exemptionUntil} triggerClassName={action}/></div>}
@@ -102,7 +119,10 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
    {status!=='archived'&&status!=='left'&&<form action={archiveUserAction}><input type="hidden" name="appUserId" value={overview.id}/><input type="hidden" name="archived" value="true"/><input type="hidden" name="returnTo" value={returnTo}/><ManualSubmit variant="outline">{u('archive')}</ManualSubmit></form>}
   </div>}
  </section>
+ {external&&account&&<ExternalAccountPanel userId={overview.id} name={name} username={account.username} email={account.email}
+  deleteBlocked={mergeState?.mergedLogins.length?'merge-master':null}/>}
  <LoginMergePanel userId={userId} state={mergeState}/>
+ </>}
  {history&&<section className="space-y-3" aria-labelledby="account-history"><h2 id="account-history" className="font-medium">{t('history')}</h2>{history.length?<ul className="divide-y divide-border rounded-lg border border-border">{history.map((event,index)=>{
   const until=event.expires_at&&/^\d+$/.test(event.expires_at)?formatDmyTime(new Date(Number(event.expires_at))):'';
   const text=h(historyLabelKey(event.event_type),{until});
