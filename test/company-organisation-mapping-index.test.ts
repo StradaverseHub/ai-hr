@@ -1,8 +1,8 @@
 /**
- * 8030 (owner "Yes, build it", 2 December 2026): company_organisation_mapping (tenant_id, company_id).
+ * 7920 (owner "Yes, build it", 2 December 2026): company_organisation_mapping (tenant_id, company_id).
  *
  * app.company_org_parent_for_tenant(tenant, company) finds a company's latest published, effective organisation mapping
- * by tenant and company; before 8030 the table's only key was (run_id, company_id), so every lookup read the whole
+ * by tenant and company; before 7920 the table's only key was (run_id, company_id), so every lookup read the whole
  * table, every tenant's rows. The legacy administration functions call it per row (through
  * app.company_org_descendant_for_tenant) and 7760's per-statement map once per company of the reader's tenant.
  *
@@ -119,7 +119,7 @@ async function measure(tx:Tx,lookup:string,g:Group,partner:string){
  return{walk,map,buffers:{walk:blocks(walkPlan),lookup:blocks(lookupPlan),map:blocks(mapPlan)},lookupMapping:mapping(lookupPlan)};
 }
 
-describe('company_organisation_mapping (tenant_id, company_id) (8030)',()=>{
+describe('company_organisation_mapping (tenant_id, company_id) (7920)',()=>{
  it('installs the index valid, inline (the table is under the 2103 bound), on (tenant_id, company_id)',async()=>{
   const[idx]=await owner.client<{valid:boolean;def:string}[]>`select i.indisvalid as valid,pg_get_indexdef(i.indexrelid) as def from pg_index i where i.indexrelid=to_regclass(${'public.'+INDEX})`;
   expect(idx).toEqual({valid:true,def:`CREATE INDEX ${INDEX} ON public.company_organisation_mapping USING btree (tenant_id, company_id)`});

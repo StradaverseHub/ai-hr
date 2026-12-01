@@ -324,7 +324,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Release B fix D — the person_rls administration arm once per statement (inert switch step).
  {idx:11310,version:'7',when:1795495007910,tag:'7910_person_admin_companies',breakpoints:true},
  // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
- {idx:11430,version:'7',when:1795495008030,tag:'8030_company_organisation_mapping_tenant_company',breakpoints:true},
+ {idx:11320,version:'7',when:1795495007920,tag:'7920_company_organisation_mapping_tenant_company',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

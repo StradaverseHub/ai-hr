@@ -1,11 +1,13 @@
 # company_organisation_mapping (tenant_id, company_id): the organisation lookup by index, 2 December 2026
 
-Reserve `8030_company_organisation_mapping_tenant_company`, journal index `11430`, timestamp `1795495008030`, SQL SHA-256
+Reserve `7920_company_organisation_mapping_tenant_company`, journal index `11320`, timestamp `1795495007920`, SQL SHA-256
 `3321fbbae91a9908e2cbda8c08e5cff361b6efe94985ed1bfce7336cb9cb7fbd`. Owner "Yes, build it" (2 December 2026, relayed by the
-coordinator through the Release B integrator) for the finding made while measuring Release B fix D. Number from the
-coordinator; queue position after Reward Desk stages 2-5 (7950-8000) and PR 404 (8010/8020), releasing on its own,
-independent of fix D (7910). Built on main `6821026ed3`, whose journal ends at `7900` (index `11300`). Recheck both
-installations' watermarks, ordered applied hashes and competing reservations at admission.
+coordinator through the Release B integrator) for the finding made while measuring Release B fix D. First reserved as
+`8030` (index `11430`, after Reward Desk stages 2-5 and PR 404); the coordinator moved it up the same day to `7920`, free
+again once PR 404 moved to 8010/8020, so it installs right after fix D (7910). The SQL bytes are unchanged by the
+renumber. Built on main `6821026ed3` merged with the f3d30999 candidate `3f85276a8c` (which carries fix D 7910), whose
+journal ends at `7910` (index `11310`). Recheck both installations' watermarks, ordered applied hashes and competing
+reservations at admission.
 
 Adds `company_organisation_mapping_tenant_company_idx` on `company_organisation_mapping (tenant_id, company_id)` through
 `online_migration.index_or_defer` (2103), with ANALYZE: built inline under 8 MB (staging on 2 December 2026: one row,
