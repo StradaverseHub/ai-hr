@@ -645,7 +645,7 @@ export default async function IndividualPayslipPage({
         <>
           {processingOutcome && row.batchId && <Card className="px-4 py-3">
             <ReprocessOutcomeStatus outcome={processingOutcome} />
-            <div className="mt-2"><ReprocessOutcomeRemarks outcome={processingOutcome} batchId={row.batchId} jobId={processingOutcome.jobId} /></div>
+            <div className="mt-2"><ReprocessOutcomeRemarks outcome={processingOutcome} batchId={row.batchId} jobId={processingOutcome.jobId} payPeriod={row.payPeriod} /></div>
           </Card>}
           {/* ── Letterhead ──
               The logo is the company's OWN uploaded file, served by the existing

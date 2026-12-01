@@ -3,6 +3,7 @@ import { nonEpfStatutoryWage } from './statutory-wage-inclusion';
 import {movementPayrollInvalidationDeferredTx} from './workforce-payroll-invalidation';
 import {employmentPaymentMethodOnSql} from './employment-payment-method';
 import {personnelGroupingReadinessTx} from './personnel-quality';
+import {pgErrorDetail} from '../lib/db-error';
 import {payrollEmploymentPredicate,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import type {ReprocessTaxEmployee,ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
@@ -471,6 +472,12 @@ export class ReprocessEmploymentNotInPeriodError extends Error {
   }
 }
 
+/** c44996cc — a former employee's own transaction that this run cannot pay (dated outside the employment or the month,
+ * or saved for another Pay Cycle). A per-employee condition: a reprocess records it against that employee. */
+export class PostEmploymentTransactionError extends Error {
+  constructor(message: string) { super(message); this.name = 'PostEmploymentTransactionError'; }
+}
+
 export type ReprocessTaxScheme = 'resident'|'non_resident'|'rep'|'knowledge_worker'|'c_suite'|'custom_fixed'|'custom_rate';
 /** a1a80747 — why the job held an employee for income tax recalculation instead of reprocessing them: their tax
  * history needs recalculation (readiness 'blocked'), or a recalculation of it is still running ('recalculating'). */
@@ -558,6 +565,10 @@ function employeeReprocessValidation(error: unknown): Pick<ReprocessEmployeeOutc
     validationCode:'payroll_tax_evidence',validationDetails:[{gap:error.message}],
   };
   if (error instanceof ReprocessNothingPayableError) return {status:'skipped',reasonCode:'NOTHING_PAYABLE'};
+  // c44996cc — one of a former employee's own transactions cannot be paid on this run (its date or Pay Cycle): an outcome
+  // naming the reason, never a run stop.
+  if (error instanceof PostEmploymentTransactionError) return {status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',
+    validationCode:'post_employment_transaction',validationDetails:[{gap:error.message}]};
   // 792053e5 — the updated Pay Item formula could not price this employee's transactions: an outcome naming the item,
   // the dates and the reason (the savepoint rolled back their re-pricing; the previous result stays), never a run stop.
   if (error instanceof PayItemFormulaRepriceError) return {status:'validation_failed',reasonCode:'PAY_ITEM_FORMULA_FAILED',
@@ -6044,9 +6055,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       for (const t of ledger) {
         if(postEmploymentIds.has(t.employmentId)){
           const e=emps.find(e=>e.employmentId===t.employmentId)!;
-          if(!t.txnDate||t.txnDate<e.hiredOn||t.txnDate>periodEnd)throw new Error('A post-employment transaction has an invalid effective date.');
+          if(!t.txnDate||t.txnDate<e.hiredOn||t.txnDate>periodEnd)throw new PostEmploymentTransactionError('A post-employment transaction has an invalid effective date.');
           if(!['earning','deduction','overtime'].includes(t.kind)||t.compNonPayable)continue;
-          if(t.intendedCycleId===null?!collectable.collectsUnnamed:!collectable.cycleIds.includes(t.intendedCycleId))throw new Error('A post-employment transaction belongs to another Pay Cycle.');
+          if(t.intendedCycleId===null?!collectable.collectsUnnamed:!collectable.cycleIds.includes(t.intendedCycleId))throw new PostEmploymentTransactionError('A post-employment transaction belongs to another Pay Cycle.');
           postEmploymentTxnIds.add(t.id);postEmploymentSourcesByEmp.set(t.employmentId,[...(postEmploymentSourcesByEmp.get(t.employmentId)??[]),t.id]);
         }
         const amt = round2(Number(t.amount));
@@ -11012,7 +11023,10 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   // RLS hides from this operator is still unexpected and still stops the job.
   const [identity] = await tx.select({name:person.fullName,employeeCode:employment.employeeCode,
     hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd,
-    outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'))}`,
+    // c44996cc — only the transactions already on this run keep a former employee in it: a recalculation pays those
+    // and nothing else, so a leaver with only a transaction still waiting (no run) is excluded, the stale payslip leaves
+    // the run, and that transaction stays outstanding for the existing outstanding-payment route.
+    outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'),{attachedOnly:true})}`,
     withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`})
     .from(employment).innerJoin(person,eq(person.id,employment.personId))
     .where(eq(employment.id,employmentId)).limit(1);
@@ -11083,6 +11097,10 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   // recalc mark, audit, event) and under the removal's own gates. Gate closed ⇒ 'not_eligible' and the
   // result stays for an administrator. The last payslip on a run is never removed here: emptying a run
   // is a Reset, so that one is not_eligible too (validationCode 'last_on_run').
+  // c44996cc — every refusal the removal owner can give for ONE employee is that employee's outcome, never a run stop:
+  // a payslip an Income Tax Recalculation saved a revision against ('tax_basis_linked': the revision is tax evidence and
+  // is never deleted), and a payslip this reader may not change because the employee's record now belongs to a company
+  // whose payroll they do not manage ('removal_scope'). The removal's savepoint rolls back everything it began.
   if (outcomeState.status === 'excluded' && before && exclusion) {
     const removable = settingEnabled(ctx, 'payroll.reset_enabled')
       && await resolvePayrollPermission(tx, ctx, 'payroll.remove.employee', currentBatch.companyId);
@@ -11097,8 +11115,11 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
         historyId = removed.historyIds[employmentId] ?? null;
         if (!historyId) throw new Error('Excluded payroll result has no history checkpoint.');
       } catch (error) {
-        if (!(error instanceof RemoveWholeRunError)) throw error;
-        outcomeState = {...outcomeState, status:'not_eligible', validationCode:'last_on_run'};
+        const validationCode = error instanceof RemoveWholeRunError ? 'last_on_run'
+          : error instanceof RemovePayslipTaxBasisLinkedError ? 'tax_basis_linked'
+          : error instanceof RemoveNoEmployeesError ? 'removal_scope' : null;
+        if (!validationCode) throw error;
+        outcomeState = {...outcomeState, status:'not_eligible', validationCode};
       }
     }
   }
@@ -11210,7 +11231,10 @@ export async function reprocessEmployeeGroupTx(tx:Tx,ctx:SessionContext,run:Sele
   // The per-employee transaction's identity and membership read, for the whole group in one statement.
   const identities = new Map((await tx.select({employmentId:employment.id,name:person.fullName,employeeCode:employment.employeeCode,
     hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd,
-    outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'))}`,
+    // c44996cc — only the transactions already on this run keep a former employee in it: a recalculation pays those
+    // and nothing else, so a leaver with only a transaction still waiting (no run) is excluded, the stale payslip leaves
+    // the run, and that transaction stays outstanding for the existing outstanding-payment route.
+    outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'),{attachedOnly:true})}`,
     withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`})
     .from(employment).innerJoin(person,eq(person.id,employment.personId))
     .where(inArray(employment.id,pending))).map(row=>[row.employmentId,row]));
@@ -11813,6 +11837,17 @@ export class RemoveNoEmployeesError extends Error {
   constructor() {
     super('None of the selected employees have a payslip on this run.');
     this.name = 'RemoveNoEmployeesError';
+  }
+}
+
+/** c44996cc — the tables whose rows name a payslip as the one an Income Tax Recalculation corrected (0874, 0951). */
+const TAX_BASIS_PAYSLIP_REFERRERS: ReadonlySet<string> = new Set(['payroll_tax_basis_revision', 'payroll_tax_basis_replacement']);
+/** c44996cc — a selected payslip has an Income Tax Recalculation saved against it. That revision is tax evidence and is
+ *  never deleted, so the payslip it describes cannot be removed from the run. Nothing was changed. */
+export class RemovePayslipTaxBasisLinkedError extends Error {
+  constructor() {
+    super('An Income Tax Recalculation is saved against this payslip, so it cannot be removed from the run. Nothing was changed.');
+    this.name = 'RemovePayslipTaxBasisLinkedError';
   }
 }
 
@@ -12497,9 +12532,20 @@ export async function removeEmployeePayrollTx(
   });
 
   // ── 5a. Delete the payslips. ──
-  await tx
-    .delete(nativePayrollPayslipWrite)
-    .where(and(eq(nativePayrollPayslipWrite.batchId, p.batchId), inArray(nativePayrollPayslipWrite.employmentId, removedIds)));
+  // c44996cc — an Income Tax Recalculation revision (and its replacement custody) names the payslip it corrected, with
+  // no cascade on purpose: it is tax evidence and is never deleted to make room for a removal. The database refuses
+  // the delete; that refusal is named here (the caller's transaction or savepoint rolls back everything above) instead
+  // of surfacing as a database error. The read cannot be a pre-check: a reader may not see the revision rows.
+  try {
+    await tx
+      .delete(nativePayrollPayslipWrite)
+      .where(and(eq(nativePayrollPayslipWrite.batchId, p.batchId), inArray(nativePayrollPayslipWrite.employmentId, removedIds)));
+  } catch (error) {
+    const detail = pgErrorDetail(error);
+    if (detail.sqlState === '23503' && [...TAX_BASIS_PAYSLIP_REFERRERS].some((table) => detail.table === table || detail.constraint?.startsWith(`${table}_`)))
+      throw new RemovePayslipTaxBasisLinkedError();
+    throw error;
+  }
 
   // ── 5b. Totals BY DELTA, exactly as the subset reprocess path does: subtract what the removed
   //    payslips contributed from the stored figure, rather than re-summing the run. `hrdfEmployer` is

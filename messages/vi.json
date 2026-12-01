@@ -7759,7 +7759,15 @@
       "reprocessGroupHeldTitle": "Tạm giữ để rà soát thuế thu nhập — {n} nhân viên",
       "reprocessGroupHeldNote": "Không được đánh dấu và không tính vào Cần tính lại: nhấn Tính lại sẽ lại bỏ qua họ cho đến khi lịch sử thuế thu nhập được sửa. Hãy sửa trong Tính lại giá trị thuế thu nhập, sau đó đánh dấu họ hoặc nhấn Xử lý nhân viên tạm giữ.",
       "reprocessReasonTaxSkipped": "Đã bỏ qua — cần tính lại thuế thu nhập.",
-      "reprocessNoSkipped": "Không có ai bị bỏ qua trong đợt chạy này."
+      "reprocessNoSkipped": "Không có ai bị bỏ qua trong đợt chạy này.",
+      "reprocessOutcomeNoPayrollResigned": "Không có lương – Đã nghỉ việc",
+      "reprocessOutcomeNoPayrollResignedPending": "Không có lương – Đã nghỉ việc: cần phê duyệt để gỡ",
+      "reprocessTotalNoPayrollResigned": "Không có lương – Đã nghỉ việc",
+      "reprocessNoPayrollResignedReason": "Không có giao dịch lương cho {month}. Nhân viên đã nghỉ việc có hiệu lực từ {date}.",
+      "reprocessNoPayrollResignedApproval": "Phiếu lương tháng này của nhân viên vẫn được giữ, với số tiền cũ, cho đến khi được gỡ khỏi kỳ lương. Tính năng gỡ nhân viên khỏi kỳ lương phải được bật cho công ty của bạn và do người có quyền “Gỡ nhân viên khỏi kỳ lương này” thực hiện (mặc định là HR Admin hoặc Super Admin).",
+      "reprocessNotEligibleTaxBasisLinked": "Phiếu lương tháng này của nhân viên vẫn được giữ, vì đã có một lần Tính lại thuế thu nhập được lưu cho phiếu lương này. Bản ghi đó là chứng từ thuế và không bao giờ bị xóa, nên không thể gỡ phiếu lương. Hãy nhờ quản trị viên lương xem lại tháng này trước khi khóa sổ.",
+      "reprocessNotEligibleRemovalScope": "Phiếu lương tháng này của nhân viên vẫn được giữ, vì hồ sơ của nhân viên hiện thuộc một công ty mà bạn không quản lý lương. Người quản lý lương của công ty đó có thể gỡ phiếu lương này.",
+      "removeTaxBasisLinked": "Đã có một lần Tính lại thuế thu nhập được lưu cho phiếu lương của nhân viên được chọn. Bản ghi đó là chứng từ thuế và không bao giờ bị xóa, nên không thể gỡ phiếu lương. Không có gì thay đổi."
     },
     "transactions": {
       "title": "Nhập liệu giao dịch",

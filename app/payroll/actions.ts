@@ -23,6 +23,7 @@ import {
   PayrollPermissionDeniedError,
   PreProcessBlockedError,
   RemoveNoEmployeesError,
+  RemovePayslipTaxBasisLinkedError,
   RemovePeriodClosedError,
   RemoveReasonRequiredError,
   RemoveWholeRunError,
@@ -618,7 +619,9 @@ export async function removeEmployeePayrollAction(formData: FormData) {
                     ? t('removeNotOnRun')
                     : e instanceof BatchNotResettableError
                       ? t('removeNotProcessed')
-                      : publicErrorMessage(e);
+                      : e instanceof RemovePayslipTaxBasisLinkedError
+                        ? t('removeTaxBasisLinked')
+                        : publicErrorMessage(e);
     redirect(to({ error: msg }));
   }
   revalidatePath('/payroll');

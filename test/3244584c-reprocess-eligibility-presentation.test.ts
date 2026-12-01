@@ -30,6 +30,7 @@ import {
   ReprocessOutcomeStatus,
   reprocessStoppedMessageKey,
 } from '../app/payroll/[batchId]/reprocess/outcomes';
+import { formatCalendarDayLong, formatPayPeriodMonth } from '../lib/hr-date';
 
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'];
 const msgs = (locale: string) =>
@@ -94,9 +95,12 @@ describe('3244584c exclusion outcomes and run-level stop reasons', () => {
     const m = msgs(locale);
     const out = await html([excluded, notEligible]);
     expect(out).not.toContain('MISSING_MESSAGE');
-    expect(out).toContain(m.reprocessOutcomeStatus.excluded);
+    // c44996cc — a resignation before the month reads "No payroll – Resigned" with the month and the effective date;
+    // the other exclusion reasons keep their labels and sentences.
+    expect(out).toContain(m.reprocessOutcomeNoPayrollResigned);
+    expect(out).not.toContain(m.reprocessOutcomeStatus.excluded);
     expect(out).toContain(m.reprocessOutcomeStatus.not_eligible);
-    expect(out).toContain('15 Aug 2026');
+    expect(out).toContain(m.reprocessNoPayrollResignedReason.replace('{month}', formatPayPeriodMonth('2026-10', locale)).replace('{date}', formatCalendarDayLong('2026-08-15', locale)));
     expect(out).toContain('03 Nov 2026');
     expect(out).toContain(esc(m.reprocessExcludedRemoved));
     expect(out).toContain(esc(m.reprocessNotEligibleRemovalOff));

@@ -5,6 +5,8 @@ import { Badge, Card, EmployeeName, SectionHeader } from '@/components/ui';
 import type { RecomputeDisclosureRow, ReprocessEmployeeOutcome } from '@/packs/payroll/service';
 import { formatMoney } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
+import { formatCalendarDayLong, formatPayPeriodMonth } from '@/lib/hr-date';
+import { isNoPayrollResigned, isNoPayrollResignedPending, reprocessOutcomeStatusKey } from '@/lib/payroll-reprocess-outcome-label';
 import type { PayrollResultRun } from '../../payroll-result-href';
 import { reprocessResultHrefs } from './result-links';
 
@@ -31,9 +33,10 @@ export const isReprocessTaxHold = (outcome: Pick<ReprocessEmployeeOutcome, 'stat
 export async function ReprocessOutcomeStatus({ outcome }: { outcome: ReprocessEmployeeOutcome }) {
   const t = await getTranslations('payroll.batch');
   // 3244584c — an exclusion is the run doing the right thing (neutral); not_eligible still needs a person, and so does
-  // an employee held for income tax recalculation (a1a80747).
+  // an employee held for income tax recalculation (a1a80747). c44996cc — a resignation before the month reads
+  // "No payroll – Resigned" (or "…: removal needs approval" while the old payslip is still on the run).
   return <Badge variant={outcome.status === 'reprocessed' ? 'success' : (outcome.status === 'skipped' && !isReprocessTaxHold(outcome)) || outcome.status === 'excluded' ? 'default' : 'warning'}>
-    {t(`reprocessOutcomeStatus.${outcome.status}`)}
+    {t(reprocessOutcomeStatusKey(outcome))}
   </Badge>;
 }
 
@@ -41,10 +44,12 @@ const PAY_ITEM_REPRICE_REASONS = new Set(['formula_failed', 'not_positive', 'zer
 const PAY_ITEM_QUANTITY_UNITS = new Set(['hours', 'days', 'qty', 'units']);
 
 export async function ReprocessOutcomeRemarks({
-  outcome, batchId, from, jobId, currency = null, taxReviewHref = null,
+  outcome, batchId, from, jobId, currency = null, taxReviewHref = null, payPeriod = null,
 }: { outcome: ReprocessEmployeeOutcome; batchId: string; from?: string; jobId?: string; currency?: string | null;
   /** a1a80747 — Income Tax Recalculation for this run, or null when the viewer may not open it. */
-  taxReviewHref?: string | null }) {
+  taxReviewHref?: string | null;
+  /** c44996cc — the run's payroll month ('YYYY-MM'), named in the No payroll – Resigned sentence. */
+  payPeriod?: string | null }) {
   const t = await getTranslations('payroll.batch');
   const tp = await getTranslations('payroll.process');
   const locale = await getLocale();
@@ -58,8 +63,14 @@ export async function ReprocessOutcomeRemarks({
   // a1a80747 — held for income tax recalculation: the tax readiness reason (blocked) is the detail, not a gap code.
   const taxHold = isReprocessTaxHold(outcome);
   const taxHoldReason = outcome.reasonCode === 'TAX_RECALC_REQUIRED' ? outcome.validationDetails?.[0]?.gap ?? null : null;
+  // c44996cc — "No payroll transaction for November 2026. Employee resigned effective 31 October 2026." The date is the
+  // payroll employment end the decision used (decision 7da649d3), recorded on the outcome.
+  const resignedSentence = (isNoPayrollResigned(outcome) || isNoPayrollResignedPending(outcome)) && exclusionDate && payPeriod
+    ? t('reprocessNoPayrollResignedReason', { month: formatPayPeriodMonth(payPeriod, locale), date: formatCalendarDayLong(exclusionDate, locale) })
+    : null;
   const fullReason = leftOn ? t('reprocessPayItemAfterLeavingDate', { date: formatDate(leftOn) })
     : taxHold ? t(outcome.reasonCode === 'TAX_RECALC_IN_PROGRESS' ? 'reprocessTaxRecalcInProgress' : 'reprocessTaxRecalcRequired')
+    : resignedSentence ? resignedSentence
     : outcome.status === 'excluded' || outcome.status === 'not_eligible'
     ? t(`reprocessExclusion_${outcome.reasonCode}${exclusionDate ? 'Dated' : ''}`, exclusionDate ? { date: formatDate(exclusionDate) } : {})
     : outcome.status === 'skipped' ? t('reprocessNothingPayableFull')
@@ -113,7 +124,10 @@ export async function ReprocessOutcomeRemarks({
     </p>}
     {outcome.status === 'excluded' && outcome.historyId && <p className="text-muted-foreground">{t('reprocessExcludedRemoved')}</p>}
     {outcome.status === 'not_eligible' && <p className="font-medium text-amber-800 dark:text-amber-300">
-      {t(outcome.validationCode === 'last_on_run' ? 'reprocessNotEligibleLastOnRun' : 'reprocessNotEligibleRemovalOff')}
+      {t(outcome.validationCode === 'last_on_run' ? 'reprocessNotEligibleLastOnRun'
+        : outcome.validationCode === 'tax_basis_linked' ? 'reprocessNotEligibleTaxBasisLinked'
+        : outcome.validationCode === 'removal_scope' ? 'reprocessNotEligibleRemovalScope'
+        : isNoPayrollResignedPending(outcome) ? 'reprocessNoPayrollResignedApproval' : 'reprocessNotEligibleRemovalOff')}
     </p>}
     {outcome.resultRetained && outcome.status !== 'not_eligible' && <p className="font-medium text-amber-800 dark:text-amber-300">{t('reprocessPreviousResultRetained')}</p>}
     {outcome.status === 'skipped' && !taxHold && <details className="text-muted-foreground">
@@ -155,16 +169,20 @@ export async function ReprocessOutcomePanel({ outcomes, history, slips, run, cur
   const byHistory = new Map(history.map(row => [row.id, row]));
   const counts = { reprocessed: 0, skipped: 0, validation_failed: 0, excluded: 0, not_eligible: 0 };
   for (const outcome of outcomes) counts[outcome.status]++;
+  // c44996cc — a valid business outcome with its own counter, never counted as Failed.
+  const noPayrollResigned = outcomes.filter(isNoPayrollResigned).length;
   return <Card className="overflow-hidden">
     <SectionHeader title={t('reprocessOutcomeTitle')} count={outcomes.length} />
     {/* a1a80747 — the totals: Selected, Reprocessed, Skipped (nothing payable and held for income tax recalculation)
-        and Failed (configuration incomplete, and the employee a stopped run stopped at). */}
-    <dl className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-4" data-testid="reprocess-outcome-totals">
+        and Failed (configuration incomplete, and the employee a stopped run stopped at). c44996cc — and No payroll –
+        Resigned: employees who resigned before the month and whose old payslip left the run. */}
+    <dl className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-5" data-testid="reprocess-outcome-totals">
       {([
         ['reprocessTotalSelected', selected, 'text-foreground'],
         ['reprocessTotalReprocessed', counts.reprocessed, 'text-emerald-700 dark:text-emerald-400'],
         ['reprocessTotalSkipped', counts.skipped, 'text-amber-700 dark:text-amber-400'],
         ['reprocessTotalFailed', counts.validation_failed+(stopped&&stoppedEmployee?1:0), 'text-red-700 dark:text-red-400'],
+        ['reprocessTotalNoPayrollResigned', noPayrollResigned, 'text-foreground'],
       ] as const).map(([key, value, tone]) => <div key={key} className="flex flex-col-reverse rounded-lg border border-border px-3 py-2">
         <dt className="text-xs text-muted-foreground">{t(key)}</dt>
         <dd className={`text-xl font-semibold tabular-nums ${tone}`}>{value}</dd>
@@ -209,7 +227,7 @@ export async function ReprocessOutcomePanel({ outcomes, history, slips, run, cur
             <td className="px-3 py-3 text-right tabular-nums">{exactSnapshot?.pcbBefore!=null?formatMoney(exactSnapshot.pcbBefore,currency):'—'}</td>
             <td className="px-3 py-3 text-right tabular-nums">{exactSnapshot?.pcbAfter!=null?formatMoney(exactSnapshot.pcbAfter,currency):'—'}</td>
             <td className="px-3 py-3 text-right tabular-nums">{exactSnapshot?.pcbBefore!=null&&exactSnapshot.pcbAfter!=null?formatMoney(Math.round((exactSnapshot.pcbAfter-exactSnapshot.pcbBefore)*100)/100,currency):'—'}</td>
-            <td className="max-w-sm px-3 py-3"><ReprocessOutcomeRemarks outcome={outcome} batchId={batchId} from={from} jobId={jobId} currency={currency} taxReviewHref={taxReviewHref} /></td>
+            <td className="max-w-sm px-3 py-3"><ReprocessOutcomeRemarks outcome={outcome} batchId={batchId} from={from} jobId={jobId} currency={currency} taxReviewHref={taxReviewHref} payPeriod={run.payPeriod} /></td>
           </tr>;
         })}</tbody>
       </table>

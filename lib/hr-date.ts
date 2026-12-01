@@ -98,3 +98,16 @@ export function formatPayPeriodMonth(payPeriod: string, locale: string): string 
     new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)),
   );
 }
+
+/**
+ * c44996cc — a calendar day ('YYYY-MM-DD', e.g. an effective Resignation Date) in words in the reader's locale:
+ * "31 October 2026". Same rule as `formatPayPeriodMonth`: a calendar day is not an instant, so it is formatted against a
+ * synthetic UTC date with a UTC formatter. English reads day-month-year as the product's other dates do (en-GB), never
+ * the US month-first order. Anything that is not a calendar day is returned unchanged.
+ */
+export function formatCalendarDayLong(day: string, locale: string): string {
+  if (!isCalendarDate(day)) return day;
+  return dateTimeFormatter(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))),
+  );
+}

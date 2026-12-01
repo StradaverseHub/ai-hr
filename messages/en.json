@@ -7017,7 +7017,15 @@
       "reprocessGroupHeldTitle": "Held for income tax review — {n} employee(s)",
       "reprocessGroupHeldNote": "Not ticked and not counted in Reprocess Required: pressing Reprocess would skip them again until their income tax history is corrected. Correct it in Recalculate Income Tax Value, then tick them or press Process held employees.",
       "reprocessReasonTaxSkipped": "Skipped — income tax recalculation required.",
-      "reprocessNoSkipped": "Nobody on this run is skipped."
+      "reprocessNoSkipped": "Nobody on this run is skipped.",
+      "reprocessOutcomeNoPayrollResigned": "No payroll – Resigned",
+      "reprocessOutcomeNoPayrollResignedPending": "No payroll – Resigned: removal needs approval",
+      "reprocessTotalNoPayrollResigned": "No payroll – Resigned",
+      "reprocessNoPayrollResignedReason": "No payroll transaction for {month}. Employee resigned effective {date}.",
+      "reprocessNoPayrollResignedApproval": "Their payslip for this month is kept, with its old amounts, until it is removed from the run. Removing employees from a run must be switched on for your company, and done by someone with the “Remove employees from this run” permission (by default HR Admin or Super Admin).",
+      "reprocessNotEligibleTaxBasisLinked": "Their payslip for this month is kept, because an Income Tax Recalculation is saved against it. That record is tax evidence and is never deleted, so the payslip cannot be removed. Ask your payroll administrator to review this month before it is closed.",
+      "reprocessNotEligibleRemovalScope": "Their payslip for this month is kept, because the employee’s record now belongs to a company whose payroll you do not manage. Someone who manages payroll for that company can remove it.",
+      "removeTaxBasisLinked": "An Income Tax Recalculation is saved against a selected employee’s payslip. That record is tax evidence and is never deleted, so the payslip cannot be removed. Nothing was changed."
     },
     "reports": {
       "pageTitle": "Payroll",

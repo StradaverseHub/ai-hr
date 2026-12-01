@@ -1372,7 +1372,7 @@ export default async function BatchPage({
                     </td>
                     <td className="px-4 py-2.5">{outcome ? <ReprocessOutcomeStatus outcome={outcome} /> : '—'}</td>
                     <td className="max-w-sm px-4 py-2.5">{outcome ? <ReprocessOutcomeRemarks outcome={outcome}
-                      batchId={batchId} from={backHref === '/payroll' ? undefined : backHref} jobId={outcome.jobId} /> : '—'}</td>
+                      batchId={batchId} from={backHref === '/payroll' ? undefined : backHref} jobId={outcome.jobId} payPeriod={batch.payPeriod} /> : '—'}</td>
                   </tr>
                 );
               })}

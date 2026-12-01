@@ -12,8 +12,9 @@
  *      history row, the other four reprocess, the job completes; another month and another tenant are untouched;
  *   b. a leaver whose overtime this same run already paid: recalculated to that overtime only (no basic pay after the
  *      last day), the overtime stays paid by this run;
- *   c. a leaver whose only payable item for the month is still waiting (not attached to this run): the stale payslip
- *      leaves the run and the item stays waiting for the existing outstanding-payment route;
+ *   c. a leaver with overtime keyed after processing (written onto the run, 124a979e): recalculated to it, as today;
+ *      one whose only item still waits with no run (keyed before 124a979e): the stale payslip leaves the run and the
+ *      item stays waiting for the existing outstanding-payment route;
  *   d. a leaver whose payslip an Income Tax Recalculation saved a revision against: a per-employee outcome, the
  *      revision (tax evidence) untouched, the job completes; the manual removal refuses by name;
  *   e. removal switched off: not_eligible, old result kept, job completes;
@@ -198,12 +199,34 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
     expect(txn.consumedBatchId).toBe(batchId);
   });
 
-  it('a leaver whose only payable item is still waiting comes off the run and the item keeps waiting', async () => {
+  it('a leaver with overtime keyed after the run was processed is recalculated to that overtime (the existing route)', async () => {
+    const leaver = await hire('Fictional Late Overtime', 4000);
+    const colleague = await hire('Fictional Colleague');
+    const batchId = await processed();
+    // 124a979e: a row keyed for a month whose run is processed is written onto that run, waiting to be paid by it.
+    const { ids: [late] } = await createIndividualTxnsBulk(ctx, { companyId: base.companyId, payPeriod: NOV, intendedCycleId: monthly,
+      employmentIds: [leaver.employmentId], rows: [{ kind: 'overtime', txnDate: '2026-10-28', amount: 180 }] });
+    await resignThroughPersonnel(leaver.employmentId);
+
+    const r = await reprocessInBackground(batchId, [leaver.employmentId, colleague.employmentId]);
+    expectCompleted(r);
+    expect(r.result.outcomes.find((o) => o.employmentId === leaver.employmentId)).toMatchObject({ status: 'reprocessed', classification: 'recalculated' });
+    const now = await slip(batchId, leaver.employmentId);
+    expect([Number(now.basicSalary), Number(now.overtimePay), Number(now.grossPay)]).toEqual([0, 180, 180]);
+    const [txn] = await owner.db.select().from(schema.payrollIndividualTxn).where(eq(schema.payrollIndividualTxn.id, late));
+    expect(txn.consumedBatchId).toBe(batchId);
+  });
+
+  it('a leaver whose only payable item is still waiting with no run comes off the run and the item keeps waiting', async () => {
     const leaver = await hire('Fictional Waiting Leaver', 4000);
     const colleague = await hire('Fictional Colleague');
     const batchId = await processed();
-    const { ids: [waiting] } = await createIndividualTxnsBulk(ctx, { companyId: base.companyId, payPeriod: NOV, intendedCycleId: monthly,
-      employmentIds: [leaver.employmentId], rows: [{ kind: 'overtime', txnDate: '2026-10-28', amount: 180 }] });
+    // A row keyed before 124a979e waited period-keyed, with no run, after the month was processed: a recalculation
+    // never collects it (today's keying writes it onto the run instead, previous test).
+    const [{ id: waiting }] = await owner.db.insert(schema.payrollIndividualTxn).values({
+      tenantId: base.tenantId, batchId: null, companyId: base.companyId, payPeriod: NOV, intendedCycleId: monthly,
+      employmentId: leaver.employmentId, kind: 'overtime', txnDate: '2026-10-28', amount: '180.00',
+    }).returning({ id: schema.payrollIndividualTxn.id });
     await resignThroughPersonnel(leaver.employmentId);
 
     const r = await reprocessInBackground(batchId, [leaver.employmentId, colleague.employmentId]);
@@ -213,7 +236,7 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
       status: 'excluded', reasonCode: 'RESIGNED_BEFORE_PERIOD', resultRetained: false,
     });
     expect(await slip(batchId, leaver.employmentId)).toBeUndefined();
-    // The overtime is not dropped: it is still waiting for the outstanding-payment route.
+    // The overtime is not dropped: it is still waiting for the outstanding-payment route (adding the leaver to the run).
     const [txn] = await owner.db.select().from(schema.payrollIndividualTxn).where(eq(schema.payrollIndividualTxn.id, waiting));
     expect({ batchId: txn.batchId, consumedBatchId: txn.consumedBatchId, amount: Number(txn.amount) }).toEqual({ batchId: null, consumedBatchId: null, amount: 180 });
   });

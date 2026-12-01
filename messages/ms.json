@@ -7759,7 +7759,15 @@
       "reprocessGroupHeldTitle": "Ditahan untuk semakan cukai pendapatan — {n} pekerja",
       "reprocessGroupHeldNote": "Tidak ditandakan dan tidak dikira dalam Perlu Proses Semula: menekan Proses Semula akan melangkau mereka semula sehingga sejarah cukai pendapatan mereka dibetulkan. Betulkan dalam Kira Semula Nilai Cukai Pendapatan, kemudian tandakan mereka atau tekan Proses pekerja yang ditahan.",
       "reprocessReasonTaxSkipped": "Dilangkau — kira semula cukai pendapatan diperlukan.",
-      "reprocessNoSkipped": "Tiada sesiapa dalam larian ini dilangkau."
+      "reprocessNoSkipped": "Tiada sesiapa dalam larian ini dilangkau.",
+      "reprocessOutcomeNoPayrollResigned": "Tiada gaji – Meletak jawatan",
+      "reprocessOutcomeNoPayrollResignedPending": "Tiada gaji – Meletak jawatan: pengeluaran memerlukan kelulusan",
+      "reprocessTotalNoPayrollResigned": "Tiada gaji – Meletak jawatan",
+      "reprocessNoPayrollResignedReason": "Tiada transaksi gaji untuk {month}. Pekerja meletak jawatan berkuat kuasa {date}.",
+      "reprocessNoPayrollResignedApproval": "Slip gaji mereka bagi bulan ini dikekalkan, dengan amaun lamanya, sehingga ia dikeluarkan daripada larian. Pengeluaran pekerja daripada larian mesti dihidupkan untuk syarikat anda dan dilakukan oleh seseorang yang mempunyai kebenaran “Keluarkan pekerja daripada larian ini” (secara lalai HR Admin atau Super Admin).",
+      "reprocessNotEligibleTaxBasisLinked": "Slip gaji mereka bagi bulan ini dikekalkan kerana Pengiraan Semula Cukai Pendapatan telah disimpan terhadapnya. Rekod itu ialah bukti cukai dan tidak pernah dipadam, jadi slip gaji tidak boleh dikeluarkan. Minta pentadbir gaji anda menyemak bulan ini sebelum ia ditutup.",
+      "reprocessNotEligibleRemovalScope": "Slip gaji mereka bagi bulan ini dikekalkan kerana rekod pekerja kini milik syarikat yang gajinya tidak anda uruskan. Seseorang yang menguruskan gaji syarikat itu boleh mengeluarkannya.",
+      "removeTaxBasisLinked": "Pengiraan Semula Cukai Pendapatan telah disimpan terhadap slip gaji pekerja yang dipilih. Rekod itu ialah bukti cukai dan tidak pernah dipadam, jadi slip gaji tidak boleh dikeluarkan. Tiada apa-apa yang diubah."
     },
     "transactions": {
       "title": "Kemasukan Transaksi",
