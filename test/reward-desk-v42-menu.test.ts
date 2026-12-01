@@ -16,21 +16,24 @@ import en from '../messages/en.json';
 const none: RewardPageFacts = {
   review: false, analytics: false, approvals: false, rules: false, promotions: false, historyUpload: false, manage: false, plans: false,
   pat: false, salary: false, bonus: false, access: false, bootstrap: false, rolePermissions: false, setup: false, limits: false, readiness: false,
+  organisation: false, dataCentre: false, approvalMatrix: false, activity: false,
   seatGr: false, seatCtro: false, seatEc: false, seatPbp: false, seatPayroll: false, seatReviewer: false, hrAdmin: false,
 };
 /** Default Role permissions (access-policy-model rewardDefaultLevel) for each seat, as page facts. */
 const seatPages = { review: true, analytics: true, approvals: true, rules: true };
+/** Stages 2-5: Activity opens for Group Rewards, CTRO, EC, PBP and Payroll seats (packs/rewards/activity-access.ts). */
+const activity = { activity: true };
 const ROLES: Record<string, RewardPageFacts> = {
   companyCeo: { ...none, ...seatPages, seatReviewer: true },
   buCeo: { ...none, ...seatPages, seatReviewer: true },
   groupRewards: { ...none, ...seatPages, promotions: true, historyUpload: true, manage: true, plans: true, pat: true, salary: true, bonus: true,
-    access: true, setup: true, limits: true, readiness: true, seatGr: true },
+    access: true, setup: true, limits: true, readiness: true, organisation: true, dataCentre: true, approvalMatrix: true, ...activity, seatGr: true },
   // CTRO edits salary structures, bonus matrices and PAT (board 60f1fdcd) and views plans and limits: pages it keeps,
   // menu lines v42 does not give it.
-  ctro: { ...none, ...seatPages, plans: true, pat: true, salary: true, bonus: true, setup: true, limits: true, seatCtro: true },
-  ec: { ...none, ...seatPages, plans: true, setup: true, limits: true, seatEc: true },
-  pbp: { ...none, ...seatPages, seatPbp: true },
-  payroll: { ...none, ...seatPages, seatPayroll: true },
+  ctro: { ...none, ...seatPages, plans: true, pat: true, salary: true, bonus: true, setup: true, limits: true, organisation: true, ...activity, seatCtro: true },
+  ec: { ...none, ...seatPages, plans: true, setup: true, limits: true, organisation: true, ...activity, seatEc: true },
+  pbp: { ...none, ...seatPages, dataCentre: true, ...activity, seatPbp: true },
+  payroll: { ...none, ...seatPages, ...activity, seatPayroll: true },
 };
 const label = (labelKey: string) => (en.nav as Record<string, string>)[labelKey];
 function menu(facts: RewardPageFacts) {
@@ -48,13 +51,13 @@ describe('Reward Desk v42 menu by role', () => {
   it.each([
     ['companyCeo', ['Home', 'Off-Cycle', 'Analytics'], []],
     ['buCeo', ['Home', 'Off-Cycle', 'Analytics'], []],
-    ['groupRewards', managingAll, ['Cycle readiness', 'Organisation & route', 'Data Centre', 'Rules', 'Matrices', 'Budgets & limits', 'Access']],
-    // Activity is today's change log, which CTRO opens as a configuration editor; EC and the PBP team get it with the
-    // v42 Activity page (Team Review stage).
+    ['groupRewards', managingAll, ['Cycle readiness', 'Organisation & route', 'Data Centre', 'Rules', 'Matrices', 'Budgets & limits',
+      'Eligibility & dates', 'Exemptions', 'Approval Matrix', 'Access']],
+    // CTRO, EC and the PBP team open Organisation & route or Data Centre for reading, but v42 gives them Rules only.
     ['ctro', managingAll, ['Rules']],
-    ['ec', ['Home', 'Approvals', 'Off-Cycle', 'Analytics'], ['Rules']],
-    ['pbp', ['Home', 'Approvals', 'Off-Cycle', 'Analytics'], ['Rules']],
-    ['payroll', ['Home', 'Approvals'], []],
+    ['ec', managingAll, ['Rules']],
+    ['pbp', managingAll, ['Rules']],
+    ['payroll', ['Home', 'Approvals', 'Activity'], []],
   ])('%s sees v42 lines in v42 order', (role, managing, configuration) => {
     const view = menu(ROLES[role]);
     expect(view.managing).toEqual(managing);
@@ -89,8 +92,9 @@ describe('Reward Desk v42 menu by role', () => {
     const lines = rewardsPack.navLinks!;
     expect(navigationRouteOwner('/rewards/reviews', '', lines)?.destination.href).toBe('/rewards');
     expect(navigationRouteOwner('/admin/rewards/review-setup/abc', '', lines)?.destination.href).toBe('/admin/rewards/cycle-readiness');
-    expect(navigationRouteOwner('/admin/rewards/pat-inputs', '', lines)?.destination.href).toBe('/admin/rewards/review-plans');
-    expect(navigationRouteOwner('/rewards/history-upload', '', lines)?.destination.href).toBe('/admin/rewards/salary-structures');
+    expect(navigationRouteOwner('/admin/rewards/pat-inputs', '', lines)?.destination.href).toBe('/admin/rewards/organisation');
+    expect(navigationRouteOwner('/admin/rewards/change-log', '', lines)?.destination.href).toBe('/rewards/activity');
+    expect(navigationRouteOwner('/rewards/history-upload', '', lines)?.destination.href).toBe('/admin/rewards/data-centre');
     expect(navigationRouteOwner('/admin/rewards/setup-access', '', lines)?.destination.href).toBe('/admin/rewards/access');
     expect(en.nav.rewards).toBe('Reward Desk');
     expect(en.nav.sectionManagingRewards).toBe('Managing rewards');

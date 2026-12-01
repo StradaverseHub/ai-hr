@@ -54,9 +54,11 @@ describe('343ae9cf Cycle readiness catalogue',()=>{
   for(const [code,href] of Object.entries(REWARD_READINESS_WHERE_INTERIM)){
    const item=REWARD_READINESS_ITEMS.find(i=>i.code===code)!;
    if(href===null){expect(['payroll','briefing']).toContain(item.where);continue;}
-   expect(existsSync(join(root,'app',href,'page.tsx')),`${code} ${href}`).toBe(true);
+   expect(existsSync(join(root,'app',href.split(/[?#]/)[0],'page.tsx')),`${code} ${href}`).toBe(true);
   }
-  expect(REWARD_READINESS_WHERE_INTERIM.B02).toBe('/admin/rewards/pat-inputs');expect(REWARD_READINESS_WHERE_INTERIM.G02).toBe('/admin/rewards/change-log');
+  // Stages 2-5: each item opens its v42 page.
+  expect(REWARD_READINESS_WHERE_INTERIM.C01).toBe('/admin/rewards/organisation');expect(REWARD_READINESS_WHERE_INTERIM.E01).toBe('/admin/rewards/eligibility');
+  expect(REWARD_READINESS_WHERE_INTERIM.B06).toBe('/admin/rewards/exemptions');expect(REWARD_READINESS_WHERE_INTERIM.D07).toBe('/admin/rewards/data-centre?tab=check');
  });
 });
 

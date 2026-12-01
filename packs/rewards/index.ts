@@ -6,21 +6,24 @@ export const rewardsPack: ModulePack = {
   // Board f25224d0 (Reward Desk v42): two groups in v42's order. Managing rewards: Home, Approvals, Off-Cycle, Analytics,
   // Activity. Configuration: Cycle readiness, Organisation & route, Data Centre, Rules, Matrices, Budgets & limits, Access.
   // v42 lines whose page is built in a later stage (Eligibility & dates, Exemptions, Approval Matrix) appear with their page.
-  // Until then a v42 line opens the current page that does that work; the pages without a v42 line are owned subpaths of
-  // the line that will absorb them and stay reachable from Quick actions (commandEntries below). Who sees each line is
+  // Stages 2-5: every v42 line opens its v42 page; earlier pages are owned subpaths of the line that absorbed them and
+  // stay reachable from Quick actions (commandEntries below). Who sees each line is
   // rewardMenuDestinations (access-policy.ts); every page keeps its own guard.
   navLinks: [
     { group: 'manage', href: '/rewards', ownedSubpaths: ['/rewards/reviews', '/admin/rewards'], labelKey: 'rewardDeskHome', icon: Gift },
     { group: 'manage', href: '/rewards/approvals', labelKey: 'rewardDeskApprovals', icon: Gift },
     { group: 'manage', href: '/rewards/offcycle', labelKey: 'rewardDeskOffCycle', icon: Gift },
     { group: 'manage', href: '/rewards/analytics', labelKey: 'rewardDeskAnalytics', icon: Gift },
-    { group: 'manage', href: '/admin/rewards/change-log', labelKey: 'rewardDeskActivity', icon: Gift },
+    { group: 'manage', href: '/rewards/activity', ownedSubpaths: ['/admin/rewards/change-log'], labelKey: 'rewardDeskActivity', icon: Gift },
     { group: 'admin', href: '/admin/rewards/cycle-readiness', ownedSubpaths: ['/admin/rewards/review-setup'], labelKey: 'rewardDeskCycleReadiness', icon: Gift },
-    { group: 'admin', href: '/admin/rewards/review-plans', ownedSubpaths: ['/admin/rewards/shared', '/admin/rewards/plans', '/admin/rewards/earlier-plans', '/admin/rewards/pat-inputs'], labelKey: 'rewardDeskOrganisation', icon: Gift },
-    { group: 'admin', href: '/admin/rewards/salary-structures', ownedSubpaths: ['/rewards/history-upload', '/rewards/promotions', '/admin/rewards/uploaded'], labelKey: 'rewardDeskDataCentre', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/organisation', ownedSubpaths: ['/admin/rewards/review-plans', '/admin/rewards/shared', '/admin/rewards/plans', '/admin/rewards/earlier-plans', '/admin/rewards/pat-inputs'], labelKey: 'rewardDeskOrganisation', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/data-centre', ownedSubpaths: ['/admin/rewards/salary-structures', '/rewards/history-upload', '/rewards/promotions', '/admin/rewards/uploaded'], labelKey: 'rewardDeskDataCentre', icon: Gift },
     { group: 'admin', href: '/rewards/rules', labelKey: 'rewardDeskRules', icon: Gift },
-    { group: 'admin', href: '/admin/rewards/bonus-matrices', labelKey: 'rewardDeskMatrices', icon: Gift },
-    { group: 'admin', href: '/admin/rewards/limit-controls', labelKey: 'rewardDeskBudgetsLimits', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/matrices', ownedSubpaths: ['/admin/rewards/bonus-matrices'], labelKey: 'rewardDeskMatrices', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/budgets-limits', ownedSubpaths: ['/admin/rewards/limit-controls'], labelKey: 'rewardDeskBudgetsLimits', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/eligibility', labelKey: 'rewardDeskEligibility', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/exemptions', labelKey: 'rewardDeskExemptions', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/approval-matrix', labelKey: 'rewardDeskApprovalMatrix', icon: Gift },
     { group: 'admin', href: '/admin/rewards/access', ownedSubpaths: ['/admin/rewards/setup-access'], labelKey: 'rewardDeskAccess', icon: Gift },
   ],
   // Board f25224d0: Quick actions (Ctrl/Cmd + K) entries. Shown only when rewardMenuDestinations includes the href, so
