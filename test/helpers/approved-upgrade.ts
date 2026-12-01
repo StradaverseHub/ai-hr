@@ -520,6 +520,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11010,when:1795495007610,tag:'7610_employee_draft_photo'},
  // Board 4197534a — the Overtime Pattern draft's planned Eligibility (nullable column and its reference trigger).
  {idx:11020,when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility'},
+ // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
+ {idx:11160,when:1795495007760,tag:'7760_employment_admin_companies'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -561,6 +563,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7600_app_user_merge':'4590b9eb51f0ff91cfba0b7ad9761d0f67e965980494beb52b7e5cfdfcbb2321',
  '7610_employee_draft_photo':'d4bcb4fd840325c924d88353d1149ce347630df56c02ab69950ebe29f6ebffb3',
  '7620_overtime_pattern_planned_eligibility':'6faf85476c67e873dfabde8a28130eab8be54ed3d5ae5fdaf579cebfe514356d',
+ '7760_employment_admin_companies':'8374f516fff88e490e801e99033859b336eeb5cf33b41be5f961d22eee63bfca',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

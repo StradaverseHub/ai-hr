@@ -13,6 +13,8 @@
  *  - 7500 (F): the effective-run view served from imported-history run summaries (with P2 and P4 switched in both
  *    measures; the fixture's runs are native, so this times the view's added check; serving itself is proven with real
  *    imports in test/payroll-read-access-f.test.ts).
+ *  - 7760 (Release B fix C): the employment_rls administration arm once per statement; it adds an employment count and
+ *    the employment-person list to the statements (test/employment-admin-companies.test.ts holds its equivalence).
  * Later steps add their rows to STEPS below.
  *
  * Statements, each in the application role (ai_hr_app, row security on) under the persona's own identity statement, in
@@ -29,13 +31,17 @@ import type {SessionContext,Tx} from '../db/client';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 
-type Step={migration:string;step:string;needs:readonly string[]};
+type Step={migration:string;step:string;needs:readonly string[];extra?:Record<string,ReturnType<typeof sql>>};
 const STEPS:readonly Step[]=[
  {migration:'7460',step:'p1_tax_reader_guards',needs:[]},
  {migration:'7470',step:'p2_admin_companies',needs:[]},
  {migration:'7480',step:'p3_own_payslips',needs:[]},
  {migration:'7490',step:'p4_history_filter',needs:[]},
  {migration:'7500',step:'f_history_summary',needs:['p2_admin_companies','p4_history_filter']},
+ {migration:'7760',step:'employment_admin_companies',needs:[],extra:{
+  employment:sql`select count(*) from employment`,
+  employmentPerson:sql`select e.id from employment e join person p on p.id=e.person_id order by p.full_name,e.id`,
+ }},
 ];
 const PERIODS=['2025-09','2025-10','2025-11','2025-12'] as const;
 const STATEMENTS:Record<string,ReturnType<typeof sql>>={
@@ -104,7 +110,7 @@ describe('payroll read steps: old vs new rule text at 71 companies and 1,000 emp
   const personas=Object.entries(fixture.personas) as [string,SessionContext][];
   for(const need of s.needs)await setMode(need,'precomputed');
   try{
-   for(const [persona,ctx] of personas)for(const [label,query] of Object.entries(STATEMENTS)){
+   for(const [persona,ctx] of personas)for(const [label,query] of Object.entries({...STATEMENTS,...(s.extra??{})})){
     // Warm both texts first, then measure old and new back to back.
     await setMode(s.step,'legacy');await analyse(ctx,query);const before=await analyse(ctx,query);
     await setMode(s.step,'precomputed');await analyse(ctx,query);const after=await analyse(ctx,query);

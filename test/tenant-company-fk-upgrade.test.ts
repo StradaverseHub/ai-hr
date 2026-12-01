@@ -299,6 +299,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11010,version:'7',when:1795495007610,tag:'7610_employee_draft_photo',breakpoints:true},
  // Board 4197534a — the Overtime Pattern draft's planned Eligibility (nullable column and its reference trigger).
  {idx:11020,version:'7',when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility',breakpoints:true},
+ // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
+ {idx:11160,version:'7',when:1795495007760,tag:'7760_employment_admin_companies',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1488,6 +1490,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.login_merge_facts(uuid)',app:true},
    // 7620 (board 4197534a): the planned-Eligibility reference trigger function; triggers need no EXECUTE grant.
    {fn:'app.check_overtime_planned_eligibility()',app:false},
+   // 7760 (Release B fix C): the employment_rls administration maps and arms, evaluated by the application role.
+   {fn:'app.employment_admin_company_set()',app:true},
+   {fn:'app.employment_perfcomp_role_set()',app:true},
+   {fn:'app.employment_admin_company_arm(uuid,jsonb)',app:true},
+   {fn:'app.employment_perfcomp_role_arm(uuid,jsonb)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
