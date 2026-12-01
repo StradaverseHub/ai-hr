@@ -90,6 +90,12 @@ CEO, CTRO overrides, an Approvals view and an Activity trail.
      review and an off-cycle request against it; refusals match; and each list costs the same number of statements for N
      and 2N reviews. `test/reward-desk-team-read-budget.test.ts` records the page's budget and that 61 listed reviews cost
      no more than one; `test/rewards-review-list-profile.test.ts` records one roster and one governance read for the list.
+   - Measured (alpha-focused-checks run 46748541891). The Approvals page: 4 transactions and 14 statements for Group
+     Rewards, the BU CEO of every company and one company's PBP alike, 61 listed reviews against one (3.3 s, 21.4 s and
+     0.3 s; before C 1,474 statements and 7.9 s, 45.1 s and 0.4 s). Approvals › List: 5 and 17. On the parity fixture,
+     N = 6 and 2N = 12 reviews cost the same: old board 12 statements, All reviews 10, the v42 reader 10. The BU CEO's time
+     on the scale fixture (a seat on 71 companies) is dominated by per-review seat functions inside the set statements,
+     as on the Team Review form (14 s for that persona before C); it is recorded, not changed here.
    - Decisions open the company form (`?decide=approve|return`), where the actions and their rules live; "Send all" is not
      offered in v42's Approvals view.
 

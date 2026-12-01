@@ -63,16 +63,18 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  team:{transactions:8,statements:49},
  // Approvals: before option C, 4 transactions and 34 statements for one company's PBP, 1,474 for 61 listed reviews
  // (alpha-focused-checks run 46378445468: 10 + 24 per review). Option C reads the engine inputs of every listed review in a
- // fixed number of statements, so the count no longer grows with the reviews. Provisional ceiling until the hosted
- // measurement is recorded here (RD42_TEAM_BUDGET lines).
- approvals:{transactions:4,statements:24},
+ // fixed number of statements, so the count no longer grows with the reviews. Measured on the CI runner
+ // (alpha-focused-checks run 46748541891): 4 transactions and 14 statements for Group Rewards, the BU CEO of every company
+ // and one company's PBP alike (61 listed reviews with figures against one); 3.3 s, 21.4 s and 0.3 s, against 7.9 s,
+ // 45.1 s and 0.4 s before option C.
+ approvals:{transactions:4,statements:14},
  // Board ab2ec873: Approvals › List adds one transaction of two set-based statements (the cycles in scope, then one page
  // of the reviews off the route with the Group Rewards row-action facts for the board's rows), whatever the number of
  // reviews; the rows off the route carry stage and headcount only (no engine figures). Measured on the CI runner
  // (alpha-focused-checks run 46577573513, before option C): Group Rewards 5 transactions and 1,477 statements with or
  // without the reviews off the route (the board's 1,474 plus the transaction's tenant setting and the two reads). With
- // option C: the Approvals ceiling plus those three statements.
- approvalsList:{transactions:5,statements:27},
+ // option C (run 46748541891): 5 transactions and 17 statements for every persona, with or without the reviews off the route.
+ approvalsList:{transactions:5,statements:17},
  // Board ab2ec873: Approvals › Promotions (the former Promotion nominations page): the scope, one paged nominations read
  // (eight reviews a page through each review's own projection) and, for a viewer with no nominating company, the page
  // facts that refuse it. Measured on the CI runner (run 46579896882): Group Rewards 3 transactions and 256 statements;
