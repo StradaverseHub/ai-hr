@@ -8331,6 +8331,13 @@
       "when": 1795495007830,
       "tag": "7830_reward_role_grid_v42_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 11270,
+      "version": "7",
+      "when": 1795495007870,
+      "tag": "7870_payroll_history_closed_issued_artifact",
+      "breakpoints": true
     }
   ]
 }

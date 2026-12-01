@@ -48458,6 +48458,26 @@
     "pushField": "Đẩy {field} sang Quản lý nhân sự"
   },
   "payrollHistoryMaintenance": {
+    "closedMonth": {
+      "title": "Tháng đã đóng: {period} · {company}",
+      "closedOn": "Đã đóng trong Bảng lương ngày {date}. Phiếu lương đã phát hành được giữ nguyên. Tệp của bạn trở thành số liệu của tháng này cho lũy kế năm, thuế và EA.",
+      "closedNoDate": "Đã đóng trong Bảng lương. Phiếu lương đã phát hành được giữ nguyên. Tệp của bạn trở thành số liệu của tháng này cho lũy kế năm, thuế và EA.",
+      "producedLabel": "Đã lập cho tháng này:",
+      "produced": "{files}. Không được gửi lại. Nếu các chỉnh sửa này làm thay đổi chúng, hãy sắp xếp việc điều chỉnh với cơ quan chức năng.",
+      "afterLabel": "Sau khi nhập:",
+      "after": "kỳ lương {period} hiển thị \"Số liệu của {count, plural, other {# nhân viên}} đã được thay đổi bởi Nhập lịch sử lương\". Các kỳ đang mở hoặc đã xử lý sau đó trong năm {year} được đánh dấu Cần xử lý lại. Không có gì được tính lại tự động.",
+      "reason": "Lý do (bắt buộc)",
+      "acknowledge": "Tôi hiểu thao tác này thay đổi một tháng đã đóng ({months})",
+      "badge": "Đã đóng {date}",
+      "badgeNoDate": "Đã đóng",
+      "itemCounts": "Khoản lương: {updated} cập nhật · {added} thêm · {removed} xóa · {unchanged} không đổi",
+      "failedRows": "{count, plural, =0 {không có dòng lỗi} other {# dòng lỗi}}",
+      "runNoticeTitle": "Đã thay đổi bởi Nhập lịch sử lương",
+      "runNotice": "Số liệu của {count, plural, other {# nhân viên}} đã được thay đổi bởi Nhập lịch sử lương ngày {date}. Phiếu lương đã phát hành vẫn ở trong kỳ này.",
+      "runNoticeReverted": "(lần nhập này sau đó đã được hoàn tác)",
+      "runNoticeLink": "Xem thay đổi",
+      "logLine": "Các tháng đã đóng bị thay đổi: {months}. Lý do: {reason}"
+    },
     "laterCorrectionRecorded": "Đã ghi nhận sửa đổi sau",
     "itemsUnavailable": "Không có chi tiết Khoản lương.",
     "sourceLimited": "Cần quyền truy cập toàn bộ lô nhập để mở tệp gốc.",

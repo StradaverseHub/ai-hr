@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {importedTaxRulesStatesTx} from './payroll-import-tax-source';
-import {captureNativeHistoryBaselineTx,finalizeNativeHistoryBaselinesTx} from './payroll-history-native-baseline';
+import {captureNativeHistoryBaselineTx,finalizeNativeHistoryBaselinesTx,nativePayrollPayslip} from './payroll-history-native-baseline';
 import {payrollHistoryMaintenanceRequestSchema} from './payroll-history-maintenance';
 import {historyAnalyzeBatchTx,historyAnalyzeBatchFact} from './payroll-history-import';
 import {preprocessHistoryMaintenanceTx,maintenanceIdentity,type MaintenanceOptions} from './payroll-history-maintenance-plan';
@@ -11,7 +11,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {and,asc,desc,eq,getTableColumns,inArray,isNull,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {assignment,company,employment,person,payrollCycle,payrollBatch,payPeriod,payslip,
- payrollHistoryImportAttempt as attempt,payrollHistoryImportRecord as record,payrollHistoryImportSnapshot as snapshot,
+ domainEvent,payrollHistoryImportAttempt as attempt,payrollHistoryImportRecord as record,payrollHistoryImportSnapshot as snapshot,
  payrollHistoryImportRevision as revision,payrollHistoryImportEvent as historyEvent} from '../db/schema';
 import {actorOf,appendEvent} from '../db/events';
 import {assertModuleGate} from './module-gate';
@@ -22,7 +22,7 @@ import {historyAnalyzeFactsTx,preparePayrollHistoryRevisionTx,toIsoPeriod} from 
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {parseCsvRecords} from '../lib/csv';
 import {historyColumnLabel,readHistoryField,type PayrollHistoryRecord} from '../lib/payroll-history-import-schema';
-import {historyRecordKey,PayrollHistoryRevisionError,type HistoryRevisionPlan,type HistoryRevisionRow,type ImportedPayrollValues,type HistoryRevisionChange} from '../lib/payroll-history-revisions';
+import {historyRecordKey,PayrollHistoryRevisionError,HISTORY_CLOSED_REASON_MAX,type HistoryClosedMonthsAcknowledgement,type HistoryRevisionPlan,type HistoryRevisionRow,type ImportedPayrollValues,type HistoryRevisionChange} from '../lib/payroll-history-revisions';
 import {actorOn,creatorOf,resolveImportActors,type ImportRowActors} from './import-actor-label';
 import type {ImportActor} from '../lib/import-reference';
 
@@ -103,14 +103,27 @@ const sortBy=<T,>(rows:T[],key:(row:T)=>string)=>[...rows].sort((a,b)=>byText(ke
  * statutory report was generated for it, per (company, period). The same SQL predicates the per-record reads used. */
 async function periodFactsTx(tx:Tx,pairs:{companyId:string;period:string}[]){
  const unique=sortBy([...new Map(pairs.map(p=>[p.companyId+':'+p.period,p])).values()],p=>p.companyId+':'+p.period);
- if(!unique.length)return new Map<string,{later:boolean;reports:boolean}>();
- const rows=await tx.execute<{company_id:string;period:string;later:boolean;reports:boolean}>(sql`select k.company_id,k.period,
+ if(!unique.length)return new Map<string,{later:boolean;reports:boolean;reportTypes:string[]}>();
+ // Board 6a93d02e — `report_types`: the statutory files already recorded for this exact month (or its year), named in
+ // the preview of a closed month so HR knows which submissions may need an amendment. Read in the same statement.
+ const rows=await tx.execute<{company_id:string;period:string;later:boolean;reports:boolean;report_types:string[]|null}>(sql`select k.company_id,k.period,
    exists(select 1 from payroll_batch b where b.company_id=k.company_id and b.pay_period>=k.period and b.pay_period like k.year_pattern
     and b.status<>'draft' and b.history_import_attempt_id is null) as later,
-   exists(select 1 from statutory_report s where s.company_id=k.company_id and (s.period_key=k.year or (s.period_key>=k.period and s.period_key like k.year_pattern))) as reports
+   exists(select 1 from statutory_report s where s.company_id=k.company_id and (s.period_key=k.year or (s.period_key>=k.period and s.period_key like k.year_pattern))) as reports,
+   array(select distinct s.report_type from statutory_report s where s.company_id=k.company_id and s.period_key in (k.period,k.year) order by s.report_type) as report_types
   from jsonb_to_recordset(${JSON.stringify(unique.map(p=>({company_id:p.companyId,period:p.period,year:p.period.slice(0,4),year_pattern:p.period.slice(0,4)+'-%'})))}::jsonb)
    k(company_id uuid,period text,year text,year_pattern text) order by k.company_id,k.period`);
- return new Map([...rows].map(r=>[r.company_id+':'+r.period,{later:r.later,reports:r.reports}]));
+ return new Map([...rows].map(r=>[r.company_id+':'+r.period,{later:r.later,reports:r.reports,reportTypes:[...(r.report_types??[])]}]));
+}
+/** Board 6a93d02e — a recorded statutory report type, in the words HR uses for the submission. */
+function statutoryFileLabel(type:string){
+ const t=type.toLowerCase();
+ if(/cp39|pcb|lhdn/.test(t))return 'PCB (CP39)';
+ if(/kwsp|epf|borang-a|bbcd|contributions/.test(t))return 'EPF';
+ if(/socso|perkeso|sip|eis|8a|8b/.test(t))return 'SOCSO and EIS';
+ if(/cp8d|(^|\.)ea($|\.)|borang-e/.test(t))return 'EA / CP8D';
+ if(/zakat/.test(t))return 'Zakat';
+ return type;
 }
 /** What has already gone out from a batch (payment exports, statutory artefacts), once per distinct batch. */
 async function downstreamFactsTx(tx:Tx,batches:{id:string;companyId:string;payPeriod:string}[]){
@@ -124,14 +137,21 @@ async function downstreamFactsTx(tx:Tx,batches:{id:string;companyId:string;payPe
  * again at release (`historyPlanFactsDigestTx`), so an unchanged digest proves an unchanged plan. */
 async function planRecordFactsTx(tx:Tx,keys:PlanKey[]){
  const empIds=[...new Set(keys.map(k=>k.employmentId))].sort(byText),companyIds=[...new Set(keys.map(k=>k.companyId))].sort(byText),periods=[...new Set(keys.map(k=>k.period))].sort(byText);
- if(!keys.length)return{names:[],records:[],latest:[],first:[],snapshots:[],collisions:[],runs:[],periods:[] as [string,{later:boolean;reports:boolean}][],targets:[],downstream:[] as [string,Awaited<ReturnType<typeof batchDownstreamWarnings>>][]};
+ if(!keys.length)return{names:[],records:[],latest:[],first:[],snapshots:[],collisions:[],collisionRuns:[] as {id:string;closedAt:string|null;runType:string;runSeq:number}[],closedAdopted:[] as {payslipId:string;batchId:string;closedAt:string|null}[],runs:[],periods:[] as [string,{later:boolean;reports:boolean;reportTypes:string[]}][],targets:[],downstream:[] as [string,Awaited<ReturnType<typeof batchDownstreamWarnings>>][]};
  const names=sortBy(await tx.select({id:employment.id,name:person.fullName}).from(employment).innerJoin(person,eq(person.id,employment.personId)).where(inArray(employment.id,empIds)),r=>r.id);
  const wanted=new Set(keys.map(planKey));
  const records=sortBy((await tx.select().from(record).where(and(inArray(record.employmentId,empIds),inArray(record.companyId,companyIds),inArray(record.period,periods))))
   .filter(r=>wanted.has(planKey(r))),r=>r.id);
  const recordIds=records.map(r=>r.id);
  const latest=recordIds.length?sortBy(await tx.selectDistinctOn([revision.recordId]).from(revision).where(inArray(revision.recordId,recordIds)).orderBy(revision.recordId,desc(revision.ordinal)),r=>r.recordId):[];
- const first=recordIds.length?sortBy(await tx.select({recordId:revision.recordId,kind:revision.kind}).from(revision).where(and(inArray(revision.recordId,recordIds),eq(revision.ordinal,1))),r=>r.recordId):[];
+ const first=recordIds.length?sortBy(await tx.select({recordId:revision.recordId,kind:revision.kind,snapshotId:revision.snapshotId}).from(revision).where(and(inArray(revision.recordId,recordIds),eq(revision.ordinal,1))),r=>r.recordId):[];
+ // Board 6a93d02e — records whose first revision adopted a payslip of a run now CLOSED in Payroll: a later import of
+ // the same month is still an import over a closed month. Read through the native artifact view (7870 admits the
+ // issued payslip of a closed run to its payroll administrators), once for the plan.
+ const adoptedIds=[...new Set(first.filter(r=>r.kind==='adopted'&&r.snapshotId).map(r=>r.snapshotId!))].sort(byText);
+ const closedAdopted=adoptedIds.length?sortBy((await tx.select({payslipId:nativePayrollPayslip.id,batchId:payrollBatch.id,closedAt:payrollBatch.closedAt}).from(nativePayrollPayslip)
+  .innerJoin(payrollBatch,eq(payrollBatch.id,nativePayrollPayslip.batchId)).where(and(inArray(nativePayrollPayslip.id,adoptedIds),eq(payrollBatch.status,'closed'),isNull(payrollBatch.historyImportAttemptId))))
+  .map(r=>({...r,closedAt:r.closedAt?todayInKualaLumpur(r.closedAt):null})),r=>r.payslipId):[];
  const snapshotIds=[...new Set(latest.map(r=>r.snapshotId).filter((id):id is string=>!!id))].sort(byText);
  const snapshots=snapshotIds.length?sortBy(await tx.select({id:snapshot.id,valueHash:snapshot.valueHash,values:snapshot.values}).from(snapshot).where(inArray(snapshot.id,snapshotIds)),r=>r.id):[];
  const collisions=sortBy((await tx.select({id:payslip.id,employmentId:payslip.employmentId,companyId:payrollBatch.companyId,payPeriod:payrollBatch.payPeriod,cycleId:payrollBatch.payrollCycleId,
@@ -140,6 +160,9 @@ async function planRecordFactsTx(tx:Tx,keys:PlanKey[]){
    otherDeductions:payslip.otherDeductions,totalDeductions:payslip.totalDeductions,netPay:payslip.netPay,employerCost:payslip.employerCost})
   .from(payslip).innerJoin(payrollBatch,eq(payrollBatch.id,payslip.batchId))
   .where(and(inArray(payslip.employmentId,empIds),inArray(payrollBatch.companyId,companyIds),inArray(payrollBatch.payPeriod,periods)))),r=>r.id);
+ // Board 6a93d02e — when each collision's run closed, and which run it is (named when more than one matches).
+ const collisionRuns=collisions.length?sortBy(await tx.select({id:payrollBatch.id,closedAt:payrollBatch.closedAt,runType:payrollBatch.runType,runSeq:payrollBatch.runSeq}).from(payrollBatch)
+  .where(inArray(payrollBatch.id,[...new Set(collisions.map(c=>c.batchId))].sort(byText))),r=>r.id).map(r=>({...r,closedAt:r.closedAt?todayInKualaLumpur(r.closedAt):null})):[];
  // Runs processed in AIHR (not imported) for the planned companies and months: the open-run refusal and the
  // "processed without this employee" warning read them.
  const runs=sortBy(await tx.select({id:payrollBatch.id,companyId:payrollBatch.companyId,payPeriod:payrollBatch.payPeriod,cycleId:payrollBatch.payrollCycleId,status:payrollBatch.status}).from(payrollBatch)
@@ -150,7 +173,7 @@ async function planRecordFactsTx(tx:Tx,keys:PlanKey[]){
  const targets=targetIds.length?sortBy(await tx.select({payslipId:payslip.id,id:payrollBatch.id,companyId:payrollBatch.companyId,payPeriod:payrollBatch.payPeriod,
    releasedAt:payrollBatch.releasedAt,history:payrollBatch.historyImportAttemptId}).from(payslip).innerJoin(payrollBatch,eq(payrollBatch.id,payslip.batchId)).where(inArray(payslip.id,targetIds)),r=>r.payslipId):[];
  const downstream=[...await downstreamFactsTx(tx,targets)].sort(([a],[b])=>byText(a,b));
- return{names,records,latest,first,snapshots,collisions,runs,periods:periodRows,targets,downstream};
+ return{names,records,latest,first,snapshots,collisions,collisionRuns,closedAdopted,runs,periods:periodRows,targets,downstream};
 }
 type PlanRecordFacts=Awaited<ReturnType<typeof planRecordFactsTx>>;
 /** The plan's master and authority facts around the per-record ones (companies and cycles in payroll scope, each
@@ -247,7 +270,16 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
  const f=facts.records;
  const nameOf=new Map(f.names.map(r=>[r.id,r.name])),recordOf=new Map(f.records.map(r=>[planKey(r),r])),latestOf=new Map(f.latest.map(r=>[r.recordId,r])),firstOf=new Map(f.first.map(r=>[r.recordId,r]));
  const snapshotOf=new Map(f.snapshots.map(r=>[r.id,r])),periodOf=new Map(f.periods),targetOf=new Map(f.targets.map(r=>[r.payslipId,r])),downstreamOf=new Map(f.downstream);
+ const runOf=new Map(f.collisionRuns.map(r=>[r.id,r])),closedAdoptedOf=new Map(f.closedAdopted.map(r=>[r.payslipId,r])),cycleNameOf=new Map((facts.cycleRows as {id:string;name:string}[]).map(c=>[c.id,c.name]));
  const cycleMatch=(cycleId:string|null,wanted:string)=>cycleId===null||cycleId===wanted;
+ // Board 6a93d02e — only an UPLOAD (either treatment) over a closed month asks for the closed-month confirmation; a
+ // reviewed edit or removal keeps its own reason, and a revert works as for any other import (approved plan).
+ const closedUpload=maintenance?.mode==='replace'||maintenance?.mode==='update_listed';
+ /** Board 6a93d02e — the payroll on file for a row's Pay Cycle: a run of exactly that Pay Cycle when there is one,
+  * otherwise a run recorded without a Pay Cycle. The maintenance preprocessing selects its baseline the same way. */
+ const cycleCollisions=<T extends {cycleId:string|null}>(rows:T[],wanted:string)=>{const exact=rows.filter(p=>p.cycleId===wanted);return exact.length?exact:rows.filter(p=>p.cycleId===null);};
+ const runLabel=(batchId:string,cycleId:string|null)=>{const run=runOf.get(batchId),type=run?.runType==='regular'?'Regular':run?.runType==='off_cycle'?'Off-cycle':run?.runType==='bonus'?'Bonus':run?.runType==='adjustment'?'Additional':'Payroll';
+  return `${type} run ${run?.runSeq??''}`.trim()+` (${cycleId?cycleNameOf.get(cycleId)??'Pay Cycle':'no Pay Cycle'})`;};
  /** d28501b8 r2 — what has already gone out from the payroll an overwrite would replace. Shown for the user to
   * acknowledge; never a refusal. The figures were final when these were produced, and nothing here redoes them. */
  const overwriteWarnings=(row:Pick<HistoryRevisionRow,'companyId'|'period'>,targetPayslipId:string|null|undefined)=>{
@@ -289,27 +321,41 @@ async function planRowsWithFacts(tx:Tx,ctx:SessionContext,records:PayrollHistory
     }
     // d28501b8 r2 — payroll on file for this identity. Read under the effective-only policy, so a processed
     // payslip that an earlier import already set aside is not seen again.
-    const collisions=f.collisions.filter(p=>p.employmentId===row.employmentId&&p.companyId===row.companyId&&p.payPeriod===row.period&&cycleMatch(p.cycleId,row.cycleId));
+    const sameMonth=f.collisions.filter(p=>p.employmentId===row.employmentId&&p.companyId===row.companyId&&p.payPeriod===row.period);
+    const collisions=maintenance?cycleCollisions(sameMonth,row.cycleId):sameMonth.filter(p=>cycleMatch(p.cycleId,row.cycleId));
     const others=collisions.filter(p=>p.id!==row.expectedSnapshotId);
     const open=f.runs.some(b=>b.companyId===row.companyId&&b.payPeriod===row.period&&b.status!=='closed'&&cycleMatch(b.cycleId,row.cycleId));
     if(open&&!maintenance)row.reasons.push('Payroll for this period and Pay Cycle is still open in Payroll. Finish or discard it there before importing.');
-    else if(others.length>1)row.reasons.push('More than one payroll result is on file for this employee, period and Pay Cycle, so the record to overwrite cannot be identified safely.');
+    else if(others.length>1){
+     // Board 6a93d02e — name the runs so HR can choose one with the Pay Cycle column, instead of a general refusal.
+     const runs=[...new Map([...others].sort((a,b)=>(runOf.get(a.batchId)?.runSeq??0)-(runOf.get(b.batchId)?.runSeq??0)||byText(a.batchId,b.batchId)).map(p=>[p.batchId,runLabel(p.batchId,p.cycleId)])).values()];
+     row.reasons.push(maintenance?`This employee has ${others.length} payroll results for ${row.period}: ${runs.join(', ')}. Fill in the Pay Cycle column with the Pay Cycle of the run to update.`
+      :'More than one payroll result is on file for this employee, period and Pay Cycle, so the record to overwrite cannot be identified safely.');
+    }
     else if(others.length===1){
      const target=others[0];
-     if(maintenance && !target.history && target.status==='closed')row.reasons.push('This workbook row matches a closed payroll result. Closed payroll records cannot be replaced through Import Payroll History.');
-     else if(target.history||row.recordId)row.reasons.push('An earlier imported result for this identity predates import history and cannot be overwritten safely.');
+     // Board 6a93d02e — a CLOSED run no longer refuses the row. Its payslip enters history as the record's adopted
+     // first revision (kept exactly as issued; the database freezes it), and the import becomes the effective month.
+     if(target.history||row.recordId)row.reasons.push('An earlier imported result for this identity predates import history and cannot be overwritten safely.');
      else{
       const before:ImportedPayrollValues={basicSalary:target.basicSalary,allowance:target.allowance,overtimePay:target.overtimePay,bonus:target.bonus,grossPay:target.grossPay,statutory:target.statutory as Record<string,unknown>,
        otherDeductions:target.otherDeductions,totalDeductions:target.totalDeductions,netPay:target.netPay,employerCost:target.employerCost};
       row.expectedOrdinaryPayslipId=target.id;row.beforeValues=before;row.overwriteSource='processed';
       row.operation=hash(canonical(before))===row.valueHash?'unchanged':'replace';
+      if(closedUpload&&target.status==='closed')row.closedTarget={batchId:target.batchId,closedOn:runOf.get(target.batchId)?.closedAt??null,statutoryFiles:[...new Set((periodOf.get(row.companyId+':'+row.period)?.reportTypes??[]).map(statutoryFileLabel))]};
      }
     }else if(row.recordId){
      const first=firstOf.get(row.recordId);
      row.overwriteSource=first?.kind==='adopted'?'processed':'imported';
+     const closed=closedUpload&&first?.kind==='adopted'&&first.snapshotId?closedAdoptedOf.get(first.snapshotId):undefined;
+     if(closed)row.closedTarget={batchId:closed.batchId,closedOn:closed.closedAt??null,statutoryFiles:[...new Set((periodOf.get(row.companyId+':'+row.period)?.reportTypes??[]).map(statutoryFileLabel))]};
     }
     if(!row.reasons.length&&row.operation!=='unchanged'){
      row.warnings=overwriteWarnings(row,row.expectedOrdinaryPayslipId??row.expectedSnapshotId);
+     if(row.closedTarget){
+      row.warnings.unshift(`Closed in Payroll${row.closedTarget.closedOn?' on '+row.closedTarget.closedOn:''}. The payslip as issued is kept. Your file becomes this month's figures for year-to-date, tax and EA.`);
+      if(row.closedTarget.statutoryFiles.length)row.warnings.push(`Already produced for ${row.period}: ${row.closedTarget.statutoryFiles.join(', ')}. They are not resent. If these corrections change them, arrange the amendment with the authority.`);
+     }
      if(row.operation==='create'&&!others.length){
       const ordinaryRun=f.runs.some(b=>b.companyId===row.companyId&&b.payPeriod===row.period&&cycleMatch(b.cycleId,row.cycleId));
       if(ordinaryRun)row.warnings.push('A payroll run was processed in AIHR for this period without this employee. The imported record is added beside it.');
@@ -416,11 +462,46 @@ async function failureEvent(ctx:SessionContext,id:string,kind:'failed'|'revert_f
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:id,eventType:'payroll-history-import.'+kind,actor:actorOf(ctx),payload:{reason}});
  });}catch(recordError){console.error('[payroll history failure audit]',recordError);}
 }
-export type HistoryConfirmInput={attemptId:string;previewHash:string;confirmReplacement:boolean;skipReplacements?:boolean;selectedRecordKeys?:string[];acknowledgeWarnings?:boolean;expectedCompanyId?:string};
+export type HistoryConfirmInput={attemptId:string;previewHash:string;confirmReplacement:boolean;skipReplacements?:boolean;selectedRecordKeys?:string[];acknowledgeWarnings?:boolean;expectedCompanyId?:string;
+ /** Board 6a93d02e — required when an applied row changes a month CLOSED in Payroll: a reason and the acknowledgement. */
+ closedMonths?:HistoryClosedMonthsAcknowledgement};
+/** Board 6a93d02e — the reason given for changing closed months, when the acknowledgement is complete. */
+function closedMonthsReason(input:HistoryConfirmInput){
+ const reason=typeof input.closedMonths?.reason==='string'?input.closedMonths.reason.trim():'';
+ return input.closedMonths?.acknowledged===true&&reason.length>0&&reason.length<=HISTORY_CLOSED_REASON_MAX?reason:null;
+}
+/** Board 6a93d02e — the screen's confirm runs as a background job whose input shape is fixed (5055). Its web side, after
+ * the same checks, records the acknowledgement as an audit event bound to the validated preview; the job's prepare and
+ * release read it back here (never another user's, never for another preview). */
+const CLOSED_ACK_EVENT='payroll-history-import.closed-months-acknowledged';
+export async function recordClosedMonthsAcknowledgementTx(tx:Tx,ctx:SessionContext,input:HistoryConfirmInput){
+ const reason=closedMonthsReason(input);if(!reason)fail('This import changes a month that is closed in Payroll. Enter a reason and confirm that you understand it changes a closed month.');
+ await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:input.attemptId,eventType:CLOSED_ACK_EVENT,actor:actorOf(ctx),payload:{previewHash:input.previewHash,acknowledged:true,reason}});
+}
+async function closedMonthsAcknowledgementTx(tx:Tx,ctx:SessionContext,attemptId:string,previewHash:string):Promise<HistoryClosedMonthsAcknowledgement|undefined>{
+ if(!ctx.userId)return undefined;
+ const [row]=await tx.select({payload:domainEvent.payload}).from(domainEvent).where(and(eq(domainEvent.aggregateType,'payroll-history-import'),eq(domainEvent.aggregateId,attemptId),eq(domainEvent.eventType,CLOSED_ACK_EVENT),eq(domainEvent.actorId,ctx.userId))).orderBy(desc(domainEvent.sequence)).limit(1);
+ const payload=(row?.payload??{}) as {previewHash?:unknown;acknowledged?:unknown;reason?:unknown};
+ return payload.previewHash===previewHash&&payload.acknowledged===true&&typeof payload.reason==='string'?{acknowledged:true,reason:payload.reason}:undefined;
+}
+/** Board 6a93d02e — what a confirm over closed months records: the reason and each closed run's changed employees. */
+function closedMonthsOf(rows:readonly HistoryRevisionRow[],reason:string|null){
+ const closed=rows.filter(row=>row.closedTarget);if(!closed.length)return null;
+ const runs=new Map<string,{batchId:string;companyId:string;period:string;closedOn:string|null;employmentIds:string[]}>();
+ for(const row of closed){const target=row.closedTarget!,run=runs.get(target.batchId)??{batchId:target.batchId,companyId:row.companyId,period:row.period,closedOn:target.closedOn,employmentIds:[]};if(!run.employmentIds.includes(row.employmentId))run.employmentIds.push(row.employmentId);runs.set(target.batchId,run);}
+ return{reason:reason??'',runs:sortBy([...runs.values()].map(run=>({...run,employmentIds:[...run.employmentIds].sort()})),run=>run.batchId)};
+}
+/** Board 6a93d02e — the closed run's read-only notice: one event per closed run whose figures an import changed. The
+ * run itself is not reopened, recalculated or otherwise written; the run screen reads these events. */
+async function recordClosedRunNoticesTx(tx:Tx,ctx:SessionContext,attemptId:string,closed:ReturnType<typeof closedMonthsOf>){
+ if(!closed)return;
+ for(const run of closed.runs)await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:run.batchId,eventType:'payroll-batch.history-import-changed',actor:actorOf(ctx),
+  payload:{attemptId,companyId:run.companyId,period:run.period,employmentIds:run.employmentIds,count:run.employmentIds.length,reason:closed.reason}});
+}
 type AttemptRow=typeof attempt.$inferSelect;
 /** The confirm's checks on the attempt as it was validated, in the single transaction's order: authority, the
  * selection rules and the acknowledgement. `confirmed` when an earlier confirmation already committed it. */
-async function confirmChecksTx(tx:Tx,ctx:SessionContext,input:HistoryConfirmInput,lock:boolean):Promise<{source:AttemptRow;confirmed:typeof historyEvent.$inferSelect|null;applies:(row:HistoryRevisionRow)=>boolean}>{
+async function confirmChecksTx(tx:Tx,ctx:SessionContext,input:HistoryConfirmInput,lock:boolean):Promise<{source:AttemptRow;confirmed:typeof historyEvent.$inferSelect|null;applies:(row:HistoryRevisionRow)=>boolean;closedReason:string|null}>{
  await principal(tx,ctx);
  const query=tx.select().from(attempt).where(eq(attempt.id,input.attemptId)),[source]=lock?await query.for('update'):await query;if(!source)fail('Import attempt unavailable.');
  if(source.plan.maintenance){
@@ -435,14 +516,19 @@ async function confirmChecksTx(tx:Tx,ctx:SessionContext,input:HistoryConfirmInpu
  const skip=!!input.skipReplacements&&!input.confirmReplacement;
  const selected=input.selectedRecordKeys?new Set(input.selectedRecordKeys):null;
  const applies=(row:HistoryRevisionRow)=>row.operation==='create'||(row.operation==='replace'&&!skip&&(selected?selected.has(historyRecordKey(row)):input.confirmReplacement));
- if(confirmed)return{source,confirmed,applies};
+ if(confirmed)return{source,confirmed,applies,closedReason:null};
  if(input.previewHash!==source.plan.previewHash||source.plan.counts.invalid||source.plan.issues.length)fail('Correct the file and validate a new attempt before confirming.');
  if(source.plan.counts.replaced&&!input.confirmReplacement&&!skip&&!selected)fail('Confirm replacement of the existing imported history before continuing.');
  if(selected?.size&&!input.confirmReplacement)fail('Confirm replacement of the existing imported history before continuing.');
  if(skip&&!source.plan.counts.created)fail('This file has no new records. Confirm the replacement or cancel.');
  if(source.plan.counts.replaced&&!source.plan.rows.some(applies))fail('Nothing is selected to import. Tick the records to overwrite, or cancel.');
  if(!source.plan.maintenance&&source.plan.rows.some(row=>applies(row)&&row.warnings?.length)&&!input.acknowledgeWarnings)fail('Acknowledge what has already gone out for these months before continuing.');
- return{source,confirmed:null,applies};
+ let closedReason:string|null=null;
+ if(source.plan.rows.some(row=>applies(row)&&row.closedTarget)){
+  closedReason=closedMonthsReason(input.closedMonths?input:{...input,closedMonths:await closedMonthsAcknowledgementTx(tx,ctx,source.id,source.plan.previewHash)});
+  if(!closedReason)fail('This import changes a month that is closed in Payroll. Enter a reason and confirm that you understand it changes a closed month.');
+ }
+ return{source,confirmed:null,applies,closedReason};
 }
 /** The rows a confirm locks FOR SHARE before re-reading its plan (companies, employments, cycles), as before. */
 async function shareMasterRowsTx(tx:Tx,source:AttemptRow){
@@ -474,7 +560,7 @@ export async function confirmPayrollHistoryUpload(ctx:SessionContext,input:Histo
 export async function confirmPayrollHistoryUploadTx(tx:Tx,ctx:SessionContext,input:HistoryConfirmInput){
  assertModuleGate(ctx,'payroll');if(!uuid.test(input.attemptId))fail('Import attempt unavailable.');
   await lockPayrollHistoryWriteTx(tx,ctx.tenantId);await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
-  const {source,confirmed,applies}=await confirmChecksTx(tx,ctx,input,true);
+  const {source,confirmed,applies,closedReason}=await confirmChecksTx(tx,ctx,input,true);
   // importedRows: the source rows THIS call applied (none when an earlier confirmation already committed the attempt).
   if(confirmed)return {attemptId:source.id,counts:source.plan.counts,changes:confirmed.changes,alreadyCommitted:true,importedRows:0};
   await refuseWhileStagedTx(tx);
@@ -514,8 +600,10 @@ export async function confirmPayrollHistoryUploadTx(tx:Tx,ctx:SessionContext,inp
   }
   await finalizeNativeHistoryBaselinesTx(tx,ctx,source.id);
   const skippedReplacements=fresh.rows.filter(row=>row.operation==='replace'&&!applies(row)).length;
-  await tx.insert(historyEvent).values({tenantId:ctx.tenantId,attemptId:source.id,kind:'confirmed',actorId:ctx.userId!,changes,detail:{counts:fresh.counts,skippedReplacements}});
-  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:source.id,eventType:'payroll-history-import.committed',actor:actorOf(ctx),payload:{counts:fresh.counts,skippedReplacements,changes}});
+  const closedMonths=closedMonthsOf(fresh.rows.filter(applies),closedReason);
+  await tx.insert(historyEvent).values({tenantId:ctx.tenantId,attemptId:source.id,kind:'confirmed',actorId:ctx.userId!,changes,detail:{counts:fresh.counts,skippedReplacements,...(closedMonths?{closedMonths}:{})}});
+  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:source.id,eventType:'payroll-history-import.committed',actor:actorOf(ctx),payload:{counts:fresh.counts,skippedReplacements,changes,...(closedMonths?{closedMonths}:{})}});
+  await recordClosedRunNoticesTx(tx,ctx,source.id,closedMonths);
   await recordMaintenanceRemovalTx(tx,ctx,source,changes);
   const importedRows=fresh.rows.filter(applies).reduce((sum,row)=>sum+row.rowNums.length,0);
   return {attemptId:source.id,counts:fresh.counts,changes,skippedReplacements,alreadyCommitted:false,importedRows};
@@ -652,12 +740,14 @@ export async function stageHistoryRowTx(tx:Tx,ctx:SessionContext,attemptId:strin
 export async function releaseStagedPayrollHistoryConfirmTx(tx:Tx,ctx:SessionContext,p:{stageId:string;input:HistoryConfirmInput;digest:string;factKeys:HistoryPlanFactKeys;
  groups:(StagedHistoryGroup&{batchId:string})[];changes:HistoryRevisionChange[];counts:HistoryRevisionPlan['counts'];skippedReplacements:number}):Promise<'released'|'recheck'>{
  await lockPayrollHistoryWriteTx(tx,ctx.tenantId);await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
- const {source,confirmed}=await confirmChecksTx(tx,ctx,p.input,true);
+ const {source,confirmed,applies,closedReason}=await confirmChecksTx(tx,ctx,p.input,true);
  if(confirmed)fail('This import was already committed.');
  await shareMasterRowsTx(tx,source);
  // Read without the stage setting, so the plan's facts are read exactly as the plan saw them (the staged rows hidden).
  if(await historyPlanFactsDigestTx(tx,ctx,p.factKeys)!==p.digest)return'recheck';
- if(source.plan.maintenance){const changed=new Set(p.changes.map(change=>change.recordId));await markHistoryAffectedPayrollTx(tx,ctx,source.plan.rows.filter(row=>row.operation==='create'||row.recordId!==null&&changed.has(row.recordId)));}
+ // Board 6a93d02e — the rows this confirm applies, exactly as the single transaction marks them: a first overwrite of
+ // a processed or closed month has no record id in the plan yet, and still makes later runs of the year stale.
+ if(source.plan.maintenance)await markHistoryAffectedPayrollTx(tx,ctx,source.plan.rows.filter(applies));
  await joinPayrollHistoryStageTx(tx,p.stageId);
  for(const group of p.groups){
   const [parent]=await tx.select().from(payPeriod).where(and(eq(payPeriod.companyId,group.companyId),eq(payPeriod.period,group.period)));
@@ -670,8 +760,10 @@ export async function releaseStagedPayrollHistoryConfirmTx(tx:Tx,ctx:SessionCont
   if(updated.length!==1)fail('The staged payroll history changed. Validate a new attempt.');
   if(!source.plan.maintenance&&(!parent||parent.status!=='closed'))await tx.update(payPeriod).set({status:'closed'}).where(eq(payPeriod.id,parentId));
  }
- await tx.insert(historyEvent).values({tenantId:ctx.tenantId,attemptId:source.id,kind:'confirmed',actorId:ctx.userId!,changes:p.changes,detail:{counts:p.counts,skippedReplacements:p.skippedReplacements}});
- await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:source.id,eventType:'payroll-history-import.committed',actor:actorOf(ctx),payload:{counts:p.counts,skippedReplacements:p.skippedReplacements,changes:p.changes}});
+ const closedMonths=closedMonthsOf(source.plan.rows.filter(applies),closedReason);
+ await tx.insert(historyEvent).values({tenantId:ctx.tenantId,attemptId:source.id,kind:'confirmed',actorId:ctx.userId!,changes:p.changes,detail:{counts:p.counts,skippedReplacements:p.skippedReplacements,...(closedMonths?{closedMonths}:{})}});
+ await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:source.id,eventType:'payroll-history-import.committed',actor:actorOf(ctx),payload:{counts:p.counts,skippedReplacements:p.skippedReplacements,changes:p.changes,...(closedMonths?{closedMonths}:{})}});
+ await recordClosedRunNoticesTx(tx,ctx,source.id,closedMonths);
  await recordMaintenanceRemovalTx(tx,ctx,source,p.changes);
  await finalizeNativeHistoryBaselinesTx(tx,ctx,source.id);
  await tx.execute(sql`select app.payroll_history_stage_release(${p.stageId}::uuid)`);
@@ -857,5 +949,21 @@ export async function getPayrollHistoryAttempt(ctx:SessionContext,id:string){
   const events=await tx.select(getTableColumns(historyEvent)).from(historyEvent).where(eq(historyEvent.attemptId,id)).orderBy(asc(historyEvent.createdAt),asc(historyEvent.id));
   const actors=await resolveImportActors(tx,'payroll_history',[id]);
   return labelAttempt(actors,source,events);
+ });
+}
+
+/** Board 6a93d02e — the read-only notice on a CLOSED run: each import that changed figures of its employees since it
+ * closed (from the events the confirm wrote), newest first, with whether that import was later reverted. Two reads. */
+export async function listClosedRunHistoryChanges(ctx:SessionContext,batchId:string){
+ assertModuleGate(ctx,'payroll');if(!uuid.test(batchId))return[];
+ return withTenant(ctx,async tx=>{
+  const rows=await tx.select({payload:domainEvent.payload,at:domainEvent.occurredAt}).from(domainEvent)
+   .where(and(eq(domainEvent.aggregateType,'payroll-batch'),eq(domainEvent.aggregateId,batchId),eq(domainEvent.eventType,'payroll-batch.history-import-changed')))
+   .orderBy(desc(domainEvent.sequence)).limit(50);
+  const changes=rows.map(row=>{const payload=(row.payload??{}) as {attemptId?:unknown;count?:unknown};return{attemptId:typeof payload.attemptId==='string'&&uuid.test(payload.attemptId)?payload.attemptId:null,count:Number(payload.count)||0,at:row.at};})
+   .filter((row):row is {attemptId:string;count:number;at:Date}=>row.attemptId!==null);
+  const attemptIds=[...new Set(changes.map(row=>row.attemptId))];
+  const reverted=new Set((attemptIds.length?await tx.select({attemptId:historyEvent.attemptId}).from(historyEvent).where(and(inArray(historyEvent.attemptId,attemptIds),eq(historyEvent.kind,'reverted'))):[]).map(row=>row.attemptId));
+  return changes.map(row=>({...row,reverted:reverted.has(row.attemptId)}));
  });
 }

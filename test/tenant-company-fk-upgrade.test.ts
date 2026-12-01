@@ -329,6 +329,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11220,version:'7',when:1795495007820,tag:'7820_reward_midyear_set',breakpoints:true},
  // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
  {idx:11230,version:'7',when:1795495007830,tag:'7830_reward_role_grid_v42_rows',breakpoints:true},
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

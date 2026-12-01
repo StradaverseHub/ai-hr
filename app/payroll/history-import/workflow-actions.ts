@@ -5,7 +5,7 @@ import {requestPayrollHistoryConfirm,previewPayrollHistoryRevert,requestPayrollH
 
 /** Confirm starts the background job (core/payroll-history-job.ts) after the same checks; the screen follows the job.
  * An attempt that was already committed reports its result, as before. */
-export async function confirmHistoryUploadAction(input:{attemptId:string;previewHash:string;confirmReplacement:boolean;skipReplacements?:boolean;selectedRecordKeys?:string[];acknowledgeWarnings?:boolean}){
+export async function confirmHistoryUploadAction(input:{attemptId:string;previewHash:string;confirmReplacement:boolean;skipReplacements?:boolean;selectedRecordKeys?:string[];acknowledgeWarnings?:boolean;closedMonths?:{acknowledged:boolean;reason:string}}){
  const ctx=await requireAdmin();
  try{
   const started=await requestPayrollHistoryConfirm(ctx,input);
