@@ -7,6 +7,7 @@ import { scopedAdmin } from '@/lib/scope';
 import { pageWideCls } from '@/components/ui';
 import { StatutoryPdfViewer } from '@/components/statutory-pdf-viewer';
 import { criteriaHref, criteriaReturnHref, cyclesRefusalHref } from '../../statutory-forms/criteria';
+import { TaxBasisRefusal, readOrTaxBasisRefusal } from '../../statutory-forms/tax-basis-refusal';
 
 /**
  * r409 (item 79f3f64d) — FORM E / CP8D: CHOOSE COMPANY AND YEAR, CONTINUE, LOOK, DOWNLOAD.
@@ -56,7 +57,10 @@ export default async function Cp8dPreviewPage({ searchParams }: { searchParams: 
   const def = (await listReports(s, companyId)).find((r) => r.id === CP8D_REPORT_ID);
   if (!def) notFound();
 
-  const result = await reportPreview(s, { companyId, reportId: CP8D_REPORT_ID, periodKey: year });
+  // 2026-12-01 ADR — a whole-read income-tax refusal shows its reason rather than the generic error page.
+  const read = await readOrTaxBasisRefusal(() => reportPreview(s, { companyId, reportId: CP8D_REPORT_ID, periodKey: year }));
+  if (!read.ok) return <TaxBasisRefusal message={read.message} backHref={criteriaReturnHref(CP8D_REPORT_ID, { companyId, year })} />;
+  const result = read.value;
   // ── THE CONTINUE GATE. Nothing below runs for a year with no processed payroll. ──────────────────────
   if (!result.meta.hasBatch) redirect(cyclesRefusalHref(CP8D_REPORT_ID, { companyId, year }, 'year_no_payroll'));
 

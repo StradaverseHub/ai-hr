@@ -6645,6 +6645,9 @@
       "eaNoMatch": "Không có nhân viên nào khớp với tìm kiếm của bạn.",
       "eaTooMany": "Mỗi lần chỉ chọn tối đa {max} nhân viên.",
       "eaNoneForYear": "Không ai tại {company} có số liệu lương cho năm {year}, nên không có biểu mẫu EA nào để tạo. Hãy chạy lương của năm đó trước.",
+      "taxBasisRefusedTitle": "Chưa thể tạo biểu mẫu này",
+      "taxBasisRefusedLead": "Không thể áp dụng một điều chỉnh thuế thu nhập đã lưu, nên biểu mẫu này không được hiển thị. Hãy kiểm tra điều chỉnh đó rồi mở lại biểu mẫu.",
+      "eaTaxBasisUnavailable": "Chưa có EA:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "Mỗi nhân viên một bản kê: thuế khấu trừ hằng tháng và biên lai tương ứng.",
@@ -6863,6 +6866,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "Không thể tạo mẫu EA",
       "layoutFitMessage": "Toàn bộ thông tin không vừa một trang A4 dễ đọc. Hãy kiểm tra thông tin đã lưu hoặc yêu cầu xem xét bố cục. Không có PDF nào được tạo cho lựa chọn này.",
+      "taxBasisFailureMessage": "Không thể áp dụng điều chỉnh thuế thu nhập đã lưu của nhân viên này, nên chưa tạo PDF cho lựa chọn này. Hãy kiểm tra điều chỉnh đó rồi thử lại.",
       "layoutFitSection": "Phần bị ảnh hưởng",
       "layoutFitEmployerSection": "Người sử dụng lao động và người được ủy quyền",
       "nonCashSourceIncomplete": "BIK và VOLA chưa có đầy đủ chứng cứ báo cáo năm đã lưu cho người sử dụng lao động này. Hãy kiểm tra và điều chỉnh các số liệu này; khoản chưa ghi nhận không phải là số không đã xác nhận."

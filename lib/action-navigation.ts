@@ -46,6 +46,24 @@ export function inAppHref(value: unknown): string | null {
   return value;
 }
 
+/** The router methods redrawPageKeepingFrame needs (next/navigation's useRouter() result). */
+type PageRouter = { replace(href: string, options?: { scroll?: boolean }): void };
+
+/**
+ * Draws the current page again below the app frame, instead of router.refresh().
+ *
+ * For a client island whose action answers with a value rather than an address (a pop-up's useActionState, a
+ * workspace's own save, a job page following its job): router.refresh() starts the render at the root layout, so
+ * the frame is drawn again too (next/dist/client/components/app-router-state.js asks for the entire route). An
+ * in-app navigation to the address the browser shows now sends the router state, so only the page segments below
+ * the shared layouts are drawn (next/dist/server/app-render/walk-tree-with-flight-router-state.js). The scroll
+ * position is kept, as refresh keeps it, and client state below the layout survives the same way.
+ */
+export function redrawPageKeepingFrame(router: PageRouter): void {
+  const { pathname, search, hash } = window.location;
+  router.replace(`${pathname}${search}${hash}`, { scroll: false });
+}
+
 /** Feedback parameters the destination's toast shows (components/ui/toast-trigger.tsx). */
 export const ACTION_FEEDBACK_PARAMS = ['toast', 'error', 'approvalSeal'] as const;
 

@@ -1,5 +1,6 @@
 import { EaLayoutFitError } from '@/lib/ea-pdf';
-import { eaLayoutFailure } from '@/lib/ea-layout-response';
+import { eaLayoutFailure, eaTaxBasisFailure } from '@/lib/ea-layout-response';
+import { PayrollTaxBasisError } from '@/lib/payroll-tax-basis';
 /**
  * 2a1a6f42 (r331) — THE C.P.8A (EA) RESPONSE, GATE AND ALL, WRITTEN ONCE.
  *
@@ -113,7 +114,14 @@ export async function eaPdfResponse(req: Request, disposition: EaDisposition): P
   for (const employmentId of unique) {
     // RLS-gated, and pinned to THIS company: after an Entity Transfer a year can span two employers, and
     // handing over the wrong employer's statement is the failure the per-employee route refuses too.
-    const ea = await employeeEaStatement(s, { employmentId, year, companyId });
+    // 2026-12-01 ADR — a correction this EA cannot apply is answered with its reason, never a 500.
+    let ea: Awaited<ReturnType<typeof employeeEaStatement>>;
+    try {
+      ea = await employeeEaStatement(s, { employmentId, year, companyId });
+    } catch (error) {
+      if (error instanceof PayrollTaxBasisError) return eaTaxBasisFailure(error.message, locale);
+      throw error;
+    }
     if (!ea) return notFound();
     statements.push(ea);
   }

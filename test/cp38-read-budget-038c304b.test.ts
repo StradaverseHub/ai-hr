@@ -57,6 +57,7 @@ import {deleteCp38DialogAction,saveCp38DialogAction} from '../app/payroll/transa
 import {deleteCp38Action} from '../app/admin/personnel/[employmentId]/cp38-actions';
 import {GET as exportCp38} from '../app/payroll/transactions/cp38/export/route';
 import {listCp38Across,setCp38,updateCp38} from '../core/cp38';
+import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements} from './helpers/statement-observer';
@@ -226,7 +227,9 @@ describe('038c304b / bc6b5490: the CP38 writers at group scale',()=>{
    const tabEmp=take();
    const {id}=await setCp38(a,{employmentId:tabEmp,cp38Ref:'CP38/TAB',amount:20,validFrom:'2026-01-01'});
    await updateCp38(a,{id,amount:21});
-   sets.tab[k]=await measure('deleteCp38Action','delete',persona,scope,()=>deleteCp38Action(form({employmentId:tabEmp,id,tab:'payroll'})));
+   // Posted by <ActionNavigateForm> (ADR 0181 rule 4): it answers with the tab's address and never revalidates.
+   sets.tab[k]=await measure('deleteCp38Action','delete',persona,scope,()=>deleteCp38Action(form({employmentId:tabEmp,id,tab:'payroll',[ACTION_NAVIGATION_FIELD]:'client'})));
+   expect(sets.tab[k].result,k).toEqual({navigate:`/admin/personnel/${tabEmp}?toast=Deleted&tab=payroll`});
    expect(await current(tabEmp)).toEqual([]);
   }
   for(const set of Object.values(sets)){
