@@ -5,8 +5,9 @@ import { Button } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { deleteRewardAction } from '@/app/rewards/actions';
 import { cancelRewardAction } from './actions';
-import type { listRewardUnits } from '@/packs/rewards/service';
-type Review = Awaited<ReturnType<typeof listRewardUnits>>[number];
+/** The facts the row actions read (the review list's row, or Approvals › List's row since board ab2ec873). */
+type Review = { id: string; status: string; canConfigure: boolean; deletionReason: string | null; canCancel: boolean; revision: number;
+  cycle: string; company: string; unit: string; cancellation: { on: string; reason: string; by: string | null } | null };
 const ROUTE = ['draft', 'bg', 'gr', 'ctro', 'ec', 'approved'];
 /**
  * Each row offers only what its stage allows (62e743ed); the services remain the authority. Unused draft: View,

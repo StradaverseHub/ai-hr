@@ -49272,7 +49272,9 @@
     },
     "toast": {
       "saved": "Saved"
-    }
+    },
+    "patInputsLink": "PAT versions, imports and export",
+    "plansState": "Stage: {state} · Roster snapshot date: {snapshot}"
   },
   "rewardEligibility": {
     "title": "Eligibility & dates",
@@ -49601,7 +49603,8 @@
     "viewLabel": "View",
     "views": {
       "matrix": "Matrix",
-      "list": "List"
+      "list": "List",
+      "promotions": "Promotions"
     },
     "businessUnit": "Business unit",
     "allBusinessUnits": "All business units",
@@ -49664,7 +49667,42 @@
     "stepOf": "Step {step} of {steps}",
     "open": "Open ›",
     "return": "Return",
-    "footnote": "Salary increase in MYR a month, bonus in MYR. A row opens the company in Team Review. Red % of pool: over a category limit."
+    "footnote": "Salary increase in MYR a month, bonus in MYR. A row opens the company in Team Review. Red % of pool: over a category limit.",
+    "cycle": "Cycle",
+    "currentCycle": "Current cycle · {cycle}",
+    "currentCycleNone": "Current cycle",
+    "others": {
+      "show": "Show finished, cancelled and unreleased reviews",
+      "hide": "Hide finished, cancelled and unreleased reviews",
+      "title": "Not on the route · {count}{more, select, yes {+} other {}}",
+      "earlierTitle": "{cycle} · every review",
+      "help": "Posted, rejected and cancelled reviews, and drafts not yet released. Stage and headcount only.",
+      "empty": "No other reviews match.",
+      "next": "Next 50 ›",
+      "first": "‹ Back to the start",
+      "pages": "More reviews",
+      "manage": "Manage",
+      "filtered": "Filtered by the link you followed.",
+      "plan": "Reviews created by one review plan.",
+      "clear": "Show all"
+    },
+    "status": {
+      "draft": "Draft",
+      "returned": "Returned to Company CEO",
+      "bg": "With BU CEO",
+      "gr": "With Group Rewards",
+      "ctro": "With CTRO",
+      "ec": "With Executive Chairman",
+      "approved": "Approved · to payroll",
+      "posted": "Posted to payroll",
+      "rejected": "Rejected",
+      "withdrawn": "Cancelled"
+    },
+    "promotions": {
+      "help": "Everyone nominated for promotion in your companies’ year-end reviews, with current and proposed grade and the reason. A name opens that person’s card.",
+      "noAccess": "Promotions is not available to you.",
+      "noAccessHelp": "Promotions is open to Group Rewards with the Promotion nominations row in Access."
+    }
   },
   "rewardActivity": {
     "title": "Activity",
@@ -50196,7 +50234,9 @@
     "errors": {
       "invalid": "Some details are missing or not valid. Check the request and try again.",
       "system": "The request could not be saved. Try again."
-    }
+    },
+    "noAccess": "You don’t have access to Off-Cycle",
+    "noAccessHelp": "Off-Cycle follows your role’s row in Reward Desk › Access. Ask Group Rewards if you need it."
   },
   "rewardDataCentre": {
     "title": "Data Centre",

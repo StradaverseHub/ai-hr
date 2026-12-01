@@ -185,16 +185,24 @@ export type RewardPageFacts={
  setup:boolean;limits:boolean;readiness:boolean;
  /** Boards 3d3b46d4 + 7662ab33: a Rewards configuration editor somewhere opens Cycle readiness › Companies. */
  companies?:boolean;
- /** Stages 2-5: Organisation & route / Eligibility & dates, Data Centre, Approval Matrix and Activity authority. */
+ /** Stages 2-5: Organisation & route, Data Centre, Approval Matrix and Activity authority. */
  organisation:boolean;dataCentre:boolean;approvalMatrix:boolean;activity:boolean;
+ /** Board ab2ec873: Off-Cycle, Budget and Eligibility & dates, each also narrowed by its own Role permissions row
+  *  (packs/rewards/page-rows.ts), as Activity and Data Centre are. */
+ offcycle:boolean;budget:boolean;eligibility:boolean;
  /** Board f25224d0: the v42 seats the viewer holds anywhere (constant cost, no per-unit call). */
  seatGr:boolean;seatCtro:boolean;seatEc:boolean;seatPbp:boolean;seatPayroll:boolean;seatReviewer:boolean;hrAdmin:boolean;
 };
-/** The pages the viewer may open. Pages also use it as their own guard (All reviews, Promotion nominations). */
+/** The pages the viewer may open. The Promotions view of Approvals also uses it as its guard. Old addresses that now
+ *  redirect (Promotion nominations, PAT Inputs, Review Set-up, the library pages) stay listed: their own pages and the
+ *  tests of their authority still read them. All reviews is gone (board ab2ec873): its address opens Approvals. */
 export function rewardPageDestinations(pages:RewardPageFacts|null){
   if (!pages) return [];
   return [
-    ...(pages.review ? ['/rewards', '/rewards/reviews', '/rewards/budget', '/rewards/offcycle'] : []),
+    ...(pages.review ? ['/rewards'] : []),
+    // Board ab2ec873: Budget and Off-Cycle follow their own rows (budget.view, offcycle.view).
+    ...(pages.budget ? ['/rewards/budget'] : []),
+    ...(pages.offcycle ? ['/rewards/offcycle'] : []),
     ...(pages.analytics ? ['/rewards/analytics'] : []),
     ...(pages.approvals ? ['/rewards/approvals'] : []),
     ...(pages.rules ? ['/rewards/rules'] : []),
@@ -208,7 +216,9 @@ export function rewardPageDestinations(pages:RewardPageFacts|null){
     ...(pages.limits ? ['/admin/rewards/limit-controls'] : []),
     ...(pages.setup ? ['/admin/rewards/review-setup'] : []),
     ...(pages.readiness || pages.companies ? ['/admin/rewards/cycle-readiness'] : []),
-    ...(pages.organisation ? ['/admin/rewards/organisation', '/admin/rewards/eligibility'] : []),
+    ...(pages.organisation ? ['/admin/rewards/organisation'] : []),
+    // Board ab2ec873: Eligibility & dates follows its own row (eligibility.manage), split from Organisation & route.
+    ...(pages.eligibility ? ['/admin/rewards/eligibility'] : []),
     ...(pages.dataCentre ? ['/admin/rewards/data-centre'] : []),
     ...(pages.bonus || pages.salary ? ['/admin/rewards/matrices'] : []),
     ...(pages.limits ? ['/admin/rewards/budgets-limits', '/admin/rewards/exemptions'] : []),
@@ -250,13 +260,11 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
     ['/admin/rewards/exemptions',configuration],
     ['/admin/rewards/approval-matrix',configuration],
     ['/admin/rewards/access',configuration||pages.bootstrap],
-    // Quick actions only.
+    // Quick actions only. Board ab2ec873: All reviews, Promotion nominations, PAT Inputs and Review Set-up are no
+    // longer offered (their addresses open Approvals › List, Approvals › Promotions, Organisation & route's PAT
+    // subpage and Cycle readiness); Reward history upload stays as a shortcut into Data Centre.
     ['/rewards/budget',route||pages.seatPbp],
-    ['/rewards/reviews',true],
-    ['/rewards/promotions',true],
-    ['/rewards/history-upload',configuration],
-    ['/admin/rewards/pat-inputs',configuration],
-    ['/admin/rewards/review-setup',configuration],
+    ['/rewards/history-upload',configuration&&pages.dataCentre],
   ];
   return lines.filter(([href,shown])=>shown&&can.has(href)).map(([href])=>href);
 }

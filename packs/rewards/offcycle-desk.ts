@@ -21,6 +21,7 @@ import {calculateOffcycle,offcycleBlackout,offcycleCostRestOfYear,offcycleEntryE
 import {emptyRecommendation,factsSchema,recommendationSchema,visibleEntry,type RewardEntry,type RewardFacts,type RewardPolicy,type RewardRole,type RewardSource,type RewardRoleChange} from './model';
 import {offcycleDeskStatus,offcycleDueDays,offcycleEffectiveMonths,offcycleHolds,offcycleSla,offcycleWaitsOn,type OffcycleDeskStatus} from './offcycle-desk-model';
 import {offcycleRecommendation,offcycleRequestInputSchema,RewardError} from './service';
+import {rewardPageRowSql} from './page-rows';
 
 const uuid=z.uuid();
 export type OffcycleDeskPerson={entryId:string;employmentId:string;name:string;employeeCode:string;grade:string;newGrade:string|null;
@@ -29,11 +30,12 @@ export type OffcycleDeskRequest={id:string;kind:'adhoc'|'midyear';status:Offcycl
  companyId:string;company:string;businessUnitId:string;businessUnit:string;revision:number;people:OffcycleDeskPerson[];amountCents:number;
  holdsCents:number|null;overCents:number|null;route:RewardRole[];due:string|null;waiting:boolean;returnReason:string|null;roles:RewardRole[]};
 export type OffcycleDeskBalance={companyId:string;company:string;frozenCents:number;heldCents:number;consumedCents:number;availableCents:number};
-export type OffcycleDesk={today:string;cycle:{id:string;name:string;year:number;budgetYear:number;effectiveMonths:string[]}|null;window:{from:string|null;to:string|null}|null;
+export type OffcycleDesk={/** Board ab2ec873: false when the offcycle.view row in Access closes the page for this viewer. */
+ allowed:boolean;today:string;cycle:{id:string;name:string;year:number;budgetYear:number;effectiveMonths:string[]}|null;window:{from:string|null;to:string|null}|null;
  balances:OffcycleDeskBalance[];requests:OffcycleDeskRequest[];raiseCompanies:string[];ownCompanies:string[];raiseRoles:RewardRole[];canConfigure:boolean;blackout:boolean;midyearOpen:boolean;roles:RewardRole[]};
 
 type CycleRow={id:string;name:string;year:number;midyearFrom:string|null;midyearTo:string|null;annualFrom:string|null};
-type MetaRow={cycle:CycleRow|null;configure:boolean;raiseCompanies:string[];ownCompanies:string[];raiseRoles:RewardRole[]};
+type MetaRow={allowed:boolean;cycle:CycleRow|null;configure:boolean;raiseCompanies:string[];ownCompanies:string[];raiseRoles:RewardRole[]};
 type RequestRow={id:string;kind:'adhoc'|'midyear';status:string;companyId:string;company:string;businessUnitId:string;businessUnit:string;
  policy:RewardPolicy;offcycle:OffcycleDetails|null;reserved:{standard:number;h:number}|null;revision:number;mine:boolean;roles:RewardRole[];
  ecReports:string[];restricted:boolean;decide:boolean;raise:boolean;lastAction:string|null;lastReason:string|null;lastOn:string|null;
@@ -48,7 +50,7 @@ export async function rewardOffcycleDesk(ctx:SessionContext,companyIds:readonly 
  const today=todayInKualaLumpur();
  const ids=[...new Set(companyIds)].filter(id=>uuid.safeParse(id).success);
  const person=ctx.personId&&uuid.safeParse(ctx.personId).success?ctx.personId:null;
- const empty:OffcycleDesk={today,cycle:null,window:null,balances:[],requests:[],raiseCompanies:[],ownCompanies:[],raiseRoles:[],canConfigure:false,blackout:offcycleBlackout(today),midyearOpen:false,roles:[]};
+ const empty:OffcycleDesk={allowed:true,today,cycle:null,window:null,balances:[],requests:[],raiseCompanies:[],ownCompanies:[],raiseRoles:[],canConfigure:false,blackout:offcycleBlackout(today),midyearOpen:false,roles:[]};
  return withRewardsTenant(ctx,async tx=>{
   const scope=ids.length?idList(ids):sql`array[]::uuid[]`;
   const [meta]=await tx.execute<MetaRow>(sql`
@@ -61,11 +63,13 @@ export async function rewardOffcycleDesk(ctx:SessionContext,companyIds:readonly 
    raise as (select u.company_id,array(select app.reward_roles(u.id))::text[] as roles from reward_unit u join cyc on u.cycle_id=cyc.id::uuid
     where u.tenant_id=app.current_tenant_id() and u.kind='annual' and u.status='posted' and u.deleted_at is null and u.company_id=any(${scope})
      and app.reward_capability(u.id,'offcycle.raise'))
-   select (select to_jsonb(cyc) from cyc) as cycle,
+   select ${rewardPageRowSql('offcycle.view')} as allowed,(select to_jsonb(cyc) from cyc) as cycle,
     coalesce(app.reward_setup_allowed(NULL,'manage'),false) and coalesce(app.reward_not_viewing_as(),false) as configure,
     coalesce((select jsonb_agg(distinct company_id::text) from raise where roles&&array['bu','bg','gr']),'[]'::jsonb) as "raiseCompanies",
     coalesce((select jsonb_agg(distinct company_id::text) from raise where 'bu'=any(roles)),'[]'::jsonb) as "ownCompanies",
     coalesce((select jsonb_agg(distinct role) from raise cross join unnest(raise.roles) as role),'[]'::jsonb) as "raiseRoles"`);
+  // Board ab2ec873: the Off-Cycle row in Access closes the whole page (nothing else is read).
+  if(meta&&meta.allowed===false)return{...empty,allowed:false};
   const cycle=meta?.cycle??null;
   if(!cycle||!ids.length)return{...empty,canConfigure:!!meta?.configure};
   const balances=(await tx.execute<OffcycleDeskBalance>(sql`select b.company_id::text as "companyId",c.legal_name as company,b.frozen_cents::float8 as "frozenCents",
@@ -131,7 +135,7 @@ export async function rewardOffcycleDesk(ctx:SessionContext,companyIds:readonly 
     waiting:offcycleWaitsOn({status,roles,decide:row.decide,raise:row.raise,details}),returnReason:returned?row.lastReason:null,roles});
   }
   const window={from:cycle.midyearFrom,to:cycle.midyearTo};
-  return{today,cycle:{id:cycle.id,name:cycle.name,year:Number(cycle.year),budgetYear:budgetYear(cycle),effectiveMonths:offcycleEffectiveMonths(budgetYear(cycle),cycle.annualFrom??`${budgetYear(cycle)}-01-01`)},window,balances,requests,
+  return{allowed:true,today,cycle:{id:cycle.id,name:cycle.name,year:Number(cycle.year),budgetYear:budgetYear(cycle),effectiveMonths:offcycleEffectiveMonths(budgetYear(cycle),cycle.annualFrom??`${budgetYear(cycle)}-01-01`)},window,balances,requests,
    raiseCompanies:meta.raiseCompanies,ownCompanies:meta.ownCompanies,raiseRoles:meta.raiseRoles,canConfigure:meta.configure,blackout:offcycleBlackout(today),
    midyearOpen:offcycleMidyearOpen(window,today),roles:[...viewerRoles]};
  });

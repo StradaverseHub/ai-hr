@@ -139,20 +139,12 @@ describe('Rewards administration and review destinations', () => {
     await expect(RewardAccessPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('not found');
     expect(ports.accessAdministration).not.toHaveBeenCalled();
   });
-  it('shows authorized review shortcuts and leaves configuration in the menu', async () => {
-    show(await resolvePolicyFields(await ReviewsPage({ searchParams: Promise.resolve({}) })));
-    expect(screen.getAllByRole('link', { name: 'Open review' }).map(link => link.getAttribute('href'))).toContain('/rewards/review');
-    expect(screen.getByRole('heading', { name: en.nav.rewardsAllReviews })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Rules' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe('/admin/rewards/review?mode=view');
-    expect(screen.queryByRole('link', { name: 'Rewards Analytics' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Review Cycles' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Create unit review' })).toBeNull();
-    expect(ports.scopedSession).toHaveBeenCalledOnce();
-    expect(ports.visibleCompanies).toHaveBeenCalledWith(session);
-    expect(ports.scope).toHaveBeenCalledWith(['company']);
-    expect(ports.reviewStatus).toHaveBeenCalledWith(session, ['company'], { includeCreationPlan: false });
-    expect(ports.choices).toHaveBeenCalledWith(session, ['company'], { fields: [] });
+  it('sends All reviews to Approvals › List with its filters, reading nothing (board ab2ec873)', async () => {
+    await expect(ReviewsPage({ searchParams: Promise.resolve({ company: 'company', stage: 'bg' }) })).rejects.toThrow('redirect');
+    expect(redirect).toHaveBeenCalledWith('/rewards/approvals?view=list&co=company&stage=bg');
+    expect(ports.scopedSession).not.toHaveBeenCalled();
+    expect(ports.reviewStatus).not.toHaveBeenCalled();
+    expect(ports.choices).not.toHaveBeenCalled();
     expect(ports.list).not.toHaveBeenCalled();
   });
   it('renders View with disabled policy fields and no mutation forms, even for an authorised owner',async()=>{

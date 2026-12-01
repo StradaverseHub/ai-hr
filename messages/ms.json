@@ -49272,7 +49272,9 @@
     },
     "toast": {
       "saved": "Disimpan"
-    }
+    },
+    "patInputsLink": "Versi, import dan eksport PAT",
+    "plansState": "Peringkat: {state} · Tarikh petikan senarai pekerja: {snapshot}"
   },
   "rewardEligibility": {
     "title": "Kelayakan & tarikh",
@@ -49601,7 +49603,8 @@
     "viewLabel": "Paparan",
     "views": {
       "matrix": "Matriks",
-      "list": "Senarai"
+      "list": "Senarai",
+      "promotions": "Kenaikan pangkat"
     },
     "businessUnit": "Unit perniagaan",
     "allBusinessUnits": "Semua unit perniagaan",
@@ -49664,7 +49667,42 @@
     "stepOf": "Langkah {step} daripada {steps}",
     "open": "Buka ›",
     "return": "Kembalikan",
-    "footnote": "Kenaikan gaji dalam MYR sebulan, bonus dalam MYR. Baris membuka syarikat dalam Semakan Pasukan. % dana merah: melebihi had kategori."
+    "footnote": "Kenaikan gaji dalam MYR sebulan, bonus dalam MYR. Baris membuka syarikat dalam Semakan Pasukan. % dana merah: melebihi had kategori.",
+    "cycle": "Kitaran",
+    "currentCycle": "Kitaran semasa · {cycle}",
+    "currentCycleNone": "Kitaran semasa",
+    "others": {
+      "show": "Tunjukkan semakan yang selesai, dibatalkan dan belum dikeluarkan",
+      "hide": "Sembunyikan semakan yang selesai, dibatalkan dan belum dikeluarkan",
+      "title": "Tiada dalam laluan · {count}{more, select, yes {+} other {}}",
+      "earlierTitle": "{cycle} · semua semakan",
+      "help": "Semakan yang telah dipos, ditolak dan dibatalkan, serta draf yang belum dikeluarkan. Peringkat dan bilangan orang sahaja.",
+      "empty": "Tiada semakan lain yang sepadan.",
+      "next": "50 seterusnya ›",
+      "first": "‹ Kembali ke permulaan",
+      "pages": "Lebih banyak semakan",
+      "manage": "Urus",
+      "filtered": "Ditapis oleh pautan yang anda ikuti.",
+      "plan": "Semakan yang dicipta oleh satu pelan semakan.",
+      "clear": "Tunjukkan semua"
+    },
+    "status": {
+      "draft": "Draf",
+      "returned": "Dikembalikan kepada Company CEO",
+      "bg": "Dengan BU CEO",
+      "gr": "Dengan Group Rewards",
+      "ctro": "Dengan CTRO",
+      "ec": "Dengan Executive Chairman",
+      "approved": "Diluluskan · ke gaji",
+      "posted": "Dipos ke gaji",
+      "rejected": "Ditolak",
+      "withdrawn": "Dibatalkan"
+    },
+    "promotions": {
+      "help": "Semua yang dicalonkan untuk kenaikan pangkat dalam semakan akhir tahun syarikat anda, dengan gred semasa, gred dicadangkan dan sebabnya. Nama membuka kad orang itu.",
+      "noAccess": "Kenaikan pangkat tidak tersedia untuk anda.",
+      "noAccessHelp": "Kenaikan pangkat dibuka kepada Group Rewards dengan baris Pencalonan kenaikan pangkat dalam Akses."
+    }
   },
   "rewardActivity": {
     "title": "Aktiviti",
@@ -50196,7 +50234,9 @@
     "errors": {
       "invalid": "Sesetengah butiran tiada atau tidak sah. Semak permohonan dan cuba lagi.",
       "system": "Permohonan tidak dapat disimpan. Cuba lagi."
-    }
+    },
+    "noAccess": "Anda tiada akses ke Off-Cycle",
+    "noAccessHelp": "Off-Cycle mengikut baris peranan anda dalam Reward Desk › Akses. Minta Group Rewards jika anda memerlukannya."
   },
   "rewardDataCentre": {
     "title": "Pusat Data",

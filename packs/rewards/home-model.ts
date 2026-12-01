@@ -70,6 +70,9 @@ export type RewardHome={
  waiting:number;approved:number;
  /** Off-cycle requests at the viewer's step, by company: the red dot on the switch and the company pills. */
  offcycleWaiting:{id:string;companyId:string}[];
+ /** Board ab2ec873: the viewer may open Approvals › Promotions in these companies (Group Rewards with the Promotion
+  *  nominations row), the same predicate as the nominations read. */
+ promotions:boolean;
 };
 
 /** Rows under their business-unit heading, in reading order (business unit, then company). */

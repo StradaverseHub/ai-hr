@@ -16,24 +16,29 @@ import en from '../messages/en.json';
 const none: RewardPageFacts = {
   review: false, analytics: false, approvals: false, rules: false, promotions: false, historyUpload: false, manage: false, plans: false,
   pat: false, salary: false, bonus: false, access: false, bootstrap: false, rolePermissions: false, setup: false, limits: false, readiness: false,
-  organisation: false, dataCentre: false, approvalMatrix: false, activity: false,
+  organisation: false, dataCentre: false, approvalMatrix: false, activity: false, offcycle: false, budget: false, eligibility: false,
   seatGr: false, seatCtro: false, seatEc: false, seatPbp: false, seatPayroll: false, seatReviewer: false, hrAdmin: false,
 };
 /** Default Role permissions (access-policy-model rewardDefaultLevel) for each seat, as page facts. */
 const seatPages = { review: true, analytics: true, approvals: true, rules: true };
 /** Stages 2-5: Activity opens for Group Rewards, CTRO, EC, PBP and Payroll seats (packs/rewards/activity-access.ts). */
 const activity = { activity: true };
+/** Board ab2ec873: Off-Cycle, Budget and Eligibility & dates are facts of their own (each narrowed by its Access row). With
+ *  the default rows: Off-Cycle opens for every seat with a review (a row level, or no level in the row at all); Budget for
+ *  Group Rewards, CTRO, EC and the PBP team; Eligibility & dates where Organisation & route opens. */
 const ROLES: Record<string, RewardPageFacts> = {
-  companyCeo: { ...none, ...seatPages, seatReviewer: true },
-  buCeo: { ...none, ...seatPages, seatReviewer: true },
+  companyCeo: { ...none, ...seatPages, offcycle: true, seatReviewer: true },
+  buCeo: { ...none, ...seatPages, offcycle: true, seatReviewer: true },
   groupRewards: { ...none, ...seatPages, promotions: true, historyUpload: true, manage: true, plans: true, pat: true, salary: true, bonus: true,
-    access: true, setup: true, limits: true, readiness: true, organisation: true, dataCentre: true, approvalMatrix: true, ...activity, seatGr: true },
+    access: true, setup: true, limits: true, readiness: true, organisation: true, dataCentre: true, approvalMatrix: true, ...activity,
+    offcycle: true, budget: true, eligibility: true, seatGr: true },
   // CTRO edits salary structures, bonus matrices and PAT (board 60f1fdcd) and views plans and limits: pages it keeps,
   // menu lines v42 does not give it.
-  ctro: { ...none, ...seatPages, plans: true, pat: true, salary: true, bonus: true, setup: true, limits: true, organisation: true, ...activity, seatCtro: true },
-  ec: { ...none, ...seatPages, plans: true, setup: true, limits: true, organisation: true, ...activity, seatEc: true },
-  pbp: { ...none, ...seatPages, dataCentre: true, ...activity, seatPbp: true },
-  payroll: { ...none, ...seatPages, ...activity, seatPayroll: true },
+  ctro: { ...none, ...seatPages, plans: true, pat: true, salary: true, bonus: true, setup: true, limits: true, organisation: true, ...activity,
+    offcycle: true, budget: true, eligibility: true, seatCtro: true },
+  ec: { ...none, ...seatPages, plans: true, setup: true, limits: true, organisation: true, ...activity, offcycle: true, budget: true, eligibility: true, seatEc: true },
+  pbp: { ...none, ...seatPages, dataCentre: true, ...activity, offcycle: true, budget: true, seatPbp: true },
+  payroll: { ...none, ...seatPages, ...activity, offcycle: true, seatPayroll: true },
 };
 const label = (labelKey: string) => (en.nav as Record<string, string>)[labelKey];
 function menu(facts: RewardPageFacts) {
@@ -75,11 +80,41 @@ describe('Reward Desk v42 menu by role', () => {
     expect(rewardMenuFromFacts(null)).toEqual([]);
   });
 
+  it('follows the Off-Cycle, Activity, Data Centre, Eligibility & dates and Budget rows in Access (board ab2ec873)', () => {
+    const gr = ROLES.groupRewards;
+    const cases: [keyof RewardPageFacts, string, string][] = [
+      ['offcycle', '/rewards/offcycle', 'Off-Cycle'], ['activity', '/rewards/activity', 'Activity'],
+      ['dataCentre', '/admin/rewards/data-centre', 'Data Centre'], ['eligibility', '/admin/rewards/eligibility', 'Eligibility & dates'],
+    ];
+    for (const [fact, href, line] of cases) {
+      expect(rewardMenuFromFacts(gr), href).toContain(href);
+      const off = { ...gr, [fact]: false };
+      expect(rewardMenuFromFacts(off), href).not.toContain(href);
+      // The page guard reads the same list, so a typed address is refused with the line.
+      expect(rewardPageDestinations(off), href).not.toContain(href);
+      const view = menu(off);
+      expect([...view.managing, ...view.configuration], line).not.toContain(line);
+    }
+    expect(menu({ ...gr, budget: false }).commands).not.toContain('Budget');
+    expect(rewardPageDestinations({ ...gr, budget: false })).not.toContain('/rewards/budget');
+    // Organisation & route stays when only Eligibility & dates is switched off.
+    expect(rewardMenuFromFacts({ ...gr, eligibility: false })).toContain('/admin/rewards/organisation');
+  });
+
   it('offers Budget in Quick actions (APPS) to Group Rewards, CTRO, EC and the PBP team only, and keeps the pages v42 has no line for reachable', () => {
     expect(menu(ROLES.groupRewards).commands.slice(0, 1)).toEqual(['Budget']);
     for (const role of ['ctro', 'ec', 'pbp']) expect(menu(ROLES[role]).commands).toContain('Budget');
     for (const role of ['companyCeo', 'buCeo', 'payroll']) expect(menu(ROLES[role]).commands).not.toContain('Budget');
-    expect(menu(ROLES.groupRewards).commands).toEqual(expect.arrayContaining(['All reviews', 'Promotion nominations', 'Reward history upload', 'PAT Inputs', 'Review Set-up', 'Bonus budget']));
+    // Board ab2ec873: All reviews, Promotion nominations, PAT Inputs and Review Set-up are no longer offered to anyone;
+    // Reward history upload stays a shortcut into Data Centre.
+    expect(menu(ROLES.groupRewards).commands).toEqual(['Budget', 'Reward history upload', 'Merit matrix', 'CR Catch Up', '10% limit', 'Bonus budget']);
+    for (const facts of Object.values(ROLES)) for (const removed of ['All reviews', 'Promotion nominations', 'PAT Inputs', 'Review Set-up'])
+      expect(menu(facts).commands).not.toContain(removed);
+    expect(rewardsPack.commandEntries!.map(entry => entry.href)).not.toEqual(expect.arrayContaining(['/rewards/reviews']));
+    for (const href of ['/rewards/reviews', '/rewards/promotions', '/admin/rewards/pat-inputs', '/admin/rewards/review-setup'])
+      expect(rewardsPack.commandEntries!.some(entry => entry.href === href), href).toBe(false);
+    // Reward history upload follows Data Centre: no shortcut into a page the viewer cannot open.
+    expect(menu({ ...ROLES.groupRewards, dataCentre: false }).commands).not.toContain('Reward history upload');
     expect(menu(ROLES.companyCeo).commands).not.toContain('Bonus budget');
     const budget = rewardsPack.commandEntries!.find(entry => entry.href === '/rewards/budget')!;
     expect(budget).toMatchObject({ section: 'apps' });
@@ -90,7 +125,9 @@ describe('Reward Desk v42 menu by role', () => {
   it('places Activity under Managing rewards and keeps old pages lit under the line that absorbs them', () => {
     expect(navigationPlacement('/admin/rewards/change-log')).toMatchObject({ module: 'rewards', section: 'mine' });
     const lines = rewardsPack.navLinks!;
-    expect(navigationRouteOwner('/rewards/reviews', '', lines)?.destination.href).toBe('/rewards');
+    // Board ab2ec873: All reviews and Promotion nominations are views of Approvals.
+    expect(navigationRouteOwner('/rewards/reviews', '', lines)?.destination.href).toBe('/rewards/approvals');
+    expect(navigationRouteOwner('/rewards/promotions', '', lines)?.destination.href).toBe('/rewards/approvals');
     expect(navigationRouteOwner('/admin/rewards/review-setup/abc', '', lines)?.destination.href).toBe('/admin/rewards/cycle-readiness');
     expect(navigationRouteOwner('/admin/rewards/pat-inputs', '', lines)?.destination.href).toBe('/admin/rewards/organisation');
     expect(navigationRouteOwner('/admin/rewards/change-log', '', lines)?.destination.href).toBe('/rewards/activity');

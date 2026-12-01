@@ -22,7 +22,7 @@ vi.mock('../packs/rewards/service', async () => ({
 }));
 vi.mock('../app/rewards/actions', () => ({ createRewardAction: vi.fn(), deleteRewardAction: vi.fn() }));
 vi.mock('../app/admin/rewards/actions', () => ({ cancelRewardAction: vi.fn() }));
-import ReviewsPage from '../app/rewards/reviews/page';
+import { RewardReviewActions } from '../app/admin/rewards/review-actions';
 import { RewardReviewCreateForm } from '../app/admin/rewards/create-review-form';
 
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
@@ -39,7 +39,6 @@ async function resolve(node: ReactNode): Promise<ReactNode> {
     )) } : {}),
   });
 }
-const page = async (searchParams: Record<string, string>) => resolve(await ReviewsPage({ searchParams: Promise.resolve(searchParams) }));
 const wrap = (node: ReactNode) => <NextIntlClientProvider locale="en-GB" messages={en}>{node}</NextIntlClientProvider>;
 const base = { kind: 'annual', year: 2026, cycleId: 'cycle-1', cycle: '2026 Annual Compensation Review', companyId: 'company', company: 'Sample Trading Sdn Bhd', returnedTo: null, revision: 2, canConfigure: true, deletionReason: 'recommendations', bgOrigin: false, effectiveFrom: '2027-01-01', due: null, daysUntilDue: null, policyOrigin: null, canCancel: true, cancellation: null, roles: ['gr'], waiting: false, salary: null, bonus: null, blocking: 0, exceptions: 0, laterSeats: [] };
 const rows = [
@@ -55,32 +54,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Rewards configuration list (7a8102a7)', () => {
-  it('shows the cycle once with its subline, people, the seat holders, due date and data check', async () => {
-    render(wrap(await page({})));
-    const [first, second] = screen.getAllByRole('row').slice(1);
-    expect(within(first).getByText(/2026 Annual Compensation Review/)).toBeTruthy();
-    expect(within(first).getByText('42')).toBeTruthy();
-    expect(within(first).getByText('Abel Lim')).toBeTruthy();
-    expect(within(first).getByText(/15 Nov 2026/)).toBeTruthy();
-    expect(within(first).getByText('in 18 days')).toBeTruthy();
-    expect(within(first).getByText('30 of 42 verified')).toBeTruthy();
-    expect(within(second).getByText('All verified')).toBeTruthy();
-    for (const name of ['People', 'Stage due', 'Data check']) expect(screen.getByRole('columnheader', { name })).toBeTruthy();
-  });
-  it('filters the list by company, business unit, cycle and stage through the URL', async () => {
-    render(wrap(await page({ stage: 'bg' })));
-    expect(screen.getAllByRole('row')).toHaveLength(2);
-    // The unit name also appears as a filter option; the filtered row is the one that matters.
-    expect(within(screen.getAllByRole('row')[1]).getByText('Precast')).toBeTruthy();
-    cleanup();
-    render(wrap(await page({ company: 'company', unit: 'bu-2' })));
-    expect(screen.getByText(en.rewards.reviewList.noMatches)).toBeTruthy();
-    const filters = screen.getByRole('form', { name: en.rewards.reviewList.filters });
-    for (const name of [en.rewards.cycle, en.rewards.company, en.rewards.unit, en.rewards.stage]) expect(within(filters).getByRole('combobox', { name })).toBeTruthy();
-    expect(within(filters).getByRole<HTMLSelectElement>('combobox', { name: en.rewards.unit }).value).toBe('bu-2');
-  });
-});
+// Board ab2ec873: the All reviews list is removed (its address opens Approvals › List, test/reward-desk-old-links.test.ts).
+// The row actions it carried now sit on Approvals › List and are checked below on their own.
 
 describe('Create unit review cycle name (7a8102a7)', () => {
   const props = { actorUserId: 'actor', today, companies: [{ id: 'company', name: 'Company' }], units: [{ id: 'bu-1', companyId: 'company', name: 'Unit', global: false }], memberships:[{companyId:'company',businessUnitId:'bu-1'}],cycles: [{ id: 'cycle-1', name: 'Existing cycle', year }], shared: [] };
@@ -106,12 +81,10 @@ describe('Create unit review cycle name (7a8102a7)', () => {
   });
 });
 
-describe('Row actions by stage (62e743ed)', () => {
+describe('Row actions by stage (62e743ed; on Approvals › List since ab2ec873)', () => {
   const actionsOf = async (row: Record<string, unknown>) => {
-    ports.list.mockResolvedValue([{ ...rows[0], ...row }]);
-    render(wrap(await page({})));
-    const cell = within(screen.getAllByRole('row')[1]).getAllByRole('cell').at(-1)!;
-    return [...cell.querySelectorAll('a,button')].map(e => e.textContent).filter(label => label !== en.rewards.openReview);
+    const { container } = render(wrap(await resolve(<RewardReviewActions review={{ ...rows[0], ...row } as never} />)));
+    return [...container.querySelectorAll('a,button')].map(e => e.textContent);
   };
   it.each([
     ['unused draft', { status: 'draft', deletionReason: null, canConfigure: true }, ['View', 'Edit', 'Delete']],
@@ -128,7 +101,6 @@ describe('Row actions by stage (62e743ed)', () => {
     cleanup();
     await actionsOf({ status: 'withdrawn', deletionReason: 'locked', canCancel: false, cancellation: { on: '2026-11-12', by: 'A. Admin', reason: 'Unit merged into Northern Sales review' } });
     expect(screen.getByText('Cancelled 12/11/2026 by A. Admin: Unit merged into Northern Sales review')).toBeTruthy();
-    expect(screen.getAllByText('Cancelled').length).toBeGreaterThan(0);
   });
   it('asks for a reason in the cancel confirmation', async () => {
     await actionsOf({ status: 'bg', deletionReason: 'locked' });
@@ -166,65 +138,5 @@ describe('Shared configuration visibility (56595838)', () => {
     expect(screen.getByRole('link', { name: 'Create a shared configuration' }).getAttribute('href')).toBe('/admin/rewards/shared');
     fireEvent.click(screen.getByRole('button', { name: 'View settings' }));
     expect(within(screen.getByRole('dialog')).getByText(`Standard settings for ${year}`)).toBeTruthy();
-  });
-  it('shows the origin version and the changed badge in the list', async () => {
-    ports.list.mockResolvedValue([{ ...rows[0], policyOrigin: { versionId: 'v', revision: 3, name: 'Group Standard 2026', changed: true } }]);
-    render(wrap(await page({})));
-    const row = screen.getAllByRole('row')[1];
-    expect(within(row).getByText(/Group Standard 2026 · Version 3/)).toBeTruthy();
-    expect(within(row).getByText('changed in this review')).toBeTruthy();
-  });
-});
-
-describe('All Reviews uses company-only setup choices and the scoped review status list', () => {
-  const session = { tenantId: 'tenant', userId: 'actor' };
-  const rejectUnusedReads = () => {
-    ports.memberships.mockClear().mockRejectedValue(new Error('Unused policy memberships must not load for this page'));
-    ports.shared.mockClear().mockRejectedValue(new Error('Unused shared policy contents must not load for this page'));
-    ports.choices.mockClear();
-    ports.list.mockClear();
-  };
-
-  it('retains scoped maintenance and filters reviews by their actual creation plan', async () => {
-    rejectUnusedReads();
-    const policyOrigin = { versionId: 'approved-plan', revision: 3, name: 'Group Standard 2026', changed: true };
-    ports.list.mockResolvedValue([
-      { ...rows[0], policyOrigin, creationPlanVersionId: 'approved-plan' },
-      { ...rows[1], policyOrigin, creationPlanVersionId: null },
-    ]);
-    render(wrap(await page({})));
-    expect(ports.choices).toHaveBeenCalledExactlyOnceWith(session, ['company', 'company-2'], { fields: [] });
-    expect(ports.list).toHaveBeenCalledExactlyOnceWith(session, ['company', 'company-2'], { includeCreationPlan: false });
-    expect(ports.memberships).not.toHaveBeenCalled();
-    expect(ports.shared).not.toHaveBeenCalled();
-    const [, managed, other] = screen.getAllByRole('row');
-    expect(within(managed).getByRole('link', { name: en.rewardsDeletion.view })).toBeTruthy();
-    expect(within(other).queryByRole('link', { name: en.rewardsDeletion.view })).toBeNull();
-    cleanup();
-    ports.list.mockClear();
-
-    render(wrap(await page({ plan: 'approved-plan' })));
-    expect(ports.list).toHaveBeenCalledExactlyOnceWith(session, ['company', 'company-2'], { includeCreationPlan: true });
-    expect(screen.getAllByRole('row')).toHaveLength(2);
-    const review = screen.getAllByRole('row')[1];
-    expect(within(review).getByText('Northern Sales')).toBeTruthy();
-    const changedBadge = within(review).getByText('changed in this review');
-    expect(changedBadge.parentElement).toHaveTextContent(/^Group Standard 2026 · Version 3 · changed in this review$/);
-    const form = screen.getByRole('form', { name: en.rewards.reviewList.filters });
-    expect(form.querySelector('input[name="plan"]')).toHaveValue('approved-plan');
-  });
-
-  it('preserves the native list entry and scoped empty state without setup catalogue reads', async () => {
-    rejectUnusedReads();
-    ports.visible.mockResolvedValue([]);
-    ports.choices.mockResolvedValue({ companies: [], units: [], users: [], cycles: [] });
-    ports.list.mockResolvedValue([]);
-    render(wrap(await page({})));
-    expect(ports.choices).toHaveBeenCalledExactlyOnceWith(session, [], { fields: [] });
-    expect(ports.list).toHaveBeenCalledExactlyOnceWith(session, [], { includeCreationPlan: false });
-    expect(ports.memberships).not.toHaveBeenCalled();
-    expect(ports.shared).not.toHaveBeenCalled();
-    expect(screen.getByText(en.rewards.reviewList.empty.noScope)).toBeTruthy();
-    expect(screen.queryByRole('form', { name: en.rewards.reviewList.filters })).toBeNull();
   });
 });
