@@ -3342,10 +3342,12 @@ export const domainEvent = pgTable(
   },
   (t) => [
     index('domain_event_aggregate_idx').on(t.tenantId, t.aggregateType, t.aggregateId),
-    // 7920: per subject employment its record types and users, so the Audit Trail's filter lists walk a viewer's own
-    // employments (core/read.ts auditAggregateTypes / auditActors, read switch step audit_filter_anchors).
-    index('domain_event_subject_idx').on(t.tenantId, t.subjectEmploymentId, t.aggregateType, t.actorId),
-    // 7920: payload-company events, read by the SECURITY DEFINER app.audit_filter_anchor_set() (jsonb ->> is not
+    index('domain_event_subject_idx').on(t.tenantId, t.subjectEmploymentId),
+    // 7940 (online_migration.index_or_defer: CONCURRENTLY after the migration on a populated installation): per subject
+    // employment its record types and users, so the Audit Trail's filter lists walk a viewer's own employments
+    // (core/read.ts auditAggregateTypes / auditActors, read switch step audit_filter_anchors).
+    index('domain_event_subject_type_idx').on(t.tenantId, t.subjectEmploymentId, t.aggregateType, t.actorId),
+    // 7940: payload-company events, read by the SECURITY DEFINER app.audit_filter_anchor_set() (jsonb ->> is not
     // leakproof, so it cannot drive an index under row security), and the two event types whose policy arms read
     // another table under the caller's own row security, read by the invoker.
     index('domain_event_payload_company_idx').on(t.tenantId, sql`(payload->>'companyId')`, t.aggregateType, t.actorId)

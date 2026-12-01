@@ -20,7 +20,7 @@
 --     read matches a subject employment in app.visible_employment_ids() or their own action: those are the
 --     permissive SELECT policies on domain_event (domain_event_read, delegated_own_decision_event_read,
 --     delegated_own_leave_decision_event_read; the agent policy needs an agent principal, which is served legacy).
---   * Subject employments are walked per employment over domain_event_subject_idx, rebuilt here as (tenant_id,
+--   * Subject employments are walked per employment over a new index domain_event_subject_type_idx (tenant_id,
 --     subject_employment_id, aggregate_type, actor_id): a few index probes per employment and type, never the
 --     events of a type the viewer cannot see. Own actions and admin aggregates are read by their indexes.
 --   * A payload companyId (jsonb ->>) is not leakproof, so under row security it cannot drive an index. Those
@@ -42,9 +42,12 @@
 -- reviewed here (app.audit_filter_pins_hold(), read once per statement). The legacy readers below are the
 -- 27 November core/read.ts statements unchanged, so shadow mode and the comparison run both.
 --
--- Write path: domain_event_subject_idx gains two columns (same index count), plus one partial index over events that
--- carry a payload companyId and one over the two event types above. CREATE INDEX takes a SHARE lock on domain_event
--- for each build (reads continue, writes wait), as 7580 did.
+-- Write path: three more indexes on domain_event (the subject one; a partial one over events that carry a payload
+-- companyId; a tiny partial one over the two event types above). Drizzle applies the batch in one transaction, so a
+-- CREATE INDEX here would hold a SHARE lock (writes wait) until it commits; they go through
+-- online_migration.index_or_defer instead (CONCURRENTLY after the migration on any installation where domain_event is
+-- 8 MB or more). Until all three are valid the anchor set serves legacy. A later migration may drop
+-- domain_event_subject_idx (the new subject index's prefix) once every installation has built the new one.
 DO $audit_filter_anchors_predecessor$
 DECLARE r record;
 BEGIN
@@ -54,7 +57,9 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.payroll_read_access_control WHERE step='audit_filter_anchors') THEN
   RAISE EXCEPTION 'Read switch step audit_filter_anchors already exists' USING ERRCODE='55000';
  END IF;
- -- Bodies this step re-derives (visible_employment_ids, audit_admin_aggregates) or relies on as the policies do.
+ -- Bodies this step re-derives (visible_employment_ids, audit_admin_aggregates), calls as the policies and the legacy
+ -- scope call them, or evaluates exactly as the restrictive policies do (the four definers). app.audit_filter_pins_hold()
+ -- checks the same list (and the policies) once per statement and serves legacy if any of them changes.
  FOR r IN SELECT * FROM (VALUES
   ('app.visible_employment_ids()','971438f72ad87bfb1897ce711c39b09d'),
   ('app.audit_admin_aggregates()','af86a7daad5b416e23d7b5687784fa39'),
@@ -65,20 +70,26 @@ BEGIN
   ('app.current_user_id()','3bc28e512c0d45b405e5e34682c31d25'),
   ('app.current_tenant_id()','b69de56599d1d372c0a775eccd111aef'),
   ('app.current_agent_principal()','052350c6c434f4aa4ac30d292ca37252'),
+  ('app.access_tax_audit_read(uuid)','cbb4796566f2b2e6c8b21b1d10ce0291'),
+  ('app.feedback_event_readable(uuid,uuid)','267bde204611e56cac236f4f37fb964f'),
+  ('app.notice_event_readable(uuid,jsonb)','5f07cd36d39ce6aaa9244d8d526a52f0'),
+  ('app.import_released_attempt_ids()','976c431f37e07bbd97ac2a1044e83792'),
   ('app.payroll_read_access_on(text)','437a7e7d9d32a852f5cd0bac7098ebf3')) v(fn,body) LOOP
   IF to_regprocedure(r.fn) IS NULL OR (SELECT md5(x.prosrc) FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fn)) IS DISTINCT FROM r.body THEN
    RAISE EXCEPTION 'Unexpected % predecessor; review before building on it',r.fn USING ERRCODE='55000';
   END IF;
  END LOOP;
- -- The restrictive policies' definer functions, which app.audit_filter_anchor_set() calls exactly as they do.
+ -- The restrictive policies' functions app.audit_filter_anchor_set() calls must stay definers: a definer answers the
+ -- same whichever role calls it, so evaluating them inside the anchor set equals evaluating them in the policy.
  FOR r IN SELECT * FROM (VALUES
   ('app.access_tax_audit_read(uuid)'),('app.feedback_event_readable(uuid,uuid)'),('app.notice_event_readable(uuid,jsonb)'),
   ('app.import_released_attempt_ids()')) v(fn) LOOP
-  IF to_regprocedure(r.fn) IS NULL OR NOT (SELECT x.prosecdef FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fn)) THEN
+  IF NOT (SELECT x.prosecdef FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fn)) THEN
    RAISE EXCEPTION 'Unexpected % predecessor; review before building on it',r.fn USING ERRCODE='55000';
   END IF;
  END LOOP;
- IF to_regclass('public.domain_event_subject_idx') IS NULL OR to_regclass('public.domain_event_payload_company_idx') IS NOT NULL
+ IF to_regprocedure('online_migration.index_or_defer(regclass,text,text,boolean)') IS NULL
+  OR to_regclass('public.domain_event_subject_type_idx') IS NOT NULL OR to_regclass('public.domain_event_payload_company_idx') IS NOT NULL
   OR to_regclass('public.domain_event_audit_invoker_arm_idx') IS NOT NULL THEN
   RAISE EXCEPTION 'Unexpected domain_event indexes; review before rebuilding them' USING ERRCODE='55000';
  END IF;
@@ -95,12 +106,30 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  FROM pg_catalog.pg_policy p WHERE p.polrelid='public.domain_event'::regclass AND p.polcmd IN ('r','*');
 $$;
 --> statement-breakpoint
--- Whether this installation still has the policies and bodies reviewed here. Read once per statement by the anchor set.
+-- Whether this installation still has the policies (all nine SELECT and ALL policies on domain_event, the restrictive
+-- 4342 attendance_clock_policy_audit_read and 5012 domain_event_import_pending among them) and the function bodies
+-- reviewed here. Read once per statement by the anchor set; any difference serves legacy.
 CREATE FUNCTION app.audit_filter_pins_hold() RETURNS boolean
 LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT app.audit_filter_policy_digest()='b71bd17d67c97fa0bd69623a4ecb01c2'
-  AND (SELECT md5(x.prosrc) FROM pg_catalog.pg_proc x WHERE x.oid='app.visible_employment_ids()'::regprocedure)='971438f72ad87bfb1897ce711c39b09d'
-  AND (SELECT md5(x.prosrc) FROM pg_catalog.pg_proc x WHERE x.oid='app.audit_admin_aggregates()'::regprocedure)='af86a7daad5b416e23d7b5687784fa39';
+  AND NOT EXISTS(SELECT 1 FROM (VALUES
+   ('app.visible_employment_ids()','971438f72ad87bfb1897ce711c39b09d'),
+   ('app.audit_admin_aggregates()','af86a7daad5b416e23d7b5687784fa39'),
+   ('app.admin_company_ids()','721d53202139c58af14d02b22b62d66f'),
+   ('app.access_visible_employment_ids()','82072136533e91cc9d77438f4e14787f'),
+   ('app.is_admin()','39d0415f9646f37fad28237febefed8c'),
+   ('app.is_group_admin()','b95ecae4a12d7f7a93ded86e4f6cf47f'),
+   ('app.current_user_id()','3bc28e512c0d45b405e5e34682c31d25'),
+   ('app.current_tenant_id()','b69de56599d1d372c0a775eccd111aef'),
+   ('app.current_agent_principal()','052350c6c434f4aa4ac30d292ca37252'),
+   ('app.access_tax_audit_read(uuid)','cbb4796566f2b2e6c8b21b1d10ce0291'),
+   ('app.feedback_event_readable(uuid,uuid)','267bde204611e56cac236f4f37fb964f'),
+   ('app.notice_event_readable(uuid,jsonb)','5f07cd36d39ce6aaa9244d8d526a52f0'),
+   ('app.import_released_attempt_ids()','976c431f37e07bbd97ac2a1044e83792')) v(fn,body)
+   WHERE (SELECT md5(x.prosrc) FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(v.fn)) IS DISTINCT FROM v.body)
+  -- The walk's indexes are built and valid (a deferred build has not run yet, or failed): otherwise legacy is cheaper.
+  AND (SELECT count(*) FROM pg_catalog.pg_index i WHERE i.indisvalid AND i.indexrelid IN (to_regclass('public.domain_event_subject_type_idx'),
+   to_regclass('public.domain_event_payload_company_idx'),to_regclass('public.domain_event_audit_invoker_arm_idx')))=3;
 $$;
 --> statement-breakpoint
 DO $audit_filter_anchors_policies$
@@ -112,15 +141,19 @@ BEGIN
 END;
 $audit_filter_anchors_policies$;
 --> statement-breakpoint
-DROP INDEX public.domain_event_subject_idx;
+-- The three indexes go through online_migration.index_or_defer (2103): built here while domain_event is under 8 MB,
+-- otherwise recorded and built with CREATE INDEX CONCURRENTLY by deploy's post-migration step
+-- (scripts/post-migrate-online.ts), which blocks no read or write. domain_event_subject_idx (tenant_id,
+-- subject_employment_id) stays: it is the new subject index's prefix, and every reader that filters by subject
+-- employment keeps it until a later migration drops it once the new index is built on every installation.
+SELECT online_migration.index_or_defer('public.domain_event','domain_event_subject_type_idx',
+ 'ON public.domain_event (tenant_id, subject_employment_id, aggregate_type, actor_id)');
 --> statement-breakpoint
-CREATE INDEX domain_event_subject_idx ON public.domain_event (tenant_id, subject_employment_id, aggregate_type, actor_id);
+SELECT online_migration.index_or_defer('public.domain_event','domain_event_payload_company_idx',
+ $d$ON public.domain_event (tenant_id, (payload->>'companyId'), aggregate_type, actor_id) WHERE (payload->>'companyId') IS NOT NULL$d$);
 --> statement-breakpoint
-CREATE INDEX domain_event_payload_company_idx ON public.domain_event (tenant_id, (payload->>'companyId'), aggregate_type, actor_id)
- WHERE (payload->>'companyId') IS NOT NULL;
---> statement-breakpoint
-CREATE INDEX domain_event_audit_invoker_arm_idx ON public.domain_event (tenant_id, aggregate_type, actor_id)
- WHERE event_type IN ('attendance-rule.clock-policy.scheduled','notice.acknowledged');
+SELECT online_migration.index_or_defer('public.domain_event','domain_event_audit_invoker_arm_idx',
+ $d$ON public.domain_event (tenant_id, aggregate_type, actor_id) WHERE event_type IN ('attendance-rule.clock-policy.scheduled','notice.acknowledged')$d$);
 --> statement-breakpoint
 -- The caller's anchors, once per statement. kind: 'legacy' (serve the legacy reader), 'member' (a non-administrator:
 -- visible employments only) or 'admin' (a company-scoped administrator: companies, visible employments, admin
@@ -382,7 +415,7 @@ END;
 $$;
 --> statement-breakpoint
 -- Operator only: the every-user comparison for one tenant. For every user of the tenant, under that user's own role
--- assignments (the claims a sign-in would carry) and as the application role (so row security applies as in a
+-- assignments (the claims a sign-in would carry), and for a session with no user and an agent principal's session and as the application role (so row security applies as in a
 -- request), it reads the record types, and the users for every area, every half of the tenant's record types and
 -- its complement, legacy and anchored. Counts only, in the result and in one log line. A difference marks the
 -- tenant's step untrusted; a clean run records the time and leaves the trust as it was. Not a definer: it switches to
@@ -391,7 +424,7 @@ $$;
 CREATE FUNCTION app.audit_filter_compare(p_tenant uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE AS $$
 DECLARE
- u record;people jsonb;users integer:=0;reads bigint:=0;served bigint:=0;differ bigint:=0;
+ u record;people jsonb;users integer:=0;sessions integer:=0;reads bigint:=0;served bigint:=0;differ bigint:=0;
  all_types text[];half text[];area text[];ex boolean;legacy_t text[];anchored_t text[];legacy_a uuid[];anchored_a uuid[];k integer;
  prior_tenant text:=current_setting('app.tenant_id',true);prior_user text:=current_setting('app.user_id',true);
  prior_roles text:=current_setting('app.roles',true);prior_grants text:=current_setting('app.grants',true);
@@ -406,11 +439,15 @@ BEGIN
    'roles',coalesce((SELECT string_agg(DISTINCT r.role::text,',') FROM public.role_assignment r WHERE r.app_user_id=au.id),''),
    'grants',coalesce((SELECT json_agg(json_build_object('role',r.role,'companyId',r.company_id) ORDER BY r.role,r.company_id)::text FROM public.role_assignment r WHERE r.app_user_id=au.id),'[]'))
   ORDER BY au.id),'[]'::jsonb) INTO people FROM public.app_user au WHERE au.tenant_id=p_tenant;
+ -- Two sessions no user holds, both served legacy: one with no user at all, and one as an agent principal of the
+ -- tenant (or, when the tenant has none, an unknown one).
+ people:=people||jsonb_build_array(jsonb_build_object('id','','roles','','grants','[]','agent',''),
+  jsonb_build_object('id','','roles','','grants','[]','agent',coalesce((SELECT p.id::text FROM app.ai_agent_principal p WHERE p.tenant_id=p_tenant ORDER BY p.id LIMIT 1),gen_random_uuid()::text)));
  BEGIN
   FOR u IN SELECT x.value AS p FROM jsonb_array_elements(people) x LOOP
-   users:=users+1;
+   sessions:=sessions+1;IF u.p->>'id'<>'' THEN users:=users+1; END IF;
    PERFORM set_config('app.tenant_id',p_tenant::text,true),set_config('app.user_id',u.p->>'id',true),set_config('app.roles',u.p->>'roles',true),
-    set_config('app.grants',u.p->>'grants',true),set_config('app.agent_principal_id','',true);
+    set_config('app.grants',u.p->>'grants',true),set_config('app.agent_principal_id',coalesce(u.p->>'agent',''),true);
    SET LOCAL ROLE ai_hr_app;
    SELECT coalesce(array_agg(x.t ORDER BY x.n),'{}'::text[]) INTO legacy_t FROM app.audit_filter_types_legacy() WITH ORDINALITY x(t,n);
    anchored_t:=app.audit_filter_types_anchored();
@@ -437,8 +474,8 @@ BEGIN
   VALUES(p_tenant,'audit_filter_anchors',differ=0,now(),users,differ)
   ON CONFLICT(tenant_id,step) DO UPDATE SET trusted=t.trusted AND excluded.trusted,last_compared_at=excluded.last_compared_at,
    last_users=excluded.last_users,last_difference_count=excluded.last_difference_count;
- RAISE LOG 'audit_filter_anchors compare users=% reads=% served=% differ=%',users,reads,served,differ;
- RETURN jsonb_build_object('step','audit_filter_anchors','users',users,'reads',reads,'served',served,'differ',differ,
+ RAISE LOG 'audit_filter_anchors compare users=% sessions=% reads=% served=% differ=%',users,sessions,reads,served,differ;
+ RETURN jsonb_build_object('step','audit_filter_anchors','users',users,'sessions',sessions,'reads',reads,'served',served,'differ',differ,
   'trusted',(SELECT t.trusted FROM public.payroll_read_access_tenant t WHERE t.tenant_id=p_tenant AND t.step='audit_filter_anchors'));
 END;
 $$;

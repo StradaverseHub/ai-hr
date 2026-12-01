@@ -1,20 +1,21 @@
-# ADR 0181 Audit Trail filter reads from the scope anchors (provisional), 1 December 2026
+# ADR 0181 Audit Trail filter reads from the scope anchors, 1 December 2026
 
-Provisional `7920_audit_filter_anchors`, journal index `11320`, timestamp `1795495007920`, SQL SHA-256
-`3f4764d1bd80d6d7cc43ccf8fe7a9d12c8746764b9f9e31cadbf62e9b3ed2d64`. Number requested by the integrator from the coordinator (above fix D 7910); needs the
-coordinator's confirmation before freezing. Built on main `5db1156bde`, whose journal ends at `7870` (index `11270`).
-Queue order: Rewards stages 2-5 (7780-7830, 7870 above them), board follow-up 7900, fix D 7910, then this. Admission
-must recheck both installations' ledgers and every competing reservation.
+Reserve `7940_audit_filter_anchors`, journal index `11340`, timestamp `1795495007940`, SQL SHA-256
+`b1d992e6c61637cf7e1809ef4e01a8b2e9ae40194c5a274239ee0b1b236f2e13`. Reserved by the coordinator after fix D 7910 and company readiness 7920/7930; queue position after fix D.
+Built on main `5db1156bde`, whose journal ends at `7870` (index `11270`). Admission must recheck both installations'
+ledgers and every competing reservation.
 
 Adds the read-switch step `audit_filter_anchors` (7460 machinery, installed legacy) for the Audit Trail's record-type
 and user dropdowns: the 27 November statements move into the database unchanged (`app.audit_filter_types_legacy`,
 `app.audit_filter_actors_legacy`), and precomputed mode reads the viewer's scope anchors as SECURITY INVOKER under
-row security, plus one SECURITY DEFINER (`app.audit_filter_anchor_set`) that returns only keys of events every
-domain_event SELECT policy admits for the caller. Rebuilds `domain_event_subject_idx` with two more columns and adds two
-partial indexes on domain_event (SHARE lock for each build, as 7580). No policy, existing function, grant on a table or
-row changes; pins the domain_event policies and the bodies it re-derives, and serves legacy at run time if they change.
-Operator comparison: `app.audit_filter_compare(tenant)` / `app.audit_filter_retrust(tenant)` (not the payroll compare,
-which has no pieces for this step). Carries no deployment or switch authority.
+row security, plus one SECURITY DEFINER (`app.audit_filter_anchor_set`) that returns only (record type, user) keys of
+the caller's own companies' events that every domain_event SELECT policy admits for the caller. Three new domain_event
+indexes go through `online_migration.index_or_defer` (CONCURRENTLY in the post-migration step where domain_event is
+8 MB or more); `domain_event_subject_idx` is kept. No policy, existing function, table grant or row changes. Pins the
+nine domain_event SELECT/ALL policies (permissive and restrictive), thirteen function bodies and the three indexes,
+and serves legacy at run time if any differs. Operator comparison: `app.audit_filter_compare(tenant)` /
+`app.audit_filter_retrust(tenant)` (not the payroll compare, which has no pieces for this step). Carries no deployment
+or switch authority.
 
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
 

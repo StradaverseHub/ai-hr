@@ -6969,7 +6969,7 @@ export function auditEventsPage(
 export function auditAggregateTypes(ctx: SessionContext): Promise<{ aggregateType: string }[]> {
   // 27 Nov 2026: `select distinct` read every visible event (30,000 rows on a large-group fixture, 1.3 s); the types were
   // then walked by domain_event_aggregate_idx and kept when one of their events passes the caller's scope.
-  // 1 Dec 2026 (migration 7920, read switch step audit_filter_anchors): the statement moved into the database
+  // 1 Dec 2026 (migration 7940, read switch step audit_filter_anchors): the statement moved into the database
   // unchanged (app.audit_filter_types_legacy). Precomputed mode reads the caller's scope anchors instead of proving
   // every type absent event by event: the same types in the same order, under the same row security.
   return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ aggregateType: string }>(sql`
@@ -6998,7 +6998,7 @@ export function auditActors(
   f: Pick<AuditFilters, 'module'> = {},
 ): Promise<{ actorId: string | null; actorName: string | null }[]> {
   // 27 Nov 2026: the distinct actors were walked by domain_event_actor_idx (7580) and kept when one of their events
-  // passes the rows' scope and area. 1 Dec 2026 (7920): that statement moved into the database unchanged
+  // passes the rows' scope and area. 1 Dec 2026 (7940): that statement moved into the database unchanged
   // (app.audit_filter_actors_legacy); precomputed mode reads the caller's scope anchors. Name resolution and order
   // are unchanged; the user id breaks a tie between equal names (the order was unspecified there before).
   const area = auditAreaTypes(f.module);
