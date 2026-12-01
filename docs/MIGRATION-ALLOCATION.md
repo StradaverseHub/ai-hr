@@ -1,3 +1,29 @@
+# Release B fix B: P3 own-payslip arm as a once-per-statement set (provisional), 1 December 2026
+
+Provisional `7750_payroll_own_payslip_employment_set`, journal index `11150`, timestamp `1795495007750`, SQL SHA-256 `05d676e5b0a3b055bcb607fd6f1383c5ab9edd9fcf8aa60654d5532c368b1a57`.
+Number given by the integrator pending the coordinator's confirmation; reconcile before freezing. Requires 7740 and
+7480.
+
+Adds the SECURITY INVOKER `app.payroll_self_employment_ids()` (the caller's own employments, under employment's row
+security, read once per statement) and `app.payroll_self_employment_arm(uuid, uuid[])`, and replaces P3's restated piece
+of `payslip_rls` with a membership test against that set. Where P3 is `precomputed` the migration moves `payslip_rls` to
+the new text in its transaction, guarded by the deparse of the previous composition; elsewhere no policy changes.
+Measured cause: on staging a company-scoped administrator's payslip read spent 638,817 of 699,111 buffers in the
+correlated employment lookup. Owner: "Yes, build them" (1 December 2026). This entry carries no deployment authority.
+
+# Release B fix A: payroll original-employer map by company (provisional), 1 December 2026
+
+Provisional `7740_payroll_original_employer_set_by_company`, journal index `11140`, timestamp `1795495007740`, SQL SHA-256
+`d060b052f5be040ed1928710bcacef8d443cf155ad6c84e136dd970d8be51e7f`. Number given by the integrator (database revamp session) pending the coordinator's confirmation; reconcile
+idx/when with the installed ledgers and any competing reservation before freezing. Built on main `12f23ae80`.
+
+Replaces the body of `app.payroll_original_employer_set()` (7470, P2's once-per-statement map for
+`payslip_original_employer_read`), guarded by its 7470 body: the tax-basis view permission is asked once per company of
+the tenant, and only the permitted companies' runs are then read (under the same row security). An absent run answers
+false, as legacy. No policy, grant or other function changes. Measured cause: staging (fictional data, 616 runs) spent
+52,575 buffers per statement reading every run under row security for a company-scoped administrator. Owner: "Yes,
+build them" (1 December 2026). This entry carries no deployment authority.
+
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
 Reserve `7620_overtime_pattern_planned_eligibility`, journal index `11020`, timestamp `1795495007620`, SQL SHA-256
