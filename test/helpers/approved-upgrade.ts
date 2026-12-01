@@ -532,6 +532,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11150,when:1795495007750,tag:'7750_payroll_own_payslip_employment_set'},
  // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
  {idx:11160,when:1795495007760,tag:'7760_employment_admin_companies'},
+ // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
+ {idx:11165,when:1795495007765,tag:'7765_payroll_reset_tax_corrections'},
  // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
 ] as const;
@@ -582,6 +584,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7740_payroll_original_employer_set_by_company':'fc328b0d8941b096fa5196d392c270a16a7551e376e481f43bf7b657c20a3987',
  '7750_payroll_own_payslip_employment_set':'73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0',
  '7760_employment_admin_companies':'40c6c8702bc3b6c49424e89a9f8dabaecf4a212c81324eb5c7590860f308c558',
+ '7765_payroll_reset_tax_corrections':'87147c9baa75bba46887fad54416bd1189f3d8ac570454cf289df8a60618a2a2',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
