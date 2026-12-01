@@ -1554,6 +1554,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_cycle_company_facts(uuid,date,uuid[],boolean)',app:false},
    {fn:'app.reward_cycle_opening_admitted(uuid)',app:false},
    {fn:'app.reward_cycle_companies(uuid,date)',app:true},
+   {fn:'app.reward_company_opening_company_in_use(uuid)',app:true},
    {fn:'app.reward_companies_open(uuid,uuid[],text,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.

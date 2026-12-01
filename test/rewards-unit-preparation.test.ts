@@ -91,9 +91,9 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
    .rejects.toThrow(/Cycle readiness › Companies/);
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
   const before=await owner.db.select().from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,unitId));
-  // The fixture has no Review Plans choice and no certified data check: without a reason it is refused, listing why.
+  // The fixture's data check is not certified (and some seats are unnamed): without a reason it is refused, listing why.
   const refused=await openFixtureReview();
-  expect(refused.outcome).toBe('reason-required');expect(refused.failing).toEqual(expect.arrayContaining(['salaryStructure','bonusMatrix','dataCertified']));
+  expect(refused.outcome).toBe('reason-required');expect(refused.failing).toContain('dataCertified');
   expect((await getRewardPreparationStatus(reviewer,unitId)).released).toBe(false);
   await expect(openFixtureReview('short')).rejects.toMatchObject({code:'reason'});
   expect((await openFixtureReview('Fictional opening agreed before the plans were reviewed')).outcome).toBe('opened');

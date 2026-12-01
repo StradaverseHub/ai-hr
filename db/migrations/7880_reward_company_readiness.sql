@@ -41,6 +41,24 @@ ALTER TABLE public.reward_company_opening ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 REVOKE ALL ON public.reward_company_opening FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
+-- Company deletion's in-use check for the opening record (core/company-refs.ts), the pattern of
+-- app.expansion_reward_company_in_use: an administrator of the company learns only whether a row exists.
+CREATE FUNCTION app.reward_company_opening_company_in_use(wanted_company uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE WHEN app.principal_snapshot_current() AND app.is_admin() AND EXISTS (
+    SELECT 1 FROM public.company c
+    WHERE c.tenant_id = app.current_tenant_id() AND c.id = wanted_company
+      AND app.is_admin_for(coalesce(app.company_org_current_parent(c.id), c.id))
+  ) THEN EXISTS (
+    SELECT 1 FROM public.reward_company_opening o
+    WHERE o.tenant_id = app.current_tenant_id() AND o.company_id = wanted_company
+  ) ELSE false END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_company_opening_company_in_use(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.reward_company_opening_company_in_use(uuid) TO ai_hr_app;
+--> statement-breakpoint
 -- 2a. The failing checks of one review, in display order. Pure.
 CREATE FUNCTION app.reward_company_failing_checks(p_pat boolean,p_salary boolean,p_bonus boolean,p_ceo boolean,p_bu boolean,p_pbp boolean,
  p_missing text[],p_certified boolean,p_blockers integer) RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$

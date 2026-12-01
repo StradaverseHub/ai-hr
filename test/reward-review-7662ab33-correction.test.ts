@@ -6,6 +6,7 @@
  *  - a rerun changes nothing (already corrected);
  *  - a review that is not a draft, or whose cycle holds another review, is left exactly as it was;
  *  - an installation without the review changes nothing. Fictional data only. */
+import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
@@ -36,8 +37,9 @@ async function build(){
   await tx.insert(schema.rewardUnit).values({id:TARGET,tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:bu.id,policy:defaultPolicy(2025),snapshotDate:'2026-11-04',
    createdBy:b.adminUserId});
   await tx.execute(sql`update reward_unit set preparation_required=false where id=${TARGET}::uuid`);
-  const [emp]=await tx.execute<{id:string}>(sql`select id from employment where tenant_id=${b.tenantId}::uuid limit 1`);
-  await tx.insert(schema.rewardEntry).values({tenantId:b.tenantId,unitId:TARGET,employmentId:emp.id,source:{employmentId:emp.id,name:'Fictional reviewee'} as never,
+  // Replica mode skips the foreign-key triggers, so the entry needs no real employment.
+  const employmentId=randomUUID();
+  await tx.insert(schema.rewardEntry).values({tenantId:b.tenantId,unitId:TARGET,employmentId,source:{employmentId,name:'Fictional reviewee'} as never,
    facts:emptyFacts(),recommendation:emptyRecommendation()});
  });
 }

@@ -24,7 +24,6 @@ import {hireEmployee} from '../core/org';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {REWARD_READINESS_CODES,REWARD_READINESS_LIVE,RewardReadinessError,openRewardCompanies,openRewardCycle,rewardCycleCompanies,rewardCycleReadiness,rewardCycleReadinessCard,signRewardReadinessItem} from '../packs/rewards/readiness';
-import {getRewardPreparationStatus} from '../packs/rewards/service';
 
 type Actor={userId:string;personId:string;employmentId:string;ctx:SessionContext};
 let b:Base,gr:Actor,ctro:Actor,ec:Actor,cycleId:string,unitA:string,unitB:string,companyB:string;
@@ -231,6 +230,9 @@ const certify=()=>raw(tx=>tx.execute(sql`insert into reward_data_certification(t
  values(${b.tenantId}::uuid,${cycleId}::uuid,${gr.userId}::uuid,${gr.personId}::uuid,app.reward_data_digest(${cycleId}::uuid),2,2)`));
 const blockersOf=async(unitId:string)=>Number((await raw(tx=>tx.execute<{n:number}>(sql`select count(*)::int as n from app.reward_data_issues(ARRAY[${unitId}::uuid])`)))[0].n);
 const companies=async(ctx:SessionContext=gr.ctx)=>{const r=await rewardCycleCompanies(ctx,cycleId);expect(r.allowed).toBe(true);return r.value!;};
+/** The checked preparation gate every Company CEO reader uses (app.reward_preparation_released): tracked and released. */
+const released=async(unitId:string)=>(await owner.db.execute<{v:boolean}>(sql`select u.preparation_required and coalesce(g.state->'preparation'->>'state'='released',false) as v
+ from reward_unit u left join reward_governance g on g.unit_id=u.id where u.id=${unitId}::uuid`))[0].v;
 const rowOf=async(unitId:string,ctx?:SessionContext)=>(await companies(ctx)).rows.find(r=>r.unitId===unitId)!;
 async function staffActor(name:string,role:'hr_admin'|'employee',companyId:string|null=null){
  const a=await actor(name);
@@ -253,8 +255,8 @@ describe('3d3b46d4 Companies: per-company checks from the one owner',()=>{
   expect((await rowOf(unitB)).failing).toEqual(blockersB>0?['dataBlockers']:[]);expect((await rowOf(unitB)).dataBlockers).toBe(blockersB);
   const gap=async(check:string,apply:()=>Promise<unknown>,undo:()=>Promise<unknown>,extra?:(row:Awaited<ReturnType<typeof rowOf>>)=>void)=>{
    await apply();const row=await rowOf(unitA);expect(row.failing,check).toEqual([check]);extra?.(row);await undo();expect((await rowOf(unitA)).failing,check+' restored').toEqual([]);};
-  await gap('pat',()=>raw(tx=>tx.execute(sql`update reward_pat_version set state='draft',confirmed_by=null,confirmed_by_person_id=null,confirmed_at=null where company_id=${b.companyId}::uuid`)),
-   ()=>raw(tx=>tx.execute(sql`update reward_pat_version set state='confirmed',confirmed_by=${gr.userId}::uuid,confirmed_by_person_id=${gr.personId}::uuid,confirmed_at=now() where company_id=${b.companyId}::uuid`)));
+  await gap('pat',()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=inputs-'targetCents' where company_id=${b.companyId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_pat_version set inputs=inputs||'{"targetCents":100000000}'::jsonb where company_id=${b.companyId}::uuid`)));
   await gap('salaryStructure',()=>raw(tx=>tx.execute(sql`update reward_plan_year_company set salary_reviewed=false where company_id=${b.companyId}::uuid`)),
    ()=>raw(tx=>tx.execute(sql`update reward_plan_year_company set salary_reviewed=true where company_id=${b.companyId}::uuid`)));
   await gap('bonusMatrix',()=>raw(tx=>tx.execute(sql`update reward_plan_year_company set bonus_version_id=null where company_id=${b.companyId}::uuid`)),
@@ -290,8 +292,7 @@ describe('3d3b46d4 + 7662ab33 Open to Company CEO',()=>{
   expect(first.opened).toBe(1);
   expect(Object.fromEntries(first.outcomes.map(o=>[o.unitId,o.outcome]))).toEqual({[unitA]:'opened',[unitB]:'reason-required'});
   expect(first.outcomes.find(o=>o.unitId===unitB)!.failing).toContain('pat');
-  expect((await getRewardPreparationStatus(seats.buA.ctx,unitA)).released).toBe(true);
-  expect((await getRewardPreparationStatus(seats.buB.ctx,unitB)).released).toBe(false);
+  expect([await released(unitA),await released(unitB)]).toEqual([true,false]);
   const a=await rowOf(unitA);expect([a.opened,a.openedByName,a.openReason,a.canOpen]).toEqual([true,'Fictional Group Rewards lead',null,false]);expect(a.openedAt).not.toBeNull();
   await expect(openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitB],reason:'too short'})).rejects.toMatchObject({code:'reason'});
   const second=await openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitA,unitB],reason:'Fictional PAT follows; the board agreed to open now'});
@@ -340,6 +341,6 @@ describe('3d3b46d4 + 7662ab33 Open to Company CEO',()=>{
   await openRewardCycle(gr.ctx,{cycleId,reason:'Fictional opening of the cycle for the Companies tab'});
   expect((await openRewardCompanies(gr.ctx,{cycleId,unitIds:[unitA]})).opened).toBe(1);
   expect((await owner.db.execute<{p:boolean}>(sql`select preparation_required as p from reward_unit where id=${unitA}::uuid`))[0].p).toBe(true);
-  expect((await getRewardPreparationStatus(seats.buA.ctx,unitA)).released).toBe(true);
+  expect(await released(unitA)).toBe(true);
  },120_000);
 });
