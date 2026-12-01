@@ -76,7 +76,7 @@ export async function resumeManualAccount(ctx:SessionContext,id:string,password:
     await withTenant(ctx,async tx=>{
       const e=await read(tx,id); if(e.status!=='prepared')return;
       await validateInitialPassword(ctx,tx,password,e.username,e.email);
-      await identity.setPassword(e,password,firstLogin?{expiresAt:firstLogin.expiresAt}:undefined);
+      await (firstLogin?identity.setPassword(e,password,{expiresAt:firstLogin.expiresAt}):identity.setPassword(e,password));
       await tx.execute(sql`select app.manual_identity_link(${id}::uuid,${e.subject})`);
     });
     return await withTenant(ctx,async tx=>{

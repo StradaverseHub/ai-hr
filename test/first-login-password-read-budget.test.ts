@@ -39,7 +39,7 @@ const BUDGETS:Record<Budgeted,{transactions:number;statements:number}>={
 };
 let b:Base,fixture:ScaleFixture;
 const measured:Record<string,{transactions:number;statements:number}>={};
-const ownerPassword='Fictional owner passphrase 722!',P1='Fictional budget temporary 381!',P2='Fictional budget temporary 492!';
+const ownerPassword='Fictional admin passphrase 722!',P1='Fictional budget temporary 381!',P2='Fictional budget temporary 492!';
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();

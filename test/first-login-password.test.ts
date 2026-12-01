@@ -30,7 +30,7 @@ import {FirstLoginPasswordError,readFirstLoginSettings,replaceFirstLoginPassword
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 
 let base:Base;
-const ownerPassword='Fictional owner passphrase 722!';
+const ownerPassword='Fictional admin passphrase 722!';
 const P1='Fictional first temporary 381!',P2='Fictional second temporary 492!',P3='Fictional third temporary 503!';
 const FINAL='Fictional chosen password 614!',INVITED='Fictional invited password 725!';
 const provider:AuthProvider={sendInvitation:async()=>({invitationId:'test'}),revokeInvitation:async()=>{},sendPasswordReset:async()=>{},endSession:async()=>{}};
