@@ -14,6 +14,31 @@ Adds `company_organisation_mapping_tenant_company_idx` on `company_organisation_
 index instead of the whole table across tenants. No row, policy, function, grant or answer changes. This entry carries
 no deployment authority.
 
+# Release B fix D: person_rls administration arm once per statement, 1 December 2026
+
+Reserve `7910_person_admin_companies`, journal index `11310`, timestamp `1795495007910`, SQL SHA-256
+`34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
+"Yes, after Release B"); first reserved as `7840` (index `11240`), renumbered because `7870` (board 6a93d02e, PR 403)
+merged to main first and reaches staging with Reward Desk stages 2-5, so a 7840 arriving after it would be skipped by
+the timestamp watermark. The SQL bytes are unchanged by the renumber. Queue order: Reward Desk stages 2-5 (7780-7830)
+with 7870, the board follow-up (7900), then this step. The index follows this base's convention (migration number
++ 3,400). Admission must recheck competing reservations and that 7910 sits above both installations' applied top.
+Built on main `bdf1e5bdb8` (Release B with 7760, which this step reuses, plus 7765, 7770, 7775 and 7870, none of which
+touches person_rls or 7760's functions).
+
+Adds the read switch step `person_admin_companies` (7460 machinery, starts `legacy`), the plain PL/pgSQL arm
+`app.person_admin_arm(uuid, jsonb)` (7760's arm body, COST 100) and `app.person_admin_estimate(uuid, integer)` (always
+false, IMMUTABLE, COST 100, reads nothing), and records `person_rls` USING as three pieces, the step's piece being the EXISTS over the person's
+employments whose `app.can_admin_payroll_for(e.company_id) OR app.can_admin_perfcomp_for(e.company_id)` it restates as
+the arm (through 7760's per-statement `app.employment_admin_maps`) OR the estimate function twice, so the planner sees
+the predecessor's three opaque COST 100 calls and keeps its estimates. person_rls applies to PUBLIC, so both functions,
+the maps and
+`app.payroll_read_access_on(text)` are granted EXECUTE to every role holding a privilege on person (today `ai_hr_app`
+and `ai_hr_reward_setup_reader`). No policy, trigger, or row outside the switch tables changes on install; an
+installation adopts it with `app.payroll_read_access_set_mode('person_admin_companies','precomputed')` under its own
+owner go. This entry carries no deployment authority.
+
+# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
 
 Reserve `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
@@ -107,7 +132,7 @@ policy, trigger, or row outside the switch tables changes on install; an install
 Reserve `7775_payroll_removal_tax_corrections`, journal index `11175`, timestamp `1795495007775`, SQL SHA-256
 `c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779`. Assigned by the staging coordinator: built on the board release candidate 1ec87aac2 (board 394/395/397,
 7770, itself on the 7765 candidate c3cf393b0), so it installs after 7770 and below Reward Desk v42 stages 2-5 (7780-7830)
-and fix D (7840). Recheck both installations' watermarks at admission.
+and fix D (7910, first reserved as 7840). Recheck both installations' watermarks at admission.
 
 Adds the SECURITY DEFINER `app.payroll_removal_remove_tax_corrections(uuid,uuid[])` with a pinned search path, EXECUTE to
 `ai_hr_app` only, and a column comment on `payroll_tax_basis_reset_removal.reset_event_id` (now the reset or removal

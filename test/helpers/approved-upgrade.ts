@@ -542,6 +542,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11270,when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact'},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
  {idx:11300,when:1795495007900,tag:'7900_first_login_temporary_password'},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,when:1795495007910,tag:'7910_person_admin_companies'},
  // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
  {idx:11430,when:1795495008030,tag:'8030_company_organisation_mapping_tenant_company'},
 ] as const;
@@ -597,6 +599,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7775_payroll_removal_tax_corrections':'c3d8b5e9f3bd222dbe34ba72281f8be72761f49ed4aa69d4f3ba4333f5d4d779',
  '7870_payroll_history_closed_issued_artifact':'80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c',
  '7900_first_login_temporary_password':'003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45',
+ '7910_person_admin_companies':'34dc304a41e80ee1bd93af1b5e7d29826cf2d05101126edfb96dfdc7cd5b0dcb',
  '8030_company_organisation_mapping_tenant_company':'3321fbbae91a9908e2cbda8c08e5cff361b6efe94985ed1bfce7336cb9cb7fbd',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',

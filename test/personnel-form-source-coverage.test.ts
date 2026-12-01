@@ -8,6 +8,11 @@ import {auditPersonnelFormSource,type PersonnelSourceExemption} from './helpers/
 import {workforceMaintenanceFields,workforceMaintenanceControl,workforceMaintenanceInput} from '../lib/workforce-maintenance-fields';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const exemptions=JSON.parse(readFileSync(new URL('./fixtures/personnel-form-exemptions.json',import.meta.url),'utf8')) as Record<string,PersonnelSourceExemption[]>;
+// Board f3d30999 (owner decision, 2 December 2026, "Yes, like siblings"): six recorded entries, +6, scoped to
+// app/admin/personnel/[employmentId]/information-correction-delete.tsx only (the Delete review page of an information
+// correction): hidden employmentId, informationCorrectionEventId, movementPage, showCorrected and from, and the audit
+// reason textarea. They match the Employment History Delete form (MovementHistoryActions) and InformationForm's
+// informationCorrectionReason; none submits a Personnel fact. No existing entry changes.
 const workforceForm='app/admin/personnel/[employmentId]/workforce-value-form.tsx';
 const relationshipForm='app/admin/personnel/[employmentId]/workforce-relationship-fields.tsx';
 /** Resolve the finite declaration actually used by these two generic renderers. No field-ID list

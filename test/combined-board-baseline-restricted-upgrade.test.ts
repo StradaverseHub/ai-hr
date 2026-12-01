@@ -119,6 +119,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
  {idx:11300,version:'7',when:1795495007900,tag:'7900_first_login_temporary_password',breakpoints:true},
+ // Release B fix D — the person_rls administration arm once per statement (inert switch step).
+ {idx:11310,version:'7',when:1795495007910,tag:'7910_person_admin_companies',breakpoints:true},
  // Owner 2 December 2026 — company_organisation_mapping (tenant_id, company_id), online index route (2103).
  {idx:11430,version:'7',when:1795495008030,tag:'8030_company_organisation_mapping_tenant_company',breakpoints:true},
 ];
