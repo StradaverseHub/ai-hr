@@ -30,7 +30,7 @@ import {owner} from './harness';
 import {beta,leaf,teardownFixture} from './access-effective-company-fixture';
 import {actors,b,setMode as setVisibilityMode} from './access-visible-employment-fixture';
 import {asApp,must,setStepMode} from './helpers/payroll-read-access';
-import {COMPANY_TYPES,GROUP_ONLY,MIGRATION,STEP,SUBJECT_TYPES,buildAuditFilterFixture,look,lookAll,previousActors,previousTypes,traced} from './helpers/audit-filter-anchors-fixture';
+import {COMPANY_TYPES,GROUP_ONLY,MIGRATION,STEP,SUBJECT_TYPES,buildAuditFilterFixture,look,lookAll,previousActors,previousTypes,probes,traced} from './helpers/audit-filter-anchors-fixture';
 
 beforeAll(buildAuditFilterFixture,1_800_000);
 afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
@@ -107,6 +107,9 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
    ['import_released_attempt_ids body',async tx=>{
     const[{d}]=await tx<{d:string}[]>`select pg_get_functiondef('app.import_released_attempt_ids()'::regprocedure) as d`;
     await tx.unsafe(d.replace(/AS \$function\$/,'AS $function$\n -- fictional probe'));}],
+   // A definer turned invoker, or a changed SET clause, with the same body (the review's item 1).
+   ['notice_event_readable turned invoker',async tx=>{await tx.unsafe('alter function app.notice_event_readable(uuid,jsonb) security invoker');}],
+   ['feedback_event_readable search path changed',async tx=>{await tx.unsafe('alter function app.feedback_event_readable(uuid,uuid) set search_path = pg_catalog, public');}],
    // A deferred index not built yet (or a failed concurrent build left invalid): the walk would scan, so legacy.
    ['payload-company index missing',async tx=>{await tx.unsafe('drop index public.domain_event_payload_company_idx');}],
    ...(['attendance_clock_policy_audit_read','domain_event_import_pending'] as const).map(name=>[`${name} policy`,async(tx:typeof owner.client)=>{
@@ -254,6 +257,24 @@ describe('Audit Trail filter reads from the scope anchors (7940)',()=>{
   // Independently: every key the leaf administrator gets is a record type of a leaf payload event.
   const leafTypes=(await owner.client<{t:string}[]>`select distinct aggregate_type as t from domain_event where tenant_id=${b.tenantId}::uuid and payload->>'companyId'=${leaf}`).map(r=>r.t);
   for(const k of leafKeys.k??[])expect(leafTypes,k).toContain(k);
+  // Definer denials (the review's item 3), each decided by a restrictive policy's own definer function, and hidden the
+  // same way in both modes: a notice-type event of Beta's notice; a feedback event without subject or request (its
+  // user appears nowhere else); a tax update read by an administrator whose account is archived.
+  const pairs=must(await asApp(actors['leaf administrator'],'1',async tx=>(await tx.execute<{u:string[]|null}>(sql`select key_actors::text[] as u from app.audit_filter_anchor_set()`))[0].u??[]));
+  expect(leafKeys.k).not.toContain('probe-notice-denied');
+  expect(pairs).not.toContain(probes.feedbackActor);
+  expect(leafKeys.k,'a live administrator reads the tax update').toContain('probe-tax');
+  const archivedKeys=await read('archived leaf administrator');
+  expect(archivedKeys.kind).toBe('admin');
+  for(const t of ['probe-tax','probe-notice-denied'])expect(archivedKeys.k??[],t).not.toContain(t);
+  for(const mode of ['legacy','precomputed'] as const){
+   await setStepMode(STEP,mode);
+   const leafView=await look(actors['leaf administrator']),archivedView=await look(actors['archived leaf administrator']);
+   expect(leafView.types,mode).not.toContain('probe-notice-denied');expect(leafView.types,mode).toContain('probe-tax');
+   expect((leafView.users.all as string[]).map(u=>u.split('|')[0]),mode).not.toContain(probes.feedbackActor);
+   expect(archivedView.types,mode).not.toContain('probe-tax');
+  }
+  await setStepMode(STEP,'legacy');
   // Not a group administrator, an employee or a session without a user: no keys at all.
   for(const label of ['group administrator','employee','manager EQ100']){const r=await read(label);expect(r.k,label).toBeNull();}
  }));

@@ -46,9 +46,10 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
      expect(s1.buffers,`${label} · ${name} buffers`).toBeLessThan(l.buffers);
     }else{
      // Served legacy: the anchor set costs at most what it reads before it gives up (the administered companies, or a
-     // non-administrator's visible set), measured on its own, plus a small constant (pins, catalog, the capped count).
+     // non-administrator's visible set), measured on its own, plus a constant (pins, catalog, the capped counts: at most
+     // 1,001 index entries each).
      const before=(await cost(ctx,sql`select cardinality(app.admin_company_ids()),cardinality(app.visible_employment_ids())`)).first.buffers;
-     expect(s1.buffers,`${label} · ${name} legacy fallback overhead`).toBeLessThanOrEqual(l.buffers+before+1000);
+     expect(s1.buffers,`${label} · ${name} legacy fallback overhead`).toBeLessThanOrEqual(l.buffers+before+2500);
     }
    }
   }
@@ -62,6 +63,9 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   expect(kind('group administrator')).toBe('legacy');
   // The root manager: the precomputed reporting tree gives them at most 64 visible employments here, so served.
   expect(kind('manager EQ1')).toBe('member');
+  // Ten employees, but about ten times the fixture's events per company (the review's item 4): past the 1,000-event
+  // history cap of the walk, served legacy (its own actions alone are 3,000).
+  expect(kind('long-history administrator')).toBe('legacy');
   // The cases staging measured. A line manager reads under half the legacy buffers for both lists; a narrow company
   // administrator reads under half for the users list and fewer for the record types, whose remaining cost is the
   // once-per-statement set-up (the administered companies and their aggregates), shared with the legacy reader.

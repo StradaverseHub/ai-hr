@@ -35,7 +35,8 @@
 --   * The set-up is computed once: the administered companies once; the admin aggregates and the administrator's
 --     visible employments derived from them by the bodies of app.audit_admin_aggregates() and
 --     app.visible_employment_ids() (pinned below; a changed body serves legacy at run time).
--- Served legacy: viewers of more than 64 employments (the walk costs a few index probes per visible employment and
+-- Served legacy: callers with more than 1,000 events in a history-proportional anchor (their own actions, their admin
+-- aggregates' events, their companies' payload events: the walk reads those event by event), viewers of more than 64 employments (the walk costs a few index probes per visible employment and
 -- record type; on the 70-company fixture, where every employment carries twelve record types, an administrator of
 -- about 140 employments read more buffers anchored than legacy, so the walk serves only narrow viewers, the slow case), group administrators (already fast), sessions without a user, agent principals, a tenant the
 -- comparison marked untrusted, and any installation whose domain_event policies or pinned bodies differ from those
@@ -112,21 +113,25 @@ $$;
 CREATE FUNCTION app.audit_filter_pins_hold() RETURNS boolean
 LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT app.audit_filter_policy_digest()='b71bd17d67c97fa0bd69623a4ecb01c2'
+  -- Each body, whether it is a definer, its SET clauses and its owner (the owner of domain_event): a definer turned
+  -- invoker would answer differently inside the anchor set (as the owner) than inside the policy (as the caller).
   AND NOT EXISTS(SELECT 1 FROM (VALUES
-   ('app.visible_employment_ids()','971438f72ad87bfb1897ce711c39b09d'),
-   ('app.audit_admin_aggregates()','af86a7daad5b416e23d7b5687784fa39'),
-   ('app.admin_company_ids()','721d53202139c58af14d02b22b62d66f'),
-   ('app.access_visible_employment_ids()','82072136533e91cc9d77438f4e14787f'),
-   ('app.is_admin()','39d0415f9646f37fad28237febefed8c'),
-   ('app.is_group_admin()','b95ecae4a12d7f7a93ded86e4f6cf47f'),
-   ('app.current_user_id()','3bc28e512c0d45b405e5e34682c31d25'),
-   ('app.current_tenant_id()','b69de56599d1d372c0a775eccd111aef'),
-   ('app.current_agent_principal()','052350c6c434f4aa4ac30d292ca37252'),
-   ('app.access_tax_audit_read(uuid)','cbb4796566f2b2e6c8b21b1d10ce0291'),
-   ('app.feedback_event_readable(uuid,uuid)','267bde204611e56cac236f4f37fb964f'),
-   ('app.notice_event_readable(uuid,jsonb)','5f07cd36d39ce6aaa9244d8d526a52f0'),
-   ('app.import_released_attempt_ids()','976c431f37e07bbd97ac2a1044e83792')) v(fn,body)
-   WHERE (SELECT md5(x.prosrc) FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(v.fn)) IS DISTINCT FROM v.body)
+   ('app.visible_employment_ids()','971438f72ad87bfb1897ce711c39b09d',true,'{"search_path=pg_catalog, public, pg_temp"}'),
+   ('app.audit_admin_aggregates()','af86a7daad5b416e23d7b5687784fa39',true,'{"search_path=pg_catalog, public, pg_temp"}'),
+   ('app.admin_company_ids()','721d53202139c58af14d02b22b62d66f',true,'{"search_path=pg_catalog, public, pg_temp"}'),
+   ('app.access_visible_employment_ids()','82072136533e91cc9d77438f4e14787f',true,'{"search_path=pg_catalog, public, pg_temp"}'),
+   ('app.is_admin()','39d0415f9646f37fad28237febefed8c',false,NULL),
+   ('app.is_group_admin()','b95ecae4a12d7f7a93ded86e4f6cf47f',false,NULL),
+   ('app.current_user_id()','3bc28e512c0d45b405e5e34682c31d25',false,NULL),
+   ('app.current_tenant_id()','b69de56599d1d372c0a775eccd111aef',false,NULL),
+   ('app.current_agent_principal()','052350c6c434f4aa4ac30d292ca37252',true,'{"search_path=pg_catalog, public, pg_temp"}'),
+   ('app.access_tax_audit_read(uuid)','cbb4796566f2b2e6c8b21b1d10ce0291',true,'{"search_path=pg_catalog, public, pg_temp"}'),
+   ('app.feedback_event_readable(uuid,uuid)','267bde204611e56cac236f4f37fb964f',true,'{search_path=pg_catalog}'),
+   ('app.notice_event_readable(uuid,jsonb)','5f07cd36d39ce6aaa9244d8d526a52f0',true,'{"search_path=pg_catalog, public, pg_temp"}'),
+   ('app.import_released_attempt_ids()','976c431f37e07bbd97ac2a1044e83792',true,'{"search_path=pg_catalog, public, pg_temp"}')) v(fn,body,definer,config)
+   WHERE NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(v.fn) AND md5(x.prosrc)=v.body AND x.prosecdef=v.definer
+    AND x.proconfig::text IS NOT DISTINCT FROM v.config
+    AND x.proowner=(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.domain_event'::regclass)))
   -- The walk's indexes are built and valid (a deferred build has not run yet, or failed): otherwise legacy is cheaper.
   AND (SELECT count(*) FROM pg_catalog.pg_index i WHERE i.indisvalid AND i.indexrelid IN (to_regclass('public.domain_event_subject_type_idx'),
    to_regclass('public.domain_event_payload_company_idx'),to_regclass('public.domain_event_audit_invoker_arm_idx')))=3;
@@ -136,7 +141,9 @@ DO $audit_filter_anchors_policies$
 DECLARE found text:=app.audit_filter_policy_digest();
 BEGIN
  IF found IS DISTINCT FROM 'b71bd17d67c97fa0bd69623a4ecb01c2' THEN
-  RAISE EXCEPTION 'domain_event policies differ from the reviewed predecessor (digest %)',found USING ERRCODE='55000';
+  -- Not an abort: this installation deparses or holds different policies, so the pins never hold and the step serves
+  -- legacy everywhere until the difference is reviewed (staging, PostgreSQL 16.15, read 1 December 2026: equal).
+  RAISE WARNING 'domain_event policies differ from the reviewed ones (digest %): audit_filter_anchors will serve legacy',found;
  END IF;
 END;
 $audit_filter_anchors_policies$;
@@ -170,6 +177,10 @@ BEGIN
  kind:='legacy';
  IF v_tenant IS NULL OR v_user IS NULL OR app.current_agent_principal() IS NOT NULL OR app.is_group_admin()
   OR app.audit_filter_pins_hold() IS NOT TRUE THEN
+  RETURN NEXT;RETURN;
+ END IF;
+ -- The walk reads the caller's own actions event by event: past 1,000 of them the legacy reader is the bounded one.
+ IF (SELECT count(*) FROM (SELECT 1 FROM public.domain_event e WHERE e.tenant_id=v_tenant AND e.actor_id=v_user LIMIT 1001) x)>1000 THEN
   RETURN NEXT;RETURN;
  END IF;
  IF NOT app.is_admin() THEN
@@ -219,6 +230,14 @@ BEGIN
   UNION ALL SELECT 'compensation',x.id FROM public.compensation x JOIN public.employment e ON e.id=x.employment_id AND e.tenant_id=x.tenant_id,t
    WHERE x.tenant_id=t.tenant_id AND e.company_id IN (SELECT company_id FROM scope)
  ) a;
+ -- The admin aggregates' events (the users reader reads them event by event) and the payload-company events (read
+ -- below): past 1,000 of either, the legacy reader is the bounded one.
+ IF (SELECT count(*) FROM (SELECT 1 FROM unnest(aggregate_types,aggregate_ids) x(t,id) JOIN public.domain_event e
+   ON e.tenant_id=v_tenant AND e.aggregate_type=x.t AND e.aggregate_id=x.id LIMIT 1001) y)>1000
+  OR (SELECT count(*) FROM (SELECT 1 FROM public.domain_event e WHERE e.tenant_id=v_tenant AND (e.payload->>'companyId') IS NOT NULL
+   AND (e.payload->>'companyId')=ANY(c::text[]) LIMIT 1001) y)>1000 THEN
+  kind:='legacy';visible:=NULL;companies:=NULL;aggregate_types:=NULL;aggregate_ids:=NULL;RETURN NEXT;RETURN;
+ END IF;
  -- Payload-company events every domain_event SELECT policy admits for this administrator. domain_event_read: the
  -- tenant and app.is_admin(). The restrictive policies, arm by arm, with the functions they call; the clock-policy
  -- schedule and notice acknowledgement event types are left to the invoker (their arms read other tables under the

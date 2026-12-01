@@ -18,7 +18,9 @@ export const COMPANY_TYPES=['payroll-access','position','pay-component','reward-
 export const GROUP_ONLY=['job-document','lifecycle-v9-config','attendance-recompute'];
 /** Measured for cost: the cases staging measured (a narrow administrator, line managers), an employee, and two served
  * legacy (a three-company administrator past the 64-employment cap; a group administrator). */
-export const MEASURED=['leaf administrator','three-company administrator','manager EQ100','employee','group administrator','manager EQ1'];
+export const MEASURED=['leaf administrator','three-company administrator','manager EQ100','employee','group administrator','manager EQ1','long-history administrator'];
+/** Ids the denial and long-history probes created (for the tests' independent expectations). */
+export const probes:{feedbackActor?:string;longHistoryCompany?:string}={};
 
 export async function grantUser(roles:[string,string|null][]):Promise<SessionContext>{
  const[u]=await owner.client<{id:string}[]>`insert into app_user(tenant_id,workos_user_id) values(${b.tenantId}::uuid,${'fixture_'+randomUUID()}) returning id::text`;
@@ -93,6 +95,48 @@ export async function buildAuditFilterFixture(){
   await tx.unsafe(`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,subject_employment_id,payload,import_pending_attempt_id)
    values($1::uuid,'probe-pending-employment',$2::uuid,'probe.recorded','system',$2::uuid,'{}'::jsonb,$4::uuid),
     ($1::uuid,'probe-pending-payload',gen_random_uuid(),'probe.recorded','system',null,jsonb_build_object('companyId',$3::uuid),$4::uuid)`,[T,pendingEmployment.id,leaf,pending]);
+ });
+  // Definer denials (the review's item 3): payload-company events of the leaf company that a restrictive policy's own
+  // definer refuses. A notice-type event of a notice Beta owns (notice_event_readable: not the reader's company); a
+  // feedback event without subject or request, by a user who appears nowhere else (feedback_event_readable: false); a
+  // tax update (access_tax_audit_read: true for a live administrator, false once their account is archived).
+ await owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  const notice=randomUUID();
+  await tx`insert into notice(id,tenant_id,owner_company_id,title,body,start_on,end_on) values(${notice}::uuid,${T}::uuid,${beta}::uuid,'Fictional Beta notice','Fictional body','2025-01-06','2027-01-06')`;
+  await tx`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+   values(${T}::uuid,'probe-notice-denied',${notice}::uuid,'notice.created','system',${JSON.stringify({companyId:leaf})}::jsonb)`;
+  const[feedbackActor]=await tx<{id:string}[]>`insert into app_user(tenant_id,workos_user_id) values(${T}::uuid,${'fixture_'+randomUUID()}) returning id::text`;
+  probes.feedbackActor=feedbackActor.id;
+  await tx`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
+   values(${T}::uuid,'feedback',${randomUUID()}::uuid,'feedback.submitted','user',${feedbackActor.id}::uuid,${JSON.stringify({companyId:leaf})}::jsonb)`;
+  await tx`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+   values(${T}::uuid,'probe-tax',${randomUUID()}::uuid,'employee.tax.updated','system',${JSON.stringify({companyId:leaf})}::jsonb)`;
+ });
+ const archived=await grantUser([['hr_admin',leaf]]);
+ await owner.client`update app_user set archived_at=now() where id=${archived.userId!}::uuid`;
+ actors['archived leaf administrator']=archived;
+ // A long-history small company (the review's item 4): ten employees and about ten times the fixture's events per
+ // company (subject events, payload-company events, the administrator's own actions, their employees' logins).
+ const[lhCompany]=await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name) values(${T}::uuid,'Fictional Long History Sdn Bhd') returning id::text`;
+ probes.longHistoryCompany=lhCompany.id;
+ const lhAdmin=await grantUser([['hr_admin',lhCompany.id]]);
+ actors['long-history administrator']=lhAdmin;
+ await owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  await tx.unsafe(`
+   with p as (insert into person(tenant_id,full_name,primary_email) select $1::uuid,'Fictional LH '||g,'lh-'||g||'@example.test' from generate_series(1,10) g returning id),
+   e as (insert into employment(tenant_id,person_id,company_id,employee_code,hired_on) select $1::uuid,p.id,$2::uuid,'LH'||lpad((row_number() over())::text,3,'0'),'2025-01-06' from p returning id,person_id),
+   u as (insert into app_user(tenant_id,workos_user_id,person_id) select $1::uuid,'fixture_'||gen_random_uuid(),e.person_id from e returning id),
+   subj as (insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,subject_employment_id,payload)
+    select $1::uuid,($3::text[])[1+(g%12)],gen_random_uuid(),'lh.recorded','user'::actor_type,$4::uuid,e.id,
+     case when g%4=0 then jsonb_build_object('companyId',$2::uuid) else '{}'::jsonb end
+    from e cross join generate_series(1,300) g returning 1)
+   insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+   select $1::uuid,'app-user',u.id,'app-user.logged-in','system'::actor_type,'{}'::jsonb from u cross join generate_series(1,50)`,
+   [T,lhCompany.id,`{${SUBJECT_TYPES.join(',')}}`,lhAdmin.userId]);
+  await tx.unsafe(`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+   select $1::uuid,'payroll-access',gen_random_uuid(),'lh.recorded','system'::actor_type,jsonb_build_object('companyId',$2::uuid) from generate_series(1,600)`,[T,lhCompany.id]);
  });
  await owner.client`analyze domain_event,employment,person,company,app_user,role_assignment,department`;
  // Fixed statistics for the measurements: an autovacuum analyse between two runs would re-plan them (this test worker
