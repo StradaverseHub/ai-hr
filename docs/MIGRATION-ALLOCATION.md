@@ -1,3 +1,21 @@
+# Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
+
+Reserve `7850_payroll_reset_tax_corrections`, journal index `11250`, timestamp `1795495007850`, SQL SHA-256
+`7e4a652145ef26385a25a51426d64147b93a0cf7e19908f3665863d9a1363a42`. Built on main 4afcf2a1f, whose journal ends at
+`7710` (index `11110`). Remote branches hold 7730-7840 (Reward Desk v42, person-admin and board 394-397 builders), so
+this takes the next free number above them. Production's ledger ends at `7620` and depends on none of 7630-7840.
+Recheck both installations' watermarks and any competing reservation at admission.
+
+Creates the append-only `public.payroll_tax_basis_reset_removal` (tenant FK; plain uuid company, batch, payslip,
+employment and actor columns so the copy outlives the draft run; one row per removed revision or replacement), with ENABLE
+ROW LEVEL SECURITY, no policy, REVOKE ALL FROM PUBLIC and `ai_hr_app`, one index and the shared immutability trigger.
+Adds the trigger function `app.payroll_tax_basis_immutable()` (no EXECUTE to PUBLIC) and re-creates the existing
+`tax_basis_immutable` trigger on `payroll_tax_basis_revision` and `replacement_immutable` on
+`payroll_tax_basis_replacement` with it; `app.payroll_history_immutable` and its other triggers are unchanged. Adds the
+SECURITY DEFINER `app.payroll_reset_remove_tax_corrections(uuid)` with a pinned search path, EXECUTE to `ai_hr_app`
+only. No CREATE POLICY, so no access-rule text changes. No existing row, column, policy or grant changes; no backfill.
+ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
+
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 
 Reserve `7710_reward_unit_creation_by_config_editors`, journal index `11110`, timestamp `1795495007710`, SQL SHA-256

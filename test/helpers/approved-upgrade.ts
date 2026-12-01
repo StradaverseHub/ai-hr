@@ -528,6 +528,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11100,when:1795495007700,tag:'7700_external_login_deletion'},
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors'},
+ // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
+ {idx:11250,when:1795495007850,tag:'7850_payroll_reset_tax_corrections'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -573,6 +575,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7690_company_epf_rate_rounding':'25b8a0df33a9bee3d0b76efa3588e6e9bdd886a5a08df7f8494fc57572213bda',
  '7700_external_login_deletion':'ce0a8afcbb6e4bf8d2c5f371f2b3c7807197e96bc0900442ae237c8b19ec5200',
  '7710_reward_unit_creation_by_config_editors':'44ff49fdeac31bdd30c568f24be136901a6661b9994c8b7eb05998a791e08a6a',
+ '7850_payroll_reset_tax_corrections':'7e4a652145ef26385a25a51426d64147b93a0cf7e19908f3665863d9a1363a42',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',

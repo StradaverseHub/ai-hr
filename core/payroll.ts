@@ -10578,6 +10578,14 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     // ── 3. Clear the calculation results; 4. back to draft ──
     // (Per-payslip history lives on the earlier processed-batch events; the batch-level reset event
     // below records the count — same convention as teardownDraftChildren's child deletes.)
+    // Owner decision of 1 December 2026 (ADR-0167 amendment): the run's income-tax corrections and their reprocess
+    // replacements go with the payslips they describe, which no longer exist after a reset; reprocessing calculates the
+    // month again. Without this the payslip delete below is refused by their foreign keys (production, 25 processed
+    // runs). The definer archives every removed row in payroll_tax_basis_reset_removal under this reset's event id
+    // (set above), so the reset event and status-history row keep their exact shape. Migration 7850.
+    const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+      sql`select app.payroll_reset_remove_tax_corrections(${p.batchId}::uuid) as removed`,
+    );
     const clearedSlips = await tx.delete(nativePayrollPayslipWrite).where(eq(nativePayrollPayslipWrite.batchId, p.batchId)).returning({ id: nativePayrollPayslipWrite.id });
     // 0db616f3 (0437) — the payslips that justified the consumed marker have just been deleted, so the
     // one-off lines this run paid are unpaid again and the corrected re-run must pay them. Without this
@@ -10660,6 +10668,7 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     await tx.execute(sql`select set_config('app.payroll_reset_event','',true)`);
     return {
       statusHistoryId,resetEventId,loansReopened,
+      taxCorrectionsRemoved: taxRemoval?.removed.revisions ?? 0,
       payslipsCleared: clearedSlips.length,
       loanInstalmentsReversed,
       claimsReverted: revertedClaims.length,

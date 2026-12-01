@@ -8247,6 +8247,13 @@
       "when": 1795495007710,
       "tag": "7710_reward_unit_creation_by_config_editors",
       "breakpoints": true
+    },
+    {
+      "idx": 11250,
+      "version": "7",
+      "when": 1795495007850,
+      "tag": "7850_payroll_reset_tax_corrections",
+      "breakpoints": true
     }
   ]
 }
