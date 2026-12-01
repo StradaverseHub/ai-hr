@@ -29,7 +29,8 @@ import {
 // ea54fe6e — read the itemised lines STRUCTURALLY (by shape), which is what lets this file consume the
 // kernel's stamp without importing core/payroll and dragging the whole engine into every EA caller.
 import { storedComponentLines } from '../../core/payslip-earning-lines';
-import { eaIncomePartsForSource,hasCompleteHistoricalEaProvenance, hasNoStoredEaLines, accumulateEaRouting } from './ea-routing';
+import { eaIncomePartsForSource,hasCompleteHistoricalEaProvenance, accumulateEaRouting } from './ea-routing';
+import { hasNoStoredEaLines } from './ea-correction-evidence';
 import { MY_EA_REPORTING } from './ea-reporting';
 import { accumulatedEaNonCash, eaNonCashExemption } from './ea-noncash';
 export { EA_BUCKET_SOURCE_FIELD } from './ea-routing';
@@ -1764,7 +1765,7 @@ export function eaFormDate(year: string, now?: Date): string {
 /** 2026-12-01 ADR — the original payslip rows an EA reads, as eaStatement and eaIncomeForEmployments select them. */
 type EaSlipRow = { id: string; payPeriod: string; basic: unknown; allowance: unknown; overtime: unknown; bonus: unknown; gross: unknown; statutory: unknown };
 type EaCatalogueRow = { code: string; name: string; eaLine: string | null };
-type EaOverrideRow = { field: string; amount: unknown; reason: string | null };
+type EaOverrideRow = { field: string; amount: unknown; reason: string };
 type EaEffectiveBases = Awaited<ReturnType<typeof import('../../packs/payroll/service').readEffectiveTaxBasesTx>>;
 
 /**
@@ -2106,7 +2107,12 @@ async function eaTp1Totals(
   const byPerson = new Map<string, typeof rows>();
   for (const row of rows) byPerson.set(row.personId, [...(byPerson.get(row.personId) ?? []), row]);
   // `throughMonth: null` — an EA covers the WHOLE year, where the payroll feed asks month by month.
-  return new Map(personIds.map((id) => [id, tp1CountForYear(byPerson.get(id) ?? [], { throughMonth: null }).total]));
+  return new Map(
+    personIds.map((id) => {
+      const tp1Rows = byPerson.get(id) ?? [];
+      return [id, tp1CountForYear(tp1Rows, { throughMonth: null }).total];
+    }),
+  );
 }
 
 /** 2026-12-01 ADR — HR's EA amendments for a set of employments, one statement. Which of them APPLY is the caller's rule. */
@@ -2205,12 +2211,10 @@ export async function eaIncomeForEmployments(
         out.set(id, { ok: false, reason: EA_INCOME_UNAVAILABLE });
         continue;
       }
-      // Only THIS person's bases: computeEaIncome reports every correction it is handed as applied.
-      const correctedBases: EaEffectiveBases = new Map();
-      for (const slip of slips) {
-        const basis = allBases.get(slip.id);
-        if (basis) correctedBases.set(slip.id, basis);
-      }
+      // Only THIS person's bases: computeEaIncome reports every correction it is handed as applied. Kept in
+      // the reader's own order, so the correction references list exactly as the single statement lists them.
+      const ownSlipIds = new Set(slips.map((slip) => slip.id));
+      const correctedBases: EaEffectiveBases = new Map([...allBases].filter(([slipId]) => ownSlipIds.has(slipId)));
       try {
         out.set(id, {
           ok: true,

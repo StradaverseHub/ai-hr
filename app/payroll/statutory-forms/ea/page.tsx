@@ -145,7 +145,7 @@ export default async function EaEmployeeSelectionPage({
   // starts with them ticked. Only ids that are in this year's population survive, so a hand-edited URL
   // cannot tick somebody the list does not offer.
   const asked = new Set(Array.isArray(sp.id) ? sp.id : sp.id ? [sp.id] : []);
-  const initialSelected = rows.filter((r) => asked.has(r.employmentId) && !r.unavailable).map((r) => r.employmentId);
+  const initialSelected = rows.filter((r) => asked.has(r.employmentId)).map((r) => r.employmentId);
 
   return (
     // 152fea7f — `pageWideCls`, the Payroll module's one full-width container. This screen is a TABLE of
@@ -183,7 +183,8 @@ export default async function EaEmployeeSelectionPage({
                  serves the download's own bytes `inline` — see ./shared.ts, which both doors are four
                  lines over, so the preview cannot become a lighter gate onto the same tax figures. */
               previewAction="/payroll/statutory-forms/ea/view"
-              initialSelected={initialSelected}
+              /* 2026-12-01 ADR — someone whose statement cannot be produced never arrives ticked. */
+              initialSelected={initialSelected.filter((id) => !unavailable.has(id))}
               hidden={[
                 { name: 'companyId', value: companyId },
                 { name: 'year', value: year },
