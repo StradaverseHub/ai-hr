@@ -33,13 +33,16 @@ BEGIN
 END;
 $release_b_b_predecessor$;
 --> statement-breakpoint
--- NULL for a caller with no person of their own (an agent principal, an administrator without an employment): the arm
--- then runs the legacy EXISTS per payslip, so a session whose reading of employment raises (employment's row security
--- for an agent) still raises exactly where it raised before. With a person, employment's row security is applied to
--- that person's employments here, once.
+-- NULL for a session with no signed-in user (an agent principal; app.current_user_id() is NULL): the arm then runs the
+-- legacy EXISTS per payslip, so a session whose reading of employment raises (employment's row security without a
+-- user, CI run 46569915720) still raises exactly where it raised before. A signed-in user with no person of their own
+-- (most administrators) gets the empty set: app.is_self_person is false for every employment, so the legacy EXISTS is
+-- false for every payslip; running it per payslip cost a one-company administrator 0.47 s -> 11.8 s (CI run
+-- 46573087343). With a person, employment's row security is applied to that person's employments here, once.
 CREATE FUNCTION app.payroll_self_employment_ids() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT CASE WHEN cardinality(s.ids)=0 THEN NULL
+ SELECT CASE WHEN app.current_user_id() IS NULL THEN NULL
+  WHEN cardinality(s.ids)=0 THEN '{}'::uuid[]
   ELSE (SELECT coalesce(array_agg(e.id ORDER BY e.id),'{}'::uuid[]) FROM public.employment e WHERE e.person_id = ANY (s.ids)) END
  FROM (SELECT app.payroll_self_person_ids() AS ids) s;
 $$;

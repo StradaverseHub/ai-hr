@@ -1,6 +1,6 @@
 # Release B fix B: P3 own-payslip arm as a once-per-statement set (provisional), 1 December 2026
 
-Provisional `7750_payroll_own_payslip_employment_set`, journal index `11150`, timestamp `1795495007750`, SQL SHA-256 `6a5e0268c014baafc3f8964ef57e569cd12efbd08c329adfed3b9a753187f4f3`.
+Provisional `7750_payroll_own_payslip_employment_set`, journal index `11150`, timestamp `1795495007750`, SQL SHA-256 `73ce5e4a63673305aa82c27083fb0a6534183d31e49b3e31b52f8fdda7d6e3f0`.
 Number given by the integrator pending the coordinator's confirmation; reconcile before freezing. Requires 7740 and
 7480.
 
