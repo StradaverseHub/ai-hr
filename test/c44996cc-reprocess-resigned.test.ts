@@ -16,8 +16,9 @@
  *      one whose only item still waits with no run (keyed before 124a979e): the stale payslip leaves the run and the
  *      item stays waiting for the existing outstanding-payment route;
  *   d. a leaver whose payslip an Income Tax Recalculation saved a revision against: excluded, the correction archived
- *      and removed through 7775's definer (others untouched); one whose corrected payslip is the source of captured
- *      payroll history (the case 7775 leaves in place): a named per-employee refusal, nothing deleted, job continues;
+ *      and removed through 7775's definer (others untouched). The one case 7775 leaves in place (a correction on a payslip
+ *      captured as a payroll-history source) is pinned at the refusal's classification in
+ *      test/c44996cc-reprocess-resigned-presentation.test.ts;
  *   e. removal switched off: not_eligible, old result kept, job completes;
  *   f. a mid-month leaver: prorated to the Resignation Date, never excluded (decision 7da649d3 unchanged).
  */
@@ -37,9 +38,6 @@ import { seedPayrollCycleCatalog, listPayrollCycles } from '../core/payroll-cycl
 import { createIndividualTxnsBulk } from '../core/payroll-individual-txn';
 import { setPayrollBatchComponent } from '../core/pay-components';
 import { previewTaxBasisRecalculation, confirmTaxBasisRecalculation } from '../core/payroll-tax-basis';
-import { previewPayrollHistoryUpload, confirmPayrollHistoryUpload } from '../core/payroll-history-revisions';
-import { PAYROLL_HISTORY_HEADERS } from '../lib/payroll-history-import-schema';
-import { toCsv } from '../lib/csv';
 import { adminCtx, closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const NOV = '2026-11';
@@ -285,67 +283,6 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
       .sort((x, y) => x.row_id.localeCompare(y.row_id)));
     expect(await revisionsOf(stayerSlip.id)).toEqual(stayerRevisions);
     expect(await slip(batchId, corrected.employmentId)).toEqual(stayerSlip);
-  });
-
-  it('a leaver whose corrected payslip is the source of captured payroll history is kept by name; the job continues', async () => {
-    // The payroll-history fixture of test/payroll-history-open-native-db.test.ts: a native month retained (captured) by a
-    // payroll history correction after its income tax was corrected. November 2026, as the other cases: Income Tax
-    // Recalculation needs verified assessment-year rules (run 46645504594 refused 2024 for that reason).
-    const year = 2026, period = NOV;
-    await owner.db.update(schema.company).set({ companyLabel: 'NATIVE' }).where(eq(schema.company.id, base.companyId));
-    const item = await travelItem();
-    const hireAt = async (name: string, code: string, basic: number) => {
-      const e = await hireEmployee(ctx, { person: { fullName: name, primaryEmail: `${randomUUID()}@c44996cc.test` }, companyId: base.companyId,
-        departmentId: base.deptA, employmentType: 'full_time', employeeCode: code, hiredOn: `${year}-10-01` });
-      await setStatutoryProfileMY(ctx, { personId: e.personId, icNumber: `900101${++ic}` });
-      await setCompensation(ctx, { employmentId: e.employmentId, basicSalary: basic, monthlyAllowance: 0, effectiveFrom: `${year}-10-01` });
-      return e;
-    };
-    const leaver = await hireAt('Fictional History Leaver', 'N001', 7000);
-    const colleague = await hireAt('Fictional History Colleague', 'N002', 3000);
-    // Joined in October and paid October and November (both months on record, as Income Tax Recalculation needs).
-    let batchId = '';
-    for (const month of [`${year}-10`, period]) {
-      batchId = (await createBatch(ctx, { companyId: base.companyId, payPeriod: month })).batchId;
-      await setPayrollBatchComponent(ctx, { batchId, employmentId: leaver.employmentId, componentId: item.id, amount: 1500 });
-      await generatePayslips(ctx, { batchId });
-    }
-    await owner.db.update(schema.payComponent).set({ pcbExemptionCode: 'PCB_TAXABLE' }).where(eq(schema.payComponent.id, item.id));
-    const preview = await previewTaxBasisRecalculation(ctx, { companyId: base.companyId, year, upToMonth: 11, employmentIds: [leaver.employmentId] });
-    expect(preview.eligibleCount, JSON.stringify(preview).slice(0, 1500)).toBe(1);
-    await confirmTaxBasisRecalculation(ctx, { previewId: preview.previewId, previewHash: preview.previewHash });
-    const oldSlip = await slip(batchId, leaver.employmentId);
-    const saved = await revisionsOf(oldSlip.id);
-    expect(saved.length).toBeGreaterThan(0);
-    // Payroll history retains the native month (it captures the payslip as its baseline, with its tax predecessor).
-    // The history file's BASIC item, added only now: before processing it would change the basic Pay Item identity the
-    // correction reads (run 46649344375: "the original basic Pay Item identity is unavailable").
-    await owner.db.insert(schema.payComponent).values({ tenantId: base.tenantId, code: 'BASIC', name: 'Basic salary', kind: 'allowance', displayCategory: 'basic' });
-    // Every item the native payslip paid is listed (run 46652556533: a replacement that drops the travel line has no
-    // original item proof), with a changed basic amount.
-    const rows = [['N001', period, 'ME', 'BASIC', 'NATIVE', '8500.00'], ['N001', period, 'ME', 'TRV', 'NATIVE', '1500.00'], ...['EEEPF', 'EESOCSO', 'EEEIS', 'PCB'].map((code) => ['N001', period, 'ME', code, 'NATIVE', '0.00'])];
-    const upload = await previewPayrollHistoryUpload(ctx, { name: 'fictional-c44996cc-history.csv', content: Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS), ...rows])),
-      maintenance: { version: 1, mode: 'replace', reason: 'Fictional retained native month' } });
-    expect(upload.plan.counts.invalid, JSON.stringify(upload.plan)).toBe(0);
-    await confirmPayrollHistoryUpload(ctx, { attemptId: upload.attemptId, previewHash: upload.plan.previewHash, confirmReplacement: true });
-    const [capture] = await owner.client<{ source_payslip_id: string }[]>`select source_payslip_id from app.payroll_history_native_capture where source_batch_id=${batchId}::uuid and source_employment_id=${leaver.employmentId}::uuid`;
-    expect(capture?.source_payslip_id).toBe(oldSlip.id);
-    await resignThroughPersonnel(leaver.employmentId, `${year}-10-31`);
-
-    const r = await reprocessInBackground(batchId, [leaver.employmentId, colleague.employmentId]);
-    expectCompleted(r);
-    expect(r.result.outcomes.find((o) => o.employmentId === leaver.employmentId)).toMatchObject({
-      status: 'not_eligible', reasonCode: 'RESIGNED_BEFORE_PERIOD', validationCode: 'tax_history_source',
-      resultRetained: true, payslipId: oldSlip.id, versionBefore: oldSlip.version, versionAfter: oldSlip.version, historyId: null,
-    });
-    expect(r.result.outcomes.find((o) => o.employmentId === colleague.employmentId)?.status).toBe('reprocessed');
-    // Nothing deleted or archived: the correction, the payslip and the capture stay.
-    expect(await revisionsOf(oldSlip.id)).toEqual(saved);
-    expect(await slip(batchId, leaver.employmentId)).toEqual(oldSlip);
-    expect(await archived(batchId)).toEqual([]);
-    // The manual removal refuses the same payslip by name.
-    await expect(removeEmployeePayroll(ctx, { batchId, employmentIds: [leaver.employmentId], reason: 'c44996cc manual removal' }))
-      .rejects.toMatchObject({ name: 'RemovePayslipTaxHistorySourceError' });
   });
 
   it('removal switched off: not_eligible, the old result kept, the job completes', async () => {

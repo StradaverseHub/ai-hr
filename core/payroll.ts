@@ -11852,6 +11852,13 @@ export class RemoveNoEmployeesError extends Error {
 
 /** c44996cc — the tables whose rows name a payslip as the one an Income Tax Recalculation corrected (0874, 0951). */
 const TAX_BASIS_PAYSLIP_REFERRERS: ReadonlySet<string> = new Set(['payroll_tax_basis_revision', 'payroll_tax_basis_replacement']);
+/** c44996cc — the database refused a payslip delete because an income-tax correction (or its replacement custody) still
+ *  names the payslip: a foreign-key violation from one of those tables. Names only, never values (lib/db-error). */
+export function isTaxCorrectionPayslipReference(error: unknown): boolean {
+  const detail = pgErrorDetail(error);
+  return detail.sqlState === '23503'
+    && [...TAX_BASIS_PAYSLIP_REFERRERS].some((table) => detail.table === table || !!detail.constraint?.startsWith(`${table}_`));
+}
 /** c44996cc — a selected payslip carries an income-tax correction that 7775 does not remove: reviewed payroll history
  *  captured the payslip as its native baseline, so the correction is that history's tax predecessor. The payslip stays
  *  until that history is withdrawn. Nothing was changed. */
@@ -12562,9 +12569,7 @@ export async function removeEmployeePayrollTx(
       .delete(nativePayrollPayslipWrite)
       .where(and(eq(nativePayrollPayslipWrite.batchId, p.batchId), inArray(nativePayrollPayslipWrite.employmentId, removedIds)));
   } catch (error) {
-    const detail = pgErrorDetail(error);
-    if (detail.sqlState === '23503' && [...TAX_BASIS_PAYSLIP_REFERRERS].some((table) => detail.table === table || detail.constraint?.startsWith(`${table}_`)))
-      throw new RemovePayslipTaxHistorySourceError();
+    if (isTaxCorrectionPayslipReference(error)) throw new RemovePayslipTaxHistorySourceError();
     throw error;
   }
 

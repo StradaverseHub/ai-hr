@@ -17,7 +17,7 @@ vi.mock('next-intl/server', () => ({
     messages: JSON.parse(fs.readFileSync(path.resolve(__dirname, `../messages/${state.locale}.json`), 'utf8')) }),
 }));
 import {
-  PostEmploymentTransactionError, RemovePayslipTaxHistorySourceError, decodeReprocessEmployeeOutcomes, reprocessRunErrorCode,
+  PostEmploymentTransactionError, RemovePayslipTaxHistorySourceError, decodeReprocessEmployeeOutcomes, isTaxCorrectionPayslipReference, reprocessRunErrorCode,
   type ReprocessEmployeeOutcome,
 } from '../core/payroll';
 import { ReprocessOutcomePanel, ReprocessOutcomeRemarks, ReprocessOutcomeStatus } from '../app/payroll/[batchId]/reprocess/outcomes';
@@ -83,6 +83,17 @@ describe('c44996cc No payroll – Resigned', () => {
     // Were either refusal ever to escape a step, it would not read as a recognised run-level code (it is an outcome).
     expect(reprocessRunErrorCode(new RemovePayslipTaxHistorySourceError())).toBe('REPROCESS_STOPPED');
     expect(new PostEmploymentTransactionError('x').name).toBe('PostEmploymentTransactionError');
+  });
+
+  it('only a foreign-key refusal from an income-tax correction becomes the named history-source refusal', () => {
+    // The shape drizzle throws: its own envelope with the postgres.js error (server field names) on `.cause`.
+    const refused = (fields: Record<string, string>) => Object.assign(new Error('Failed query: delete …'), { cause: Object.assign(new Error('refused'), fields) });
+    expect(isTaxCorrectionPayslipReference(refused({ code: '23503', table_name: 'payroll_tax_basis_revision', constraint_name: 'payroll_tax_basis_revision_payslip_id_fkey' }))).toBe(true);
+    expect(isTaxCorrectionPayslipReference(refused({ code: '23503', constraint_name: 'payroll_tax_basis_replacement_payslip_id_fkey' }))).toBe(true);
+    expect(isTaxCorrectionPayslipReference(refused({ code: '23503', table_name: 'payroll_employee_result_history' }))).toBe(false);
+    expect(isTaxCorrectionPayslipReference(refused({ code: '23514', table_name: 'payroll_tax_basis_revision' }))).toBe(false);
+    expect(isTaxCorrectionPayslipReference(new Error('connection reset'))).toBe(false);
+    expect(new RemovePayslipTaxHistorySourceError().name).toBe('RemovePayslipTaxHistorySourceError');
   });
 
   it('the reporter sentence in English, exactly', async () => {
