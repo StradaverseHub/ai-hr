@@ -9,9 +9,10 @@ import {NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viCopy from '../messages/vi.json';
 import type {RewardCompanyRow} from '../packs/rewards/readiness-model';
 
-const calls=vi.hoisted(()=>({open:[] as {cycleId:string;unitIds:string[];reason?:string}[],refresh:0}));
+const calls=vi.hoisted(()=>({open:[] as {cycleId:string;unitIds:string[];reason?:string}[],redraw:[] as string[]}));
 vi.mock('next/link',()=>({default:({children,...props}:{children?:import('react').ReactNode}&Record<string,unknown>)=><a {...props}>{children}</a>}));
-vi.mock('next/navigation',()=>({useRouter:()=>({refresh:()=>{calls.refresh++;},push:vi.fn()})}));
+// After opening, the tab redraws in place (redrawPageKeepingFrame: router.replace of the current address, no scroll).
+vi.mock('next/navigation',()=>({useRouter:()=>({replace:(href:string)=>{calls.redraw.push(href);},push:vi.fn()})}));
 vi.mock('../app/admin/rewards/cycle-readiness/actions',()=>({openCompaniesAction:async(input:{cycleId:string;unitIds:string[];reason?:string})=>{calls.open.push(input);return{ok:true,opened:input.unitIds.length,refused:[]};}}));
 import {CompaniesTable} from '../app/admin/rewards/cycle-readiness/companies';
 
@@ -20,7 +21,7 @@ beforeAll(()=>{
  HTMLDialogElement.prototype.showModal=function(this:HTMLDialogElement){this.setAttribute('open','');};
  HTMLDialogElement.prototype.close=function(this:HTMLDialogElement){this.removeAttribute('open');this.dispatchEvent(new Event('close'));};
 });
-afterEach(()=>{cleanup();calls.open=[];calls.refresh=0;});
+afterEach(()=>{cleanup();calls.open=[];calls.redraw=[];});
 const base:RewardCompanyRow={unitId:'u1',companyId:'c1',company:'Fictional Company 01',businessUnitCode:'CHCE',businessUnitName:'Fictional Construction Engineering',planType:'standard',
  snapshotDate:'2026-09-30',opened:false,openedAt:null,openedByName:null,openReason:null,failing:[],missingRoles:[],dataBlockers:0,canOpen:true};
 const rows:RewardCompanyRow[]=[
@@ -81,7 +82,7 @@ describe('3d3b46d4 Cycle readiness › Companies',()=>{
   show();
   fireEvent.click(screen.getByRole('button',{name:'Open all Ready (1)'}));
   await waitFor(()=>expect(calls.open).toEqual([{cycleId:'cycle-1',unitIds:['u1'],reason:undefined}]));
-  await waitFor(()=>expect(calls.refresh).toBe(1));
+  await waitFor(()=>expect(calls.redraw).toHaveLength(1));
   expect(screen.getByRole('status').textContent).toContain('1 company was opened to its Company CEO.');
  });
  it('asks for a reason and lists what fails before opening a company that is not ready',async()=>{
