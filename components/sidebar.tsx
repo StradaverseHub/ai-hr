@@ -211,7 +211,7 @@ export function Sidebar({
       'module' in row.placement && row.placement.module === module.id && row.placement.section === section,
     ).map(row => row.destination));
     if (!children.length) return [];
-    if (children.length === 1 && !['onboarding','probation','contracts','automation','rewards'].includes(module.id)) return [{...children[0],labelKey:module.labelKey}];
+    if (children.length === 1 && !['onboarding','probation','contracts','automation','rewards','attendance'].includes(module.id)) return [{...children[0],labelKey:module.labelKey}];
     return [{collapsible:true,activeMatch:'children',labelKey:module.labelKey,icon:children[0].icon,
       children,tour:children.some(child=>child.tour==='nav-admin')?'nav-admin':undefined} satisfies CollapsibleGroupItem];
   });
