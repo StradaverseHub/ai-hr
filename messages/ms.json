@@ -6645,6 +6645,9 @@
       "eaNoMatch": "Tiada pekerja sepadan dengan carian anda.",
       "eaTooMany": "Pilih tidak lebih daripada {max} orang pada satu masa.",
       "eaNoneForYear": "Tiada sesiapa di {company} mempunyai angka gaji bagi {year}, jadi tiada penyata EA untuk dijana. Jalankan gaji tahun tersebut dahulu.",
+      "taxBasisRefusedTitle": "Borang ini belum boleh dijana",
+      "taxBasisRefusedLead": "Pembetulan cukai pendapatan yang disimpan tidak dapat digunakan, jadi borang ini tidak dipaparkan. Semak pembetulan tersebut, kemudian buka borang ini semula.",
+      "eaTaxBasisUnavailable": "EA belum tersedia:",
       "link_pcb2ii_en": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_ms": "[retired r402 — PCB 2(II) is one shelf entry (link_pcb2ii) with a Version choice; item f3cf2444]",
       "link_pcb2ii_hint": "Satu penyata bagi setiap pekerja: cukai yang dipotong setiap bulan dan resitnya.",
@@ -6863,6 +6866,7 @@
       "notOfficialStrip": "[retired r351 — the strip below the form was removed at the reporter's written instruction (\"Remove this part from the EA Form\"); the printed C.P.8A now ends at the officer's box and this line has no reader]",
       "layoutFitTitle": "Borang EA tidak dapat dijana",
       "layoutFitMessage": "Maklumat lengkap tidak muat pada satu halaman A4 yang boleh dibaca. Semak maklumat yang direkodkan atau minta semakan susun atur. Tiada PDF dihasilkan untuk pilihan ini.",
+      "taxBasisFailureMessage": "Pembetulan cukai pendapatan yang disimpan untuk pekerja ini tidak dapat digunakan, jadi tiada PDF dijana untuk pilihan ini. Semak pembetulan tersebut, kemudian cuba lagi.",
       "layoutFitSection": "Bahagian terjejas",
       "layoutFitEmployerSection": "Majikan dan pegawai yang diberi kuasa",
       "nonCashSourceIncomplete": "BIK dan VOLA tidak mempunyai bukti pelaporan tahunan tersimpan yang lengkap bagi majikan ini. Semak dan pinda angka ini; amaun yang tidak direkodkan bukan sifar yang disahkan."

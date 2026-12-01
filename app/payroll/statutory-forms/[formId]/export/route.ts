@@ -27,6 +27,7 @@
 import { scopedAdmin } from '@/lib/scope';
 import { listReports, reportPreview } from '@/core/reporting';
 import { serializeReport, type ReportData, type ReportFormat } from '@/lib/report-export';
+import { PayrollTaxBasisError } from '@/lib/payroll-tax-basis';
 
 export const runtime = 'nodejs'; // pdf-lib needs the Node runtime
 
@@ -67,6 +68,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ formId: 
     if (!periodOk) return new Response('A valid periodKey is required', { status: 400 });
 
     const result = await reportPreview(s, { companyId, reportId: formId, periodKey });
+    // 2026-12-01 ADR — a form whose corrected income could not be read for named people is not exported with
+    // their figure blank: the screen lists them, and this says who, so the form is fixed rather than filed short.
+    const unavailable = result.meta.taxBasisUnavailable ?? [];
+    if (unavailable.length) {
+      return new Response(
+        `This form cannot be exported yet: the corrected income tax could not be applied for ${unavailable
+          .map((u) => u.name)
+          .join(', ')}. ${unavailable[0].reason}`,
+        { status: 422, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' } },
+      );
+    }
     const data: ReportData = {
       filename: `${formId.replace(/[^a-zA-Z0-9._-]/g, '_')}_${periodKey}`,
       title: `${def.label} — ${periodKey}`,
@@ -96,6 +108,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ formId: 
       },
     });
   } catch (e) {
+    // 2026-12-01 ADR — a refusal is a reason the operator can act on, not "please try again".
+    if (e instanceof PayrollTaxBasisError) {
+      return new Response(e.message, { status: 422, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' } });
+    }
     console.error('statutory form export failed', e);
     return new Response('Could not generate the form — please try again.', { status: 500 });
   }
