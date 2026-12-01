@@ -133,3 +133,10 @@ the cash and benefit split. Payroll that runs after the release deducts more PCB
 through the normal monthly formula. That consequence follows the report-first rule above: before release an operator
 runs the read-only affected-employee report (`scripts/payroll-noncash-base-report.ts`) on the target installation and
 hands the list to the owner and the reporter; deploying the change remains separately authorized.
+
+## Amendment, 1 December 2026: EA reads corrections over totals-only originals
+
+A corrected payslip with no saved Pay Item lines (imported history, some older processed payslips) is reversed on its
+totals before the corrected items are added; payslips with lines keep the complete-evidence rule. CP8D reads every
+corrected employee in one set-based read and flags, rather than fails on, an employee it still cannot read. See
+[2026-12-01-ea-corrected-income-totals-only-originals.md](2026-12-01-ea-corrected-income-totals-only-originals.md).
