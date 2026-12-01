@@ -1982,3 +1982,15 @@ Combined staging release repair (30 November 2026, staging only; the same owner 
 Combined staging release, budget record (1 December 2026, staging only; same owner approvals as above). The covered source `db/prepared-read.ts` now notes the owner's approval of the account-task plan size; it is a comment-only change. The 28 digests move `b13d0b6c…` -> `bd9ecaef214f310d06cd09b88fbd5d54ae070b6c0fa7a50ac8b8fca352b47a48` (1863 files). The module-agent manifest moves `a70129b6…` -> `3f6a61aeffbd1a6767254669a8ec6de19e865dac25c150d7342887ebcb6f95ef` (497 files). Both `--check` commands pass.
 
 Combined staging release, re-cut on main 12f23ae80 (1 December 2026, staging only; same owner approvals as the combined entry above). Main adds PRs 391 (Home year-end read), 386 (test translator) and 392 (org-chart test). Their covered-source changes are main's own. The merge adds no provider root, outbound field, transform, purpose or transport change. The 28 digests move `bd9ecaef…` -> `ec47b642f8e4baa6e9641e11a301f06ba9d6f85ea4b6971047f32b5883da2d6c`. The module-agent manifest moves `3f6a61ae…` -> `9de25e4378779f6f93fc88521308a315140a4e3855495e9f0b3975ce7e99ad88`. Both `--check` commands pass.
+
+Re-bind for Reward Desk v42 stages 2–5 (PR 374; boards efe64e48, 6cf6ad1c, 606b13aa, f156ce40, 112d05a0, ae15b9d4, 08405a0f, e19d105a, 5cbc73b6, ce856fee) merged onto main 4afcf2a1fb (1 December 2026, staging only). The owner's standing words of 12 November 2026 apply: "And I approve fully on the rebinding and the AI approval, dont have to wait for my decision". The owner's go-ahead for this staging release was "Yes, deploy when green".
+- Covered-source changes:
+  - `packs/rewards/*`: the Team Review, Organisation & route, Eligibility & dates, Data Centre and Matrices, Exemptions, Off-Cycle and Role permissions owners.
+  - `core/bulk-job-lanes.ts` and `lib/bulk-job.ts`: the cycle refresh job kind.
+  - `lib/permissions.ts` and `db/schema.ts`: the new rewards tables.
+  - `messages/*.json`: their strings.
+- `lib/ai/agent-capability-inventory.ts` classifies the new server actions as backlog or internal rows only. No action is registered as an agent capability.
+- No provider root, outbound field, transform, purpose or transport changes.
+- The 28 digests move `ec47b642…` -> `38e41b0d03f459067ee267205f674b74e1d7e720603755ea5b104a2a02204821`. Reversing them restores main's registry byte for byte.
+- The module-agent manifest moves `9de25e43…` -> `c9549a3fb8ed5bcb1018198da97968a5a8b621633be8349a3e15f8eb629cdfa0` (497 files).
+- Both `--check` commands pass. No production authority.
