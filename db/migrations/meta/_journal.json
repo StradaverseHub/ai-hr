@@ -8303,6 +8303,13 @@
       "when": 1795495007900,
       "tag": "7900_first_login_temporary_password",
       "breakpoints": true
+    },
+    {
+      "idx": 11430,
+      "version": "7",
+      "when": 1795495008030,
+      "tag": "8030_company_organisation_mapping_tenant_company",
+      "breakpoints": true
     }
   ]
 }

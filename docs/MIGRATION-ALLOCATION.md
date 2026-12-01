@@ -1,3 +1,19 @@
+# company_organisation_mapping (tenant_id, company_id): the organisation lookup by index, 2 December 2026
+
+Reserve `8030_company_organisation_mapping_tenant_company`, journal index `11430`, timestamp `1795495008030`, SQL SHA-256
+`3321fbbae91a9908e2cbda8c08e5cff361b6efe94985ed1bfce7336cb9cb7fbd`. Owner "Yes, build it" (2 December 2026, relayed by the
+coordinator through the Release B integrator) for the finding made while measuring Release B fix D. Number from the
+coordinator; queue position after Reward Desk stages 2-5 (7950-8000) and PR 404 (8010/8020), releasing on its own,
+independent of fix D (7910). Built on main `6821026ed3`, whose journal ends at `7900` (index `11300`). Recheck both
+installations' watermarks, ordered applied hashes and competing reservations at admission.
+
+Adds `company_organisation_mapping_tenant_company_idx` on `company_organisation_mapping (tenant_id, company_id)` through
+`online_migration.index_or_defer` (2103), with ANALYZE: built inline under 8 MB (staging on 2 December 2026: one row,
+8 KB), otherwise CONCURRENTLY by `scripts/post-migrate-online.ts` after the migration. `app.company_org_parent_for_tenant`
+(and through it the legacy administration functions and 7760's per-statement map) then reads a company's mapping rows by
+index instead of the whole table across tenants. No row, policy, function, grant or answer changes. This entry carries
+no deployment authority.
+
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
 
 Reserve `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
