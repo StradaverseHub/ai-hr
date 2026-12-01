@@ -424,8 +424,9 @@ describe('the typed STATUS column', () => {
     expect(code('localization/my/borang-8a.ts')).not.toContain("status: ''");
   });
 
-  it('is what the review screen submits, under the prefix the loader reads', () => {
-    expect(PREVIEW).toContain('`${BORANG_8A_STATUS_PARAM_PREFIX}${r.employmentId}`');
+  // Board b8b9972e — the status boxes moved from the table under the preview to the Detail Listing.
+  it('is what the Detail Listing submits, under the prefix the loader reads', () => {
+    expect(read('app/payroll/perkeso-listing/listing.tsx')).toContain('`${BORANG_8A_STATUS_PARAM_PREFIX}${r.employmentId}`');
     expect(SHARED).toContain('statusOverridesFrom(p.query)');
   });
 });
@@ -451,7 +452,9 @@ describe('the plain-text twin', () => {
   /** It says what it is. A page that looks like a government form and is not one is the whole risk. */
   it('says on its face that it is not PERKESO artwork', () => {
     expect(text).toMatch(/NOT PERKESO ARTWORK/i);
-    expect(PDF_SRC).toContain('bukan borang rasmi PERKESO');
+    // Board b8b9972e — the drawn page no longer prints it at its foot; the PDF says it in its Subject instead.
+    expect(PDF_SRC).toContain("not a PERKESO-printed form");
+    expect(PDF_SRC).toContain('doc.setSubject(borang8AProvenance(form))');
   });
 
   /**

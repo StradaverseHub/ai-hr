@@ -13,11 +13,21 @@
  * WHAT IS DELIBERATELY NOT REPRODUCED, and why the page is still DRAWN rather than printed onto:
  *   • page 2, "PANDUAN MENGISI BORANG 8A" — its guidance dates from 2013 and still quotes the RM3,000 wage
  *     line; printing it would put an outdated rule on every filing;
- *   • the OCR form ids at the top right of each page ("2346249101", "3659249109") and the four OCR corner
- *     registration marks — they identify PERKESO's own scanned stationery, which this is not;
- *   • the PERKESO logo — a page of ours carrying the agency's mark would read as the agency's page.
- * Fidelity therefore stays `agency-layout` (the layout is the agency's; the paper is ours) and never
- * `official`, and the provenance line at the foot says so in both languages.
+ *   • the OCR form ids at the top right of each page — they identify PERKESO's own blank paper, which this
+ *     page is not.
+ *
+ * ── BOARD b8b9972e: PERKESO'S LOGO, THE CORNER MARKS, AND NO FOOTER OF OURS ───────────────────────────
+ * This reverses r408's "no logo, and the page says it is ours" at the reporter's request, exactly as
+ * docs/adr/2026-11-25-kwsp-forms-official-logo-and-no-footer.md did for KWSP (decision:
+ * docs/adr/2026-12-01-perkeso-forms-official-logo-and-no-footer.md):
+ *   • THE LOGO, TOP LEFT, where PERKESO prints it: the 92 × 92 image PERKESO embeds on its own page 1,
+ *     committed unchanged (assets/perkeso/perkeso-logo.png, read by lib/agency-logo.ts; the route hands the
+ *     bytes in as `opts.logo`), fitted into `BORANG_8A_SHEET.logo` — PERKESO's own 46.08pt square — with its
+ *     proportions kept. Without the file the box is left empty and nothing else moves;
+ *   • THE FOUR CORNER MARKS, measured off the same page (`BORANG_8A_SHEET.cornerMarks`);
+ *   • NO PROVENANCE LINE AT THE FOOT. What the page is, and which payroll month it came from, is in the PDF's
+ *     Subject and Keywords (`borang8AProvenance`) and on the review screen beside the preview.
+ * Fidelity stays `agency-layout` (the layout is the agency's; the paper is ours) and never `official`.
  *
  * ── AN ABSENT BOX ASSERTS NOTHING ─────────────────────────────────────────────────────────────────────
  * Every box whose value the records do not hold is drawn EMPTY: the MyCoID when it is blank, Kaedah
@@ -34,7 +44,7 @@
  * code) is drawn WHOLE across the run at a smaller size rather than cut: a truncated code is a different
  * code. See `comb`.
  */
-import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import { BORANG_8A_ROWS_PER_PAGE, splitRmSen, type Borang8AForm, type Borang8APage } from './borang-8a';
 
 /** A4 portrait, in points — the agency file's own page box (595 × 842). */
@@ -103,7 +113,82 @@ export const BORANG_8A_SHEET = {
     { y: 93.2, x1: 102.9, x2: 234.3 },
     { y: 74.7, x1: 102.3, x2: 235.4 },
   ],
+  /**
+   * Board b8b9972e — PERKESO's logo box: the image on the agency's page 1 is placed 46.08pt square with its
+   * lower-left corner at (68.64, 770.16) (`mutool trace`: transform 46.08 0 0 46.08 68.64 25.76, device space),
+   * above the header frame and left of the masthead. The same box on the reporter's Borang 8B.
+   */
+  logo: { x: 68.64, y: 770.16, w: 46.08, h: 46.08 },
+  /**
+   * Board b8b9972e — the four L-shaped corner marks, 2.16pt strokes, measured off the agency's page 1. Each mark is
+   * two lines: [x1, y1, x2, y2].
+   */
+  cornerMarks: {
+    width: 2.16,
+    lines: [
+      [25.2, 798.79, 25.2, 816.72],
+      [25.2, 816.72, 43.12, 816.72],
+      [552.0, 816.72, 569.92, 816.72],
+      [569.92, 798.79, 569.92, 816.72],
+      [25.2, 25.35, 43.12, 25.35],
+      [25.2, 25.35, 25.2, 43.27],
+      [551.72, 25.41, 569.64, 25.41],
+      [569.64, 25.41, 569.64, 43.35],
+    ],
+  },
 } as const;
+
+/**
+ * Board b8b9972e — the logo, fitted to its box with its proportions kept (never stretched), and the corner marks.
+ * Exported for Borang 8B, which shares the agency's page geometry. `logo` null ⇒ the box stays empty.
+ */
+export function drawPerkesoSheetMarks(
+  page: PDFPage,
+  logo: PDFImage | null,
+  sheet: { logo: { x: number; y: number; w: number; h: number }; cornerMarks: typeof BORANG_8A_SHEET.cornerMarks },
+) {
+  if (logo) {
+    const box = sheet.logo;
+    const fit = logo.scaleToFit(box.w, box.h);
+    page.drawImage(logo, {
+      x: box.x + (box.w - fit.width) / 2,
+      y: box.y + (box.h - fit.height) / 2,
+      width: fit.width,
+      height: fit.height,
+    });
+  }
+  for (const [x1, y1, x2, y2] of sheet.cornerMarks.lines) {
+    page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: sheet.cornerMarks.width, color: rgb(0, 0, 0) });
+  }
+}
+
+/**
+ * Board b8b9972e — embed the logo ONCE per document. A file pdf-lib cannot read is not drawn (and said so in the
+ * log) rather than failing the statutory download. Pass only bytes lib/agency-logo.ts accepted: pdf-lib does not
+ * return on a truncated PNG, and that reader refuses one before it gets here.
+ */
+export async function embedPerkesoLogo(doc: PDFDocument, bytes: Uint8Array | null | undefined, form: string): Promise<PDFImage | null> {
+  if (!bytes) return null;
+  try {
+    return await doc.embedPng(bytes);
+  } catch {
+    console.warn(`[perkeso-logo] the supplied logo could not be embedded; ${form} is drawn without it.`);
+    return null;
+  }
+}
+
+/**
+ * Board b8b9972e — what the PDF says about itself, now that the sheet carries no small print of ours: drawn by us
+ * to PERKESO's layout from processed payroll, and which payroll month it came from. Exported so the test reads the
+ * same sentence the renderer writes.
+ */
+export function borang8AProvenance(form: Pick<Borang8AForm, 'contributionMonth' | 'payrollPeriodKey'>): string {
+  return (
+    `Drawn by AI HR to the layout of PERKESO's Borang 8A (page 1); not a PERKESO-printed form. ` +
+    `Contributions are taken from the processed payroll, never recalculated. ` +
+    `Caruman gaji bulan ${form.contributionMonth} · payroll ${form.payrollPeriodKey}.`
+  );
+}
 
 /** The employee lines one sheet is ruled for — the agency's own twenty, and the pagination's. */
 export const BORANG_8A_RULED_ROWS = BORANG_8A_SHEET.rows.count;
@@ -236,12 +321,20 @@ export function fitSize(s: string, maxW: number, size: number, f: PDFFont): numb
   return w <= maxW ? size : Math.max(0.5, (size * maxW) / w);
 }
 
-export async function renderBorang8APdf(form: Borang8AForm): Promise<Uint8Array> {
+/**
+ * Draw the form. `opts.logo` is PERKESO's logo as PNG bytes (lib/agency-logo.ts `readPerkesoLogo()`), or
+ * absent/null when no acceptable file is installed — the sheet is then the same, with the logo box empty.
+ */
+export async function renderBorang8APdf(form: Borang8AForm, opts: { logo?: Uint8Array | null } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Borang 8A — ${form.employerName} — ${form.contributionMonth}`);
   doc.setProducer('AI HR');
+  doc.setSubject(borang8AProvenance(form));
+  doc.setKeywords(['PERKESO', 'Borang 8A', `caruman gaji bulan ${form.contributionPeriodKey}`, `payroll ${form.payrollPeriodKey}`]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  // Embedded ONCE and drawn on every sheet.
+  const logo = await embedPerkesoLogo(doc, opts.logo, 'Borang 8A');
   const S = BORANG_8A_SHEET;
 
   const ink = rgb(0, 0, 0);
@@ -271,7 +364,8 @@ export async function renderBorang8APdf(form: Borang8AForm): Promise<Uint8Array>
     const rect = (x1: number, y1: number, x2: number, y2: number) =>
       page.drawRectangle({ x: x1, y: y1, width: x2 - x1, height: y2 - y1, borderColor: ink, borderWidth: LW });
 
-    // ── Masthead (no logo, no OCR form id, no corner marks — see the header) ─────────────────────────
+    // ── Masthead: PERKESO's logo top left and the corner marks (b8b9972e); no OCR form id ───────────────
+    drawPerkesoSheetMarks(page, logo, S);
     TC('PERTUBUHAN KESELAMATAN SOSIAL', (182.9 + 425.8) / 2, 805.4, 13);
     // The reporter quoted this line without spaces round the hyphen (16f2aac1); the agency sets it with
     // them, which is typesetting rather than wording. Centred where the agency centres it.
@@ -425,19 +519,6 @@ export async function renderBorang8APdf(form: Borang8AForm): Promise<Uint8Array>
     T('No. Tel &', 31.7, 62.6, 10);
     T('Cop Majikan', 31.7, 50.6, 10);
     for (const r of S.signRules) hline(r.y, r.x1, r.x2);
-
-    // ── Provenance, below the agency's own content ──────────────────────────────────────────────────
-    let by = 33;
-    const band = [
-      'Susun atur kami sendiri, dilukis kotak demi kotak mengikut Borang 8A PERKESO (muka surat 1) - bukan borang rasmi PERKESO.',
-      `Our own drawing of PERKESO's Borang 8A page 1, not the agency's file. Figures are taken from the payroll run, never recalculated. Caruman gaji bulan ${form.contributionMonth} · payroll ${form.payrollPeriodKey}`,
-    ];
-    for (const paragraph of band) {
-      for (const l of wrapTo(paragraph, S.table.x2 - S.table.x1, 6, font)) {
-        T(l, S.table.x1, by, 6, font, muted);
-        by -= 7.5;
-      }
-    }
   }
 
   return doc.save();
