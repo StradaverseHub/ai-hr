@@ -9,7 +9,7 @@ import {RewardsOffcycleDashboard} from '../app/rewards/offcycle-dashboard';
 import {RewardsDashboardKindSwitch} from '../app/rewards/dashboard-kind-switch';
 import type {RewardOffcycleDashboard} from '../packs/rewards/service';
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
-const refresh=vi.hoisted(()=>vi.fn()),replace=vi.hoisted(()=>vi.fn());
+const {refresh,replace}=vi.hoisted(()=>({refresh:vi.fn(),replace:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh,replace})}));
 const saveKind=vi.hoisted(()=>vi.fn());
 vi.mock('../app/rewards/dashboard-actions',()=>({saveDashboardKindAction:saveKind,saveDashboardAction:vi.fn()}));
