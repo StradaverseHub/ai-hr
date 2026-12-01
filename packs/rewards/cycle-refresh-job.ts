@@ -7,7 +7,7 @@
  *  - mode 'apply' takes exactly the reviews and digests of a completed preview by the same person and applies each
  *    one; a review whose sources or revision changed since refuses on its own step ("preview again"), the others go on.
  * Each step rechecks the creator's current authority (whole-group Group Rewards, snapshot.refresh) in its own
- * transaction. After an apply the cycle's data certification is cleared (migration 7800). */
+ * transaction. After an apply the cycle's data certification is cleared (migration 7970). */
 import 'server-only';
 import {sql} from 'drizzle-orm';
 import {z} from 'zod';

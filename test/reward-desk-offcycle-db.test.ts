@@ -1,5 +1,5 @@
 /** Board 606b13aa (Reward Desk v42 Off-Cycle, stage 3 of efe64e48) on a real database with fictional data: the one-sheet
- * raise (createOffcycleRequest) for ad hoc requests and the company's one mid-year set, migration 7820 (one open set per
+ * raise (createOffcycleRequest) for ad hoc requests and the company's one mid-year set, migration 7990 (one open set per
  * company and cycle; remove-from-set definer), drafts holding nothing, the route pinned at submission, the role change
  * summary confirmation kept with the decision, per-recommendation effective dates through posting, the Off-Cycle page
  * read by role (the subject never sees their own request), the raise sheet's figures equal to the engine's for the same
@@ -135,8 +135,8 @@ describe('Reward Desk Off-Cycle (606b13aa)',()=>{
   await expect(createOffcycleRequest(actors.bu!,request({kind:'midyear'}),true)).rejects.toThrow(/with the company’s set/);
   const set=await getRewardUnit(actors.bu!,first.unitId);
   expect(set.rows.map(r=>r.recommendation.effectiveFrom).sort()).toEqual([`${year+1}-02-01`,`${year+1}-04-01`]);
-  // Migration 7820: the database refuses a second open mid-year set for the company and cycle.
-  // The earlier creation path would open a second set for the same company and cycle; migration 7820 refuses it.
+  // Migration 7990: the database refuses a second open mid-year set for the company and cycle.
+  // The earlier creation path would open a second set for the same company and cycle; migration 7990 refuses it.
   const annualEntry=(await getRewardUnit(actors.bu!,unitId)).rows.find(r=>r.source.employmentId===employments[2])!;
   const refused=await createOffcycleReview(actors.bu!,unitId,{kind:'midyear',entryIds:[annualEntry.id],effectiveFrom:`${year+1}-05-01`,exceptionReason:''})
    .then(()=>null,(e:unknown)=>e as {message?:string;cause?:{message?:string}});

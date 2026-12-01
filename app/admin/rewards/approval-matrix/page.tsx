@@ -26,7 +26,7 @@ export default async function ApprovalMatrixPage(){
  let grid;
  try{grid=await rewardRolePermissionGrid(s);}
  catch(e){if(!(e instanceof RewardRolePermissionError))throw e;return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;}
- // Board f156ce40 (7830): the page follows its own Role permissions row; Group Rewards holds it by default.
+ // Board f156ce40 (8000): the page follows its own Role permissions row; Group Rewards holds it by default.
  const [own]=await withRewardsTenant(s,tx=>tx.execute<{level:string}>(sql`select app.reward_actor_page_level('approvalmatrix.view') as level`));
  if(rewardLevelRank((own?.level??'none') as RewardLevel)<1)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const on=(role:'ctro'|'ec',capability:'override.annual'|'override.midyear')=>effectiveRewardLevel(role,capability,grid.matrix[rewardCellKey(role,capability)])==='full';

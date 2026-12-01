@@ -8,7 +8,7 @@ import {ExemptionsEditor,type ExemptionView} from './editor';
 
 /** Board ce856fee — Reward Desk › Configuration › Exemptions, as v42 cfg 'general': "Companies exempt from the budget
  * limits · n of n" for the year-end cycle, v42's four-point note and the EXEMPT COMPANIES table (company, business unit,
- * status, reason, last change) with the add and remove buttons. The owner is reward_budget_exemption (migration 7810):
+ * status, reason, last change) with the add and remove buttons. The owner is reward_budget_exemption (migration 7980):
  * one row per company and cycle with a required reason; every change is logged (Activity). An exempt company's overspend
  * on its pools and the 100% bonus cap becomes a note instead of blocking submission; every other guardrail applies.
  * Group Rewards edits, CTRO and EC view, everyone else (a direct link included) sees "You don't have access". One

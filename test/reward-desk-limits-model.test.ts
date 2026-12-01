@@ -109,7 +109,7 @@ describe('the Approval Matrix',()=>{
 
 const copies={en,ms,zh,ta,th,vi:viCopy} as Record<string,Record<string,unknown>>;
 const at=(messages:Record<string,unknown>,path:string)=>path.split('.').reduce<unknown>((node,key)=>(node as Record<string,unknown>|undefined)?.[key],messages);
-describe('f156ce40 grid rows (7830)',()=>{
+describe('f156ce40 grid rows (8000)',()=>{
  it('gives each new row v42\'s level per role, with only narrower options',()=>{
   const roles=['bu','bg','gr','ctro','ec','pbp','payroll','proxy_bg','hr_admin'] as const;
   const row=(capability:Parameters<typeof rewardDefaultLevel>[1])=>Object.fromEntries(roles.map(r=>[r,rewardDefaultLevel(r,capability)]));

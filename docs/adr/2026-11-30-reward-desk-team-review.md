@@ -40,7 +40,7 @@ CEO, CTRO overrides, an Approvals view and an Activity trail.
 5. **CTRO overrides.** At the CTRO step the CTRO's seat may change figures (as the BU CEO at theirs); every change of a
    figure field (merit, promotion grade and %, special, multiplier, bonus, lump sum, withholding, successor) needs a reason
    of at least 10 characters and writes a `reward_decision` row (`action 'override'`, from and to `ctro`) plus its detail
-   (field, before, after) in the new append-only `reward_decision_override` (migration 7780), through
+   (field, before, after) in the new append-only `reward_decision_override` (migration 7950), through
    `app.reward_override_record`, which accepts only the caller's own override of the same transaction at the CTRO step.
    Override rows are ignored by the "different reviewer must sign" check. After the EC's final approval the pack is locked
    (`approved`), so no override is possible. Interim: v42 also lets the CTRO override while the pack is with the EC; the

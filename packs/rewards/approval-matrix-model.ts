@@ -5,7 +5,7 @@
  * The cells are DERIVED from the routes the system enforces, never stored: the annual route (bu → bg → gr → ctro → ec,
  * packs/rewards/service.ts ANNUAL_ROUTE) and packs/rewards/offcycle.ts offcycleRoute (mid-year set, ad hoc with the
  * JG 22 Executive Chairman threshold, BU CEO-originated requests and budget exceptions). "Can override" follows the live
- * Role permissions grid's override rows (f156ce40, migration 7830): "Override any input across BUs, until payroll"
+ * Role permissions grid's override rows (f156ce40, migration 8000): "Override any input across BUs, until payroll"
  * (override.annual) for year-end, "Override mid-year and ad hoc requests" (override.midyear) for the off-cycle rows. Nothing
  * here is editable: the approval order is fixed so no step can be skipped; access types and the override switches are
  * set on Access › Role permissions. */

@@ -15,7 +15,7 @@ import {dataCentreHref,type DataCentreSearch} from './href';
  * Data sets and Data check tabs). Group Rewards (whole group) sees both tabs and is the only one who refreshes,
  * certifies, decides PIP / ER cases and maintains the salary structure; a PBP sees the Data check of their own
  * companies without the confidential rows. Nobody sees a pay figure on the Data check. The Data check is one statement
- * for the whole cycle (app.reward_data_check, migration 7800). */
+ * for the whole cycle (app.reward_data_check, migration 7970). */
 export default async function DataCentrePage({searchParams}:{searchParams:Promise<DataCentreSearch>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardDataCentre');
  const data=await rewardCycleDataCheck(s,{cycleId:sp.cycle,businessUnitId:sp.bu,companyId:sp.company,filter:sp.filter,q:sp.q,page:Number(sp.page??0)});

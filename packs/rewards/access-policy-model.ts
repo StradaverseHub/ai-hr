@@ -24,7 +24,7 @@ const allRows=[
  {id:'approvals.view',category:'pages',kind:'page'},{id:'rules.view',category:'pages',kind:'page'},{id:'plans.manage',category:'pages',kind:'page'},
  {id:'salary.view',category:'pages',kind:'page'},{id:'bonus.view',category:'pages',kind:'page'},{id:'pat.manage',category:'pages',kind:'page'},
  {id:'limits.view',category:'pages',kind:'page'},{id:'access.manage',category:'pages',kind:'page'},
- // Board f156ce40 (Reward Desk v42 Access, migration 7830): v42's remaining pages and the CTRO / Executive Chairman
+ // Board f156ce40 (Reward Desk v42 Access, migration 8000): v42's remaining pages and the CTRO / Executive Chairman
  // override switches. Each row's default is v42's level for the role (the ceiling); its page or command reads it.
  {id:'offcycle.view',category:'pages',kind:'page'},{id:'budget.view',category:'pages',kind:'page'},{id:'activity.view',category:'pages',kind:'page'},
  {id:'readiness.manage',category:'pages',kind:'page'},{id:'eligibility.manage',category:'pages',kind:'page'},{id:'approvalmatrix.view',category:'pages',kind:'page'},
@@ -69,7 +69,7 @@ export function rewardDefaultLevel(role:RewardAccessRole,capability:RewardCapabi
   case'figures.edit':case'notes.add':case'review.decide':case'review.batch':return r==='gr'?'full':r==='bu'||r==='bg'||r==='ctro'||r==='ec'?'step':'none';
   case'offcycle.raise':return r==='gr'?'full':r==='bu'||r==='bg'?'step':'none';
   case'offcycle.decide':return r==='gr'?'full':r==='bg'||r==='ctro'||r==='ec'?'step':'none';
-  // Board f156ce40 (migration 7830), v42's ROLES apps: Off-Cycle Reviews is Full for Company CEO, BU CEO and Group
+  // Board f156ce40 (migration 8000), v42's ROLES apps: Off-Cycle Reviews is Full for Company CEO, BU CEO and Group
   // Rewards and View only for CTRO, EC and the PBP team; Budget is Full for Group Rewards, CTRO and EC and View only for
   // the PBP team; Data Centre, Cycle readiness and Eligibility & dates are Group Rewards' pages; Activity is View only
   // for Group Rewards, CTRO, EC, the PBP team and Payroll (Payroll: approvals only); the Approval Matrix is Group

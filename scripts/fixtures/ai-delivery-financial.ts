@@ -35,7 +35,7 @@ export async function populateAiDeliveryFinancial(c:AiDeliveryFixtureContext):Pr
  const subjects=await c.owner.db.select({id:s.employment.id,personId:s.employment.personId,hiredOn:s.employment.hiredOn,companyId:s.employment.companyId}).from(s.employment).where(eq(s.employment.companyId,c.companyId));
  for(const actor of actors){const actual=subjects.find(e=>e.id===actor.employmentId);if(!actual||actual.personId!==actor.personId||actual.hiredOn>releasedPeriod+'-01')return refuse();}
  const grade=await createJobGrade(admin,{code:'JG12',name:'Fictional browser grade 12'}),unit=await createBusinessUnit(admin,{companyId:c.companyId,code:'AI_BROWSER_FIN',name:'Fictional browser financial unit'});
- // Reward Desk v42 Data check (boards e19d105a / 112d05a0, migration 7800): a review never opens to its Company CEO while
+ // Reward Desk v42 Data check (boards e19d105a / 112d05a0, migration 7970): a review never opens to its Company CEO while
  // a person lacks a cost centre, a branch (work location) or a confirmation. The fictional cohort gets all three natively.
  const costCentre=await createCostCenter(admin,{companyId:c.companyId,code:'AI_BROWSER_CC',name:'Fictional browser cost centre'});
  const location=await createLocation(admin,{companyId:c.companyId,code:'AI_BROWSER_LOC',name:'Fictional browser branch office'});

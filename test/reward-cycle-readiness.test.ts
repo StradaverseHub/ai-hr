@@ -75,7 +75,7 @@ async function build(){
  });
 }
 const read=async(ctx:SessionContext=gr.ctx)=>{const r=await rewardCycleReadiness(ctx,cycleId);expect(r.allowed).toBe(true);return r.value!;};
-// e19d105a: D07 now reads the Data check owner (blockers and certification, migration 7800); test/reward-data-centre.test.ts
+// e19d105a: D07 now reads the Data check owner (blockers and certification, migration 7970); test/reward-data-centre.test.ts
 // covers it, so the one-gap-at-a-time checks here leave it out.
 const issues=async()=>Object.entries((await read()).checks).filter(([code,c])=>c.status==='issue'&&code!=='D07').map(([code,c])=>[code,c.count]);
 const entrySet=(unitId:string,path:string,value:unknown,which=0)=>raw(tx=>tx.execute(sql`update reward_entry set ${sql.raw(path.split('.')[0])}=jsonb_set(${sql.raw(path.split('.')[0])},${`{${path.split('.')[1]}}`}::text[],${JSON.stringify(value)}::jsonb)

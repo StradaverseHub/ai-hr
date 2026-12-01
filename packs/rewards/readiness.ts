@@ -30,7 +30,7 @@ export * from './readiness-model';
  * | D03 ratings | eligible entries (present, not serving notice, confirmed by the cut-off, not senior or EC plan) without talent or performance |
  * | D05 PPCH segment | eligible entries of branch-structure reviews without a bonus segment |
  * | D06 nominations | entries with a promoted grade and a business case under 30 characters (engine PRO-02); AIHR has no successor field yet |
- * | D07 data blockers | the Data check owner (app.reward_data_certification_state, 7800): every data blocker of the cycle and the certification of its current data; without it, entries failing DATA-01, DATA-02 or ELIG-02 |
+ * | D07 data blockers | the Data check owner (app.reward_data_certification_state, 7970): every data blocker of the cycle and the certification of its current data; without it, entries failing DATA-01, DATA-02 or ELIG-02 |
  * | M01 salary ranges | grades in use (outside the EC plan) missing from the review's salary ranges (engine DATA-03) |
  * | M05 branch ratings | branches of branch-structure reviews without a rating in the governance inputs (else the policy) |
  * | B02 PAT | companies without a confirmed reward_pat_version for the cycle year with a target and an actual or 9+3 forecast |
@@ -56,7 +56,7 @@ const uuid=z.uuid();
 export class RewardReadinessError extends Error{constructor(public code:'forbidden'|'invalid'|'reason'|'opened'|'notFound',message:string){super(message);this.name='RewardReadinessError';}}
 
 async function readTx(tx:Tx,cycleId:string|null){
- // e19d105a: the same statement also reads the cycle's Data check certification (migration 7800) for D07.
+ // e19d105a: the same statement also reads the cycle's Data check certification (migration 7970) for D07.
  const [row]=await tx.execute<{value:Raw|null;cert:{blockers:number;certified:boolean}|null}>(sql`select x.v as value,
   case when x.v->'cycle'->>'id' is not null then app.reward_data_certification_state((x.v->'cycle'->>'id')::uuid) end as cert
   from (select app.reward_cycle_readiness(${cycleId}::uuid,${todayInKualaLumpur()}::date) as v) x`);
