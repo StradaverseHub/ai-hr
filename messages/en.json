@@ -13203,6 +13203,71 @@
           }
         },
         "resendFailed": "The invitation could not be resent. Check the email delivery log and try again."
+      },
+      "firstLogin": {
+        "title": "First-time login",
+        "help": "Use this when the invitation email has not reached the employee, or to give the sign-in details yourself. Pass the username and temporary password on privately. The employee must choose their own password at first sign-in.",
+        "username": "Username",
+        "usernameHelp": "Starts as the Employee ID. Can be changed until the employee first signs in.",
+        "usernameFromEmployeeIdInvalid": "The Employee ID {code} cannot be used as a username, so enter one. Use 3–64 letters, numbers or . _ @ + -.",
+        "usernameInvalid": "Use 3–64 letters, numbers or . _ @ + -, starting with a letter or number.",
+        "password": "Temporary password",
+        "confirmPassword": "Confirm temporary password",
+        "generate": "Generate",
+        "generateFailed": "A password could not be generated for this Password Policy. Enter one yourself.",
+        "policyHint": "Must meet your Password Policy.",
+        "policy": "Does not meet your Password Policy yet.",
+        "confirmHint": "Enter the same password again.",
+        "mismatch": "The two passwords do not match.",
+        "matches": "Matches · meets Password Policy",
+        "validFor": "Valid for",
+        "hours": {
+          "h24": "24 hours",
+          "h72": "72 hours",
+          "h168": "7 days"
+        },
+        "role": "Role",
+        "company": "Company scope",
+        "groupWide": "Group-wide",
+        "attestation": "I have checked this is the right person and will give them these details privately.",
+        "submit": "Set Temporary Password",
+        "working": "Saving…",
+        "replaceNote": "Setting a new temporary password stops the previous one working straight away. It works once and is never emailed.",
+        "invitationNote": "The invitation stays open; whichever the employee uses first activates the account and the other is withdrawn.",
+        "currentExpiry": "A temporary password is set and valid until {at}.",
+        "currentUsed": "The temporary password has expired or was already used. Set a new one.",
+        "savedTitle": "After saving (shown once)",
+        "savedHelp": "Copy these now. The password will not be shown again once you close this section, and it is never emailed.",
+        "savedEmpty": "The sign-in details appear here after you set the temporary password.",
+        "savedStatus": "Temporary password set.",
+        "validUntil": "Valid until {at}.",
+        "organization": "Organisation code",
+        "copy": "Copy",
+        "copyUsername": "Copy username",
+        "copyPassword": "Copy temporary password",
+        "copied": "Copied",
+        "copyFailed": "Copying did not work. Select the text and copy it yourself.",
+        "after": "At first sign-in {name} must create a new password and set up the authenticator app. The account then turns Active and this section disappears. The Audit Trail records who set it and when, never the password.",
+        "done": "Close and hide the password",
+        "closed": "The login is waiting for the employee's first sign-in.",
+        "backToUsers": "Back to Users",
+        "noEmail": "Add an email address to this person's record before setting a temporary password.",
+        "error": {
+          "provider": "First-time login needs the embedded HR login.",
+          "forbidden": "You cannot set a temporary password for this account.",
+          "invalid": "Check the username, the password, the role and how long it stays valid, and tick the confirmation.",
+          "mismatch": "The two passwords do not match.",
+          "password-policy": "The password does not meet your Password Policy, or was used before.",
+          "username-taken": "This username is already used by another login in your organisation.",
+          "higher-authority": "You cannot give a login a role as high as your own, or act on such an account.",
+          "own-login": "You cannot do this for your own login.",
+          "not-pending": "This account is already active. Use Reset Password instead.",
+          "no-email": "Add an email address to this person's record first.",
+          "setup-in-progress": "A username and password setup is already in progress for this person.",
+          "conflict": "This username is already used, or this person already has a login.",
+          "unavailable": "The temporary password could not be saved. Try again.",
+          "failed": "The temporary password could not be saved. Try again."
+        }
       }
     },
     "audit": {
@@ -40513,7 +40578,11 @@
       "merged": "Login merged",
       "detailsChanged": "Sign-in details changed",
       "deleted": "Account deleted",
-      "mergeUndone": "Login merge undone"
+      "mergeUndone": "Login merge undone",
+      "firstLoginSet": "First-time login password set, valid until {until}",
+      "firstLoginReplaced": "First-time login password replaced, valid until {until}",
+      "firstLoginActivated": "First sign-in completed; account active",
+      "firstLoginWithdrawn": "First-time login withdrawn: the invitation was accepted first"
     },
     "merge": {
       "title": "Login merge",
@@ -40603,7 +40672,8 @@
         "failed": "The change could not be saved. Try again."
       }
     },
-    "noHistory": "No account activity yet."
+    "noHistory": "No account activity yet.",
+    "pendingHelp": "This login is waiting for its first sign-in with a temporary password. A group administrator can set a new one here."
   },
   "organisationTagging": {
     "title": "Group structure and organisation tags",

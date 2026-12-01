@@ -183,3 +183,45 @@ login has no person (GLOSSARY). Internal users keep the existing account rules.
 
 This amendment describes the source candidate. Hosted checks, installation and a rendered staging journey are
 separate evidence; it grants no deployment authority.
+
+## First-time login temporary password for Pending Activation accounts — 1 December 2026
+
+Board 179689a3. Some employees never receive the invitation email. A group administrator (Super Admin, or HR Admin
+for the whole group: the people who can already set up logins) can now give a Pending Activation person a username and
+a temporary password directly, on Security Center > Users > View/Edit, whether or not an invitation was sent.
+
+- Owner: `core/first-login-password.ts`. A person without a login gets one through the existing manual setup
+  (`core/manual-identity.ts`, migration 0526), so tenant, person, username and identity proofs are unchanged. While the
+  login has never been used, the same section replaces the temporary password and may rename the login.
+- The username starts as the Employee ID in lower case when that is a valid username (otherwise the box starts empty
+  and says why). It is unique per organisation through the encrypted login index and the manual setup's username
+  claim; two organisations may use the same username. It can be changed only while the account is Pending Activation.
+- The temporary password follows the saved Password Policy (checked in the browser and authoritatively on the server),
+  is valid for 24 hours, 72 hours (default) or 7 days, works once, and must be changed at first sign-in whatever the
+  policy's first-change switch says. Replacing it rotates the credential version, so the previous password, every
+  challenge and any half-finished first sign-in stop working at once. Lockout and sign-in rate limits apply as to any
+  enabled credential. Generate runs in the browser from the same generator the server uses.
+- The account stays Pending Activation (encrypted `pendingActivation` on the credential, and
+  `app_manual_identity_enrollment.awaiting_first_login_since` in the database) until its first session, which needs the
+  forced password change and authenticator enrolment first. That session, in its own transaction, revokes the person's
+  open invitations, clears both marks and records `app-user.first-login-activated`.
+- Coexistence: whichever first sign-in completes first wins. An invitation accepted first withdraws a never-used
+  first-time login in the same transaction (`app.consume_identity_invitation`, migration 7840): the manual identity is
+  revoked, its private auth records are deleted, its username is released and the accepting identity is bound to the
+  same login id. It refuses when that login carries a grant the invitation does not confer (guard B's rule). Invitation
+  acceptance takes the pending login's subject lock before its username and invitation locks, the order sign-in holds,
+  so the two cannot both win.
+- Authority: group administrators only, never the actor's own login, and only when the login's highest role (for a
+  new login, the role it will carry) ranks strictly below the actor's (super_admin 3, group hr_admin 2, company
+  hr_admin 1, others 0), enforced on the page, in the owner and in the database (`app.first_login_role_admitted`,
+  `app.first_login_password_admit` with the 2106 scope proof and the exclusive Access lock). Other account commands
+  (Reset Password, suspend, expiry, reset email, Edit sign-in details) refuse a login that is still pending.
+- Secrecy: the password is never an event field, a log line, a URL, a server action result or readable storage. The
+  server action returns the organisation code, username and expiry only; the section shows the password once from its
+  own state for copying and clears it when closed. Nothing is emailed. Events `app-user.account-first-login-password-set`
+  and `-replaced` carry the actor, expiry and username (before and after a rename).
+- Not covered: a person with no email address on record (the login keeps a verified recovery address); raise a new
+  request for that.
+
+This amendment describes the source candidate. Hosted checks, installation and a rendered staging journey are
+separate evidence; it grants no deployment authority.

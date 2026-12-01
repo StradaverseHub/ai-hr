@@ -24,6 +24,7 @@
  "app/admin/users/duplicates/email/page.tsx": "test/login-merge-read-budget.test.ts",
  "app/admin/users/duplicates/identity/page.tsx": "test/login-merge-read-budget.test.ts",
  "app/admin/users/duplicates/merge/page.tsx": "test/login-merge-read-budget.test.ts",
+ "app/admin/users/first-login-actions.ts#firstLoginPasswordAction": "test/first-login-password-read-budget.test.ts",
  "app/admin/users/invitations/batch/[jobId]/page.tsx": "test/account-invitation-batch-read-budget.test.ts",
  "app/admin/users/invitations/batch/actions.ts#cancelInvitationBatchAction": "test/account-invitation-batch-read-budget.test.ts",
  "app/admin/users/invitations/batch/actions.ts#retryFailedInvitationsAction": "test/account-invitation-batch-read-budget.test.ts",

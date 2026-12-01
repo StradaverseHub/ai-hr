@@ -10,16 +10,29 @@ import {retryAccountEmailAction} from '../../../settings/notifications/actions';
 import {ManualSubmit} from '../../manual-submit';
 import {SecurityPageHeader} from '../../security-page';
 import {PendingEmailForm} from './pending-email-form';
+import {randomUUID} from 'node:crypto';
+import {internalSelected} from '@/lib/internal-auth/config';
+import {readFirstLoginSettings} from '@/core/first-login-password';
+import {listCompanies} from '@/core/read';
+import {FIRST_LOGIN_ROLES,defaultFirstLoginUsername,grantsRank,roleRank} from '@/lib/first-login-password';
+import {FirstLoginPanel} from '../../first-login-panel';
 
 /** Board 0735d1b7 — View/Edit for a Pending Activation row: a person with no login yet. Group administrators only (the
  * people who prepare logins). It offers only what fits: with no invitation, Set Username and Password and Send
  * Invitation; with an open invitation, when it was sent and whether the email went out, Resend and Revoke; with a
  * manual setup in progress, Resume. Every action keeps its existing page and owner (core/auth.ts, the manual setup).
- * Sending an invitation never activates an account. A person who is not an activation candidate is refused. */
+ * Sending an invitation never activates an account. A person who is not an activation candidate is refused.
+ * Board 179689a3: with the embedded HR login, the First-time login section (username starting as the Employee ID and a
+ * temporary password) is offered whether or not an invitation was sent; it replaces the Set Username and Password link. */
 export default async function ActivationPage({params}:{params:Promise<{personId:string}>}){
  const ctx=await requireGroupAdministration(),{personId}=await params;
  const person=await readActivationPerson(ctx,personId).catch(()=>null);if(!person)notFound();
- const [t,u,d]=await Promise.all([getTranslations('admin.users.activation'),getTranslations('admin.users'),getTranslations('admin.users.directory')]);
+ const firstLogin=internalSelected()&&!person.setupInProgress;
+ const [t,u,d,settings,companies]=await Promise.all([getTranslations('admin.users.activation'),getTranslations('admin.users'),getTranslations('admin.users.directory'),
+  firstLogin?readFirstLoginSettings(ctx):Promise.resolve(null),firstLogin?listCompanies(ctx):Promise.resolve([])]);
+ const actorRank=grantsRank(ctx.grants??(ctx.roles??[]).map(role=>({role,companyId:null})));
+ // Roles the new login may carry: strictly below the actor (the owner and the database check again).
+ const roles=FIRST_LOGIN_ROLES.filter(role=>roleRank(role,role==='hr_admin'?'company':null)<actorRank).map(value=>({value,label:u(`role.${value}`)}));
  const action=`${btnGhost.replace('h-9','min-h-11')} whitespace-normal`,invitation=person.invitation;
  const returnTo=`/admin/users/activation/${person.id}`;
  const kind=person.hasEmployment?'internal':'external';
@@ -50,9 +63,14 @@ export default async function ActivationPage({params}:{params:Promise<{personId:
      <p className="text-xs text-muted-foreground">{t('resendHelp')}</p>
     </div>
    :<div className="flex flex-wrap gap-3">
-     <Link href={`/admin/users/create?activate=${person.id}`} className={action}>{d('setUsernamePassword')}</Link>
+     {!settings&&<Link href={`/admin/users/create?activate=${person.id}`} className={action}>{d('setUsernamePassword')}</Link>}
      <Link href={`/admin/users/invite?activate=${person.id}`} className={action}>{d('sendInvitation')}</Link>
     </div>}
+   {settings&&(person.email?<FirstLoginPanel mode="create" targetId={person.id} setupId={randomUUID()} name={person.name} organization={settings.organization}
+     email={person.email.toLowerCase()} requirements={settings.requirements} defaultUsername={defaultFirstLoginUsername(person.employeeCode)} employeeCode={person.employeeCode}
+     invitationOpen={Boolean(invitation)} roles={roles} companies={companies.map(c=>({id:c.id,name:c.name}))}
+     defaultRole={invitation&&roles.some(r=>r.value===invitation.role)?invitation.role:roles[0]?.value} defaultCompanyId={invitation?.companyId??null}/>
+    :<p className="rounded-lg border border-border bg-muted/40 p-4 text-sm">{u('firstLogin.noEmail')}</p>)}
   </section>
   {/* Board 15c75a96: an External User (no employment) can have the email corrected before activation. */}
   {kind==='external'&&!person.setupInProgress&&<PendingEmailForm personId={person.id} email={person.email} invited={Boolean(invitation)}/>}

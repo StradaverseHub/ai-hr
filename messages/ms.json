@@ -13203,6 +13203,71 @@
           }
         },
         "resendFailed": "Jemputan tidak dapat dihantar semula. Semak log penghantaran e-mel dan cuba lagi."
+      },
+      "firstLogin": {
+        "title": "Log masuk kali pertama",
+        "help": "Gunakan ini apabila e-mel jemputan tidak sampai kepada pekerja, atau untuk memberikan butiran log masuk sendiri. Serahkan nama pengguna dan kata laluan sementara secara peribadi. Pekerja mesti memilih kata laluan sendiri semasa log masuk kali pertama.",
+        "username": "Nama pengguna",
+        "usernameHelp": "Bermula sebagai ID Pekerja. Boleh ditukar sehingga pekerja log masuk kali pertama.",
+        "usernameFromEmployeeIdInvalid": "ID Pekerja {code} tidak boleh digunakan sebagai nama pengguna, jadi masukkan satu. Gunakan 3–64 huruf, nombor atau . _ @ + -.",
+        "usernameInvalid": "Gunakan 3–64 huruf, nombor atau . _ @ + -, bermula dengan huruf atau nombor.",
+        "password": "Kata laluan sementara",
+        "confirmPassword": "Sahkan kata laluan sementara",
+        "generate": "Jana",
+        "generateFailed": "Kata laluan tidak dapat dijana untuk Polisi Kata Laluan ini. Masukkan sendiri.",
+        "policyHint": "Mesti mematuhi Polisi Kata Laluan anda.",
+        "policy": "Belum mematuhi Polisi Kata Laluan anda.",
+        "confirmHint": "Masukkan kata laluan yang sama sekali lagi.",
+        "mismatch": "Kedua-dua kata laluan tidak sepadan.",
+        "matches": "Sepadan · mematuhi Polisi Kata Laluan",
+        "validFor": "Sah selama",
+        "hours": {
+          "h24": "24 jam",
+          "h72": "72 jam",
+          "h168": "7 hari"
+        },
+        "role": "Peranan",
+        "company": "Skop syarikat",
+        "groupWide": "Seluruh kumpulan",
+        "attestation": "Saya telah menyemak bahawa ini orang yang betul dan akan memberikan butiran ini kepadanya secara peribadi.",
+        "submit": "Tetapkan Kata Laluan Sementara",
+        "working": "Menyimpan…",
+        "replaceNote": "Menetapkan kata laluan sementara baharu menghentikan kata laluan sebelumnya serta-merta. Ia berfungsi sekali sahaja dan tidak pernah dihantar melalui e-mel.",
+        "invitationNote": "Jemputan kekal terbuka; mana-mana yang digunakan pekerja dahulu akan mengaktifkan akaun dan yang satu lagi ditarik balik.",
+        "currentExpiry": "Kata laluan sementara telah ditetapkan dan sah sehingga {at}.",
+        "currentUsed": "Kata laluan sementara telah tamat tempoh atau sudah digunakan. Tetapkan yang baharu.",
+        "savedTitle": "Selepas menyimpan (dipaparkan sekali)",
+        "savedHelp": "Salin sekarang. Kata laluan tidak akan dipaparkan lagi selepas anda menutup bahagian ini, dan ia tidak pernah dihantar melalui e-mel.",
+        "savedEmpty": "Butiran log masuk dipaparkan di sini selepas anda menetapkan kata laluan sementara.",
+        "savedStatus": "Kata laluan sementara ditetapkan.",
+        "validUntil": "Sah sehingga {at}.",
+        "organization": "Kod organisasi",
+        "copy": "Salin",
+        "copyUsername": "Salin nama pengguna",
+        "copyPassword": "Salin kata laluan sementara",
+        "copied": "Disalin",
+        "copyFailed": "Penyalinan tidak berjaya. Pilih teks dan salin sendiri.",
+        "after": "Semasa log masuk kali pertama, {name} mesti mencipta kata laluan baharu dan menyediakan aplikasi pengesah. Akaun kemudian menjadi Aktif dan bahagian ini hilang. Jejak Audit merekodkan siapa yang menetapkannya dan bila, tidak sekali-kali kata laluan.",
+        "done": "Tutup dan sembunyikan kata laluan",
+        "closed": "Log masuk ini menunggu log masuk pertama pekerja.",
+        "backToUsers": "Kembali ke Pengguna",
+        "noEmail": "Tambah alamat e-mel pada rekod orang ini sebelum menetapkan kata laluan sementara.",
+        "error": {
+          "provider": "Log masuk kali pertama memerlukan log masuk HR terbina dalam.",
+          "forbidden": "Anda tidak boleh menetapkan kata laluan sementara untuk akaun ini.",
+          "invalid": "Semak nama pengguna, kata laluan, peranan dan tempoh sah, dan tandakan pengesahan.",
+          "mismatch": "Kedua-dua kata laluan tidak sepadan.",
+          "password-policy": "Kata laluan tidak mematuhi Polisi Kata Laluan anda, atau pernah digunakan.",
+          "username-taken": "Nama pengguna ini sudah digunakan oleh log masuk lain dalam organisasi anda.",
+          "higher-authority": "Anda tidak boleh memberi log masuk peranan setinggi peranan anda, atau bertindak ke atas akaun sedemikian.",
+          "own-login": "Anda tidak boleh melakukan ini untuk log masuk anda sendiri.",
+          "not-pending": "Akaun ini sudah aktif. Gunakan Tetapkan Semula Kata Laluan.",
+          "no-email": "Tambah alamat e-mel pada rekod orang ini dahulu.",
+          "setup-in-progress": "Persediaan nama pengguna dan kata laluan sedang berjalan untuk orang ini.",
+          "conflict": "Nama pengguna ini sudah digunakan, atau orang ini sudah mempunyai log masuk.",
+          "unavailable": "Kata laluan sementara tidak dapat disimpan. Cuba lagi.",
+          "failed": "Kata laluan sementara tidak dapat disimpan. Cuba lagi."
+        }
       }
     },
     "audit": {
@@ -40513,7 +40578,11 @@
       "merged": "Log masuk digabungkan",
       "detailsChanged": "Butiran log masuk ditukar",
       "deleted": "Akaun dipadam",
-      "mergeUndone": "Gabungan log masuk dibatalkan"
+      "mergeUndone": "Gabungan log masuk dibatalkan",
+      "firstLoginSet": "Kata laluan log masuk kali pertama ditetapkan, sah sehingga {until}",
+      "firstLoginReplaced": "Kata laluan log masuk kali pertama diganti, sah sehingga {until}",
+      "firstLoginActivated": "Log masuk pertama selesai; akaun aktif",
+      "firstLoginWithdrawn": "Log masuk kali pertama ditarik balik: jemputan diterima dahulu"
     },
     "merge": {
       "title": "Gabungan log masuk",
@@ -40603,7 +40672,8 @@
         "failed": "Perubahan tidak dapat disimpan. Cuba lagi."
       }
     },
-    "noHistory": "Belum ada aktiviti akaun."
+    "noHistory": "Belum ada aktiviti akaun.",
+    "pendingHelp": "Log masuk ini menunggu log masuk pertamanya dengan kata laluan sementara. Pentadbir kumpulan boleh menetapkan yang baharu di sini."
   },
   "organisationTagging": {
     "title": "Struktur kumpulan dan tag organisasi",

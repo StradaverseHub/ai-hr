@@ -8247,6 +8247,13 @@
       "when": 1795495007710,
       "tag": "7710_reward_unit_creation_by_config_editors",
       "breakpoints": true
+    },
+    {
+      "idx": 11240,
+      "version": "7",
+      "when": 1795495007840,
+      "tag": "7840_first_login_temporary_password",
+      "breakpoints": true
     }
   ]
 }

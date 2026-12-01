@@ -1,3 +1,25 @@
+# Board 179689a3: First-time login temporary password for Pending Activation accounts, 1 December 2026
+
+Reserve `7840_first_login_temporary_password`, journal index `11240`, timestamp `1795495007840`, SQL SHA-256
+`4f2a92c56ce5837be9ed859afcb2c81f213e80ee6559a8cacd352e87baf3f202`. Granted by the 1 December board batch coordinator together with `7850` (held for a second file
+only if one is genuinely needed; unused). Neighbours on the 1 December branch scan: `7770` is the board combined release,
+`7780`-`7830` are Reward Desk stages 2-5 (renumbered) and `7720` is unaccounted for (not used). Built on main 4afcf2a1fb,
+whose journal ends at `7710` (index `11110`). Depends on 7700 (`released_at`, `app.external_login_rank`, deletion and
+merge facts). Admission must recheck both installations' watermarks and ordered applied hashes; a lower timestamp
+applied after a higher one can be silently skipped.
+
+Adds the nullable `app_manual_identity_enrollment.awaiting_first_login_since` (NULL on every existing row) with the
+CHECK `manual_identity_awaiting_first_login_active` (only an active enrollment awaits a first sign-in; every existing
+writer leaves it NULL). Adds SECURITY DEFINER functions with pinned search paths, EXECUTE to `ai_hr_app` only:
+`app.first_login_role_admitted(text,text,uuid)`, `app.manual_identity_await_first_login(uuid)`,
+`app.first_login_password_admit(uuid,text,text,boolean)`, `app.manual_identity_first_login_complete(text,text)` and
+`app.identity_invitation_replaceable_subject(text,text)`. Re-creates `app.consume_identity_invitation` (latest body
+0526) with the same signature, owner, SECURITY DEFINER, search path and grants; the only change withdraws a never-used
+first-time login of the invited person (binding revoked, its private auth records deleted, username released) and
+refuses when that login carries a grant the invitation does not confer. No CREATE POLICY, no table grant, no backfill.
+If PR 240 (`5128_account_action_authority`) lands first, its `app.account_action_subject` action list needs no new
+entry: this command has its own admission. This entry carries no deployment authority.
+
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 
 Reserve `7710_reward_unit_creation_by_config_editors`, journal index `11110`, timestamp `1795495007710`, SQL SHA-256

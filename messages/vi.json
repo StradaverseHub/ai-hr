@@ -13203,6 +13203,71 @@
           }
         },
         "resendFailed": "Không thể gửi lại lời mời. Hãy kiểm tra nhật ký gửi email rồi thử lại."
+      },
+      "firstLogin": {
+        "title": "Đăng nhập lần đầu",
+        "help": "Dùng khi email mời chưa đến được nhân viên, hoặc khi bạn muốn tự trao thông tin đăng nhập. Hãy chuyển tên đăng nhập và mật khẩu tạm thời một cách riêng tư. Nhân viên phải tự chọn mật khẩu của mình khi đăng nhập lần đầu.",
+        "username": "Tên đăng nhập",
+        "usernameHelp": "Mặc định là Mã nhân viên. Có thể đổi cho đến khi nhân viên đăng nhập lần đầu.",
+        "usernameFromEmployeeIdInvalid": "Mã nhân viên {code} không thể dùng làm tên đăng nhập, vì vậy hãy nhập một tên. Dùng 3–64 chữ cái, chữ số hoặc . _ @ + -.",
+        "usernameInvalid": "Dùng 3–64 chữ cái, chữ số hoặc . _ @ + -, bắt đầu bằng chữ cái hoặc chữ số.",
+        "password": "Mật khẩu tạm thời",
+        "confirmPassword": "Xác nhận mật khẩu tạm thời",
+        "generate": "Tạo",
+        "generateFailed": "Không thể tạo mật khẩu theo Chính sách mật khẩu này. Hãy tự nhập.",
+        "policyHint": "Phải đáp ứng Chính sách mật khẩu của bạn.",
+        "policy": "Chưa đáp ứng Chính sách mật khẩu của bạn.",
+        "confirmHint": "Nhập lại đúng mật khẩu đó.",
+        "mismatch": "Hai mật khẩu không khớp.",
+        "matches": "Khớp · đáp ứng Chính sách mật khẩu",
+        "validFor": "Hiệu lực trong",
+        "hours": {
+          "h24": "24 giờ",
+          "h72": "72 giờ",
+          "h168": "7 ngày"
+        },
+        "role": "Vai trò",
+        "company": "Phạm vi công ty",
+        "groupWide": "Toàn tập đoàn",
+        "attestation": "Tôi đã kiểm tra đúng người và sẽ trao các thông tin này riêng cho họ.",
+        "submit": "Đặt mật khẩu tạm thời",
+        "working": "Đang lưu…",
+        "replaceNote": "Đặt mật khẩu tạm thời mới sẽ làm mật khẩu trước đó ngừng hoạt động ngay. Mật khẩu chỉ dùng được một lần và không bao giờ được gửi qua email.",
+        "invitationNote": "Lời mời vẫn mở; cách nào nhân viên dùng trước sẽ kích hoạt tài khoản và cách còn lại bị thu hồi.",
+        "currentExpiry": "Đã đặt mật khẩu tạm thời, có hiệu lực đến {at}.",
+        "currentUsed": "Mật khẩu tạm thời đã hết hạn hoặc đã được dùng. Hãy đặt mật khẩu mới.",
+        "savedTitle": "Sau khi lưu (chỉ hiện một lần)",
+        "savedHelp": "Hãy sao chép ngay. Mật khẩu sẽ không hiện lại sau khi bạn đóng phần này và không bao giờ được gửi qua email.",
+        "savedEmpty": "Thông tin đăng nhập sẽ hiện ở đây sau khi bạn đặt mật khẩu tạm thời.",
+        "savedStatus": "Đã đặt mật khẩu tạm thời.",
+        "validUntil": "Có hiệu lực đến {at}.",
+        "organization": "Mã tổ chức",
+        "copy": "Sao chép",
+        "copyUsername": "Sao chép tên đăng nhập",
+        "copyPassword": "Sao chép mật khẩu tạm thời",
+        "copied": "Đã sao chép",
+        "copyFailed": "Không sao chép được. Hãy chọn văn bản và tự sao chép.",
+        "after": "Khi đăng nhập lần đầu, {name} phải tạo mật khẩu mới và thiết lập ứng dụng xác thực. Sau đó tài khoản chuyển sang Hoạt động và phần này biến mất. Nhật ký kiểm tra ghi lại ai đã đặt và khi nào, không bao giờ ghi mật khẩu.",
+        "done": "Đóng và ẩn mật khẩu",
+        "closed": "Tài khoản đang chờ nhân viên đăng nhập lần đầu.",
+        "backToUsers": "Quay lại Người dùng",
+        "noEmail": "Thêm địa chỉ email vào hồ sơ của người này trước khi đặt mật khẩu tạm thời.",
+        "error": {
+          "provider": "Đăng nhập lần đầu cần dùng đăng nhập HR tích hợp.",
+          "forbidden": "Bạn không thể đặt mật khẩu tạm thời cho tài khoản này.",
+          "invalid": "Hãy kiểm tra tên đăng nhập, mật khẩu, vai trò và thời gian hiệu lực, rồi đánh dấu xác nhận.",
+          "mismatch": "Hai mật khẩu không khớp.",
+          "password-policy": "Mật khẩu không đáp ứng Chính sách mật khẩu của bạn hoặc đã từng được dùng.",
+          "username-taken": "Tên đăng nhập này đã được một tài khoản khác trong tổ chức của bạn sử dụng.",
+          "higher-authority": "Bạn không thể cấp cho tài khoản vai trò cao bằng vai trò của mình, hoặc thao tác trên tài khoản như vậy.",
+          "own-login": "Bạn không thể làm việc này cho tài khoản của chính mình.",
+          "not-pending": "Tài khoản này đã hoạt động. Hãy dùng Đặt lại mật khẩu.",
+          "no-email": "Hãy thêm địa chỉ email vào hồ sơ của người này trước.",
+          "setup-in-progress": "Việc thiết lập tên đăng nhập và mật khẩu cho người này đang được tiến hành.",
+          "conflict": "Tên đăng nhập này đã được dùng, hoặc người này đã có tài khoản.",
+          "unavailable": "Không thể lưu mật khẩu tạm thời. Hãy thử lại.",
+          "failed": "Không thể lưu mật khẩu tạm thời. Hãy thử lại."
+        }
       }
     },
     "audit": {
@@ -40513,7 +40578,11 @@
       "merged": "Đã gộp tài khoản đăng nhập",
       "detailsChanged": "Đã thay đổi thông tin đăng nhập",
       "deleted": "Đã xóa tài khoản",
-      "mergeUndone": "Đã hoàn tác gộp tài khoản"
+      "mergeUndone": "Đã hoàn tác gộp tài khoản",
+      "firstLoginSet": "Đã đặt mật khẩu đăng nhập lần đầu, hiệu lực đến {until}",
+      "firstLoginReplaced": "Đã thay mật khẩu đăng nhập lần đầu, hiệu lực đến {until}",
+      "firstLoginActivated": "Đã hoàn tất đăng nhập lần đầu; tài khoản hoạt động",
+      "firstLoginWithdrawn": "Đã thu hồi đăng nhập lần đầu: lời mời được chấp nhận trước"
     },
     "merge": {
       "title": "Gộp tài khoản đăng nhập",
@@ -40603,7 +40672,8 @@
         "failed": "Không thể lưu thay đổi. Hãy thử lại."
       }
     },
-    "noHistory": "Chưa có hoạt động tài khoản."
+    "noHistory": "Chưa có hoạt động tài khoản.",
+    "pendingHelp": "Tài khoản này đang chờ lần đăng nhập đầu tiên bằng mật khẩu tạm thời. Quản trị viên tập đoàn có thể đặt mật khẩu mới tại đây."
   },
   "organisationTagging": {
     "title": "Cơ cấu tập đoàn và nhãn tổ chức",
