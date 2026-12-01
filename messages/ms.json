@@ -7769,9 +7769,9 @@
       "reprocessTotalNoPayrollResigned": "Tiada gaji – Meletak jawatan",
       "reprocessNoPayrollResignedReason": "Tiada transaksi gaji untuk {month}. Pekerja meletak jawatan berkuat kuasa {date}.",
       "reprocessNoPayrollResignedApproval": "Slip gaji mereka bagi bulan ini dikekalkan, dengan amaun lamanya, sehingga ia dikeluarkan daripada larian. Pengeluaran pekerja daripada larian mesti dihidupkan untuk syarikat anda dan dilakukan oleh seseorang yang mempunyai kebenaran “Keluarkan pekerja daripada larian ini” (secara lalai HR Admin atau Super Admin).",
-      "reprocessNotEligibleTaxBasisLinked": "Slip gaji mereka bagi bulan ini dikekalkan kerana Pengiraan Semula Cukai Pendapatan telah disimpan terhadapnya, dan mengeluarkan seorang pekerja tidak mengeluarkan rekod cukai itu. Set Semula Gaji bagi bulan ini akan mengosongkannya (rekod cukai diarkibkan), atau minta pentadbir gaji anda menyemak bulan ini sebelum ia ditutup.",
+      "reprocessNotEligibleTaxHistorySource": "Slip gaji mereka bagi bulan ini dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tarik balik atau betulkan sejarah gaji bagi bulan ini dahulu, atau minta pentadbir gaji anda.",
       "reprocessNotEligibleRemovalScope": "Slip gaji mereka bagi bulan ini dikekalkan kerana rekod pekerja kini milik syarikat yang gajinya tidak anda uruskan. Seseorang yang menguruskan gaji syarikat itu boleh mengeluarkannya.",
-      "removeTaxBasisLinked": "Pengiraan Semula Cukai Pendapatan telah disimpan terhadap slip gaji pekerja yang dipilih, dan mengeluarkan pekerja tidak mengeluarkan rekod cukai itu. Gunakan Set Semula Gaji bagi bulan ini (rekod cukai diarkibkan). Tiada apa-apa yang diubah."
+      "removeTaxHistorySource": "Slip gaji pekerja yang dipilih dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tiada apa-apa yang diubah."
     },
     "transactions": {
       "title": "Kemasukan Transaksi",

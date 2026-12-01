@@ -125,7 +125,7 @@ export async function ReprocessOutcomeRemarks({
     {outcome.status === 'excluded' && outcome.historyId && <p className="text-muted-foreground">{t('reprocessExcludedRemoved')}</p>}
     {outcome.status === 'not_eligible' && <p className="font-medium text-amber-800 dark:text-amber-300">
       {t(outcome.validationCode === 'last_on_run' ? 'reprocessNotEligibleLastOnRun'
-        : outcome.validationCode === 'tax_basis_linked' ? 'reprocessNotEligibleTaxBasisLinked'
+        : outcome.validationCode === 'tax_history_source' ? 'reprocessNotEligibleTaxHistorySource'
         : outcome.validationCode === 'removal_scope' ? 'reprocessNotEligibleRemovalScope'
         : isNoPayrollResignedPending(outcome) ? 'reprocessNoPayrollResignedApproval' : 'reprocessNotEligibleRemovalOff')}
     </p>}

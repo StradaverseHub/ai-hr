@@ -17,7 +17,7 @@ vi.mock('next-intl/server', () => ({
     messages: JSON.parse(fs.readFileSync(path.resolve(__dirname, `../messages/${state.locale}.json`), 'utf8')) }),
 }));
 import {
-  PostEmploymentTransactionError, RemovePayslipTaxBasisLinkedError, decodeReprocessEmployeeOutcomes, reprocessRunErrorCode,
+  PostEmploymentTransactionError, RemovePayslipTaxHistorySourceError, decodeReprocessEmployeeOutcomes, reprocessRunErrorCode,
   type ReprocessEmployeeOutcome,
 } from '../core/payroll';
 import { ReprocessOutcomePanel, ReprocessOutcomeRemarks, ReprocessOutcomeStatus } from '../app/payroll/[batchId]/reprocess/outcomes';
@@ -75,13 +75,13 @@ describe('c44996cc No payroll – Resigned', () => {
   });
 
   it('the new per-employee refusals decode as outcomes and are never a run-level stop code', () => {
-    const shapes = [kept, pending(kept.employmentId, 'tax_basis_linked'), pending(kept.employmentId, 'removal_scope')];
+    const shapes = [kept, pending(kept.employmentId, 'tax_history_source'), pending(kept.employmentId, 'removal_scope')];
     for (const shape of shapes) expect(decodeReprocessEmployeeOutcomes({ outcomes: [shape] }, [shape.employmentId])).toHaveLength(1);
     const post: ReprocessEmployeeOutcome = { ...kept, status: 'validation_failed', reasonCode: 'PAYROLL_CONFIGURATION_INCOMPLETE',
       validationCode: 'post_employment_transaction', validationDetails: [{ gap: 'A post-employment transaction belongs to another Pay Cycle.' }] };
     expect(decodeReprocessEmployeeOutcomes({ outcomes: [post] }, [post.employmentId])).toHaveLength(1);
     // Were either refusal ever to escape a step, it would not read as a recognised run-level code (it is an outcome).
-    expect(reprocessRunErrorCode(new RemovePayslipTaxBasisLinkedError())).toBe('REPROCESS_STOPPED');
+    expect(reprocessRunErrorCode(new RemovePayslipTaxHistorySourceError())).toBe('REPROCESS_STOPPED');
     expect(new PostEmploymentTransactionError('x').name).toBe('PostEmploymentTransactionError');
   });
 
@@ -114,10 +114,10 @@ describe('c44996cc No payroll – Resigned', () => {
   it.each(LOCALES)('a payslip tied to tax evidence or outside the reader\'s payroll says why it is kept in %s', async (locale) => {
     state.locale = locale;
     const m = msgs(locale);
-    const tax = pending('11111111-1111-4111-8111-111111111111', 'tax_basis_linked');
+    const tax = pending('11111111-1111-4111-8111-111111111111', 'tax_history_source');
     const scope = pending('55555555-5555-4555-8555-555555555555', 'removal_scope');
     const html = await render([tax, scope]);
-    expect(html).toContain(esc(m.reprocessNotEligibleTaxBasisLinked));
+    expect(html).toContain(esc(m.reprocessNotEligibleTaxHistorySource));
     expect(html).toContain(esc(m.reprocessNotEligibleRemovalScope));
     expect(tile(html, m.reprocessTotalNoPayrollResigned)).toBe('0');
     expect(tile(html, m.reprocessTotalFailed)).toBe('0');
@@ -127,8 +127,8 @@ describe('c44996cc No payroll – Resigned', () => {
     const en = msgs('en'), m = msgs(locale);
     const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((x) => x[1]).sort();
     for (const k of ['reprocessOutcomeNoPayrollResigned', 'reprocessOutcomeNoPayrollResignedPending', 'reprocessTotalNoPayrollResigned',
-      'reprocessNoPayrollResignedReason', 'reprocessNoPayrollResignedApproval', 'reprocessNotEligibleTaxBasisLinked',
-      'reprocessNotEligibleRemovalScope', 'removeTaxBasisLinked']) {
+      'reprocessNoPayrollResignedReason', 'reprocessNoPayrollResignedApproval', 'reprocessNotEligibleTaxHistorySource',
+      'reprocessNotEligibleRemovalScope', 'removeTaxHistorySource']) {
       expect(typeof m[k], `${locale}: ${k}`).toBe('string');
       expect(m[k].trim(), `${locale}: ${k}`).not.toBe('');
       expect(ph(m[k]), `${locale}: ${k}`).toEqual(ph(en[k]));

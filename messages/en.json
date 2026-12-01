@@ -7023,9 +7023,9 @@
       "reprocessTotalNoPayrollResigned": "No payroll – Resigned",
       "reprocessNoPayrollResignedReason": "No payroll transaction for {month}. Employee resigned effective {date}.",
       "reprocessNoPayrollResignedApproval": "Their payslip for this month is kept, with its old amounts, until it is removed from the run. Removing employees from a run must be switched on for your company, and done by someone with the “Remove employees from this run” permission (by default HR Admin or Super Admin).",
-      "reprocessNotEligibleTaxBasisLinked": "Their payslip for this month is kept, because an Income Tax Recalculation is saved against it, and removing one employee does not remove that tax record. Reset Payroll for this month clears it (the tax record is archived), or ask your payroll administrator to review this month before it is closed.",
+      "reprocessNotEligibleTaxHistorySource": "Their payslip for this month is kept: its income-tax correction comes from imported payroll history, so it cannot be removed while that history depends on it. Withdraw or correct the payroll history for this month first, or ask your payroll administrator.",
       "reprocessNotEligibleRemovalScope": "Their payslip for this month is kept, because the employee’s record now belongs to a company whose payroll you do not manage. Someone who manages payroll for that company can remove it.",
-      "removeTaxBasisLinked": "An Income Tax Recalculation is saved against a selected employee’s payslip, and removing employees does not remove that tax record. Reset Payroll for this month clears it instead (the tax record is archived). Nothing was changed."
+      "removeTaxHistorySource": "A selected employee’s payslip is kept: its income-tax correction comes from imported payroll history, so it cannot be removed while that history depends on it. Nothing was changed."
     },
     "reports": {
       "pageTitle": "Payroll",

@@ -7769,9 +7769,9 @@
       "reprocessTotalNoPayrollResigned": "Không có lương – Đã nghỉ việc",
       "reprocessNoPayrollResignedReason": "Không có giao dịch lương cho {month}. Nhân viên đã nghỉ việc có hiệu lực từ {date}.",
       "reprocessNoPayrollResignedApproval": "Phiếu lương tháng này của nhân viên vẫn được giữ, với số tiền cũ, cho đến khi được gỡ khỏi kỳ lương. Tính năng gỡ nhân viên khỏi kỳ lương phải được bật cho công ty của bạn và do người có quyền “Gỡ nhân viên khỏi kỳ lương này” thực hiện (mặc định là HR Admin hoặc Super Admin).",
-      "reprocessNotEligibleTaxBasisLinked": "Phiếu lương tháng này của nhân viên vẫn được giữ, vì đã có một lần Tính lại thuế thu nhập được lưu cho phiếu lương này, và việc gỡ một nhân viên không gỡ bản ghi thuế đó. Đặt lại bảng lương của tháng này sẽ xóa nó (bản ghi thuế được lưu trữ), hoặc hãy nhờ quản trị viên lương xem lại tháng này trước khi khóa sổ.",
+      "reprocessNotEligibleTaxHistorySource": "Phiếu lương tháng này của nhân viên vẫn được giữ: khoản điều chỉnh thuế thu nhập của phiếu lương đến từ lịch sử lương đã nhập, nên không thể gỡ khi lịch sử đó còn phụ thuộc vào nó. Hãy rút lại hoặc sửa lịch sử lương của tháng này trước, hoặc nhờ quản trị viên lương.",
       "reprocessNotEligibleRemovalScope": "Phiếu lương tháng này của nhân viên vẫn được giữ, vì hồ sơ của nhân viên hiện thuộc một công ty mà bạn không quản lý lương. Người quản lý lương của công ty đó có thể gỡ phiếu lương này.",
-      "removeTaxBasisLinked": "Đã có một lần Tính lại thuế thu nhập được lưu cho phiếu lương của nhân viên được chọn, và việc gỡ nhân viên không gỡ bản ghi thuế đó. Hãy dùng Đặt lại bảng lương của tháng này thay thế (bản ghi thuế được lưu trữ). Không có gì thay đổi."
+      "removeTaxHistorySource": "Phiếu lương của nhân viên được chọn vẫn được giữ: khoản điều chỉnh thuế thu nhập của phiếu lương đến từ lịch sử lương đã nhập, nên không thể gỡ khi lịch sử đó còn phụ thuộc vào nó. Không có gì thay đổi."
     },
     "transactions": {
       "title": "Nhập liệu giao dịch",

@@ -11107,9 +11107,10 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   // result stays for an administrator. The last payslip on a run is never removed here: emptying a run
   // is a Reset, so that one is not_eligible too (validationCode 'last_on_run').
   // c44996cc — every refusal the removal owner can give for ONE employee is that employee's outcome, never a run stop:
-  // a payslip an Income Tax Recalculation saved a revision against ('tax_basis_linked': only a reviewed definer may remove
-  // tax evidence — today the whole-run Reset's (7765); a leaver's own removal definer is 7775, not yet merged), and a payslip this reader may not change because the employee's record now belongs to a company
-  // whose payroll they do not manage ('removal_scope'). The removal's savepoint rolls back everything it began.
+  // a payslip whose income-tax correction is the tax predecessor of captured payroll history ('tax_history_source': the
+  // one case 7775's definer leaves in place; every other correction is archived and removed with the payslip), and a
+  // payslip this reader may not change because the employee's record now belongs to a company whose payroll they do not
+  // manage ('removal_scope'). The removal's savepoint rolls back everything it began.
   if (outcomeState.status === 'excluded' && before && exclusion) {
     const removable = settingEnabled(ctx, 'payroll.reset_enabled')
       && await resolvePayrollPermission(tx, ctx, 'payroll.remove.employee', currentBatch.companyId);
@@ -11125,7 +11126,7 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
         if (!historyId) throw new Error('Excluded payroll result has no history checkpoint.');
       } catch (error) {
         const validationCode = error instanceof RemoveWholeRunError ? 'last_on_run'
-          : error instanceof RemovePayslipTaxBasisLinkedError ? 'tax_basis_linked'
+          : error instanceof RemovePayslipTaxHistorySourceError ? 'tax_history_source'
           : error instanceof RemoveNoEmployeesError ? 'removal_scope' : null;
         if (!validationCode) throw error;
         outcomeState = {...outcomeState, status:'not_eligible', validationCode};
@@ -11851,13 +11852,13 @@ export class RemoveNoEmployeesError extends Error {
 
 /** c44996cc — the tables whose rows name a payslip as the one an Income Tax Recalculation corrected (0874, 0951). */
 const TAX_BASIS_PAYSLIP_REFERRERS: ReadonlySet<string> = new Set(['payroll_tax_basis_revision', 'payroll_tax_basis_replacement']);
-/** c44996cc — a selected payslip has an Income Tax Recalculation saved against it. That revision is tax evidence: only a
- *  reviewed definer archives and removes it (7765 does so for a whole-run Reset, never for one employee), so this
- *  removal is refused and nothing was changed. */
-export class RemovePayslipTaxBasisLinkedError extends Error {
+/** c44996cc — a selected payslip carries an income-tax correction that 7775 does not remove: reviewed payroll history
+ *  captured the payslip as its native baseline, so the correction is that history's tax predecessor. The payslip stays
+ *  until that history is withdrawn. Nothing was changed. */
+export class RemovePayslipTaxHistorySourceError extends Error {
   constructor() {
-    super('An Income Tax Recalculation is saved against this payslip, so it cannot be removed on its own. Nothing was changed.');
-    this.name = 'RemovePayslipTaxBasisLinkedError';
+    super('This payslip\'s income-tax correction is the source of imported payroll history, so it cannot be removed. Nothing was changed.');
+    this.name = 'RemovePayslipTaxHistorySourceError';
   }
 }
 
@@ -12542,11 +12543,20 @@ export async function removeEmployeePayrollTx(
   });
 
   // ── 5a. Delete the payslips. ──
-  // c44996cc — an Income Tax Recalculation revision (and its replacement custody) names the payslip it corrected, with
-  // no cascade on purpose: it is tax evidence, removed only by a reviewed definer that archives it first (7765 for a
-  // whole-run Reset; it refuses a single employee). The database refuses
-  // the delete; that refusal is named here (the caller's transaction or savepoint rolls back everything above) instead
-  // of surfacing as a database error. The read cannot be a pre-check: a reader may not see the revision rows.
+  // Owner decision of 1 December 2026 ("Yes, extend it", ADR-0167 amendment): the removed employees' income-tax
+  // corrections and reprocess replacements on this run go with their payslips, exactly as Reset's do (7765). Without
+  // this the delete below is refused by their foreign keys (board c44996cc: a reprocess dropping a corrected leaver).
+  // The definer archives every removed row under this removal's event id, which the event below reuses. Migration 7775.
+  const removalEventId = randomUUID();
+  await tx.execute(sql`select set_config('app.payroll_removal_event',${removalEventId},true)`);
+  const [taxRemoval] = await tx.execute<{ removed: { revisions: number; replacements: number } }>(
+    sql`select app.payroll_removal_remove_tax_corrections(${p.batchId}::uuid, array[${sql.join(removedIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]) as removed`,
+  );
+  const taxCorrectionsRemoved = taxRemoval?.removed.revisions ?? 0;
+  // c44996cc — 7775 deliberately leaves a correction on a payslip that reviewed payroll history captured as its native
+  // baseline (it is that history's tax predecessor), so the foreign key still refuses that one payslip's delete. That
+  // refusal is named here (the caller's transaction or savepoint rolls back everything above, the archive included)
+  // instead of surfacing as a database error; a reprocess records it as that employee's outcome.
   try {
     await tx
       .delete(nativePayrollPayslipWrite)
@@ -12554,7 +12564,7 @@ export async function removeEmployeePayrollTx(
   } catch (error) {
     const detail = pgErrorDetail(error);
     if (detail.sqlState === '23503' && [...TAX_BASIS_PAYSLIP_REFERRERS].some((table) => detail.table === table || detail.constraint?.startsWith(`${table}_`)))
-      throw new RemovePayslipTaxBasisLinkedError();
+      throw new RemovePayslipTaxHistorySourceError();
     throw error;
   }
 
@@ -12671,10 +12681,12 @@ export async function removeEmployeePayrollTx(
       statutoryFiled: downstream.statutoryFiled,
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       laterProcessedPeriods,
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
 
   await appendEvent(tx, {
+    id: removalEventId,
     tenantId: ctx.tenantId,
     aggregateType: 'payroll-batch',
     aggregateId: p.batchId,
@@ -12703,8 +12715,11 @@ export async function removeEmployeePayrollTx(
       statutoryReturnsFiled: downstream.statutoryFiledCount,
       statutoryReportsForPeriod: downstream.statutoryReportCount,
       laterProcessedPeriods,
+      // 7775: present only when this removal archived and removed income-tax corrections, so every earlier event keeps its shape.
+      ...(taxCorrectionsRemoved ? { taxCorrectionsRemoved } : {}),
     },
   });
+  await tx.execute(sql`select set_config('app.payroll_removal_event','',true)`);
 
   return {
     historyIds,

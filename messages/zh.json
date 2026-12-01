@@ -7769,9 +7769,9 @@
       "reprocessTotalNoPayrollResigned": "无薪资 – 已离职",
       "reprocessNoPayrollResignedReason": "{month}无薪资交易。员工已于{date}离职生效。",
       "reprocessNoPayrollResignedApproval": "该员工本月的工资单（含原有金额）将予保留，直至从本次运行中移除。贵公司须开启从运行中移除员工的功能，并由拥有“从本次运行中移除员工”权限的人员执行（默认为 HR Admin 或 Super Admin）。",
-      "reprocessNotEligibleTaxBasisLinked": "该员工本月的工资单予以保留，因为已有一项所得税重算保存于该工资单，而单独移除员工不会移除该税务记录。重置本月薪资可将其清除（税务记录会被归档），或请薪资管理员在关闭本月之前复核。",
+      "reprocessNotEligibleTaxHistorySource": "该员工本月的工资单予以保留：其所得税更正来自已导入的薪资历史，在该历史仍依赖它时无法移除。请先撤回或更正本月的薪资历史，或联系薪资管理员。",
       "reprocessNotEligibleRemovalScope": "该员工本月的工资单予以保留，因为该员工的记录现属于您不管理其薪资的公司。管理该公司薪资的人员可以将其移除。",
-      "removeTaxBasisLinked": "所选员工的工资单已保存一项所得税重算，而移除员工不会移除该税务记录。请改为重置本月薪资（税务记录会被归档）。未作任何更改。"
+      "removeTaxHistorySource": "所选员工的工资单予以保留：其所得税更正来自已导入的薪资历史，在该历史仍依赖它时无法移除。未作任何更改。"
     },
     "transactions": {
       "title": "交易录入",
