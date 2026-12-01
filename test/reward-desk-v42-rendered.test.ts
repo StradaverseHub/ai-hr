@@ -201,7 +201,10 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
    if(text)await page.locator('main').getByText(text).first().waitFor({timeout:60000}).catch(()=>undefined);
    await settle(page);
    if(text)expect(await page.locator('main').innerText(),`narrowed ${address}`).toContain(text);
-   else expect(response?.status(),`narrowed ${address}`).toBe(404);
+   // notFound() inside the streamed page answers with the not-found screen (the status can stay 200 once streaming started).
+   else{await page.getByRole('heading',{name:'404',exact:true}).first().waitFor({timeout:60000});
+    expect([200,404],`narrowed ${address}`).toContain(response?.status());
+    expect(await page.getByRole('heading',{name:nav.rewardDeskBudget,exact:true}).count(),`narrowed ${address}`).toBe(0);}
    await page.screenshot({path:join(evidence,`rd42-narrowed-${address.replaceAll('/','_')}.png`)});
   }
   await context.close();
