@@ -49,7 +49,7 @@ BEGIN
   RAISE EXCEPTION 'Read switch step person_admin_companies already exists' USING ERRCODE='55000';
  END IF;
  IF (SELECT regexp_replace(pg_get_expr(p.polwithcheck,p.polrelid),'\s+','','g') FROM pg_policy p WHERE p.polrelid='public.person'::regclass AND p.polname='person_rls')
-  IS DISTINCT FROM '((tenant_id=app.current_tenant_id())ANDapp.is_admin())' THEN
+  IS DISTINCT FROM '((tenant_id=app.current_tenant_id())AND(app.is_admin()ORapp.is_self_person(id)))' THEN
   RAISE EXCEPTION 'Person policy check differs from the reviewed predecessor' USING ERRCODE='55000';
  END IF;
 END;

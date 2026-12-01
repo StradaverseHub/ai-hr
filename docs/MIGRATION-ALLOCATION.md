@@ -1,7 +1,7 @@
 # Release B fix D: person_rls administration arm once per statement, 1 December 2026
 
 Reserve `7840_person_admin_companies`, journal index `11240`, timestamp `1795495007840`, SQL SHA-256
-`c5f83c3438bc6b00b76f52d4252ffe7f93d0e67ed30659e5fd979b08a51409b1`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
+`8396221214f52fd12a44f2788e305d5f309b93e14b1c3583dccc68982c6e680f`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
 "Yes, after Release B"). Queue order: Release B (7740-7760), board 7770, PR 390, Rewards stages 2-5 (7780-7830), then
 this step; it releases on its own after Release B hands back. The index follows this base's convention (migration number
 + 3,400). Recheck competing reservations and both installations' ledger maximum before admission. Built on
