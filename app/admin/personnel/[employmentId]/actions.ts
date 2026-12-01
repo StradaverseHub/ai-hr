@@ -9,7 +9,7 @@ import { MovementHistoryError, type HistoryDateFacts } from '@/core/movement-his
 import { movementImportIssueText } from '@/lib/movement-import-issues';
 import {setEmploymentBlacklist,setEmploymentInfo,setReportingLine} from '@/core/workforce-commands';
 import { publicErrorMessage } from '@/lib/public-error';
-import { amendDirectSuperior } from '@/core/information-correction';
+import { amendDirectSuperior, InformationCorrectionError, withdrawInformationCorrection } from '@/core/information-correction';
 import { correctDirectSuperiorPeriod } from '@/core/direct-superior-periods';
 import { DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError, ReportingCycleError } from '@/core/org';
 // Board eb01800b — a refusal that names the later assignment record and links to its line.
@@ -713,20 +713,29 @@ export async function editMovementEventAction(formData: FormData) {
 export async function reverseMovementEventAction(formData: FormData) {
   const s = await requireAdmin();
   const employmentId = String(formData.get('employmentId'));
+  // Board f3d30999 — Delete on an Information corrected line: the same Employment History Delete, behind the same
+  // movement delete permission, withdrawing the correction through its owner (core/information-correction.ts).
+  const informationCorrectionEventId = String(formData.get('informationCorrectionEventId') ?? '').trim();
   try {
-    const gradeBefore = { gradeId: await employmentGradeId(s, employmentId) };
-    await reverseMovementEvent(s, {
-      employmentId,
-      movementId: String(formData.get('movementId') ?? '').trim(),
-      reason: orNull(formData.get('reason')),
-      acknowledgeClosedPayroll: formData.get('acknowledgeClosedPayroll') === '1',
-    });
-    // A rollback moves the grade BACK, and that is a grade change worth naming. It carries no effective
-    // date of its own — the reversal takes effect now — so `changeEffectiveOn` is deliberately omitted
-    // and the row falls back to the posting date under the screen's one "Took effect" heading.
-    await recomputeEntitlement(s, employmentId, 'movement_recorded', { gradeBefore });
+    if (informationCorrectionEventId) {
+      // The grade a deleted correction set goes back with it, as an Information-Only Correction's grade does:
+      // no entitlement recalculation runs from here (ADR-0163).
+      await withdrawInformationCorrection(s, { employmentId, eventId: informationCorrectionEventId, reason: String(formData.get('reason') ?? '') });
+    } else {
+      const gradeBefore = { gradeId: await employmentGradeId(s, employmentId) };
+      await reverseMovementEvent(s, {
+        employmentId,
+        movementId: String(formData.get('movementId') ?? '').trim(),
+        reason: orNull(formData.get('reason')),
+        acknowledgeClosedPayroll: formData.get('acknowledgeClosedPayroll') === '1',
+      });
+      // A rollback moves the grade BACK, and that is a grade change worth naming. It carries no effective
+      // date of its own — the reversal takes effect now — so `changeEffectiveOn` is deliberately omitted
+      // and the row falls back to the posting date under the screen's one "Took effect" heading.
+      await recomputeEntitlement(s, employmentId, 'movement_recorded', { gradeBefore });
+    }
   } catch (e) {
-    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(publicErrorMessage(e))}`));
+    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(e instanceof InformationCorrectionError ? e.message : publicErrorMessage(e))}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
   redirect(withTab(formData, `/admin/personnel/${employmentId}?toast=Saved`));
