@@ -211,8 +211,13 @@ const MEASURED_TABLES=['domain_event','employment','person','company','app_user'
 const MAX_ATTEMPTS=5;
 /** One read measured as the reader with PR 408's hygiene (the 7450 timing test; as 7910's test, dc7d42a5e):
  *  - VACUUM the measured tables first, so no count includes row versions this file (or a neighbour) left behind;
- *  - in one transaction (one backend), custom plans forced, a plain EXPLAIN first (absorbs pending invalidations,
- *    takes the planner's locks), then two EXPLAIN (ANALYZE, BUFFERS) runs as warm-up;
+ *  - in one transaction (one backend), under plan_cache_mode = auto as production runs, a plain EXPLAIN first
+ *    (absorbs pending invalidations, takes the planner's locks), then six EXPLAIN (ANALYZE, BUFFERS) runs as warm-up,
+ *    past the plan cache's five custom plans, so the measured runs see the plans production settles on. Gate
+ *    46767326430 showed why not force_custom_plan (an earlier build of this helper): it re-plans every PL/pgSQL
+ *    statement in the per-row policy functions on every call, so each measured run re-read pg_constraint (678 blocks
+ *    for one legacy read), pg_class (1,151) and every employment index's metapage (1,562 each); concurrent DDL in a
+ *    shared gate database then made those catalog reads differ from attempt to attempt;
  *  - each measured run reads pg_stat_get_xact_blocks_fetched for every relation around the statement; a run during
  *    which the backend refilled its caches from pg_catalog (blocks beyond pg_class, the probe's own) is retaken in the
  *    same transaction, up to five attempts; an attempt fetching the same catalog blocks as the one before is the
@@ -223,7 +228,7 @@ export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<
  return must(await asApp(ctx,'1',async tx=>{
   // A measurement that has not finished in a minute is a defect to report, not a reason to stall the focused job.
   await tx.execute(sql`set local statement_timeout = '60s'`);
-  await tx.execute(sql`set local plan_cache_mode = force_custom_plan`);
+  await tx.execute(sql`set local plan_cache_mode = auto`);
   const[{kind}]=await tx.execute<{kind:string|null}>(sql`select kind from app.audit_filter_anchor_set()`);
   await tx.execute(sql`explain (format json) ${q}`);
   const scans=async()=>Number((await tx.execute<{n:number}>(sql`select coalesce(sum(seq_scan),0)::int as n from pg_stat_xact_user_tables where relname='domain_event'`))[0].n);
@@ -231,7 +236,7 @@ export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<
    const[row]=await tx.execute<{'QUERY PLAN':{Plan:{'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
    return row['QUERY PLAN'][0];
   };
-  await explain();await explain();
+  for(let warm=0;warm<6;warm++)await explain();
   const run=async():Promise<Cost>=>{
    const attempts:Attempt[]=[];
    for(let attempt=1;attempt<=MAX_ATTEMPTS;attempt++){

@@ -14,8 +14,10 @@ indexes go through `online_migration.index_or_defer` (CONCURRENTLY in the post-m
 8 MB or more); `domain_event_subject_idx` is kept. No policy, existing function, table grant or row changes. Pins the
 nine domain_event SELECT/ALL policies (permissive and restrictive), thirteen function bodies and the three indexes,
 and serves legacy at run time if any differs. Operator comparison: `app.audit_filter_compare(tenant)` /
-`app.audit_filter_retrust(tenant)` (not the payroll compare, which has no pieces for this step). Carries no deployment
-or switch authority.
+`app.audit_filter_retrust(tenant)` (not the payroll compare, which has no pieces for this step). Per-read cost of the run-time
+pins while the step serves (every Audit filter read): warm about 61 buffers and 0.45 ms; cold, once per new database
+backend, about 480 buffers plus about 250 planning buffers (staging, read-only, 1 December 2026); the 8040 test guards
+the warm figure at 100 buffers. Carries no deployment or switch authority.
 
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
 # Boards 3d3b46d4 + 7662ab33: Cycle readiness Companies tab and the 7662ab33 review correction, 1 December 2026

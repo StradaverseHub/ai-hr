@@ -4,12 +4,14 @@
  * companies, 1,000 employments, about 22,000 fictional audit events). Split from that file so the two run in parallel
  * worker databases within the focused job limit.
  *
- * Proves: fewer buffers and no sequential scan of domain_event where the step serves, from EXPLAIN (ANALYZE, BUFFERS)
+ * Proves: the per-read pin check costs at most 100 catalog buffers warm (cold logged); fewer buffers and no sequential
+ * scan of domain_event where the step serves, from EXPLAIN (ANALYZE, BUFFERS)
  * (deterministic; timing logged only); the legacy fallback costs no more than the legacy reader; the every-user
  * comparison (every user plus a no-user and an agent-principal session) is clean, an untrusted tenant is served the
  * legacy reader with the same answer and a clean comparison retrusts it; the index build times on this fixture.
  */
 import {performance} from 'node:perf_hooks';
+import postgres from 'postgres';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {owner} from './harness';
@@ -114,6 +116,29 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
   const[after]=await owner.client<{user:string}[]>`select current_user as user`;
   expect(after.user).not.toBe('ai_hr_app');
  }),1_800_000);
+
+ it('the per-read pin check is bounded: at most 100 catalog buffers warm (the cold figure is logged)',traced('the per-read pin check is bounded: at most 100 catalog buffers warm (the cold figure is logged)',async()=>{
+  // app.audit_filter_pins_hold() runs once per filter read while the step serves (inside the anchor set). Cold, a new
+  // backend's first call deparses the nine domain_event policies and fills its catalog caches (staging, read-only,
+  // 1 December 2026: about 480 buffers plus 250 planning); warm it is the statement's own catalog work (staging: 61
+  // buffers, 0.45 ms). Measured as the owner, who alone may call it, on a connection of its own (a new backend).
+  const fresh=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
+  try{
+   const measure=async()=>{
+    const[row]=await fresh<{'QUERY PLAN':{Plan:{'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};Planning?:{'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}[]>`
+     explain (analyze, buffers, format json) select app.audit_filter_pins_hold()`;
+    const p=row['QUERY PLAN'][0];
+    return{buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0),planning:(p.Planning?.['Shared Hit Blocks']??0)+(p.Planning?.['Shared Read Blocks']??0),ms:p['Execution Time']};
+   };
+   const cold=await measure();
+   const warm:Awaited<ReturnType<typeof measure>>[]=[];for(let i=0;i<4;i++)warm.push(await measure());
+   console.info('AUDIT_FILTER_ANCHORS_PIN_COST',JSON.stringify({cold,warm}));
+   expect(await fresh`select app.audit_filter_pins_hold() as held`).toEqual([{held:true}]);
+   for(const w of warm.slice(1))expect(w.buffers,'warm pin check buffers').toBeLessThanOrEqual(100);
+   // Deterministic once warm: the same catalog work every read.
+   expect(new Set(warm.slice(1).map(w=>w.buffers)).size).toBe(1);
+  }finally{await fresh.end({timeout:5});}
+ }));
 
  it('logs the index builds on this fixture (the production window decision; no timing assertion)',traced('logs the index builds on this fixture (the production window decision; no timing assertion)',async()=>{
   const out:Record<string,unknown>={};
