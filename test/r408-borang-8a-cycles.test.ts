@@ -88,7 +88,9 @@ describe('the cycle selection and the typed statuses reach every Borang 8A surfa
     );
   });
 
-  it('frames and links the viewer with the same selection-carrying query, and the schedule form too', () => {
+  // Board b8b9972e — the schedule FORM under the preview is gone (its table is the Detail Listing); the viewer, its
+  // downloads and the Detail Listing link all carry the same selection-and-statuses query.
+  it('frames and links the viewer and the Detail Listing with the same selection-carrying query', () => {
     const viewer = slice(PREVIEW_CODE, '<StatutoryPdfViewer', 'sidePanel=', 400);
     expect(viewer).toContain('pdfUrl={`/payroll/borang-8a/pdf?${documentQuery}&disposition=inline`}');
     for (const route of ['pdf', 'text', 'file']) {
@@ -98,14 +100,8 @@ describe('the cycle selection and the typed statuses reach every Borang 8A surfa
       'const documentQuery = borang8ADocumentQuery({ companyId, periodKey, runSeqs, query });',
     );
     expect(PREVIEW_CODE).toContain('const query = borang8AQuery(sp);');
-    const form = slice(PREVIEW, '<form method="get" action="/payroll/borang-8a/preview">', '</form>', 4000);
-    expect(form).toContain('hiddenPairs.map(');
-    for (const route of ['/payroll/borang-8a/pdf', '/payroll/borang-8a/text', '/payroll/borang-8a/file']) {
-      expect(form, route).toContain(`formAction="${route}"`);
-    }
-    expect(PREVIEW_CODE).toContain('const hiddenPairs = borang8ADocumentPairs({ companyId, periodKey, runSeqs });');
-    // The pre-r408 shape — hand-written companyId / periodKey hidden inputs and no `run` — is gone.
-    expect(form).not.toContain('<input type="hidden" name="companyId"');
+    expect(PREVIEW_CODE).toContain('const listingHref = `/payroll/borang-8a/listing?${documentQuery}`;');
+    expect(PREVIEW_CODE).not.toContain('<form');
   });
 
   it("serves the preview as the download's own bytes, only the disposition differs", () => {
@@ -350,9 +346,11 @@ describe('the drawn page is the agency’s sheet, and its totals reconcile to th
     expect(st.size).toBeLessThan(8);
   });
 
-  it('reproduces neither page 2’s guidance, nor the OCR ids, nor the logo, nor the false footer', () => {
+  // Board b8b9972e — the logo is now drawn (PERKESO's own image, tested in test/perkeso-forms-b8b9972e.test.ts);
+  // page 2's guidance and the OCR ids stay off the page.
+  it('reproduces neither page 2’s guidance, nor the OCR ids, nor the false footer', () => {
     const src = code('lib/borang-8a-pdf.ts');
-    for (const absent of ['PANDUAN MENGISI', 'RM3000', 'RM3,000', '2346249101', '3659249109', 'embedPng', 'embedJpg', 'publishes no blank']) {
+    for (const absent of ['PANDUAN MENGISI', 'RM3000', 'RM3,000', '2346249101', '3659249109', 'embedJpg', 'publishes no blank']) {
       expect(src, absent).not.toContain(absent);
     }
   });

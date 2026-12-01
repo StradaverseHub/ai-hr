@@ -20,7 +20,7 @@ import {
   sipRowsFrom,
   type SipRow,
 } from '../lib/sip-contribution';
-import { SIP_HEADINGS, SIP_RULED_ROWS, SIP_SHEET, renderSipContributionPdf } from '../lib/sip-contribution-pdf';
+import { SIP_HEADINGS, SIP_RULED_ROWS, SIP_SHEET, renderSipContributionPdf, sipContributionProvenance } from '../lib/sip-contribution-pdf';
 import { borang8BFrom, borang8BMonth, missingBorang8BHeader } from '../lib/borang-8b';
 import {
   BORANG_8B_RULE,
@@ -221,8 +221,9 @@ describe('the EIS (SIP) schedule paginates, and every sheet reconciles to the li
     for (const banned of [/tandatangan/i, /akuan/i, /signature/i, /declar/i, /cop majikan/i, /official/i]) {
       expect(text, String(banned)).not.toMatch(banned);
     }
-    // The provenance says what it is, and is not.
-    expect(text).toMatch(/not a PERKESO form/);
+    // Board b8b9972e — no small print of ours at the foot; the PDF's Subject says what it is, and is not.
+    expect(text).not.toMatch(/Our own layout|Susun atur kami/);
+    expect(sipContributionProvenance({ contributionMonth: '072026', payrollPeriodKey: '2026-07' })).toMatch(/not a PERKESO-printed form/);
   });
 
   it('fits every heading line inside its own column', async () => {
@@ -365,13 +366,14 @@ describe('both forms left the planned list and joined the catalog', () => {
     expect(b8b.submission?.dueDayOfNextMonth).toBeNull();
   });
 
-  it('keeps SIP 2 / SIP 2A planned, and nothing named 8B or the old "SIP Forms" is still planned', () => {
+  // Board b8b9972e — SIP 2 / SIP 2A LEFT the planned list: built as two forms (test/perkeso-forms-b8b9972e.test.ts).
+  it('plans nothing named 8B, the old "SIP Forms" or SIP 2 / SIP 2A any more', () => {
     const ids = MY_PLANNED_FORMS.map((p) => p.id);
-    expect(ids).toContain('perkeso.sip-2');
+    expect(ids).not.toContain('perkeso.sip-2');
     expect(ids).not.toContain('perkeso.borang-8b');
     expect(ids).not.toContain('perkeso.sip');
     const ns = en.payroll.statutoryForms as Record<string, string>;
-    expect(ns.planned_perkeso_sip_2).toBe('SIP 2 / SIP 2A');
+    expect(ns.planned_perkeso_sip_2).toMatch(/^\[retired b8b9972e — /);
     for (const k of ['planned_perkeso_borang_8b', 'planned_perkeso_borang_8b_hint', 'planned_perkeso_sip', 'planned_perkeso_sip_hint']) {
       expect(ns[k], k).toMatch(/^\[retired r412 — /);
     }

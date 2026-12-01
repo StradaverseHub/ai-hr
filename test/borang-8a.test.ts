@@ -424,8 +424,9 @@ describe('the typed STATUS column', () => {
     expect(code('localization/my/borang-8a.ts')).not.toContain("status: ''");
   });
 
-  it('is what the review screen submits, under the prefix the loader reads', () => {
-    expect(PREVIEW).toContain('`${BORANG_8A_STATUS_PARAM_PREFIX}${r.employmentId}`');
+  // Board b8b9972e — the status boxes moved from the table under the preview to the Detail Listing.
+  it('is what the Detail Listing submits, under the prefix the loader reads', () => {
+    expect(read('app/payroll/perkeso-listing/listing.tsx')).toContain('`${BORANG_8A_STATUS_PARAM_PREFIX}${r.employmentId}`');
     expect(SHARED).toContain('statusOverridesFrom(p.query)');
   });
 });
@@ -451,7 +452,9 @@ describe('the plain-text twin', () => {
   /** It says what it is. A page that looks like a government form and is not one is the whole risk. */
   it('says on its face that it is not PERKESO artwork', () => {
     expect(text).toMatch(/NOT PERKESO ARTWORK/i);
-    expect(PDF_SRC).toContain('bukan borang rasmi PERKESO');
+    // Board b8b9972e — the drawn page no longer prints it at its foot; the PDF says it in its Subject instead.
+    expect(PDF_SRC).toContain("not a PERKESO-printed form");
+    expect(PDF_SRC).toContain('doc.setSubject(borang8AProvenance(form))');
   });
 
   /**
@@ -1069,14 +1072,14 @@ describe('64c09b0e — the one-long-line notice on the Borang 8A preview', () =>
    * Pinned here as well as in test/perkeso-socso-file.test.ts because this is the round that edited the
    * lines around it (r215's lesson, re-pinned by 64c09b0e).
    */
-  it('leaves the GET download form exactly as it was — the report button keeps its own name/value', () => {
-    expect(PREVIEW).toMatch(/name="report"\s*\n?\s*value="1"/);
+  // Board b8b9972e — the download FORM went with the table it sat under (now the Detail Listing). The downloads are
+  // the viewer's links, and the report is its own link with `report=1` after the form's parameters — never a
+  // hidden input. Every one of them carries the same document query.
+  it('offers the downloads and the report as links carrying the one document query', () => {
+    expect(PREVIEW).toContain('href: `/payroll/borang-8a/file?${documentQuery}&report=1`');
     expect(PREVIEW).not.toContain('/payroll/borang-8a/file?report');
     expect(PREVIEW).not.toMatch(/<input[^>]*name="report"/);
-    // The three download buttons and the report button all still post to the one route, by formAction.
-    expect(PREVIEW.match(/formAction="\/payroll\/borang-8a\/file"/g)).toHaveLength(2);
-    expect(PREVIEW).toContain('formAction="/payroll/borang-8a/pdf"');
-    expect(PREVIEW).toContain('formAction="/payroll/borang-8a/text"');
+    for (const route of ['pdf', 'text', 'file']) expect(PREVIEW).toContain(`href: \`/payroll/borang-8a/${route}?\${documentQuery}\``);
   });
 });
 
@@ -1129,14 +1132,12 @@ describe('5dbce839 — one .txt is for reading, one is for uploading, in every l
    * beside the labels this round reworded, because rewording a button is exactly when somebody
    * "tidies up" the attribute soup underneath it.
    */
-  it('rewords the labels without touching how the report button asks for the report', () => {
-    expect(PREVIEW).toMatch(/name="report"\s*\n?\s*value="1"/);
+  // Board b8b9972e — the downloads are the viewer's links now (the form under the table is gone), same labels.
+  it('rewords the labels without touching how the report is asked for', () => {
+    expect(PREVIEW).toContain('href: `/payroll/borang-8a/file?${documentQuery}&report=1`');
     expect(PREVIEW).not.toContain('/payroll/borang-8a/file?report');
     expect(PREVIEW_CODE).not.toMatch(/<input[^>]*name="report"/);
-    // Three download buttons and the report button, each still its own formAction on the same form.
-    expect(PREVIEW).toContain('formAction="/payroll/borang-8a/text"');
-    expect(PREVIEW).toContain('formAction="/payroll/borang-8a/file"');
-    expect(PREVIEW).toContain("{t('downloadText')}");
-    expect(PREVIEW).toContain("{t('downloadFile')}");
+    expect(PREVIEW).toContain("label: t('downloadText')");
+    expect(PREVIEW).toContain("label: t('downloadFile')");
   });
 });

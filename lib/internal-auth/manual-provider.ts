@@ -24,8 +24,8 @@ export function internalManualProvider(): ManualAccountProvider {
       if (e.issuer !== internalIssuer(e.tenant_id)) throw new ManualIdentityError('forbidden');
       return translated(() => createDisabledCredential({ tenantId: e.tenant_id, username: e.username, email: e.email, enrollmentId: e.id }));
     },
-    async setPassword(e, password) { await checked(e); await translated(() => updateDisabledCredential(e.subject!, 'password', password)); },
-    async enable(e) { await checked(e); await translated(() => updateDisabledCredential(e.subject!, 'enable')); },
+    async setPassword(e, password, firstLogin) { await checked(e); await translated(() => updateDisabledCredential(e.subject!, 'password', password, firstLogin)); },
+    async enable(e) { await checked(e); return translated(() => updateDisabledCredential(e.subject!, 'enable')); },
     async cancel(e) {
       const known = e.subject || (await readRecord<{ subject: string }>(admittedAuthSql, `manual-intent:${e.id}`))?.subject;
       if (!known) return;

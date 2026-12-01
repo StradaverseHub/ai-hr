@@ -4,6 +4,7 @@
  * framed preview and the download are the same bytes. NO DOMAIN EVENT: rendering a form is a read.
  */
 import { borang8BFilename, renderBorang8BPdf } from '@/lib/borang-8b-pdf';
+import { readPerkesoLogo } from '@/lib/agency-logo';
 import { loadBorang8B } from '../shared';
 
 export const runtime = 'nodejs';
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
       status: 422,
     });
   }
-  const pdf = await renderBorang8BPdf(loaded.form);
+  const pdf = await renderBorang8BPdf(loaded.form, { logo: readPerkesoLogo() });
   const disposition = q.get('disposition') === 'inline' ? 'inline' : 'attachment';
   return new Response(Buffer.from(pdf), {
     headers: {
