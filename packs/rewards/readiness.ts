@@ -142,7 +142,7 @@ export async function openRewardCycle(ctx:SessionContext,raw:unknown){
  *
  * Who: whole-group Group Rewards (every company of the cycle, beside the Checklist), and any Rewards configuration
  * editor (Group Rewards, CTRO or HR Admin with authority over a company, app.reward_config_editor) for the companies
- * they configure. Read: one statement, app.reward_cycle_companies (migration 7880), whatever the number of companies.
+ * they configure. Read: one statement, app.reward_cycle_companies (migration 7920), whatever the number of companies.
  * Open to Company CEO: app.reward_companies_open in the command transaction, then the reward-unit.preparation-released
  * notices (one multi-row insert) and ONE Activity row naming every company opened, the reason and the failing checks. */
 export type RewardCycleCompanies={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number;open:boolean};checklist:boolean;rows:RewardCompanyRow[]};

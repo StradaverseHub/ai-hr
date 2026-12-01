@@ -212,7 +212,7 @@ describe('343ae9cf sign-off, authority, opening and the release gate',()=>{
  },60_000);
 });
 
-/* Boards 3d3b46d4 + 7662ab33: Cycle readiness › Companies and Open to Company CEO (migration 7880). */
+/* Boards 3d3b46d4 + 7662ab33: Cycle readiness › Companies and Open to Company CEO (migration 7920). */
 let payroll:Actor;
 /** Everything the nine checks need for unit A: Review Plans choices, a Payroll seat on both reviews, no people on unit A
  *  (so it has no data blocker) and a certification of the current data. Unit B keeps its people. */

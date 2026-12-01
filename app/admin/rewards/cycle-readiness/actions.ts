@@ -44,7 +44,7 @@ export async function openRewardCycleAction(data:FormData):Promise<ActionNavigat
 }
 
 /** Boards 3d3b46d4 + 7662ab33 — Companies tab: Open to Company CEO for the chosen reviews. Called from the client table
- * (companies.tsx), which then opens the tab again in-app. The owner (openRewardCompanies, migration 7880) re-checks the
+ * (companies.tsx), which then opens the tab again in-app. The owner (openRewardCompanies, migration 7920) re-checks the
  * authority, the open cycle, every company's live checks and the reason in its transaction. */
 export type OpenCompaniesResult={ok:true;opened:number;refused:Pick<RewardCompanyOpenOutcome,'unitId'|'company'|'outcome'|'failing'|'missingRoles'|'dataBlockers'>[]}|{ok:false;error:string};
 export async function openCompaniesAction(input:{cycleId:string;unitIds:string[];reason?:string}):Promise<OpenCompaniesResult>{

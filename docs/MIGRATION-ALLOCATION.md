@@ -1,23 +1,23 @@
 # Boards 3d3b46d4 + 7662ab33: Cycle readiness Companies tab and the 7662ab33 review correction, 1 December 2026
 
-Reserve `7880_reward_company_readiness`, journal index `11280`, timestamp `1795495007880`, SQL SHA-256 `38194ad5c9943c6b20efdaa405701ed99c1d033ab8ec05071702df32522b26f8`, and
-`7890_reward_review_7662ab33_correction`, journal index `11290`, timestamp `1795495007890`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
-Allocated by the builder session of branch `claude/rewards-company-readiness-3d3b46d4`, built on PR 396
-(`claude/rd42-menu-restructure-ab2ec873`, ledger ending `7730`, index `11130`). Checked on 1 December 2026: origin/main and
-origin/alpha end at `7765`; open branches hold up to `7840` (`7775`-`7830` on `claude/rd42-stages2-5-onbase`, `7835`
-first-login, `7840` person admin arm); staging's ordered ledger ended at id 1274. Both numbers sit above every one of
-them. Depends on 7630, 7660 and 7730 (restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted`
-and 5400's `app.reward_preparation_check_guard`). Recheck both installations' watermarks and every competing reservation
-at admission.
+Reserve `7920_reward_company_readiness`, journal index `11320`, timestamp `1795495007920`, SQL SHA-256 `38194ad5c9943c6b20efdaa405701ed99c1d033ab8ec05071702df32522b26f8`, and
+`7930_reward_review_7662ab33_correction`, journal index `11330`, timestamp `1795495007930`, SQL SHA-256 `83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350`.
+Built on PR 396 (`claude/rd42-menu-restructure-ab2ec873`, ledger ending `7730`, index `11130`). First allocated as 7880 and
+7890 by the builder of `claude/rewards-company-readiness-3d3b46d4`; renumbered the same day by the shared staging queue's
+coordinator so each queued candidate's migrations sit above everything before it: Rewards stages 2-5 with PR 403
+(`7780`-`7830`, `7870`), the board follow-up of PRs 400-402 (`7900`), fix D (`7910`), then these two. Depends on 7630, 7660
+and 7730 (restates 7630's `app.reward_cycle_readiness` and `app.reward_cycle_release_admitted` and 5400's
+`app.reward_preparation_check_guard`). Recheck both installations' watermarks and every competing reservation at
+admission.
 
-7880 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
+7920 creates `public.reward_company_opening` (one row per opening to a Company CEO; FKs to the cycle, review and company;
 one index) with ENABLE ROW LEVEL SECURITY, no policy and REVOKE ALL FROM PUBLIC and `ai_hr_app` (the 7630 pattern); adds
 the internal `app.reward_company_failing_checks`, `app.reward_cycle_company_facts` and `app.reward_cycle_opening_admitted`
 (no application grant), the company-deletion in-use check `app.reward_company_opening_company_in_use(uuid)` and the
 SECURITY DEFINER `app.reward_cycle_companies(uuid,date)` and
 `app.reward_companies_open(uuid,uuid[],text,date)` (EXECUTE to `ai_hr_app` only, pinned search paths); and restates three
 functions with CREATE OR REPLACE (owners and grants kept). No CREATE POLICY, so no access-rule text changes; no existing
-table, column, row, policy or grant changes; no backfill. 7890 is data only: a guarded correction of one staging review
+table, column, row, policy or grant changes; no backfill. 7930 is data only: a guarded correction of one staging review
 that changes nothing elsewhere; it lifts and restores forced row security on three tables only when that review exists.
 This entry carries no deployment authority.
 

@@ -112,9 +112,9 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Board f156ce40 — the Reward Desk v42 Role permissions rows (four owner-owned function replacements, no table change).
  {idx:11130,version:'7',when:1795495007730,tag:'7730_reward_role_grid_v42_rows',breakpoints:true},
  // Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies: the per-company readiness owner, the opening record and command.
- {idx:11280,version:'7',when:1795495007880,tag:'7880_reward_company_readiness',breakpoints:true},
+ {idx:11320,version:'7',when:1795495007920,tag:'7920_reward_company_readiness',breakpoints:true},
  // Board 7662ab33 — the guarded correction of one staging review (data only; a no-op without that review).
- {idx:11290,version:'7',when:1795495007890,tag:'7890_reward_review_7662ab33_correction',breakpoints:true},
+ {idx:11330,version:'7',when:1795495007930,tag:'7930_reward_review_7662ab33_correction',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

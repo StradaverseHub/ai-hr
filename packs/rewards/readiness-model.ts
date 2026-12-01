@@ -191,7 +191,7 @@ export function rewardReadinessShows(filter: RewardReadinessFilter, code: string
 }
 
 /** Boards 3d3b46d4 + 7662ab33 — Cycle readiness › Companies. One row per company review of the cycle, read in one
- * statement from the per-company readiness owner (app.reward_cycle_company_facts, migration 7880), which the
+ * statement from the per-company readiness owner (app.reward_cycle_company_facts, migration 7920), which the
  * Checklist's B02, O02 and C04 counts also come from. The nine checks, in display order: */
 export const REWARD_COMPANY_CHECKS = ['pat', 'salaryStructure', 'bonusMatrix', 'companyCeo', 'buCeo', 'pbp', 'approvalRoles', 'dataCertified', 'dataBlockers'] as const;
 export type RewardCompanyCheck = typeof REWARD_COMPANY_CHECKS[number];

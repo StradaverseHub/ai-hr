@@ -1,4 +1,4 @@
-/** Board 7662ab33 — the guarded data correction in migration 7890, run again here against fictional fixtures. The
+/** Board 7662ab33 — the guarded data correction in migration 7930, run again here against fictional fixtures. The
  * migration names one staging review and its tenant; this test places a fixture review at that id in the test tenant
  * (the tenant literal is swapped for the test tenant's) and proves:
  *  - the correction moves the single-review 2025 cycle to 2026, renames it, makes the review tracked, keeps its entry,
@@ -15,7 +15,7 @@ import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from 
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 
 const TARGET='d6c2c3f0-3780-49e2-a6ba-177834d2dd0c',STAGING_TENANT='11111111-1111-1111-1111-111111111111';
-const MIGRATION=readFileSync('db/migrations/7890_reward_review_7662ab33_correction.sql','utf8');
+const MIGRATION=readFileSync('db/migrations/7930_reward_review_7662ab33_correction.sql','utf8');
 let b:Base,cycleId:string;
 const run=()=>owner.db.execute(sql.raw(MIGRATION.split(STAGING_TENANT).join(b.tenantId)));
 const raw=<T,>(fn:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<T>)=>owner.db.transaction(async tx=>{
@@ -46,7 +46,7 @@ async function build(){
 
 beforeAll(migrateTestDb);afterAll(closeAll);
 
-describe('7662ab33 review correction (migration 7890)',()=>{
+describe('7662ab33 review correction (migration 7930)',()=>{
  beforeEach(build,120_000);
  it('corrects the review once, keeps its entry and logs the reason; a rerun changes nothing',async()=>{
   const before=await state();

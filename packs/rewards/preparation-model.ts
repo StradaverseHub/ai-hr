@@ -11,7 +11,7 @@ export type RewardPreparation = {
   releasedAt: string | null;
   releaseBasis: string | null;
   changeReason: string | null;
-  /** Boards 3d3b46d4 + 7662ab33: set when the review was opened from Cycle readiness › Companies (migration 7880), with
+  /** Boards 3d3b46d4 + 7662ab33: set when the review was opened from Cycle readiness › Companies (migration 7920), with
    *  the reason given and the live checks that failed at that moment. */
   openedVia?: 'company-readiness';
   openReason?: string | null;

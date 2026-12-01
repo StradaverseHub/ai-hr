@@ -2615,7 +2615,7 @@ export async function getRewardPreparationChecklist(ctx:SessionContext,unitId:st
 }
 
 /** 70d5e7c5's Review Set-up list was replaced by Cycle readiness › Companies (board 3d3b46d4, packs/rewards/readiness.ts,
- *  migration 7880): readiness per company is the live checks, and Released means really opened. */
+ *  migration 7920): readiness per company is the live checks, and Released means really opened. */
 export async function changeRewardPreparation(ctx:SessionContext,unitId:string,revision:number,raw:unknown){
  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
  const command=z.discriminatedUnion('kind',[

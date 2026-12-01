@@ -107,7 +107,7 @@ export async function populateAiDeliveryFinancial(c:AiDeliveryFixtureContext):Pr
  for(const step of REWARD_PREPARATION_STEPS){preparation=await getRewardPreparationChecklist(admin,rewardId);await changeRewardPreparation(admin,rewardId,preparation.revision,{kind:'confirm',step,basis:preparation.basis});}
  // Board 343ae9cf: Group Rewards opens the cycle in Cycle readiness before the first release to Company CEOs (migration 7630).
  await c.owner.db.execute(sql`update reward_cycle set opened_at=now(),opened_by=${admin.userId!}::uuid,open_reason='Fictional browser fixture cycle opened before every readiness sign-off' where id=(select cycle_id from reward_unit where id=${rewardId}::uuid) and opened_at is null`);
- // Boards 3d3b46d4 + 7662ab33: the review opens to its Company CEO from Cycle readiness › Companies (migration 7880); the
+ // Boards 3d3b46d4 + 7662ab33: the review opens to its Company CEO from Cycle readiness › Companies (migration 7920); the
  // fixture's checks need not all pass, so the opening carries a recorded reason.
  const [cycleRow]=await c.owner.db.execute<{cycle:string}>(sql`select cycle_id::text as cycle from reward_unit where id=${rewardId}::uuid`);
  const opening=await openRewardCompanies(admin,{cycleId:cycleRow.cycle,unitIds:[rewardId],reason:'Fictional browser review opened to its Company CEO after checking'});
