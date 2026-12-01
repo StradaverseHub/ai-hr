@@ -106,6 +106,12 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    at two workers. The owner then let other releases go ahead while the stages 2–5 build is slimmed down ("Yes, others
    go ahead", relayed by the release coordinator, 1 December 2026). Reducing what each page-data worker loads (the (c)
    footprint work) is now the route to a two-worker canonical build with real margin.
+   Asked whether to ship stages 2–5 without PR 403 or try three workers, the owner answered **"Ship without PR 403"**
+   (1 December 2026, in the stages 2–5 release session). The stages 2–5 release is therefore cut from main before
+   PR 403 (35d8dc2782 plus PR 405's test fix), which built with two workers (46643449247); PR 403 ships in the board
+   follow-up release. The footprint finding is recorded with the follow-up: Next 16.3+ runs page-data workers with
+   `--enable-source-maps` (`enablePrerenderSourceMaps` defaults to true), and the retained source maps held about
+   1.2 GB of each worker's ~2 GB heap.
 
 5. **The page-data worker waits for `next` to release memory.** Even with one worker, the overlap at compile end left
    the canonical builds of the combined Rewards candidate `c2a212c3` at 0.89 and 1.10 GiB available (46496645351,
