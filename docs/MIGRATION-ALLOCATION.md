@@ -1,12 +1,14 @@
 # Board 179689a3: First-time login temporary password for Pending Activation accounts, 1 December 2026
 
-Reserve `7840_first_login_temporary_password`, journal index `11240`, timestamp `1795495007840`, SQL SHA-256
-`4f2a92c56ce5837be9ed859afcb2c81f213e80ee6559a8cacd352e87baf3f202`. Granted by the 1 December board batch coordinator together with `7850` (held for a second file
-only if one is genuinely needed; unused). Neighbours on the 1 December branch scan: `7770` is the board combined release,
-`7780`-`7830` are Reward Desk stages 2-5 (renumbered) and `7720` is unaccounted for (not used). Built on main 4afcf2a1fb,
-whose journal ends at `7710` (index `11110`). Depends on 7700 (`released_at`, `app.external_login_rank`, deletion and
-merge facts). Admission must recheck both installations' watermarks and ordered applied hashes; a lower timestamp
-applied after a higher one can be silently skipped.
+Reserve `7835_first_login_temporary_password`, journal index `11235`, timestamp `1795495007835`, SQL SHA-256
+`cc42da0466c09b48848e7649dd1790ca076e6f8b66995cab486ee739e43227bf`. First granted as 7840 by the 1 December board batch coordinator; renumbered to 7835
+because the staging queue holds 7840 for fix D (person admin access, owner-approved). 7835 sits above Reward Desk
+stages 2-5 (`7780`-`7830`, renumbered) and below fix D's `7840`; this release therefore follows stages 2-5 in the
+staging queue. Other neighbours on the 1 December branch scan: `7770` is the board combined release and `7720` is
+unaccounted for (not used); `7850` was offered as a second slot and is unused. Built on main 4afcf2a1fb (merged with
+main 9e88f54f84), whose journal ends at `7710` (index `11110`). Depends on 7700 (`released_at`,
+`app.external_login_rank`, deletion and merge facts). Admission must recheck both installations' watermarks and
+ordered applied hashes; a lower timestamp applied after a higher one can be silently skipped.
 
 Adds the nullable `app_manual_identity_enrollment.awaiting_first_login_since` (NULL on every existing row) with the
 CHECK `manual_identity_awaiting_first_login_active` (only an active enrollment awaits a first sign-in; every existing

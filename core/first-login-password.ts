@@ -11,7 +11,7 @@
  *    username) replaces the previous one at once: the credential version rotates, so the old password, every challenge
  *    and any half-finished sign-in stop working.
  * An open invitation stays open; whichever the employee completes first activates the account and withdraws the other
- * (lib/internal-auth/service.ts and migration 7840). The password is never stored readable, never returned, never an
+ * (lib/internal-auth/service.ts and migration 7835). The password is never stored readable, never returned, never an
  * audit field and never emailed; only the panel that typed or generated it holds it, until it is closed. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';

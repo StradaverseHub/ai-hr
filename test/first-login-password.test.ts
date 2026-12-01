@@ -1,5 +1,5 @@
 /** Board 179689a3 — First-time login temporary password for Pending Activation accounts (core/first-login-password.ts,
- * lib/internal-auth/service.ts, migration 7840) on real private storage, real HR bindings and real invitations. It proves:
+ * lib/internal-auth/service.ts, migration 7835) on real private storage, real HR bindings and real invitations. It proves:
  *  - the login stays Pending Activation until its first session, which needs the forced password change (even with the
  *    Password Policy's first-change switch off) and authenticator enrolment; the temporary password is then burned;
  *  - replacing invalidates the previous password and any half-finished sign-in at once; expired and used passwords fail;

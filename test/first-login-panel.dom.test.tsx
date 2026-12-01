@@ -13,7 +13,8 @@ import viMessages from '../messages/vi.json';
 import th from '../messages/th.json';
 import ta from '../messages/ta.json';
 import {NEW_PASSWORD_REQUIREMENTS,passwordMeetsRequirements} from '../lib/password-policy';
-const ports=vi.hoisted(()=>({action:vi.fn()}));
+const ports=vi.hoisted(()=>({action:vi.fn(),replace:vi.fn()}));
+vi.mock('next/navigation',()=>({useRouter:()=>({replace:ports.replace,refresh:vi.fn()})}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('../app/admin/users/first-login-actions',()=>({firstLoginPasswordAction:ports.action}));
 import {FirstLoginPanel,type FirstLoginPanelProps} from '../app/admin/users/first-login-panel';
@@ -75,6 +76,8 @@ describe('First-time login panel',()=>{
   await waitFor(()=>expect(screen.queryByTestId('first-login-saved')).toBeNull());
   expect(document.body.innerHTML).not.toContain(GOOD);
   expect(screen.getByRole('link',{name:f.backToUsers})).toHaveAttribute('href','/admin/users');
+  // The activation page is not redrawn (the person now has a login).
+  expect(ports.replace).not.toHaveBeenCalled();
  });
  it('shows a refusal by its code and keeps the typed values',async()=>{
   ports.action.mockResolvedValue({status:'failed',code:'username-taken'});
@@ -87,6 +90,17 @@ describe('First-time login panel',()=>{
   expect(screen.queryByRole('checkbox')).toBeNull();expect(screen.queryByLabelText(f.role)).toBeNull();
   expect(screen.getByText(f.currentUsed)).toBeTruthy();expect(screen.queryByText(f.invitationNote)).toBeNull();
   fill(f.password,GOOD);fill(f.confirmPassword,GOOD);expect(submit()).toBeEnabled();
+ });
+ it('after a replacement, closing clears the password and redraws the page below the app frame',async()=>{
+  ports.action.mockResolvedValue({status:'saved',username:'nur.example',organization:'example',expiresAt:Date.now()+86_400_000});
+  show({mode:'replace',targetId:'33333333-3333-4333-8333-333333333333',defaultUsername:'nur.example',currentExpiresAt:Date.now()+3600_000,roles:undefined,companies:undefined});
+  fill(f.password,GOOD);fill(f.confirmPassword,GOOD);
+  await act(async()=>{fireEvent.click(submit());});
+  expect((await screen.findByTestId('first-login-saved')).textContent).toContain(GOOD);expect(ports.replace).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:f.done}));
+  await waitFor(()=>expect(screen.queryByTestId('first-login-saved')).toBeNull());
+  expect(document.body.innerHTML).not.toContain(GOOD);
+  expect(ports.replace).toHaveBeenCalledExactlyOnceWith(`${window.location.pathname}${window.location.search}${window.location.hash}`,{scroll:false});
  });
  it.each(Object.keys(locales) as (keyof typeof locales)[])('renders every label in %s',locale=>{
   show({},locale);expect(screen.getByTestId('first-login-panel')).toBeTruthy();

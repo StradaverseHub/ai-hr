@@ -1,6 +1,6 @@
 /** Board 179689a3 — the First-time login server action (app/admin/users/first-login-actions.ts) with a synthetic session,
  * owner and revalidation ports: it uses the verified session and the exact target, returns no password, never
- * redirects (so no value reaches a URL), refreshes only fixed routes and redacts every failure to a fixed code. */
+ * redirects (so no value reaches a URL), refreshes nothing (the panel redraws below the frame) and redacts every failure to a fixed code. */
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 const ports=vi.hoisted(()=>({session:vi.fn(),set:vi.fn(),replace:vi.fn(),revalidate:vi.fn(),redirect:vi.fn()}));
 vi.mock('../lib/session',()=>({getSession:ports.session}));
@@ -31,15 +31,15 @@ describe('First-time login action',()=>{
   expect(result).toEqual({status:'saved',username:'emp-1042',organization:'example',expiresAt:1796000000000});
   expect(JSON.stringify(result)).not.toContain(SECRET);
   expect(ports.set).toHaveBeenCalledExactlyOnceWith(actor,{id:SETUP,personId:PERSON,username:'emp-1042',password:SECRET,confirmPassword:SECRET,hours:'72',role:'employee',companyId:null,attested:true});
-  // The activation page is not refreshed (the panel stays to copy once); the Users list is.
-  expect(ports.revalidate.mock.calls).toEqual([['/admin/users']]);
+  // Nothing is revalidated: the panel stays to copy once and redraws below the frame when closed (frame-redraw rule).
+  expect(ports.revalidate).not.toHaveBeenCalled();
   expect(ports.redirect).not.toHaveBeenCalled();
  });
- it('replaces on the exact login and refreshes only its page and the list',async()=>{
+ it('replaces on the exact login without a page refresh',async()=>{
   const result=await firstLoginPasswordAction(initial,form({mode:'replace',targetId:LOGIN,username:'nur.example',password:SECRET,confirmPassword:SECRET,hours:'24'}));
   expect(result).toMatchObject({status:'saved',username:'nur.example'});expect(JSON.stringify(result)).not.toContain(SECRET);
   expect(ports.replace).toHaveBeenCalledExactlyOnceWith(actor,LOGIN,{password:SECRET,confirmPassword:SECRET,hours:'24',username:'nur.example'});
-  expect(ports.revalidate.mock.calls).toEqual([['/admin/users'],[`/admin/users/${LOGIN}/account`]]);
+  expect(ports.revalidate).not.toHaveBeenCalled();
  });
  it('refuses unknown modes and malformed targets before the owner',async()=>{
   for(const values of [{mode:'delete',targetId:PERSON},{mode:'create',targetId:'../admin'},{mode:'replace',targetId:''}]){
@@ -47,7 +47,7 @@ describe('First-time login action',()=>{
   }
   expect(ports.set).not.toHaveBeenCalled();expect(ports.replace).not.toHaveBeenCalled();expect(ports.session).not.toHaveBeenCalled();
  });
- it('reports owner refusals as their code and redacts everything else, without refreshing',async()=>{
+ it('reports owner refusals as their code and redacts everything else',async()=>{
   ports.set.mockRejectedValue(new FirstLoginPasswordError('username-taken'));
   expect(await firstLoginPasswordAction(initial,create())).toEqual({status:'failed',code:'username-taken'});
   ports.set.mockRejectedValue(Error(`PRIVATE database detail ${SECRET}`));

@@ -106,7 +106,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
- {idx:11240,version:'7',when:1795495007840,tag:'7840_first_login_temporary_password',breakpoints:true},
+ {idx:11235,version:'7',when:1795495007835,tag:'7835_first_login_temporary_password',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

@@ -6,11 +6,13 @@
  * state (typed or generated here, never returned by the server) and is cleared when the section is closed. */
 import {startTransition,useActionState,useId,useRef,useState} from 'react';
 import Link from 'next/link';
+import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {ActionButton} from '@/components/ui/action-button';
 import {btnGhost,btnPrimary,inputCls} from '@/components/ui';
 import {formatDmyTime} from '@/lib/date-display';
 import type {PasswordRequirements} from '@/lib/password-policy';
+import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {FIRST_LOGIN_DEFAULT_HOURS,FIRST_LOGIN_HOURS,browserRandomInt,canonicalUsername,passwordAcceptable,passwordCandidate,usernameAllowed} from '@/lib/first-login-password';
 import {firstLoginPasswordAction,type FirstLoginActionState} from './first-login-actions';
 
@@ -42,7 +44,7 @@ export type FirstLoginPanelProps={
 };
 
 export function FirstLoginPanel(props:FirstLoginPanelProps){
- const t=useTranslations('admin.users.firstLogin'),id=useId();
+ const t=useTranslations('admin.users.firstLogin'),id=useId(),router=useRouter();
  const [state,action,pending]=useActionState<FirstLoginActionState,FormData>(firstLoginPasswordAction,{status:'idle'});
  const [username,setUsername]=useState(props.defaultUsername??'');
  const [password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
@@ -66,7 +68,9 @@ export function FirstLoginPanel(props:FirstLoginPanelProps){
  async function copy(kind:Exclude<Copied,'failed'|null>,value:string){
   try{if(!value||!navigator.clipboard)throw Error('unavailable');await navigator.clipboard.writeText(value);setCopied(kind);}catch{setCopied('failed');}
  }
- function close(){submitted.current='';setPassword('');setConfirm('');setCopied(null);setClosed(true);}
+ // Closing clears the password, then (replace) draws the account page again below the app frame, so its status, expiry
+ // and history show the save. A new login's activation page is not redrawn: that person now has a login (Back to Users).
+ function close(){submitted.current='';setPassword('');setConfirm('');setCopied(null);setClosed(true);if(props.mode==='replace')redrawPageKeepingFrame(router);}
  const used=props.mode==='replace'&&(props.currentUsed||(props.currentExpiresAt!=null&&props.currentExpiresAt<=Date.now()));
  return <section aria-labelledby={`${id}-title`} className="grid gap-4 lg:grid-cols-2" data-testid="first-login-panel">
   <div className="space-y-4 rounded-lg border border-border p-5">

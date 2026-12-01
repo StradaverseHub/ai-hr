@@ -308,7 +308,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
- {idx:11240,version:'7',when:1795495007840,tag:'7840_first_login_temporary_password',breakpoints:true},
+ {idx:11235,version:'7',when:1795495007835,tag:'7835_first_login_temporary_password',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1529,7 +1529,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)',app:true},
    {fn:'app.reward_config_creator_unit_ids()',app:true},
    {fn:'app.reward_config_creator_setup_rows()',app:true},
-   // 7840 (board 179689a3): First-time login definers; each re-proves the tenant and group administration, or (sign-in)
+   // 7835 (board 179689a3): First-time login definers; each re-proves the tenant and group administration, or (sign-in)
    // the exact bound identity; the invitation helper needs the raw token.
    {fn:'app.first_login_role_admitted(text,text,uuid)',app:true},
    {fn:'app.manual_identity_await_first_login(uuid)',app:true},
