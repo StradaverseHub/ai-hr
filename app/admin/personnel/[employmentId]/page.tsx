@@ -61,6 +61,7 @@ import { LocationAssignment } from '@/components/attendance/location-assignment'
 import { hasPersonPhoto } from '@/core/person-photo';
 import { PhotoLightbox } from './photo-lightbox';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
+import { ActionNavigateForm } from '@/components/action-navigate-form';
 import { DateField } from '@/components/ui/date-field';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { joinableSuperiorLineIds } from '@/lib/direct-superior-period';
@@ -1697,7 +1698,8 @@ export default async function EmployeePage({
                           {/* 038c304b / bc6b5490 — Delete, behind a confirmation that names the record. Inside the
                               tab shell, so the shell injects the tab like Terminate. */}
                           {!r.legacyEnded && (
-                          <form action={deleteCp38Action}>
+                          // ADR 0181 rule 4: the delete returns the page's address and the client navigates in-app.
+                          <ActionNavigateForm action={deleteCp38Action}>
                             <input type="hidden" name="employmentId" value={emp.employmentId} />
                             <input type="hidden" name="id" value={r.id} />
                             <ConfirmSubmit
@@ -1713,7 +1715,7 @@ export default async function EmployeePage({
                             >
                               {tCp38('delete')}
                             </ConfirmSubmit>
-                          </form>
+                          </ActionNavigateForm>
                           )}
                         </div>
                       </td>

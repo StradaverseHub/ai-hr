@@ -9,6 +9,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { Badge, ErrorBanner, Field, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { formatMoney } from '@/lib/money';
+import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import {
   removeFixedTransactionDialogAction,
   saveFixedTransactionDialogAction,
@@ -142,19 +143,20 @@ export function EditFixedDialog({
   useEffect(() => {
     if (!saveState?.ok) return;
     const { router: r, labels: l, onClose: close } = latest.current;
-    // Nothing changed wrote nothing: close without re-reading the list or announcing a save.
+    // Nothing changed wrote nothing: close without re-reading the list or announcing a save. Otherwise close FIRST
+    // (it strips any edit= from the address), then redraw the list below the frame (ADR 0181 rule 4).
+    close();
     if (saveState.changed) {
       toast.success(l.saved);
-      r.refresh();
+      redrawPageKeepingFrame(r);
     }
-    close();
   }, [saveState]);
   useEffect(() => {
     if (!removeState?.ok) return;
     const { router: r, labels: l, onClose: close } = latest.current;
     toast.success(l.removed);
-    r.refresh();
     close();
+    redrawPageKeepingFrame(r);
   }, [removeState]);
 
   const formId = `fixed-edit-${row.id}`;

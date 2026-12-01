@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
 import { setCp38, updateCp38, terminateCp38, deleteCp38 } from '@/core/cp38';
 import { cp38ErrorKey, cp38FormValues } from '@/lib/cp38-form';
+import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 
 // CP38 is per-employee master data managed from the employee detail page. Each action is admin-only
 // (requireAdmin), routes through the event-logged service — which also checks that the caller administers payroll
@@ -64,15 +65,29 @@ export async function terminateCp38Action(formData: FormData) {
   back(employmentId, 'toast=Saved', formData);
 }
 
-/** 038c304b / bc6b5490 — Delete, behind the confirmation that names the record (ConfirmSubmit on the card). */
-export async function deleteCp38Action(formData: FormData) {
+/** The employee page's address for a CP38 outcome, keeping the tab the form was posted from. */
+const backHref = (employmentId: string, qs: string, formData: FormData) => {
+  const tab = String(formData.get('tab') ?? '').trim();
+  return `/admin/personnel/${employmentId}?${qs}${tab ? `&tab=${encodeURIComponent(tab)}` : ''}`;
+};
+
+/**
+ * 038c304b / bc6b5490 — Delete, behind the confirmation that names the record (ConfirmSubmit on the card).
+ *
+ * Keeps the app frame (ADR 0181 rule 4, lib/action-navigation.ts): posted by <ActionNavigateForm>, it returns the
+ * page's address with its outcome and the client navigates in-app, so only the employee page is drawn again. It
+ * never revalidates. From a plain form it redirects to the same address, which draws that page afresh.
+ */
+export async function deleteCp38Action(formData: FormData): Promise<ActionNavigation | void> {
   const s = await requireAdmin();
   const employmentId = String(formData.get('employmentId'));
+  let qs = 'toast=Deleted';
   try {
     await deleteCp38(s, { id: String(formData.get('id')) });
   } catch (e) {
-    back(employmentId, errorQs(e), formData);
+    qs = errorQs(e);
   }
-  revalidatePath(`/admin/personnel/${employmentId}`);
-  back(employmentId, 'toast=Deleted', formData);
+  const href = backHref(employmentId, qs, formData);
+  if (requestsClientNavigation(formData)) return { navigate: href };
+  redirect(href);
 }
