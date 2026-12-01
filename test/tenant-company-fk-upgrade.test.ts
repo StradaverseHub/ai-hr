@@ -1542,6 +1542,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
    // 7840 (Release B fix D): the person_rls administration arm, evaluated under every role that reads person.
    {fn:'app.person_admin_arm(uuid,jsonb)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
+   {fn:'app.person_admin_estimate(uuid,integer)',app:true,acl:'{OWNER=X/OWNER,ai_hr_app=X/OWNER,ai_hr_reward_setup_reader=X/OWNER}'},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

@@ -151,7 +151,7 @@ describe('person administration once per statement (7840)',()=>{
   const readers=(await owner.client<{r:string}[]>`select distinct a.grantee::regrole::text as r from pg_class c cross join lateral aclexplode(c.relacl) a
    where c.oid='public.person'::regclass and a.grantee<>c.relowner and a.grantee<>0 order by 1`).map(x=>x.r);
   expect(readers).toContain('ai_hr_app');
-  for(const fn of ['app.person_admin_arm(uuid,jsonb)','app.employment_admin_maps(boolean)','app.payroll_read_access_on(text)']){
+  for(const fn of ['app.person_admin_arm(uuid,jsonb)','app.person_admin_estimate(uuid,integer)','app.employment_admin_maps(boolean)','app.payroll_read_access_on(text)']){
    const[acl]=await owner.client<{pub:boolean;missing:string[]}[]>`select
     exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as pub,
     coalesce((select array_agg(r) from unnest(${readers}::text[]) r where not has_function_privilege(r,p.oid,'EXECUTE')),'{}') as missing
@@ -188,7 +188,7 @@ describe('person administration once per statement (7840)',()=>{
     await setStepMode(STEP,'precomputed');const after=await plans(actors[label]);
     // The margin the arm's COST leaves: the same switched plans with other costs (whether each keeps the legacy tree).
     const variants:Record<string,Plans>={};
-    for(const c of [100,200,400])variants[c]=await plans(actors[label],sql.raw(`alter function app.person_admin_arm(uuid,jsonb) cost ${c}`));
+    for(const c of [50,200])variants[c]=await plans(actors[label],sql.raw(`alter function app.person_admin_arm(uuid,jsonb) cost ${c}`));
     await setStepMode(STEP,'legacy');
     console.info('PERSON_ADMIN_COMPANIES_PLAN_COSTS',JSON.stringify({employment,actor:label,costs:Object.fromEntries(Object.keys(QUERIES).map(n=>[n,{
      legacy:[before[n].cost,before[n].noNestLoop,before[n].noHashJoin],precomputed:[after[n].cost,after[n].noNestLoop,after[n].noHashJoin],
@@ -273,18 +273,19 @@ describe('person administration once per statement (7840)',()=>{
   // Per user and reader setting: the one piece on every person of the tenant.
   expect(Number(result.r.evaluations)).toBe(users*2*persons);
   const ctx=actors['company Payroll partner (A1)'],count=sql`select count(*) from person`;
-  await setStepMode(STEP,'precomputed');
+  // 7760 on, so the per-row legacy calls counted are person_rls's arm alone.
+  await setStepMode(EMPLOYMENT_STEP,'precomputed');await setStepMode(STEP,'precomputed');
   const served=await cost(ctx,count);
   await owner.client`insert into payroll_read_access_tenant(tenant_id,step,trusted) values(${b.tenantId},${STEP},false) on conflict(tenant_id,step) do update set trusted=false`;
   const untrusted=await cost(ctx,count);
   expect(untrusted.rows).toBe(served.rows);
-  expect(untrusted.calls).toBeGreaterThan(served.calls*5);
+  expect(untrusted.calls).toBeGreaterThan(Math.max(50,served.calls*5));
   const before=await look(ctx);
   const[retrusted]=await owner.client<{r:Record<string,unknown>}[]>`select app.payroll_read_access_retrust(${STEP},${b.tenantId}::uuid) as r`;
   expect(retrusted.r).toMatchObject({valuesDiffer:0,raisesDiffer:0,trusted:true});
   expect(await look(ctx)).toEqual(before);
   expect((await cost(ctx,count)).calls).toBe(served.calls);
-  await setStepMode(STEP,'legacy');
+  await setStepMode(STEP,'legacy');await setStepMode(EMPLOYMENT_STEP,'legacy');
  },1_800_000);
 
  it('adds no maintenance to any write (save cost nil by construction)',async()=>{

@@ -1,17 +1,19 @@
 # Release B fix D: person_rls administration arm once per statement, 1 December 2026
 
 Reserve `7840_person_admin_companies`, journal index `11240`, timestamp `1795495007840`, SQL SHA-256
-`8396221214f52fd12a44f2788e305d5f309b93e14b1c3583dccc68982c6e680f`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
+`fd25d625c04e476bebf00e48f7b404d01bb300d200577b4f6f2a52a363dff72b`. Reserved by the coordinator through the Release B integrator on 1 December 2026 (owner
 "Yes, after Release B"). Queue order: Release B (7740-7760), board 7770, PR 390, Rewards stages 2-5 (7780-7830), then
 this step; it releases on its own after Release B hands back. The index follows this base's convention (migration number
 + 3,400). Recheck competing reservations and both installations' ledger maximum before admission. Built on
 `claude/slow-pages-b` 523f4e481 (Release B with 7760, which this step reuses).
 
-Adds the read switch step `person_admin_companies` (7460 machinery, starts `legacy`) and the plain PL/pgSQL arm
-`app.person_admin_arm(uuid, jsonb)` (7760's arm body, its own function for its COST), and records `person_rls` USING
-as three pieces, the step's piece being the EXISTS over the person's employments whose
-`app.can_admin_payroll_for(e.company_id) OR app.can_admin_perfcomp_for(e.company_id)` it restates through 7760's
-per-statement `app.employment_admin_maps`. person_rls applies to PUBLIC, so the arm, the maps and
+Adds the read switch step `person_admin_companies` (7460 machinery, starts `legacy`), the plain PL/pgSQL arm
+`app.person_admin_arm(uuid, jsonb)` (7760's arm body, COST 100) and `app.person_admin_estimate(uuid, integer)` (always
+false, COST 100), and records `person_rls` USING as three pieces, the step's piece being the EXISTS over the person's
+employments whose `app.can_admin_payroll_for(e.company_id) OR app.can_admin_perfcomp_for(e.company_id)` it restates as
+the arm (through 7760's per-statement `app.employment_admin_maps`) OR the estimate function twice, so the planner sees
+the predecessor's three opaque COST 100 calls and keeps its estimates. person_rls applies to PUBLIC, so both functions,
+the maps and
 `app.payroll_read_access_on(text)` are granted EXECUTE to every role holding a privilege on person (today `ai_hr_app`
 and `ai_hr_reward_setup_reader`). No policy, trigger, or row outside the switch tables changes on install; an
 installation adopts it with `app.payroll_read_access_set_mode('person_admin_companies','precomputed')` under its own

@@ -13,20 +13,27 @@
 --
 -- The restated piece keeps the EXISTS and its join exactly and replaces only that term by
 --   app.person_admin_arm(e.company_id, (SELECT app.employment_admin_maps(app.payroll_read_access_on('person_admin_companies'))))
+--   OR app.person_admin_estimate(e.company_id, 2) OR app.person_admin_estimate(e.company_id, 3)
 -- reusing 7760's complete per-statement maps (NULL maps, the step not serving the tenant, call the legacy pair). The
 -- maps answer for any company exactly as can_admin_payroll_for OR can_admin_perfcomp_for does (7760's header and
 -- test/employment-admin-companies.test.ts); 7760's predecessor guard pins the functions they re-derive.
 --
 -- Left legacy on purpose: the administrator and visible-person arms, WITH CHECK, and every other policy.
 --
--- Planner view (the 7240/7245 lesson: person_rls's cost reorders the History joins). The EXISTS is a correlated
--- sub-plan whose selectivity the planner fixes at 0.5 whatever its body, so person row estimates cannot move; its cost
--- per person row can, and the planner charges it for every reader (the OR's terms are costed even where the
--- administrator arm answers first). The sub-plan's new InitPlan (the switch reader and the COST 1 maps) is charged on
--- every person row although it runs once a statement, so the arm's COST is set to keep the sub-plan's per-row cost where
--- the legacy pair puts it: see app.person_admin_arm. test/person-admin-companies.test.ts holds the plan trees, sub-plans
--- included, and their estimates equal for every actor with 7760 legacy and precomputed, and
--- test/payroll-read-policy-timing.test.ts the Transaction View History plans and timings at scale.
+-- Planner view (the 7240/7245 and 7280 lessons: person_rls's cost reordered the History joins; keep the predecessor's
+-- estimates). The EXISTS is a correlated sub-plan whose selectivity the planner fixes at 0.5 whatever its body, so person
+-- row estimates cannot move; the sub-plan's own employment estimate and its cost per person row can, and the planner
+-- charges that cost for every reader (the OR's terms are costed even where the administrator arm answers first). The
+-- legacy term is, as the planner sees it, three opaque calls of COST 100 (can_admin_payroll_for, and
+-- can_admin_perfcomp_for inlined to is_admin_for OR has_role_for), so it estimates 1 - (2/3)^3 of a person's employments
+-- admitted. A single arm would estimate 1/3 (705 against 334 employments on the 1,000-employment fixture, a dearer
+-- EXISTS for every person row). So the restated term keeps three opaque COST 100 calls: the arm, which answers the
+-- whole question, and app.person_admin_estimate twice, which answers false and exists only so the estimate and the
+-- per-row cost stay the predecessor's (reached only when the arm answers false). The remaining difference is the maps'
+-- InitPlan (the switch reader and the COST 1 maps), about 0.26 per sub-plan run, as in 7760.
+-- test/person-admin-companies.test.ts holds the plan trees, sub-plans and their estimates included, equal for every
+-- actor with 7760 legacy and precomputed, and test/payroll-read-policy-timing.test.ts the Transaction View History plans
+-- and timings at scale.
 DO $person_admin_companies_predecessor$
 DECLARE r record;
 BEGIN
@@ -56,10 +63,10 @@ END;
 $person_admin_companies_predecessor$;
 --> statement-breakpoint
 -- can_admin_payroll_for(p_company) OR can_admin_perfcomp_for(p_company) from 7760's maps; the body is
--- app.employment_admin_arm's. Its own function only for its COST: the legacy pair's three cost-100 calls less the
--- sub-plan InitPlan charged per person row (see the planner note above). Not a definer, and without SET.
+-- app.employment_admin_arm's, with COST 100: one of the three opaque calls the planner sees (see the planner note
+-- above). Not a definer, and without SET.
 CREATE FUNCTION app.person_admin_arm(p_company uuid,p_maps jsonb) RETURNS boolean
-LANGUAGE plpgsql STABLE COST 300 AS $$
+LANGUAGE plpgsql STABLE COST 100 AS $$
 DECLARE k text:=p_company::text;
 BEGIN
  IF p_maps IS NULL THEN RETURN app.can_admin_payroll_for(p_company) OR app.can_admin_perfcomp_for(p_company); END IF;
@@ -70,7 +77,17 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.person_admin_arm(uuid,jsonb) FROM PUBLIC;
+-- The other two of the three opaque COST 100 calls: always false, so the term answers exactly as the arm does. Its
+-- arguments are the row's company and the term's position, so the planner neither folds it nor treats the two calls as
+-- one. Not a definer, and without SET.
+CREATE FUNCTION app.person_admin_estimate(p_company uuid,p_term integer) RETURNS boolean
+LANGUAGE plpgsql STABLE COST 100 AS $$
+BEGIN
+ RETURN false;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.person_admin_arm(uuid,jsonb),app.person_admin_estimate(uuid,integer) FROM PUBLIC;
 --> statement-breakpoint
 -- person_rls applies TO PUBLIC, so its readers are evaluated under every role holding a privilege on person (and the
 -- owner where row security is forced), as 7240 grants its policy readers: the arm, the maps and the switch reader are
@@ -79,7 +96,7 @@ REVOKE ALL ON FUNCTION app.person_admin_arm(uuid,jsonb) FROM PUBLIC;
 DO $person_admin_companies_grants$
 DECLARE fn regprocedure;r record;
 BEGIN
- FOREACH fn IN ARRAY ARRAY['app.person_admin_arm(uuid,jsonb)','app.employment_admin_maps(boolean)','app.payroll_read_access_on(text)']::regprocedure[] LOOP
+ FOREACH fn IN ARRAY ARRAY['app.person_admin_arm(uuid,jsonb)','app.person_admin_estimate(uuid,integer)','app.employment_admin_maps(boolean)','app.payroll_read_access_on(text)']::regprocedure[] LOOP
   FOR r IN
    SELECT DISTINCT g.grantee,pg_catalog.pg_get_userbyid(g.grantee) FROM (
     SELECT a.grantee FROM pg_catalog.pg_class c CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a
@@ -104,7 +121,7 @@ INSERT INTO public.payroll_read_access_fragment(table_name,policy_name,ordinal,s
  ('person','person_rls',1,NULL,$q$(voided_at IS NULL) AND ((tenant_id = app.current_tenant_id()) AND (((SELECT app.is_admin()) OR (id = ANY ((SELECT app.visible_person_ids())::uuid[]))) OR $q$,NULL,NULL),
  ('person','person_rls',2,'person_admin_companies',
   $q$(EXISTS ( SELECT 1 FROM employment e WHERE ((e.person_id = person.id) AND (e.tenant_id = app.current_tenant_id()) AND (app.can_admin_payroll_for(e.company_id) OR app.can_admin_perfcomp_for(e.company_id)))))$q$,
-  $q$(EXISTS ( SELECT 1 FROM employment e WHERE ((e.person_id = person.id) AND (e.tenant_id = app.current_tenant_id()) AND app.person_admin_arm(e.company_id, (SELECT app.employment_admin_maps(app.payroll_read_access_on('person_admin_companies')))))))$q$,
+  $q$(EXISTS ( SELECT 1 FROM employment e WHERE ((e.person_id = person.id) AND (e.tenant_id = app.current_tenant_id()) AND (app.person_admin_arm(e.company_id, (SELECT app.employment_admin_maps(app.payroll_read_access_on('person_admin_companies')))) OR app.person_admin_estimate(e.company_id, 2) OR app.person_admin_estimate(e.company_id, 3)))))$q$,
   ARRAY['id']),
  ('person','person_rls',3,NULL,$q$))$q$,NULL,NULL);
 --> statement-breakpoint
