@@ -34,7 +34,7 @@ function row(id: string, status: RewardStage, over: Partial<RewardBoardRow> = {}
 }
 
 describe('Rewards approvals board: decision labels', () => {
-  it('names one decision per seat: BG approves, Group Rewards sends to CTRO, CTRO to EC, EC approves for payroll', () => {
+  it('names one decision per seat: the BU CEO approves, Group Rewards sends to CTRO, CTRO to EC, EC approves for payroll', () => {
     const at = (status: RewardStage) => boardActionLabels(t, row(status, status, { waiting: true }));
     // v42 role names (stage 1, efe64e48): the bg seat is the BU CEO, the bu seat the Company CEO.
     expect(at('draft')).toEqual({ full: 'Submit to BU CEO', short: 'Submit' });

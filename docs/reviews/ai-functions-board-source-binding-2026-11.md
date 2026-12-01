@@ -1996,3 +1996,9 @@ Re-bind for Reward Desk v42 stages 2–5 (PR 374; boards efe64e48, 6cf6ad1c, 606
 - Both `--check` commands pass. No production authority.
 
 Re-bind after renumbering PR 374's migrations (1 December 2026, staging only; same approvals as the entry above). The six migrations move from 7640–7680 and 7730 to 7780–7830, as the release coordinator assigned. The covered sources change only in comments that name a migration number. No provider root, outbound field, transform, purpose or transport changes. The 28 digests move `38e41b0d…` -> `7d61bd4852c758a0ac38ba64d36e7428aa24433842412fc258f2a1dca6c957e8`. The module-agent manifest moves `c9549a3f…` -> `71ff026d0910042eef51f9a711a76635f161fbea7152dc9356f5411098d5c3a9` (497 files). Both `--check` commands pass. No production authority.
+
+Re-bind after repairing the PR 374 merge (1 December 2026, staging only; same approvals as above). The repair covers two covered sources:
+- `packs/rewards/service.ts` is now a true three-way merge. Main's 7710 completion and creator view are restored; my first resolution had dropped them.
+- `lib/product-context/destinations.ts` adds the nine Reward Desk stages 2–5 pages to the native-scope-only list, so the AI Centre stops offering them to a coarse role. This narrows linkable destinations.
+
+No provider root, outbound field, transform, purpose or transport changes. The 28 digests move `7d61bd48…` -> `f9c18e841a87aa1f29ce498df3c8ebfb0a7324f62ebcfa499538d5dea1a59d6d`. The module-agent manifest moves `71ff026d…` -> `15bfd9b824f2b1118067ad7dac7adee03589b2c6b7bfaf592466099b3500a057` (497 files). Both `--check` commands pass. No production authority.
