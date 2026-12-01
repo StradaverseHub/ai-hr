@@ -109,6 +109,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11150,version:'7',when:1795495007750,tag:'7750_payroll_own_payslip_employment_set',breakpoints:true},
  // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
  {idx:11160,version:'7',when:1795495007760,tag:'7760_employment_admin_companies',breakpoints:true},
+ // Production 1 Dec 2026 — Reset Payroll Process removes the run's income-tax corrections (archived custody copy, scoped delete trigger, reset definer).
+ {idx:11165,version:'7',when:1795495007765,tag:'7765_payroll_reset_tax_corrections',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

@@ -44,6 +44,24 @@ pieces, the step's piece being the normal branch's `app.can_admin_payroll_for(co
 app.can_admin_perfcomp_for(company_id)`. The point-read branch, WITH CHECK and `person_rls` stay as they are. No
 policy, trigger, or row outside the switch tables changes on install; an installation adopts it with
 `app.payroll_read_access_set_mode('employment_admin_companies','precomputed')` under its own owner go.
+# Production 1 December 2026: Reset Payroll Process removes the run's income-tax corrections
+
+Reserve `7765_payroll_reset_tax_corrections`, journal index `11165`, timestamp `1795495007765`, SQL SHA-256
+`7e4a652145ef26385a25a51426d64147b93a0cf7e19908f3665863d9a1363a42`. Built on Release B 523f4e481 (queue ticket 411:
+7740, 7750, 7760 on PR 393 and the EA fix), so it installs after them. It sits above 7760 and below 7770-7840, which
+remote branches hold (board 394-397 and Reward Desk v42 stages 2-5), so none of those can be skipped behind it.
+Production's ledger ends at `7620`. Depends on none of 7630-7760's objects.
+Recheck both installations' watermarks and any competing reservation at admission.
+
+Creates the append-only `public.payroll_tax_basis_reset_removal` (tenant FK; plain uuid company, batch, payslip,
+employment and actor columns so the copy outlives the draft run; one row per removed revision or replacement), with ENABLE
+ROW LEVEL SECURITY, no policy, REVOKE ALL FROM PUBLIC and `ai_hr_app`, one index and the shared immutability trigger.
+Adds the trigger function `app.payroll_tax_basis_immutable()` (no EXECUTE to PUBLIC) and re-creates the existing
+`tax_basis_immutable` trigger on `payroll_tax_basis_revision` and `replacement_immutable` on
+`payroll_tax_basis_replacement` with it; `app.payroll_history_immutable` and its other triggers are unchanged. Adds the
+SECURITY DEFINER `app.payroll_reset_remove_tax_corrections(uuid)` with a pinned search path, EXECUTE to `ai_hr_app`
+only. No CREATE POLICY, so no access-rule text changes. No existing row, column, policy or grant changes; no backfill.
+ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
 
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 

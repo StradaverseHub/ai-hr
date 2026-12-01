@@ -140,3 +140,25 @@ A corrected payslip with no saved Pay Item lines (imported history, some older p
 totals before the corrected items are added; payslips with lines keep the complete-evidence rule. CP8D reads every
 corrected employee in one set-based read and flags, rather than fails on, an employee it still cannot read. See
 [2026-12-01-ea-corrected-income-totals-only-originals.md](2026-12-01-ea-corrected-income-totals-only-originals.md).
+
+## Amendment, 1 December 2026: Reset Payroll Process removes the run's corrections
+
+On 1 December 2026 the owner decided ("Delete corrections on reset"), after a production reset of a processed run failed,
+that resetting a processed run also removes the income-tax corrections and reprocess replacements recorded against that
+run's payslips. A reset deletes those payslips, so the corrections describe sources that no longer exist; reprocessing the
+month calculates it again from the current inputs. Before this amendment the payslip delete was refused by the
+corrections' foreign keys and the administrator saw a generic "still used by other records" message; 25 processed
+runs on production were in that state.
+
+This is a narrow exception to the read-only rule above, and only inside a reset. Migration 7765 gives the two correction
+tables their own immutability trigger (`app.payroll_tax_basis_immutable`), which refuses every UPDATE and DELETE as
+before except a DELETE by the table owner of a row whose payslip belongs to the run named by the reset. The only caller
+is `app.payroll_reset_remove_tax_corrections`, which the native reset (`resetProcessedBatchTx`) calls inside its
+transaction before deleting the payslips: it requires the caller's tenant, a processed run, a current principal with
+payroll administration of the company, and a reset in progress. It first copies every removed row into the append-only
+`payroll_tax_basis_reset_removal` (complete revision rows; replacement rows with their exact hashes but without their two
+source snapshots), keyed by the reset event, then removes the run's replacements and revisions as set statements. The
+application has no privilege on the copy. The reset event and its status-history row keep their exact shape, so the
+reviewed reset's proof is unchanged. Corrections on other runs, closed runs, issued artifacts, paid PCB and imported
+history are untouched. Later runs that already consumed a removed correction keep their saved references, as they do
+for any other later change to an earlier month.
