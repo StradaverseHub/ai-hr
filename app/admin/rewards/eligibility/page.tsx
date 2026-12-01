@@ -20,7 +20,7 @@ const ISSUES=['missing','reversed','caseAfterBu','routeOrder','returnedOrder','g
  * Chairman read; everyone else sees "You don't have access". One statement (packs/rewards/organisation.ts). */
 export default async function EligibilityPage({searchParams}:{searchParams:Promise<Search>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardEligibility');
- const read=await rewardOrganisation(s,sp.cycle??null);
+ const read=await rewardOrganisation(s,sp.cycle??null,'eligibility');
  if(!read.allowed)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const data=read.value;
  if(!data)return<div className="space-y-4"><PageHeader title={t('title')} description={t('description')}/><Card className="p-5 text-sm text-muted-foreground">{t('noCycle')}</Card></div>;

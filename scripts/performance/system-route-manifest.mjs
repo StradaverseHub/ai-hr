@@ -43,6 +43,8 @@ const compatibilityRoutes=new Map([
  ['/admin/rewards',{status:307,final:'/admin/rewards/review-plans'}],
  ['/admin/rewards/plans',{status:307,final:'/admin/rewards/review-plans'}],
  ['/admin/rewards/shared',{status:307,final:'/admin/rewards/review-plans'}],
+ // Board ab2ec873: All reviews is removed; its address opens Approvals in List view.
+ ['/rewards/reviews',{status:307,final:'/rewards/approvals?view=list'}],
 ]);
 const assistantViews=new Map([
  ['/assistant?view=how','how'],['/assistant?view=privacy','privacy'],

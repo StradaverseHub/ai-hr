@@ -48756,7 +48756,9 @@
     },
     "toast": {
       "saved": "Đã lưu"
-    }
+    },
+    "patInputsLink": "Phiên bản, nhập và xuất PAT",
+    "plansState": "Giai đoạn: {state} · Ngày chốt danh sách: {snapshot}"
   },
   "rewardEligibility": {
     "title": "Điều kiện & ngày",
@@ -49085,7 +49087,8 @@
     "viewLabel": "Chế độ xem",
     "views": {
       "matrix": "Ma trận",
-      "list": "Danh sách"
+      "list": "Danh sách",
+      "promotions": "Thăng chức"
     },
     "businessUnit": "Đơn vị kinh doanh",
     "allBusinessUnits": "Tất cả đơn vị kinh doanh",
@@ -49148,7 +49151,42 @@
     "stepOf": "Bước {step}/{steps}",
     "open": "Mở ›",
     "return": "Trả lại",
-    "footnote": "Tăng lương tính bằng MYR mỗi tháng, thưởng tính bằng MYR. Một dòng mở công ty trong Đánh giá nhóm. % quỹ màu đỏ: vượt hạn mức hạng mục."
+    "footnote": "Tăng lương tính bằng MYR mỗi tháng, thưởng tính bằng MYR. Một dòng mở công ty trong Đánh giá nhóm. % quỹ màu đỏ: vượt hạn mức hạng mục.",
+    "cycle": "Chu kỳ",
+    "currentCycle": "Chu kỳ hiện tại · {cycle}",
+    "currentCycleNone": "Chu kỳ hiện tại",
+    "others": {
+      "show": "Hiện các đợt xét đã xong, đã hủy và chưa phát hành",
+      "hide": "Ẩn các đợt xét đã xong, đã hủy và chưa phát hành",
+      "title": "Không nằm trên lộ trình duyệt · {count}{more, select, yes {+} other {}}",
+      "earlierTitle": "{cycle} · mọi đợt xét",
+      "help": "Các đợt xét đã ghi sổ, bị từ chối và đã hủy, cùng các bản nháp chưa phát hành. Chỉ hiện giai đoạn và số người.",
+      "empty": "Không có đợt xét nào khác phù hợp.",
+      "next": "50 mục tiếp theo ›",
+      "first": "‹ Quay lại đầu",
+      "pages": "Thêm đợt xét",
+      "manage": "Quản lý",
+      "filtered": "Đã lọc theo liên kết bạn mở.",
+      "plan": "Các đợt xét do một kế hoạch đánh giá tạo ra.",
+      "clear": "Hiện tất cả"
+    },
+    "status": {
+      "draft": "Bản nháp",
+      "returned": "Đã trả lại Company CEO",
+      "bg": "Đang ở BU CEO",
+      "gr": "Đang ở Group Rewards",
+      "ctro": "Đang ở CTRO",
+      "ec": "Đang ở Executive Chairman",
+      "approved": "Đã duyệt · chuyển bảng lương",
+      "posted": "Đã ghi sổ bảng lương",
+      "rejected": "Bị từ chối",
+      "withdrawn": "Đã hủy"
+    },
+    "promotions": {
+      "help": "Mọi người được đề cử thăng chức trong đợt xét cuối năm của các công ty bạn, kèm bậc hiện tại, bậc đề xuất và lý do. Bấm vào tên để mở thẻ của người đó.",
+      "noAccess": "Bạn không thể dùng mục Thăng chức.",
+      "noAccessHelp": "Mục Thăng chức dành cho Group Rewards có dòng Đề cử thăng chức trong Quyền truy cập."
+    }
   },
   "rewardActivity": {
     "title": "Hoạt động",
@@ -49680,7 +49718,9 @@
     "errors": {
       "invalid": "Một số thông tin còn thiếu hoặc không hợp lệ. Hãy kiểm tra yêu cầu và thử lại.",
       "system": "Không thể lưu yêu cầu. Hãy thử lại."
-    }
+    },
+    "noAccess": "Bạn không có quyền truy cập Off-Cycle",
+    "noAccessHelp": "Off-Cycle theo dòng vai trò của bạn trong Reward Desk › Quyền truy cập. Hãy hỏi Group Rewards nếu bạn cần."
   },
   "rewardDataCentre": {
     "title": "Trung tâm dữ liệu",

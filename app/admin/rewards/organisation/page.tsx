@@ -18,7 +18,7 @@ type Search={cycle?:string;route?:string;error?:string;pat?:string;target?:strin
  * Chairman see it read only (with PAT); everyone else, including a direct link, sees "You don't have access". The whole
  * page is one statement (packs/rewards/organisation.ts). */
 export default async function OrganisationPage({searchParams}:{searchParams:Promise<Search>}){
- await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardOrganisation');
+ await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardOrganisation'),plansT=await getTranslations('rewardSetup');
  const read=await rewardOrganisation(s,sp.cycle??null);
  if(!read.allowed)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const data=read.value;
@@ -84,8 +84,20 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
   </Card>}
   <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-4 px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
    <h2>{t('companiesTitle',{companies:data.companies.length,units:data.businessUnits})}</h2>
-   <Link href="/admin/rewards/review-plans" className="normal-case tracking-normal text-[13px] font-semibold text-primary hover:underline">{t('plansLink')} ›</Link>
+   <span className="flex flex-wrap gap-x-4 gap-y-1 normal-case tracking-normal">
+    <Link href="/admin/rewards/review-plans" className="text-[13px] font-semibold text-primary hover:underline">{t('plansLink')} ›</Link>
+    {/* Board ab2ec873: PAT versions, imports and the export stay on PAT Inputs, opened from here. */}
+    {data.patVisible&&<Link href={`/admin/rewards/pat-inputs?year=${data.cycle.year}`} className="text-[13px] font-semibold text-primary hover:underline">{t('patInputsLink')} ›</Link>}
+   </span>
   </div>
+  {/* Board ab2ec873: the whole-group review plans summary, formerly on All reviews (whole-group Rewards roles only). */}
+  {data.plans.length>0&&<details className="rounded-lg border border-border bg-card p-4" data-testid="org-whole-group-plans">
+   <summary className="cursor-pointer text-sm font-medium">{plansT('plans')} ({data.plans.length})</summary>
+   <ul className="mt-3 divide-y divide-border">{data.plans.map(plan=><li key={plan.id} className="space-y-1 py-3 text-sm">
+    <p className="font-medium">{plan.cycle} · {plan.year}</p>
+    <p>{t('plansState',{state:plansT(plan.state),snapshot:plan.snapshot})}</p>
+    <p className="text-muted-foreground">{plan.companies.join(' · ')}</p></li>)}</ul>
+  </details>}
   <div className={`${tableWrapCls} bg-card`}><table className="w-full min-w-[1280px] text-sm">
    <thead className={theadCls}><tr>{(['businessUnit','company','companyCeo','buCeo',...(data.patVisible?['patTarget','patAchieved','patPct']:[]),'pbp','bonusStructure'] as string[]).map(k=>
     <th key={k} scope="col" className={`${thCls} ${k==='patPct'?'text-right':''}`}>{t(`columns.${k}`)}</th>)}</tr></thead>
@@ -113,7 +125,8 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
     <p className="mb-2 text-[12.5px] text-muted-foreground">{t('senior.help')}</p>
     <div className="flex flex-wrap gap-2">{data.senior.length?data.senior.map(p=><span key={p.employmentId} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-[13px]">{p.name}<span className="text-[11.5px] text-muted-foreground"> · {t('senior.chip',{grade:p.grade??'—',company:p.company??''})}</span></span>)
      :<span className="text-sm text-muted-foreground">{t('senior.none')}</span>}</div>
-    {ed&&<p className="mt-2 text-xs text-muted-foreground">{t('senior.manage')} <Link href="/admin/rewards/review-setup" className="text-primary hover:underline">{t('senior.manageLink')} ›</Link></p>}
+    {/* Board ab2ec873: who is on the plan is chosen on each company's own set-up (its senior step), not the old list. */}
+    {ed&&<p className="mt-2 text-xs text-muted-foreground">{t('senior.manage')} {data.companies.map((c,i)=><span key={c.unitId}>{i>0?' · ':''}<Link href={`/admin/rewards/review-setup/${encodeURIComponent(c.unitId)}?step=senior`} className="text-primary hover:underline">{c.company}</Link></span>)}</p>}
    </Card>
   </div>
   {!ed&&<p className="rounded-lg bg-muted px-3.5 py-3 text-sm text-muted-foreground">{t('viewOnly')}</p>}

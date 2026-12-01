@@ -5,6 +5,7 @@ import type { SessionContext, Tx } from '../../db/client';
 import { businessUnit, company, rewardEntry, rewardUnit } from '../../db/schema';
 import {recordRewardConfigChangeTx,rewardConfigSummary} from './config-change';
 import {assertRewardWritableTx} from './access-policy';
+import {rewardPageRowSql} from './page-rows';
 import {lockAccessConfigurationReadTx} from '../../core/access-configuration-lock';
 import {bulkJobProgress,enqueueBulkJobTx,listBulkJobsTx} from '../../core/bulk-job';
 import {REWARD_CYCLE_REFRESH_KIND,isRewardCycleRefreshStepResult,rewardCycleRefreshAuthorityTx,rewardCycleRefreshUnitsTx,
@@ -60,8 +61,10 @@ export function rewardDataCheckFilter(raw:unknown):RewardDataCheckFilter{return(
 async function dataCheckTx(tx:Tx,p:RewardDataCheckParams){
  const page=Math.max(0,Math.min(10000,Math.trunc(Number(p.page??0))||0));
  const q=String(p.q??'').trim().slice(0,100);
- const [row]=await tx.execute<{value:RewardDataCheck|null}>(sql`select app.reward_data_check(${optionalId(p.cycleId)}::uuid,${optionalId(p.businessUnitId)}::uuid,${optionalId(p.companyId)}::uuid,
-  ${rewardDataCheckFilter(p.filter)},${q||null},${page*REWARD_DATA_CHECK_PAGE_SIZE},${REWARD_DATA_CHECK_PAGE_SIZE}) as value`);
+ // Board ab2ec873: Group Rewards' datacentre.view row in Access closes the page (a PBP's Data check access is its seat,
+ // decided inside app.reward_data_check as before). Same statement, so the page's read count is unchanged.
+ const [row]=await tx.execute<{value:RewardDataCheck|null}>(sql`select case when ${rewardPageRowSql('datacentre.view')} then app.reward_data_check(${optionalId(p.cycleId)}::uuid,${optionalId(p.businessUnitId)}::uuid,${optionalId(p.companyId)}::uuid,
+  ${rewardDataCheckFilter(p.filter)},${q||null},${page*REWARD_DATA_CHECK_PAGE_SIZE},${REWARD_DATA_CHECK_PAGE_SIZE}) end as value`);
  return row?.value?{...row.value,page,pageSize:REWARD_DATA_CHECK_PAGE_SIZE}:null;
 }
 /** The page read. Null without access (no Group Rewards data.check or PBP seat on any annual review). */

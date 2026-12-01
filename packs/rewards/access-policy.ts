@@ -6,6 +6,7 @@ import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {type RewardCapability,type RewardPageFacts,rewardPageDestinations,rewardMenuFromFacts} from './access-policy-model';
 import {REWARD_ACTIVITY_ACCESS_SQL} from './activity-access';
+import {rewardPageRowSql} from './page-rows';
 export async function rewardSetupAuthorityTx(tx:Tx,_ctx:SessionContext,companyId:string|null|undefined,operation:'library_view'|'manage'){
  const [r]=await tx.execute<{allowed:boolean}>(sql`select app.reward_setup_allowed(${companyId??null}::uuid,${operation}) as allowed`);
  if(!r?.allowed)throw new Error('This Rewards configuration is not available to you.');
@@ -97,8 +98,18 @@ function rewardPageFacts(ctx:SessionContext){
         select id, company_id, kind from reward_unit
         where tenant_id = app.current_tenant_id() and deleted_at is null
       )
+      , base as (
+        select (exists(select 1 from visible_units u where app.reward_capability(u.id, 'review.view') or app.reward_admin(u.company_id))
+          or exists(select 1 from app.reward_preparation_notices())) as review
+      )
       select
-        (exists(select 1 from visible_units u where app.reward_capability(u.id, 'review.view') or app.reward_admin(u.company_id)) or exists(select 1 from app.reward_preparation_notices())) as review,
+        base.review,
+        -- Board ab2ec873: Off-Cycle, Budget, Eligibility & dates and Data Centre also follow their own Role permissions
+        -- row (packs/rewards/page-rows.ts); Activity's row is inside REWARD_ACTIVITY_ACCESS_SQL. The same fragments
+        -- guard each page's own read, so a typed link is refused with the line.
+        base.review and ${rewardPageRowSql('offcycle.view')} as offcycle,
+        (app.reward_actor_holds_role('gr') or app.reward_actor_holds_role('ctro') or app.reward_actor_holds_role('ec') or app.reward_actor_holds_role('pbp'))
+          and ${rewardPageRowSql('budget.view')} as budget,
         exists(select 1 from visible_units u where app.reward_capability(u.id, 'analytics.view')) as analytics,
         exists(select 1 from visible_units u where app.reward_capability(u.id, 'approvals.view')) as approvals,
         exists(select 1 from visible_units u where app.reward_capability(u.id, 'rules.view')) as rules,
@@ -126,8 +137,13 @@ function rewardPageFacts(ctx:SessionContext){
         coalesce(app.reward_cycle_readiness_allowed(), false) as readiness,
         -- Stages 2-5 (Reward Desk v42): each new page's own authority, the same predicate its page and commands use.
         coalesce(app.reward_org_view_allowed(), false) as organisation,
-        (coalesce(app.reward_cycle_readiness_allowed(), false) or exists(select 1 from visible_units u where u.kind = 'annual'
-          and 'pbp' in (select app.reward_roles(u.id)) and app.reward_capability(u.id, 'review.view'))) as "dataCentre",
+        coalesce(app.reward_org_view_allowed(), false) and ${rewardPageRowSql('eligibility.manage')} as eligibility,
+        -- Data Centre: whole-group Group Rewards (Data sets and Data check) or a PBP seat (Data check), as the page's
+        -- app.reward_data_check; Group Rewards' datacentre.view row narrows it (a PBP's access is its seat, unchanged).
+        ((coalesce(app.reward_setup_allowed(null, 'manage'), false) and app.reward_actor_holds_role('gr'))
+          or exists(select 1 from visible_units u where u.kind = 'annual'
+          and 'pbp' in (select app.reward_roles(u.id)) and app.reward_capability(u.id, 'review.view')))
+          and ${rewardPageRowSql('datacentre.view')} as "dataCentre",
         ((app.reward_role_permission_immediate() or app.reward_role_permission_seat())
           and app.reward_level_rank(app.reward_actor_page_level('approvalmatrix.view')) >= 1) as "approvalMatrix",
         ${REWARD_ACTIVITY_ACCESS_SQL} as activity,
@@ -138,6 +154,7 @@ function rewardPageFacts(ctx:SessionContext){
         app.reward_actor_holds_role('payroll') as "seatPayroll",
         (app.reward_actor_holds_role('bu') or app.reward_actor_holds_role('bg') or app.reward_actor_holds_role('proxy_bg')) as "seatReviewer",
         app.reward_actor_holds_role('hr_admin') as "hrAdmin"
+      from base
     `);
     return pages ?? null;
   });

@@ -9,7 +9,7 @@ export async function RewardPlanCreationOutcome({ count, versionId }: { count: n
   if (!count) return null;
   return <p className="flex flex-wrap items-center gap-2 text-sm">
     <span>{t('reviewsCreated', { count })}</span><span aria-hidden>·</span>
-    <Link className="font-medium text-primary underline underline-offset-2" href={`/rewards/reviews?plan=${versionId}`}>
+    <Link className="font-medium text-primary underline underline-offset-2" href={`/rewards/approvals?view=list&plan=${versionId}`}>
       {t('openCreatedReviews')}
     </Link>
   </p>;

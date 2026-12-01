@@ -19,6 +19,8 @@ export default async function RewardOffcyclePage({searchParams}:{searchParams:Pr
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams;
  const companies=await rewardVisibleCompanies(s),allowedIds=companies.map(c=>c.id),scopeIds=companies.some(c=>c.wholeGroup)?allowedIds:await getScopeIds(allowedIds);
  const desk=await rewardOffcycleDesk(s,scopeIds);
+ // Board ab2ec873: the Off-Cycle row in Access closes the page, as it hides the menu line.
+ if(!desk.allowed)return <OffcycleNoAccess/>;
  const co=sp.co&&desk.balances.some(b=>b.companyId===sp.co)?sp.co:null;
  const settings=desk.canConfigure?await rewardOffcycleSettings(s).catch(e=>{if(e instanceof RewardError)return null;throw e;}):null;
  const close=offcycleHref(co);
@@ -34,6 +36,12 @@ export default async function RewardOffcyclePage({searchParams}:{searchParams:Pr
   <OffcycleList desk={desk} co={co} settings={settings}/>
   {sheet}
  </>;
+}
+
+function OffcycleNoAccess(){
+ const t=useTranslations('rewardDeskOffcycle');
+ return <div className="space-y-3"><h1 className="text-2xl font-semibold">{t('title')}</h1><p role="status">{t('noAccess')}</p>
+  <p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></div>;
 }
 
 function OffcycleList({desk,co,settings}:{desk:OffcycleDesk;co:string|null;settings:Awaited<ReturnType<typeof rewardOffcycleSettings>>|null}){

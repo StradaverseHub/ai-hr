@@ -116,7 +116,8 @@ it('accepts only a canonical own payslip PDF address with one exact UUID',()=>{
 
 it('retains the exact HR compatibility requests and their canonical destinations',()=>{
  const aliases=[['/admin/claims/forms',308,'/admin/claims'],['/admin/locations',307,'/admin/work-locations/clocking'],
-  ['/admin/rewards',307,'/admin/rewards/review-plans'],['/admin/rewards/plans',307,'/admin/rewards/review-plans'],['/admin/rewards/shared',307,'/admin/rewards/review-plans']]as const;
+  ['/admin/rewards',307,'/admin/rewards/review-plans'],['/admin/rewards/plans',307,'/admin/rewards/review-plans'],['/admin/rewards/shared',307,'/admin/rewards/review-plans'],
+  ['/rewards/reviews',307,'/rewards/approvals?view=list']]as const;
  for(const [requested,status,final]of aliases){
   const rows=nativeRenderedRows().filter(row=>row.requested===requested);
   expect(rows.map(row=>[row.role,row.final,row.redirectStatus,row.readiness])).toEqual([
@@ -145,7 +146,7 @@ it('reads each exact declared route once using its expected HTTP status without 
   ['/admin/rewards/shared',307,'/admin/rewards/review-plans'],
   ['/admin/rewards/review-plans',200,undefined],
   ['/admin/rewards/earlier-plans',200,undefined],
-  ['/rewards/reviews',200,undefined],
+  ['/rewards/reviews',307,'/rewards/approvals?view=list'],
  ]as const){
   const response={status,headers:{location}};
   const get=vi.fn(async()=>response);
@@ -153,9 +154,11 @@ it('reads each exact declared route once using its expected HTTP status without 
   expect(get).toHaveBeenCalledExactlyOnceWith(requested,status);
  }
  for(const [role,actor]of [['companyHR',1],['groupHR',0]]as const){
-  for(const route of ['/admin/rewards/review-plans','/admin/rewards/earlier-plans','/rewards/reviews']){
+  for(const route of ['/admin/rewards/review-plans','/admin/rewards/earlier-plans']){
    expect(nativePreflightRouteFor(role,actor,route)).toMatchObject({requested:route,final:route,redirectStatus:null});
   }
+  // Board ab2ec873: All reviews opens Approvals › List.
+  expect(nativePreflightRouteFor(role,actor,'/rewards/reviews')).toMatchObject({requested:'/rewards/reviews',final:'/rewards/approvals?view=list',redirectStatus:307});
  }
  for(const [role,actor]of [['employee',4],['manager',2]]as const){
   for(const route of ['/admin/rewards','/admin/rewards/plans','/admin/rewards/shared','/admin/rewards/review-plans','/admin/rewards/earlier-plans','/rewards/reviews']){

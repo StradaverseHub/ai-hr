@@ -48756,7 +48756,9 @@
     },
     "toast": {
       "saved": "已保存"
-    }
+    },
+    "patInputsLink": "PAT 版本、导入和导出",
+    "plansState": "阶段：{state} · 人员快照日期：{snapshot}"
   },
   "rewardEligibility": {
     "title": "资格与日期",
@@ -49085,7 +49087,8 @@
     "viewLabel": "视图",
     "views": {
       "matrix": "矩阵",
-      "list": "列表"
+      "list": "列表",
+      "promotions": "晋升"
     },
     "businessUnit": "业务单位",
     "allBusinessUnits": "所有业务单位",
@@ -49148,7 +49151,42 @@
     "stepOf": "第 {step} 步，共 {steps} 步",
     "open": "打开 ›",
     "return": "退回",
-    "footnote": "加薪以每月 MYR 显示，奖金以 MYR 显示。点击一行可在团队评审中打开公司。红色资金池百分比：某类别超出限额。"
+    "footnote": "加薪以每月 MYR 显示，奖金以 MYR 显示。点击一行可在团队评审中打开公司。红色资金池百分比：某类别超出限额。",
+    "cycle": "周期",
+    "currentCycle": "当前周期 · {cycle}",
+    "currentCycleNone": "当前周期",
+    "others": {
+      "show": "显示已完成、已取消和未发布的评审",
+      "hide": "隐藏已完成、已取消和未发布的评审",
+      "title": "不在审批流程中 · {count}{more, select, yes {+} other {}}",
+      "earlierTitle": "{cycle} · 全部评审",
+      "help": "已过账、已拒绝和已取消的评审，以及尚未发布的草稿。仅显示阶段和人数。",
+      "empty": "没有其他符合条件的评审。",
+      "next": "下 50 条 ›",
+      "first": "‹ 回到开头",
+      "pages": "更多评审",
+      "manage": "管理",
+      "filtered": "已按您打开的链接筛选。",
+      "plan": "由同一评审计划创建的评审。",
+      "clear": "显示全部"
+    },
+    "status": {
+      "draft": "草稿",
+      "returned": "已退回 Company CEO",
+      "bg": "在 BU CEO 处",
+      "gr": "在 Group Rewards 处",
+      "ctro": "在 CTRO 处",
+      "ec": "在 Executive Chairman 处",
+      "approved": "已批准 · 转入薪资",
+      "posted": "已过账到薪资",
+      "rejected": "已拒绝",
+      "withdrawn": "已取消"
+    },
+    "promotions": {
+      "help": "贵公司年终评审中所有被提名晋升的人员，包括当前职级、建议职级和理由。点击姓名可打开该人员的卡片。",
+      "noAccess": "您无法使用晋升视图。",
+      "noAccessHelp": "晋升视图向在访问权限中拥有“晋升提名”行的 Group Rewards 开放。"
+    }
   },
   "rewardActivity": {
     "title": "活动记录",
@@ -49680,7 +49718,9 @@
     "errors": {
       "invalid": "部分信息缺失或无效。请检查申请后重试。",
       "system": "申请无法保存。请重试。"
-    }
+    },
+    "noAccess": "您无权访问 Off-Cycle",
+    "noAccessHelp": "Off-Cycle 遵循 Reward Desk › 访问权限中您角色的设置。如需使用，请联系 Group Rewards。"
   },
   "rewardDataCentre": {
     "title": "数据中心",

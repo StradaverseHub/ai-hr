@@ -170,8 +170,8 @@ export async function saveRewardAccessAction(input:unknown,digest:string){
 function maintenanceErrorCode(error:unknown){return error instanceof RewardMaintenanceError?error.code:'system';}
 export async function deleteRewardAction(f:FormData){
  try{await deleteRewardReview(await getSession(),str(f,'unitId'),number(f,'revision'),str(f,'confirmation'));}
- catch(error){redirect(`/rewards/reviews?deletionError=${maintenanceErrorCode(error)}`);}
- revalidatePath('/rewards','layout');revalidatePath('/admin/rewards','layout');redirect('/rewards/reviews?deleted=1');
+ catch(error){redirect(`/rewards/approvals?view=list&others=1&deletionError=${maintenanceErrorCode(error)}`);}
+ revalidatePath('/rewards','layout');revalidatePath('/admin/rewards','layout');redirect('/rewards/approvals?view=list&others=1&deleted=1');
 }
 
 /** 37f82412 — the People table cells and the person-panel note. */

@@ -54,7 +54,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='team'|'approvals'|'activity'|'changeLog'|'decide'|'cell'|'successors';
+type Key='team'|'approvals'|'approvalsList'|'promotions'|'activity'|'changeLog'|'decide'|'cell'|'successors';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -65,6 +65,15 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // company-by-company BU CEO): about 24 statements per review for the engine's figures (review list summary), against the
  // previous board's full projection per review. The set-based part is constant (decision 9 of the ADR).
  approvals:{transactions:4,statements:1474},
+ // Board ab2ec873: Approvals › List adds one transaction of two set-based statements (the cycles in scope, then one page
+ // of the reviews off the route with the Group Rewards row-action facts for the board's rows), whatever the number of
+ // reviews; the rows off the route carry stage and headcount only (no engine figures). Upper bound until the CI runner
+ // records it: the board's list plus those two statements.
+ approvalsList:{transactions:5,statements:1476},
+ // Board ab2ec873: Approvals › Promotions (the former Promotion nominations page): the scope, one paged nominations read
+ // (eight reviews a page through each review's own projection) and, for a viewer with no nominating company, the page
+ // facts that refuse it. Upper bound until the CI runner records it.
+ promotions:{transactions:4,statements:400},
  // Activity: 2 transactions and 8 statements for every persona, filtered or not.
  activity:{transactions:2,statements:8},
  changeLog:{transactions:0,statements:0},
@@ -155,11 +164,28 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   state.session=personaCtx('group');state.cookies={};await serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})}));
   const group=await measure('approvals','matrix','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
   expect(JSON.stringify(group.result)).toContain('rewardApprovals.title');
-  await measure('approvals','list','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({view:'list'})})));
+  // Board ab2ec873: the List view also reads the cycles and the Group Rewards row actions (its own budget below).
+  await measure('approvalsList','list','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({view:'list'})})));
   const multi=await measure('approvals','matrix','multi','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
   const single=await measure('approvals','matrix','single','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
   // The set-based part costs the same whatever the number of reviews; the engine runs once per listed review.
   console.log('RD42_TEAM_APPROVALS_PER_REVIEW '+JSON.stringify({multi:multi.row.statements,single:single.row.statements,reviews:units.filter(u=>u.status!=='posted').length}));
+ },600_000);
+
+ it('renders Approvals › List with the reviews off the route, and Approvals › Promotions, within their budgets (board ab2ec873)',async()=>{
+  const route=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve(sp)}));
+  state.session=personaCtx('group');state.cookies={};await route({view:'list',others:'1'});
+  // Group Rewards: the 71 reviews include ten posted ones, listed off the route with stage and headcount only.
+  const group=await measure('approvalsList','others','group','all',()=>route({view:'list',others:'1'}));
+  expect(JSON.stringify(group.result)).toContain('rewardApprovals.others.title');
+  const multi=await measure('approvalsList','others','multi','all',()=>route({view:'list',others:'1'}));
+  const single=await measure('approvalsList','others','single','all',()=>route({view:'list',others:'1'}));
+  console.log('RD42_TEAM_APPROVALS_LIST '+JSON.stringify({group:group.row,multi:multi.row,single:single.row}));
+  const promotions=await measure('promotions','page','group','all',()=>route({view:'promotions'}));
+  expect(JSON.stringify(promotions.result)).toContain('approvals-promotions');
+  // A PBP cannot open Promotions: refused, no nominations read beyond the empty company list.
+  const refused=await measure('promotions','refused','single','all',()=>route({view:'promotions'}));
+  expect(JSON.stringify(refused.result)).toContain('approvals-promotions-refused');
  },600_000);
 
  it('renders Activity within its budget, no wider for 71 companies than for one',async()=>{

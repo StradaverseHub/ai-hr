@@ -7,7 +7,10 @@ import {performance} from 'node:perf_hooks';
 const english=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
 const cycleCopy=english.performance.list;
 const rewardPlansPath='/admin/rewards/plans';
-const rewardReviewsPath='/rewards/reviews';
+// Board ab2ec873: All reviews is removed; Approvals › List with "Show finished, cancelled and unreleased reviews" lists
+// the drafts it listed (an unreleased draft is not on the route), and Review Plans' link opens it filtered by the plan.
+const rewardReviewsPath='/rewards/approvals?view=list&others=1';
+const rewardPlanReviewsPath=planVersionId=>'/rewards/approvals?view=list&plan='+planVersionId;
 const rewardConfigurationPath='/admin/rewards/';
 const budgetMs=90000;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -85,7 +88,7 @@ async function createRewards({base,page,user,target,tenantId,db,report,save}){
   &&(url.searchParams.get('saved')==='1'||url.searchParams.has('error')),{timeout:remaining(start)});
  assert.equal(new URL(page.url()).searchParams.get('error'),null,'approved Rewards plan creation was refused');
  await preview.getByText('1 review created',{exact:true}).waitFor({state:'visible',timeout:remaining(start)});
- const reviewsHref=rewardReviewsPath+'?plan='+planVersionId;
+ const reviewsHref=rewardPlanReviewsPath(planVersionId);
  await preview.getByRole('link',{name:english.rewardSetup.openCreatedReviews,exact:true})
   .and(preview.locator('a[href="'+reviewsHref+'"]')).click({timeout:remaining(start)});
  await page.waitForURL(base+reviewsHref,{timeout:remaining(start)});
@@ -161,7 +164,7 @@ export async function exercisePerformanceRewardsDrafts({base,context,withContext
     assert.equal(await page.locator('main').getByText(performanceDraft.name,{exact:true}).count(),0);
    }
    await open(page,base,rewardReviewsPath);
-   await page.getByRole('heading',{name:english.nav.rewardsAllReviews,exact:true}).waitFor({state:'visible',timeout:budgetMs});
+   await page.getByRole('heading',{name:english.rewardApprovals.title,exact:true}).waitFor({state:'visible',timeout:budgetMs});
    const table=page.locator('main [data-tour="rewards-review-units"]');
    await table.waitFor({state:'visible',timeout:budgetMs});
    assert.equal(await table.getByText(rewardsDraft.name,{exact:false}).count(),0,'out-of-scope Rewards draft is listed');
