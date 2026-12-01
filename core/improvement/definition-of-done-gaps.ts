@@ -40,6 +40,11 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 038c304b (owner exception, 26 Nov 2026, "List it like its siblings"): the CP38 Deduction page ships with its guide link;
  // its semantic read would be a new AI guidance purpose, so it waits beside Zakat, Fixed, TP1 and TP3 until one is approved.
  'page:/payroll/transactions/cp38',
+ // Board b8b9972e (owner exception, 1 Dec 2026, "List like siblings"): Borang SIP 2 and SIP 2A previews and the Detail
+ // Listings of Borang 8A, the EIS (SIP) schedule, SIP 2 and SIP 2A ship with their guide links (admin-payroll-statutory);
+ // their semantic reads would be a new AI guidance purpose, so they wait beside the PERKESO previews until one is approved.
+ 'page:/payroll/borang-8a/listing','page:/payroll/sip-2/listing','page:/payroll/sip-2/preview',
+ 'page:/payroll/sip-2a/listing','page:/payroll/sip-2a/preview','page:/payroll/sip-contribution/listing',
  // Existing guide links now cover these routes; their remaining requirements stay explicit.
  'page:/lifecycle/v9','page:/tasks',
  // AI Centre restructure (owner decisions 26–29, 4 Nov 2026), truthfully: the setup co-pilot's page was this one by mistake
