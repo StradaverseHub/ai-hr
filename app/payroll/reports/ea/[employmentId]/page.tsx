@@ -13,6 +13,7 @@ import { eaReadiness, type EaBoxCaption } from '@/lib/ea-readiness';
 import { PrintButton } from '@/components/print-button';
 import { ToastFromQuery } from '@/components/ui/toast-trigger';
 import { EaAmendPanel, type AmendField } from './ea-amend-panel';
+import { TaxBasisRefusal, readOrTaxBasisRefusal } from '../../../statutory-forms/tax-basis-refusal';
 
 /**
  * A box caption, as a fragment of a SENTENCE rather than as a row label.
@@ -89,7 +90,12 @@ export default async function EaStatementPage({
   // company id is ignored rather than honoured — showing the WRONG employer's figures is the failure here.
   const employers = await employeeEaCompanies(s, { employmentId, year: yr });
   const selected = employers.find((c) => c.companyId === company)?.companyId;
-  const ea = await employeeEaStatement(s, { employmentId, year: yr, ...(selected ? { companyId: selected } : {}) });
+  // 2026-12-01 ADR — a correction this EA cannot apply shows its reason rather than the generic error page.
+  const read = await readOrTaxBasisRefusal(() =>
+    employeeEaStatement(s, { employmentId, year: yr, ...(selected ? { companyId: selected } : {}) }),
+  );
+  if (!read.ok) return <TaxBasisRefusal message={read.message} backHref="/payroll/statutory-forms" />;
+  const ea = read.value;
   if (!ea) notFound();
   const correctionReferences = await taxBasisNoticeReferences(s, ea.taxBasisCorrections);
   const correctionStrings = await taxBasisNoticeStrings('applied');

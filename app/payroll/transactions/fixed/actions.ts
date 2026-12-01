@@ -272,8 +272,8 @@ export async function saveFixedTransactionDialogAction(
     return refused(e);
   }
 
-  // Saving with nothing changed wrote nothing, so there is nothing to re-read.
-  if (changed) revalidatePath('/payroll/transactions/fixed');
+  // No revalidatePath: from an action it redraws the whole tree, frame included. The pop-up redraws the list below
+  // the frame itself when something changed (redrawPageKeepingFrame, ADR 0181 rule 4).
   return { ok: true, changed };
 }
 
@@ -296,7 +296,7 @@ export async function removeFixedTransactionDialogAction(
   } catch (e) {
     return refused(e);
   }
-  revalidatePath('/payroll/transactions/fixed');
+  // The pop-up redraws the list below the frame (redrawPageKeepingFrame); no revalidatePath here.
   return { ok: true, changed: true };
 }
 

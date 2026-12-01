@@ -307,6 +307,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11100,version:'7',when:1795495007700,tag:'7700_external_login_deletion',breakpoints:true},
  // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
  {idx:11110,version:'7',when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors',breakpoints:true},
+ {idx:11140,version:'7',when:1795495007740,tag:'7740_payroll_original_employer_set_by_company',breakpoints:true},
+ {idx:11150,version:'7',when:1795495007750,tag:'7750_payroll_own_payslip_employment_set',breakpoints:true},
+ // Release B fix C — the employment_rls administration arm once per statement (inert switch step).
+ {idx:11160,version:'7',when:1795495007760,tag:'7760_employment_admin_companies',breakpoints:true},
  // Board 02b53b36 — Personnel shows a leaver's last-day job details (the display-day helper and eight readers replaced).
  {idx:11170,version:'7',when:1795495007770,tag:'7770_personnel_leaver_display_day',breakpoints:true},
 ];
@@ -1529,6 +1533,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_config_created_unit_complete(uuid,jsonb,jsonb,text,jsonb,bigint,bigint)',app:true},
    {fn:'app.reward_config_creator_unit_ids()',app:true},
    {fn:'app.reward_config_creator_setup_rows()',app:true},
+   // 7750 (Release B fix B): P3's own-payslip set reader and arm are evaluated by row security as the caller.
+   {fn:'app.payroll_self_employment_ids()',app:true},
+   {fn:'app.payroll_self_employment_arm(uuid,uuid[])',app:true},
+   // 7760 (Release B fix C): the employment_rls administration maps and arm, evaluated by the application role.
+   {fn:'app.employment_admin_maps(boolean)',app:true},
+   {fn:'app.employment_admin_arm(uuid,jsonb)',app:true},
    // 7770 (board 02b53b36): the inlined display-day helper, called only inside the owner's Personnel readers.
    {fn:'app.personnel_display_day(date,date,date)',app:false},
   ];

@@ -83,6 +83,16 @@ revalidatePath(
 // revalidatePath('/', 'layout') in a comment`;
   expect(rc.layoutRevalidateSites('app/x/actions.ts',text).map(s=>s.line)).toEqual([1,1,2]);
  });
+ it('counts every other whole-tree redraw: page revalidatePath, tags, next/cache refresh and router refresh',()=>{
+  const action=`import {refresh,revalidatePath} from 'next/cache';
+revalidatePath('/', 'layout');revalidatePath(\`/payroll/\${id}\`);revalidateTag('x');updateTag('y');refresh();
+// revalidatePath('/payroll') and router.refresh() in a comment`;
+  expect(rc.countSites(rc.frameRedrawSites('app/x/actions.ts',action))).toEqual({
+   'app/x/actions.ts | page revalidatePath':1,'app/x/actions.ts | revalidateTag':1,'app/x/actions.ts | updateTag':1,'app/x/actions.ts | cache refresh':1});
+  const client=`router.refresh();routerRef.current.refresh();nextRouter?.refresh();shell?.refresh();facts.refresh();
+redrawPageKeepingFrame(router);router.replace(href);const refresh=()=>load();refresh();`;
+  expect(rc.frameRedrawSites('app/x/island.tsx',client).map(s=>s.key)).toEqual(Array(3).fill('app/x/island.tsx | router refresh'));
+ });
  it('treats a policy call as per-row only when its arguments name a column',()=>{
   const authority=(_schema:string|null,name:string)=>['can_see_employment','has_capability','effective_companies','can_admin_payroll_for'].includes(name);
   expect(rc.perRowAuthorityCalls(`((tenant_id = app.current_tenant_id()) AND app.can_see_employment(employment_id))`,authority))
@@ -118,6 +128,11 @@ describe('read-cost ratchets on the current tree (allowlists only shrink)',()=>{
   const sites=rc.scanLayoutRevalidate(root);
   expectRatchet({name:'Layout-wide revalidatePath',file:'layout-revalidate.json',sites,allowed:load('layout-revalidate.json'),
    rule:`A save returns its result and the next address (lib/action-navigation.ts, components/action-navigate-form.tsx) so the frame is not redrawn; see ${CONTRACT}.`});
+ });
+ it('adds no page-level revalidatePath, tag revalidation, next/cache refresh or router.refresh()',()=>{
+  const sites=rc.scanFrameRedraw(root);
+  expectRatchet({name:'Whole-tree redraws after a save',file:'frame-redraw.json',sites,allowed:load('frame-redraw.json'),
+   rule:`A save returns its result or next address and the client navigates in-app: <ActionNavigateForm>, or redrawPageKeepingFrame(router) for an island whose action answers with a value (lib/action-navigation.ts). Either draws only the page below the shared layouts; see ${CONTRACT} rule 4.`});
  });
  it('adds no per-company or per-row data loop to a request path',()=>{
   const files=rc.requestPathFiles(root);

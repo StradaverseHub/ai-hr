@@ -45,7 +45,7 @@ const HISTORY_SHAPE=()=>sql`select p.id from payslip p join payroll_batch pb on 
 const LIST_SHAPE=()=>sql`select pb.id from payroll_batch pb join company c on c.id=pb.company_id where pb.company_id = any(${uuidArray(f.companies)}) order by pb.pay_period desc,c.legal_name,pb.run_seq`;
 const plans=async(ctx:SessionContext)=>({history:await planShape(ctx,HISTORY_SHAPE()),list:await planShape(ctx,LIST_SHAPE())});
 /** Whether payslip_rls carries the restated own-payslip arm (the step is switched for every tenant). */
-const switchedText=async()=>(await owner.client<{q:string}[]>`select pg_get_expr(polqual,polrelid) as q from pg_policy where polrelid='public.payslip'::regclass and polname='payslip_rls'`)[0].q.includes('payroll_self_person_arm');
+const switchedText=async()=>(await owner.client<{q:string}[]>`select pg_get_expr(polqual,polrelid) as q from pg_policy where polrelid='public.payslip'::regclass and polname='payslip_rls'`)[0].q.includes('payroll_self_employment_arm');
 
 describe('own payslips once per statement (7480)',()=>{
  it('installs inert: P3 legacy, payslip_rls unchanged, its pieces split around the own-payslip arm',async()=>{
@@ -83,8 +83,9 @@ describe('own payslips once per statement (7480)',()=>{
     expect(nowRows,`P2 ${p2} / P3 ${p3} / ${name}`).toEqual(legacyRows);
     // P3 alone keeps the legacy sub-plan, so its plans must not move; with P2 switched too, P2's own plan changes are
     // reported (and bounded by the scale timing below), not failed here.
-    if(p2==='legacy')expect(nowPlans,`plans: P3 ${p3} / ${name}`).toEqual(legacyPlans);
-    else if(JSON.stringify(nowPlans)!==JSON.stringify(legacyPlans))console.info('PAYROLL_READ_PLAN_DIFF',JSON.stringify({step:'P2+P3',actor:name}));
+    // 7750 replaced the sub-plan with a once-per-statement set (its arm carries the sub-plan's planner cost); a plan
+    // change is reported here and bounded by the scale timing below and in test/payroll-read-policy-timing.test.ts.
+    if(JSON.stringify(nowPlans)!==JSON.stringify(legacyPlans))console.info('PAYROLL_READ_PLAN_DIFF',JSON.stringify({step:p2==='legacy'?'P3':'P2+P3',actor:name}));
    }
   }
   // The switch is real: precomputed installs the restated arm, legacy removes it.
