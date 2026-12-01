@@ -1,0 +1,154 @@
+/** Shared fixture and readers for the 7940 tests (test/audit-filter-anchors.test.ts, test/audit-filter-anchors-cost.test.ts):
+ * the 7240 persona fixture plus fictional audit events (see the test headers). Fictional data only. */
+import {randomUUID} from 'node:crypto';
+import {sql} from 'drizzle-orm';
+import {withTenant,type SessionContext} from '../../db/client';
+import {auditActors,auditAggregateTypes} from '../../core/read';
+import {MAPPED_AGGREGATE_TYPES,MODULE_KEYS,aggregateTypesForModule,type ModuleKey} from '../../lib/audit-format';
+import {owner} from '../harness';
+import {a1,beta,betaChild,leaf,level1} from '../access-effective-company-fixture';
+import {actors,b,buildVisibilityFixture,settle} from '../access-visible-employment-fixture';
+import {asApp,must,plain} from './payroll-read-access';
+
+export const STEP='audit_filter_anchors';
+export const MIGRATION='db/migrations/7940_audit_filter_anchors.sql';
+export const SUBJECT_TYPES=['employment','payslip','feedback','leave-request','employee-statutory','compensation','attendance','holiday-replacement',
+ 'employment-tax-selection','teras-loop-reminder','onboarding-case','payroll-individual-txn'];
+export const COMPANY_TYPES=['payroll-access','position','pay-component','reward-unit','notice'];
+export const GROUP_ONLY=['job-document','lifecycle-v9-config','attendance-recompute'];
+/** Measured for cost: the cases staging measured (a narrow administrator, a line manager), a three-company administrator,
+ * an employee, and two served legacy (a group administrator; a manager seeing more than 256 employments). */
+export const MEASURED=['leaf administrator','three-company administrator','manager EQ100','employee','group administrator','manager EQ1'];
+
+export async function grantUser(roles:[string,string|null][]):Promise<SessionContext>{
+ const[u]=await owner.client<{id:string}[]>`insert into app_user(tenant_id,workos_user_id) values(${b.tenantId}::uuid,${'fixture_'+randomUUID()}) returning id::text`;
+ for(const [role,company] of roles)await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${b.tenantId}::uuid,${u.id}::uuid,${role},${company}::uuid)`;
+ return{tenantId:b.tenantId,userId:u.id,roles:[...new Set(roles.map(r=>r[0]))],grants:roles.map(([role,companyId])=>({role,companyId}))} as SessionContext;
+}
+
+
+/** The 7240 persona fixture plus about 22,000 fictional audit events and the denial probes. */
+export async function buildAuditFilterFixture(){
+ await buildVisibilityFixture();
+ actors['three-company administrator']=await grantUser([['hr_admin',level1[1]],['hr_admin',leaf],['hr_admin',betaChild]]);
+ actors['company Payroll partner (A1)']=await grantUser([['payroll_partner',a1]]);
+ actors['agent principal']={tenantId:b.tenantId,agent:{principalId:randomUUID(),enablements:[]}} as SessionContext;
+ const T=b.tenantId,pending=randomUUID();
+ // Written as stored rows with triggers off (as test/helpers/payroll-read-access.ts loads its fixture): the notice
+ // guard would require real notices and receipts, and the import stamp would rewrite the pending attempts.
+ await owner.client.begin(async tx=>{
+ await tx`set local session_replication_role = replica`;
+ // Subject events: 18 per employment over twelve record types; a quarter carry the employment's company as payload
+ // companyId; every seventh has no user (a system event); a few are import-pending under an attempt never released.
+ await tx.unsafe(`
+  with e as (select id,company_id,row_number() over (order by employee_code) k from employment where tenant_id=$1::uuid and employee_code like 'EQ0%'),
+  u as (select array_agg(id order by id) ids from app_user where tenant_id=$1::uuid)
+  insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,subject_employment_id,payload,import_pending_attempt_id,occurred_at)
+  select $1::uuid,x.t,case when x.t='employment' then e.id else gen_random_uuid() end,
+   case when x.t='employee-statutory' and j%3=0 then 'employee.tax.updated' else x.t||'.recorded' end,
+   (case when (e.k+j)%7=0 then 'system' else 'user' end)::actor_type,
+   case when (e.k+j)%7=0 then null else u.ids[1+((e.k*3+j)%cardinality(u.ids))::int] end,
+   e.id,case when j%4=0 then jsonb_build_object('companyId',e.company_id) else '{}'::jsonb end,
+   case when (e.k+j)%53=0 then $2::uuid end,now()-make_interval(mins=>(e.k*18+j)::int)
+  from e cross join generate_series(1,18) j cross join u
+  cross join lateral (select ($3::text[])[1+((e.k*7+j)%12)::int] t) x`,[T,pending,`{${SUBJECT_TYPES.join(',')}}`]);
+ // Payload-company events: twenty per company (notices and their acknowledgements, a clock-policy schedule), no subject.
+ await tx.unsafe(`
+  with c as (select id,row_number() over (order by id) k from company where tenant_id=$1::uuid),
+  u as (select array_agg(id order by id) ids from app_user where tenant_id=$1::uuid)
+  insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
+  select $1::uuid,case when m=20 then 'attendance-rule' else ($2::text[])[1+((c.k+m)%5)::int] end,gen_random_uuid(),
+   case when m=20 then 'attendance-rule.clock-policy.scheduled' when ($2::text[])[1+((c.k+m)%5)::int]='notice' then (case when m%2=0 then 'notice.acknowledged' else 'notice.created' end)
+    else ($2::text[])[1+((c.k+m)%5)::int]||'.recorded' end,
+   (case when m%6=0 then 'system' else 'user' end)::actor_type,case when m%6=0 then null else u.ids[1+((c.k*5+m)%cardinality(u.ids))::int] end,
+   jsonb_build_object('companyId',c.id,'versionId',gen_random_uuid())
+  from c cross join generate_series(1,20) m cross join u`,[T,`{${COMPANY_TYPES.join(',')}}`]);
+ // Aggregate events: departments and companies (twice each), every third person, every login.
+ await tx.unsafe(`
+  insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+  select $1::uuid,'department',d.id,'department.renamed','system'::actor_type,'{}'::jsonb from department d cross join generate_series(1,2) where d.tenant_id=$1::uuid
+  union all select $1::uuid,'company',c.id,'company.updated','system'::actor_type,'{}'::jsonb from company c cross join generate_series(1,2) where c.tenant_id=$1::uuid
+  union all select $1::uuid,'person',e.person_id,'person.updated','system'::actor_type,'{}'::jsonb from employment e where e.tenant_id=$1::uuid and e.employee_code like 'EQ0%' and substr(e.employee_code,3)::int%3=0
+  union all select $1::uuid,'app-user',u.id,'app-user.logged-in','system'::actor_type,'{}'::jsonb from app_user u where u.tenant_id=$1::uuid`,[T]);
+ // Group-level events with no company and no user: only a group administrator sees them.
+ await tx.unsafe(`
+  insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+  select $1::uuid,($2::text[])[1+(g%3)],gen_random_uuid(),($2::text[])[1+(g%3)]||'.recorded','system'::actor_type,
+   case when g%3=2 then '{"companyId":null}'::jsonb else '{}'::jsonb end from generate_series(1,2100) g`,[T,`{${GROUP_ONLY.join(',')}}`]);
+  // Denial probes: payload events of the leaf company and of Beta (a leaf administrator must get keys of the first
+  // only), and import-pending rows under an attempt never released: an import-pending employment in the leaf company
+  // with its own pending events, and a pending payload event of the leaf company.
+  await tx.unsafe(`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload)
+   values($1::uuid,'probe-leaf-payload',gen_random_uuid(),'probe.recorded','system',jsonb_build_object('companyId',$2::uuid)),
+    ($1::uuid,'probe-beta-payload',gen_random_uuid(),'probe.recorded','system',jsonb_build_object('companyId',$3::uuid))`,[T,leaf,beta]);
+  const[pendingPerson]=await tx<{id:string}[]>`insert into person(tenant_id,full_name,primary_email) values(${T}::uuid,'Fictional pending import','pending-import@example.test') returning id::text`;
+  const[pendingEmployment]=await tx<{id:string}[]>`insert into employment(tenant_id,person_id,company_id,employee_code,hired_on,import_pending_attempt_id)
+   values(${T}::uuid,${pendingPerson.id}::uuid,${leaf}::uuid,'EQPENDINGLEAF','2025-01-06',${pending}::uuid) returning id::text`;
+  await tx.unsafe(`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,subject_employment_id,payload,import_pending_attempt_id)
+   values($1::uuid,'probe-pending-employment',$2::uuid,'probe.recorded','system',$2::uuid,'{}'::jsonb,$4::uuid),
+    ($1::uuid,'probe-pending-payload',gen_random_uuid(),'probe.recorded','system',null,jsonb_build_object('companyId',$3::uuid),$4::uuid)`,[T,pendingEmployment.id,leaf,pending]);
+ });
+ await owner.client`analyze domain_event,employment,person,company,app_user,role_assignment,department`;
+}
+
+/** The 27 November statements, verbatim from core/read.ts before 7940 (scope and area as auditWhere built them). */
+export const scope=sql`(not (select app.is_admin()) or (select app.is_group_admin())
+ or "domain_event"."actor_id" = app.current_user_id()
+ or "domain_event"."subject_employment_id" in (select unnest(app.visible_employment_ids()))
+ or ("domain_event"."payload"->>'companyId') in (select unnest(app.admin_company_ids())::text)
+ or ("domain_event"."aggregate_type", "domain_event"."aggregate_id") in (select scoped.aggregate_type, scoped.aggregate_id from app.audit_admin_aggregates() scoped))`;
+export async function previousTypes(ctx:SessionContext):Promise<string[]>{
+ return withTenant(ctx,async tx=>(await tx.execute<{t:string}>(sql`
+  with recursive types(t) as (
+   (select "aggregate_type" from "domain_event" where "tenant_id" = app.current_tenant_id() order by "aggregate_type" limit 1)
+   union all
+   select (select "aggregate_type" from "domain_event" where "tenant_id" = app.current_tenant_id() and "aggregate_type" > types.t order by "aggregate_type" limit 1)
+   from types where types.t is not null)
+  select types.t as t from types where types.t is not null and exists (select 1 from "domain_event" where "tenant_id" = app.current_tenant_id()
+   and "aggregate_type" = types.t and ${scope}) order by types.t`)).map(r=>r.t));
+}
+export function previousArea(module:ModuleKey|undefined){
+ if(!module)return sql`true`;
+ const types=module==='other'?[...MAPPED_AGGREGATE_TYPES]:aggregateTypesForModule(module);
+ if(!types.length)return module==='other'?sql`true`:sql`false`;
+ const list=sql.join(types.map(t=>sql`${t}`),sql`, `);
+ return module==='other'?sql`"domain_event"."aggregate_type" not in (${list})`:sql`"domain_event"."aggregate_type" in (${list})`;
+}
+export async function previousActors(ctx:SessionContext,module:ModuleKey|undefined):Promise<string[]>{
+ const where=sql`${scope} and ${previousArea(module)}`;
+ return withTenant(ctx,async tx=>(await tx.execute<{a:string|null}>(sql`
+  with recursive actors(a) as (
+   (select "actor_id" from "domain_event" where "tenant_id" = app.current_tenant_id() and "actor_id" is not null order by "actor_id" limit 1)
+   union all
+   select (select "actor_id" from "domain_event" where "tenant_id" = app.current_tenant_id() and "actor_id" > actors.a order by "actor_id" limit 1)
+   from actors where actors.a is not null),
+  present(actor_id) as (
+   select actors.a from actors where actors.a is not null and exists (select 1 from "domain_event"
+    where "tenant_id" = app.current_tenant_id() and "actor_id" = actors.a and ${where})
+   union all
+   select null::uuid where exists (select 1 from "domain_event" where "tenant_id" = app.current_tenant_id() and "actor_id" is null and ${where}))
+  select present.actor_id::text as a from present`)).map(r=>r.a??'~').sort());
+}
+
+/** What one actor's filter lists read through core/read.ts: the record types in order, and the users of every area. */
+export async function look(ctx:SessionContext){
+ const types=await settle(async()=>(await auditAggregateTypes(ctx)).map(t=>t.aggregateType));
+ const users:Record<string,unknown>={};
+ for(const module of [undefined,...MODULE_KEYS] as (ModuleKey|undefined)[])
+  users[module??'all']=await settle(async()=>(await auditActors(ctx,{module})).map(a=>`${a.actorId??'~'}|${a.actorName??'~'}`).sort());
+ return plain({types,users});
+}
+export async function lookAll(){const out:Record<string,Awaited<ReturnType<typeof look>>>={};for(const [label,ctx] of Object.entries(actors))out[label]=await look(ctx);return out;}
+
+export type Cost={buffers:number;ms:number;rows:number;seqScans:number;kind:string|null};
+export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<Cost>{
+ return must(await asApp(ctx,'1',async tx=>{
+  const[{kind}]=await tx.execute<{kind:string|null}>(sql`select kind from app.audit_filter_anchor_set()`);
+  const scans=async()=>Number((await tx.execute<{n:number}>(sql`select coalesce(sum(seq_scan),0)::int as n from pg_stat_xact_user_tables where relname='domain_event'`))[0].n);
+  const before=await scans();
+  const[row]=await tx.execute<{'QUERY PLAN':{Plan:{'Actual Rows':number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number};'Execution Time':number}[]}>(sql`explain (analyze, buffers, format json) ${q}`);
+  const p=row['QUERY PLAN'][0];
+  return{buffers:(p.Plan['Shared Hit Blocks']??0)+(p.Plan['Shared Read Blocks']??0),ms:p['Execution Time'],rows:p.Plan['Actual Rows'],seqScans:(await scans())-before,kind};
+ }));
+}
+

@@ -1,0 +1,106 @@
+/**
+ * ADR 0181 Audit Trail filter reads (migration 7940): cost and comparison on the same fixture as
+ * test/audit-filter-anchors.test.ts (helpers/audit-filter-anchors-fixture.ts: the 7240 persona fixture, 70 fictional
+ * companies, 1,000 employments, about 22,000 fictional audit events). Split from that file so the two run in parallel
+ * worker databases within the focused job limit.
+ *
+ * Proves: fewer buffers and no sequential scan of domain_event where the step serves, from EXPLAIN (ANALYZE, BUFFERS)
+ * (deterministic; timing logged only); the legacy fallback costs no more than the legacy reader; the every-user
+ * comparison (every user plus a no-user and an agent-principal session) is clean, an untrusted tenant is served the
+ * legacy reader with the same answer and a clean comparison retrusts it; the index build times on this fixture.
+ */
+import {performance} from 'node:perf_hooks';
+import {sql} from 'drizzle-orm';
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {owner} from './harness';
+import {teardownFixture} from './access-effective-company-fixture';
+import {actors,b} from './access-visible-employment-fixture';
+import {median,setStepMode} from './helpers/payroll-read-access';
+import {MEASURED,STEP,buildAuditFilterFixture,cost,look} from './helpers/audit-filter-anchors-fixture';
+
+beforeAll(buildAuditFilterFixture,1_800_000);
+afterAll(async()=>{try{await setStepMode(STEP,'legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
+
+describe('Audit Trail filter reads from the scope anchors: cost and comparison (7940)',()=>{
+ it('reads fewer buffers and never scans domain_event where the step serves (EXPLAIN ANALYZE BUFFERS)',async()=>{
+  const reads={types:sql`select * from app.audit_filter_types()`,users:sql`select * from app.audit_filter_actors(null::text[],false)`};
+  const report:Record<string,unknown>={};
+  for(const label of MEASURED){
+   const ctx=actors[label];
+   for(const [name,q] of Object.entries(reads)){
+    // One warm-up per mode, then one measured legacy run and two precomputed runs (the second proves the buffers stable).
+    await setStepMode(STEP,'legacy');await cost(ctx,q);const l=await cost(ctx,q);
+    await setStepMode(STEP,'precomputed');await cost(ctx,q);const s1=await cost(ctx,q),s2=await cost(ctx,q);
+    await setStepMode(STEP,'legacy');
+    const row={kind:s1.kind,legacy:{buffers:l.buffers,ms:l.ms,rows:l.rows,seqScans:l.seqScans},
+     precomputed:{buffers:s1.buffers,ms:median([s1.ms,s2.ms]),rows:s1.rows,seqScans:s1.seqScans}};
+    report[`${label} · ${name}`]=row;
+    console.info('AUDIT_FILTER_ANCHORS_COST_ROW',JSON.stringify({actor:label,read:name,...row}));
+    expect(s1.rows,`${label} · ${name} rows`).toBe(l.rows);
+    // Deterministic: buffers and scan counts do not depend on the runner. Timing is logged only.
+    expect(s2.buffers,`${label} · ${name} buffers stable`).toBe(s1.buffers);
+    if(s1.kind==='admin'||s1.kind==='member'){
+     expect(s1.seqScans,`${label} · ${name} no sequential scan of domain_event`).toBe(0);
+     expect(s1.buffers,`${label} · ${name} buffers`).toBeLessThan(l.buffers);
+    }else{
+     // Served legacy: the anchor set costs only its early return or the visible set it compared with the cap.
+     expect(s1.buffers,`${label} · ${name} legacy fallback overhead`).toBeLessThanOrEqual(l.buffers*1.2+500);
+    }
+   }
+  }
+  console.info('AUDIT_FILTER_ANCHORS_COST',JSON.stringify(report));
+  // Who is served: company-scoped administrators and narrow viewers; group administrators and wide viewers stay legacy.
+  const kind=(label:string)=>(report[`${label} · types`] as {kind:string}).kind;
+  expect(kind('leaf administrator')).toBe('admin');expect(kind('three-company administrator')).toBe('admin');
+  expect(kind('manager EQ100')).toBe('member');expect(kind('employee')).toBe('member');
+  expect(kind('group administrator')).toBe('legacy');expect(kind('manager EQ1')).toBe('legacy');
+  // The cases staging measured: a narrow administrator and a line manager read a small fraction of the legacy buffers.
+  for(const label of ['leaf administrator','manager EQ100']){
+   const r=report[`${label} · types`] as {legacy:{buffers:number};precomputed:{buffers:number}};
+   expect(r.precomputed.buffers*2,`${label} · types at most half the legacy buffers`).toBeLessThan(r.legacy.buffers);
+  }
+ },1_200_000);
+
+ it('the every-user comparison is clean; an untrusted tenant is served the legacy reader with the same answer',async()=>{
+  const[{users}]=await owner.client<{users:number}[]>`select count(*)::int as users from app_user where tenant_id=${b.tenantId}`;
+  const[result]=await owner.client<{r:Record<string,unknown>}[]>`select app.audit_filter_compare(${b.tenantId}::uuid) as r`;
+  expect(result.r).toMatchObject({step:STEP,users,sessions:users+2,differ:0,trusted:true});
+  // Per session (every user, one without a user, one agent principal): the record types and the users for every
+  // area, half the types and their complement. The two sessions without a user are served legacy.
+  expect(Number(result.r.reads)).toBe((users+2)*4);
+  expect(Number(result.r.served)).toBeGreaterThan(0);
+  const ctx=actors['leaf administrator'],types=sql`select * from app.audit_filter_types()`;
+  await setStepMode(STEP,'precomputed');
+  const served=await cost(ctx,types),answer=await look(ctx);
+  await owner.client`insert into payroll_read_access_tenant(tenant_id,step,trusted) values(${b.tenantId},${STEP},false) on conflict(tenant_id,step) do update set trusted=false`;
+  const untrusted=await cost(ctx,types);
+  expect(untrusted.rows).toBe(served.rows);
+  expect(untrusted.buffers).toBeGreaterThan(served.buffers);
+  expect(await look(ctx)).toEqual(answer);
+  const[retrusted]=await owner.client<{r:Record<string,unknown>}[]>`select app.audit_filter_retrust(${b.tenantId}::uuid) as r`;
+  expect(retrusted.r).toMatchObject({differ:0,trusted:true});
+  expect((await cost(ctx,types)).buffers).toBe(served.buffers);
+  await setStepMode(STEP,'legacy');
+  // The comparison leaves the operator's own settings as they were.
+  const[after]=await owner.client<{user:string}[]>`select current_user as user`;
+  expect(after.user).not.toBe('ai_hr_app');
+ },1_800_000);
+
+ it('logs the index builds on this fixture (the production window decision; no timing assertion)',async()=>{
+  const out:Record<string,unknown>={};
+  await owner.client.begin(async tx=>{
+   const[shape]=await tx<{rows:number;size:string}[]>`select count(*)::int as rows,pg_size_pretty(pg_total_relation_size('public.domain_event')) as size from domain_event`;
+   out.domainEvent=shape;
+   for(const [name,ddl] of [
+    ['subject',`create index audit_filter_probe_subject on public.domain_event (tenant_id, subject_employment_id, aggregate_type, actor_id)`],
+    ['payloadCompany',`create index audit_filter_probe_company on public.domain_event (tenant_id, (payload->>'companyId'), aggregate_type, actor_id) where (payload->>'companyId') is not null`],
+    ['invokerArm',`create index audit_filter_probe_arm on public.domain_event (tenant_id, aggregate_type, actor_id) where event_type in ('attendance-rule.clock-policy.scheduled','notice.acknowledged')`]] as const){
+    const t=performance.now();await tx.unsafe(ddl);out[name]=Math.round(performance.now()-t);
+   }
+   throw new Error('rolled back');
+  }).catch(e=>{if(!String(e).includes('rolled back'))throw e;});
+  console.info('AUDIT_FILTER_ANCHORS_INDEX_BUILD_MS',JSON.stringify(out));
+  expect(out.domainEvent).toBeTruthy();
+ });
+
+});
