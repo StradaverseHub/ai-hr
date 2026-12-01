@@ -7,6 +7,9 @@ v42, 7690-7710 board release 2, 7730 the Reward Desk limits branch, 7740-7760 re
 merged, and 7640-7680, 7730 and 7740-7760 are still held by other open branches. Built on main 4afcf2a1fb, whose journal
 ends at `7710` (index `11110`). Depends on none of 7640-7760. Admission must recheck both installations'
 watermarks and ordered applied hashes: a lower number arriving after a higher one is applied would be silently skipped.
+Staging queue order (coordinator, 1 December 2026): this combined board release (PRs 394, 395, 397) follows DB revamp
+Release B (7740-7760) and precedes Reward Desk stages 2-5, renumbered to 7780-7830. 7720 is unaccounted for; leave it
+unused.
 
 Adds the owner-only IMMUTABLE SQL helper `app.personnel_display_day(date,date,date)` (invoker, no SET clause so the
 planner inlines it; REVOKE ALL FROM PUBLIC and `ai_hr_app`). Replaces eight owner-owned SECURITY DEFINER readers, each
