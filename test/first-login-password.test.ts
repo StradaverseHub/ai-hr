@@ -281,7 +281,7 @@ describe('first-time login temporary password (board 179689a3)',()=>{
   await finishFirstSignIn('nur.private',P2);
   const secrets=[P1,P2,FINAL];
   const text=JSON.stringify({set,replaced,logged,settings:await readFirstLoginSettings(group())});
-  const events=await owner.client`select payload::text as payload from domain_event where tenant_id=${base.tenantId}::uuid`;
+  const events=await owner.client`select coalesce(payload::text,'') as payload from domain_event where tenant_id=${base.tenantId}::uuid`;
   const records=await owner.client`select sealed from app_internal_auth_record`;
   for(const secret of secrets){
    expect(text).not.toContain(secret);

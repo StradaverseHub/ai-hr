@@ -27,15 +27,14 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 
 type Budgeted='firstLoginPasswordAction:create'|'firstLoginPasswordAction:replace';
-/** Recorded budgets: provisional ceilings until the first hosted measurement, then the largest (transactions,
- * statements) it printed. First set reuses the manual setup's fixed stages (its own authorization, reservation,
+/** Recorded budgets: the (transactions, statements) measured in focused run 46598683703 (1 Dec 2026). First set reuses the manual setup's fixed stages (its own authorization, reservation,
  * identity, password, link and finish transactions plus the private auth transactions); replacement is one tenant
  * transaction: the exclusive Access lock, the admission before and after the subject lock, the encrypted records,
  * the enrollment mark and the audit event. Budgets only go down; raising one needs an ADR note
  * (docs/adr/0181-database-read-cost-architecture.md). */
 const BUDGETS:Record<Budgeted,{transactions:number;statements:number}>={
- 'firstLoginPasswordAction:create':{transactions:12,statements:90},
- 'firstLoginPasswordAction:replace':{transactions:1,statements:24},
+ 'firstLoginPasswordAction:create':{transactions:9,statements:51},
+ 'firstLoginPasswordAction:replace':{transactions:1,statements:18},
 };
 let b:Base,fixture:ScaleFixture;
 const measured:Record<string,{transactions:number;statements:number}>={};
