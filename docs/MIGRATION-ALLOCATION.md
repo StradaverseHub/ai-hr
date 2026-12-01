@@ -23,13 +23,16 @@ installation adopts it with `app.payroll_read_access_set_mode('person_admin_comp
 owner go. This entry carries no deployment authority.
 
 # Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
+# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run, 1 December 2026
 
-Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
-`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number unused on main and on every
-open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
-reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
-ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so the journal order is
-7760, 7765, 7770, 7775, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
+Reserve `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
+`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number
+unused on main and every open branch; confirmed by the staging coordinator on 1 December 2026 (its scan of 7840-7899:
+7840 fix D, this 7870, 7880/7890 on claude/rewards-company-readiness-3d3b46d4; 7850 and 7860 unused). Queue order:
+Reward Desk stages 2-5 (7780-7830), board follow-up 400/401/402 (7835), fix D (7840), then this 7870. Recheck both
+installations' watermarks and ordered applied hashes at admission. Built on main `523f4e481b`; main since carries 7765
+(PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so this branch's journal order is 7760, 7765, 7770,
+7775, 7870.
 
 Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
 (6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
@@ -139,6 +142,31 @@ Adds the trigger function `app.payroll_tax_basis_immutable()` (no EXECUTE to PUB
 SECURITY DEFINER `app.payroll_reset_remove_tax_corrections(uuid)` with a pinned search path, EXECUTE to `ai_hr_app`
 only. No CREATE POLICY, so no access-rule text changes. No existing row, column, policy or grant changes; no backfill.
 ADR-0167 amendment of 1 December 2026. This entry carries no deployment authority.
+
+# Board 179689a3: First-time login temporary password for Pending Activation accounts, 1 December 2026
+
+Reserve `7900_first_login_temporary_password`, journal index `11300`, timestamp `1795495007900`, SQL SHA-256
+`003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45`. First granted as 7840, then 7835, by the 1 December board batch
+coordinator; renumbered to 7900 on 1 December 2026 by the staging queue coordinator because PR 403 merged
+`7870_payroll_history_closed_issued_artifact` to main, which rides into staging with Reward Desk stages 2-5 (`7780`-`7830`).
+7900 sits above every slot held or merged on 1 December 2026: `7770` (board combined release, on staging), `7775` (removal
+fix, on main), stages 2-5 `7780`-`7830`, `7870` (PR 403), and the reallocated fix D `7910` and Rewards company readiness
+`7920`/`7930`. `7720` is unaccounted for (not used); `7835`, `7840` and `7850` are no longer held by this entry. This release
+follows stages 2-5 in the staging queue; built on main bdf1e5bdb8 (journal ends `7870`, index `11270`). Depends on 7700 (`released_at`,
+`app.external_login_rank`, deletion and merge facts). Admission must recheck both installations' watermarks and
+ordered applied hashes; a lower timestamp applied after a higher one can be silently skipped.
+
+Adds the nullable `app_manual_identity_enrollment.awaiting_first_login_since` (NULL on every existing row) with the
+CHECK `manual_identity_awaiting_first_login_active` (only an active enrollment awaits a first sign-in; every existing
+writer leaves it NULL). Adds SECURITY DEFINER functions with pinned search paths, EXECUTE to `ai_hr_app` only:
+`app.first_login_role_admitted(text,text,uuid)`, `app.manual_identity_await_first_login(uuid)`,
+`app.first_login_password_admit(uuid,text,text,boolean)`, `app.manual_identity_first_login_complete(text,text)` and
+`app.identity_invitation_replaceable_subject(text,text)`. Re-creates `app.consume_identity_invitation` (latest body
+0526) with the same signature, owner, SECURITY DEFINER, search path and grants; the only change withdraws a never-used
+first-time login of the invited person (binding revoked, its private auth records deleted, username released) and
+refuses when that login carries a grant the invitation does not confer. No CREATE POLICY, no table grant, no backfill.
+If PR 240 (`5128_account_action_authority`) lands first, its `app.account_action_subject` action list needs no new
+entry: this command has its own admission. This entry carries no deployment authority.
 
 # Board 9f987772: CTRO and HR Admin create unit reviews from an active plan, 30 November 2026
 

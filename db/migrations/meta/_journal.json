@@ -8298,6 +8298,13 @@
       "breakpoints": true
     },
     {
+      "idx": 11300,
+      "version": "7",
+      "when": 1795495007900,
+      "tag": "7900_first_login_temporary_password",
+      "breakpoints": true
+    },
+    {
       "idx": 11310,
       "version": "7",
       "when": 1795495007910,

@@ -43,6 +43,11 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
  // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
  'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',
+ // Board b8b9972e (owner exception, 1 Dec 2026, "List like siblings"): Borang SIP 2 and SIP 2A previews and the Detail
+ // Listings of Borang 8A, the EIS (SIP) schedule, SIP 2 and SIP 2A ship with their guide links (admin-payroll-statutory);
+ // their semantic reads would be a new AI guidance purpose, so they wait beside the PERKESO previews until one is approved.
+ 'page:/payroll/borang-8a/listing','page:/payroll/sip-2/listing','page:/payroll/sip-2/preview',
+ 'page:/payroll/sip-2a/listing','page:/payroll/sip-2a/preview','page:/payroll/sip-contribution/listing',
  // Existing guide links now cover these routes; their remaining requirements stay explicit.
  'page:/lifecycle/v9','page:/tasks',
  // AI Centre restructure (owner decisions 26–29, 4 Nov 2026), truthfully: the setup co-pilot's page was this one by mistake
