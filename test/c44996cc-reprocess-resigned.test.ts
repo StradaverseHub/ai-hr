@@ -293,7 +293,6 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
     // Recalculation needs verified assessment-year rules (run 46645504594 refused 2024 for that reason).
     const year = 2026, period = NOV;
     await owner.db.update(schema.company).set({ companyLabel: 'NATIVE' }).where(eq(schema.company.id, base.companyId));
-    await owner.db.insert(schema.payComponent).values({ tenantId: base.tenantId, code: 'BASIC', name: 'Basic salary', kind: 'allowance', displayCategory: 'basic' });
     const item = await travelItem();
     const hireAt = async (name: string, code: string, basic: number) => {
       const e = await hireEmployee(ctx, { person: { fullName: name, primaryEmail: `${randomUUID()}@c44996cc.test` }, companyId: base.companyId,
@@ -319,6 +318,9 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
     const saved = await revisionsOf(oldSlip.id);
     expect(saved.length).toBeGreaterThan(0);
     // Payroll history retains the native month (it captures the payslip as its baseline, with its tax predecessor).
+    // The history file's BASIC item, added only now: before processing it would change the basic Pay Item identity the
+    // correction reads (run 46649344375: "the original basic Pay Item identity is unavailable").
+    await owner.db.insert(schema.payComponent).values({ tenantId: base.tenantId, code: 'BASIC', name: 'Basic salary', kind: 'allowance', displayCategory: 'basic' });
     const rows = [['N001', period, 'ME', 'BASIC', 'NATIVE', '8500.00'], ...['EEEPF', 'EESOCSO', 'EEEIS', 'PCB'].map((code) => ['N001', period, 'ME', code, 'NATIVE', '0.00'])];
     const upload = await previewPayrollHistoryUpload(ctx, { name: 'fictional-c44996cc-history.csv', content: Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS), ...rows])),
       maintenance: { version: 1, mode: 'replace', reason: 'Fictional retained native month' } });
