@@ -157,7 +157,8 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  expect(await getRewardCreatorSetup(c,unitGr)).toBeNull();
  expect(await rewardNavigation(c)).toEqual(expect.arrayContaining(['/admin/rewards/review-plans','/admin/rewards/review-setup']));
  // Group Rewards reach the review through their whole-group grant.
- const grList=(await rewardCycleCompanies(gr)).value;if(!grList)throw Error('Group Rewards must see Cycle readiness › Companies');expect(grList.rows.map(r=>r.unitId)).toEqual(expect.arrayContaining([unitA,unitB]));
+ const grReads=await Promise.all(cycleIds.map(id=>rewardCycleCompanies(gr,id)));if(grReads.some(r=>!r.value))throw Error('Group Rewards must see Cycle readiness › Companies');
+ expect(grReads.flatMap(r=>r.value!.rows.map(row=>row.unitId))).toEqual(expect.arrayContaining([unitA,unitB]));
 },240_000);
 
 it('limits a company-scoped HR Admin to their companies, and lets a setup-grant CTRO and a group HR Admin create',async()=>{
