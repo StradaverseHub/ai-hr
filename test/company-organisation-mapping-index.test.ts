@@ -18,6 +18,7 @@
  * Payroll partner, with fewer buffers after (EXPLAIN (ANALYZE, BUFFERS), printed as COMPANY_ORG_MAPPING_INDEX).
  */
 import {randomUUID} from 'node:crypto';
+import type postgres from 'postgres';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -82,7 +83,7 @@ afterAll(async()=>{await closeAll();});
 type Node={'Node Type':string;'Relation Name'?:string;'Index Name'?:string;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;Plans?:Node[]};
 const nodes=(n:Node):Node[]=>[n,...(n.Plans??[]).flatMap(nodes)];
 const blocks=(n:Node)=>(n['Shared Hit Blocks']??0)+(n['Shared Read Blocks']??0);
-type Tx=Parameters<Parameters<typeof owner.client.begin>[0]>[0];
+type Tx=postgres.TransactionSql;
 const ROLLBACK=Symbol('rollback');
 
 /** The installed function's own lookup, with its parameters as $1 (tenant) and $2 (company). */
@@ -97,7 +98,14 @@ async function explain(tx:Tx,statement:string,params:unknown[],analyze:boolean):
  return((rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:Node}])[0].Plan;
 }
 const WALK='select c.id::text as company,app.company_org_parent_for_tenant(c.tenant_id,c.id)::text as parent from company c where c.tenant_id=$1 order by c.id';
-const mapping=(n:Node)=>nodes(n).filter(x=>x['Relation Name']==='company_organisation_mapping').map(x=>({node:x['Node Type'],index:x['Index Name']??null}));
+/** How a plan reads company_organisation_mapping: its scans of the table (a Bitmap Heap Scan names no index; its Bitmap
+ * Index Scan child does) and every index of the table it uses. */
+const mapping=(n:Node)=>{
+ const all=nodes(n);
+ return{scans:all.filter(x=>x['Relation Name']==='company_organisation_mapping').map(x=>x['Node Type']),
+  indexes:all.filter(x=>(x['Index Name']??'').startsWith('company_organisation_mapping')).map(x=>`${x['Node Type']} ${x['Index Name']}`)};
+};
+const usesIndex=(m:ReturnType<typeof mapping>)=>m.indexes.some(i=>i.endsWith(' '+INDEX));
 
 /** What the walk, one lookup and the 7760 map answer and read, in this transaction. */
 async function measure(tx:Tx,lookup:string,g:Group,partner:string){
@@ -128,8 +136,10 @@ describe('company_organisation_mapping (tenant_id, company_id) (8030)',()=>{
    for(const g of tenants)for(const company of [g.root,g.level1[0],g.level1[5],g.all[7],g.all.at(-1)!]){
     const used=mapping(await explain(tx,lookup,[g.base.tenantId,company],false));
     seen[`${g.level1[0].slice(0,4)}:${company.slice(0,4)}`]=used;
-    expect(used.length,'the plan reads company_organisation_mapping').toBeGreaterThan(0);
-    expect(used.filter(u=>u.index!==INDEX),'every read of company_organisation_mapping is by the new index').toEqual([]);
+    expect(used.scans.length,'the plan reads company_organisation_mapping').toBeGreaterThan(0);
+    expect(used.scans.filter(t=>t==='Seq Scan'),'no scan of the whole table').toEqual([]);
+    expect(used.indexes.length,'the table is read by an index').toBeGreaterThan(0);
+    expect(used.indexes.filter(i=>!i.endsWith(' '+INDEX)),'every index read of the table is the new index').toEqual([]);
    }
    throw ROLLBACK;
   }).catch(error=>{if(error!==ROLLBACK)throw error;});
@@ -159,7 +169,7 @@ describe('company_organisation_mapping (tenant_id, company_id) (8030)',()=>{
     and app.company_org_parent_for_tenant(c.tenant_id,c.id) is distinct from c.parent_company_id`;
    expect(moved).toBeGreaterThan(0);
    expect(Object.keys((after!.map as {p:{ids:Record<string,boolean>}}).p.ids).length).toBeGreaterThan(1);
-   expect(before!.lookupMapping.some(u=>u.index===INDEX)).toBe(false);
+   expect([usesIndex(before!.lookupMapping),usesIndex(after!.lookupMapping)]).toEqual([false,true]);
    expect(after!.buffers.walk,'the walk reads fewer buffers').toBeLessThan(before!.buffers.walk);
    expect(after!.buffers.map,'the map reads fewer buffers').toBeLessThan(before!.buffers.map);
    expect(after!.buffers.lookup,'one lookup reads fewer buffers').toBeLessThan(before!.buffers.lookup);
