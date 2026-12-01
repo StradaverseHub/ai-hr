@@ -84,6 +84,10 @@ the runner still has memory available. Stage 1 already reaches the same 8.6 GiB 
    - The hold pauses one page-data worker per build, so the second worker is not held. The canonical wrapper adds
      about 0.86 GiB of resident processes, so the canonical margin is measured separately (canonical build-only
      run) before the gate.
+   - Canonical build-only run 46603350356 on the stages 2–5 tree (474feadebf), with the wrapper and the hold: passed.
+     The hold paused a page-data worker for 13.3 s at 29 MB while `next` was at 10.58 GiB (owned tree 11.59 GiB);
+     `next` then released to 0.44 GiB. Peak RSS was 10.59 GiB. Minimum available was **1.97 GiB**, which is
+     **0.47 GiB above the floor**.
    - The thin margin makes the (c) footprint follow-up the next lever: reduce what each page-data worker loads, so
      the build depends less on worker count.
 
