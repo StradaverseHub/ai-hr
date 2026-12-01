@@ -71,7 +71,8 @@ beforeAll(async()=>{
  };
  const review=async(label:string,cycle:string,pbpSeat:boolean,existing?:Awaited<ReturnType<typeof company>>)=>{
   const c=existing??await company(label);
-  const unitId=await createApprovedRewardUnit(admin,{name:cycle,year,companyId:c.companyId,businessUnitId:c.businessUnitId,snapshotDate:today});
+  // The fixture names the approved plan after the cycle, and plan names are unique: one name per review.
+  const unitId=await createApprovedRewardUnit(admin,{name:`${cycle} ${label}`,year,companyId:c.companyId,businessUnitId:c.businessUnitId,snapshotDate:today});
   for(const role of ['bu','bg','ctro','ec','payroll'] as const)await setRewardMember(admin,unitId,await revision(unitId),actors[role]!.userId!,role);
   await setRewardMember(admin,unitId,await revision(unitId),admin.userId!,'payroll');
   if(pbpSeat)await setRewardMember(admin,unitId,await revision(unitId),pbp.userId!,'pbp');
