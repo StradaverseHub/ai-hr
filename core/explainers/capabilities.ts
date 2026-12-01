@@ -122,8 +122,9 @@ export async function organisationTaggingGuidance(ctx:SessionContext):Promise<Ex
 }
 export async function rewardReviewsGuidance(ctx:SessionContext,scope:TerasCapabilityScope):Promise<ExplainerOutcome>{
  if(!isAdmin(ctx)||!isModuleEnabled(ctx,'rewards',scope.companyId))return refuse('not_permitted','This guidance requires an administrator with the module enabled.');
- const page='/rewards/reviews';
- return {ok:true,page,purpose:'Find the native Rewards review workspace.',navigation:'Open Rewards, then Reviews.',humanBoundary:'Guidance reads no review, participant, recommendation, salary or budget. The native review owner checks each assigned role and company scope; configuration access alone does not grant access to a review. A human separately chooses and confirms any review action.',provenance:provenance('core/explainers/capabilities.ts#rewardReviewsGuidance','Not applicable: literal public navigation only.',page,'No employee, review, money, configuration or effect is read or changed.')};
+ // Board ab2ec873: All reviews became Approvals › List; /rewards/reviews only redirects there.
+ const page='/rewards/approvals';
+ return {ok:true,page,purpose:'Find the native Rewards review workspace.',navigation:'Open Reward Desk, then Approvals; the List view lists every review.',humanBoundary:'Guidance reads no review, participant, recommendation, salary or budget. The native review owner checks each assigned role and company scope; configuration access alone does not grant access to a review. A human separately chooses and confirms any review action.',provenance:provenance('core/explainers/capabilities.ts#rewardReviewsGuidance','Not applicable: literal public navigation only.',page,'No employee, review, money, configuration or effect is read or changed.')};
 }
 /** Public navigation only; the native page separately checks every business permission. */
 export async function offboardingRequisitionGuidance(ctx:SessionContext,scope:TerasCapabilityScope):Promise<ExplainerOutcome>{
