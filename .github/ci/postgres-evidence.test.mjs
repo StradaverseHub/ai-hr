@@ -10,7 +10,7 @@ import {CI_EXECUTION} from './manifest.mjs';
 function evidence(){return {schemaVersion:2,profileVersion:2,configuredCapBytes:2113929216,peakBudgetBytes:2147483648,errors:{},memoryLimit:2113929216,memorySwap:2113929216,memoryMax:2113929216,memorySwapMax:0,memoryPeak:1500000000,memoryEvents:{max:0,oom:0,oom_kill:0},state:{Running:true,OOMKilled:false,Dead:false},settings:{jit:'on',jitAvailable:true,serverVersionNum:'160015'}};}
 const ordinaryEnv={AIHR_CI_PG_PROFILE:'2',AIHR_CI_PG_CONFIGURED_CAP_BYTES:'2113929216',AIHR_CI_PG_PEAK_BUDGET_BYTES:'2147483648',AIHR_CI_PG_JIT:'on'};
 const selectors=['AIHR_CI_PG_PROFILE','AIHR_CI_PG_MEMORY_GIB','AIHR_CI_PG_CONFIGURED_CAP_BYTES','AIHR_CI_PG_PEAK_BUDGET_BYTES','AIHR_CI_PG_JIT'];
-function cleanEnv(){const env={...process.env};for(const key of selectors)delete env[key];return env;}
+function cleanEnv(){const env={...process.env};for(const key of [...selectors,'AIHR_TEST_FAKE_TODAY'])delete env[key];return env;}
 test('Measured v15 lower actual cap and unchanged raw 2 GiB peak budget admit',()=>{
  assert.equal(validatePostgresEvidence(evidence(),CI_EXECUTION),true);
  for(const peak of [2113929216+4096,2147483648])assert.equal(validatePostgresEvidence({...evidence(),memoryPeak:peak,memoryEvents:{max:3,oom:0,oom_kill:0}},CI_EXECUTION),true);
@@ -73,6 +73,28 @@ test('Actual generated Docker arguments bind memory AND swap to exact byte caps;
   assert(args.includes('--memory=2113929216'));assert(args.includes('--memory-swap=2113929216'));assert(args.includes('jit=on'));
   for(const bad of badEnvironments){rmSync(trace,{force:true});const invalid={...env};for(const key of selectors)delete invalid[key];Object.assign(invalid,bad);
    result=spawnSync('/bin/bash',[script,'reset'],{env:invalid,encoding:'utf8'});assert.equal(result.status,2,result.stderr);assert.equal(existsSync(trace),false);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('Opt-in fake test clock moves only a manual run\'s server by whole days and verifies its day before use',{skip:process.platform!=='linux'},()=>{
+ const dir=mkdtempSync(join(tmpdir(),'aihr-pg-clock-')),trace=join(dir,'trace'),target='2027-01-02';
+ try{
+  writeFileSync(join(dir,'docker'),'#!/bin/sh\nprintf "%s\\n" "$*" >> "$AIHR_DOCKER_TRACE"\nif [ "$1" = container ]; then exit 1; fi\nif [ "$1" = build ]; then cat >/dev/null; fi\ncase "$*" in *to_char*) echo "$AIHR_FAKE_SERVER_DAY" ;; esac\nexit 0\n',{mode:0o700});
+  const env={...cleanEnv(),PATH:dir+':/usr/bin:/bin',AIHR_DOCKER_TRACE:trace,GITHUB_ACTIONS:'true',CI:'true',GITHUB_RUN_ID:'123',GITHUB_RUN_ATTEMPT:'1',AIHR_CI_UNIT:'db-1',...ordinaryEnv};
+  const script=fileURLToPath(new URL('./postgres.sh',import.meta.url));
+  const run=changes=>{rmSync(trace,{force:true});return spawnSync('/bin/bash',[script,'reset'],{env:{...env,...changes},encoding:'utf8'});};
+  const runArgs=()=>readFileSync(trace,'utf8').split('\n').find(line=>line.startsWith('run '));
+  // Off by default: the ordinary server is the pinned image with no preload, unchanged for every gate.
+  let result=run({GITHUB_EVENT_NAME:'workflow_dispatch'});assert.equal(result.status,0,result.stderr);
+  assert.doesNotMatch(runArgs(),/AIHR_PG_CLOCK|LD_PRELOAD|aihr-ci-pg-clock/);assert.match(runArgs(),/ postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97 /);
+  result=run({GITHUB_EVENT_NAME:'workflow_dispatch',AIHR_TEST_FAKE_TODAY:target,AIHR_FAKE_SERVER_DAY:target});assert.equal(result.status,0,result.stderr);
+  assert.match(runArgs(),/ -e AIHR_PG_CLOCK_OFFSET_SECONDS=-?\d+ /);assert.equal(Number(/AIHR_PG_CLOCK_OFFSET_SECONDS=(-?\d+)/.exec(runArgs())[1])%86400,0);assert.doesNotMatch(runArgs(),/LD_PRELOAD/);
+  const build=readFileSync(trace,'utf8').split('\n').find(line=>line.startsWith('build '));assert.match(build,/--build-arg BASE=postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97 -f - \S+\/\.github\/ci$/);assert.match(runArgs(),/ aihr-ci-pg-clock:local /);
+  // The server must actually report the target day; a preload that did not take refuses before any test runs.
+  result=run({GITHUB_EVENT_NAME:'workflow_dispatch',AIHR_TEST_FAKE_TODAY:target,AIHR_FAKE_SERVER_DAY:'2026-12-01'});assert.equal(result.status,1);assert.match(result.stderr,/reports 2026-12-01, not 2027-01-02/);
+  // Never on push or pull_request (the automatic gate events), and never a malformed or impossible day.
+  for(const changes of [{GITHUB_EVENT_NAME:'push',AIHR_TEST_FAKE_TODAY:target},{GITHUB_EVENT_NAME:'pull_request',AIHR_TEST_FAKE_TODAY:target},{GITHUB_EVENT_NAME:'workflow_dispatch',AIHR_TEST_FAKE_TODAY:'2027-02-30'},{GITHUB_EVENT_NAME:'workflow_dispatch',AIHR_TEST_FAKE_TODAY:'tomorrow'}]){
+   result=run(changes);assert.equal(result.status,2,JSON.stringify(changes));assert.equal(existsSync(trace),false);
   }
  }finally{rmSync(dir,{recursive:true,force:true});}
 });

@@ -34,7 +34,7 @@ import {bulkJobProgress,bulkJobTx,bulkJobWorkerStatusTx,enqueueBulkJobTx,isBulkJ
 import {BulkJobAuthorityLost,BulkJobWaiting,isTransientBulkJobError,type BulkJobDiscardUnit,type BulkJobHandler,type BulkJobSettleUnit,type BulkJobPrepared,type BulkJobRefused,type BulkJobRunner,type BulkJobUnit} from './bulk-job-worker';
 import {lockAccessConfigurationTx} from './access-configuration-lock';
 import {
- PayrollHistoryRevisionError,checkPayrollHistoryConfirm,checkPayrollHistoryRevert,joinPayrollHistoryStageTx,openPayrollHistoryStageTx,payrollHistoryFailureReason,
+ PayrollHistoryRevisionError,checkPayrollHistoryConfirm,checkPayrollHistoryRevert,recordClosedMonthsAcknowledgementTx,joinPayrollHistoryStageTx,openPayrollHistoryStageTx,payrollHistoryFailureReason,
  payrollHistoryStageBusyTx,planStagedPayrollHistoryConfirm,planStagedPayrollHistoryRevert,recheckStagedPayrollHistoryConfirm,recordPayrollHistoryFailureTx,
  releaseStagedPayrollHistoryConfirmTx,releaseStagedPayrollHistoryRevertTx,stageHistoryBatchTx,stageHistoryRevertTx,stageHistoryRowTx,
  type HistoryConfirmInput,type HistoryPlanFactKeys,type StagedHistoryGroup,type StagedHistoryRevertTarget,
@@ -81,8 +81,12 @@ export async function requestPayrollHistoryConfirm(ctx:SessionContext,input:Hist
  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
  const checked=await checkPayrollHistoryConfirm(ctx,input);
  if(checked.alreadyCommitted)return{alreadyCommitted:true,result:checked.result};
+ // Board 6a93d02e — the job's input shape is fixed (5055): the closed-month acknowledgement travels as an audit event
+ // bound to this preview, written with the admission, and the job's own checks read it back.
+ const {closedMonths,...jobInput}=input;
  return withTenant(ctx,async tx=>{
-  return admitTx(tx,ctx,{operation:'confirm',...input} satisfies ConfirmJobInput,checked.companyIds);
+  if(closedMonths)await recordClosedMonthsAcknowledgementTx(tx,ctx,input);
+  return admitTx(tx,ctx,{operation:'confirm',...jobInput} satisfies ConfirmJobInput,checked.companyIds);
  });
 }
 /** Web side of revert: authority and the attempt's state (a refusal records the failure and throws, as before). */

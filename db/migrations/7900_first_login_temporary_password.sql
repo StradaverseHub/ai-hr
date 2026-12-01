@@ -143,7 +143,7 @@ REVOKE ALL ON FUNCTION app.identity_invitation_replaceable_subject(text,text) FR
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.identity_invitation_replaceable_subject(text,text) TO ai_hr_app;
 --> statement-breakpoint
--- Restated from 0526. Marked "7835" lines are new; every other line is unchanged.
+-- Restated from 0526. Marked "7900" lines are new; every other line is unchanged.
 CREATE OR REPLACE FUNCTION app.consume_identity_invitation(p_raw_token text,p_issuer text,p_subject text,p_email text)
 RETURNS TABLE(app_user_id uuid,tenant_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -152,8 +152,8 @@ DECLARE
   v_existing uuid;
   v_legacy text;
   v_result record;
-  v_replace public.app_manual_identity_enrollment%ROWTYPE; -- 7835
-  v_forgotten integer:=0; -- 7835
+  v_replace public.app_manual_identity_enrollment%ROWTYPE; -- 7900
+  v_forgotten integer:=0; -- 7900
 BEGIN
   IF p_issuer IS NULL OR p_issuer='' OR p_subject IS NULL OR p_subject='' OR p_email IS NULL THEN RETURN; END IF;
   SELECT * INTO v_inv FROM public.app_invitation i
@@ -168,7 +168,7 @@ BEGIN
   IF v_existing IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.app_user u WHERE u.id=v_existing AND u.tenant_id=v_inv.tenant_id) THEN
     RAISE EXCEPTION 'identity belongs to another tenant' USING ERRCODE='insufficient_privilege';
   END IF;
-  -- 7835: the invitation completed first, so it withdraws the person's manual login that has never been used. The
+  -- 7900: the invitation completed first, so it withdraws the person's manual login that has never been used. The
   -- login keeps its id; only a login whose sole identity is that manual one, and whose grants the invitation confers
   -- (guard B of app.consume_invitation), is taken over by the accepting identity.
   IF v_inv.person_id IS NOT NULL AND v_existing IS NULL THEN
@@ -204,7 +204,7 @@ BEGIN
   IF v_inv.person_id IS NOT NULL AND EXISTS(
     SELECT 1 FROM public.app_user u JOIN public.app_external_identity i ON i.app_user_id=u.id
     WHERE u.tenant_id=v_inv.tenant_id AND u.person_id=v_inv.person_id AND u.id IS DISTINCT FROM v_existing
-      AND (v_replace.id IS NULL OR NOT (i.issuer=v_replace.issuer AND i.subject=v_replace.subject)) -- 7835
+      AND (v_replace.id IS NULL OR NOT (i.issuer=v_replace.issuer AND i.subject=v_replace.subject)) -- 7900
   ) THEN RAISE EXCEPTION 'invitation cannot replace an enrolled identity' USING ERRCODE='insufficient_privilege'; END IF;
   IF v_existing IS NOT NULL AND (v_inv.person_id IS NULL OR app.login_blocked(v_existing)) THEN
     RAISE EXCEPTION 'existing identity requires its active person-targeted invitation' USING ERRCODE='insufficient_privilege';
@@ -215,7 +215,7 @@ BEGIN
   IF v_existing IS NOT NULL AND v_existing<>v_result.app_user_id THEN
     RAISE EXCEPTION 'invitation target differs from enrolled identity' USING ERRCODE='insufficient_privilege';
   END IF;
-  IF v_replace.id IS NOT NULL AND v_result.app_user_id<>v_replace.app_user_id THEN -- 7835
+  IF v_replace.id IS NOT NULL AND v_result.app_user_id<>v_replace.app_user_id THEN -- 7900
     RAISE EXCEPTION 'invitation target differs from the withdrawn login' USING ERRCODE='insufficient_privilege';
   END IF;
   INSERT INTO public.app_external_identity(issuer,subject,app_user_id)

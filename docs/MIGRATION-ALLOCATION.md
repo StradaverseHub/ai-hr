@@ -1,3 +1,19 @@
+# Board 6a93d02e: Import Payroll History over closed months keeps the issued payslip on the run (provisional), 1 December 2026
+
+Provisional `7870_payroll_history_closed_issued_artifact`, journal index `11270`, timestamp `1795495007870`, SQL SHA-256
+`80911a394fac2910e4a1ddf96d9034412514a380f50168d57b6073a33e00931c`. Chosen by the 6a93d02e builder as the next number unused on main and on every
+open branch at 1 December 2026 (7765-7840 are held by PR 399, the Rewards v42 session and sibling builders; 7850 is
+reported for the reset tax-correction work). Needs the coordinator's confirmation; reconcile with both installations'
+ledgers and any competing reservation before freezing. Built on main `523f4e481b`; main since carries 7765 (PR 399), 7770 (board 02b53b36) and 7775 (removal tax corrections), so the journal order is
+7760, 7765, 7770, 7775, 7870, and the coordinator's queue order places Reward Desk 7780-7830 before it.
+
+Restates `app.payroll_history_native_artifact_allowed(uuid,uuid,uuid)` and `app.payroll_history_native_batch_override(uuid)`
+(6693) with one extra branch each, so a CLOSED native run whose payslip Import Payroll History adopted (0660) keeps showing
+the payslip as issued (register, payslip print, header totals) to its payroll administrators. CREATE OR REPLACE keeps
+OIDs, owners, ACLs and search paths. No table, row, policy, grant or signature changes (the bulk-job kind rows stay
+as installed); effective reads are unchanged. See
+ADR-0186. Owner approval of the board plan (1 December 2026) carries no deployment authority.
+
 # Board 02b53b36: Personnel Management shows a resigned employee's last job details, 1 December 2026
 
 Reserve `7770_personnel_leaver_display_day`, journal index `11170`, timestamp `1795495007770`, SQL SHA-256
@@ -102,13 +118,14 @@ ADR-0167 amendment of 1 December 2026. This entry carries no deployment authorit
 
 # Board 179689a3: First-time login temporary password for Pending Activation accounts, 1 December 2026
 
-Reserve `7835_first_login_temporary_password`, journal index `11235`, timestamp `1795495007835`, SQL SHA-256
-`cc42da0466c09b48848e7649dd1790ca076e6f8b66995cab486ee739e43227bf`. First granted as 7840 by the 1 December board batch coordinator; renumbered to 7835
-because the staging queue holds 7840 for fix D (person admin access, owner-approved). 7835 sits above Reward Desk
-stages 2-5 (`7780`-`7830`, renumbered) and below fix D's `7840`; this release therefore follows stages 2-5 in the
-staging queue. Other neighbours on the 1 December branch scan: `7770` is the board combined release and `7720` is
-unaccounted for (not used); `7850` was offered as a second slot and is unused. Built on main 4afcf2a1fb (merged with
-main 9e88f54f84), whose journal ends at `7710` (index `11110`). Depends on 7700 (`released_at`,
+Reserve `7900_first_login_temporary_password`, journal index `11300`, timestamp `1795495007900`, SQL SHA-256
+`003f4ac1faff7a24f08e24b458270ee4dc78c16e1f0ddbdfa4a0c032846e1d45`. First granted as 7840, then 7835, by the 1 December board batch
+coordinator; renumbered to 7900 on 1 December 2026 by the staging queue coordinator because PR 403 merged
+`7870_payroll_history_closed_issued_artifact` to main, which rides into staging with Reward Desk stages 2-5 (`7780`-`7830`).
+7900 sits above every slot held or merged on 1 December 2026: `7770` (board combined release, on staging), `7775` (removal
+fix, on main), stages 2-5 `7780`-`7830`, `7870` (PR 403), and the reallocated fix D `7910` and Rewards company readiness
+`7920`/`7930`. `7720` is unaccounted for (not used); `7835`, `7840` and `7850` are no longer held by this entry. This release
+follows stages 2-5 in the staging queue; built on main bdf1e5bdb8 (journal ends `7870`, index `11270`). Depends on 7700 (`released_at`,
 `app.external_login_rank`, deletion and merge facts). Admission must recheck both installations' watermarks and
 ordered applied hashes; a lower timestamp applied after a higher one can be silently skipped.
 

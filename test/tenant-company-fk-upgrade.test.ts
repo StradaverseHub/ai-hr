@@ -317,8 +317,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11170,version:'7',when:1795495007770,tag:'7770_personnel_leaver_display_day',breakpoints:true},
  // Production 1 Dec 2026 (owner "Yes, extend it") — removing an employee from a processed run archives and removes that employee's income-tax corrections.
  {idx:11175,version:'7',when:1795495007775,tag:'7775_payroll_removal_tax_corrections',breakpoints:true},
+ // Board 6a93d02e — a closed run keeps showing the payslip Import Payroll History adopted, as issued (provisional number).
+ {idx:11270,version:'7',when:1795495007870,tag:'7870_payroll_history_closed_issued_artifact',breakpoints:true},
  // Board 179689a3 — First-time login temporary password: the enrollment's awaiting-first-login mark, its definers and the invitation that withdraws an unused one.
- {idx:11235,version:'7',when:1795495007835,tag:'7835_first_login_temporary_password',breakpoints:true},
+ {idx:11300,version:'7',when:1795495007900,tag:'7900_first_login_temporary_password',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1553,7 +1555,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_removal_remove_tax_corrections(uuid,uuid[])',app:true},
    // 7770 (board 02b53b36): the inlined display-day helper, called only inside the owner's Personnel readers.
    {fn:'app.personnel_display_day(date,date,date)',app:false},
-   // 7835 (board 179689a3): First-time login definers; each re-proves the tenant and group administration, or (sign-in)
+   // 7900 (board 179689a3): First-time login definers; each re-proves the tenant and group administration, or (sign-in)
    // the exact bound identity; the invitation helper needs the raw token.
    {fn:'app.first_login_role_admitted(text,text,uuid)',app:true},
    {fn:'app.manual_identity_await_first_login(uuid)',app:true},

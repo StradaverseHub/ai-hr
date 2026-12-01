@@ -26,6 +26,16 @@ if [[ "${AIHR_CI_PG_STATEMENTS:-0}" == 1 ]]; then
     -c pg_stat_statements.track=all -c pg_stat_statements.track_utility=off
     -c pg_stat_statements.track_planning=on -c pg_stat_statements.max=10000 -c track_io_timing=on)
 fi
+# Opt-in test clock sweep (test/fake-clock.ts). Off unless AIHR_TEST_FAKE_TODAY is a calendar day, and only in a
+# manual run: the release gate never sets it. The server's wall clock moves by whole days, so current_date/now()
+# name the target Kuala Lumpur day while the time of day, the clock's rate, timers and timeouts stay real.
+image=postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97
+clock_args=()
+fake_today="${AIHR_TEST_FAKE_TODAY:-}"
+if [[ -n "$fake_today" ]]; then
+  [[ "$fake_today" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$fake_today" +%F 2>/dev/null)" == "$fake_today" ]] || { echo 'Invalid AIHR_TEST_FAKE_TODAY' >&2; exit 2; }
+  [[ "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] || { echo 'A fake test clock is only allowed in a manual run' >&2; exit 2; }
+fi
 name="aihr-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${AIHR_CI_UNIT}"
 if docker container inspect "$name" >/dev/null 2>&1; then
   [[ "$(docker inspect --format '{{index .Config.Labels "aihr-owner"}}' "$name")" == "$name" ]] || { echo 'Container ownership mismatch' >&2; exit 2; }
@@ -35,10 +45,33 @@ fi
 [[ "${1:-}" == stats ]] && { echo 'Missing owned container' >&2; exit 2; }
 [[ "${1:-}" == stop ]] && exit 0
 [[ "${1:-}" == reset ]] || exit 2
+if [[ -n "$fake_today" ]]; then
+  # The pinned server image plus a reviewed wall-clock shim (pg-clock-offset.c), preloaded ONLY into the final
+  # server. The stock entrypoint initialises through initdb and a temporary server started by pg_ctl from its own
+  # bindir, which need no fake clock; its last step execs `postgres` from PATH, so a wrapper earlier on PATH gives
+  # the running server (and every backend it forks) the shifted wall clock. Timers and sleeps stay real, so
+  # lock_timeout and statement_timeout behave as in every other run (libfaketime broke both).
+  build_log="$(mktemp)"
+  docker build --progress=plain -t aihr-ci-pg-clock:local --build-arg "BASE=$image" -f - "$(dirname "$0")" >"$build_log" 2>&1 <<'DOCKERFILE' || { tail -60 "$build_log" >&2; exit 1; }
+ARG BASE
+FROM $BASE
+COPY pg-clock-offset.c /tmp/pg-clock-offset.c
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+ && gcc -O2 -shared -fPIC -Wall -Werror -o /usr/local/lib/aihr-pg-clock-offset.so /tmp/pg-clock-offset.c -ldl \
+ && apt-get purge -y gcc libc6-dev && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* /tmp/pg-clock-offset.c \
+ && test -x /usr/lib/postgresql/16/bin/postgres \
+ && printf '%s\n' '#!/bin/sh' 'LD_PRELOAD=/usr/local/lib/aihr-pg-clock-offset.so exec /usr/lib/postgresql/16/bin/postgres "$@"' > /usr/local/bin/postgres \
+ && chmod 755 /usr/local/bin/postgres
+DOCKERFILE
+  image=aihr-ci-pg-clock:local
+  offset_days=$(( ( $(date -u -d "$fake_today" +%s) - $(date -u -d "$(TZ=Asia/Kuala_Lumpur date +%F)" +%s) ) / 86400 ))
+  clock_args=(-e "AIHR_PG_CLOCK_OFFSET_SECONDS=$(( offset_days * 86400 ))")
+fi
 # Data lives on the disposable runner disk, not a RAM disk. Removal also removes its anonymous volume.
 docker run -d --name "$name" --label "aihr-owner=$name" --network host \
   --memory="$memory_bytes" --memory-swap="$memory_bytes" --shm-size=128m \
-  -e POSTGRES_HOST_AUTH_METHOD=trust -e TZ=Asia/Kuala_Lumpur postgres:16@sha256:9e2cf6287f25c3151f4c9421ccce2b17f3e60061c111a29165e0d2cdd9ff0a97 \
+  ${clock_args[@]+"${clock_args[@]}"} \
+  -e POSTGRES_HOST_AUTH_METHOD=trust -e TZ=Asia/Kuala_Lumpur "$image" \
   -c listen_addresses=127.0.0.1 -c port=5433 -c fsync=off -c synchronous_commit=off \
   -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 \
   ${jit_args[@]+"${jit_args[@]}"} \
@@ -50,6 +83,16 @@ for attempt in $(seq 1 60); do
   sleep 1
 done
 [[ "$ready" == 1 ]] || { docker logs "$name"; exit 1; }
+if [[ -n "$fake_today" ]]; then
+  server_today="$(docker exec "$name" psql -h 127.0.0.1 -U postgres -p 5433 -tAc "SELECT to_char(now() AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')" || true)"
+  if [[ "$server_today" != "$fake_today" ]]; then
+    echo "Fake PostgreSQL clock reports ${server_today:-nothing}, not $fake_today" >&2
+    docker logs --tail 80 "$name" >&2 || true
+    docker exec "$name" ls -la /var/run/postgresql >&2 || true
+    exit 1
+  fi
+  echo "Fake test clock: PostgreSQL reports $server_today (Asia/Kuala_Lumpur)"
+fi
 docker exec "$name" psql -U postgres -p 5433 -v ON_ERROR_STOP=1 \
   -c 'CREATE ROLE ai_hr_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;' \
   -c 'CREATE DATABASE ai_hr_dev OWNER ai_hr_app;' \

@@ -174,12 +174,14 @@ describe('payroll history confirm and revert as staged jobs',()=>{
  expect(paid.statutory).not.toHaveProperty('segment');
 });
 
-it('holds the versioned workbook when it would replace a closed native payroll result', async () => {
+// Board 6a93d02e (ADR-0186) replaced the closed-result refusal: the row is accepted, marked as a closed month, and
+// the job is refused (nothing written) until a reason and the closed-month acknowledgement are given.
+it('holds the versioned workbook over a closed native payroll result until the closed month is acknowledged', async () => {
  const t = await tenant();
  const before = await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,t.ordinary));
  const review = await previewPayrollHistoryUpload(t.ctx,{name:'closed-payroll.csv',content:file(),maintenance:{version:1,mode:'replace'}});
- expect(review.plan.rows.find(row=>row.period===processed)).toMatchObject({operation:'invalid',reasons:[expect.stringMatching(/closed payroll/i)]});
- await expect(requestPayrollHistoryConfirm(t.ctx,{attemptId:review.attemptId,previewHash:review.plan.previewHash,confirmReplacement:true})).rejects.toThrow(/Correct the file/);
+ expect(review.plan.rows.find(row=>row.period===processed)).toMatchObject({operation:'replace',reasons:[],closedTarget:{batchId:t.ordinary}});
+ await expect(requestPayrollHistoryConfirm(t.ctx,{attemptId:review.attemptId,previewHash:review.plan.previewHash,confirmReplacement:true})).rejects.toThrow(/closed in Payroll/);
  expect(await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,t.ordinary))).toEqual(before);
  expect(await owner.db.select().from(schema.payrollHistoryImportRecord)).toEqual([]);
 });

@@ -206,7 +206,7 @@ a temporary password directly, on Security Center > Users > View/Edit, whether o
   forced password change and authenticator enrolment first. That session, in its own transaction, revokes the person's
   open invitations, clears both marks and records `app-user.first-login-activated`.
 - Coexistence: whichever first sign-in completes first wins. An invitation accepted first withdraws a never-used
-  first-time login in the same transaction (`app.consume_identity_invitation`, migration 7835): the manual identity is
+  first-time login in the same transaction (`app.consume_identity_invitation`, migration 7900): the manual identity is
   revoked, its private auth records are deleted, its username is released and the accepting identity is bound to the
   same login id. It refuses when that login carries a grant the invitation does not confer (guard B's rule). Invitation
   acceptance takes the pending login's subject lock before its username and invitation locks, the order sign-in holds,

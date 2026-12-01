@@ -56,6 +56,6 @@ export function browserRandomInt(max:number){
 }
 /** Roles a manual setup can grant (the app_manual_identity_enrollment CHECK, latest 5851). */
 export const FIRST_LOGIN_ROLES=['employee','manager','hr_admin','super_admin','payroll_partner','performance_comp_partner','performance_partner','recruiting_partner'] as const;
-/** Role ranks shared with the database admissions (migrations 7700 and 7835). */
+/** Role ranks shared with the database admissions (migrations 7700 and 7900). */
 export function roleRank(role:string,companyId:string|null){return role==='super_admin'?3:role==='hr_admin'?(companyId?1:2):0;}
 export function grantsRank(grants:readonly {role:string;companyId:string|null}[]){return Math.max(0,...grants.map(g=>roleRank(g.role,g.companyId)));}
