@@ -17,6 +17,10 @@
 --    table owner (only the definer below; ai_hr_app holds no DELETE privilege) of a row whose payslip belongs to the run
 --    named in the transaction-local app.payroll_tax_basis_reset_batch. app.payroll_history_immutable itself, shared by
 --    many other tables, is unchanged.
+--    Corrections on a payslip that reviewed payroll history captured as its native baseline
+--    (app.payroll_history_native_capture.source_payslip_id, 6691/6697) are NOT removed: they are that history's tax
+--    predecessor (ADR-0167 maintenance boundary), so the reset stays held by the foreign key until the history is
+--    withdrawn, exactly as before.
 -- 3. app.payroll_reset_remove_tax_corrections(uuid): called by the native reset (core/payroll.ts resetProcessedBatchTx)
 --    inside its transaction, after the reset event id is set and before the payslips are deleted. It refuses unless the
 --    run is the caller's tenant's, still processed, the principal is current and may administer that company's payroll,
@@ -71,17 +75,17 @@ BEGIN
  INSERT INTO public.payroll_tax_basis_reset_removal(tenant_id,company_id,batch_id,reset_event_id,removed_by,kind,row_id,payslip_id,employment_id,original)
  SELECT b.tenant_id,b.company_id,b.id,reset_event::uuid,app.current_user_id(),'replacement',x.id,x.payslip_id,x.employment_id,to_jsonb(x)-'before_source'-'after_source'
  FROM public.payroll_tax_basis_replacement x JOIN public.payslip p ON p.id=x.payslip_id AND p.tenant_id=x.tenant_id
- WHERE p.batch_id=b.id AND x.tenant_id=b.tenant_id;
+ WHERE p.batch_id=b.id AND x.tenant_id=b.tenant_id AND NOT EXISTS(SELECT 1 FROM app.payroll_history_native_capture c WHERE c.tenant_id=p.tenant_id AND c.source_payslip_id=p.id);
  GET DIAGNOSTICS replacements=ROW_COUNT;
  INSERT INTO public.payroll_tax_basis_reset_removal(tenant_id,company_id,batch_id,reset_event_id,removed_by,kind,row_id,payslip_id,employment_id,original)
  SELECT b.tenant_id,b.company_id,b.id,reset_event::uuid,app.current_user_id(),'revision',r.id,r.payslip_id,r.employment_id,to_jsonb(r)
  FROM public.payroll_tax_basis_revision r JOIN public.payslip p ON p.id=r.payslip_id AND p.tenant_id=r.tenant_id
- WHERE p.batch_id=b.id AND r.tenant_id=b.tenant_id;
+ WHERE p.batch_id=b.id AND r.tenant_id=b.tenant_id AND NOT EXISTS(SELECT 1 FROM app.payroll_history_native_capture c WHERE c.tenant_id=p.tenant_id AND c.source_payslip_id=p.id);
  GET DIAGNOSTICS revisions=ROW_COUNT;
  IF revisions+replacements>0 THEN
   PERFORM set_config('app.payroll_tax_basis_reset_batch',b.id::text,true);
-  DELETE FROM public.payroll_tax_basis_replacement x USING public.payslip p WHERE p.id=x.payslip_id AND p.tenant_id=x.tenant_id AND p.batch_id=b.id AND x.tenant_id=b.tenant_id;
-  DELETE FROM public.payroll_tax_basis_revision r USING public.payslip p WHERE p.id=r.payslip_id AND p.tenant_id=r.tenant_id AND p.batch_id=b.id AND r.tenant_id=b.tenant_id;
+  DELETE FROM public.payroll_tax_basis_replacement x USING public.payslip p WHERE p.id=x.payslip_id AND p.tenant_id=x.tenant_id AND p.batch_id=b.id AND x.tenant_id=b.tenant_id AND NOT EXISTS(SELECT 1 FROM app.payroll_history_native_capture c WHERE c.tenant_id=p.tenant_id AND c.source_payslip_id=p.id);
+  DELETE FROM public.payroll_tax_basis_revision r USING public.payslip p WHERE p.id=r.payslip_id AND p.tenant_id=r.tenant_id AND p.batch_id=b.id AND r.tenant_id=b.tenant_id AND NOT EXISTS(SELECT 1 FROM app.payroll_history_native_capture c WHERE c.tenant_id=p.tenant_id AND c.source_payslip_id=p.id);
   PERFORM set_config('app.payroll_tax_basis_reset_batch','',true);
  END IF;
  RETURN jsonb_build_object('revisions',revisions,'replacements',replacements);
