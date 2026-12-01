@@ -9,10 +9,11 @@
  *  - the fixture's own group / super administrators, one-company administrator and Payroll partner, an employee
  *    reading as themself, a stale session claim, an employee who moved company after being paid, a voided employment.
  *
- * A (7740): app.payroll_original_employer_set() asks the tax-basis view permission once per company, then reads only
- *   the permitted companies' runs. For every persona and every run of the tenant, the arm on the new map answers what
- *   app.payroll_tax_basis_original_employer_read answers; with P2 switched the readers see the same rows; and the map
- *   reads only the permitted companies' runs (table statistics), not every run.
+ * A (7740): app.payroll_original_employer_set() asks the tax-basis view permission only for companies the caller
+ *   administers (the permission requires it), then maps those companies' runs. For every persona and every run of the
+ *   tenant, the arm on the new map answers what app.payroll_tax_basis_original_employer_read answers; with P2 switched
+ *   the readers see the same rows; the permission is asked once per administered company (track_functions), and the
+ *   map costs a fraction of asking it for every company (buffers).
  * B (7750): P3's restated piece is a membership test against the caller's own visible employments, read once per
  *   statement. For every persona, with P2/P4 legacy and with P2/P4 switched, P3 switched reads the same rows as P3
  *   legacy; a company administrator's payslip read uses fewer buffers than with the per-payslip EXISTS; the plans of
@@ -25,7 +26,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,owner} from './harness';
 import {listBatches} from '../core/payroll';
 import {listProcessedPayslipsAcross} from '../core/payroll-view';
-import {actors,asApp,buildPayrollReadFixture,must,plain,setStepMode,uuidArray,type PayrollReadFixture} from './helpers/payroll-read-access';
+import {actors,asApp,buildPayrollReadFixture,calls,must,plain,setStepMode,uuidArray,type PayrollReadFixture} from './helpers/payroll-read-access';
 
 const STEPS=['p1_tax_reader_guards','p2_admin_companies','p3_own_payslips','p4_history_filter','f_history_summary'] as const;
 let f:PayrollReadFixture;const who:Record<string,()=>SessionContext>={};let runs:string[]=[];
@@ -125,32 +126,32 @@ describe('Release B: payroll original-employer map by company (7740) and own pay
      from unnest(${uuidArray(runs)}) r`))[0].n)));
    expect(differ,name).toBe(0);
   }
-  // Non-vacuous: the one-company administrator's map holds exactly company 0's visible runs (4 monthly; the staged
-  // one is hidden), and the group administrator's every visible run.
-  const keys=async(ctx:SessionContext)=>must(await asApp(ctx,'1',async tx=>Object.keys((await tx.execute<{m:Record<string,boolean>}>(sql`select app.payroll_original_employer_set() as m`))[0].m)));
-  expect(await keys(who.narrow())).toHaveLength(4);
-  expect((await keys(who.group())).length).toBe(70*4+1);
+  // Non-vacuous: the map runs as the owner of payroll_batch (row security does not filter it, as for the legacy
+  // reader), so it holds every run of the administered companies, the staged one included.
+  const keys=async(ctx:SessionContext)=>must(await asApp(ctx,'1',async tx=>Object.keys((await tx.execute<{m:Record<string,boolean>}>(sql`select app.payroll_original_employer_set() as m`))[0].m).sort()));
+  const runsOf=async(companies:string[])=>(await owner.client<{id:string}[]>`select id::text from payroll_batch where tenant_id=${f.b.tenantId} and company_id=any(${companies}::uuid[]) order by id`).map(r=>r.id);
+  expect(await keys(who.narrow())).toEqual(await runsOf([f.companies[0]]));
+  expect(await keys(who.multi())).toEqual(await runsOf(f.companies.slice(0,3)));
+  expect(await keys(who.group())).toEqual(runs);
  },600_000);
 
- it('A: the map evaluates row security only on the permitted companies\' runs, not on every run',async()=>{
-  const fetched=async(ctx:SessionContext)=>must(await asApp(ctx,'1',async tx=>{
-   // Row security on a run is payroll_batch_rls, whose payslip arm probes payslip by (batch_id, employment_id) for a run
-   // the caller does not administer: each probe is an index scan of payslip. 7470 evaluated it on every run of the
-   // tenant; the new map evaluates it only on the permitted companies' runs (the company test is leakproof, so it runs
-   // first). Counting the probes is deterministic; the runs scanned are not the cost.
-   const stat=async()=>Number((await tx.execute<{n:number}>(sql`select coalesce(idx_scan,0) as n from pg_stat_xact_user_tables where relid='public.payslip'::regclass`))[0]?.n??0);
-   const before=await stat();await tx.execute(sql`select app.payroll_original_employer_set()`);const map=(await stat())-before;
-   // What 7470 paid: every run of the tenant read under the caller's row security.
-   const mid=await stat();await tx.execute(sql`select count(*) from payroll_batch where tenant_id=app.current_tenant_id()`);
-   return{map,everyRun:(await stat())-mid};
+ it('A: the map asks the tax-basis permission only for administered companies, not for every company',async()=>{
+  // 7470 asked app.payroll_tax_basis_permission once per company of the tenant's runs (on staging about 700 buffers a
+  // company for a company-scoped administrator). The permission requires can_admin_payroll_for, so it is now asked only
+  // where that holds. Counted with track_functions (deterministic); buffers printed and compared with asking it for every
+  // company, the 7470 cost.
+  const measure=async(ctx:SessionContext)=>must(await asApp(ctx,'1',async tx=>{
+   const before=await calls(tx,['payroll_tax_basis_permission']);
+   await tx.execute(sql`select app.payroll_original_employer_set()`);
+   return(await calls(tx,['payroll_tax_basis_permission']))-before;
   }));
-  const narrow=await fetched(who.narrow()),multi=await fetched(who.multi());
-  const cost={narrow:await buffers(who.narrow(),sql`select app.payroll_original_employer_set()`),multi:await buffers(who.multi(),sql`select app.payroll_original_employer_set()`)};
-  console.info('PAYROLL_READ_RELEASE_B_A',JSON.stringify({payslipProbes:{narrow,multi},cost,runsInTenant:runs.length}));
-  // 7470 evaluated row security on every run of the tenant (twice); the new map only on the permitted companies' runs.
-  expect(narrow.everyRun,'every run under row security probes payslip (non-vacuous)').toBeGreaterThan(runs.length/2);
-  expect(narrow.map).toBeLessThan(narrow.everyRun/10);
-  expect(multi.map).toBeLessThan(multi.everyRun/10);
+  const asked={narrow:await measure(who.narrow()),multi:await measure(who.multi()),partner:await measure(who.partner()),group:await measure(who.group())};
+  const cost={map:await buffers(who.multi(),sql`select app.payroll_original_employer_set()`),
+   everyCompany:await buffers(who.multi(),sql`select count(*) from company where tenant_id=app.current_tenant_id() and app.payroll_tax_basis_permission(id,'payroll.tax-basis.view')`)};
+  console.info('PAYROLL_READ_RELEASE_B_A',JSON.stringify({permissionCalls:asked,companies:f.companies.length,multiAdminBuffers:cost}));
+  const [{companies}]=await owner.client<{companies:number}[]>`select count(*)::int as companies from company where tenant_id=${f.b.tenantId}`;
+  expect(asked).toEqual({narrow:1,multi:3,partner:1,group:companies});
+  expect(cost.map.buffers).toBeLessThan(cost.everyCompany.buffers/5);
  },300_000);
 
  it('A: with P2 switched, every persona reads the same rows as legacy',async()=>{

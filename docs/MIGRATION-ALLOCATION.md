@@ -11,18 +11,20 @@ the new text in its transaction, guarded by the deparse of the previous composit
 Measured cause: on staging a company-scoped administrator's payslip read spent 638,817 of 699,111 buffers in the
 correlated employment lookup. Owner: "Yes, build them" (1 December 2026). This entry carries no deployment authority.
 
-# Release B fix A: payroll original-employer map by company (provisional), 1 December 2026
+# Release B fix A: payroll original-employer map asks the permission only where it can hold, 1 December 2026
 
-Provisional `7740_payroll_original_employer_set_by_company`, journal index `11140`, timestamp `1795495007740`, SQL SHA-256
-`d060b052f5be040ed1928710bcacef8d443cf155ad6c84e136dd970d8be51e7f`. Number given by the integrator (database revamp session) pending the coordinator's confirmation; reconcile
-idx/when with the installed ledgers and any competing reservation before freezing. Built on main `12f23ae80`.
+Reserve `7740_payroll_original_employer_set_by_company`, journal index `11140`, timestamp `1795495007740`, SQL SHA-256
+`fc328b0d8941b096fa5196d392c270a16a7551e376e481f43bf7b657c20a3987`. Confirmed provisionally by the coordinator through the integrator (database revamp session); 7720 is held and
+7760 is fix C. Built on main `12f23ae80`. Reconcile with the installed ledgers before freezing.
 
 Replaces the body of `app.payroll_original_employer_set()` (7470, P2's once-per-statement map for
-`payslip_original_employer_read`), guarded by its 7470 body: the tax-basis view permission is asked once per company of
-the tenant, and only the permitted companies' runs are then read (under the same row security). An absent run answers
-false, as legacy. No policy, grant or other function changes. Measured cause: staging (fictional data, 616 runs) spent
-52,575 buffers per statement reading every run under row security for a company-scoped administrator. Owner: "Yes,
-build them" (1 December 2026). This entry carries no deployment authority.
+`payslip_original_employer_read`), guarded by its 7470 body and by `app.payroll_tax_basis_permission` still requiring
+`app.can_admin_payroll_for`: the permission is asked only for companies the caller administers (it is false elsewhere),
+then those companies' runs are mapped. The function, like the legacy reader, runs as the owner of `payroll_batch` and
+`company` (no forced row security), so no run is filtered by visibility in either. An absent run answers false, as
+legacy. No policy, grant or other function changes. Measured cause: on staging (fictional data, ~74 companies) a
+company-scoped administrator's map cost 52,575 buffers per statement in the permission, asked once per company. Owner:
+"Yes, build them" (1 December 2026). This entry carries no deployment authority.
 
 # Board 4197534a: Overtime Patterns planned Eligibility, 27 November 2026
 
