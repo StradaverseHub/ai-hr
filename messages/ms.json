@@ -7765,7 +7765,15 @@
       "reprocessGroupHeldTitle": "Ditahan untuk semakan cukai pendapatan — {n} pekerja",
       "reprocessGroupHeldNote": "Tidak ditandakan dan tidak dikira dalam Perlu Proses Semula: menekan Proses Semula akan melangkau mereka semula sehingga sejarah cukai pendapatan mereka dibetulkan. Betulkan dalam Kira Semula Nilai Cukai Pendapatan, kemudian tandakan mereka atau tekan Proses pekerja yang ditahan.",
       "reprocessReasonTaxSkipped": "Dilangkau — kira semula cukai pendapatan diperlukan.",
-      "reprocessNoSkipped": "Tiada sesiapa dalam larian ini dilangkau."
+      "reprocessNoSkipped": "Tiada sesiapa dalam larian ini dilangkau.",
+      "reprocessOutcomeNoPayrollResigned": "Tiada gaji – Meletak jawatan",
+      "reprocessOutcomeNoPayrollResignedPending": "Tiada gaji – Meletak jawatan: pengeluaran memerlukan kelulusan",
+      "reprocessTotalNoPayrollResigned": "Tiada gaji – Meletak jawatan",
+      "reprocessNoPayrollResignedReason": "Tiada transaksi gaji untuk {month}. Pekerja meletak jawatan berkuat kuasa {date}.",
+      "reprocessNoPayrollResignedApproval": "Slip gaji mereka bagi bulan ini dikekalkan, dengan amaun lamanya, sehingga ia dikeluarkan daripada larian. Pengeluaran pekerja daripada larian mesti dihidupkan untuk syarikat anda dan dilakukan oleh seseorang yang mempunyai kebenaran “Keluarkan pekerja daripada larian ini” (secara lalai HR Admin atau Super Admin).",
+      "reprocessNotEligibleTaxHistorySource": "Slip gaji mereka bagi bulan ini dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tarik balik atau betulkan sejarah gaji bagi bulan ini dahulu, atau minta pentadbir gaji anda.",
+      "reprocessNotEligibleRemovalScope": "Slip gaji mereka bagi bulan ini dikekalkan kerana rekod pekerja kini milik syarikat yang gajinya tidak anda uruskan. Seseorang yang menguruskan gaji syarikat itu boleh mengeluarkannya.",
+      "removeTaxHistorySource": "Slip gaji pekerja yang dipilih dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tiada apa-apa yang diubah."
     },
     "transactions": {
       "title": "Kemasukan Transaksi",

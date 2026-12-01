@@ -7765,7 +7765,15 @@
       "reprocessGroupHeldTitle": "因所得税复核暂缓 — {n} 名员工",
       "reprocessGroupHeldNote": "未勾选，也不计入需重新处理：在其所得税历史更正之前，点击重新处理仍会跳过他们。请在重新计算所得税值中更正，然后勾选他们或点击处理暂缓员工。",
       "reprocessReasonTaxSkipped": "已跳过 — 需要重新计算所得税。",
-      "reprocessNoSkipped": "本次运行没有被跳过的员工。"
+      "reprocessNoSkipped": "本次运行没有被跳过的员工。",
+      "reprocessOutcomeNoPayrollResigned": "无薪资 – 已离职",
+      "reprocessOutcomeNoPayrollResignedPending": "无薪资 – 已离职：移除需获批准",
+      "reprocessTotalNoPayrollResigned": "无薪资 – 已离职",
+      "reprocessNoPayrollResignedReason": "{month}无薪资交易。员工已于{date}离职生效。",
+      "reprocessNoPayrollResignedApproval": "该员工本月的工资单（含原有金额）将予保留，直至从本次运行中移除。贵公司须开启从运行中移除员工的功能，并由拥有“从本次运行中移除员工”权限的人员执行（默认为 HR Admin 或 Super Admin）。",
+      "reprocessNotEligibleTaxHistorySource": "该员工本月的工资单予以保留：其所得税更正来自已导入的薪资历史，在该历史仍依赖它时无法移除。请先撤回或更正本月的薪资历史，或联系薪资管理员。",
+      "reprocessNotEligibleRemovalScope": "该员工本月的工资单予以保留，因为该员工的记录现属于您不管理其薪资的公司。管理该公司薪资的人员可以将其移除。",
+      "removeTaxHistorySource": "所选员工的工资单予以保留：其所得税更正来自已导入的薪资历史，在该历史仍依赖它时无法移除。未作任何更改。"
     },
     "transactions": {
       "title": "交易录入",
