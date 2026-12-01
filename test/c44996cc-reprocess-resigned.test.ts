@@ -321,7 +321,9 @@ describe('c44996cc a resigned employee never stops the background reprocess', ()
     // The history file's BASIC item, added only now: before processing it would change the basic Pay Item identity the
     // correction reads (run 46649344375: "the original basic Pay Item identity is unavailable").
     await owner.db.insert(schema.payComponent).values({ tenantId: base.tenantId, code: 'BASIC', name: 'Basic salary', kind: 'allowance', displayCategory: 'basic' });
-    const rows = [['N001', period, 'ME', 'BASIC', 'NATIVE', '8500.00'], ...['EEEPF', 'EESOCSO', 'EEEIS', 'PCB'].map((code) => ['N001', period, 'ME', code, 'NATIVE', '0.00'])];
+    // Every item the native payslip paid is listed (run 46652556533: a replacement that drops the travel line has no
+    // original item proof), with a changed basic amount.
+    const rows = [['N001', period, 'ME', 'BASIC', 'NATIVE', '8500.00'], ['N001', period, 'ME', 'TRV', 'NATIVE', '1500.00'], ...['EEEPF', 'EESOCSO', 'EEEIS', 'PCB'].map((code) => ['N001', period, 'ME', code, 'NATIVE', '0.00'])];
     const upload = await previewPayrollHistoryUpload(ctx, { name: 'fictional-c44996cc-history.csv', content: Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS), ...rows])),
       maintenance: { version: 1, mode: 'replace', reason: 'Fictional retained native month' } });
     expect(upload.plan.counts.invalid, JSON.stringify(upload.plan)).toBe(0);
