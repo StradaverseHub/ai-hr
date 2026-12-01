@@ -520,6 +520,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11010,when:1795495007610,tag:'7610_employee_draft_photo'},
  // Board 4197534a — the Overtime Pattern draft's planned Eligibility (nullable column and its reference trigger).
  {idx:11020,when:1795495007620,tag:'7620_overtime_pattern_planned_eligibility'},
+ // Board 343ae9cf — Reward Desk Cycle readiness: sign-offs, their history, the cycle open gate (three nullable reward_cycle columns).
+ {idx:11030,when:1795495007630,tag:'7630_reward_cycle_readiness'},
+ // Board e742b5d2 — the company's EPF Contribution Rounding Method (nullable column; NULL is Round by Table).
+ {idx:11090,when:1795495007690,tag:'7690_company_epf_rate_rounding'},
+ // Board 15c75a96 — External login deletion facts, the manual setup's released username and their definers.
+ {idx:11100,when:1795495007700,tag:'7700_external_login_deletion'},
+ // Board 9f987772 — CTRO and HR Admin create unit reviews from an active plan without a seat (creation lease, owner completion, creator view).
+ {idx:11110,when:1795495007710,tag:'7710_reward_unit_creation_by_config_editors'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -561,6 +569,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '7600_app_user_merge':'4590b9eb51f0ff91cfba0b7ad9761d0f67e965980494beb52b7e5cfdfcbb2321',
  '7610_employee_draft_photo':'d4bcb4fd840325c924d88353d1149ce347630df56c02ab69950ebe29f6ebffb3',
  '7620_overtime_pattern_planned_eligibility':'6faf85476c67e873dfabde8a28130eab8be54ed3d5ae5fdaf579cebfe514356d',
+ '7630_reward_cycle_readiness':'313f53a6e813bfda5976dc46ed8464987f3653e86f5bf84b1f9e42cde4d30143',
+ '7690_company_epf_rate_rounding':'25b8a0df33a9bee3d0b76efa3588e6e9bdd886a5a08df7f8494fc57572213bda',
+ '7700_external_login_deletion':'ce0a8afcbb6e4bf8d2c5f371f2b3c7807197e96bc0900442ae237c8b19ec5200',
+ '7710_reward_unit_creation_by_config_editors':'44ff49fdeac31bdd30c568f24be136901a6661b9994c8b7eb05998a791e08a6a',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
@@ -1007,6 +1019,12 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.
+ {tag:'7630_reward_cycle_readiness',table:'reward_cycle',columns:['opened_at','opened_by','open_reason']},
+ // e742b5d2: the company's EPF Contribution Rounding Method; NULL (Round by Table) on every existing company row.
+ {tag:'7690_company_epf_rate_rounding',table:'company_statutory_my',columns:['epf_rate_rounding']},
+ // 15c75a96: when a deleted login's manual setup released its username; NULL (not released) on every existing setup.
+ {tag:'7700_external_login_deletion',table:'app_manual_identity_enrollment',columns:['released_at']},
  // 4197534a: a draft's planned Eligibility; NULL (no planned Eligibility) on every existing overtime pattern version.
  {tag:'7620_overtime_pattern_planned_eligibility',table:'overtime_pattern_version',columns:['planned_eligibility']},
  // bc6b5490: the CP38 last-month amount; NULL (the monthly amount throughout) on every existing record.

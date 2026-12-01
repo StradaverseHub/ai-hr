@@ -15,6 +15,13 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {requestRecovery} from '../lib/internal-auth/recovery';
 import {loginFailuresKey,type LoginFailures} from '../lib/internal-auth/login-lockout';
 import {effectivePasswordPolicy} from '../lib/internal-auth/password-policy';
+import {deleteRecord} from '../lib/internal-auth/record-store';
+import {loginKey} from '../lib/internal-auth/service';
+import {pgErrorChain} from '../lib/db-error';
+import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
+import {revokeRoleTx} from './admin';
+import {revokeAssistantTx} from './assistant-grant';
+import {assertGroupAdminRemainsTx} from './auth';
 
 /** Adapt parameterized canonical auth IO to the existing RLS transaction. Never interpolate values as SQL. */
 function authSql(tx:Tx):AuthSql {
@@ -156,12 +163,15 @@ export async function endManagedAccountSessionsTx(tx:Tx,ctx:SessionContext,userI
  * administrator sees (a login outside their companies is simply absent); one statement. Never changes anything. */
 export type AccountOverview={id:string;personId:string|null;name:string|null;email:string|null;loginSuffix:string|null;
  archivedAt:string|null;leftEmployment:boolean;hasEmployment:boolean;employeeCode:string|null;profileEmploymentId:string|null;
- roles:{id:string;role:string;companyId:string|null;company:string|null}[];assistantGranted:boolean};
+ roles:{id:string;role:string;companyId:string|null;company:string|null}[];assistantGranted:boolean;
+ /** Board 15c75a96: the login was deleted (migration 7700). Who, when and why are filled for group administrators only. */
+ deletion?:{deletedAt:string|null;deletedByName:string|null;reason:string|null}|null};
 export async function readAccountOverview(ctx:SessionContext,userId:string):Promise<AccountOverview|null>{
  if(!ctx.userId||!isAdmin(ctx)||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId))return null;
  return withTenant(ctx,async tx=>{
   const [row]=await tx.execute<{id:string;person_id:string|null;name:string|null;email:string|null;subject:string|null;archived_at:Date|string|null;
-   blocked:boolean;has_employment:boolean;employee_code:string|null;profile_employment_id:string|null;roles:AccountOverview['roles']|null;assistant:boolean}>(sql`
+   blocked:boolean;has_employment:boolean;employee_code:string|null;profile_employment_id:string|null;roles:AccountOverview['roles']|null;assistant:boolean;
+   deleted:boolean;deleted_at:Date|string|null;deleted_by_name:string|null;deletion_reason:string|null}>(sql`
    select u.id::text,u.person_id::text,p.full_name as name,p.primary_email as email,u.workos_user_id as subject,u.archived_at,
     app.login_blocked(u.id) as blocked,
     exists(select 1 from employment e where e.tenant_id=u.tenant_id and e.person_id=u.person_id) as has_employment,
@@ -170,13 +180,17 @@ export async function readAccountOverview(ctx:SessionContext,userId:string):Prom
       order by (e.terminated_on is null) desc,e.hired_on desc nulls last,e.id limit 1) as profile_employment_id,
     (select jsonb_agg(jsonb_build_object('id',r.id,'role',r.role,'companyId',r.company_id,'company',c.legal_name) order by r.role,c.legal_name nulls first,r.id)
       from role_assignment r left join company c on c.id=r.company_id and c.tenant_id=r.tenant_id where r.tenant_id=u.tenant_id and r.app_user_id=u.id) as roles,
-    exists(select 1 from assistant_grant g where g.tenant_id=u.tenant_id and g.app_user_id=u.id and g.revoked_at is null) as assistant
+    exists(select 1 from assistant_grant g where g.tenant_id=u.tenant_id and g.app_user_id=u.id and g.revoked_at is null) as assistant,
+    exists(select 1 from app.deleted_login_ids() x where x.app_user_id=u.id) as deleted,
+    del.deleted_at,del.deleted_by_name,del.reason as deletion_reason
    from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id
+   left join lateral app.login_deletion_fact(u.id) del on true
    where u.tenant_id=${ctx.tenantId}::uuid and u.id=${userId}::uuid`);
   if(!row)return null;
   return{id:row.id,personId:row.person_id,name:row.name,email:row.email,loginSuffix:row.name?null:(row.subject??'').slice(-6),
    archivedAt:row.archived_at===null?null:new Date(row.archived_at).toISOString(),leftEmployment:row.archived_at===null&&Boolean(row.blocked),
-   hasEmployment:Boolean(row.has_employment),employeeCode:row.employee_code,profileEmploymentId:row.profile_employment_id,roles:row.roles??[],assistantGranted:Boolean(row.assistant)};
+   hasEmployment:Boolean(row.has_employment),employeeCode:row.employee_code,profileEmploymentId:row.profile_employment_id,roles:row.roles??[],assistantGranted:Boolean(row.assistant),
+   deletion:row.deleted?{deletedAt:row.deleted_at===null?null:new Date(row.deleted_at).toISOString(),deletedByName:row.deleted_by_name,reason:row.deletion_reason}:null};
  });
 }
 
@@ -212,5 +226,156 @@ export function readManagedAccountHistory(ctx:SessionContext,userId:string,limit
    and (d.event_type like 'app-user.account-%' or d.event_type in (${sql.join(HISTORY_EVENTS.map(e=>sql`${e}`),sql`,`)}))
    order by d.occurred_at desc,d.sequence desc limit ${bounded}`);
   return rows as unknown as AccountHistoryEvent[];
+ });
+}
+
+/* ───────────── Board 15c75a96: edit an External User's sign-in details and delete an External login ─────────────
+ * External: the login's Personnel Profile holds no employment, or the login has no person (GLOSSARY "External user").
+ * Group administration only, in three places: here (fail fast), the account page, and the database admission
+ * app.external_login_admit (migration 7700), which re-proves group administration, the target in this tenant, External
+ * under the person and employment row locks, not the actor's own login, not merged away, not deleted, and a target
+ * that ranks strictly below the actor. Embedded HR login only; a compatibility provider refuses. One transaction per
+ * command: the exclusive Access lock, the admission, the subject lock (the order login, recovery and manageAccount use),
+ * the database facts, the encrypted auth records and the audit event commit together. No email is sent, and no
+ * password, authenticator secret, recovery code or link is ever read into an event. */
+export type ExternalAccountErrorCode='forbidden'|'invalid'|'own-login'|'internal'|'merged'|'merge-master'|'higher-authority'|
+ 'operator'|'deleted'|'username-taken'|'email-taken'|'unchanged'|'confirmation'|'last-admin'|'preparing'|'provider';
+export class ExternalAccountError extends Error{
+ constructor(readonly code:ExternalAccountErrorCode){super(code);this.name='ExternalAccountError';}
+}
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USERNAME_RE=/^[a-z0-9][a-z0-9._@+-]{2,63}$/;
+const EMAIL_RE=/^\S+@[^\s@]+\.[^\s@]+$/;
+/** The database refusal as a stable code. Unknown errors keep propagating unchanged. */
+function externalRefusal(error:unknown):never{
+ if(error instanceof ExternalAccountError)throw error;
+ const text=pgErrorChain(error).map(link=>link.message??'').join(' | ');
+ const codes:[RegExp,ExternalAccountErrorCode][]=[[/own login/,'own-login'],[/internal login/,'internal'],[/merged login/,'merged'],
+  [/merge master/,'merge-master'],[/higher authority/,'higher-authority'],[/installation operator/,'operator'],[/deleted login/,'deleted'],
+  [/username held|manual_identity_username_uq/,'username-taken'],[/email held/,'email-taken'],[/invalid (?:email|username|reason)/,'invalid'],[/forbidden/,'forbidden']];
+ for(const [pattern,code] of codes)if(pattern.test(text))throw new ExternalAccountError(code);
+ throw error;
+}
+/** Group-wide administrator (a roles-only context is group-wide, as core/auth.ts treats it). */
+function groupAdministrator(ctx:SessionContext){
+ const grants=ctx.grants??(ctx.roles??[]).map(role=>({role,companyId:null as string|null}));
+ return Boolean(ctx.userId)&&grants.some(g=>g.role==='super_admin'||(g.role==='hr_admin'&&g.companyId==null));
+}
+function externalPreconditions(ctx:SessionContext,userId:string){
+ if(!internalSelected())throw new ExternalAccountError('provider');
+ if(!ctx.userId||!groupAdministrator(ctx)||!UUID_RE.test(userId))throw new ExternalAccountError('forbidden');
+ if(userId.toLowerCase()===ctx.userId.toLowerCase())throw new ExternalAccountError('own-login');
+}
+const reasonOf=(value:unknown)=>{const text=typeof value==='string'?value.trim():'';if(text.length<5||text.length>500)throw new ExternalAccountError('invalid');return text;};
+/** Admission inside the caller's transaction, before and after the subject lock (the withAccount order). */
+async function admitExternalTx(tx:Tx,ctx:SessionContext,userId:string,action:'edit'|'delete'){
+ const issuer=internalIssuer(ctx.tenantId);
+ const admit=async()=>{
+  const rows=await tx.execute<{subject:string;person_id:string|null}>(sql`select subject,person_id::text as person_id from app.external_login_admit(${userId}::uuid,${issuer},${action})`).catch(externalRefusal);
+  return rows[0];
+ };
+ const first=await admit();
+ if(!first?.subject)throw new ExternalAccountError('forbidden');
+ await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'internal-auth:'+first.subject},0))`);
+ const again=await admit();
+ if(again?.subject!==first.subject)throw new ExternalAccountError('forbidden');
+ const auth=authSql(tx),c=await readRecord<Credential>(auth,`credential:${first.subject}`,true);
+ if(!c||c.subject!==first.subject||c.tenantId!==ctx.tenantId||c.issuer!==issuer)throw new ExternalAccountError('forbidden');
+ return {auth,c,issuer,personId:first.person_id};
+}
+
+export type ExternalAccountDetailsInput={username?:string|null;email?:string|null;reason:string};
+/** Edit sign-in details: a new username, a new email, or both. The username is unique per organisation (the login
+ * index, locked after the subject lock as invitation acceptance does) and not held by another manual setup; the email
+ * is not held by another person's live login or open invitation. Both stores move together: the encrypted credential
+ * (username, recovery email) and the person's work email. The password, authenticator secret and recovery codes stay
+ * as they are; the credential version rotates and every session, refresh token and challenge ends. */
+export async function changeExternalAccountDetails(ctx:SessionContext,userId:string,input:ExternalAccountDetailsInput){
+ ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+ externalPreconditions(ctx,userId);
+ const reason=reasonOf(input?.reason);
+ const rawUsername=typeof input?.username==='string'?input.username.trim().toLowerCase():'';
+ const rawEmail=typeof input?.email==='string'?input.email.trim().toLowerCase():'';
+ if(rawUsername&&(!USERNAME_RE.test(rawUsername)||rawUsername.startsWith('service-account-')))throw new ExternalAccountError('invalid');
+ if(rawEmail&&(rawEmail.length>255||!EMAIL_RE.test(rawEmail)))throw new ExternalAccountError('invalid');
+ if(!rawUsername&&!rawEmail)throw new ExternalAccountError('invalid');
+ return withTenant(ctx,async tx=>{
+  await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
+  const {auth,c,issuer}=await admitExternalTx(tx,ctx,userId,'edit');
+  // An unfinished manual setup keeps its existing owner (Resume / Cancel).
+  if(!c.enabled)throw new ExternalAccountError('preparing');
+  const before={username:c.username,email:c.email};
+  const username=rawUsername&&rawUsername!==c.username?rawUsername:null;
+  const email=rawEmail&&rawEmail!==c.email?rawEmail:null;
+  if(!username&&!email)throw new ExternalAccountError('unchanged');
+  if(username){
+   const nextKey=loginKey(c.organization,username);
+   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'internal-auth:'+nextKey},0))`);
+   if(await readRecord(auth,nextKey,true))throw new ExternalAccountError('username-taken');
+  }
+  await tx.execute(sql`select person_id from app.external_login_change_details(${userId}::uuid,${issuer},${username},${email})`).catch(externalRefusal);
+  if(username){
+   await writeRecord(auth,loginKey(c.organization,username),{subject:c.subject},c.subject);
+   await deleteRecord(auth,loginKey(c.organization,c.username));
+   c.username=username;
+  }
+  // assertActiveCredential requires a verified recovery address; an administrator-corrected address keeps it verified.
+  if(email){c.email=email;c.emailVerified=true;}
+  c.version=randomUUID();
+  await revokeCredentialsSessions(auth,c.subject);
+  await writeRecord(auth,`credential:${c.subject}`,c,c.subject);
+  const after={username:c.username,email:c.email};
+  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'app-user',aggregateId:userId,eventType:'app-user.account-details-changed',actor:actorOf(ctx),
+   payload:{reason,before,after,sessionsEnded:true}});
+  return {username:c.username,email:c.email};
+ });
+}
+
+export type DeleteExternalAccountInput={reason:string;confirmation:string};
+/** Delete (tombstone) an External login. The typed confirmation must equal the login's username. In one transaction:
+ * the deletion fact, archived_at and every identity binding revoked (app.external_login_delete); the login index, the
+ * credential and every private auth record of the subject deleted; every role revoked through revokeRoleTx and the
+ * AI assistant through revokeAssistantTx (their own audit events); the person's open invitations revoked; one
+ * app-user.account-deleted event. The app_user and person rows and every reference to them stay, so history still
+ * names who did what. A deleted login cannot be restored. */
+export async function deleteExternalAccount(ctx:SessionContext,userId:string,input:DeleteExternalAccountInput){
+ ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+ externalPreconditions(ctx,userId);
+ const reason=reasonOf(input?.reason);
+ const confirmation=typeof input?.confirmation==='string'?input.confirmation.trim().toLowerCase():'';
+ if(!confirmation)throw new ExternalAccountError('confirmation');
+ return withTenant(ctx,async tx=>{
+  await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
+  const {auth,c,issuer}=await admitExternalTx(tx,ctx,userId,'delete');
+  if(confirmation!==c.username)throw new ExternalAccountError('confirmation');
+  try{await assertGroupAdminRemainsTx(tx,[userId]);}catch{throw new ExternalAccountError('last-admin');}
+  const roles=await tx.execute<{id:string;role:string;company_id:string|null}>(sql`select id::text,role::text,company_id::text from role_assignment
+   where tenant_id=${ctx.tenantId}::uuid and app_user_id=${userId}::uuid order by role,company_id nulls first,id`);
+  const [assistant]=await tx.execute<{id:string}>(sql`select id::text from assistant_grant where tenant_id=${ctx.tenantId}::uuid and app_user_id=${userId}::uuid and revoked_at is null`);
+  const [deleted]=await tx.execute<{subject:string;person_id:string|null;identities_revoked:number}>(sql`select subject,person_id::text as person_id,identities_revoked
+   from app.external_login_delete(${userId}::uuid,${issuer},${reason})`).catch(externalRefusal);
+  if(deleted?.subject!==c.subject)throw new ExternalAccountError('forbidden');
+  await deleteRecord(auth,loginKey(c.organization,c.username));
+  await deleteRecord(auth,`credential:${c.subject}`);
+  const [forgot]=await tx.execute<{n:number}>(sql`select app.internal_auth_forget(${c.subject}::uuid) as n`);
+  for(const role of roles)await revokeRoleTx(tx,ctx,{roleAssignmentId:role.id});
+  if(assistant)await revokeAssistantTx(tx,ctx,{appUserId:userId});
+  const invitations=deleted.person_id?await tx.execute<{id:string;email:string}>(sql`update app_invitation set status='revoked'
+   where tenant_id=${ctx.tenantId}::uuid and person_id=${deleted.person_id}::uuid and status='pending' returning id::text,email`):[];
+  for(const invitation of invitations)await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'app-invitation',aggregateId:invitation.id,
+   eventType:'app-user.invitation.revoked',actor:actorOf(ctx),payload:{email:invitation.email}});
+  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'app-user',aggregateId:userId,eventType:'app-user.account-deleted',actor:actorOf(ctx),
+   payload:{reason,username:c.username,email:c.email,rolesRemoved:roles.map(r=>({role:r.role,companyId:r.company_id})),assistantRemoved:Boolean(assistant),
+    identitiesRevoked:Number(deleted.identities_revoked),authRecordsRemoved:Number(forgot?.n??0),invitationsRevoked:invitations.length}});
+  return {username:c.username};
+ });
+}
+
+/** The tenant's deleted logins, one statement (the Users list and duplicate tabs leave them out). Any administrator. */
+export async function listDeletedLoginIds(ctx:SessionContext):Promise<Set<string>>{
+ if(!ctx.userId||!isAdmin(ctx))return new Set();
+ return withTenant(ctx,async tx=>{
+  const rows=await tx.execute<{app_user_id:string}>(sql`select app_user_id::text from app.deleted_login_ids()`);
+  return new Set([...rows].map(r=>r.app_user_id));
  });
 }

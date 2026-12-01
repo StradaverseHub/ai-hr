@@ -126,7 +126,9 @@ describe('6b4ca488 — the six statutory items, read from the payslip’s own st
       adjustment: { reason: 'Approved correction', lines: { epfEmployee: { system: 11, applied: 19 } } },
     }, 'bonus');
 
-    expect(result.epfWorking).toEqual({ ...working, finalEmployee: 19, finalEmployer: 0 });
+    // Board e742b5d2 — a working saved before the rounding setting carries no `rounding`; an entered-rate working
+    // was always charged on the rounded wage, so the explanation reads it as Round by Table.
+    expect(result.epfWorking).toEqual({ ...working, rounding: 'table', finalEmployee: 19, finalEmployer: 0 });
     expect(result.items[0]).toMatchObject({
       key: 'epf', ruleKind: 'manual', employeeReported: 19, effectiveEmployeeRate: null,
     });

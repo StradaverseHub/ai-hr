@@ -483,7 +483,7 @@
     "myTeam": "எனது குழு",
     "lifecycle": "ஆன்போர்டிங் & IT",
     "lifecycleConfig": "ஆன்போர்டிங் & IT கட்டமைப்பு",
-    "rewards": "வெகுமதிகள்",
+    "rewards": "Reward Desk",
     "identityEmail": "மின்னஞ்சல் அனுப்புதல்",
     "workflowEmail": "பணிச்செயல்முறை அறிவிப்புகள்",
     "applicationHistory": "விண்ணப்ப வரலாறு",
@@ -509,7 +509,7 @@
     "moduleOnboarding": "சேர்தல்/விலகல்",
     "moduleLeave": "விடுப்பு",
     "moduleAttendance": "வருகை",
-    "sectionManagingRewards": "வெகுமதி மேலாண்மை",
+    "sectionManagingRewards": "வெகுமதி நிர்வாகம்",
     "rewardsManageSetup": "அமைப்பு அனுமதிகளை நிர்வகி",
     "rewardsReviewing": "குழு வெகுமதி மதிப்பாய்வு",
     "rewardsPromotions": "பதவி உயர்வுப் பரிந்துரைகள்",
@@ -622,7 +622,40 @@
     "myReferrals": "வேட்பாளரைப் பரிந்துரை",
     "rewardsReviewPlans": "மதிப்பாய்வுத் திட்டங்கள்",
     "rewardsHistoryUpload": "வெகுமதி வரலாறு பதிவேற்றம்",
-    "contractPersonnelPostings": "பணியாளர் மாற்றப் பதிவுகள்"
+    "contractPersonnelPostings": "பணியாளர் மாற்றப் பதிவுகள்",
+    "rewardDeskHome": "முகப்பு",
+    "rewardDeskApprovals": "ஒப்புதல்கள்",
+    "rewardDeskOffCycle": "சுழற்சிக்கு வெளியே",
+    "rewardDeskAnalytics": "பகுப்பாய்வு",
+    "rewardDeskActivity": "செயல்பாடு",
+    "rewardDeskCycleReadiness": "சுழற்சி தயார்நிலை",
+    "rewardDeskOrganisation": "நிறுவனம் & வழி",
+    "rewardDeskDataCentre": "தரவு மையம்",
+    "rewardDeskRules": "விதிகள்",
+    "rewardDeskMatrices": "அணிகள்",
+    "rewardDeskBudgetsLimits": "வரவுசெலவு & வரம்புகள்",
+    "rewardDeskAccess": "அணுகல்",
+    "rewardDeskBudget": "வரவுசெலவு",
+    "rewardDeskBudgetSubtitle": "நிறுவன வாரியாக நிதிகள், போனஸ் வரவுசெலவு மற்றும் பெருக்கி",
+    "rewardDeskAllReviews": "அனைத்து மதிப்பாய்வுகள்",
+    "rewardDeskAllReviewsSubtitle": "வரம்பிலுள்ள அனைத்து மதிப்பாய்வுகளும், வடிகட்டிகளுடன்",
+    "rewardDeskPromotions": "பதவி உயர்வு பரிந்துரைகள்",
+    "rewardDeskPromotionsSubtitle": "பரிந்துரைகள் மற்றும் வணிக காரணங்கள்",
+    "rewardDeskHistoryUpload": "வெகுமதி வரலாறு பதிவேற்றம்",
+    "rewardDeskHistoryUploadSubtitle": "தரவு மையம் · மூன்றாண்டு வெகுமதி வரலாறு",
+    "rewardDeskPatInputs": "PAT உள்ளீடுகள்",
+    "rewardDeskPatInputsSubtitle": "நிறுவனம் & வழி · நிறுவன வாரியான PAT இலக்கு மற்றும் அடைவு",
+    "rewardDeskReviewSetup": "மதிப்பாய்வு அமைப்பு",
+    "rewardDeskReviewSetupSubtitle": "சுழற்சி தயார்நிலை · நிறுவன வாரியான ஸ்னாப்ஷாட், தரவு சரிபார்ப்பு, வெளியீடு",
+    "rewardDeskRuleMerit": "தகுதி அணி",
+    "rewardDeskRuleMeritSubtitle": "விதிகள் · மதிப்பீடு மற்றும் வரம்பு நிலைப்படி தகுதி %",
+    "rewardDeskRuleCatchUp": "CR ஈடுசெய்தல்",
+    "rewardDeskRuleCatchUpSubtitle": "விதிகள் · CR 0.90க்கு கீழ் உள்ள STAR மற்றும் SSTAR",
+    "rewardDeskRuleLimit": "10% வரம்பு",
+    "rewardDeskRuleLimitSubtitle": "விதிகள் · பதவி உயர்வு இல்லாமல் எச்சரிக்கை",
+    "rewardDeskRuleBonusBudget": "போனஸ் வரவுசெலவு",
+    "rewardDeskRuleBonusBudgetSubtitle": "விதிகள் · PAT மற்றும் 100% உச்சவரம்பு",
+    "rewardDeskOffCycleSubtitle": "ஆண்டின் இடையே பதவி உயர்வுகள் மற்றும் ஊதிய உயர்வுகள்"
   },
   "dashboard": {
     "viewAll": "அனைத்தையும் காண்"
@@ -7006,6 +7039,21 @@
       "fieldNotes": "குறிப்புகள் (விருப்பத்தேர்வு)",
       "notesPlaceholder": "எ.கா. பட்ஜெட் 2027 படி EPF பணியாளர் விகிதம் 11% ஆக மீட்டமைக்கப்பட்டது",
       "secEpf": "EPF / KWSP",
+      "epfRoundingTitle": "EPF பங்களிப்பு முழுமையாக்கும் முறை",
+      "epfRoundingIntro": "உள்ளிட்ட சதவீதத்திலிருந்து பங்களிப்பு வரும்போது EPF எவ்வாறு முழுமையாக்கப்படுகிறது என்பதைத் தேர்ந்தெடுக்கவும். ஒவ்வொரு நிறுவனமும் தனது சொந்த EPF-ஐ தாக்கல் செய்வதால், இந்தத் தேர்வு நிறுவன வாரியாகச் செய்யப்படுகிறது.",
+      "epfRoundingCompany": "நிறுவனம்",
+      "epfRoundingTable": "அட்டவணைப்படி முழுமையாக்கு",
+      "epfRoundingTableHint": "பொருந்தும் EPF பங்களிப்பு அட்டவணை முழுமையாக்கும் முறையைப் பயன்படுத்தவும், தொடர்புடைய RM20 மற்றும் RM100 ஊதியப் பட்டை விதிகள் உட்பட.",
+      "epfRoundingNextRinggit": "அடுத்த ரிங்கிட்டுக்கு முழுமையாக்கு",
+      "epfRoundingNextRinggitHint": "கணக்கிடப்பட்ட EPF பங்களிப்பை அடுத்த முழு RM1-க்கு மேல்நோக்கி முழுமையாக்கவும்.",
+      "epfRoundingAppliesTo": "பொருந்துவது: கைமுறை (சதவீதத்தின் அடிப்படையில்), கூடுதல் பங்களிப்பு (தற்போதைய சதவீதத் தேர்வு) மற்றும் அரை-தானியங்கி (பணியாளர் விகிதம் மட்டும்).",
+      "epfRoundingNotAffected": "தானியங்கி (சட்டப்பூர்வ) பாதிக்கப்படாது. மூடப்பட்ட மற்றும் வெளியிடப்பட்ட ஊதியம் ஒருபோதும் மீண்டும் கணக்கிடப்படாது; திறந்த ஊதியம் செயலாக்கப்படும்போது அல்லது மீண்டும் செயலாக்கப்படும்போது இந்தத் தேர்வு பொருந்தும்.",
+      "epfRoundingSave": "முழுமையாக்கும் முறையைச் சேமி",
+      "epfRoundingSaved": "EPF முழுமையாக்கும் முறை சேமிக்கப்பட்டது",
+      "epfRoundingNoCompany": "தற்போதைய நிறுவனத் தேர்வில் நீங்கள் நிர்வகிக்கும் மலேசிய நிறுவனம் எதுவும் இல்லை.",
+      "epfRoundingErrorForbidden": "இந்த நிறுவனத்தின் நிர்வாகி மட்டுமே அதன் EPF முழுமையாக்கும் முறையை மாற்ற முடியும்.",
+      "epfRoundingErrorNotMy": "EPF முழுமையாக்கும் முறை மலேசிய நிறுவனங்களுக்கு மட்டுமே பொருந்தும்.",
+      "epfRoundingErrorInvalid": "அட்டவணைப்படி முழுமையாக்கு அல்லது அடுத்த ரிங்கிட்டுக்கு முழுமையாக்கு என்பதைத் தேர்ந்தெடுக்கவும்.",
       "secSocso": "SOCSO / PERKESO",
       "secEis": "EIS / SIP",
       "secPcb": "PCB / MTD — வருமான வரி",
@@ -9314,6 +9362,10 @@
       "epfActualWage": "உண்மையான EPF ஊதியம்",
       "epfRoundingIncrement": "ஊதிய முழுமையாக்கப் படி",
       "epfRoundedWage": "உள்ளிட்ட விகிதங்களுக்கான முழுமையாக்கிய EPF ஊதியம்",
+      "epfRoundingMethod": "EPF பங்களிப்பு முழுமையாக்கும் முறை",
+      "epfRoundingTable": "அட்டவணைப்படி முழுமையாக்கு",
+      "epfRoundingNextRinggit": "அடுத்த ரிங்கிட்டுக்கு முழுமையாக்கு",
+      "epfRateFormula": "சதவீதக் கணக்கீடு (அடுத்த முழு ரிங்கிட் வரை மேல்நோக்கி முழுமையாக்கம்)",
       "epfEmployeeMethod": "பணியாளர் கணக்கீட்டு முறை",
       "epfEmployeeRate": "பணியாளர் விகிதம்",
       "epfCalculatedEmployee": "கணக்கிட்ட பணியாளர் பங்களிப்பு",
@@ -13133,6 +13185,27 @@
         "resend": "அழைப்பை மீண்டும் அனுப்பு",
         "resendHelp": "மீண்டும் அனுப்புதல் இந்த அழைப்பைப் புதியதால் மாற்றி மீண்டும் மின்னஞ்சல் செய்யும். திரும்பப்பெறுதல் அழைப்பை ரத்து செய்யும்.",
         "resent": "அழைப்பு மீண்டும் அனுப்பப்பட்டது.",
+        "emailEdit": {
+          "title": "மின்னஞ்சல் முகவரியைத் திருத்து",
+          "help": "இந்த வெளிப் பயனர் செயல்படுத்தும் முன் தவறான மின்னஞ்சல் முகவரியைத் திருத்தவும். நீங்கள் அழைப்பை அனுப்பும் வரை எதுவும் அனுப்பப்படாது.",
+          "helpInvited": "இந்த வெளிப் பயனர் செயல்படுத்தும் முன் தவறான மின்னஞ்சல் முகவரியைத் திருத்தவும். ஏற்கெனவே அனுப்பிய அழைப்பு செயல்படாது, திருத்திய முகவரிக்குப் புதிய அழைப்பு அனுப்பப்படும்.",
+          "email": "மின்னஞ்சல் முகவரி",
+          "reason": "காரணம்",
+          "save": "மின்னஞ்சல் முகவரியைச் சேமி",
+          "working": "செயலாக்கப்படுகிறது…",
+          "saved": "மின்னஞ்சல் முகவரி திருத்தப்பட்டது.",
+          "savedResent": "மின்னஞ்சல் முகவரி திருத்தப்பட்டது. அதற்குப் புதிய அழைப்பு அனுப்பப்பட்டது.",
+          "savedResendFailed": "மின்னஞ்சல் முகவரி திருத்தப்பட்டது, ஆனால் புதிய அழைப்பு மின்னஞ்சலை அனுப்ப முடியவில்லை. அழைப்பை மீண்டும் அனுப்பு என்பதைப் பயன்படுத்தவும்.",
+          "error": {
+            "forbidden": "இந்த நபரை இங்கே மாற்ற முடியாது.",
+            "invalid": "சரியான மின்னஞ்சல் முகவரியையும் 5 முதல் 500 எழுத்துகள் கொண்ட காரணத்தையும் உள்ளிடவும்.",
+            "unchanged": "இது ஏற்கெனவே இந்த நபரின் மின்னஞ்சல் முகவரி.",
+            "email-taken": "இந்த மின்னஞ்சல் முகவரி ஏற்கெனவே வேறொரு கணக்கால் அல்லது அழைப்பால் பயன்படுத்தப்படுகிறது.",
+            "setup-in-progress": "பயனர்பெயர் மற்றும் கடவுச்சொல் அமைப்பு நடந்துகொண்டிருக்கிறது. முதலில் அதைத் தொடரவும் அல்லது ரத்துசெய்யவும்.",
+            "internal": "இந்த நபருக்கு வேலைவாய்ப்பு உள்ளது, இவர் ஓர் உள் பயனர்.",
+            "failed": "மின்னஞ்சல் முகவரியைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்."
+          }
+        },
         "resendFailed": "அழைப்பை மீண்டும் அனுப்ப முடியவில்லை. மின்னஞ்சல் அனுப்புதல் பதிவைச் சரிபார்த்து மீண்டும் முயலவும்."
       }
     },
@@ -16352,7 +16425,9 @@
       "contractLetter": "Review or sign contract letter",
       "contractDecision": "Make contract decision",
       "contractPosting": "Approve contract Personnel posting",
-      "contractPay": "Confirm manual contract pay update"
+      "contractPay": "Confirm manual contract pay update",
+      "rewardReviewWaiting": "{company} உங்களுக்காகக் காத்திருக்கிறது",
+      "rewardReviewReturned": "{company} உங்களிடம் திருப்பி அனுப்பப்பட்டது"
     },
     "tasksEmpty": "உங்கள் நடவடிக்கை தேவைப்படுவது எதுவும் இல்லை",
     "title": "அறிவிப்புகள்",
@@ -16365,7 +16440,14 @@
       "recruitmentBackgroundCheckAuthorisation": "சரிபார்ப்பைத் திற",
       "recruitmentBackgroundCheckOverdue": "சரிபார்ப்பைத் திற"
     },
-    "ownerQueues": "Open full task queues"
+    "ownerQueues": "Open full task queues",
+    "rewardDue": {
+      "chip": "கெடு {day} · {relative}",
+      "today": "இன்று",
+      "tomorrow": "நாளை",
+      "inDays": "{count} நாட்களில்",
+      "overdue": "{count} நாட்கள் தாமதம்"
+    }
   },
   "approvalHistory": {
     "title": "ஒப்புதல் வரலாறு",
@@ -18520,7 +18602,9 @@
     "loadError": "ஏற்றும்போது சிக்கல் ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.",
     "retry": "மீண்டும் முயற்சி",
     "quickActions": "விரைவுச் செயல்கள்",
-    "goTo": "செல்க"
+    "goTo": "செல்க",
+    "sectionApps": "பயன்பாடுகள்",
+    "sectionRules": "விதிகள்"
   },
   "delegations": {
     "title": "ஒப்புதல் ஒப்படைப்பு",
@@ -21227,7 +21311,7 @@
         },
         "unitStates": {
           "draft": "வரைவு",
-          "bg": "BG CEO ஆய்வு",
+          "bg": "BU CEO ஆய்வு",
           "gr": "குழு வெகுமதி ஆய்வு",
           "ctro": "CTRO ஆய்வு",
           "ec": "நிர்வாகத் தலைவர் ஆய்வு",
@@ -23453,9 +23537,9 @@
           "notSet": "அமைக்கப்படவில்லை",
           "days": "{days} நாட்கள்",
           "stage": {
-            "bu": "BU CEO சமர்ப்பிப்பு",
+            "bu": "Company CEO சமர்ப்பிப்பு",
             "returned": "திருப்பிய மதிப்பாய்வை மீண்டும் சமர்ப்பித்தல்",
-            "bg": "BG CEO ஒப்புதல்",
+            "bg": "BU CEO ஒப்புதல்",
             "gr": "குழும வெகுமதி ஒப்புதல்",
             "ctro": "CTRO ஒப்புதல்",
             "ec": "செயல் தலைவரின் ஒப்புதல்",
@@ -23523,7 +23607,7 @@
         "empty": "ரத்துசெய்யக்கூடிய மதிப்பாய்வுகள் இல்லை.",
         "states": {
           "draft": "வரைவு",
-          "bg": "BG CEO ஆய்வு",
+          "bg": "BU CEO ஆய்வு",
           "gr": "குழு வெகுமதி ஆய்வு",
           "ctro": "CTRO ஆய்வு",
           "ec": "நிர்வாகத் தலைவர் ஆய்வு",
@@ -23565,7 +23649,7 @@
         "empty": "ரத்துசெய்யக்கூடிய மதிப்பாய்வுகள் இல்லை.",
         "states": {
           "draft": "வரைவு",
-          "bg": "BG CEO ஆய்வு",
+          "bg": "BU CEO ஆய்வு",
           "gr": "குழு வெகுமதி ஆய்வு",
           "ctro": "CTRO ஆய்வு",
           "ec": "நிர்வாகத் தலைவர் ஆய்வு",
@@ -25517,7 +25601,7 @@
     "year": "வெகுமதி ஆண்டு",
     "shared": "Shared",
     "snapshotDate": "Snapshot date",
-    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the BU CEO submits the review. No salaries change when you create a review.",
+    "createHelp": "Employees are read from their business-unit assignment and salary records on the snapshot date. Group Rewards must verify classifications and ratings before the Company CEO submits the review. No salaries change when you create a review.",
     "sections": "Reward review sections",
     "review": "குழு மதிப்பாய்வு",
     "budget": "வரவுசெலவுத் திட்டம்",
@@ -25572,7 +25656,7 @@
     "noPeople": "No employees match this view. Group Rewards must verify the roster before other reviewers can see it.",
     "checks": "Checks and exceptions",
     "noChecks": "No blocking checks or exceptions in this review.",
-    "route": "BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
+    "route": "Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll",
     "decisionReason": "Decision note (required for returns, warnings and exceptions)",
     "submit": "வணிகக் குழு தலைவருக்கு அனுப்பவும்",
     "approve": "ஒப்புதல் அளித்து அனுப்பவும்",
@@ -25598,7 +25682,7 @@
     "refreshHelp": "Refresh the original snapshot date from Personnel. This clears input verification and requires another review. If an employee left the roster, the refresh is refused rather than silently deleting an award.",
     "refresh": "Refresh source records",
     "confidentialityFloor": {
-      "bg": "தானாக BG இரகசியம் எனக் குறிக்கப்பட்டது: பணியாளர் பதிவில் BG CEO இருக்கை வகிப்பவருக்கு நேரடியாக அறிக்கையிடுகிறார். கடுமையாக்கலாம், குறைக்க முடியாது.",
+      "bg": "தானாக BG இரகசியம் எனக் குறிக்கப்பட்டது: பணியாளர் பதிவில் BU CEO இருக்கை வகிப்பவருக்கு நேரடியாக அறிக்கையிடுகிறார். கடுமையாக்கலாம், குறைக்க முடியாது.",
       "ec": "தானாக EC இரகசியம் எனக் குறிக்கப்பட்டது: பணியாளர் பதிவில் செயல் தலைவர் இருக்கை வகிப்பவருக்கு நேரடியாக அறிக்கையிடுகிறார். குறைக்க முடியாது."
     },
     "sourceRefresh": {
@@ -25634,7 +25718,7 @@
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
     "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
-    "rulePrivacy": "A user cannot view their own reward. BU CEOs cannot view BG CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
+    "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
     "configurationHelp": "Group Rewards owns the policy for this review. Defaults reflect the supplied Reward Desk handover. Confirm them before submission. Changes require the review to be in draft.",
@@ -25682,14 +25766,14 @@
     "reviewed": "Inputs verified",
     "erDecision": "ER decision",
     "pipDecision": "PIP decision",
-    "caseReason": "BU CEO / PBP case decision and reason",
+    "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "பரிந்துரையைச் சேமிக்கவும்",
     "unavailable": "Reward review unavailable",
     "unavailableHelp": "Your role may not cover this review, or the service could not load it. Check your assigned Reward Desk access or try again.",
     "retry": "Try again",
     "stages": {
       "draft": "Draft",
-      "bg": "BG CEO review",
+      "bg": "BU CEO review",
       "gr": "Group Rewards review",
       "ctro": "CTRO review",
       "ec": "Executive Chairman review",
@@ -25699,8 +25783,8 @@
       "withdrawn": "திரும்பப் பெறப்பட்டது"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
@@ -25715,7 +25799,7 @@
     },
     "visibility": {
       "standard": "Standard visibility",
-      "bg": "BG CEO direct report",
+      "bg": "BU CEO direct report",
       "ec": "EC direct report"
     },
     "case": {
@@ -25735,7 +25819,7 @@
     "annualSource": "Open annual funding source",
     "startOffcycle": "Start off-cycle review",
     "budgetException": "Budget exception reason (optional)",
-    "exceptionHelp": "மீதமுள்ள இருப்பால் ஈடுசெய்ய முடியாத தனிநபர் தற்காலிக கோரிக்கைக்கு மட்டும். அது ஏன் காத்திருக்க முடியாது என்பதை குறைந்தது 30 எழுத்துகளில் விளக்கவும்; அது தனியாக BG CEO, Group Rewards, CTRO, EC வழியாகச் செல்லும்.",
+    "exceptionHelp": "மீதமுள்ள இருப்பால் ஈடுசெய்ய முடியாத தனிநபர் தற்காலிக கோரிக்கைக்கு மட்டும். அது ஏன் காத்திருக்க முடியாது என்பதை குறைந்தது 30 எழுத்துகளில் விளக்கவும்; அது தனியாக BU CEO, Group Rewards, CTRO, EC வழியாகச் செல்லும்.",
     "currentRoleSummary": "Current job-description summary",
     "proposedRoleSummary": "Proposed job-description summary",
     "roleSummaryHelp": "Save only the relevant role-change summaries below. Comparison extracts changed statements; it does not judge whether a promotion is justified. Each approver must review the summaries.",
@@ -25833,8 +25917,8 @@
       "limitControlsLink": "வரம்புக் கட்டுப்பாடுகளைத் திற"
     },
     "returnedTo": {
-      "bu": "Returned to BU CEO",
-      "bg": "Returned to BG CEO"
+      "bu": "Returned to Company CEO",
+      "bg": "Returned to BU CEO"
     },
     "returnedBy": "Returned by {actor} on {date}",
     "returnedReason": "Reason for return",
@@ -25876,8 +25960,8 @@
         "action": "Action"
       },
       "seat": {
-        "bu": "BU CEO",
-        "bg": "BG CEO",
+        "bu": "Company CEO",
+        "bg": "BU CEO",
         "gr": "Group Rewards",
         "ctro": "CTRO",
         "ec": "Executive Chairman",
@@ -25928,7 +26012,7 @@
         "approve": "அங்கீகரிக்கவும்"
       },
       "returnTo": {
-        "bg": "BU CEO இடம் திருப்பவும்",
+        "bg": "Company CEO இடம் திருப்பவும்",
         "gr": "BG / BU இடம் திருப்பவும்",
         "ctro": "BG / BU இடம் திருப்பவும்",
         "ec": "நிராகரிக்கவும் · BG / BU இடம் திருப்பவும்"
@@ -25946,9 +26030,9 @@
       "help": "Due dates for this reward cycle in this company. They appear on the Approvals board and on each review; they never move, block or approve a review. Leave a date empty when there is no deadline.",
       "annual": "Annual review: date each step is due",
       "stage": {
-        "bu": "BU CEO submits",
+        "bu": "Company CEO submits",
         "returned": "Returned review resubmitted",
-        "bg": "BG CEO approves",
+        "bg": "BU CEO approves",
         "gr": "Group Rewards approves",
         "ctro": "CTRO approves",
         "ec": "Executive Chairman approves",
@@ -26470,7 +26554,7 @@
       "salaryRecord": "இந்த நபருக்கு MYR இல் தற்போதைய மாதச் சம்பளப் பதிவு தேவை.",
       "noRange": "இந்தப் பணித் தரத்திற்குச் சம்பள வரம்பு அமைக்கப்படவில்லை.",
       "noBonusMonths": "இந்தப் பணித் தரத்திற்குப் போனஸ் மாதங்கள் அமைக்கப்படவில்லை.",
-      "caseDecision": "இந்த நபரின் ER அல்லது PIP வழக்கு குறித்த BU CEO மற்றும் PBP முடிவைப் பதிவுசெய்யவும்.",
+      "caseDecision": "இந்த நபரின் ER அல்லது PIP வழக்கு குறித்த Company CEO மற்றும் PBP முடிவைப் பதிவுசெய்யவும்.",
       "caseReason": "ER அல்லது PIP வழக்கு முடிவுக்கான காரணத்தைத் தரவும்.",
       "promotionSteps": "பதவி உயர்வு ஒன்று முதல் மூன்று பணித் தரங்கள் உயர வேண்டும்.",
       "promotionCase": "இந்தப் பதவி உயர்வுக்குக் குறைந்தது 30 எழுத்துகள் கொண்ட வணிகக் காரணத்தை எழுதவும்.",
@@ -33417,10 +33501,10 @@
       "title": "இரகசிய விதிகள்",
       "own": "யாரும் தங்கள் சொந்த வெகுமதி வரியைப் பார்க்க முடியாது, ஒப்புதல் அளிப்பவரும் கூட.",
       "ec": "EC இரகசியம் எனக் குறிக்கப்பட்டவர்களை குழு வெகுமதிகள், CTRO மற்றும் செயல் தலைவர் மட்டுமே பார்க்க முடியும்.",
-      "bg": "BG இரகசியம் எனக் குறிக்கப்பட்டவர்கள் BU CEO மற்றும் PBP இடமிருந்து மறைக்கப்படுவர்.",
+      "bg": "BG இரகசியம் எனக் குறிக்கப்பட்டவர்கள் Company CEO மற்றும் PBP இடமிருந்து மறைக்கப்படுவர்.",
       "pbp": "PBP படிக்கலாம், ஆனால் எதையும் மாற்றவோ ஒப்புதல் அளிக்கவோ முடியாது.",
       "totals": "பிரிவின் மொத்தங்களும் வரவுசெலவுகளும் எப்போதும் மறைக்கப்பட்டவர்களை உள்ளடக்கும்.",
-      "derived": "BG CEO அல்லது செயல் தலைவர் இருக்கையில் உள்ளவருக்கு நேரடியாக அறிக்கையிடும் எவரும் பணியாளர் பதிவிலிருந்து தானாகக் குறிக்கப்படுவர். குழு வெகுமதிகள் குறியீட்டைக் கடுமையாக்கலாம், ஒருபோதும் குறைக்க முடியாது."
+      "derived": "BU CEO அல்லது செயல் தலைவர் இருக்கையில் உள்ளவருக்கு நேரடியாக அறிக்கையிடும் எவரும் பணியாளர் பதிவிலிருந்து தானாகக் குறிக்கப்படுவர். குழு வெகுமதிகள் குறியீட்டைக் கடுமையாக்கலாம், ஒருபோதும் குறைக்க முடியாது."
     },
     "unnamed": "பெயரிடப்படாத உள்நுழைவு கணக்கு",
     "permissions": {
@@ -33455,7 +33539,7 @@
     "lastRequiredHelp": "கட்டாய ஒப்புதல் பணி. இந்த நபரை மாற்ற திருத்தவும்.",
     "coverageTitle": "ஒப்புதல் பணி உள்ளடக்கம்",
     "coverageHelp": "ஒவ்வொரு மதிப்பாய்வுக்கும் அதன் வழியிலுள்ள ஒவ்வொரு ஒப்புதல் பணிக்கும் சம்பள ஒப்படைப்புக்கும் செயலில் உள்ள ஒருவர் தேவை. முடக்கப்பட்ட, இடைநிறுத்தப்பட்ட அல்லது விலகிய உள்நுழைவுகள் கணக்கில் கொள்ளப்படாது.",
-    "coverageRule": "எதுவும் விடுபடாத வரை BU CEO சமர்ப்பிக்க முடியாது. கட்டாய பணியில் உள்ள கடைசி செயலில் உள்ள நபரை அகற்றுவது மறுக்கப்படும்; அவரை மாற்ற திருத்து என்பதைப் பயன்படுத்தவும்.",
+    "coverageRule": "எதுவும் விடுபடாத வரை Company CEO சமர்ப்பிக்க முடியாது. கட்டாய பணியில் உள்ள கடைசி செயலில் உள்ள நபரை அகற்றுவது மறுக்கப்படும்; அவரை மாற்ற திருத்து என்பதைப் பயன்படுத்தவும்.",
     "rolesMissing": "{count, plural, one {# பணி விடுபட்டுள்ளது} other {# பணிகள் விடுபட்டுள்ளன}}",
     "coverageComplete": "அனைத்து பணிகளும் ஒதுக்கப்பட்டுள்ளன",
     "assigned": "ஒதுக்கப்பட்டவர்",
@@ -35596,9 +35680,9 @@
     "clear": "தேர்வை அழி",
     "selected": "{count, plural, one {# மதிப்பாய்வு தேர்ந்தெடுக்கப்பட்டது} other {# மதிப்பாய்வுகள் தேர்ந்தெடுக்கப்பட்டன}}",
     "lockedReview": "பூட்டப்பட்டது",
-    "suggestionsTitle": "பரிந்துரைக்கப்பட்ட BU CEO",
+    "suggestionsTitle": "பரிந்துரைக்கப்பட்ட Company CEO",
     "suggestionsHelp": "People-இல் பதிவுசெய்யப்பட்ட வணிகப் பிரிவுத் தலைவரிடமிருந்து. நீங்கள் தேர்வு செய்தால் மட்டுமே பரிந்துரை சேர்க்கப்படும்.",
-    "suggestFor": "{scope} க்கு BU CEO ஆக {name}",
+    "suggestFor": "{scope} க்கு Company CEO ஆக {name}",
     "suggestedTag": "பரிந்துரைக்கப்பட்டது",
     "newCount": "{count, plural, one {# புதிய ஒதுக்கீடு} other {# புதிய ஒதுக்கீடுகள்}}",
     "presentCount": "{count, plural, one {# ஏற்கனவே உள்ளது} other {# ஏற்கனவே உள்ளன}}",
@@ -39805,10 +39889,10 @@
       "ELIG-03": "உயர்வுக்கு {joinedBefore} முன் சேர்ந்து, {confirmedBy} குள் உறுதியாகி, {activeAsOf} அன்று பணியில் இருக்க வேண்டும். IMPRO/PIP விலக்கு.",
       "ELIG-04": "{from} முதல் {to} வரை சம்பள மாற்றம் உயர்வு தகுதி மற்றும் நிதி அடிப்படையிலிருந்து நீக்கும்; போனஸ் சரிசெய்த சம்பளத்தைப் பயன்படுத்தும்.",
       "ELIG-05": "குறைந்தபட்ச போனஸ் மதிப்பீடு: {rating}. அறிவிப்புக் காலத்தினர் விலக்கு: {excludeNotice}; ER வழக்குகள் விலக்கு: {excludeEr}.",
-      "ELIG-02": "முடிவாகாத PIP/ER வழக்குகள் சமர்ப்பிப்பை தடுக்கும். BU CEO மற்றும் PBP முடிவையும் காரணத்தையும் பதிவு செய்ய வேண்டும்.",
-      "ACC-02": "ஒப்புதல் வழி: BU CEO → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+      "ELIG-02": "முடிவாகாத PIP/ER வழக்குகள் சமர்ப்பிப்பை தடுக்கும். Company CEO மற்றும் PBP முடிவையும் காரணத்தையும் பதிவு செய்ய வேண்டும்.",
+      "ACC-02": "ஒப்புதல் வழி: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "யாரும் தமது வரியை பார்க்க முடியாது. எல்லா பங்குகளுக்கும் வரம்பும் ரகசியமும் பொருந்தும்.",
-      "ACC-03": "BU CEO க்கு BG CEO நேரடி அறிக்கையாளர்கள் தெரியாது. EC மற்றும் Senior விருதுகள் கட்டுப்படுத்தப்பட்டவை.",
+      "ACC-03": "Company CEO க்கு BU CEO நேரடி அறிக்கையாளர்கள் தெரியாது. EC மற்றும் Senior விருதுகள் கட்டுப்படுத்தப்பட்டவை.",
       "ACC-05": "EC ஒப்புதல் பெற்ற விருதுகள் பூட்டப்படும். மாற்றத்திற்கு அங்கீகரித்த திருப்பிவிடும் வழி தேவை.",
       "OC-01": "{from} முதல் {to} வரை சுழற்சிக்கு வெளியான மாற்றங்கள் தடுக்கப்படும்.",
       "UPL-01": "பதிவேற்ற விருதுகளுக்கு சரியான நிறுவன ஊழியர், செயலிலுள்ள தரம், எதிர்மறையற்ற தொகை மற்றும் சம்பளக் குறைப்பு இல்லாமை தேவை.",
@@ -39844,7 +39928,7 @@
     "saving": "சேமிக்கிறது…",
     "save": "சேமி",
     "error": "சேமிக்க முடியவில்லை. மீளேற்றி அணுகலை சரிபார்க்கவும்.",
-    "stepHelp": "தமது கட்டத்தில்: BU CEO (வரைவு/திருப்பப்பட்டது) → BG CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
+    "stepHelp": "தமது கட்டத்தில்: Company CEO (வரைவு/திருப்பப்பட்டது) → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
     "viewAs": "இவராகப் பார்",
     "viewingAs": "{name} ஆக பார்க்கிறது – படிக்க மட்டும்",
     "readOnlyHelp": "இலக்கு பயனர் அனுமதிக்கப்பட்ட வரிகளை மட்டும் காட்டும்; உங்கள் வரி நீக்கப்படும். அமர்வு முடியும்வரை வெகுமதியை மாற்ற முடியாது.",
@@ -39867,14 +39951,14 @@
       "governance": "நிர்வாகம்"
     },
     "roles": {
-      "bu": "BU CEO",
-      "bg": "BG CEO / authorised proxy",
+      "bu": "Company CEO",
+      "bg": "BU CEO / authorised proxy",
       "gr": "Group Rewards",
       "ctro": "CTRO",
       "ec": "Executive Chairman",
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
-      "proxy_bg": "பதிலாள் BG CEO",
+      "proxy_bg": "பதிலாள் BU CEO",
       "hr_admin": "HR Admin"
     },
     "permissions": {
@@ -40431,6 +40515,8 @@
       "other": "கணக்குச் செயல்பாடு",
       "byActor": "{event} - {actor}",
       "merged": "உள்நுழைவு இணைக்கப்பட்டது",
+      "detailsChanged": "உள்நுழைவு விவரங்கள் மாற்றப்பட்டன",
+      "deleted": "கணக்கு நீக்கப்பட்டது",
       "mergeUndone": "உள்நுழைவு இணைப்பு செயல்தவிர்க்கப்பட்டது"
     },
     "merge": {
@@ -40468,6 +40554,59 @@
     "preparingHelp": "இந்த உள்நுழைவுக்கான பயனர்பெயர் மற்றும் கடவுச்சொல் அமைப்பு இன்னும் முடியவில்லை.",
     "leftHelp": "அந்த நபர் மீண்டும் பணியமர்த்தப்பட்டால் இது தானாகவே மீண்டும் திறக்கும்.",
     "mergedHelp": "இந்த உள்நுழைவு முதன்மை உள்நுழைவுடன் இணைக்கப்பட்டது. மீண்டும் இயக்க கீழே உள்ள இணைப்பைச் செயல்தவிர் என்பதைப் பயன்படுத்தவும்.",
+    "external": {
+      "detailsTitle": "உள்நுழைவு விவரங்களைத் திருத்து",
+      "detailsHelp": "இந்த வெளிப் பயனர் உள்நுழையப் பயன்படுத்தும் பயனர்பெயர் அல்லது மின்னஞ்சல் முகவரியைத் திருத்தவும்.",
+      "username": "பயனர்பெயர்",
+      "usernameHelp": "3 முதல் 64 எழுத்துகள்: சிறிய எழுத்துகள், எண்கள் மற்றும் . _ @ + -. வேறு எந்தக் கணக்கும் இதைப் பயன்படுத்தக்கூடாது.",
+      "email": "மின்னஞ்சல் முகவரி",
+      "emailHelp": "உள்நுழைவுக்கும் கடவுச்சொல் மீட்டமைப்பு மின்னஞ்சல்களுக்கும் பயன்படுகிறது. வேறு எந்தக் கணக்கும் இதைப் பயன்படுத்தக்கூடாது.",
+      "reason": "காரணம்",
+      "signOutNote": "சேமித்தால் இவர் எல்லா இடங்களிலிருந்தும் வெளியேற்றப்படுவார். அவரது கடவுச்சொல்லும் அங்கீகரிப்பானும் மாறாது. மின்னஞ்சல் எதுவும் அனுப்பப்படாது, எனவே புதிய பயனர்பெயரை அவரிடம் தெரிவிக்கவும்.",
+      "save": "உள்நுழைவு விவரங்களைச் சேமி",
+      "working": "செயலாக்கப்படுகிறது…",
+      "saved": "உள்நுழைவு விவரங்கள் புதுப்பிக்கப்பட்டன. இவர் எல்லா இடங்களிலிருந்தும் வெளியேற்றப்பட்டார்.",
+      "dangerTitle": "அபாயப் பகுதி",
+      "dangerHelp": "நீக்கினால் இந்த வெளிப் பயனரின் உள்நுழைவும் அதன் அனைத்து அணுகலும் நிரந்தரமாக அகற்றப்படும். பணியாளர் மற்றும் HR பதிவுகள் தொடப்படாது.",
+      "delete": "கணக்கை நீக்கு",
+      "deleteTitle": "இந்த வெளிப் பயனர் கணக்கை நிரந்தரமாக நீக்கவா?",
+      "warning": "இந்த வெளிப் பயனர் கணக்கை நிரந்தரமாக நீக்க விரும்புகிறீர்களா? இந்தச் செயல் பயனரின் உள்நுழைவுக் கணக்கையும் அதனுடன் தொடர்புடைய கணக்கு அணுகலையும் நிரந்தரமாக அகற்றும். இந்தச் செயலைச் செயல்தவிர்க்க முடியாது.",
+      "accountName": "பெயர்",
+      "keepsHistory": "அந்த நபரின் பெயர் மட்டுமே வைக்கப்படும், எனவே முந்தைய ஒப்புதல்களும் தணிக்கைப் பதிவுகளும் அவற்றைச் செய்தவரைத் தொடர்ந்து காட்டும்.",
+      "typeUsername": "உறுதிப்படுத்த {username} என்ற பயனர்பெயரைத் தட்டச்சு செய்யவும்",
+      "typeUsernameHelp": "பயனர்பெயர் பொருந்தும் வரை கணக்கை நீக்கு கிடைக்காது.",
+      "cancel": "ரத்துசெய்",
+      "confirmDelete": "கணக்கை நிரந்தரமாக நீக்கு",
+      "deleted": "வெளிப் பயனர் கணக்கு நீக்கப்பட்டது.",
+      "blocked": {
+        "merge-master": "பிற உள்நுழைவுகள் இந்த உள்நுழைவுடன் இணைக்கப்பட்டுள்ளன. இதை நீக்கும் முன் அந்த உள்நுழைவுகளில் இணைப்பைச் செயல்தவிர் என்பதைப் பயன்படுத்தவும்."
+      },
+      "statusDeleted": "நீக்கப்பட்டது",
+      "deletedTitle": "கணக்கு நீக்கப்பட்டது",
+      "deletedBy": "{at} அன்று {name} நீக்கினார்.",
+      "deletedNotice": "இந்த உள்நுழைவு நீக்கப்பட்டது.",
+      "deletedReason": "காரணம்: {reason}",
+      "deletedHelp": "நீக்கப்பட்ட உள்நுழைவால் உள்நுழையவோ மீட்டெடுக்கப்படவோ முடியாது. அதன் பயனர்பெயரும் மின்னஞ்சல் முகவரியும் புதிய கணக்கிற்குக் கிடைக்கும்.",
+      "error": {
+        "forbidden": "இந்தக் கணக்கை நீங்கள் மாற்ற முடியாது.",
+        "invalid": "பயனர்பெயர், மின்னஞ்சல் முகவரி மற்றும் காரணத்தை (5 முதல் 500 எழுத்துகள்) சரிபார்க்கவும்.",
+        "own-login": "உங்கள் சொந்த உள்நுழைவைத் திருத்தவோ நீக்கவோ முடியாது.",
+        "internal": "இந்த உள்நுழைவு ஓர் உள் பயனருடையது. உள் பயனர்கள் தற்போதைய கணக்கு விதிகளையே பின்பற்றுவர்.",
+        "merged": "இந்த உள்நுழைவு வேறொரு உள்நுழைவுடன் இணைக்கப்பட்டுள்ளது. முதலில் இணைப்பைச் செயல்தவிர் என்பதைப் பயன்படுத்தவும்.",
+        "merge-master": "பிற உள்நுழைவுகள் இந்த உள்நுழைவுடன் இணைக்கப்பட்டுள்ளன. முதலில் அந்த உள்நுழைவுகளில் இணைப்பைச் செயல்தவிர் என்பதைப் பயன்படுத்தவும்.",
+        "higher-authority": "உயர் அணுகல் உள்ள நிர்வாகி மட்டுமே இந்தக் கணக்கை மாற்ற முடியும்.",
+        "operator": "இந்த உள்நுழைவு நிறுவல் இயக்குநருடையது, இங்கே நீக்க முடியாது.",
+        "deleted": "இந்த உள்நுழைவு ஏற்கெனவே நீக்கப்பட்டது.",
+        "username-taken": "இந்தப் பயனர்பெயர் ஏற்கெனவே வேறொரு கணக்கால் பயன்படுத்தப்படுகிறது.",
+        "email-taken": "இந்த மின்னஞ்சல் முகவரி ஏற்கெனவே வேறொரு கணக்கால் பயன்படுத்தப்படுகிறது.",
+        "unchanged": "எதுவும் மாறவில்லை. வேறு பயனர்பெயர் அல்லது மின்னஞ்சல் முகவரியை உள்ளிடவும்.",
+        "confirmation": "நீங்கள் தட்டச்சு செய்த பயனர்பெயர் பொருந்தவில்லை.",
+        "last-admin": "இது கடைசிக் குழு நிர்வாகி. இதை நீக்கினால் அனைவரும் வெளியே பூட்டப்படுவர்.",
+        "preparing": "இந்தக் கணக்கின் அமைப்பு இன்னும் முடியவில்லை. அதற்குப் பதிலாக அமைப்பைத் தொடரவும் அல்லது ரத்துசெய்யவும்.",
+        "provider": "இந்த நிறுவலில் உள்நுழைவு HR உள்நுழைவால் நிர்வகிக்கப்படவில்லை.",
+        "failed": "மாற்றத்தைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்."
+      }
+    },
     "noHistory": "இதுவரை கணக்கு செயல்பாடு இல்லை."
   },
   "organisationTagging": {
@@ -40609,7 +40748,7 @@
     "version": "பதிப்பு {number}",
     "viewApplied": "பயன்படுத்திய அமைப்பைப் பார்க்கவும்",
     "title": "அலகு அமைப்பு",
-    "description": "மதிப்பாய்வைத் தயாரித்து BU CEO-க்கு வெளியிடவும்.",
+    "description": "மதிப்பாய்வைத் தயாரித்து Company CEO-க்கு வெளியிடவும்.",
     "review": "மதிப்பாய்வு",
     "setup": "அலகு அமைப்பு",
     "checklist": "இந்த மதிப்பாய்வைத் தயாரிக்கவும்",
@@ -40624,7 +40763,7 @@
     "completedBy": "{name} உறுதிப்படுத்தினார்",
     "groupRewards": "Group Rewards",
     "confirm": "படியை உறுதிப்படுத்தவும்",
-    "release": "BU CEO-க்கு வெளியிடவும்",
+    "release": "Company CEO-க்கு வெளியிடவும்",
     "missing": "படி {step}: {name} உறுதிப்படுத்தப்படவில்லை.",
     "setExpected": "எதிர்பார்க்கும் வெளியீட்டுத் தேதியை அமைக்கவும்.",
     "independent": "இந்த மதிப்பாய்வை வெளியிட சுருக்கத்தைப் பார்த்துக் காரணம் தரவும்.",
@@ -40687,12 +40826,12 @@
       "back": "அனைத்து மதிப்பாய்வு அமைப்புகள்",
       "patReadOnly": "PAT மற்றும் இலக்கு போனஸ் மாதங்களை இங்கே படிக்க மட்டுமே முடியும். அவை இதிலிருந்து வருகின்றன:",
       "noHistory": "இன்னும் அமைப்பு மாற்றங்கள் பதிவு செய்யப்படவில்லை.",
-      "beforeTrackingHelp": "படி கண்காணிப்பு தொடங்கும் முன் இந்த மதிப்பாய்வு அதன் BU CEO க்குச் சென்றது. அதன் படிகள் கண்காணிப்புக்கு முன் முடிந்தவையாகக் காட்டப்படுகின்றன, அதன் எண்கள் மாறவில்லை."
+      "beforeTrackingHelp": "படி கண்காணிப்பு தொடங்கும் முன் இந்த மதிப்பாய்வு அதன் Company CEO க்குச் சென்றது. அதன் படிகள் கண்காணிப்புக்கு முன் முடிந்தவையாகக் காட்டப்படுகின்றன, அதன் எண்கள் மாறவில்லை."
     },
     "beforeTracking": "கண்காணிப்புக்கு முன் முடிந்தது",
     "list": {
       "noAccess": "மதிப்பாய்வு அமைப்பை அணுக உங்களுக்கு அனுமதி இல்லை.",
-      "help": "ஒவ்வொரு அலகு மதிப்பாய்வையும் தயார் செய்து, அதன் BU CEO க்கு வெளியிடவும்.",
+      "help": "ஒவ்வொரு அலகு மதிப்பாய்வையும் தயார் செய்து, அதன் Company CEO க்கு வெளியிடவும்.",
       "viewHelp": "அமைப்பு முன்னேற்றத்தை நீங்கள் பார்க்கலாம். திருத்துவது Group Rewards க்கு மட்டும்.",
       "cycle": "சுழற்சி",
       "unit": "வணிக அலகு",
@@ -40722,7 +40861,12 @@
       "next": "அடுத்தது",
       "pageOf": "பக்கம் {page} / {pages} · {total} மதிப்பாய்வுகள்"
     },
-    "summaryChanged": "இந்த மதிப்பாய்வு மாறியுள்ளது. வெளியிடும் முன் சுருக்கத்தை மீண்டும் பார்க்கவும்."
+    "summaryChanged": "இந்த மதிப்பாய்வு மாறியுள்ளது. வெளியிடும் முன் சுருக்கத்தை மீண்டும் பார்க்கவும்.",
+    "creator": {
+      "help": "இந்த மதிப்பாய்வை நீங்கள் உருவாக்கியதால், அதன் அமைப்பு முன்னேற்றத்தை இங்கே பின்தொடரலாம். Group Rewards அமைப்பு படிகளை முடித்து அதை BU CEO-விடம் வெளியிடுவார்கள். மதிப்பாய்வில் உள்ள நபர்களையும் ஊதியத்தையும் பார்க்க Rewards Access-இல் அதில் ஓர் இடம் தேவை.",
+      "released": "BU CEO-விடம் வெளியிடப்பட்டது.",
+      "waiting": "அமைப்பு Group Rewards-க்காகக் காத்திருக்கிறது."
+    }
   },
   "payComponentCompany": {
     "label": "பொருந்தும் நிறுவனம்",
@@ -40799,8 +40943,8 @@
       "myRequests": "என் கோரிக்கைகள் ({count})",
       "noRequests": "உங்களிடம் சுழற்சிக்கு வெளியே கோரிக்கைகள் இல்லை.",
       "back": "குழு வெகுமதிகளை மதிப்பாய்வு",
-      "midyearHelp": "நிறுவனம் மற்றும் வணிகப் பிரிவைத் தேர்ந்தெடுக்கவும். ஆண்டு நடுப்பகுதி தொகுப்பு ஒன்றாகச் சமர்ப்பிக்கப்பட்டு ஒப்புதல் பெறும்: BU CEO, BG CEO, பின்னர் Group Rewards.",
-      "adhocHelp": "நிறுவனம் மற்றும் வணிகப் பிரிவைத் தேர்ந்தெடுத்து, ஒருவரைத் தேர்ந்தெடுக்கவும். தற்காலிக கோரிக்கைகள் BU CEO, BG CEO, Group Rewards, CTRO-க்கும், JG 22 மற்றும் அதற்கு மேல் நிர்வாகத் தலைவருக்கும் செல்லும்.",
+      "midyearHelp": "நிறுவனம் மற்றும் வணிகப் பிரிவைத் தேர்ந்தெடுக்கவும். ஆண்டு நடுப்பகுதி தொகுப்பு ஒன்றாகச் சமர்ப்பிக்கப்பட்டு ஒப்புதல் பெறும்: Company CEO, BU CEO, பின்னர் Group Rewards.",
+      "adhocHelp": "நிறுவனம் மற்றும் வணிகப் பிரிவைத் தேர்ந்தெடுத்து, ஒருவரைத் தேர்ந்தெடுக்கவும். தற்காலிக கோரிக்கைகள் Company CEO, BU CEO, Group Rewards, CTRO-க்கும், JG 22 மற்றும் அதற்கு மேல் நிர்வாகத் தலைவருக்கும் செல்லும்.",
       "noSources": "திறந்த சுழற்சிக்கு வெளியே ஆண்டில் நீங்கள் கோரிக்கை எழுப்பக்கூடிய இடுகையிடப்பட்ட ஆண்டு இறுதி மதிப்பாய்வு இல்லை.",
       "systemError": "சுழற்சிக்கு வெளியே அமைப்புகளைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
       "noAccess": "சுழற்சிக்கு வெளியே அமைப்புகளுக்கு உங்களுக்கு அணுகல் இல்லை.",
@@ -40811,6 +40955,155 @@
       "windowTo": "ஆண்டு நடுப்பகுதி காலம் முடிவு",
       "saveWindow": "ஆண்டு நடுப்பகுதி காலத்தைச் சேமி",
       "openYear": "சுழற்சிக்கு வெளியே ஆண்டைத் திற"
+    }
+  },
+  "rewardHome": {
+    "eyebrow": "ஊதிய மதிப்பாய்வு",
+    "eyebrowCycle": "சுழற்சி {cycle}",
+    "dataAsAt": "{date} நிலவரப்படி தரவு",
+    "greeting": {
+      "greetingMorning": "காலை வணக்கம், {name}",
+      "greetingAfternoon": "மதிய வணக்கம், {name}",
+      "greetingEvening": "மாலை வணக்கம், {name}",
+      "greetingMorningPlain": "காலை வணக்கம்",
+      "greetingAfternoonPlain": "மதிய வணக்கம்",
+      "greetingEveningPlain": "மாலை வணக்கம்"
+    },
+    "roles": {
+      "bu": "Company CEO",
+      "bg": "BU CEO",
+      "gr": "Group Rewards",
+      "ctro": "CTRO",
+      "ec": "Executive Chairman",
+      "pbp": "PBP team",
+      "payroll": "Payroll"
+    },
+    "scope": {
+      "group": "குழுமம் · அனைத்து நிறுவனங்களும்",
+      "viewOnly": "பார்வை மட்டும்",
+      "payroll": "பார்வை மட்டும் · அங்கீகரிக்கப்பட்ட தொகுப்புகளை ஏற்றும்"
+    },
+    "companyCount": "{count, plural, one {# நிறுவனம்} other {# நிறுவனங்கள்}}",
+    "people": "{count, plural, one {# நபர்} other {# நபர்கள்}}",
+    "showing": "காட்டப்படுவது: {scope}",
+    "yearEndReview": "ஆண்டு இறுதி மதிப்பாய்வு {cycle}",
+    "yourRole": "உங்கள் பங்கு: {roles} · ஒவ்வொரு நிறுவனமும் திட்டமும் தனித்தனி வரவுசெலவைக் கொண்டுள்ளன.",
+    "allBusinessUnits": "அனைத்து வணிக அலகுகள்",
+    "businessUnit": "வணிக அலகு",
+    "businessUnitOption": "{label} · {count}",
+    "kindSwitch": "ஆண்டு இறுதி சுழற்சி அல்லது சுழற்சிக்கு வெளியே",
+    "kinds": {
+      "annual": "ஆண்டு இறுதி சுழற்சி",
+      "offcycle": "சுழற்சிக்கு வெளியே"
+    },
+    "offcycleWaiting": "சுழற்சிக்கு வெளியே உள்ள ஒன்று உங்களுக்காகக் காத்திருக்கிறது",
+    "saveFailed": "உங்கள் தேர்வைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.",
+    "companies": "நிறுவனங்கள் · {count}",
+    "waitingBadge": "{count} உங்களுக்காகக் காத்திருக்கின்றன",
+    "approvedOf": "{total} இல் {approved} சம்பளத்திற்கு அங்கீகரிக்கப்பட்டன",
+    "caption": "காட்டப்படும் நிறுவனங்கள், அவற்றின் நிலை, இறுதித் தேதி, பணியாளர் எண்ணிக்கை மற்றும் நிறுவனப் படிவத்துடன்",
+    "columns": {
+      "company": "நிறுவனம்",
+      "status": "நிலை",
+      "due": "இறுதித் தேதி",
+      "headcount": "எண்ணிக்கை",
+      "waiting": "உங்களுக்காகக் காத்திருப்பவை",
+      "form": "நிறுவனப் படிவம்"
+    },
+    "exempt": "விலக்கு",
+    "stage": {
+      "preparing": "தயாரிக்கப்படுகிறது",
+      "draft": "Company CEO இடம்",
+      "returned": "Company CEO க்குத் திருப்பி அனுப்பப்பட்டது",
+      "bg": "BU CEO இடம்",
+      "gr": "Group Rewards இடம்",
+      "ctro": "CTRO இடம்",
+      "ec": "Executive Chairman இடம்",
+      "approved": "அங்கீகரிக்கப்பட்டது · சம்பளத்திற்கு",
+      "posted": "அங்கீகரிக்கப்பட்டது · சம்பளத்திற்கு"
+    },
+    "dueChip": "இறுதித் தேதி {date} · {relative}",
+    "dateChip": "{date} · {relative}",
+    "relative": {
+      "overdue": "{days, plural, one {# நாள்} other {# நாட்கள்}} தாமதம்",
+      "today": "இன்று",
+      "tomorrow": "நாளை",
+      "in": "{days, plural, one {# நாளில்} other {# நாட்களில்}}"
+    },
+    "payrollChip": "சம்பளம் {date}",
+    "expected": "எதிர்பார்ப்பு {date}",
+    "noDue": "இறுதித் தேதி இல்லை",
+    "noHeadcount": "காட்டப்படவில்லை",
+    "notWaiting": "உங்களுக்காகக் காத்திருக்கவில்லை",
+    "waitingChip": "உங்களுக்காகக் காத்திருக்கிறது",
+    "openForm": "படிவத்தைத் திற ›",
+    "openFormLabel": "{company} படிவத்தைத் திற ({unit})",
+    "note": "படிவத்தைத் திறந்தால் நிறுவனத்தின் குழு மதிப்பாய்வுக்குச் செல்வீர்கள். மேலே உள்ள நிறுவன மெனு அதன் சம்பள உயர்வு மற்றும் போனஸ் வரவுசெலவுகளைக் காட்டுகிறது.",
+    "empty": {
+      "noScope": "உங்கள் தற்போதைய நிறுவன வரம்பில் Reward Desk கிடைக்கவில்லை.",
+      "noCycle": "உங்கள் நிறுவனங்களுக்கு இன்னும் ஆண்டு இறுதி மதிப்பாய்வு திறக்கப்படவில்லை.",
+      "noRows": "இந்த வணிக அலகில் நிறுவனம் இல்லை."
+    },
+    "readiness": {
+      "title": "சுழற்சி தயார்நிலை",
+      "signedOff": "{total} இல் {done} உருப்படிகள் உறுதிசெய்யப்பட்டன",
+      "issues": "{count, plural, one {# நேரடிச் சரிபார்ப்பில் சிக்கல்} other {# நேரடிச் சரிபார்ப்புகளில் சிக்கல்கள்}}",
+      "clear": "நேரடிச் சரிபார்ப்புகள் சரியாக உள்ளன",
+      "progress": "உறுதிசெய்யப்பட்ட சுழற்சி தயார்நிலை உருப்படிகள்",
+      "open": "திற ›"
+    },
+    "offcycle": {
+      "balance": "சுழற்சிக்கு வெளியே இருப்பு",
+      "allCompanies": "அனைத்து நிறுவனங்களும்",
+      "companies": "நிறுவனங்கள்",
+      "basis": "ஊதிய அடிப்படை",
+      "monthly": "மாதாந்திரம்",
+      "annual": "ஆண்டுதோறும்",
+      "perMonth": "/மாதம்",
+      "perYear": "/ஆண்டு",
+      "committed": "{share} உறுதியளிக்கப்பட்டது",
+      "committedMeter": "உறுதியளிக்கப்பட்ட சுழற்சிக்கு வெளியே இருப்பின் பங்கு",
+      "budget": "{cycle} ஆண்டு இறுதிக்குப் பிந்தைய வரவுசெலவு",
+      "utilisation": "இதுவரை சுழற்சிக்கு வெளியே பயன்பாடு",
+      "available": "இதுவரை வரவுசெலவு இருப்பு",
+      "noBalance": "காட்ட நிறுவன இருப்பு இன்னும் இல்லை.",
+      "balanceHelp": "ஒவ்வொரு நிறுவனத்திற்கும் ஒரு வரவுசெலவு, ஆண்டு நடுப்பகுதி மற்றும் தற்காலிகப் பரிந்துரைகளால் பகிரப்படுகிறது: அதன் மொத்த ஆண்டு இறுதி மீதி, உயர்வு வகைப்படி பிரிக்கப்படவில்லை.",
+      "midyear": {
+        "title": "ஆண்டு நடுப்பகுதி",
+        "subtitle": "ஆண்டு நடுப்பகுதி மதிப்பாய்வு"
+      },
+      "adhoc": {
+        "title": "தற்காலிகம்",
+        "subtitle": "சுழற்சிக்கு வெளியே, ஆண்டின் எந்த நேரத்திலும்"
+      },
+      "setsEyebrow": "ஆண்டு நடுப்பகுதித் தொகுப்புகள் · ஒரு நிறுவனத்திற்கு ஒன்று",
+      "pendingEyebrow": "நிலுவையில் உள்ள பரிந்துரைகள்",
+      "tiles": {
+        "waiting": "உங்களுக்காகக் காத்திருப்பவை",
+        "withBg": "BU CEO இடம்",
+        "withGr": "Group Rewards இடம்",
+        "preparingReturned": "தயாரிக்கப்படுகிறது / திருப்பி அனுப்பப்பட்டது",
+        "withCtroEc": "CTRO / EC இடம்",
+        "draftReturned": "வரைவு / திருப்பி அனுப்பப்பட்டது"
+      },
+      "nextDue": "அடுத்த இறுதித் தேதி",
+      "noNextDue": "இறுதித் தேதி இல்லை",
+      "noSets": "ஆண்டு நடுப்பகுதித் தொகுப்பு எதுவும் இன்னும் தொடங்கப்படவில்லை.",
+      "noOpen": "திறந்த தற்காலிகக் கோரிக்கைகள் இல்லை.",
+      "openCount": "திறந்தவை · {count}",
+      "setTitle": "{company} · {unit} · ஆண்டு நடுப்பகுதித் தொகுப்பு",
+      "recommendations": "{count, plural, one {# பரிந்துரை} other {# பரிந்துரைகள்}}",
+      "peopleCount": "{count, plural, one {# நபர்} other {# நபர்கள்}}",
+      "kindAdhoc": "தற்காலிகம்",
+      "budgetException": "வரவுசெலவு விதிவிலக்கு",
+      "yourAction": "உங்கள் நடவடிக்கை",
+      "stage": {
+        "draft": "வரைவு",
+        "preparing": "தயாரிக்கப்படுகிறது",
+        "returned": "திருப்பி அனுப்பப்பட்டது"
+      },
+      "open": "சுழற்சிக்கு வெளியே மதிப்பாய்வுகளைத் திற ›",
+      "notOpen": "ஆண்டு இறுதி சுழற்சி முடிந்து Group Rewards புதிய பட்ஜெட் ஆண்டைத் திறந்த பிறகு சுழற்சிக்கு வெளியே கோரிக்கைகள் திறக்கப்படும்."
     }
   },
   "maybankPayment": {
@@ -41699,7 +41992,7 @@
       "released-pat": "ஏற்கெனவே வெளியிடப்பட்ட மதிப்பாய்வுக்கான PAT மாறுகிறது.",
       "released-library": "வெளியிடப்பட்ட மதிப்பாய்வு பாதிக்கப்படுகிறது. அதன் பதிப்பு தொடருமா அல்லது மீண்டும் கணக்கிடப்படுமா என்பதை கீழே பார்க்கவும்.",
       "released-limit": "ஏற்கெனவே வெளியிடப்பட்ட மதிப்பாய்வுக்கான பட்ஜெட் வரம்பு மாறுகிறது.",
-      "release-review": "வெளியிட்டால் இந்த மதிப்பாய்வு BU CEO-க்கு அனுப்பப்படும்.",
+      "release-review": "வெளியிட்டால் இந்த மதிப்பாய்வு Company CEO-க்கு அனுப்பப்படும்.",
       "remove-access": "ஒருவர் ஒரு மதிப்பாய்வுக்கான அணுகலை இழக்கிறார்.",
       "open-offcycle": "சுழற்சிக்கு வெளியே ஆண்டைத் திறப்பது நிறுவன இருப்புகளைத் தலைவர்களின் கோரிக்கைகளுக்குக் கிடைக்கச் செய்யும்.",
       "offcycle-window": "ஆண்டு நடுப்பகுதி பரிந்துரைகளை எப்போது சமர்ப்பிக்கலாம் என்பதை ஆண்டு நடுப்பகுதி காலம் தீர்மானிக்கிறது."
@@ -41716,7 +42009,7 @@
       "repriced": "இப்போதே மீண்டும் கணக்கிடப்படும்",
       "recalculation-required": "மீண்டும் கணக்கிடப்படும்; தற்போதைய அங்கீகரிப்பாளருக்குத் தெரிவிக்கப்படும்",
       "keeps-version": "தொடங்கிய பதிப்பையே வைத்திருக்கும்",
-      "released-to-bu": "BU CEO-க்கு வெளியிடப்படும்",
+      "released-to-bu": "Company CEO-க்கு வெளியிடப்படும்",
       "access-removed": "அணுகல் நீக்கப்படும்",
       "none": "மாற்றம் இல்லை"
     },
@@ -46264,7 +46557,10 @@
     "statuses": {
       "draft": "வரைவு",
       "ready": "தயார்",
-      "reviews-created": "மதிப்பாய்வுகள் உருவாக்கப்பட்டன"
+      "reviews-created": "மதிப்பாய்வுகள் உருவாக்கப்பட்டன",
+      "own-pay": "உங்கள் சொந்த ஊதியம் இதில் அடங்கியுள்ளது - வேறொரு நிர்வாகி இந்த மதிப்பாய்வை உருவாக்க வேண்டும்",
+      "no-group-rewards": "இந்த மதிப்பாய்வை அணுகக்கூடிய Group Rewards நபர் யாரும் இல்லை",
+      "uploaded-group-rewards": "பதிவேற்றிய வெகுமதிகள் - இந்த மதிப்பாய்வை Group Rewards உருவாக்குவார்கள்"
     },
     "sources": {
       "previous-year": "{year} போலவே",
@@ -47543,5 +47839,319 @@
     "records": "இறக்குமதி செய்த பதிவுகள்",
     "log": "இறக்குமதிப் பதிவு மற்றும் தணிக்கை",
     "backImport": "இறக்குமதிக்குத் திரும்பு"
+  },
+  "rewardReadiness": {
+    "title": "சுழற்சித் தயார்நிலை",
+    "description": "குழு செயல்திறன் & வெகுமதிக்கான சுழற்சிக்கு முந்தைய சரிபார்ப்புப் பட்டியல், தரவின் மீது நேரடிச் சோதனைகளுடன். குழு செயல்திறன் & வெகுமதியால் பராமரிக்கப்படுகிறது; ஒவ்வொரு மாற்றமும் உடனே நடைமுறைக்கு வந்து பதிவு செய்யப்படும்.",
+    "note": "நிறுவன CEO-க்களுக்குச் சுழற்சி திறக்கும் முன் இந்தப் பட்டியலை முடிக்கவும். வெகுமதி பணிமேசை தானே தரவைச் சரிபார்க்கக்கூடிய இடங்களில், நீங்கள் திருத்தும்போது நேரடிச் சோதனை புதுப்பிக்கப்படும்; மற்றவை கைமுறையாக உறுதிப்படுத்தப்படும்.",
+    "noteEditor": "சரிபார்ப்பவர் ஒப்புக்கொண்டதும் அந்த உருப்படியைக் குறியிடவும்; ஒவ்வொரு உறுதிப்படுத்தலும் பதிவு செய்யப்படும்.",
+    "noAccess": "உங்களுக்கு அணுகல் இல்லை",
+    "noAccessHelp": "சுழற்சித் தயார்நிலை குழு வெகுமதியால் பராமரிக்கப்படுகிறது.",
+    "noCycle": "இன்னும் ஆண்டு இறுதி வெகுமதிச் சுழற்சி இல்லை. ஒரு சுழற்சியின் முதல் ஆண்டு மதிப்பாய்வு உருவாக்கப்பட்டதும் இங்கே காட்டப்படும்.",
+    "cycle": "சுழற்சி",
+    "show": "காட்டு",
+    "tiles": {
+      "signedOff": "உறுதிப்படுத்தப்பட்டவை",
+      "of": "/ {total}",
+      "liveIssues": "சிக்கல்கள் உள்ள நேரடிச் சோதனைகள்",
+      "liveIssuesBad": "வெகுமதி பணிமேசை தரவில் இடைவெளிகளைக் கண்டறிந்தது",
+      "liveIssuesGood": "வெகுமதி பணிமேசை சரிபார்க்கக்கூடிய அனைத்தும் தயாராக உள்ளன",
+      "open": "திறந்த உருப்படிகள்",
+      "openHelp": "இன்னும் உறுதிப்படுத்தப்படவில்லை",
+      "window": "சாளரம் திறக்கும் நாள்",
+      "windowNotSet": "அமைக்கப்படவில்லை",
+      "ceoDue": "நிறுவன CEO இறுதி நாள் {date}",
+      "ceoDueNotSet": "நிறுவன CEO இறுதி நாள் அமைக்கப்படவில்லை"
+    },
+    "openCycle": {
+      "anyway": "எப்படியும் சுழற்சியைத் திற",
+      "open": "சுழற்சியைத் திற",
+      "reason": "காரணம்",
+      "reasonHelp": "{count, plural, one {# உருப்படி} other {# உருப்படிகள்}} இன்னும் உறுதிப்படுத்தப்படவில்லை. குறைந்தது 10 எழுத்துகள் கொண்ட காரணம் தேவை; அது திறப்புடன் பதிவு செய்யப்படும்.",
+      "complete": "அனைத்து உருப்படிகளும் உறுதிப்படுத்தப்பட்டுள்ளன.",
+      "closed": "சுழற்சி திறக்கப்படும் வரை நிறுவனங்கள் நிறுவன CEO-க்களுக்கு மூடியே இருக்கும்.",
+      "opened": "{date} அன்று {name} திறந்தார்",
+      "reasonLine": "காரணம்: {reason}",
+      "releasedBefore": "திறந்துள்ளது: தயார்நிலை வாயில் வருவதற்கு முன்பே இந்தச் சுழற்சியின் ஒரு மதிப்பாய்வு வெளியிடப்பட்டது.",
+      "toast": "சுழற்சி நிறுவன CEO-க்களுக்குத் திறக்கப்பட்டது."
+    },
+    "filters": {
+      "label": "காட்டு",
+      "all": "அனைத்து உருப்படிகள்",
+      "issues": "நேரடிச் சிக்கல்கள்",
+      "open": "திறந்தவை",
+      "done": "உறுதிப்படுத்தப்பட்டவை"
+    },
+    "sectionCount": "{total} இல் {done} உறுதிப்படுத்தப்பட்டன",
+    "sections": {
+      "cal": "நாட்காட்டி, நிர்வாகம் மற்றும் அணுகல்",
+      "org": "அமைப்பு",
+      "data": "ஊழியர் தரவு",
+      "mx": "சம்பளக் கட்டமைப்பு மற்றும் அணிகள்",
+      "bud": "வரவுசெலவுகள் மற்றும் வரம்புகள்",
+      "elig": "தகுதி விதிகள்",
+      "go": "சோதனை ஓட்டம் மற்றும் தொடக்கம்"
+    },
+    "timings": {
+      "cal": "T-8 முதல் T-6 வாரங்கள்",
+      "org": "T-6 வாரங்கள்",
+      "data": "T-6 முதல் T-3 வாரங்கள்",
+      "mx": "T-5 முதல் T-3 வாரங்கள்",
+      "bud": "T-4 முதல் T-2 வாரங்கள்",
+      "elig": "T-4 வாரங்கள்",
+      "go": "T-2 முதல் T-0 வரை"
+    },
+    "columns": {
+      "item": "உருப்படி",
+      "live": "நேரடிச் சோதனை",
+      "where": "எங்கே",
+      "people": "செய்பவர் · சரிபார்ப்பவர்",
+      "timing": "நேரம்"
+    },
+    "doneWhen": "முடிந்ததாகக் கருதப்படுவது: {text}",
+    "signedOffBy": "{name} உறுதிப்படுத்தினார், {date}",
+    "groupRewards": "குழு வெகுமதி",
+    "signOff": "{task} உறுதிப்படுத்து",
+    "checkedBy": "{name} சரிபார்த்தார்",
+    "manual": "கைமுறைச் சோதனை",
+    "empty": "இந்த வடிகட்டிக்குக் காட்ட எதுவும் இல்லை.",
+    "where": {
+      "route": "அமைப்பு & வழித்தடம்",
+      "dates": "தகுதி & தேதிகள்",
+      "matrix": "ஒப்புதல் அணி",
+      "access": "அணுகல்",
+      "datacentre": "தரவு மையம்",
+      "matrices": "அணிகள்",
+      "branchRatings": "கிளை மதிப்பீட்டு அட்டவணை",
+      "limits": "வரவுசெலவுகள் & வரம்புகள்",
+      "exemptions": "விலக்குகள்",
+      "home": "முகப்பு",
+      "activity": "செயல்பாடு",
+      "payroll": "ஊதியக் குழுவுடன்",
+      "briefing": "மின்னஞ்சல் · விளக்கக் கூட்டம்"
+    },
+    "people": {
+      "analyst": "P&R பகுப்பாய்வாளர்",
+      "lead": "P&R முன்னணி",
+      "head": "P&R தலைவர்",
+      "ctro": "CTRO",
+      "pbp": "PBP குழு",
+      "payroll": "ஊதியம்",
+      "financeLead": "நிதி · P&R முன்னணி"
+    },
+    "items": {
+      "C01": {
+        "task": "ஆண்டு இறுதி ஒப்புதல் வழித்தடத் தேதிகளை உறுதிப்படுத்தவும்",
+        "doneWhen": "ஒவ்வொரு படிக்கும் வரிசைப்படி இறுதித் தேதி உள்ளது, ஊதியத் தேதியில் முடிகிறது."
+      },
+      "C02": {
+        "task": "மதிப்பாய்வுத் தருணப் பதிவுத் தேதி மற்றும் PIP / ER முடிவுத் தேதியை அமைக்கவும்",
+        "doneWhen": "தருணப் பதிவு ஒப்புக்கொள்ளப்பட்டது; PIP மற்றும் ER வழக்குகள் நிறுவன CEO இறுதித் தேதிக்கு முன் முடிவு செய்யப்பட்டன."
+      },
+      "C03": {
+        "task": "ஒவ்வொரு பங்கு மற்றும் செயல்முறைக்கும் அணுகல் வகைகளை உறுதிப்படுத்தவும்",
+        "doneWhen": "ஒவ்வொரு பங்கிற்கும் ஆண்டு இறுதி, ஆண்டு நடு மற்றும் தற்காலிகத்திற்கு ஒப்புக்கொள்ளப்பட்ட அணுகல் வகை உள்ளது."
+      },
+      "C04": {
+        "task": "பயனர்கள், பங்குகள் மற்றும் வரம்புகளை மதிப்பாய்வு செய்யவும்",
+        "doneWhen": "ஒவ்வொரு பயனரும் சரியான நிறுவனங்கள் அல்லது வணிக அலகுகளுடன் செயலில் உள்ளனர்; விலகியவர்கள் முடக்கப்பட்டனர்."
+      },
+      "C05": {
+        "task": "பங்கு அனுமதிகளை உறுதிப்படுத்தவும்",
+        "doneWhen": "ஒவ்வொரு வரிசைக்கும் முழு / அவர்களின் படியில் / பார்வை மட்டும் / அணுகல் இல்லை ஒப்புக்கொள்ளப்பட்டது."
+      },
+      "O01": {
+        "task": "வணிக அலகுகள் மற்றும் நிறுவனங்களை ஒத்திசைக்கவும்",
+        "doneWhen": "நிறுவனப் பட்டியலும் BU வரைபடமும் Employee Core உடன் பொருந்துகின்றன."
+      },
+      "O02": {
+        "task": "ஒவ்வொரு நிறுவனத்திற்கும் நிறுவன CEO, BU CEO மற்றும் PBP-ஐப் பெயரிடவும்",
+        "doneWhen": "மூவரும் செயலில் உள்ள ஊழியர்களிலிருந்து தேர்ந்தெடுக்கப்பட்டு உள்நுழைவுப் பயனர்களுடன் பொருந்துகின்றனர்."
+      },
+      "O03": {
+        "task": "ஒவ்வொரு நிறுவனத்திற்கும் போனஸ் கட்டமைப்பை அமைக்கவும்",
+        "doneWhen": "கிளைக் காரணிகளைப் பயன்படுத்தும் நிறுவனங்கள் (PPCH Sdn Bhd) தவிர மற்ற அனைத்திலும் நிலையானது."
+      },
+      "O04": {
+        "task": "மூத்த தலைமைப் போனஸ் திட்டப் பட்டியலை உறுதிப்படுத்தவும்",
+        "doneWhen": "பெயரிடப்பட்ட நபர்கள் CTRO உடன் ஒப்புக்கொள்ளப்பட்டனர்; ஒவ்வொருவரும் இன்னும் செயலில் உள்ளனர்."
+      },
+      "O05": {
+        "task": "சுழற்சிக்கு வெளியிலான நிர்வாகத் தலைவர் வரம்பை உறுதிப்படுத்தவும்",
+        "doneWhen": "ஒப்புக்கொள்ளப்பட்ட தரத்திலிருந்து (JG 22) வரும் தற்காலிகக் கோரிக்கைகளை நிர்வாகத் தலைவர் அங்கீகரிக்கிறார்."
+      },
+      "D01": {
+        "task": "ஒவ்வொரு நிறுவனத்தின் பணியாளர் எண்ணிக்கையை ஒத்திசைக்கவும்",
+        "doneWhen": "தருணப் பதிவுத் தேதியில் ஒவ்வொரு நிறுவனத்தின் பணியாளர் எண்ணிக்கை Employee Core-க்குச் சமம்."
+      },
+      "D02": {
+        "task": "கட்டாய ஊழியர் புலங்களைச் சரிபார்க்கவும்",
+        "doneWhen": "தரம், அடிப்படைச் சம்பளம், சேர்ந்த மற்றும் உறுதிப்படுத்தல் தேதிகள், துறை, கிளை மற்றும் செலவு மையம் அனைவருக்கும் நிரப்பப்பட்டன."
+      },
+      "D03": {
+        "task": "{year} திறமை மற்றும் செயல்திறன் மதிப்பீடுகளை ஏற்றவும்",
+        "doneWhen": "தகுதியுள்ள ஒவ்வொருவருக்கும் இரண்டு மதிப்பீடுகளும் உள்ளன; மூன்று ஆண்டு வரலாறு கிடைக்கிறது."
+      },
+      "D04": {
+        "task": "ஊழியர் தரவில் சிறப்பு நிகழ்வுகளைக் குறியிடவும்",
+        "doneWhen": "PIP, ER, அறிவிப்புக் காலம், BU CEO மற்றும் நிர்வாகத் தலைவரின் நேரடி அறிக்கையாளர்கள் குறியிடப்பட்டனர்."
+      },
+      "D05": {
+        "task": "PPCH ஊழியர்களுக்கான போனஸ் பிரிவை அமைக்கவும்",
+        "doneWhen": "தகுதியுள்ள ஒவ்வொரு PPCH ஊழியரும் விற்பனை, விற்பனை அல்லாதவர் அல்லது நிர்வாகி அல்லாதவர்."
+      },
+      "D06": {
+        "task": "திறமை அளவீட்டிலிருந்து பதவி உயர்வுப் பரிந்துரைகளை ஏற்றவும்",
+        "doneWhen": "ஒவ்வொரு பரிந்துரைக்கும் வணிக நியாயமும் JG 16 இலிருந்து ஒரு வாரிசும் உள்ளனர்."
+      },
+      "D07": {
+        "task": "தரவுச் சோதனையை இயக்கிச் சான்றளிக்கவும்",
+        "doneWhen": "ஒவ்வொரு நிறுவனத்திற்கும் தரவுச் சோதனை இயக்கப்பட்டது, தரவுத் தடைகள் எதுவும் இல்லை."
+      },
+      "M01": {
+        "task": "சம்பளக் கட்டமைப்பைப் பதிவேற்றிச் சரிபார்க்கவும்",
+        "doneWhen": "ஒவ்வொரு தரத்திற்கும் குறைந்தபட்சம், நடு மற்றும் அதிகபட்சம், ஒப்புக்கொள்ளப்பட்ட நிறுவன அல்லது BU மாற்றங்களுடன்."
+      },
+      "M02": {
+        "task": "தகுதி ஊதிய உயர்வு அணியை அங்கீகரிக்கவும்",
+        "doneWhen": "திறமை × வரம்பு நிலை சதவீதங்கள் ஒப்புக்கொள்ளப்பட்டு உள்ளிடப்பட்டன."
+      },
+      "M03": {
+        "task": "போனஸ் மாதங்கள் அணியை அங்கீகரிக்கவும்",
+        "doneWhen": "தரம் × செயல்திறன் வாரியான மாதங்கள் ஒப்புக்கொள்ளப்பட்டு உள்ளிடப்பட்டன."
+      },
+      "M04": {
+        "task": "PPCH கிளைக் காரணிகளை ஒப்புக்கொள்ளவும்",
+        "doneWhen": "9+3 முடிவுகளுக்குப் பின் அமைக்கப்பட்டது, நிறுவன CEO உடன் ஒப்புக்கொள்ளப்பட்டது, CTRO அங்கீகரித்தது."
+      },
+      "M05": {
+        "task": "PPCH கிளை மதிப்பீடுகளை உள்ளிடவும்",
+        "doneWhen": "ஒவ்வொரு PPCH கிளைக்கும் PBP வழங்கிய மதிப்பீடு உள்ளது."
+      },
+      "B01": {
+        "task": "சம்பள உயர்வு நிதித் தொகுப்புகளை உறுதிப்படுத்தவும்",
+        "doneWhen": "நிலையான மற்றும் JG H நிதித் தொகுப்புகள் அமைக்கப்பட்டன (தகுதி, பதவி உயர்வு, சிறப்புச் சரிசெய்தல்)."
+      },
+      "B02": {
+        "task": "ஒவ்வொரு நிறுவனத்திற்கும் PAT இலக்கு மற்றும் அடைவை உள்ளிடவும்",
+        "doneWhen": "9+3 PAT உள்ளிடப்பட்டது; அடைவு % நிதியுடன் சரிபார்க்கப்பட்டது."
+      },
+      "B03": {
+        "task": "இலக்குப் போனஸ் மாதங்களை அமைக்கவும்",
+        "doneWhen": "குழு இயல்புநிலை உறுதிப்படுத்தப்பட்டது; நிறுவன வேறுபாடுகள் சேர்க்கப்பட்டு அங்கீகரிக்கப்பட்டன."
+      },
+      "B04": {
+        "task": "போனஸ் உச்சவரம்பு மற்றும் குறைப்பயன்பாட்டு அடிமட்டத்தை உறுதிப்படுத்தவும்",
+        "doneWhen": "உச்சவரம்பும் அடிமட்டமும் ஒப்புக்கொண்டபடி."
+      },
+      "B05": {
+        "task": "தனிநபர் தரநிலைகள் மற்றும் வரம்புகளை உறுதிப்படுத்தவும்",
+        "doneWhen": "பதவி உயர்வு ஊதிய உயர்வு, வாரிசு தரம், 10% / 30% வரம்புகள் மற்றும் CR ஈடுசெய் நினைவூட்டல் ஒப்புக்கொள்ளப்பட்டன."
+      },
+      "B06": {
+        "task": "வரவுசெலவு விலக்குகளைப் பதிவு செய்யவும்",
+        "doneWhen": "விலக்கு பெற்ற ஒவ்வொரு நிறுவனத்திற்கும் CTRO அங்கீகரித்த காரணம் உள்ளது."
+      },
+      "E01": {
+        "task": "புதிதாகச் சேர்ந்தவர் மற்றும் உறுதிப்படுத்தல் கடைசித் தேதிகளை அமைக்கவும்",
+        "doneWhen": "புதிதாகச் சேர்ந்தவர், உறுதிப்படுத்தல் மற்றும் சம்பள மாற்றத்துடன் உறுதிப்படுத்தல் தேதிகள் ஒப்புக்கொள்ளப்பட்டன."
+      },
+      "E02": {
+        "task": "சுழற்சிக்கு வெளியிலான தடைச் சாளரம் மற்றும் செயல்திறன் ஆண்டை அமைக்கவும்",
+        "doneWhen": "இரண்டு தேதி வரம்புகளும் அமைக்கப்பட்டன; செயல்திறன் ஆண்டுக்குள் சேர்ந்தவர்கள் விகிதாசாரமாகக் கணக்கிடப்படுவர்."
+      },
+      "G01": {
+        "task": "ஒவ்வொரு நிறுவனத்திற்கும் சோதனை ஓட்டம் நடத்தவும்",
+        "doneWhen": "ஒவ்வொரு நிறுவனமும் கணக்கிடப்பட்ட வரவுசெலவுகளுடனும் எதிர்பார்க்கப்பட்ட தடைகளுடன் மட்டுமே திறக்கிறது."
+      },
+      "G02": {
+        "task": "அமைப்புத் தணிக்கைத் தடத்தை மதிப்பாய்வு செய்யவும்",
+        "doneWhen": "கடந்த சுழற்சிக்குப் பின் ஏற்பட்ட ஒவ்வொரு அமைப்பு மாற்றமும் எதிர்பார்க்கப்பட்டது மற்றும் விளக்கப்பட்டது."
+      },
+      "G03": {
+        "task": "ஊதிய ஒப்படைப்பை ஒப்புக்கொள்ளவும்",
+        "doneWhen": "அங்கீகரிக்கப்பட்ட தொகுப்பின் வடிவமும் நேரமும் ஊதியத் தேதிக்காக ஒப்புக்கொள்ளப்பட்டன."
+      },
+      "G04": {
+        "task": "நிறுவன CEO-க்கள் மற்றும் BU CEO-க்களுக்கு விளக்கமளிக்கவும்",
+        "doneWhen": "சாளரத் திறப்பு, இறுதித் தேதிகள், நிறுவனப் படிவத்தைத் திறப்பது எப்படி மற்றும் சமர்ப்பிப்பைத் தடுப்பவை."
+      }
+    },
+    "checks": {
+      "noIssues": "சிக்கல்கள் எதுவும் இல்லை",
+      "C01": {
+        "ok": "ஆறு இறுதித் தேதிகளும் வரிசையில், ஊதியம் {date}",
+        "issue": "{count, plural, one {# நிறுவனத்திற்கு} other {# நிறுவனங்களுக்கு}} இறுதித் தேதிகள் இல்லை அல்லது வரிசை தவறியுள்ளது"
+      },
+      "C02": {
+        "ok": "PIP / ER {date} க்குள் முடிவு, நிறுவன CEO இறுதித் தேதிக்கு முன்",
+        "issue": "{count, plural, one {# நிறுவனத்திற்கு} other {# நிறுவனங்களுக்கு}} PIP / ER தேதி நிறுவன CEO இறுதித் தேதிக்கு முன் இல்லை"
+      },
+      "C04": {
+        "ok": "{count, plural, one {# செயலில் உள்ள பயனர்} other {# செயலில் உள்ள பயனர்கள்}} ஒவ்வொரு நிறுவனத்தையும் பங்கையும் உள்ளடக்குகின்றனர்",
+        "issue": "{count, plural, one {# நிறுவனம் அல்லது BU} other {# நிறுவனங்கள் அல்லது BU-க்கள்}} CEO பயனர் இல்லாமல்",
+        "roles": "செயலில் உள்ள {roles} பயனர் இல்லை"
+      },
+      "O02": {
+        "issue": "{count, plural, one {# நிறுவனம்} other {# நிறுவனங்கள்}} நிறுவன CEO, BU CEO அல்லது PBP தேர்ந்தெடுக்கப்படாமல்"
+      },
+      "O04": {
+        "ok": "{count, plural, one {# நபர்} other {# நபர்கள்}} பெயரிடப்பட்டனர்",
+        "issue": "{count, plural, one {# பெயரிடப்பட்ட நபர்} other {# பெயரிடப்பட்ட நபர்கள்}} இனி செயலில் இல்லை"
+      },
+      "D02": {
+        "issue": "{count, plural, one {# ஊழியருக்கு} other {# ஊழியர்களுக்கு}} கட்டாயப் புலம் இல்லை"
+      },
+      "D03": {
+        "issue": "{count, plural, one {# தகுதியுள்ள ஊழியருக்கு} other {# தகுதியுள்ள ஊழியர்களுக்கு}} {year} திறமை அல்லது செயல்திறன் மதிப்பீடு இல்லை"
+      },
+      "D05": {
+        "issue": "{count, plural, one {# போனஸ் தகுதியுள்ள PPCH ஊழியருக்கு} other {# போனஸ் தகுதியுள்ள PPCH ஊழியர்களுக்கு}} பிரிவு இல்லை"
+      },
+      "D06": {
+        "issue": "{count, plural, one {# பரிந்துரைக்கு} other {# பரிந்துரைகளுக்கு}} வணிக நியாயம் அல்லது தேவையான வாரிசு இல்லை"
+      },
+      "D07": {
+        "issue": "நிறுவனங்கள் முழுவதும் {count, plural, one {# தரவுத் தடை} other {# தரவுத் தடைகள்}} திறந்துள்ளன"
+      },
+      "M01": {
+        "issue": "{count, plural, one {# தரத்திற்கு} other {# தரங்களுக்கு}} சம்பள வரம்பு இல்லை"
+      },
+      "M05": {
+        "issue": "{count, plural, one {# PPCH கிளைக்கு} other {# PPCH கிளைகளுக்கு}} மதிப்பீடு இல்லை"
+      },
+      "B02": {
+        "issue": "{count, plural, one {# நிறுவனத்திற்கு} other {# நிறுவனங்களுக்கு}} PAT இலக்கும் அடைவும் இல்லை"
+      },
+      "B06": {
+        "issue": "{count, plural, one {# விலக்கு பெற்ற நிறுவனத்திற்கு} other {# விலக்கு பெற்ற நிறுவனங்களுக்கு}} காரணம் இல்லை"
+      },
+      "E01": {
+        "ok": "மூன்று கடைசித் தேதிகளும் அமைக்கப்பட்டன",
+        "issue": "ஒரு கடைசித் தேதி இல்லை"
+      },
+      "E02": {
+        "ok": "இரண்டு தேதி வரம்புகளும் அமைக்கப்பட்டன",
+        "issue": "ஒரு தேதி வரம்பு இல்லை அல்லது தலைகீழாக உள்ளது"
+      },
+      "G01": {
+        "issue": "{count, plural, one {# நிறுவனத்தின்} other {# நிறுவனங்களின்}} வரவுசெலவுகள் கணக்கிடப்படவில்லை"
+      }
+    },
+    "roles": {
+      "gr": "குழு வெகுமதி",
+      "ctro": "CTRO",
+      "ec": "நிர்வாகத் தலைவர்"
+    },
+    "errors": {
+      "forbidden": "குழு வெகுமதி மட்டுமே தயார்நிலை உருப்படிகளை உறுதிப்படுத்தவும் சுழற்சியைத் திறக்கவும் முடியும்.",
+      "invalid": "அந்த உருப்படி அல்லது சுழற்சி கிடைக்கவில்லை. பக்கத்தை மீண்டும் ஏற்றவும்.",
+      "reason": "உருப்படிகள் திறந்திருக்கும்போது சுழற்சியைத் திறக்கக் குறைந்தது 10 எழுத்துகள் கொண்ட காரணத்தைத் தரவும்.",
+      "opened": "சுழற்சி ஏற்கனவே திறக்கப்பட்டுள்ளது.",
+      "failed": "அந்த மாற்றம் சேமிக்கப்படவில்லை. மீண்டும் முயலவும்."
+    },
+    "gate": {
+      "releaseRefused": "நிறுவன CEO-க்களுக்கு மதிப்பாய்வுகளை வெளியிடும் முன் அமைப்புகள் › சுழற்சித் தயார்நிலையில் சுழற்சியைத் திறக்கவும்."
+    }
   }
 }

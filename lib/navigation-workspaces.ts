@@ -92,6 +92,8 @@ export function navigationPlacement(href:string):NavigationPlacement | undefined
   // Performance admin: the cycle list (no cycle yet) and the admin area of one cycle, /performance/<cycle>/….
   if(path==='/performance'||PERFORMANCE_CYCLE_PATH.test(path))return modulePlacement('performanceAdmin','hr');
   if(path.startsWith('/performance'))return modulePlacement('performance','mine');
+  // Board f25224d0: Reward Desk v42 shows Activity (today's change log) under Managing rewards.
+  if(path==='/admin/rewards/change-log')return modulePlacement('rewards','mine');
   if(path==='/rewards/rules'||path.startsWith('/admin/rewards'))return modulePlacement('rewards','config');
   if(path.startsWith('/rewards'))return modulePlacement('rewards','mine');
   if(path==='/me/referrals'||path.startsWith('/me/referrals/'))return modulePlacement('recruitment','mine');

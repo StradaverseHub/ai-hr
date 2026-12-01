@@ -15,6 +15,8 @@ vi.mock('../app/admin/users/legacy-navigation',()=>({LegacySecurityNavigation:()
 // from the merge owner (test/login-merge.test.ts); neither is what this file proves.
 vi.mock('../app/admin/users/users-tabs',()=>({UsersTabs:()=>null}));
 vi.mock('../core/login-merge',()=>({listActiveMergedLogins:async()=>new Map()}));
+// Board 15c75a96: deleted logins leave the Users list through one read; none here.
+vi.mock('../core/account-management',async importOriginal=>({...await importOriginal<typeof import('../core/account-management')>(),listDeletedLoginIds:async()=>new Set<string>()}));
 vi.mock('../lib/security-center-authz',()=>({requireGroupAdministration:async()=>({tenantId:'tenant'})}));
 vi.mock('../lib/authz', () => ({ requireAdmin: async () => ({ tenantId: 'tenant' }), isGroupAdmin: m.group }));
 vi.mock('../lib/identity/config', async importOriginal => ({...await importOriginal<typeof import('../lib/identity/config')>(), keycloakSelected: m.enabled}));

@@ -18,7 +18,8 @@ export async function preparationAction(form:FormData){
  catch(value){
   const t=await getTranslations('rewardsPreparation');
   const message=publicErrorMessage(value);
-  error=/Review the summary again/.test(message)?t('summaryChanged'):/changed in another|revision/.test(message)?t('stale')
+  // Board 343ae9cf: the cycle open gate refuses a release until Cycle readiness opens the cycle.
+  error=/Open the cycle in Cycle readiness/.test(message)?(await getTranslations('rewardReadiness'))('gate.releaseRefused'):/Review the summary again/.test(message)?t('summaryChanged'):/changed in another|revision/.test(message)?t('stale')
    :/Complete|confirm every|expected release/.test(message)?t('incomplete'):/locked|controlled change/.test(message)?t('lockedError'):t('saveFailed');
  }
  revalidatePath('/rewards','layout');revalidatePath('/admin/rewards','layout');

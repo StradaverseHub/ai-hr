@@ -188,7 +188,7 @@ export function Sidebar({
     setRailKids({});
     setWorkspaceChoice(null);
   }, [pathname, search]);
-  const { destinations, lifecycleNavigation, canSeeChild, securityLanding } = resolveShellNavigation({
+  const { destinations, commandEntries, lifecycleNavigation, canSeeChild, securityLanding } = resolveShellNavigation({
     isAdmin, canConfigureIdentityEmail, canConfigureLoginPresentation, canConfigurePasswordPolicy,
     canPreviewIdentityEmail, canApprove, hasAssignedAttendanceApproval, hasAssignedApproval,
     canReviewProfileChanges, canAdministerAi, canAdministerSecurity, canConfigureAccess,
@@ -361,7 +361,10 @@ export function Sidebar({
       }
     }
   }
-  usePublishNavIndex(navEntries, activeEntry);
+  // Board f25224d0: pack Quick actions entries, resolved with the menu rows (never a second filter).
+  const commandIndex = commandEntries.map(entry => ({ href: entry.href, label: t(entry.labelKey), subtitle: t(entry.subtitleKey),
+    section: entry.section, keywords: entry.keywords, queryOnly: entry.queryOnly === true }));
+  usePublishNavIndex(navEntries, activeEntry, commandIndex);
 
   const openNode = openKey && !monolith
     ? groups.flatMap((g) => g.items).find((r): r is CollapsibleGroupItem => isCollapsible(r) && r.labelKey === openKey && (atelier || !r.defaultHref || collapsed)) ?? null

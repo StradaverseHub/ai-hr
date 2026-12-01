@@ -4,7 +4,9 @@ import { ActionButton } from '@/components/ui/action-button';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import Link from '@/components/intent-link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { rewardDue, rewardDueDay, REWARD_DUE_TONE_CLASS } from '@/packs/rewards/index';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 import {parseBulkJobNoticeKey} from '@/lib/bulk-job';
 import { useIsMonolith } from '@/components/ui-theme-context';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
@@ -111,6 +113,7 @@ export function NotificationCenter({
   const taskCount=approvals?.state==='ready'?baseTaskCount+approvals.total:baseTaskCount;
   const claimTaskCount=approvals?.state==='ready'?approvals.claimTotal:baseClaimTaskCount;
   const t = useTranslations('notifications');
+  const locale = useLocale();
   const tH = useTranslations('approvalHistory');
   const tCommon = useTranslations('common');
   const tLoad = useTranslations('commandBar');
@@ -273,7 +276,29 @@ export function NotificationCenter({
     );
   };
 
-  const taskQueueRow = (task: NotificationTaskItem) => (
+  // Board f25224d0 (Reward Desk v42 bell): "Company 03 is waiting on you", the review on the second line and the due chip
+  // of the step it waits at. The facts come from the Rewards task owner; nothing is computed here but the chip's days.
+  const rewardTaskRow = (task: NotificationTaskItem & { reward: NonNullable<ApprovalTaskItem['reward']> }) => {
+    const due = rewardDue(task.reward.due, todayInKualaLumpur());
+    return <li key={`t-${task.id}`} data-reward-task>
+      <Link prefetchOnIntentOnly href={task.linkPath} onClick={() => setOpen(false)} className="block hover:bg-accent">
+        <div className="flex gap-2.5 px-4 py-2.5">
+          <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${task.reward.returned ? 'bg-amber-500' : 'bg-red-600'}`} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="truncate text-sm font-medium text-foreground">{t(task.reward.returned ? 'task.rewardReviewReturned' : 'task.rewardReviewWaiting', { company: task.reward.company })}</span>
+              {task.createdAt && <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{relTime(new Date(task.createdAt))}</span>}
+            </div>
+            {task.subjectName && <p className="mt-0.5 truncate text-xs text-muted-foreground">{task.subjectName}</p>}
+            {due && <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${REWARD_DUE_TONE_CLASS[due.tone]}`}>
+              {t('rewardDue.chip', { day: rewardDueDay(due.due, locale), relative: t(`rewardDue.${due.days < 0 ? 'overdue' : due.days === 0 ? 'today' : due.days === 1 ? 'tomorrow' : 'inDays'}`, { count: Math.abs(due.days) }) })}
+            </span>}
+          </div>
+        </div>
+      </Link>
+    </li>;
+  };
+  const taskQueueRow = (task: NotificationTaskItem) => 'reward' in task && task.reward ? rewardTaskRow(task as NotificationTaskItem & { reward: NonNullable<ApprovalTaskItem['reward']> }) : (
     <li key={`t-${task.id}`}>
       <Link prefetchOnIntentOnly href={task.linkPath} onClick={() => setOpen(false)} className="block hover:bg-accent">
         <div className="flex gap-2.5 px-4 py-2.5">

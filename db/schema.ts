@@ -3683,6 +3683,9 @@ export const companyStatutoryMy = pgTable(
     ssmRegistrationNo: text('ssm_registration_no'),
     // HRD Corp levy registration band (Wave 2A). Drives the employer-only HRDF levy in payroll.
     hrdfStatus: hrdfStatusEnum('hrdf_status').notNull().default('not_registered'),
+    // Board e742b5d2 (migration 7690) — EPF Contribution Rounding Method for entered-percentage EPF categories
+    // (Manual, Top-up, Semi-Auto): 'table' or 'next_ringgit'; NULL means Round by Table. Auto never reads it.
+    epfRateRounding: text('epf_rate_rounding'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -10687,6 +10690,21 @@ export const mobileDesignRelease = pgTable('mobile_design_release', {
 export const rewardCycle = pgTable('reward_cycle', {
   id: id(), tenantId: tenantId(), name: text('name').notNull(), year: integer('year').notNull(),
   createdBy: uuid('created_by').notNull().references(() => appUser.id), createdAt: createdAt(),
+  // 343ae9cf (migration 7630): "Open the cycle" to Company CEOs, once; the reason is required while readiness items are open.
+  openedAt: timestamp('opened_at', { withTimezone: true }), openedBy: uuid('opened_by').references(() => appUser.id), openReason: text('open_reason'),
+});
+/** 343ae9cf (migration 7630): Cycle readiness sign-offs (one row per signed-off catalogue item) and their append-only
+ *  history. Reached only through the app.reward_cycle_readiness* definers; the catalogue is packs/rewards/readiness-model.ts. */
+export const rewardCycleReadinessSignoff = pgTable('reward_cycle_readiness_signoff', {
+  tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), itemCode: text('item_code').notNull(),
+  signedOffBy: uuid('signed_off_by').notNull().references(() => appUser.id), signedOffByPersonId: uuid('signed_off_by_person_id'),
+  signedOffAt: timestamp('signed_off_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.cycleId, t.itemCode] })]);
+export const rewardCycleReadinessHistory = pgTable('reward_cycle_readiness_history', {
+  id: id(), tenantId: tenantId(), cycleId: uuid('cycle_id').notNull(), itemCode: text('item_code'),
+  action: text('action').$type<'signed-off' | 'sign-off-removed' | 'opened'>().notNull(),
+  actorId: uuid('actor_id').notNull().references(() => appUser.id), actorPersonId: uuid('actor_person_id'),
+  reason: text('reason'), openItems: integer('open_items'), at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 });
 // Immutable reusable configuration. Unit approvals, salary rosters and budgets retain their owner.
 export const rewardPolicyGroup = pgTable('reward_policy_group', {
