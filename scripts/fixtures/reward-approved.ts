@@ -1,7 +1,7 @@
 /** Real approved configuration fixture; never used by production or as a policy bypass. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
-import {person,appUser,roleAssignment,jobGrade,company,employment} from '../../db/schema';
+import {person,appUser,roleAssignment,jobGrade,company,employment,department,assignment} from '../../db/schema';
 import type {Db,SessionContext} from '../../db/client';
 import {ARCHITECTURE_GRADES,architectureGrade} from '../../packs/job-architecture/model';
 import {saveRewardLibrary,submitRewardLibrary,confirmRewardLibrary} from '../../packs/rewards/libraries';
@@ -27,7 +27,10 @@ async function ensureFixtureWholeGroupGroupRewards(tenantId:string){
  if(existing?.ok)return;
  const [office]=await owner.db.insert(company).values({tenantId,legalName:'Fictional group rewards office '+randomUUID().slice(0,8),archivedAt:new Date()}).returning({id:company.id});
  const [p]=await owner.db.insert(person).values({tenantId,fullName:marker,primaryEmail:randomUUID()+'@reward-group.test'}).returning({id:person.id});
- await owner.db.insert(employment).values({tenantId,personId:p.id,companyId:office.id,hiredOn:'2000-01-01',employeeCode:'GR-'+randomUUID().slice(0,8)});
+ const [job]=await owner.db.insert(employment).values({tenantId,personId:p.id,companyId:office.id,hiredOn:'2000-01-01',employeeCode:'GR-'+randomUUID().slice(0,8)}).returning({id:employment.id});
+ // A complete People record (an assignment from the hire date), so no Group structure or People check sees a gap.
+ const [dept]=await owner.db.insert(department).values({tenantId,companyId:office.id,name:'Fictional group rewards office'}).returning({id:department.id});
+ await owner.db.insert(assignment).values({tenantId,employmentId:job.id,companyId:office.id,departmentId:dept.id,employmentType:'full_time',validFrom:'2000-01-01'});
  const [u]=await owner.db.insert(appUser).values({tenantId,personId:p.id,workosUserId:randomUUID()}).returning({id:appUser.id});
  await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${tenantId}::uuid,${u.id}::uuid,'gr',true,1)`);
 }

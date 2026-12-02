@@ -336,7 +336,7 @@ export async function rewardAccessAdministration(ctx: SessionContext, companyIds
         const candidates = candidateRows.map(withFacts).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
         const suggestions = await buHeadSuggestions(tx, ctx, reviews.filter(r => r.status === 'draft').map(r => r.id));
         // Board 5785648f: whole-group holders (one statement; empty for viewers who do not administer Rewards access).
-        const wholeGroup = await rewardGroupRoleHoldersTx(tx);
+        const wholeGroup: RewardGroupRoleHolder[] = [...await rewardGroupRoleHoldersTx(tx)];
         return { reviews: reviews.map(r => ({ ...r, coverage: coverage.get(r.id)! })), members, users, candidates, suggestions, wholeGroup };
     });
 }
