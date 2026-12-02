@@ -19,6 +19,7 @@ import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
+import {rewardPageRowSql} from './page-rows';
 import {calculateRewards} from './engine';
 import {annualRewardCalculationInputs} from './service';
 import {baselineRewardLimits,limitNumber,versionRewardLimits} from './limit-controls-model';
@@ -41,7 +42,9 @@ export async function rewardBudget(ctx:SessionContext,companyIds:readonly string
  return withRewardsTenant(ctx,async tx=>{
   const scope=sql`string_to_array(${ids.join(',')},',')::uuid[]`;
   const [head]=await tx.execute<Head>(sql`select
-   (app.reward_actor_holds_role('gr') or app.reward_actor_holds_role('ctro') or app.reward_actor_holds_role('ec') or app.reward_actor_holds_role('pbp')) as allowed,
+   -- Board ab2ec873: narrowed by the Budget row in Access (budget.view), as the Quick actions entry is.
+   ((app.reward_actor_holds_role('gr') or app.reward_actor_holds_role('ctro') or app.reward_actor_holds_role('ec') or app.reward_actor_holds_role('pbp'))
+    and ${rewardPageRowSql('budget.view')}) as allowed,
    (select jsonb_agg(jsonb_build_object('unitId',n."unitId",'companyId',n."companyId",'company',n.company,'businessUnitId',n."businessUnitId",'year',n.year,'expectedRelease',n."expectedRelease"))
      from app.reward_preparation_notices_v2() n where n."companyId"=any(${scope})) as notices`);
   if(!head?.allowed)return empty(false);

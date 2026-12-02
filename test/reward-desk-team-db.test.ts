@@ -13,7 +13,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {and,asc,eq,sql} from 'drizzle-orm';
 import * as schema from '../db/schema';
 import {decideRewardUnit,getRewardUnit,saveRewardEntryCell} from '../packs/rewards/service';
-import {rewardActivity,rewardSuccessorCandidates,rewardTeamPeople,rewardTeamTabs} from '../packs/rewards/team-review';
+import {rewardActivity,rewardApprovalsV42,rewardSuccessorCandidates,rewardTeamPeople,rewardTeamTabs} from '../packs/rewards/team-review';
 import {deskRow} from '../app/rewards/[unitId]/desk/desk-model';
 import {closeAll,migrateTestDb,owner} from './harness';
 import {refreshRewardFixtureBudget} from './rewards-governance-fixture';
@@ -192,4 +192,15 @@ describe('efe64e48 / f156ce40: Activity and Approvals visibility',()=>{
   if(first.next){const older=await rewardActivity(f.who.gr,{before:first.next});expect(older.rows[0].at<=first.rows.at(-1)!.at).toBe(true);}
  },120_000);
 
+ it('lists the Approvals board from set-based reads with the engine figures per review',async()=>{
+  const companies=Object.values(f.units).map(u=>u.companyId);
+  const gr=await rewardApprovalsV42(f.who.gr,companies);
+  expect(gr.rows.map(r=>r.id).sort()).toEqual(Object.values(f.units).map(u=>u.id).sort());
+  const c=gr.rows.find(r=>r.id===f.units.C.id)!;
+  expect(c.stage).toBe('approved');expect(c.done).toHaveProperty('ec');expect(c.figures?.people).toBeGreaterThan(0);
+  const payroll=await rewardApprovalsV42(f.who.payroll,companies);
+  expect(payroll.rows.every(r=>r.stage==='approved')).toBe(true);
+  const ceo=await rewardApprovalsV42(f.who.ceoA,companies);
+  expect(ceo.rows.every(r=>r.companyId===f.units.A.companyId)).toBe(true);
+ },120_000);
 });

@@ -23,12 +23,12 @@ type UnitRow={id:string;companyId:string;company:string;businessUnitId:string;bu
  snapshot:string;roles:string[];returned:boolean;released:boolean;uploadPending:boolean;exempt:boolean;decide:boolean;people:number|null;
  buDue:string|null;returnedDue:string|null;bgDue:string|null;grDue:string|null;ctroDue:string|null;ecDue:string|null;payrollDue:string|null};
 type Notice={unitId:string;companyId:string;company:string;businessUnitId:string;unit:string;cycle:string;year:number;expectedRelease:string|null};
-type Extra={notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;companyId:string}[]|null};
+type Extra={notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;companyId:string}[]|null;promotions:boolean};
 
 export async function rewardHome(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null}={}):Promise<RewardHome>{
  const today=todayInKualaLumpur();
  const ids=[...new Set(companyIds)].filter(id=>uuid.safeParse(id).success);
- const empty:RewardHome={today,cycle:null,snapshot:null,roles:[],wholeGroup:false,businessUnits:[],businessUnit:null,rows:[],scope:[],waiting:0,approved:0,offcycleWaiting:[]};
+ const empty:RewardHome={today,cycle:null,snapshot:null,roles:[],wholeGroup:false,businessUnits:[],businessUnit:null,rows:[],scope:[],waiting:0,approved:0,offcycleWaiting:[],promotions:false};
  if(!ids.length)return empty;
  const scope=sql`string_to_array(${ids.join(',')},',')::uuid[]`;
  const person=ctx.personId&&uuid.safeParse(ctx.personId).success?ctx.personId:null;
@@ -69,6 +69,10 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
   const [extra]=await tx.execute<Extra>(sql`select
    (select jsonb_agg(to_jsonb(n)) from app.reward_preparation_notices_v2() n where n."companyId"=any(${scope})) as notices,
    exists(select 1 from app.reward_current_group_roles()) as "wholeGroup",
+   -- Board ab2ec873: Approvals › Promotions (rewardPromotionNominations' company predicate); one call for anyone else.
+   (app.reward_actor_holds_role('gr') and exists(select 1 from reward_unit u where u.tenant_id=app.current_tenant_id() and u.deleted_at is null
+    and u.kind='annual' and u.company_id=any(${scope}) and app.reward_capability(u.id,'review.view') and 'gr' in (select app.reward_roles(u.id))
+    and app.reward_level_rank(app.reward_unit_level(u.id,'promotions.view'))>=1)) as promotions,
    (select jsonb_agg(jsonb_build_object('id',u.id,'companyId',u.company_id) order by u.id) from reward_unit u
     where u.tenant_id=app.current_tenant_id() and u.deleted_at is null and u.kind<>'annual' and u.company_id=any(${scope})
      and (u.status in ('bg','gr','ctro','ec') and u.status in (select app.reward_roles(u.id))
@@ -101,7 +105,8 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
     due:null,payrollDue:null,expectedRelease:n.expectedRelease,headcount:null,waiting:false,roles:[],year:Number(n.year),cycle:n.cycle,snapshot:null});
   }
   const offcycleWaiting=(extra?.offcycle??[]).map(o=>({id:String(o.id),companyId:String(o.companyId)}));
-  if(!rows.length)return {...empty,wholeGroup:!!extra?.wholeGroup,offcycleWaiting};
+  const promotions=!!extra?.promotions;
+  if(!rows.length)return {...empty,wholeGroup:!!extra?.wholeGroup,offcycleWaiting,promotions};
   // The current year-end cycle: the latest review year in view. Older years stay on All reviews.
   const year=Math.max(...rows.map(row=>row.year)),current=rows.filter(row=>row.year===year);
   const businessUnits=[...current.reduce((map,row)=>{const bu=map.get(row.businessUnitId)??{id:row.businessUnitId,label:row.businessUnit,companies:new Set<string>()};
@@ -116,6 +121,6 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
     due:row.due,payrollDue:row.payrollDue,expectedRelease:row.expectedRelease,headcount:row.headcount,waiting:row.waiting,roles:row.roles})),
    // Ordered as the table (business unit, then company), never in the database's row order.
    scope:[...current].sort(compareRewardHomeRows).map(row=>({company:row.company,businessUnit:row.businessUnit,roles:row.roles})),
-   waiting:shown.filter(row=>row.waiting).length,approved:shown.filter(row=>row.stage==='approved'||row.stage==='posted').length,offcycleWaiting};
+   waiting:shown.filter(row=>row.waiting).length,approved:shown.filter(row=>row.stage==='approved'||row.stage==='posted').length,offcycleWaiting,promotions};
  });
 }

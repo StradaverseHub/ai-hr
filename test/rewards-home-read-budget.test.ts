@@ -159,7 +159,8 @@ describe('2a0572ae: Reward Desk Home at group scale',()=>{
   await measure('page','off-cycle','group','all',()=>render());
   await measure('page','off-cycle','multi','all',()=>render());
   const redirected=await measure('page','redirect','group','all',()=>render({stage:'bg'}).catch((error:unknown)=>String((error as {digest?:string}).digest)));
-  expect(redirected.result).toBe('NEXT_REDIRECT;replace;/rewards/reviews?stage=bg');
+  // Board ab2ec873: All reviews is gone; the old list filters open Approvals › List.
+  expect(redirected.result).toBe('NEXT_REDIRECT;replace;/rewards/approvals?view=list&stage=bg');
  },300_000);
 
  it('never takes a write on page load',async()=>{

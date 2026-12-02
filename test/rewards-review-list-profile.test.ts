@@ -86,8 +86,8 @@ it('profiles active and retained seated units with independent financial and pri
      if(text.includes('from "reward_calendar"'))add('calendarReads');
      if(text.includes('from "reward_member"')&&!text.includes('join "app_user"'))add('detailMemberReads');
      if(text.includes('to_regclass('))add('relationCapabilityReads');
-     if(text.includes('from "reward_governance"'))add('privateGovernanceReads');
-     if(text.includes('from "reward_governance_public"'))add('publicGovernanceReads');
+     if(/from "?reward_governance"? /.test(text+' '))add('privateGovernanceReads');
+     if(/from "?reward_governance_public"? /.test(text+' '))add('publicGovernanceReads');
     }
     return Reflect.apply(target.unsafe,target,query);
    };return Reflect.get(target,key,receiver);
@@ -108,9 +108,12 @@ it('profiles active and retained seated units with independent financial and pri
  for(const measured of [gr,pbpRead]){
   for(const query of ['detailCycleReads','detailBusinessUnitReads','detailCompanyReads','detailMemberReads','detailDecisionReads'])expect(measured.counts[query]??0,query).toBe(0);
   expect(measured.counts.calendarReads).toBe(1); // the existing authorized list's bulk calendar owner
-  expect(measured.counts.fullRosterReads).toBe(8); // complete unit arithmetic is retained, never clipped
-  expect(measured.counts.explicitRoleReads).toBe(16); // both existing fresh role-owner checks remain
-  expect(measured.counts.privateGovernanceReads).toBe(16);expect(measured.counts.publicGovernanceReads).toBe(16);
+  // Board efe64e48, option C: complete unit arithmetic is retained, never clipped, but every listed review's roster,
+  // seats and governance are read set-based: one roster read for the seated reviews, the seats and capability in one
+  // statement for all eight, governance and its public snapshot inside the one per-review facts statement.
+  expect(measured.counts.fullRosterReads).toBe(1);
+  expect(measured.counts.explicitRoleReads??0).toBe(0);
+  expect(measured.counts.privateGovernanceReads).toBe(1);expect(measured.counts.publicGovernanceReads).toBe(1);
  }
  let fullDetailDtoBytes=0,fullDetailVisibleRows=0;
  for(const id of units){const row=await getRewardUnit(admin,id);fullDetailDtoBytes+=Buffer.byteLength(JSON.stringify(row));fullDetailVisibleRows+=row.rows.length;}

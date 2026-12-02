@@ -3,18 +3,24 @@
  *  - rewardTeamPeople: the company form's People facts (job title, department, location, cost centre, two earlier years'
  *    ratings, the named successor) for every entry the viewer may see, in ONE statement (app.reward_team_people).
  *  - rewardSuccessorCandidates: the successor picker (name, title, grade, company; never pay), one bounded statement.
- *  - The v42 Approvals page is held back until the engine figures are read set-based (owner, 1 December 2026: "Until C").
- *    /rewards/approvals keeps the existing board (service.ts rewardApprovalsBoard).
+ *  - rewardApprovalsV42: the v42 Approvals page. Stage, due dates, headcount and whose step it is come from the Home read
+ *    (packs/rewards/home.ts: two set-based statements); the route's Done dates from one set-based decision read. The
+ *    money columns (salary increase and bonus against the pools, exceptions, blocking flags) are the deterministic
+ *    engine's figures for every listed review, read set-based by option C (service.ts reviewListSummariesTx: a fixed
+ *    number of statements however many reviews; owner, 1 December 2026: "Until C"). The constant count is measured in
+ *    test/reward-desk-team-read-budget.test.ts and recorded in the ADR.
  *  - rewardActivity: the Activity page (app.reward_activity_page), keyset paged, with capped counts per kind.
  * Every read holds only the shared Access lock (docs/SCALE-AND-RELEASE-RULES.md rule 1). */
 import 'server-only';
 import {sql} from 'drizzle-orm';
 import {z} from 'zod';
-import type {SessionContext,Tx} from '../../db/client';
+import type {SessionContext} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {lockAccessConfigurationReadTx} from '../../core/access-configuration-lock';
 import {LIST_COUNT_CAP,cappedTotal,type ListTotal} from '../../lib/pagination';
+import {reviewListSummariesTx} from './service';
 import {rewardHome} from './home';
+import type {RewardHomeRow} from './home-model';
 import {REWARD_ACTIVITY_KINDS,type RewardActivityFilter,type RewardActivityKind,type RewardActivityRow} from './team-review-model';
 export * from './team-review-model';
 
@@ -54,6 +60,140 @@ export async function rewardTeamTabs(ctx:SessionContext,companyIds:readonly stri
  if(!home.cycle||home.cycle.year!==current.year)return [];
  const rows=home.rows.filter(row=>row.stage!=='preparing'&&(!home.wholeGroup||row.businessUnitId===current.businessUnitId));
  return rows.map(row=>({id:row.id,company:row.company,businessUnit:row.businessUnit,headcount:row.headcount,waiting:row.waiting}));
+}
+
+export type RewardApprovalsFigures={people:number;increaseCents:number;poolCents:number;poolShareBp:number|null;salaryOver:boolean;
+ bonusCents:number;bonusBudgetCents:number;bonusShareBp:number|null;bonusOver:boolean;exceptions:number;blocking:number;firstBlock:string|null};
+export type RewardApprovalsRow=Pick<RewardHomeRow,'id'|'companyId'|'company'|'businessUnitId'|'businessUnit'|'stage'|'due'|'payrollDue'|'headcount'|'waiting'|'roles'>&{
+ /** When each step of the route was done (the latest submit/approve from that step), keyed by stage. */
+ done:Partial<Record<'draft'|'bg'|'gr'|'ctro'|'ec',string>>;
+ figures:RewardApprovalsFigures|null;
+};
+export type RewardApprovals={today:string;cycle:{year:number;names:string[]}|null;snapshot:string|null;roles:string[];rows:RewardApprovalsRow[];
+ /** Board ab2ec873: the Promotions view of Approvals is open to this viewer (rewardHome's promotions fact). */
+ promotions:boolean};
+const ROUTE_STAGES=['draft','returned','bg','gr','ctro','ec','approved'] as const;
+/** The v42 Approvals board for the companies in scope (current year-end cycle, every review on the route). */
+export async function rewardApprovalsV42(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null}={}):Promise<RewardApprovals>{
+ const home=await rewardHome(ctx,companyIds,options);
+ const listed=home.rows.filter(row=>(ROUTE_STAGES as readonly string[]).includes(row.stage));
+ if(!listed.length)return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows:[],promotions:home.promotions};
+ return withRewardsTenant(ctx,async tx=>{
+  await lockAccessConfigurationReadTx(tx,ctx.tenantId);
+  const ids=listed.map(row=>row.id);
+  // One statement: the Approvals capability per review (the Role permissions grid, as the previous board) and the latest
+  // forward decision from each stage (reward_decision row security applies).
+  const [read]=await tx.execute<{allowed:string[]|null;decided:{unitId:string;stage:string;at:string}[]|null}>(sql`
+   with wanted as (select unnest(string_to_array(${ids.join(',')},',')::uuid[]) as id)
+   select (select array_agg(w.id::text) from wanted w where app.reward_capability(w.id,'approvals.view')) as allowed,
+    (select jsonb_agg(jsonb_build_object('unitId',x.unit_id,'stage',x.from_stage,'at',x.at)) from (
+     select d.unit_id,d.from_stage,max(d.created_at) as at from reward_decision d join wanted w on w.id=d.unit_id
+     where d.tenant_id=app.current_tenant_id() and d.action in ('submit','approve') group by d.unit_id,d.from_stage) x) as decided`);
+  const allowed=new Set(read?.allowed??[]),decided=read?.decided??[];
+  const shown=listed.filter(item=>allowed.has(item.id));
+  // Option C: the engine's figures for every shown review in a fixed number of statements (the review list's summary, set-based).
+  // As the review list: no figures before release or on an upload still awaiting its check (no headcount there).
+  const summaries=await reviewListSummariesTx(tx,ctx,shown.filter(row=>row.headcount!=null).map(row=>row.id));
+  const rows:RewardApprovalsRow[]=shown.map(row=>{
+   const done=Object.fromEntries(decided.filter(d=>d.unitId===row.id).map(d=>[d.stage,d.at])) as RewardApprovalsRow['done'];
+   const summary=summaries.get(row.id);
+   return {id:row.id,companyId:row.companyId,company:row.company,businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,stage:row.stage,
+    due:row.due,payrollDue:row.payrollDue,headcount:row.headcount,waiting:row.waiting,roles:row.roles,done,figures:summary?approvalsFigures(summary):null};
+  });
+  return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows,promotions:home.promotions};
+ });
+}
+/** Board ab2ec873: a review in Approvals › List that is not on the year-end route board (posted, rejected, cancelled, a draft
+ *  not yet released, or any review of an earlier cycle), with the facts the Group Rewards row actions need. Stage and
+ *  headcount only: no figures are computed for these rows. */
+export type RewardApprovalsOtherRow={id:string;cycleId:string;cycle:string;year:number;companyId:string;company:string;businessUnitId:string;unit:string;
+ status:string;returned:boolean;headcount:number|null;revision:number;canConfigure:boolean;deletionReason:string|null;canCancel:boolean;
+ /** The company is one the viewer maintains (rewardSetupChoices' companies: company administrator, not archived). */
+ maintain:boolean;cancellation:{on:string;reason:string;by:string|null}|null};
+export type RewardApprovalsOther={cycles:{id:string;name:string;year:number}[];cycleId:string|null;
+ /** False when an earlier cycle is shown (the route board then stays hidden). */
+ current:boolean;rows:RewardApprovalsOtherRow[];next:string|null;
+ /** The same facts for the route board's own rows in the viewer's maintained companies (row actions only). */
+ actions:RewardApprovalsOtherRow[]};
+export const REWARD_APPROVALS_OTHER_PAGE=50;
+const otherSchema=z.object({cycleId:z.uuid().nullable(),others:z.boolean(),liveIds:z.array(z.uuid()).max(5000),plan:z.uuid().nullable(),
+ stage:z.enum(['draft','returned','bg','gr','ctro','ec','approved','posted','rejected','withdrawn']).nullable(),
+ businessUnit:z.uuid().nullable(),company:z.uuid().nullable(),after:z.uuid().nullable(),currentYear:z.number().int().nullable()}).strict();
+/** Approvals › List beyond the route board (what All reviews used to list): the cycles in scope, one page of the reviews
+ *  that are not on the board (keyset paging, 50 a page) and the row-action facts for the board's rows. One transaction,
+ *  two statements whatever the number of companies: the visibility is All reviews' (review.view on a seated review, the
+ *  company administrator for an unseated one), the row actions are gated as before by the maintained companies, and
+ *  every action's service still decides. */
+export async function rewardApprovalsOther(ctx:SessionContext,companyIds:readonly string[],raw:z.input<typeof otherSchema>):Promise<RewardApprovalsOther>{
+ const p=otherSchema.parse(raw);
+ const ids=[...new Set(companyIds)].filter(id=>z.uuid().safeParse(id).success);
+ if(!ids.length)return {cycles:[],cycleId:null,current:true,rows:[],next:null,actions:[]};
+ const scope=sql`string_to_array(${ids.join(',')},',')::uuid[]`;
+ const visible=sql`u.tenant_id=app.current_tenant_id() and u.deleted_at is null and u.kind='annual' and u.company_id=any(${scope})
+  and case when exists(select 1 from app.reward_roles(u.id)) then app.reward_capability(u.id,'review.view') else coalesce(app.reward_admin(u.company_id),false) end`;
+ return withRewardsTenant(ctx,async tx=>{
+  const cycles=(await tx.execute<{id:string;name:string;year:number}>(sql`select y.id::text as id,y.name,y.year from reward_cycle y
+   where y.tenant_id=app.current_tenant_id() and exists(select 1 from reward_unit u where u.cycle_id=y.id and ${visible})
+   order by y.year desc,y.name,y.id`)).map(c=>({...c,year:Number(c.year)}));
+  const chosen=p.cycleId?cycles.find(c=>c.id===p.cycleId)??null:null;
+  // The board's year, or (no review on the board, e.g. only unreleased drafts) the latest year with a review in scope.
+  const currentYear=p.currentYear??cycles[0]?.year??null;
+  const current=!chosen||chosen.year===currentYear;
+  // Current year: the chosen cycle (or every cycle of the year) without the board's rows, only when asked for. Earlier
+  // cycle: every review of it. A plan (Review Plans' "Open created reviews") lists every review that plan created.
+  const listing=!current||p.others||!!p.plan;
+  const cycleFilter=chosen?sql`u.cycle_id=${chosen.id}::uuid`:p.plan?sql`true`:currentYear!=null?sql`y.year=${currentYear}`:sql`false`;
+  const live=sql`string_to_array(${p.liveIds.join(',')},',')::uuid[]`;
+  const returned=sql`(u.status='draft' and coalesce((select d.action from reward_decision d where d.unit_id=u.id and d.tenant_id=u.tenant_id order by d.created_at desc,d.id desc limit 1)='return',false))`;
+  const label=sql`coalesce(nullif(trim(b.label),''),b.code)`;
+  const columns=sql`u.id::text as id,y.id::text as "cycleId",y.name as cycle,y.year,u.company_id::text as "companyId",c.legal_name as company,
+   u.business_unit_id::text as "businessUnitId",${label} as unit,u.status,u.revision,${returned} as returned,
+   -- As the review list: no headcount on a draft not yet released or, except for Group Rewards, on an upload awaiting its check.
+   case when cardinality(r.roles)>0 and u.status<>'draft' and not (coalesce(x.pending,false) and not 'gr'=any(r.roles))
+    then (select count(*)::int from reward_entry e where e.unit_id=u.id and e.tenant_id=u.tenant_id) end as headcount,
+   (u.status='draft' and 'gr'=any(r.roles)) as "canConfigure",
+   case when app.reward_admin(u.company_id) then app.reward_deletion_reason(u.id) else 'locked' end as "deletionReason",
+   (u.status not in ('posted','withdrawn','rejected') and (coalesce(app.reward_admin(u.company_id),false) or 'gr'=any(r.roles))) as "canCancel",
+   (coalesce(app.reward_admin(u.company_id),false) and c.archived_at is null) as maintain,
+   case when u.status='withdrawn' then (select jsonb_build_object('on',to_char(ev.occurred_at at time zone 'Asia/Kuala_Lumpur','YYYY-MM-DD'),
+     'reason',coalesce(ev.payload->>'reason',''),'by',(select pr.full_name from app_user au join person pr on pr.id=au.person_id and pr.tenant_id=au.tenant_id
+      where au.id=ev.actor_id and app.access_workforce_person(pr.id,'workforce.view')))
+    from domain_event ev where ev.tenant_id=u.tenant_id and ev.aggregate_type='reward-unit' and ev.event_type='reward-unit.cancelled' and ev.aggregate_id=u.id
+    order by ev.occurred_at desc limit 1) end as cancellation`;
+  const from=sql`from reward_unit u join reward_cycle y on y.id=u.cycle_id and y.tenant_id=u.tenant_id
+   join company c on c.id=u.company_id and c.tenant_id=u.tenant_id join business_unit b on b.id=u.business_unit_id and b.tenant_id=u.tenant_id
+   cross join lateral (select array(select app.reward_roles(u.id))::text[] as roles) r
+   left join lateral (select (z.current_version=0 or z.checked_version is distinct from z.current_version) as pending from reward_uploaded_review z
+    where z.unit_id=u.id and z.tenant_id=u.tenant_id) x on true`;
+  const filters=sql`${cycleFilter}
+   ${current?sql`and not (u.id=any(${live}))`:sql``}
+   ${p.company?sql`and u.company_id=${p.company}::uuid`:sql``}
+   ${p.businessUnit?sql`and u.business_unit_id=${p.businessUnit}::uuid`:sql``}
+   ${p.plan?sql`and exists(select 1 from reward_unit_setup s where s.tenant_id=u.tenant_id and s.unit_id=u.id and s.plan_version_id=${p.plan}::uuid)`:sql``}
+   ${p.stage==='returned'?sql`and ${returned}`:p.stage==='draft'?sql`and u.status='draft' and not ${returned}`:p.stage?sql`and u.status=${p.stage}`:sql``}
+   ${p.after?sql`and (c.legal_name,${label},u.id)>(select c2.legal_name,coalesce(nullif(trim(b2.label),''),b2.code),u2.id from reward_unit u2
+    join company c2 on c2.id=u2.company_id and c2.tenant_id=u2.tenant_id join business_unit b2 on b2.id=u2.business_unit_id and b2.tenant_id=u2.tenant_id
+    where u2.id=${p.after}::uuid and u2.tenant_id=app.current_tenant_id())`:sql``}`;
+  const wantActions=current&&p.liveIds.length>0;
+  if(!listing&&!wantActions)return {cycles,cycleId:chosen?.id??null,current,rows:[],next:null,actions:[]};
+  const read=await tx.execute<RewardApprovalsOtherRow&{part:'list'|'action'}>(sql`
+   ${listing?sql`(select 'list' as part,${columns} ${from} where ${visible} and ${filters} order by c.legal_name,${label},u.id limit ${REWARD_APPROVALS_OTHER_PAGE+1})`:sql``}
+   ${listing&&wantActions?sql`union all`:sql``}
+   ${wantActions?sql`(select 'action' as part,${columns} ${from} where ${visible} and u.id=any(${live}) and coalesce(app.reward_admin(u.company_id),false))`:sql``}`);
+  const rows=read.filter(r=>r.part==='list').map(({part:_part,...r})=>({...r,year:Number(r.year)}));
+  const page=rows.slice(0,REWARD_APPROVALS_OTHER_PAGE);
+  return {cycles,cycleId:chosen?.id??null,current,rows:page,next:rows.length>REWARD_APPROVALS_OTHER_PAGE?page.at(-1)!.id:null,
+   actions:read.filter(r=>r.part==='action').map(({part:_part,...r})=>({...r,year:Number(r.year)}))};
+ });
+}
+
+/** The engine's figures for one review, from the review list's summary (same visibility, flags and pools). */
+function approvalsFigures({summary,flags}:{summary:{people:number;salary:{increaseCents:number;poolCents:number;poolShareBp:number|null;overLimit:boolean}|null;
+ bonus:{totalCents:number;budgetCents:number;budgetShareBp:number|null;overLimit:boolean}|null;exceptions:number;blocking:number};flags:readonly {severity:string;code:string}[]}):RewardApprovalsFigures{
+ const block=flags.find(flag=>flag.severity==='block');
+ return {people:summary.people,increaseCents:summary.salary?.increaseCents??0,poolCents:summary.salary?.poolCents??0,poolShareBp:summary.salary?.poolShareBp??null,
+  salaryOver:!!summary.salary?.overLimit,bonusCents:summary.bonus?.totalCents??0,bonusBudgetCents:summary.bonus?.budgetCents??0,bonusShareBp:summary.bonus?.budgetShareBp??null,
+  bonusOver:!!summary.bonus?.overLimit,exceptions:summary.exceptions,blocking:summary.blocking,firstBlock:block?.code??null};
 }
 
 /** Who may open Activity: a Group Rewards, CTRO, EC, PBP or Payroll seat on any review, a whole-group grant, or the

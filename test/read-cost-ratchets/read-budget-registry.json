@@ -87,6 +87,7 @@
  "app/rewards/[unitId]/team/team-actions.ts#saveTeamCell": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/[unitId]/team/team-actions.ts#searchSuccessorsAction": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/activity/page.tsx": "test/reward-desk-team-read-budget.test.ts",
+ "app/rewards/approvals/page.tsx": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/analytics/page.tsx": "test/reward-desk-interim-pages-read-budget.test.ts",
  "app/rewards/offcycle/actions.ts#decideOffcycleAction": "test/reward-desk-offcycle-db.test.ts",
  "app/rewards/offcycle/actions.ts#listOffcycleCandidatesAction": "test/reward-desk-offcycle-read-budget.test.ts",

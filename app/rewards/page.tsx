@@ -14,7 +14,7 @@ import {rewardHome} from '@/packs/rewards/home';
 import {rewardCycleReadinessCard} from '@/packs/rewards/readiness';
 import {rewardHomeCompanies,rewardHomePayrollOnly} from '@/packs/rewards/home-model';
 import type {RewardRole} from '@/packs/rewards/model';
-import type {RewardReviewFilters} from '@/packs/rewards/review-list-model';
+import {rewardReviewsRedirect,type RewardReviewFilters} from '@/packs/rewards/review-list-model';
 import {RewardHomeKindSwitch} from './home/kind-switch';
 import {RewardHomeBusinessUnitPicker} from './home/business-unit-picker';
 import {RewardHomeCompaniesCard} from './home/companies-card';
@@ -27,10 +27,8 @@ const one=(value:unknown)=>typeof value==='string'?value:undefined;
 /** Reward Desk › Home (board 2a0572ae): the v42 Home for each role. docs/adr/2026-11-30-reward-desk-home.md. */
 export default async function RewardsPage({searchParams}:{searchParams:Promise<Search>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams;
- // Keep saved and incoming review-list links useful at their dedicated destination.
- if(['plan','cycle','company','unit','businessGroup','stage','waiting'].some(key=>sp[key as keyof RewardReviewFilters])){
-  const query=new URLSearchParams(Object.entries(sp).filter(([,v])=>typeof v==='string') as [string,string][]);redirect(`/rewards/reviews?${query}`);
- }
+ // Keep saved and incoming review-list links useful: All reviews is gone (board ab2ec873), so they open Approvals › List.
+ if(['plan','cycle','company','unit','businessGroup','stage','waiting'].some(key=>sp[key as keyof RewardReviewFilters]))redirect(rewardReviewsRedirect(sp));
  const companies=await rewardVisibleCompanies(s),allowedIds=companies.map(c=>c.id),scopeIds=companies.some(c=>c.wholeGroup)?allowedIds:await getScopeIds(allowedIds);
  const [home,preference,viewer,t,locale]=await Promise.all([rewardHome(s,scopeIds,{businessUnit:one(sp.bu)??null}),getRewardDashboardPreference(s),
   viewerIdentity(s).catch(()=>null),getTranslations('rewardHome'),getLocale()]);

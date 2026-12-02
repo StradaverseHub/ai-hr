@@ -183,7 +183,7 @@ describe('setup co-pilot',()=>{
 describe('public administrative page guidance',()=>{
  it('keeps the new board guidance public, module-gated and free of business records',async()=>{
   const {hr,employee}=await people(),scope={companyId:base.companyId};
-  for(const [name,page,module] of [["reward_reviews_guidance", "/rewards/reviews", "rewards"],["offboarding_requisitions_guidance","/lifecycle/requisitions/offboarding","lifecycle"],["document_signing_guidance","/me/document-signing","lifecycle"],["payroll_history_records_guidance","/payroll/history-import/records","payroll"]] as const){
+  for(const [name,page,module] of [["reward_reviews_guidance", "/rewards/approvals", "rewards"],["offboarding_requisitions_guidance","/lifecycle/requisitions/offboarding","lifecycle"],["document_signing_guidance","/me/document-signing","lifecycle"],["payroll_history_records_guidance","/payroll/history-import/records","payroll"]] as const){
    const capability=TERAS_CAPABILITIES.find(row=>row.name===name)!;expect(capability).toBeDefined();
    expect(await capability.run(employee,{},scope)).toMatchObject({ok:false,refusal:'not_permitted'});
    await setModule(base.tenantId,module,'active');const enabled=await entitledCtx(base,hr.roles);Object.assign(enabled,{userId:hr.userId,personId:hr.personId,grants:hr.grants});

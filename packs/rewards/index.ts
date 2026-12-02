@@ -6,18 +6,20 @@ export const rewardsPack: ModulePack = {
   // Board f25224d0 (Reward Desk v42): two groups in v42's order. Managing rewards: Home, Approvals, Off-Cycle, Analytics,
   // Activity. Configuration: Cycle readiness, Organisation & route, Data Centre, Rules, Matrices, Budgets & limits, Access.
   // v42 lines whose page is built in a later stage (Eligibility & dates, Exemptions, Approval Matrix) appear with their page.
-  // Stages 2-5: every v42 line opens its v42 page; earlier pages are owned subpaths of the line that absorbed them and
-  // stay reachable from Quick actions (commandEntries below). Who sees each line is
-  // rewardMenuDestinations (access-policy.ts); every page keeps its own guard.
+  // Stages 2-5: every v42 line opens its v42 page; earlier pages are owned subpaths of the line that absorbed them.
+  // Board ab2ec873: All reviews and Promotion nominations are views of Approvals (their old addresses redirect there),
+  // Review Set-up opens Cycle readiness and PAT Inputs is a subpage of Organisation & route; none is a menu line or a
+  // Quick actions entry any more. Who sees each line is rewardMenuDestinations (access-policy.ts), which also follows the
+  // Off-Cycle, Activity, Data Centre, Eligibility & dates and Budget rows in Access; every page keeps its own guard.
   navLinks: [
-    { group: 'manage', href: '/rewards', ownedSubpaths: ['/rewards/reviews', '/admin/rewards'], labelKey: 'rewardDeskHome', icon: Gift },
-    { group: 'manage', href: '/rewards/approvals', labelKey: 'rewardDeskApprovals', icon: Gift },
+    { group: 'manage', href: '/rewards', ownedSubpaths: ['/admin/rewards'], labelKey: 'rewardDeskHome', icon: Gift },
+    { group: 'manage', href: '/rewards/approvals', ownedSubpaths: ['/rewards/reviews', '/rewards/promotions'], labelKey: 'rewardDeskApprovals', icon: Gift },
     { group: 'manage', href: '/rewards/offcycle', labelKey: 'rewardDeskOffCycle', icon: Gift },
     { group: 'manage', href: '/rewards/analytics', labelKey: 'rewardDeskAnalytics', icon: Gift },
     { group: 'manage', href: '/rewards/activity', ownedSubpaths: ['/admin/rewards/change-log'], labelKey: 'rewardDeskActivity', icon: Gift },
     { group: 'admin', href: '/admin/rewards/cycle-readiness', ownedSubpaths: ['/admin/rewards/review-setup'], labelKey: 'rewardDeskCycleReadiness', icon: Gift },
     { group: 'admin', href: '/admin/rewards/organisation', ownedSubpaths: ['/admin/rewards/review-plans', '/admin/rewards/shared', '/admin/rewards/plans', '/admin/rewards/earlier-plans', '/admin/rewards/pat-inputs'], labelKey: 'rewardDeskOrganisation', icon: Gift },
-    { group: 'admin', href: '/admin/rewards/data-centre', ownedSubpaths: ['/admin/rewards/salary-structures', '/rewards/history-upload', '/rewards/promotions', '/admin/rewards/uploaded'], labelKey: 'rewardDeskDataCentre', icon: Gift },
+    { group: 'admin', href: '/admin/rewards/data-centre', ownedSubpaths: ['/admin/rewards/salary-structures', '/rewards/history-upload', '/admin/rewards/uploaded'], labelKey: 'rewardDeskDataCentre', icon: Gift },
     { group: 'admin', href: '/rewards/rules', labelKey: 'rewardDeskRules', icon: Gift },
     { group: 'admin', href: '/admin/rewards/matrices', ownedSubpaths: ['/admin/rewards/bonus-matrices'], labelKey: 'rewardDeskMatrices', icon: Gift },
     { group: 'admin', href: '/admin/rewards/budgets-limits', ownedSubpaths: ['/admin/rewards/limit-controls'], labelKey: 'rewardDeskBudgetsLimits', icon: Gift },
@@ -30,11 +32,7 @@ export const rewardsPack: ModulePack = {
   // the palette never offers a page the viewer cannot open. Budget is not a menu line in v42; it opens from here.
   commandEntries: [
     { section: 'apps', href: '/rewards/budget', labelKey: 'rewardDeskBudget', subtitleKey: 'rewardDeskBudgetSubtitle', keywords: ['budget', 'pool', 'pools', 'bonus', 'multiplier'] },
-    { section: 'apps', href: '/rewards/reviews', labelKey: 'rewardDeskAllReviews', subtitleKey: 'rewardDeskAllReviewsSubtitle', keywords: ['reviews', 'all reviews', 'review list'] },
-    { section: 'apps', href: '/rewards/promotions', labelKey: 'rewardDeskPromotions', subtitleKey: 'rewardDeskPromotionsSubtitle', keywords: ['promotion', 'nomination', 'business case'] },
     { section: 'apps', href: '/rewards/history-upload', labelKey: 'rewardDeskHistoryUpload', subtitleKey: 'rewardDeskHistoryUploadSubtitle', keywords: ['history', 'upload', 'past rewards'] },
-    { section: 'apps', href: '/admin/rewards/pat-inputs', labelKey: 'rewardDeskPatInputs', subtitleKey: 'rewardDeskPatInputsSubtitle', keywords: ['pat', 'profit', 'target', 'achieved'] },
-    { section: 'apps', href: '/admin/rewards/review-setup', labelKey: 'rewardDeskReviewSetup', subtitleKey: 'rewardDeskReviewSetupSubtitle', keywords: ['set-up', 'setup', 'snapshot', 'release', 'preparation'] },
     { section: 'rules', href: '/rewards/rules', labelKey: 'rewardDeskRuleMerit', subtitleKey: 'rewardDeskRuleMeritSubtitle', keywords: ['merit', 'matrix', 'rating'], queryOnly: true },
     { section: 'rules', href: '/rewards/rules', labelKey: 'rewardDeskRuleCatchUp', subtitleKey: 'rewardDeskRuleCatchUpSubtitle', keywords: ['cr', 'catch up', 'star', 'sstar'], queryOnly: true },
     { section: 'rules', href: '/rewards/rules', labelKey: 'rewardDeskRuleLimit', subtitleKey: 'rewardDeskRuleLimitSubtitle', keywords: ['10%', 'limit', 'warning'], queryOnly: true },

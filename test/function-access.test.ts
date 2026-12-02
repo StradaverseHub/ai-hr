@@ -73,7 +73,9 @@ function codeWithoutComments(src: string): string {
 // '/rewards/[unitId]/setup' (70d5e7c5) only forwards old links to Configuration › Review Set-up, which applies its own guard.
 // Board 606b13aa: the old Off-Cycle raise and settings addresses open the v42 Off-Cycle page.
 // Boards 3d3b46d4 + 7662ab33: the Review Set-up list address opens Cycle readiness › Companies, which applies its own guard.
-const REDIRECT_ONLY_ROUTES = ['/admin/ai', '/admin/rewards/review-setup', '/payroll/transactions/tp1/[year]', '/rewards/[unitId]/setup', '/rewards/offcycle/new', '/rewards/offcycle/settings'] as const;
+// Board ab2ec873: All reviews opens Approvals › List and Promotion nominations opens Approvals › Promotions; each
+// destination applies its own guard and refuses anyone without access.
+const REDIRECT_ONLY_ROUTES = ['/admin/ai', '/admin/rewards/review-setup', '/payroll/transactions/tp1/[year]', '/rewards/[unitId]/setup', '/rewards/offcycle/new', '/rewards/offcycle/settings', '/rewards/promotions', '/rewards/reviews'] as const;
 
 /** An actual awaited call, not a comment/string bearing an auth helper's name. */
 function hasAssistantSessionGuard(source:string){

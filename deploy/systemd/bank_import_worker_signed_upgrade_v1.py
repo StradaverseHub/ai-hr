@@ -17,8 +17,11 @@ activation, three stable observations and the worker-install-v2 receipt. /etc/ai
 read (hashed), never written. No executable from deploy-user-writable state runs as root: the lease check runs
 the native coordinator as the deploy user, the signature check runs the root-owned /usr/bin/ssh-keygen.
 Production refuses: the installation must match the root-pinned staging machine identity and layout.
+"The web source staging runs now" is last-ok, or, only in the exact resume-after-activation state (web_release), the
+signed source's own deploy that activated its build and failed only at the final worker check.
 No entry point or source imports here; the bundle supplies fmt, base, update and stmt.
 """
+from datetime import datetime
 import fcntl
 import hashlib
 import json
@@ -59,6 +62,21 @@ QUEUE_PROTOCOL = 'aihr-staging-queue/v1'
 # acceptance evidence already being collected, so they refuse.
 LEASE_PHASES = ('claimed', 'installing', 'arrived')
 RESUMABLE_DRAIN = {'authenticated-worker.zip', 'release', 'drained.json'}
+# ADR-0185 amendment (2 December 2026): the one failed deploy record the helper may treat as the running web. deploy.sh
+# activated the exact CI build and failed only at its final import-worker check, because the release adds a bulk-job kind
+# the old worker cannot serve (docs/CI-STAGING-VERIFICATION-POLICY.md "Resume after activation"). resume-arrival then needs
+# a live matching worker, and only this helper can provide one without the owner's sudo.
+RESUME_PHASE = 'ci-build-health'
+RESUME_LEASE_PHASE = 'installing'
+# deploy.sh sets phase ci-build-health BEFORE staging-build-install.mjs confirm-runtime, so the phase alone cannot tell a
+# worker-check failure from a failed runtime/ledger proof. The installer's own persisted proof can: confirm-runtime
+# writes ~/.aihr-ci-builds/<installId>/runtime.json only after the runtime contract, byte inventory, boot, PID, health
+# and full migration ledger verified, and deploy.sh reaches the worker check only after that.
+CI_INSTALL_STORE = '.aihr-ci-builds'
+RUNTIME_KIND = 'CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL'
+INSTALL_ID = re.compile('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+MAX_CI_INSTALLS = 512
+MAX_RUNTIME_RECORD = 1024 * 1024
 SIGNER_LINE = re.compile(r'([A-Za-z0-9._-]+) namespaces="([a-z0-9-]+)" ssh-ed25519 ([A-Za-z0-9+/]+={0,2})( [ -~]{0,200})?\n')
 MAX_CHILD_OUTPUT = 65536
 
@@ -221,9 +239,10 @@ def bounded_child(base, argv, account, request, timeout=15):
     return b''.join(chunks)
 
 
-def held_lease(base, lease, account, source):
+def held_lease(base, lease, account, source, required_phase=None):
     """Coordination check, not a security boundary: the queue belongs to the deploy user. It stops a session
-    from upgrading the worker outside its own window for the running source."""
+    from upgrading the worker outside its own window for the running source. The resume-after-activation state admits
+    only its own installing window (required_phase)."""
     request = json.dumps({'protocol': QUEUE_PROTOCOL, 'action': 'assert', 'actor': 'root-signed-worker-upgrade',
                           **{key: lease[key] for key in ('batch', 'epoch', 'candidate', 'token')}}).encode()
     raw = bounded_child(base, [str(PYTHON), '-I', '-B', str(COORDINATOR)], account, request)
@@ -235,6 +254,8 @@ def held_lease(base, lease, account, source):
            held.get('batch') == lease['batch'] and held.get('epoch') == lease['epoch'] and held.get('candidate') == source,
            'the shared staging lease is not held for the running source')
     refuse(base, held.get('phase') in LEASE_PHASES, 'the held lease phase does not admit a worker change')
+    refuse(base, required_phase is None or held.get('phase') == required_phase,
+           'resume after activation admits only the held ' + str(required_phase) + ' lease of that release')
     return held['phase']
 
 
@@ -263,16 +284,180 @@ def verify_signature(base, stmt, private, statement_raw, signature_raw):
     refuse(base, result.returncode == 0, 'package statement is not signed by the pinned workflow key')
 
 
-def running_web(base):
-    """The exact healthy web source/build now running (the reviewed staging deployment-record check)."""
-    records = {}
-    for name in ('current', 'last-ok'):
-        raw = base.read_bounded(STATE / name, 65536)
-        records[name] = dict(line.split('=', 1) for line in raw.decode().splitlines() if '=' in line)
-    source, build = records['last-ok'].get('ref'), records['last-ok'].get('build_id')
-    refuse(base, isinstance(source, str) and re.fullmatch('[a-f0-9]{40}', source) and
-           isinstance(build, str) and re.fullmatch('[A-Za-z0-9_-]{1,160}', build), 'exact running web identity required')
-    return source, build
+def deployment_records(base):
+    """The two staging deployment records, parsed. No pending deploy may be in flight."""
+    refuse(base, not os.path.lexists(STATE / 'pending'), 'staging deployment pending')
+    raws = [base.read_bounded(STATE / name, 65536) for name in ('current', 'last-ok')]
+    current, last_ok = [dict(line.split('=', 1) for line in raw.decode().splitlines() if '=' in line) for raw in raws]
+    return raws, current, last_ok
+
+
+def exact_identity(source, build):
+    return (isinstance(source, str) and re.fullmatch('[a-f0-9]{40}', source) is not None and
+            isinstance(build, str) and re.fullmatch('[A-Za-z0-9_-]{1,160}', build) is not None)
+
+
+def running_build(base):
+    return base.read_bounded(Path(base.SOURCE) / '.next/BUILD_ID', 1024).decode('ascii', 'replace').strip()
+
+
+def epoch_seconds(base, value, what):
+    refuse(base, isinstance(value, str) and re.fullmatch('[0-9]{1,12}', value) is not None, what + ' required')
+    return int(value)
+
+
+def read_runtime(base, store, name):
+    """One runtime.json, read without following links: the store is opened O_NOFOLLOW|O_DIRECTORY, then <installId> and
+    runtime.json relative to it, each O_NOFOLLOW, so a swapped symlink cannot redirect root's read. runtime.json opens
+    O_NONBLOCK and must be a regular file by fstat, so a FIFO cannot block root while it holds the queue lock.
+    None for an entry that is not a real directory holding a regular runtime.json; otherwise its bounded bytes."""
+    directory = open_store(store)
+    try:
+        return read_install(base, directory, name)
+    finally:
+        os.close(directory)
+
+
+def open_store(store):
+    return os.open(store, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
+def read_install(base, directory, name):
+    """runtime.json of one install, relative to the already-open store descriptor (see read_runtime)."""
+    try:
+        install = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+    except OSError:
+        return None  # A symlink (ELOOP), a non-directory (ENOTDIR) or a vanished entry.
+    try:
+        try:
+            fd = os.open('runtime.json', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=install)
+        except OSError:
+            return None  # Absent, or a symlink.
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None  # A FIFO, device or directory: never read.
+            chunks, size = [], 0
+            while True:
+                block = os.read(fd, 65536)
+                if not block:
+                    break
+                size += len(block)
+                refuse(base, size <= MAX_RUNTIME_RECORD, 'a runtime proof exceeds its bound')
+                chunks.append(block)
+            return b''.join(chunks)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(install)
+
+
+def verified_runtime(base, home, source, build, started, finished):
+    """Exactly one installer runtime proof for this deploy: kind CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL for the
+    exact source and build, full migration ledger verified, health 200, verified within the failed deploy's own
+    [started_at, finished_at]. A failed confirm-runtime leaves none, so it refuses. Returns (store, installId, raw)."""
+    store = Path(home) / CI_INSTALL_STORE
+    try:
+        directory = open_store(store)
+    except OSError:
+        directory = None
+    refuse(base, directory is not None, 'the CI installation store is absent or not a real directory')
+    try:
+        return only_runtime(base, store, directory, source, build, started, finished)
+    finally:
+        os.close(directory)
+
+
+def only_runtime(base, store, directory, source, build, started, finished):
+    found, installs = [], 0
+    for name in sorted(os.listdir(directory)):
+        if not INSTALL_ID.fullmatch(name):
+            continue
+        installs += 1
+        refuse(base, installs <= MAX_CI_INSTALLS, 'the CI installation store exceeds its bound (BANK-IMPORT.md: clean up old installs)')
+        raw = read_install(base, directory, name)
+        if raw is None:
+            continue
+        try:
+            record = json.loads(raw)
+        except ValueError:
+            record = None
+        if not isinstance(record, dict) or record.get('source') != source or record.get('nextBuildId') != build:
+            continue
+        try:
+            verified = datetime.fromisoformat(str(record.get('verifiedAt')).replace('Z', '+00:00')).timestamp()
+        except ValueError:
+            verified = None
+        if verified is None or not started <= verified <= finished:
+            continue  # Another deploy of the same build, not this one.
+        refuse(base, record.get('kind') == RUNTIME_KIND and record.get('installId') == name and
+               record.get('healthStatus') == 200 and record.get('fullMigrationLedgerVerified') is True and
+               record.get('releaseAuthorized') is False,
+               'this deploy\'s runtime proof did not verify the active service and full migration ledger')
+        found.append((store, name, raw))
+    refuse(base, len(found) == 1, 'exactly one verified runtime proof of this deploy is required')
+    return found[0]
+
+
+def web_release(base, source, home):
+    """The exact web source/build this helper may treat as running, and how it was admitted.
+
+    Normally that is the last successful deploy (`last-ok`; the reviewed staging deployment-record check runs later in
+    healthy_web_state). The ONE other admitted state is "resume after activation": `current` is the signed source's own
+    deploy, failed at `ci-build-health` while its exact build is the one running. The previous release stays in
+    `last-ok`, exit code 1, and the installer's runtime proof of that deploy exists (verified_runtime). Every other failed
+    or unfinished record refuses, as before. Returns (source, build, resumed), where resumed is None normally and
+    ((previous source, build), (store, installId, raw)) when resuming.
+    """
+    _, current, last_ok = deployment_records(base)
+    previous = (last_ok.get('ref'), last_ok.get('build_id'))
+    refuse(base, exact_identity(*previous), 'exact running web identity required')
+    if current.get('result') == 'ok':
+        return previous[0], previous[1], None
+    refuse(base, current.get('result') == 'failed' and current.get('phase') == RESUME_PHASE and current.get('exit_code') == '1',
+           'the current deploy record is neither successful nor a failure at its final worker check')
+    resumed = (current.get('ref'), current.get('build_id'))
+    refuse(base, exact_identity(*resumed), 'exact running web identity required')
+    refuse(base, resumed[0] == source, 'the signed source is not the web source staging runs now')
+    refuse(base, resumed[0] != previous[0], 'resume after activation needs a previous release in last-ok')
+    refuse(base, running_build(base) == resumed[1], 'the running build is not the failed deploy\'s activated build')
+    started = epoch_seconds(base, current.get('started_at'), 'deploy start time')
+    finished = epoch_seconds(base, current.get('finished_at'), 'deploy finish time')
+    refuse(base, started <= finished, 'deploy times are inverted')
+    runtime = verified_runtime(base, home, resumed[0], resumed[1], started, finished)
+    return resumed[0], resumed[1], (previous, runtime)
+
+
+class ResumeWeb:
+    """`base` for the reviewed update flow while resuming after activation. Every attribute is the bundle's own, except
+    deployment_state: it admits exactly the pinned record pair (current = the signed source's own deploy failed at
+    ci-build-health with its build running; last-ok = the pinned previous release) and returns the raw records, so the
+    update flow's equality brackets still refuse any change. healthy_web_state still requires `aihr` active and /health ok."""
+
+    def __init__(self, base, source, build, resumed):
+        previous, runtime = resumed
+        object.__setattr__(self, '_pinned', (base, source, build, previous, runtime))
+
+    def __getattr__(self, name):
+        return getattr(object.__getattribute__(self, '_pinned')[0], name)
+
+    def __setattr__(self, name, value):
+        # The reviewed drain bounds the bundle's own commands through base.VERIFIED_OPERATION_DEADLINE: writes reach the bundle.
+        setattr(object.__getattribute__(self, '_pinned')[0], name, value)
+
+    def __delattr__(self, name):
+        delattr(object.__getattribute__(self, '_pinned')[0], name)
+
+    def deployment_state(self, source, build):
+        base, pinned_source, pinned_build, previous, runtime = object.__getattribute__(self, '_pinned')
+        refuse(base, (source, build) == (pinned_source, pinned_build), 'resume after activation admits only its own web identity')
+        raws, current, last_ok = deployment_records(base)
+        refuse(base, current.get('result') == 'failed' and current.get('phase') == RESUME_PHASE and current.get('exit_code') == '1' and
+               current.get('ref') == source and current.get('build_id') == build,
+               'the failed deploy record changed during resume after activation')
+        refuse(base, read_runtime(base, runtime[0], runtime[1]) == runtime[2], 'the runtime proof changed during resume after activation')
+        refuse(base, (last_ok.get('ref'), last_ok.get('build_id')) == previous, 'last-ok changed during resume after activation')
+        refuse(base, running_build(base) == build, 'running build identity changed')
+        return raws
 
 
 def installed_worker(base):
@@ -326,11 +511,14 @@ def run(argv, fmt, base, update, stmt, now=time.time):
         verify_signature(base, stmt, private, statement_raw, signature_raw)
         statement = stmt.validate(statement_raw, now=now())
         source = statement['source']
-        web_source, web_build = running_web(base)
+        web_source, web_build, resumed = web_release(base, source, account.pw_dir)
         refuse(base, web_source == source, 'the signed source is not the web source staging runs now')
-        state = update.healthy_web_state(base, web_source, web_build)
+        web = base if resumed is None else ResumeWeb(base, web_source, web_build, resumed)
+        resumed_from = None if resumed is None else resumed[0]
+        required_phase = None if resumed_from is None else RESUME_LEASE_PHASE
+        state = update.healthy_web_state(web, web_source, web_build)
         refuse(base, lease['candidate'] == source, 'the held lease is for a different source')
-        phase = held_lease(base, lease, account, source)
+        phase = held_lease(base, lease, account, source, required_phase)
         # Untrusted archive: authenticate a root-private snapshot, then inspect its closed manifest. Equal archive
         # bytes imply an equal manifest, so the drain's own later snapshot is bound to this inspection.
         snapshot = private / 'worker-package.zip'
@@ -339,6 +527,8 @@ def run(argv, fmt, base, update, stmt, now=time.time):
         refuse(base, fmt.digest(fmt.canonical(manifest)) == statement['manifestSha256'], 'signed manifest differs from the package')
         previous, unit_sha256, env_sha256 = installed_worker(base)
         refuse(base, previous != source, 'the worker already runs the signed source')
+        refuse(base, resumed_from is None or previous == resumed_from[0],
+               'resume after activation needs the worker on the last-ok release')
         resume = existing_attempt(base, source)
         if resume is None:
             try:
@@ -357,18 +547,21 @@ def run(argv, fmt, base, update, stmt, now=time.time):
                    'signatureSha256': digest(signature_raw), 'trustRootSha256': key_sha256, 'workflowRef': statement['workflowRef'],
                    'runId': statement['runId'], 'runAttempt': statement['runAttempt'], 'leaseBatch': lease['batch'],
                    'leaseEpoch': lease['epoch'], 'leasePhase': phase, 'resume': resume, 'journeyVerified': False,
+                   'webState': 'arrived' if resumed_from is None else 'resume-after-activation',
+                   'previousWebSource': None if resumed_from is None else resumed_from[0],
+                   'runtimeProof': None if resumed is None else resumed[1][1],
                    'releaseAuthorized': False}
-        refuse(base, update.healthy_web_state(base, web_source, web_build) == state, 'web changed during verification')
+        refuse(base, update.healthy_web_state(web, web_source, web_build) == state, 'web changed during verification')
         if mode == 'check':
             print(json.dumps({**summary, 'admitted': True}, sort_keys=True))
             return summary
         shutil.rmtree(private)
         private = None
         if resume is None:
-            held_lease(base, lease, account, source)
-            update.upgrade(managed_arguments(identity, 'drain'), fmt, base)
-        held_lease(base, lease, account, source)
-        update.upgrade(managed_arguments(identity, 'activate'), fmt, base)
+            held_lease(base, lease, account, source, required_phase)
+            update.upgrade(managed_arguments(identity, 'drain'), fmt, web)
+        held_lease(base, lease, account, source, required_phase)
+        update.upgrade(managed_arguments(identity, 'activate'), fmt, web)
         operation = base.ROOT / 'upgrades' / source
         record = {**summary, 'statement': json.loads(statement_raw), 'signature': signature_raw.decode('ascii', 'replace')}
         base.write_new(operation / 'signed-upgrade.json', fmt.canonical(record), 0o400)

@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import time
 from types import SimpleNamespace
@@ -40,6 +41,8 @@ SSH_KEYGEN = Path('/usr/bin/ssh-keygen')
 NEW = 'a' * 40
 OLD = 'b' * 40
 BUILD = 'fictionalBuild1'
+OLD_BUILD = 'fictionalBuild0'
+INSTALL = '6d0118ef-0000-4000-8000-000000000001'
 MACHINE = '0123456789abcdef0123456789abcdef'
 
 
@@ -196,7 +199,7 @@ class Host:
                  'ALLOWED_SIGNERS': t / 'etc/worker-upgrade/allowed_signers', 'MACHINE_ID': t / 'etc/machine-id',
                  'PRODUCTION_MARKERS': (t / 'etc/runtime.env',), 'STATE': t / 'state', 'QUEUE': t / 'state/queue',
                  'COORDINATOR': t / 'state/queue/coordinator.py', 'OPERATIONS_LOCK': t / 'state/queue/operations.lock',
-                 'INBOX': t / 'inbox', 'PYTHON': Path(sys.executable)}
+                 'INBOX': t / 'inbox', 'PYTHON': Path(sys.executable), 'CI_INSTALL_STORE': t / 'ci-builds'}
         def upgrade(argv, fmt_module, base, ci=None):
             self.calls.append(list(argv))
             if argv[0] == 'drain':  # The reviewed drain creates the attempt directory (fixture of its effect only).
@@ -456,6 +459,281 @@ class SignedUpgradeTests(unittest.TestCase):
         self.host.env.write_text('DATABASE_URL="fictional"\nAIHR_WORKER_LANES="payroll"\n')
         self.refused('previous-worker-env-sha256')
 
+    # ADR-0185 amendment: resume after activation. deploy.sh activated the signed source's exact build and failed only at its
+    # final worker check (the release adds a bulk-job kind the old worker cannot serve). That one failed record is admitted;
+    # every near miss refuses exactly as before, with no drain or activation.
+    def resume(self, ref=NEW, build=BUILD, result='failed', phase='ci-build-health', running=BUILD, last_ok=(OLD, OLD_BUILD),
+               lease_phase='installing', exit_code='1', runtime=True):
+        t = self.host.tmp
+        (t / 'state/current').write_text('result=' + result + '\nref=' + ref + '\nbuild_id=' + build + '\nphase=' + phase +
+                                         '\nexit_code=' + exit_code + '\nstarted_at=1796166468\nfinished_at=1796167395\n')
+        (t / 'state/last-ok').write_text('result=ok\nref=' + last_ok[0] + '\nbuild_id=' + last_ok[1] + '\n')
+        (t / 'app/.next/BUILD_ID').write_text(running + '\n')
+        self.host.held['phase'] = lease_phase
+        self.host.write_held()
+        shutil.rmtree(t / 'ci-builds', ignore_errors=True)
+        (t / 'ci-builds').mkdir(mode=0o700)
+        if runtime:
+            self.runtime()
+
+    def runtime(self, install=INSTALL, **overrides):
+        """The installer's confirm-runtime proof (staging-build-install.mjs), written after deploy start, before finish."""
+        record = {'format': 1, 'kind': signed.RUNTIME_KIND, 'source': NEW, 'installId': install, 'nextBuildId': BUILD,
+                  'healthStatus': 200, 'verifiedAt': '2026-12-01T23:13:01.234Z', 'releaseAuthorized': False,
+                  'fullSourceChecksumVerified': False, 'fullMigrationLedgerVerified': True, **overrides}
+        directory = self.host.tmp / 'ci-builds' / install
+        directory.mkdir(mode=0o700, exist_ok=True)
+        (directory / 'runtime.json').write_text(json.dumps(record))
+        return directory / 'runtime.json'
+
+    def proof(self):
+        store = self.host.tmp / 'ci-builds'
+        return ((OLD, OLD_BUILD), (store, INSTALL, (store / INSTALL / 'runtime.json').read_bytes()))
+
+    @contextlib.contextmanager
+    def through_deployment_state(self, healthy=True):
+        """The update flow's own web checks reach base.deployment_state (the helper's ResumeWeb when resuming)."""
+        seen = []
+        def health(base, source, build):
+            state = base.deployment_state(source, build)
+            if not healthy:
+                raise ValueError('current web health is not confirmed')
+            return state
+        def upgrade(argv, fmt_module, base, ci=None):
+            self.host.calls.append(list(argv))
+            seen.append(base)
+            arguments = dict(zip(argv[1::2], argv[2::2]))
+            base.deployment_state(arguments['--source'], arguments['--build-id'])
+            if argv[0] == 'drain':
+                (base.ROOT / 'upgrades' / NEW).mkdir()
+        with patch.object(update, 'healthy_web_state', side_effect=health), patch.object(update, 'upgrade', side_effect=upgrade):
+            yield seen
+
+    def run_resume(self, mode='upgrade', healthy=True):
+        with self.host.patched(), self.through_deployment_state(healthy) as seen, contextlib.redirect_stdout(io.StringIO()) as out:
+            summary = signed.run([mode], fmt, self.host.base, update, stmt)
+        return summary, out.getvalue(), seen
+
+    def refused_resume(self, pattern, healthy=True):
+        with self.assertRaisesRegex(ValueError, pattern):
+            self.run_resume(healthy=healthy)
+        self.assertEqual(self.host.calls, [], 'a refusal must happen before any drain or activation')
+
+    def test_resume_after_activation_drains_then_activates_the_signed_source(self):
+        self.resume()
+        summary, out, seen = self.run_resume()
+        self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
+        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        self.assertEqual((drain['--source'], drain['--build-id'], drain['--previous-web-source'], drain['--previous-web-build']),
+                         (NEW, BUILD, NEW, BUILD))
+        self.assertEqual(drain['--previous-worker-source'], OLD)
+        self.assertTrue(all(isinstance(base, signed.ResumeWeb) for base in seen), 'the update flow ran on the pinned resume state')
+        self.assertEqual((summary['webState'], summary['previousWebSource'], summary['leasePhase']), ('resume-after-activation', OLD, 'installing'))
+        self.assertFalse(summary['releaseAuthorized'])
+        self.assertEqual(json.loads((self.host.tmp / 'opt/upgrades' / NEW / 'signed-upgrade.json').read_bytes())['webState'],
+                         'resume-after-activation')
+
+    def test_resume_check_mode_admits_without_any_drain_or_activation(self):
+        self.resume()
+        summary, out, _ = self.run_resume('check')
+        self.assertEqual(self.host.calls, [])
+        self.assertTrue(json.loads(out)['admitted'])
+
+    def test_normal_arrived_state_is_unchanged_and_reports_it(self):
+        summary, _ = self.host.run('check')
+        self.assertEqual((summary['webState'], summary['previousWebSource']), ('arrived', None))
+
+    def test_resume_wrapper_forwards_the_drain_deadline_to_the_bundle_and_pins_its_records(self):
+        self.resume()
+        with self.host.patched():
+            web = signed.ResumeWeb(self.host.base, NEW, BUILD, self.proof())
+            web.VERIFIED_OPERATION_DEADLINE = 12.5
+            self.assertEqual(self.host.base.VERIFIED_OPERATION_DEADLINE, 12.5, 'the bundle itself bounds its commands')
+            web.VERIFIED_OPERATION_DEADLINE = None
+            state = web.deployment_state(NEW, BUILD)
+            self.assertEqual(state[1], (self.host.tmp / 'state/last-ok').read_bytes())
+            for args in ((OLD, BUILD), (NEW, 'otherBuild'), (OLD, OLD_BUILD)):
+                with self.subTest(args=args), self.assertRaisesRegex(ValueError, 'only its own web identity'):
+                    web.deployment_state(*args)
+            (self.host.tmp / 'state/last-ok').write_text('result=ok\nref=' + 'c' * 40 + '\nbuild_id=' + OLD_BUILD + '\n')
+            with self.assertRaisesRegex(ValueError, 'last-ok changed'):
+                web.deployment_state(NEW, BUILD)
+            self.resume(result='ok')
+            with self.assertRaisesRegex(ValueError, 'failed deploy record changed'):
+                web.deployment_state(NEW, BUILD)
+            self.resume()
+            web = signed.ResumeWeb(self.host.base, NEW, BUILD, self.proof())
+            web.deployment_state(NEW, BUILD)
+            self.runtime(healthStatus=200, verifiedAt='2026-12-01T23:13:02.000Z')
+            with self.assertRaisesRegex(ValueError, 'runtime proof changed'):
+                web.deployment_state(NEW, BUILD)
+
+    def test_resume_refuses_a_failed_deploy_of_a_different_source(self):
+        self.resume(ref='c' * 40)
+        self.refused_resume('not the web source staging runs now')
+
+    def test_resume_refuses_a_different_running_build(self):
+        self.resume(running='anotherBuild')
+        self.refused_resume('running build is not')
+        self.resume(build='anotherBuild')
+        self.refused_resume('running build is not')
+
+    def test_resume_refuses_a_failure_at_any_other_phase_or_an_unfinished_deploy(self):
+        for result, phase in (('failed', 'restart'), ('failed', 'migrate'), ('failed', ''), ('running', 'ci-build-health'), ('', 'ci-build-health')):
+            with self.subTest(result=result, phase=phase):
+                self.resume(result=result, phase=phase)
+                self.refused_resume('neither successful nor a failure at its final worker check')
+
+    def test_resume_refuses_a_successful_record_that_names_the_wrong_release(self):
+        # current ok for the signed source while last-ok still names the old release: the normal path, not a resume.
+        self.resume(result='ok')
+        self.refused_resume('not the web source staging runs now')
+
+    def test_resume_refuses_without_a_previous_release_in_last_ok(self):
+        self.resume(last_ok=(NEW, BUILD))
+        self.refused_resume('needs a previous release in last-ok')
+
+    def test_resume_refuses_a_pending_deploy(self):
+        self.resume()
+        (self.host.tmp / 'state/pending').write_text('x\n')
+        self.refused_resume('deployment pending')
+
+    def test_resume_refuses_any_lease_phase_but_installing(self):
+        for phase in ('claimed', 'arrived'):
+            with self.subTest(phase=phase):
+                self.resume(lease_phase=phase)
+                self.refused_resume('admits only the held installing lease')
+        for phase in ('accepting', 'capturing'):
+            with self.subTest(phase=phase):
+                self.resume(lease_phase=phase)
+                self.refused_resume('phase does not admit')
+
+    def test_resume_refuses_activation_when_the_lease_left_installing_after_the_drain(self):
+        self.resume()
+        def moved(argv, fmt_module, base, ci=None):
+            self.host.calls.append(list(argv))
+            if argv[0] == 'drain':
+                (base.ROOT / 'upgrades' / NEW).mkdir()
+                self.host.held['phase'] = 'arrived'
+                self.host.write_held()
+        with self.host.patched(), self.through_deployment_state(), patch.object(update, 'upgrade', side_effect=moved), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, 'admits only the held installing lease'):
+            signed.run(['upgrade'], fmt, self.host.base, update, stmt)
+        self.assertEqual([call[0] for call in self.host.calls], ['drain'], 'no activation outside the installing window')
+
+    def test_resume_rerun_after_an_interrupted_resume_activates_its_own_complete_drain(self):
+        self.resume()
+        operation = self.host.tmp / 'opt/upgrades' / NEW
+        operation.mkdir()
+        (operation / 'authenticated-worker.zip').write_bytes(self.host.archive)
+        (operation / 'release').mkdir()
+        (operation / 'drained.json').write_text('{}')
+        summary, _, seen = self.run_resume()
+        self.assertEqual([call[0] for call in self.host.calls], ['activate'])
+        self.assertEqual((summary['resume'], summary['webState']), ('activate', 'resume-after-activation'))
+        self.assertTrue(isinstance(seen[0], signed.ResumeWeb))
+
+    def test_resume_refuses_without_this_deploys_runtime_proof(self):
+        # deploy.sh sets ci-build-health before confirm-runtime: a failed runtime/ledger proof leaves no runtime.json.
+        self.resume(runtime=False)
+        self.refused_resume('exactly one verified runtime proof')
+        self.resume(runtime=False)
+        self.runtime(verifiedAt='2026-12-01T22:00:00.000Z')  # an earlier deploy of the same build
+        self.refused_resume('exactly one verified runtime proof')
+        self.resume(runtime=False)
+        self.runtime(nextBuildId='anotherBuild')
+        self.refused_resume('exactly one verified runtime proof')
+
+    def test_resume_refuses_a_runtime_proof_that_did_not_verify(self):
+        for overrides in ({'kind': 'CI_BUILD_STAGED_AND_VERIFIED_NOT_ACTIVE'}, {'fullMigrationLedgerVerified': False},
+                          {'healthStatus': 503}, {'releaseAuthorized': True}, {'installId': '6d0118ef-0000-4000-8000-00000000ffff'}):
+            with self.subTest(overrides=overrides):
+                self.resume(runtime=False)
+                self.runtime(**overrides)
+                self.refused_resume('did not verify the active service and full migration ledger')
+
+    def test_resume_refuses_a_runtime_proof_verified_after_the_deploy_finished(self):
+        self.resume(runtime=False)
+        self.runtime(verifiedAt='2026-12-01T23:23:16.000Z')  # one second after finished_at
+        self.refused_resume('exactly one verified runtime proof')
+
+    def test_resume_refuses_malformed_or_inverted_deploy_times(self):
+        t = self.host.tmp / 'state/current'
+        for started, finished, pattern in (('x', '1796167395', 'deploy start time'), ('1796166468', '', 'deploy finish time'),
+                                           ('1796167395', '1796166468', 'deploy times are inverted')):
+            with self.subTest(started=started, finished=finished):
+                self.resume()
+                t.write_text(t.read_text().replace('started_at=1796166468', 'started_at=' + started)
+                             .replace('finished_at=1796167395', 'finished_at=' + finished))
+                self.refused_resume(pattern)
+
+    def test_resume_bounds_the_install_store_and_counts_only_install_directories(self):
+        self.resume()
+        store = self.host.tmp / 'ci-builds'
+        for index in range(signed.MAX_CI_INSTALLS - 1):
+            (store / ('6d0118ef-0000-4000-8000-%012d' % (index + 100))).mkdir()
+        for index in range(20):  # Other names do not count toward the bound.
+            (store / ('not-an-install-%d' % index)).mkdir()
+        self.run_resume('check')
+        (store / '6d0118ef-0000-4000-8000-999999999999').mkdir()
+        self.host.calls.clear()
+        self.refused_resume('exceeds its bound')
+
+    def test_resume_skips_symlinked_and_non_regular_entries(self):
+        self.resume()
+        store, outside = self.host.tmp / 'ci-builds', self.host.tmp / 'outside'
+        outside.mkdir()
+        foreign = dict(json.loads((store / INSTALL / 'runtime.json').read_text()), installId='6d0118ef-0000-4000-8000-0000000000aa')
+        (outside / 'runtime.json').write_text(json.dumps(foreign))
+        (store / '6d0118ef-0000-4000-8000-0000000000aa').symlink_to(outside)  # a symlinked install directory
+        linked = store / '6d0118ef-0000-4000-8000-0000000000bb'
+        linked.mkdir()
+        (linked / 'runtime.json').symlink_to(outside / 'runtime.json')  # a symlinked runtime.json
+        fifo = store / '6d0118ef-0000-4000-8000-0000000000cc'
+        fifo.mkdir()
+        os.mkfifo(fifo / 'runtime.json')  # never opened for a blocking read
+        (store / '6d0118ef-0000-4000-8000-0000000000dd').write_text('a file, not a directory')
+        summary, _, _ = self.run_resume('check')
+        self.assertEqual(summary['runtimeProof'], INSTALL, 'only the real proof counted')
+
+    def test_resume_refuses_a_symlinked_install_store(self):
+        self.resume()
+        store, real = self.host.tmp / 'ci-builds', self.host.tmp / 'real-builds'
+        store.rename(real)
+        store.symlink_to(real)
+        self.refused_resume('not a real directory')
+
+    def test_resume_refuses_two_runtime_proofs_for_this_deploy(self):
+        self.resume()
+        self.runtime(install='6d0118ef-0000-4000-8000-000000000002', installId='6d0118ef-0000-4000-8000-000000000002')
+        self.refused_resume('exactly one verified runtime proof')
+
+    def test_resume_refuses_any_exit_code_but_one(self):
+        for code in ('0', '2', ''):
+            with self.subTest(code=code):
+                self.resume(exit_code=code)
+                self.refused_resume('neither successful nor a failure at its final worker check')
+
+    def test_resume_refuses_without_a_held_lease_or_for_another_candidate(self):
+        self.resume()
+        self.host.held['token'] = 'someone-else'
+        self.host.write_held()
+        self.refused_resume('lease is not held by this caller')
+        self.resume()
+        self.host.held['token'] = 'fictional-token'
+        self.host.held['candidate'] = 'c' * 40
+        self.host.write_held()
+        self.refused_resume('not held for the running source')
+
+    def test_resume_refuses_an_unhealthy_web(self):
+        self.resume()
+        self.refused_resume('current web health is not confirmed', healthy=False)
+
+    def test_resume_refuses_a_worker_on_a_third_source(self):
+        self.resume()
+        self.host.unit.write_text(self.host.base.service_unit('c' * 40))
+        self.refused_resume('needs the worker on the last-ok release')
+
     # Production and other hosts.
     def test_refuses_on_a_production_host(self):
         cases = {
@@ -615,6 +893,179 @@ class StatementTests(unittest.TestCase):
                     self.assertNotEqual(bad.returncode, 0)
                     self.assertFalse((Path(tmp) / (name + '.json')).exists())
 
+
+
+def fixture_check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+class ResumeFlow:
+    """The REAL reviewed update flow (update.upgrade drain then activate) on a signed.ResumeWeb, with the deterministic
+    systemd/HTTP/process adapters of bank-import-worker-upgrade-tests.py's UpgradeFlowFixture. Deployment records, the
+    running build and the installer runtime proof are real files read through ResumeWeb.deployment_state."""
+
+    def __init__(self, root):
+        self.root = root
+        self.events, self.deadlines = [], []
+        self.web_active, self.health_status, self.health_body = True, 200, b'{"status":"ok"}\n'
+        self.previous_worker, self.source, self.old_build, self.new_build = OLD, NEW, OLD_BUILD, BUILD
+        self.app = root / 'app'
+        (self.app / 'releases').mkdir(parents=True)
+        self.webapp = root / 'webapp'
+        (self.webapp / '.next').mkdir(parents=True)
+        (self.webapp / '.next/BUILD_ID').write_text(BUILD + '\n')
+        self.state = root / 'state'
+        self.state.mkdir()
+        (self.state / 'current').write_text('result=failed\nref=' + NEW + '\nbuild_id=' + BUILD +
+                                            '\nphase=ci-build-health\nexit_code=1\nstarted_at=1796166468\nfinished_at=1796167395\n')
+        (self.state / 'last-ok').write_text('result=ok\nref=' + OLD + '\nbuild_id=' + OLD_BUILD + '\n')
+        self.runtime = root / 'ci-builds' / INSTALL / 'runtime.json'
+        self.runtime.parent.mkdir(parents=True)
+        self.runtime.write_text(json.dumps({'kind': signed.RUNTIME_KIND, 'source': NEW, 'installId': INSTALL, 'nextBuildId': BUILD,
+                                            'healthStatus': 200, 'verifiedAt': '2026-12-01T23:13:01.234Z',
+                                            'releaseAuthorized': False, 'fullMigrationLedgerVerified': True}))
+        self.unit, self.env = root / 'worker.service', root / 'worker.env'
+        self.env.write_bytes(b'DATABASE_URL="fictional"\n')
+        self.archive = root / 'package.zip'
+        self.archive.write_bytes(b'authenticated fictional archive')
+        self.node = root / 'node'
+        self.node.write_text('fictional')
+        self.old_release = self.app / 'releases' / OLD
+        self.old_release.mkdir()
+        self.report = {'MainPID': '123', 'ActiveState': 'active', 'SubState': 'running', 'NRestarts': '0', 'Result': 'success',
+                       'ExecMainStatus': '0', 'Restart': 'on-failure', 'SendSIGKILL': 'yes', 'NeedDaemonReload': 'no',
+                       'UnitFileState': 'enabled'}
+        self.inner = SimpleNamespace(ROOT=self.app, NODE=self.node, UNIT=self.unit, ENV=self.env, USER='fictional', SOURCE=self.webapp,
+                                     check=fixture_check, command=self.command, root_protected=self.protected,
+                                     read_bounded=lambda path, limit: Path(path).read_bytes()[:limit + 1],
+                                     service_unit=self.service_unit, validate_service=lambda *_: None, write_new=self.write_new,
+                                     install_lock_directory=lambda: root, snapshot_archive=self.snapshot)
+        self.unit.write_text(self.service_unit(OLD))
+        self.unit_hash, self.env_hash = update.digest(self.unit.read_bytes()), update.digest(self.env.read_bytes())
+        (self.old_release / 'worker-install-v2.json').write_text(json.dumps(
+            {'source': OLD, 'unitSha256': self.unit_hash, 'selectedEnvironmentSha256': self.env_hash, 'serviceStable': True}))
+        self.manifest = {'entries': [{'path': 'package.json', 'type': 'file', 'mode': 0o644}]}
+        canonical = lambda value: json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
+        self.fmt = SimpleNamespace(MAX_ARCHIVE=1024, canonical=canonical, digest=update.digest, extract_archive=self.extract,
+                                   inspect_archive=lambda *_: self.manifest)
+        self.web = signed.ResumeWeb(self.inner, NEW, BUILD, ((OLD, OLD_BUILD), (root / 'ci-builds', INSTALL, self.runtime.read_bytes())))
+
+    def service_unit(self, source):
+        return 'WorkingDirectory=' + str(self.app / 'releases' / source) + '\nRestart=on-failure\n'
+
+    def protected(self, path, regular=False):
+        fixture_check(Path(path).is_relative_to(self.root) and Path(path).exists() and not Path(path).is_symlink(), 'unsafe fixture path')
+
+    def write_new(self, path, raw, mode):
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode)
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(raw)
+
+    def snapshot(self, source, target, expected, limit):
+        raw = Path(source).read_bytes()
+        fixture_check(update.digest(raw) == expected, 'archive digest differs')
+        Path(target).write_bytes(raw)
+
+    def extract(self, archive, destination, *_):
+        (Path(destination) / 'package.json').write_text('fictional package')
+        return self.manifest
+
+    def health(self, host, port, timeout):
+        def request(method, path, headers):
+            self.events.append('web-health')
+        return SimpleNamespace(request=request, close=lambda: None,
+                               getresponse=lambda: SimpleNamespace(status=self.health_status, read=lambda limit: self.health_body[:limit]))
+
+    def command(self, argv):
+        self.events.append(list(argv))
+        self.deadlines.append(getattr(self.inner, 'VERIFIED_OPERATION_DEADLINE', None))
+        if argv == [str(self.node), '--version']:
+            return SimpleNamespace(stdout='v22.23.3\n')
+        if argv == ['/usr/bin/systemctl', 'is-active', '--quiet', 'aihr']:
+            fixture_check(self.web_active, 'web service inactive')
+        if 'daemon-reload' in argv:
+            quarantine = 'SendSIGKILL=no' in self.unit.read_text()
+            self.report.update(Restart='no' if quarantine else 'on-failure', SendSIGKILL='no' if quarantine else 'yes', NeedDaemonReload='no')
+        elif 'kill' in argv:
+            self.report.update(MainPID='0', ActiveState='inactive', SubState='dead')
+        elif 'start' in argv:
+            self.report.update(MainPID='456', ActiveState='active', SubState='running')
+        elif 'disable' in argv:
+            self.report['UnitFileState'] = 'disabled'
+        elif 'stop' in argv:
+            self.report.update(MainPID='0', ActiveState='inactive', SubState='dead')
+        return SimpleNamespace(stdout='', returncode=0)
+
+    def properties(self, base):
+        # The drain's observation loop runs under base.VERIFIED_OPERATION_DEADLINE: record what the bundle itself sees.
+        self.deadlines.append(getattr(self.inner, 'VERIFIED_OPERATION_DEADLINE', None))
+        return dict(self.report)
+
+    def invoke(self, phase):
+        values = {'previous-web-source': NEW, 'previous-web-build': BUILD, 'previous-worker-source': OLD, 'source': NEW,
+                  'build-id': BUILD, 'archive': str(self.archive), 'archive-sha256': update.digest(self.archive.read_bytes()),
+                  'lock-sha256': '1' * 64, 'package-sha256': '2' * 64, 'unit-sha256': self.unit_hash, 'worker-env-sha256': self.env_hash}
+        original_fstat = os.fstat
+        def root_lock(fd):
+            info = original_fstat(fd)
+            return SimpleNamespace(st_mode=info.st_mode, st_uid=0, st_nlink=info.st_nlink)
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(signed, 'STATE', self.state))
+            stack.enter_context(patch.object(update.os, 'geteuid', return_value=0))
+            stack.enter_context(patch.object(update.os, 'fstat', side_effect=root_lock))
+            stack.enter_context(patch.object(update, 'properties', side_effect=self.properties))
+            stack.enter_context(patch.object(update, 'HTTPConnection', side_effect=self.health))
+            stack.enter_context(patch.object(update, 'validate_process', side_effect=lambda _, report, source: int(report['MainPID'])))
+            stack.enter_context(patch.object(update.time, 'sleep'))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+            update.upgrade([phase, *[part for key, value in values.items() for part in ('--' + key, value)]], self.fmt, self.web)
+
+    @property
+    def operation(self):
+        return self.app / 'upgrades' / NEW
+
+
+class ResumeFlowTests(unittest.TestCase):
+    def test_real_drain_and_activation_run_on_the_pinned_resume_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = ResumeFlow(Path(tmp).resolve())
+            f.invoke('drain')
+            drained = json.loads((f.operation / 'drained.json').read_text())
+            self.assertEqual((drained['identity']['previous_web_source'], drained['identity']['previous_web_build'],
+                              drained['identity']['previous_worker_source'], drained['identity']['build_id']), (NEW, BUILD, OLD, BUILD))
+            self.assertTrue(any(isinstance(value, float) for value in f.deadlines), 'the drain deadline reached the bundle')
+            self.assertIsNone(getattr(f.inner, 'VERIFIED_OPERATION_DEADLINE', None), 'and was restored after the drain')
+            self.assertEqual(f.unit.read_text(), f.service_unit(OLD))
+            f.invoke('activate')
+            accepted = json.loads((f.operation / 'activated.json').read_text())
+            self.assertEqual((accepted['source'], accepted['webBuildId'], accepted['previousWorkerSource'], accepted['workerPid']),
+                             (NEW, BUILD, OLD, 456))
+            self.assertFalse(accepted['journeyVerified'])
+            self.assertEqual(f.unit.read_text(), f.service_unit(NEW))
+            self.assertGreaterEqual(f.events.count('web-health'), 4, 'health brackets before drain and around activation')
+            self.assertTrue(f.old_release.is_dir())
+
+    def test_real_activation_refuses_when_the_resume_records_change_after_the_drain(self):
+        for defect in ('current', 'last-ok', 'runtime', 'build', 'health'):
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as tmp:
+                f = ResumeFlow(Path(tmp).resolve())
+                f.invoke('drain')
+                if defect == 'current':
+                    (f.state / 'current').write_text((f.state / 'current').read_text().replace('result=failed', 'result=ok'))
+                elif defect == 'last-ok':
+                    (f.state / 'last-ok').write_text('result=ok\nref=' + 'c' * 40 + '\nbuild_id=' + OLD_BUILD + '\n')
+                elif defect == 'runtime':
+                    f.runtime.write_text(f.runtime.read_text().replace('"healthStatus": 200', '"healthStatus": 200 '))
+                elif defect == 'build':
+                    (f.webapp / '.next/BUILD_ID').write_text('anotherBuild\n')
+                else:
+                    f.health_status = 503
+                with self.assertRaises(ValueError):
+                    f.invoke('activate')
+                self.assertEqual(f.unit.read_text(), f.service_unit(OLD), 'no unit change')
+                self.assertFalse((f.operation / 'activated.json').exists())
 
 if __name__ == '__main__':
     unittest.main()

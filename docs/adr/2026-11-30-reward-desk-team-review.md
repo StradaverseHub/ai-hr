@@ -60,24 +60,44 @@ CEO, CTRO overrides, an Approvals view and an Activity trail.
    the two earlier years' calibrated ratings (reward_person_history) and the named successor for every entry the viewer may
    see (the review's entry rule, as `app.reward_person_history`).
 
-9. **Approvals: held back until the engine figures are read in one pass (owner decision, 1 December 2026).** The v42
-   Approvals table shows, on every company row, Salary increase (amount and % of pool), Bonus (amount and % of budget),
-   Exceptions and Blocking, all sortable, and Approve is disabled while a row has blocking flags. Those are the engine's
-   figures, worked out at read time and not stored.
-   - The built page ran the review list's summary once per listed review. On the 71-company / 1,000-employment fixture
-     (alpha-focused-checks run 46378445468) it measured 4 transactions: 34 statements for one review and 1,474 for 61.
-     That is 10 + 24 per review, a per-review loop in a request, which docs/SCALE-AND-RELEASE-RULES.md forbids.
-   - The options were put to the owner: drop the figure columns, cap them, keep a recorded budget as a temporary
-     exception, or batch the engine inputs. The owner answered "Until C".
-   - So stages 2–5 ship without the new Approvals page. `/rewards/approvals` keeps the existing board
-     (`rewardApprovalsBoard`), unchanged and still listed in `unbudgeted-routes.json`, and the v42 menu links to it.
-   - The v42 reader (`rewardApprovalsV42`), its page, strings, DB test and read budget are removed. They remain in commit
-     f8dae27326 for reference.
-   - Next release, C: read the engine inputs (`load`, capability and level reads, governance, uploads and `calculateUnit`'s
-     reads) in one pass over all review ids, with the calculation in memory. It needs parity tests against the per-review
-     path and a measured statement count that stays constant as reviews grow.
-   - C also replaces the same per-review loop in All reviews (`listRewardReviewStatus`) and the existing board. The v42
-     Approvals page with all its columns then ships on top of C.
+9. **Approvals, on set-based engine figures (option C; owner decision "Until C", 1 December 2026).** The v42 Approvals
+   table shows, on every company row, Stage, Due, People, Salary increase (amount and % of pool, red over a limit), Bonus
+   (amount and % of budget), Exceptions and Blocking; every column sorts (`sort` / `dir` in the address), in the Matrix and
+   the List view, and Approve is disabled while a row has blocking flags. Stage, due dates, headcount and whose step it is
+   come from the Home read; the route's Done dates and the Approvals capability from one set-based statement.
+   - History. The first build ran the review list's summary once per listed review: on the 71-company / 1,000-employment
+     fixture (alpha-focused-checks run 46378445468) 4 transactions, 34 statements for one review and 1,474 for 61, that is
+     10 + 24 per review, a per-review loop in a request (docs/SCALE-AND-RELEASE-RULES.md rule 2). The owner chose C (batch
+     the engine inputs) over dropping, capping or excepting the columns, and stages 2–5 shipped without the page.
+   - Option C (`packs/rewards/service.ts`). The engine's figures are worked out at read time and not stored; C keeps that and
+     reads their inputs set-based. `calculateUnit` is split into its reads (`calculateUnitFactsTx`) and one pure calculation
+     (`calculateUnitFrom`); the review projection likewise (`financialProjectionFrom`). `reviewFinancialProjectionsTx` reads,
+     for all review ids at once, exactly what the per-review path reads (`load`'s preparation, seats, capability, Group EC
+     direct reports and restricted / Senior levels; the capability grid facts; upload state, awards and validation;
+     governance state, public snapshot and Senior plan awards; Limit Controls or off-cycle limits and company funding; the
+     posting administrator check) in five statements (the fifth, the uploaded grade list, only when a review has an
+     upload), then runs the same pure code per review in memory. The engine stays the money owner; nothing is stored or
+     cached. Functions that refuse a viewer without a seat run only where the per-review path calls them, and a review the
+     per-review path refuses throws the same error. The per-row SQL functions run inside one statement per concern, as the
+     v42 Budget reader (`packs/rewards/budget.ts`) does.
+   - Users of C: the v42 Approvals page (`rewardApprovalsV42` through `reviewListSummariesTx`), the old board
+     (`rewardApprovalsBoard`, still behind "Send all ready", with set-based business unit names, seats, decisions and
+     calendars) and All reviews' reader (`listRewardReviewStatus`, seats and capability in one statement).
+   - Proof. `test/reward-desk-batched-projection-db.test.ts`: for every persona (Group Rewards, Company CEO, BU CEO, CTRO,
+     EC, Payroll, an own-person PBP, a seatless administrator) the set-based board rows and list summaries equal the
+     per-review path (`rewardPerReviewParityReference`, the review page's own projection; `reviewListSummaryTx`) field for
+     field, over annual reviews at every route stage with configured budgets and three confidentiality levels, a posted
+     review and an off-cycle request against it; refusals match; and each list costs the same number of statements for N
+     and 2N reviews. `test/reward-desk-team-read-budget.test.ts` records the page's budget and that 61 listed reviews cost
+     no more than one; `test/rewards-review-list-profile.test.ts` records one roster and one governance read for the list.
+   - Measured (alpha-focused-checks run 46748541891). The Approvals page: 4 transactions and 14 statements for Group
+     Rewards, the BU CEO of every company and one company's PBP alike, 61 listed reviews against one (3.3 s, 21.4 s and
+     0.3 s; before C 1,474 statements and 7.9 s, 45.1 s and 0.4 s). Approvals › List: 5 and 17. On the parity fixture,
+     N = 6 and 2N = 12 reviews cost the same: old board 12 statements, All reviews 10, the v42 reader 10. The BU CEO's time
+     on the scale fixture (a seat on 71 companies) is dominated by per-review seat functions inside the set statements,
+     as on the Team Review form (14 s for that persona before C); it is recorded, not changed here.
+   - Decisions open the company form (`?decide=approve|return`), where the actions and their rules live; "Send all" is not
+     offered in v42's Approvals view.
 
 10. **Activity.** `app.reward_activity_page` merges the existing owners only (no copy table): `reward_decision` with the
     override detail, the review owner's `reward-unit.recommendation-updated` events (figures edited; text fields named,

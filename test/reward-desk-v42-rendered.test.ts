@@ -10,9 +10,10 @@
 import {afterAll,expect,it} from 'vitest';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {chromium,type Browser,type Page} from 'playwright';
-import {inArray} from 'drizzle-orm';
-import {migrateTestDb,owner,closeAll} from './harness';
+import {eq,inArray,sql} from 'drizzle-orm';
+import {migrateTestDb,owner,closeAll,createAppUser} from './harness';
 import * as s from '../db/schema';
 import {LOCALE_COOKIE} from '../i18n/config';
 import en from '../messages/en.json';
@@ -96,6 +97,11 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   await page.screenshot({path:join(evidence,`rd42-quick-actions-${persona}.png`)});
   const budget=await dialog.getByRole('link',{name:new RegExp(`^${nav.rewardDeskBudget}`)}).count();
   expect(budget>0,`${persona} Budget in Quick actions`).toBe(want.budget);
+  // Board ab2ec873: the removed pages are no longer offered.
+  for(const removed of [nav.rewardDeskAllReviews,nav.rewardDeskPromotions,nav.rewardDeskPatInputs,nav.rewardDeskReviewSetup]){
+   await dialog.locator('input').first().fill(removed);await settle(page);
+   expect(await dialog.getByRole('link',{name:new RegExp(`^${removed}`)}).count(),`${persona} Quick actions ${removed}`).toBe(0);
+  }
   await page.keyboard.press('Escape');
   // Bell: Reward Desk work waiting on this person, in v42 wording.
   await page.getByRole('button',{name:/^Notifications,/}).first().click();await settle(page);
@@ -133,6 +139,87 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   results.push({persona,menu:all,budget:want.budget,readiness:want.readiness});
   await context.close();
  }
- writeFileSync(join(evidence,'rd42-rendered-results.json'),JSON.stringify({source:process.env.AIHR_CI_HEAD,results},null,2));
+ // Board ab2ec873: every old address opens its new page with its filters; a viewer without access to the new page is
+ // refused there, so nothing leaks through the old address. Group Rewards opens each; the Company CEO of A is refused.
+ const A=f.units.A.companyId,year=new Date().getUTCFullYear();
+ const OLD:{from:string;path:string;search?:RegExp;refused:string|null;testid?:{allowed:string;refused:string}}[]=[
+  {from:`/rewards/reviews?company=${A}&stage=draft`,path:'/rewards/approvals',search:new RegExp(`view=list.*co=${A}.*stage=draft`),refused:null},
+  {from:`/rewards/promotions?company=${A}&year=${year}`,path:'/rewards/approvals',search:new RegExp(`view=promotions.*company=${A}.*year=${year}`),refused:null,
+   testid:{allowed:'approvals-promotions',refused:'approvals-promotions-refused'}},
+  {from:'/admin/rewards/review-setup',path:'/admin/rewards/cycle-readiness',refused:en.rewardReadiness.noAccess},
+  {from:'/rewards/history-upload',path:'/admin/rewards/data-centre',search:/panel=history/,refused:en.rewardDataCentre.noAccess},
+  {from:'/admin/rewards/salary-structures',path:'/admin/rewards/data-centre',search:/panel=structure/,refused:en.rewardDataCentre.noAccess},
+  {from:`/admin/rewards/bonus-matrices?year=${year}`,path:'/admin/rewards/matrices',search:new RegExp(`year=${year}`),refused:en.rewardMatrices.noAccess},
+  {from:`/admin/rewards/limit-controls?year=${year}`,path:'/admin/rewards/budgets-limits',search:new RegExp(`year=${year}`),refused:en.rewardDeskBudgets.noAccess},
+  {from:'/admin/rewards/change-log',path:'/rewards/activity',refused:en.rewardActivity.noAccess},
+  // PAT Inputs stays a subpage of Organisation & route (no redirect): it opens with a link back.
+  {from:'/admin/rewards/pat-inputs',path:'/admin/rewards/pat-inputs',refused:en.rewardSetup.noAccess},
+ ];
+ const oldLinks:unknown[]=[];
+ for(const persona of ['gr','ceoA'] as const){
+  const context=await browser.newContext({viewport:{width:1280,height:900}});
+  await context.addCookies([{name:'dev_user',value:f.who[persona].userId!,url:origin},{name:LOCALE_COOKIE,value:'en',url:origin}]);
+  const page=await context.newPage();page.setDefaultTimeout(90000);
+  for(const link of OLD){
+   signal.throwIfAborted();
+   await page.goto(origin+link.from,{waitUntil:'domcontentloaded',timeout:180000});
+   // Some old pages keep a loading boundary, so their redirect completes in the browser after the first response.
+   await page.waitForURL(url=>url.pathname===link.path,{timeout:60000}).catch(()=>undefined);await settle(page);
+   const at=new URL(page.url());
+   expect(at.pathname,`${persona} ${link.from}`).toBe(link.path);
+   if(link.search)expect(decodeURIComponent(at.search),`${persona} ${link.from} filters`).toMatch(link.search);
+   const main=await page.locator('main').innerText();
+   expect(main).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
+   if(link.testid)await page.getByTestId(persona==='gr'?link.testid.allowed:link.testid.refused).first().waitFor();
+   if(link.refused)expect(main.includes(link.refused),`${persona} ${link.from} refused`).toBe(persona!=='gr');
+   if(link.path==='/rewards/approvals'&&persona==='ceoA')for(const k of ['B','C','D'] as const)expect(main).not.toContain(f.units[k].company);
+   if(link.from==='/admin/rewards/pat-inputs'&&persona==='gr')await page.locator('main a[href="/admin/rewards/organisation"]').first().waitFor();
+   await page.screenshot({path:join(evidence,`rd42-old-link-${persona}-${link.from.split('?')[0].replaceAll('/','_')}.png`)});
+   oldLinks.push({persona,from:link.from,to:at.pathname+at.search});
+  }
+  await context.close();
+ }
+ // Board ab2ec873: Off-Cycle, Activity, Data Centre, Eligibility & dates and Budget follow their own Access rows. A Group
+ // Rewards login with those five rows set to "—" sees none of those lines, and each typed address is refused.
+ const [narrowedPerson]=await owner.db.insert(s.person).values({tenantId:f.b.tenantId,fullName:'Fictional narrowed Group Rewards',primaryEmail:`${randomUUID()}@reward-desk-v42.test`}).returning();
+ const narrowed=await createAppUser(f.b.tenantId,narrowedPerson.id,'employee');
+ await owner.db.update(s.appUser).set({onboardedAt:new Date()}).where(eq(s.appUser.id,narrowed));
+ await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason) values(${f.b.tenantId}::uuid,${narrowed}::uuid,'gr','2000-01-01',${f.admin.userId!}::uuid,'Fictional group setup authority for the Access rows check')`);
+ for(const k of ['A','B','C','D'] as const)await owner.db.insert(s.rewardMember).values({tenantId:f.b.tenantId,unitId:f.units[k].id,userId:narrowed,role:'gr'});
+ for(const capability of ['offcycle.view','activity.view','datacentre.view','eligibility.manage','budget.view'])
+  await owner.db.execute(sql`insert into reward_role_permission(tenant_id,role,capability,level,allowed,changed_by,reason) values(${f.b.tenantId}::uuid,'gr',${capability},'none',false,${f.admin.userId!}::uuid,'Fictional narrowing for the Reward Desk menu check')`);
+ {
+  const context=await browser.newContext({viewport:{width:1280,height:900}});
+  await context.addCookies([{name:'dev_user',value:narrowed,url:origin},{name:LOCALE_COOKIE,value:'en',url:origin}]);
+  const page=await context.newPage();page.setDefaultTimeout(90000);
+  await page.goto(origin+'/rewards',{waitUntil:'domcontentloaded',timeout:180000});await page.getByTestId('reward-home-eyebrow').waitFor();await settle(page);
+  await page.getByRole('button',{name:nav.rewards,exact:true}).first().click();
+  const panel=page.locator('[id^="nav-flyout-"],[id^="atelier-flyout-"]').filter({visible:true}).first();
+  await panel.waitFor();await settle(page);
+  const lines=(await panel.innerText()).split('\n').map(t=>t.trim());
+  for(const line of ['Home','Approvals','Analytics','Cycle readiness','Organisation & route','Rules'])expect(lines,`narrowed menu keeps ${line}`).toContain(line);
+  for(const line of ['Off-Cycle','Activity','Data Centre','Eligibility & dates'])expect(lines,`narrowed menu drops ${line}`).not.toContain(line);
+  await page.screenshot({path:join(evidence,'rd42-menu-gr-narrowed.png')});
+  await page.keyboard.press('Escape');
+  const refusedAt:[string,string|null][]=[['/rewards/offcycle',en.rewardDeskOffcycle.noAccess],['/rewards/activity',en.rewardActivity.noAccess],
+   ['/admin/rewards/change-log',en.rewardActivity.noAccess],['/admin/rewards/data-centre',en.rewardDataCentre.noAccess],
+   ['/rewards/history-upload',en.rewardDataCentre.noAccess],['/admin/rewards/eligibility',en.rewardEligibility.noAccess],['/rewards/budget',null]];
+  for(const [address,text] of refusedAt){
+   const response=await page.goto(origin+address,{waitUntil:'domcontentloaded',timeout:180000});
+   // The old change-log and history-upload addresses redirect in the browser (they keep a loading boundary).
+   const lands=address==='/admin/rewards/change-log'?'/rewards/activity':address==='/rewards/history-upload'?'/admin/rewards/data-centre':address;
+   await page.waitForURL(url=>url.pathname===lands,{timeout:60000}).catch(()=>undefined);
+   if(text)await page.locator('main').getByText(text).first().waitFor({timeout:60000}).catch(()=>undefined);
+   await settle(page);
+   if(text)expect(await page.locator('main').innerText(),`narrowed ${address}`).toContain(text);
+   // notFound() inside the streamed page answers with the not-found screen (the status can stay 200 once streaming started).
+   else{await page.getByRole('heading',{name:'404',exact:true}).first().waitFor({timeout:60000});
+    expect([200,404],`narrowed ${address}`).toContain(response?.status());
+    expect(await page.getByRole('heading',{name:nav.rewardDeskBudget,exact:true}).count(),`narrowed ${address}`).toBe(0);}
+   await page.screenshot({path:join(evidence,`rd42-narrowed-${address.replaceAll('/','_')}.png`)});
+  }
+  await context.close();
+ }
+ writeFileSync(join(evidence,'rd42-rendered-results.json'),JSON.stringify({source:process.env.AIHR_CI_HEAD,results,oldLinks},null,2));
  expect(results).toHaveLength(7);
-},900_000);
+},1_500_000);

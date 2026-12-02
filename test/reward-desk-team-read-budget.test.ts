@@ -3,8 +3,9 @@
  *  - app/rewards/[unitId]/page.tsx, the Team Review company form: one review's projection (the engine), the People facts
  *    (app.reward_team_people, one statement) and the company tabs (the Home read, two statements). No wider for a viewer of
  *    71 companies than for a viewer of one.
- *  - app/rewards/approvals/page.tsx is not measured here: the v42 Approvals page is held back until the engine figures
- *    are read set-based (owner, 1 December 2026: "Until C"), and /rewards/approvals keeps the existing board.
+ *  - app/rewards/approvals/page.tsx: set-based stage, due, headcount and route-done reads, plus the engine's figures for
+ *    every listed review read set-based by option C (service.ts reviewListSummariesTx). No wider for 61 listed reviews
+ *    than for one (docs/adr/2026-11-30-reward-desk-team-review.md decision 9; owner, 1 December 2026: "Until C").
  *  - app/rewards/activity/page.tsx: one page, the capped counts and the scope choices (three statements), no wider.
  *  - app/admin/rewards/change-log/page.tsx: a redirect to Activity, no read.
  *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell and searchSuccessorsAction.
@@ -39,6 +40,7 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import TeamReviewRoute from '../app/rewards/[unitId]/page';
+import ApprovalsRoute from '../app/rewards/approvals/page';
 import ActivityRoute from '../app/rewards/activity/page';
 import ChangeLogRoute from '../app/admin/rewards/change-log/page';
 import {decideTeamAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
@@ -52,13 +54,32 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='team'|'activity'|'changeLog'|'decide'|'cell'|'successors';
+type Key='team'|'approvals'|'approvalsList'|'promotions'|'activity'|'changeLog'|'decide'|'cell'|'successors';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // Measured on the CI runner (alpha-focused-checks run 46378445468, 71 companies / 1,000 employments):
  // the form 7 transactions and 46 statements for every persona and scope, 8 and 49 with the person card open.
  team:{transactions:8,statements:49},
+ // Approvals: before option C, 4 transactions and 34 statements for one company's PBP, 1,474 for 61 listed reviews
+ // (alpha-focused-checks run 46378445468: 10 + 24 per review). Option C reads the engine inputs of every listed review in a
+ // fixed number of statements, so the count no longer grows with the reviews. Measured on the CI runner
+ // (alpha-focused-checks run 46748541891): 4 transactions and 14 statements for Group Rewards, the BU CEO of every company
+ // and one company's PBP alike (61 listed reviews with figures against one); 3.3 s, 21.4 s and 0.3 s, against 7.9 s,
+ // 45.1 s and 0.4 s before option C.
+ approvals:{transactions:4,statements:14},
+ // Board ab2ec873: Approvals › List adds one transaction of two set-based statements (the cycles in scope, then one page
+ // of the reviews off the route with the Group Rewards row-action facts for the board's rows), whatever the number of
+ // reviews; the rows off the route carry stage and headcount only (no engine figures). Measured on the CI runner
+ // (alpha-focused-checks run 46577573513, before option C): Group Rewards 5 transactions and 1,477 statements with or
+ // without the reviews off the route (the board's 1,474 plus the transaction's tenant setting and the two reads). With
+ // option C (run 46748541891): 5 transactions and 17 statements for every persona, with or without the reviews off the route.
+ approvalsList:{transactions:5,statements:17},
+ // Board ab2ec873: Approvals › Promotions (the former Promotion nominations page): the scope, one paged nominations read
+ // (eight reviews a page through each review's own projection) and, for a viewer with no nominating company, the page
+ // facts that refuse it. Measured on the CI runner (run 46579896882): Group Rewards 3 transactions and 256 statements;
+ // a refused PBP 4 and 8.
+ promotions:{transactions:4,statements:256},
  // Activity: 2 transactions and 8 statements for every persona, filtered or not.
  activity:{transactions:2,statements:8},
  changeLog:{transactions:0,statements:0},
@@ -144,6 +165,36 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   await measure('team','person-card','group','all',()=>teamPage(unit.id,{person:entry.id}));
   await measure('team','form','single','all',()=>teamPage(units.find(u=>u.companyId===fixture.singleCompanyId)!.id));
  },300_000);
+
+ it('renders Approvals within its budget, no wider for 61 listed reviews than for one (option C)',async()=>{
+  state.session=personaCtx('group');state.cookies={};await serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})}));
+  const group=await measure('approvals','matrix','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
+  expect(JSON.stringify(group.result)).toContain('rewardApprovals.title');
+  // Board ab2ec873: the List view also reads the cycles and the Group Rewards row actions (its own budget below).
+  await measure('approvalsList','list','group','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({view:'list'})})));
+  const multi=await measure('approvals','matrix','multi','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
+  const single=await measure('approvals','matrix','single','all',()=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve({})})));
+  // Option C: the engine's figures for every listed review come from a fixed number of statements, so Group Rewards and the
+  // BU CEO of every company (61 listed reviews with figures) cost no more than one company's PBP (one review).
+  noWider(group,single);noWider(multi,single);
+  console.log('RD42_TEAM_APPROVALS_SET_BASED '+JSON.stringify({group:group.row.statements,multi:multi.row.statements,single:single.row.statements,reviews:units.filter(u=>u.status!=='posted').length}));
+ },600_000);
+
+ it('renders Approvals › List with the reviews off the route, and Approvals › Promotions, within their budgets (board ab2ec873)',async()=>{
+  const route=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(ApprovalsRoute,{searchParams:Promise.resolve(sp)}));
+  state.session=personaCtx('group');state.cookies={};await route({view:'list',others:'1'});
+  // Group Rewards: the 71 reviews include ten posted ones, listed off the route with stage and headcount only.
+  const group=await measure('approvalsList','others','group','all',()=>route({view:'list',others:'1'}));
+  expect(JSON.stringify(group.result)).toContain('rewardApprovals.others.title');
+  const multi=await measure('approvalsList','others','multi','all',()=>route({view:'list',others:'1'}));
+  const single=await measure('approvalsList','others','single','all',()=>route({view:'list',others:'1'}));
+  console.log('RD42_TEAM_APPROVALS_LIST '+JSON.stringify({group:group.row,multi:multi.row,single:single.row}));
+  const promotions=await measure('promotions','page','group','all',()=>route({view:'promotions'}));
+  expect(JSON.stringify(promotions.result)).toContain('approvals-promotions');
+  // A PBP cannot open Promotions: refused, no nominations read beyond the empty company list.
+  const refused=await measure('promotions','refused','single','all',()=>route({view:'promotions'}));
+  expect(JSON.stringify(refused.result)).toContain('approvals-promotions-refused');
+ },600_000);
 
  it('renders Activity within its budget, no wider for 71 companies than for one',async()=>{
   const page=(sp:Record<string,string>={})=>serverTreeSnapshot(createElement(ActivityRoute,{searchParams:Promise.resolve(sp)}));
