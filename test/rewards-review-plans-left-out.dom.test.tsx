@@ -6,7 +6,7 @@ import {cleanup,render,screen,within} from '@testing-library/react';
 import {createTranslator} from 'next-intl';
 import en from '../messages/en.json';
 import type {RewardReviewPlans} from '../packs/rewards/review-plans-model';
-const read=vi.hoisted(()=>vi.fn()),grid=vi.hoisted(()=>vi.fn(()=>null));
+const {read,grid}=vi.hoisted(()=>({read:vi.fn(),grid:vi.fn((_props:unknown)=>null)}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:any)=>createTranslator({locale:'en',messages:en,namespace})}));
 vi.mock('next/navigation',()=>({notFound:()=>{throw new Error('not found');}}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
