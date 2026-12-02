@@ -252,7 +252,7 @@ BEGIN
   RAISE EXCEPTION 'Select a valid role and provide a reason' USING ERRCODE='22023'; END IF;
  -- Group Rewards, CTRO and HR Admin: a holder of any of the three or a group administrator. Executive Chairman: a
  -- group administrator, as before.
- IF NOT CASE WHEN p_role='ec' THEN coalesce(app.is_group_admin(),false) ELSE coalesce(app.reward_full_config_admin(),false) END THEN
+ IF NOT (CASE WHEN p_role='ec' THEN coalesce(app.is_group_admin(),false) ELSE coalesce(app.reward_full_config_admin(),false) END) THEN
   RAISE EXCEPTION 'Rewards whole-group role authority required' USING ERRCODE='42501'; END IF;
  -- Never oneself: the same login or another login of the same person.
  IF p_user=actor OR EXISTS(SELECT 1 FROM public.app_user a JOIN public.app_user b ON b.person_id=a.person_id AND b.tenant_id=a.tenant_id

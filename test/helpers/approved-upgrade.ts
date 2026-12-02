@@ -641,7 +641,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8010_reward_company_readiness':'3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48',
  '8020_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '8040_audit_filter_anchors':'d3a7bf506829a8b23b9e6c5cddfc41768510817ff2c1719b4cadd56a7a05a1b8',
- '8120_reward_group_grant_store':'adb666ae07e6711b0ba22775c6653187fe541b097952329a53efcb109c67b678',
+ '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
  '8090_reward_access_whole_group_users':'789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381',

@@ -23,7 +23,7 @@ Boards 5785648f + b47378d2 (lane L3, branch `claude/rewards-access-users-5785648
 `8110_reward_access_backfill` (index 11510, `1795495008110`, SHA-256 `970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5`).
 
 Board df0567ea (lane L3, same branch, after merging lane L2 `claude/rewards-full-rights-44c00a5d` at `0656e95cc1`):
-`8120_reward_group_grant_store` (index 11520, `1795495008120`, SQL SHA-256 `adb666ae07e6711b0ba22775c6653187fe541b097952329a53efcb109c67b678`).
+`8120_reward_group_grant_store` (index 11520, `1795495008120`, SQL SHA-256 `6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79`).
 The branch also carries lane L2's `8070_reward_full_config_rights` (index 11470, `1795495008070`, SHA-256
 `23128a27fb6280d803e4801d04a61bb360f56a5cff36d391c5eba995edf164b2`) and `8080_reward_config_item_removal` (index 11480,
 `1795495008080`, SHA-256 `e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7`). 8150 (second df0567ea slot) is
