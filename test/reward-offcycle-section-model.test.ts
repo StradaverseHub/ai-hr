@@ -74,7 +74,7 @@ describe('off-cycle opened notice',()=>{
   const r=spec.render({cycleId:'x',companyId,company:'Fictional Company 01',cycle:'Fictional 2026 year-end',budgetYear:2027},{aggregateId:'x',subjectEmploymentId:null});
   expect(r).toEqual({severity:'action',title:'Off-cycle 2027 is open',linkPath:`/rewards/offcycle?co=${companyId}`,
    body:'Fictional Company 01 starts the off-cycle year with its year-end remainder. Open Off-Cycle to see the starting balance and raise mid-year or ad hoc recommendations.'});
-  expect(r.body).not.toMatch(/\d/);
+  expect(r.body+r.title).not.toMatch(/MYR|RM|\d+\.\d{2}/);
   // A malformed payload never builds a link from it.
   expect(spec.render({companyId:'/evil',budgetYear:'2027'},{aggregateId:'x',subjectEmploymentId:null})).toMatchObject({title:'Off-cycle is open',linkPath:'/rewards/offcycle'});
  });

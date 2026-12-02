@@ -106,7 +106,8 @@ describe('c0085e6b Eligibility & dates › Off-cycle',()=>{
   expect(String((early as Error)?.message)+String((early as {cause?:Error})?.cause?.message)).toMatch(/Every year-end review must finish/);
   // A Company CEO (company-scoped) keeps today's rights: no off-cycle set-up.
   await expect(previewRewardOffcycleYearSave(ceoA.ctx,input)).rejects.toThrow(/for the whole group only/);
-  await owner.db.update(schema.rewardUnit).set({status:'posted',fundingCents:{standard:61200,h:0}}).where(sql`id=${unitB}::uuid`);
+  // B is handed to Payroll (fixture write: owner, triggers off).
+  await raw(b,tx=>tx.update(schema.rewardUnit).set({status:'posted',fundingCents:{standard:61200,h:0}}).where(sql`id=${unitB}::uuid`));
   expect(await section(gr.ctx)).toMatchObject({readiness:{total:2,posted:2,inProgress:0},canOpen:true,totalCents:155540,
    balances:[{company:'Fictional Off-cycle Company 01',startCents:94340},{company:'Fictional Off-cycle Company 02',startCents:61200}]});
   const ceo=await withTenant(ceoA.ctx,tx=>tx.execute(sql`select app.reward_offcycle_year_save(${cycle}::uuid,0,null,null)`)).then(()=>null,(e:unknown)=>e);

@@ -90,7 +90,7 @@ export function OffcycleSection({value}:{value:RewardOffcycleSection}){
    {!value.earlier&&!value.canEdit&&<p className="rounded-lg bg-muted px-3.5 py-2.5 text-[12.5px] text-muted-foreground">{t('viewOnly')}</p>}
   </Card>
   <ReviewBeforeSavingDialog open={!!review} summary={review?.summary??null} digest={review?.digest??null} error={review?error:undefined} pending={pending}
-   submitLabel={t(opened?'saveWindow':'openYear')} onClose={()=>setReview(null)}
+   submitLabel={t(opened?'saveWindow':'openYear')} onClose={()=>setReview(null)} onConfirm={confirm}
    intro={opened?undefined:t('confirmIntro',{year:value.budgetYear})}
    details={opened?undefined:<div className="space-y-2"><h3 className="font-medium">{t('confirmBalances')}</h3>
     {value.balances.length?<div className="max-h-64 overflow-auto rounded-md border border-border">{balances(t('confirmBalances'))}</div>:<p className="text-sm text-muted-foreground">{t('noBalances')}</p>}
