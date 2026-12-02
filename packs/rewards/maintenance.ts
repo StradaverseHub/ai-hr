@@ -263,8 +263,9 @@ export async function decideRewardAccessRequest(ctx:SessionContext,requestId:str
   const [q]=await tx.execute<{changes:RewardAccessChange[];requested_by:string;status:string;can_decide:boolean;stale:boolean}>(sql`select changes,requested_by,status,app.reward_access_request_can_decide(id) as can_decide,
    status='pending' and app.reward_access_request_stale(id) as stale from reward_access_request where id=${requestId}::uuid`);
   if(!q)throw new RewardMaintenanceError('scope');
-  // b47378d2: a stale request reads as lapsed (the nightly pass records it), so deciding it reports the change.
-  if(q.status!=='pending'||q.stale)throw new RewardMaintenanceError('changed');
+  // b47378d2: a stale request reads as lapsed until the nightly pass records it. Someone who may decide it records the
+  // lapse now (app.reward_access_request_decide answers 'lapsed'); anyone else is told it changed.
+  if(q.status!=='pending'||(q.stale&&!q.can_decide))throw new RewardMaintenanceError('changed');
   if(!q.can_decide)throw new RewardMaintenanceError('checker');
   const [result]=await tx.execute<{status:'approved'|'rejected'|'lapsed'}>(sql`select app.reward_access_request_decide(${requestId}::uuid,${approve},${reason}) as status`);
   return result;
