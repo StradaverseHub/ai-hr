@@ -110,6 +110,57 @@ async function plansFor(ctx:SessionContext){
  return out;
 }
 
+type PlanNode={'Node Type':string;'Relation Name'?:string;'Index Name'?:string;Alias?:string;'Join Type'?:string;'Parent Relationship'?:string;
+ 'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;Plans?:PlanNode[]};
+const planNodes=(n:PlanNode):PlanNode[]=>[n,...(n.Plans??[]).flatMap(planNodes)];
+/** The main join tree: node types, join types, relations, aliases and indexes, without InitPlan or SubPlan subtrees. */
+const joinTreeOf=(n:PlanNode):string=>`${n['Node Type']}${n['Join Type']?` ${n['Join Type']}`:''}${n['Relation Name']?` ${n['Relation Name']} ${n.Alias??''}`:''}`
+ +`${n['Index Name']?` using ${n['Index Name']}`:''}`
+ +(n.Plans??[]).filter(c=>c['Parent Relationship']!=='InitPlan'&&c['Parent Relationship']!=='SubPlan').map(c=>`(${joinTreeOf(c)})`).join('');
+/** Blocks this transaction has fetched so far from each relation (pg_stat_get_xact_blocks_fetched), by qualified name. */
+const BLOCKS_FETCHED=sql`select c.oid::regclass::text as rel,c.relnamespace='pg_catalog'::regnamespace as catalog,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks
+ from pg_class c where pg_stat_get_xact_blocks_fetched(c.oid)>0`;
+const MAX_ATTEMPTS=5;
+type Measure={buffers:number;catalog:Record<string,number>};
+type Attempt={unwarmed:number;first:Measure;second:Measure};
+/** EXPLAIN (ANALYZE, BUFFERS) of the History read as the persona, measured so that its buffers are the plan's own.
+ *
+ * Shared buffers count every page the backend touches while executing, catalog pages included (the 7450 timing test's
+ * finding, PR 408). In a full-gate database unit the count also moves with the rest of the unit:
+ *  - the first execution in a transaction after a mode switch rebuilds payslip's relation cache (ALTER POLICY
+ *    invalidates it), may run on a pooled connection that has never compiled the arm functions, and absorbs pending
+ *    invalidations; so the read runs once unmeasured in the same transaction first (its count is printed as unwarmed,
+ *    which is what this test measured before);
+ *  - autovacuum/analyze and other databases' TRUNCATE storms can still invalidate this backend's caches during a
+ *    measured statement (the invalidation queue is cluster-wide). The read is then measured twice more; a statement's
+ *    own catalog reads repeat exactly, so the two must fetch the same blocks from every pg_catalog relation. Where they
+ *    differ the cache was refilled inside one of them and the measurement is retaken, at most MAX_ATTEMPTS times, never
+ *    because of its buffer count; every attempt is printed.
+ * Per-relation blocks of the accepted statement are returned too, so a difference can be placed on a relation. */
+async function historyRead(ctx:SessionContext){
+ const attempts:Attempt[]=[];
+ for(let attempt=1;attempt<=MAX_ATTEMPTS;attempt++){
+  const run=must(await asApp(ctx,'1',async tx=>{
+   const fetched=async()=>new Map((await tx.execute<{rel:string;catalog:boolean;blocks:number}>(BLOCKS_FETCHED)).map(r=>[r.rel,{catalog:r.catalog,blocks:Number(r.blocks)}] as const));
+   const explain=async()=>(await tx.execute<{'QUERY PLAN':{Plan:PlanNode}[]}>(sql`explain (analyze, buffers, costs off, timing off, summary off, format json) ${HOT.history}`))[0]['QUERY PLAN'][0].Plan;
+   const total=(plan:PlanNode)=>(plan['Shared Hit Blocks']??0)+(plan['Shared Read Blocks']??0);
+   const measure=async()=>{
+    const before=await fetched();const plan=await explain();const after=await fetched();
+    const blocks=[...after].map(([rel,v])=>({rel,catalog:v.catalog,blocks:v.blocks-(before.get(rel)?.blocks??0)})).filter(r=>r.blocks>0&&r.rel!=='pg_class'&&!r.rel.startsWith('pg_class_'));
+    return{plan,buffers:total(plan),catalog:Object.fromEntries(blocks.filter(r=>r.catalog).sort((x,y)=>x.rel.localeCompare(y.rel)).map(r=>[r.rel,r.blocks])),
+     relations:Object.fromEntries(blocks.filter(r=>!r.catalog).sort((x,y)=>y.blocks-x.blocks).map(r=>[r.rel,r.blocks]))};
+   };
+   const unwarmed=total(await explain());
+   const first=await measure(),second=await measure();
+   return{unwarmed,first,second};
+  }));
+  attempts.push({unwarmed:run.unwarmed,first:{buffers:run.first.buffers,catalog:run.first.catalog},second:{buffers:run.second.buffers,catalog:run.second.catalog}});
+  if(JSON.stringify(run.first.catalog)===JSON.stringify(run.second.catalog))return{buffers:run.first.buffers,attempts,relations:run.first.relations,joinTree:joinTreeOf(run.first.plan),
+   seqScansPayslip:planNodes(run.first.plan).some(n=>n['Node Type']==='Seq Scan'&&n['Relation Name']==='payslip'&&n.Alias==='p')};
+ }
+ throw new Error(`the relation cache was refilled during every one of ${MAX_ATTEMPTS} History measurements: ${JSON.stringify(attempts)}`);
+}
+
 describe('Release B: payroll original-employer map by company (7740) and own payslips as a set (7750)',()=>{
  it('the fixture holds the extra personas and runs',async()=>{
   expect(Object.keys(who).sort()).toEqual(['agent','all','group','head','manager','multi','narrow','partner','perfcomp','self','stale','super']);
@@ -216,19 +267,16 @@ describe('Release B: payroll original-employer map by company (7740) and own pay
   // The regression 7480's first draft and 7750's first build both caused: with P4's per-row history chain still live, a
   // cheap own-payslip arm made the planner scan every payslip first. Held here without wall time: the switched plan may
   // not seq-scan payslip where the legacy plan does not, and its buffers stay within 10% (+100) of the legacy read.
+  // Measured as historyRead does (warm-up, catalog-refill retakes); the join trees of both are printed.
   await modes({});
-  const analysed=async(ctx:SessionContext)=>must(await asApp(ctx,'1',async tx=>{
-   const lines=(await tx.execute<{'QUERY PLAN':string}>(sql`explain (analyze, buffers, costs off, timing off, summary off) ${HOT.history}`)).map(r=>r['QUERY PLAN']);
-   const top=/Buffers: shared hit=(\d+)(?: read=(\d+))?/.exec(lines.find(l=>l.includes('Buffers:'))??'');
-   return{plan:lines.join('\n'),buffers:top?Number(top[1])+Number(top[2]??0):NaN};
-  }));
   for(const name of ['narrow','multi','partner'] as const){
-   await setStepMode('p3_own_payslips','legacy');const legacy=await analysed(who[name]());
-   await setStepMode('p3_own_payslips','precomputed');const switched=await analysed(who[name]());
+   await setStepMode('p3_own_payslips','legacy');const legacy=await historyRead(who[name]());
+   await setStepMode('p3_own_payslips','precomputed');const switched=await historyRead(who[name]());
    await setStepMode('p3_own_payslips','legacy');
-   console.info('PAYROLL_READ_RELEASE_B_HISTORY_P4_LEGACY',JSON.stringify({persona:name,legacyBuffers:legacy.buffers,switchedBuffers:switched.buffers}));
-   const seq=(plan:string)=>/Seq Scan on payslip p\b/.test(plan);
-   if(!seq(legacy.plan))expect(seq(switched.plan),`${name}: switched plan seq-scans payslip\n${switched.plan}`).toBe(false);
+   console.info('PAYROLL_READ_RELEASE_B_HISTORY_P4_LEGACY',JSON.stringify({persona:name,legacyBuffers:legacy.buffers,switchedBuffers:switched.buffers,
+    sameJoinTree:legacy.joinTree===switched.joinTree,legacy:{attempts:legacy.attempts,relations:legacy.relations},switched:{attempts:switched.attempts,relations:switched.relations},
+    ...(legacy.joinTree===switched.joinTree?{joinTree:legacy.joinTree}:{legacyJoinTree:legacy.joinTree,switchedJoinTree:switched.joinTree})}));
+   if(!legacy.seqScansPayslip)expect(switched.seqScansPayslip,`${name}: switched plan seq-scans payslip\n${switched.joinTree}`).toBe(false);
    expect(Number.isFinite(legacy.buffers)&&Number.isFinite(switched.buffers),name).toBe(true);
    expect(switched.buffers,`${name} buffers`).toBeLessThanOrEqual(legacy.buffers*1.1+100);
   }
