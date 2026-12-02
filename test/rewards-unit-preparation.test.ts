@@ -187,7 +187,7 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
   // The earlier single-review preference decodes to its Business unit; one company is All companies.
   expect(dashboard.choice).toEqual({version:2,kind:'annual',period:'annual',businessUnit:buId,companies:[],year:2026});expect(dashboard.years).toEqual([2026]);
   expect(dashboard.preparing).toEqual([]);expect(dashboard.excluded).toEqual([]);
-  expect(dashboard.context).toEqual({businessUnit:'PREP-BU',companies:1,cycle:expect.any(String),cycleVaries:false,snapshot:snapshotDate,snapshotVaries:false});
+  expect(dashboard.context).toEqual({businessUnit:'Preparation unit',companies:1,cycle:expect.any(String),cycleVaries:false,snapshot:snapshotDate,snapshotVaries:false});
   expect(dashboard.companies).toEqual([{id:base.companyId,label:expect.any(String),headcount:native.rows.length,blocked:native.flags.some(f=>f.severity==='block'),preparing:false}]);
   expect(native.rows.length).toBeGreaterThan(0);
   const b=native.budgets.standard;
@@ -346,7 +346,9 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
   expect(await rewardAccessPageEntry(admin)).toEqual({companies:[{id:base.companyId}],groupRewards:false});
   await expect(rewardAccessPageCompanies(admin)).rejects.toThrow(/Group Rewards/);
   expect(JSON.stringify(administration.reviews)).not.toContain('basicCents');expect(JSON.stringify(administration.reviews)).not.toContain('policy');
-  const input={unitId,revision:(await getRewardUnit(gr,unitId)).unit.revision,before:null,after:{userId:checkerLogin,role:'gr'},reason:'Fictional HR administrator proposes another preparation checker'};
+  const input={unitId,revision:(await getRewardUnit(gr,unitId)).unit.revision,before:null,after:{userId:checkerLogin,role:'ctro'},reason:'Fictional HR administrator proposes another preparation checker'};
+  // 5785648f: Group Rewards is whole-group only; a per-review Group Rewards proposal is refused outright.
+  await expect(previewRewardAccessChange(admin,{...input,after:{userId:checkerLogin,role:'gr'}})).rejects.toMatchObject({code:'wholeGroupOnly'});
   const preview=await previewRewardAccessChange(admin,input);const saved=await saveRewardAccessChange(admin,input,preview.digest);
   expect(saved.requestId).toBeTruthy();
   const requests=await owner.db.select().from(schema.rewardAccessRequest).where(eq(schema.rewardAccessRequest.id,saved.requestId));expect(requests).toHaveLength(1);

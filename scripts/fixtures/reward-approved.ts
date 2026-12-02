@@ -36,7 +36,6 @@ async function ensureFixtureWholeGroupGroupRewards(tenantId:string){
 }
 async function ensureFixtureSetupGrant(ctx:SessionContext,createdBy=ctx.userId){
  if(!ctx.userId||!createdBy)throw new Error('A real fixture setup actor is required.');
- await ensureFixtureWholeGroupGroupRewards(ctx.tenantId);
  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
   select ${ctx.tenantId}::uuid,${ctx.userId}::uuid,null,'gr','2000-01-01',${createdBy}::uuid,'Explicit fictional setup authority'
   where not exists(select 1 from reward_setup_grant where tenant_id=${ctx.tenantId}::uuid and user_id=${ctx.userId}::uuid and company_id is null and role='gr' and active and valid_from<='2000-01-01' and valid_to is null)`);
@@ -108,6 +107,7 @@ async function createApprovedRewardUnit(ctx:SessionContext,raw:PlannedRewardUnit
  * createApprovedRewardUnit creates one review from; plan-level review creation tests use it directly. */
 async function createApprovedRewardPlan(ctx:SessionContext,raw:PlannedRewardUnitInput,fixturePolicy?:RewardPolicy,fixtureTargets?:{companyId:string;businessUnitId:string}[]):Promise<{versionId:string;name:string}>{
  await ensureFixtureSetupGrant(ctx);
+ await ensureFixtureWholeGroupGroupRewards(ctx.tenantId);
  const existing=raw.sharedPolicyVersionId?await rewardSetupPlan(ctx,raw.sharedPolicyVersionId):null;
  if(existing?.setup?.state==='approved')return {versionId:existing.source.versionId,name:existing.setup.cycleName};
  const checker=await setupChecker(ctx),why='Reviewed fixture configuration';
@@ -125,5 +125,5 @@ async function createApprovedRewardPlan(ctx:SessionContext,raw:PlannedRewardUnit
  await submitRewardSetupPlan(ctx,version.versionId,revision);await approveRewardSetupPlan(checker,version.versionId,revision+1);
  return {versionId:version.versionId,name};
 }
- return {setupChecker,setupGrades,setupCompanyStructureFixture,confirmFixturePat,setupRewardLibrariesFixture,createApprovedRewardUnit,createApprovedRewardPlan};
+ return {setupChecker,setupGrades,setupCompanyStructureFixture,confirmFixturePat,setupRewardLibrariesFixture,createApprovedRewardUnit,createApprovedRewardPlan,ensureFixtureWholeGroupGroupRewards};
 }

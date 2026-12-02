@@ -87,7 +87,8 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
  });
  it('cannot acquire its own exemption through a pending grant and preserves existing pending rows after the role changes',async()=>{
   const requester=await user('Non-exempt administrator','super_admin'),gr=await user('Independent Group Rewards');await seat(gr,'gr');
-  const self=await change(requester,requester,'gr'),pending=await self.save();expect(pending.pending).toBe(true);
+  // 5785648f: Group Rewards is whole-group only, so the self-widening request asks for CTRO on the review.
+  const self=await change(requester,requester,'ctro'),pending=await self.save();expect(pending.pending).toBe(true);
   await expect(decideRewardAccessRequest(requester,pending.requestId,true)).rejects.toMatchObject({code:'checker'});
   const target=await user('Another recipient'),waiting=await (await change(requester,target)).save();
   await seat(requester,'ctro');
@@ -121,6 +122,8 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
  });
  it('refuses last-GR loss and locked reviews and records rejection without granting access',async()=>{
   const target=await user('Recipient'),requester=await user('Non-exempt administrator','super_admin'),gr=await user('GR checker');
+  // 5785648f: a whole-group Group Rewards would cover the review; without one the old per-review seat must stay.
+  await owner.db.execute(sql`update reward_group_role_grant set active=false where tenant_id=${b.tenantId}::uuid and role='gr'`);
   const remove={unitId,revision:await revision(),before:{userId:admin.userId!,role:'gr' as const},after:null,reason};await expect(previewRewardAccessChange(admin,remove)).rejects.toMatchObject({code:'lastGr'});
   await seat(gr,'gr');const pending=await (await change(requester,target)).save();
   await expect(decideRewardAccessRequest(gr,pending.requestId,false,'tiny')).rejects.toMatchObject({code:'reason'});
