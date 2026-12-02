@@ -13,7 +13,7 @@ must recheck both installations' watermarks, ordered applied hashes and every co
 | `8090`, `8100`, `8110` | boards 5785648f + b47378d2 | Access › Users: whole-group counting, one user table, org-route seats, scope grants |
 | `8120` | board df0567ea | One grant store for Group Rewards / HR Admin / CTRO; setup-access page removed |
 | `8130` | board e87723c4 | Merit matrix versions, review binding, catch-up flag |
-| `8140` | board c0085e6b | Off-cycle section in Eligibility & dates, Company CEO notice |
+| `8140_reward_offcycle_configuration` | board c0085e6b | Off-cycle section in Eligibility & dates, Company CEO notice; journal index `11540`, timestamp `1795495008140`, SQL SHA-256 `91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409`. New: `app.reward_offcycle_config_allowed()`, `app.reward_offcycle_rules(uuid,date)`, `app.reward_offcycle_section(uuid)`, `app.reward_offcycle_opened_recipients(uuid)` (all EXECUTE to `ai_hr_app`); restates 5540's `app.reward_offcycle_year_save`, `app.reward_offcycle_cycle_readiness`, `app.reward_offcycle_balances` (grants kept). No table, policy or row change |
 
 Unused slots in a range are released when the owning branch merges.
 
