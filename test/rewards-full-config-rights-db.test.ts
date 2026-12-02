@@ -64,7 +64,7 @@ describe('app.reward_full_config_admin() (8050) and its wiring (8070)',()=>{
   expect(await full(ctro)).toBe(false);
   const viewer=await wholeGroup('ctro','Fictional viewing CTRO');
   await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
-   await tx.execute(sql`insert into reward_access_view_session(tenant_id,viewer_id,target_id,expires_at) values(${b.tenantId}::uuid,${viewer.userId}::uuid,${plain.userId}::uuid,now()+interval '1 hour')`);});
+   await tx.execute(sql`insert into reward_access_view_session(tenant_id,viewer_id,target_id) values(${b.tenantId}::uuid,${viewer.userId}::uuid,${plain.userId}::uuid)`);});
   expect(await full(viewer)).toBe(false);
   // Another tenant's whole-group grant never reaches this tenant, and this tenant's never reaches it.
   const b2=await seedBase();await setModule(b2.tenantId,'rewards','active');

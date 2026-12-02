@@ -42,7 +42,7 @@ function itemError(error:unknown):never{
 
 const itemInput=z.object({kind:z.enum(REWARD_CONFIG_ITEM_KINDS),itemId:z.uuid(),reason:z.string().trim().min(10).max(2000)}).strict();
 /** Delete (unused) or archive (used by a review past Draft) one set-up item, with a reason. */
-export function removeRewardConfigItem(ctx:SessionContext,raw:unknown){
+export async function removeRewardConfigItem(ctx:SessionContext,raw:unknown){
  const parsed=itemInput.safeParse(raw);if(!parsed.success)throw new RewardConfigItemError(reasonOrMissing(raw));
  const p=parsed.data;
  return withRewardsTenant(ctx,async tx=>{
@@ -54,7 +54,7 @@ export function removeRewardConfigItem(ctx:SessionContext,raw:unknown){
  });
 }
 /** Restore a deleted or archived item from its history: it lists and binds again. */
-export function restoreRewardConfigItem(ctx:SessionContext,raw:unknown){
+export async function restoreRewardConfigItem(ctx:SessionContext,raw:unknown){
  const parsed=itemInput.safeParse(raw);if(!parsed.success)throw new RewardConfigItemError(reasonOrMissing(raw));
  const p=parsed.data;
  return withRewardsTenant(ctx,async tx=>{

@@ -218,7 +218,10 @@ describe('Person reward history custody and upload',()=>{
   const changes=(await read()).flatMap(event=>event.changes);
   expect(changes).toContainEqual({field:'meritBp',before:null,after:500});expect(changes).toContainEqual({field:'note',before:null,after:'Fictional next-approver note'});
   await owner.db.execute(sql`update reward_entry set facts=jsonb_set(facts,'{seniorPlan}','true') where id=${entryId}::uuid`);
-  await owner.db.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason) values(${b.tenantId}::uuid,'gr','senior.manage',false,'none',${admin.userId}::uuid,'Fictional restricted field visibility test')`);
+  // Board 44c00a5d (8070) locks Group Rewards' Senior row at Full, so the unavailable field is a saved cell written as
+  // the owner with triggers off (a fixture): the review's own field level still reads it.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason) values(${b.tenantId}::uuid,'gr','senior.manage',false,'none',${admin.userId}::uuid,'Fictional restricted field visibility test')`);});
   expect(await read()).toEqual([]);
  });
 });
