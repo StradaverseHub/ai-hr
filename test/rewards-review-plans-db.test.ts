@@ -245,7 +245,8 @@ it('places every company exactly once with its reason, follows today\'s structur
  view=await rewardReviewPlans(adminCtx(b),{year:2026});const held=view.rows.find(r=>r.companyId===late)!;
  expect(held).toMatchObject({businessUnitId:null});expect(view.excludedCompanies.map(c=>c.id)).not.toContain(late);expectPartition(view,await tenantCompanyIds());
  const raw={year:2026,edits:[{...toEdit(held),planType:'no_awards' as const,reason:'Fictional employer has no awards this year'}]},preview=await previewRewardPlanGrid(adminCtx(b),raw);
- await expect(saveRewardPlanGrid(adminCtx(b),raw,preview.digest,reason)).rejects.toThrow(/Business Unit in the Group structure/);
+ // The database refusal is the query error's cause (drizzle wraps it as 'Failed query').
+ await expect(saveRewardPlanGrid(adminCtx(b),raw,preview.digest,reason)).rejects.toMatchObject({cause:{code:'22023',message:expect.stringMatching(/Business Unit in the Group structure first/)}});
 },180_000);
 it('reads an unpublished Group structure as not published yet on a closed year, and keeps the year\'s saved companies',async()=>{
  const unplaced=await newCompany('Fictional unpublished employer');
