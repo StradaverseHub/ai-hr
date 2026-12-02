@@ -87,3 +87,65 @@ could also attest the package (`actions/attest-build-provenance`) for audit only
   review stays with the release gate); a signed but older source can be installed within 14 days by someone who
   controls `ubuntu`; whoever can change main/alpha workflows or the environment can sign.
 - Production is unchanged. The helper, its configuration and its sudoers line are never installed there.
+
+## Amendment, 2 December 2026: resume after activation
+
+**Context.** The Reward Desk v42 stages 2–5 release adds a bulk-job kind, `reward_cycle_refresh` (migration 7970). Staging
+runs with `AIHR_IMPORT_WORKER_REQUIRED=1`. So `deploy.sh` activated the exact CI build and then failed at its final
+import-worker check: the old worker cannot serve the new kind (gate 46755383677, candidate `b805282ebb`, build
+`0R4leGviN1j6eA2uil2RC`). The deploy records were left as `current` = that deploy, `result=failed`,
+`phase=ci-build-health`, and `last-ok` = the previous release. Every worker route then refused:
+- this helper reads `last-ok` as "the web staging runs now";
+- the root `drain`/`activate` requires `current.result=ok`;
+- `resume-arrival` (docs/CI-STAGING-VERIFICATION-POLICY.md) needs a live worker that already serves the new kind.
+
+The release could finish only through unreviewed root steps.
+
+**Decision.** The helper admits exactly one more web state, and nothing wider:
+- `current`: `result=failed`, `phase=ci-build-health`, `exit_code=1`, `ref` = the signed source, `build_id` = the
+  running `.next/BUILD_ID`;
+- the installer's own runtime proof of that deploy: exactly one `~deployUser/.aihr-ci-builds/<installId>/runtime.json`
+  with kind `CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL`, the same source and `nextBuildId`, health 200,
+  `fullMigrationLedgerVerified: true`, and `verifiedAt` within that deploy's `started_at`..`finished_at`.
+  `deploy.sh` sets `ci-build-health` *before* `confirm-runtime`, so the phase alone cannot tell a worker-check failure
+  from a failed runtime or ledger proof; a failed `confirm-runtime` writes no `runtime.json`. This is the evidence
+  `resume-arrival` also requires (independent review of PR 413);
+- `last-ok`: a different, exact previous release;
+- no pending deploy;
+- `aihr` active and `/health` ok (the unchanged `healthy_web_state`);
+- the caller's lease held for that candidate in phase **`installing` only**;
+- the installed worker on `last-ok`'s source.
+
+For that state the helper runs the unchanged `drain` and `activate` on a pinned view of the bundle (`ResumeWeb`).
+Its `deployment_state` admits only that exact record pair and the pinned runtime proof bytes, and returns the raw records,
+so the update flow's equality brackets still refuse any change. Everything else is the bundle's own; attribute writes, such as the drain deadline,
+reach the bundle. Every other failed, running or unfinished record refuses as before, and the normal `arrived` path
+is unchanged. After the worker activates, the session runs the unchanged `verify-resume-arrival` and
+`resume-arrival`, which finish the original deploy record.
+
+**Controls.** `test/fixtures/aihr-worker-signed-upgrade-tests.py` (63 controls) covers:
+- the REAL `update.upgrade` drain and activate on a `ResumeWeb` with deterministic systemd/HTTP adapters (the drained
+  identity, the deadline reaching the bundle, the health brackets), and activation refusing a changed record, runtime
+  proof, build or health after the drain;
+- an absent, other-deploy, unverified, mismatched or duplicate runtime proof, and any exit code but 1;
+- the lease leaving `installing` between drain and activate, and a rerun resuming its own complete drain;
+- descriptor-relative, no-follow reads of the install store (a symlinked store refuses; a symlinked install directory
+  or `runtime.json`, a FIFO and a non-directory entry are skipped without a blocking read), a proof verified after
+  the deploy finished, malformed or inverted deploy times, and the 512-install bound (only UUID-named directories
+  count);
+- the positive drain and activate, and check mode;
+- refusals for: a different source; a different running or recorded build; any other phase or an unfinished record;
+  a successful record naming the wrong release; no previous release; a pending deploy; every lease phase but
+  `installing`; no lease or another candidate; an unhealthy web; and a worker on a third source;
+- the wrapper's record pinning and deadline forwarding.
+
+**Pre-release rule.** Before claiming the lease, a release session checks whether the candidate adds a
+`bulk_job_kind` (new rows in `lib/bulk-job.ts`, or a migration inserting into `bulk_job_kind`). If it does, plan the
+worker route before `operator-release deploy`. Either:
+- expect this resume path: deploy, which fails at the worker check; then `aihr-worker-upgrade upgrade`; then
+  `resume-arrival`; or
+- use the owner's drain → web → activate sequence.
+
+**Owner step.** The helper's bytes change, so the owner reinstalls it and its sudoers digest once
+([BANK-IMPORT.md](../../deploy/systemd/BANK-IMPORT.md#passwordless-staging-worker-upgrade-aihr-worker-upgrade-adr-0185)).
+Until then the installed helper keeps refusing this state.

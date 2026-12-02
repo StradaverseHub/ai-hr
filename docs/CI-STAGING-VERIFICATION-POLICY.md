@@ -71,7 +71,7 @@ A successful remote build is not completed arrival. The coordinating release own
 
 Use this only when `deploy` activated the exact CI build and then `deploy/deploy.sh` failed at its final import-worker check (`AIHR_IMPORT_WORKER_REQUIRED=1`). The deploy record is then `state=failed`, `phase=ci-build-health`, `ref=<candidate>`, `build_id=<new build>`, `built_ref=<old baseline>`, `stale_build=1`. Every other route refuses that record by design, and the installation grant expires after 30 minutes. On 13 November 2026 (batch 118, candidate `5e4363885`, gate `43439611333`) this needed a hand-made, owner-approved attestation. This route replaces that attestation. It does not relax `readyProductionBaseline` or `requireSuccessfulBuild` for any other route.
 
-Restore a live import worker first (see [BANK-IMPORT.md](../deploy/systemd/BANK-IMPORT.md#hung-worker-during-a-web-release)). Then, from the frozen candidate, with the same controller checkout that ran `deploy` and the same held lease:
+Restore a live import worker first (see [BANK-IMPORT.md](../deploy/systemd/BANK-IMPORT.md#hung-worker-during-a-web-release)). If the release adds a bulk-job kind the old worker cannot serve, a restart cannot help: run the signed worker upgrade in its resume-after-activation state first (`sudo -n /usr/local/sbin/aihr-worker-upgrade check` then `upgrade`, lease `installing`; [BANK-IMPORT.md](../deploy/systemd/BANK-IMPORT.md#passwordless-staging-worker-upgrade-aihr-worker-upgrade-adr-0185), ADR-0185 amendment). Then, from the frozen candidate, with the same controller checkout that ran `deploy` and the same held lease:
 
 ```sh
 node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs verify-resume-arrival /ABSOLUTE/CANDIDATE RUN_ID   # read-only, no lease
