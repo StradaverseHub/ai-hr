@@ -30,7 +30,11 @@ async function ensureFixtureWholeGroupGroupRewards(tenantId:string){
  const [job]=await owner.db.insert(employment).values({tenantId,personId:p.id,companyId:office.id,hiredOn:'2000-01-01',employeeCode:'GR-'+randomUUID().slice(0,8)}).returning({id:employment.id});
  // A complete People record (an assignment from the hire date), so no Group structure or People check sees a gap.
  const [dept]=await owner.db.insert(department).values({tenantId,companyId:office.id,name:'Fictional group rewards office'}).returning({id:department.id});
- await owner.db.insert(assignment).values({tenantId,employmentId:job.id,companyId:office.id,departmentId:dept.id,employmentType:'full_time',validFrom:'2000-01-01'});
+ await owner.db.transaction(async tx=>{
+  // The assignment guard admits a tenant-bound write only.
+  await tx.execute(sql`select set_config('app.tenant_id',${tenantId},true)`);
+  await tx.insert(assignment).values({tenantId,employmentId:job.id,companyId:office.id,departmentId:dept.id,employmentType:'full_time',validFrom:'2000-01-01'});
+ });
  const [u]=await owner.db.insert(appUser).values({tenantId,personId:p.id,workosUserId:randomUUID()}).returning({id:appUser.id});
  await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${tenantId}::uuid,${u.id}::uuid,'gr',true,1)`);
 }
