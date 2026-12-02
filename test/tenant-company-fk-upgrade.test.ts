@@ -2270,12 +2270,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {schemaname:'public',tablename:'reward_role_permission_version',policyname:'reward_role_permission_version_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
    {schemaname:'public',tablename:'reward_role_permission_version',policyname:'reward_role_permission_version_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'6b7e9d58809ee4629186960da8e36764',with_check:null},
    {schemaname:'public',tablename:'reward_role_permission_version',policyname:'reward_view_as_insert',permissive:'RESTRICTIVE',roles:'{public}',cmd:'INSERT',qual:null,with_check:'64d386c9dfb279b22c2b1b0801e4fe32'},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_delete',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'DELETE',qual:'8868c5bc470186e1b41c27776e90fd3e',with_check:null},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'8868c5bc470186e1b41c27776e90fd3e'},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'ad6fe465015b65b7e97e25dc80363599',with_check:null},
-   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_update',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'UPDATE',qual:'8868c5bc470186e1b41c27776e90fd3e',with_check:'8868c5bc470186e1b41c27776e90fd3e'},
-   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'8868c5bc470186e1b41c27776e90fd3e'},
-   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'ad6fe465015b65b7e97e25dc80363599',with_check:null},
+   // 8080 (44c00a5d) restates these six: the full set-up delegate's own review passes, otherwise the 5520 role levels.
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_delete',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'DELETE',qual:'53471e02e059435ea9dafe1fd24af9ce',with_check:null},
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'53471e02e059435ea9dafe1fd24af9ce'},
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'6d419b1a27441a0ffee1973a5755c3af',with_check:null},
+   {schemaname:'public',tablename:'reward_senior_award',policyname:'reward_senior_award_role_level_update',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'UPDATE',qual:'53471e02e059435ea9dafe1fd24af9ce',with_check:'53471e02e059435ea9dafe1fd24af9ce'},
+   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_insert',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'INSERT',qual:null,with_check:'53471e02e059435ea9dafe1fd24af9ce'},
+   {schemaname:'public',tablename:'reward_senior_evidence',policyname:'reward_senior_evidence_role_level_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'6d419b1a27441a0ffee1973a5755c3af',with_check:null},
    {schemaname:'public',tablename:'reward_setup_grant',policyname:'reward_setup_grant_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'SELECT',qual:'194cbd7d3fd11cfc049653fe38684a49',with_check:null},
    {schemaname:'public',tablename:'reward_snapshot_comp_movement',policyname:'reward_config_snapshot_pay_change',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'SELECT',qual:'43dace533fb958e7731144fd5d2a99ee',with_check:null},
    {schemaname:'public',tablename:'reward_unit_limit_pin',policyname:'reward_unit_limit_pin_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
@@ -3130,6 +3131,34 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_company_year_review',name:'reward_config_creation_year_insert',cmd:'INSERT',role:'ai_hr_owner',using:null,check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
    {table:'reward_governance',name:'reward_config_creator_governance_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[])',check:null},
    {table:'reward_governance_history',name:'reward_config_creator_history_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND unit_id=ANY((SELECT app.reward_config_creator_unit_ids())::uuid[])',check:null},
+   // 8070 (44c00a5d): extra page access is written by the whole-group full set-up authority too.
+   {table:'reward_page_grant',name:'reward_page_grant_full_config',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_full_config_admin())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_full_config_admin())'},
+   // 8080 (44c00a5d): removed / archived set-up items (owner only), the owner's usage reads while a removal definer runs,
+   // and the full set-up delegate's own draft review (deletion and PAT basis).
+   {table:'reward_config_item_state',name:'reward_config_item_state_owner',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id()',check:'tenant_id=app.current_tenant_id()'},
+   {table:'reward_library',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_library_version',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_policy_group',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_pat_version',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_plan_setup',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_unit_setup',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_governance',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_uploaded_review',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_governance_public',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_unit',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_unit',name:'reward_full_config_delegate_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_entry',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_entry',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_entry',name:'reward_full_config_delegate_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance_history',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_governance_history',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance_public',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_senior_award',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_senior_evidence',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_senior_evidence',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   // 8120 (df0567ea): the owner retires an old company-scoped Manage setup permissions grant (inactive only).
+   {table:'reward_setup_grant',name:'reward_setup_grant_retire_owner',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL',check:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL AND NOT active'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -3474,15 +3503,32 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isCustomPcbGrant=(row:Record<string,unknown>)=>row.rel==='employment_tax_selection_my'&&(row.col==='custom_pcb_amount'||row.col==='custom_pcb_rate');
   expect(beforePerformancePrivileges.columns.filter(isCustomPcbGrant)).toEqual([]);
   expect(afterPerformancePrivileges.columns.filter(isCustomPcbGrant).map(row=>[row.col,row.acl])).toEqual([['custom_pcb_amount','{ai_hr_app=w/postgres}'],['custom_pcb_rate','{ai_hr_app=w/postgres}']]);
+  // 8080 (44c00a5d) restates 3701's withholding read policy (the full set-up delegate's own review passes); 8120
+  // (df0567ea) takes INSERT and UPDATE on reward_setup_grant from the application (SELECT kept). Both are checked here
+  // exactly and then compared as they were before.
+  const isWithholding=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='reward_unit'&&row.policyname==='reward_preparation_unit_withholding';
+  const renderedWithholding=await storage.client.begin(async tx=>{
+   await tx.unsafe("create policy approved_forward_reference on public.reward_unit as restrictive for select to ai_hr_app using (kind<>'annual' OR NOT preparation_required OR id=(SELECT app.reward_full_config_delegate_unit()) OR EXISTS(SELECT 1 FROM app.reward_roles(id)))");
+   const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='reward_unit' and policyname='approved_forward_reference'`;
+   await tx.unsafe('drop policy approved_forward_reference on public.reward_unit');return row.qual;
+  });
+  const beforeWithholding=beforePerformancePrivileges.policies.find(isWithholding),afterWithholding=afterPerformancePrivileges.policies.find(isWithholding);
+  expect(beforeWithholding).toBeTruthy();expect(afterWithholding?.qual).toBe(renderedWithholding);
+  expect({...afterWithholding,qual:beforeWithholding?.qual}).toEqual(beforeWithholding);
+  const beforeSetupGrant=beforePerformancePrivileges.relations.find(row=>row.rel==='reward_setup_grant');
+  expect(beforeSetupGrant).toBeTruthy();
+  expect(await storage.client`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as ins,has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as upd,
+   has_table_privilege('ai_hr_app','public.reward_setup_grant','SELECT') as sel`).toEqual([{ins:false,upd:false,sel:true}]);
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
-    row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row),
+    row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
    columns:afterPerformancePrivileges.columns.filter(row=>!isCustomPcbGrant(row)&&row.rel!==receiptTable&&row.rel!==clockTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
    functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)),
    policies:afterPerformancePrivileges.policies.filter(row=>!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)).map(row=>
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
-      isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row)),
+      isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
+     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:row),
   };
   expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);

@@ -107,8 +107,8 @@ it('moves every group-wide setup grant into the one grant store unchanged and le
   expect(t1Lines.find(l=>l.key===`gr:${u.u3}`)?.before).toBe(`Set-up grant ${[ids.s3a,ids.s3b].join(', ')}`);
   expect(t1Lines.find(l=>l.key===`gr:${u.u1}`)?.after).toBe('Active · 2026-11-06 – open');
   // The application role can no longer write the old store; reading it stays possible.
-  const acl=await target.client<{insert:boolean;update:boolean;select:boolean}[]>`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as insert,
-   has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as update,has_table_privilege('ai_hr_app','public.reward_setup_grant','SELECT') as select`;
-  expect(acl).toEqual([{insert:false,update:false,select:true}]);
+  const acl=await target.client<{ins:boolean;upd:boolean;sel:boolean}[]>`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as ins,
+   has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as upd,has_table_privilege('ai_hr_app','public.reward_setup_grant','SELECT') as sel`;
+  expect(acl).toEqual([{ins:false,upd:false,sel:true}]);
  }finally{await target.client.end({timeout:5});if(created)await admin.unsafe(`DROP DATABASE "${dbName}" WITH (FORCE)`);await admin.end({timeout:5});rmSync(directory,{recursive:true,force:true});}
 },480_000);
