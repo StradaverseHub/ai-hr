@@ -48,7 +48,12 @@ export type RewardMultiplierSuggestion = ReturnType<typeof calculateRewards>['su
  *  constants with pools and lump-sum settings from the policy, which is exactly the behaviour before Limit Controls. */
 export type RewardCalculationControls = { bonusPools?:{standard:number;h:number}; poolStatus?: 'not-set' | 'provisional' | 'final' | 'legacy'; seniorAwards?: Record<string,{newBasicCents:number;bonusCents:number}>; limits?: RewardLimits;
   /** 5cbc73b6 — the company's Bonus structure from Organisation & route (board ae15b9d4), when that flag is read. */
-  bonusStructure?: 'standard' | 'branch' | null };
+  bonusStructure?: 'standard' | 'branch' | null;
+  /** e87723c4 — STAR / SSTAR below the CR floor. 'flag' (the default, owner plan of 2 December 2026): each is flagged
+   *  CATCHUP-01 as a catch-up candidate and no catch-up amount is added; the top-up to the range minimum stays.
+   *  'cohort': the earlier special-pool cohort catch-up, kept only for reviews released before that change
+   *  (reward_catch_up_legacy, migration 8130) so their amounts never move. */
+  catchUp?: 'flag' | 'cohort' };
 /** 5cbc73b6 — the one accessor for "is this company on the branch-factor bonus structure". Pricing follows the
  *  company's Bonus structure chosen on Organisation & route, never the company's name. That flag is owned by the
  *  Organisation & route lane (ae15b9d4) and is not on this base yet: until a caller passes it, the review's own
@@ -75,6 +80,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   // 08405a0f: confirmed on or after this date with a pay change: no increment; absent, the exclusion window start (today's rule).
   const confirmationPayChangeFrom = policy.confirmationPayChangeFrom ?? policy.blockedFrom;
   const branchStructure = rewardBonusStructure(policy, controls.bonusStructure) === 'branch';
+  const cohortCatchUp = controls.catchUp === 'cohort';
   const rows: CalculatedEntry[] = entries.map(e => {
     const f = factsSchema.parse(e.facts), r = recommendationSchema.parse(e.recommendation), s = e.source;
     flags.push(...rewardArchitectureFlags(e.id,s));
@@ -141,14 +147,17 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     const excluded = group.filter(x => payWindowReasons.includes(x.incrementReason));
     b.excludedCount = excluded.length; b.excludedPayrollCents = sum(excluded.map(x => x.source.basicCents));
     b.bonusPoolCents = plan!=='ec'&&controls.bonusPools ? controls.bonusPools[plan] : ratio(ratio(b.bonusPayrollCents, policy.patActual, policy.patTarget), policy.targetMonthsBp, 10000);
-    // Special pool funds the same half-percent catch-up cohort as the reference, within each plan.
+    // STAR / SSTAR below the CR floor. Cohort mode (reviews released before e87723c4 only): the special pool funds the
+    // same half-percent catch-up cohort as the reference, within each plan. Flag mode: candidates only.
     const stars = group.filter(x => x.incrementEligible && ['STAR', 'SSTAR'].includes(x.facts.talent ?? '') && policy.ranges[x.recommendation.promotionGrade ?? x.source.grade] && x.source.basicCents * 10000 < policy.ranges[x.recommendation.promotionGrade ?? x.source.grade][1] * crFloorBp);
     const starPayroll = sum(stars.map(x => x.source.basicCents));
     const maximumNeed = Math.max(0, ...stars.map(x => Math.max(0, ratio(Math.max(0, ratio(policy.ranges[x.recommendation.promotionGrade ?? x.source.grade][1], crFloorBp, 10000) - x.source.basicCents - x.meritCents - x.promotionCents), 10000, x.source.basicCents))));
     const cohortBp = starPayroll > 0 ? Math.floor(Math.min(ratio(b.pools[2], 10000, starPayroll), maximumNeed) / 50) * 50 : 0;
     for (const x of group) {
       const r = x.recommendation, range = policy.ranges[r.promotionGrade ?? x.source.grade];
-      const catchUp = stars.includes(x) ? increase(x.source.basicCents, x.promotionBp ? cohortBp : Math.min(cohortBp, Math.max(0, 1000 - x.meritBp))) : 0;
+      // e87723c4: a catch-up candidate is only flagged; the Company CEO keys any catch-up as a special adjustment.
+      if (!cohortCatchUp && stars.includes(x) && x.activeInReview) add('review', 'CATCHUP-01', `Catch-up candidate: ${x.facts.talent} below CR ${(crFloorBp / 10000).toFixed(2)}. No catch-up is added automatically.`, x.id);
+      const catchUp = cohortCatchUp && stars.includes(x) ? increase(x.source.basicCents, x.promotionBp ? cohortBp : Math.min(cohortBp, Math.max(0, 1000 - x.meritBp))) : 0;
       const topUp = range && x.incrementEligible ? Math.max(0, Math.ceil((range[0] - x.source.basicCents - x.meritCents - x.promotionCents - catchUp) / 100) * 100) : 0;
       x.suggestedSpecialCents = catchUp + topUp;
       x.suggestedSpecialBp = x.source.basicCents ? ratio(x.suggestedSpecialCents, 10000, x.source.basicCents, 'nearest') : 0;

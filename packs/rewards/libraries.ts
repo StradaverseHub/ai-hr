@@ -10,7 +10,7 @@ import {libraryVersionQueryTx,rewardLibrariesQueryTx,rewardPlanLibraryChoicesQue
 import {configRewardSetupQueryPort} from './setup-config-query-port';
 import {legacyRewardSetupQueryPort} from './setup-legacy-query-port';
 import {BRANCH_SEGMENTS,DEFAULT_BRANCH_FACTORS,DEFAULT_MERIT_MATRIX,MATRIX_GRADES,RewardMatrixError,bonusMonthsIssues,branchFactorIssues,defaultBonusMonths,
- validateMeritMatrix,validateSalaryOverride,salaryStructureIssues,type MeritMatrix,type MonthsRow,type SalaryOverride,type SalaryRange} from './matrices-model';
+ validateMeritMatrix,meritMatrixDifferences,validateSalaryOverride,salaryStructureIssues,type MeritMatrix,type MonthsRow,type SalaryOverride,type SalaryRange} from './matrices-model';
 import type {BonusLibrary,SalaryLibrary} from './setup-model';
 import type {ArchitectureGrade} from '../job-architecture/model';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigLines,rewardConfigMoney,rewardConfigMonths,rewardConfigSummary,rewardConfigSummaryDigest} from './config-change';
@@ -126,9 +126,19 @@ export function rewardLibraryHistory(ctx:SessionContext,id:string){
 export {RewardMatrixError} from './matrices-model';
 
 type LibraryRow={libraryId:string;kind:'salary'|'bonus';name:string;groupDefault:boolean;tags:string[];versionId:string|null;revision:number|null;data:RewardLibrary|null;workingId:string|null;workingLock:number|null};
+/** e87723c4 — one merit matrix version of a reward year (migration 8130): who saved it, and the reviews that use it
+ *  (`released` of them are released, so the version is locked for them). */
+export type RewardMeritVersion={id:string;revision:number;state:'draft'|'active'|'superseded';matrix:MeritMatrix;action:string;reason:string;lock:number;
+ at:string;byName:string|null;savedAt:string;savedByName:string|null;reviews:number;released:number};
+type StoredMeritVersion=Omit<RewardMeritVersion,'matrix'>&{data:MeritMatrix};
+const meritVersion=(v:StoredMeritVersion|null|undefined):RewardMeritVersion|null=>{if(!v)return null;const {data,...rest}=v;return{...rest,matrix:data};};
 export type RewardMatricesView={
  year:number;canView:{merit:boolean;salary:boolean};canManage:{merit:boolean;bonus:boolean;salary:boolean};
- merit:{matrix:MeritMatrix;revision:number|null;action:string|null;at:string|null;byName:string|null;isDefault:boolean};
+ /** The year's ACTIVE merit version (DEFAULT_MERIT_MATRIX, isDefault, while the year has none). */
+ merit:{matrix:MeritMatrix;revision:number|null;action:string|null;at:string|null;byName:string|null;isDefault:boolean;version:RewardMeritVersion|null};
+ meritDraft:RewardMeritVersion|null;meritVersions:RewardMeritVersion[];meritPrevious:{year:number;revision:number;matrix:MeritMatrix}|null;
+ /** The year's branch-factor reviews (each has its own branch rating table). */
+ branchReviews:{unitId:string;company:string}[];
  bonus:{library:LibraryRow|null;rows:Record<string,MonthsRow>;isDefault:boolean};
  branch:{library:LibraryRow|null;factors:Record<string,MonthsRow>;isDefault:boolean};
  salary:{library:LibraryRow|null;rows:Record<string,SalaryRange>};
@@ -144,7 +154,8 @@ const pickLibrary=(rows:LibraryRow[],kind:'salary'|'bonus',type?:'standard'|'bra
 export function rewardMatricesView(ctx:SessionContext,year:number):Promise<RewardMatricesView|null>{
  setupYear.parse(year);
  return setupReadTenant(ctx,async tx=>{
-  const [row]=await tx.execute<{m:{meritView:boolean;salaryView:boolean;merit:{data:MeritMatrix;revision:number;action:string;at:string;byName:string|null}|null;overrides:RewardMatricesView['overrides']}|null;
+  const [row]=await tx.execute<{m:{meritView:boolean;salaryView:boolean;meritManage?:boolean;merit:StoredMeritVersion|null;meritDraft?:StoredMeritVersion|null;meritVersions?:StoredMeritVersion[];
+   meritPrevious?:{year:number;revision:number;data:MeritMatrix}|null;branchReviews?:{unitId:string;company:string}[];overrides:RewardMatricesView['overrides']}|null;
    bonusManage:boolean;salaryManage:boolean;libs:LibraryRow[]|null;grades:{gradeId:string;code:string;name:string}[]|null;companies:{id:string;name:string}[]|null;units:{id:string;name:string;company:string}[]|null}>(sql`select
    app.reward_matrices(${year}) as m,
    coalesce(app.reward_config_page_allowed(null::uuid,'bonus.view','manage'),false) as "bonusManage",
@@ -166,29 +177,54 @@ export function rewardMatricesView(ctx:SessionContext,year:number):Promise<Rewar
   const months=Object.fromEntries(MATRIX_GRADES.map(g=>[g,(bonusData?.rows.find(r=>r.grade===g)?.months as MonthsRow|undefined)??defaultBonusMonths(g)]));
   const factors=Object.fromEntries(BRANCH_SEGMENTS.map(s=>[s,(branchData?.segments.find(x=>x.name===s)?.factors as MonthsRow|undefined)??DEFAULT_BRANCH_FACTORS[s]]));
   const ranges=Object.fromEntries((salaryData?.rows??[]).flatMap(r=>r.minimumCents&&r.midpointCents&&r.maximumCents?[[r.grade,{minimumCents:r.minimumCents,midpointCents:r.midpointCents,maximumCents:r.maximumCents}]]:[]));
-  const merit=row.m.merit;
-  return{year,canView:{merit:row.m.meritView,salary:row.m.salaryView},canManage:{merit:row.bonusManage,bonus:row.bonusManage,salary:row.salaryManage},
-   merit:{matrix:merit?.data??DEFAULT_MERIT_MATRIX,revision:merit?.revision??null,action:merit?.action??null,at:merit?.at??null,byName:merit?.byName??null,isDefault:!merit},
+  const merit=row.m.merit,previous=row.m.meritPrevious;
+  return{year,canView:{merit:row.m.meritView,salary:row.m.salaryView},canManage:{merit:!!row.m.meritManage,bonus:row.bonusManage,salary:row.salaryManage},
+   merit:{matrix:merit?.data??DEFAULT_MERIT_MATRIX,revision:merit?.revision??null,action:merit?.action??null,at:merit?.at??null,byName:merit?.byName??null,isDefault:!merit,version:meritVersion(merit)},
+   meritDraft:meritVersion(row.m.meritDraft),meritVersions:(row.m.meritVersions??[]).map(v=>meritVersion(v)!),meritPrevious:previous?{year:previous.year,revision:previous.revision,matrix:previous.data}:null,branchReviews:row.m.branchReviews??[],
    bonus:{library:bonusLib,rows:months,isDefault:!bonusLib},branch:{library:branchLib,factors,isDefault:!branchLib},salary:{library:salaryLib,rows:ranges},
    overrides:row.m.overrides??[],grades,scopes:{companies:row.companies??[],businessUnits:row.units??[]}};
  });
 }
 const matrixSaveSchema=z.object({year:setupYear,reason:setupReason,reset:z.boolean().default(false)}).strict();
-/** The group merit matrix: a new revision, or the shipped default on reset. */
-export async function saveRewardMeritMatrix(ctx:SessionContext,raw:{year:number;matrix:unknown;reason:string;reset?:boolean}){
+/** e87723c4 — the group merit matrix of a reward year (migration 8130, app.reward_merit_matrix_save):
+ *  - mode 'draft': Save as draft (the year's one working copy; nothing uses it until it is made active);
+ *  - mode 'active': Save and make active. The previous active version is superseded; draft reviews not yet released
+ *    move to the new version and every released review keeps the version it has (locked);
+ *  - mode 'discard': delete the draft.
+ *  `draftId` / `lock` name the draft the page showed (none: null), so a draft changed meanwhile refuses. Values are
+ *  validated here (0 or more, up to 100 %, one decimal place); a row out of order is only a warning. `source` says how
+ *  the values were filled in (typed, copied from the previous year, imported from Excel, the shipped default) for the
+ *  Activity row. Every save writes one reward_config_change row with the cells before and after. */
+export type RewardMeritSaveMode='draft'|'active'|'discard';
+export async function saveRewardMeritMatrix(ctx:SessionContext,raw:{year:number;matrix:unknown;reason:string;reset?:boolean;mode?:RewardMeritSaveMode;draftId?:string|null;lock?:number|null;
+ source?:'entered'|'copied'|'imported'|'default'}){
  const p=matrixSaveSchema.parse({year:raw.year,reason:raw.reason,reset:raw.reset??false});
- const matrix=p.reset?DEFAULT_MERIT_MATRIX:validateMeritMatrix(raw.matrix);
+ const mode=z.enum(['draft','active','discard']).parse(raw.mode??'active'),draftId=raw.draftId?setupUuid.parse(raw.draftId):null,lock=draftId?z.number().int().min(0).parse(raw.lock):null;
+ const matrix=mode==='discard'?null:p.reset?DEFAULT_MERIT_MATRIX:validateMeritMatrix(raw.matrix);
+ const source=p.reset?'default':raw.source??'entered';
  return setupTenant(ctx,async tx=>{
-  await configPageAuthority(tx,'bonus.view',null,'manage');await setupPersonTx(tx);await setupLock(tx,ctx,'library');
-  const [current]=await tx.execute<{m:{merit:{data:MeritMatrix}|null}|null}>(sql`select app.reward_matrices(${p.year}) as m`);
-  const before=current?.m?.merit?.data??DEFAULT_MERIT_MATRIX;
-  const lines=(Object.keys(DEFAULT_MERIT_MATRIX) as (keyof MeritMatrix)[]).flatMap(t=>[0,1,2].flatMap(i=>before[t][i]===matrix[t][i]?[]:[{key:`${t}:${i}`,label:`${t} ${['Below Min','In Range','Above Max'][i]}`,before:`${before[t][i]/100}%`,after:`${matrix[t][i]/100}%`}]));
-  let revision:number;
-  try{const [saved]=await tx.execute<{revision:number}>(sql`select app.reward_matrix_save(${p.year},'merit','group',null::uuid,${JSON.stringify(matrix)}::jsonb,${p.reset?'reset':'saved'},${p.reason}) as revision`);revision=saved.revision;}
-  catch(error){if(String((error as Error)?.message??'').includes('forbidden')||String((error as {cause?:Error})?.cause?.message??'').includes('forbidden'))throw new RewardMatrixError('forbidden','This Rewards configuration is not available to you.');throw error;}
-  await recordRewardConfigChangeTx(tx,ctx,{area:'bonus',action:p.reset?'restored':'saved',itemId:null,itemLabel:`Merit matrix ${p.year}`,companyIds:[],versionRef:String(revision),reason:p.reason,
-   summary:rewardConfigSummary({area:'bonus',itemLabel:`Merit matrix ${p.year}`,lines,affected:[],highImpact:[]}),restoredFrom:p.reset?'default':null});
-  return{revision};
+  await setupPersonTx(tx);await setupLock(tx,ctx,'library');
+  let saved:{versionId:string;revision:number;state:string;previous:{id:string;revision:number;data:MeritMatrix}|null;draftBefore:MeritMatrix|null;moved:number;kept:number};
+  try{const [r]=await tx.execute<{v:typeof saved}>(sql`select app.reward_merit_matrix_save(${p.year},${matrix?JSON.stringify(matrix):null}::jsonb,${mode},${draftId}::uuid,${lock}::integer,${p.reset?'reset':'saved'},${p.reason}) as v`);saved=r.v;}
+  catch(error){
+   const text=`${String((error as Error)?.message??'')} ${String((error as {cause?:Error})?.cause?.message??'')}`;
+   if(text.includes('reward-matrix-forbidden'))throw new RewardMatrixError('forbidden','This Rewards configuration is not available to you.');
+   if(text.includes('reward-matrix-changed'))throw new RewardMatrixError('changed','The merit matrix draft changed since you opened it. Open the page again and repeat your change.');
+   if(text.includes('reward-matrix-invalid'))throw new RewardMatrixError('invalid','Enter a percentage of 0 or more (up to 100) with no more than one decimal place in every cell.');
+   throw error;
+  }
+  // Before: for an activation, the version reviews used until now; for a draft, the draft it edits (else the active
+  // version); the shipped default when the year had neither.
+  const before=mode==='active'?saved.previous?.data??DEFAULT_MERIT_MATRIX:saved.draftBefore??saved.previous?.data??DEFAULT_MERIT_MATRIX;
+  const label=`Merit matrix ${p.year} · version ${saved.revision}`;
+  const lines:{key:string;label:string;before:string|null;after:string|null}[]=mode==='discard'?[{key:'discarded',label:'Draft',before:'Saved',after:'Discarded'}]
+   :meritMatrixDifferences(before,matrix!).map(d=>({key:`${d.talent}:${d.position}`,label:`${d.talent} ${({below:'Below Min',in:'In Range',above:'Above Max'} as const)[d.position]}`,before:`${(d.before/100).toFixed(1)}%`,after:`${(d.after/100).toFixed(1)}%`}));
+  if(mode==='active'&&saved.previous)lines.push({key:'superseded',label:`Version ${saved.previous.revision}`,before:'Active',after:'Superseded'});
+  if(mode==='active'&&saved.moved)lines.push({key:'moved',label:'Draft reviews not yet released',before:null,after:`${saved.moved} now use version ${saved.revision}`});
+  const action=mode==='discard'?'draft-discarded':mode==='draft'?(source==='entered'?'drafted':`drafted-${source}`):(source==='entered'?'activated':`activated-${source}`);
+  await recordRewardConfigChangeTx(tx,ctx,{area:'bonus',action,itemId:saved.versionId,itemLabel:label,companyIds:[],versionRef:String(saved.revision),reason:p.reason,
+   summary:rewardConfigSummary({area:'bonus',itemLabel:label,lines,affected:[],highImpact:saved.kept?['released-library']:[]}),restoredFrom:p.reset?'default':null});
+  return{revision:saved.revision,versionId:saved.versionId,state:saved.state as 'draft'|'active'|'discarded',moved:saved.moved,kept:saved.kept};
  });
 }
 /** A company or business-unit salary structure (only the grades it sets), or its removal (data null). */

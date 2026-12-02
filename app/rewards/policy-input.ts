@@ -39,7 +39,8 @@ export function rewardPolicyFromForm(f:FormData,p:RewardPolicy,options:{context?
       if(kind==='branchFactors'&&str(f,'bonusStructure')!=='branch')continue;
       if(!options.libraryOwned&&policyGridIssues(kind,gridRows[kind]).length)throw new RewardPolicyInputError('Correct the highlighted policy grid cells.');
     }
-    const meritMatrix = Object.fromEntries(talents.map(t => [t, [0, 1, 2].map(pos => Math.round(number(f, `merit.${t}.${pos}`) * 100))]));
+    // e87723c4: a review bound to a Matrices merit version does not submit the (disabled) cells; its matrix stays.
+    const meritMatrix = f.has(`merit.${talents[0]}.0`) ? Object.fromEntries(talents.map(t => [t, [0, 1, 2].map(pos => Math.round(number(f, `merit.${t}.${pos}`) * 100))])) : p.meritMatrix;
     const shared=options.context==='shared';
     const eligibility=f.get('policyEligibilityVersion')==='1'?{activeAsOf:str(f,'activeAsOf'),minimumBonusRating:str(f,'minimumBonusRating'),excludeNotice:f.get('excludeNotice')==='on',excludeErCase:f.get('excludeErCase')==='on'}:{};
     const branchRatings = shared?{}:f.has('branchRatings')?Object.fromEntries(lines(str(f, 'branchRatings'), 2)):p.branchRatings;

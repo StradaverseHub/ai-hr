@@ -214,15 +214,16 @@ describe('5cbc73b6 Matrices: merit matrix and salary overrides',()=>{
   expect(before?.merit).toMatchObject({matrix:DEFAULT_MERIT_MATRIX,isDefault:true});
   const changed={...DEFAULT_MERIT_MATRIX,SCORE:[650,450,300] as [number,number,number]};
   await expect(saveRewardMeritMatrix(gr.ctx,{year,matrix:{...changed,PIP:undefined},reason:'Fictional matrix agreed with the CTRO'})).rejects.toThrow();
-  expect(await saveRewardMeritMatrix(gr.ctx,{year,matrix:changed,reason:'Fictional matrix agreed with the CTRO'})).toEqual({revision:1});
+  // e87723c4: a save without a mode is "Save and make active" (8130); the version is the year's active one.
+  expect(await saveRewardMeritMatrix(gr.ctx,{year,matrix:changed,reason:'Fictional matrix agreed with the CTRO'})).toMatchObject({revision:1,state:'active'});
   expect((await rewardMatricesView(gr.ctx,year))!.merit).toMatchObject({matrix:changed,revision:1,isDefault:false});
-  expect(await saveRewardMeritMatrix(gr.ctx,{year,matrix:null,reset:true,reason:'Fictional reset to the shipped default'})).toEqual({revision:2});
+  expect(await saveRewardMeritMatrix(gr.ctx,{year,matrix:null,reset:true,reason:'Fictional reset to the shipped default'})).toMatchObject({revision:2,state:'active'});
   expect((await rewardMatricesView(gr.ctx,year))!.merit).toMatchObject({matrix:DEFAULT_MERIT_MATRIX,action:'reset'});
   await saveRewardSalaryOverride(gr.ctx,{year,scopeKind:'company',scopeId:companyB,data:{rows:{'12':{minimumCents:310000,midpointCents:410000,maximumCents:520000}}},reason:'Fictional agreed company range'});
   await expect(saveRewardSalaryOverride(gr.ctx,{year,scopeKind:'company',scopeId:companyB,data:{rows:{'12':{minimumCents:410000,midpointCents:410000,maximumCents:520000}}},reason:'Fictional agreed company range'})).rejects.toThrow();
   expect((await rewardMatricesView(gr.ctx,year))!.overrides.map(o=>[o.scopeKind,o.label,o.data.rows['12']?.midpointCents])).toEqual([['company','Fictional Data Second Sdn Bhd',410000]]);
   const log=await owner.db.execute<{area:string;action:string;item_label:string}>(sql`select area,action,item_label from reward_config_change where tenant_id=${b.tenantId}::uuid and area in ('bonus','salary') order by at,id`);
-  expect(log.map(r=>[r.area,r.action])).toEqual([['bonus','saved'],['bonus','restored'],['salary','saved']]);
+  expect(log.map(r=>[r.area,r.action])).toEqual([['bonus','activated'],['bonus','activated-default'],['salary','saved']]);
   await expect(saveRewardMeritMatrix(pbp.ctx,{year,matrix:changed,reason:'Fictional matrix by a PBP'})).rejects.toThrow();
  });
 });

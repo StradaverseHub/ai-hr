@@ -32,11 +32,57 @@ const bp = z.number().int().min(0).max(10000);
 export const meritMatrixSchema = z.object(Object.fromEntries(talents.map(t => [t, z.tuple([bp, bp, bp])])) as Record<typeof talents[number], z.ZodTuple<[typeof bp, typeof bp, typeof bp]>>).strict();
 export class RewardMatrixError extends Error { constructor(public code: 'invalid' | 'forbidden' | 'changed', message: string) { super(message); this.name = 'RewardMatrixError'; } }
 
-/** Merit matrix: every talent row and range position present, 0 % to 100 %, two decimal places (whole basis points). */
+/** Merit matrix (board e87723c4): every talent row and range position present, 0 % to 100 %, one decimal place
+ *  (basis points in steps of 10). Earlier 7970 revisions may hold two decimals; they stay readable, and a new save
+ *  must use one. */
 export function validateMeritMatrix(raw: unknown): MeritMatrix {
   const parsed = meritMatrixSchema.safeParse(raw);
-  if (!parsed.success) throw new RewardMatrixError('invalid', 'Enter a percentage from 0 to 100 with no more than two decimal places in every cell.');
+  if (!parsed.success || Object.values(parsed.data as MeritMatrix).some(row => row.some(v => v % 10 !== 0)))
+    throw new RewardMatrixError('invalid', 'Enter a percentage of 0 or more (up to 100) with no more than one decimal place in every cell.');
   return parsed.data as MeritMatrix;
+}
+/** e87723c4 — the rows that do not run Below Min ≥ In Range ≥ Above Max. A warning only: the matrix can still be saved. */
+export function meritRowWarnings(matrix: MeritMatrix): { talent: typeof talents[number]; position: 'in' | 'above'; value: number; previous: number }[] {
+  return talents.flatMap(talent => {
+    const [below, within, above] = matrix[talent];
+    return [...(within > below ? [{ talent, position: 'in' as const, value: within, previous: below }] : []),
+      ...(above > within ? [{ talent, position: 'above' as const, value: above, previous: within }] : [])];
+  });
+}
+/** e87723c4 — the cells that differ between two merit matrices (Compare versions). */
+export function meritMatrixDifferences(a: MeritMatrix, b: MeritMatrix): { talent: typeof talents[number]; position: typeof MERIT_POSITIONS[number]; before: number; after: number }[] {
+  return talents.flatMap(talent => MERIT_POSITIONS.flatMap((position, i) => a[talent][i] === b[talent][i] ? [] : [{ talent, position, before: a[talent][i], after: b[talent][i] }]));
+}
+/** "4.5" (a typed or imported percentage) → 450 basis points; anything else (blank, negative, two decimals, text) → NaN,
+ *  which validateMeritMatrix refuses. */
+export function meritPercentBp(value: unknown): number {
+  const s = String(value ?? '').trim().replace(/%$/, '').trim();
+  return /^\d{1,3}(\.\d)?$/.test(s) ? Math.round(Number(s) * 10) * 10 : Number.NaN;
+}
+/** The merit workbook (Download template / Import from Excel): one row per talent rating, in %. */
+export const MERIT_WORKBOOK_COLUMNS = ['Talent rating', 'Below Min', 'In Range', 'Above Max'] as const;
+export function meritWorkbookRows(matrix: MeritMatrix): Record<typeof MERIT_WORKBOOK_COLUMNS[number], string>[] {
+  return talents.map(talent => ({ 'Talent rating': talent, 'Below Min': (matrix[talent][0] / 100).toFixed(1), 'In Range': (matrix[talent][1] / 100).toFixed(1), 'Above Max': (matrix[talent][2] / 100).toFixed(1) }));
+}
+/** Reads an imported merit sheet (header row first, as `workbookRows` returns it): each talent rating exactly once,
+ *  three percentages each. Returns the matrix (unvalidated cells are NaN) and the problems, by talent or column. */
+export function meritMatrixFromWorkbook(rows: readonly Record<string, string>[]): { matrix: MeritMatrix; problems: string[] } {
+  const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
+  const problems: string[] = [];
+  const key = (row: Record<string, string>, name: string) => Object.keys(row).find(k => norm(k) === norm(name));
+  if (!rows.length || MERIT_WORKBOOK_COLUMNS.some(c => !key(rows[0], c))) return { matrix: Object.fromEntries(talents.map(t => [t, [Number.NaN, Number.NaN, Number.NaN]])) as unknown as MeritMatrix, problems: ['columns'] };
+  const found = new Map<string, [number, number, number]>();
+  for (const row of rows) {
+    const talent = String(row[key(row, 'Talent rating')!] ?? '').trim().toUpperCase();
+    if (!talent && MERIT_WORKBOOK_COLUMNS.slice(1).every(c => !String(row[key(row, c)!] ?? '').trim())) continue;
+    if (!(talents as readonly string[]).includes(talent)) { problems.push(`talent:${talent || '?'}`); continue; }
+    if (found.has(talent)) { problems.push(`duplicate:${talent}`); continue; }
+    const cells = MERIT_WORKBOOK_COLUMNS.slice(1).map(c => meritPercentBp(row[key(row, c)!])) as [number, number, number];
+    if (cells.some(v => !Number.isFinite(v) || v > 10000)) problems.push(`value:${talent}`);
+    found.set(talent, cells);
+  }
+  for (const t of talents) if (!found.has(t)) problems.push(`missing:${t}`);
+  return { matrix: Object.fromEntries(talents.map(t => [t, found.get(t) ?? [Number.NaN, Number.NaN, Number.NaN]])) as unknown as MeritMatrix, problems };
 }
 /** Bonus months: UA is 0, months rise from UA to OU, two decimal places (multiples of 0.01 month). */
 export function bonusMonthsIssues(rows: Record<string, readonly number[]>): string[] {

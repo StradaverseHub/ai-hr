@@ -80,8 +80,16 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
   if(persona==='gr'){
    await page.getByRole('heading',{name:mx.title}).first().waitFor();await settle(page);
    const text=await clean(page);
-   for(const label of ['SSTAR','JG 22','Non-exec',mx.merit.reset,mx.bonus.reset,mx.branch.reset])expect(text).toContain(label);
+   // e87723c4: three tabs; the merit matrix tab opens first with its version actions and the 2026 defaults.
+   for(const label of ['SSTAR',mx.tabs.merit,mx.tabs.bonus,mx.tabs.branch,mx.merit.saveDraft,mx.merit.saveActive,mx.merit.history,mx.merit.checkTitle])expect(text).toContain(label);
    expect(await page.getByRole('textbox',{name:'SCORE In Range'}).inputValue()).toBe('4.5');
+   for(const [tab,labels] of [['bonus',['JG 22',mx.bonus.reset]],['branch',['Non-exec',mx.branch.reset,mx.ratings.title]]] as const){
+    await page.goto(origin+'/admin/rewards/matrices?tab='+tab,{waitUntil:'domcontentloaded',timeout:180000});
+    await page.getByRole('heading',{name:mx.title}).first().waitFor();await settle(page);
+    const tabText=await clean(page);for(const label of labels)expect(tabText).toContain(label);
+    await page.screenshot({path:join(evidence,`rd42-datacentre-matrices-${tab}-${persona}.png`),fullPage:true});
+   }
+   await page.goto(origin+'/admin/rewards/matrices',{waitUntil:'domcontentloaded',timeout:180000});await settle(page);
   }else{
    await page.getByText(mx.noAccess,{exact:true}).first().waitFor();await settle(page);
   }

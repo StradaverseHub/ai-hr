@@ -8,14 +8,16 @@ import {PolicyMatrixGrid} from '../policy-matrix-grid';
 import {BranchPolicyFields} from '../branch-policy-fields';
 import {rewardEligibilitySummary} from '@/packs/rewards/policy-eligibility';
 
-export async function PolicyForm({unitId,revision,policy,readOnly=false,libraryOwned=false,limitsOwned=false}:{unitId:string;revision:number;policy:RewardPolicy;readOnly?:boolean;libraryOwned?:boolean;limitsOwned?:boolean}){
+/** e87723c4 — a review bound to a Matrices merit version shows that version read-only ("From Matrices · 2026 version 2"). */
+export type RewardMeritBindingView={versionId:string;year:number;revision:number;state:'draft'|'active'|'superseded'}|null;
+export async function PolicyForm({unitId,revision,policy,readOnly=false,libraryOwned=false,limitsOwned=false,meritBinding=null}:{unitId:string;revision:number;policy:RewardPolicy;readOnly?:boolean;libraryOwned?:boolean;limitsOwned?:boolean;meritBinding?:RewardMeritBindingView}){
  const t=await getTranslations('rewards');
  return <form action={policyAction} className="space-y-6"><input type="hidden" name="unitId" value={unitId}/><input type="hidden" name="revision" value={revision}/>
-  <RewardPolicyFields policy={policy} readOnly={readOnly} libraryOwned={libraryOwned} limitsOwned={limitsOwned} unitId={unitId}/>{!readOnly&&<RewardSubmit type="submit">{t('savePolicy')}</RewardSubmit>}
+  <RewardPolicyFields policy={policy} readOnly={readOnly} libraryOwned={libraryOwned} limitsOwned={limitsOwned} unitId={unitId} meritBinding={meritBinding}/>{!readOnly&&<RewardSubmit type="submit">{t('savePolicy')}</RewardSubmit>}
  </form>;
 }
 /** Reuse the same policy fields in an individual review and a versioned shared configuration. */
-export async function RewardPolicyFields({policy:p,readOnly=false,context='unit',unitId,libraryOwned=false,limitsOwned=false,hideLibraries=false,pristineValidationGuidance=false}:{policy:RewardPolicy;readOnly?:boolean;context?:'unit'|'shared';hideUnitInputs?:boolean;unitId?:string;libraryOwned?:boolean;limitsOwned?:boolean;hideLibraries?:boolean;pristineValidationGuidance?:boolean}){
+export async function RewardPolicyFields({policy:p,readOnly=false,context='unit',unitId,libraryOwned=false,limitsOwned=false,hideLibraries=false,pristineValidationGuidance=false,meritBinding=null}:{policy:RewardPolicy;readOnly?:boolean;context?:'unit'|'shared';hideUnitInputs?:boolean;unitId?:string;libraryOwned?:boolean;limitsOwned?:boolean;hideLibraries?:boolean;pristineValidationGuidance?:boolean;meritBinding?:RewardMeritBindingView}){
   const t = await getTranslations('rewards');
   const ts=await getTranslations('rewardSetup');const eligibility=rewardEligibilitySummary(p);
   // fc804e8c follow-up: with a Limit Controls version for the reward year these fields are read-only (disabled, so they are
@@ -36,7 +38,9 @@ export async function RewardPolicyFields({policy:p,readOnly=false,context='unit'
       {(['standard', 'h'] as const).flatMap(plan => [0, 1, 2].map(i => <div key={`${plan}.${i}`}>{amount(`${plan}.${i}`, `${t(plan)} · ${t(['merit', 'promotion', 'special'][i])} (%)`, (plan === 'h' ? p.hPools : p.standardPools)[i])}</div>))}
     </div></fieldset>}
     <fieldset className="space-y-3"><legend className="mb-3 font-semibold">{t('meritMatrix')}</legend>
-      <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="p-2 text-left">{t('talent')}</th>{['below', 'within', 'above'].map(k => <th key={k} className="p-2 text-left">{t(k)} (%)</th>)}</tr></thead><tbody>{talents.map(talent => <tr key={talent}><th className="p-2 text-left">{talent}</th>{p.meritMatrix[talent].map((value, i) => <td key={i} className="p-2"><input aria-label={`${talent} ${t(['below', 'within', 'above'][i])}`} type="number" min="0" step="0.01" name={`merit.${talent}.${i}`} defaultValue={value / 100} required className={inputCls} /></td>)}</tr>)}</tbody></table></div>
+      {meritBinding&&<p role="note" data-merit-binding className="text-sm"><span className="text-muted-foreground">{t('meritFromMatrices.label')} </span><Link href={`/admin/rewards/matrices?year=${meritBinding.year}&tab=merit`} className="font-semibold text-primary hover:underline">{t('meritFromMatrices.version',{year:meritBinding.year,revision:meritBinding.revision})}</Link> <span className="text-muted-foreground">{t('meritFromMatrices.readOnly')}</span></p>}
+      {/* A bound version's cells are disabled, so they are not submitted and the save keeps the review's stored matrix. */}
+      <fieldset disabled={!!meritBinding} className="contents"><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="p-2 text-left">{t('talent')}</th>{['below', 'within', 'above'].map(k => <th key={k} className="p-2 text-left">{t(k)} (%)</th>)}</tr></thead><tbody>{talents.map(talent => <tr key={talent}><th className="p-2 text-left">{talent}</th>{p.meritMatrix[talent].map((value, i) => <td key={i} className="p-2"><input aria-label={`${talent} ${t(['below', 'within', 'above'][i])}`} type="number" min="0" step="0.01" name={`merit.${talent}.${i}`} defaultValue={value / 100} required className={inputCls} /></td>)}</tr>)}</tbody></table></div></fieldset>
       {!hideLibraries&&<fieldset disabled={libraryOwned}><PolicyMatrixGrid kind="ranges" matrix={p.ranges} year={p.year} pristineValidationGuidance={pristineValidationGuidance}/></fieldset>}
     </fieldset>
     {!hideLibraries&&<fieldset disabled={libraryOwned} className="space-y-4"><legend className="mb-3 font-semibold">{t('bonusBudget')}</legend><PolicyMatrixGrid kind="bonusMatrix" matrix={p.bonusMatrix} year={p.year} pristineValidationGuidance={pristineValidationGuidance}/>
