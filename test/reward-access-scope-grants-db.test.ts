@@ -101,7 +101,7 @@ describe('scope grants',()=>{
   payroll=await employee('Fictional whole-group Payroll');
   const before=Number((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_config_change where tenant_id=${f.b.tenantId}::uuid and area='access'`))[0].n);
   const saved=await saveRewardAccessUser(gr,scopeInput({userId:payroll.userId,role:'payroll',wholeGroup:true}));
-  grantId=(saved as {id:string}).id;
+  grantId=(saved as {id?:string}).id!;
   for(const key of ['A','B','D'] as const)expect(await projected(f.units[key].id,payroll.userId)).toEqual([{user_id:payroll.userId,role:'payroll',source:'scope_grant',covers_user_id:null}]);
   expect(await projected(f.units.C.id,payroll.userId)).toEqual([]);
   const log=await owner.db.execute<{action:string;item_id:string}>(sql`select action,item_id from reward_config_change where tenant_id=${f.b.tenantId}::uuid and area='access' order by at desc limit 1`);
