@@ -22,7 +22,8 @@ describe('Reward Desk deterministic calculation and confidentiality', () => {
     const ranges = { ...baseline.ranges, '13': [300000, 600000, 900000] as [number, number, number] };
     // Reference inputs: RM 9,000 eligible payroll, PAT 100%, two months, and 1.5 matrix months.
     // The offline reference rounds cohort catch-up down to 0.5 percentage points and the lump to RM 50.
-    const calculated = calculateRewards([star, nominee, outside], { ...baseline, ranges, multiplierBp: 10000 });
+    // e87723c4: the reference's cohort catch-up is kept only for reviews released before that change ('cohort').
+    const calculated = calculateRewards([star, nominee, outside], { ...baseline, ranges, multiplierBp: 10000 }, { catchUp: 'cohort' });
     expect(calculated.budgets.standard).toMatchObject({ payrollCents: 900000, pools: [45000, 9000, 9000],
       used: [46500, 50000, 8000], bonusPoolCents: 1800000, bonusUsedCents: 1800000 });
     expect(calculated.suggestedMultiplierBp).toBe(13300);

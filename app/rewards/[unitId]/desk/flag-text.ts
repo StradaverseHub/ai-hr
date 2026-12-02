@@ -29,7 +29,7 @@ export function flagText(flag: Pick<RewardFlag, 'code' | 'message'>): FlagText |
     'PRO-01': 'promotionSteps', 'PRO-02': 'promotionCase', 'PRO-03': 'promotionIneligible',
     'POOL-05': { 'Individual merit differs from the matrix.': 'meritChanged', 'Promotion differs from the standard 10%.': 'promotionChanged', 'Special adjustment differs from the calculated amount.': 'specialChanged' },
     'INC-01': 'largeIncrease', 'RANGE-01': 'aboveRange', 'BUD-02': 'bonusChanged', 'PPCH-01': 'branchRating', 'PAT-01': 'patMissing',
-    'SAL-01': 'salaryReduction', 'ACCESS-01': 'restricted',
+    'SAL-01': 'salaryReduction', 'ACCESS-01': 'restricted', 'CATCHUP-01': 'catchUpCandidate',
   };
   const entry = fixed[flag.code];
   if (typeof entry === 'string') return { key: entry };

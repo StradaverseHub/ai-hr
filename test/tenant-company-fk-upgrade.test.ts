@@ -343,6 +343,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11420,version:'7',when:1795495008020,tag:'8020_reward_review_7662ab33_correction',breakpoints:true},
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
  {idx:11440,version:'7',when:1795495008040,tag:'8040_audit_filter_anchors',breakpoints:true},
+ // Approved Rewards items, 2 December 2026 — the shared full set-up rights predicate (function only).
+ {idx:11450,version:'7',when:1795495008050,tag:'8050_reward_full_config_admin',breakpoints:true},
+ // Board e87723c4 — merit matrix versions, review binding, catch-up legacy set (no company/tenant key added).
+ {idx:11530,version:'7',when:1795495008130,tag:'8130_reward_merit_matrix_versions',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -822,6 +826,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.recruitment_norm_mobile(text)','app.recruitment_norm_name(text)','app.recruitment_offer_value_visible(uuid,uuid,uuid,uuid)',
    'app.recruitment_operates_candidate(uuid,uuid)','app.recruitment_operates_in_company(uuid)','app.recruitment_reads_candidate(uuid)',
    'app.recruitment_reviews_candidate(uuid,uuid)','app.recruitment_scorecards_private(uuid)','app.recruitment_team_in_company(uuid)',
+   // 8050: the full set-up rights predicate is executable by every role (row-security predicates of any role call it).
+   'app.reward_full_config_admin()',
   ];
   const addedFunctions=[
    // Handoff corrections: exact native team, date and case-communication entry points; never PUBLIC.
@@ -1645,6 +1651,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_filter_actors(text[],boolean)',app:true},
    {fn:'app.audit_filter_compare(uuid)',app:false},
    {fn:'app.audit_filter_retrust(uuid)',app:false},
+   // 8050 (approved Rewards items): the shared full set-up rights predicate; EXECUTE to PUBLIC so policies and every
+   // definer may call it (it answers only about the current principal).
+   {fn:'app.reward_full_config_admin()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   // 8130 (e87723c4): the merit matrix owner. The manage check, the save and the review's merit facts are application
+   // definers that check the tenant and their own authority; the shape check and both reward_unit trigger functions
+   // have no grant.
+   {fn:'app.reward_merit_matrix_manage()',app:true},
+   {fn:'app.reward_merit_matrix_valid(jsonb)',app:false},
+   {fn:'app.reward_merit_matrix_save(integer,jsonb,text,uuid,integer,text,text)',app:true},
+   {fn:'app.reward_unit_merit(uuid)',app:true},
+   {fn:'app.reward_unit_merit_bind()',app:false},
+   {fn:'app.reward_unit_merit_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2848,6 +2866,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7970 (e19d105a / 5cbc73b6): Data check certifications and Matrices revisions; no application grant, reached only through the 7970 definers.
    'reward_data_certification':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_matrix_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8130 (e87723c4): the reviews released before the catch-up change; no application grant, read only by the 8130 definer.
+   'reward_catch_up_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7980 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7980 definers.
    'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };

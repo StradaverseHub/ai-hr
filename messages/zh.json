@@ -26880,7 +26880,8 @@
         "promotion": "晋升加薪",
         "special": "特别调整"
       },
-      "withheldAward": "暂不发放：{reason}"
+      "withheldAward": "暂不发放：{reason}",
+      "catchUpCandidate": "追补候选人：CR 低于下限的 STAR 或 SSTAR。不会自动加入追补；如需追补，请作为特别调整输入。"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -26898,6 +26899,11 @@
         "above": "高于区间",
         "unknown": "无区间"
       }
+    },
+    "meritFromMatrices": {
+      "label": "绩效加薪矩阵：",
+      "version": "来自矩阵 · {year} 第 {revision} 版",
+      "readOnly": "（只读）"
     }
   },
   "identityEmail": {
@@ -50656,10 +50662,10 @@
   },
   "rewardMatrices": {
     "title": "矩阵",
-    "description": "绩效加薪矩阵、奖金月数矩阵和分行系数。由集团绩效与薪酬维护；每项更改立即生效并记录在案。",
+    "description": "每个奖励年度的绩效加薪矩阵、奖金月数矩阵和分行系数。",
     "noAccess": "您无权访问矩阵",
     "noAccessHelp": "Group Rewards 和 CTRO 可以打开矩阵。如需访问权限，请联系 Group Rewards。",
-    "year": "年度",
+    "year": "奖励年度",
     "show": "显示",
     "reason": "更改理由",
     "save": "保存",
@@ -50674,7 +50680,48 @@
         "in": "在区间内",
         "above": "高于最高值"
       },
-      "reset": "将绩效加薪矩阵重置为默认值"
+      "reset": "将绩效加薪矩阵重置为默认值",
+      "versionTitle": "{year} 绩效加薪矩阵 · 第 {revision} 版",
+      "defaultTitle": "{year} 绩效加薪矩阵 · 默认值，尚未保存",
+      "scope": "整个集团 · 标准计划和 JG H 计划 · 基本工资的 %",
+      "states": {
+        "draft": "草稿",
+        "active": "生效",
+        "superseded": "已被取代"
+      },
+      "someone": "未知",
+      "importPreview": "{file} 的预览。尚未保存任何内容：请检查数值，然后保存为草稿或保存并生效。",
+      "copyPreview": "已从 {year} 第 {revision} 版复制。尚未保存任何内容：请检查数值后保存。",
+      "defaultPreview": "已填入默认值。尚未保存任何内容：请检查数值后保存。",
+      "locked": "第 {revision} 版已被 {count, plural, other {# 个已发布的审核}}使用，现已锁定。保存将创建第 {next} 版；这些审核保留第 {revision} 版。",
+      "saveDraft": "保存为草稿",
+      "saveActive": "保存并生效",
+      "discard": "放弃第 {revision} 版草稿",
+      "copyFrom": "从 {year} 复制",
+      "noPrevious": "{year} 没有可复制的生效绩效加薪矩阵。",
+      "template": "下载模板",
+      "fillDefault": "填入 {year} 默认值",
+      "importLabel": "Excel 文件",
+      "import": "从 Excel 导入",
+      "history": "版本历史",
+      "version": "版本",
+      "status": "状态",
+      "usedBy": "使用者",
+      "saved": "保存",
+      "usedByCount": "{count, plural, other {# 个审核}} · {released} 个已发布",
+      "noVersions": "{year} 尚未保存绩效加薪矩阵。在有版本生效之前，新审核沿用其计划中的矩阵。",
+      "compareFrom": "比较",
+      "compareTo": "与",
+      "versionOption": "第 {revision} 版 · {state}",
+      "compare": "比较版本",
+      "compareTitle": "第 {from} 版 → 第 {to} 版",
+      "cell": "单元格",
+      "versionShort": "v{revision}",
+      "same": "两个版本的数值相同。",
+      "checkTitle": "保存前检查",
+      "orderWarning": "{talent}：{position} {value}% 高于 {previousPosition} {previous}%。每一行通常为 低于最低值 ≥ 在区间内 ≥ 高于最高值。仍可保存。",
+      "orderOk": "每一行都符合 低于最低值 ≥ 在区间内 ≥ 高于最高值。",
+      "rule": "数值必须为 0 或以上，保留 1 位小数。"
     },
     "bonus": {
       "title": "奖金月数矩阵",
@@ -50693,18 +50740,26 @@
         "Non-sales": "非销售",
         "Non-exec": "非管理人员"
       },
-      "reset": "将分行系数重置为默认值"
+      "reset": "将分行系数重置为默认值",
+      "ratingsSubtitle": "采用分行系数奖金结构的每个 {year} 审核各有一张表",
+      "openRatings": "打开分行评级表",
+      "noBranchReviews": "尚无 {year} 审核采用分行系数奖金结构。"
     },
-    "note": "Company CEO 仍可在团队审核中按评级和薪资位置调整本公司的绩效加薪矩阵；这些调整以此处的数值为起点。突出显示的单元格与默认值不同。",
+    "note": "团队审核中的绩效加薪 % 由此矩阵预先填入。个人的 % 不同即为例外。CR 低于 0.90 的 STAR 和 SSTAR 会被标记为追补候选人；不会自动加入追补 %。",
     "viewOnly": "仅供查看。此页面由 Group Rewards 维护。",
     "storage": "绩效加薪矩阵：{merit}。奖金月数：{bonus}。分行系数：{branch}。已发布的评审保留其发布时所用的版本。",
     "confirmReleased": "{count, plural, one {# 个已发布的评审使用} other {# 个已发布的评审使用}}当前版本，并将继续保留该版本。请再次保存以确认。",
     "toast": {
       "saved": "已保存",
-      "reset": "已重置为默认值"
+      "reset": "已重置为默认值",
+      "drafted": "已保存为草稿",
+      "discarded": "已放弃草稿",
+      "activated": "已保存并生效"
     },
     "errors": {
-      "failed": "出现问题，未做任何更改。"
+      "failed": "出现问题，未做任何更改。",
+      "importFile": "请选择要导入的 Excel 文件。",
+      "importProblems": "无法读取该文件：{problems}。请使用模板列：Talent rating、Below Min、In Range、Above Max。"
     },
     "ratings": {
       "title": "分行评级表",
@@ -50719,6 +50774,13 @@
       "notRated": "未评级",
       "note": "分行评级决定每个类别在分行系数表中使用哪一列。没有评级的分行，其员工将无法计算薪酬。",
       "matrices": "矩阵"
+    },
+    "storageLibrary": "保存为 {name}。已发布的审核保留发布时的版本。",
+    "tabs": {
+      "label": "矩阵",
+      "merit": "绩效加薪矩阵",
+      "bonus": "奖金月数",
+      "branch": "分行系数"
     }
   }
 }

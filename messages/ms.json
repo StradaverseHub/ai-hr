@@ -26880,7 +26880,8 @@
         "promotion": "kenaikan pangkat",
         "special": "pelarasan khas"
       },
-      "withheldAward": "Ditahan: {reason}"
+      "withheldAward": "Ditahan: {reason}",
+      "catchUpCandidate": "Calon penyesuaian: STAR atau SSTAR di bawah lantai CR. Tiada penyesuaian ditambah secara automatik; masukkan sebarang penyesuaian sebagai pelarasan khas."
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -26898,6 +26899,11 @@
         "above": "Atas julat",
         "unknown": "Tiada julat"
       }
+    },
+    "meritFromMatrices": {
+      "label": "Matriks merit:",
+      "version": "Daripada Matriks · {year} versi {revision}",
+      "readOnly": "(baca sahaja)"
     }
   },
   "identityEmail": {
@@ -50656,10 +50662,10 @@
   },
   "rewardMatrices": {
     "title": "Matriks",
-    "description": "Matriks kenaikan merit, matriks bulan bonus dan faktor cawangan. Diselenggara oleh Prestasi & Ganjaran Kumpulan; setiap perubahan berkuat kuasa serta-merta dan direkodkan.",
+    "description": "Matriks merit, matriks bulan bonus dan faktor cawangan bagi setiap tahun ganjaran.",
     "noAccess": "Anda tiada akses ke Matriks",
     "noAccessHelp": "Group Rewards dan CTRO boleh membuka Matriks. Minta Group Rewards jika anda memerlukan akses.",
-    "year": "Tahun",
+    "year": "Tahun ganjaran",
     "show": "Tunjukkan",
     "reason": "Sebab perubahan",
     "save": "Simpan",
@@ -50674,7 +50680,48 @@
         "in": "Dalam Julat",
         "above": "Di atas Maks"
       },
-      "reset": "Set semula matriks merit kepada lalai"
+      "reset": "Set semula matriks merit kepada lalai",
+      "versionTitle": "Matriks merit {year} · versi {revision}",
+      "defaultTitle": "Matriks merit {year} · nilai lalai, belum disimpan",
+      "scope": "Seluruh kumpulan · Pelan Standard dan JG H · % daripada gaji pokok",
+      "states": {
+        "draft": "Draf",
+        "active": "Aktif",
+        "superseded": "Digantikan"
+      },
+      "someone": "Tidak diketahui",
+      "importPreview": "Pratonton {file}. Belum ada yang disimpan: semak nilai, kemudian simpan sebagai draf atau simpan dan aktifkan.",
+      "copyPreview": "Disalin daripada {year} versi {revision}. Belum ada yang disimpan: semak nilai, kemudian simpan.",
+      "defaultPreview": "Nilai lalai telah diisi. Belum ada yang disimpan: semak nilai, kemudian simpan.",
+      "locked": "Versi {revision} digunakan oleh {count, plural, one {# semakan yang dikeluarkan} other {# semakan yang dikeluarkan}} dan dikunci. Menyimpan akan mencipta versi {next}; semakan tersebut mengekalkan versi {revision}.",
+      "saveDraft": "Simpan sebagai draf",
+      "saveActive": "Simpan dan aktifkan",
+      "discard": "Buang draf versi {revision}",
+      "copyFrom": "Salin daripada {year}",
+      "noPrevious": "{year} tiada matriks merit aktif untuk disalin.",
+      "template": "Muat turun templat",
+      "fillDefault": "Isi nilai lalai {year}",
+      "importLabel": "Fail Excel",
+      "import": "Import daripada Excel",
+      "history": "Sejarah versi",
+      "version": "Versi",
+      "status": "Status",
+      "usedBy": "Digunakan oleh",
+      "saved": "Disimpan",
+      "usedByCount": "{count, plural, one {# semakan} other {# semakan}} · {released} dikeluarkan",
+      "noVersions": "Belum ada matriks merit disimpan untuk {year}. Semakan baharu mengekalkan matriks pelan mereka sehingga satu versi diaktifkan.",
+      "compareFrom": "Bandingkan",
+      "compareTo": "dengan",
+      "versionOption": "Versi {revision} · {state}",
+      "compare": "Bandingkan versi",
+      "compareTitle": "Versi {from} → versi {to}",
+      "cell": "Sel",
+      "versionShort": "v{revision}",
+      "same": "Kedua-dua versi mempunyai nilai yang sama.",
+      "checkTitle": "Semak sebelum menyimpan",
+      "orderWarning": "{talent}: {position} {value}% lebih tinggi daripada {previousPosition} {previous}%. Setiap baris biasanya Di bawah Min ≥ Dalam Julat ≥ Di atas Maks. Anda masih boleh menyimpan.",
+      "orderOk": "Setiap baris mengikut Di bawah Min ≥ Dalam Julat ≥ Di atas Maks.",
+      "rule": "Nilai mestilah 0 atau lebih, kepada 1 tempat perpuluhan."
     },
     "bonus": {
       "title": "Matriks bulan bonus",
@@ -50693,18 +50740,26 @@
         "Non-sales": "Bukan jualan",
         "Non-exec": "Bukan eksekutif"
       },
-      "reset": "Set semula faktor cawangan kepada lalai"
+      "reset": "Set semula faktor cawangan kepada lalai",
+      "ratingsSubtitle": "Satu jadual bagi setiap semakan {year} dalam struktur bonus faktor cawangan",
+      "openRatings": "Buka jadual penarafan cawangan",
+      "noBranchReviews": "Belum ada semakan {year} yang menggunakan struktur bonus faktor cawangan."
     },
-    "note": "Company CEO masih boleh mengubah matriks merit bagi syarikat mereka sendiri mengikut penarafan dan kedudukan gaji dalam Semakan Pasukan; perubahan tersebut bermula daripada nilai ini. Sel yang diserlahkan berbeza daripada nilai lalai.",
+    "note": "% merit diisi terlebih dahulu daripada matriks ini dalam Semakan Pasukan. % yang berbeza bagi seseorang ialah pengecualian. STAR dan SSTAR di bawah CR 0.90 ditanda sebagai calon penyesuaian (catch-up); tiada % penyesuaian ditambah secara automatik.",
     "viewOnly": "Lihat sahaja. Group Rewards menyelenggara halaman ini.",
     "storage": "Matriks merit: {merit}. Bulan bonus: {bonus}. Faktor cawangan: {branch}. Semakan yang telah dikeluarkan mengekalkan versi yang digunakan semasa ia dikeluarkan.",
     "confirmReleased": "{count, plural, one {# semakan yang telah dikeluarkan menggunakan} other {# semakan yang telah dikeluarkan menggunakan}} versi semasa dan mengekalkannya. Simpan sekali lagi untuk mengesahkan.",
     "toast": {
       "saved": "Disimpan",
-      "reset": "Ditetapkan semula kepada lalai"
+      "reset": "Ditetapkan semula kepada lalai",
+      "drafted": "Disimpan sebagai draf",
+      "discarded": "Draf dibuang",
+      "activated": "Disimpan dan diaktifkan"
     },
     "errors": {
-      "failed": "Berlaku masalah. Tiada apa-apa yang diubah."
+      "failed": "Berlaku masalah. Tiada apa-apa yang diubah.",
+      "importFile": "Pilih fail Excel untuk diimport.",
+      "importProblems": "Fail tidak dapat dibaca: {problems}. Gunakan lajur templat: Talent rating, Below Min, In Range, Above Max."
     },
     "ratings": {
       "title": "Jadual penarafan cawangan",
@@ -50719,6 +50774,13 @@
       "notRated": "Belum dinilai",
       "note": "Penarafan cawangan menentukan lajur grid faktor cawangan bagi setiap segmen. Cawangan tanpa penarafan menghalang ganjaran kakitangannya daripada dikira.",
       "matrices": "Matriks"
+    },
+    "storageLibrary": "Disimpan sebagai {name}. Semakan yang telah dikeluarkan mengekalkan versi semasa ia dikeluarkan.",
+    "tabs": {
+      "label": "Matriks",
+      "merit": "Matriks merit",
+      "bonus": "Bulan bonus",
+      "branch": "Faktor cawangan"
     }
   }
 }

@@ -564,10 +564,15 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11420,when:1795495008020,tag:'8020_reward_review_7662ab33_correction'},
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
  {idx:11440,when:1795495008040,tag:'8040_audit_filter_anchors'},
- // Board 44c00a5d — the shared full set-up rights predicate (coordinator), its wiring and the set-up item removal.
+ // Approved Rewards items, 2 December 2026 — the shared full set-up rights predicate (coordinator), Review Plans
+ // membership (347ff415), full set-up rights wiring and item removal (44c00a5d), merit matrix versions (e87723c4),
+ // off-cycle configuration (c0085e6b).
  {idx:11450,when:1795495008050,tag:'8050_reward_full_config_admin'},
+ {idx:11460,when:1795495008060,tag:'8060_reward_review_plan_members'},
  {idx:11470,when:1795495008070,tag:'8070_reward_full_config_rights'},
  {idx:11480,when:1795495008080,tag:'8080_reward_config_item_removal'},
+ {idx:11530,when:1795495008130,tag:'8130_reward_merit_matrix_versions'},
+ {idx:11540,when:1795495008140,tag:'8140_reward_offcycle_configuration'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -633,8 +638,11 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8020_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '8040_audit_filter_anchors':'d3a7bf506829a8b23b9e6c5cddfc41768510817ff2c1719b4cadd56a7a05a1b8',
  '8050_reward_full_config_admin':'a50341aa1dc8da18bac4d795f5ec52a267e779527d4c32adc67158233755ac97',
+ '8060_reward_review_plan_members':'51b06ad9a9bfabebc5a66721e8042d114571b32a93bf8a08ea05c24d08153c77',
  '8070_reward_full_config_rights':'23128a27fb6280d803e4801d04a61bb360f56a5cff36d391c5eba995edf164b2',
  '8080_reward_config_item_removal':'e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7',
+ '8130_reward_merit_matrix_versions':'5485c859c076bb96d2705f21280bb952dd6e2fafaefe68f5e8af1ccdb497c1e6',
+ '8140_reward_offcycle_configuration':'91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
@@ -1081,6 +1089,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
+ {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},
  // 606b13aa: the role change summary confirmation of an off-cycle decision; NULL on every existing decision.
  {tag:'7990_reward_midyear_set',table:'reward_decision',columns:['role_summary_confirmed']},
  // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.

@@ -26880,7 +26880,8 @@
         "promotion": "promotion",
         "special": "special adjustment"
       },
-      "withheldAward": "Withheld: {reason}"
+      "withheldAward": "Withheld: {reason}",
+      "catchUpCandidate": "Catch-up candidate: STAR or SSTAR below the CR floor. No catch-up is added automatically; enter any catch-up as a special adjustment."
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -26898,6 +26899,11 @@
         "above": "Above range",
         "unknown": "No range"
       }
+    },
+    "meritFromMatrices": {
+      "label": "Merit matrix:",
+      "version": "From Matrices · {year} version {revision}",
+      "readOnly": "(read-only)"
     }
   },
   "identityEmail": {
@@ -50656,10 +50662,10 @@
   },
   "rewardMatrices": {
     "title": "Matrices",
-    "description": "Merit increment matrix, bonus months matrix and branch factors. Maintained by Group Performance & Rewards; every change applies straight away and is logged.",
+    "description": "Merit matrix, bonus months matrix and branch factors for each reward year.",
     "noAccess": "You don't have access to the Matrices",
     "noAccessHelp": "Group Rewards and the CTRO can open the Matrices. Ask Group Rewards if you need access.",
-    "year": "Year",
+    "year": "Reward year",
     "show": "Show",
     "reason": "Reason for the change",
     "save": "Save",
@@ -50674,7 +50680,48 @@
         "in": "In Range",
         "above": "Above Max"
       },
-      "reset": "Reset merit matrix to default"
+      "reset": "Reset merit matrix to default",
+      "versionTitle": "{year} merit matrix · version {revision}",
+      "defaultTitle": "{year} merit matrix · default values, not saved yet",
+      "scope": "Whole group · Standard and JG H plans · % of basic",
+      "states": {
+        "draft": "Draft",
+        "active": "Active",
+        "superseded": "Superseded"
+      },
+      "someone": "Unknown",
+      "importPreview": "Preview of {file}. Nothing is saved yet: check the values, then save as draft or save and make active.",
+      "copyPreview": "Copied from {year} version {revision}. Nothing is saved yet: check the values, then save.",
+      "defaultPreview": "The default values are filled in. Nothing is saved yet: check the values, then save.",
+      "locked": "Version {revision} is used by {count, plural, one {# released review} other {# released reviews}} and is locked. Saving creates version {next}; those reviews keep version {revision}.",
+      "saveDraft": "Save as draft",
+      "saveActive": "Save and make active",
+      "discard": "Discard draft version {revision}",
+      "copyFrom": "Copy from {year}",
+      "noPrevious": "{year} has no active merit matrix to copy.",
+      "template": "Download template",
+      "fillDefault": "Fill in the {year} defaults",
+      "importLabel": "Excel file",
+      "import": "Import from Excel",
+      "history": "Version history",
+      "version": "Version",
+      "status": "Status",
+      "usedBy": "Used by",
+      "saved": "Saved",
+      "usedByCount": "{count, plural, one {# review} other {# reviews}} · {released} released",
+      "noVersions": "No merit matrix is saved for {year} yet. New reviews keep the matrix of their plan until a version is made active.",
+      "compareFrom": "Compare",
+      "compareTo": "with",
+      "versionOption": "Version {revision} · {state}",
+      "compare": "Compare versions",
+      "compareTitle": "Version {from} → version {to}",
+      "cell": "Cell",
+      "versionShort": "v{revision}",
+      "same": "The two versions have the same values.",
+      "checkTitle": "Check before saving",
+      "orderWarning": "{talent}: {position} {value}% is higher than {previousPosition} {previous}%. Each row usually runs Below Min ≥ In Range ≥ Above Max. You can still save.",
+      "orderOk": "Every row runs Below Min ≥ In Range ≥ Above Max.",
+      "rule": "Values must be 0 or more, to 1 decimal place."
     },
     "bonus": {
       "title": "Bonus months matrix",
@@ -50693,18 +50740,26 @@
         "Non-sales": "Non-sales",
         "Non-exec": "Non-exec"
       },
-      "reset": "Reset branch factors to default"
+      "reset": "Reset branch factors to default",
+      "ratingsSubtitle": "One table for each {year} review on the branch-factor bonus structure",
+      "openRatings": "Open branch rating table",
+      "noBranchReviews": "No {year} review uses the branch-factor bonus structure yet."
     },
-    "note": "Company CEOs can still move the merit matrix for their own company by rating and pay position in Team Review; those moves start from these values. Highlighted cells differ from the default.",
+    "note": "Merit % is pre-filled from this matrix in Team Review. A different % for one person is an exception. STAR and SSTAR below CR 0.90 are flagged as catch-up candidates; no catch-up % is added automatically.",
     "viewOnly": "View only. Group Rewards maintains this page.",
     "storage": "Merit matrix: {merit}. Bonus months: {bonus}. Branch factors: {branch}. Reviews already released keep the version they were released with.",
     "confirmReleased": "{count, plural, one {# released review uses} other {# released reviews use}} the current version and keeps it. Save again to confirm.",
     "toast": {
       "saved": "Saved",
-      "reset": "Reset to default"
+      "reset": "Reset to default",
+      "drafted": "Saved as draft",
+      "discarded": "Draft discarded",
+      "activated": "Saved and made active"
     },
     "errors": {
-      "failed": "Something went wrong. Nothing was changed."
+      "failed": "Something went wrong. Nothing was changed.",
+      "importFile": "Choose an Excel file to import.",
+      "importProblems": "The file could not be read: {problems}. Use the template columns: Talent rating, Below Min, In Range, Above Max."
     },
     "ratings": {
       "title": "Branch rating table",
@@ -50719,6 +50774,13 @@
       "notRated": "Not rated",
       "note": "The branch rating picks the column of the branch factor grid for each segment. A branch with no rating blocks its staff from being priced.",
       "matrices": "Matrices"
+    },
+    "storageLibrary": "Stored as {name}. Reviews already released keep the version they were released with.",
+    "tabs": {
+      "label": "Matrices",
+      "merit": "Merit matrix",
+      "bonus": "Bonus months",
+      "branch": "Branch factors"
     }
   }
 }

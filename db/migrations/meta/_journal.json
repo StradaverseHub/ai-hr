@@ -8408,6 +8408,13 @@
       "when": 1795495008080,
       "tag": "8080_reward_config_item_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 11530,
+      "version": "7",
+      "when": 1795495008130,
+      "tag": "8130_reward_merit_matrix_versions",
+      "breakpoints": true
     }
   ]
 }

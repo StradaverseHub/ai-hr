@@ -61,11 +61,11 @@ export default async function RewardConfigurationPage({ params, searchParams }: 
     {!v.canConfigure && <p className="max-w-3xl text-sm text-muted-foreground">{unit.status === 'draft' ? t('configurationPermission') : t('locked')}</p>}
     <RewardCalendarForm unitId={unitId} revision={calendar.revision} values={calendar.values} canEdit={!readOnly && calendar.canEdit} />
     {senior && <SeniorMembership key={senior.revision} value={senior} />}
-    <section id="applied-setup"><RewardPolicyContent limitsOwned={v.limitsOwned} libraryOwned={v.libraryBound} readOnly={readOnly} canReadPat={v.canReadPat} canConfigure={v.canConfigure} unitId={unitId} revision={unit.revision} policy={unit.policy} /></section>
+    <section id="applied-setup"><RewardPolicyContent meritBinding={v.meritBinding} limitsOwned={v.limitsOwned} libraryOwned={v.libraryBound} readOnly={readOnly} canReadPat={v.canReadPat} canConfigure={v.canConfigure} unitId={unitId} revision={unit.revision} policy={unit.policy} /></section>
   </div>;
 }
 
-async function RewardPolicyContent({limitsOwned,libraryOwned,readOnly,canConfigure,canReadPat,unitId,revision,policy}:{limitsOwned:boolean;libraryOwned:boolean;readOnly:boolean;canConfigure:boolean;canReadPat:boolean;unitId:string;revision:number;policy:import('@/packs/rewards/model').RewardPolicy}){
- if(readOnly||!canConfigure)return <RewardPolicyFields limitsOwned={limitsOwned} libraryOwned={libraryOwned} policy={policy} readOnly unitId={unitId} hideUnitInputs={!canReadPat}/>;
- return <PolicyForm limitsOwned={limitsOwned} libraryOwned={libraryOwned} unitId={unitId} revision={revision} policy={policy}/>;
+async function RewardPolicyContent({meritBinding,limitsOwned,libraryOwned,readOnly,canConfigure,canReadPat,unitId,revision,policy}:{meritBinding:import('@/app/rewards/[unitId]/policy-form').RewardMeritBindingView;limitsOwned:boolean;libraryOwned:boolean;readOnly:boolean;canConfigure:boolean;canReadPat:boolean;unitId:string;revision:number;policy:import('@/packs/rewards/model').RewardPolicy}){
+ if(readOnly||!canConfigure)return <RewardPolicyFields meritBinding={meritBinding} limitsOwned={limitsOwned} libraryOwned={libraryOwned} policy={policy} readOnly unitId={unitId} hideUnitInputs={!canReadPat}/>;
+ return <PolicyForm meritBinding={meritBinding} limitsOwned={limitsOwned} libraryOwned={libraryOwned} unitId={unitId} revision={revision} policy={policy}/>;
 }

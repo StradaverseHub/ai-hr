@@ -26880,7 +26880,8 @@
         "promotion": "tăng do thăng chức",
         "special": "điều chỉnh đặc biệt"
       },
-      "withheldAward": "Tạm giữ: {reason}"
+      "withheldAward": "Tạm giữ: {reason}",
+      "catchUpCandidate": "Ứng viên điều chỉnh bù: STAR hoặc SSTAR dưới ngưỡng CR. Không tự động cộng điều chỉnh bù; nhập điều chỉnh bù (nếu có) như một điều chỉnh đặc biệt."
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -26898,6 +26899,11 @@
         "above": "Trên khung",
         "unknown": "Không có khung"
       }
+    },
+    "meritFromMatrices": {
+      "label": "Ma trận tăng lương:",
+      "version": "Từ Ma trận · {year} phiên bản {revision}",
+      "readOnly": "(chỉ đọc)"
     }
   },
   "identityEmail": {
@@ -50656,10 +50662,10 @@
   },
   "rewardMatrices": {
     "title": "Ma trận",
-    "description": "Ma trận tăng lương theo thành tích, ma trận số tháng thưởng và hệ số chi nhánh. Do Hiệu suất & Đãi ngộ Tập đoàn duy trì; mọi thay đổi có hiệu lực ngay và được ghi nhật ký.",
+    "description": "Ma trận tăng lương theo thành tích, ma trận số tháng thưởng và hệ số chi nhánh cho từng năm khen thưởng.",
     "noAccess": "Bạn không có quyền truy cập Ma trận",
     "noAccessHelp": "Group Rewards và CTRO có thể mở Ma trận. Hãy liên hệ Group Rewards nếu bạn cần quyền truy cập.",
-    "year": "Năm",
+    "year": "Năm khen thưởng",
     "show": "Hiển thị",
     "reason": "Lý do thay đổi",
     "save": "Lưu",
@@ -50674,7 +50680,48 @@
         "in": "Trong khung",
         "above": "Trên mức tối đa"
       },
-      "reset": "Đặt lại ma trận thành tích về mặc định"
+      "reset": "Đặt lại ma trận thành tích về mặc định",
+      "versionTitle": "Ma trận tăng lương {year} · phiên bản {revision}",
+      "defaultTitle": "Ma trận tăng lương {year} · giá trị mặc định, chưa lưu",
+      "scope": "Toàn tập đoàn · Kế hoạch Standard và JG H · % lương cơ bản",
+      "states": {
+        "draft": "Bản nháp",
+        "active": "Đang áp dụng",
+        "superseded": "Đã thay thế"
+      },
+      "someone": "Không rõ",
+      "importPreview": "Xem trước {file}. Chưa lưu gì: kiểm tra các giá trị, sau đó lưu bản nháp hoặc lưu và áp dụng.",
+      "copyPreview": "Đã sao chép từ {year} phiên bản {revision}. Chưa lưu gì: kiểm tra các giá trị, sau đó lưu.",
+      "defaultPreview": "Đã điền giá trị mặc định. Chưa lưu gì: kiểm tra các giá trị, sau đó lưu.",
+      "locked": "Phiên bản {revision} đang được {count, plural, other {# đợt xét duyệt đã phát hành}} sử dụng và bị khóa. Khi lưu sẽ tạo phiên bản {next}; các đợt xét duyệt đó giữ phiên bản {revision}.",
+      "saveDraft": "Lưu bản nháp",
+      "saveActive": "Lưu và áp dụng",
+      "discard": "Hủy bản nháp phiên bản {revision}",
+      "copyFrom": "Sao chép từ {year}",
+      "noPrevious": "{year} không có ma trận tăng lương đang áp dụng để sao chép.",
+      "template": "Tải mẫu",
+      "fillDefault": "Điền giá trị mặc định {year}",
+      "importLabel": "Tệp Excel",
+      "import": "Nhập từ Excel",
+      "history": "Lịch sử phiên bản",
+      "version": "Phiên bản",
+      "status": "Trạng thái",
+      "usedBy": "Được dùng bởi",
+      "saved": "Đã lưu",
+      "usedByCount": "{count, plural, other {# đợt xét duyệt}} · {released} đã phát hành",
+      "noVersions": "Chưa lưu ma trận tăng lương nào cho {year}. Các đợt xét duyệt mới giữ ma trận của kế hoạch cho đến khi có phiên bản được áp dụng.",
+      "compareFrom": "So sánh",
+      "compareTo": "với",
+      "versionOption": "Phiên bản {revision} · {state}",
+      "compare": "So sánh phiên bản",
+      "compareTitle": "Phiên bản {from} → phiên bản {to}",
+      "cell": "Ô",
+      "versionShort": "v{revision}",
+      "same": "Hai phiên bản có cùng giá trị.",
+      "checkTitle": "Kiểm tra trước khi lưu",
+      "orderWarning": "{talent}: {position} {value}% cao hơn {previousPosition} {previous}%. Mỗi hàng thường theo Below Min ≥ In Range ≥ Above Max. Bạn vẫn có thể lưu.",
+      "orderOk": "Mọi hàng đều theo Below Min ≥ In Range ≥ Above Max.",
+      "rule": "Giá trị phải từ 0 trở lên, 1 chữ số thập phân."
     },
     "bonus": {
       "title": "Ma trận số tháng thưởng",
@@ -50693,18 +50740,26 @@
         "Non-sales": "Không bán hàng",
         "Non-exec": "Không phải điều hành"
       },
-      "reset": "Đặt lại hệ số chi nhánh về mặc định"
+      "reset": "Đặt lại hệ số chi nhánh về mặc định",
+      "ratingsSubtitle": "Mỗi đợt xét duyệt {year} theo cơ cấu thưởng hệ số chi nhánh có một bảng",
+      "openRatings": "Mở bảng xếp hạng chi nhánh",
+      "noBranchReviews": "Chưa có đợt xét duyệt {year} nào dùng cơ cấu thưởng hệ số chi nhánh."
     },
-    "note": "Company CEO vẫn có thể điều chỉnh ma trận thành tích cho công ty của mình theo xếp hạng và vị trí lương trong Xét duyệt nhóm; các điều chỉnh đó bắt đầu từ những giá trị này. Ô được tô sáng khác với giá trị mặc định.",
+    "note": "% tăng lương theo thành tích được điền sẵn từ ma trận này trong Team Review. % khác cho một người là ngoại lệ. STAR và SSTAR có CR dưới 0.90 được đánh dấu là ứng viên điều chỉnh bù (catch-up); không tự động cộng % điều chỉnh bù.",
     "viewOnly": "Chỉ xem. Group Rewards duy trì trang này.",
     "storage": "Ma trận thành tích: {merit}. Số tháng thưởng: {bonus}. Hệ số chi nhánh: {branch}. Các đợt xét đã phát hành giữ phiên bản được dùng khi phát hành.",
     "confirmReleased": "{count, plural, one {# đợt xét đã phát hành đang dùng} other {# đợt xét đã phát hành đang dùng}} phiên bản hiện tại và sẽ giữ nguyên phiên bản đó. Lưu lại lần nữa để xác nhận.",
     "toast": {
       "saved": "Đã lưu",
-      "reset": "Đã đặt lại về mặc định"
+      "reset": "Đã đặt lại về mặc định",
+      "drafted": "Đã lưu bản nháp",
+      "discarded": "Đã hủy bản nháp",
+      "activated": "Đã lưu và áp dụng"
     },
     "errors": {
-      "failed": "Đã xảy ra lỗi. Không có gì bị thay đổi."
+      "failed": "Đã xảy ra lỗi. Không có gì bị thay đổi.",
+      "importFile": "Chọn một tệp Excel để nhập.",
+      "importProblems": "Không đọc được tệp: {problems}. Dùng các cột của mẫu: Talent rating, Below Min, In Range, Above Max."
     },
     "ratings": {
       "title": "Bảng xếp hạng chi nhánh",
@@ -50719,6 +50774,13 @@
       "notRated": "Chưa xếp hạng",
       "note": "Xếp hạng chi nhánh quyết định cột nào của bảng hệ số chi nhánh được dùng cho từng nhóm. Chi nhánh chưa có xếp hạng sẽ khiến nhân viên của chi nhánh đó chưa thể được tính đãi ngộ.",
       "matrices": "Ma trận"
+    },
+    "storageLibrary": "Được lưu thành {name}. Các đợt xét duyệt đã phát hành giữ phiên bản tại thời điểm phát hành.",
+    "tabs": {
+      "label": "Ma trận",
+      "merit": "Ma trận tăng lương",
+      "bonus": "Số tháng thưởng",
+      "branch": "Hệ số chi nhánh"
     }
   }
 }

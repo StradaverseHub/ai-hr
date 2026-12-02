@@ -63,6 +63,7 @@ import { emptyRewardCalendar, rewardCalendarSchema, rewardDaysUntil, rewardNextS
 export { rewardCalendarStages, rewardOffcycleSlaStages, emptyRewardCalendar, rewardDueWording, rewardNextSeat, rewardRouteProgress } from './calendar';
 export type { RewardCalendarValues, RewardCalendarStage, RewardOffcycleSlaStage, RewardRouteStep } from './calendar';
 import {changeRewardMember} from './maintenance';
+import {rewardCatchUpMode,rewardMeritBinding,withBoundMerit,type RewardMeritFacts} from './merit-binding';
 export {rewardAccessCompanies,rewardAccessSingleAdminCompanies,rewardAccessRequests,decideRewardAccessRequest,rewardAccessAdministration,previewRewardAccessChange,saveRewardAccessChange,rewardDeletionEligibility,deleteRewardReview,RewardMaintenanceError} from './maintenance';
 export type {RewardAccessRequest,RewardAccessChange,RewardAccessAdministration,RewardDeletionReason} from './maintenance';
 export {previewRewardAccessBatch,saveRewardAccessBatch,previewRewardAccessCopy} from './maintenance';
@@ -262,17 +263,25 @@ async function funding(tx: Tx, unitId: string, lock = false): Promise<OffcycleBa
 }
 export async function annualRewardCalculationTx(tx:Tx,unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],posting=false){
     const state=await governanceStateTx(tx,unit.id),publicState=await governancePublicTx(tx,unit.id),awards=await seniorAwardsTx(tx,unit.id,posting);
-    return annualRewardCalculationInputs(unit,entries,state,publicState,awards,await rewardLimitsForUnitTx(tx,unit));
+    return annualRewardCalculationInputs(unit,entries,state,publicState,awards,await rewardLimitsForUnitTx(tx,unit),await rewardUnitMeritTx(tx,unit.id));
+}
+/** e87723c4 — the review's merit facts (bound Matrices version, catch-up mode): one statement. */
+export async function rewardUnitMeritTx(tx:Tx,unitId:string):Promise<RewardMeritFacts>{
+  const [row]=await tx.execute<{merit:RewardMeritFacts}>(sql`select app.reward_unit_merit(${unitId}::uuid) as merit`);
+  return row?.merit??null;
 }
 /** Board efe64e48 (v42 Budget): the pure part of annualRewardCalculationTx, so a set-based reader that has already read
  * the governance state, public snapshot, Senior awards and Limit Controls of many reviews (packs/rewards/budget.ts) runs
  * the same engine inputs in memory. One owner: annualRewardCalculationTx calls it too. */
 export function annualRewardCalculationInputs(unit:{policy:RewardPolicy},entries:RewardEntry[],state:RewardGovernance|null,publicState:RewardPublicGovernance|null,
- awards:Record<string,SeniorAward>,limits:import('./limit-controls-model').RewardLimits){
+ awards:Record<string,SeniorAward>,limits:import('./limit-controls-model').RewardLimits,merit:RewardMeritFacts){
     const calculationState=state?{...state,awards}: {...emptyGovernance(),awards};
-    const policy=state?effectiveRewardPolicy(unit.policy,state):publicState?{...unit.policy,patActual:0,patTarget:100,targetMonthsBp:publicState.targetMonthsBp,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,exemptReason:''}:unit.policy;
+    // e87723c4: a review bound to a Matrices merit version prices merit from that version (app.reward_unit_merit).
+    const own=withBoundMerit(unit.policy,merit);
+    const policy=state?effectiveRewardPolicy(own,state):publicState?{...own,patActual:0,patTarget:100,targetMonthsBp:publicState.targetMonthsBp,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,exemptReason:''}:own;
     // Board fc804e8c: every annual calculation uses the review's confirmed Limit Controls (baseline when none).
-    const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits};
+    // e87723c4: catch-up candidates are flagged, except in reviews released before that change (rewardCatchUpMode).
+    const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits,catchUp:rewardCatchUpMode(merit)};
     return {policy,controls,publicState};
 }
 type UploadedAward=import('./uploaded-awards-model').UploadedAward;
@@ -282,16 +291,17 @@ type RewardLimitsValue=import('./limit-controls-model').RewardLimits;
  * statements. calculateUnitFrom is the one calculation over these facts, so both paths share every figure and flag. */
 type UnitCalculationFacts=
  |{source:'uploaded';awards:UploadedAward[];grades:string[];validation:{valid:boolean;warnings:boolean}|null}
- |{source:'annual';state:RewardGovernance|null;publicState:RewardPublicGovernance|null;seniorAwards:Record<string,SeniorAward>;limits:RewardLimitsValue}
+ |{source:'annual';state:RewardGovernance|null;publicState:RewardPublicGovernance|null;seniorAwards:Record<string,SeniorAward>;limits:RewardLimitsValue;merit:RewardMeritFacts}
  |{source:'offcycle';available:OffcycleBalance&{duplicate:boolean};limits:RewardLimitsValue};
-const uploadedPresentSql=(unitId:string)=>sql`select exists(select 1 from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()) as present`;
 /** The architecture grades an uploaded award may name (tenant-wide; the same statement for every review). */
 const uploadedGradesSql=sql`select app.architecture_grade(code) as code from job_grade where tenant_id=app.current_tenant_id() and app.architecture_grade_assignable(id) and app.architecture_grade(code) is not null group by app.architecture_grade(code) having count(*)=1`;
 function fundingFrom(value:{frozen:number|string;committed:number|string;available:number|string;duplicate:boolean}):OffcycleBalance&{duplicate:boolean}{
   return { frozenCents: Number(value.frozen), committedCents: Number(value.committed), availableCents: Number(value.available), duplicate: value.duplicate };
 }
 async function calculateUnitFactsTx(tx:Tx,unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],posting=false):Promise<UnitCalculationFacts>{
-  const [upload]=await tx.execute<{present:boolean}>(uploadedPresentSql(unit.id));
+  // e87723c4: the annual review's merit facts ride on the upload check (no extra statement).
+  const [upload]=await tx.execute<{present:boolean;merit:RewardMeritFacts}>(sql`select exists(select 1 from reward_uploaded_review where unit_id=${unit.id}::uuid and tenant_id=app.current_tenant_id()) as present,
+   case when ${unit.kind}='annual' then app.reward_unit_merit(${unit.id}::uuid) end as merit`);
   if(upload?.present){
     const awards=posting?(await tx.execute<{value:UploadedAward[]}>(sql`select app.reward_uploaded_awards_for_post(${unit.id}::uuid) as value`))[0]?.value??[]:(await tx.execute<{award:UploadedAward}>(sql`select award from reward_uploaded_award where unit_id=${unit.id}::uuid and tenant_id=app.current_tenant_id()`)).map(r=>r.award);
     const grades=(await tx.execute<{code:string}>(uploadedGradesSql)).map(g=>g.code);
@@ -301,7 +311,7 @@ async function calculateUnitFactsTx(tx:Tx,unit:typeof rewardUnit.$inferSelect,en
   }
   if(unit.kind==='annual'){
     const state=await governanceStateTx(tx,unit.id),publicState=await governancePublicTx(tx,unit.id),seniorAwards=await seniorAwardsTx(tx,unit.id,posting);
-    return {source:'annual',state,publicState,seniorAwards,limits:await rewardLimitsForUnitTx(tx,unit)};
+    return {source:'annual',state,publicState,seniorAwards,limits:await rewardLimitsForUnitTx(tx,unit),merit:upload?.merit??null};
   }
   const available=await funding(tx,unit.id);
   return {source:'offcycle',available,limits:await rewardOffcycleLimitsTx(tx,unit)};
@@ -313,7 +323,7 @@ function calculateUnitFrom(unit:typeof rewardUnit.$inferSelect,entries:RewardEnt
   const validation=facts.validation;if(validation?.valid)result.flags=result.flags.filter(f=>f.code!=='UPL-01'||!f.message.startsWith('Upload and independently'));else if(!result.flags.some(f=>f.severity==='block'))result.flags.push({severity:'block',code:'UPL-01',message:'An uploaded record needs correction by its authorized reviewer.'});if(validation?.warnings&&!result.flags.some(f=>f.code==='UPL-02'))result.flags.push({severity:'warning',code:'UPL-02',message:'restricted'});if(posting){const authorizedIds=new Set(awards.map(a=>a.employmentId));result.rows=result.rows.filter(row=>authorizedIds.has(row.source.employmentId));}return result;}
 
   if (facts.source === 'annual') {
-    const {policy,controls,publicState}=annualRewardCalculationInputs(unit,entries,facts.state,facts.publicState,facts.seniorAwards,facts.limits);
+    const {policy,controls,publicState}=annualRewardCalculationInputs(unit,entries,facts.state,facts.publicState,facts.seniorAwards,facts.limits,facts.merit);
     const result=calculateRewards(entries,policy,controls);
     if(publicState&&publicState.basis!==governanceBasis(unit.policy,entries))result.flags.push({severity:'block',code:'PAT-STALE',message:'Eligibility or employee source facts changed. Group Rewards must review and refresh the unit budget inputs.'});
     return result;
@@ -519,7 +529,7 @@ type FinancialProjection=ReturnType<typeof financialProjectionFrom>;
 type ReviewFacts={id:string;preparation:{uploaded?:boolean;released?:boolean;canInspect?:boolean}|null;roles:RewardRole[];allowed:boolean|null;
   ecReports:string[];restricted:number|null;senior:number|null;caps:RewardReviewCaps|null;uploadedReview:{present:boolean;pending:boolean}|null;wholeGroup:boolean;
   state:RewardGovernance|null;publicState:RewardPublicGovernance|null;seniorAwards:Record<string,SeniorAward>|null;
-  unitLimit:{version:import('./limit-controls').StoredVersion|null}|null;budgetExemption:boolean|null;offcycleLimit:{version:import('./limit-controls').StoredVersion|null}|null;
+  unitLimit:{version:import('./limit-controls').StoredVersion|null}|null;unitMerit:RewardMeritFacts;budgetExemption:boolean|null;offcycleLimit:{version:import('./limit-controls').StoredVersion|null}|null;
   funding:{frozen:number|string;committed:number|string;available:number|string;duplicate:boolean}|null;validation:{valid:boolean;warnings:boolean}|null;payrollAdmin:boolean|null};
 /**
  * Board efe64e48, option C (owner, 1 December 2026: "Until C"): the financial projection of MANY reviews in a fixed number
@@ -553,6 +563,7 @@ async function reviewFinancialProjectionsTx(tx:Tx,ctx:SessionContext,unitIds:rea
     (select p.snapshot from reward_governance_public p where p.unit_id=w.id) as "publicState",
     (select jsonb_object_agg(a.entry_id::text,a.award) from reward_senior_award a where a.unit_id=w.id) as "seniorAwards",
     case when u.kind='annual' then app.reward_unit_limit_version(w.id) end as "unitLimit",
+    case when u.kind='annual' then app.reward_unit_merit(w.id) end as "unitMerit",
     case when u.kind='annual' then app.reward_unit_budget_exemption(w.id) end as "budgetExemption",
     case when u.kind<>'annual' then app.reward_offcycle_limit_version(w.id) end as "offcycleLimit",
     case when u.kind<>'annual' and cardinality(r.roles)>0 and not ${upload} then app.reward_offcycle_company_funding(w.id,false) end as funding,
@@ -584,7 +595,7 @@ async function reviewFinancialProjectionsTx(tx:Tx,ctx:SessionContext,unitIds:rea
     const caps=f.caps?{value:f.caps}:undefined,uploadedReview=f.uploadedReview??undefined,groupScope={wholeGroup:f.wholeGroup};
     assertUploadOpen(uploadedReview,roles,groupScope);
     const calculationFacts:UnitCalculationFacts=uploadedReview?.present?{source:'uploaded',awards:unitAwards.map(a=>a.award),grades,validation:unit.status==='posted'?null:f.validation}
-      :unit.kind==='annual'?{source:'annual',state:f.state,publicState:f.publicState,seniorAwards:f.seniorAwards??{},limits:rewardUnitLimitsFrom(unit,f.unitLimit,f.budgetExemption)}
+      :unit.kind==='annual'?{source:'annual',state:f.state,publicState:f.publicState,seniorAwards:f.seniorAwards??{},limits:rewardUnitLimitsFrom(unit,f.unitLimit,f.budgetExemption),merit:f.unitMerit??null}
       :{source:'offcycle',available:fundingFrom(f.funding!),limits:rewardOffcycleLimitsFrom(unit,f.offcycleLimit)};
     const calculated=calculateUnitFrom(unit,entries,calculationFacts);
     const projection=financialProjectionFrom(ctx,{unit,roles,entries,seniorAmounts,caps,uploadedReview,groupScope,calculated,state:f.state,publicState:f.publicState});
@@ -626,12 +637,12 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
     const [lumpDecision] = unit.policy.lumpUnitCents === 0 ? await tx.select({ at: domainEvent.occurredAt, actorName: person.fullName }).from(domainEvent)
       .leftJoin(appUser, eq(appUser.id, domainEvent.actorId)).leftJoin(person, and(eq(person.id, appUser.personId), visibleSeatHolder))
       .where(and(eq(domainEvent.aggregateType, 'reward-unit'), eq(domainEvent.aggregateId, unitId), eq(domainEvent.eventType, 'reward-unit.lump-updated'))).orderBy(desc(domainEvent.occurredAt)).limit(1) : [];
-    const [libraryBinding]=await tx.execute<{bound:boolean}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound`);
+    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit`);
     const fullView = rewardFullView(roles);
     const analytics = includeAnalytics ? await analyticsRowsTx(tx, ctx, {
       unit, roles, rows: calculated.rows, flags, state, effectivePolicy, publicState, uploaded: !!uploadedReview?.present, seniorAmounts,
     }) : null;
-    return { ...(analytics ? { analytics } : {}), libraryBound:libraryBinding?.bound??false,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,unit:{...unit,policy:redactPatPolicy(effectivePolicy,roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
+    return { ...(analytics ? { analytics } : {}), libraryBound:libraryBinding?.bound??false,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectivePolicy,libraryBinding?.merit),roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
       // 37f82412: pay position before and after (basis points of the approved midpoint), worked out here so
       // the screen never does pay arithmetic. Null where the figures are hidden or no midpoint is configured.
       rows: visible.map(e=>{const {uploadedAward:_award,groupEcDirectReport:_groupEc,restrictedHidden:_hidden,restrictedReadOnly:_readOnly,...safe}=e as typeof e&{uploadedAward?:unknown;groupEcDirectReport?:boolean;restrictedHidden?:boolean;restrictedReadOnly?:boolean};
@@ -811,10 +822,10 @@ export async function getRewardConfiguration(ctx: SessionContext, unitId: string
     const [bu] = await tx.select({ name: businessUnitDisplayName }).from(businessUnit).where(eq(businessUnit.id, unit.businessUnitId));
     const members = await tx.select({ id: rewardMember.id, userId: rewardMember.userId, role: rewardMember.role }).from(rewardMember).where(eq(rewardMember.unitId, unitId)).orderBy(asc(rewardMember.role), asc(rewardMember.userId));
     const [originRow]=await tx.execute<{origin:{versionId:string;revision:number;name:string;changed:boolean}|null}>(sql`select app.reward_policy_unit_origin(${unitId}::uuid) as origin`);
-    const [libraryBinding]=await tx.execute<{bound:boolean}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound`);
+    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit`);
     // fc804e8c follow-up: once the reward year has a Limit Controls version, the pools and lump-sum settings are read-only here.
     const limitsOwned=(await rewardLimitsForUnitTx(tx,unit)).source==='version';
-    return { libraryBound:libraryBinding?.bound??false,limitsOwned,unit:{...unit,policy:redactPatPolicy(effectiveRewardPolicy(unit.policy,await governanceStateTx(tx,unitId)),roles)}, cycle, name: bu?.name ?? 'Business unit', members,canReadPat:roles.includes('gr'),policyOrigin:originRow?.origin??null,
+    return { libraryBound:libraryBinding?.bound??false,limitsOwned,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectiveRewardPolicy(unit.policy,await governanceStateTx(tx,unitId)),libraryBinding?.merit),roles)}, cycle, name: bu?.name ?? 'Business unit', members,canReadPat:roles.includes('gr'),policyOrigin:originRow?.origin??null,
       canConfigure: !(prep?.value?.required&&prep.value.released) && roles.includes('gr') && unit.status === 'draft' && unit.kind === 'annual',
       canManageMembers: !!admin?.ok && unit.status === 'draft',
     };
@@ -968,7 +979,9 @@ export async function saveRewardPolicy(ctx: SessionContext, unitId: string, revi
     // fc804e8c follow-up: with a Limit Controls version for the year, Limit Controls own the pools and lump-sum settings;
     // the review keeps its stored values unchanged (they are not used while the version applies).
     if ((await rewardLimitsForUnitTx(tx, unit)).source === 'version') Object.assign(policy, { standardPools: unit.policy.standardPools, hPools: unit.policy.hPools, lumpShareBp: unit.policy.lumpShareBp, lumpStepCents: unit.policy.lumpStepCents, lumpCapCents: unit.policy.lumpCapCents });
-    const [libraryBinding]=await tx.execute<{bound:boolean}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound`);if(libraryBinding?.bound&&(['ranges','bonusMatrix','bonusStructure','branchFactors']as const).some(key=>!isDeepStrictEqual(policy[key],unit.policy[key])))throw new RewardError('Consumed salary and bonus libraries are read-only. Approve a new plan version for future reviews.');
+    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit`);// e87723c4: a review bound to a Matrices merit version keeps its stored matrix; the version owns the merit %.
+    if(libraryBinding?.merit?.version)policy.meritMatrix=unit.policy.meritMatrix;
+    if(libraryBinding?.bound&&(['ranges','bonusMatrix','bonusStructure','branchFactors']as const).some(key=>!isDeepStrictEqual(policy[key],unit.policy[key])))throw new RewardError('Consumed salary and bonus libraries are read-only. Approve a new plan version for future reviews.');
     assertRewardPolicyGrids(policy);
     const governance=await governanceStateTx(tx,unitId);
     for(const key of ['patActual','patTarget','targetMonthsBp','multiplierBp','branchRatings','exemptReason'] as const)Object.assign(policy,{[key]:unit.policy[key]});

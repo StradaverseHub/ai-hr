@@ -105,3 +105,54 @@ efe64e48), migration 7970, not installed. The approved plans on the three items 
 
 `test/reward-data-centre-read-budget.test.ts` measures every page and action on the 1,000-employment scale fixture; the
 Data check for 60 companies costs the statements of one. Budgets only go down; raising one needs a note here.
+
+## Amendment, 2 December 2026: versioned merit matrix and catch-up candidates (board e87723c4)
+
+Owner-approved plan rev 1 (board e87723c4), migration `8130_reward_merit_matrix_versions`. Decision 8 (merit matrix as
+plain revisions) and the merit half of the interim note in decision 9 are replaced as follows.
+
+1. **One versioned merit matrix per reward year, group-wide.** `reward_matrix_version` rows of kind `merit` carry a
+   `state`: `draft` (at most one per year: the working copy, edited in place under `lock_version`), `active` (exactly
+   one per year at most, partial unique index) or `superseded`. Active and superseded data never change. "Save and make
+   active" turns the draft (or a new version) active and supersedes the previous one; "Discard" deletes the draft,
+   which no review ever binds. The 7970 revisions were mapped once: the latest of each year active, the rest
+   superseded. Values are 0 or more (up to 100 %) to one decimal place (basis points in steps of 10, checked again in
+   SQL by `app.reward_merit_matrix_valid`); a row that does not run Below Min ≥ In Range ≥ Above Max is a warning on the
+   page, never a refusal. Copy from the previous year, the Excel template and Import from Excel only fill the page;
+   nothing is stored until a save, and the Activity row records how the values were filled in
+   (`activated-copied`, `drafted-imported`, …).
+2. **Who maintains it.** `app.reward_merit_matrix_manage()`: the full set-up admins of 8050
+   (`app.reward_full_config_admin()`: whole-group Group Rewards, CTRO, HR Admin, group administrator) or, as before,
+   Group Rewards with the page's Full right. `app.reward_matrix_save` (7970) gets the same OR for salary overrides and
+   routes a merit save through the new owner, so one active version per year holds for every caller. Company-scoped
+   roles keep their earlier rights. Every save writes one `reward_config_change` row (area `bonus`, which the change-log
+   CHECK already allows) with the cells before and after.
+3. **Binding without restating review creation.** `reward_unit.merit_version_id` is set by a BEFORE INSERT trigger
+   (`app.reward_unit_merit_bind`) to the year's active version for an annual review admitted from a plan; any supplied
+   value is ignored and the application role cannot change it (`app.reward_unit_merit_guard`). The column lives on
+   `reward_unit`, not on `reward_unit_setup` as the plan sketched: `reward_unit_setup` forces row security for its owner,
+   so a definer could neither count the reviews that use a version nor move a binding regardless of the caller's seats;
+   `reward_unit` does not force it. Activation moves every draft review of the year that is not yet released
+   (`app.reward_preparation_released`) onto the new version; a released review keeps the version it started with, and
+   the version history shows how many released reviews use each version ("locked"). Reviews created before 8130, or
+   while the year had no active version, keep the matrix in their own policy and are never moved.
+4. **Calculation.** `app.reward_unit_merit(unit)` (the audience of `app.reward_unit_limit_version`) returns the bound
+   version and the catch-up mode. `annualRewardCalculationInputs` (the one owner of annual engine inputs: the
+   per-review read, the set-based reader, Budget and the Advisor) prices merit from the bound version; review settings
+   show it read-only ("From Matrices · 2026 version 2") and the policy save keeps the stored matrix. The overlay never
+   touches the stored policy, so approval digests are unchanged. No new statement on the review pages: the facts ride on
+   existing statements.
+5. **Catch-up (amends the engine, `packs/rewards/engine.ts`, and the Team Review ADR).** STAR / SSTAR below the Limit
+   Controls CR floor are flagged `CATCHUP-01` (severity `review`, non-blocking) and no catch-up amount is added; the
+   Company CEO keys any catch-up as a special adjustment (POOL-05 as before). The top-up to the range minimum is
+   unchanged. The engine reruns on every read, posted reviews included (`calculateUnitFrom` in
+   `packs/rewards/service.ts`), so the earlier special-pool cohort catch-up (`catchUp: 'cohort'`) is kept for every
+   review recorded in `reward_catch_up_legacy`: the annual reviews released when 8130 ran (past Draft, without a
+   preparation step, or with Unit set-up released; read once with `reward_governance` row security lifted, the 8020
+   pattern). Their amounts never move; every other review flags. A reader outside a review's audience also gets the
+   earlier mode, so no figure can move for lack of facts.
+
+Read budgets: the Matrices page is still one statement; the merit save drops two statements (the page-right check and the
+before-read now happen inside the definer). `test/reward-data-centre-read-budget.test.ts` keeps its recorded budgets.
+Tests: `test/reward-merit-matrix-engine.test.ts`, `test/reward-merit-matrix-model.test.ts`,
+`test/reward-merit-matrix-db.test.ts`.

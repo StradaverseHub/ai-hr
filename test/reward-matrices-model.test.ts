@@ -28,11 +28,11 @@ const person=(id:string,grade:string,basic:number,talent:'SSTAR'|'STAR'|'SCORE'|
  facts:{...emptyFacts(),reviewed:true,talent,performance,...extra},recommendation:emptyRecommendation()});
 
 describe('5cbc73b6 validation in the library service',()=>{
- it('accepts the v42 merit matrix and refuses missing rows, negatives, more than 100 % and three decimals',()=>{
+ it('accepts the v42 merit matrix and refuses missing rows, negatives, more than 100 % and more than one decimal (e87723c4)',()=>{
   expect(validateMeritMatrix(DEFAULT_MERIT_MATRIX)).toEqual(DEFAULT_MERIT_MATRIX);
   expect(Object.fromEntries(Object.entries(DEFAULT_MERIT_MATRIX).map(([k,v])=>[k,v.map(x=>x/100)]))).toEqual(v42.MMX0);
   const {PIP:_p,...missing}=DEFAULT_MERIT_MATRIX;
-  for(const bad of [missing,{...DEFAULT_MERIT_MATRIX,STAR:[-1,0,0]},{...DEFAULT_MERIT_MATRIX,STAR:[10001,0,0]},{...DEFAULT_MERIT_MATRIX,STAR:[450.5,0,0]}])
+  for(const bad of [missing,{...DEFAULT_MERIT_MATRIX,STAR:[-1,0,0]},{...DEFAULT_MERIT_MATRIX,STAR:[10001,0,0]},{...DEFAULT_MERIT_MATRIX,STAR:[450.5,0,0]},{...DEFAULT_MERIT_MATRIX,STAR:[455,0,0]}])
    expect(()=>validateMeritMatrix(bad)).toThrow(RewardMatrixError);
  });
  it('bonus months: UA is 0, months rise UA to OU, two decimals, every grade JG H to 22',()=>{

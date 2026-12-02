@@ -118,3 +118,11 @@ CEO, CTRO overrides, an Approvals view and an Activity trail.
   grade and named membership is the Organisation & route lane's (ae15b9d4) list.
 - Activity export to Excel for review decisions; the Approval Matrix's override switch; v42's "Send all".
 - Menu wiring: Approvals and Activity entries and their access predicates are the integrator's.
+
+## Amendment, 2 December 2026 (board e87723c4)
+
+Team Review pre-fills each person's merit % from the Matrices merit version the review is bound to (talent rating ×
+the person's position in their own salary range); a different % stays a POOL-05 exception. STAR and SSTAR below the CR
+floor are flagged as catch-up candidates (`CATCHUP-01`, shown in the Flags drawer) and no catch-up amount is added; the
+top-up to the range minimum is unchanged. Reviews released before this change keep their earlier catch-up amounts. See
+`docs/adr/2026-11-30-reward-desk-data-centre-matrices.md`, amendment of 2 December 2026.
