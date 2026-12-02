@@ -14,6 +14,8 @@ import {changeCompanyRegistrationClassification} from '../core/company-registrat
 import {defaultPolicy} from '../packs/rewards/model';
 import {rewardReviewPlans,previewRewardYear,createRewardYear,previewRewardPlanGrid,refreshRewardPlanGridReview,saveRewardPlanGrid,rewardPlanBulkEdits,enqueueRewardPlanReviews,type RewardPlanGridEdit} from '../packs/rewards/review-plans';
 import {rewardPlanReviewsJobHandler} from '../packs/rewards/review-plans-job';
+import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
+import {todayInKualaLumpur} from '../lib/hr-date';
 let b:Base,bu:string;
 const reason='Approved annual configuration for fictional companies';
 const settings={effectiveFrom:'2027-01-01',joinedBefore:'2026-10-01',confirmedBy:'2026-12-31',activeAsOf:'2026-12-31',blockedFrom:'2026-10-01',blockedTo:'2026-12-31',snapshotDate:'2026-01-01'};
@@ -188,3 +190,95 @@ it('completes a grid-created review exactly as createRewardUnitTx does, and both
  expect(reports.A).not.toBe(reports.B);
  expect(canonical(gf.entries)).toEqual(canonical(af.entries));
 },240_000);
+
+/** Board 347ff415: every company in scope is in the grid or "Companies left out", never both and never neither. */
+async function publishStructure(changes:{companyId:string;businessUnitId:string|null}[],effectiveOn:string){
+ const ctx=adminCtx(b),checker=await setupChecker(ctx);
+ const parents=await owner.db.execute<{id:string;parent:string|null}>(sql`select id,parent_company_id as parent from company where tenant_id=${b.tenantId}::uuid`);
+ const id=await prepareCompanyOrganisationRun(ctx,{kind:'mapping',companyIds:changes.map(c=>c.companyId),effectiveOn,changes:changes.map(c=>({...c,parentCompanyId:parents.find(p=>p.id===c.companyId)?.parent??null}))});
+ const {run}=await companyOrganisationRunReport(checker,id);await decideCompanyOrganisationRun(checker,{id,digest:run.digest,approve:true,reason:'Independent review of fictional company structure'});
+ let result=await processCompanyOrganisationRun(ctx,id);for(let step=0;result.state==='staging'&&step<100;step++)result=await processCompanyOrganisationRun(ctx,id);
+ expect(result.state).toBe('published');
+}
+const newCompany=async(legalName:string,values:{currency?:string;archivedAt?:Date}={})=>(await owner.db.insert(company).values({tenantId:b.tenantId,legalName,...values}).returning())[0].id;
+const newUnit=async(companyId:string,code:string)=>(await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId,code,name:'Fictional unit '+code,label:'Fictional unit '+code}).returning())[0].id;
+const tenantCompanyIds=async()=>(await owner.db.execute<{id:string}>(sql`select id from company where tenant_id=${b.tenantId}::uuid order by id`)).map(r=>r.id);
+/** The partition, checked against an independent owner read of the tenant's companies. */
+function expectPartition(view:Awaited<ReturnType<typeof rewardReviewPlans>>,all:string[]){
+ const grid=view.rows.map(r=>r.companyId),out=view.excludedCompanies.map(c=>c.id);
+ expect(all.length).toBeGreaterThan(0);expect(grid.filter(id=>out.includes(id))).toEqual([]);
+ expect(view.coverage.total).toBe(grid.length);expect(grid.length+out.length).toBe(all.length);expect([...grid,...out].sort()).toEqual(all);
+}
+it('places every company exactly once with its reason, follows today\'s structure while the year is open and the snapshot once closed',async()=>{
+ const foreign=await seedBase();
+ const unplaced=await newCompany('Fictional unplaced employer'),archived=await newCompany('Fictional archived employer',{archivedAt:new Date()}),
+  sgd=await newCompany('Fictional Singapore employer',{currency:'SGD'}),demo=await newCompany('Fictional demo employer');
+ await changeCompanyRegistrationClassification(adminCtx(b),{companyId:demo,entityKind:'legal_entity',isTestEntity:true,expectedRevision:0});
+ expect(await createYear()).toEqual({year:2026,created:1});
+ let view=await rewardReviewPlans(adminCtx(b),{year:2026});const all=await tenantCompanyIds();
+ expect(view.rows.map(r=>[r.companyId,r.businessUnitId])).toEqual([[b.companyId,bu]]);expectPartition(view,all);
+ const reasons=new Map(view.excludedCompanies.map(c=>[c.id,c.reason]));
+ expect([unplaced,archived,sgd,demo].map(id=>reasons.get(id))).toEqual(['no_business_unit','archived','currency','test']);
+ // Fixable Group structure reasons are listed before company-level ones.
+ expect(view.excludedCompanies.findIndex(c=>c.id===unplaced)).toBeLessThan(view.excludedCompanies.findIndex(c=>c.id===archived));
+ expect(view.excludedCompanies.map(c=>c.id)).not.toContain(foreign.companyId);expect(view.rows.map(r=>r.companyId)).not.toContain(foreign.companyId);
+ // Set up after the year's snapshot date: the open year takes it in on its own, before any outbox tick.
+ const today=todayInKualaLumpur(),late=await newCompany('Fictional late employer'),lateUnit=await newUnit(late,'LATE');
+ await publishStructure([{companyId:late,businessUnitId:lateUnit}],today);
+ view=await rewardReviewPlans(adminCtx(b),{year:2026});
+ expect(view.rows.find(r=>r.companyId===late)).toMatchObject({businessUnitId:lateUnit,revision:0,status:'draft'});
+ expect(view.businessUnits.map(u=>u.id).sort()).toEqual([bu,lateUnit].sort());expectPartition(view,[...all,late].sort());
+ // The outbox tick adds its draft row with the same day's structure; the grid shows that row.
+ for(let i=0;i<4;i++)await owner.client.begin(tx=>tx`select app.reward_review_plan_company_tick()`);
+ expect((await owner.db.execute(sql`select 1 from reward_plan_year_company where tenant_id=${b.tenantId}::uuid and year=2026 and company_id=${late}::uuid`))).toHaveLength(1);
+ expect((await rewardReviewPlans(adminCtx(b),{year:2026})).rows.map(r=>r.companyId)).toContain(late);
+ const later=await newCompany('Fictional later employer'),laterUnit=await newUnit(later,'LATER');await publishStructure([{companyId:later,businessUnitId:laterUnit}],today);
+ // Closed, the year reads its stored snapshot date: a company it holds stays (no saved Business Unit yet), one it
+ // never held is left out with the snapshot-day reason, and the Business Unit filter uses the same day.
+ await owner.db.execute(sql`update reward_plan_year set is_open=false where tenant_id=${b.tenantId}::uuid and year=2026`);
+ view=await rewardReviewPlans(adminCtx(b),{year:2026});
+ expect(view.rows.map(r=>[r.companyId,r.businessUnitId]).sort()).toEqual([[b.companyId,bu],[late,null]].sort());
+ expect(view.excludedCompanies.find(c=>c.id===later)?.reason).toBe('no_business_unit');expect(view.businessUnits.map(u=>u.id)).toEqual([bu]);expectPartition(view,await tenantCompanyIds());
+ await owner.db.execute(sql`update reward_plan_year set is_open=true where tenant_id=${b.tenantId}::uuid and year=2026`);
+ // A held company that loses its Business Unit keeps its row, and its save refuses plainly instead of binding no unit.
+ await publishStructure([{companyId:late,businessUnitId:null}],today);
+ view=await rewardReviewPlans(adminCtx(b),{year:2026});const held=view.rows.find(r=>r.companyId===late)!;
+ expect(held).toMatchObject({businessUnitId:null});expect(view.excludedCompanies.map(c=>c.id)).not.toContain(late);expectPartition(view,await tenantCompanyIds());
+ const raw={year:2026,edits:[{...toEdit(held),planType:'no_awards' as const,reason:'Fictional employer has no awards this year'}]},preview=await previewRewardPlanGrid(adminCtx(b),raw);
+ await expect(saveRewardPlanGrid(adminCtx(b),raw,preview.digest,reason)).rejects.toThrow(/Business Unit in the Group structure/);
+},180_000);
+it('reads an unpublished Group structure as not published yet on a closed year, and keeps the year\'s saved companies',async()=>{
+ const unplaced=await newCompany('Fictional unpublished employer');
+ const settings2025={effectiveFrom:'2026-01-01',joinedBefore:'2025-10-01',confirmedBy:'2025-12-31',activeAsOf:'2025-12-31',blockedFrom:'2025-10-01',blockedTo:'2025-12-31',snapshotDate:'2025-06-01'};
+ const input={year:2025,settings:settings2025},preview=await previewRewardYear(adminCtx(b),input);expect(await createRewardYear(adminCtx(b),input,preview.digest,reason)).toEqual({year:2025,created:1});
+ await owner.db.execute(sql`update reward_plan_year set is_open=false where tenant_id=${b.tenantId}::uuid and year=2025`);
+ // No structure run is effective on 1 June 2025: every company resolves 'legacy'. The saved company keeps its plan's unit.
+ const view=await rewardReviewPlans(adminCtx(b),{year:2025});
+ expect(view.rows.map(r=>[r.companyId,r.businessUnitId])).toEqual([[b.companyId,bu]]);
+ expect(view.excludedCompanies.find(c=>c.id===unplaced)?.reason).toBe('structure_not_published');expectPartition(view,await tenantCompanyIds());
+ // The same company on today's structure is a missing Business Unit.
+ expect((await rewardReviewPlans(adminCtx(b),{year:2026})).excludedCompanies.find(c=>c.id===unplaced)?.reason).toBe('no_business_unit');
+},90_000);
+it('keeps a company with reviews at its review-time Business Unit after it loses its unit in the Group structure',async()=>{
+ const held=await newCompany('Fictional held employer'),heldUnit=await newUnit(held,'HELD');await setupCompanyStructureFixture(adminCtx(b),[{companyId:held,businessUnitId:heldUnit}],settings.snapshotDate);
+ const libraries=await setupRewardLibrariesFixture(adminCtx(b),2026);expect(await createYear()).toEqual({year:2026,created:2});
+ const view=await rewardReviewPlans(adminCtx(b),{year:2026}),row=view.rows.find(r=>r.companyId===b.companyId)!;
+ await confirmFixturePat(adminCtx(b),b.companyId,2026,{targetCents:1000,forecastCents:null,actualCents:0,targetMonthsBp:20000});
+ const raw={year:2026,edits:[{...toEdit(row),salaryVersionId:libraries.salary,bonusVersionId:libraries.bonus,salaryReviewed:true,bonusReviewed:true}]},preview=await previewRewardPlanGrid(adminCtx(b),raw);await saveRewardPlanGrid(adminCtx(b),raw,preview.digest,reason);
+ await enqueueRewardPlanReviews(adminCtx(b),{year:2026,companyIds:[b.companyId]});
+ await withTenant(adminCtx(b),tx=>rewardPlanReviewsJobHandler.applyStepTx(tx,adminCtx(b),{} as never,{seq:0,kind:'company',row_num:1,payload:{companyId:b.companyId,year:2026}},new Map()));
+ expect((await owner.db.execute(sql`select 1 from reward_company_year_review where tenant_id=${b.tenantId}::uuid and year=2026 and company_id=${b.companyId}::uuid`))).toHaveLength(1);
+ await publishStructure([{companyId:b.companyId,businessUnitId:null},{companyId:held,businessUnitId:null}],todayInKualaLumpur());
+ const after=await rewardReviewPlans(adminCtx(b),{year:2026});
+ expect(after.rows.map(r=>[r.companyId,r.businessUnitId,r.status]).sort()).toEqual([[b.companyId,bu,'reviews-created'],[held,heldUnit,'draft']].sort());
+ expect(after.businessUnits.map(u=>u.id).sort()).toEqual([bu,heldUnit].sort());expectPartition(after,await tenantCompanyIds());
+},180_000);
+it('shows a scoped administrator only their own companies in both lists, never another tenant\'s',async()=>{
+ await createYear();const unplaced=await newCompany('Fictional unplaced sister employer');const foreign=await seedBase();
+ const[p]=await owner.db.insert(person).values({tenantId:b.tenantId,fullName:'Fictional scoped HR',primaryEmail:randomUUID()+'@review-plans.test'}).returning();const userId=await createAppUser(b.tenantId,p.id,'employee');await owner.db.insert(roleAssignment).values({tenantId:b.tenantId,appUserId:userId,companyId:b.companyId,role:'hr_admin'});
+ const scoped:SessionContext={...adminCtx(b),userId,personId:p.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]};
+ const view=await rewardReviewPlans(scoped,{year:2026});expect(view.rows.map(r=>r.companyId)).toEqual([b.companyId]);expect(view.excludedCompanies).toEqual([]);
+ const admin=await rewardReviewPlans(adminCtx(b),{year:2026});expect(admin.excludedCompanies.find(c=>c.id===unplaced)?.reason).toBe('no_business_unit');
+ expect([...admin.rows.map(r=>r.companyId),...admin.excludedCompanies.map(c=>c.id)]).not.toContain(foreign.companyId);
+ await setModule(foreign.tenantId,'rewards','active');const own=await rewardReviewPlans(adminCtx(foreign),{year:2026});expect([...own.rows.map(r=>r.companyId),...own.excludedCompanies.map(c=>c.id)]).not.toContain(b.companyId);
+},90_000);

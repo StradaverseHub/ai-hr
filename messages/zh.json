@@ -47444,11 +47444,19 @@
     "page": "第 {page} 页",
     "leftOut": "未纳入的公司",
     "noneLeftOut": "您权限范围内没有未纳入的公司。",
+    "leftOutCount": "{count, plural, other {# 家公司未纳入}}",
+    "noneReady": "{year} 年尚无公司准备就绪。",
+    "noneReadyLeftOut": "{count, plural, other {# 家公司未纳入}}。原因及修正位置列于下方。公司设置完成后会自动加入此表格。",
+    "leftOutFix": {
+      "publish": "前往人事管理发布",
+      "setUp": "前往人事管理设置",
+      "check": "前往人事管理检查"
+    },
     "noYear": "尚未创建 {year} 薪酬年度。",
     "description": "创建薪酬年度，然后为每家公司选择薪资结构、奖金矩阵和计划类型。",
     "yearHelp": "日期适用于整个薪酬年度。上年度日期将顺延且可编辑。保存后为每家符合条件的公司创建一个草稿计划。",
     "coverage": "{total} 家公司中 {ready} 家就绪 · {missingSalary} 家缺少薪资结构 · {missingBonus} 家缺少奖金矩阵 · {missingPat} 家缺少 PAT",
-    "leftOutHelp": "分组记录、已归档实体、测试或演示公司、别名及不以 MYR 支付的公司不会列入表格。公司分类在此管理。",
+    "leftOutHelp": "您权限范围内的每家公司都会出现在表格中或此处，并附上原因。在链接的位置修正原因后，公司会自动加入表格。分组记录、已归档实体、测试或演示公司、别名及不以 MYR 支付的公司不会列入表格；公司分类在此管理。",
     "types": {
       "standard": "标准计划",
       "uploaded": "已上传奖励",
@@ -47498,7 +47506,11 @@
       "test": "测试或演示公司",
       "test_demo": "测试或演示公司",
       "alias": "其他公司的别名",
-      "structure": "业务单元尚未确认"
+      "structure": "业务单元尚未确认",
+      "structure_not_published": "集团结构尚未发布",
+      "no_business_unit": "集团结构中没有业务单元",
+      "parent_unavailable": "集团结构中的母公司不可用",
+      "structure_cycle": "集团结构循环回到此公司"
     },
     "rebindNotificationTitle": "薪酬评审已更新",
     "rebindNotificationBody": "公司薪资结构或奖金矩阵已更改。作为当前审批人，请在批准前查看重新计算的建议。",

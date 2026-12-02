@@ -47444,11 +47444,19 @@
     "page": "Trang {page}",
     "leftOut": "Công ty không được đưa vào",
     "noneLeftOut": "Không có công ty nào bị loại trong phạm vi của bạn.",
+    "leftOutCount": "{count, plural, other {# công ty không được đưa vào}}",
+    "noneReady": "Chưa có công ty nào sẵn sàng cho năm {year}.",
+    "noneReadyLeftOut": "{count, plural, other {# công ty không được đưa vào}}. Lý do và nơi khắc phục được liệt kê bên dưới. Khi công ty được thiết lập, công ty sẽ tự động vào bảng này.",
+    "leftOutFix": {
+      "publish": "Công bố trong Quản lý nhân sự",
+      "setUp": "Thiết lập trong Quản lý nhân sự",
+      "check": "Kiểm tra trong Quản lý nhân sự"
+    },
     "noYear": "Chưa tạo năm đãi ngộ {year}.",
     "description": "Tạo năm đãi ngộ, rồi chọn cơ cấu lương, ma trận thưởng và loại kế hoạch cho từng công ty.",
     "yearHelp": "Ngày áp dụng cho cả năm đãi ngộ. Ngày năm trước được chuyển tiếp và có thể sửa. Khi lưu, mỗi công ty đủ điều kiện có một kế hoạch nháp.",
     "coverage": "{ready}/{total} công ty sẵn sàng · {missingSalary} thiếu cơ cấu lương · {missingBonus} thiếu ma trận thưởng · {missingPat} thiếu PAT",
-    "leftOutHelp": "Bản ghi nhóm, pháp nhân lưu trữ, công ty thử nghiệm, bí danh và công ty không trả bằng MYR nằm ngoài bảng. Việc phân loại công ty được quản lý tại đây.",
+    "leftOutHelp": "Mọi công ty trong phạm vi của bạn đều xuất hiện trong bảng hoặc tại đây, kèm lý do. Khắc phục lý do tại nơi được liên kết và công ty sẽ tự động vào bảng. Bản ghi nhóm, pháp nhân lưu trữ, công ty thử nghiệm, bí danh và công ty không trả bằng MYR nằm ngoài bảng; việc phân loại công ty được quản lý tại đây.",
     "types": {
       "standard": "Kế hoạch chuẩn",
       "uploaded": "Thưởng đã tải lên",
@@ -47498,7 +47506,11 @@
       "test": "Công ty thử nghiệm hoặc minh họa",
       "test_demo": "Công ty thử nghiệm hoặc minh họa",
       "alias": "Bí danh của công ty khác",
-      "structure": "Chưa xác nhận đơn vị kinh doanh"
+      "structure": "Chưa xác nhận đơn vị kinh doanh",
+      "structure_not_published": "Cấu trúc tập đoàn chưa được công bố",
+      "no_business_unit": "Không có đơn vị kinh doanh trong cấu trúc tập đoàn",
+      "parent_unavailable": "Công ty mẹ không khả dụng trong cấu trúc tập đoàn",
+      "structure_cycle": "Cấu trúc tập đoàn vòng lại chính công ty này"
     },
     "rebindNotificationTitle": "Đã cập nhật đánh giá đãi ngộ",
     "rebindNotificationBody": "Cơ cấu lương hoặc ma trận thưởng của công ty đã thay đổi. Với vai trò người phê duyệt hiện tại, hãy xem xét các đề xuất đã tính lại trước khi phê duyệt.",

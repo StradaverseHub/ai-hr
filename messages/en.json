@@ -47444,11 +47444,19 @@
     "page": "Page {page}",
     "leftOut": "Companies left out",
     "noneLeftOut": "No companies are left out in your scope.",
+    "leftOutCount": "{count, plural, one {# company left out} other {# companies left out}}",
+    "noneReady": "No companies are ready for {year} yet.",
+    "noneReadyLeftOut": "{count, plural, one {# company is left out} other {# companies are left out}}. The reasons and where to fix them are listed below. Once a company is set up, it joins this grid on its own.",
+    "leftOutFix": {
+      "publish": "Publish it in People Management",
+      "setUp": "Set up in People Management",
+      "check": "Check it in People Management"
+    },
     "noYear": "No reward year has been created for {year}.",
     "description": "Create a reward year, then choose the salary structure, bonus matrix and plan type for each company.",
     "yearHelp": "Dates apply to the whole reward year. Prior-year dates move forward and remain editable. Saving creates one draft plan per eligible company.",
     "coverage": "{ready} of {total} companies ready · {missingSalary} missing salary structure · {missingBonus} missing bonus matrix · {missingPat} missing PAT",
-    "leftOutHelp": "Grouping records, archived entities, test or demo companies, aliases and companies not paid in MYR stay outside the grid. Company classification remains managed here.",
+    "leftOutHelp": "Every company in your scope appears either in the grid or here, with the reason. Fix the reason where it is linked and the company moves into the grid on its own. Grouping records, archived entities, test or demo companies, aliases and companies not paid in MYR stay outside the grid; company classification is managed here.",
     "types": {
       "standard": "Standard plan",
       "uploaded": "Uploaded awards",
@@ -47498,7 +47506,11 @@
       "test": "Test or demo company",
       "test_demo": "Test or demo company",
       "alias": "Alias of another company",
-      "structure": "Business Unit not confirmed"
+      "structure": "Business Unit not confirmed",
+      "structure_not_published": "Group structure not published yet",
+      "no_business_unit": "No Business Unit in the Group structure",
+      "parent_unavailable": "Parent company is not available in the Group structure",
+      "structure_cycle": "The Group structure loops back to this company"
     },
     "rebindNotificationTitle": "Rewards review updated",
     "rebindNotificationBody": "The company salary structure or bonus matrix changed. As the current approver, review the recalculated recommendations before approving.",
