@@ -69,12 +69,13 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
   it.each([
     ['  Current Rewards unit  ', 'Current Rewards unit'],
     ['', 'HQ'],
-    [null, 'HQ'],
-  ] as const)('uses the canonical unit label or code across setup, review, configuration and pending work (%s)', async (label, expected) => {
+    ['   ', 'HQ'],
+  ] as const)('5785648f: uses the unit name or code across setup, review, configuration and pending work (%s)', async (name, expected) => {
     // Actual app reproduction: the selector showed the current label while both review headings
     // and the review list showed a different legacy name for this same retained unit UUID.
     const before = await view();
-    await owner.db.update(schema.businessUnit).set({ label, name: 'Legacy unit name must not display' }).where(eq(schema.businessUnit.id, before.unit.businessUnitId));
+    // Board 5785648f: Business Units show by name, falling back to their code; the short label never displays.
+    await owner.db.update(schema.businessUnit).set({ name, label: 'GLABEL' }).where(eq(schema.businessUnit.id, before.unit.businessUnitId));
     expect((await rewardSetupChoices(admin, [b.companyId])).units.find(row => row.id === before.unit.businessUnitId)?.name).toBe(expected);
     expect((await listRewardUnits(admin, [b.companyId])).find(row => row.id === unitId)?.unit).toBe(expected);
     expect((await getRewardConfiguration(admin, unitId)).name).toBe(expected);

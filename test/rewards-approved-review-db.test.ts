@@ -11,7 +11,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {owner,migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,closeAll,type Base} from './harness';
 import {getRewardUnit,saveRewardEntry,decideRewardUnit,postRewardUnit,exportRewardReview,readOnlyRewardProjection,refreshRewardPatBasis,rewardApprovalsBoard,rewardsAnalysisSourceTx,cancelRewardReview} from '../packs/rewards/service';
-import {beginRewardViewAs,endRewardViewAs,saveRewardSetupGrant,rewardViewAsState,saveRewardPersonalPage} from '../packs/rewards/access-policy';
+import {beginRewardViewAs,endRewardViewAs,rewardViewAsState,saveRewardPersonalPage} from '../packs/rewards/access-policy';
 import {rewardRolePermissionGrid,saveRewardRolePermissionBatch} from '../packs/rewards/role-permission-grid';
 import {createUploadedRewards,uploadedRewards,previewUploadedRewards,saveUploadedRewards,confirmUploadedRewards,adjustUploadedAward,refreshUploadedRewardSources} from '../packs/rewards/uploaded-awards';
 import {emptyFacts,emptyRecommendation} from '../packs/rewards/model';
@@ -148,16 +148,18 @@ describe('approved Rewards review SQL custody',()=>{
   await saveRewardPersonalPage(gr,{...grant,active:false,reason:'Remove the temporary page exception after review'});
   await expect(getRewardUnit(checker,unitId)).rejects.toThrow(/does not permit/);
  });
- it('lets Group Admin bootstrap a dated company CTRO grant without widening scope or blocking login on revocation',async()=>{
+ // Board df0567ea: the Manage setup permissions writer is gone; a company-scoped grant now exists only as an old row
+ // (written here as a fixture) that Access › Users can revoke (app.reward_setup_grant_retire) or move to the whole group.
+ it('keeps an old dated company CTRO grant company-bounded and revokes it without blocking login',async()=>{
   const p=await hireEmployee(gr,{person:{fullName:'Fictional CTRO library reader',primaryEmail:randomUUID()+'@fixture.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:`${year-2}-01-01`});
   const userId=await createAppUser(b.tenantId,p.personId,'employee');
   const ctro={...gr,userId,personId:p.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]} satisfies SessionContext;
-  const input={id:null,revision:0,userId,companyId:b.companyId,role:'ctro',validFrom:today,validTo:null,active:true,reason:'Explicit company-only library authority'} as const;
-  const id=await saveRewardSetupGrant(gr,input);
+  const [{id}]=await owner.db.execute<{id:string}>(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
+   values(${b.tenantId}::uuid,${userId}::uuid,${b.companyId}::uuid,'ctro',${today}::date,${gr.userId!}::uuid,'Explicit company-only library authority') returning id`);
   const read=()=>withTenant(ctro,tx=>tx.execute(sql`select app.reward_setup_allowed(${b.companyId}::uuid,'library_view') as library,app.reward_setup_allowed(${b.companyId}::uuid,'manage') as manage,app.reward_setup_allowed(NULL,'library_view') as groupwide,app.login_blocked(app.current_user_id()) as blocked`));
   expect((await read())[0]).toEqual({library:true,manage:false,groupwide:false,blocked:false});
-  await expect(saveRewardSetupGrant(gr,{...input,id,revision:0,active:false})).rejects.toThrow(/Reload/);
-  await saveRewardSetupGrant(gr,{...input,id,revision:1,active:false,reason:'Revoke the company Rewards library grant'});
+  await expect(withTenant(gr,tx=>tx.execute(sql`select app.reward_setup_grant_retire(${id}::uuid,0,'Revoke the company Rewards library grant')`))).rejects.toMatchObject({cause:{message:expect.stringMatching(/Reload/)}});
+  await withTenant(gr,tx=>tx.execute(sql`select app.reward_setup_grant_retire(${id}::uuid,1,'Revoke the company Rewards library grant')`));
   expect((await read())[0]).toEqual({library:false,manage:false,groupwide:false,blocked:false});
  });
  it('shows only the exact applied setup versions through the scoped Rules read',async()=>{
@@ -217,7 +219,8 @@ describe('approved Rewards review SQL custody',()=>{
   const existing=(await getRewardUnit(gr,unitId)).unit;
   const maker=await hireEmployee(gr,{person:{fullName:'Fictional Rewards-only uploader',primaryEmail:randomUUID()+'@fixture.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:`${year-2}-01-01`});
   const makerLogin=await createAppUser(b.tenantId,maker.personId,'employee');const doer={...gr,userId:makerLogin,personId:maker.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]} satisfies SessionContext;
-  await saveRewardSetupGrant(gr,{id:null,revision:0,userId:makerLogin,companyId:co.id,role:'gr',validFrom:today,validTo:null,active:true,reason:'Explicit scoped Rewards-only uploaded-award authority'});
+  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
+   values(${b.tenantId}::uuid,${makerLogin}::uuid,${co.id}::uuid,'gr',${today}::date,${gr.userId!}::uuid,'Explicit scoped Rewards-only uploaded-award authority')`);
   const [authority]=await withTenant(doer,tx=>tx.execute<{rewards:boolean;hr:boolean}>(sql`select app.reward_setup_allowed(${co.id}::uuid,'manage') as rewards,app.reward_admin(${co.id}::uuid) as hr`));expect(authority).toEqual({rewards:true,hr:false});
   const uploadedId=await createUploadedRewards(doer,{companyId:co.id,businessUnitId:bu.id,cycleId:existing.cycleId,year,snapshotDate:today,reason:'External company awards prepared outside general plans'});
   const actors:Partial<Record<'bg'|'ctro'|'ec'|'payroll',SessionContext>>={};

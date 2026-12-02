@@ -34,7 +34,7 @@ describe('Rewards review maintenance and canonical scoped access', () => {
         b = await seedBase();
         await setModule(b.tenantId, 'rewards', 'active');
         admin = await entitledCtx(b);
-        const [u] = await owner.db.insert(s.businessUnit).values({ tenantId: b.tenantId, companyId: b.companyId, code: 'OPS', name: 'Legacy name', label: 'Operations' }).returning();
+        const [u] = await owner.db.insert(s.businessUnit).values({ tenantId: b.tenantId, companyId: b.companyId, code: 'OPS', name: 'Operations', label: 'GOPS' }).returning();
         bu = u.id;
         scopeHire=await establishRewardMembership(admin,{tenantId:b.tenantId,companyId:b.companyId,businessUnitId:bu,departmentId:b.deptA,year});
         id = await historicalRewardDraft(admin, { name: 'Annual maintenance', year, companyId: b.companyId, businessUnitId: bu, snapshotDate: today, employmentId: scopeHire.employmentId });
@@ -66,7 +66,7 @@ describe('Rewards review maintenance and canonical scoped access', () => {
     it('binds previews to their actor, selected scope, account eligibility and current revision', async () => {
         const p = await preview({ userId: reviewer.userId!, role: 'bu' });
         const { digest, ...input } = p;
-        await expect(saveRewardAccessChange(admin, { ...input, after: { userId: reviewer.userId!, role: 'gr' } }, digest)).rejects.toThrow(/Preview.*again/i);
+        await expect(saveRewardAccessChange(admin, { ...input, after: { userId: reviewer.userId!, role: 'ctro' } }, digest)).rejects.toThrow(/Preview.*again/i);
         const otherAdmin = await user('hr_admin');
         await expect(saveRewardAccessChange(otherAdmin, input, digest)).rejects.toThrow(/Preview.*again/i);
         await owner.db.update(s.appUser).set({ archivedAt: new Date() }).where(eq(s.appUser.id, reviewer.userId!));
@@ -85,7 +85,7 @@ describe('Rewards review maintenance and canonical scoped access', () => {
         const hire = await hireEmployee(admin, { person: { fullName: 'Concurrent suspended reviewer', primaryEmail: 'suspended@rewards.test' }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: `${year - 1}-01-01` });
         const [employee] = await owner.db.select().from(s.employment).where(eq(s.employment.id, hire.employmentId));
         const target = await createAppUser(b.tenantId, employee.personId, 'employee');
-        const p = await preview({ userId: target, role: 'gr' }, { userId: admin.userId!, role: 'gr' });
+        const p = await preview({ userId: target, role: 'ctro' });
         const originalRevision = p.revision;
         let release!: () => void, ready!: (pid: number) => void, failed!: (error: unknown) => void;
         const held = new Promise<void>(resolve => { release = resolve; });
@@ -102,9 +102,9 @@ describe('Rewards review maintenance and canonical scoped access', () => {
         try {
             const blocker = await started;
             let settled = false;
-            // The legacy add path also has to reject. It cannot remove the existing GR, but must
-            // not create an unusable replacement membership while suspension is in flight.
-            pending = (writer === 'previewed' ? save(p) : setRewardMember(admin, id, originalRevision, target, 'gr'))
+            // The legacy add path also has to reject: it must not create an unusable membership while suspension is
+            // in flight. (5785648f: Group Rewards is whole-group only, so the per-review seat added here is CTRO.)
+            pending = (writer === 'previewed' ? save(p) : setRewardMember(admin, id, originalRevision, target, 'ctro'))
                 .then(() => ({ ok: true as const }), error => ({ ok: false as const, error }))
                 .finally(() => { settled = true; });
             let blocked = false;
@@ -136,12 +136,24 @@ describe('Rewards review maintenance and canonical scoped access', () => {
             await pending;
         }
     }, 15000);
-    it('retains active Group Rewards coverage and allows a replacement within one edit', async () => {
+    it('5785648f: refuses per-review Group Rewards and lets an old-set-up seat go only while a whole-group holder covers it', async () => {
+        // Without whole-group Group Rewards the old per-review seat is the review's only Group Rewards: it stays.
         await expect(preview(null, { userId: admin.userId!, role: 'gr' })).rejects.toThrow(/at least one active Group Rewards/);
-        const replacement = await preview({ userId: reviewer.userId!, role: 'gr' }, { userId: admin.userId!, role: 'gr' });
-        await save(replacement);
-        const state = await rewardAccessAdministration(admin, [b.companyId]);
-        expect(state.members.filter(m => m.role === 'gr')).toMatchObject([{ userId: reviewer.userId }]);
+        // Group Rewards can no longer be added to, or kept on, one review, not even as a replacement.
+        await expect(preview({ userId: reviewer.userId!, role: 'gr' })).rejects.toMatchObject({ code: 'wholeGroupOnly' });
+        await expect(preview({ userId: reviewer.userId!, role: 'gr' }, { userId: admin.userId!, role: 'gr' })).rejects.toMatchObject({ code: 'wholeGroupOnly' });
+        // An eligible employee granted Group Rewards for the whole group covers the review.
+        const hire = await hireEmployee(admin, { person: { fullName: 'Whole-group Group Rewards', primaryEmail: `${randomUUID()}@rewards.test` }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: `${year - 1}-01-01` });
+        const groupRewards = await createAppUser(b.tenantId, hire.personId, 'employee');
+        await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${groupRewards}::uuid,'gr',true,1)`);
+        let state = await rewardAccessAdministration(admin, [b.companyId]);
+        const gr = state.reviews.find(r => r.id === id)!.coverage.roles.find(r => r.role === 'gr')!;
+        expect(gr).toMatchObject({ required: true, wholeGroup: true });
+        expect(state.wholeGroup).toEqual([expect.objectContaining({ userId: groupRewards, role: 'gr', active: true, eligible: true })]);
+        await save(await preview(null, { userId: admin.userId!, role: 'gr' }));
+        state = await rewardAccessAdministration(admin, [b.companyId]);
+        expect(state.members.filter(m => m.role === 'gr')).toEqual([]);
+        expect(state.reviews.find(r => r.id === id)!.coverage.missing).not.toContain('gr');
         await expect(getRewardUnit(admin, id)).rejects.toThrow(/does not permit this action/);
         expect((await getRewardConfiguration(admin, id)).canManageMembers).toBe(true);
     });
@@ -257,7 +269,7 @@ describe('Rewards review maintenance and canonical scoped access', () => {
     it('permits a readable group reviewer without employment while rejecting a personless new grant', async () => {
         const summary = await rewardAccessAdministration(admin, [b.companyId]);
         expect(summary.users.some(u => u.id === reviewer.userId)).toBe(true);
-        await save(await preview({ userId: reviewer.userId!, role: 'gr' }));
+        await save(await preview({ userId: reviewer.userId!, role: 'ctro' }));
         const personless = await createAppUser(b.tenantId, null, 'employee');
         await expect(preview({ userId: personless, role: 'payroll' })).rejects.toThrow(/active existing/);
     });

@@ -565,12 +565,17 @@ export const APPROVED_UPGRADE_TAIL=[
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
  {idx:11440,when:1795495008040,tag:'8040_audit_filter_anchors'},
  // Approved Rewards items, 2 December 2026 — the shared full set-up rights predicate (coordinator), Review Plans
- // membership (347ff415), full set-up rights wiring and item removal (44c00a5d), merit matrix versions (e87723c4),
- // off-cycle configuration (c0085e6b).
+ // membership (347ff415), full set-up rights wiring and item removal (44c00a5d), Access › Users (5785648f, b47378d2),
+ // one grant store (df0567ea), merit matrix versions (e87723c4), off-cycle configuration (c0085e6b).
  {idx:11450,when:1795495008050,tag:'8050_reward_full_config_admin'},
  {idx:11460,when:1795495008060,tag:'8060_reward_review_plan_members'},
  {idx:11470,when:1795495008070,tag:'8070_reward_full_config_rights'},
  {idx:11480,when:1795495008080,tag:'8080_reward_config_item_removal'},
+ {idx:11490,when:1795495008090,tag:'8090_reward_access_whole_group_users'},
+ {idx:11500,when:1795495008100,tag:'8100_reward_access_scope_grants'},
+ // Board b47378d2: the separately run access backfill step (installs functions only).
+ {idx:11510,when:1795495008110,tag:'8110_reward_access_backfill'},
+ {idx:11520,when:1795495008120,tag:'8120_reward_group_grant_store'},
  {idx:11530,when:1795495008130,tag:'8130_reward_merit_matrix_versions'},
  {idx:11540,when:1795495008140,tag:'8140_reward_offcycle_configuration'},
 ] as const;
@@ -643,6 +648,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8080_reward_config_item_removal':'e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7',
  '8130_reward_merit_matrix_versions':'5485c859c076bb96d2705f21280bb952dd6e2fafaefe68f5e8af1ccdb497c1e6',
  '8140_reward_offcycle_configuration':'91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409',
+ '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
+ '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
+ '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
+ '8090_reward_access_whole_group_users':'789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
@@ -1091,6 +1100,11 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
  // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
  {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},
+ // b47378d2: the scope grant a projected Reward Desk seat came from; NULL on every seat that predates it (old access).
+ {tag:'8100_reward_access_scope_grants',table:'reward_member',columns:['scope_grant_id']},
+ // df0567ea: a whole-group grant's dates, reason and creator; NULL (from the start, open-ended, none recorded) on every
+ // grant that predates them, except grants the 8120 move writes from a group-wide setup grant.
+ {tag:'8120_reward_group_grant_store',table:'reward_group_role_grant',columns:['valid_from','valid_to','reason','created_by']},
  // 606b13aa: the role change summary confirmation of an off-cycle decision; NULL on every existing decision.
  {tag:'7990_reward_midyear_set',table:'reward_decision',columns:['role_summary_confirmed']},
  // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.
@@ -1137,7 +1151,7 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  ...['department','position','cost_center','business_unit','label_company_assignment','profile_option','job_grade','grade_group','grade_group_member']
   .map(table=>({tag:'5070_system_label_import_staged_job',table,columns:['import_pending_attempt_id']})),
 ]);
-export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
+export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
 // Snapshot keys that name a widened table by another word.
 const SNAPSHOT_TABLE_ALIASES:Readonly<Record<string,string>>={audit:'domain_event',people:'person'};
 /** A retained row of a widened table, compared without the combined release's columns. Each one the row carries

@@ -59,7 +59,8 @@ describe('app.reward_full_config_admin() (8050) and its wiring (8070)',()=>{
   const hrA=await companyHrAdmin(b.companyId),plain=await person('Fictional employee');
   expect([await full(gr),await full(ctro),await full(adminCtx(b))]).toEqual([true,true,true]);
   expect([await full(ec),await full(setupGr),await full(hrA),await full(plain)]).toEqual([false,false,false,false]);
-  // An inactive grant, an archived login and View as all refuse.
+  // An inactive grant, an archived login and View as all refuse. (df0567ea: another Group Rewards keeps the role held.)
+  await wholeGroup('gr','Fictional second Group Rewards');
   await owner.db.execute(sql`update reward_group_role_grant set active=false where user_id=${gr.userId}::uuid`);
   expect(await full(gr)).toBe(false);
   await owner.db.update(schema.appUser).set({archivedAt:new Date()}).where(eq(schema.appUser.id,ctro.userId!));
@@ -111,23 +112,26 @@ describe('app.reward_full_config_admin() (8050) and its wiring (8070)',()=>{
   expect(pgSqlState(narrow)).toBe('42501');
  },60_000);
 
- it('refuses to switch off the last whole-group holder, and logs whole-group role changes with the reason',async()=>{
-  const gr=await wholeGroup('gr');
-  // The seeded group administrator counts as a holder; while they are live, revoking the grant is allowed.
+ // Board df0567ea (8120) extends this guard to one rule per role, with dates: the last current live holder of Group
+ // Rewards, CTRO or HR Admin cannot be switched off or ended, whoever else holds another role.
+ it('refuses to end the last current holder of a role, and logs whole-group role changes with the reason',async()=>{
+  const gr=await wholeGroup('gr'),second=await wholeGroup('gr','Fictional second Group Rewards');
+  // Two Group Rewards holders: revoking one is allowed, and logged once.
   const revoked=await withTenant(adminCtx(b),tx=>tx.execute<{r:number}>(sql`select app.reward_save_group_role(${gr.userId}::uuid,'gr',false,1,'Fictional revocation for the last-holder check') as r`));
   expect(revoked[0].r).toBe(2);
   const log=await owner.db.execute<{area:string;action:string;item_id:string;reason:string;actor_id:string;summary:{lines:{before:string;after:string}[]}}>(sql`select area,action,item_id::text,reason,actor_id::text,summary from reward_config_change where tenant_id=${b.tenantId}::uuid and area='group_role'`);
   expect(log.map(r=>[r.action,r.item_id,r.reason,r.actor_id])).toEqual([['revoked',gr.userId,'Fictional revocation for the last-holder check',b.adminUserId]]);
-  expect(log[0].summary.lines[0]).toMatchObject({before:'active',after:'none'});
-  // With the group administrator's login archived, the last live holder cannot be switched off.
-  const second=await person('Fictional second holder');
-  await owner.db.execute(sql`update reward_group_role_grant set active=true,revision=3 where user_id=${gr.userId}::uuid`);
-  await owner.db.update(schema.appUser).set({archivedAt:new Date()}).where(eq(schema.appUser.id,b.adminUserId));
-  const refused=await errorOf(owner.db.execute(sql`update reward_group_role_grant set active=false where user_id=${gr.userId}::uuid`));
-  expect(pgSqlState(refused)).toBe('42501');expect(String((refused as {cause?:{message?:string}}).cause?.message??refused)).toMatch(/reward-last-full-config-holder/);
-  // Once another holder is live, it can.
-  await groupGrant(b,second.userId!,'ctro');
-  await owner.db.execute(sql`update reward_group_role_grant set active=false where user_id=${gr.userId}::uuid`);
+  expect(log[0].summary.lines[0]).toMatchObject({before:expect.stringMatching(/^Active/),after:expect.stringMatching(/^Revoked/)});
+  // The last current Group Rewards stays, even with a live group administrator and a live CTRO.
+  await groupGrant(b,(await person('Fictional CTRO holder')).userId!,'ctro');
+  const message=(error:unknown)=>String((error as {cause?:{message?:string}}).cause?.message??error);
+  const refused=await errorOf(owner.db.execute(sql`update reward_group_role_grant set active=false where user_id=${second.userId}::uuid and role='gr'`));
+  expect(pgSqlState(refused)).toBe('42501');expect(message(refused)).toMatch(/reward-last-full-config-holder: gr/);
+  const ended=await errorOf(owner.db.execute(sql`update reward_group_role_grant set valid_to=${today}::date-1 where user_id=${second.userId}::uuid and role='gr'`));
+  expect(message(ended)).toMatch(/reward-last-full-config-holder: gr/);
+  // A holder whose login has already ended is no loss.
+  await owner.db.update(schema.appUser).set({archivedAt:new Date()}).where(eq(schema.appUser.id,second.userId!));
+  await owner.db.execute(sql`update reward_group_role_grant set active=false where user_id=${second.userId}::uuid and role='gr'`);
  },120_000);
 
  it('shows the Rules page as editable for the full set-up authority only',async()=>{

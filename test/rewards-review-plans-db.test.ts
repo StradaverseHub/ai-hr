@@ -9,7 +9,7 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createRewardUnit} from '../packs/rewards/service';
 import {setRewardMember} from './rewards-access-fixture';
-import {setupChecker,setupCompanyStructureFixture,setupRewardLibrariesFixture,confirmFixturePat} from './rewards-setup-fixture';
+import {setupChecker,setupCompanyStructureFixture,setupRewardLibrariesFixture,confirmFixturePat,ensureFixtureWholeGroupGroupRewards} from './rewards-setup-fixture';
 import {changeCompanyRegistrationClassification} from '../core/company-registration-readiness';
 import {defaultPolicy} from '../packs/rewards/model';
 import {rewardReviewPlans,previewRewardYear,createRewardYear,previewRewardPlanGrid,refreshRewardPlanGridReview,saveRewardPlanGrid,rewardPlanBulkEdits,enqueueRewardPlanReviews,type RewardPlanGridEdit} from '../packs/rewards/review-plans';
@@ -20,7 +20,9 @@ let b:Base,bu:string;
 const reason='Approved annual configuration for fictional companies';
 const settings={effectiveFrom:'2027-01-01',joinedBefore:'2026-10-01',confirmedBy:'2026-12-31',activeAsOf:'2026-12-31',blockedFrom:'2026-10-01',blockedTo:'2026-12-31',snapshotDate:'2026-01-01'};
 beforeAll(migrateTestDb);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await setupChecker(adminCtx(b));const[u]=await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'PLAN',name:'Plan Business Unit',label:'Plan Business Unit'}).returning();bu=u.id;await setupCompanyStructureFixture(adminCtx(b),[{companyId:b.companyId,businessUnitId:bu}],settings.snapshotDate);});
+beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await setupChecker(adminCtx(b));
+ // 5785648f: a review can only be created while an eligible whole-group Group Rewards exists.
+ await ensureFixtureWholeGroupGroupRewards(b.tenantId);const[u]=await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'PLAN',name:'Plan Business Unit',label:'Plan Business Unit'}).returning();bu=u.id;await setupCompanyStructureFixture(adminCtx(b),[{companyId:b.companyId,businessUnitId:bu}],settings.snapshotDate);});
 async function createYear(){const input={year:2026,settings};const preview=await previewRewardYear(adminCtx(b),input);return createRewardYear(adminCtx(b),input,preview.digest,reason);}
 const toEdit=(r:Awaited<ReturnType<typeof rewardReviewPlans>>['rows'][number]):RewardPlanGridEdit=>({companyId:r.companyId,expectedRevision:r.revision,planType:r.planType,reason:r.reason,salaryVersionId:r.salaryVersionId,bonusVersionId:r.bonusVersionId,salaryReviewed:r.salarySuggestion.reviewed,bonusReviewed:r.bonusSuggestion.reviewed,branchAcknowledged:r.branchAcknowledged});
 it('creates one draft including an incomplete choice, refuses duplicate years and stale edits, and audits the human actor',async()=>{

@@ -80,7 +80,6 @@
  "app/admin/personnel/new/wizard.tsx | router refresh": 3,
  "app/admin/personnel/profile-changes/actions.ts | page revalidatePath": 3,
  "app/admin/privacy/case-handlers/actions.ts | page revalidatePath": 2,
- "app/admin/rewards/access/access-editor.tsx | router refresh": 2,
  "app/admin/rewards/access/policy-actions.ts | page revalidatePath": 3,
  "app/admin/rewards/access/requests.tsx | router refresh": 1,
  "app/admin/rewards/access/role-permissions.tsx | router refresh": 2,

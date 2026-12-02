@@ -17,6 +17,18 @@ must recheck both installations' watermarks, ordered applied hashes and every co
 
 Unused slots in a range are released when the owning branch merges.
 
+Boards 5785648f + b47378d2 (lane L3, branch `claude/rewards-access-users-5785648f`): `8090_reward_access_whole_group_users`
+(index 11490, `1795495008090`, SQL SHA-256 `789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381`),
+`8100_reward_access_scope_grants` (index 11500, `1795495008100`, SHA-256 `b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b`) and
+`8110_reward_access_backfill` (index 11510, `1795495008110`, SHA-256 `970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5`).
+
+Board df0567ea (lane L3, same branch, after merging lane L2 `claude/rewards-full-rights-44c00a5d` at `0656e95cc1`):
+`8120_reward_group_grant_store` (index 11520, `1795495008120`, SQL SHA-256 `6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79`).
+The branch also carries lane L2's `8070_reward_full_config_rights` (index 11470, `1795495008070`, SHA-256
+`23128a27fb6280d803e4801d04a61bb360f56a5cff36d391c5eba995edf164b2`) and `8080_reward_config_item_removal` (index 11480,
+`1795495008080`, SHA-256 `e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7`). 8150 (second df0567ea slot) is
+unused.
+
 # ADR 0181 Audit Trail filter reads from the scope anchors, 1 December 2026
 
 Reserve `8040_audit_filter_anchors`, journal index `11440`, timestamp `1795495008040`, SQL SHA-256

@@ -22,7 +22,7 @@ export async function rewardAnalytics(
   return withTenant(ctx, async tx => {
     const units = companyIds.length ? await tx.execute<Unit>(sql`
       select u.id, u.cycle_id as "cycleId", y.name as cycle, y.year, c.legal_name as company,
-             c.id as "companyId", b.id as "businessUnitId", coalesce(nullif(trim(b.label), ''), b.code) as unit,
+             c.id as "companyId", b.id as "businessUnitId", coalesce(nullif(trim(b.name), ''), b.code) as unit,
              app.reward_capability(u.id, 'review.view') as "canOpenReview",
              exists(select 1 from reward_uploaded_review r where r.unit_id = u.id and r.tenant_id = u.tenant_id) as uploaded
         from reward_unit u

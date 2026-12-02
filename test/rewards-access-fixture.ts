@@ -59,6 +59,9 @@ export async function setRewardMember(...args:Parameters<typeof nativeSet>){
  // Board 60f1fdcd: nobody adds their own seat. A fixture that seats its own actor stands in for another
  // administrator and records the seat directly.
  if(!remove&&userId===ctx.userId){await owner.db.insert(s.rewardMember).values({tenantId:ctx.tenantId,unitId,userId,role});return {requestId:'',pending:false,status:'applied_no_second_approval'};}
+ // Board 5785648f: Group Rewards is whole-group only and the access writers refuse a per-review Group Rewards seat.
+ // Regressions written for the old set-up record that old seat directly, as historical data.
+ if(!remove&&role==='gr'){await owner.db.insert(s.rewardMember).values({tenantId:ctx.tenantId,unitId,userId,role});return {requestId:'',pending:false,status:'applied_no_second_approval'};}
  const result=await nativeSet(...args);if(!result.pending)return result;
  const checker=await independentChecker(ctx,[change]);
  const decision=await decideRewardAccessRequest(checker,result.requestId,true);if(decision.status!=='approved')throw Error('Access fixture approval lapsed');

@@ -4,7 +4,8 @@ import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Card, Field, SectionHeader, inputCls } from '@/components/ui';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
-import { rewardRoles, type RewardRole } from '@/packs/rewards/model';
+import { rewardSeatRoles, type RewardRole } from '@/packs/rewards/model';
+import { rewardCycleLabel } from '@/packs/rewards/cycle-label';
 import type { RewardAccessAdministration, RewardAccessChange, RewardAccessCopyProposal } from '@/packs/rewards/service';
 import { previewRewardAccessBatchAction, previewRewardAccessCopyAction, saveRewardAccessBatchAction } from './actions';
 /** f38e5d8e — one person, one role, many exact Draft reviews; or a reviewed copy of an earlier cycle. Each is one
@@ -63,13 +64,13 @@ export function BatchAddAccess({ value, accounts, labels, onSaved, onCancel }: {
     return <Card className="p-5"><SectionHeader title={t('add')}/><p className="mb-4 max-w-3xl text-sm text-muted-foreground">{b('bounded')}</p>
   <div className="grid gap-4 md:grid-cols-2">
    <div><Field label={t('person')}><Combobox value={userId} options={accounts} placeholder={t('chooseAccount')} searchPlaceholder={t('personSearch')} noResultsLabel={t('noPeople')} legacySuffix="" onValueChange={v => { if (!v.startsWith('no-login:')) setUserId(v); }}/></Field>{value.candidates.length > 0 && <p className="mt-1 text-xs text-muted-foreground">{t('noLoginHelp')}</p>}</div>
-   <Field label={t('role')}><select className={inputCls} value={role} onChange={e => setRole(e.target.value as RewardRole)}>{rewardRoles.map(x => <option key={x} value={x}>{r(`roles.${x}`)}</option>)}</select></Field>
+   <Field label={t('role')}><select className={inputCls} value={role} onChange={e => setRole(e.target.value as RewardRole)}>{rewardSeatRoles.map(x => <option key={x} value={x}>{r(`roles.${x}`)}</option>)}</select></Field>
    <Field label={c('validFrom')}><input type="date" className={inputCls} value={validFrom} onChange={e=>setValidFrom(e.target.value)}/></Field><Field label={c('validTo')}><input type="date" min={validFrom} className={inputCls} value={validTo} onChange={e=>setValidTo(e.target.value)}/></Field><Field label={c('covers')}><select className={inputCls} value={coversUserId} onChange={e=>setCoversUserId(e.target.value)}><option value="">{c('notProxy')}</option>{[...new Map(value.members.filter(m=>m.role===role&&m.userId!==userId).map(m=>[m.userId,m])).values()].map(m=><option key={m.userId} value={m.userId}>{labels.name(m.userId)}</option>)}</select></Field>
   </div>
   <fieldset className="mt-4 space-y-3 rounded-md border p-4"><legend className="px-1 text-sm font-semibold">{t('scope')}</legend>
    <div className="flex flex-wrap items-end gap-3">
     <Field label={b('searchReviews')}><input type="search" className={inputCls} value={search} onChange={e => setSearch(e.target.value)}/></Field>
-    <Field label={b('allDraftInCycle')}><select className={inputCls} value="" onChange={e => tick(drafts.filter(x => x.cycleId === e.target.value).map(x => x.id))}><option value="">{b('chooseShortcut')}</option>{unique('cycleId').map(x => <option key={x.cycleId} value={x.cycleId}>{x.cycle}</option>)}</select></Field>
+    <Field label={b('allDraftInCycle')}><select className={inputCls} value="" onChange={e => tick(drafts.filter(x => x.cycleId === e.target.value).map(x => x.id))}><option value="">{b('chooseShortcut')}</option>{unique('cycleId').map(x => <option key={x.cycleId} value={x.cycleId}>{rewardCycleLabel(x.cycle, x.year)}</option>)}</select></Field>
     <Field label={b('allDraftInCompany')}><select className={inputCls} value="" onChange={e => tick(drafts.filter(x => x.companyId === e.target.value).map(x => x.id))}><option value="">{b('chooseShortcut')}</option>{unique('companyId').map(x => <option key={x.companyId} value={x.companyId}>{x.company}</option>)}</select></Field>
     <Button type="button" variant="ghost" size="sm" disabled={!ticked.length} onClick={() => setTicked([])}>{b('clear')}</Button>
    </div>
@@ -92,8 +93,8 @@ export function CopyAccess({ value, labels, onSaved, onCancel }: { value: Value;
     const changes = copy ? copy.proposals.filter((_, i) => picked.includes(i)).map(p => p.change) : [];
     return <Card className="p-5"><SectionHeader title={b('copyTitle')}/><p className="mb-4 max-w-3xl text-sm text-muted-foreground">{b('copyHelp')}</p>
   <div className="flex flex-wrap items-end gap-3">
-   <Field label={b('from')}><select className={inputCls} value={from} onChange={e => { setFrom(e.target.value); reset(); }}><option value="">{b('chooseCycle')}</option>{cycles.map(x => <option key={x.cycleId} value={x.cycleId}>{x.cycle}</option>)}</select></Field>
-   <Field label={b('to')}><select className={inputCls} value={to} onChange={e => { setTo(e.target.value); reset(); }}><option value="">{b('chooseCycle')}</option>{cycles.filter(x => x.cycleId !== from).map(x => <option key={x.cycleId} value={x.cycleId}>{x.cycle}</option>)}</select></Field>
+   <Field label={b('from')}><select className={inputCls} value={from} onChange={e => { setFrom(e.target.value); reset(); }}><option value="">{b('chooseCycle')}</option>{cycles.map(x => <option key={x.cycleId} value={x.cycleId}>{rewardCycleLabel(x.cycle, x.year)}</option>)}</select></Field>
+   <Field label={b('to')}><select className={inputCls} value={to} onChange={e => { setTo(e.target.value); reset(); }}><option value="">{b('chooseCycle')}</option>{cycles.filter(x => x.cycleId !== from).map(x => <option key={x.cycleId} value={x.cycleId}>{rewardCycleLabel(x.cycle, x.year)}</option>)}</select></Field>
    <Button aria-busy={busy} type="button" disabled={busy || !from || !to || from === to} onClick={() => start(async () => {
         reset();
         try {

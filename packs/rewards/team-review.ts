@@ -145,7 +145,8 @@ export async function rewardApprovalsOther(ctx:SessionContext,companyIds:readonl
   const cycleFilter=chosen?sql`u.cycle_id=${chosen.id}::uuid`:p.plan?sql`true`:currentYear!=null?sql`y.year=${currentYear}`:sql`false`;
   const live=sql`string_to_array(${p.liveIds.join(',')},',')::uuid[]`;
   const returned=sql`(u.status='draft' and coalesce((select d.action from reward_decision d where d.unit_id=u.id and d.tenant_id=u.tenant_id order by d.created_at desc,d.id desc limit 1)='return',false))`;
-  const label=sql`coalesce(nullif(trim(b.label),''),b.code)`;
+  // Board 5785648f: Business Units show by name, falling back to their code.
+  const label=sql`coalesce(nullif(trim(b.name),''),b.code)`;
   const columns=sql`u.id::text as id,y.id::text as "cycleId",y.name as cycle,y.year,u.company_id::text as "companyId",c.legal_name as company,
    u.business_unit_id::text as "businessUnitId",${label} as unit,u.status,u.revision,${returned} as returned,
    -- As the review list: no headcount on a draft not yet released or, except for Group Rewards, on an upload awaiting its check.

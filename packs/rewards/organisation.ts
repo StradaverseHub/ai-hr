@@ -50,7 +50,7 @@ type Raw={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:str
  companies?:RewardOrgCompany[];senior?:RewardOrganisation['senior'];facts?:Partial<RewardOrgReadinessFacts>|null};
 
 export class RewardOrgError extends Error{
- constructor(public code:'forbidden'|'invalid'|'changed'|'inactive'|'locked',message:string,public issues:RewardSettingsIssue[]=[]){super(message);this.name='RewardOrgError';}
+ constructor(public code:'forbidden'|'invalid'|'changed'|'inactive'|'locked'|'replacement',message:string,public issues:RewardSettingsIssue[]=[]){super(message);this.name='RewardOrgError';}
 }
 const uuid=z.uuid();
 const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
@@ -97,10 +97,14 @@ function mapError(error:unknown):never{
  const code=pgCode(error),message=pgMessage(error);
  if(code==='42501')throw new RewardOrgError('forbidden','Group Rewards configuration authority is required.');
  if(code==='55000')throw new RewardOrgError('changed','These settings changed in another session. Reload before saving.');
+ // b47378d2: clearing or changing a Company CEO / BU CEO would leave an open review without one (8120).
+ if(code==='23514'&&/last-holder: (bu|bg)/.test(message))throw new RewardOrgError('replacement','Add a replacement first.');
  if(code==='23514'){
   const issue:RewardSettingsIssue=message.includes('company-case-after-bu')?{field:'caseDecisionBy',key:'caseAfterBu'}:message.includes('company-route-order')||message.includes('route-order')?{field:'due.bu',key:'routeOrder'}:{field:'settings',key:'missing'};
   throw new RewardOrgError('invalid','A date check failed; nothing was saved.',[{...issue,values:{scope:message.includes('company-')?'company':'cycle'}}]);
  }
+ // b47378d2: a named Company CEO / BU CEO becomes their Reward Desk access, so nobody names themselves.
+ if(code==='22023'&&message.includes('self-seat'))throw new RewardOrgError('invalid','You cannot name yourself. Ask another Group Rewards administrator.');
  if(code==='22023')throw new RewardOrgError(message.includes('inactive-employee')?'inactive':'invalid','Choose an active employee and a company of this cycle.');
  throw error;
 }

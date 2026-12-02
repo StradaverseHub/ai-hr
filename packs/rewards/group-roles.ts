@@ -7,7 +7,7 @@ import { withRewardsTenant } from '../../core/module-gate';
 import type { SessionContext } from '../../db/client';
 
 export const wholeGroupRewardRoles = ['gr', 'ctro', 'ec'] as const;
-type WholeGroupRewardRole = (typeof wholeGroupRewardRoles)[number];
+export type WholeGroupRewardRole = (typeof wholeGroupRewardRoles)[number];
 
 export function rewardGroupRoleDirectory(session: SessionContext) {
   return withRewardsTenant(session, tx => tx.execute<{
@@ -69,4 +69,18 @@ export function rewardWholeGroupSetupCompanies(session: SessionContext) {
       and app.reward_setup_allowed(NULL, 'manage')
     order by c.legal_name, c.id
   `));
+}
+
+/** Board df0567ea: the people the Access Users form offers for Group Rewards, HR Admin, CTRO and Executive Chairman, and
+ *  whether the viewer may grant them. Two bounded statements: the database answers only for a holder of full set-up
+ *  rights (Group Rewards, HR Admin or CTRO for the whole group) or a group administrator; everyone else gets no people. */
+export function rewardGroupGrantEntry(session: SessionContext) {
+  return withRewardsTenant(session, async tx => {
+    const [gate] = await tx.execute<{ full: boolean; groupAdmin: boolean }>(sql`
+      select coalesce(app.reward_full_config_admin(), false) as full, coalesce(app.is_group_admin(), false) as "groupAdmin"`);
+    const people = gate?.full || gate?.groupAdmin
+      ? await tx.execute<{ id: string; name: string; email: string | null }>(sql`select user_id as id, name, email from app.reward_group_grant_people()`)
+      : [];
+    return { full: !!gate?.full, groupAdmin: !!gate?.groupAdmin, people: [...people] };
+  });
 }

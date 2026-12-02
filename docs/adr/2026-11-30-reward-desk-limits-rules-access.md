@@ -86,3 +86,79 @@ map: Rules, Approval Matrix, Access) and the Access / Approval Matrix parts of f
 - f156ce40 standing scope grants (`reward_scope_grant`), the leaver sweep, the immutability triggers and the Activity
   page (Team Review lane).
 - Menu lines, Quick actions and `REWARD_READINESS_WHERE_INTERIM` (integrator-owned files).
+
+## Amendment, 2 December 2026: Access › Users finished (boards b47378d2 and 5785648f)
+
+Owner-approved plan b47378d2 (migrations 8100 and 8110). One owner per fact:
+
+- **Company CEO and BU CEO** are owned by Organisation & route (`reward_org_seat`). Their Reward Desk access is a
+  projection: `reward_member` rows with `source='org_route'`, written only by `app.reward_access_project` in the same
+  transaction as the seat change (`app.reward_org_seat_set`), onto the cycle's open annual reviews (draft and on the
+  route; approved, posted and closed reviews keep the people who acted on them). The login is resolved through the
+  employment, the person and that person's single unarchived sign-in, never email; none or several is a coverage gap.
+  Nobody names themselves (the Access self rule).
+- **PBP, Payroll and the BU CEO's authorised proxy** are standing scope grants (`reward_scope_grant`: whole group or
+  companies; Business Units for a proxy, who covers the BU CEO named in Organisation & route and needs an end date;
+  Active / Inactive / Revoked), saved by `app.reward_scope_grant_save` (authority: full set-up rights for the whole
+  group, otherwise access management of a review of every company touched; never one's own access; the last eligible
+  holder of a required role on an open review cannot be removed: "Add a replacement first"), projected with
+  `source='scope_grant'`, logged in Activity (`reward_config_change`, area `access`, the grant as its item) and
+  announced to co-administrators. Nobody gets wider access automatically.
+- **Whole-group Group Rewards, CTRO and Executive Chairman** stay in `reward_group_role_grant` (2250), granted by a group
+  administrator, never to oneself, from the same table and form; their last-holder guard and their Activity row belong
+  to board 44c00a5d inside `app.reward_save_group_role`.
+- Old per-review seats (`source='access'`) are history: shown as "one review (old set-up)", removable through the
+  reviewed access batch, never edited. Access writers never change a projected row (`reward_member_source_guard`).
+- **Leavers**: the nightly maintenance pass (`scripts/review-sweep.ts`, owner connection, no new bulk-job kind) calls
+  `app.reward_access_leaver_sweep`: a leaver's scope grant turns Inactive (kept, with a system domain event) and every
+  open cycle is re-projected; read-time suspension stays as defence in depth. Whole-group grant holders who leave stop
+  counting at read time (`app.reward_group_person_eligible`); their table is not written by the sweep.
+- **The move from review-by-review access** is a separate, verified data step (`scripts/rewards-access-backfill.ts`,
+  `app.reward_access_backfill`, 8110): dry run by default; applying names a consistent Company CEO / BU CEO in
+  Organisation & route, writes PBP / Payroll / proxy grants for the companies held today, records conflicts in
+  `reward_access_backfill_conflict` (shown on the Users banner) and re-reads the plan as its verification.
+- **Screen**: one user table in route order (revoked last) with an inline Add / Edit form, a coverage banner by company
+  and Business Unit (Group Rewards, CTRO, Executive Chairman and Payroll checked once for the group), waiting requests
+  only when something waits. Removed: the whole-group roles form, the per-review Add access editor and its coverage
+  boxes, the Approval role coverage detail, the Extra page access form (now a field of the user form), the second copy
+  button, the Manage setup permissions link and the Review activity tab (Activity is in the menu).
+
+## Amendment, 2 December 2026: one grant store for Group Rewards, HR Admin and CTRO (board df0567ea)
+
+Owner-approved plan df0567ea (migration 8120). Supersedes the "whole-group roles" bullet above.
+
+- **One store.** `reward_group_role_grant` is the only owner of whole-group Group Rewards, HR Admin, CTRO and Executive
+  Chairman grants. It gains `valid_from`, `valid_to`, `reason` and `created_by` (NULL on grants that predate them: from
+  the start, open-ended) and the role `hr_admin`. A grant counts only while it is active and within its dates on the HR
+  date (`app.reward_current_group_roles`, `app.reward_config_group_rewards_reachable`, `app.reward_group_coverage_roles`).
+- **HR Admin granted here is Rewards-only.** It feeds `app.reward_current_group_roles()` and so the full set-up rights
+  predicate `app.reward_full_config_admin()` (8050) and the HR Admin row of Role permissions; it never writes
+  `role_assignment`, login, group administration or HR record access. People who hold HR Admin for the whole group in
+  Security Center keep their Rewards rights and are listed read only "from Security Center".
+- **The move.** 8120 copies every group-wide `reward_setup_grant` row (Manage setup permissions), active or not, into the
+  store in one set-based statement with the same person, role, dates, Active setting, reason and creator; rows of one
+  person and role merge (active ones first: earliest start, latest or open end); an existing active whole-group grant
+  keeps winning. The moved setup rows turn inactive (history) and one system Activity row per tenant lists the moves
+  with their source ids. Company-scoped setup grants are not widened: they are listed "(old set-up)" and can be edited to
+  Whole group (`app.reward_group_grant_save` with the old grant's id: the old grant ends in the same transaction) or
+  revoked (`app.reward_setup_grant_retire`). The application role keeps only SELECT on `reward_setup_grant`; the
+  readers that still union both stores keep working until the old company-scoped rows are gone (follow-up: remove the
+  `reward_setup_grant` branch from `app.reward_actor_holds_role` and its siblings).
+- **Who grants.** Group Rewards, HR Admin and CTRO: a holder of any of the three for the whole group, or a group
+  administrator (`app.reward_full_config_admin()`); Executive Chairman: a group administrator. Never oneself (the same
+  login or another login of the same person). Everyone else sees the three roles greyed out.
+- **One last-holder guard.** 8070's trigger (`app.reward_full_config_last_holder_guard`) now applies one rule per role and
+  to dates: the last current live holder of Group Rewards, CTRO or HR Admin cannot be revoked, switched off, given an end
+  date before today or a start date after today ("You are the last active Group Rewards holder. Add another holder
+  first."). A live platform group-wide HR Admin counts as an HR Admin holder; a holder whose login already ended is no
+  loss. Group administrators and other roles do not count for Group Rewards: review creation needs a current whole-group
+  Group Rewards (5785648f).
+- **Activity.** Every grant, edit and revoke writes exactly one `reward_config_change` row (area `group_role`; actions
+  `granted`, `edited`, `revoked`; before and after; the reason) and the domain event, also through the 8070 writer
+  `app.reward_save_group_role`, which now delegates to `app.reward_group_grant_save`. Co-administrators get the notice.
+- **Page.** `/admin/rewards/setup-access` (Manage setup permissions) is removed; the address redirects to
+  `/admin/rewards/access?tab=users`.
+- **b47378d2 follow-ups in the same migration.** Clearing or changing a Company CEO / BU CEO in Organisation & route is
+  refused when an open review of that scope would be left without one ("Add a replacement first"), as scope grants are.
+  Stale access requests lapse in the nightly pass (`app.reward_access_lapse_sweep`, owner only, from
+  `scripts/review-sweep.ts`); the Access page read no longer writes and shows a stale pending request as lapsed.

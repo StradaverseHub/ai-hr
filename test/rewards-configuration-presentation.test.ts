@@ -32,6 +32,7 @@ async function fixture(){
  await owner.db.update(s.appUser).set({personId:person.id}).where(eq(s.appUser.id,b.adminUserId));
  const ctx={...await entitledCtx(b),personId:person.id,grants:[{role:'hr_admin',companyId:null}]} satisfies SessionContext;
  const [bu]=await owner.db.insert(s.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'LIST',label:'Fictional ordered list',name:'Fictional list unit'}).returning();
+ unitNames.set(bu.id,bu.name!);
  const [grade]=await owner.db.insert(s.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Fictional grade12',rank:12}).returning();
  const employee=await hireEmployee(ctx,{person:{fullName:'Fictional private salary recipient',primaryEmail:randomUUID()+'@example.invalid'},companyId:b.companyId,departmentId:b.deptA,businessUnitId:bu.id,gradeId:grade.id,employmentType:'full_time',hiredOn:'2020-01-01'});
  await owner.db.update(s.employment).set({confirmationDate:'2020-04-01'}).where(eq(s.employment.id,employee.employmentId));
@@ -39,9 +40,13 @@ async function fixture(){
  const unitId=await createApprovedRewardUnit(ctx,{name:'Fictional snapshot list',year,companyId:b.companyId,businessUnitId:bu.id,snapshotDate:today});
  return {b,ctx,bu,grade,employee,unitId};
 }
+const unitNames=new Map<string,string>();
 async function oracle(ctx:SessionContext,ids:string[],filters:RewardConfigurationFilters={}){
  return withModulePresentationRead(ctx,'rewards',async tx=>{
-  const all=await legacyRewardConfigurationListTx(tx,ids);
+  // Board 5785648f (migration 8090): a review's Business Unit shows by its name, no longer by the short label the frozen
+  // 6f8b projection reads (the fixture's names, held in memory so the observed statement count is unchanged).
+  const frozen=await legacyRewardConfigurationListTx(tx,ids);
+  const all=frozen.map(u=>({...u,unit:unitNames.get(u.businessUnitId)??u.unit}));
   const units=all.filter(u=>(!filters.cycle||u.cycleId===filters.cycle)&&(!filters.company||u.companyId===filters.company)&&(!filters.unit||u.businessUnitId===filters.unit)&&(!filters.stage||u.status===filters.stage));
   const coverage=new Map((await rewardUnitCoverage(tx,units.filter(u=>!['posted','withdrawn','rejected'].includes(u.status)).map(u=>u.id))).map(c=>[c.unitId,c.missing.length]));
   return {all,units,coverage};
