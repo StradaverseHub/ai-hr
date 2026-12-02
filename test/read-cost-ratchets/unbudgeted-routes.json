@@ -475,7 +475,6 @@
  "app/admin/rewards/access/actions.ts#previewRewardAccessBatchAction",
  "app/admin/rewards/access/actions.ts#previewRewardAccessCopyAction",
  "app/admin/rewards/access/actions.ts#saveRewardAccessBatchAction",
- "app/admin/rewards/access/group-role-actions.ts#saveRewardGroupRoleAction",
  "app/admin/rewards/access/page.tsx",
  "app/admin/rewards/access/policy-actions.ts#beginRewardViewAsAction",
  "app/admin/rewards/access/policy-actions.ts#decideRewardRolePermissionRequestAction",

@@ -8394,6 +8394,20 @@
       "when": 1795495008090,
       "tag": "8090_reward_access_whole_group_users",
       "breakpoints": true
+    },
+    {
+      "idx": 11500,
+      "version": "7",
+      "when": 1795495008100,
+      "tag": "8100_reward_access_scope_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 11510,
+      "version": "7",
+      "when": 1795495008110,
+      "tag": "8110_reward_access_backfill",
+      "breakpoints": true
     }
   ]
 }

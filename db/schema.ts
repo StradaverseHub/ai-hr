@@ -10802,6 +10802,9 @@ export const rewardMember = pgTable('reward_member', {
   validFrom: date('valid_from').notNull().default(sql`((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)`),
   validTo: date('valid_to'), coversUserId: uuid('covers_user_id').references(() => appUser.id),
   restoredReason: text('restored_reason'), restoredFingerprint: text('restored_fingerprint'),
+  // b47378d2 (8100): 'access' rows are written by Access; 'org_route' (Company CEO / BU CEO from Organisation & route) and
+  // 'scope_grant' (reward_scope_grant) rows only by the database projection app.reward_access_project.
+  source: text('source').$type<'access'|'org_route'|'scope_grant'>().notNull().default('access'), scopeGrantId: uuid('scope_grant_id'),
 });
 /** Two-person access custody; only native functions write these RLS-protected records. */
 export const rewardAccessRequest=pgTable('reward_access_request',{

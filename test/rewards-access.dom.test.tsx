@@ -1,251 +1,144 @@
+/** Reward Desk › Access › Users (boards 5785648f and b47378d2): the one user table with its inline Add / Edit form, and
+ * the waiting-requests panel. Real components and English messages; the server actions are mocked at the module edge. */
 import {RewardAccessRequests} from '../app/admin/rewards/access/requests';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '../messages/en.json';
-import {todayInKualaLumpur} from '../lib/hr-date';
-import { RewardAccessEditor } from '../app/admin/rewards/access/access-editor';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { RewardAccessUsersTable } from '../app/admin/rewards/access/users-table';
+import { buildAccessUserRows, type RewardAccessScopeRows } from '../packs/rewards/access-users-model';
 import type { RewardAccessAdministration } from '../packs/rewards/service';
-const ports = vi.hoisted(() => ({ preview: vi.fn(), save: vi.fn(), refresh: vi.fn(), batchPreview: vi.fn(), batchSave: vi.fn(), copyPreview: vi.fn(),decide:vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: ports.refresh }) }));
-vi.mock('../app/rewards/actions', () => ({ previewRewardAccessAction: ports.preview, saveRewardAccessAction: ports.save }));
-vi.mock('../app/admin/rewards/access/actions', () => ({ previewRewardAccessBatchAction: ports.batchPreview, saveRewardAccessBatchAction: ports.batchSave, previewRewardAccessCopyAction: ports.copyPreview,decideRewardAccessRequestAction:ports.decide }));
-const b = en.rewardsAccessBatch;
+const ports = vi.hoisted(() => ({ save: vi.fn(), replace: vi.fn(), refresh: vi.fn(), batchPreview: vi.fn(), batchSave: vi.fn(), copyPreview: vi.fn(), decide: vi.fn(), viewAs: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: ports.refresh, replace: ports.replace }) }));
+vi.mock('../app/admin/rewards/access/users-actions', () => ({ saveRewardAccessUserAction: ports.save }));
+vi.mock('../app/admin/rewards/access/policy-actions', () => ({ beginRewardViewAsAction: ports.viewAs }));
+vi.mock('../app/admin/rewards/access/actions', () => ({ previewRewardAccessBatchAction: ports.batchPreview, saveRewardAccessBatchAction: ports.batchSave, previewRewardAccessCopyAction: ports.copyPreview, decideRewardAccessRequestAction: ports.decide }));
+const u = en.rewardDeskAccess.users, today = todayInKualaLumpur();
 const roles = ['bu', 'bg', 'gr', 'ctro', 'ec', 'pbp', 'payroll'] as const;
-const coverage = (unitId: string, holders: Partial<Record<(typeof roles)[number], string>>) => ({ unitId, roles: roles.map(role => ({ role, required: role !== 'pbp', wholeGroup: false, activeHolders: holders[role] ? [{ userId: role, name: holders[role]!, email: null }] : [] })), missing: roles.filter(role => role !== 'pbp' && !holders[role]) });
-const none = {validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null,suspension:null,lastChangedAt:'2026-10-29', employeeCode: null, jobTitle: null, companyName: null, businessUnitName: null };
-const facts = { employeeCode: 'EMP-0042', jobTitle: 'Sales Head', companyName: 'Example Company', businessUnitName: 'Operations' };
-const review = { id: 'review', companyId: 'company', company: 'Example Company', businessUnitId: 'unit', unit: 'Operations', cycleId: 'cycle', cycle: 'Annual cycle', year: 2026, kind: 'annual' as const, status: 'draft' as const, revision: 4,accessMode:'manage',exemption:'gr', coverage: coverage('review', { ctro: 'Rewards Lead' }) };
-const value: RewardAccessAdministration = { reviews: [review, { ...review, id: 'second', businessUnitId: 'sales', unit: 'Sales', cycleId: 'next', cycle: 'Next cycle', revision: 2, coverage: coverage('second', {}) }, { ...review, id: 'locked', businessUnitId: 'locked-unit', unit: 'Finance', status: 'approved', coverage: coverage('locked', { bu: 'A', bg: 'B', gr: 'C', ctro: 'D', ec: 'E', payroll: 'F' }) }], users: [{ id: 'admin', name: 'Rewards Lead', email: 'lead@example.test', ...none }, { id: 'user', name: 'New Reviewer', email: 'new@example.test', ...facts }], members: [{ id: 'ctro', unitId: 'review', userId: 'admin', role: 'ctro', name: 'Rewards Lead', email: 'lead@example.test', disabled: false, ...none }, { id: 'pbp', unitId: 'locked', userId: 'user', role: 'pbp', name: 'New Reviewer', email: 'new@example.test', disabled: true, ...none,...facts }], candidates: [{ name: 'Invite Pending', email: 'pending@example.test', employeeCode: 'EMP-0077', jobTitle: 'Analyst', companyName: 'Example Company', businessUnitName: 'Finance' }], suggestions: [{ unitId: 'review', userId: 'admin' }], wholeGroup: [] };
-// 68c84963: the person picker is a searchable combobox; a row is chosen by mousedown, as a pointer would.
-const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!;
-const pick = (label: string) => { fireEvent.click(trigger()); fireEvent.mouseDown(screen.getByRole('option', { name: new RegExp(label) })); };
-const show = () => render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessEditor value={value}/></NextIntlClientProvider>);
-beforeEach(() => { vi.clearAllMocks(); Element.prototype.scrollIntoView = vi.fn(); ports.preview.mockImplementation(async (input) => ({ ok: true, preview: { ...input, digest: 'a'.repeat(64) } })); ports.save.mockResolvedValue({ ok: true }); ports.batchPreview.mockImplementation(async ({ changes }) => ({ ok: true, preview: { changes, alreadyPresent: [], digest: 'b'.repeat(64) } })); ports.batchSave.mockResolvedValue({ ok: true, result: { batchId: 'batch', reviews: 2, applied: 2, alreadyPresent: 0 } }); });
+const coverage = (unitId: string, missing: (typeof roles)[number][]) => ({ unitId, roles: roles.map(role => ({ role, required: role !== 'pbp', wholeGroup: false, activeHolders: [] })), missing });
+const none = { validFrom: today, validTo: null, coversUserId: null, suspension: null, lastChangedAt: '2026-10-29', employeeCode: null, jobTitle: null, companyName: null, businessUnitName: null, personId: null };
+const review = { id: 'review', companyId: 'c1', company: 'Company 01', businessUnitId: 'alpha', unit: 'BU Alpha', cycleId: 'cycle', cycle: '2025 Annual Compensation Review', year: 2026, kind: 'annual' as const, status: 'draft' as const, revision: 4, accessMode: 'manage', exemption: 'gr', coverage: coverage('review', []) };
+const value = {
+  reviews: [review, { ...review, id: 'second', companyId: 'c2', company: 'Company 02', businessUnitId: 'beta', unit: 'BU Beta', revision: 2, coverage: coverage('second', ['bu']) }],
+  users: [{ id: 'irwin', name: 'Irwin Example', email: 'irwin@example.test', ...none }, { id: 'pat', name: 'Pat Example', email: 'pat@example.test', ...none }, { id: 'wai', name: 'Wai Example', email: 'wai@example.test', ...none }],
+  members: [
+    { id: 'm1', unitId: 'review', userId: 'ahmad', role: 'bu' as const, name: 'Ahmad Example', email: 'ahmad@example.test', disabled: false, source: 'org_route' as const, ...none },
+    { id: 'm2', unitId: 'review', userId: 'wai', role: 'gr' as const, name: 'Wai Example', email: 'wai@example.test', disabled: false, source: 'access' as const, ...none },
+  ],
+  candidates: [], suggestions: [],
+  wholeGroup: [{ userId: 'irwin', name: 'Irwin Example', email: 'irwin@example.test', role: 'ctro' as const, active: true, eligible: true, revision: 1, changedOn: '2026-11-01' },
+    { userId: 'old', name: 'Old Example', email: null, role: 'gr' as const, active: false, eligible: true, revision: 2, changedOn: '2026-01-01' }],
+} as unknown as RewardAccessAdministration;
+const scope: RewardAccessScopeRows = {
+  org: [{ seat: 'bu', scopeId: 'c1', scopeName: 'Company 01', name: 'Ahmad Example', email: 'ahmad@example.test', employed: true, since: '2026-10-01', userId: 'ahmad', logins: 1 },
+    { seat: 'bg', scopeId: 'alpha', scopeName: 'BU Alpha', name: 'Diana Example', email: null, employed: true, since: '2026-10-01', userId: 'diana', logins: 1 }],
+  grants: [{ id: 'g1', userId: 'pat', name: 'Pat Example', email: 'pat@example.test', role: 'payroll', coversUserId: null, coversName: null, wholeGroup: true, companies: [], units: [],
+    validFrom: '2026-10-01', validTo: null, status: 'active', revision: 3, reason: 'Fictional payroll grant', eligible: true }],
+  conflicts: [],
+};
+const rows = () => buildAccessUserRows({ reviews: value.reviews, members: value.members, wholeGroup: value.wholeGroup, scope, pages: [], cycleId: 'cycle', today, pageLabel: (c, co) => `${c} · ${co}` });
+const show = (canEditGroup = true) => render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessUsersTable rows={rows()} people={value.users.map(x => ({ id: x.id, name: x.name!, description: x.email! }))}
+  companies={[{ id: 'c1', name: 'Company 01' }, { id: 'c2', name: 'Company 02' }]} units={[{ id: 'alpha', name: 'BU Alpha', buCeoUserId: 'diana', buCeoName: 'Diana Example' }]}
+  cycleId="cycle" canEditGroup={canEditGroup} canEditExtras selfUserId="me" extrasByUser={{}} unitRevisions={{ review: 4, second: 2 }}/></NextIntlClientProvider>);
+const row = (name: string) => within(screen.getAllByRole('table')[0]).getByText(name).closest('tr')!;
+beforeEach(() => { vi.clearAllMocks(); ports.save.mockResolvedValue({ ok: true }); });
 afterEach(cleanup);
-describe('Central Rewards access journey', () => {
-    it('explains direct authorised changes, waiting requests and audit coverage using full role names',()=>{
-        show();expect(screen.getByText(en.rewardsAccessControl.proposalScope)).toBeVisible();
-        for(const role of ['Group Rewards','HR Admin','CTRO'])expect(en.rewardsAccessControl.proposalScope).toContain(role);
-        expect(en.rewardsAccessControl.proposalScope).toContain('CEO proxy requests');expect(en.rewardsAccessControl.proposalScope).toContain('PBP requests for their own view access');
-    });
-    it('lists bounded assignments, account and review states, searchable company/unit/cycle context, and locks', () => {
-        show();
-        expect(screen.getAllByText('New Reviewer').length).toBeGreaterThan(0);
-        expect(screen.getByText('Disabled or suspended login')).toBeTruthy();
-        expect(screen.getByText('Locked review')).toBeTruthy();
-        const locked = screen.getByText('Example Company / Finance').closest('tr')!;
-        expect(within(locked).getByRole('button', { name: /Edit/ }).hasAttribute('disabled')).toBe(true);
-        const gr = within(screen.getAllByRole('table')[0]).getByText('Rewards Lead').closest('tr')!;
-        expect(within(gr).getByRole('button', { name: /Remove/ }).hasAttribute('disabled')).toBe(true);
-        expect(within(gr).getByRole('button', { name: /Edit/ }).hasAttribute('disabled')).toBe(false);
-        fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'lead' } });
-        expect(screen.queryByText('Example Company / Finance')).toBeNull();
-    });
-    it('cd72f915: shows required-seat coverage per review with missing and optional seats', () => {
-        show();
-        const panel = screen.getByRole('region', { name: en.rewardsAccess.coverageTitle });
-        const draft = within(panel).getByText('Example Company / Operations · 2026 · Annual cycle').closest('details')!;
-        expect(within(draft).getByText('5 roles missing')).toBeTruthy();
-        expect(within(draft).getAllByText('Missing')).toHaveLength(5);
-        expect(within(draft).getByText('Optional, none')).toBeTruthy();
-        expect(within(draft).getByText('Rewards Lead')).toBeTruthy();
-        const complete = within(panel).getByText('Example Company / Finance · 2026 · Annual cycle').closest('details')!;
-        expect(within(complete).getByText('All roles assigned')).toBeTruthy();
-        expect(within(complete).queryByText('Missing')).toBeNull();
-    });
-    it('68c84963: searches people by employee number with job, company and unit, and never selects a person without a login', () => {
-        show();
-        fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'emp-0042' } });
-        expect(within(screen.getAllByRole('table')[0]).getByText('New Reviewer')).toBeTruthy();
-        expect(within(screen.getAllByRole('table')[0]).queryByText('Rewards Lead')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
-        fireEvent.click(trigger());
-        fireEvent.change(screen.getByPlaceholderText(en.rewardsAccess.personSearch), { target: { value: 'EMP-0042' } });
-        const match = screen.getByRole('option', { name: /New Reviewer/ });
-        expect(match.textContent).toContain('EMP-0042 · Sales Head · Example Company · Operations');
-        expect(screen.queryByRole('option', { name: /Rewards Lead/ })).toBeNull();
-        fireEvent.change(screen.getByPlaceholderText(en.rewardsAccess.personSearch), { target: { value: 'pending' } });
-        const pending = screen.getByRole('option', { name: /Invite Pending/ });
-        expect(pending.getAttribute('aria-disabled')).toBe('true');
-        expect(pending.textContent).toContain(en.rewardsAccess.noLogin);
-        fireEvent.mouseDown(pending);
-        expect(trigger().textContent).toContain(en.rewardsAccess.chooseAccount);
-        expect(screen.getByText(en.rewardsAccess.noLoginHelp)).toBeTruthy();
-    });
-    it('previews one exact edit and saves only the previewed before/after with its digest', async () => {
-        show();
-        fireEvent.click(within(screen.getAllByRole('table')[0]).getByRole('button', { name: /Edit · Rewards Lead/ }));
-        pick('New Reviewer');
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
-        fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
-        await screen.findByRole('heading', { name: 'Review changes before saving' });
-        const change = { reason:'Fictional reviewed access change',unitId: 'review', revision: 4, before: { userId: 'admin', role: 'ctro' }, after: { userId: 'user', role: 'ctro',validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } };
-        expect(ports.preview).toHaveBeenCalledWith(change);
-        expect(ports.save).not.toHaveBeenCalled();
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm and save' }).hasAttribute('disabled')).toBe(false));
-        fireEvent.click(screen.getByRole('button', { name: 'Confirm and save' }));
-        await screen.findByText(en.rewardsAccessControl.pendingSaved);
-        await waitFor(() => expect(ports.save).toHaveBeenCalledWith(change, 'a'.repeat(64)));
-        expect(ports.refresh).toHaveBeenCalledOnce();
-    });
-    it('f38e5d8e: grants one role on several Draft reviews in one previewed, all-or-nothing save', async () => {
-        show();
-        fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
-        pick('New Reviewer');
-        fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'ctro' } });
-        expect((screen.getByRole('checkbox', { name: /Finance/ }) as HTMLInputElement).disabled).toBe(true);
-        fireEvent.change(screen.getByLabelText(b.allDraftInCompany), { target: { value: 'company' } });
-        expect(screen.getByText('2 reviews selected')).toBeTruthy();
-        const changes = [{ unitId: 'review', revision: 4, before: null, after: { userId: 'user', role: 'ctro', validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } }, { unitId: 'second', revision: 2, before: null, after: { userId: 'user', role: 'ctro', validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } }];
-        ports.batchPreview.mockResolvedValueOnce({ ok: true, preview: { changes: [changes[1]], alreadyPresent: [changes[0]], digest: 'c'.repeat(64) } });
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
-        fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
-        const preview = await screen.findByRole('region', { name: en.rewardsAccess.previewTitle });
-        expect(ports.batchPreview).toHaveBeenCalledWith({ changes,reason:'Fictional reviewed access change' });
-        expect(within(preview).getByText('1 new assignment · 1 already in place')).toBeTruthy();
-        expect(within(preview).getByText('New Reviewer · CTRO · Example Company / Sales · 2026 · Next cycle')).toBeTruthy();
-        expect(ports.batchSave).not.toHaveBeenCalled();
-        await waitFor(() => expect(within(preview).getByRole('button', { name: 'Confirm and save' }).hasAttribute('disabled')).toBe(false));
-        fireEvent.click(within(preview).getByRole('button', { name: 'Confirm and save' }));
-        await screen.findByText(en.rewardsAccessControl.pendingSaved);
-        expect(ports.batchSave).toHaveBeenCalledWith({ changes,reason:'Fictional reviewed access change' }, 'c'.repeat(64));
-        expect(ports.refresh).toHaveBeenCalledOnce();
-    });
-    it('f38e5d8e: invalidates a batch preview after edits and shows a refusal without claiming success', async () => {
-        show();
-        fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
-        pick('New Reviewer');
-        fireEvent.click(screen.getByRole('checkbox', { name: /Operations/ }));
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
-        fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
-        await screen.findByRole('region', { name: en.rewardsAccess.previewTitle });
-        fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'pbp' } });
-        expect(screen.queryByRole('region', { name: en.rewardsAccess.previewTitle })).toBeNull();
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
-        fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
-        const preview = await screen.findByRole('region', { name: en.rewardsAccess.previewTitle });
-        ports.batchSave.mockResolvedValueOnce({ ok: false, error: 'changed', role: null });
-        await waitFor(() => expect(within(preview).getByRole('button', { name: 'Confirm and save' }).hasAttribute('disabled')).toBe(false));
-        fireEvent.click(within(preview).getByRole('button', { name: 'Confirm and save' }));
-        expect(await screen.findByRole('alert')).toHaveProperty('textContent', en.rewardsAccess.errors.changed);
-        expect(ports.batchSave).toHaveBeenCalledWith({ changes: [{ unitId: 'review', revision: 4, before: null, after: { userId: 'user', role: 'pbp', validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } }],reason:'Fictional reviewed access change' }, 'b'.repeat(64));
-        expect(ports.refresh).not.toHaveBeenCalled();
-    });
-    it('f38e5d8e: offers the business-unit head as Company CEO only as an unticked suggestion', async () => {
-        show();
-        fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
-        pick('New Reviewer');
-        fireEvent.click(screen.getByRole('checkbox', { name: /Operations/ }));
-        const suggestion = screen.getByRole('checkbox', { name: /Rewards Lead as Company CEO for Example Company \/ Operations/ }) as HTMLInputElement;
-        expect(suggestion.checked).toBe(false);
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
-        fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
-        await screen.findByRole('region', { name: en.rewardsAccess.previewTitle });
-        expect(ports.batchPreview).toHaveBeenLastCalledWith({ changes: [{ unitId: 'review', revision: 4, before: null, after: { userId: 'user', role: 'bu', validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } }], reason: 'Fictional reviewed access change' });
-        fireEvent.click(suggestion);
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
-        fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
-        await waitFor(() => expect(ports.batchPreview).toHaveBeenLastCalledWith({ changes: [{ unitId: 'review', revision: 4, before: null, after: { userId: 'user', role: 'bu', validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } }, { unitId: 'review', revision: 4, before: null, after: { userId: 'admin', role: 'bu' } }], reason: 'Fictional reviewed access change' }));
-    });
-    it('f38e5d8e: copies an earlier cycle with copied seats ticked, suggestions unticked and inactive logins listed', async () => {
-        const copied = { unitId: 'second', revision: 2, before: null, after: { userId: 'user', role: 'bu' as const } }, suggested = { ...copied, after: { userId: 'admin', role: 'bu' as const } };
-        ports.copyPreview.mockResolvedValue({ ok: true, copy: { proposals: [{ change: copied, suggested: false }, { change: suggested, suggested: true }], alreadyPresent: [], skipped: [{ unitId: 'second', role: 'ctro', name: 'Gone Person', email: null }], unmatched: [] } });
-        show();
-        fireEvent.click(screen.getByRole('button', { name: b.copyOpen }));
-        fireEvent.change(screen.getByLabelText(b.from), { target: { value: 'cycle' } });
-        fireEvent.change(screen.getByLabelText(b.to), { target: { value: 'next' } });
-        fireEvent.click(screen.getByRole('button', { name: b.findMatches }));
-        const proposals = await screen.findByRole('group', { name: b.proposalsTitle });
-        expect(ports.copyPreview).toHaveBeenCalledWith({ fromCycleId: 'cycle', toCycleId: 'next', companyIds: ['company'] });
-        const [first, second] = within(proposals).getAllByRole('checkbox') as HTMLInputElement[];
-        expect([first.checked, second.checked]).toEqual([true, false]);
-        expect(within(proposals).getByText(b.suggestedTag)).toBeTruthy();
-        expect(screen.getByText('Gone Person · CTRO · Example Company / Sales · 2026 · Next cycle')).toBeTruthy();
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
-        fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
-        await waitFor(() => expect(ports.batchPreview).toHaveBeenCalledWith({ changes: [copied], reason: 'Fictional reviewed access change' }));
-    });
-    it('086915a8 / 5785648f: counts with plurals, shows the cycle year and name and filters to reviews missing a required role', () => {
-        show();
-        expect(screen.getByText('2 assignments')).toBeTruthy();
-        const table = screen.getAllByRole('table')[0];
-        const draft = within(table).getByText('Example Company / Operations').closest('td')!;
-        expect(draft.querySelector('span.block')?.textContent).toBe('2026 · Annual cycle');
-        fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'lead' } });
-        expect(screen.getByText('1 assignment')).toBeTruthy();
-        fireEvent.change(screen.getByLabelText('Search users'), { target: { value: '' } });
-        fireEvent.change(screen.getByLabelText(en.rewardsAccess.coverageFilter), { target: { value: 'missing' } });
-        expect(within(table).queryByText('Example Company / Finance')).toBeNull();
-        expect(within(table).getByText('Example Company / Operations')).toBeTruthy();
-        expect(screen.getByText('1 assignment')).toBeTruthy();
-        const panel = screen.getByRole('region', { name: en.rewardsAccess.coverageTitle });
-        expect(within(panel).queryByText('Example Company / Finance · 2026 · Annual cycle')).toBeNull();
-    });
+
+describe('b47378d2 one user table', () => {
+  it('lists users in route order with role, scope, validity and status, revoked people greyed at the bottom', () => {
+    show();
+    const names = within(screen.getAllByRole('table')[0]).getAllByRole('rowheader').map(h => h.firstChild?.textContent);
+    expect(names).toEqual(['Ahmad Example', 'Diana Example', 'Wai Example', 'Irwin Example', 'Pat Example', 'Old Example']);
+    expect(within(row('Ahmad Example')).getByText(u.fromOrganisation)).toBeTruthy();
+    expect(within(row('Ahmad Example')).queryByRole('button', { name: /Edit/ })).toBeNull();
+    expect(within(row('Irwin Example')).getByText(u.wholeGroup)).toBeTruthy();
+    expect(within(row('Irwin Example')).getByText(u.active)).toBeTruthy();
+    expect(within(row('Wai Example')).getByText(u.oldSetup)).toBeTruthy();
+    expect(within(row('Wai Example')).getByRole('button', { name: /Remove Wai Example/ })).toBeTruthy();
+    expect(within(row('Pat Example')).getByText('2026-10-01 –')).toBeTruthy();
+    expect(row('Old Example').className).toContain('opacity-60');
+    expect(within(row('Old Example')).getByText(u.revoked)).toBeTruthy();
+    expect(within(row('Old Example')).queryByRole('button')).toBeNull();
+  });
+  it('keeps Save disabled until every error is fixed and saves a PBP grant for chosen companies', async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: u.addUser }));
+    const form = screen.getByRole('group', { name: u.form.addTitle });
+    const save = within(form).getByRole('button', { name: u.form.save });
+    expect(save.hasAttribute('disabled')).toBe(true);
+    expect(within(form).getByText(u.form.problems.person)).toBeTruthy();
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!);
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Pat Example/ }));
+    fireEvent.change(within(form).getByLabelText(u.form.role), { target: { value: 'pbp' } });
+    expect(within(form).getByText(u.form.problems.companies)).toBeTruthy();
+    fireEvent.click(within(form).getByRole('button', { name: 'Company 02' }));
+    expect(within(form).getByText(u.form.problems.reason)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText(u.form.reason), { target: { value: 'Fictional PBP partner for Company 02' } });
+    expect(save.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => expect(ports.save).toHaveBeenCalledWith({ kind: 'scope', id: null, revision: 0, cycleId: 'cycle', userId: 'pat', role: 'pbp', coversUserId: null, wholeGroup: false,
+      companyIds: ['c2'], unitIds: [], validFrom: today, validTo: null, status: 'active', reason: 'Fictional PBP partner for Company 02', extraPages: [] }));
+    await waitFor(() => expect(ports.replace).toHaveBeenCalled());
+    expect(ports.refresh).not.toHaveBeenCalled();
+  });
+  it('shows a whole-group role as "Sees the whole group" and needs a group administrator', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: u.addUser }));
+    const form = screen.getByRole('group', { name: u.form.addTitle });
+    fireEvent.change(within(form).getByLabelText(u.form.role), { target: { value: 'ctro' } });
+    expect(within(form).getByText(u.form.wholeGroupFixed)).toBeTruthy();
+    cleanup();
+    show(false);
+    fireEvent.click(screen.getByRole('button', { name: u.addUser }));
+    const options = Array.from((within(screen.getByRole('group', { name: u.form.addTitle })).getByLabelText(u.form.role) as HTMLSelectElement).options).map(o => o.value);
+    expect(options).toEqual(['', 'pbp', 'payroll', 'proxy']);
+  });
+  it('requires a covered BU CEO and an end date for a proxy', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: u.addUser }));
+    const form = screen.getByRole('group', { name: u.form.addTitle });
+    fireEvent.change(within(form).getByLabelText(u.form.role), { target: { value: 'proxy' } });
+    expect(within(form).getByText(u.form.problems.units)).toBeTruthy();
+    fireEvent.click(within(form).getByRole('button', { name: 'BU Alpha' }));
+    expect((within(form).getByLabelText(u.form.covers) as HTMLSelectElement).value).toBe('diana');
+    expect(within(form).getByText(u.form.problems.validTo)).toBeTruthy();
+  });
+  it('edits a grant inline, revokes it with a reason and shows "Add a replacement first" when it is the last holder', async () => {
+    ports.save.mockResolvedValueOnce({ ok: false, error: 'lastHolder', role: 'payroll' });
+    show();
+    fireEvent.click(within(row('Pat Example')).getByRole('button', { name: /Edit Pat Example/ }));
+    const form = screen.getByRole('group', { name: u.form.editTitle });
+    expect((within(form).getByLabelText(u.form.role) as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.click(within(form).getByRole('button', { name: u.revoked }));
+    fireEvent.change(within(form).getByLabelText(u.form.reason), { target: { value: 'Fictional payroll handover' } });
+    fireEvent.click(within(form).getByRole('button', { name: u.form.save }));
+    expect(await within(form).findByRole('alert')).toHaveProperty('textContent', u.errors.lastHolder);
+    expect(ports.save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'scope', id: 'g1', revision: 3, role: 'payroll', wholeGroup: true, status: 'revoked' }));
+  });
+  it('removes old review-by-review access through the reviewed access batch', async () => {
+    ports.batchPreview.mockResolvedValue({ ok: true, preview: { changes: [], alreadyPresent: [], digest: 'a'.repeat(64) } });
+    ports.batchSave.mockResolvedValue({ ok: true, result: { reviews: 1 } });
+    show();
+    fireEvent.click(within(row('Wai Example')).getByRole('button', { name: /Remove Wai Example/ }));
+    const changes = [{ unitId: 'review', revision: 4, before: { userId: 'wai', role: 'gr' }, after: null }];
+    await waitFor(() => expect(ports.batchSave).toHaveBeenCalledWith({ changes, reason: u.removeOldReason }, 'a'.repeat(64)));
+    expect(ports.batchPreview).toHaveBeenCalledWith({ changes, reason: u.removeOldReason });
+  });
 });
 
-it('shows an exact pending request and gives only an independent checker the decision controls',async()=>{
- const c=en.rewardsAccessControl;
- const request={id:'pending',changes:[{unitId:'review',revision:4,before:null,after:{userId:'user',role:'ctro' as const}}],requestedBy:'requester',requestedName:'Fictional requester',requestedAt:'2026-10-29',status:'pending' as const,canDecide:true,decidedAt:null,reason:null};
- ports.decide.mockResolvedValue({ok:true,result:{status:'approved'}});
- const view=render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessRequests value={value} requests={[request]}/><RewardAccessEditor value={value}/></NextIntlClientProvider>);
- fireEvent.click(screen.getByText(/Fictional requester requested/));
- expect(screen.getByRole('button',{name:c.reject}).hasAttribute('disabled')).toBe(true);
- fireEvent.click(screen.getByRole('button',{name:c.approve}));
- await waitFor(()=>expect(ports.decide).toHaveBeenCalledWith('pending',true,''));
- view.rerender(<NextIntlClientProvider locale="en" messages={en}><RewardAccessRequests value={value} requests={[{...request,canDecide:false}]}/><RewardAccessEditor value={value}/></NextIntlClientProvider>);
- const pending = within(screen.getByText(/Fictional requester requested/).closest('details')!);
- expect(pending.queryByRole('button',{name:c.approve})).toBeNull();
- expect(pending.queryByRole('button',{name:c.reject})).toBeNull();
- expect(pending.getByText(c.needsChecker)).toBeTruthy();
-});
-
-it('requires a reason before preview and explains pending versus immediate application',async()=>{
-        show();fireEvent.click(within(screen.getAllByRole('table')[0]).getByRole('button',{name:/Edit · Rewards Lead/}));pick('New Reviewer');
-        expect(screen.getByRole('button',{name:'Preview changes'}).hasAttribute('disabled')).toBe(true);
-        ports.preview.mockImplementationOnce(async input=>({ok:true,preview:{...input,digest:'a'.repeat(64),pending:true}}));
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Reviewed independent access request'}});
-        fireEvent.click(screen.getByRole('button',{name:'Preview changes'}));expect(await screen.findByText(en.rewardsAccessControl.pendingPreview)).toBeTruthy();
-        fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Reviewed immediate access request'}});
-        expect(screen.queryByText(en.rewardsAccessControl.pendingPreview)).toBeNull();
-        ports.preview.mockImplementationOnce(async input=>({ok:true,preview:{...input,digest:'a'.repeat(64),pending:false}}));
-        fireEvent.click(screen.getByRole('button',{name:'Preview changes'}));expect(await screen.findByText(en.rewardsAccessControl.immediatePreview)).toBeTruthy();
-    });
-
-describe('5785648f: whole-group roles and Group Rewards on one review', () => {
-    const wholeGroupValue = (): RewardAccessAdministration => {
-        const groupCoverage = { ...coverage('review', { bu: 'Company Head', bg: 'Unit Head', payroll: 'Payroll Clerk' }) };
-        groupCoverage.roles = groupCoverage.roles.map(r => r.role === 'ctro' || r.role === 'gr' ? { ...r, wholeGroup: true } : r);
-        groupCoverage.missing = ['ec'];
-        const old = { id: 'old-gr', unitId: 'review', userId: 'wai', role: 'gr' as const, name: 'Wai Example', email: 'wai@example.test', disabled: false, ...none };
-        return { ...value, reviews: [{ ...review, cycle: '2025 Annual Compensation Review', coverage: groupCoverage }], members: [old],
-            wholeGroup: [{ userId: 'irwin', name: 'Irwin Example', email: 'irwin@example.test', role: 'ctro', active: true, eligible: true, revision: 1, changedOn: '2026-11-01' },
-                { userId: 'gwen', name: 'Gwen Example', email: null, role: 'gr', active: true, eligible: true, revision: 1, changedOn: null },
-                { userId: 'old', name: 'Old Example', email: null, role: 'ec', active: false, eligible: true, revision: 2, changedOn: null }] };
-    };
-    const render5785648f = () => render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessEditor value={wholeGroupValue()}/></NextIntlClientProvider>);
-    it('shows an active whole-group CTRO and Group Rewards as covering the review, never Missing; a revoked one does not', () => {
-        render5785648f();
-        const panel = screen.getByRole('region', { name: en.rewardsAccess.coverageTitle });
-        const draft = within(panel).getByText('Example Company / Operations · 2026 · Annual Compensation Review').closest('details')!;
-        const row = (label: string) => within(draft).getByText(label, { selector: 'td' }).closest('tr')!;
-        expect(within(row('CTRO')).getByText('Irwin Example · Whole group')).toBeTruthy();
-        expect(within(row('CTRO')).queryByText('Missing')).toBeNull();
-        expect(within(row('Group Rewards')).getByText('Gwen Example · Whole group')).toBeTruthy();
-        expect(within(row('Executive Chairman')).getByText('Missing')).toBeTruthy();
-        expect(within(draft).getByText('1 role missing')).toBeTruthy();
-    });
-    it('labels an old per-review Group Rewards seat, lets it be removed while whole-group cover exists, and never offers Group Rewards for one review', () => {
-        render5785648f();
-        const table = screen.getAllByRole('table')[0];
-        const old = within(table).getByText('Wai Example').closest('tr')!;
-        expect(within(old).getByText(en.rewardsAccess.oldGroupRewardsSeat)).toBeTruthy();
-        expect(within(old).getByRole('button', { name: /Edit/ }).hasAttribute('disabled')).toBe(true);
-        expect(within(old).getByRole('button', { name: /Remove/ }).hasAttribute('disabled')).toBe(false);
-        expect(within(old).getByText('2026 · Annual Compensation Review')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
-        const options = Array.from((screen.getByLabelText('Role') as HTMLSelectElement).options).map(o => o.value);
-        expect(options).not.toContain('gr');
-        expect(options).toEqual(['bu', 'bg', 'ctro', 'ec', 'pbp', 'payroll']);
-    });
+it('shows an exact pending request and gives only an independent checker the decision controls', async () => {
+  const c = en.rewardsAccessControl;
+  const request = { id: 'pending', changes: [{ unitId: 'review', revision: 4, before: null, after: { userId: 'pat', role: 'ctro' as const } }], requestedBy: 'requester', requestedName: 'Fictional requester', requestedAt: '2026-10-29', status: 'pending' as const, canDecide: true, decidedAt: null, reason: null };
+  ports.decide.mockResolvedValue({ ok: true, result: { status: 'approved' } });
+  const view = render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessRequests value={value} requests={[request]}/></NextIntlClientProvider>);
+  expect(screen.getByRole('heading', { name: c.waiting.replace('{count}', '1') })).toBeTruthy();
+  fireEvent.click(screen.getByText(/Fictional requester requested/));
+  expect(screen.getByRole('button', { name: c.reject }).hasAttribute('disabled')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: c.approve }));
+  await waitFor(() => expect(ports.decide).toHaveBeenCalledWith('pending', true, ''));
+  view.rerender(<NextIntlClientProvider locale="en" messages={en}><RewardAccessRequests value={value} requests={[{ ...request, canDecide: false }]}/></NextIntlClientProvider>);
+  const pending = within(screen.getByText(/Fictional requester requested/).closest('details')!);
+  expect(pending.queryByRole('button', { name: c.approve })).toBeNull();
+  expect(pending.getByText(c.needsChecker)).toBeTruthy();
 });

@@ -9,8 +9,8 @@ import { todayInKualaLumpur } from '../../lib/hr-date';
 import { withRewardsTenant } from '../../core/module-gate';
 import { rewardRoles, type RewardRole } from './model';
 import { activeRewardLogin, rewardGroupRoleHoldersTx, rewardRequiredRoles, rewardRoleLabels, rewardUnitCoverage, wholeGroupCoverageTx, type RewardGroupRoleHolder } from './coverage';
-export type RewardMaintenanceCode = 'scope' | 'changed' | 'locked' | 'account' | 'lastGr' | 'lastRequired' | 'membership' | 'preview' | 'confirmation' | 'used' | 'missing' | 'checker' | 'reason' | 'proxy' | 'dates' | 'self' | 'wholeGroupOnly';
-const errorMessages: Record<RewardMaintenanceCode, string> = { wholeGroupOnly: 'Group Rewards covers the whole group. Grant it for the whole group instead of one review.', self: 'You cannot add or widen your own Rewards access. Ask another Rewards administrator.', checker: 'An independent eligible Group Rewards reviewer must decide this request.', reason: 'Give a reason of at least 10 characters.', proxy: 'Choose an existing holder of this role to cover, with an end date.', dates: 'Choose a valid access date range.', scope: 'Rewards access authority for this review is required.', changed: 'This review changed in another session. Reload before saving.', locked: 'Return the unit to draft before changing its approved inputs.', account: 'Choose an active existing login account in this tenant.', lastGr: 'Keep at least one active Group Rewards reviewer assigned.', lastRequired: 'Keep at least one active person in every required approval role; replace them in one edit.', membership: 'The selected membership changed. Reload before saving.', preview: 'Access or account eligibility changed. Preview it again before saving.', confirmation: 'Confirm the exact review before deleting.', used: 'This review is in use and its history must be retained.', missing: 'Reward unit not found or access has been removed.' };
+export type RewardMaintenanceCode = 'scope' | 'changed' | 'locked' | 'account' | 'lastGr' | 'lastRequired' | 'membership' | 'preview' | 'confirmation' | 'used' | 'missing' | 'checker' | 'reason' | 'proxy' | 'dates' | 'self' | 'wholeGroupOnly' | 'managedElsewhere';
+const errorMessages: Record<RewardMaintenanceCode, string> = { managedElsewhere: 'This access comes from Organisation & route or the Access user table; change it there.', wholeGroupOnly: 'Group Rewards covers the whole group. Grant it for the whole group instead of one review.', self: 'You cannot add or widen your own Rewards access. Ask another Rewards administrator.', checker: 'An independent eligible Group Rewards reviewer must decide this request.', reason: 'Give a reason of at least 10 characters.', proxy: 'Choose an existing holder of this role to cover, with an end date.', dates: 'Choose a valid access date range.', scope: 'Rewards access authority for this review is required.', changed: 'This review changed in another session. Reload before saving.', locked: 'Return the unit to draft before changing its approved inputs.', account: 'Choose an active existing login account in this tenant.', lastGr: 'Keep at least one active Group Rewards reviewer assigned.', lastRequired: 'Keep at least one active person in every required approval role; replace them in one edit.', membership: 'The selected membership changed. Reload before saving.', preview: 'Access or account eligibility changed. Preview it again before saving.', confirmation: 'Confirm the exact review before deleting.', used: 'This review is in use and its history must be retained.', missing: 'Reward unit not found or access has been removed.' };
 export class RewardMaintenanceError extends Error {
     constructor(readonly code: RewardMaintenanceCode, readonly role?: RewardRole) { super(code === 'lastRequired' && role ? `Keep at least one active ${rewardRoleLabels[role]} assigned; replace them in one edit.` : errorMessages[code]); this.name = 'RewardMaintenanceError'; }
 }
@@ -70,7 +70,7 @@ type AccessRow = {
     id: string;
     userId: string;
     role: RewardRole;
-    validFrom?:string;validTo?:string|null;coversUserId?:string|null;
+    validFrom?:string;validTo?:string|null;coversUserId?:string|null;source?:string;
 };
 async function accessState(tx: Tx, unitId: string, revision: number, lock: boolean) {
     uuid.parse(unitId);
@@ -81,7 +81,7 @@ async function accessState(tx: Tx, unitId: string, revision: number, lock: boole
     if(!scope?.ok)throw new RewardMaintenanceError('scope');
     if(unit.revision!==revision)throw new RewardMaintenanceError('changed');
     if(unit.status!=='draft')throw new RewardMaintenanceError('locked');
-    const current: AccessRow[] = await tx.select({ id: rewardMember.id, userId: rewardMember.userId, role: rewardMember.role,validFrom:rewardMember.validFrom,validTo:rewardMember.validTo,coversUserId:rewardMember.coversUserId }).from(rewardMember).where(eq(rewardMember.unitId, unit.id)).orderBy(asc(rewardMember.userId), asc(rewardMember.role));
+    const current: AccessRow[] = await tx.select({ id: rewardMember.id, userId: rewardMember.userId, role: rewardMember.role,validFrom:rewardMember.validFrom,validTo:rewardMember.validTo,coversUserId:rewardMember.coversUserId,source:rewardMember.source }).from(rewardMember).where(eq(rewardMember.unitId, unit.id)).orderBy(asc(rewardMember.userId), asc(rewardMember.role));
     return { unit, current };
 }
 /** One change against a unit's membership as it stands (a batch passes its accumulating state). */
@@ -90,6 +90,9 @@ async function applyAccess(tx: Tx, ctx: SessionContext, unit: MaintenanceUnit, c
     if(!allowed?.ok)throw new RewardMaintenanceError('scope');
     if (input.before && !current.some(m => pairKey(m) === pairKey(input.before!)))
         throw new RewardMaintenanceError('membership');
+    // b47378d2: rows projected from Organisation & route or a scope grant are changed there, never here.
+    if ([input.before, input.after].some(m => m && current.some(row => pairKey(row) === pairKey(m) && (row.source ?? 'access') !== 'access')))
+        throw new RewardMaintenanceError('managedElsewhere');
     const next = current.filter(m => !input.before || pairKey(m) !== pairKey(input.before));
     // Board 5785648f: Group Rewards is a whole-group role (reward_group_role_grant). It can no longer be added to or kept
     // on a single review; an existing per-review seat (old set-up) may only be removed.
@@ -312,7 +315,7 @@ export async function rewardAccessAdministration(ctx: SessionContext, companyIds
     const ids = z.array(uuid).max(500).parse(companyIds);
     return withRewardsTenant(ctx, async (tx) => {
         if (!ids.length)
-            return { reviews: [], members: [], users: [], candidates: [], suggestions: [], wholeGroup: [] as RewardGroupRoleHolder[] };
+            return { reviews: [], members: [], users: [], candidates: [], suggestions: [], wholeGroup: [...await rewardGroupRoleHoldersTx(tx)] as RewardGroupRoleHolder[] };
         const reviews=await tx.execute<Pick<MaintenanceUnit,'id'|'companyId'|'businessUnitId'|'cycleId'|'kind'|'status'|'revision'>&{company:string;unit:string;cycle:string;year:number;accessMode:string;exemption:string|null}>(sql`
           select u.id,u.company_id as "companyId",u.company_name as company,u.business_unit_id as "businessUnitId",u.business_unit_name as unit,
            u.cycle_id as "cycleId",u.cycle_name as cycle,u.cycle_year as year,u.kind,u.status,u.revision,
@@ -321,11 +324,11 @@ export async function rewardAccessAdministration(ctx: SessionContext, companyIds
           where u.company_id=ANY(${`{${ids.join(',')}}`}::uuid[]) AND app.reward_access_scope(u.id)
           order by u.cycle_year desc,u.cycle_name,u.company_name,u.business_unit_code,u.id`);
         if (!reviews.length)
-            return { reviews: [], members: [], users: [], candidates: [], suggestions: [], wholeGroup: [] as RewardGroupRoleHolder[] };
+            return { reviews: [], members: [], users: [], candidates: [], suggestions: [], wholeGroup: [...await rewardGroupRoleHoldersTx(tx)] as RewardGroupRoleHolder[] };
         await tx.execute(sql`select app.reward_access_observe(NULL::uuid)`);
         const coverage = new Map((await rewardUnitCoverage(tx, reviews.map(r => r.id))).map(c => [c.unitId, c]));
         const today = todayInKualaLumpur();
-        const memberRows = await tx.select({ id: rewardMember.id, unitId: rewardMember.unitId, userId: rewardMember.userId, role: rewardMember.role,lastChangedAt:sql<string>`coalesce((select max(d.occurred_at)::text from domain_event d where d.tenant_id=${rewardMember.tenantId} and d.aggregate_id=${rewardMember.unitId} and d.event_type='reward-unit.access-changed' and (d.payload->'before'->>'userId'=${rewardMember.userId}::text or d.payload->'after'->>'userId'=${rewardMember.userId}::text)),${rewardMember.createdAt}::text)`,validFrom:rewardMember.validFrom,validTo:rewardMember.validTo,coversUserId:rewardMember.coversUserId,suspension:sql<{reason:string;on:string}|null>`app.reward_member_suspension(${rewardMember.id})`, name: person.fullName, email: person.primaryEmail, personId: person.id, disabled: sql<boolean> `not app.reward_member_eligible(${rewardMember.id})` }).from(rewardMember).innerJoin(appUser, and(eq(appUser.id, rewardMember.userId), eq(appUser.tenantId, rewardMember.tenantId))).leftJoin(person, and(eq(person.id, appUser.personId), visibleCandidate)).where(inArray(rewardMember.unitId, reviews.map(r => r.id))).orderBy(asc(person.fullName), asc(appUser.id), asc(rewardMember.unitId), asc(rewardMember.role));
+        const memberRows = await tx.select({ id: rewardMember.id, unitId: rewardMember.unitId, userId: rewardMember.userId, role: rewardMember.role,lastChangedAt:sql<string>`coalesce((select max(d.occurred_at)::text from domain_event d where d.tenant_id=${rewardMember.tenantId} and d.aggregate_id=${rewardMember.unitId} and d.event_type='reward-unit.access-changed' and (d.payload->'before'->>'userId'=${rewardMember.userId}::text or d.payload->'after'->>'userId'=${rewardMember.userId}::text)),${rewardMember.createdAt}::text)`,validFrom:rewardMember.validFrom,validTo:rewardMember.validTo,coversUserId:rewardMember.coversUserId,suspension:sql<{reason:string;on:string}|null>`app.reward_member_suspension(${rewardMember.id})`, name: person.fullName, email: person.primaryEmail, personId: person.id, source: rewardMember.source, disabled: sql<boolean> `not app.reward_member_eligible(${rewardMember.id})` }).from(rewardMember).innerJoin(appUser, and(eq(appUser.id, rewardMember.userId), eq(appUser.tenantId, rewardMember.tenantId))).leftJoin(person, and(eq(person.id, appUser.personId), visibleCandidate)).where(inArray(rewardMember.unitId, reviews.map(r => r.id))).orderBy(asc(person.fullName), asc(appUser.id), asc(rewardMember.unitId), asc(rewardMember.role));
         const directory=await tx.execute<{id:string;name:string|null;email:string|null;person_id:string|null}>(sql`select * from app.reward_access_directory(${`{${reviews.map(r=>r.id).join(',')}}`}::uuid[])`);
         const userRows=directory.map(({person_id,...row})=>({...row,personId:person_id}));
         // Active employees of these companies with no login yet: shown, never grantable (prepareAccess refuses).

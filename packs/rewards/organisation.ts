@@ -94,6 +94,8 @@ function mapError(error:unknown):never{
   const issue:RewardSettingsIssue=message.includes('company-case-after-bu')?{field:'caseDecisionBy',key:'caseAfterBu'}:message.includes('company-route-order')||message.includes('route-order')?{field:'due.bu',key:'routeOrder'}:{field:'settings',key:'missing'};
   throw new RewardOrgError('invalid','A date check failed; nothing was saved.',[{...issue,values:{scope:message.includes('company-')?'company':'cycle'}}]);
  }
+ // b47378d2: a named Company CEO / BU CEO becomes their Reward Desk access, so nobody names themselves.
+ if(code==='22023'&&message.includes('self-seat'))throw new RewardOrgError('invalid','You cannot name yourself. Ask another Group Rewards administrator.');
  if(code==='22023')throw new RewardOrgError(message.includes('inactive-employee')?'inactive':'invalid','Choose an active employee and a company of this cycle.');
  throw error;
 }

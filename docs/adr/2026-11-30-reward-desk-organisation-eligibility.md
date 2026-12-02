@@ -89,3 +89,13 @@ cfg `org` and `dates` views are the source for words, order and layout. This rec
 - Old routes: `/admin/rewards/review-plans`, `/plans`, `/shared` and `/earlier-plans` stay (plan creation, approval,
   library choice and version history are not in v42); the page links to Review Plans. `/admin/rewards/pat-inputs` stays
   (forecast 9+3, target months, Draft / Active history and export are not on v42's page).
+
+## Amendment, 2 December 2026 (board b47378d2): named seats are the Company CEO / BU CEO's access
+
+Decision 1 said a seat never creates or changes an Access seat. Owner-approved plan b47378d2 reverses that for the
+Company CEO (`bu`) and BU CEO (`bg`) seats: Organisation & route becomes the one owner of who they are, and naming,
+changing or clearing one projects their Reward Desk access onto the cycle's open reviews in the same transaction
+(`app.reward_access_project`, migration 8100; `reward_member.source='org_route'`). The seat still never creates or links a
+sign-in: the access is projected only when the person has exactly one unarchived sign-in. Nobody names themselves.
+The PBP seat is not projected (PBP access is an Access scope grant). See the amendment of
+`2026-11-30-reward-desk-limits-rules-access.md`.

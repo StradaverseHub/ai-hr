@@ -7,7 +7,6 @@
  "app/admin/personnel/import/history/actions.ts": 1,
  "app/admin/personnel/profile-changes/actions.ts": 2,
  "app/admin/rewards/access/actions.ts": 4,
- "app/admin/rewards/access/group-role-actions.ts": 2,
  "app/admin/rewards/access/policy-actions.ts": 1,
  "app/admin/rewards/actions.ts": 2,
  "app/admin/rewards/libraries/actions.ts": 3,

@@ -181,12 +181,12 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/privacy/actions.ts":{"erasePersonPiiAction":"handoff:privacy_erasure"},
  "app/admin/privacy/case-handlers/actions.ts":{"designateCaseHandlerAction":"handoff:access_and_authentication","revokeCaseHandlerAction":"handoff:access_and_authentication"},
  "app/admin/rewards/access/actions.ts":{"decideRewardAccessRequestAction":"handoff:access_and_authentication","previewRewardAccessBatchAction":"backlog:automatic","previewRewardAccessCopyAction":"backlog:automatic","saveRewardAccessBatchAction":"handoff:access_and_authentication"},
- "app/admin/rewards/access/group-role-actions.ts":{"saveRewardGroupRoleAction":"handoff:access_and_authentication"},
  "app/admin/rewards/access/policy-actions.ts":{
   "beginRewardViewAsAction":"handoff:access_and_authentication","endRewardViewAsAction":"handoff:access_and_authentication",
   "previewRewardRolePermissionBatchAction":"handoff:access_and_authentication","saveRewardRolePermissionBatchAction":"handoff:access_and_authentication","decideRewardRolePermissionRequestAction":"handoff:access_and_authentication",
   "saveRewardPersonalPageAction":"handoff:access_and_authentication",
  },
+ "app/admin/rewards/access/users-actions.ts":{"saveRewardAccessUserAction":"handoff:access_and_authentication"},
  "app/admin/rewards/actions.ts":{"cancelRewardAction":"registered:rewards.cancel_review"},
  "app/admin/rewards/budgets-limits/actions.ts":{"previewBudgetsAction":"internal:session_and_presentation","saveBudgetsAction":"backlog:approve"},
  "app/admin/rewards/cycle-readiness/actions.ts":{"openCompaniesAction":"backlog:approve","openRewardCycleAction":"backlog:approve","signReadinessItemAction":"backlog:approve"},

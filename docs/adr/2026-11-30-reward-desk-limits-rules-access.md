@@ -86,3 +86,39 @@ map: Rules, Approval Matrix, Access) and the Access / Approval Matrix parts of f
 - f156ce40 standing scope grants (`reward_scope_grant`), the leaver sweep, the immutability triggers and the Activity
   page (Team Review lane).
 - Menu lines, Quick actions and `REWARD_READINESS_WHERE_INTERIM` (integrator-owned files).
+
+## Amendment, 2 December 2026: Access › Users finished (boards b47378d2 and 5785648f)
+
+Owner-approved plan b47378d2 (migrations 8100 and 8110). One owner per fact:
+
+- **Company CEO and BU CEO** are owned by Organisation & route (`reward_org_seat`). Their Reward Desk access is a
+  projection: `reward_member` rows with `source='org_route'`, written only by `app.reward_access_project` in the same
+  transaction as the seat change (`app.reward_org_seat_set`), onto the cycle's open annual reviews (draft and on the
+  route; approved, posted and closed reviews keep the people who acted on them). The login is resolved through the
+  employment, the person and that person's single unarchived sign-in, never email; none or several is a coverage gap.
+  Nobody names themselves (the Access self rule).
+- **PBP, Payroll and the BU CEO's authorised proxy** are standing scope grants (`reward_scope_grant`: whole group or
+  companies; Business Units for a proxy, who covers the BU CEO named in Organisation & route and needs an end date;
+  Active / Inactive / Revoked), saved by `app.reward_scope_grant_save` (authority: full set-up rights for the whole
+  group, otherwise access management of a review of every company touched; never one's own access; the last eligible
+  holder of a required role on an open review cannot be removed: "Add a replacement first"), projected with
+  `source='scope_grant'`, logged in Activity (`reward_config_change`, area `access`, the grant as its item) and
+  announced to co-administrators. Nobody gets wider access automatically.
+- **Whole-group Group Rewards, CTRO and Executive Chairman** stay in `reward_group_role_grant` (2250), granted by a group
+  administrator, never to oneself, from the same table and form; their last-holder guard and their Activity row belong
+  to board 44c00a5d inside `app.reward_save_group_role`.
+- Old per-review seats (`source='access'`) are history: shown as "one review (old set-up)", removable through the
+  reviewed access batch, never edited. Access writers never change a projected row (`reward_member_source_guard`).
+- **Leavers**: the nightly maintenance pass (`scripts/review-sweep.ts`, owner connection, no new bulk-job kind) calls
+  `app.reward_access_leaver_sweep`: a leaver's scope grant turns Inactive (kept, with a system domain event) and every
+  open cycle is re-projected; read-time suspension stays as defence in depth. Whole-group grant holders who leave stop
+  counting at read time (`app.reward_group_person_eligible`); their table is not written by the sweep.
+- **The move from review-by-review access** is a separate, verified data step (`scripts/rewards-access-backfill.ts`,
+  `app.reward_access_backfill`, 8110): dry run by default; applying names a consistent Company CEO / BU CEO in
+  Organisation & route, writes PBP / Payroll / proxy grants for the companies held today, records conflicts in
+  `reward_access_backfill_conflict` (shown on the Users banner) and re-reads the plan as its verification.
+- **Screen**: one user table in route order (revoked last) with an inline Add / Edit form, a coverage banner by company
+  and Business Unit (Group Rewards, CTRO, Executive Chairman and Payroll checked once for the group), waiting requests
+  only when something waits. Removed: the whole-group roles form, the per-review Add access editor and its coverage
+  boxes, the Approval role coverage detail, the Extra page access form (now a field of the user form), the second copy
+  button, the Manage setup permissions link and the Review activity tab (Activity is in the menu).

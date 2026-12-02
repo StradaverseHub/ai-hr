@@ -1,6 +1,6 @@
-/** Board 5785648f: the Reward Desk users count and the cycle year label (pure). */
+/** Boards 5785648f and b47378d2: the Reward Desk users count, the cycle year label, the user rows and the coverage banner (pure). */
 import {describe,expect,it} from 'vitest';
-import {rewardActiveAccessUserCount,rewardActiveAccessUserIds} from '../packs/rewards/access-users-model';
+import {accessCoverageBanner,buildAccessUserRows,currentAccessCycle,rewardActiveAccessUserCount,rewardActiveAccessUserIds} from '../packs/rewards/access-users-model';
 import {rewardCycleLabel} from '../packs/rewards/cycle-label';
 
 describe('rewardActiveAccessUserCount',()=>{
@@ -21,5 +21,32 @@ describe('rewardCycleLabel',()=>{
   expect(rewardCycleLabel('2025',2026)).toBe('2026');
   expect(rewardCycleLabel('20250 bonus plan',2026)).toBe('2026 · 20250 bonus plan');
   expect(rewardCycleLabel(null,2026)).toBe('2026');
+ });
+});
+
+describe('b47378d2 user rows and coverage banner',()=>{
+ const review=(id:string,companyId:string,unit:string,cycleId:string,year:number,missing:string[])=>({id,companyId,company:`Company ${companyId}`,businessUnitId:`bu-${unit}`,unit:`BU ${unit}`,cycleId,year,kind:'annual',status:'draft',coverage:{missing}});
+ const reviews=[review('r1','01','Alpha','c26',2026,['bu']),review('r2','02','Beta','c26',2026,['bg','payroll']),review('r3','03','Gamma','c25',2025,['bu','bg','gr'])];
+ it('describes the latest annual cycle by company and Business Unit, and the whole-group roles once',()=>{
+  expect(currentAccessCycle(reviews)).toBe('c26');
+  expect(accessCoverageBanner(reviews,'c26')).toEqual({reviews:2,companies:['Company 01'],units:['BU Beta'],group:[{role:'payroll',reviews:1}]});
+  expect(accessCoverageBanner(reviews,null)).toEqual({reviews:0,companies:[],units:[],group:[]});
+ });
+ it('marks a leaver, a missing sign-in, a dated grant and old per-review access, and sorts revoked people last',()=>{
+  const rows=buildAccessUserRows({reviews,today:'2026-12-02',cycleId:'c26',pageLabel:(c,co)=>`${c} · ${co}`,
+   members:[{userId:'old',unitId:'r1',role:'pbp',name:'Old Seat',email:null,disabled:false,source:'access'},{userId:'old',unitId:'r3',role:'pbp',name:'Old Seat',email:null,disabled:false,source:'access'},
+    {userId:'proj',unitId:'r1',role:'payroll',name:'Projected',email:null,disabled:false,source:'scope_grant'}],
+   wholeGroup:[{userId:'gone',name:'Gone GR',email:null,role:'gr',active:true,eligible:false,revision:1,changedOn:null},{userId:'rev',name:'Revoked EC',email:null,role:'ec',active:false,eligible:true,revision:2,changedOn:null}],
+   scope:{conflicts:[],org:[{seat:'bu',scopeId:'01',scopeName:'Company 01',name:'No Login',email:null,employed:true,since:'2026-10-01',userId:null,logins:0},
+     {seat:'bu',scopeId:'02',scopeName:'Company 02',name:'Two Logins',email:null,employed:true,since:'2026-10-01',userId:null,logins:2}],
+    grants:[{id:'g',userId:'later',name:'Later PBP',email:null,role:'pbp',coversUserId:null,coversName:null,wholeGroup:false,companies:[{id:'01',name:'Company 01'}],units:[],validFrom:'2027-01-01',validTo:null,status:'active',revision:1,reason:'x',eligible:true}]},
+   pages:[{userId:'later',companyId:'01',capability:'analytics.view',active:true},{userId:'later',companyId:'02',capability:'rules.view',active:false}]});
+  expect(rows.map(r=>[r.name,r.role,r.status,r.notes])).toEqual([
+   ['No Login','bu','inactive',['orgRoute','noLogin']],['Two Logins','bu','inactive',['orgRoute','severalLogins']],
+   ['Gone GR','gr','inactive',['left']],['Later PBP','pbp','inactive',['notYet']],['Old Seat','pbp','active',['oldSetup']],['Revoked EC','ec','revoked',[]]]);
+  expect(rows.find(r=>r.name==='Later PBP')!.extra).toEqual(['analytics.view · Company 01']);
+  // Old access counts only this cycle's reviews; projected rows are not old access.
+  expect(rows.find(r=>r.name==='Old Seat')!.scope).toEqual(['Company 01']);
+  expect(rows.some(r=>r.name==='Projected')).toBe(false);
  });
 });

@@ -120,7 +120,7 @@ describe('Rewards administration and review destinations', () => {
   });
   it('opens scoped access maintenance without loading policy, activity or exports', async () => {
     ports.accessEntry.mockResolvedValue({ companies: [{ id: 'company' }], groupRewards: false });
-    ports.accessAdministration.mockResolvedValue({ reviews: [], members: [], users: [], candidates: [], suggestions: [] });
+    ports.accessAdministration.mockResolvedValue({ reviews: [], members: [], users: [], candidates: [], suggestions: [], wholeGroup: [] });
 
     show(await RewardAccessPage({ searchParams: Promise.resolve({ tab: 'activity', review: 'foreign-review' }) }));
 
