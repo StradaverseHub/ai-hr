@@ -86,7 +86,8 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
    for(const [tab,labels] of [['bonus',['JG 22',mx.bonus.reset]],['branch',['Non-exec',mx.branch.reset,mx.ratings.title]]] as const){
     await page.goto(origin+'/admin/rewards/matrices?tab='+tab,{waitUntil:'domcontentloaded',timeout:180000});
     await page.getByRole('heading',{name:mx.title}).first().waitFor();await settle(page);
-    const tabText=await clean(page);for(const label of labels)expect(tabText).toContain(label);
+    // Section headings render in capitals (text-transform), so compare case-insensitively.
+    const tabText=(await clean(page)).toLowerCase();for(const label of labels)expect(tabText).toContain(label.toLowerCase());
     await page.screenshot({path:join(evidence,`rd42-datacentre-matrices-${tab}-${persona}.png`),fullPage:true});
    }
    await page.goto(origin+'/admin/rewards/matrices',{waitUntil:'domcontentloaded',timeout:180000});await settle(page);
