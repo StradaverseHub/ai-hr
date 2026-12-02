@@ -37,8 +37,10 @@ it('preserves populated Rewards history, seats, shared policies and both notific
  }
  async function unchangedRows(){
   return {
-   units:(await storage.client`select * from reward_unit where tenant_id=${ids.tenant} order by id`).map(({uploaded_award_digest,...legacy})=>{
+   // 8130 (e87723c4) adds the nullable reward_unit.merit_version_id: present and NULL on every review created before it.
+   units:(await storage.client`select * from reward_unit where tenant_id=${ids.tenant} order by id`).map(({uploaded_award_digest,merit_version_id,...legacy})=>{
     if(uploaded_award_digest!==undefined)expect(uploaded_award_digest).toBeNull();
+    if(merit_version_id!==undefined)expect(merit_version_id).toBeNull();
     return legacy;
    }),
    members:await storage.client.unsafe(`select ${legacyMemberColumns} from reward_member where tenant_id=$1 order by id`,[ids.tenant]),

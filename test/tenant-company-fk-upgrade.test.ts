@@ -346,7 +346,14 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Approved Rewards items, 2 December 2026 — the shared full set-up rights predicate (function only).
  {idx:11450,version:'7',when:1795495008050,tag:'8050_reward_full_config_admin',breakpoints:true},
  // Board e87723c4 — merit matrix versions, review binding, catch-up legacy set (no company/tenant key added).
+ // Board 347ff415 — Review Plans membership and day owner (function replacements only).
+ {idx:11460,version:'7',when:1795495008060,tag:'8060_reward_review_plan_members',breakpoints:true},
+ // Board 44c00a5d — full set-up rights wiring, the role grid lock, and set-up item removal.
+ {idx:11470,version:'7',when:1795495008070,tag:'8070_reward_full_config_rights',breakpoints:true},
+ {idx:11480,version:'7',when:1795495008080,tag:'8080_reward_config_item_removal',breakpoints:true},
  {idx:11530,version:'7',when:1795495008130,tag:'8130_reward_merit_matrix_versions',breakpoints:true},
+ // Board c0085e6b — off-cycle configuration (functions only).
+ {idx:11540,version:'7',when:1795495008140,tag:'8140_reward_offcycle_configuration',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
