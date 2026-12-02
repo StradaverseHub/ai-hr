@@ -120,7 +120,8 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
   view=(await rewardMatricesView(admin,year))!;expect(view.meritDraft).toBeNull();expect(view.meritVersions.map(v=>v.revision)).toEqual([3,2,1]);
 
   // Activity: one change-log row per save, with the cells before and after.
-  const log=await owner.db.execute<{action:string;item_label:string;summary:{lines:{key:string;before:string|null;after:string|null}[]}}>(sql`select action,item_label,summary from reward_config_change where tenant_id=${b.tenantId}::uuid and area='bonus' order by at,id`);
+  const log=await owner.db.execute<{action:string;item_label:string;summary:{lines:{key:string;before:string|null;after:string|null}[]}}>(sql`select action,item_label,summary from reward_config_change where tenant_id=${b.tenantId}::uuid and area='bonus' and item_label like 'Merit matrix %' order by at,id`);
+  // The fixture's library saves also log area 'bonus'; the merit rows are the "Merit matrix …" items.
   expect(log.map(r=>r.action)).toEqual(['activated','drafted','drafted','activated','activated','drafted','draft-discarded']);
   expect(log[3].summary.lines).toEqual(expect.arrayContaining([{key:'SCORE:below',label:'SCORE Below Min',before:'6.5%',after:'7.0%'},{key:'superseded',label:'Version 1',before:'Active',after:'Superseded'}]));
  },240_000);
@@ -171,7 +172,7 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
    await expect(saveRewardMeritMatrix(who,{year,matrix:M2,mode:'active',reason})).rejects.toMatchObject({code:'forbidden'});
   }
   expect(await viewOf(employee)).toBeNull();
-  const [row]=await owner.db.execute<{actor_id:string;action:string}>(sql`select actor_id::text as actor_id,action from reward_config_change where tenant_id=${b.tenantId}::uuid and area='bonus'`);
+  const [row]=await owner.db.execute<{actor_id:string;action:string}>(sql`select actor_id::text as actor_id,action from reward_config_change where tenant_id=${b.tenantId}::uuid and area='bonus' and item_label like 'Merit matrix %'`);
   expect(row).toEqual({actor_id:ctro.userId,action:'activated'});
   // Another tenant sees none of it, and cannot read this tenant's review binding.
   const unitId=await create();

@@ -1653,7 +1653,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_filter_retrust(uuid)',app:false},
    // 8050 (approved Rewards items): the shared full set-up rights predicate; EXECUTE to PUBLIC so policies and every
    // definer may call it (it answers only about the current principal).
-   {fn:'app.reward_full_config_admin()',app:true},
+   {fn:'app.reward_full_config_admin()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
    // 8130 (e87723c4): the merit matrix owner. The manage check, the save and the review's merit facts are application
    // definers that check the tenant and their own authority; the shape check and both reward_unit trigger functions
    // have no grant.
