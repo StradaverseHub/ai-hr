@@ -44,7 +44,6 @@
  "app/rewards/actions.ts": 14,
  "app/rewards/approvals/actions.ts": 2,
  "app/rewards/governance-actions.ts": 2,
- "app/rewards/offcycle/settings/actions.ts": 2,
  "app/rewards/preparation-actions.ts": 2,
  "app/scope-actions.ts": 1,
  "app/ui-theme-actions.ts": 1

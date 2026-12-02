@@ -8387,6 +8387,13 @@
       "when": 1795495008050,
       "tag": "8050_reward_full_config_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 11540,
+      "version": "7",
+      "when": 1795495008140,
+      "tag": "8140_reward_offcycle_configuration",
+      "breakpoints": true
     }
   ]
 }

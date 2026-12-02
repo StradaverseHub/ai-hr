@@ -35,6 +35,7 @@ export type NotificationRecipientReaders<Reader>={
  rewardPlanCompanyAdded:NotificationRecipientReader<Reader>;
  rewardPlanRebound:NotificationRecipientReader<Reader>;
  rewardLimitsReapplied:NotificationRecipientReader<Reader>;
+ rewardOffcycleOpened:NotificationRecipientReader<Reader>;
  leaveSubmitted:NotificationRecipientReader<Reader>;
  leaveCancellationSubmitted:NotificationRecipientReader<Reader>;
  overtimeSubmitted:NotificationRecipientReader<Reader>;
@@ -176,6 +177,18 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   },
   // Board 60f1fdcd: one notice per Rewards configuration save to the other configuration holders. It names the item,
   // the editor, the count of changed values and the reason; never a value or anyone's pay.
+  // Board c0085e6b: Group Rewards opened the off-cycle year. One event per company; its Company CEOs (active seat holders on
+  // the company's posted year-end review, never the person who opened it) are told, with a link to the company's balance
+  // on Off-Cycle. No amount is stored in the event or the notice (ADR-0030); the balance is read live on the page.
+  'reward-offcycle.opened':{recipientAudience:'reader',kind:'rewards.offcycle-opened',category:'rewards',recipientPort:'rewardOffcycleOpened',recipients:readers.rewardOffcycleOpened,
+    render:(p)=>{
+      const company=typeof p?.company==='string'&&p.company?p.company:'Your company';
+      const year=typeof p?.budgetYear==='number'&&Number.isSafeInteger(p.budgetYear)?p.budgetYear:null;
+      const companyId=typeof p?.companyId==='string'&&/^[0-9a-f-]{36}$/i.test(p.companyId)?p.companyId:null;
+      return {severity:'action',title:year?`Off-cycle ${year} is open`:'Off-cycle is open',
+        body:`${company} starts the off-cycle year with its year-end remainder. Open Off-Cycle to see the starting balance and raise mid-year or ad hoc recommendations.`.slice(0,500),
+        linkPath:companyId?`/rewards/offcycle?co=${companyId}`:'/rewards/offcycle'};
+    }},
   'reward-unit.plan-rebound':{recipientAudience:'reader',kind:'rewards.plan-rebound',category:'rewards',recipientPort:'rewardPlanRebound',recipients:readers.rewardPlanRebound,render:(_payload,event)=>({severity:'action',title:'rewardsReviewPlans.rebindNotificationTitle',body:'rewardsReviewPlans.rebindNotificationBody',linkPath:`/rewards/${event.aggregateId}`})},
   'reward-plan.company-added':{recipientAudience:'reader',kind:'rewards.plan-company-added',category:'rewards',recipientPort:'rewardPlanCompanyAdded',recipients:readers.rewardPlanCompanyAdded,render:(p)=>({severity:'action',title:'rewardsReviewPlans.newCompanyTitle',body:`${typeof p?.company==='string'?p.company:'Company'} · ${typeof p?.year==='number'?p.year:''}`,linkPath:`/admin/rewards/review-plans?year=${typeof p?.year==='number'?p.year:''}`})},
   'rewards-config.changed': {recipientAudience:'reader',

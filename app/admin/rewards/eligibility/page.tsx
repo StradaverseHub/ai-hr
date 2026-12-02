@@ -7,6 +7,7 @@ import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Card,ErrorBanner,Field,PageHeader,inputCls} from '@/components/ui';
 import {REWARD_DATES_ROUTE_ROWS,rewardCycleSettingsDefaults,rewardOrganisation,rewardSettingsBanner,type RewardCycleSettings} from '@/packs/rewards/organisation';
 import {DateField} from './date-field';
+import {OffcycleSection} from './offcycle-section';
 import {resetEligibilityAction} from './actions';
 
 type Search={cycle?:string;error?:string;field?:string;value?:string;issue?:string;at?:string};
@@ -17,7 +18,8 @@ const ISSUES=['missing','reversed','caseAfterBu','routeOrder','returnedOrder','g
  * exclusion window added to v42, the off-cycle blocked window and the performance year), the CYCLE DATES card (review
  * snapshot, PIP / ER decision date and the seven route dates shared with Organisation & route) and "Reset eligibility and
  * dates to default". A failed check saves nothing and the field says why. Group Rewards edits; CTRO and the Executive
- * Chairman read; everyone else sees "You don't have access". One statement (packs/rewards/organisation.ts). */
+ * Chairman read; everyone else sees "You don't have access". One statement (packs/rewards/organisation.ts).
+ * Board c0085e6b: the OFF-CYCLE section (moved from Off-Cycle) follows the two cards, read in the same statement. */
 export default async function EligibilityPage({searchParams}:{searchParams:Promise<Search>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardEligibility');
  const read=await rewardOrganisation(s,sp.cycle??null,'eligibility');
@@ -70,6 +72,7 @@ export default async function EligibilityPage({searchParams}:{searchParams:Promi
     <p className="py-3 text-[12.5px] text-muted-foreground">{t('routeNote')} <Link href={`/admin/rewards/organisation?cycle=${data.cycle.id}#org-route`} className="text-primary hover:underline">{t('routeLink')} ›</Link></p>
    </Card>
   </div>
+  {data.offcycle&&<OffcycleSection value={data.offcycle}/>}
   <p className="text-[12.5px] text-muted-foreground">{t('reachNote')}</p>
   {ed&&<ActionNavigateForm action={resetEligibilityAction}>
    {Object.entries({...fields,year:String(data.cycle.year),grade:String(set.offcycleEcGrade)}).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}

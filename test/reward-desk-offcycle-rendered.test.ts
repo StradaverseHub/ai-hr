@@ -148,10 +148,10 @@ it('renders the Reward Desk v42 Off-Cycle page and sheets for each user',async({
   results.push({persona,...want});
   await context.close();
  }
- // The earlier routes send people to Off-Cycle.
+ // The earlier routes: settings open Configuration › Eligibility & dates (c0085e6b); a new request opens Off-Cycle.
  const context=await browser.newContext();await context.addCookies([{name:'dev_user',value:f.who.gr.userId!,url:origin}]);
  const page=await context.newPage();
- await page.goto(`${origin}/rewards/offcycle/settings`,{waitUntil:'domcontentloaded',timeout:180000});await page.waitForURL(/\/rewards\/offcycle$/);
+ await page.goto(`${origin}/rewards/offcycle/settings`,{waitUntil:'domcontentloaded',timeout:180000});await page.waitForURL(/\/admin\/rewards\/eligibility(#offcycle)?$/);
  await page.goto(`${origin}/rewards/offcycle/new?kind=midyear`,{waitUntil:'domcontentloaded',timeout:180000});await page.waitForURL(/\/rewards\/offcycle\?new=midyear$/);
  await context.close();
  const [decision]=await owner.db.select({n:sql<number>`count(*)::int`}).from(s.rewardDecision).where(and(eq(s.rewardDecision.unitId,adhocA.unitId)));

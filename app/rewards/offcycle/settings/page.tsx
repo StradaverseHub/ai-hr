@@ -1,6 +1,6 @@
 import {redirect} from 'next/navigation';
 
-/** Board 606b13aa: Group Rewards opens the off-cycle year and sets the mid-year window on Off-Cycle itself. */
+/** Board c0085e6b: off-cycle set-up is in Configuration › Eligibility & dates (its Off-cycle section); old links open it. */
 export default function OffcycleSettingsPage(){
- redirect('/rewards/offcycle');
+ redirect('/admin/rewards/eligibility#offcycle');
 }

@@ -5,14 +5,15 @@ import type {RewardOffcycleDashboard} from '@/packs/rewards/service';
 import {deskMoney} from './[unitId]/desk/salary-increase-table';
 
 /** b945f0cc: the Off-cycle side of "Reviewing Team Rewards". Every amount comes from the service (database aggregates);
- * the page only lays them out. Drafts hold no budget. */
+ * the page only lays them out. Drafts hold no budget. Board c0085e6b: off-cycle set-up lives in Configuration ›
+ * Eligibility & dates, so no settings link here; the blocked window shown is the stored one. */
 export function RewardsOffcycleDashboard({value}:{value:RewardOffcycleDashboard}){
  const t=useTranslations('rewardDashboard'),r=useTranslations('rewards'),locale=useLocale();
  const money=(n:number)=>deskMoney(n,locale);
  const date=(iso:string)=>new Intl.DateTimeFormat(locale==='en'?'en-GB':locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso}T00:00:00Z`));
  const width=(part:number,whole:number)=>whole>0?`${Math.max(0,Math.min(100,part/whole*100))}%`:'0%';
  if(!value.cycle)return <Card className="space-y-3 p-5"><p role="status" className="text-sm">{t('offcycle.notOpen')}</p>
-  {value.canConfigure&&<Link href="/rewards/offcycle/settings" className="text-sm text-primary hover:underline">{t('offcycle.settings')}</Link>}</Card>;
+  </Card>;
  const status=(row:RewardOffcycleDashboard['requests'][number])=>row.returned?t('offcycle.returned'):row.status==='draft'?r('stages.draft'):row.status==='approved'?r('stages.approved'):t('offcycle.inApproval',{stage:r(`stages.${row.status}`)});
  return <div className="space-y-5">
   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -20,10 +21,9 @@ export function RewardsOffcycleDashboard({value}:{value:RewardOffcycleDashboard}
    <div className="flex flex-wrap gap-2">
     {value.canRaise&&<Link href="/rewards/offcycle/new?kind=midyear" className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">{t('offcycle.addMidyear')}</Link>}
     {value.canRaise&&<Link href="/rewards/offcycle/new?kind=adhoc" className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary/90">{t('offcycle.newAdhoc')}</Link>}
-    {value.canConfigure&&<Link href="/rewards/offcycle/settings" className="px-1 py-1.5 text-sm text-primary hover:underline">{t('offcycle.settings')}</Link>}
    </div>
   </div>
-  {value.blackout&&<p role="status" className="rounded-md border border-border p-3 text-sm">{t('offcycle.blackout')}</p>}
+  {value.blackout&&<p role="status" className="rounded-md border border-border p-3 text-sm">{t('offcycle.blackout',{from:date(value.blackout.from),to:date(value.blackout.to)})}</p>}
   {!value.blackout&&!value.midyearOpen&&<p className="text-sm text-muted-foreground">{t('offcycle.midyearClosed')}</p>}
   <div className="grid items-start gap-5 xl:grid-cols-2">
    <Card className="min-w-0"><h2 className="border-b border-border p-5 font-semibold">{t('offcycle.balanceTitle')}</h2>
