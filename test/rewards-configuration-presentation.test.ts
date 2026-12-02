@@ -41,7 +41,12 @@ async function fixture(){
 }
 async function oracle(ctx:SessionContext,ids:string[],filters:RewardConfigurationFilters={}){
  return withModulePresentationRead(ctx,'rewards',async tx=>{
-  const all=await legacyRewardConfigurationListTx(tx,ids);
+  // Board 5785648f (migration 8090): a review's Business Unit shows by its name (falling back to its code), no longer by
+  // the short label the frozen 6f8b projection reads; everything else is that projection unchanged.
+  const frozen=await legacyRewardConfigurationListTx(tx,ids);
+  const unitNames=new Map((await tx.execute<{id:string;name:string}>(sql`select id,coalesce(nullif(trim(name),''),code) as name from business_unit
+   where id=any(${`{${[...new Set(frozen.map(u=>u.businessUnitId))].join(',')}}`}::uuid[])`)).map(r=>[r.id,r.name]));
+  const all=frozen.map(u=>({...u,unit:unitNames.get(u.businessUnitId)??u.unit}));
   const units=all.filter(u=>(!filters.cycle||u.cycleId===filters.cycle)&&(!filters.company||u.companyId===filters.company)&&(!filters.unit||u.businessUnitId===filters.unit)&&(!filters.stage||u.status===filters.stage));
   const coverage=new Map((await rewardUnitCoverage(tx,units.filter(u=>!['posted','withdrawn','rejected'].includes(u.status)).map(u=>u.id))).map(c=>[c.unitId,c.missing.length]));
   return {all,units,coverage};

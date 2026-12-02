@@ -40,8 +40,10 @@ it('one active whole-group CTRO means no review shows CTRO missing; revoked or a
  let coverage=await ctroOf();
  expect(coverage.missing).not.toContain('ctro');
  expect(coverage.roles.find(r=>r.role==='ctro')).toMatchObject({required:true,wholeGroup:true,activeHolders:[]});
- // Revoked: missing again.
- await grant(b.tenantId,irwin.userId,'ctro',false);
+ // Revoked: missing again. (df0567ea: the last CTRO cannot be revoked through the guarded store, so the fixture writes
+ // the revoked state with triggers off.)
+ await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+  await tx.execute(sql`update reward_group_role_grant set active=false where tenant_id=${b.tenantId}::uuid and user_id=${irwin.userId}::uuid and role='ctro'`);});
  coverage=await ctroOf();
  expect(coverage.missing).toContain('ctro');expect(coverage.roles.find(r=>r.role==='ctro')!.wholeGroup).toBe(false);
  // Active again, then the holder leaves: an ineligible grant never covers.
