@@ -1651,6 +1651,26 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_filter_actors(text[],boolean)',app:true},
    {fn:'app.audit_filter_compare(uuid)',app:false},
    {fn:'app.audit_filter_retrust(uuid)',app:false},
+   // 8050 (approved Rewards items, shared base): the full set-up rights predicate, executable by every role so row
+   // security predicates may call it; it answers only about the current principal.
+   {fn:'app.reward_full_config_admin()',app:false,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   // 8090 (5785648f): the whole-group holders read for the people who administer Rewards access.
+   {fn:'app.reward_access_group_holders()',app:true},
+   // 8100 (b47378d2): the projection guard and trigger, the projection and its confidentiality refresh and the leaver
+   // sweep are owner only; the scope-grant authority, save and the Users read are the application's.
+   {fn:'app.reward_member_source_guard()',app:false},
+   {fn:'app.reward_access_projection_confidentiality(uuid)',app:false},
+   {fn:'app.reward_access_project(uuid,uuid,uuid[])',app:false},
+   {fn:'app.reward_unit_access_projection()',app:false},
+   {fn:'app.reward_scope_grant_allowed(uuid,boolean,uuid[])',app:true},
+   {fn:'app.reward_scope_grant_save(uuid,integer,uuid,uuid,text,uuid,boolean,uuid[],uuid[],date,date,text,text)',app:true},
+   {fn:'app.reward_access_scope_rows(uuid)',app:true},
+   {fn:'app.reward_access_leaver_sweep(integer)',app:false},
+   // 8110 (b47378d2): the backfill plan and apply are owner only (run by scripts/rewards-access-backfill.ts); the
+   // conflicts read is the application's.
+   {fn:'app.reward_access_backfill_plan(uuid)',app:false},
+   {fn:'app.reward_access_backfill(uuid,uuid,boolean)',app:false},
+   {fn:'app.reward_access_backfill_conflicts(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2851,6 +2871,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 7960 (ae15b9d4 + 08405a0f): named seats per company and cycle settings; no application grant (7960 definers only).
    'reward_org_seat':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_cycle_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8100 / 8110 (b47378d2): Access scope grants and the backfill conflict list; no application grant (8100 / 8110 definers only).
+   'reward_scope_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_access_backfill_conflict':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7970 (e19d105a / 5cbc73b6): Data check certifications and Matrices revisions; no application grant, reached only through the 7970 definers.
    'reward_data_certification':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_matrix_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
