@@ -3108,8 +3108,8 @@ async function requireOffcycleConfigTx(tx:Tx){
 }
 async function offcycleYearSummaryTx(tx:Tx,input:z.output<typeof offcycleYearInputSchema>){
  // c0085e6b: earlier reward years (a later year has a year-end review) are read-only; the definer refuses them too.
- const [cycle]=await tx.execute<{name:string;year:number;earlier:boolean}>(sql`select w.name,w.year,exists(select 1 from reward_cycle c where c.tenant_id=w.tenant_id and c.year>w.year
-   and exists(select 1 from reward_unit u where u.tenant_id=c.tenant_id and u.cycle_id=c.id and u.kind='annual' and u.deleted_at is null)) as earlier
+ // The fact comes from the section definer (reviews are row-secured; the set-up authority is already proven here).
+ const [cycle]=await tx.execute<{name:string;year:number;earlier:boolean}>(sql`select w.name,w.year,coalesce((app.reward_offcycle_section(w.id)->>'earlier')::boolean,false) as earlier
   from reward_cycle w where w.id=${input.cycleId}::uuid and w.tenant_id=app.current_tenant_id()`);
  if(!cycle)throw new RewardError('Reward cycle not found.');
  if(cycle.earlier)throw new RewardError('Earlier reward years are read-only.');
