@@ -5,7 +5,9 @@
  * app.reward_history_upload_authorized, app.reward_role_permission_immediate and the grid catalogue) by ORing in the
  * once-per-statement app.reward_full_config_admin(), and adds one permissive policy on reward_page_grant in the
  * once-per-statement form `(SELECT app.reward_full_config_admin())`. 8080 adds the owner-only reward_config_item_state
- * policy (`TO ai_hr_owner`, evaluated only inside owner definers). The policy texts of the existing tables do not change.
+ * policy (`TO ai_hr_owner`, evaluated only inside owner definers) and, for data operations without a review seat, once-per-
+ * statement delegated-review policies on reward_unit, reward_entry, the governance and Senior tables, restating 3701's
+ * withholding rule and 5520's Senior level rules with one more `OR unit_id = (SELECT …)` term.
  * This case builds the 71-company / 1,000-employment scale fixture with one salary and one bonus library, one PAT
  * version and one page grant per company, and, as the application role under row security with JIT off, EXPLAIN
  * ANALYZEs the application's own reads of every table whose rules call a redefined function, for the group
@@ -68,6 +70,11 @@ describe('8070/8080 full set-up rights at group scale (71 companies, 1,000 emplo
    ['reward_role_permission_version','select count(*) from reward_role_permission_version'],
    ['reward_config_change','select count(*) from reward_config_change'],
    ['reward_governance','select count(*) from reward_governance'],
+   // 8080 section 8: the delegated-review policies (and the restated withholding and Senior level rules).
+   ['reward_unit','select count(*) from reward_unit'],
+   ['reward_entry','select count(*) from reward_entry'],
+   ['reward_senior_award','select count(*) from reward_senior_award'],
+   ['reward_governance_public','select count(*) from reward_governance_public'],
   ] as const;
   for(const [persona,ctx] of [['group',fixture.personas.group],['whole-group CTRO',ctro],['single company',fixture.personas.single]] as const){
    for(const [label,statement] of statements){

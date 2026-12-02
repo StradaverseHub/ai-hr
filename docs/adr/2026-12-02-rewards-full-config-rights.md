@@ -43,8 +43,8 @@ no-salary-reduction rule cannot be switched off.
    deleted") and those reviews keep the version they used. Nothing is hard-deleted. Both can be restored from the item's
    history. A removed item cannot be bound again (plan company bindings and review set-up). Every delete, archive and
    restore needs a reason and writes the Rewards change log in the same transaction. Covered kinds: salary structure and
-   bonus matrix libraries, Rewards plans (policy groups) and PAT versions; the screens are the library pages and Earlier
-   plans. A draft review may also be deleted by the three roles (`app.reward_full_config_unit_delete`), with a reason,
+   bonus matrix libraries, Rewards plans (policy groups) and PAT versions; the screens are the library pages, Earlier
+   plans and PAT inputs. A draft review may also be deleted by the three roles (`app.reward_full_config_unit_delete`), with a reason,
    under the existing deletion checks.
 4. **Lock-out protection.** A whole-group grant cannot be switched off when no other live holder of Group Rewards, CTRO
    or whole-group HR Admin rights (grant or group administrator) would remain (`reward_full_config_last_holder` trigger).
@@ -53,7 +53,17 @@ no-salary-reduction rule cannot be switched off.
    `group_role`) with who, when, before/after and the reason. Change-log recipients include the holders of the other
    set-up roles (whole-group grants including the future Rewards-only HR Admin grant, setup grants, seats and group HR
    Admins), never the actor.
-6. **Rules and Approval Matrix.** Their editable parts keep one owner each: the limit values on Budgets & limits, the
+6. **Data operations without a review seat.** A group HR Admin or `super_admin` holds no review seat, yet the plan gives
+   the three roles snapshot refresh, the data check, reward history upload and the Senior plan list for every company.
+   Each such command opts in per review and per operation (`load(..., delegate)` in `packs/rewards/service.ts`;
+   `app.reward_full_config_delegate_begin`, 8080): the definer proves the authority and marks the transaction, and
+   once-per-statement policies then admit exactly that review, never the actor's own reward line. The actor acts with
+   Group Rewards' set-up view for that command only; decisions and figure edits never opt in, and the approval route
+   still reads the seats, so HR Admin gains no approval step. The Data Centre data check (`app.reward_data_check`) and
+   cycle refresh cover every review for the authority. Uploaded-award reviews are not delegated: their creation is a
+   purpose-owned function that seats the creator as Group Rewards, and their commands run through purpose-owned upload
+   functions (rule 9).
+7. **Rules and Approval Matrix.** Their editable parts keep one owner each: the limit values on Budgets & limits, the
    dates on Eligibility & dates, the override switches and access types on Role permissions. The pages lead the full
    set-up authority there; the no-salary-reduction rule and the approval order stay fixed.
 

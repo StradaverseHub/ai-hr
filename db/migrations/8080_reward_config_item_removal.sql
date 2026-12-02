@@ -14,13 +14,15 @@
 -- grant; ai_hr_app reaches it only through the definers below, each of which proves the tenant and the authority.
 -- New bindings of a removed item are refused by owner-owned triggers on reward_plan_company and reward_unit_setup
 -- (only when a binding column is written; existing bindings and other updates are untouched). Because the set-up tables
--- force row security, six owner-only SELECT policies admit the owner definers below only while one of them has marked
+-- force row security, eight owner-only SELECT policies admit the owner definers below only while one of them has marked
 -- its own transaction (app.reward_config_item_owner_reading); no application or purpose role is a target.
 --
 -- Owner-owned function replacements (docs/SCALE-AND-RELEASE-RULES.md rule 9): app.reward_deletion_reason (from 0689)
 -- and app.reward_lifecycle_guard (from 0596) also admit the whole-group full set-up authority; only the marked lines
 -- change. The purpose-owned app.reward_maintenance_delete is untouched; the full set-up authority deletes a draft
--- review through the new owner definer app.reward_full_config_unit_delete.
+-- review through the new owner definer app.reward_full_config_unit_delete. Section 8 lets a full set-up authority without a
+-- review seat refresh a review's snapshot and set its Senior plan list (per review, per operation); section 9 restates
+-- app.reward_data_check (from 7970) so the Data Centre data check covers every review for that authority.
 -- Rollback (manual, only if never relied upon): restate the two bodies from 0689 and 0596, drop the triggers, the
 -- functions and the table (removed items then show again).
 CREATE TABLE public.reward_config_item_state(
@@ -61,6 +63,10 @@ CREATE POLICY reward_config_item_owner_read ON public.reward_pat_version FOR SEL
 CREATE POLICY reward_config_item_owner_read ON public.reward_plan_setup FOR SELECT TO ai_hr_owner
  USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
 CREATE POLICY reward_config_item_owner_read ON public.reward_unit_setup FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_governance FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_uploaded_review FOR SELECT TO ai_hr_owner
  USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
 --> statement-breakpoint
 
@@ -293,3 +299,220 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app.reward_full_config_unit_delete(uuid,integer,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.reward_full_config_unit_delete(uuid,integer,text) TO ai_hr_app;
+
+--> statement-breakpoint
+-- 8. Data operations for the whole-group full set-up authority WITHOUT a review seat (a group HR Admin or super_admin:
+--    whole-group Group Rewards and CTRO already hold a covering role on every review). The owner's plan gives the three
+--    roles snapshot refresh, the data check and the Senior plan list for every company with no scope assignment.
+--    A command opts in per review and per operation (packs/rewards/service.ts load(..., delegate)): this definer proves
+--    the authority, the live review of this tenant and an allowed operation, and marks the transaction; the policies
+--    below then admit exactly that review, once per statement, never the actor's own reward line (the entry whose
+--    person is the actor, and its Senior award). No approval step is granted: decisions never opt in, and the
+--    approval route reads the seats (app.reward_roles), which this does not change. Forging the mark gains nothing:
+--    app.reward_full_config_delegate_unit() re-checks the authority, which already reaches every company.
+CREATE FUNCTION app.reward_full_config_delegate_unit() RETURNS uuid LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT CASE WHEN split_part(coalesce(current_setting('app.reward_full_config_delegate',true),''),':',1)=txid_current()::text
+  AND coalesce(app.reward_full_config_admin(),false)
+  THEN nullif(split_part(current_setting('app.reward_full_config_delegate',true),':',2),'')::uuid END
+$$;
+CREATE FUNCTION app.reward_full_config_delegate_person() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT u.person_id::text FROM public.app_user u WHERE u.id=app.current_user_id() AND u.tenant_id=app.current_tenant_id()
+$$;
+CREATE FUNCTION app.reward_full_config_delegate_own_entries() RETURNS uuid[] LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT coalesce(array_agg(e.id),'{}'::uuid[]) FROM public.reward_entry e
+ WHERE e.tenant_id=app.current_tenant_id() AND e.unit_id=app.reward_full_config_delegate_unit() AND e.source->>'personId'=app.reward_full_config_delegate_person()
+$$;
+CREATE FUNCTION app.reward_full_config_delegate_begin(p_unit uuid,p_operation text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id(); u public.reward_unit; previous text:=coalesce(current_setting('app.reward_config_item_reading',true),''); released boolean; uploaded boolean;
+BEGIN
+ IF t IS NULL OR app.current_user_id() IS NULL OR NOT coalesce(app.reward_full_config_admin(),false)
+  OR p_operation IS NULL OR p_operation NOT IN('snapshot.refresh','senior.manage') THEN RETURN NULL; END IF;
+ SELECT * INTO u FROM public.reward_unit WHERE id=p_unit AND tenant_id=t AND deleted_at IS NULL;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ PERFORM set_config('app.reward_config_item_reading',txid_current()::text,true);
+ SELECT coalesce(g.state->'preparation'->>'state','')='released' INTO released FROM public.reward_governance g WHERE g.unit_id=u.id AND g.tenant_id=t;
+ uploaded:=EXISTS(SELECT 1 FROM public.reward_uploaded_review x WHERE x.unit_id=u.id AND x.tenant_id=t);
+ PERFORM set_config('app.reward_config_item_reading',previous,true);
+ PERFORM set_config('app.reward_full_config_delegate',txid_current()::text||':'||u.id::text,true);
+ RETURN jsonb_build_object('unitId',u.id,'operation',p_operation,'required',coalesce(u.preparation_required,false),'released',coalesce(released,false),'uploaded',uploaded);
+END $$;
+REVOKE ALL ON FUNCTION app.reward_full_config_delegate_unit(),app.reward_full_config_delegate_person(),app.reward_full_config_delegate_own_entries(),
+ app.reward_full_config_delegate_begin(uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.reward_full_config_delegate_unit(),app.reward_full_config_delegate_person(),app.reward_full_config_delegate_own_entries(),
+ app.reward_full_config_delegate_begin(uuid,text) TO ai_hr_app;
+--> statement-breakpoint
+CREATE POLICY reward_full_config_delegate_read ON public.reward_unit FOR SELECT TO ai_hr_app USING(tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit()));
+CREATE POLICY reward_full_config_delegate_update ON public.reward_unit FOR UPDATE TO ai_hr_app
+ USING(tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())) WITH CHECK(tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit()));
+-- 3701's withholding of a still-preparing review, restated: the delegated review is visible to its delegate.
+DROP POLICY reward_preparation_unit_withholding ON public.reward_unit;
+CREATE POLICY reward_preparation_unit_withholding ON public.reward_unit AS RESTRICTIVE FOR SELECT TO ai_hr_app
+ USING(kind<>'annual' OR NOT preparation_required OR id=(SELECT app.reward_full_config_delegate_unit()) OR EXISTS(SELECT 1 FROM app.reward_roles(id)));
+CREATE POLICY reward_full_config_delegate_read ON public.reward_entry FOR SELECT TO ai_hr_app
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()));
+CREATE POLICY reward_full_config_delegate_insert ON public.reward_entry FOR INSERT TO ai_hr_app
+ WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()));
+CREATE POLICY reward_full_config_delegate_update ON public.reward_entry FOR UPDATE TO ai_hr_app
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()))
+ WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()));
+CREATE POLICY reward_full_config_delegate_all ON public.reward_governance TO ai_hr_app
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())) WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
+CREATE POLICY reward_full_config_delegate_read ON public.reward_governance_history FOR SELECT TO ai_hr_app USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
+CREATE POLICY reward_full_config_delegate_insert ON public.reward_governance_history FOR INSERT TO ai_hr_app WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
+CREATE POLICY reward_full_config_delegate_all ON public.reward_governance_public TO ai_hr_app
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())) WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
+CREATE POLICY reward_full_config_delegate_all ON public.reward_senior_award TO ai_hr_app
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY((SELECT app.reward_full_config_delegate_own_entries())))
+ WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY((SELECT app.reward_full_config_delegate_own_entries())));
+CREATE POLICY reward_full_config_delegate_read ON public.reward_senior_evidence FOR SELECT TO ai_hr_app USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
+CREATE POLICY reward_full_config_delegate_insert ON public.reward_senior_evidence FOR INSERT TO ai_hr_app WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
+-- 5520's Senior plan level policies, restated: the delegated review passes them (the three roles are always Full on
+-- the Senior row); every other review keeps the seat's level.
+DROP POLICY reward_senior_award_role_level_read ON public.reward_senior_award;
+DROP POLICY reward_senior_award_role_level_insert ON public.reward_senior_award;
+DROP POLICY reward_senior_award_role_level_update ON public.reward_senior_award;
+DROP POLICY reward_senior_award_role_level_delete ON public.reward_senior_award;
+DROP POLICY reward_senior_evidence_role_level_read ON public.reward_senior_evidence;
+DROP POLICY reward_senior_evidence_role_level_insert ON public.reward_senior_evidence;
+CREATE POLICY reward_senior_award_role_level_read ON public.reward_senior_award AS RESTRICTIVE FOR SELECT TO ai_hr_app
+ USING(unit_id=(SELECT app.reward_full_config_delegate_unit()) OR app.reward_level_rank(app.reward_unit_level(unit_id,'senior.manage'))>=1);
+CREATE POLICY reward_senior_award_role_level_insert ON public.reward_senior_award AS RESTRICTIVE FOR INSERT TO ai_hr_app
+ WITH CHECK(unit_id=(SELECT app.reward_full_config_delegate_unit()) OR app.reward_level_rank(app.reward_unit_level(unit_id,'senior.manage'))>=3);
+CREATE POLICY reward_senior_award_role_level_update ON public.reward_senior_award AS RESTRICTIVE FOR UPDATE TO ai_hr_app
+ USING(unit_id=(SELECT app.reward_full_config_delegate_unit()) OR app.reward_level_rank(app.reward_unit_level(unit_id,'senior.manage'))>=3)
+ WITH CHECK(unit_id=(SELECT app.reward_full_config_delegate_unit()) OR app.reward_level_rank(app.reward_unit_level(unit_id,'senior.manage'))>=3);
+CREATE POLICY reward_senior_award_role_level_delete ON public.reward_senior_award AS RESTRICTIVE FOR DELETE TO ai_hr_app
+ USING(unit_id=(SELECT app.reward_full_config_delegate_unit()) OR app.reward_level_rank(app.reward_unit_level(unit_id,'senior.manage'))>=3);
+CREATE POLICY reward_senior_evidence_role_level_read ON public.reward_senior_evidence AS RESTRICTIVE FOR SELECT TO ai_hr_app
+ USING(unit_id=(SELECT app.reward_full_config_delegate_unit()) OR app.reward_level_rank(app.reward_unit_level(unit_id,'senior.manage'))>=1);
+CREATE POLICY reward_senior_evidence_role_level_insert ON public.reward_senior_evidence AS RESTRICTIVE FOR INSERT TO ai_hr_app
+ WITH CHECK(unit_id=(SELECT app.reward_full_config_delegate_unit()) OR app.reward_level_rank(app.reward_unit_level(unit_id,'senior.manage'))>=3);
+--> statement-breakpoint
+-- 9. The Data Centre data check (from 7970): the whole-group full set-up authority sees every review of the cycle as Group
+--    Rewards does. Only the three marked lines change; owner, grants and search path are kept.
+CREATE OR REPLACE FUNCTION app.reward_data_check(p_cycle uuid,p_business_unit uuid,p_company uuid,p_filter text,p_query text,p_offset integer,p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id(); me uuid:=app.current_user_id(); my_person uuid; chosen uuid; cycles jsonb; result jsonb; can_act boolean;
+ vis_units uuid[]; gr_units uuid[]; cycle_units uuid[]; scope_units uuid[]; full_admin boolean:=coalesce(app.reward_full_config_admin(),false);
+ lim integer:=least(greatest(coalesce(p_limit,50),1),200); off integer:=least(greatest(coalesce(p_offset,0),0),1000000);
+ q text:=nullif(lower(btrim(coalesce(p_query,''))),''); f text:=CASE WHEN p_filter IN('out','tag','blockers','cases') THEN p_filter ELSE 'all' END;
+BEGIN
+ IF t IS NULL OR me IS NULL THEN RETURN NULL; END IF;
+ SELECT au.person_id INTO my_person FROM public.app_user au WHERE au.id=me AND au.tenant_id=t;
+ can_act:=coalesce(app.reward_cycle_readiness_allowed(),false);
+ SELECT array_agg(v.id),array_agg(v.id) FILTER(WHERE v.gr) INTO vis_units,gr_units FROM (
+  -- 44c00a5d: the whole-group full set-up authority sees every review as Group Rewards does (no seat needed).
+  SELECT u.id,(full_admin OR 'gr'=ANY(r.roles) AND app.reward_capability(u.id,'data.check')) AS gr,'pbp'=ANY(r.roles) AS pbp
+  FROM public.reward_unit u CROSS JOIN LATERAL (SELECT array(SELECT app.reward_roles(u.id)) AS roles) r
+  WHERE u.tenant_id=t AND u.kind='annual' AND u.deleted_at IS NULL AND u.status NOT IN('withdrawn','rejected')
+   AND NOT EXISTS(SELECT 1 FROM public.reward_uploaded_review x WHERE x.unit_id=u.id AND x.tenant_id=t)) v
+ WHERE (v.gr OR v.pbp) AND (full_admin OR app.reward_capability(v.id,'review.view'));
+ IF vis_units IS NULL THEN RETURN NULL; END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'name',x.name,'year',x.year) ORDER BY x.year DESC,x.created_at DESC,x.id),'[]'::jsonb) INTO cycles
+ FROM (SELECT DISTINCT c.id,c.name,c.year,c.created_at FROM public.reward_cycle c JOIN public.reward_unit u ON u.cycle_id=c.id AND u.tenant_id=c.tenant_id
+  WHERE c.tenant_id=t AND u.id=ANY(vis_units) ORDER BY c.year DESC,c.created_at DESC,c.id LIMIT 50) x;
+ IF p_cycle IS NOT NULL AND EXISTS(SELECT 1 FROM jsonb_array_elements(cycles) c WHERE c->>'id'=p_cycle::text) THEN chosen:=p_cycle;
+ ELSE chosen:=(cycles->0->>'id')::uuid; END IF;
+ SELECT array_agg(u.id) INTO cycle_units FROM public.reward_unit u WHERE u.tenant_id=t AND u.cycle_id=chosen AND u.id=ANY(vis_units);
+ SELECT array_agg(u.id) INTO scope_units FROM public.reward_unit u WHERE u.tenant_id=t AND u.id=ANY(cycle_units)
+  AND (p_business_unit IS NULL OR u.business_unit_id=p_business_unit) AND (p_company IS NULL OR u.company_id=p_company);
+ WITH cu AS (SELECT u.id,u.company_id,u.business_unit_id,u.revision,u.status,u.policy,u.snapshot_date,u.id=ANY(coalesce(gr_units,'{}')) AS gr,
+   (NOT u.preparation_required OR u.status<>'draft' OR coalesce(gv.state->'preparation'->>'state'='released',false)) AS opened,
+   c.legal_name AS company,coalesce(nullif(btrim(b.label),''),b.name,b.code) AS business_unit
+   FROM public.reward_unit u LEFT JOIN public.reward_governance gv ON gv.unit_id=u.id AND gv.tenant_id=u.tenant_id
+   JOIN public.company c ON c.id=u.company_id AND c.tenant_id=u.tenant_id
+   JOIN public.business_unit b ON b.id=u.business_unit_id AND b.tenant_id=u.tenant_id WHERE u.tenant_id=t AND u.id=ANY(cycle_units)),
+ ecdr AS (SELECT cu.id AS unit_id,d AS employment_id FROM cu CROSS JOIN LATERAL app.reward_group_ec_direct_reports(cu.id) d WHERE NOT cu.gr),
+ ent AS (SELECT x.id,x.unit_id,x.employment_id,x.source,x.facts,cu.company_id,cu.business_unit_id,cu.company,cu.business_unit,cu.revision,cu.policy,cu.gr,cu.opened
+   FROM public.reward_entry x JOIN cu ON cu.id=x.unit_id WHERE x.tenant_id=t
+    AND (x.source->>'personId') IS DISTINCT FROM my_person::text
+    AND (cu.gr OR (coalesce(x.facts->>'confidentiality','')='standard' AND x.facts->>'reviewed'='true'
+     AND NOT EXISTS(SELECT 1 FROM ecdr WHERE ecdr.unit_id=x.unit_id AND ecdr.employment_id=x.employment_id)))),
+ iss AS (SELECT i.entry_id,array_agg(DISTINCT i.code ORDER BY i.code) AS codes FROM app.reward_data_issues(cycle_units) i GROUP BY i.entry_id),
+ tagged AS (SELECT ent.*,
+   coalesce((ent.facts->>'seniorPlan')::boolean,false) OR (coalesce(ent.policy->>'seniorMembershipMode','')<>'named-members'
+    AND coalesce(ent.policy->'seniorGrades','[]'::jsonb) ? coalesce(ent.source->>'grade','')) AS senior,
+   ent.source->>'leftOn' IS NOT NULL AND (ent.policy->>'activeAsOf' IS NULL OR ent.source->>'leftOn'<=ent.policy->>'activeAsOf') AS left_review,
+   coalesce(ent.policy->'payWindowKeep','{}'::jsonb) ? ent.employment_id::text AS kept,
+   CASE WHEN jsonb_typeof(ent.source->'payChanges')='array' THEN EXISTS(SELECT 1 FROM jsonb_array_elements(ent.source->'payChanges') pc
+     WHERE pc->>'on'>=ent.policy->>'blockedFrom' AND pc->>'on'<=ent.policy->>'blockedTo')
+    ELSE coalesce(ent.source->>'lastPayChange'>=ent.policy->>'blockedFrom' AND ent.source->>'lastPayChange'<=ent.policy->>'blockedTo',false) END AS window_change,
+   coalesce((ent.facts->>'erCase')::boolean,false) AS er,coalesce((ent.facts->>'pipCase')::boolean,false) AS pip,
+   coalesce((ent.source->>'notice')::boolean,false) AS notice,
+   coalesce(iss.codes,'{}') AS blockers
+   FROM ent LEFT JOIN iss ON iss.entry_id=ent.id),
+ reasoned AS (SELECT tagged.*,
+   CASE WHEN left_review THEN 'left' WHEN senior THEN 'senior' WHEN notice THEN 'notice'
+    WHEN source->>'hiredOn'>=policy->>'joinedBefore' THEN 'joined'
+    WHEN source->>'confirmedOn' IS NULL OR source->>'confirmedOn'>policy->>'confirmedBy' THEN 'confirmed'
+    WHEN NOT kept AND coalesce((source->>'confirmationPayChange')::boolean,false) AND source->>'confirmedOn'>=policy->>'blockedFrom' THEN 'confirmationPay'
+    WHEN NOT kept AND window_change THEN 'payWindow'
+    WHEN coalesce(facts->>'talent','')='' THEN 'noTalent'
+    WHEN er AND coalesce(facts->>'erDecision','pending')<>'in' THEN 'erCase'
+    WHEN pip AND coalesce(facts->>'pipDecision','pending')<>'lift' THEN 'pipCase'
+    WHEN facts->>'talent' IN('IMPRO','PIP') THEN 'nil' END AS increment_reason,
+   CASE WHEN left_review THEN 'left' WHEN senior THEN 'senior'
+    WHEN notice AND coalesce((policy->>'excludeNotice')::boolean,true) THEN 'notice'
+    WHEN er AND coalesce((policy->>'excludeErCase')::boolean,true) THEN 'erCase'
+    WHEN source->>'confirmedOn' IS NULL OR source->>'confirmedOn'>policy->>'confirmedBy' THEN 'confirmed'
+    WHEN coalesce(facts->>'performance','')='' THEN 'noPerformance'
+    WHEN policy->>'minimumBonusRating' IS NOT NULL AND coalesce(array_position(ARRAY['UA','BE','ME','AE','OU'],facts->>'performance'),0)<array_position(ARRAY['UA','BE','ME','AE','OU'],policy->>'minimumBonusRating') THEN 'belowMinimum' END AS bonus_reason,
+   (er AND coalesce(facts->>'erDecision','pending')='pending') OR (pip AND coalesce(facts->>'pipDecision','pending')='pending') AS undecided,
+   pip OR er OR notice OR senior OR coalesce(facts->>'confidentiality','')IN('bg','ec') OR coalesce(source->>'confidentialityFloor','') IN('bg','ec') AS flagged
+   FROM tagged),
+ scoped AS (SELECT * FROM reasoned WHERE unit_id=ANY(coalesce(scope_units,'{}'))),
+ picked AS (SELECT * FROM scoped WHERE (f='all' OR f='out' AND (increment_reason IS NOT NULL OR bonus_reason IS NOT NULL) OR f='tag' AND flagged
+   OR f='blockers' AND cardinality(blockers)>0 OR f='cases' AND (pip OR er))
+   AND (q IS NULL OR position(q IN lower(coalesce(source->>'name','')||' '||coalesce(source->>'employeeCode','')))>0)),
+ deciders AS (SELECT au.id,p.full_name FROM public.app_user au JOIN public.person p ON p.id=au.person_id AND p.tenant_id=au.tenant_id
+   WHERE au.tenant_id=t AND au.id IN(SELECT (facts->>'caseDecidedBy')::uuid FROM scoped WHERE facts->>'caseDecidedBy' ~ '^[0-9a-fA-F-]{36}$')),
+ pbps AS (SELECT DISTINCT m.unit_id,m.user_id,p.full_name FROM public.reward_member m JOIN public.app_user au ON au.id=m.user_id AND au.tenant_id=m.tenant_id
+   LEFT JOIN public.person p ON p.id=au.person_id AND p.tenant_id=m.tenant_id
+   WHERE m.tenant_id=t AND m.unit_id=ANY(coalesce(scope_units,'{}')) AND m.role='pbp' AND (m.valid_to IS NULL OR m.valid_to>=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date))
+ SELECT jsonb_build_object(
+  'cycles',cycles,'cycleId',chosen,'canAct',can_act,
+  'companies',(SELECT coalesce(jsonb_agg(jsonb_build_object('unitId',cu.id,'companyId',cu.company_id,'company',cu.company,'businessUnitId',cu.business_unit_id,
+    'businessUnit',cu.business_unit,'opened',cu.opened,'revision',cu.revision,
+    'headcount',(SELECT count(*) FROM reasoned r WHERE r.unit_id=cu.id AND NOT r.left_review),
+    'blockers',(SELECT count(DISTINCT r.id) FROM reasoned r WHERE r.unit_id=cu.id AND cardinality(r.blockers)>0),
+    'pbps',(SELECT coalesce(jsonb_agg(jsonb_build_object('userId',pbps.user_id,'name',pbps.full_name) ORDER BY pbps.full_name,pbps.user_id),'[]'::jsonb) FROM pbps WHERE pbps.unit_id=cu.id))
+    ORDER BY cu.business_unit,cu.company,cu.id),'[]'::jsonb) FROM cu),
+  'tiles',(SELECT jsonb_build_object(
+    'incrementEligible',count(*) FILTER(WHERE increment_reason IS NULL AND NOT left_review),
+    'incrementNil',count(*) FILTER(WHERE increment_reason='nil' OR increment_reason='pipCase' AND facts->>'pipDecision'='confirm'),
+    'notInIncrement',count(*) FILTER(WHERE increment_reason IS NOT NULL AND increment_reason<>'nil' AND NOT (increment_reason='pipCase' AND facts->>'pipDecision'='confirm') AND NOT undecided),
+    'bonusEligible',count(*) FILTER(WHERE bonus_reason IS NULL AND NOT left_review),'bonusOut',count(*) FILTER(WHERE bonus_reason IS NOT NULL),
+    'flagged',count(*) FILTER(WHERE flagged),'pip',count(*) FILTER(WHERE pip),'er',count(*) FILTER(WHERE er),'senior',count(*) FILTER(WHERE senior),
+    'blockerPeople',count(*) FILTER(WHERE cardinality(blockers)>0),'blockers',coalesce(sum(cardinality(blockers)),0),
+    'people',count(*) FILTER(WHERE NOT left_review)) FROM scoped),
+  'cases',(SELECT jsonb_build_object('total',count(*) FILTER(WHERE pip OR er),
+    'decided',count(*) FILTER(WHERE (pip OR er) AND NOT undecided AND char_length(btrim(coalesce(facts->>'caseReason','')))>=10),
+    'due',(SELECT min(k.case_due) FROM public.reward_calendar k WHERE k.tenant_id=t AND k.cycle_id=chosen AND k.company_id IN(SELECT s.company_id FROM scoped s))) FROM scoped),
+  'filters',(SELECT jsonb_build_object('all',count(*),'out',count(*) FILTER(WHERE increment_reason IS NOT NULL OR bonus_reason IS NOT NULL),
+    'tag',count(*) FILTER(WHERE flagged),'blockers',count(*) FILTER(WHERE cardinality(blockers)>0),'cases',count(*) FILTER(WHERE pip OR er)) FROM scoped),
+  'total',(SELECT count(*) FROM picked),
+  'rows',(SELECT coalesce(jsonb_agg(jsonb_build_object('entryId',p.id,'unitId',p.unit_id,'revision',p.revision,'companyId',p.company_id,'company',p.company,
+    'employeeCode',coalesce(p.source->>'employeeCode',''),'name',coalesce(p.source->>'name',''),'grade',coalesce(p.source->>'grade',''),
+    'talent',p.facts->>'talent','performance',p.facts->>'performance','incrementReason',p.increment_reason,'bonusReason',p.bonus_reason,
+    'joinedBefore',p.policy->>'joinedBefore','confirmedBy',p.policy->>'confirmedBy','left',p.left_review,'opened',p.opened,
+    'flags',jsonb_build_object('pip',p.pip,'er',p.er,'notice',p.notice,'senior',p.senior,
+     'bgDirect',coalesce(p.facts->>'confidentiality','')='bg' OR coalesce(p.source->>'confidentialityFloor','')='bg',
+     'ecDirect',coalesce(p.facts->>'confidentiality','')='ec' OR coalesce(p.source->>'confidentialityFloor','')='ec'),
+    'case',jsonb_build_object('er',p.er,'pip',p.pip,'erDecision',coalesce(p.facts->>'erDecision','pending'),'pipDecision',coalesce(p.facts->>'pipDecision','pending'),
+     'reason',CASE WHEN p.pip OR p.er THEN p.facts->>'caseReason' END,'decidedAt',p.facts->>'caseDecidedAt',
+     'decidedByName',(SELECT d.full_name FROM deciders d WHERE d.id::text=p.facts->>'caseDecidedBy'),'agreedWith',p.facts->>'caseAgreedWithName'),
+    'blockers',to_jsonb(p.blockers)) ORDER BY p.business_unit,p.company,coalesce(p.source->>'employeeCode',''),p.id),'[]'::jsonb)
+    FROM (SELECT * FROM picked ORDER BY business_unit,company,coalesce(source->>'employeeCode',''),id OFFSET off LIMIT lim) p),
+  'blockers',(SELECT coalesce(jsonb_agg(jsonb_build_object('entryId',b.id,'unitId',b.unit_id,'company',b.company,'employeeCode',b.code_no,'name',b.name,'code',b.code,'employmentId',b.employment_id)
+    ORDER BY b.company,b.name,b.code),'[]'::jsonb)
+    FROM (SELECT s.id,s.unit_id,s.company,coalesce(s.source->>'employeeCode','') AS code_no,coalesce(s.source->>'name','') AS name,s.employment_id,c.code
+     FROM scoped s CROSS JOIN LATERAL unnest(s.blockers) c(code) ORDER BY s.company,coalesce(s.source->>'name',''),s.id,c.code LIMIT 200) b),
+  'sets',(SELECT jsonb_build_object('people',count(*) FILTER(WHERE NOT left_review),'companies',count(DISTINCT company_id),'businessUnits',count(DISTINCT business_unit_id),
+    'rated',count(*) FILTER(WHERE NOT left_review AND coalesce(facts->>'talent','')<>'' AND coalesce(facts->>'performance','')<>''),
+    'snapshot',(SELECT max(cu.snapshot_date) FROM cu)) FROM reasoned),
+  'digest',CASE WHEN can_act THEN app.reward_data_digest(chosen) END,
+  'certification',CASE WHEN can_act THEN app.reward_data_certification_state(chosen) END
+ ) INTO result;
+ RETURN result;
+END $$;

@@ -363,17 +363,33 @@ async function requireAdmin(tx: Tx, companyId: string) {
   const [r] = await tx.execute<{ ok: boolean }>(sql`select app.reward_admin(${companyId}::uuid) as ok`);
   if (!r?.ok) throw new RewardError('Company administrator access is required.');
 }
-async function load(tx: Tx, unitId: string, lock = false,capability:import('./access-policy-model').RewardCapability='review.view') {
+/** Board 44c00a5d: a set-up data operation a whole-group full set-up authority without a seat on the review may run
+ * (app.reward_full_config_delegate_begin, migration 8080). Decisions and figures never opt in. */
+type RewardSetupDelegate='snapshot.refresh'|'senior.manage';
+type RewardDelegation={operation:RewardSetupDelegate;required:boolean;released:boolean;uploaded:boolean};
+async function load(tx: Tx, unitId: string, lock = false,capability:import('./access-policy-model').RewardCapability='review.view',delegate?:RewardSetupDelegate) {
   idSchema.parse(unitId);
   if(lock)await assertRewardWritableTx(tx);
+  // 44c00a5d: without a Group Rewards seat on the review, a set-up data operation may run as the whole-group full set-up
+  // authority, for this review only and never on the actor's own line (row security), with Group Rewards' set-up view.
+  let roles = await rolesFor(tx, unitId);let delegated:RewardDelegation|null=null;
+  if(delegate&&!roles.includes('gr')){
+    const [d]=await tx.execute<{value:RewardDelegation|null}>(sql`select app.reward_full_config_delegate_begin(${unitId}::uuid,${delegate}) as value`);
+    if(d?.value){delegated=d.value;roles=[...roles,'gr'];}
+  }
+  if(delegated){if(delegated.uploaded)throw new RewardError('An uploaded review is maintained from its Uploaded awards page.');}
+  else{
   const [preparation]=await tx.execute<{value:RewardPreparationView|null}>(sql`select app.reward_preparation_view(${unitId}::uuid) as value`);
   if(preparation?.value?.uploaded&&!preparation.value.released&&!preparation.value.canInspect)throw new RewardError('This uploaded review needs an independent current-file check before it is available.');
+  }
   const query = tx.select().from(rewardUnit).where(eq(rewardUnit.id, unitId));
   const [unit] = await (lock ? query.for('update') : query);
   if (!unit || unit.deletedAt) throw new RewardError('Reward unit not found or access has been removed.');
-  const roles = await rolesFor(tx, unitId);
-  await assertRewardCapabilityTx(tx,unitId,capability);
+  if(!delegated)await assertRewardCapabilityTx(tx,unitId,capability);
   if (!roles.length) throw new RewardError('Ask an administrator to assign your Reward Desk role for this unit.');
+  // A delegated change never alters a review whose set-up was released (the seat path checks it through the
+  // preparation view, which a delegate cannot read).
+  if(delegated&&lock&&delegated.required&&delegated.released)throw new RewardError('Unit set-up is locked. Request a controlled change and give a reason.');
   const entries = await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id));
   // An explicitly authorized Review Plans rebind preserves the current approver. Only the exact
   // rebind revision may adopt the freshly calculated native digest; unrelated stale inputs still refuse.
@@ -389,7 +405,7 @@ async function load(tx: Tx, unitId: string, lock = false,capability:import('./ac
   // Board db14e49c: the Role permissions rows for restricted (EC) direct reports and Senior plan amounts. At their
   // step keeps the existing entry rule; View only shows the rows without entering them; Senior amounts need View only.
   const [levels]=await tx.execute<{restricted:number;senior:number}>(sql`select app.reward_level_rank(app.reward_unit_level(${unitId}::uuid,'restricted.view')) as restricted,app.reward_level_rank(app.reward_unit_level(${unitId}::uuid,'senior.manage')) as senior`);
-  return { unit, roles, ...loadedEntriesFrom(roles,entries,directReports,levels,awards) };
+  return { unit, roles, delegated, ...loadedEntriesFrom(roles,entries,directReports,delegated?{restricted:2,senior:3}:levels,awards) };
 }
 /** The pure part of load: each entry's Group EC direct report, restricted (EC) and uploaded-award facts, and whether the
  *  viewer may see Senior plan amounts. Shared by load and reviewFinancialProjectionsTx (board efe64e48, option C). */
@@ -1041,7 +1057,7 @@ function assertSeniorSelectionAuthority(unit: typeof rewardUnit.$inferSelect, re
 /** A separate, intentionally pay-free projection; administrative role management never loads this roster. */
 export async function getRewardSeniorMembership(ctx: SessionContext, unitId: string) {
   return withRewardsTenant(ctx, async tx => {
-    const { unit, roles, entries } = await load(tx, unitId);
+    const { unit, roles, entries } = await load(tx, unitId, false, 'review.view', 'senior.manage');
     if (!roles.includes('gr')) throw new RewardError('Group Rewards membership access is required.');
     return { unitId, revision: unit.revision, canEdit: unit.kind === 'annual' && unit.status === 'draft', ...seniorMembershipProjection(unit, entries, roles, ctx) };
   });
@@ -1072,7 +1088,7 @@ function prepareSeniorSelection(ctx: SessionContext, unit: typeof rewardUnit.$in
 
 export async function previewRewardSeniorMembership(ctx: SessionContext, unitId: string, revision: number, raw: unknown) {
   return withRewardsTenant(ctx, async tx => {
-    const { unit, roles, entries } = await load(tx, unitId);
+    const { unit, roles, entries } = await load(tx, unitId, false, 'review.view', 'senior.manage');
     assertSeniorSelectionAuthority(unit, revision, roles);
     const prepared = prepareSeniorSelection(ctx, unit, entries, roles, raw);
     return { unitId, revision, digest: prepared.token, convertingLegacy: prepared.legacy,
@@ -1085,7 +1101,7 @@ export async function saveRewardSeniorMembership(ctx: SessionContext, unitId: st
   z.string().regex(/^[a-f0-9]{64}$/).parse(previewDigest);
   return withRewardsTenant(ctx, async tx => {
     await assertRewardPreparationMutableTx(tx,unitId);
-    const { unit, roles, entries } = await load(tx, unitId, true);
+    const { unit, roles, entries } = await load(tx, unitId, true, 'review.view', 'senior.manage');
     assertSeniorSelectionAuthority(unit, revision, roles);
     const prepared = prepareSeniorSelection(ctx, unit, entries, roles, raw);
     if (prepared.token !== previewDigest) throw new RewardError('Membership or the review changed. Preview it again before saving.');
@@ -1390,7 +1406,7 @@ export async function previewRewardSourceRefresh(ctx: SessionContext, unitId: st
 /** e19d105a — the same preview inside the caller's transaction (the cycle refresh job's preview step). */
 export async function previewRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, asOf?: string) {
   {
-    const { unit, roles, entries } = await load(tx, unitId);await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
+    const { unit, roles, entries, delegated } = await load(tx, unitId, false, 'review.view', 'snapshot.refresh');if(!delegated)await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
     if((await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unitId}::uuid`)).length)throw new RewardError('Refresh Payroll sources from the Uploaded awards page.');
     const plan = await planSourceRefreshTx(tx, ctx, unit, roles, entries, revision, asOf);
     const people = Object.fromEntries(rewardRefreshCategories.map(c => [c, [] as RewardRefreshPerson[]])) as Record<RewardRefreshCategory, RewardRefreshPerson[]>;
@@ -1413,7 +1429,7 @@ export async function saveRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, uni
   const date = isoDateSchema.parse(asOf);
   {
     await assertRewardPreparationMutableTx(tx,unitId);
-    const { unit, roles, entries } = await load(tx, unitId, true);await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
+    const { unit, roles, entries, delegated } = await load(tx, unitId, true, 'review.view', 'snapshot.refresh');if(!delegated)await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
     if((await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unitId}::uuid`)).length)throw new RewardError('Refresh Payroll sources from the Uploaded awards page.');
     const plan = await planSourceRefreshTx(tx, ctx, unit, roles, entries, revision, date);
     if (plan.token !== previewDigest) throw new RewardError('The source records or the review changed. Preview the refresh again before confirming.');

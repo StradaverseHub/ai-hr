@@ -38,3 +38,21 @@ export async function RemovedConfigItems({kind,items,back}:{kind:RewardConfigIte
   </li>)}</ul>:<p className="text-sm text-muted-foreground">{t('removedEmpty')}</p>}
  </Card>;
 }
+
+/** A page that lists many versions (PAT inputs): choose one version, give the reason, and the server deletes it (unused)
+ * or archives it (used by a review past Draft), as the panel above does for one item. */
+export async function ConfigItemRemovalChooser({kind,items,back}:{kind:RewardConfigItemKind;items:readonly{id:string;label:string}[];back:string}){
+ const t=await getTranslations('rewardSetup.removal'),setup=await getTranslations('rewardSetup');
+ if(!items.length)return null;
+ return<details className="rounded-md border border-border p-4" data-testid="config-item-removal">
+  <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-medium text-destructive"><Trash2 aria-hidden className="size-4"/>{t('title')}</summary>
+  <ActionNavigateForm action={removeConfigItemAction} className="mt-3 space-y-3">
+   <input type="hidden" name="kind" value={kind}/><input type="hidden" name="back" value={back}/>
+   <Field label={setup('choose')}><select name="itemId" required className={inputCls} defaultValue=""><option value="" disabled>{setup('choose')}</option>{items.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></Field>
+   <p className="text-sm text-muted-foreground">{t('help')}</p>
+   <Field label={t('reason')}><input name="reason" required minLength={10} maxLength={2000} className={inputCls}/></Field>
+   <Button variant="destructive">{t('title')}</Button>
+   <p className="text-xs text-muted-foreground">{t('logged')}</p>
+  </ActionNavigateForm>
+ </details>;
+}

@@ -21,6 +21,8 @@ import {createApprovedRewardUnit} from './rewards-setup-fixture';
 import {historicalRewardDraft} from './rewards-historical-fixture';
 import {establishRewardMembership,migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {deleteRewardReview} from '../packs/rewards/maintenance';
+import {previewRewardSourceRefresh,saveRewardSourceRefresh,getRewardSeniorMembership,previewRewardSeniorMembership,saveRewardSeniorMembership} from '../packs/rewards/service';
+import {rewardCycleDataCheck} from '../packs/rewards/data-check';
 import {rewardFullConfigAdminTx,removeRewardConfigItem,restoreRewardConfigItem,rewardConfigItemRemoval,rewardConfigItemUsage,RewardConfigItemError} from '../packs/rewards/full-config';
 import {rewardRulesPage} from '../packs/rewards/limit-controls';
 import {rewardMenuDestinations,rewardNavigation} from '../packs/rewards/access-policy';
@@ -227,3 +229,69 @@ describe('Deleting safely (8080)',()=>{
   expect((await changes('plan')).map(r=>[r.action,r.item_id,r.reason,r.actor_id])).toEqual([['review-deleted',id,'Fictional draft created by mistake',ctro.userId]]);
  },180_000);
 });
+
+describe('Data operations without a review seat (8080 sections 8 and 9)',()=>{
+ /** A whole-group HR Admin (group administrator) who holds no seat on any review. */
+ async function groupHrAdmin(name='Fictional group HR Admin without a seat'){
+  const a=await person(name);await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:a.userId!,companyId:null,role:'hr_admin'});
+  return{...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:null}]} as Actor;
+ }
+ async function draftUnit(){
+  const gr=await entitledCtx(b),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'DATA',name:'Fictional data unit'}).returning();
+  for(const n of [1,2]){
+   const subject=await hireEmployee(gr,{person:{fullName:'Fictional data reviewee '+n,primaryEmail:randomUUID()+'@full-config.test'},companyId:b.companyId,departmentId:b.deptA,businessUnitId:bu.id,employmentType:'full_time',hiredOn:`${year-2}-01-01`});
+   await setCompensation(gr,{employmentId:subject.employmentId,basicSalary:5000,effectiveFrom:`${year-2}-01-01`});
+   await owner.db.update(schema.employment).set({confirmationDate:`${year-2}-04-01`}).where(eq(schema.employment.id,subject.employmentId));
+  }
+  const unitId=await createApprovedRewardUnit(gr,{name:'Fictional data review',year,companyId:b.companyId,businessUnitId:bu.id,snapshotDate:today});
+  return unitId;
+ }
+ const revisionOf=async(unitId:string)=>(await owner.db.select({revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitId)))[0].revision;
+
+ it('lets a group HR Admin without a seat refresh the snapshot, set the Senior plan list and run the data check',async()=>{
+  const unitId=await draftUnit(),hr=await groupHrAdmin();
+  expect(await one<string[]>(hr,sql`select array(select app.reward_roles(${unitId}::uuid)) as v`)).toEqual([]);
+  // Snapshot refresh: preview and apply, as the Data Centre cycle refresh does for each review.
+  const revision=await revisionOf(unitId);
+  const preview=await previewRewardSourceRefresh(hr,unitId,revision);
+  expect(preview.digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(await saveRewardSourceRefresh(hr,unitId,revision,preview.asOf,preview.digest)).toMatchObject({changed:expect.any(Number)});
+  const events=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from domain_event where tenant_id=${b.tenantId}::uuid and aggregate_id=${unitId}::uuid and event_type='reward-unit.sources-refreshed' and actor_id=${hr.userId}::uuid`);
+  expect(events[0].n).toBe(1);
+  // Senior plan list: read, preview and save.
+  const senior=await getRewardSeniorMembership(hr,unitId);
+  expect(senior.unitId).toBe(unitId);
+  const now=await revisionOf(unitId),selection={employmentIds:[],adoptLegacy:true};
+  const seniorPreview=await previewRewardSeniorMembership(hr,unitId,now,selection);
+  await saveRewardSeniorMembership(hr,unitId,now,selection,seniorPreview.digest);
+  const history=await owner.db.execute<{actor_id:string}>(sql`select actor_id::text from reward_governance_history where unit_id=${unitId}::uuid and kind='senior-selection-proposed'`);
+  expect(history.map(h=>h.actor_id)).toEqual([hr.userId]);
+  // The Data Centre data check covers the review.
+  const check=await rewardCycleDataCheck(hr);
+  expect(check).not.toBeNull();
+  // Outside the opted-in operation the review stays closed to the seatless administrator's own reads.
+  expect(await withTenant(hr,tx=>tx.execute(sql`select id from reward_entry where unit_id=${unitId}::uuid`))).toEqual([]);
+ },300_000);
+
+ it('keeps a company HR Admin outside its scope and anyone viewing as refused',async()=>{
+  const unitId=await draftUnit(),revision=await revisionOf(unitId);
+  const outsider=await companyHrAdmin(await otherCompany(),'Fictional other company HR Admin');
+  await expect(previewRewardSourceRefresh(outsider,unitId,revision)).rejects.toThrow();
+  await expect(getRewardSeniorMembership(outsider,unitId)).rejects.toThrow();
+  expect(await rewardCycleDataCheck(outsider)).toBeNull();
+  // The company's own HR Admin keeps today's rights: no seat, no data operation on the review.
+  const own=await companyHrAdmin(b.companyId,'Fictional company HR Admin of the review');
+  await expect(previewRewardSourceRefresh(own,unitId,revision)).rejects.toThrow();
+  expect(await one<unknown>(own,sql`select app.reward_full_config_delegate_begin(${unitId}::uuid,'snapshot.refresh') as v`)).toBeNull();
+  // A group HR Admin viewing as someone is refused, and a forged mark admits nothing.
+  const viewer=await groupHrAdmin('Fictional viewing group HR Admin'),plain=await person('Fictional view target');
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`insert into reward_access_view_session(tenant_id,viewer_id,target_id) values(${b.tenantId}::uuid,${viewer.userId}::uuid,${plain.userId}::uuid)`);});
+  await expect(previewRewardSourceRefresh(viewer,unitId,revision)).rejects.toThrow();
+  expect(await withTenant(outsider,async tx=>{await tx.execute(sql`select set_config('app.reward_full_config_delegate',txid_current()::text||':'||${unitId},true)`);
+   return tx.execute(sql`select id from reward_entry where unit_id=${unitId}::uuid`);})).toEqual([]);
+  // Other operations never opt in: no approval step or figures for the seatless administrator.
+  expect(await one<unknown>(await groupHrAdmin('Fictional third group HR Admin'),sql`select app.reward_full_config_delegate_begin(${unitId}::uuid,'review.decide') as v`)).toBeNull();
+ },300_000);
+});
+
