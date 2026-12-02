@@ -106,7 +106,10 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
 
   // The application role cannot move a binding, even for Group Rewards.
   const v3=(await versionIds())[3].id;
-  await expect(withTenant(admin,tx=>tx.execute(sql`update reward_unit set merit_version_id=${v3}::uuid where id=${unitId}::uuid`))).rejects.toThrow(/Matrices/);
+  // The database error is the query's cause (drizzle wraps it); its text names Matrices.
+  const moved=await withTenant(admin,tx=>tx.execute(sql`update reward_unit set merit_version_id=${v3}::uuid where id=${unitId}::uuid`)).then(()=>null,(error:unknown)=>error as {cause?:{message?:string;code?:string}});
+  expect(moved?.cause).toMatchObject({code:'42501',message:expect.stringMatching(/Matrices/)});
+  expect(await boundVersion(unitId)).toBe(ids[2].id);
   // Settings keep the stored policy matrix when saved; the version owns the merit %.
   expect((await getRewardConfiguration(admin,unitId)).meritBinding).toMatchObject({revision:2});
 
@@ -161,11 +164,13 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
   const employee=await person('Fictional employee');
   expect((await rewardMatricesView(ctro,year))?.canManage.merit).toBe(true);
   expect(await saveRewardMeritMatrix(ctro,{year,matrix:M1,mode:'active',reason})).toMatchObject({revision:1,state:'active'});
+  // Outside the page's audience the view read is refused (7970/5580: the grade choices check), or returns nothing.
+  const viewOf=(who:SessionContext)=>rewardMatricesView(who,year).catch(()=>null);
   for(const who of [scoped,employee]){
-   expect((await rewardMatricesView(who,year))?.canManage.merit??false).toBe(false);
+   expect((await viewOf(who))?.canManage.merit??false).toBe(false);
    await expect(saveRewardMeritMatrix(who,{year,matrix:M2,mode:'active',reason})).rejects.toMatchObject({code:'forbidden'});
   }
-  expect(await rewardMatricesView(employee,year)).toBeNull();
+  expect(await viewOf(employee)).toBeNull();
   const [row]=await owner.db.execute<{actor_id:string;action:string}>(sql`select actor_id::text as actor_id,action from reward_config_change where tenant_id=${b.tenantId}::uuid and area='bonus'`);
   expect(row).toEqual({actor_id:ctro.userId,action:'activated'});
   // Another tenant sees none of it, and cannot read this tenant's review binding.

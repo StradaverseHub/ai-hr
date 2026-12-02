@@ -826,6 +826,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.recruitment_norm_mobile(text)','app.recruitment_norm_name(text)','app.recruitment_offer_value_visible(uuid,uuid,uuid,uuid)',
    'app.recruitment_operates_candidate(uuid,uuid)','app.recruitment_operates_in_company(uuid)','app.recruitment_reads_candidate(uuid)',
    'app.recruitment_reviews_candidate(uuid,uuid)','app.recruitment_scorecards_private(uuid)','app.recruitment_team_in_company(uuid)',
+   // 8050: the full set-up rights predicate is executable by every role (row-security predicates of any role call it).
+   'app.reward_full_config_admin()',
   ];
   const addedFunctions=[
    // Handoff corrections: exact native team, date and case-communication entry points; never PUBLIC.
@@ -1649,6 +1651,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_filter_actors(text[],boolean)',app:true},
    {fn:'app.audit_filter_compare(uuid)',app:false},
    {fn:'app.audit_filter_retrust(uuid)',app:false},
+   // 8050 (approved Rewards items): the shared full set-up rights predicate; EXECUTE to PUBLIC so policies and every
+   // definer may call it (it answers only about the current principal).
+   {fn:'app.reward_full_config_admin()',app:true},
+   // 8130 (e87723c4): the merit matrix owner. The manage check, the save and the review's merit facts are application
+   // definers that check the tenant and their own authority; the shape check and both reward_unit trigger functions
+   // have no grant.
+   {fn:'app.reward_merit_matrix_manage()',app:true},
+   {fn:'app.reward_merit_matrix_valid(jsonb)',app:false},
+   {fn:'app.reward_merit_matrix_save(integer,jsonb,text,uuid,integer,text,text)',app:true},
+   {fn:'app.reward_unit_merit(uuid)',app:true},
+   {fn:'app.reward_unit_merit_bind()',app:false},
+   {fn:'app.reward_unit_merit_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
