@@ -835,6 +835,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.recruitment_reviews_candidate(uuid,uuid)','app.recruitment_scorecards_private(uuid)','app.recruitment_team_in_company(uuid)',
    // 8050: the full set-up rights predicate is executable by every role (row-security predicates of any role call it).
    'app.reward_full_config_admin()',
+   // 8070: the always-Full row list is read by every role's row-security predicates.
+   'app.reward_full_config_rows()',
   ];
   const addedFunctions=[
    // Handoff corrections: exact native team, date and case-communication entry points; never PUBLIC.
@@ -1670,6 +1672,33 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_unit_merit(uuid)',app:true},
    {fn:'app.reward_unit_merit_bind()',app:false},
    {fn:'app.reward_unit_merit_guard()',app:false},
+   // 8060 (347ff415): the Review Plans day (application) and the internal membership reader (no grant).
+   {fn:'app.reward_review_plan_day(integer,date)',app:true},
+   {fn:'app.reward_review_plan_members(integer,date)',app:false},
+   // 8070 (44c00a5d): the always-Full row list is evaluated by every role's policies (PUBLIC); the page-grant writer is
+   // an application definer; the last-holder trigger function has no grant.
+   {fn:'app.reward_full_config_rows()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   {fn:'app.reward_page_grant_writer(uuid)',app:true},
+   {fn:'app.reward_full_config_last_holder_guard()',app:false},
+   // 8080 (44c00a5d): set-up item removal and restore, usage counts, the seatless delegation for one review and one
+   // operation; the owner-reading mark, the facts reader and the binding trigger function have no grant.
+   {fn:'app.reward_config_item_owner_reading()',app:false},
+   {fn:'app.reward_config_item_facts(text,uuid)',app:false},
+   {fn:'app.reward_config_item_remove(text,uuid,text)',app:true},
+   {fn:'app.reward_config_item_restore(text,uuid,text)',app:true},
+   {fn:'app.reward_config_removed_ids(text)',app:true},
+   {fn:'app.reward_config_removed_items(text)',app:true},
+   {fn:'app.reward_config_item_usage(text,uuid)',app:true},
+   {fn:'app.reward_config_item_binding_guard()',app:false},
+   {fn:'app.reward_full_config_unit_delete(uuid,integer,text)',app:true},
+   {fn:'app.reward_full_config_delegate_begin(uuid,text)',app:true},
+   {fn:'app.reward_full_config_delegate_unit()',app:true},
+   {fn:'app.reward_full_config_record_pat_basis(uuid,text,bigint,bigint)',app:true},
+   // 8140 (c0085e6b): off-cycle configuration authority, enforced rules, the section read and the notice recipients.
+   {fn:'app.reward_offcycle_config_allowed()',app:true},
+   {fn:'app.reward_offcycle_rules(uuid,date)',app:true},
+   {fn:'app.reward_offcycle_section(uuid)',app:true},
+   {fn:'app.reward_offcycle_opened_recipients(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2875,6 +2904,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_matrix_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8130 (e87723c4): the reviews released before the catch-up change; no application grant, read only by the 8130 definer.
    'reward_catch_up_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8080 (44c00a5d): deleted/archived state of set-up items; forced row security, owner only, reached through the 8080 definers.
+   'reward_config_item_state':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7980 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7980 definers.
    'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
