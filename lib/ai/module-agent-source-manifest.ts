@@ -1,4 +1,4 @@
 /** GENERATED static source manifest of the AI behaviour surface (scripts/ai-agent-source-scope.mjs).
  * Regenerate/check after all integration; no runtime source reads. */
-export const MODULE_AGENT_SOURCE_DIGEST = "573c1ca062d9c8a836f83affb952faef1c4db34e3c7b0590b0c070a14bc5cd2a" as const;
+export const MODULE_AGENT_SOURCE_DIGEST = "fd36be93b69d4a2020001d49630b3eeca6afdc7a99a4ba5898e90dfff47d9939" as const;
 export const MODULE_AGENT_SOURCE_FILE_COUNT = 497 as const;
