@@ -11,8 +11,8 @@ export type OffcycleDetails = { exceptionReason: string; bgOrigin: boolean; year
   /** 606b13aa: the Executive Chairman threshold grade pinned when the request was submitted (route fixed at submit).
    * Absent on drafts and on requests submitted before this change, which use OFFCYCLE_EC_GRADE. */
   ecFromGrade?: number };
-/** The Executive Chairman threshold for off-cycle requests (JG 22, current or new grade). The setting moves to
- * Organisation & route (board ae15b9d4); until it ships this constant is the current value. */
+/** The default Executive Chairman threshold for off-cycle requests (JG 22, current or new grade). A cycle's saved
+ * threshold (Organisation & route, board ae15b9d4) replaces it at submission (rewardOffcycleEcGrade, board c0085e6b). */
 export const OFFCYCLE_EC_GRADE = 22;
 export const emptyFunding = (): Funding => ({ standard: 0, h: 0 });
 /** The company balance one request is checked against: frozen annual remainders less every other request's held and
@@ -134,6 +134,9 @@ export function offcycleCostRestOfYear(monthlyDeltaCents: number, effectiveFrom:
   return { months, cents: monthlyDeltaCents * months };
 }
 
+/** The off-cycle budget year a reward cycle opens: the year its year-end awards take effect (v42 "budget year 2027"),
+ * else the cycle's year + 1. `annualFrom` is the earliest effective date of the cycle's posted year-end reviews. */
+export const offcycleBudgetYear = (cycleYear: number, annualFrom: string | null | undefined) => annualFrom && /^\d{4}/.test(annualFrom) ? Number(annualFrom.slice(0, 4)) : Number(cycleYear) + 1;
 /** The mid-year window admits submissions on its dates inclusive. */
 export const offcycleMidyearOpen = (window: { from: string | null; to: string | null } | null, today: string) => !!window?.from && !!window.to && today >= window.from && today <= window.to;
 

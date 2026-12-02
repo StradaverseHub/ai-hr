@@ -36,6 +36,12 @@ export async function rewardPreparationNotificationRecipients(tx:Tx,unitId:strin
  return rows.map(row=>row.employmentId);
 }
 
+/** Board c0085e6b: the active Company CEOs of the company an off-cycle-opened notice names, never its opener. */
+export async function rewardOffcycleOpenedRecipients(tx:Tx,eventId:string|undefined):Promise<string[]>{
+ if(!eventId)return [];
+ const rows=await tx.execute<{employmentId:string}>(sql`select app.reward_offcycle_opened_recipients(${eventId}::uuid) as "employmentId"`);
+ return rows.map(row=>row.employmentId);
+}
 /** Board 60f1fdcd: the other current Rewards configuration holders for a configuration change, never its editor. */
 export async function rewardConfigChangeRecipients(tx:Tx,changeId:string):Promise<string[]>{
  const rows=await tx.execute<{employmentId:string}>(sql`select app.reward_config_change_recipients(${changeId}::uuid) as "employmentId"`);

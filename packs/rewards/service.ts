@@ -28,7 +28,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, lte, or, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../db/client';
-import { actorOf, appendEvent } from '../../db/events';
+import { actorOf, appendEvent, appendEvents } from '../../db/events';
 import { appUser, assignment, businessUnit, company, compensation, domainEvent, employment, jobGrade, movementEventType, payrollBatch, payrollInput, performanceReview, reviewCycle, person, rewardCalendar, rewardCycle, rewardDecision, rewardEntry, rewardMember, rewardUnit, rewardGovernance, rewardGovernanceHistory, rewardSeniorEvidence, rewardGovernancePublic, rewardSeniorAward } from '../../db/schema';
 import { assertModuleGate, withRewardsTenant } from '../../core/module-gate';
 import { setCompensation } from '../../core/comp';
@@ -56,7 +56,8 @@ export {rewardCompanyExclusions,changeRewardCompanyExclusion,rewardPolicyHistory
 export type {RewardCompanyExclusion,RewardPolicyHistory} from './shared-governance';
 export {rewardPolicyMemberships,rewardPolicyTaken,saveRewardPolicyGroup,listRewardPolicyGroups,rewardSharedPolicyChoices,rewardPolicyGroupUsage,RewardPolicyGroupError} from './policy-groups';
 export type {RewardPolicyTaken,RewardSharedChoice,RewardPolicySummary} from './policy-groups';
-import { calculateOffcycle, offcyclePayPosition, offcycleBlackout, offcycleMidyearOpen, offcycleReturnSeat, offcycleRoute, offcycleTransition, offcycleUnitYearEndExclusion, offcycleEntryEffectiveFrom, OFFCYCLE_EC_GRADE, type OffcycleBalance } from './offcycle';
+import { calculateOffcycle, offcyclePayPosition, offcycleBudgetYear, offcycleMidyearOpen, offcycleReturnSeat, offcycleRoute, offcycleTransition, offcycleUnitYearEndExclusion, offcycleEntryEffectiveFrom, type OffcycleBalance } from './offcycle';
+import { rewardOffcycleBlockedWindow, rewardOffcycleEcGrade, type RewardOffcycleRules } from './organisation-offcycle';
 import { applyConfidentialityFloor, belowConfidentialityFloor, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
 
 import { emptyRewardCalendar, rewardCalendarSchema, rewardDaysUntil, rewardNextSeat, rewardRouteProgress, rewardStageDue, rewardStageSeat, rewardStageStep, type RewardCalendarValues, type RewardRouteStep } from './calendar';
@@ -1548,17 +1549,26 @@ async function offcycleYearTx(tx: Tx, cycleId: string): Promise<RewardOffcycleYe
    from reward_offcycle_year where tenant_id=app.current_tenant_id() and cycle_id=${cycleId}::uuid`);
   return row ?? null;
 }
+/** "1 October 2026": the long date of the off-cycle refusals (fixed English, like the other RewardError texts). */
+const offcycleLongDate = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 /** Off-cycle decision rules beyond the route: the subject never decides their own request; submission and approval
- * need an open off-cycle year and fall outside the 1 October - 31 January blackout; a mid-year set is submitted only
- * inside the mid-year window. Returns, rejections and withdrawals stay available. */
-async function assertOffcycleDecisionAllowedTx(tx: Tx, ctx: SessionContext, unit: typeof rewardUnit.$inferSelect, entries: RewardEntry[], action: 'submit' | 'approve' | 'return' | 'reject' | 'withdraw') {
+ * need an open off-cycle year and fall outside the off-cycle blocked window (board c0085e6b: the window saved on
+ * Eligibility & dates, else 1 October - 31 January); a mid-year set is submitted only inside the mid-year window.
+ * Returns, rejections and withdrawals stay available. Returns the stored rules (one statement with the open year) so a
+ * submission pins its cycle's Executive Chairman threshold. */
+async function assertOffcycleDecisionAllowedTx(tx: Tx, ctx: SessionContext, unit: typeof rewardUnit.$inferSelect, entries: RewardEntry[], action: 'submit' | 'approve' | 'return' | 'reject' | 'withdraw'): Promise<RewardOffcycleRules | null> {
   if (ctx.personId && entries.some(e => e.source.personId === ctx.personId)) throw new RewardError('This request is about you. Another seat holder must decide it.');
-  if (action !== 'submit' && action !== 'approve') return;
+  if (action !== 'submit' && action !== 'approve') return null;
   const today = todayInKualaLumpur();
-  if (offcycleBlackout(today)) throw new RewardError('Off-cycle requests cannot be submitted or approved from 1 October to 31 January.');
-  const year = await offcycleYearTx(tx, unit.cycleId);
+  const [read] = await tx.execute<{ year: { midyearFrom: string | null; midyearTo: string | null } | null; rules: RewardOffcycleRules | null }>(sql`select
+   (select jsonb_build_object('midyearFrom',midyear_from::text,'midyearTo',midyear_to::text) from reward_offcycle_year where tenant_id=app.current_tenant_id() and cycle_id=${unit.cycleId}::uuid) as year,
+   app.reward_offcycle_rules(${unit.cycleId}::uuid,${today}::date) as rules`);
+  const blocked = rewardOffcycleBlockedWindow(read?.rules, today);
+  if (blocked) throw new RewardError(`Off-cycle requests cannot be submitted or approved from ${offcycleLongDate(blocked.from)} to ${offcycleLongDate(blocked.to)}.`);
+  const year = read?.year;
   if (!year) throw new RewardError('Group Rewards has not opened the off-cycle year for this cycle.');
   if (action === 'submit' && unit.kind === 'midyear' && !offcycleMidyearOpen({ from: year.midyearFrom, to: year.midyearTo }, today)) throw new RewardError('Mid-year recommendations can be submitted only inside the mid-year window.');
+  return read?.rules ?? null;
 }
 export async function decideRewardUnit(ctx: SessionContext, unitId: string, revision: number, action: 'submit' | 'approve' | 'return' | 'reject' | 'withdraw', reason: string, acknowledged = false, returnTo: RewardReturnTarget = 'bu') {
   z.enum(['submit', 'approve', 'return', 'reject', 'withdraw']).parse(action); reason = z.string().trim().max(4000).parse(reason); z.enum(['bu', 'bg']).parse(returnTo);
@@ -1584,7 +1594,7 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     if (returnTo === 'bg' && (unit.kind !== 'annual' || action !== 'return' || uploaded)) throw new RewardError('Only an annual review can be returned to the BU CEO.');
     const next = unit.kind === 'annual' ? transition(unit.status, roles, action as 'submit' | 'approve' | 'return', returnTo) : offcycleTransition(unit.status, roles, action, route);
     if (unit.kind !== 'annual' && action === 'approve' && entries.some(e => visibleEntry(e, roles, ctx.personId) && e.recommendation.promotionGrade) && !acknowledged) throw new RewardError('Acknowledge that you reviewed the current and proposed role summaries.');
-    if (unit.kind !== 'annual') await assertOffcycleDecisionAllowedTx(tx, ctx, unit, entries, action);
+    const offcycleRules = unit.kind !== 'annual' ? await assertOffcycleDecisionAllowedTx(tx, ctx, unit, entries, action) : null;
     if (['return', 'reject', 'withdraw'].includes(action) && reason.length < 10) throw new RewardError('Explain why the unit is being returned (at least 10 characters).');
     const hash = digest(unit, entries), calculated = await calculateUnit(tx, unit, entries);
     if (action === 'submit' || action === 'approve') {
@@ -1618,7 +1628,8 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     const exclusion = next === 'approved' ? offcycleUnitYearEndExclusion(unit.policy, entries) : null;
     // 606b13aa: the route is fixed when the request is sent: submission pins the Executive Chairman threshold. It is
     // kept out of the approval digest (like yearEndExclusion) so pinning never looks like an input change.
-    const ecFromGrade = unit.offcycle?.ecFromGrade ?? (action === 'submit' && unit.status === 'draft' ? OFFCYCLE_EC_GRADE : undefined);
+    // c0085e6b: the threshold pinned is the request's cycle's saved grade (Organisation & route), else JG 22.
+    const ecFromGrade = unit.offcycle?.ecFromGrade ?? (action === 'submit' && unit.status === 'draft' ? rewardOffcycleEcGrade(offcycleRules) : undefined);
     const offcycleDetails = unit.kind !== 'annual' && unit.offcycle ? { ...digestOffcycle(unit.offcycle)!, ...(exclusion ? { yearEndExclusion: exclusion } : {}), ...(ecFromGrade !== undefined && !['return', 'reject', 'withdraw'].includes(action) ? { ecFromGrade } : {}) } : null;
     const roleSummaryConfirmed = unit.kind !== 'annual' && action === 'approve' && acknowledged && entries.some(e => visibleEntry(e, roles, ctx.personId) && e.recommendation.promotionGrade);
     await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision, action, fromStage: unit.status, toStage: next, reason, digest: hash, ...(roleSummaryConfirmed ? { roleSummaryConfirmed: true } : {}) });
@@ -3070,18 +3081,21 @@ const OFFCYCLE_REQUEST_STATES=['draft','bg','gr','ctro','ec','approved'];
  * set-based statement, aggregates only) and the viewer's requests with their status and due date. Requests about the
  * viewer are never listed. Drafts hold no budget. */
 export type RewardOffcycleDashboard={cycle:{id:string;name:string;year:number}|null;balances:RewardOffcycleBalance[];requests:RewardOffcycleRequest[];
- canRaise:boolean;canConfigure:boolean;blackout:boolean;midyearOpen:boolean;window:{from:string|null;to:string|null}|null};
+ canRaise:boolean;canConfigure:boolean;/** c0085e6b: the blocked window today falls in, or null. */blackout:{from:string;to:string}|null;midyearOpen:boolean;window:{from:string|null;to:string|null}|null};
 export async function rewardOffcycleDashboard(ctx:SessionContext,companyIds:string[]):Promise<RewardOffcycleDashboard>{
  return withRewardsTenant(ctx,async tx=>{
-  if(!companyIds.length)return{cycle:null,balances:[],requests:[],canRaise:false,canConfigure:false,blackout:offcycleBlackout(todayInKualaLumpur()),midyearOpen:false,window:null};
-  const scope=sql`ARRAY[${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[]`;
-  const [cycle]=await tx.execute<{id:string;name:string;year:number;midyearFrom:string|null;midyearTo:string|null}>(sql`select c.id,c.name,c.year,y.midyear_from::text as "midyearFrom",y.midyear_to::text as "midyearTo"
-   from reward_offcycle_year y join reward_cycle c on c.id=y.cycle_id and c.tenant_id=y.tenant_id
-   where y.tenant_id=app.current_tenant_id() and exists(select 1 from reward_unit u where u.cycle_id=c.id and u.tenant_id=c.tenant_id and u.kind='annual' and u.status='posted' and u.company_id=any(${scope}))
-   order by c.year desc,y.opened_at desc,c.id limit 1`);
-  const [whole]=await tx.execute<{allowed:boolean}>(sql`select coalesce(app.reward_setup_allowed(NULL,'manage'),false) as allowed`);
   const today=todayInKualaLumpur();
-  if(!cycle)return{cycle:null,balances:[],requests:[],canRaise:false,canConfigure:!!whole?.allowed,blackout:offcycleBlackout(today),midyearOpen:false,window:null};
+  if(!companyIds.length)return{cycle:null,balances:[],requests:[],canRaise:false,canConfigure:false,blackout:rewardOffcycleBlockedWindow(null,today),midyearOpen:false,window:null};
+  const scope=sql`ARRAY[${sql.join(companyIds.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[]`;
+  // c0085e6b: the open year, the set-up authority and the stored blocked windows in one statement.
+  const [head]=await tx.execute<{cycle:{id:string;name:string;year:number;midyearFrom:string|null;midyearTo:string|null}|null;allowed:boolean;rules:RewardOffcycleRules|null}>(sql`select
+   (select to_jsonb(x) from (select c.id,c.name,c.year,y.midyear_from::text as "midyearFrom",y.midyear_to::text as "midyearTo"
+    from reward_offcycle_year y join reward_cycle c on c.id=y.cycle_id and c.tenant_id=y.tenant_id
+    where y.tenant_id=app.current_tenant_id() and exists(select 1 from reward_unit u where u.cycle_id=c.id and u.tenant_id=c.tenant_id and u.kind='annual' and u.status='posted' and u.company_id=any(${scope}))
+    order by c.year desc,y.opened_at desc,c.id limit 1) x) as cycle,
+   coalesce(app.reward_offcycle_config_allowed(),false) as allowed,app.reward_offcycle_rules(null,${today}::date) as rules`);
+  const cycle=head?.cycle??null,whole={allowed:!!head?.allowed},blackout=rewardOffcycleBlockedWindow(head?.rules,today);
+  if(!cycle)return{cycle:null,balances:[],requests:[],canRaise:false,canConfigure:whole.allowed,blackout,midyearOpen:false,window:null};
   const balances=await tx.execute<RewardOffcycleBalance>(sql`select b.company_id as "companyId",c.legal_name as company,b.frozen_cents::bigint::float8 as "frozenCents",b.held_cents::float8 as "heldCents",b.consumed_cents::float8 as "consumedCents",b.available_cents::float8 as "availableCents"
    from app.reward_offcycle_balances(${cycle.id}::uuid) b join company c on c.id=b.company_id and c.tenant_id=app.current_tenant_id() where b.company_id=any(${scope}) order by c.legal_name,b.company_id`);
   // The viewer's requests in this cycle: seat holder or creator, never a request about the viewer.
@@ -3097,7 +3111,7 @@ export async function rewardOffcycleDashboard(ctx:SessionContext,companyIds:stri
    and exists(select 1 from app.reward_roles(u.id) r where r in('bu','bg','gr')) and app.reward_capability(u.id,'offcycle.raise')) as allowed`);
   const window={from:cycle.midyearFrom,to:cycle.midyearTo};
   return{cycle:{id:cycle.id,name:cycle.name,year:Number(cycle.year)},balances:[...balances].map(b=>({...b,frozenCents:Number(b.frozenCents),heldCents:Number(b.heldCents),consumedCents:Number(b.consumedCents),availableCents:Number(b.availableCents)})),
-   requests,canRaise:!!raise?.allowed,canConfigure:!!whole?.allowed,blackout:offcycleBlackout(today),midyearOpen:offcycleMidyearOpen(window,today),window};
+   requests,canRaise:!!raise?.allowed,canConfigure:whole.allowed,blackout,midyearOpen:offcycleMidyearOpen(window,today),window};
  });
 }
 
@@ -3116,23 +3130,20 @@ export async function rewardOffcycleSources(ctx:SessionContext,companyIds:string
 
 const offcycleYearInputSchema=z.object({cycleId:z.uuid(),expectedRevision:z.number().int().min(0),midyearFrom:isoDateSchema.nullable(),midyearTo:isoDateSchema.nullable()}).strict()
  .refine(v=>(v.midyearFrom===null)===(v.midyearTo===null)&&(!v.midyearFrom||!v.midyearTo||v.midyearFrom<=v.midyearTo),'Enter both mid-year window dates, the start on or before the end.');
+/** Board c0085e6b: the off-cycle set-up authority is app.reward_offcycle_config_allowed (migration 8140): whole-group
+ * Group Rewards set-up, or Group Rewards, CTRO or HR Admin for the whole group (app.reward_full_config_admin), never while
+ * viewing as someone else. The definer re-checks it. */
 async function requireOffcycleConfigTx(tx:Tx){
- const [row]=await tx.execute<{allowed:boolean}>(sql`select coalesce(app.reward_setup_allowed(NULL,'manage'),false) and coalesce(app.reward_not_viewing_as(),false) as allowed`);
- if(!row?.allowed)throw new RewardError('Off-cycle settings are available to Group Rewards only.');
-}
-/** Off-cycle settings for Group Rewards: each recent cycle, whether its off-cycle year is open, its mid-year window and
- * whether every year-end review has finished EC approval and the payroll hand-off. */
-export async function rewardOffcycleSettings(ctx:SessionContext){
- return withRewardsTenant(ctx,async tx=>{
-  await requireOffcycleConfigTx(tx);
-  const rows=await tx.execute<{cycleId:string;name:string;year:number;revision:number|null;openedAt:string|null;midyearFrom:string|null;midyearTo:string|null;readiness:{posted:number;open:number;companies:number}|null}>(sql`select c.id::text as "cycleId",c.name,c.year,y.revision,y.opened_at::text as "openedAt",y.midyear_from::text as "midyearFrom",y.midyear_to::text as "midyearTo",app.reward_offcycle_cycle_readiness(c.id) as readiness
-   from reward_cycle c left join reward_offcycle_year y on y.cycle_id=c.id and y.tenant_id=c.tenant_id where c.tenant_id=app.current_tenant_id() order by c.year desc,c.name,c.id limit 20`);
-  return rows.map(row=>({...row,year:Number(row.year),revision:row.revision??0,readiness:row.readiness??{posted:0,open:0,companies:0},canOpen:!row.revision&&(row.readiness?.posted??0)>0&&(row.readiness?.open??1)===0}));
- });
+ const [row]=await tx.execute<{allowed:boolean}>(sql`select coalesce(app.reward_offcycle_config_allowed(),false) as allowed`);
+ if(!row?.allowed)throw new RewardError('Off-cycle set-up is available to Group Rewards, HR Admin and CTRO for the whole group only.');
 }
 async function offcycleYearSummaryTx(tx:Tx,input:z.output<typeof offcycleYearInputSchema>){
- const [cycle]=await tx.execute<{name:string;year:number}>(sql`select name,year from reward_cycle where id=${input.cycleId}::uuid and tenant_id=app.current_tenant_id()`);
+ // c0085e6b: earlier reward years (a later year has a year-end review) are read-only; the definer refuses them too.
+ // The fact comes from the section definer (reviews are row-secured; the set-up authority is already proven here).
+ const [cycle]=await tx.execute<{name:string;year:number;earlier:boolean}>(sql`select w.name,w.year,coalesce((app.reward_offcycle_section(w.id)->>'earlier')::boolean,false) as earlier
+  from reward_cycle w where w.id=${input.cycleId}::uuid and w.tenant_id=app.current_tenant_id()`);
  if(!cycle)throw new RewardError('Reward cycle not found.');
+ if(cycle.earlier)throw new RewardError('Earlier reward years are read-only.');
  const current=await offcycleYearTx(tx,input.cycleId);
  if((current?.revision??0)!==input.expectedRevision)throw new RewardError('Off-cycle settings changed. Reload before saving.');
  if(!current){
@@ -3162,6 +3173,18 @@ export async function saveRewardOffcycleYear(ctx:SessionContext,raw:unknown){
   const reason=assertRewardConfigReviewed(summary,{reason:parsed.reason,digest:parsed.summaryDigest});
   const [row]=await tx.execute<{revision:number}>(sql`select app.reward_offcycle_year_save(${input.cycleId}::uuid,${input.expectedRevision},${input.midyearFrom}::date,${input.midyearTo}::date) as revision`);
   await recordRewardConfigChangeTx(tx,ctx,{area:'offcycle',action:input.expectedRevision===0?'opened':'saved',itemId:input.cycleId,itemLabel:summary.itemLabel,companyIds:[],versionRef:String(row.revision),reason,summary});
+  // c0085e6b: opening tells each company's Company CEOs (app.reward_offcycle_opened_recipients): one notice per company
+  // with a posted year-end review, read and written set-based (one statement each, whatever the number of companies).
+  // The notice names the company and the budget year and links to its balance on Off-Cycle; no amount enters the
+  // append-only event log (ADR-0030), the balance is read live there.
+  if(input.expectedRevision===0){
+   const companies=[...await tx.execute<{companyId:string;company:string;cycle:string;year:number;annualFrom:string|null}>(sql`select b.company_id::text as "companyId",co.legal_name as company,c.name as cycle,c.year,
+     (select min(u.policy->>'effectiveFrom') from reward_unit u where u.tenant_id=c.tenant_id and u.cycle_id=c.id and u.kind='annual' and u.status='posted' and u.deleted_at is null) as "annualFrom"
+    from reward_cycle c cross join lateral app.reward_offcycle_balances(c.id) b join company co on co.id=b.company_id and co.tenant_id=c.tenant_id
+    where c.id=${input.cycleId}::uuid and c.tenant_id=app.current_tenant_id() order by co.legal_name,b.company_id`)];
+   await appendEvents(tx,companies.map(c=>({tenantId:ctx.tenantId,aggregateType:'reward-cycle',aggregateId:input.cycleId,eventType:'reward-offcycle.opened',actor:actorOf(ctx),
+    payload:{cycleId:input.cycleId,companyId:c.companyId,company:c.company,cycle:c.cycle,budgetYear:offcycleBudgetYear(Number(c.year),c.annualFrom)}})));
+  }
   return{revision:row.revision};
  });
 }

@@ -8415,6 +8415,13 @@
       "when": 1795495008130,
       "tag": "8130_reward_merit_matrix_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 11540,
+      "version": "7",
+      "when": 1795495008140,
+      "tag": "8140_reward_offcycle_configuration",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import {todayInKualaLumpur} from '../../lib/hr-date';
 import {recordRewardConfigChangeTx,rewardConfigLines,rewardConfigSummary,type RewardConfigAffected} from './config-change';
 import {previewRewardPatBatch,saveRewardPatBatch} from './pat-inputs';
 import {rewardPageRowSql} from './page-rows';
+import {rewardOffcycleSectionFrom,type RewardOffcycleSection,type RewardOffcycleSectionRaw} from './offcycle-section';
 import {REWARD_DATES_ROUTE_ROWS,REWARD_ROUTE_STEPS,REWARD_SETTING_DATE_KEYS,rewardCycleSettingsSchema,rewardEffectiveSettings,rewardSettingsIssues,
  type RewardCycleSettings,type RewardDerivedSettings,type RewardOrgReadinessFacts,type RewardSettingsIssue} from './organisation-model';
 export * from './organisation-model';
@@ -40,6 +41,8 @@ export type RewardOrganisation={
  senior:{employmentId:string;name:string;grade:string|null;company:string|null}[];facts:RewardOrgReadinessFacts;
  /** Board ab2ec873: the whole-group review plans (moved from All reviews), for whole-group Rewards roles only. */
  plans:RewardWholeGroupPlanSummary[];
+ /** Board c0085e6b: Eligibility & dates › Off-cycle (null on Organisation & route). */
+ offcycle:RewardOffcycleSection|null;
 };
 export type RewardWholeGroupPlanSummary={id:string;cycle:string;year:number;snapshot:string;state:'draft'|'pending'|'approved';companies:string[]};
 type Raw={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number}|null;canEdit:boolean;patVisible:boolean;
@@ -52,7 +55,7 @@ export class RewardOrgError extends Error{
 const uuid=z.uuid();
 const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
 
-function shape(raw:Raw|null,plans:RewardWholeGroupPlanSummary[]=[]):{allowed:boolean;value:RewardOrganisation|null}{
+function shape(raw:Raw|null,plans:RewardWholeGroupPlanSummary[]=[],offcycle:RewardOffcycleSectionRaw|null=null):{allowed:boolean;value:RewardOrganisation|null}{
  if(!raw)return{allowed:false,value:null};
  if(!raw.cycle)return{allowed:true,value:null};
  const eff=rewardEffectiveSettings(raw.cycle.year,raw.setting?.settings,raw.derived);
@@ -63,7 +66,7 @@ function shape(raw:Raw|null,plans:RewardWholeGroupPlanSummary[]=[]):{allowed:boo
  return{allowed:true,value:{cycles:raw.cycles??[],cycle:raw.cycle,canEdit:!!raw.canEdit,patVisible:!!raw.patVisible,
   settings:eff.settings,saved:eff.saved,revision:raw.setting?.revision??0,fromDefaults:eff.fromDefaults,updatedAt:raw.setting?.updatedAt??null,updatedByName:raw.setting?.updatedByName??null,
   issues:rewardSettingsIssues(eff.settings),companies,businessUnits:new Set(companies.map(c=>c.businessUnitId)).size,senior:raw.senior??[],
-  facts:{o01:num(f.o01),o02:num(f.o02),e02:num(f.e02)},plans}};
+  facts:{o01:num(f.o01),o02:num(f.o02),e02:num(f.e02)},plans,offcycle:rewardOffcycleSectionFrom(offcycle,eff.settings)}};
 }
 async function readTx(tx:Tx,cycleId:string|null,page:'organisation'|'eligibility'='organisation'){
  // Board ab2ec873: Eligibility & dates also follows its own row in Access (eligibility.manage), in the same statement.
@@ -72,16 +75,20 @@ async function readTx(tx:Tx,cycleId:string|null,page:'organisation'|'eligibility
  const gate=page==='eligibility'?rewardPageRowSql('eligibility.manage'):sql`true`;
  const plans=page==='organisation'?sql`(select coalesce(jsonb_agg(jsonb_build_object('id',p.plan_id,'cycle',p.cycle_name,'year',p.year,'snapshot',p.snapshot_date::text,
    'state',p.state,'companies',to_jsonb(p.companies)) order by p.year desc,p.cycle_name,p.plan_id),'[]'::jsonb) from app.reward_whole_group_plan_catalogue() p)`:sql`'[]'::jsonb`;
- const [row]=await tx.execute<{value:Raw|null;plans:RewardWholeGroupPlanSummary[]|null}>(sql`select case when ${gate} then app.reward_org_route(${cycleId}::uuid,${todayInKualaLumpur()}::date) end as value,
-  ${plans} as plans`);
- return {raw:row?.value??null,plans:row?.plans??[]};
+ // Board c0085e6b: Eligibility & dates also carries its Off-cycle section (app.reward_offcycle_section) for the cycle the
+ // page shows, in the same statement (the page read is materialized once, so the route read is not repeated).
+ const offcycle=page==='eligibility'?sql`case when v.value->'cycle'->>'id' is not null then app.reward_offcycle_section((v.value->'cycle'->>'id')::uuid) end`:sql`null::jsonb`;
+ const [row]=await tx.execute<{value:Raw|null;plans:RewardWholeGroupPlanSummary[]|null;offcycle:RewardOffcycleSectionRaw|null}>(sql`with v as materialized (
+  select case when ${gate} then app.reward_org_route(${cycleId}::uuid,${todayInKualaLumpur()}::date) end as value)
+  select v.value,${offcycle} as offcycle,${plans} as plans from v`);
+ return {raw:row?.value??null,plans:row?.plans??[],offcycle:row?.offcycle??null};
 }
 /** Both pages' read. `allowed` false without the view authority (and, for Eligibility & dates, its Access row); `value`
  *  null when there is no annual cycle yet. `cycleId` picks a cycle with an annual review; anything else falls back to the
  *  latest year's cycle. */
 export async function rewardOrganisation(ctx:SessionContext,cycleId?:string|null,page:'organisation'|'eligibility'='organisation'){
  const id=cycleId&&uuid.safeParse(cycleId).success?cycleId:null;
- return withRewardsTenant(ctx,async tx=>{const read=await readTx(tx,id,page);return shape(read.raw,read.plans);});
+ return withRewardsTenant(ctx,async tx=>{const read=await readTx(tx,id,page);return shape(read.raw,read.plans,read.offcycle);});
 }
 
 function pgCode(error:unknown){return String((error as {code?:unknown})?.code??(error as {cause?:{code?:unknown}})?.cause?.code??'');}

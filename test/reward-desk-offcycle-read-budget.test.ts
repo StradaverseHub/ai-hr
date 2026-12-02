@@ -52,9 +52,10 @@ type Key='page'|'preview'|'candidates';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note. First recorded from the CI runner (see the ADR). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- // Measured on the CI runner (alpha-focused-checks run 46385903228): Group Rewards 4 transactions and 11 statements (the
- // off-cycle settings read is Group Rewards' own); every other persona 3 and 8, the same for 71 companies as for one.
- page:{transactions:4,statements:11},
+ // Measured on the CI runner (alpha-focused-checks run 46385903228): every persona 3 transactions and 8 statements, the
+ // same for 71 companies as for one. Lowered from 4 and 11 by board c0085e6b: Group Rewards' off-cycle settings read
+ // left this page for Configuration › Eligibility & dates (read there in that page's one statement).
+ page:{transactions:3,statements:8},
  // The raise sheet: 1 transaction; 3 statements for the figures, 2 for the person list.
  preview:{transactions:1,statements:3},
  candidates:{transactions:1,statements:2},

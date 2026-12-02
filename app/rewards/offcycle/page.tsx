@@ -2,9 +2,8 @@ import Link from 'next/link';
 import {scopedSession,getScopeIds} from '@/lib/scope';
 import {requireModule} from '@/lib/authz';
 import {rewardVisibleCompanies} from '@/packs/rewards/access-policy';
-import {getRewardUnit,rewardOffcycleSettings,RewardError} from '@/packs/rewards/service';
+import {getRewardUnit,RewardError} from '@/packs/rewards/service';
 import {rewardOffcycleDesk,type OffcycleDesk,type OffcycleDeskRequest} from '@/packs/rewards/offcycle-desk';
-import {OffcycleYearForm} from './settings/year-form';
 import {RequestRow,SectionTitle,offcycleHref,panel,useOffcycleFormat} from './parts';
 import {OffcycleRequestSheet,OffcycleSetSheet,OffcycleRaiseSheet,OffcycleUnavailableSheet} from './sheets';
 import {useTranslations} from 'next-intl';
@@ -13,8 +12,8 @@ type Search={co?:string;request?:string;entry?:string;set?:string;new?:string;ed
 
 /** Board 606b13aa / efe64e48 stage 3: Reward Desk › Off-Cycle, as v42 (offcycle(), ocSheetView, mySheetView). One
  * bounded set-based read (packs/rewards/offcycle-desk.ts); a sheet opens in place from the URL and reads only its own
- * request through the review owner (getRewardUnit). The off-cycle settings for Group Rewards (open the off-cycle year,
- * the mid-year window) moved here from /rewards/offcycle/settings. */
+ * request through the review owner (getRewardUnit). Board c0085e6b: the off-cycle set-up (open the off-cycle year, the
+ * mid-year window) is in Configuration › Eligibility & dates (Off-cycle section); this page no longer carries it. */
 export default async function RewardOffcyclePage({searchParams}:{searchParams:Promise<Search>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams;
  const companies=await rewardVisibleCompanies(s),allowedIds=companies.map(c=>c.id),scopeIds=companies.some(c=>c.wholeGroup)?allowedIds:await getScopeIds(allowedIds);
@@ -22,7 +21,6 @@ export default async function RewardOffcyclePage({searchParams}:{searchParams:Pr
  // Board ab2ec873: the Off-Cycle row in Access closes the page, as it hides the menu line.
  if(!desk.allowed)return <OffcycleNoAccess/>;
  const co=sp.co&&desk.balances.some(b=>b.companyId===sp.co)?sp.co:null;
- const settings=desk.canConfigure?await rewardOffcycleSettings(s).catch(e=>{if(e instanceof RewardError)return null;throw e;}):null;
  const close=offcycleHref(co);
  let sheet=null;
  const sheetId=sp.request??sp.set??sp.edit;
@@ -33,7 +31,7 @@ export default async function RewardOffcyclePage({searchParams}:{searchParams:Pr
    :<OffcycleRequestSheet view={view} desk={desk} entryId={sp.entry??null} closeHref={close} co={co} edit={!!sp.edit}/>;
  }else if(sp.new==='adhoc'||sp.new==='midyear')sheet=<OffcycleRaiseSheet desk={desk} kind={sp.new} co={co} company={sp.company??co} closeHref={close}/>;
  return <>
-  <OffcycleList desk={desk} co={co} settings={settings}/>
+  <OffcycleList desk={desk} co={co}/>
   {sheet}
  </>;
 }
@@ -44,7 +42,7 @@ function OffcycleNoAccess(){
   <p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></div>;
 }
 
-function OffcycleList({desk,co,settings}:{desk:OffcycleDesk;co:string|null;settings:Awaited<ReturnType<typeof rewardOffcycleSettings>>|null}){
+function OffcycleList({desk,co}:{desk:OffcycleDesk;co:string|null}){
  const t=useTranslations('rewardDeskOffcycle'),f=useOffcycleFormat();
  const inView=<T extends {companyId:string}>(rows:T[])=>co?rows.filter(r=>r.companyId===co):rows;
  const balances=inView(desk.balances),requests=inView(desk.requests);
@@ -60,10 +58,6 @@ function OffcycleList({desk,co,settings}:{desk:OffcycleDesk;co:string|null;setti
  const multi=new Set(requests.map(r=>r.companyId)).size>1||balances.length>1;
  const chip=(id:string|null,label:string)=><Link key={id??'all'} href={offcycleHref(id)} aria-current={co===id?'true':undefined} prefetch={false}
   className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 ${co===id?'border-primary bg-primary/10 font-semibold text-primary':'border-border bg-card hover:bg-muted'}`}>{label}</Link>;
- const yearForm=settings&&(()=>{const rows=settings.filter(c=>c.cycleId===desk.cycle?.id||(!desk.cycle&&!c.revision)).slice(0,2);return rows.length?<section className={`${panel} space-y-3 p-4`} data-testid="offcycle-settings">
-  <h2 className="font-semibold">{t(desk.cycle?'settings.windowTitle':'settings.openTitle')}</h2><p className="text-sm text-muted-foreground">{t('settings.help')}</p>
-  {rows.map(c=><div key={c.cycleId} className="space-y-2 border-t border-border pt-3"><p className="text-sm font-medium">{c.name} · {c.revision?t('settings.openSince',{date:f.long(c.openedAt!.slice(0,10))}):t('settings.readiness',{posted:c.readiness.posted,open:c.readiness.open})}</p>
-   <OffcycleYearForm cycleId={c.cycleId} revision={c.revision} canOpen={c.canOpen} midyearFrom={c.midyearFrom} midyearTo={c.midyearTo}/></div>)}</section>:null;})();
  return <div className="w-full space-y-5">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div className="space-y-1"><h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
@@ -76,8 +70,7 @@ function OffcycleList({desk,co,settings}:{desk:OffcycleDesk;co:string|null;setti
   {desk.cycle?<p className="text-sm text-muted-foreground" data-testid="offcycle-showing">{[t('showing',{count:balances.length,cycle:desk.cycle.name}),
    desk.window?.from&&desk.window.to?t('window',{from:f.long(desk.window.from),to:f.long(desk.window.to)}):t('noWindow')].join(' · ')}</p>
    :<p role="status" className="rounded-xl border border-border bg-card p-4 text-sm">{t('notOpen')}</p>}
-  {desk.cycle&&desk.blackout&&<p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">{t('blackout')}</p>}
-  {yearForm}
+  {desk.cycle&&desk.blackout&&<p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">{t('blackout',{from:f.long(desk.blackout.from),to:f.long(desk.blackout.to)})}</p>}
   {desk.cycle&&<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
    <section className="space-y-2" aria-labelledby="oc-balance">
     <SectionTitle><span id="oc-balance">{t('balanceTitle',{year:desk.cycle.budgetYear})}</span></SectionTitle>

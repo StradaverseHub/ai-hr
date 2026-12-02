@@ -137,6 +137,9 @@ describe('ae15b9d4 / 08405a0f at group scale',()=>{
   const dw=await measure('eligibilityPage','60 companies',()=>dates(bigCycle)),dn=await measure('eligibilityPage','1 company',()=>dates(smallCycle));
   expect(dw.row.statements).toBe(dn.row.statements);
   expect(JSON.stringify(dw.result)).toContain('rewardEligibility.labels.joinedBefore');
+  // c0085e6b: the Off-cycle section is read in the same statement (60 year-end reviews in progress, none posted).
+  expect(JSON.stringify(dw.result)).toContain('"type":"OffcycleSection"');
+  expect((await rewardOrganisation(gr,bigCycle,'eligibility')).value!.offcycle).toMatchObject({readiness:{total:companies.length,posted:0,inProgress:companies.length},balances:[],totalCents:0,canEdit:true,canOpen:false});
   const v=(await rewardOrganisation(gr,bigCycle)).value!;
   expect(v.companies.length).toBe(companies.length);expect(v.businessUnits).toBe(companies.length);
  },300_000);

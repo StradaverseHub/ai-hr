@@ -8,12 +8,12 @@ must recheck both installations' watermarks, ordered applied hashes and every co
 | Slot | Owner | Purpose |
 | --- | --- | --- |
 | `8050_reward_full_config_admin` | coordinator (shared base) | `app.reward_full_config_admin()` predicate only; no existing object changes |
-| `8060` | board 347ff415 | Review Plans: every active company in the grid or "Companies left out" |
-| `8070`, `8080` | board 44c00a5d | Full set-up rights: predicate wiring, grid lock, delete/archive/restore, last-holder guard |
+| `8060_reward_review_plan_members` | board 347ff415 | Review Plans: every active company in the grid or "Companies left out"; idx 11460, when 1795495008060, SQL SHA-256 `51b06ad9a9bfabebc5a66721e8042d114571b32a93bf8a08ea05c24d08153c77` |
+| `8070_reward_full_config_rights`, `8080_reward_config_item_removal` | board 44c00a5d | Full set-up rights: predicate wiring, grid lock, delete/archive/restore, last-holder guard; idx 11470/11480, SQL SHA-256 `23128a27fb6280d803e4801d04a61bb360f56a5cff36d391c5eba995edf164b2` / `e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7` |
 | `8090`, `8100`, `8110` | boards 5785648f + b47378d2 | Access › Users: whole-group counting, one user table, org-route seats, scope grants |
 | `8120` | board df0567ea | One grant store for Group Rewards / HR Admin / CTRO; setup-access page removed |
 | `8130` | board e87723c4 | Merit matrix versions, review binding, catch-up flag. `8130_reward_merit_matrix_versions`, idx 11530, when 1795495008130, SQL SHA-256 `5485c859c076bb96d2705f21280bb952dd6e2fafaefe68f5e8af1ccdb497c1e6` |
-| `8140` | board c0085e6b | Off-cycle section in Eligibility & dates, Company CEO notice |
+| `8140_reward_offcycle_configuration` | board c0085e6b | Off-cycle section in Eligibility & dates, Company CEO notice; journal index `11540`, timestamp `1795495008140`, SQL SHA-256 `91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409`. New: `app.reward_offcycle_config_allowed()`, `app.reward_offcycle_rules(uuid,date)`, `app.reward_offcycle_section(uuid)`, `app.reward_offcycle_opened_recipients(uuid)` (all EXECUTE to `ai_hr_app`); restates 5540's `app.reward_offcycle_year_save`, `app.reward_offcycle_cycle_readiness`, `app.reward_offcycle_balances` (grants kept). No table, policy or row change |
 
 Unused slots in a range are released when the owning branch merges.
 
