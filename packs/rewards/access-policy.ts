@@ -45,8 +45,14 @@ export async function rewardViewAsState(ctx:SessionContext){return withRewardsTe
  const units=await tx.execute<{id:string;company:string;cycle:string}>(sql`select u.id,c.legal_name as company,y.name as cycle from reward_unit u join company c on c.id=u.company_id and c.tenant_id=u.tenant_id join reward_cycle y on y.id=u.cycle_id and y.tenant_id=u.tenant_id where u.tenant_id=app.current_tenant_id() and u.deleted_at is null and 'gr'=any(array(select app.reward_roles(u.id))) and exists(select 1 from reward_member m where m.unit_id=u.id and m.tenant_id=u.tenant_id and m.user_id=${session.targetId}::uuid and app.reward_member_eligible(m.id)) order by c.legal_name,y.year,u.id`);
  return{session,targetName:target?.name??null,principal:{...principal.value,entitlements:ctx.entitlements,entitlementsExempt:ctx.entitlementsExempt},units};
  });}
-export async function rewardPersonalPages(ctx:SessionContext){return withRewardsTenant(ctx,async tx=>tx.execute<{id:string;userId:string;companyId:string;capability:string;validFrom:string;validTo:string|null;active:boolean}>(sql`select id,user_id as "userId",company_id as "companyId",capability,valid_from::text as "validFrom",valid_to::text as "validTo",active from reward_page_grant where tenant_id=app.current_tenant_id() and app.reward_setup_allowed(company_id,'manage') order by company_id,user_id,capability`));}
-export async function saveRewardPersonalPage(ctx:SessionContext,raw:unknown){const p=z.object({userId:z.uuid(),companyId:z.uuid(),capability:z.enum(['review.view','analytics.view','approvals.view','rules.view']),validFrom:z.iso.date(),validTo:z.iso.date().nullable(),active:z.boolean(),reason:z.string().trim().min(10).max(2000)}).strict().parse(raw);if(p.validTo&&p.validTo<p.validFrom)throw Error('End date must follow start date.');return withRewardsTenant(ctx,async tx=>{await assertRewardWritableTx(tx);await rewardSetupAuthorityTx(tx,ctx,p.companyId,'manage');const [eligible]=await tx.execute<{allowed:boolean}>(sql`select exists(select 1 from reward_member m join reward_unit u on u.id=m.unit_id and u.tenant_id=m.tenant_id where m.tenant_id=app.current_tenant_id() and u.company_id=${p.companyId}::uuid and m.user_id=${p.userId}::uuid and u.deleted_at is null and app.reward_member_eligible(m.id)) as allowed`);if(!eligible?.allowed)throw Error('Page exceptions require a currently eligible review seat in this company.');const [before]=await tx.execute(sql`select capability,active,valid_from,valid_to from reward_page_grant where tenant_id=app.current_tenant_id() and user_id=${p.userId}::uuid and company_id=${p.companyId}::uuid and capability=${p.capability} for update`);await tx.execute(sql`insert into reward_page_grant(tenant_id,user_id,company_id,capability,valid_from,valid_to,active,created_by,reason) values(app.current_tenant_id(),${p.userId}::uuid,${p.companyId}::uuid,${p.capability},${p.validFrom}::date,${p.validTo}::date,${p.active},app.current_user_id(),${p.reason}) on conflict(tenant_id,user_id,company_id,capability) do update set valid_from=excluded.valid_from,valid_to=excluded.valid_to,active=excluded.active,reason=excluded.reason`);await policyAuditTx(tx,'personal-page.changed',p.userId,{before:before??null,after:p,reason:p.reason});});}
+/** Board 44c00a5d: extra page access is written by the company's Group Rewards setup authority or the whole-group full
+ * set-up authority (app.reward_page_grant_writer, migration 8070). */
+async function rewardPageGrantWriterTx(tx:Tx,companyId:string){
+ const [r]=await tx.execute<{allowed:boolean}>(sql`select app.reward_page_grant_writer(${companyId}::uuid) as allowed`);
+ if(!r?.allowed)throw new Error('This Rewards configuration is not available to you.');
+}
+export async function rewardPersonalPages(ctx:SessionContext){return withRewardsTenant(ctx,async tx=>tx.execute<{id:string;userId:string;companyId:string;capability:string;validFrom:string;validTo:string|null;active:boolean}>(sql`select id,user_id as "userId",company_id as "companyId",capability,valid_from::text as "validFrom",valid_to::text as "validTo",active from reward_page_grant where tenant_id=app.current_tenant_id() and app.reward_page_grant_writer(company_id) order by company_id,user_id,capability`));}
+export async function saveRewardPersonalPage(ctx:SessionContext,raw:unknown){const p=z.object({userId:z.uuid(),companyId:z.uuid(),capability:z.enum(['review.view','analytics.view','approvals.view','rules.view']),validFrom:z.iso.date(),validTo:z.iso.date().nullable(),active:z.boolean(),reason:z.string().trim().min(10).max(2000)}).strict().parse(raw);if(p.validTo&&p.validTo<p.validFrom)throw Error('End date must follow start date.');return withRewardsTenant(ctx,async tx=>{await assertRewardWritableTx(tx);await rewardPageGrantWriterTx(tx,p.companyId);const [eligible]=await tx.execute<{allowed:boolean}>(sql`select exists(select 1 from reward_member m join reward_unit u on u.id=m.unit_id and u.tenant_id=m.tenant_id where m.tenant_id=app.current_tenant_id() and u.company_id=${p.companyId}::uuid and m.user_id=${p.userId}::uuid and u.deleted_at is null and app.reward_member_eligible(m.id)) as allowed`);if(!eligible?.allowed)throw Error('Page exceptions require a currently eligible review seat in this company.');const [before]=await tx.execute(sql`select capability,active,valid_from,valid_to from reward_page_grant where tenant_id=app.current_tenant_id() and user_id=${p.userId}::uuid and company_id=${p.companyId}::uuid and capability=${p.capability} for update`);await tx.execute(sql`insert into reward_page_grant(tenant_id,user_id,company_id,capability,valid_from,valid_to,active,created_by,reason) values(app.current_tenant_id(),${p.userId}::uuid,${p.companyId}::uuid,${p.capability},${p.validFrom}::date,${p.validTo}::date,${p.active},app.current_user_id(),${p.reason}) on conflict(tenant_id,user_id,company_id,capability) do update set valid_from=excluded.valid_from,valid_to=excluded.valid_to,active=excluded.active,reason=excluded.reason`);await policyAuditTx(tx,'personal-page.changed',p.userId,{before:before??null,after:p,reason:p.reason});});}
 const groupRewardsAccessCompanyScope = sql`
   select distinct u.company_id as id from reward_unit u
   where u.tenant_id=app.current_tenant_id() and u.deleted_at is null
@@ -117,8 +123,9 @@ function rewardPageFacts(ctx:SessionContext){
           and app.reward_capability(u.id, 'review.view')
           and 'gr' in (select app.reward_roles(u.id))
           and app.reward_level_rank(app.reward_unit_level(u.id, 'promotions.view')) >= 1) as promotions,
-        app.reward_setup_allowed(null, 'manage') and app.reward_actor_holds_role('gr') as "historyUpload",
-        app.reward_setup_allowed(null, 'manage') as manage,
+        -- Board 44c00a5d: or the full set-up authority (app.reward_full_config_admin(), migration 8050).
+        (app.reward_setup_allowed(null, 'manage') and app.reward_actor_holds_role('gr')) or coalesce(app.reward_full_config_admin(), false) as "historyUpload",
+        app.reward_setup_allowed(null, 'manage') or coalesce(app.reward_full_config_admin(), false) as manage,
         app.reward_config_page_allowed(null, 'plans.manage', 'library_view') as plans,
         -- Board 60f1fdcd + db14e49c: the configuration editor of the group or of a company, narrowed by the page's row.
         app.reward_config_editor_anywhere() and app.reward_level_rank(app.reward_actor_page_level('pat.manage')) >= 3 as pat,
@@ -146,6 +153,7 @@ function rewardPageFacts(ctx:SessionContext){
         -- Data Centre: whole-group Group Rewards (Data sets and Data check) or a PBP seat (Data check), as the page's
         -- app.reward_data_check; Group Rewards' datacentre.view row narrows it (a PBP's access is its seat, unchanged).
         ((coalesce(app.reward_setup_allowed(null, 'manage'), false) and app.reward_actor_holds_role('gr'))
+          or coalesce(app.reward_full_config_admin(), false)
           or exists(select 1 from visible_units u where u.kind = 'annual'
           and 'pbp' in (select app.reward_roles(u.id)) and app.reward_capability(u.id, 'review.view')))
           and ${rewardPageRowSql('datacentre.view')} as "dataCentre",
@@ -158,7 +166,8 @@ function rewardPageFacts(ctx:SessionContext){
         app.reward_actor_holds_role('pbp') as "seatPbp",
         app.reward_actor_holds_role('payroll') as "seatPayroll",
         (app.reward_actor_holds_role('bu') or app.reward_actor_holds_role('bg') or app.reward_actor_holds_role('proxy_bg')) as "seatReviewer",
-        app.reward_actor_holds_role('hr_admin') as "hrAdmin"
+        app.reward_actor_holds_role('hr_admin') as "hrAdmin",
+        coalesce(app.reward_full_config_admin(), false) as "fullConfig"
       from base
     `);
     return pages ?? null;

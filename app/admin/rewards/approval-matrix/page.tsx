@@ -52,6 +52,9 @@ export default async function ApprovalMatrixPage(){
       :<span className="text-muted-foreground">—</span>}</td>)}
      <td className="px-3 py-3 text-[12.5px] text-muted-foreground">{t(`rows.${cycle}.${row.key}.note`)}</td>
     </tr>)])}</tbody></table></div>
+  {/* Board 44c00a5d: Full on this row (Group Rewards, CTRO, HR Admin) changes everything that is not fixed: the
+      override switches and access types on Access › Role permissions. The approval order stays fixed. */}
+  {own?.level==='full'&&<p role="note" className="rounded-lg border border-border px-3.5 py-3 text-sm">{t('editable')} <Link href="/admin/rewards/access?tab=roles" className="font-semibold text-primary hover:underline">{t('editLink')} ›</Link></p>}
   <p className="text-[12.5px] text-muted-foreground">{t('fixed')} <Link href="/admin/rewards/access?tab=roles" className="font-semibold text-primary hover:underline">{t('accessLink')} ›</Link> {t('routeNote')}</p>
   <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 pt-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground"><h2>{t('governance.title')}</h2></div>
   <Card className="divide-y divide-border px-5 py-1 text-sm">

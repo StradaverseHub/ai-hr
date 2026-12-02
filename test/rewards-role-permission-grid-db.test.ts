@@ -60,17 +60,18 @@ describe('Role permissions grid (database)',()=>{
  it('lets HR Admin save a batch at once: one version, levels with allowed kept in step, one change-log row',async()=>{
   const hr=adminCtx(b);
   expect(await rewardRolePermissionEntry(hr)).toEqual({reader:true,immediate:true,proposer:false});
-  const result=await save(hr,[{role:'bu',capability:'review.view',after:'none'},{role:'gr',capability:'salary.view',after:'view'},{role:'proxy_bg',capability:'offcycle.decide',after:'none'}],'Fictional narrowing for the pilot');
+  // 44c00a5d (8070): Group Rewards, CTRO and HR Admin are locked to Full on configuration rows, so the pilot narrows EC.
+  const result=await save(hr,[{role:'bu',capability:'review.view',after:'none'},{role:'ec',capability:'senior.manage',after:'none'},{role:'proxy_bg',capability:'offcycle.decide',after:'none'}],'Fictional narrowing for the pilot');
   expect(result).toEqual({mode:'applied',revision:1});
-  expect((await stored()).map(r=>[r.role,r.capability,r.level,r.allowed,r.changed_by])).toEqual([['bu','review.view','none',false,hr.userId],['gr','salary.view','view',true,hr.userId],['proxy_bg','offcycle.decide','none',false,hr.userId]]);
+  expect((await stored()).map(r=>[r.role,r.capability,r.level,r.allowed,r.changed_by])).toEqual([['bu','review.view','none',false,hr.userId],['ec','senior.manage','none',false,hr.userId],['proxy_bg','offcycle.decide','none',false,hr.userId]]);
   const [v]=await versions();
-  expect(v).toMatchObject({revision:1,action:'saved',saved_by:hr.userId,matrix:{'bu:review.view':'none','gr:salary.view':'view','proxy_bg:offcycle.decide':'none'}});
+  expect(v).toMatchObject({revision:1,action:'saved',saved_by:hr.userId,matrix:{'bu:review.view':'none','ec:senior.manage':'none','proxy_bg:offcycle.decide':'none'}});
   const log=await owner.db.execute<{action:string;actor_id:string;version_ref:string;high_impact:boolean;summary:{lines:{label:string;before:string;after:string}[]}}>(sql`select action,actor_id,version_ref,high_impact,summary from reward_config_change where tenant_id=${b.tenantId}::uuid and area='role_permission'`);
   expect(log.map(r=>[r.action,r.actor_id,r.version_ref,r.high_impact])).toEqual([['batch-saved',hr.userId,'1',true]]);
-  expect(log[0].summary.lines.map(l=>`${l.label}: ${l.before} → ${l.after}`)).toEqual(['Company CEO · Reviewing Team Rewards: View only → —','Group Rewards · Salary Structures: Full → View only','Proxy BU CEO · Approve off-cycle request: At their step → —']);
+  expect(log[0].summary.lines.map(l=>`${l.label}: ${l.before} → ${l.after}`)).toEqual(['Company CEO · Reviewing Team Rewards: View only → —','Executive Chairman · Senior plan amounts: View only → —','Proxy BU CEO · Approve off-cycle request: At their step → —']);
   // Setting a cell back to its default removes the row.
   await save(hr,[{role:'bu',capability:'review.view',after:'view'}]);
-  expect((await stored()).map(r=>`${r.role}:${r.capability}`)).toEqual(['gr:salary.view','proxy_bg:offcycle.decide']);
+  expect((await stored()).map(r=>`${r.role}:${r.capability}`)).toEqual(['ec:senior.manage','proxy_bg:offcycle.decide']);
   expect((await versions()).map(v=>v.revision)).toEqual([1,2]);
  },60_000);
 
@@ -78,15 +79,15 @@ describe('Role permissions grid (database)',()=>{
   const hr=adminCtx(b);
   const locked=await errorOf(save(hr,[{role:'bu',capability:'review.view',after:'none'},{role:'gr',capability:'access.manage',after:'none'}]));
   expect(locked?.code).toBe('locked');
-  const wider=await errorOf(save(hr,[{role:'bu',capability:'review.view',after:'none'},{role:'ctro',capability:'limits.view',after:'full'}]));
+  const wider=await errorOf(save(hr,[{role:'bu',capability:'review.view',after:'none'},{role:'ec',capability:'limits.view',after:'full'}]));
   expect(wider?.code).toBe('invalid');
   const fixed=await errorOf(save(hr,[{role:'bu',capability:'own.never',after:'none'}]));
   expect(fixed?.code).toBe('invalid');
   expect(await stored()).toEqual([]);expect(await versions()).toEqual([]);
-  await save(hr,[{role:'ctro',capability:'bonus.view',after:'none'}]);
+  await save(hr,[{role:'ec',capability:'plans.manage',after:'none'}]);
   const stale=await errorOf(saveRewardRolePermissionBatch(hr,{baseRevision:0,changes:[{role:'bu',capability:'review.view',after:'none'}],reason:'Saved against an old revision'}));
   expect(stale?.code).toBe('stale');
-  expect((await stored()).map(r=>`${r.role}:${r.capability}`)).toEqual(['ctro:bonus.view']);
+  expect((await stored()).map(r=>`${r.role}:${r.capability}`)).toEqual(['ec:plans.manage']);
   // The database refuses the same cells without the command.
   for(const raw of [sql`'gr','access.manage','none'`,sql`'ctro','limits.view','full'`,sql`'bu','own.never','none'`,sql`'bu','review.decide','none'`]){
    const error=await errorOf(withTenant(hr,tx=>tx.execute(sql`insert into reward_role_permission(tenant_id,role,capability,level,allowed,changed_by,reason) values(app.current_tenant_id(),${raw},false,app.current_user_id(),'Raw write around the command')`)));
@@ -98,10 +99,12 @@ describe('Role permissions grid (database)',()=>{
   const gr=await groupRewards(),ctro=await wholeGroupCtro();
   expect((await rewardRolePermissionGrid(gr)).heldRoles).toEqual(['gr']);
   expect((await errorOf(save(gr,[{role:'gr',capability:'figures.edit',after:'none'}])))?.code).toBe('held');
-  expect((await errorOf(save(ctro,[{role:'ctro',capability:'bonus.view',after:'none'}])))?.code).toBe('held');
-  // CTRO (whole group) saves another role's cells immediately, and Group Rewards can narrow CTRO.
-  expect(await save(ctro,[{role:'gr',capability:'pat.manage',after:'none'}])).toEqual({mode:'applied',revision:1});
-  expect(await save(gr,[{role:'ctro',capability:'senior.manage',after:'none'}])).toEqual({mode:'applied',revision:2});
+  expect((await errorOf(save(ctro,[{role:'ctro',capability:'figures.edit',after:'none'}])))?.code).toBe('held');
+  // CTRO (whole group) saves another role's cells immediately, and Group Rewards can narrow CTRO outside the
+  // configuration rows (44c00a5d keeps those at Full).
+  expect(await save(ctro,[{role:'gr',capability:'promotions.view',after:'none'}])).toEqual({mode:'applied',revision:1});
+  expect(await save(gr,[{role:'ctro',capability:'notes.add',after:'none'}])).toEqual({mode:'applied',revision:2});
+  expect((await errorOf(save(gr,[{role:'ctro',capability:'senior.manage',after:'none'}])))?.code).toBe('locked');
   const raw=await errorOf(withTenant(gr,tx=>tx.execute(sql`insert into reward_role_permission(tenant_id,role,capability,level,allowed,changed_by,reason) values(app.current_tenant_id(),'gr','notes.add','none',false,app.current_user_id(),'Raw own-role write attempt')`)));
   expect(raw).not.toBeNull();
  },60_000);
@@ -152,60 +155,55 @@ describe('Role permissions grid (database)',()=>{
   expect(await rewardNavigation(proposer)).toContain('/rewards/promotions');
   await save(await wholeGroupCtro(),[{role:'gr',capability:'promotions.view',after:'none'}]);
   expect(await rewardNavigation(proposer)).not.toContain('/rewards/promotions');
-  // Senior plan amounts: a CTRO seat reads them at View only and loses them at —.
-  const ctro=await person('Fictional unit CTRO');
-  await owner.db.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId,userId:ctro.userId!,role:'ctro'});
+  // Senior plan amounts: an Executive Chairman seat reads them at View only and loses them at — (44c00a5d keeps CTRO
+  // at Full).
+  const ctro=await person('Fictional unit Executive Chairman');
+  await owner.db.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId,userId:ctro.userId!,role:'ec'});
   const [entry]=await owner.db.select().from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,unitId));
   await owner.db.execute(sql`insert into reward_senior_award(entry_id,tenant_id,unit_id,award) values(${entry.id}::uuid,${b.tenantId}::uuid,${unitId}::uuid,'{"fictional":true}'::jsonb)`);
   const seniorRows=()=>withTenant(ctro,tx=>tx.execute<{entry_id:string}>(sql`select entry_id from reward_senior_award where unit_id=${unitId}::uuid`));
   expect((await seniorRows()).map(r=>r.entry_id)).toEqual([entry.id]);
-  await save(hr,[{role:'ctro',capability:'senior.manage',after:'none'}]);
+  await save(hr,[{role:'ec',capability:'senior.manage',after:'none'}]);
   expect(await seniorRows()).toEqual([]);
  },180_000);
 
- it('narrows the configuration pages for real: CTRO loses Bonus Matrices, Group Rewards keeps a read-only salary page',async()=>{
+ it('keeps Group Rewards and CTRO at Full on the configuration pages (44c00a5d): the cells are locked and the pages stay open',async()=>{
   const hr=adminCtx(b),gr=await groupRewards(),ctro=await wholeGroupCtro();
   for(const kind of ['salary','bonus'])await owner.db.execute(sql`insert into reward_library(tenant_id,kind,name,year,created_by) values(${b.tenantId}::uuid,${kind},${'Fictional '+kind},${year},${b.adminUserId}::uuid)`);
   const kinds=(ctx:SessionContext)=>withTenant(ctx,tx=>tx.execute<{kind:string}>(sql`select kind from reward_library order by kind`)).then(rows=>rows.map(r=>r.kind));
   expect(await kinds(ctro)).toEqual(['bonus','salary']);
   expect(await rewardNavigation(ctro)).toEqual(expect.arrayContaining(['/admin/rewards/salary-structures','/admin/rewards/bonus-matrices','/admin/rewards/access']));
-  await save(hr,[{role:'ctro',capability:'bonus.view',after:'none'},{role:'gr',capability:'salary.view',after:'view'}]);
-  expect(await kinds(ctro)).toEqual(['salary']);
-  const nav=await rewardNavigation(ctro);expect(nav).toContain('/admin/rewards/salary-structures');expect(nav).not.toContain('/admin/rewards/bonus-matrices');
-  const page=await withTenant(ctro,tx=>tx.execute<{v:boolean}>(sql`select app.reward_setup_page_allowed(null,'bonus.view','library_view') as v`));expect(page[0].v).toBe(false);
-  // Group Rewards still reads salary structures but can no longer write them.
+  expect((await errorOf(save(hr,[{role:'ctro',capability:'bonus.view',after:'none'}])))?.code).toBe('locked');
+  expect((await errorOf(save(hr,[{role:'gr',capability:'salary.view',after:'view'}])))?.code).toBe('locked');
+  expect(await stored()).toEqual([]);
+  // The whole-group CTRO now manages the libraries (Full), as Group Rewards does.
+  const page=await withTenant(ctro,tx=>tx.execute<{v:boolean}>(sql`select app.reward_setup_page_allowed(null,'bonus.view','manage') as v,app.reward_actor_page_level('salary.view') as level`));
+  expect(page[0]).toEqual({v:true,level:'full'});
   expect(await kinds(gr)).toEqual(['bonus','salary']);
-  const write=await errorOf(withTenant(gr,tx=>tx.execute(sql`insert into reward_library(tenant_id,kind,name,year,created_by) values(app.current_tenant_id(),'salary','Fictional blocked',${year},app.current_user_id())`)));
-  expect(write).not.toBeNull();
   await withTenant(gr,tx=>tx.execute(sql`insert into reward_library(tenant_id,kind,name,year,created_by) values(app.current_tenant_id(),'bonus','Fictional allowed bonus',${year},app.current_user_id())`));
  },90_000);
 
- it('narrows Limit Controls through its row: CTRO loses the page and its rows, Group Rewards drops to read-only',async()=>{
+ it('narrows Limit Controls through its row for the Executive Chairman; Group Rewards and CTRO edit (44c00a5d)',async()=>{
   const hr=adminCtx(b),gr=await groupRewards(),ctro=await wholeGroupCtro();
+  const ec=await person('Fictional whole-group Executive Chairman');
+  await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${ec.userId}::uuid,'ec',true,1)`);
   const access=(ctx:SessionContext)=>withTenant(ctx,tx=>rewardLimitControlsAccessTx(tx));
   const versionsSeen=(ctx:SessionContext)=>withTenant(ctx,tx=>tx.execute<{revision:number}>(sql`select revision from reward_limit_version order by revision`)).then(rows=>rows.map(r=>r.revision));
   const insertVersion=(ctx:SessionContext,revision:number)=>withTenant(ctx,tx=>tx.execute(sql`insert into reward_limit_version(tenant_id,year,revision,limit_values,reason,created_by) values(app.current_tenant_id(),${year},${revision},'{"fictional":true}'::jsonb,'Fictional limit decision for the grid test',app.current_user_id())`));
-  // Defaults: Group Rewards edits, CTRO views.
-  expect(await access(gr)).toBe('edit');expect(await access(ctro)).toBe('view');
+  // Group Rewards and the whole-group CTRO edit (always Full); the Executive Chairman views.
+  expect(await access(gr)).toBe('edit');expect(await access(ctro)).toBe('edit');expect(await access(ec)).toBe('view');
   await insertVersion(gr,1);
-  expect(await versionsSeen(ctro)).toEqual([1]);
-  expect(await rewardNavigation(ctro)).toContain('/admin/rewards/limit-controls');
-  // HR Admin narrows both cells in one batch.
-  await save(hr,[{role:'ctro',capability:'limits.view',after:'none'},{role:'gr',capability:'limits.view',after:'view'}],'Fictional Limit Controls narrowing');
-  expect(await access(ctro)).toBeNull();
-  expect(await versionsSeen(ctro)).toEqual([]);
-  expect(await rewardNavigation(ctro)).not.toContain('/admin/rewards/limit-controls');
-  expect(await access(gr)).toBe('view');
-  expect(await versionsSeen(gr)).toEqual([1]);
-  expect(await rewardNavigation(gr)).toContain('/admin/rewards/limit-controls');
-  const blocked=await errorOf(insertVersion(gr,2));
-  expect(pgSqlState(blocked)).toBe('42501');
-  // Back to the default: Group Rewards edits again.
-  await save(hr,[{role:'gr',capability:'limits.view',after:'full'}]);
+  expect(await versionsSeen(ec)).toEqual([1]);
+  expect(await rewardNavigation(ec)).toContain('/admin/rewards/limit-controls');
+  // The Group Rewards and CTRO cells are locked; HR Admin narrows the Executive Chairman.
+  expect((await errorOf(save(hr,[{role:'gr',capability:'limits.view',after:'view'}])))?.code).toBe('locked');
+  await save(hr,[{role:'ec',capability:'limits.view',after:'none'}],'Fictional Limit Controls narrowing');
+  expect(await access(ec)).toBeNull();
+  expect(await versionsSeen(ec)).toEqual([]);
+  expect(await rewardNavigation(ec)).not.toContain('/admin/rewards/limit-controls');
   expect(await access(gr)).toBe('edit');
-  await insertVersion(gr,2);
+  await insertVersion(ctro,2);
   expect(await versionsSeen(gr)).toEqual([1,2]);
-  expect(await access(ctro)).toBeNull();
  },90_000);
 
  it('reads legacy one-cell rows as levels, keeps another tenant isolated and refuses View as',async()=>{

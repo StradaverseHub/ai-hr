@@ -162,8 +162,11 @@ describe('343ae9cf sign-off, authority, opening and the release gate',()=>{
   expect(rows[1].reason).toBe('Cycle readiness: C01 sign-off removed.');
   await expect(signRewardReadinessItem(gr.ctx,{cycleId,code:'Z99',signed:true})).rejects.toBeInstanceOf(RewardReadinessError);
  },60_000);
- it('refuses everyone but Group Rewards, through the service and the database',async()=>{
-  for(const other of [ctro,seats.buA]){
+ it('refuses everyone but the set-up roles, through the service and the database',async()=>{
+  // Board 44c00a5d (8070): the whole-group CTRO holds full set-up rights, so Cycle readiness opens for it.
+  expect((await rewardCycleReadiness(ctro.ctx,cycleId)).allowed).toBe(true);
+  expect(await rewardCycleReadinessCard(ctro.ctx)).not.toBeNull();
+  for(const other of [ec,seats.buA]){
    expect(await rewardCycleReadiness(other.ctx,cycleId)).toEqual({allowed:false,value:null});
    expect(await rewardCycleReadinessCard(other.ctx)).toBeNull();
    await expect(signRewardReadinessItem(other.ctx,{cycleId,code:'C01',signed:true})).rejects.toMatchObject({code:'forbidden'});

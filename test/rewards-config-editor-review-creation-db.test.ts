@@ -150,7 +150,8 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  const reads=await Promise.all(cycleIds.map(id=>rewardCycleCompanies(c,id)));
  if(reads.some(r=>!r.allowed||!r.value))throw Error('The creator must see Cycle readiness › Companies');
  const list={checklist:reads.some(r=>r.checklist),rows:reads.flatMap(r=>r.value!.rows)};
- expect(list.checklist).toBe(false);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>!r.opened)).toBe(true);
+ // Board 44c00a5d (8070): a whole-group CTRO holds full set-up rights, Cycle readiness's Checklist included.
+ expect(list.checklist).toBe(true);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>!r.opened)).toBe(true);
  const detail=await getRewardCreatorSetup(c,unitA);expect(detail).toMatchObject({unitId:unitA,released:false,steps:{},expectedRelease:null});
  const serialized=JSON.stringify([list,detail]);expect(serialized).not.toMatch(/Plain person/);
  for(const e of await owner.db.execute<{id:string;employment_id:string}>(sql`select id,employment_id from reward_entry where unit_id in(${unitA}::uuid,${unitB}::uuid)`)){expect(serialized).not.toContain(e.id);expect(serialized).not.toContain(e.employment_id);}
@@ -233,26 +234,13 @@ it('refuses when no Group Rewards person can reach the review, in the grid and i
 
 const narrow=(level:'view'|'none')=>owner.db.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason)
  values(${b.tenantId}::uuid,'ctro','plans.manage',${level!=='none'},${level},${b.adminUserId}::uuid,'Fictional narrowing of the plan page')`);
-it('keeps the plan page view only for CTRO at View only, without the create step',async()=>{
+// Board 44c00a5d (8070): CTRO's plan row is always Full (locked), so the earlier View only and — narrowings of a whole-group
+// CTRO are refused and the CTRO keeps the plan page and the create step.
+it('keeps the plan page and the create step for a whole-group CTRO: narrowing its plan row is refused',async()=>{
  await groupRewards();const c=await ctro('group');await hire('Plain person viewing',b.companyId,b.deptA);await readyYear([b.companyId]);
- await narrow('view');
- const view=await rewardReviewPlans(c,{year:YEAR});expect(view.canCreateReviews).toBe(false);expect(view.rows[0]).toMatchObject({canEdit:false,status:'ready'});
- await expect(enqueueRewardPlanReviews(c,{year:YEAR})).rejects.toThrow(/authority/);
- await expect(stepOf(c,b.companyId)).rejects.toThrow(/creation authority/);
-},240_000);
-
-it('removes the page, the create step and the creator when the plan page is narrowed to — for CTRO',async()=>{
- await groupRewards();const c=await ctro('group');await hire('Plain person narrowed',b.companyId,b.deptA);await readyYear([b.companyId]);
- await narrow('none');
- await expect(rewardReviewPlans(c,{year:YEAR})).rejects.toThrow(/not available/);
- await expect(enqueueRewardPlanReviews(c,{year:YEAR})).rejects.toThrow();
- expect(await rewardNavigation(c)).not.toContain('/admin/rewards/review-plans');
- // At — the company's row is hidden from the CTRO (the plan population needs the page), so the worker step stops on the
- // missing row before its authority check; the SQL creator below still refuses on authority.
- await expect(stepOf(c,b.companyId)).rejects.toThrow(/Company is no longer available/);
- await withTenant(adminCtx(b),tx=>tx.execute(sql`select app.reward_review_plan_activate(${YEAR},${b.companyId}::uuid)`));
- const[plan]=await owner.db.execute<{version:string}>(sql`select plan_version_id as version from reward_plan_company where tenant_id=${b.tenantId}::uuid and company_id=${b.companyId}::uuid and year=${YEAR}`);
- await expect(withTenant(c,tx=>tx.execute(sql`select app.reward_config_create_planned_unit(${plan.version}::uuid,${b.companyId}::uuid,${bu}::uuid)`))).rejects.toMatchObject({cause:{code:'42501'}});
+ await expect(narrow('view')).rejects.toThrow();await expect(narrow('none')).rejects.toThrow();
+ const view=await rewardReviewPlans(c,{year:YEAR});expect(view.canCreateReviews).toBe(true);expect(view.rows[0]).toMatchObject({status:'ready'});
+ expect(await rewardNavigation(c)).toContain('/admin/rewards/review-plans');
 },240_000);
 
 it('marks an uploaded-awards company as Group Rewards only for a CTRO, in the grid row and the worker skip',async()=>{

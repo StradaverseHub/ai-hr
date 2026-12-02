@@ -134,22 +134,24 @@ describe('Rules',()=>{
 });
 
 describe('f156ce40 Role permissions rows (8000)',()=>{
- it('mirrors the new rows in SQL and narrows Cycle readiness by its row',async()=>{
+ it('mirrors the new rows in SQL; Cycle readiness stays Full for the set-up roles and bounded for a review seat (44c00a5d)',async()=>{
   const level=(who:SessionContext,capability:string)=>withTenant(who,async tx=>(await tx.execute<{level:string}>(sql`select app.reward_actor_page_level(${capability}) as level`))[0].level);
-  expect([await level(f.admin,'readiness.manage'),await level(f.admin,'approvalmatrix.view'),await level(f.admin,'budget.view'),await level(f.who.ctro,'budget.view'),await level(f.who.ctro,'readiness.manage')])
-   .toEqual(['full','view','full','full','none']);
+  // 44c00a5d (8070): Group Rewards, CTRO and HR Admin always hold Full on configuration rows; the group administrator
+  // (the fixture's Group Rewards officer) reads Full whatever is saved, and a CTRO review seat holds Full on the row.
+  expect([await level(f.admin,'readiness.manage'),await level(f.admin,'approvalmatrix.view'),await level(f.admin,'budget.view'),await level(f.who.ctro,'budget.view'),await level(f.who.ctro,'readiness.manage'),await level(f.who.ec,'readiness.manage')])
+   .toEqual(['full','full','full','full','full','none']);
   expect((await rewardCycleReadiness(f.admin,null)).allowed).toBe(true);
-  // A saved narrower cell (written as the owner, triggers off, as a fixture) removes the page and its commands.
-  const narrow=(level:string|null)=>owner.db.transaction(async tx=>{
+  // The CTRO seat holds Full on the row but is not the whole-group set-up authority: the page stays closed to it.
+  expect((await rewardCycleReadiness(f.who.ctro,null)).allowed).toBe(false);
+  // A narrower saved cell left from before 8070 (written as the owner, triggers off, as a fixture) no longer narrows the
+  // full set-up authority.
+  await owner.db.transaction(async tx=>{
    await tx.execute(sql`set local session_replication_role=replica`);
-   await tx.execute(sql`delete from reward_role_permission where tenant_id=${f.b.tenantId}::uuid and role='gr' and capability='readiness.manage'`);
-   if(level)await tx.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason)
-    values(${f.b.tenantId}::uuid,'gr','readiness.manage',false,${level},${f.admin.userId!}::uuid,'Fictional narrowing of Cycle readiness')`);
+   await tx.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason)
+    values(${f.b.tenantId}::uuid,'gr','readiness.manage',false,'none',${f.admin.userId!}::uuid,'Fictional narrowing of Cycle readiness')`);
   });
-  await narrow('none');
-  expect(await level(f.admin,'readiness.manage')).toBe('none');
-  expect((await rewardCycleReadiness(f.admin,null)).allowed).toBe(false);
-  await narrow(null);
+  expect(await level(f.admin,'readiness.manage')).toBe('full');
   expect((await rewardCycleReadiness(f.admin,null)).allowed).toBe(true);
+  await owner.db.execute(sql`delete from reward_role_permission where tenant_id=${f.b.tenantId}::uuid and role='gr' and capability='readiness.manage'`);
  },120_000);
 });

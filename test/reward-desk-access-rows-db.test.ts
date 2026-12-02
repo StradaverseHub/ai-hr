@@ -17,7 +17,7 @@ import {rewardMenuDestinations,rewardNavigation} from '../packs/rewards/access-p
 import {rewardOffcycleDesk} from '../packs/rewards/offcycle-desk';
 import {rewardActivity,rewardApprovalsV42} from '../packs/rewards/team-review';
 import {rewardCycleDataCheck} from '../packs/rewards/data-check';
-import {RewardOrgError,rewardCycleSettingsDefaults,rewardOrganisation,saveRewardCycleSettings} from '../packs/rewards/organisation';
+import {rewardOrganisation} from '../packs/rewards/organisation';
 import {rewardBudget} from '../packs/rewards/budget';
 import {closeAll,migrateTestDb,owner} from './harness';
 import {buildRewardDeskV42Fixture,type RewardDeskFixture} from './helpers/reward-desk-v42-fixture';
@@ -60,20 +60,16 @@ describe('Reward Desk pages follow their Access rows (board ab2ec873)',()=>{
   expect((await rewardApprovalsV42(f.who.ceoA,companies)).promotions).toBe(false);
  },300_000);
 
- it('removes the lines and refuses the pages when Group Rewards\' rows are switched off, leaving other roles unchanged',async()=>{
-  await narrow('gr',['offcycle.view','activity.view','datacentre.view','eligibility.manage','budget.view']);
+ it('removes the lines and refuses the pages when Group Rewards\' managing rows are switched off, leaving other roles unchanged',async()=>{
+  // Board 44c00a5d (8070): Data Centre and Eligibility & dates are always Full for Group Rewards (locked); a raw narrowing
+  // of those cells is refused natively, so only the three managing rows are narrowed.
+  await expect(narrow('gr',['datacentre.view'])).rejects.toThrow();await expect(narrow('gr',['eligibility.manage'])).rejects.toThrow();
+  await narrow('gr',['offcycle.view','activity.view','budget.view']);
   const gr=await pages(f.who.gr);
-  for(const href of [...PAGES,'/rewards/history-upload'])expect(gr.menu,href).not.toContain(href);
-  for(const href of PAGES)expect(gr.nav,href).not.toContain(href);
-  expect(gr.nav).toContain('/admin/rewards/organisation');expect(gr.menu).toContain('/admin/rewards/organisation');
-  expect(gr.read).toEqual({offcycle:false,activity:false,dataCentre:false,eligibility:false,organisation:true,budget:false});
-  // A save from Eligibility & dates is refused by the same row (nothing written).
-  const org=(await rewardOrganisation(f.who.gr,null)).value!,d=rewardCycleSettingsDefaults(org.cycle.year);
-  // Valid settings (as test/reward-organisation-eligibility-db.test.ts saves them), so only the row can refuse.
-  const settings={...org.settings,due:d.due,caseDecisionBy:d.caseDecisionBy,offcycleBlockedFrom:d.offcycleBlockedFrom,offcycleBlockedTo:d.offcycleBlockedTo};
-  const error=await saveRewardCycleSettings(f.who.gr,{cycleId:org.cycle.id,expectedRevision:org.revision,settings,source:'dates'}).then(()=>null,e=>e);
-  expect(error).toBeInstanceOf(RewardOrgError);expect((error as RewardOrgError).code).toBe('forbidden');
-  expect((await rewardOrganisation(f.who.gr,null)).value!.revision).toBe(org.revision);
+  for(const href of ['/rewards/offcycle','/rewards/activity','/rewards/budget'])expect(gr.menu,href).not.toContain(href);
+  for(const href of ['/rewards/offcycle','/rewards/activity','/rewards/budget'])expect(gr.nav,href).not.toContain(href);
+  for(const href of ['/admin/rewards/organisation','/admin/rewards/data-centre','/admin/rewards/eligibility','/rewards/history-upload'])expect(gr.menu,href).toContain(href);
+  expect(gr.read).toEqual({offcycle:false,activity:false,dataCentre:true,eligibility:true,organisation:true,budget:false});
   // Rows governed by other roles are untouched: the PBP keeps its Data check and Budget, CTRO Eligibility & dates.
   expect((await pages(f.who.pbp)).read).toMatchObject({dataCentre:true,budget:true,offcycle:true,activity:true});
   expect((await pages(f.who.ctro)).read).toMatchObject({eligibility:true,budget:true,offcycle:true,activity:true});

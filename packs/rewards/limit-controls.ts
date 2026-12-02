@@ -342,15 +342,17 @@ export async function saveRewardBudgetExemption(ctx:SessionContext,raw:unknown){
  * cycle's year calculates with. Group Rewards, CTRO, Executive Chairman and the PBP team (each narrowed by the Role
  * permissions row "Rules"); everyone else, including a direct link, gets null. One statement (app.reward_rules_page). */
 export type RewardRulesDates={joinedBefore:string|null;confirmedBy:string|null;blockedFrom:string|null;blockedTo:string|null};
-export type RewardRulesPage={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number};revision:number|null;values:RewardLimitValues;dates:RewardRulesDates};
+/** `edit` (board 44c00a5d, migration 8070): the viewer holds the whole-group full set-up authority, so the page leads
+ * to the editable rows' owners (Budgets & limits, Eligibility & dates); fixed rules stay fixed. */
+export type RewardRulesPage={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number};revision:number|null;values:RewardLimitValues;dates:RewardRulesDates;edit:boolean};
 export async function rewardRulesPage(ctx:SessionContext,cycleId:string|null):Promise<RewardRulesPage|null>{
  const cycle=cycleId&&z.uuid().safeParse(cycleId).success?cycleId:null;
  return setupReadTenant(ctx,async tx=>{
-  const [row]=await tx.execute<{value:{cycles:RewardRulesPage['cycles'];cycle:RewardRulesPage['cycle'];version:{revision:number;values:unknown}|null;dates:RewardRulesDates|null}|null}>(sql`select app.reward_rules_page(${cycle}::uuid) as value`);
+  const [row]=await tx.execute<{value:{cycles:RewardRulesPage['cycles'];cycle:RewardRulesPage['cycle'];version:{revision:number;values:unknown}|null;dates:RewardRulesDates|null;edit?:boolean}|null}>(sql`select app.reward_rules_page(${cycle}::uuid) as value`);
   const value=row?.value;
   if(!value?.cycle)return null;
   const limits=value.version?versionRewardLimits({id:'rules',revision:value.version.revision,year:value.cycle.year,values:value.version.values}):null;
   return{cycles:value.cycles,cycle:value.cycle,revision:limits?.revision??null,values:limits?.values??baselineRewardLimitValues(),
-   dates:value.dates??{joinedBefore:null,confirmedBy:null,blockedFrom:null,blockedTo:null}};
+   dates:value.dates??{joinedBefore:null,confirmedBy:null,blockedFrom:null,blockedTo:null},edit:value.edit===true};
  });
 }
