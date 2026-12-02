@@ -173,3 +173,14 @@ and removes only the named employees' corrections and replacements on that run, 
 stays processed and every other employee's corrections are untouched; as for Reset, corrections on a captured native
 history source stay in place. The removal event records `taxCorrectionsRemoved`
 only when it is not zero, so earlier events keep their shape.
+
+## Amendment — legacy BASIC Pay Item (board item c05796a3, 2 December 2026)
+
+Payroll pays basic only from the Personnel Basic Salary record (feedback 64fb5e48) and never itemises it through a
+company's BASIC Pay Item, so a native payslip's `componentLines` carry no BASIC line. The correction used to hold every
+such payslip with basic whenever a company BASIC Pay Item existed ("the original basic Pay Item identity is
+unavailable"). It now replays the saved paid basic under the built-in basic identity (`system-basic-salary`: normal
+remuneration, counted for income tax), whatever the company item's settings, which is how processing taxed it. The
+company item keeps the code BASIC for lines that do not name the built-in identity (imported history rows mapped to it,
+legacy itemised BASIC lines). The built-in identity joins the replay settings only in that case, so earlier replays keep
+identical settings and evidence. Holds for a missing or archived Pay Item now name the month and the item in plain words.

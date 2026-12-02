@@ -13,11 +13,29 @@ function fail(message:string):never{throw new TaxBasisReplayError(message);}
 const round=(n:number)=>Math.round(n*100)/100;
 function money(value:unknown,label:string):number{if(typeof value!=='number'||!Number.isFinite(value)||value<0||!Number.isSafeInteger(Math.round(value*100))||Math.abs(value*100-Math.round(value*100))>1e-6)fail(`${label}: an exact non-negative monetary amount is required.`);return value as number;}
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
+/** The identity of the built-in basic-salary tax setting (lib/payroll-import-tax-input SYSTEM_BASIC_TAX_SETTING).
+ * Board item c05796a3 — payroll pays basic only from the Personnel Basic Salary record (feedback 64fb5e48) and taxes it
+ * as normal remuneration whatever a company's legacy BASIC Pay Item says. A native payslip's basic line therefore names
+ * this identity, which may sit beside a company's own BASIC Pay Item: the company item keeps the code BASIC for every
+ * line that does not name this identity (an imported history row mapped to it, a legacy itemised BASIC line). */
+export const SYSTEM_BASIC_SETTING_ID='system-basic-salary';
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const monthName=(period:string)=>/^\d{4}-(0[1-9]|1[0-2])$/.test(period)?`${MONTHS[Number(period.slice(5))-1]} ${period.slice(0,4)}`:period;
+/** Pay Item settings by code. The built-in basic identity is set aside, not ambiguous, when a company BASIC exists. */
+export function taxBasisSettingsByCode(list:readonly TaxBasisItemSetting[]):{byCode:Map<string,TaxBasisItemSetting>;systemBasic:TaxBasisItemSetting|null}{
+ const byCode=new Map<string,TaxBasisItemSetting>();let systemBasic:TaxBasisItemSetting|null=null;
+ const companyBasic=list.some(setting=>setting.id!==SYSTEM_BASIC_SETTING_ID&&setting.code.trim().toUpperCase()==='BASIC');
+ for(const setting of list){
+  const code=setting.code.trim().toUpperCase();
+  if(setting.id===SYSTEM_BASIC_SETTING_ID){if(code!=='BASIC'||systemBasic)fail('Pay Item codes are missing or ambiguous.');systemBasic=setting;if(companyBasic)continue;}
+  if(!code||byCode.has(code))fail('Pay Item codes are missing or ambiguous.');byCode.set(code,setting);
+ }
+ return {byCode,systemBasic};
+}
 /** One annual ledger shared by normal/additional remuneration and every source item in stable run order. */
 export function replayMyTaxBasis(input:TaxBasisReplayInput):TaxBasisReplayRow[]{
  if(!Number.isInteger(input.year)||input.year<1900||!Number.isInteger(input.upToMonth)||input.upToMonth<1||input.upToMonth>12)fail('Choose a valid assessment year and final month.');
- const settings=new Map<string,TaxBasisItemSetting>();
- for(const setting of input.settings){const code=setting.code.trim().toUpperCase();if(!code||settings.has(code))fail('Pay Item codes are missing or ambiguous.');settings.set(code,setting);}
+ const {byCode:settings,systemBasic}=taxBasisSettingsByCode(input.settings);
  const used:Record<string,number>={};for(const [code,amount]of Object.entries(input.openingExemptionUsed))used[code]=money(amount,`Opening exemption ${code}`);
  const seen=new Set<string>(),order=new Set<string>();
  const slips=[...input.slips].sort((a,b)=>a.period.localeCompare(b.period)||a.runOrder-b.runOrder||a.id.localeCompare(b.id));
@@ -50,8 +68,10 @@ export function replayMyTaxBasis(input:TaxBasisReplayInput):TaxBasisReplayRow[]{
    return allowed;
   };
   for(const line of slip.sourceLines){
-   const amount=money(line.amount,`${slip.period} ${line.code}`),setting=settings.get(line.code.trim().toUpperCase());
-   if(!setting||setting.archivedAt!=null||line.settingId!==undefined&&line.settingId!==setting.id)fail(`${slip.period}: ${line.code} has missing, archived or unsupported Pay Item ownership.`);
+   const amount=money(line.amount,`${slip.period} ${line.code}`),setting=line.settingId===SYSTEM_BASIC_SETTING_ID&&systemBasic&&line.code.trim().toUpperCase()==='BASIC'?systemBasic:settings.get(line.code.trim().toUpperCase());
+   if(!setting)fail(`${monthName(slip.period)}: the Pay Item ${line.code} used on this payslip no longer exists. Restore it under Pay Items, then preview again.`);
+   if(setting.archivedAt!=null)fail(`${monthName(slip.period)}: the Pay Item ${setting.code} (${setting.name}) used on this payslip is archived. Restore it under Pay Items, then preview again.`);
+   if(line.settingId!==undefined&&line.settingId!==setting.id)fail(`${slip.period}: ${line.code} has missing, archived or unsupported Pay Item ownership.`);
    if(line.direction==='noncash'){
     if(!setting.isNonPayable||line.settingId!==setting.id||!Number.isInteger(line.rowNum))fail(`${slip.period}: ${line.code} requires exact noncash source ownership.`);
     const kind=classifyNonCashBenefit({code:setting.code,kind:setting.kind,nonPayable:true,pcb:setting.includedInPcb,displayCategory:setting.displayCategory,eaFormLine:setting.eaFormLine,pcbRemunerationType:setting.pcbRemunerationType,epfBonus2012:setting.epfBonus2012});
@@ -111,7 +131,7 @@ export function replayMyTaxBasis(input:TaxBasisReplayInput):TaxBasisReplayRow[]{
  * certainExcess is what is taxable whatever the previous employer used. Never persisted, never a confirmable result. */
 export function boundMyTaxBasis(input:Omit<TaxBasisReplayInput,'openingExemptionUsed'|'ledger'>):TaxBasisBounds{
  const rows=replayMyTaxBasis({...input,openingExemptionUsed:{},ledger:true});
- const settings=new Map(input.settings.map(setting=>[setting.code.trim().toUpperCase(),setting]));
+ const settings=taxBasisSettingsByCode(input.settings).byCode;
  const codes=new Map<string,{code:string;cap:number;eligible:number;exemptMax:number;certainExcess:number}>();
  const months=rows.map(row=>{
   const entries=(row.basis.exemptionLedger as {entries:TaxBasisLedgerEntry[]}).entries;

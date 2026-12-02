@@ -42,6 +42,9 @@ async function permission(tx:Tx,ctx:SessionContext,companyId:string,write=false)
  if(!authority?.ok)fail('Your payroll authority changed. Sign in again.');
 }
 type Settings=ImportedTaxSetting;
+const MONTH_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
+/** "2026-09" as "September 2026" for messages payroll staff read. */
+const monthName=(period:string)=>/^\d{4}-(0[1-9]|1[0-2])$/.test(period)?`${MONTH_NAMES[Number(period.slice(5))-1]} ${period.slice(0,4)}`:period;
 async function settingsTx(tx:Tx,lock=false){
  if(lock)await tx.execute(sql`select id from pay_component order by id for share`);
  const settings=await importedTaxSettingsTx(tx);
@@ -89,8 +92,8 @@ async function linesTx(tx:Tx,slip:SourceSlip,employmentId:string,companyId:strin
  if(!Array.isArray(componentLines))fail(`${slip.period}: original Pay Item detail was not saved.`);
  const out:InputLine[]=[];let basicIncluded=false;
  for(const raw of componentLines){
-  if(!object(raw)||typeof raw.code!=='string'||!Array.isArray(raw.buckets))fail(`${slip.period}: original Pay Item ownership is incomplete.`);
-  const setting=settings.find(s=>s.code===raw.code);if(!setting)fail(`${slip.period}: ${raw.code} has no exact current Pay Item.`);
+  if(!object(raw)||typeof raw.code!=='string'||!Array.isArray(raw.buckets))fail(`${monthName(slip.period)}: this payslip's pay item detail is incomplete, so it cannot be corrected. Reprocess the payslip in its payroll run, then preview again.`);
+  const setting=settings.find(s=>s.code===raw.code);if(!setting)fail(`${monthName(slip.period)}: the Pay Item ${raw.code}${typeof raw.name==='string'&&raw.name.trim()?` (${raw.name.trim()})`:''} used on this payslip no longer exists. Restore it under Pay Items, then preview again.`);
   let amount=0,direction:'earning'|'deduction'|null=null;
   for(const b of raw.buckets){if(!object(b)||typeof b.bucket!=='string'||!['wage','ot','bonus','reimburse','deduct'].includes(b.bucket))fail('Original cash bucket is unsupported.');const n=money(b.amount);if(n===null)fail('Original cash amount is malformed.');const next=b.bucket==='deduct'?'deduction':'earning';if(direction&&direction!==next)fail('A source item mixes monetary directions.');direction=next;amount=round(amount+n);}
   if(direction===null)fail('Original Pay Item contribution is unavailable.');
@@ -98,8 +101,11 @@ async function linesTx(tx:Tx,slip:SourceSlip,employmentId:string,companyId:strin
   out.push({code:raw.code,amount,direction});
  }
  const nc=readPcbNonCash(slip.statutory.pcbNonCash);
- if(nc)for(const [index,entry] of nc.ownedEaEntries.entries()){const setting=settings.find(setting=>setting.code===entry.code);if(!setting)fail(`${slip.period}: ${entry.code} original noncash Pay Item is unavailable.`);out.push({code:entry.code,amount:entry.entered,direction:'noncash',settingId:setting.id,rowNum:1000000+index,nonCashSource:{source:entry.source,...(entry.sourceId?{sourceId:entry.sourceId}:{})}});}
- if(!basicIncluded&&Number(slip.basic)!==0){if(settings.some(s=>s.code==='BASIC'&&s.id!=='system-basic-salary'))fail(`${slip.period}: the original basic Pay Item identity is unavailable.`);out.unshift({code:'BASIC',amount:Number(slip.basic),direction:'earning'});}
+ if(nc)for(const [index,entry] of nc.ownedEaEntries.entries()){const setting=settings.find(setting=>setting.code===entry.code);if(!setting)fail(`${monthName(slip.period)}: the benefit-in-kind Pay Item ${entry.code} used on this payslip no longer exists. Restore it under Pay Items, then preview again.`);out.push({code:entry.code,amount:entry.entered,direction:'noncash',settingId:setting.id,rowNum:1000000+index,nonCashSource:{source:entry.source,...(entry.sourceId?{sourceId:entry.sourceId}:{})}});}
+ // c05796a3 — payroll pays basic only from the Personnel Basic Salary record (feedback 64fb5e48), never through a company's
+ // BASIC Pay Item, and taxes it as normal remuneration. The saved paid basic therefore replays under the built-in basic
+ // identity whether or not a legacy BASIC Pay Item exists. A legacy itemised BASIC line (above) keeps its own item.
+ if(!basicIncluded&&Number(slip.basic)!==0)out.unshift({code:'BASIC',amount:Number(slip.basic),direction:'earning',settingId:SYSTEM_BASIC_TAX_SETTING.id});
  return out;
 }
 /** 23 November 2026 (ADR-0167, board item 0af23331): after saved payslip evidence, the accepted TP3 for the year is the
@@ -158,9 +164,14 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
   const input:Parameters<typeof pack.payroll.replayTaxBasis>[0]['slips']=[];
   for(const slip of included)input.push({id:slip.id,period:slip.period,runOrder:slip.runOrder,sourceKind:slip.historyAttemptId?'import' as const:'native' as const,sourceLines:await linesTx(tx,slip,who.id,selection.companyId,settings,cache,ctx),statutory:slip.statutory,expectedGross:Number(slip.gross),expectedOtherDeductions:Number(slip.deductions)});
   const hashes=cache.sourceHashes??new Map((await taxBasisSourceRowsTx(tx,slips.map(slip=>slip.id))).map(source=>[source.id,importedSourceHash(source)]));
-  const capped=input.some(row=>importedTaxNeedsOpening(row.sourceLines.map((line,index)=>({...line,originalCode:line.code,rowNum:line.rowNum??index,settingId:line.settingId??settings.find(setting=>setting.code===line.code)?.id??''})),settings,rulesByPeriod[row.period].rules));
+  // c05796a3 — the built-in basic identity joins the replay settings only when a native basic line names it beside a
+  // company BASIC Pay Item, so every employee who replayed before keeps byte-identical settings and evidence.
+  const namesSystemBasic=input.some(row=>row.sourceLines.some(line=>line.settingId===SYSTEM_BASIC_TAX_SETTING.id));
+  const replaySettings=namesSystemBasic&&!settings.some(setting=>setting.id===SYSTEM_BASIC_TAX_SETTING.id)?[...settings,SYSTEM_BASIC_TAX_SETTING]:settings;
+  const lineSetting=(line:InputLine)=>line.settingId!==undefined?replaySettings.find(setting=>setting.id===line.settingId):replaySettings.find(setting=>setting.code===line.code&&setting.id!==SYSTEM_BASIC_TAX_SETTING.id)??replaySettings.find(setting=>setting.code===line.code);
+  const capped=input.some(row=>importedTaxNeedsOpening(row.sourceLines.map((line,index)=>({...line,originalCode:line.code,rowNum:line.rowNum??index,settingId:lineSetting(line)?.id??''})),replaySettings,rulesByPeriod[row.period].rules));
   const opening=resolveTaxOpeningEvidence({year:selection.year,employmentId:who.id,companyId:selection.companyId,required:capped,requiredSourceIds:included.map(slip=>slip.id),sources:slips.map(slip=>({id:slip.id,sourceHash:hashes.get(slip.id)!,statutory:slip.statutory}))});
-  const partialMonths=()=>input.map(row=>({payslipId:row.id,period:row.period,items:row.sourceLines.map(line=>{const setting=settings.find(setting=>setting.code===line.code)!;return{code:line.code,name:setting.name,amount:line.amount,direction:line.direction,includedInPcb:setting.includedInPcb,remunerationType:setting.pcbRemunerationType,exemptionCode:setting.pcbExemptionCode};})}));
+  const partialMonths=()=>input.map(row=>({payslipId:row.id,period:row.period,items:row.sourceLines.map(line=>{const setting=lineSetting(line)!;return{code:line.code,name:setting.name,amount:line.amount,direction:line.direction,includedInPcb:setting.includedInPcb,remunerationType:setting.pcbRemunerationType,exemptionCode:setting.pcbExemptionCode};})}));
   const heldDetail=(reason:string,field:string,affects:string[]):TaxBasisEmployee=>({...blocked(reason),recordCount:included.length,partialMonths:partialMonths(),missingEvidence:[{field,affects,reason}]});
   const hasSavedYearUsage=slips.some(({statutory:st})=>st.taxBasisOpeningExemptionYear===selection.year
     && object(st.taxBasisOpeningExemptionUsed) && Object.values(st.taxBasisOpeningExemptionUsed).some(value=>value!==0));
@@ -185,7 +196,7 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
    else if(group?.interleaved)hold={code:'group_history_unavailable',reason:`Income tax history from ${group.interleaved.companyName} for ${group.interleaved.period} falls between this company's selected months. Select the months before ${group.interleaved.period} and after it separately.`,status:'blocked'};
    else if(group?.opening){tp3Replaced=group.opening.tp3==='replaced';groupUsed=addUsage(...group.opening.months.map(month=>month.exemptionUsed));}
   }
-  const replayInput={year:selection.year,upToMonth:selection.upToMonth,slips:input,settings,rulesByPeriod};
+  const replayInput={year:selection.year,upToMonth:selection.upToMonth,slips:input,settings:replaySettings,rulesByPeriod};
   if(hold){
    const held=heldDetail(hold.reason,'priorEmployerExemptionUsage',['taxableWages','exemptWages','optionalDeductions','pcbComparison']);
    // Review-only ranges: never persisted (a held employee writes no revision) and never confirmable; totals stay null.
@@ -207,6 +218,12 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
   // A fresh correction may explicitly supersede a stale source. It must still be exactly reconstructible.
   try{effective=cache.effective!==undefined?cache.effective:await readEffectiveTaxBasesTx(tx,ctx,included.map(s=>s.id));}catch(error){if(!(error instanceof PayrollTaxBasisError)||!error.message.startsWith('Saved payroll changed')&&!error.message.startsWith('Imported wage inputs require review'))throw error;}
   const superseded=cache.superseded??await supersededTaxBasisRowsTx(tx,included.map(slip=>slip.id));
+  // Applied settings are the evidence each month replayed under. With both BASIC identities present, a month names only
+  // the one its own lines used; otherwise the list is exactly what it was before c05796a3.
+  const appliedSettingsFor=(payslipId:string,items:readonly{code:string}[])=>{
+   const used=new Set((input.find(row=>row.id===payslipId)?.sourceLines??[]).map(line=>lineSetting(line)?.id));
+   return replaySettings.filter(setting=>items.some(item=>item.code===setting.code)&&(replaySettings===settings||setting.code!=='BASIC'||used.has(setting.id)));
+  };
   const months:TaxBasisMonth[]=[];let ytdTaxable=0,ytdExempt=0,ytdBenefits=0;
   // d9ded29c — a month's taxable income is what payroll's year-to-date fold takes for this record: its cash (normal +
   // additional) plus the taxable BIK/VOLA it owns, counted once in the month and run it belongs to. Both sides of the
@@ -224,7 +241,7 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
    const exempt=money(row.basis.exempt);if(exempt===null)fail('The country pack did not return exact exemption evidence.');
    const old=(superseded.get(source.id)??[]).map(id=>({id}));
    const items=row.basis.items.map((item,index)=>{const saved=previous?.items[index];return {...item,previousTreatment:saved?.code===item.code&&saved.amount===item.amount?saved.latestTreatment:item.previousTreatment};});
-   const basis:TaxBasisValue={...validatedTaxBasis(row.basis),items,supersedes:old.map(r=>r.id),settingsHash,appliedSettings:settings.filter(setting=>row.basis.items.some(item=>item.code===setting.code)),rulesEvidence:rulesEvidence[row.period],rulesState:ruleStates.get(row.period),
+   const basis:TaxBasisValue={...validatedTaxBasis(row.basis),items,supersedes:old.map(r=>r.id),settingsHash,appliedSettings:appliedSettingsFor(row.payslipId,row.basis.items),rulesEvidence:rulesEvidence[row.period],rulesState:ruleStates.get(row.period),
      // The comparable source stays as before for a saved opening (absent); provenance and the ledger are additive keys
      // excluded from comparison(), so an unchanged employee creates no new revision.
      ...(openingInfo&&openingInfo.source!=='saved_payslip'?{openingExemptionSource:openingInfo.source}:{}),
