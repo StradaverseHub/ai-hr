@@ -99,7 +99,11 @@ export async function populateAiDeliveryFinancial(c:AiDeliveryFixtureContext):Pr
   const result=await saveRewardAccessChange(by,input,preview.digest);
   if(result.pending||result.status!=='applied_no_second_approval')return refuse();
  }
- await addFixtureSeat(checker.userId,'gr');
+ // Board 5785648f: Group Rewards is a whole-group role and can no longer be added to one review. The independent Group
+ // Rewards checker holds the fixture's whole-group grant instead (fixture-only, written as the owner like the other
+ // fictional prerequisites); it reaches this review through that role.
+ await c.owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${c.tenantId}::uuid,${checker.userId}::uuid,'gr',true,1)
+  on conflict (tenant_id,user_id,role) do update set active=true`);
  const selection={employmentIds:[],adoptLegacy:false},governance=await getRewardUnitGovernance(admin,rewardId),selectionPreview=await previewRewardSeniorMembership(admin,rewardId,governance.revision,selection);
  await saveRewardSeniorMembership(admin,rewardId,governance.revision,selection,selectionPreview.digest);
  await confirmRewardGovernance(checker,rewardId,(await getRewardUnitGovernance(checker,rewardId)).revision,'selection');
