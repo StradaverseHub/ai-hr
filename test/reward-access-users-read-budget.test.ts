@@ -33,9 +33,10 @@ import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
 
 type Key='saveRewardAccessUserAction';
-/** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note. */
+/** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
+ * Measured on the CI runner (run 46840588789, RDUSERS_BUDGET lines): 1 transaction, 4 statements, 60 reviews or one. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- saveRewardAccessUserAction:{transactions:1,statements:8},
+ saveRewardAccessUserAction:{transactions:1,statements:4},
 };
 let b:Base,admin:SessionContext,bigCycle:string,smallCycle:string,companies:string[]=[];
 const measured:Record<string,{transactions:number;statements:number}>={};
