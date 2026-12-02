@@ -343,6 +343,12 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11420,version:'7',when:1795495008020,tag:'8020_reward_review_7662ab33_correction',breakpoints:true},
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
  {idx:11440,version:'7',when:1795495008040,tag:'8040_audit_filter_anchors',breakpoints:true},
+ // Approved Rewards items (2 December 2026): the shared full set-up rights predicate.
+ {idx:11450,version:'7',when:1795495008050,tag:'8050_reward_full_config_admin',breakpoints:true},
+ // Boards 5785648f + b47378d2 — Access › Users: whole-group roles, scope grants, Organisation & route projection, backfill step.
+ {idx:11490,version:'7',when:1795495008090,tag:'8090_reward_access_whole_group_users',breakpoints:true},
+ {idx:11500,version:'7',when:1795495008100,tag:'8100_reward_access_scope_grants',breakpoints:true},
+ {idx:11510,version:'7',when:1795495008110,tag:'8110_reward_access_backfill',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
