@@ -33777,7 +33777,7 @@
     "edit": "Sửa",
     "remove": "Gỡ bỏ",
     "lockedHelp": "Chỉ có thể xem phân công cho đến khi kỳ xét duyệt trở về Bản nháp.",
-    "lastGrHelp": "Phải giữ người xét duyệt Thưởng Tập đoàn. Sửa để thay người xét duyệt này.",
+    "lastGrHelp": "Chưa có Group Rewards cho toàn tập đoàn. Hãy cấp Group Rewards cho toàn tập đoàn, rồi xóa mục một đợt xét duyệt này.",
     "empty": "Không có phân công phù hợp bộ lọc.",
     "noScopes": "Không có phạm vi xét duyệt được phép. Hãy tạo kỳ xét duyệt trong cấu hình Thưởng trước.",
     "saved": "Đã lưu thay đổi quyền truy cập.",
@@ -33833,7 +33833,8 @@
       "reason": "Lý do từ chối (ít nhất 10 ký tự)",
       "proxy": "Người được đại diện",
       "dates": "Đến ngày (không bắt buộc)",
-      "self": "Bạn không thể thêm hoặc mở rộng quyền Rewards của chính mình. Hãy nhờ một quản trị viên Rewards khác."
+      "self": "Bạn không thể thêm hoặc mở rộng quyền Rewards của chính mình. Hãy nhờ một quản trị viên Rewards khác.",
+      "wholeGroupOnly": "Group Rewards bao quát toàn tập đoàn. Hãy cấp cho toàn tập đoàn thay vì một đợt xét duyệt."
     },
     "unavailable": "Tài khoản không khả dụng · {id}",
     "lastRequiredHelp": "Vai trò phê duyệt bắt buộc. Chỉnh sửa để thay thế người này.",
@@ -33852,7 +33853,9 @@
     "noLoginHelp": "Những người được đánh dấu \"Chưa có tài khoản đăng nhập\" là nhân viên đang làm việc nhưng chưa được mời vào AIHR. Hãy đề nghị bộ phận nhân sự mời họ trước khi giao vai trò đãi ngộ.",
     "coverageFilter": "Mức độ đầy đủ",
     "coverageAll": "Tất cả đợt xét duyệt",
-    "coverageMissingOnly": "Chỉ các đợt xét duyệt thiếu vai trò bắt buộc"
+    "coverageMissingOnly": "Chỉ các đợt xét duyệt thiếu vai trò bắt buộc",
+    "wholeGroupHolder": "{name} · Toàn tập đoàn",
+    "oldGroupRewardsSeat": "Một đợt xét duyệt (thiết lập cũ)"
   },
   "rewardsDeletion": {
     "view": "Xem",
@@ -41988,7 +41991,8 @@
       "noCompanyCeo": "{company} không có Company CEO đang hoạt động",
       "noBuCeo": "{unit} không có BU CEO đang hoạt động",
       "gaps": "{count, plural, one {# thiếu sót:} other {# thiếu sót:}}",
-      "covered": "Mọi công ty đều có Company CEO đang hoạt động và mọi BU đều có BU CEO đang hoạt động."
+      "covered": "Mọi công ty đều có Company CEO đang hoạt động và mọi BU đều có BU CEO đang hoạt động.",
+      "oldSetup": "Một đợt xét duyệt (thiết lập cũ)"
     },
     "approvalsOnly": "Chỉ phê duyệt"
   },

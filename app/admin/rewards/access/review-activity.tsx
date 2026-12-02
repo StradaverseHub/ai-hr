@@ -5,6 +5,7 @@ import { Card, btnPrimary, inputCls } from '@/components/ui';
 import type { SessionContext } from '@/db/client';
 import { rewardReviewActivity } from '@/packs/rewards/activity';
 import type { RewardAccessAdministration } from '@/packs/rewards/service';
+import { rewardCycleLabel } from '@/packs/rewards/cycle-label';
 
 export async function RewardReviewActivity({ session, value, reviewId, actorId, subjectId }: {
   session: SessionContext; value: RewardAccessAdministration; reviewId?: string; actorId?: string; subjectId?: string;
@@ -31,7 +32,7 @@ export async function RewardReviewActivity({ session, value, reviewId, actorId, 
       <label className="grid gap-1 text-sm">{t('review')}
         <select name="review" defaultValue={selected} className={inputCls}>
           <option value="">{rewards('reviewList.all')}</option>
-          {[...reviews].map(([id, review]) => <option key={id} value={id}>{review.company} · {review.unit} · {review.cycle}</option>)}
+          {[...reviews].map(([id, review]) => <option key={id} value={id}>{review.company} · {review.unit} · {rewardCycleLabel(review.cycle, review.year)}</option>)}
         </select>
       </label>
       <label className="grid gap-1 text-sm">{t('actor')}

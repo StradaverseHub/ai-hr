@@ -21,7 +21,9 @@ export const missingRewardRoles = (required: readonly RewardRole[], active: read
 export function wholeGroupCoverageTx(tx: Tx, unitId: string) {
     return tx.execute<{ role: RewardRole }>(sql`select app.reward_group_coverage_roles(${unitId}::uuid) as role`);
 }
-export type RewardRoleCoverage = { role: RewardRole; required: boolean; activeHolders: { userId: string; name: string | null; email: string | null }[] };
+/** wholeGroup: an active, eligible whole-group grant (Group Rewards, CTRO, Executive Chairman) covers this role for the
+ *  unit (app.reward_group_coverage_roles; board 5785648f). Names come from the group-holder directory, not from here. */
+export type RewardRoleCoverage = { role: RewardRole; required: boolean; wholeGroup: boolean; activeHolders: { userId: string; name: string | null; email: string | null }[] };
 export type RewardUnitCoverage = { unitId: string; roles: RewardRoleCoverage[]; missing: RewardRole[] };
 /** Per-unit coverage for units the caller can already read (RLS decides). No roster or pay fact is loaded. */
 export async function rewardUnitCoverage(tx: Tx, unitIds: string[]): Promise<RewardUnitCoverage[]> {
@@ -34,8 +36,17 @@ export async function rewardUnitCoverage(tx: Tx, unitIds: string[]): Promise<Rew
     `);
     const byId = new Map(units.map(u => [u.id, u]));
     return unitIds.filter(id => byId.has(id)).map(unitId => {
-        const required = rewardRequiredRoles(byId.get(unitId)!), mine = holders.filter(h => h.unitId === unitId);
-        const roles = rewardRoles.map(role => ({ role, required: required.includes(role), activeHolders: mine.filter(h => h.role === role).map(({ userId, name, email }) => ({ userId, name, email })) }));
-        return { unitId, roles, missing: missingRewardRoles(required, [...mine, ...coverage.filter(row => row.unitId === unitId)]) };
+        const required = rewardRequiredRoles(byId.get(unitId)!), mine = holders.filter(h => h.unitId === unitId), group = coverage.filter(row => row.unitId === unitId);
+        const roles = rewardRoles.map(role => ({ role, required: required.includes(role), wholeGroup: group.some(row => row.role === role), activeHolders: mine.filter(h => h.role === role).map(({ userId, name, email }) => ({ userId, name, email })) }));
+        return { unitId, roles, missing: missingRewardRoles(required, [...mine, ...group]) };
     });
 }
+/** Board 5785648f: the whole-group Group Rewards, CTRO and Executive Chairman holders for the Access Users table, its
+ *  count and its coverage names. One statement; the database returns rows only to people who administer Rewards access
+ *  (group administrator, full set-up rights, or an eligible per-review Group Rewards seat) and none to anyone else. */
+export type RewardGroupRoleHolder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec'; active: boolean; eligible: boolean; revision: number; changedOn: string | null };
+export function rewardGroupRoleHoldersTx(tx: Tx) {
+    return tx.execute<RewardGroupRoleHolder>(sql`select user_id as "userId", name, email, role, active, eligible, revision, changed_on::text as "changedOn" from app.reward_access_group_holders()`);
+}
+/** A whole-group holder counts (users count, coverage) only while the grant is active and the person is eligible. */
+export const rewardGroupHolderActive = (h: Pick<RewardGroupRoleHolder, 'active' | 'eligible'>) => h.active && h.eligible;

@@ -33777,7 +33777,7 @@
     "edit": "Sunting",
     "remove": "Buang",
     "lockedHelp": "Penugasan hanya boleh dilihat sehingga semakan dikembalikan kepada Draf.",
-    "lastGrHelp": "Liputan Ganjaran Kumpulan diperlukan. Sunting untuk menggantikan penyemak ini.",
+    "lastGrHelp": "Belum ada Group Rewards untuk seluruh kumpulan. Berikan Group Rewards untuk seluruh kumpulan, kemudian buang entri satu semakan ini.",
     "empty": "Tiada penugasan sepadan dengan penapis ini.",
     "noScopes": "Tiada skop semakan dibenarkan. Cipta semakan dalam konfigurasi Ganjaran dahulu.",
     "saved": "Perubahan akses disimpan.",
@@ -33833,7 +33833,8 @@
       "reason": "Sebab penolakan (sekurang-kurangnya 10 aksara)",
       "proxy": "Orang yang diwakili",
       "dates": "Hingga (pilihan)",
-      "self": "Anda tidak boleh menambah atau meluaskan akses Ganjaran anda sendiri. Minta pentadbir Ganjaran lain."
+      "self": "Anda tidak boleh menambah atau meluaskan akses Ganjaran anda sendiri. Minta pentadbir Ganjaran lain.",
+      "wholeGroupOnly": "Group Rewards meliputi seluruh kumpulan. Berikannya untuk seluruh kumpulan, bukan untuk satu semakan."
     },
     "unavailable": "Akaun tidak tersedia · {id}",
     "lastRequiredHelp": "Peranan kelulusan wajib. Sunting untuk menggantikan orang ini.",
@@ -33852,7 +33853,9 @@
     "noLoginHelp": "Orang bertanda \"Belum ada log masuk\" ialah pekerja aktif yang belum dijemput ke AIHR. Minta HR menjemput mereka sebelum memberikan peranan Ganjaran.",
     "coverageFilter": "Liputan",
     "coverageAll": "Semua semakan",
-    "coverageMissingOnly": "Hanya semakan yang kekurangan peranan wajib"
+    "coverageMissingOnly": "Hanya semakan yang kekurangan peranan wajib",
+    "wholeGroupHolder": "{name} · Seluruh kumpulan",
+    "oldGroupRewardsSeat": "Satu semakan (persediaan lama)"
   },
   "rewardsDeletion": {
     "view": "Lihat",
@@ -41988,7 +41991,8 @@
       "noCompanyCeo": "{company} tiada Company CEO yang aktif",
       "noBuCeo": "{unit} tiada BU CEO yang aktif",
       "gaps": "{count, plural, one {# jurang:} other {# jurang:}}",
-      "covered": "Setiap syarikat mempunyai Company CEO yang aktif dan setiap BU mempunyai BU CEO yang aktif."
+      "covered": "Setiap syarikat mempunyai Company CEO yang aktif dan setiap BU mempunyai BU CEO yang aktif.",
+      "oldSetup": "Satu semakan (persediaan lama)"
     },
     "approvalsOnly": "Kelulusan sahaja"
   },

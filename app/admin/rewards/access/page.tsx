@@ -15,7 +15,7 @@ import {WholeGroupRoles} from './whole-group-roles';
 import { RewardReviewActivity } from './review-activity';
 import { RewardApprovalMatrix } from './approval-matrix';
 import {RewardAccessUsers} from './users';
-import {rewardGroupRoleDirectory} from '@/packs/rewards/group-roles';
+import {rewardActiveAccessUserCount} from '@/packs/rewards/access-users-model';
 export default async function RewardAccessPage({searchParams}:{searchParams:Promise<{tab?:string;cycle?:string;review?:string;actor?:string;subject?:string;copy?:string;policyError?:string;groupRoleError?:string}>}){
  await requireModule('rewards');const{s}=await scopedSession(),t=await getTranslations('rewardsAccess'),v=await getTranslations('rewardDeskAccess'),p=await getTranslations('rewardAccessPolicy'),c=await getTranslations('rewardsAccessControl'),b=await getTranslations('rewardsAccessBatch'),sp=await searchParams;
  const setup=await rewardSetupEntry(s);
@@ -40,8 +40,7 @@ export default async function RewardAccessPage({searchParams}:{searchParams:Prom
  </div>;
  const permissions=await roleGrid(),pages=await rewardPersonalPages(s);
  // Board f156ce40: the earlier "Approval role coverage" tab is the Users tab's coverage detail; Approval Matrix is its own page.
- const tab=sp.tab==='activity'?'activity':!permissions||sp.tab==='users'||sp.tab==='matrix'?'users':'roles',count=new Set(value.members.filter(m=>!m.disabled).map(m=>m.userId)).size;
- const directory=tab==='users'?await rewardGroupRoleDirectory(s).catch(()=>[]):[];
+ const tab=sp.tab==='activity'?'activity':!permissions||sp.tab==='users'||sp.tab==='matrix'?'users':'roles',count=rewardActiveAccessUserCount(value.members,value.wholeGroup);
  const seg=(on:boolean)=>`inline-flex min-h-9 items-center gap-1.5 rounded-md px-4 text-sm ${on?'bg-primary font-semibold text-primary-foreground':'text-foreground hover:bg-muted'}`;
  return <div data-tour="rewards-access" className="w-full space-y-6"><PageHeader title={v('title')} description={v('description')}/>{setupLink}
   {sp.policyError&&<ErrorBanner message={p('error')}/>}<RewardAccessRequests requests={requests} value={value}/>
@@ -51,8 +50,8 @@ export default async function RewardAccessPage({searchParams}:{searchParams:Prom
    <Link href="/admin/rewards/access?tab=users" aria-current={tab==='users'?'page':undefined} className={seg(tab==='users')}>{v('usersTab')} <span className="text-xs opacity-80">{count}</span></Link></span>
    <Link href="/admin/rewards/access?tab=activity" aria-current={tab==='activity'?'page':undefined} className="text-sm font-semibold text-primary hover:underline">{t('reviewActivity.title')} ›</Link></nav>
   {tab==='activity'?<RewardReviewActivity session={s} value={value} reviewId={sp.review} actorId={sp.actor} subjectId={sp.subject}/>:tab==='roles'&&permissions?<RewardRolePermissions grid={permissions} holders={value.members.filter(m=>!m.disabled).map(m=>({role:m.role,name:m.name,proxy:!!m.coversUserId}))}/>
-   :<div className="space-y-5"><RewardAccessUsers value={value} directory={directory} pages={pages} selfUserId={s.userId??null}/>
-    <details open={sp.tab==='matrix'||!!sp.cycle} className="rounded-lg border border-border bg-card p-4"><summary className="cursor-pointer font-semibold">{v('coverageDetail')}</summary><div className="mt-3"><RewardApprovalMatrix value={value} cycleId={sp.cycle} groupSession={setup.bootstrap ? s : undefined}/></div></details>
+   :<div className="space-y-5"><RewardAccessUsers value={value} pages={pages} selfUserId={s.userId??null}/>
+    <details open={sp.tab==='matrix'||!!sp.cycle} className="rounded-lg border border-border bg-card p-4"><summary className="cursor-pointer font-semibold">{v('coverageDetail')}</summary><div className="mt-3"><RewardApprovalMatrix value={value} cycleId={sp.cycle}/></div></details>
     <h2 className="pt-2 font-semibold">{v('seatsHeading')}</h2>{groupRoles}<RewardAccessEditor value={value} requests={requests} initialCopy={sp.copy==='1'}/><RewardPersonalPages value={value} pages={pages}/></div>}
  </div>;
 }

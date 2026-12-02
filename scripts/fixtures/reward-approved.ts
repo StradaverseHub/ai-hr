@@ -1,7 +1,7 @@
 /** Real approved configuration fixture; never used by production or as a policy bypass. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
-import {person,appUser,roleAssignment,jobGrade,company} from '../../db/schema';
+import {person,appUser,roleAssignment,jobGrade,company,employment} from '../../db/schema';
 import type {Db,SessionContext} from '../../db/client';
 import {ARCHITECTURE_GRADES,architectureGrade} from '../../packs/job-architecture/model';
 import {saveRewardLibrary,submitRewardLibrary,confirmRewardLibrary} from '../../packs/rewards/libraries';
@@ -12,8 +12,28 @@ import {defaultPolicy,type RewardPolicy} from '../../packs/rewards/model';
 import {saveRewardSetupPlan,submitRewardSetupPlan,approveRewardSetupPlan,rewardSetupPlan,saveRewardPlanConfiguration} from '../../packs/rewards/plan-configuration';
 import type {PlannedRewardUnitInput} from '../../packs/rewards/service';
 export function approvedRewardFixtures(owner:{db:Db}) {
+/** Board 5785648f (migration 8090): a review can only be created while an active, eligible whole-group Group Rewards
+ * holder exists, and creating it seats nobody. Only where that creator is installed (an older prefix in an upgrade test
+ * keeps its own behaviour), fixtures keep one fictional whole-group Group Rewards holder per tenant. Their employment is
+ * in an archived fictional company, so no review roster, company list or Review Plans grid includes them. */
+async function wholeGroupCreatorInstalled(){
+ const [row]=await owner.db.execute<{installed:boolean}>(sql`select coalesce(position('5785648f' in pg_get_functiondef(to_regprocedure('app.reward_config_create_planned_unit(uuid,uuid,uuid)')))>0,false) as installed`);
+ return !!row?.installed;
+}
+async function ensureFixtureWholeGroupGroupRewards(tenantId:string){
+ if(!await wholeGroupCreatorInstalled())return;
+ const marker='Fictional whole-group Group Rewards';
+ const [existing]=await owner.db.execute<{ok:boolean}>(sql`select exists(select 1 from reward_group_role_grant g join app_user u on u.id=g.user_id and u.tenant_id=g.tenant_id join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where g.tenant_id=${tenantId}::uuid and g.role='gr' and g.active and p.full_name=${marker}) as ok`);
+ if(existing?.ok)return;
+ const [office]=await owner.db.insert(company).values({tenantId,legalName:'Fictional group rewards office '+randomUUID().slice(0,8),archivedAt:new Date()}).returning({id:company.id});
+ const [p]=await owner.db.insert(person).values({tenantId,fullName:marker,primaryEmail:randomUUID()+'@reward-group.test'}).returning({id:person.id});
+ await owner.db.insert(employment).values({tenantId,personId:p.id,companyId:office.id,hiredOn:'2000-01-01',employeeCode:'GR-'+randomUUID().slice(0,8)});
+ const [u]=await owner.db.insert(appUser).values({tenantId,personId:p.id,workosUserId:randomUUID()}).returning({id:appUser.id});
+ await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${tenantId}::uuid,${u.id}::uuid,'gr',true,1)`);
+}
 async function ensureFixtureSetupGrant(ctx:SessionContext,createdBy=ctx.userId){
  if(!ctx.userId||!createdBy)throw new Error('A real fixture setup actor is required.');
+ await ensureFixtureWholeGroupGroupRewards(ctx.tenantId);
  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
   select ${ctx.tenantId}::uuid,${ctx.userId}::uuid,null,'gr','2000-01-01',${createdBy}::uuid,'Explicit fictional setup authority'
   where not exists(select 1 from reward_setup_grant where tenant_id=${ctx.tenantId}::uuid and user_id=${ctx.userId}::uuid and company_id is null and role='gr' and active and valid_from<='2000-01-01' and valid_to is null)`);
@@ -74,7 +94,12 @@ async function setupRewardLibrariesFixture(ctx:SessionContext,year:number,basePo
 async function createApprovedRewardUnit(ctx:SessionContext,raw:PlannedRewardUnitInput,fixturePolicy?:RewardPolicy,fixtureTargets?:{companyId:string;businessUnitId:string}[]){
  const {createRewardUnit}=await import('../../packs/rewards/service');
  const plan=await createApprovedRewardPlan(ctx,raw,fixturePolicy,fixtureTargets);
- return createRewardUnit(ctx,{...raw,name:plan.name,cycleId:undefined,approvedPlanVersionId:plan.versionId});
+ await ensureFixtureWholeGroupGroupRewards(ctx.tenantId);
+ const id=await createRewardUnit(ctx,{...raw,name:plan.name,cycleId:undefined,approvedPlanVersionId:plan.versionId});
+ // Existing regressions were written for the old set-up, where the creator held the review's Group Rewards seat. Since
+ // 5785648f creation seats nobody; the fixture records that old-set-up seat itself, as other historical fixtures do.
+ if(await wholeGroupCreatorInstalled()&&ctx.userId)await owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role,valid_from) values(${ctx.tenantId}::uuid,${id}::uuid,${ctx.userId}::uuid,'gr',timezone('Asia/Kuala_Lumpur',now())::date) on conflict do nothing`);
+ return id;
 }
 /** The independently approved shared plan (and its checked company structure, libraries and PAT) that
  * createApprovedRewardUnit creates one review from; plan-level review creation tests use it directly. */

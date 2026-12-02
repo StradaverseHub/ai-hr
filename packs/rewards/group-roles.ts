@@ -7,7 +7,7 @@ import { withRewardsTenant } from '../../core/module-gate';
 import type { SessionContext } from '../../db/client';
 
 export const wholeGroupRewardRoles = ['gr', 'ctro', 'ec'] as const;
-type WholeGroupRewardRole = (typeof wholeGroupRewardRoles)[number];
+export type WholeGroupRewardRole = (typeof wholeGroupRewardRoles)[number];
 
 export function rewardGroupRoleDirectory(session: SessionContext) {
   return withRewardsTenant(session, tx => tx.execute<{

@@ -33777,7 +33777,7 @@
     "edit": "Edit",
     "remove": "Remove",
     "lockedHelp": "Assignments are view only until this review returns to Draft.",
-    "lastGrHelp": "Required Group Rewards coverage. Edit to replace this reviewer.",
+    "lastGrHelp": "No whole-group Group Rewards yet. Grant Group Rewards for the whole group, then remove this one-review entry.",
     "empty": "No assignments match these filters.",
     "noScopes": "No authorised review scopes are available. Create a review in Rewards configuration first.",
     "saved": "Access change saved.",
@@ -33833,7 +33833,8 @@
       "reason": "Reason for rejection (at least 10 characters)",
       "proxy": "Person being covered",
       "dates": "Until (optional)",
-      "self": "You cannot add or widen your own Rewards access. Ask another Rewards administrator."
+      "self": "You cannot add or widen your own Rewards access. Ask another Rewards administrator.",
+      "wholeGroupOnly": "Group Rewards covers the whole group. Grant it for the whole group instead of one review."
     },
     "unavailable": "Unavailable account · {id}",
     "lastRequiredHelp": "Required approval role. Edit to replace this person.",
@@ -33852,7 +33853,9 @@
     "noLoginHelp": "People marked \"No login yet\" are active employees who have not been invited to AIHR. Ask HR to invite them before giving them a Rewards role.",
     "coverageFilter": "Coverage",
     "coverageAll": "All reviews",
-    "coverageMissingOnly": "Only reviews missing a required role"
+    "coverageMissingOnly": "Only reviews missing a required role",
+    "wholeGroupHolder": "{name} · Whole group",
+    "oldGroupRewardsSeat": "One review (old set-up)"
   },
   "rewardsDeletion": {
     "view": "View",
@@ -41988,7 +41991,8 @@
       "noCompanyCeo": "{company} has no active Company CEO",
       "noBuCeo": "{unit} has no active BU CEO",
       "gaps": "{count, plural, one {# gap:} other {# gaps:}}",
-      "covered": "Every company has an active Company CEO and every BU an active BU CEO."
+      "covered": "Every company has an active Company CEO and every BU an active BU CEO.",
+      "oldSetup": "One review (old set-up)"
     },
     "approvalsOnly": "Approvals only"
   },

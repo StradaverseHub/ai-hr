@@ -46,3 +46,10 @@ Builds on [Rewards direct configuration](2026-11-12-rewards-direct-configuration
   (`app.reward_setup_allowed` is purpose-owned). The grid therefore never shows Full for them on those pages.
 - The stage-free entry rule for EC-confidential rows by per-review Group Rewards / CTRO / EC seats is unchanged at the
   default ("At their step"); replacing it needs the fixture evidence the plan asks for first.
+
+## Amendment, 2 December 2026 (board 5785648f)
+
+Group Rewards, CTRO and Executive Chairman are whole-group roles: the Group Rewards column of the grid applies to
+whole-group holders only, since Group Rewards can no longer be granted for a single review (see the amendment of
+`2026-11-12-rewards-direct-configuration.md`). Per-review Group Rewards seats from the old set-up keep their rights
+until they are removed.

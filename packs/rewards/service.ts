@@ -80,9 +80,9 @@ export { defaultPolicy } from './model';
 export const rewardFullView = (roles: readonly RewardRole[]) => roles.some(role => role === 'gr' || role === 'ctro' || role === 'ec');
 export class RewardError extends Error { constructor(message: string) { super(message); this.name = 'RewardError'; } }
 const idSchema = z.uuid();
-// Match the canonical catalogue display used by setup and shared policy targets. Legacy name is
-// retained data, not an alternative label for the same unit once a review has been created.
-const businessUnitDisplayName = sql<string>`coalesce(nullif(trim(${businessUnit.label}),''),${businessUnit.code})`;
+// Board 5785648f (owner, 2 December 2026): every Reward Desk screen shows a Business Unit by its name, falling back to
+// its code, never the short label (the earlier label-first display read as "GCHCE").
+const businessUnitDisplayName = sql<string>`coalesce(nullif(trim(${businessUnit.name}),''),${businessUnit.code})`;
 const moneyToCents = (v: string) => Math.round(Number(v) * 100);
 // b945f0cc: the recorded year-end exclusion is an outcome of the final approval, not a reviewed input.
 const digestOffcycle = (details: typeof rewardUnit.$inferSelect['offcycle']) => { if (!details) return details; const { yearEndExclusion: _exclusion, ecFromGrade: _ec, ...reviewed } = details; return reviewed; };

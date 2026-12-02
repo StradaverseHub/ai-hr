@@ -316,3 +316,22 @@ build on it):
   companyIds,versionRef,reason,summary,subjectUnitId?,subjectEntryIds?,restoredFrom?})`.
 - `app/admin/rewards/review-before-saving.tsx` renders the dialog (`ReviewBeforeSaving` for server forms,
   `ReviewBeforeSavingDialog` for client pages).
+
+## Amendment, 2 December 2026: Group Rewards, CTRO and Executive Chairman are whole-group roles (board 5785648f)
+
+Owner-approved plan 5785648f. Group Rewards, CTRO and Executive Chairman cover the whole group through
+`reward_group_role_grant`, with no scope assignment:
+
+- An active, eligible whole-group holder counts as covering that role on every company and review
+  (`app.reward_group_coverage_roles`), on the Access Users count, the coverage views and the removal guard
+  (`packs/rewards/maintenance.ts` `applyAccess`, matching the database guard in `app.reward_access_request_apply`).
+  `app.reward_access_group_holders()` (migration 8090) returns the holders to the people who administer Rewards access.
+- **Group Rewards cannot be per-review.** The access writers refuse a per-review Group Rewards seat
+  (`wholeGroupOnly`); old per-review seats stay as history, show as "one review (old set-up)" and may be removed while a
+  whole-group Group Rewards covers the review. Copying an earlier cycle never copies them.
+- **Creating a review seats nobody.** Migration 8090 restates `app.reward_config_create_planned_unit` without the
+  creator's Group Rewards seat; every creation needs an active, eligible whole-group Group Rewards holder (previously
+  only creators without set-up authority did). The creation lease still admits the completion in the creating
+  transaction. The uploaded-awards creator `app.reward_create_uploaded_unit` is purpose-owned (scale rule 9) and still
+  seats its uploader; that seat is an old-set-up seat like any other.
+- The section above that lets Group Rewards act "seated" on the reviews it creates is superseded by this amendment.

@@ -5,8 +5,7 @@ import type {rewardPersonalPages} from '@/packs/rewards/access-policy';
 import {HomePill} from '../../../rewards/home/pills';
 import {beginRewardViewAsAction} from './policy-actions';
 
-type Directory={userId:string;name:string;role:string;active:boolean;eligible:boolean}[];
-type UserLine={key:string;userId:string;name:string;email:string|null;role:string;scope:string[];wholeGroup:boolean;extra:string[];active:boolean};
+type UserLine={key:string;userId:string;name:string;email:string|null;role:string;scope:string[];wholeGroup:boolean;oldSetup:boolean;extra:string[];active:boolean};
 const COMPANY_SCOPED=new Set(['bu','payroll','pbp','hr_admin']),UNIT_SCOPED=new Set(['bg','proxy_bg']);
 
 /** Board f156ce40 — v42 Access · Users: one line per user and role with the companies or business units they cover, any
@@ -15,21 +14,23 @@ const COMPANY_SCOPED=new Set(['bu','payroll','pbp','hr_admin']),UNIT_SCOPED=new 
  * personal pages (reward_page_grant). Changing a seat stays in the seat editor below (two-person custody, the self rule
  * and the last-holder guard are unchanged); View as keeps its own server checks. A user whose every seat has lapsed (a
  * leaver after their last working day, or an ended seat) shows as Inactive. */
-export async function RewardAccessUsers({value,directory,pages,selfUserId}:{value:RewardAccessAdministration;directory:Directory;pages:Awaited<ReturnType<typeof rewardPersonalPages>>;selfUserId:string|null}){
+export async function RewardAccessUsers({value,pages,selfUserId}:{value:RewardAccessAdministration;pages:Awaited<ReturnType<typeof rewardPersonalPages>>;selfUserId:string|null}){
+ // 5785648f: whole-group Group Rewards, CTRO and EC come from the same access read (app.reward_access_group_holders).
+ const directory=value.wholeGroup;
  const t=await getTranslations('rewardDeskAccess'),policy=await getTranslations('rewardAccessPolicy');
  const reviews=new Map(value.reviews.map(r=>[r.id,r])),names=new Map(value.users.map(u=>[u.id,u]));
  const companyName=new Map(value.reviews.map(r=>[r.companyId,r.company]));
  const lines=new Map<string,UserLine>();
  for(const m of value.members){
   const role=m.coversUserId?'proxy_bg':m.role,key=`${m.userId}:${role}`,review=reviews.get(m.unitId);
-  const line=lines.get(key)??{key,userId:m.userId,name:m.name??m.email??t('users.unnamed'),email:m.email,role,scope:[],wholeGroup:false,extra:[],active:false};
+  const line=lines.get(key)??{key,userId:m.userId,name:m.name??m.email??t('users.unnamed'),email:m.email,role,scope:[],wholeGroup:false,oldSetup:role==='gr',extra:[],active:false};
   const label=review?(UNIT_SCOPED.has(role)?review.unit:review.company):null;
   if(label&&!line.scope.includes(label))line.scope.push(label);
   line.active||=!m.disabled;lines.set(key,line);
  }
  for(const g of directory){
-  const key=`${g.userId}:${g.role}`,line=lines.get(key)??{key,userId:g.userId,name:g.name,email:names.get(g.userId)?.email??null,role:g.role,scope:[],wholeGroup:true,extra:[],active:false};
-  line.wholeGroup=true;line.active||=g.active&&g.eligible;lines.set(key,line);
+  const key=`${g.userId}:${g.role}`,line=lines.get(key)??{key,userId:g.userId,name:g.name,email:g.email??names.get(g.userId)?.email??null,role:g.role,scope:[],wholeGroup:true,oldSetup:false,extra:[],active:false};
+  line.wholeGroup=true;line.oldSetup=false;line.active||=g.active&&g.eligible;lines.set(key,line);
  }
  for(const p of pages){if(!p.active)continue;for(const line of lines.values())if(line.userId===p.userId){
   const label=`${policy(`permissions.${p.capability}`)} · ${companyName.get(p.companyId)??''}`.trim();if(!line.extra.includes(label))line.extra.push(label);}}
@@ -50,6 +51,7 @@ export async function RewardAccessUsers({value,directory,pages,selfUserId}:{valu
     <th scope="row" className="px-3 py-3 text-left font-semibold">{line.name}{line.email&&line.email!==line.name&&<span className="block text-xs font-normal text-muted-foreground">{line.email}</span>}</th>
     <td className="px-3 py-3">{t(`roles.${line.role}`)}</td>
     <td className="px-3 py-3 text-[12.5px]">{line.wholeGroup?t('users.wholeGroup'):line.scope.join(', ')||'—'}
+     {line.oldSetup&&<span className="block text-xs text-muted-foreground">{t('users.oldSetup')}</span>}
      {!line.wholeGroup&&COMPANY_SCOPED.has(line.role)&&line.scope.length>0&&<span className="block text-xs text-muted-foreground">{t('users.companies',{count:line.scope.length})}</span>}
      {!line.wholeGroup&&UNIT_SCOPED.has(line.role)&&line.scope.length>0&&<span className="block text-xs text-muted-foreground">{t('users.units',{count:line.scope.length})}</span>}</td>
     <td className="px-3 py-3 text-[12.5px]">{line.extra.join(', ')||'—'}</td>

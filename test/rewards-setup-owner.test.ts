@@ -88,7 +88,8 @@ it('lets the person who made the plan active create its reviews, and keeps revie
  const id=await createRewardUnit(activator,{...raw,name:plan.name,approvedPlanVersionId:plan.versionId});
  const [unit]=await owner.db.execute<{created_by:string;status:string;policy_group_version_id:string}>(sql`select created_by,status,policy_group_version_id from reward_unit where id=${id}::uuid`);
  expect(unit).toEqual({created_by:activator.userId,status:'draft',policy_group_version_id:plan.versionId});
- expect(await owner.db.execute<{user_id:string;role:string}>(sql`select user_id,role from reward_member where unit_id=${id}::uuid`)).toEqual([{user_id:activator.userId,role:'gr'}]);
+ // 5785648f: Group Rewards is whole-group only; creating the review seats nobody (the fixture keeps a whole-group holder).
+ expect(await owner.db.execute<{user_id:string;role:string}>(sql`select user_id,role from reward_member where unit_id=${id}::uuid`)).toEqual([]);
  const entries=await owner.db.execute<{code:string}>(sql`select source->>'employeeCode' as code from reward_entry where unit_id=${id}::uuid`);
  expect(entries.map(e=>e.code)).toEqual(['PAT-BASIS']);
  const [event]=await owner.db.execute<{actor_id:string}>(sql`select actor_id from domain_event where aggregate_id=${id}::uuid and event_type='reward-unit.approved-plan-admitted'`);

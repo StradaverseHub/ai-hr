@@ -2,6 +2,9 @@ import { z, ZodError } from 'zod';
 
 export const rewardRoles = ['bu', 'bg', 'gr', 'ctro', 'ec', 'pbp', 'payroll'] as const;
 export type RewardRole = typeof rewardRoles[number];
+/** Board 5785648f: the roles that can be held for a single review. Group Rewards is whole-group only
+ *  (reward_group_role_grant); per-review Group Rewards seats from the old set-up can only be removed. */
+export const rewardSeatRoles = rewardRoles.filter((role): role is Exclude<RewardRole, 'gr'> => role !== 'gr');
 export const rewardStages = ['draft', 'bg', 'gr', 'ctro', 'ec', 'approved', 'posted', 'rejected', 'withdrawn'] as const;
 export type RewardStage = typeof rewardStages[number];
 export const talents = ['SSTAR', 'STAR', 'SCORE', 'IMPRO', 'PIP'] as const;

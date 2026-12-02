@@ -33777,7 +33777,7 @@
     "edit": "编辑",
     "remove": "移除",
     "lockedHelp": "评审恢复为草稿前，只能查看角色分配。",
-    "lastGrHelp": "必须保留集团奖励审核人。可通过编辑更换此审核人。",
+    "lastGrHelp": "尚无全集团的 Group Rewards。请先为全集团授予 Group Rewards，再移除此单个评审条目。",
     "empty": "没有符合筛选条件的角色分配。",
     "noScopes": "没有可管理的评审范围。请先在奖励配置中创建评审。",
     "saved": "访问权限更改已保存。",
@@ -33833,7 +33833,8 @@
       "reason": "拒绝原因（至少10个字符）",
       "proxy": "被代理人",
       "dates": "结束日期（可选）",
-      "self": "您不能添加或扩大自己的薪酬访问权限。请联系另一位薪酬管理员。"
+      "self": "您不能添加或扩大自己的薪酬访问权限。请联系另一位薪酬管理员。",
+      "wholeGroupOnly": "Group Rewards 覆盖全集团。请为全集团授予，而不是单个评审。"
     },
     "unavailable": "不可用账户 · {id}",
     "lastRequiredHelp": "必需的审批角色。请通过编辑替换此人。",
@@ -33852,7 +33853,9 @@
     "noLoginHelp": "标记为“尚无登录账户”的人员是尚未受邀加入 AIHR 的在职员工。请先让人力资源部邀请他们，再分配薪酬评审角色。",
     "coverageFilter": "覆盖情况",
     "coverageAll": "全部评审",
-    "coverageMissingOnly": "仅显示缺少必需角色的评审"
+    "coverageMissingOnly": "仅显示缺少必需角色的评审",
+    "wholeGroupHolder": "{name} · 全集团",
+    "oldGroupRewardsSeat": "单个评审（旧设置）"
   },
   "rewardsDeletion": {
     "view": "查看",
@@ -41988,7 +41991,8 @@
       "noCompanyCeo": "{company} 没有有效的 Company CEO",
       "noBuCeo": "{unit} 没有有效的 BU CEO",
       "gaps": "{count, plural, one {# 个缺口：} other {# 个缺口：}}",
-      "covered": "每家公司都有有效的 Company CEO，每个 BU 都有有效的 BU CEO。"
+      "covered": "每家公司都有有效的 Company CEO，每个 BU 都有有效的 BU CEO。",
+      "oldSetup": "单个评审（旧设置）"
     },
     "approvalsOnly": "仅审批"
   },

@@ -118,12 +118,12 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  await readyYear([b.companyId,second.companyId,third.companyId]);
  const view=await rewardReviewPlans(c,{year:YEAR});expect(view.canCreateReviews).toBe(true);
  expect(view.rows.filter(r=>r.status==='ready').map(r=>r.companyId).sort()).toEqual([b.companyId,second.companyId,third.companyId].sort());
- // Group Rewards create the third company's review (seated, as today); the CTRO creates the other two in one run.
+ // Group Rewards create the third company's review; the CTRO creates the other two in one run. Since 5785648f nobody is seated.
  expect((await runJob(adminCtx(b),[third.companyId])).state).toBe('completed');
  const job=await runJob(c,[b.companyId,second.companyId]);expect(job).toMatchObject({state:'completed',result:{created:2,skipped:0,failed:0}});
  const [unitA,unitB,unitGr]=[await unitOf(b.companyId),await unitOf(second.companyId),await unitOf(third.companyId)];
  expect(await members(unitA)).toEqual([]);expect(await members(unitB)).toEqual([]);
- expect(await members(unitGr)).toEqual([{user_id:b.adminUserId,role:'gr'}]);
+ expect(await members(unitGr)).toEqual([]);
  const [creator]=await owner.db.execute<{created_by:string;kind:string;status:string}>(sql`select created_by,kind,status from reward_unit where id=${unitA}::uuid`);
  expect(creator).toEqual({created_by:c.userId,kind:'annual',status:'draft'});
  expect(await leases()).toBe(0);
@@ -228,6 +228,10 @@ it('refuses when no Group Rewards person can reach the review, in the grid and i
  const[plan]=await owner.db.execute<{version:string}>(sql`select plan_version_id as version from reward_plan_company where tenant_id=${b.tenantId}::uuid and company_id=${b.companyId}::uuid and year=${YEAR}`);
  await expect(withTenant(c,tx=>tx.execute(sql`select app.reward_config_create_planned_unit(${plan.version}::uuid,${b.companyId}::uuid,${bu}::uuid)`)))
   .rejects.toMatchObject({cause:{message:expect.stringMatching(/No Group Rewards person can reach this review/)}});
+ // 5785648f: Group Rewards set-up authority no longer seats its creator, so it is refused too.
+ await expect(withTenant(adminCtx(b),tx=>tx.execute(sql`select app.reward_config_create_planned_unit(${plan.version}::uuid,${b.companyId}::uuid,${bu}::uuid)`)))
+  .rejects.toMatchObject({cause:{message:expect.stringMatching(/No Group Rewards person can reach this review/)}});
+ expect(await leases()).toBe(0);
  await groupRewards();expect((await rewardReviewPlans(c,{year:YEAR})).rows[0].status).toBe('ready');
 },240_000);
 
@@ -264,12 +268,12 @@ it('marks an uploaded-awards company as Group Rewards only for a CTRO, in the gr
  expect(await unitOf(b.companyId)).toBeUndefined();expect(await leases()).toBe(0);
 },240_000);
 
-it('keeps Group Rewards unchanged: seated, and may create the review that includes themselves',async()=>{
+it('5785648f: Group Rewards set-up authority creates without a seat and may create the review that includes themselves',async()=>{
  const[admin]=await owner.db.execute<{person_id:string}>(sql`select person_id from app_user where id=${b.adminUserId}::uuid`);
- const self=await hire('',b.companyId,b.deptA,admin.person_id);await readyYear([b.companyId]);
+ const self=await hire('',b.companyId,b.deptA,admin.person_id);await groupRewards();await readyYear([b.companyId]);
  expect((await rewardReviewPlans(adminCtx(b),{year:YEAR})).rows[0].status).toBe('ready');
  expect(await runJob(adminCtx(b))).toMatchObject({state:'completed',result:{created:1}});
- const unit=await unitOf(b.companyId);expect(await members(unit)).toEqual([{user_id:b.adminUserId,role:'gr'}]);
+ const unit=await unitOf(b.companyId);expect(await members(unit)).toEqual([]);
  expect((await owner.db.execute(sql`select 1 from reward_entry where unit_id=${unit}::uuid and employment_id=${self.employmentId}::uuid`))).toHaveLength(1);
  expect(await owner.db.execute(sql`select 1 from reward_config_change where tenant_id=${b.tenantId}::uuid and action='reviews-created'`)).toHaveLength(0);
 },240_000);

@@ -131,7 +131,8 @@ describe('Rewards two-person access and live People eligibility',()=>{
  });
  it('prevents an administrator from approving a request that changes their own access',async()=>{
   const third=await account('Third independent checker','hr_admin');await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId,userId:third.userId!,role:'gr'});
-  const pending=await request({userId:checker.userId!,role:'gr'},{userId:checker.userId!,role:'gr'});
+  // 5785648f: Group Rewards is whole-group only, so the request changing the checker's own access gives them CTRO.
+  const pending=await request({userId:checker.userId!,role:'ctro'});
   await expect(decideRewardAccessRequest(checker,pending.requestId,true)).rejects.toMatchObject({code:'checker'});
   expect(await decideRewardAccessRequest(third,pending.requestId,true)).toEqual({status:'approved'});
  });
@@ -243,7 +244,8 @@ describe('Rewards two-person access and live People eligibility',()=>{
   await setModule(b.tenantId,'notifications','active');
   const external=await account('Fictional account-only Group Rewards');
   let pending=await request({userId:target.userId!,role:'bu'});await decideRewardAccessRequest(checker,pending.requestId,true);
-  pending=await request({userId:external.userId!,role:'gr'});await decideRewardAccessRequest(checker,pending.requestId,true);
+  // 5785648f: per-review Group Rewards can no longer be requested; this is an old-set-up seat recorded as data.
+  await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId,userId:external.userId!,role:'gr'});
   await owner.db.update(s.employment).set({tenderResignationDate:today}).where(eq(s.employment.id,employmentId));await expect(getRewardUnit(target,unitId)).rejects.toThrow();
   const [event]=await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.aggregateId,unitId),eq(s.domainEvent.eventType,'reward-access.suspended')));expect(event).toBeTruthy();
   const activeAdmin=await entitledCtx(b);await dispatchNotifications(activeAdmin);

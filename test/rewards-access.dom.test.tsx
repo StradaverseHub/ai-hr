@@ -12,11 +12,11 @@ vi.mock('../app/rewards/actions', () => ({ previewRewardAccessAction: ports.prev
 vi.mock('../app/admin/rewards/access/actions', () => ({ previewRewardAccessBatchAction: ports.batchPreview, saveRewardAccessBatchAction: ports.batchSave, previewRewardAccessCopyAction: ports.copyPreview,decideRewardAccessRequestAction:ports.decide }));
 const b = en.rewardsAccessBatch;
 const roles = ['bu', 'bg', 'gr', 'ctro', 'ec', 'pbp', 'payroll'] as const;
-const coverage = (unitId: string, holders: Partial<Record<(typeof roles)[number], string>>) => ({ unitId, roles: roles.map(role => ({ role, required: role !== 'pbp', activeHolders: holders[role] ? [{ userId: role, name: holders[role]!, email: null }] : [] })), missing: roles.filter(role => role !== 'pbp' && !holders[role]) });
+const coverage = (unitId: string, holders: Partial<Record<(typeof roles)[number], string>>) => ({ unitId, roles: roles.map(role => ({ role, required: role !== 'pbp', wholeGroup: false, activeHolders: holders[role] ? [{ userId: role, name: holders[role]!, email: null }] : [] })), missing: roles.filter(role => role !== 'pbp' && !holders[role]) });
 const none = {validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null,suspension:null,lastChangedAt:'2026-10-29', employeeCode: null, jobTitle: null, companyName: null, businessUnitName: null };
 const facts = { employeeCode: 'EMP-0042', jobTitle: 'Sales Head', companyName: 'Example Company', businessUnitName: 'Operations' };
-const review = { id: 'review', companyId: 'company', company: 'Example Company', businessUnitId: 'unit', unit: 'Operations', cycleId: 'cycle', cycle: 'Annual cycle', year: 2026, kind: 'annual' as const, status: 'draft' as const, revision: 4,accessMode:'manage',exemption:'gr', coverage: coverage('review', { gr: 'Rewards Lead' }) };
-const value: RewardAccessAdministration = { reviews: [review, { ...review, id: 'second', businessUnitId: 'sales', unit: 'Sales', cycleId: 'next', cycle: 'Next cycle', revision: 2, coverage: coverage('second', {}) }, { ...review, id: 'locked', businessUnitId: 'locked-unit', unit: 'Finance', status: 'approved', coverage: coverage('locked', { bu: 'A', bg: 'B', gr: 'C', ctro: 'D', ec: 'E', payroll: 'F' }) }], users: [{ id: 'admin', name: 'Rewards Lead', email: 'lead@example.test', ...none }, { id: 'user', name: 'New Reviewer', email: 'new@example.test', ...facts }], members: [{ id: 'gr', unitId: 'review', userId: 'admin', role: 'gr', name: 'Rewards Lead', email: 'lead@example.test', disabled: false, ...none }, { id: 'pbp', unitId: 'locked', userId: 'user', role: 'pbp', name: 'New Reviewer', email: 'new@example.test', disabled: true, ...none,...facts }], candidates: [{ name: 'Invite Pending', email: 'pending@example.test', employeeCode: 'EMP-0077', jobTitle: 'Analyst', companyName: 'Example Company', businessUnitName: 'Finance' }], suggestions: [{ unitId: 'review', userId: 'admin' }] };
+const review = { id: 'review', companyId: 'company', company: 'Example Company', businessUnitId: 'unit', unit: 'Operations', cycleId: 'cycle', cycle: 'Annual cycle', year: 2026, kind: 'annual' as const, status: 'draft' as const, revision: 4,accessMode:'manage',exemption:'gr', coverage: coverage('review', { ctro: 'Rewards Lead' }) };
+const value: RewardAccessAdministration = { reviews: [review, { ...review, id: 'second', businessUnitId: 'sales', unit: 'Sales', cycleId: 'next', cycle: 'Next cycle', revision: 2, coverage: coverage('second', {}) }, { ...review, id: 'locked', businessUnitId: 'locked-unit', unit: 'Finance', status: 'approved', coverage: coverage('locked', { bu: 'A', bg: 'B', gr: 'C', ctro: 'D', ec: 'E', payroll: 'F' }) }], users: [{ id: 'admin', name: 'Rewards Lead', email: 'lead@example.test', ...none }, { id: 'user', name: 'New Reviewer', email: 'new@example.test', ...facts }], members: [{ id: 'ctro', unitId: 'review', userId: 'admin', role: 'ctro', name: 'Rewards Lead', email: 'lead@example.test', disabled: false, ...none }, { id: 'pbp', unitId: 'locked', userId: 'user', role: 'pbp', name: 'New Reviewer', email: 'new@example.test', disabled: true, ...none,...facts }], candidates: [{ name: 'Invite Pending', email: 'pending@example.test', employeeCode: 'EMP-0077', jobTitle: 'Analyst', companyName: 'Example Company', businessUnitName: 'Finance' }], suggestions: [{ unitId: 'review', userId: 'admin' }], wholeGroup: [] };
 // 68c84963: the person picker is a searchable combobox; a row is chosen by mousedown, as a pointer would.
 const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!;
 const pick = (label: string) => { fireEvent.click(trigger()); fireEvent.mouseDown(screen.getByRole('option', { name: new RegExp(label) })); };
@@ -45,12 +45,12 @@ describe('Central Rewards access journey', () => {
     it('cd72f915: shows required-seat coverage per review with missing and optional seats', () => {
         show();
         const panel = screen.getByRole('region', { name: en.rewardsAccess.coverageTitle });
-        const draft = within(panel).getByText('Example Company / Operations · Annual cycle').closest('details')!;
+        const draft = within(panel).getByText('Example Company / Operations · 2026 · Annual cycle').closest('details')!;
         expect(within(draft).getByText('5 roles missing')).toBeTruthy();
         expect(within(draft).getAllByText('Missing')).toHaveLength(5);
         expect(within(draft).getByText('Optional, none')).toBeTruthy();
         expect(within(draft).getByText('Rewards Lead')).toBeTruthy();
-        const complete = within(panel).getByText('Example Company / Finance · Annual cycle').closest('details')!;
+        const complete = within(panel).getByText('Example Company / Finance · 2026 · Annual cycle').closest('details')!;
         expect(within(complete).getByText('All roles assigned')).toBeTruthy();
         expect(within(complete).queryByText('Missing')).toBeNull();
     });
@@ -80,7 +80,7 @@ describe('Central Rewards access journey', () => {
         fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
         fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
         await screen.findByRole('heading', { name: 'Review changes before saving' });
-        const change = { reason:'Fictional reviewed access change',unitId: 'review', revision: 4, before: { userId: 'admin', role: 'gr' }, after: { userId: 'user', role: 'gr',validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } };
+        const change = { reason:'Fictional reviewed access change',unitId: 'review', revision: 4, before: { userId: 'admin', role: 'ctro' }, after: { userId: 'user', role: 'ctro',validFrom:todayInKualaLumpur(),validTo:null,coversUserId:null } };
         expect(ports.preview).toHaveBeenCalledWith(change);
         expect(ports.save).not.toHaveBeenCalled();
         await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm and save' }).hasAttribute('disabled')).toBe(false));
@@ -104,7 +104,7 @@ describe('Central Rewards access journey', () => {
         const preview = await screen.findByRole('region', { name: en.rewardsAccess.previewTitle });
         expect(ports.batchPreview).toHaveBeenCalledWith({ changes,reason:'Fictional reviewed access change' });
         expect(within(preview).getByText('1 new assignment · 1 already in place')).toBeTruthy();
-        expect(within(preview).getByText('New Reviewer · CTRO · Example Company / Sales · Next cycle')).toBeTruthy();
+        expect(within(preview).getByText('New Reviewer · CTRO · Example Company / Sales · 2026 · Next cycle')).toBeTruthy();
         expect(ports.batchSave).not.toHaveBeenCalled();
         await waitFor(() => expect(within(preview).getByRole('button', { name: 'Confirm and save' }).hasAttribute('disabled')).toBe(false));
         fireEvent.click(within(preview).getByRole('button', { name: 'Confirm and save' }));
@@ -161,17 +161,17 @@ describe('Central Rewards access journey', () => {
         const [first, second] = within(proposals).getAllByRole('checkbox') as HTMLInputElement[];
         expect([first.checked, second.checked]).toEqual([true, false]);
         expect(within(proposals).getByText(b.suggestedTag)).toBeTruthy();
-        expect(screen.getByText('Gone Person · CTRO · Example Company / Sales · Next cycle')).toBeTruthy();
+        expect(screen.getByText('Gone Person · CTRO · Example Company / Sales · 2026 · Next cycle')).toBeTruthy();
         fireEvent.change(screen.getByLabelText(en.rewardsAccessControl.requestReason),{target:{value:'Fictional reviewed access change'}});
         fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
         await waitFor(() => expect(ports.batchPreview).toHaveBeenCalledWith({ changes: [copied], reason: 'Fictional reviewed access change' }));
     });
-    it('086915a8: counts with plurals, shows the cycle name alone and filters to reviews missing a required role', () => {
+    it('086915a8 / 5785648f: counts with plurals, shows the cycle year and name and filters to reviews missing a required role', () => {
         show();
         expect(screen.getByText('2 assignments')).toBeTruthy();
         const table = screen.getAllByRole('table')[0];
         const draft = within(table).getByText('Example Company / Operations').closest('td')!;
-        expect(draft.querySelector('span.block')?.textContent).toBe('Annual cycle');
+        expect(draft.querySelector('span.block')?.textContent).toBe('2026 · Annual cycle');
         fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'lead' } });
         expect(screen.getByText('1 assignment')).toBeTruthy();
         fireEvent.change(screen.getByLabelText('Search users'), { target: { value: '' } });
@@ -180,7 +180,7 @@ describe('Central Rewards access journey', () => {
         expect(within(table).getByText('Example Company / Operations')).toBeTruthy();
         expect(screen.getByText('1 assignment')).toBeTruthy();
         const panel = screen.getByRole('region', { name: en.rewardsAccess.coverageTitle });
-        expect(within(panel).queryByText('Example Company / Finance · Annual cycle')).toBeNull();
+        expect(within(panel).queryByText('Example Company / Finance · 2026 · Annual cycle')).toBeNull();
     });
 });
 
@@ -211,3 +211,41 @@ it('requires a reason before preview and explains pending versus immediate appli
         ports.preview.mockImplementationOnce(async input=>({ok:true,preview:{...input,digest:'a'.repeat(64),pending:false}}));
         fireEvent.click(screen.getByRole('button',{name:'Preview changes'}));expect(await screen.findByText(en.rewardsAccessControl.immediatePreview)).toBeTruthy();
     });
+
+describe('5785648f: whole-group roles and Group Rewards on one review', () => {
+    const wholeGroupValue = (): RewardAccessAdministration => {
+        const groupCoverage = { ...coverage('review', { bu: 'Company Head', bg: 'Unit Head', payroll: 'Payroll Clerk' }) };
+        groupCoverage.roles = groupCoverage.roles.map(r => r.role === 'ctro' || r.role === 'gr' ? { ...r, wholeGroup: true } : r);
+        groupCoverage.missing = ['ec'];
+        const old = { id: 'old-gr', unitId: 'review', userId: 'wai', role: 'gr' as const, name: 'Wai Example', email: 'wai@example.test', disabled: false, ...none };
+        return { ...value, reviews: [{ ...review, cycle: '2025 Annual Compensation Review', coverage: groupCoverage }], members: [old],
+            wholeGroup: [{ userId: 'irwin', name: 'Irwin Example', email: 'irwin@example.test', role: 'ctro', active: true, eligible: true, revision: 1, changedOn: '2026-11-01' },
+                { userId: 'gwen', name: 'Gwen Example', email: null, role: 'gr', active: true, eligible: true, revision: 1, changedOn: null },
+                { userId: 'old', name: 'Old Example', email: null, role: 'ec', active: false, eligible: true, revision: 2, changedOn: null }] };
+    };
+    const render5785648f = () => render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessEditor value={wholeGroupValue()}/></NextIntlClientProvider>);
+    it('shows an active whole-group CTRO and Group Rewards as covering the review, never Missing; a revoked one does not', () => {
+        render5785648f();
+        const panel = screen.getByRole('region', { name: en.rewardsAccess.coverageTitle });
+        const draft = within(panel).getByText('Example Company / Operations · 2026 · Annual Compensation Review').closest('details')!;
+        const row = (label: string) => within(draft).getByText(label, { selector: 'td' }).closest('tr')!;
+        expect(within(row('CTRO')).getByText('Irwin Example · Whole group')).toBeTruthy();
+        expect(within(row('CTRO')).queryByText('Missing')).toBeNull();
+        expect(within(row('Group Rewards')).getByText('Gwen Example · Whole group')).toBeTruthy();
+        expect(within(row('Executive Chairman')).getByText('Missing')).toBeTruthy();
+        expect(within(draft).getByText('1 role missing')).toBeTruthy();
+    });
+    it('labels an old per-review Group Rewards seat, lets it be removed while whole-group cover exists, and never offers Group Rewards for one review', () => {
+        render5785648f();
+        const table = screen.getAllByRole('table')[0];
+        const old = within(table).getByText('Wai Example').closest('tr')!;
+        expect(within(old).getByText(en.rewardsAccess.oldGroupRewardsSeat)).toBeTruthy();
+        expect(within(old).getByRole('button', { name: /Edit/ }).hasAttribute('disabled')).toBe(true);
+        expect(within(old).getByRole('button', { name: /Remove/ }).hasAttribute('disabled')).toBe(false);
+        expect(within(old).getByText('2026 · Annual Compensation Review')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
+        const options = Array.from((screen.getByLabelText('Role') as HTMLSelectElement).options).map(o => o.value);
+        expect(options).not.toContain('gr');
+        expect(options).toEqual(['bu', 'bg', 'ctro', 'ec', 'pbp', 'payroll']);
+    });
+});
