@@ -1,5 +1,6 @@
-/** Migrations 8070 and 8080 (board 44c00a5d) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
+/** Migrations 8050, 8070 and 8080 (board 44c00a5d) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
  *
+ * 8050 creates app.reward_full_config_admin(), which 8070's reward_page_grant policy calls once per statement.
  * 8070 redefines functions the Rewards row-security policies call (app.reward_config_editor, app.reward_actor_page_level,
  * app.reward_history_upload_authorized, app.reward_role_permission_immediate and the grid catalogue) by ORing in the
  * once-per-statement app.reward_full_config_admin(), and adds one permissive policy on reward_page_grant in the
