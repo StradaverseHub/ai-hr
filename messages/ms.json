@@ -510,7 +510,6 @@
     "moduleLeave": "Cuti",
     "moduleAttendance": "Kehadiran",
     "sectionManagingRewards": "Mengurus ganjaran",
-    "rewardsManageSetup": "Urus kebenaran persediaan",
     "rewardsReviewing": "Semakan Ganjaran Pasukan",
     "rewardsPromotions": "Pencalonan kenaikan pangkat",
     "rewardsAllReviews": "Semua semakan",
@@ -41083,17 +41082,6 @@
     "confirmedFrom": "Tarikh pengesahan dari",
     "confirmedTo": "Tarikh pengesahan hingga"
   },
-  "rewardSetupAccess": {
-    "title": "Kuasa persediaan Rewards",
-    "help": "Pemberian khusus modul untuk Group Rewards dan CTRO. Hanya Pentadbir Kumpulan boleh menetapkan skop dan tarikh. Ini tidak memberikan kebenaran HR, log masuk atau rekod pekerja.",
-    "back": "Rewards",
-    "role": "Peranan",
-    "scope": "Skop",
-    "groupWide": "Seluruh kumpulan",
-    "newGrant": "Pemberian baharu",
-    "grants": "Pemberian sedia ada",
-    "edit": "Edit pemberian"
-  },
   "rewardsPreparation": {
     "sourceChanged": "Bukti sumber berubah; persediaan perlu disemak semula.",
     "system": "Sistem",
@@ -42087,8 +42075,14 @@
           "companies": "Pilih seluruh kumpulan atau sekurang-kurangnya satu syarikat.",
           "validFrom": "Masukkan tarikh mula.",
           "dates": "Tarikh tamat mesti pada atau selepas tarikh mula.",
-          "reason": "Masukkan sebab untuk menyimpan."
-        }
+          "reason": "Masukkan sebab untuk menyimpan.",
+          "roleAuthority": "Anda tidak boleh memberikan peranan ini."
+        },
+        "wholeGroupFixedRole": "Seluruh kumpulan (tetap untuk peranan ini)",
+        "groupOnly": "Hanya Group Rewards, HR Admin, CTRO atau Pentadbir Kumpulan boleh memberikan peranan ini",
+        "ecOnly": "Hanya Pentadbir Kumpulan boleh memberikan peranan ini",
+        "convertOld": "Menyimpan menjadikan pemberian ini Seluruh kumpulan dan menamatkan pemberian persediaan syarikat yang lama.",
+        "revokeOld": "Menyimpan menamatkan pemberian persediaan syarikat yang lama ini."
       },
       "errors": {
         "self": "Anda tidak boleh menukar akses anda sendiri. Minta pentadbir lain.",
@@ -42113,8 +42107,14 @@
         "dates": "Akses ini telah berubah atau tidak boleh ditukar di sini. Muat semula dan cuba lagi.",
         "wholeGroupOnly": "Akses ini telah berubah atau tidak boleh ditukar di sini. Muat semula dan cuba lagi.",
         "managedElsewhere": "Akses ini telah berubah atau tidak boleh ditukar di sini. Muat semula dan cuba lagi.",
-        "exists": "Orang ini sudah memegang peranan ini dalam kitaran ini. Sunting barisnya."
-      }
+        "exists": "Orang ini sudah memegang peranan ini dalam kitaran ini. Sunting barisnya.",
+        "lastHolderGroup": "Anda pemegang {role} aktif yang terakhir. Tambah pemegang lain dahulu."
+      },
+      "oldSetupGrant": "(persediaan lama)",
+      "fromSecurity": "daripada Pusat Keselamatan",
+      "changeInSecurity": "Ubah di Pusat Keselamatan",
+      "revoke": "Batalkan",
+      "revokeFor": "Batalkan akses persediaan lama {name}"
     },
     "approvalsOnly": "Kelulusan sahaja"
   },
@@ -49420,7 +49420,8 @@
       "changed": "Ini telah berubah dalam sesi lain. Muat semula sebelum menyimpan.",
       "inactive": "Pilih pekerja aktif.",
       "locked": "Angka PAT dikunci apabila semakan yang terjejas mencapai kelulusan Pengerusi Eksekutif.",
-      "failed": "Perubahan itu tidak disimpan. Cuba lagi."
+      "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
+      "replacement": "Tambah pengganti dahulu: semakan yang terbuka akan ditinggalkan tanpa peranan ini. Namakan orang lain dan bukannya mengosongkan yang ini."
     },
     "toast": {
       "saved": "Disimpan"

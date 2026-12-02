@@ -575,6 +575,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11500,when:1795495008100,tag:'8100_reward_access_scope_grants'},
  // Board b47378d2: the separately run access backfill step (installs functions only).
  {idx:11510,when:1795495008110,tag:'8110_reward_access_backfill'},
+ // Board df0567ea: one grant store for Group Rewards, HR Admin and CTRO; the group-wide setup grants moved into it.
+ {idx:11520,when:1795495008120,tag:'8120_reward_group_grant_store'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -639,6 +641,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8010_reward_company_readiness':'3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48',
  '8020_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '8040_audit_filter_anchors':'d3a7bf506829a8b23b9e6c5cddfc41768510817ff2c1719b4cadd56a7a05a1b8',
+ '8120_reward_group_grant_store':'adb666ae07e6711b0ba22775c6653187fe541b097952329a53efcb109c67b678',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
  '8090_reward_access_whole_group_users':'789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381',
@@ -1091,6 +1094,9 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // df0567ea: a whole-group grant's dates, reason and creator; NULL (from the start, open-ended, none recorded) on every
+ // grant that predates them, except grants the 8120 move writes from a group-wide setup grant.
+ {tag:'8120_reward_group_grant_store',table:'reward_group_role_grant',columns:['valid_from','valid_to','reason','created_by']},
  // 606b13aa: the role change summary confirmation of an off-cycle decision; NULL on every existing decision.
  {tag:'7990_reward_midyear_set',table:'reward_decision',columns:['role_summary_confirmed']},
  // 343ae9cf: the Cycle readiness open stamp; NULL (not opened through the gate) on every existing reward cycle.

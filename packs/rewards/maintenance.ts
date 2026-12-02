@@ -244,8 +244,14 @@ function accessReason(value:unknown):string{if(typeof value!=='string'||value.tr
 export type RewardAccessRequest={id:string;changes:RewardAccessChange[];requestedBy:string;requestedName:string|null;requestedAt:string;status:'pending'|'approved'|'rejected'|'lapsed'|'applied_no_second_approval';canDecide:boolean;decidedBy?:string|null;decidedAt:string|null;reason:string|null;requestReason?:string|null;exemptionBasis?:Record<string,string>|null};
 export async function rewardAccessRequests(ctx:SessionContext,options:{audit?:boolean}={}):Promise<RewardAccessRequest[]>{
  return withRewardsTenant(ctx,async tx=>{
-  await tx.execute(sql`select app.reward_access_lapse_requests()`);
-  const rows=await tx.execute<{id:string;changes:RewardAccessChange[];requested_by:string;requested_at:string;requested_name:string|null;status:RewardAccessRequest['status'];decided_by:string|null;decided_at:string|null;reason:string|null;request_reason:string|null;exemption_basis:Record<string,string>|null;can_decide:boolean}>(sql`select q.id,q.changes,q.requested_by,q.requested_at::text,app.reward_access_request_actor_name(q.id,q.requested_by) as requested_name,q.status,q.decided_by,q.decided_at::text,q.reason,q.request_reason,q.exemption_basis,app.reward_access_request_can_decide(q.id) as can_decide from reward_access_request q order by q.requested_at desc,q.id limit ${options.audit?10001:500}`);
+  // b47378d2: a page read never writes. The nightly pass lapses stale requests (scripts/review-sweep.ts,
+  // app.reward_access_lapse_sweep); until then a pending request whose review or people changed reads as lapsed and
+  // cannot be decided (the decision re-checks it as well).
+  const rows=await tx.execute<{id:string;changes:RewardAccessChange[];requested_by:string;requested_at:string;requested_name:string|null;status:RewardAccessRequest['status'];decided_by:string|null;decided_at:string|null;reason:string|null;request_reason:string|null;exemption_basis:Record<string,string>|null;can_decide:boolean}>(sql`select q.id,q.changes,q.requested_by,q.requested_at::text,app.reward_access_request_actor_name(q.id,q.requested_by) as requested_name,
+   case when x.stale then 'lapsed' else q.status end as status,q.decided_by,q.decided_at::text,case when x.stale then 'Review or access changed' else q.reason end as reason,
+   q.request_reason,q.exemption_basis,not x.stale and app.reward_access_request_can_decide(q.id) as can_decide
+   from reward_access_request q cross join lateral (select q.status='pending' and app.reward_access_request_stale(q.id) as stale) x
+   order by q.requested_at desc,q.id limit ${options.audit?10001:500}`);
   if(options.audit&&rows.length>10000)throw new Error('Narrow the audit period before exporting more than 10000 requests.');
   return rows.map(q=>({id:q.id,changes:q.changes,requestedBy:q.requested_by,requestedName:q.requested_name,requestedAt:q.requested_at,status:q.status,decidedBy:q.decided_by,decidedAt:q.decided_at,reason:q.reason,requestReason:q.request_reason,exemptionBasis:q.exemption_basis,canDecide:q.can_decide}));
  });

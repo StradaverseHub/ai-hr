@@ -197,3 +197,34 @@ describe('backfill and isolation',()=>{
   await expect(withTenant(foreign,tx=>tx.execute(sql`select app.reward_access_leaver_sweep(10)`))).rejects.toThrow();
  },60_000);
 });
+
+// Last in the file: it removes review B's per-review Company CEO seat from the shared fixture.
+describe('Organisation & route keeps a Company CEO on open reviews (b47378d2, 8120)',()=>{
+ it('refuses clearing or changing the Company CEO when an open review would be left without one ("Add a replacement first")',async()=>{
+  const B=f.units.B,[b0]=await staffOf(B.companyId);
+  const [dept]=await owner.db.select({id:schema.department.id}).from(schema.department).where(eq(schema.department.companyId,B.companyId)).limit(1);
+  const noLogin=await hireEmployee(f.admin,{person:{fullName:'Fictional Company CEO without a sign-in',primaryEmail:`${randomUUID()}@scope-grants.test`},companyId:B.companyId,
+   departmentId:dept.id,employmentType:'full_time',hiredOn:`${year-1}-01-01`});
+  // Review B's only Company CEO is the one Organisation & route names (the fixture's per-review seat is removed).
+  await owner.db.execute(sql`delete from reward_member where unit_id=${B.id}::uuid and role='bu' and source='access'`);
+  const login0=(await owner.db.select({id:schema.appUser.id}).from(schema.appUser).where(eq(schema.appUser.personId,b0.person_id)))[0]?.id
+   ??await createAppUser(f.b.tenantId,b0.person_id,'employee');
+  await setRewardOrgSeat(gr,{cycleId,seat:'bu',scopeId:B.companyId,employmentId:b0.employment_id});
+  expect(await projected(B.id,login0)).toEqual([{user_id:login0,role:'bu',source:'org_route',covers_user_id:null}]);
+  const refusal=async(work:Promise<unknown>)=>{const e=await work.then(()=>null,(x:unknown)=>x) as {code?:string;message?:string}|null;expect(e?.code).toBe('replacement');expect(e?.message).toBe('Add a replacement first.');};
+  // Clearing, or naming someone without a single sign-in, would leave review B without a Company CEO: nothing changes.
+  await refusal(setRewardOrgSeat(gr,{cycleId,seat:'bu',scopeId:B.companyId,employmentId:null}));
+  await refusal(setRewardOrgSeat(gr,{cycleId,seat:'bu',scopeId:B.companyId,employmentId:noLogin.employmentId}));
+  expect(await projected(B.id,login0)).toHaveLength(1);
+  const [seat]=await owner.db.select({employmentId:schema.rewardOrgSeat.employmentId}).from(schema.rewardOrgSeat)
+   .where(and(eq(schema.rewardOrgSeat.cycleId,cycleId),eq(schema.rewardOrgSeat.seat,'bu'),eq(schema.rewardOrgSeat.scopeId,B.companyId)));
+  expect(seat.employmentId).toBe(b0.employment_id);
+  // A replacement who signs in is accepted, and their access replaces the previous one.
+  const replacement=await employee('Fictional replacement Company CEO',B.companyId),login1=replacement.userId;
+  await setRewardOrgSeat(gr,{cycleId,seat:'bu',scopeId:B.companyId,employmentId:replacement.employmentId});
+  expect(await projected(B.id,login1)).toEqual([{user_id:login1,role:'bu',source:'org_route',covers_user_id:null}]);
+  expect(await projected(B.id,login0)).toEqual([]);
+  // Company C's review is approved (not open): clearing its Company CEO is not blocked by this rule.
+  await setRewardOrgSeat(gr,{cycleId,seat:'bu',scopeId:f.units.C.companyId,employmentId:null});
+ },60_000);
+});

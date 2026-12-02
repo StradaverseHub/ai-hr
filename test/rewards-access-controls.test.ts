@@ -14,6 +14,7 @@ import {hireEmployee,transferEmploymentCompanyTx} from '../core/org';
 import {getRewardConfiguration,getRewardUnit,previewRewardAccessChange,saveRewardAccessChange,decideRewardAccessRequest,rewardAccessRequests,rewardAccessAdministration,rewardAccessSuspensionRecipients,setRewardMember,confirmRewardGovernance} from '../packs/rewards/service';
 import {migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,owner,closeAll,type Base} from './harness';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {sweepRewardAccessRequestLapses} from '../packs/rewards/access-leaver-sweep';
 let b:Base,admin:SessionContext,requester:SessionContext,checker:SessionContext,target:SessionContext,unitId:string,bu:string,employmentId:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
@@ -147,6 +148,22 @@ describe('Rewards two-person access and live People eligibility',()=>{
   await owner.db.update(s.rewardUnit).set({revision:(await revision())+1}).where(eq(s.rewardUnit.id,unitId));
   expect((await rewardAccessRequests(admin)).find(q=>q.id===two.requestId)?.status).toBe('lapsed');
   await expect(decideRewardAccessRequest(checker,two.requestId,true)).rejects.toMatchObject({code:'changed'});
+ });
+ // b47378d2: a page read never writes; a request whose people changed reads as lapsed and lapses in the nightly pass.
+ it('lapses a stale request in the nightly pass, not inside the page read',async()=>{
+  const three=await request({userId:target.userId!,role:'bu'});
+  await owner.db.update(s.appUser).set({archivedAt:new Date()}).where(eq(s.appUser.id,target.userId!));
+  expect((await rewardAccessRequests(admin)).find(q=>q.id===three.requestId)).toMatchObject({status:'lapsed',canDecide:false,reason:'Review or access changed'});
+  const stored=async()=>(await owner.db.select({status:s.rewardAccessRequest.status}).from(s.rewardAccessRequest).where(eq(s.rewardAccessRequest.id,three.requestId)))[0].status;
+  expect(await stored()).toBe('pending');
+  const sweep=()=>sweepRewardAccessRequestLapses({tenantId:b.tenantId,roles:['hr_admin']},owner.withTenant);
+  expect(await sweep()).toBe(1);
+  expect(await stored()).toBe('lapsed');
+  const events=await owner.db.select().from(s.domainEvent).where(and(eq(s.domainEvent.aggregateId,three.requestId),eq(s.domainEvent.eventType,'reward-access.lapsed')));
+  expect(events.map(e=>[e.actorType,e.actorId])).toEqual([['system',null]]);
+  expect(await sweep()).toBe(0);
+  // The application role cannot run the sweep.
+  await expect(withTenant(admin,tx=>tx.execute(sql`select app.reward_access_lapse_sweep(10)`))).rejects.toThrow();
  });
  it('keeps legacy setters pending and denies direct application-role membership writes',async()=>{
   const pending=await setRewardMember(requester,unitId,await revision(),target.userId!,'bu');expect(pending.pending).toBe(true);

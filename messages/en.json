@@ -510,7 +510,6 @@
     "moduleLeave": "Leave",
     "moduleAttendance": "Attendance",
     "sectionManagingRewards": "Managing rewards",
-    "rewardsManageSetup": "Manage setup permissions",
     "rewardsReviewing": "Reviewing Team Rewards",
     "rewardsPromotions": "Promotion nominations",
     "rewardsAllReviews": "All reviews",
@@ -41083,17 +41082,6 @@
     "confirmedFrom": "Confirmation date from",
     "confirmedTo": "Confirmation date to"
   },
-  "rewardSetupAccess": {
-    "title": "Rewards setup authority",
-    "help": "Explicit module-only grants for Group Rewards and CTRO. Only a Group Administrator can assign scope and dates. This grants no HR, login or employee-record permissions.",
-    "back": "Rewards",
-    "role": "Role",
-    "scope": "Scope",
-    "groupWide": "Group-wide",
-    "newGrant": "New grant",
-    "grants": "Existing grants",
-    "edit": "Edit grant"
-  },
   "rewardsPreparation": {
     "sourceChanged": "Source evidence changed; preparation needs to be checked again.",
     "system": "System",
@@ -42087,8 +42075,14 @@
           "companies": "Choose the whole group or at least one company.",
           "validFrom": "Enter a start date.",
           "dates": "The end date must be on or after the start date.",
-          "reason": "Enter a reason to save."
-        }
+          "reason": "Enter a reason to save.",
+          "roleAuthority": "You cannot grant this role."
+        },
+        "wholeGroupFixedRole": "Whole group (fixed for this role)",
+        "groupOnly": "Only Group Rewards, HR Admin, CTRO or a Group Administrator can grant this role",
+        "ecOnly": "Only a Group Administrator can grant this role",
+        "convertOld": "Saving makes this grant Whole group and ends the old company set-up grant.",
+        "revokeOld": "Saving ends this old company set-up grant."
       },
       "errors": {
         "self": "You cannot change your own access. Ask another administrator.",
@@ -42113,8 +42107,14 @@
         "dates": "This access changed or cannot be changed here. Reload and try again.",
         "wholeGroupOnly": "This access changed or cannot be changed here. Reload and try again.",
         "managedElsewhere": "This access changed or cannot be changed here. Reload and try again.",
-        "exists": "This person already has this role in this cycle. Edit their row instead."
-      }
+        "exists": "This person already has this role in this cycle. Edit their row instead.",
+        "lastHolderGroup": "You are the last active {role} holder. Add another holder first."
+      },
+      "oldSetupGrant": "(old set-up)",
+      "fromSecurity": "from Security Center",
+      "changeInSecurity": "Change in Security Center",
+      "revoke": "Revoke",
+      "revokeFor": "Revoke {name}'s old set-up access"
     },
     "approvalsOnly": "Approvals only"
   },
@@ -49420,7 +49420,8 @@
       "changed": "This changed in another session. Reload before saving.",
       "inactive": "Pick an active employee.",
       "locked": "PAT figures are locked once an affected review reaches Executive Chairman approval.",
-      "failed": "That change was not saved. Try again."
+      "failed": "That change was not saved. Try again.",
+      "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one."
     },
     "toast": {
       "saved": "Saved"

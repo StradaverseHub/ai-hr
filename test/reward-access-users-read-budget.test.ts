@@ -10,6 +10,7 @@
  *  - no per-company loop: a whole-group Payroll grant that reaches 60 reviews costs exactly the statements of a grant on
  *    the one-company cycle (the projection, the guard and the Activity row run inside the one definer call);
  *  - the save is right at scale: the grant is projected onto all 60 reviews (counted independently).
+ *  - df0567ea: a whole-group role grant from the same form stays within the same budget.
  * Every measurement is printed as one `RDUSERS_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
@@ -90,5 +91,14 @@ describe('b47378d2 at group scale',()=>{
   const projected=Number((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_member m join reward_unit u on u.id=m.unit_id
    where u.cycle_id=${bigCycle}::uuid and m.user_id=${wideUser}::uuid and m.role='payroll' and m.source='scope_grant'`))[0].n);
   expect(projected).toBe(companies.length);
+ },300_000);
+ // Board df0567ea: granting Group Rewards, HR Admin or CTRO for the whole group from the same form stays within the same
+ // budget at group scale (one definer call writes the grant, the guard, the Activity row and the event; one notice).
+ it('grants a whole-group role in the same budget',async()=>{
+  const ctroUser=await payrollPerson('whole-group CTRO');
+  const saved=await measure('saveRewardAccessUserAction','whole-group CTRO',()=>saveRewardAccessUserAction({kind:'group',userId:ctroUser,role:'ctro',status:'active',revision:0,
+   validFrom:'2026-11-01',validTo:null,reason:'Fictional scale whole-group CTRO'}));
+  expect(saved.result).toEqual({ok:true});
+  expect((await owner.db.execute<{active:boolean}>(sql`select active from reward_group_role_grant where user_id=${ctroUser}::uuid and role='ctro'`))[0].active).toBe(true);
  },300_000);
 });

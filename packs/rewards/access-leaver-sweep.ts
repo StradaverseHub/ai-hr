@@ -23,3 +23,17 @@ export async function sweepRewardAccessLeavers(ctx: SessionContext, runTransacti
   }
   return total;
 }
+
+/** b47378d2: stale access requests (their review or people changed) lapse in this nightly pass instead of inside the
+ * Access page read. Owner connection, one bounded statement per round (app.reward_access_lapse_sweep, migration 8120);
+ * each lapsed request gets a system domain event. The page shows a stale pending request as lapsed until then. */
+export async function sweepRewardAccessRequestLapses(ctx: SessionContext, runTransaction: RunTransaction, limit = 500): Promise<number> {
+  let lapsed = 0;
+  for (let round = 0; round < 20; round++) {
+    const [row] = await runTransaction(ctx, tx => tx.execute<{ n: number }>(sql`select app.reward_access_lapse_sweep(${limit}) as n`));
+    const n = Number(row?.n ?? 0);
+    lapsed += n;
+    if (n < limit) break;
+  }
+  return lapsed;
+}

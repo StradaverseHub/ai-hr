@@ -3,11 +3,12 @@
  *  A person counts once, whatever number of seats or roles they hold. A seat counts while it is eligible (not disabled);
  *  a whole-group grant counts while it is active and its holder is eligible. Revoked or inactive people do not count. */
 export type AccessUserSeat = { userId: string; disabled: boolean };
-export type AccessUserGrant = { userId: string; active: boolean; eligible: boolean };
+export type AccessUserGrant = { userId: string; active: boolean; eligible: boolean; current?: boolean };
 export function rewardActiveAccessUserIds(members: readonly AccessUserSeat[], wholeGroup: readonly AccessUserGrant[]): Set<string> {
   const ids = new Set<string>();
   for (const m of members) if (!m.disabled) ids.add(m.userId);
-  for (const g of wholeGroup) if (g.active && g.eligible) ids.add(g.userId);
+  // df0567ea: a dated grant counts only while it is current (active and within its dates on the HR date).
+  for (const g of wholeGroup) if ((g.current ?? g.active) && g.eligible) ids.add(g.userId);
   return ids;
 }
 export const rewardActiveAccessUserCount = (members: readonly AccessUserSeat[], wholeGroup: readonly AccessUserGrant[]) =>
@@ -25,23 +26,28 @@ export type OrgSeatRow = { seat: 'bu' | 'bg'; scopeId: string; scopeName: string
 export type BackfillConflict = { kind: 'several-people' | 'named-differently' | 'no-employment'; seat: 'bu' | 'bg'; scopeId: string; scopeName: string | null; people: { name: string; organisation?: boolean }[] };
 export type RewardAccessScopeRows = { grants: ScopeGrantRow[]; org: OrgSeatRow[]; conflicts: BackfillConflict[] };
 
-export type AccessUserRole = 'bu' | 'bg' | 'proxy_bg' | 'gr' | 'ctro' | 'ec' | 'pbp' | 'payroll';
+export type AccessUserRole = 'bu' | 'bg' | 'proxy_bg' | 'gr' | 'ctro' | 'hr_admin' | 'ec' | 'pbp' | 'payroll';
 export type AccessUserStatus = 'active' | 'inactive' | 'revoked';
-export type AccessUserNote = 'orgRoute' | 'left' | 'noLogin' | 'severalLogins' | 'oldSetup' | 'notYet' | 'ended';
+export type AccessUserNote = 'orgRoute' | 'left' | 'noLogin' | 'severalLogins' | 'oldSetup' | 'oldSetupGrant' | 'security' | 'notYet' | 'ended';
 export type AccessUserRow = {
   key: string; userId: string | null; name: string; email: string | null; role: AccessUserRole;
-  source: 'org' | 'grant' | 'group' | 'seat';
+  source: 'org' | 'grant' | 'group' | 'seat' | 'security' | 'setup';
   wholeGroup: boolean; scope: string[]; extra: string[]; validFrom: string | null; validTo: string | null;
   status: AccessUserStatus; notes: AccessUserNote[]; coversName: string | null;
-  grant?: ScopeGrantRow; group?: { revision: number; active: boolean }; seats?: { unitId: string; role: string; locked: boolean }[];
+  grant?: ScopeGrantRow; group?: { revision: number; active: boolean; validFrom: string | null; validTo: string | null };
+  setup?: { id: string; revision: number; companyId: string | null }; seats?: { unitId: string; role: string; locked: boolean }[];
 };
-export const ACCESS_ROUTE_ORDER: readonly AccessUserRole[] = ['bu', 'bg', 'proxy_bg', 'gr', 'ctro', 'ec', 'pbp', 'payroll'];
+export const ACCESS_ROUTE_ORDER: readonly AccessUserRole[] = ['bu', 'bg', 'proxy_bg', 'gr', 'ctro', 'hr_admin', 'ec', 'pbp', 'payroll'];
 
 type Review = { id: string; companyId: string; company: string; businessUnitId: string; unit: string; cycleId: string; year: number; kind: string; status: string;
   coverage?: { missing: readonly string[] } | null };
 type Member = { userId: string; unitId: string; role: string; coversUserId?: string | null; name: string | null; email: string | null; disabled: boolean;
   validFrom?: string | null; validTo?: string | null; source?: string };
-type Holder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec'; active: boolean; eligible: boolean; revision: number; changedOn: string | null };
+/** A whole-group holder (app.reward_access_group_holders). Board df0567ea adds HR Admin, each grant's dates and reason,
+ *  platform group-wide HR Admins (source 'security') and old company-scoped set-up grants (source 'setup'). */
+type Holder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec' | 'hr_admin'; active: boolean; eligible: boolean; revision: number;
+  changedOn: string | null; validFrom?: string | null; validTo?: string | null; source?: 'grant' | 'security' | 'setup'; setupId?: string | null;
+  companyId?: string | null; companyName?: string | null };
 type Page = { userId: string; companyId: string; capability: string; active: boolean };
 
 /** The latest annual cycle among the reviews the viewer may administer (the one the table and banner describe). */
@@ -80,9 +86,26 @@ export function buildAccessUserRows(input: {
       scope: g.role === 'bg' ? g.units.map(u => u.name) : g.companies.map(c => c.name), extra: [], validFrom: g.validFrom, validTo: g.validTo, status, notes, coversName: g.coversName, grant: g });
   }
   for (const h of wholeGroup) {
+    const source = h.source ?? 'grant';
+    if (source === 'security') {
+      // df0567ea: a platform group-wide HR Admin keeps full Rewards rights; shown read only, changed in Security Center.
+      rows.push({ key: `security:${h.userId}`, userId: h.userId, name: h.name, email: h.email, role: 'hr_admin', source: 'security', wholeGroup: true, scope: [], extra: [],
+        validFrom: null, validTo: null, status: h.active && h.eligible ? 'active' : 'inactive', notes: h.active && !h.eligible ? ['security', 'left'] : ['security'], coversName: null });
+      continue;
+    }
+    const validFrom = h.validFrom ?? null, validTo = h.validTo ?? null, dated = statusOf(validFrom, validTo);
+    if (source === 'setup') {
+      // df0567ea: an old company-scoped set-up grant, never widened on its own; Edit to Whole group or Revoke.
+      rows.push({ key: `setup:${h.setupId}`, userId: h.userId, name: h.name, email: h.email, role: h.role, source: 'setup', wholeGroup: false,
+        scope: h.companyName ? [h.companyName] : [], extra: [], validFrom, validTo, status: !h.eligible ? 'inactive' : dated.status,
+        notes: ['oldSetupGrant', ...(!h.eligible ? ['left' as const] : dated.note ? [dated.note] : [])], coversName: null,
+        setup: { id: h.setupId ?? '', revision: h.revision, companyId: h.companyId ?? null } });
+      continue;
+    }
+    const status: AccessUserStatus = !h.active ? 'revoked' : !h.eligible ? 'inactive' : dated.status;
     rows.push({ key: `group:${h.userId}:${h.role}`, userId: h.userId, name: h.name, email: h.email, role: h.role, source: 'group', wholeGroup: true, scope: [], extra: [],
-      validFrom: h.changedOn, validTo: null, status: !h.active ? 'revoked' : h.eligible ? 'active' : 'inactive', notes: h.active && !h.eligible ? ['left'] : [], coversName: null,
-      group: { revision: h.revision, active: h.active } });
+      validFrom: validFrom ?? h.changedOn, validTo, status, notes: h.active && !h.eligible ? ['left'] : h.active && dated.note ? [dated.note] : [], coversName: null,
+      group: { revision: h.revision, active: h.active, validFrom, validTo } });
   }
   // Old review-by-review access of this cycle (source 'access'): one row per person and role, with its reviews' scope.
   const old = new Map<string, AccessUserRow>();

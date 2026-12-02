@@ -1,5 +1,5 @@
-/** Reward Desk › Access › Users (boards 5785648f and b47378d2): the one user table with its inline Add / Edit form, and
- * the waiting-requests panel. Real components and English messages; the server actions are mocked at the module edge. */
+/** Reward Desk › Access › Users (boards 5785648f, b47378d2 and df0567ea): the one user table with its inline Add / Edit
+ * form (Group Rewards, HR Admin and CTRO granted here since df0567ea), and the waiting-requests panel. Real components and English messages; the server actions are mocked at the module edge. */
 import {RewardAccessRequests} from '../app/admin/rewards/access/requests';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -37,10 +37,17 @@ const scope: RewardAccessScopeRows = {
     validFrom: '2026-10-01', validTo: null, status: 'active', revision: 3, reason: 'Fictional payroll grant', eligible: true }],
   conflicts: [],
 };
-const rows = () => buildAccessUserRows({ reviews: value.reviews, members: value.members, wholeGroup: value.wholeGroup, scope, pages: [], cycleId: 'cycle', today, pageLabel: (c, co) => `${c} · ${co}` });
-const show = (canEditGroup = true) => render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessUsersTable rows={rows()} people={value.users.map(x => ({ id: x.id, name: x.name!, description: x.email! }))}
+// df0567ea: a platform group-wide HR Admin (read only, Security Center) and an old company-scoped set-up grant.
+const grantStore = [
+  { userId: 'mei', name: 'Mei Example', email: 'mei@example.test', role: 'hr_admin' as const, active: true, eligible: true, revision: 0, changedOn: null, validFrom: null, validTo: null,
+    reason: null, source: 'security' as const, setupId: null, companyId: null, companyName: null, current: true },
+  { userId: 'farah', name: 'Farah Example', email: 'farah@example.test', role: 'gr' as const, active: true, eligible: true, revision: 2, changedOn: '2026-06-01', validFrom: '2026-06-01',
+    validTo: null, reason: 'Fictional company set-up grant', source: 'setup' as const, setupId: 's1', companyId: 'c1', companyName: 'Company 01', current: true },
+];
+const rows = (extra: readonly unknown[] = []) => buildAccessUserRows({ reviews: value.reviews, members: value.members, wholeGroup: [...value.wholeGroup, ...extra] as typeof value.wholeGroup, scope, pages: [], cycleId: 'cycle', today, pageLabel: (c, co) => `${c} · ${co}` });
+const show = (canEditGroup = true, options: { canEditEc?: boolean; extra?: readonly unknown[]; self?: string } = {}) => render(<NextIntlClientProvider locale="en" messages={en}><RewardAccessUsersTable rows={rows(options.extra)} people={value.users.map(x => ({ id: x.id, name: x.name!, description: x.email! }))}
   companies={[{ id: 'c1', name: 'Company 01' }, { id: 'c2', name: 'Company 02' }]} units={[{ id: 'alpha', name: 'BU Alpha', buCeoUserId: 'diana', buCeoName: 'Diana Example' }]}
-  cycleId="cycle" canEditGroup={canEditGroup} canEditExtras selfUserId="me" extrasByUser={{}} unitRevisions={{ review: 4, second: 2 }}/></NextIntlClientProvider>);
+  cycleId="cycle" canEditGroup={canEditGroup} canEditEc={options.canEditEc ?? canEditGroup} canEditExtras selfUserId={options.self ?? 'me'} extrasByUser={{}} unitRevisions={{ review: 4, second: 2 }}/></NextIntlClientProvider>);
 const row = (name: string) => within(screen.getAllByRole('table')[0]).getByText(name).closest('tr')!;
 beforeEach(() => { vi.clearAllMocks(); ports.save.mockResolvedValue({ ok: true }); });
 afterEach(cleanup);
@@ -82,17 +89,19 @@ describe('b47378d2 one user table', () => {
     await waitFor(() => expect(ports.replace).toHaveBeenCalled());
     expect(ports.refresh).not.toHaveBeenCalled();
   });
-  it('shows a whole-group role as "Sees the whole group" and needs a group administrator', () => {
+  it('fixes a whole-group role to the whole group and greys the three roles out for anyone who may not grant them', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: u.addUser }));
     const form = screen.getByRole('group', { name: u.form.addTitle });
     fireEvent.change(within(form).getByLabelText(u.form.role), { target: { value: 'ctro' } });
-    expect(within(form).getByText(u.form.wholeGroupFixed)).toBeTruthy();
+    expect(within(form).getByText(u.form.wholeGroupFixedRole)).toBeTruthy();
     cleanup();
     show(false);
     fireEvent.click(screen.getByRole('button', { name: u.addUser }));
-    const options = Array.from((within(screen.getByRole('group', { name: u.form.addTitle })).getByLabelText(u.form.role) as HTMLSelectElement).options).map(o => o.value);
-    expect(options).toEqual(['', 'pbp', 'payroll', 'proxy']);
+    const options = Array.from((within(screen.getByRole('group', { name: u.form.addTitle })).getByLabelText(u.form.role) as HTMLSelectElement).options);
+    expect(options.map(o => [o.value, o.disabled])).toEqual([['', false], ['gr', true], ['ctro', true], ['hr_admin', true], ['ec', true], ['pbp', false], ['payroll', false], ['proxy', false]]);
+    expect(options.find(o => o.value === 'hr_admin')?.title).toBe(u.form.groupOnly);
+    expect(options.find(o => o.value === 'ec')?.title).toBe(u.form.ecOnly);
   });
   it('requires a covered BU CEO and an end date for a proxy', () => {
     show();
@@ -124,6 +133,71 @@ describe('b47378d2 one user table', () => {
     const changes = [{ unitId: 'review', revision: 4, before: { userId: 'wai', role: 'gr' }, after: null }];
     await waitFor(() => expect(ports.batchSave).toHaveBeenCalledWith({ changes, reason: u.removeOldReason }, 'a'.repeat(64)));
     expect(ports.batchPreview).toHaveBeenCalledWith({ changes, reason: u.removeOldReason });
+  });
+});
+
+describe('df0567ea Group Rewards, HR Admin and CTRO granted from the Users tab', () => {
+  it('grants HR Admin for the whole group with a start date, an optional end date and a required reason', async () => {
+    show(true, { canEditEc: false });
+    fireEvent.click(screen.getByRole('button', { name: u.addUser }));
+    const form = screen.getByRole('group', { name: u.form.addTitle });
+    const roleSelect = within(form).getByLabelText(u.form.role) as HTMLSelectElement;
+    expect(Array.from(roleSelect.options).filter(o => o.disabled).map(o => o.value)).toEqual(['ec']);
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!);
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Pat Example/ }));
+    fireEvent.change(roleSelect, { target: { value: 'hr_admin' } });
+    expect(within(form).getByText(u.form.wholeGroupFixedRole)).toBeTruthy();
+    expect((within(form).getByLabelText(u.form.validFrom) as HTMLInputElement).value).toBe(today);
+    fireEvent.change(within(form).getByLabelText(u.form.validTo), { target: { value: '2099-03-31' } });
+    const save = within(form).getByRole('button', { name: u.form.save });
+    expect(save.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(within(form).getByLabelText(u.form.reason), { target: { value: 'Covering year-end set-up while Wai is on leave' } });
+    expect(save.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => expect(ports.save).toHaveBeenCalledWith({ kind: 'group', userId: 'pat', role: 'hr_admin', status: 'active', revision: 0, validFrom: today,
+      validTo: '2099-03-31', legacySetupId: null, reason: 'Covering year-end set-up while Wai is on leave' }));
+  });
+  it('shows a platform HR Admin read only and an old company-scoped grant as "(old set-up)" with Edit and Revoke', async () => {
+    show(true, { extra: grantStore });
+    const mei = row('Mei Example');
+    expect(within(mei).getByText(u.fromSecurity)).toBeTruthy();
+    expect(within(mei).getByText(u.changeInSecurity)).toBeTruthy();
+    expect(within(mei).queryByRole('button', { name: /Edit/ })).toBeNull();
+    const farah = row('Farah Example');
+    expect(within(farah).getByText('Company 01')).toBeTruthy();
+    expect(within(farah).getByText(u.oldSetupGrant)).toBeTruthy();
+    expect(within(farah).getByRole('button', { name: /Edit Farah Example/ })).toBeTruthy();
+    fireEvent.click(within(farah).getByRole('button', { name: /Revoke Farah Example/ }));
+    const form = screen.getByRole('group', { name: u.form.editTitle });
+    expect(within(form).getByText(u.form.revokeOld)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText(u.form.reason), { target: { value: 'Fictional old set-up grant ended' } });
+    fireEvent.click(within(form).getByRole('button', { name: u.form.save }));
+    await waitFor(() => expect(ports.save).toHaveBeenCalledWith({ kind: 'setup', id: 's1', revision: 2, reason: 'Fictional old set-up grant ended' }));
+  });
+  it('edits an old company-scoped grant to the whole group, ending the old grant', async () => {
+    show(true, { extra: grantStore });
+    fireEvent.click(within(row('Farah Example')).getByRole('button', { name: /Edit Farah Example/ }));
+    const form = screen.getByRole('group', { name: u.form.editTitle });
+    expect(within(form).getByText(u.form.wholeGroupFixedRole)).toBeTruthy();
+    expect(within(form).getByText(u.form.convertOld)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText(u.form.reason), { target: { value: 'Fictional move to the whole group' } });
+    fireEvent.click(within(form).getByRole('button', { name: u.form.save }));
+    await waitFor(() => expect(ports.save).toHaveBeenCalledWith({ kind: 'group', userId: 'farah', role: 'gr', status: 'active', revision: 0, validFrom: '2026-06-01',
+      validTo: null, legacySetupId: 's1', reason: 'Fictional move to the whole group' }));
+  });
+  it('refuses the last active holder with the approved words and never offers to edit one\'s own role', async () => {
+    ports.save.mockResolvedValueOnce({ ok: false, error: 'lastHolderGroup', role: 'ctro' });
+    show(true, { self: 'old' });
+    fireEvent.click(within(row('Irwin Example')).getByRole('button', { name: /Edit Irwin Example/ }));
+    const form = screen.getByRole('group', { name: u.form.editTitle });
+    fireEvent.click(within(form).getByRole('button', { name: u.revoked }));
+    fireEvent.change(within(form).getByLabelText(u.form.reason), { target: { value: 'Fictional CTRO handover' } });
+    fireEvent.click(within(form).getByRole('button', { name: u.form.save }));
+    expect(await within(form).findByRole('alert')).toHaveProperty('textContent', 'You are the last active CTRO holder. Add another holder first.');
+    expect(ports.save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'group', userId: 'irwin', role: 'ctro', status: 'revoked', revision: 1 }));
+    cleanup();
+    show(true, { self: 'irwin' });
+    expect(within(row('Irwin Example')).queryByRole('button', { name: /Edit/ })).toBeNull();
   });
 });
 

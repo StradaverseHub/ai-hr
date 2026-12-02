@@ -15,12 +15,13 @@ vi.mock('../lib/scope', () => ({ scopedAdmin: ports.scopedAdmin, scopedSession: 
 vi.mock('../packs/rewards/access-policy', () => ({
   rewardVisibleCompanies: ports.visibleCompanies, rewardNavigation: ports.navigation, rewardAccessPageCompanies: ports.accessCompanies,
   rewardAccessPageEntry: ports.accessEntry, rewardPersonalPages: ports.accessPersonalPages,
-  rewardSetupEntry: async () => ({ bootstrap: false, manage: false }), rewardSetupGrantAdministration: async () => ({ users: [], companies: [], grants: [] }),
+  rewardSetupEntry: async () => ({ bootstrap: false, manage: false }),
 }));
 // Board db14e49c: the Role permissions grid has its own owner; these destinations hold no grid authority.
 vi.mock('../packs/rewards/role-permission-grid', () => ({ rewardRolePermissionEntry: async () => ({ reader: false, immediate: false, proposer: false }), rewardRolePermissionGrid: ports.accessPermissions }));
 vi.mock('../packs/rewards/activity', () => ({ rewardReviewActivity: ports.accessActivity }));
-vi.mock('../packs/rewards/group-roles', () => ({ rewardWholeGroupPlans: async () => [], rewardReviewCompanyGroups: async () => ({}), rewardWholeGroupSetupCompanies: async () => [] }));
+vi.mock('../packs/rewards/group-roles', () => ({ rewardWholeGroupPlans: async () => [], rewardReviewCompanyGroups: async () => ({}), rewardWholeGroupSetupCompanies: async () => [],
+  rewardGroupGrantEntry: async () => ({ full: false, groupAdmin: false, people: [] }) }));
 vi.mock('../lib/session', () => ({ getSession: ports.session }));
 vi.mock('../lib/authz', () => ({ requireModule: ports.requireModule, isAdmin: () => false, isOperator: ports.isOperator }));
 vi.mock('../lib/demo-mode', async importOriginal => ({ ...await importOriginal<typeof import('../lib/demo-mode')>(), isDemoDeployment: ports.isDemoDeployment }));

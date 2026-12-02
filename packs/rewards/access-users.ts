@@ -6,20 +6,23 @@
  *  - PBP, Payroll and the BU CEO's authorised proxy: reward_scope_grant, saved here through app.reward_scope_grant_save
  *    (authority, self rule, last-holder guard "Add a replacement first", projection, the Rewards change-log row (area
  *    access) and a domain event) plus the co-administrator notice, in one transaction.
- *  - Group Rewards, CTRO and Executive Chairman for the whole group: reward_group_role_grant through the existing owner
- *    (saveRewardGroupRole, app.reward_save_group_role: group administrator, never oneself). Its last-holder guard and its
- *    change-log row belong to board 44c00a5d inside that function; this module only maps its refusals.
+ *  - Group Rewards, HR Admin, CTRO and Executive Chairman for the whole group: reward_group_role_grant, the one grant
+ *    store (board df0567ea, migration 8120), saved here through app.reward_group_grant_save: Group Rewards, HR Admin and
+ *    CTRO by a holder of any of the three or a group administrator, Executive Chairman by a group administrator; never
+ *    oneself; start date, optional end date, Active and a reason. HR Admin here is a Rewards-only grant. The one
+ *    last-holder guard (8070 trigger, per role since 8120) and the change-log row are in the database; this module maps
+ *    the refusals and sends the co-administrator notice. Old company-scoped set-up grants ("(old set-up)") are edited to
+ *    Whole group through the same save or revoked through app.reward_setup_grant_retire.
  * Group Rewards, HR Admin and CTRO apply changes directly (no second approval), within the companies they manage. */
 import 'server-only';
 import {sql} from 'drizzle-orm';
 import {z} from 'zod';
-import type {SessionContext} from '../../db/client';
+import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {actorOf,appendEvent} from '../../db/events';
-import {saveRewardGroupRole} from './group-roles';
 import type {RewardAccessScopeRows} from './access-users-model';
 
-export type RewardAccessUserCode='self'|'scope'|'changed'|'lastHolder'|'account'|'proxy'|'invalid'|'forbidden'|'reason'|'exists';
+export type RewardAccessUserCode='self'|'scope'|'changed'|'lastHolder'|'lastHolderGroup'|'account'|'proxy'|'invalid'|'forbidden'|'reason'|'exists';
 export class RewardAccessUserError extends Error{
  constructor(readonly code:RewardAccessUserCode,readonly role:string|null=null){super(code==='lastHolder'?'Add a replacement first.':code);this.name='RewardAccessUserError';}
 }
@@ -38,14 +41,21 @@ export async function rewardAccessScopeRows(ctx:SessionContext,cycleId:string|nu
 const reason=z.string().trim().min(10).max(2000);
 /** Extra pages a person may open on top of their role (reward_page_grant), per company of their scope. */
 export const rewardExtraPages=['review.view','analytics.view','approvals.view','rules.view'] as const;
-const groupSchema=z.object({kind:z.literal('group'),userId:uuid,role:z.enum(['gr','ctro','ec']),status:z.enum(['active','revoked']),revision:z.number().int().nonnegative(),reason}).strict();
+/** df0567ea: the whole-group roles of the Users form (scope fixed to Whole group). legacySetupId: an old company-scoped
+ *  set-up grant of the same person and role that this save replaces (Edit to Whole group). */
+export const rewardWholeGroupFormRoles=['gr','ctro','hr_admin','ec'] as const;
+const groupSchema=z.object({kind:z.literal('group'),userId:uuid,role:z.enum(rewardWholeGroupFormRoles),status:z.enum(['active','revoked']),revision:z.number().int().nonnegative(),
+ validFrom:z.iso.date(),validTo:z.iso.date().nullable(),legacySetupId:uuid.nullable().optional(),reason}).strict()
+ .refine(v=>!v.validTo||v.validTo>=v.validFrom,'dates').refine(v=>!v.legacySetupId||v.status==='active','scope');
+/** df0567ea: Revoke an old company-scoped set-up grant. */
+const setupSchema=z.object({kind:z.literal('setup'),id:uuid,revision:z.number().int().nonnegative(),reason}).strict();
 const scopeSchema=z.object({kind:z.literal('scope'),id:uuid.nullable(),revision:z.number().int().nonnegative(),cycleId:uuid,userId:uuid,
  role:z.enum(['pbp','payroll','proxy']),coversUserId:uuid.nullable(),wholeGroup:z.boolean(),companyIds:z.array(uuid).max(500),unitIds:z.array(uuid).max(500),
  validFrom:z.iso.date(),validTo:z.iso.date().nullable(),status:z.enum(['active','revoked']),reason,extraPages:z.array(z.enum(rewardExtraPages)).max(4)}).strict()
  .refine(v=>!v.validTo||v.validTo>=v.validFrom,'dates')
  .refine(v=>v.role==='proxy'?!!v.coversUserId&&!!v.validTo&&v.unitIds.length>0&&!v.wholeGroup&&!v.companyIds.length
   :!v.coversUserId&&!v.unitIds.length&&(v.wholeGroup!==(v.companyIds.length>0)),'scope');
-export const rewardAccessUserSchema=z.discriminatedUnion('kind',[groupSchema,scopeSchema]);
+export const rewardAccessUserSchema=z.discriminatedUnion('kind',[groupSchema,scopeSchema,setupSchema]);
 export type RewardAccessUserInput=z.infer<typeof rewardAccessUserSchema>;
 
 function pgText(error:unknown){const e=error as {code?:unknown;message?:unknown;cause?:{code?:unknown;message?:unknown}};
@@ -53,6 +63,8 @@ function pgText(error:unknown){const e=error as {code?:unknown;message?:unknown;
 function mapError(error:unknown):never{
  if(error instanceof RewardAccessUserError)throw error;
  const {code,message}=pgText(error);
+ // df0567ea: the one whole-group guard (8070 trigger, per role since 8120): the last current holder of that role.
+ if(/reward-last-full-config-holder: (\w+)/.test(message))throw new RewardAccessUserError('lastHolderGroup',/reward-last-full-config-holder: (\w+)/.exec(message)![1]);
  if(/last-holder: (\w+)/.test(message))throw new RewardAccessUserError('lastHolder',/last-holder: (\w+)/.exec(message)![1]);
  // Board 44c00a5d's whole-group guard (app.reward_save_group_role): the last active holder of a whole-group role.
  if(/last active|replacement first/i.test(message))throw new RewardAccessUserError('lastHolder');
@@ -67,15 +79,35 @@ function mapError(error:unknown):never{
  throw error;
 }
 
+const actorNameSql=sql`(select p.full_name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.id=app.current_user_id() and u.tenant_id=app.current_tenant_id())`;
+/** The co-administrator notice for a whole-group role change (the definer wrote the one Activity row). */
+function notifyChange(ctx:SessionContext,tx:Tx,changeId:string,action:string,label:string,actor:string|null,reason:string,highImpact:boolean){
+ return appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'rewards-config',aggregateId:changeId,eventType:'rewards-config.changed',actor:actorOf(ctx),
+  payload:{area:'group_role',action,itemLabel:label,changedCount:1,actorName:actor??null,reason:reason.slice(0,300),highImpact}});
+}
+
 /** Add or change one user's Reward Desk access from the Users table. Returns the next address for the in-app redraw. */
 export async function saveRewardAccessUser(ctx:SessionContext,raw:unknown){
  const parsed=rewardAccessUserSchema.safeParse(raw);
  if(!parsed.success)throw new RewardAccessUserError(parsed.error.issues.some(i=>i.path.includes('reason'))?'reason':parsed.error.issues.some(i=>i.message==='scope')?'scope':'invalid');
  const input=parsed.data;
+ if(input.kind==='setup'){
+  return withRewardsTenant(ctx,async tx=>{
+   const [row]=await tx.execute<{r:{revision:number;changeId:string;label:string;highImpact:boolean};actor:string|null}>(sql`
+    select app.reward_setup_grant_retire(${input.id}::uuid,${input.revision},${input.reason}) as r,${actorNameSql} as actor`).catch(mapError);
+   await notifyChange(ctx,tx,row.r.changeId,'revoked',row.r.label,row.actor,input.reason,true);
+   return {saved:true,revision:row.r.revision};
+  });
+ }
  if(input.userId===ctx.userId)throw new RewardAccessUserError('self');
  if(input.kind==='group'){
-  await saveRewardGroupRole(ctx,{userId:input.userId,role:input.role,active:input.status==='active',revision:input.revision,reason:input.reason}).catch(mapError);
-  return {saved:true};
+  return withRewardsTenant(ctx,async tx=>{
+   const [row]=await tx.execute<{r:{revision:number;changed:boolean;changeId?:string;action?:string;label?:string;highImpact?:boolean};actor:string|null}>(sql`
+    select app.reward_group_grant_save(${input.userId}::uuid,${input.role},${input.status==='active'},${input.revision},${input.validFrom}::date,${input.validTo}::date,
+     ${input.reason},${input.legacySetupId??null}::uuid) as r,${actorNameSql} as actor`).catch(mapError);
+   if(row.r.changed&&row.r.changeId)await notifyChange(ctx,tx,row.r.changeId,row.r.action??'edited',row.r.label??'',row.actor,input.reason,!!row.r.highImpact);
+   return {saved:true,revision:row.r.revision};
+  });
  }
  return withRewardsTenant(ctx,async tx=>{
   const role=input.role==='proxy'?'bg':input.role;

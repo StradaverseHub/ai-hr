@@ -50,3 +50,28 @@ describe('b47378d2 user rows and coverage banner',()=>{
   expect(rows.some(r=>r.name==='Projected')).toBe(false);
  });
 });
+
+describe('df0567ea Group Rewards, HR Admin and CTRO in the user table',()=>{
+ it('shows dated whole-group grants, platform HR Admins read only and old company-scoped set-up grants, and counts current ones',()=>{
+  const base={email:null,eligible:true,changedOn:'2026-11-06',reason:'x',companyId:null,companyName:null,setupId:null};
+  const wholeGroup=[
+   {...base,userId:'wai',name:'Wai GR',role:'gr' as const,active:true,revision:1,validFrom:'2026-11-06',validTo:null,source:'grant' as const,current:true},
+   {...base,userId:'mei',name:'Mei HR',role:'hr_admin' as const,active:true,revision:1,validFrom:'2027-01-01',validTo:'2027-03-31',source:'grant' as const,current:false},
+   {...base,userId:'ended',name:'Ended CTRO',role:'ctro' as const,active:true,revision:2,validFrom:'2026-01-01',validTo:'2026-09-30',source:'grant' as const,current:false},
+   {...base,userId:'dan',name:'Dan HR',role:'hr_admin' as const,active:true,revision:0,validFrom:null,validTo:null,changedOn:null,reason:null,source:'security' as const,current:true},
+   {...base,userId:'farah',name:'Farah Old',role:'gr' as const,active:true,revision:3,validFrom:'2026-06-01',validTo:null,source:'setup' as const,setupId:'s1',companyId:'01',companyName:'Company 01',current:true},
+  ];
+  const rows=buildAccessUserRows({reviews:[],members:[],wholeGroup,scope:{grants:[],org:[],conflicts:[]},pages:[],cycleId:null,today:'2026-12-02',pageLabel:c=>c});
+  expect(rows.map(r=>[r.name,r.role,r.source,r.status,r.notes,r.wholeGroup,r.scope,r.validFrom,r.validTo])).toEqual([
+   ['Farah Old','gr','setup','active',['oldSetupGrant'],false,['Company 01'],'2026-06-01',null],
+   ['Wai GR','gr','group','active',[],true,[],'2026-11-06',null],
+   ['Ended CTRO','ctro','group','inactive',['ended'],true,[],'2026-01-01','2026-09-30'],
+   ['Dan HR','hr_admin','security','active',['security'],true,[],null,null],
+   ['Mei HR','hr_admin','group','inactive',['notYet'],true,[],'2027-01-01','2027-03-31'],
+  ]);
+  expect(rows.find(r=>r.name==='Farah Old')!.setup).toEqual({id:'s1',revision:3,companyId:'01'});
+  expect(rows.find(r=>r.name==='Wai GR')!.group).toEqual({revision:1,active:true,validFrom:'2026-11-06',validTo:null});
+  // Only grants current today count as users.
+  expect([...rewardActiveAccessUserIds([],wholeGroup)].sort()).toEqual(['dan','farah','wai']);
+ });
+});

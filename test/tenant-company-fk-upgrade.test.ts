@@ -352,6 +352,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11490,version:'7',when:1795495008090,tag:'8090_reward_access_whole_group_users',breakpoints:true},
  {idx:11500,version:'7',when:1795495008100,tag:'8100_reward_access_scope_grants',breakpoints:true},
  {idx:11510,version:'7',when:1795495008110,tag:'8110_reward_access_backfill',breakpoints:true},
+ // Board df0567ea: one grant store for Group Rewards, HR Admin and CTRO (the Manage setup permissions page removed).
+ {idx:11520,version:'7',when:1795495008120,tag:'8120_reward_group_grant_store',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1697,6 +1699,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_access_backfill_plan(uuid)',app:false},
    {fn:'app.reward_access_backfill(uuid,uuid,boolean)',app:false},
    {fn:'app.reward_access_backfill_conflicts(uuid)',app:true},
+   // 8120 (df0567ea): the one whole-group grant writer, the old set-up retire and the form's people are the application's;
+   // the nightly lapse of stale access requests is owner only (scripts/review-sweep.ts).
+   {fn:'app.reward_group_grant_save(uuid,text,boolean,integer,date,date,text,uuid)',app:true},
+   {fn:'app.reward_setup_grant_retire(uuid,integer,text)',app:true},
+   {fn:'app.reward_group_grant_people()',app:true},
+   {fn:'app.reward_access_lapse_sweep(integer)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

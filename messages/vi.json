@@ -510,7 +510,6 @@
     "moduleLeave": "Nghỉ phép",
     "moduleAttendance": "Chấm công",
     "sectionManagingRewards": "Quản lý thưởng",
-    "rewardsManageSetup": "Quản lý quyền thiết lập",
     "rewardsReviewing": "Xét duyệt đãi ngộ của nhóm",
     "rewardsPromotions": "Đề cử thăng chức",
     "rewardsAllReviews": "Tất cả đợt xét",
@@ -41083,17 +41082,6 @@
     "confirmedFrom": "Ngày xác nhận chính thức từ",
     "confirmedTo": "Ngày xác nhận chính thức đến"
   },
-  "rewardSetupAccess": {
-    "title": "Quyền cấu hình đãi ngộ",
-    "help": "Quyền riêng cho mô-đun dành cho Bộ phận Đãi ngộ Tập đoàn và CTRO. Chỉ Quản trị viên Tập đoàn được đặt phạm vi và ngày hiệu lực. Không cấp quyền nhân sự, đăng nhập hoặc hồ sơ nhân viên.",
-    "back": "Đãi ngộ",
-    "role": "Vai trò",
-    "scope": "Phạm vi",
-    "groupWide": "Toàn tập đoàn",
-    "newGrant": "Cấp quyền mới",
-    "grants": "Quyền hiện có",
-    "edit": "Sửa quyền"
-  },
   "rewardsPreparation": {
     "sourceChanged": "Dữ liệu nguồn đã thay đổi; cần kiểm tra lại việc chuẩn bị.",
     "system": "Hệ thống",
@@ -42087,8 +42075,14 @@
           "companies": "Hãy chọn toàn tập đoàn hoặc ít nhất một công ty.",
           "validFrom": "Hãy nhập ngày bắt đầu.",
           "dates": "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.",
-          "reason": "Hãy nhập lý do để lưu."
-        }
+          "reason": "Hãy nhập lý do để lưu.",
+          "roleAuthority": "Bạn không thể cấp vai trò này."
+        },
+        "wholeGroupFixedRole": "Toàn tập đoàn (cố định cho vai trò này)",
+        "groupOnly": "Chỉ Group Rewards, HR Admin, CTRO hoặc Quản trị viên tập đoàn mới có thể cấp vai trò này",
+        "ecOnly": "Chỉ Quản trị viên tập đoàn mới có thể cấp vai trò này",
+        "convertOld": "Khi lưu, quyền này thành Toàn tập đoàn và quyền thiết lập công ty cũ kết thúc.",
+        "revokeOld": "Khi lưu, quyền thiết lập công ty cũ này kết thúc."
       },
       "errors": {
         "self": "Bạn không thể tự thay đổi quyền của mình. Hãy nhờ quản trị viên khác.",
@@ -42113,8 +42107,14 @@
         "dates": "Quyền này đã thay đổi hoặc không thể đổi tại đây. Hãy tải lại và thử lại.",
         "wholeGroupOnly": "Quyền này đã thay đổi hoặc không thể đổi tại đây. Hãy tải lại và thử lại.",
         "managedElsewhere": "Quyền này đã thay đổi hoặc không thể đổi tại đây. Hãy tải lại và thử lại.",
-        "exists": "Người này đã giữ vai trò này trong chu kỳ. Hãy sửa dòng của họ."
-      }
+        "exists": "Người này đã giữ vai trò này trong chu kỳ. Hãy sửa dòng của họ.",
+        "lastHolderGroup": "Bạn là người nắm giữ {role} đang hoạt động cuối cùng. Hãy thêm người nắm giữ khác trước."
+      },
+      "oldSetupGrant": "(thiết lập cũ)",
+      "fromSecurity": "từ Trung tâm bảo mật",
+      "changeInSecurity": "Thay đổi trong Trung tâm bảo mật",
+      "revoke": "Thu hồi",
+      "revokeFor": "Thu hồi quyền thiết lập cũ của {name}"
     },
     "approvalsOnly": "Chỉ phê duyệt"
   },
@@ -49420,7 +49420,8 @@
       "changed": "Nội dung đã thay đổi trong phiên khác. Hãy tải lại trước khi lưu.",
       "inactive": "Hãy chọn nhân viên đang làm việc.",
       "locked": "Số liệu PAT bị khóa khi một bản đánh giá liên quan đến bước phê duyệt của Chủ tịch điều hành.",
-      "failed": "Thay đổi chưa được lưu. Hãy thử lại."
+      "failed": "Thay đổi chưa được lưu. Hãy thử lại.",
+      "replacement": "Hãy thêm người thay thế trước: một đợt xét duyệt đang mở sẽ không còn vai trò này. Hãy chỉ định người khác thay vì xóa người này."
     },
     "toast": {
       "saved": "Đã lưu"

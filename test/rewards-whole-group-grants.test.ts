@@ -52,6 +52,13 @@ async function roles() {
   return row.roles;
 }
 
+// Board df0567ea (8120): the last current Group Rewards cannot be revoked, so another live holder (the administrator's
+// own login, written as a fixture) is in place before a revocation.
+async function anotherHolder() {
+  await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision)
+    values(${base.tenantId}::uuid,${admin.userId!}::uuid,'gr',true,1) on conflict do nothing`);
+}
+
 async function refused(operation: Promise<unknown>, code: string) {
   const error = await operation.then(() => null, (cause: unknown) => cause);
   expect(error).not.toBeNull();
@@ -64,6 +71,7 @@ it('requires explicit independent grants, refuses stale writes, and audits grant
   await refused(save(admin, admin.userId!, true, 0), '42501');
   expect(await save(admin, reviewer.userId!, true, 0)).toBe(1);
   expect(await roles()).toEqual(['gr']);
+  await anotherHolder();
   await refused(save(admin, reviewer.userId!, false, 0), '40001');
   expect(await save(admin, reviewer.userId!, false, 1)).toBe(2);
   expect(await roles()).toEqual([]);
@@ -115,6 +123,7 @@ it('resolves grants on future draft reviews without assigning a review seat', as
   expect(await listRewardUnits(reviewer, [target.companyId])).toEqual([
     expect.objectContaining({ id: unitId, status: 'draft' }),
   ]);
+  await anotherHolder();
   await save(admin, reviewer.userId!, false, 1);
   expect(await access()).toEqual({review:false,edit:false,coverage:[]});
   expect(await listRewardUnits(reviewer, [target.companyId])).toEqual([]);
@@ -126,6 +135,7 @@ it('describes current whole-group CTRO and GR page access without turning it int
   expect(await rewardLibraryPageAccess(reviewer)).toEqual({canManage: true});
   expect(await save(admin, reviewer.userId!, true, 0)).toBe(1);
   expect(await rewardLibraryPageAccess(reviewer)).toEqual({canManage: true});
+  await anotherHolder();
   expect(await save(admin, reviewer.userId!, false, 1)).toBe(2);
   expect(await rewardLibraryPageAccess(reviewer)).toEqual({canManage: true});
   await owner.withTenant(admin, tx => tx.update(employment)

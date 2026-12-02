@@ -49,7 +49,7 @@ import { sweepDueReviews, sweepReviewReminders } from '../core/employment-review
 import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
 import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-escalation';
 import { sweepDueMovements } from '../core/movement-apply';
-import { sweepRewardAccessLeavers } from '../packs/rewards/access-leaver-sweep';
+import { sweepRewardAccessLeavers, sweepRewardAccessRequestLapses } from '../packs/rewards/access-leaver-sweep';
 import { runAutomaticChasers, runHrOrchestrator } from '../core/hr-orchestrator';
 import { engineWorkingDayCalendar } from '../core/automatic-chasers';
 import { maintainModuleAgentReleasesAsScheduledAgent } from '../core/module-agent-maintenance';
@@ -184,6 +184,9 @@ async function main() {
       // Board b47378d2: Reward Desk access of leavers turns Inactive and open review cycles are re-projected (owner connection).
       const rewardAccess = isModuleEnabled(ctx, 'rewards') ? await sweepRewardAccessLeavers(ctx, owner.withTenant) : null;
       if (rewardAccess && (rewardAccess.deactivated || rewardAccess.projected)) console.log(`  · Reward Desk access: ${rewardAccess.deactivated} leaver grant(s) made Inactive, ${rewardAccess.projected} access row(s) re-projected`);
+      // b47378d2: stale Reward Desk access requests lapse here, not inside the Access page read.
+      const rewardLapsed = isModuleEnabled(ctx, 'rewards') ? await sweepRewardAccessRequestLapses(ctx, owner.withTenant) : 0;
+      if (rewardLapsed) console.log(`  · Reward Desk access: ${rewardLapsed} stale access request(s) lapsed`);
       // ADR-0084 §2.5 — chase incomplete records. Runs BEFORE dispatch so the nudge events it appends
       // become notifications in this same pass rather than waiting a day for the next admin page load.
       // Returns `disabled` for a tenant that has not switched it on, which is the default and is not a

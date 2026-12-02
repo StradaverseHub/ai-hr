@@ -123,7 +123,8 @@ describe('Rewards authoritative immediate application and GR decisions',()=>{
  it('refuses last-GR loss and locked reviews and records rejection without granting access',async()=>{
   const target=await user('Recipient'),requester=await user('Non-exempt administrator','super_admin'),gr=await user('GR checker');
   // 5785648f: a whole-group Group Rewards would cover the review; without one the old per-review seat must stay.
-  await owner.db.execute(sql`update reward_group_role_grant set active=false where tenant_id=${b.tenantId}::uuid and role='gr'`);
+  // df0567ea: the last current Group Rewards cannot be switched off (8120 guard), so the fixture removes the grants.
+  await owner.db.execute(sql`delete from reward_group_role_grant where tenant_id=${b.tenantId}::uuid and role='gr'`);
   const remove={unitId,revision:await revision(),before:{userId:admin.userId!,role:'gr' as const},after:null,reason};await expect(previewRewardAccessChange(admin,remove)).rejects.toMatchObject({code:'lastGr'});
   await seat(gr,'gr');const pending=await (await change(requester,target)).save();
   await expect(decideRewardAccessRequest(gr,pending.requestId,false,'tiny')).rejects.toMatchObject({code:'reason'});

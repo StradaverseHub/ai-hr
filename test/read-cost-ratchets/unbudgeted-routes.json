@@ -513,7 +513,6 @@
  "app/admin/rewards/review-setup/[unitId]/page.tsx",
  "app/admin/rewards/review-setup/page.tsx",
  "app/admin/rewards/salary-structures/page.tsx",
- "app/admin/rewards/setup-access/actions.ts#setupGrantAction",
  "app/admin/rewards/setup-access/page.tsx",
  "app/admin/rewards/shared/actions.ts#changeSharedRewardExclusionAction",
  "app/admin/rewards/shared/actions.ts#classifySharedRewardCompanyAction",

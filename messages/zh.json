@@ -510,7 +510,6 @@
     "moduleLeave": "休假",
     "moduleAttendance": "考勤",
     "sectionManagingRewards": "奖励管理",
-    "rewardsManageSetup": "管理配置权限",
     "rewardsReviewing": "团队奖励审核",
     "rewardsPromotions": "晋升提名",
     "rewardsAllReviews": "所有评审",
@@ -41083,17 +41082,6 @@
     "confirmedFrom": "转正日期起",
     "confirmedTo": "转正日期止"
   },
-  "rewardSetupAccess": {
-    "title": "薪酬配置权限",
-    "help": "仅适用于集团薪酬及 CTRO 的明确模块授权。只有集团管理员可设置范围和日期。此授权不授予人力资源、登录或员工记录权限。",
-    "back": "薪酬",
-    "role": "角色",
-    "scope": "范围",
-    "groupWide": "全集团",
-    "newGrant": "新增授权",
-    "grants": "现有授权",
-    "edit": "编辑授权"
-  },
   "rewardsPreparation": {
     "sourceChanged": "源数据已更改，须重新核查准备工作。",
     "system": "系统",
@@ -42087,8 +42075,14 @@
           "companies": "请选择整个集团或至少一家公司。",
           "validFrom": "请填写开始日期。",
           "dates": "截止日期必须不早于开始日期。",
-          "reason": "请填写原因后保存。"
-        }
+          "reason": "请填写原因后保存。",
+          "roleAuthority": "您不能授予此角色。"
+        },
+        "wholeGroupFixedRole": "整个集团（此角色固定）",
+        "groupOnly": "只有 Group Rewards、HR Admin、CTRO 或集团管理员可以授予此角色",
+        "ecOnly": "只有集团管理员可以授予此角色",
+        "convertOld": "保存后此授权变为整个集团，并结束旧的公司设置授权。",
+        "revokeOld": "保存后结束此旧的公司设置授权。"
       },
       "errors": {
         "self": "您不能更改自己的访问权限。请联系其他管理员。",
@@ -42113,8 +42107,14 @@
         "dates": "此访问权限已更改或无法在此更改。请重新加载后重试。",
         "wholeGroupOnly": "此访问权限已更改或无法在此更改。请重新加载后重试。",
         "managedElsewhere": "此访问权限已更改或无法在此更改。请重新加载后重试。",
-        "exists": "此人在本周期已担任该角色。请改为编辑其所在行。"
-      }
+        "exists": "此人在本周期已担任该角色。请改为编辑其所在行。",
+        "lastHolderGroup": "您是最后一位有效的 {role} 持有人。请先添加另一位持有人。"
+      },
+      "oldSetupGrant": "（旧设置）",
+      "fromSecurity": "来自安全中心",
+      "changeInSecurity": "请在安全中心更改",
+      "revoke": "撤销",
+      "revokeFor": "撤销 {name} 的旧设置权限"
     },
     "approvalsOnly": "仅审批"
   },
@@ -49420,7 +49420,8 @@
       "changed": "此内容已在另一会话中更改。请重新加载后再保存。",
       "inactive": "请选择在职员工。",
       "locked": "受影响的评审到达执行主席审批后，PAT 数值即被锁定。",
-      "failed": "该更改未保存。请重试。"
+      "failed": "该更改未保存。请重试。",
+      "replacement": "请先添加替代人员：一个进行中的评审将缺少此角色。请指定另一人，而不是清空此人。"
     },
     "toast": {
       "saved": "已保存"

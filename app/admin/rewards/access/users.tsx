@@ -10,8 +10,8 @@ import {RewardAccessUsersTable} from './users-table';
  * table in route order with its inline Add / Edit form. Read from the owners only: Organisation & route seats and
  * scope grants (app.reward_access_scope_rows), whole-group grants and per-review seats (rewardAccessAdministration),
  * and extra pages (reward_page_grant). Company CEO and BU CEO are changed in Organisation & route. */
-export async function RewardAccessUsers({value,scope,pages,groupPeople=[],cycleId,selfUserId,canEditGroup,canEditExtras}:{value:RewardAccessAdministration;scope:RewardAccessScopeRows;groupPeople?:{id:string;name:string}[];
- pages:readonly Awaited<ReturnType<typeof rewardPersonalPages>>[number][];cycleId:string|null;selfUserId:string|null;canEditGroup:boolean;canEditExtras:boolean}){
+export async function RewardAccessUsers({value,scope,pages,groupPeople=[],cycleId,selfUserId,canEditGroup,canEditEc=canEditGroup,canEditExtras}:{value:RewardAccessAdministration;scope:RewardAccessScopeRows;groupPeople?:{id:string;name:string;email?:string|null}[];
+ pages:readonly Awaited<ReturnType<typeof rewardPersonalPages>>[number][];cycleId:string|null;selfUserId:string|null;canEditGroup:boolean;canEditEc?:boolean;canEditExtras:boolean}){
  const t=await getTranslations('rewardDeskAccess'),policy=await getTranslations('rewardAccessPolicy');
  const rows=buildAccessUserRows({reviews:value.reviews,members:value.members,wholeGroup:value.wholeGroup,scope,pages,cycleId,today:todayInKualaLumpur(),
   pageLabel:(capability,company)=>`${policy(`permissions.${capability}`)} · ${company}`.trim()});
@@ -20,7 +20,7 @@ export async function RewardAccessUsers({value,scope,pages,groupPeople=[],cycleI
  const companies=[...new Map(current.map(r=>[r.companyId,{id:r.companyId,name:r.company}])).values()].sort((a,b)=>a.name.localeCompare(b.name));
  const buCeo=new Map(scope.org.filter(o=>o.seat==='bg'&&o.userId&&o.employed).map(o=>[o.scopeId,{userId:o.userId,name:o.name}]));
  const units=[...new Map(current.map(r=>[r.businessUnitId,{id:r.businessUnitId,name:r.unit,buCeoUserId:buCeo.get(r.businessUnitId)?.userId??null,buCeoName:buCeo.get(r.businessUnitId)?.name??null}])).values()].sort((a,b)=>a.name.localeCompare(b.name));
- const people=[...new Map([...groupPeople.map(u=>({id:u.id,name:u.name,description:''})),
+ const people=[...new Map([...groupPeople.map(u=>({id:u.id,name:u.name,description:u.email??''})),
   ...value.users.map(u=>({id:u.id,name:u.name??u.email??t('users.unnamed'),description:[u.employeeCode,u.jobTitle,u.companyName,u.email].filter(Boolean).join(' · ')}))].map(u=>[u.id,u])).values()];
  // Extra pages a person holds today (any company), for the form's pills.
  const extrasByUser:Record<string,string[]>={};
@@ -37,7 +37,7 @@ export async function RewardAccessUsers({value,scope,pages,groupPeople=[],cycleI
     <ul className="mt-1 list-disc space-y-0.5 pl-5">{scope.conflicts.map(c=><li key={`${c.seat}:${c.scopeId}:${c.kind}`}>{t(`users.conflict.${c.kind}`,{role:t(`roles.${c.seat}`),scope:c.scopeName??'—',people:c.people.map(p=>p.name).join(', ')})}</li>)}</ul>
     <Link href="/admin/rewards/organisation" className="text-primary underline">{t('users.setInOrganisation')}</Link></details>}
   </div>
-  <RewardAccessUsersTable rows={rows} people={people} companies={companies} units={units} cycleId={cycleId} canEditGroup={canEditGroup} canEditExtras={canEditExtras}
+  <RewardAccessUsersTable rows={rows} people={people} companies={companies} units={units} cycleId={cycleId} canEditGroup={canEditGroup} canEditEc={canEditEc} canEditExtras={canEditExtras}
    selfUserId={selfUserId} extrasByUser={extrasByUser} unitRevisions={unitRevisions}/>
   <p className="text-xs text-muted-foreground">{t('users.help')}</p>
  </div>;
