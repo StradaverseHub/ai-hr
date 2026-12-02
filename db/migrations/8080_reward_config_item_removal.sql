@@ -13,12 +13,14 @@
 -- The table follows the 7630/8010 owner-only pattern: ENABLE + FORCE row security, one owner policy, no application
 -- grant; ai_hr_app reaches it only through the definers below, each of which proves the tenant and the authority.
 -- New bindings of a removed item are refused by owner-owned triggers on reward_plan_company and reward_unit_setup
--- (only when a binding column is written; existing bindings and other updates are untouched).
+-- (only when a binding column is written; existing bindings and other updates are untouched). Because the set-up tables
+-- force row security, six owner-only SELECT policies admit the owner definers below only while one of them has marked
+-- its own transaction (app.reward_config_item_owner_reading); no application or purpose role is a target.
 --
 -- Owner-owned function replacements (docs/SCALE-AND-RELEASE-RULES.md rule 9): app.reward_deletion_reason (from 0689)
 -- and app.reward_lifecycle_guard (from 0596) also admit the whole-group full set-up authority; only the marked lines
 -- change. The purpose-owned app.reward_maintenance_delete is untouched; the full set-up authority deletes a draft
--- review through the new owner definer app.reward_full_config_unit_delete. No CREATE POLICY on an existing table.
+-- review through the new owner definer app.reward_full_config_unit_delete.
 -- Rollback (manual, only if never relied upon): restate the two bodies from 0689 and 0596, drop the triggers, the
 -- functions and the table (removed items then show again).
 CREATE TABLE public.reward_config_item_state(
@@ -40,10 +42,36 @@ CREATE POLICY reward_config_item_state_owner ON public.reward_config_item_state 
 REVOKE ALL ON public.reward_config_item_state FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
 
--- 1. Facts about an item: its tenant check, label, change-log area, companies and the number of live reviews past
+-- 1. The owner definers below read the set-up tables whatever the actor's own row security admits (an item's usage
+--    counts every review). Those tables force row security, so each gets one owner-only SELECT policy that is true only
+--    while one of these definers has marked its own transaction (once per statement; ai_hr_app is never a target and
+--    other owner functions keep their native policies).
+CREATE FUNCTION app.reward_config_item_owner_reading() RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT coalesce(current_setting('app.reward_config_item_reading',true),'')=txid_current()::text
+$$;
+REVOKE ALL ON FUNCTION app.reward_config_item_owner_reading() FROM PUBLIC;
+CREATE POLICY reward_config_item_owner_read ON public.reward_library FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_library_version FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_policy_group FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_pat_version FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_plan_setup FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_unit_setup FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+--> statement-breakpoint
+
+-- 2. Facts about an item: its tenant check, label, change-log area, companies and the number of live reviews past
 --    Draft bound to it (set-based; one statement whatever the number of reviews).
 CREATE FUNCTION app.reward_config_item_facts(p_kind text,p_item uuid) RETURNS TABLE(label text,area text,company_ids uuid[],used_by integer)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE previous text:=coalesce(current_setting('app.reward_config_item_reading',true),'');
+BEGIN
+ PERFORM set_config('app.reward_config_item_reading',txid_current()::text,true);
+ RETURN QUERY
  WITH item AS (
   SELECT l.name||' '||l.year AS label,l.kind AS area,'{}'::uuid[] AS company_ids FROM public.reward_library l
    WHERE p_kind='library' AND l.id=p_item AND l.tenant_id=app.current_tenant_id()
@@ -60,12 +88,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     p_kind='library' AND EXISTS(SELECT 1 FROM public.reward_library_version v WHERE v.tenant_id=s.tenant_id AND v.library_id=p_item AND v.id IN(s.salary_version_id,s.bonus_version_id))
     OR p_kind='plan' AND EXISTS(SELECT 1 FROM public.reward_plan_setup p WHERE p.tenant_id=s.tenant_id AND p.version_id=s.plan_version_id AND p.group_id=p_item)
     OR p_kind='pat' AND s.pat_version_id=p_item))
- FROM item i
-$$;
+ FROM item i;
+ PERFORM set_config('app.reward_config_item_reading',previous,true);
+END $$;
 REVOKE ALL ON FUNCTION app.reward_config_item_facts(text,uuid) FROM PUBLIC;
 --> statement-breakpoint
 
--- 2. Remove: delete when no review past Draft uses the item, archive otherwise. Returns the outcome for the page.
+-- 3. Remove: delete when no review past Draft uses the item, archive otherwise. Returns the outcome for the page.
 CREATE FUNCTION app.reward_config_item_remove(p_kind text,p_item uuid,p_reason text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); why text:=btrim(coalesce(p_reason,'')); f record; outcome text;
@@ -91,7 +120,7 @@ END $$;
 REVOKE ALL ON FUNCTION app.reward_config_item_remove(text,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.reward_config_item_remove(text,uuid,text) TO ai_hr_app;
 --> statement-breakpoint
--- 3. Restore from the item's history: the item shows and binds again.
+-- 4. Restore from the item's history: the item shows and binds again.
 CREATE FUNCTION app.reward_config_item_restore(p_kind text,p_item uuid,p_reason text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); why text:=btrim(coalesce(p_reason,'')); f record; old public.reward_config_item_state;
@@ -112,7 +141,7 @@ END $$;
 REVOKE ALL ON FUNCTION app.reward_config_item_restore(text,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.reward_config_item_restore(text,uuid,text) TO ai_hr_app;
 --> statement-breakpoint
--- 4. Reads. The removed ids of one kind (lists hide them; once per statement) for anyone who may read Rewards set-up,
+-- 5. Reads. The removed ids of one kind (lists hide them; once per statement) for anyone who may read Rewards set-up,
 --    and the removed items with their outcome for the full set-up authority (bounded; newest first).
 CREATE FUNCTION app.reward_config_removed_ids(p_kind text) RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -122,7 +151,7 @@ $$;
 REVOKE ALL ON FUNCTION app.reward_config_removed_ids(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.reward_config_removed_ids(text) TO ai_hr_app;
 CREATE FUNCTION app.reward_config_removed_items(p_kind text) RETURNS TABLE(item_id uuid,label text,state text,used_by integer,reason text,changed_at timestamptz,changed_by_name text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT s.item_id,f.label,s.state,s.used_by,s.reason,s.changed_at,p.full_name
  FROM public.reward_config_item_state s
  CROSS JOIN LATERAL app.reward_config_item_facts(s.item_kind,s.item_id) f
@@ -136,22 +165,26 @@ GRANT EXECUTE ON FUNCTION app.reward_config_removed_items(text) TO ai_hr_app;
 -- What removing one item would do (the page shows "Used by N released reviews - archived, not deleted" before the
 -- reason is given): the number of live reviews past Draft bound to it, for the full set-up authority only.
 CREATE FUNCTION app.reward_config_item_usage(p_kind text,p_item uuid) RETURNS integer
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT f.used_by FROM app.reward_config_item_facts(p_kind,p_item) f WHERE coalesce(app.reward_full_config_admin(),false)
 $$;
 REVOKE ALL ON FUNCTION app.reward_config_item_usage(text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.reward_config_item_usage(text,uuid) TO ai_hr_app;
 --> statement-breakpoint
--- 5. A removed item is never bound again (plan company bindings and review set-up). Only binding columns are checked.
+-- 6. A removed item is never bound again (plan company bindings and review set-up). Only binding columns are checked.
 CREATE FUNCTION app.reward_config_item_binding_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE previous text:=coalesce(current_setting('app.reward_config_item_reading',true),''); removed boolean;
 BEGIN
  IF TG_OP='UPDATE' AND NEW.plan_version_id IS NOT DISTINCT FROM OLD.plan_version_id AND NEW.salary_version_id IS NOT DISTINCT FROM OLD.salary_version_id
   AND NEW.bonus_version_id IS NOT DISTINCT FROM OLD.bonus_version_id
   AND (TG_TABLE_NAME<>'reward_unit_setup' OR to_jsonb(NEW)->'pat_version_id' IS NOT DISTINCT FROM to_jsonb(OLD)->'pat_version_id') THEN RETURN NEW; END IF;
- IF EXISTS(SELECT 1 FROM public.reward_config_item_state s WHERE s.tenant_id=NEW.tenant_id AND (
+ PERFORM set_config('app.reward_config_item_reading',txid_current()::text,true);
+ removed:=EXISTS(SELECT 1 FROM public.reward_config_item_state s WHERE s.tenant_id=NEW.tenant_id AND (
    s.item_kind='library' AND s.item_id IN(SELECT v.library_id FROM public.reward_library_version v WHERE v.tenant_id=NEW.tenant_id AND v.id IN(NEW.salary_version_id,NEW.bonus_version_id))
    OR s.item_kind='plan' AND s.item_id IN(SELECT p.group_id FROM public.reward_plan_setup p WHERE p.tenant_id=NEW.tenant_id AND p.version_id=NEW.plan_version_id)
-   OR s.item_kind='pat' AND TG_TABLE_NAME='reward_unit_setup' AND s.item_id=(to_jsonb(NEW)->>'pat_version_id')::uuid)) THEN
+   OR s.item_kind='pat' AND TG_TABLE_NAME='reward_unit_setup' AND s.item_id=(to_jsonb(NEW)->>'pat_version_id')::uuid));
+ PERFORM set_config('app.reward_config_item_reading',previous,true);
+ IF removed THEN
   RAISE EXCEPTION 'reward-config-item-removed: a deleted or archived Rewards set-up item cannot be used. Restore it first.' USING ERRCODE='23514';
  END IF;
  RETURN NEW;
@@ -161,7 +194,7 @@ CREATE TRIGGER reward_plan_company_binding_removed BEFORE INSERT OR UPDATE ON pu
 CREATE TRIGGER reward_unit_setup_binding_removed BEFORE INSERT OR UPDATE ON public.reward_unit_setup FOR EACH ROW EXECUTE FUNCTION app.reward_config_item_binding_guard();
 --> statement-breakpoint
 
--- 6. Draft review delete for the whole-group full set-up authority. The deletion checks are the existing ones
+-- 7. Draft review delete for the whole-group full set-up authority. The deletion checks are the existing ones
 --    (app.reward_deletion_reason); only the authority line changes.
 CREATE OR REPLACE FUNCTION app.reward_deletion_reason(wanted_unit uuid) RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE u reward_unit; link record; predicate text; used boolean;
