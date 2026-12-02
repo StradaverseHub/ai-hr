@@ -12,7 +12,7 @@ must recheck both installations' watermarks, ordered applied hashes and every co
 | `8070`, `8080` | board 44c00a5d | Full set-up rights: predicate wiring, grid lock, delete/archive/restore, last-holder guard |
 | `8090`, `8100`, `8110` | boards 5785648f + b47378d2 | Access › Users: whole-group counting, one user table, org-route seats, scope grants |
 | `8120` | board df0567ea | One grant store for Group Rewards / HR Admin / CTRO; setup-access page removed |
-| `8130` | board e87723c4 | Merit matrix versions, review binding, catch-up flag |
+| `8130` | board e87723c4 | Merit matrix versions, review binding, catch-up flag. `8130_reward_merit_matrix_versions`, idx 11530, when 1795495008130, SQL SHA-256 `5485c859c076bb96d2705f21280bb952dd6e2fafaefe68f5e8af1ccdb497c1e6` |
 | `8140` | board c0085e6b | Off-cycle section in Eligibility & dates, Company CEO notice |
 
 Unused slots in a range are released when the owning branch merges.

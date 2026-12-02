@@ -105,7 +105,8 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
   expect((await versionIds())[3].state).toBe('active');
 
   // The application role cannot move a binding, even for Group Rewards.
-  await expect(withTenant(admin,tx=>tx.execute(sql`update reward_unit set merit_version_id=${(await versionIds())[3].id}::uuid where id=${unitId}::uuid`))).rejects.toThrow(/Matrices/);
+  const v3=(await versionIds())[3].id;
+  await expect(withTenant(admin,tx=>tx.execute(sql`update reward_unit set merit_version_id=${v3}::uuid where id=${unitId}::uuid`))).rejects.toThrow(/Matrices/);
   // Settings keep the stored policy matrix when saved; the version owns the merit %.
   expect((await getRewardConfiguration(admin,unitId)).meritBinding).toMatchObject({revision:2});
 

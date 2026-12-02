@@ -68,13 +68,17 @@ describe('e87723c4 catch-up candidates are flagged, not priced',()=>{
  const star=()=>person('STAR',440000),sstar=()=>person('SSTAR',430000),score=()=>person('SCORE',430000),starAbove=()=>person('STAR',460000);
  it('flags STAR and SSTAR below CR 0.90 (review severity) and adds no catch-up amount',()=>{
   const entries=[star(),sstar(),score(),starAbove()];
-  const r=calculateRewards(entries,policy(),{catchUp:'flag'});
+  // A 10 % merit pool: with the baseline 5 % pool these four matrix increases (about 6.1 % of payroll) raise the
+  // plan-level POOL-03 block, which is a budget check unrelated to catch-up.
+  const r=calculateRewards(entries,{...policy(),standardPools:[1000,100,100]},{catchUp:'flag'});
   const flagged=r.flags.filter(f=>f.code==='CATCHUP-01');
   expect(flagged.map(f=>f.entryId)).toEqual([entries[0].id,entries[1].id]);
   expect(flagged.every(f=>f.severity==='review')).toBe(true);
   expect(r.rows.map(x=>[x.suggestedSpecialCents,x.specialCents])).toEqual([[0,0],[0,0],[0,0],[0,0]]);
   expect(r.budgets.standard.used[2]).toBe(0);
-  expect(r.flags.some(f=>f.severity==='block')).toBe(false);
+  expect(r.flags.filter(f=>f.severity==='block')).toEqual([]);
+  // With the baseline pools the only block is that merit-pool check.
+  expect(calculateRewards(entries,policy(),{catchUp:'flag'}).flags.filter(f=>f.severity==='block').map(f=>f.code)).toEqual(['POOL-03']);
  });
  it('flag mode is the default',()=>{
   const r=calculateRewards([star()],policy());
@@ -95,18 +99,28 @@ describe('e87723c4 catch-up candidates are flagged, not priced',()=>{
   expect(cohort.rows[1].newBasicCents).toBeGreaterThanOrEqual(400000);
  });
  it("'cohort' (reviews released before the change) keeps the special-pool catch-up and raises no CATCHUP-01",()=>{
-  const entries=[star(),sstar(),score()];
+  // Basic pay low enough that the matrix merit leaves both below the CR floor (450000), so the cohort has a need:
+  // STAR 410000 + 6 % = 434600, SSTAR 405000 + 8 % = 437400.
+  const STAR=410000,SSTAR=405000,SCORE=430000;
+  const entries=[person('STAR',STAR),person('SSTAR',SSTAR),person('SCORE',SCORE)];
   const r=calculateRewards(entries,policy(),{catchUp:'cohort'});
   expect(r.flags.some(f=>f.code==='CATCHUP-01')).toBe(false);
-  // Worked out here: the special pool funds whole 0.5-point steps for the STAR/SSTAR cohort, capped at the need.
-  const p=policy(),payroll=440000+430000+430000,pool=Math.floor(payroll*p.standardPools[2]/10000),starPayroll=440000+430000;
-  const need=Math.max(...[440000,430000].map(basic=>{const merit=basic===440000?increase(basic,p.meritMatrix.STAR[1]):increase(basic,p.meritMatrix.SSTAR[1]);return Math.floor(Math.max(0,450000-basic-merit)*10000/basic);}));
+  // Worked out here: the special pool (1 % of payroll) funds whole 0.5-point steps for the STAR/SSTAR cohort, capped
+  // at the largest need to reach the floor. 1 % of 1,245,000 = 12450; 12450 / 815000 = 152 bp; needs 375 and 311 bp;
+  // so 150 bp, capped per person at 10 % less their merit %.
+  const p=policy(),payroll=STAR+SSTAR+SCORE,pool=Math.floor(payroll*p.standardPools[2]/10000),starPayroll=STAR+SSTAR;
+  const meritOf=(basic:number,bp:number)=>increase(basic,bp);
+  const need=Math.max(...[[STAR,p.meritMatrix.STAR[1]],[SSTAR,p.meritMatrix.SSTAR[1]]].map(([basic,bp])=>Math.floor(Math.max(0,450000-basic-meritOf(basic,bp))*10000/basic)));
   const cohortBp=Math.floor(Math.min(Math.floor(pool*10000/starPayroll),need)/50)*50;
+  expect([pool,need,cohortBp]).toEqual([12450,375,150]);
   const catchUp=(basic:number,meritBp:number)=>increase(basic,Math.min(cohortBp,Math.max(0,1000-meritBp)));
-  expect(cohortBp).toBeGreaterThan(0);
-  expect(r.rows[0].specialCents).toBe(catchUp(440000,p.meritMatrix.STAR[1]));expect(r.rows[0].specialCents).toBeGreaterThan(0);
-  expect(r.rows[1].specialCents).toBe(catchUp(430000,p.meritMatrix.SSTAR[1]));
+  expect(r.rows[0].specialCents).toBe(catchUp(STAR,p.meritMatrix.STAR[1]));expect(r.rows[0].specialCents).toBe(6200);
+  expect(r.rows[1].specialCents).toBe(catchUp(SSTAR,p.meritMatrix.SSTAR[1]));expect(r.rows[1].specialCents).toBe(6100);
   expect(r.rows[2].specialCents).toBe(0);
+  // The same people in flag mode: flagged, no catch-up.
+  const flagged=calculateRewards(entries,policy(),{catchUp:'flag'});
+  expect(flagged.flags.filter(f=>f.code==='CATCHUP-01').map(f=>f.entryId)).toEqual([entries[0].id,entries[1].id]);
+  expect(flagged.rows.map(x=>x.specialCents)).toEqual([0,0,0]);
   expect(r.rows[0].suggestedSpecialCents).toBe(r.rows[0].specialCents);
  });
  it('a keyed catch-up is a special adjustment that differs from the calculated amount (POOL-05)',()=>{
