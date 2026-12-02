@@ -169,7 +169,7 @@ export async function saveRewardAccessAction(input:unknown,digest:string){
 }
 function maintenanceErrorCode(error:unknown){return error instanceof RewardMaintenanceError?error.code:'system';}
 export async function deleteRewardAction(f:FormData){
- try{await deleteRewardReview(await getSession(),str(f,'unitId'),number(f,'revision'),str(f,'confirmation'));}
+ try{await deleteRewardReview(await getSession(),str(f,'unitId'),number(f,'revision'),str(f,'confirmation'),str(f,'reason'));}
  catch(error){redirect(`/rewards/approvals?view=list&others=1&deletionError=${maintenanceErrorCode(error)}`);}
  revalidatePath('/rewards','layout');revalidatePath('/admin/rewards','layout');redirect('/rewards/approvals?view=list&others=1&deleted=1');
 }
