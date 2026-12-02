@@ -534,7 +534,20 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
    try{await app.unsafe(`select * from app.contract_configuration_directory_before_combined('{}'::uuid[],'','{}'::uuid[])`);}catch(error){archiveRefusal=error;}
    expect(pgSqlState(archiveRefusal),'archived directory still refuses app after Board50').toBe('42501');await close(app);
   }
-  expect(await snapshotPublicRows(reference)).toEqual(await snapshotPublicRows(observer));
+  // 8120 (df0567ea) records its move with the time it ran and a fresh change-log id, and stamps the switched-off setup
+  // rows' updated_at, so the two twins differ only there; everything else in those rows must still match exactly.
+  const withoutMoveClock=(snapshot:Awaited<ReturnType<typeof snapshotPublicRows>>)=>{
+   const volatile:Record<string,(row:Record<string,unknown>)=>string[]>={
+    'public.reward_config_change':row=>row.area==='group_role'&&row.action==='moved'&&row.actor_kind==='system'?['id','at']:[],
+    'public.reward_setup_grant':row=>row.company_id===null&&row.active===false?['updated_at']:[],
+   };
+   return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
+    const pick=volatile[table];if(!pick)return [table,value];
+    const rows=value.rows.map(text=>{const row=JSON.parse(text) as Record<string,unknown>;for(const key of pick(row))row[key]='<8120 move clock>';return JSON.stringify(row);}).sort();
+    return [table,{...value,rows}];
+   }));
+  };
+  expect(withoutMoveClock(await snapshotPublicRows(reference))).toEqual(withoutMoveClock(await snapshotPublicRows(observer)));
   const currentRows=await snapshotPublicRows(observer),currentCatalogue=await snapshotCatalogue(observer,superuser);
   for(const client of [reference,restricted])await migrate(drizzle(client),{migrationsFolder:migrations});
   for(const client of [reference,restricted])expect(await ledger(client)).toEqual(expectedCurrentLedger);
