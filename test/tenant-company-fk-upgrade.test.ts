@@ -821,6 +821,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 5850–5877: Recruitment's SECURITY INVOKER predicates and normalisers keep the default PUBLIC EXECUTE (they run with the
   // caller's own privileges).
   const publicFunctions:string[]=[
+   // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
+   'app.reward_full_config_admin()',
    'app.can_admin_recruitment_for(uuid)','app.can_operate_recruitment_job(uuid,uuid)','app.can_read_recruitment_application(uuid,uuid,uuid)',
    'app.can_review_recruitment_job(uuid,uuid)','app.can_see_recruitment_company(uuid)','app.recruitment_candidate_lock_key(uuid,uuid)',
    'app.recruitment_contract_usable(uuid)','app.recruitment_destroying_application(uuid)','app.recruitment_has_job_role(uuid,text[])',
@@ -1653,7 +1655,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.audit_filter_retrust(uuid)',app:false},
    // 8050 (approved Rewards items, shared base): the full set-up rights predicate, executable by every role so row
    // security predicates may call it; it answers only about the current principal.
-   {fn:'app.reward_full_config_admin()',app:false,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   {fn:'app.reward_full_config_admin()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
    // 8090 (5785648f): the whole-group holders read for the people who administer Rewards access.
    {fn:'app.reward_access_group_holders()',app:true},
    // 8100 (b47378d2): the projection guard and trigger, the projection and its confidentiality refresh and the leaver
