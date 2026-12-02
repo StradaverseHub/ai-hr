@@ -363,8 +363,8 @@ CREATE POLICY reward_full_config_delegate_insert ON public.reward_governance_his
 CREATE POLICY reward_full_config_delegate_all ON public.reward_governance_public TO ai_hr_app
  USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())) WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_all ON public.reward_senior_award TO ai_hr_app
- USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY((SELECT app.reward_full_config_delegate_own_entries())))
- WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY((SELECT app.reward_full_config_delegate_own_entries())));
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY(coalesce((SELECT app.reward_full_config_delegate_own_entries()),'{}'::uuid[])))
+ WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY(coalesce((SELECT app.reward_full_config_delegate_own_entries()),'{}'::uuid[])));
 CREATE POLICY reward_full_config_delegate_read ON public.reward_senior_evidence FOR SELECT TO ai_hr_app USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_insert ON public.reward_senior_evidence FOR INSERT TO ai_hr_app WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 -- 5520's Senior plan level policies, restated: the delegated review passes them (the three roles are always Full on
