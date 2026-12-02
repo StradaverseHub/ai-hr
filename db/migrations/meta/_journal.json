@@ -8380,6 +8380,13 @@
       "when": 1795495008040,
       "tag": "8040_audit_filter_anchors",
       "breakpoints": true
+    },
+    {
+      "idx": 11450,
+      "version": "7",
+      "when": 1795495008050,
+      "tag": "8050_reward_full_config_admin",
+      "breakpoints": true
     }
   ]
 }

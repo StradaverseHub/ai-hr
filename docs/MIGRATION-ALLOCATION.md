@@ -1,3 +1,22 @@
+# Approved Rewards board items (seven), 2 December 2026
+
+Reserved by the approved-items coordinator after a scan of main `51563060fc` (journal ends at `8040`, index `11440`) and
+every origin branch on 2 December 2026, which found no migration numbered above 8040. Journal index = number + 3,400;
+`when` = 179549500 followed by the number. Each builder records its SQL SHA-256 here when its bytes are final. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+| Slot | Owner | Purpose |
+| --- | --- | --- |
+| `8050_reward_full_config_admin` | coordinator (shared base) | `app.reward_full_config_admin()` predicate only; no existing object changes |
+| `8060` | board 347ff415 | Review Plans: every active company in the grid or "Companies left out" |
+| `8070`, `8080` | board 44c00a5d | Full set-up rights: predicate wiring, grid lock, delete/archive/restore, last-holder guard |
+| `8090`, `8100`, `8110` | boards 5785648f + b47378d2 | Access › Users: whole-group counting, one user table, org-route seats, scope grants |
+| `8120` | board df0567ea | One grant store for Group Rewards / HR Admin / CTRO; setup-access page removed |
+| `8130` | board e87723c4 | Merit matrix versions, review binding, catch-up flag |
+| `8140` | board c0085e6b | Off-cycle section in Eligibility & dates, Company CEO notice |
+
+Unused slots in a range are released when the owning branch merges.
+
 # ADR 0181 Audit Trail filter reads from the scope anchors, 1 December 2026
 
 Reserve `8040_audit_filter_anchors`, journal index `11440`, timestamp `1795495008040`, SQL SHA-256
