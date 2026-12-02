@@ -43086,7 +43086,14 @@
       "applied": "Applied",
       "changed": "Changed",
       "reset": "Reset to default",
-      "created": "Created"
+      "created": "Created",
+      "granted": "Granted",
+      "edited": "Edited",
+      "revoked": "Revoked",
+      "moved": "Moved",
+      "scope-granted": "Access granted",
+      "scope-changed": "Access changed",
+      "scope-revoked": "Access revoked"
     },
     "empty": "No changes match these filters.",
     "pages": "Pages",

@@ -43086,7 +43086,14 @@
       "applied": "Đã áp dụng thay đổi",
       "changed": "Đã thay đổi",
       "reset": "Đặt lại mặc định",
-      "created": "Đã tạo"
+      "created": "Đã tạo",
+      "granted": "Đã cấp",
+      "edited": "Đã sửa",
+      "revoked": "Đã thu hồi",
+      "moved": "Đã chuyển",
+      "scope-granted": "Đã cấp quyền truy cập",
+      "scope-changed": "Đã đổi quyền truy cập",
+      "scope-revoked": "Đã thu hồi quyền truy cập"
     },
     "empty": "Không có thay đổi nào khớp bộ lọc.",
     "pages": "Trang",

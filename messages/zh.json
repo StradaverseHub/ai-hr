@@ -43086,7 +43086,14 @@
       "applied": "已应用",
       "changed": "已更改",
       "reset": "已重置为默认",
-      "created": "已创建"
+      "created": "已创建",
+      "granted": "已授予",
+      "edited": "已编辑",
+      "revoked": "已撤销",
+      "moved": "已迁移",
+      "scope-granted": "已授予权限",
+      "scope-changed": "已更改权限",
+      "scope-revoked": "已撤销权限"
     },
     "empty": "没有符合这些筛选条件的变更。",
     "pages": "页面",

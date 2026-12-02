@@ -43086,7 +43086,14 @@
       "applied": "Digunakan",
       "changed": "Diubah",
       "reset": "Ditetapkan semula kepada lalai",
-      "created": "Dicipta"
+      "created": "Dicipta",
+      "granted": "Diberikan",
+      "edited": "Disunting",
+      "revoked": "Dibatalkan",
+      "moved": "Dipindahkan",
+      "scope-granted": "Akses diberikan",
+      "scope-changed": "Akses diubah",
+      "scope-revoked": "Akses dibatalkan"
     },
     "empty": "Tiada perubahan sepadan dengan penapis ini.",
     "pages": "Halaman",
