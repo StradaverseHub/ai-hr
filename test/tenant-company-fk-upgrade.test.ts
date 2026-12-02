@@ -3056,6 +3056,31 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const manage=(column:string)=>`tenant_id=app.current_tenant_id() AND app.reward_config_page_allowed(${column},'plans.manage','manage')`;
   const own='app.acting_as_owner()';
   const approvedPolicies:ApprovedPolicy[]=[
+   // 8070/8080 (44c00a5d): extra page access for full set-up admins; set-up item state (owner); owner reads during a
+   // removal count; the seatless delegated review (one review, one operation, once per statement).
+   {table:'reward_page_grant',name:'reward_page_grant_full_config',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_full_config_admin())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_full_config_admin())'},
+   {table:'reward_config_item_state',name:'reward_config_item_state_owner',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id()',check:'tenant_id=app.current_tenant_id()'},
+   {table:'reward_library',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_library_version',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_policy_group',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_pat_version',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_plan_setup',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_unit_setup',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_governance',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_uploaded_review',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_governance_public',name:'reward_config_item_owner_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading())',check:null},
+   {table:'reward_unit',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_unit',name:'reward_full_config_delegate_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_entry',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_entry',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_entry',name:'reward_full_config_delegate_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance_history',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_governance_history',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_governance_public',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_senior_award',name:'reward_full_config_delegate_all',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
+   {table:'reward_senior_evidence',name:'reward_full_config_delegate_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())',check:null},
+   {table:'reward_senior_evidence',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
    // 7610 (2c1b2fba): the draft photo follows its draft's row security.
    {table:'employee_draft_photo',name:'employee_draft_photo_rls',cmd:'ALL',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employee_draft d WHERE d.id=employee_draft_photo.draft_id AND d.tenant_id=employee_draft_photo.tenant_id)',check:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employee_draft d WHERE d.id=employee_draft_photo.draft_id AND d.tenant_id=employee_draft_photo.tenant_id)'},
    // 7540 (bc6b5490): CP38 history is readable where the employee's CP38 is; appended by an administrator who can see them.
@@ -3478,7 +3503,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row)),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  // 8080 (44c00a5d) restates 3701's preparation withholding with one term: the seatless delegated review.
+  const isRewardsWithholding=(row:{schemaname:string;tablename:string;policyname:string})=>row.schemaname==='public'&&row.tablename==='reward_unit'&&row.policyname==='reward_preparation_unit_withholding';
+  const [withholdingBefore]=beforePerformancePrivileges.policies.filter(isRewardsWithholding),[withholdingAfter]=afterPerformancePrivileges.policies.filter(isRewardsWithholding);
+  expect(withholdingAfter).toEqual({...withholdingBefore,qual:String(withholdingBefore.qual).replace('(NOT preparation_required) OR ','(NOT preparation_required) OR (id = ( SELECT app.reward_full_config_delegate_unit() AS reward_full_config_delegate_unit)) OR ')});
+  terminalComparable.policies=terminalComparable.policies.filter(row=>!isRewardsWithholding(row));
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row)&&!isRewardsWithholding(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));
