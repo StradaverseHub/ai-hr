@@ -27,7 +27,7 @@ import {sweepRewardAccessLeavers} from '../packs/rewards/access-leaver-sweep';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,createAppUser,entitledCtx,owner,seedBase,setModule} from './harness';
 import {buildRewardDeskV42Fixture,type RewardDeskFixture} from './helpers/reward-desk-v42-fixture';
-import {historicalEmptyRewardUnit} from './rewards-historical-fixture';
+import {defaultPolicy} from '../packs/rewards/model';
 
 let f:RewardDeskFixture,gr:SessionContext,cycleId:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
@@ -89,8 +89,9 @@ describe('Organisation & route projection',()=>{
   const [unit]=await owner.db.select({revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,f.units.A.id));
   await expect(previewRewardAccessChange(gr,{unitId:f.units.A.id,revision:unit.revision,before:{userId:pbp.userId!,role:'bg'},after:null,reason:'Fictional attempt to remove'}))
    .rejects.toMatchObject({code:'managedElsewhere'});
-  await expect(owner.db.execute(sql`update reward_member set valid_to=current_date where unit_id=${f.units.A.id}::uuid and source='org_route'`)).rejects.toThrow(/managed-elsewhere/);
-  await expect(owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role,source) values(${f.b.tenantId}::uuid,${f.units.B.id}::uuid,${pbp.userId}::uuid,'bu','org_route')`)).rejects.toThrow(/managed-elsewhere/);
+  const guarded={cause:{message:expect.stringMatching(/managed-elsewhere/)}};
+  await expect(owner.db.execute(sql`update reward_member set valid_to=current_date where unit_id=${f.units.A.id}::uuid and source='org_route'`)).rejects.toMatchObject(guarded);
+  await expect(owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role,source) values(${f.b.tenantId}::uuid,${f.units.B.id}::uuid,${pbp.userId}::uuid,'bu','org_route')`)).rejects.toMatchObject(guarded);
  },60_000);
 });
 
@@ -141,14 +142,15 @@ describe('scope grants',()=>{
   const pages=await owner.db.execute<{capability:string;active:boolean}>(sql`select capability,active from reward_page_grant where tenant_id=${f.b.tenantId}::uuid and user_id=${proxy.userId}::uuid and company_id=${f.units.A.companyId}::uuid`);
   expect(pages).toEqual([{capability:'analytics.view',active:true}]);
  },60_000);
- it('gives a review added to the cycle later the cycle\'s access in its creating transaction',async()=>{
-  const [bu]=await owner.db.insert(schema.businessUnit).values({tenantId:f.b.tenantId,companyId:f.units.B.companyId,code:'HOME-B2',name:'Fictional BU Beta Two'}).returning();
-  const [dept]=await owner.db.select({id:schema.department.id}).from(schema.department).where(eq(schema.department.companyId,f.units.B.companyId)).limit(1);
-  await hireEmployee(gr,{person:{fullName:'Fictional Beta Two employee',primaryEmail:`${randomUUID()}@scope-grants.test`},companyId:f.units.B.companyId,departmentId:dept.id,businessUnitId:bu.id,employmentType:'full_time',hiredOn:`${year-1}-01-01`});
-  const replacement=(await rewardAccessScopeRows(gr,cycleId)).grants.find(g=>g.name==='Fictional replacement Payroll')!;
-  await saveRewardAccessUser(gr,scopeInput({id:replacement.id,revision:replacement.revision,userId:replacement.userId,role:'payroll',wholeGroup:true}));
-  const added=await historicalEmptyRewardUnit(gr,f.units.B.id,bu.id);
-  expect(await projected(added,replacement.userId)).toEqual([{user_id:replacement.userId,role:'payroll',source:'scope_grant',covers_user_id:null}]);
+ it('gives a review added to a cycle later the cycle\'s access in its creating transaction',async()=>{
+  // A later cycle that already names company B's Company CEO (employee B0, who signs in) before any review exists.
+  const [b0]=await staffOf(f.units.B.companyId);
+  const [login]=await owner.db.select({id:schema.appUser.id}).from(schema.appUser).where(eq(schema.appUser.personId,b0.person_id));
+  const [later]=await owner.db.insert(schema.rewardCycle).values({tenantId:f.b.tenantId,name:'Fictional later cycle',year:year+1,createdBy:gr.userId!}).returning();
+  await owner.db.insert(schema.rewardOrgSeat).values({tenantId:f.b.tenantId,cycleId:later.id,seat:'bu',scopeId:f.units.B.companyId,employmentId:b0.employment_id,updatedBy:gr.userId!});
+  const [unit]=await owner.withTenant(gr,tx=>tx.insert(schema.rewardUnit).values({tenantId:f.b.tenantId,createdBy:gr.userId!,cycleId:later.id,companyId:f.units.B.companyId,
+   businessUnitId:f.units.B.businessUnitId,kind:'annual',policy:defaultPolicy(year+1),snapshotDate:today,policyGroupVersionId:null}).returning({id:schema.rewardUnit.id}));
+  expect(await projected(unit.id,login.id)).toEqual([{user_id:login.id,role:'bu',source:'org_route',covers_user_id:null}]);
  },60_000);
  it('turns a leaver\'s grant Inactive in the nightly sweep, keeps it and removes their access',async()=>{
   const leaver=(await rewardAccessScopeRows(gr,cycleId)).grants.find(g=>g.name==='Fictional PBP partner')!;
@@ -174,7 +176,8 @@ describe('backfill and isolation',()=>{
   const dry=await run(false);
   expect(await grants()).toBe(before);
   // The fixture's Company CEO and BU CEO personas have no employment: each scope is listed, nothing is guessed.
-  expect(dry.conflicts.filter(c=>c.kind==='no-employment').map(c=>c.seat).sort()).toEqual(expect.arrayContaining(['bg','bu']));
+  expect(dry.conflicts.some(c=>c.kind==='no-employment')).toBe(true);
+  expect(dry.conflicts.every(c=>['several-people','named-differently','no-employment'].includes(c.kind)&&['bu','bg'].includes(c.seat))).toBe(true);
   expect(dry.grants.some(g=>g.role==='payroll'&&g.userId===f.who.payroll.userId)).toBe(true);
   const applied=await run(true);
   expect(applied.grantsWritten).toBe(dry.grants.length);

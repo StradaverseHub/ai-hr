@@ -54,7 +54,7 @@ export default async function RewardAccessPage({searchParams}:{searchParams:Prom
    {value.reviews.length>0&&<div className="flex flex-wrap gap-3"><Link href="/admin/rewards/access/export" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">{c('export')}</Link><Link href="/admin/rewards/access/audit" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">{c('exportAudit')}</Link>
     <Link href="/admin/rewards/access?tab=users&copy=1" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">{b('copyOpen')}</Link></div>}
    {copyOpen&&<RewardAccessCopyPanel value={value}/>}
-   <RewardAccessUsers value={value} scope={scope} pages={pages} groupPeople={groupPeople} cycleId={cycleId} selfUserId={s.userId??null} canEditGroup={setup.bootstrap} canEditExtras={setup.manage}/>
+   {await RewardAccessUsers({value,scope,pages,groupPeople,cycleId,selfUserId:s.userId??null,canEditGroup:setup.bootstrap,canEditExtras:setup.manage})}
    <p className="text-xs text-muted-foreground"><Link href="/rewards/activity" className="text-primary underline">{v('users.activityLink')}</Link></p>
   </div>}
  </div>;
