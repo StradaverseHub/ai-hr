@@ -47472,11 +47472,19 @@
     "page": "Halaman {page}",
     "leftOut": "Syarikat yang diketepikan",
     "noneLeftOut": "Tiada syarikat diketepikan dalam skop anda.",
+    "leftOutCount": "{count, plural, other {# syarikat diketepikan}}",
+    "noneReady": "Belum ada syarikat yang sedia untuk {year}.",
+    "noneReadyLeftOut": "{count, plural, other {# syarikat diketepikan}}. Sebab dan tempat untuk membetulkannya disenaraikan di bawah. Sebaik sahaja syarikat disediakan, ia masuk ke grid ini dengan sendirinya.",
+    "leftOutFix": {
+      "publish": "Terbitkan dalam Pengurusan Kakitangan",
+      "setUp": "Sediakan dalam Pengurusan Kakitangan",
+      "check": "Semak dalam Pengurusan Kakitangan"
+    },
     "noYear": "Tahun ganjaran {year} belum dicipta.",
     "description": "Cipta tahun ganjaran, kemudian pilih struktur gaji, matriks bonus dan jenis pelan bagi setiap syarikat.",
     "yearHelp": "Tarikh terpakai untuk seluruh tahun ganjaran. Tarikh tahun sebelumnya dianjak dan boleh diedit. Menyimpan mencipta satu draf pelan bagi setiap syarikat yang layak.",
     "coverage": "{ready} daripada {total} syarikat sedia · {missingSalary} tiada struktur gaji · {missingBonus} tiada matriks bonus · {missingPat} tiada PAT",
-    "leftOutHelp": "Rekod pengelompokan, entiti diarkibkan, syarikat ujian atau demo, alias dan syarikat bukan MYR tidak dimasukkan dalam grid. Pengelasan syarikat diurus di sini.",
+    "leftOutHelp": "Setiap syarikat dalam skop anda muncul sama ada dalam grid atau di sini, bersama sebabnya. Betulkan sebab di tempat yang dipautkan dan syarikat akan masuk ke grid dengan sendirinya. Rekod pengelompokan, entiti diarkibkan, syarikat ujian atau demo, alias dan syarikat bukan MYR tidak dimasukkan dalam grid; pengelasan syarikat diurus di sini.",
     "types": {
       "standard": "Pelan standard",
       "uploaded": "Ganjaran dimuat naik",
@@ -47526,7 +47534,11 @@
       "test": "Syarikat ujian atau demo",
       "test_demo": "Syarikat ujian atau demo",
       "alias": "Alias syarikat lain",
-      "structure": "Unit Perniagaan belum disahkan"
+      "structure": "Unit Perniagaan belum disahkan",
+      "structure_not_published": "Struktur kumpulan belum diterbitkan",
+      "no_business_unit": "Tiada Unit Perniagaan dalam struktur kumpulan",
+      "parent_unavailable": "Syarikat induk tidak tersedia dalam struktur kumpulan",
+      "structure_cycle": "Struktur kumpulan berpusing kembali kepada syarikat ini"
     },
     "rebindNotificationTitle": "Semakan ganjaran dikemas kini",
     "rebindNotificationBody": "Struktur gaji atau matriks bonus syarikat telah berubah. Sebagai pelulus semasa, semak cadangan yang dikira semula sebelum meluluskan.",
