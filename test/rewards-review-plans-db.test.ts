@@ -112,7 +112,10 @@ it('retains company year choices through a bounded administrator-only boolean ev
  const adminUser=await createAppUser(b.tenantId,null,'hr_admin'),employeeUser=await createAppUser(b.tenantId,null,'employee');
  const genericAdmin:SessionContext={...adminCtx(b),userId:adminUser,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
  const employee:SessionContext={...adminCtx(b),userId:employeeUser,personId:null,roles:['employee'],grants:[{role:'employee',companyId:null}]};
- await owner.db.execute(sql`insert into reward_role_permission(tenant_id,role,capability,allowed,level,changed_by,reason)values(${b.tenantId}::uuid,'hr_admin','plans.manage',false,'none',${b.adminUserId}::uuid,'Fictional deletion admin has no Rewards setup page')`);
+ // Board 44c00a5d (8070): HR Admin's plan row is always Full (locked), so the setup rows are hidden here by a read-only
+ // View as session instead of a narrowed cell (written as the owner, triggers off, as a fixture).
+ await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+  await tx.execute(sql`insert into reward_access_view_session(tenant_id,viewer_id,target_id)values(${b.tenantId}::uuid,${adminUser}::uuid,${employeeUser}::uuid)`);});
  const foreign=await seedBase();
  await owner.db.execute(sql`insert into reward_plan_year(tenant_id,year,settings)values(${foreign.tenantId}::uuid,2026,'{}'::jsonb)`);
  await owner.db.execute(sql`insert into reward_plan_year_company(tenant_id,year,company_id)values(${foreign.tenantId}::uuid,2026,${foreign.companyId}::uuid)`);

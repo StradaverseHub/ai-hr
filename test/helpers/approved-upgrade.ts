@@ -566,6 +566,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11440,when:1795495008040,tag:'8040_audit_filter_anchors'},
  // Approved Rewards items (2 December 2026): the shared full set-up rights predicate.
  {idx:11450,when:1795495008050,tag:'8050_reward_full_config_admin'},
+ // Board 44c00a5d: the predicate's wiring and the set-up item removal.
+ {idx:11470,when:1795495008070,tag:'8070_reward_full_config_rights'},
+ {idx:11480,when:1795495008080,tag:'8080_reward_config_item_removal'},
  // Board 5785648f: whole-group roles count and cover; review creation seats nobody; Business Units by name.
  {idx:11490,when:1795495008090,tag:'8090_reward_access_whole_group_users'},
  // Board b47378d2: scope grants, Organisation & route projection, leaver sweep and the Users read.
@@ -639,6 +642,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
  '8090_reward_access_whole_group_users':'789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381',
+ '8080_reward_config_item_removal':'e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7',
+ '8070_reward_full_config_rights':'23128a27fb6280d803e4801d04a61bb360f56a5cff36d391c5eba995edf164b2',
  '8050_reward_full_config_admin':'a50341aa1dc8da18bac4d795f5ec52a267e779527d4c32adc67158233755ac97',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',

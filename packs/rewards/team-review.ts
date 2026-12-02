@@ -153,7 +153,7 @@ export async function rewardApprovalsOther(ctx:SessionContext,companyIds:readonl
    case when cardinality(r.roles)>0 and u.status<>'draft' and not (coalesce(x.pending,false) and not 'gr'=any(r.roles))
     then (select count(*)::int from reward_entry e where e.unit_id=u.id and e.tenant_id=u.tenant_id) end as headcount,
    (u.status='draft' and 'gr'=any(r.roles)) as "canConfigure",
-   case when app.reward_admin(u.company_id) then app.reward_deletion_reason(u.id) else 'locked' end as "deletionReason",
+   case when app.reward_admin(u.company_id) or coalesce(app.reward_full_config_admin(),false) then app.reward_deletion_reason(u.id) else 'locked' end as "deletionReason",
    (u.status not in ('posted','withdrawn','rejected') and (coalesce(app.reward_admin(u.company_id),false) or 'gr'=any(r.roles))) as "canCancel",
    (coalesce(app.reward_admin(u.company_id),false) and c.archived_at is null) as maintain,
    case when u.status='withdrawn' then (select jsonb_build_object('on',to_char(ev.occurred_at at time zone 'Asia/Kuala_Lumpur','YYYY-MM-DD'),

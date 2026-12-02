@@ -101,6 +101,8 @@ export function RewardRolePermissions({grid,holders=[]}:{grid:RolePermissionGrid
    </table>
   </div>
   <p className="text-sm text-muted-foreground">{t('stepHelp')}</p>
+  {/* Board 44c00a5d: Group Rewards, CTRO and HR Admin are locked to Full on configuration, data and access rows. */}
+  <p role="note" className="text-sm text-muted-foreground">{g('fullRightsNote')}</p>
   {message&&<p role="status" className="text-sm">{message}</p>}
   {error&&!review&&<p role="alert" className="text-sm text-destructive">{error}</p>}
   <RolePermissionRequests requests={grid.requests} cellName={cellName} levelName={levelName}/>

@@ -186,7 +186,9 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
  await owner.db.update(s.appUser).set({onboardedAt:new Date()}).where(eq(s.appUser.id,narrowed));
  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason) values(${f.b.tenantId}::uuid,${narrowed}::uuid,'gr','2000-01-01',${f.admin.userId!}::uuid,'Fictional group setup authority for the Access rows check')`);
  for(const k of ['A','B','C','D'] as const)await owner.db.insert(s.rewardMember).values({tenantId:f.b.tenantId,unitId:f.units[k].id,userId:narrowed,role:'gr'});
- for(const capability of ['offcycle.view','activity.view','datacentre.view','eligibility.manage','budget.view'])
+ // Board 44c00a5d (8070): Data Centre and Eligibility & dates are always Full for Group Rewards (locked), so only the
+ // three managing rows are narrowed here.
+ for(const capability of ['offcycle.view','activity.view','budget.view'])
   await owner.db.execute(sql`insert into reward_role_permission(tenant_id,role,capability,level,allowed,changed_by,reason) values(${f.b.tenantId}::uuid,'gr',${capability},'none',false,${f.admin.userId!}::uuid,'Fictional narrowing for the Reward Desk menu check')`);
  {
   const context=await browser.newContext({viewport:{width:1280,height:900}});
@@ -197,13 +199,12 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   const panel=page.locator('[id^="nav-flyout-"],[id^="atelier-flyout-"]').filter({visible:true}).first();
   await panel.waitFor();await settle(page);
   const lines=(await panel.innerText()).split('\n').map(t=>t.trim());
-  for(const line of ['Home','Approvals','Analytics','Cycle readiness','Organisation & route','Rules'])expect(lines,`narrowed menu keeps ${line}`).toContain(line);
-  for(const line of ['Off-Cycle','Activity','Data Centre','Eligibility & dates'])expect(lines,`narrowed menu drops ${line}`).not.toContain(line);
+  for(const line of ['Home','Approvals','Analytics','Cycle readiness','Organisation & route','Rules','Data Centre','Eligibility & dates'])expect(lines,`narrowed menu keeps ${line}`).toContain(line);
+  for(const line of ['Off-Cycle','Activity'])expect(lines,`narrowed menu drops ${line}`).not.toContain(line);
   await page.screenshot({path:join(evidence,'rd42-menu-gr-narrowed.png')});
   await page.keyboard.press('Escape');
   const refusedAt:[string,string|null][]=[['/rewards/offcycle',en.rewardDeskOffcycle.noAccess],['/rewards/activity',en.rewardActivity.noAccess],
-   ['/admin/rewards/change-log',en.rewardActivity.noAccess],['/admin/rewards/data-centre',en.rewardDataCentre.noAccess],
-   ['/rewards/history-upload',en.rewardDataCentre.noAccess],['/admin/rewards/eligibility',en.rewardEligibility.noAccess],['/rewards/budget',null]];
+   ['/admin/rewards/change-log',en.rewardActivity.noAccess],['/rewards/budget',null]];
   for(const [address,text] of refusedAt){
    const response=await page.goto(origin+address,{waitUntil:'domcontentloaded',timeout:180000});
    // The old change-log and history-upload addresses redirect in the browser (they keep a loading boundary).

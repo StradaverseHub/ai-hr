@@ -38,7 +38,8 @@ export async function rewardCycleRefreshUnitsTx(tx:Tx,cycleId:string){
   where u.tenant_id=app.current_tenant_id() and u.cycle_id=${cycleId}::uuid and u.kind='annual' and u.deleted_at is null and u.status='draft'
    and u.preparation_required and coalesce(g.state->'preparation'->>'state','preparing')<>'released'
    and not exists(select 1 from reward_uploaded_review x where x.unit_id=u.id and x.tenant_id=u.tenant_id)
-   and 'gr' in (select app.reward_roles(u.id))
+   -- 44c00a5d: or the whole-group full set-up authority, which refreshes a review without a seat (migration 8080).
+   and ((select coalesce(app.reward_full_config_admin(),false)) or 'gr' in (select app.reward_roles(u.id)))
   order by u.id`)];
 }
 /** The completed preview an apply takes its plan from: the creator's own job (row-level security), same cycle. */

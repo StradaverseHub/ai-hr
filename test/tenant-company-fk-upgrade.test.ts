@@ -345,6 +345,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11440,version:'7',when:1795495008040,tag:'8040_audit_filter_anchors',breakpoints:true},
  // Approved Rewards items (2 December 2026): the shared full set-up rights predicate.
  {idx:11450,version:'7',when:1795495008050,tag:'8050_reward_full_config_admin',breakpoints:true},
+ // Board 44c00a5d: the predicate's wiring, the whole-group last-holder guard and the set-up item removal.
+ {idx:11470,version:'7',when:1795495008070,tag:'8070_reward_full_config_rights',breakpoints:true},
+ {idx:11480,version:'7',when:1795495008080,tag:'8080_reward_config_item_removal',breakpoints:true},
  // Boards 5785648f + b47378d2 — Access › Users: whole-group roles, scope grants, Organisation & route projection, backfill step.
  {idx:11490,version:'7',when:1795495008090,tag:'8090_reward_access_whole_group_users',breakpoints:true},
  {idx:11500,version:'7',when:1795495008100,tag:'8100_reward_access_scope_grants',breakpoints:true},
@@ -823,6 +826,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const publicFunctions:string[]=[
    // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
    'app.reward_full_config_admin()',
+   // 8070: the full set-up rights rows list is IMMUTABLE and executable by every role, like the predicate.
+   'app.reward_full_config_rows()',
    'app.can_admin_recruitment_for(uuid)','app.can_operate_recruitment_job(uuid,uuid)','app.can_read_recruitment_application(uuid,uuid,uuid)',
    'app.can_review_recruitment_job(uuid,uuid)','app.can_see_recruitment_company(uuid)','app.recruitment_candidate_lock_key(uuid,uuid)',
    'app.recruitment_contract_usable(uuid)','app.recruitment_destroying_application(uuid)','app.recruitment_has_job_role(uuid,text[])',
@@ -1656,6 +1661,25 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8050 (approved Rewards items, shared base): the full set-up rights predicate, executable by every role so row
    // security predicates may call it; it answers only about the current principal.
    {fn:'app.reward_full_config_admin()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   // 8070 (44c00a5d): the full rights rows list (every role), the page-grant writer check (application) and the
+   // whole-group last-holder trigger function (owner only).
+   {fn:'app.reward_full_config_rows()',app:true,acl:'{OWNER=X/OWNER,=X/OWNER}'},
+   {fn:'app.reward_page_grant_writer(uuid)',app:true},
+   {fn:'app.reward_full_config_last_holder_guard()',app:false},
+   // 8080 (44c00a5d): set-up item removal. The owner-read marker, the facts reader and the binding trigger are owner only;
+   // remove, restore, the removed lists, usage, review delete and the delegate helpers are the application's.
+   {fn:'app.reward_config_item_owner_reading()',app:false},
+   {fn:'app.reward_config_item_facts(text,uuid)',app:false},
+   {fn:'app.reward_config_item_remove(text,uuid,text)',app:true},
+   {fn:'app.reward_config_item_restore(text,uuid,text)',app:true},
+   {fn:'app.reward_config_removed_ids(text)',app:true},
+   {fn:'app.reward_config_removed_items(text)',app:true},
+   {fn:'app.reward_config_item_usage(text,uuid)',app:true},
+   {fn:'app.reward_config_item_binding_guard()',app:false},
+   {fn:'app.reward_full_config_unit_delete(uuid,integer,text)',app:true},
+   {fn:'app.reward_full_config_delegate_unit()',app:true},
+   {fn:'app.reward_full_config_delegate_begin(uuid,text)',app:true},
+   {fn:'app.reward_full_config_record_pat_basis(uuid,text,bigint,bigint)',app:true},
    // 8090 (5785648f): the whole-group holders read for the people who administer Rewards access.
    {fn:'app.reward_access_group_holders()',app:true},
    // 8100 (b47378d2): the projection guard and trigger, the projection and its confidentiality refresh and the leaver
@@ -2874,6 +2898,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_org_seat':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_cycle_setting':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8100 / 8110 (b47378d2): Access scope grants and the backfill conflict list; no application grant (8100 / 8110 definers only).
+   // 8080 (44c00a5d): removed / archived set-up items; owner only, reached through the 8080 definers.
+   'reward_config_item_state':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_scope_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_access_backfill_conflict':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7970 (e19d105a / 5cbc73b6): Data check certifications and Matrices revisions; no application grant, reached only through the 7970 definers.

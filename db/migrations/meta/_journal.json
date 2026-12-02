@@ -8389,6 +8389,20 @@
       "breakpoints": true
     },
     {
+      "idx": 11470,
+      "version": "7",
+      "when": 1795495008070,
+      "tag": "8070_reward_full_config_rights",
+      "breakpoints": true
+    },
+    {
+      "idx": 11480,
+      "version": "7",
+      "when": 1795495008080,
+      "tag": "8080_reward_config_item_removal",
+      "breakpoints": true
+    },
+    {
       "idx": 11490,
       "version": "7",
       "when": 1795495008090,

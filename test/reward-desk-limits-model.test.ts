@@ -116,11 +116,11 @@ describe('f156ce40 grid rows (8000)',()=>{
   expect(row('offcycle.view')).toEqual({bu:'full',bg:'full',gr:'full',ctro:'view',ec:'view',pbp:'view',payroll:'none',proxy_bg:'full',hr_admin:'none'});
   expect(row('budget.view')).toEqual({bu:'none',bg:'none',gr:'full',ctro:'full',ec:'full',pbp:'view',payroll:'none',proxy_bg:'none',hr_admin:'none'});
   expect(row('activity.view')).toEqual({bu:'none',bg:'none',gr:'view',ctro:'view',ec:'view',pbp:'view',payroll:'view',proxy_bg:'none',hr_admin:'none'});
-  for(const c of ['datacentre.view','readiness.manage','eligibility.manage'] as const)expect(row(c)).toEqual({bu:'none',bg:'none',gr:'full',ctro:'none',ec:'none',pbp:'none',payroll:'none',proxy_bg:'none',hr_admin:'none'});
-  expect(row('approvalmatrix.view')).toEqual({bu:'none',bg:'none',gr:'view',ctro:'none',ec:'none',pbp:'none',payroll:'none',proxy_bg:'none',hr_admin:'none'});
+  // Board 44c00a5d (8070): Group Rewards, CTRO and HR Admin always hold Full on the configuration and data rows.
+  for(const c of ['datacentre.view','readiness.manage','eligibility.manage','approvalmatrix.view'] as const)expect(row(c)).toEqual({bu:'none',bg:'none',gr:'full',ctro:'full',ec:'none',pbp:'none',payroll:'none',proxy_bg:'none',hr_admin:'full'});
   for(const c of ['override.annual','override.midyear'] as const)expect(row(c)).toEqual({bu:'none',bg:'none',gr:'none',ctro:'full',ec:'full',pbp:'none',payroll:'none',proxy_bg:'none',hr_admin:'none'});
   expect(rewardLevelOptions('ctro','budget.view')).toEqual(['full','view','none']);expect(rewardLevelOptions('pbp','budget.view')).toEqual(['view','none']);
-  expect(rewardLevelOptions('bu','offcycle.view')).toEqual(['full','view','none']);expect(rewardLevelOptions('gr','readiness.manage')).toEqual(['full','none']);
+  expect(rewardLevelOptions('bu','offcycle.view')).toEqual(['full','view','none']);expect(rewardLevelOptions('gr','readiness.manage')).toEqual(['full']);expect(rewardCellLock('gr','readiness.manage')).toBe('alwaysFull');
   expect(rewardLevelOptions('ec','override.midyear')).toEqual(['full','none']);expect(rewardCellLock('bu','override.annual')).toBe('notApplicable');
   expect(rewardCellLock('payroll','activity.view')).toBeNull();
  });

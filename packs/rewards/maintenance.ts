@@ -364,13 +364,34 @@ export async function rewardDeletionEligibility(ctx: SessionContext, unitId: str
         return r.reason;
     });
 }
-export async function deleteRewardReview(ctx: SessionContext, unitId: string, revision: number, confirmation: string) {
+/** Board 44c00a5d: every delete carries a reason (the form asks for one). The company's HR administrator deletes through
+ * the native maintenance function and the reason is written to the Rewards change log in the same transaction; the
+ * whole-group full set-up authority (Group Rewards, CTRO, HR Admin for the whole group) without that HR scope deletes
+ * through app.reward_full_config_unit_delete (migration 8080), which applies the same deletion checks and logs. */
+export async function deleteRewardReview(ctx: SessionContext, unitId: string, revision: number, confirmation: string, reason?: string) {
     uuid.parse(unitId);
     z.number().int().positive().parse(revision);
     if (confirmation !== unitId)
         throw new RewardMaintenanceError('confirmation');
+    const why = reason?.trim() ?? '';
+    if (reason !== undefined && (why.length < 10 || why.length > 2000))
+        throw new RewardMaintenanceError('reason');
     return withRewardsTenant(ctx, async (tx) => {
+        const [route]=await tx.execute<{fullConfig:boolean;companyId:string|null;label:string|null}>(sql`select coalesce(app.reward_full_config_admin(),false) and not exists(select 1 from reward_unit u where u.id=${unitId}::uuid and u.tenant_id=app.current_tenant_id() and app.reward_admin(u.company_id)) as "fullConfig",
+          (select u.company_id from reward_unit u where u.id=${unitId}::uuid and u.tenant_id=app.current_tenant_id()) as "companyId",
+          (select c.legal_name||' · '||y.name from reward_unit u join company c on c.id=u.company_id and c.tenant_id=u.tenant_id join reward_cycle y on y.id=u.cycle_id and y.tenant_id=u.tenant_id where u.id=${unitId}::uuid and u.tenant_id=app.current_tenant_id()) as label`);
+        if(route?.fullConfig){
+            if(!why)throw new RewardMaintenanceError('reason');
+            const [full]=await tx.execute<{value:{error?:RewardMaintenanceCode;alreadyDeleted?:boolean;cycleId?:string;revision?:number}}>(sql`select app.reward_full_config_unit_delete(${unitId}::uuid,${revision},${why}) as value`);
+            if(full.value.error)throw new RewardMaintenanceError(full.value.error);
+            if(full.value.alreadyDeleted)return {alreadyDeleted:true};
+            await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'reward-unit', aggregateId: unitId, eventType: 'reward-unit.deleted', actor: actorOf(ctx), payload: { cycleId: full.value.cycleId, revision: full.value.revision, retainedSnapshots: true, reason: why } });
+            return { alreadyDeleted: false };
+        }
         const [row]=await tx.execute<{value:{error?:RewardMaintenanceCode;alreadyDeleted?:boolean;cycleId?:string;revision?:number}}>(sql`select app.reward_maintenance_delete(${unitId}::uuid,${revision}) as value`);
+        if(why&&!row.value.error&&!row.value.alreadyDeleted&&route?.companyId)
+            await tx.execute(sql`select app.reward_config_change_record('plan','review-deleted',${unitId}::uuid,${(route.label??'Rewards review').slice(0,300)},array[${route.companyId}::uuid],${String((row.value.revision??revision+1))},${why},false,1,
+              jsonb_build_object('lines',jsonb_build_array(jsonb_build_object('key','state','label','State','before','draft','after','deleted'))),${unitId}::uuid,null,null)`);
         if(row.value.error)throw new RewardMaintenanceError(row.value.error);
         if(row.value.alreadyDeleted)return {alreadyDeleted:true};
         await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'reward-unit', aggregateId: unitId, eventType: 'reward-unit.deleted', actor: actorOf(ctx), payload: { cycleId: row.value.cycleId, revision: row.value.revision, retainedSnapshots: true } });

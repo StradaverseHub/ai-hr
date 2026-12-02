@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
 import {scopedSession} from '@/lib/scope';
@@ -32,6 +33,11 @@ export default async function RewardRulesPage({searchParams}:{searchParams:Promi
    <Field label={t('cycle')}><select name="cycle" defaultValue={data.cycle.id} className={inputCls}>{data.cycles.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
    <Button variant="outline">{t('show')}</Button></form>}
   <p role="note" className="rounded-lg bg-muted px-3.5 py-3 text-sm text-muted-foreground">{t('matricesNote')}</p>
+  {/* Board 44c00a5d: the full set-up authority edits every rule that is not fixed, at the rule's single owner. */}
+  {data.edit&&<div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border px-3.5 py-3 text-sm">
+   <Link href="/admin/rewards/budgets-limits" className="font-semibold text-primary hover:underline">{t('editLimits')} ›</Link>
+   <Link href={`/admin/rewards/eligibility?cycle=${data.cycle.id}`} className="font-semibold text-primary hover:underline">{t('editDates')} ›</Link>
+   <span className="text-muted-foreground">{t('fixedRules')}</span></div>}
   <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 pt-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
    <h2>{t('heading')}</h2><span>{t('legend')}</span></div>
   <div className={`${tableWrapCls} bg-card`}><table className="w-full min-w-[860px] table-fixed text-sm">

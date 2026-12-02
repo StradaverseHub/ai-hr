@@ -51,9 +51,21 @@ const rank:Record<RewardLevel,number>={none:0,view:1,step:2,full:3};
 export const rewardLevelRank=(level:RewardLevel)=>rank[level];
 export const isRewardLevel=(value:unknown):value is RewardLevel=>typeof value==='string'&&value in rank;
 
+/** Board 44c00a5d (migration 8070): the configuration, data and access rows Group Rewards, CTRO and HR Admin always
+ * hold at Full. Their cells offer Full only and are locked ("This role always has full rights"). The server's outer
+ * limit is app.reward_full_config_admin(): whole-group holders and group administrators edit every company; a
+ * company-scoped HR Admin or CTRO stays bounded by its scope. Mirrors app.reward_full_config_rows(). */
+export const REWARD_FULL_CONFIG_ROWS=['plans.manage','pat.manage','salary.view','bonus.view','limits.view','access.manage','readiness.manage','eligibility.manage',
+ 'approvalmatrix.view','rules.view','datacentre.view','data.check','snapshot.refresh','senior.manage'] as const satisfies readonly RewardCapability[];
+export const REWARD_FULL_CONFIG_ROLES=['gr','ctro','hr_admin'] as const satisfies readonly RewardAccessRole[];
+export function rewardAlwaysFull(role:RewardAccessRole,capability:RewardCapability){
+ return (REWARD_FULL_CONFIG_ROLES as readonly string[]).includes(role)&&(REWARD_FULL_CONFIG_ROWS as readonly string[]).includes(capability);
+}
+
 /** The agreed default (and ceiling) for an editable row. Mirrors app.reward_role_default_level. */
 export function rewardDefaultLevel(role:RewardAccessRole,capability:RewardCapability):RewardLevel{
  const r=role==='proxy_bg'?'bg':role;
+ if(rewardAlwaysFull(role,capability))return'full';
  switch(capability){
   case'access.manage':case'data.check':case'snapshot.refresh':return r==='gr'?'full':'none';
   // Board 60f1fdcd (migration 5600): Group Rewards, CTRO and HR Admin edit Salary Structures, Bonus Matrices and company
@@ -91,13 +103,14 @@ export function rewardDefaultLevel(role:RewardAccessRole,capability:RewardCapabi
 export function rewardLevelOptions(role:RewardAccessRole,capability:RewardCapability):RewardLevel[]{
  const d=rewardDefaultLevel(role,capability);
  if(d==='none')return['none'];
+ if(rewardAlwaysFull(role,capability))return['full'];
  if(capability==='restricted.view')return['step','view'];
  if(d==='full'&&(capability==='plans.manage'||capability==='salary.view'||capability==='bonus.view'||capability==='senior.manage'||capability==='limits.view'
   ||capability==='offcycle.view'||capability==='budget.view'))return['full','view','none'];
  return[d,'none'];
 }
 
-export type RewardLockReason='accessKeeper'|'ownNever'|'route'|'scope'|'audit'|'approvalOrder'|'notApplicable'|'heldRole';
+export type RewardLockReason='accessKeeper'|'ownNever'|'route'|'scope'|'audit'|'approvalOrder'|'alwaysFull'|'notApplicable'|'heldRole';
 /** Why a cell cannot be changed, or null. The server refuses the same cells (shape trigger and batch command). */
 export function rewardCellLock(role:RewardAccessRole,capability:RewardCapability):RewardLockReason|null{
  if(capability==='own.never')return'ownNever';
@@ -106,6 +119,8 @@ export function rewardCellLock(role:RewardAccessRole,capability:RewardCapability
  if(capability==='scope')return'scope';
  if(capability==='access.manage'&&role==='gr')return'accessKeeper';
  if(capability==='review.decide'&&(role==='bu'||role==='bg'||role==='gr'||role==='ctro'||role==='ec'))return'approvalOrder';
+ // Board 44c00a5d: Group Rewards, CTRO and HR Admin always hold Full on configuration, data and access rows.
+ if(rewardAlwaysFull(role,capability))return'alwaysFull';
  if(rewardLevelOptions(role,capability).length<2)return'notApplicable';
  return null;
 }
@@ -190,6 +205,9 @@ export type RewardPageFacts={
  /** Board ab2ec873: Off-Cycle, Budget and Eligibility & dates, each also narrowed by its own Role permissions row
   *  (packs/rewards/page-rows.ts), as Activity and Data Centre are. */
  offcycle:boolean;budget:boolean;eligibility:boolean;
+ /** Board 44c00a5d: whole-group Group Rewards, CTRO or HR Admin, or a group administrator
+  *  (app.reward_full_config_admin()): every Configuration line the viewer may open is in the menu. */
+ fullConfig?:boolean;
  /** Board f25224d0: the v42 seats the viewer holds anywhere (constant cost, no per-unit call). */
  seatGr:boolean;seatCtro:boolean;seatEc:boolean;seatPbp:boolean;seatPayroll:boolean;seatReviewer:boolean;hrAdmin:boolean;
 };
@@ -235,6 +253,8 @@ export function rewardPageDestinations(pages:RewardPageFacts|null){
  *  add Approvals and Activity; the PBP team sees the same five (its access is already view only); Payroll sees Home,
  *  Approvals, Activity. Configuration: Group Rewards sees every line it may open; CTRO, Executive Chairman and the PBP
  *  team see Rules only. A company-scoped HR administrator (not a v42 seat) keeps the configuration pages it edits.
+ *  Board 44c00a5d: the full set-up authority (whole-group Group Rewards, CTRO or HR Admin, or a group administrator)
+ *  sees every Configuration line it may open.
  *  Budget (Quick actions only) is offered to Group Rewards, CTRO, Executive Chairman and the PBP team.
  *  A line never appears for a page the viewer cannot open: every entry must also be in rewardPageDestinations. */
 export function rewardMenuFromFacts(pages:RewardPageFacts|null){
@@ -242,7 +262,9 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
   const can=new Set(rewardPageDestinations(pages));
   const route=pages.seatGr||pages.seatCtro||pages.seatEc;
   const reviewer=pages.seatReviewer||route||pages.seatPbp;
-  const configuration=pages.seatGr||pages.hrAdmin;
+  // Board 44c00a5d: Configuration follows the full set-up authority (whole-group Group Rewards, CTRO or HR Admin, or a
+  // group administrator); a company-scoped HR Admin keeps the configuration pages it edits (companies), as before.
+  const configuration=pages.seatGr||!!pages.fullConfig||(pages.hrAdmin&&!!pages.companies);
   const lines:[string,boolean][]=[
     ['/rewards',true],
     ['/rewards/approvals',route||pages.seatPbp||pages.seatPayroll],
@@ -250,7 +272,7 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
     ['/rewards/analytics',reviewer],
     ['/rewards/activity',route||pages.seatPbp||pages.seatPayroll],
     // Boards 3d3b46d4 + 7662ab33: CTRO and HR Admin open companies they configure from Cycle readiness › Companies.
-    ['/admin/rewards/cycle-readiness',pages.seatGr||(!!pages.companies&&(pages.seatCtro||pages.hrAdmin))],
+    ['/admin/rewards/cycle-readiness',pages.seatGr||!!pages.fullConfig||(!!pages.companies&&(pages.seatCtro||pages.hrAdmin))],
     ['/admin/rewards/organisation',configuration],
     ['/admin/rewards/data-centre',configuration],
     ['/rewards/rules',route||pages.seatPbp],
