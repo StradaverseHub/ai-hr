@@ -14,7 +14,7 @@
 -- grant; ai_hr_app reaches it only through the definers below, each of which proves the tenant and the authority.
 -- New bindings of a removed item are refused by owner-owned triggers on reward_plan_company and reward_unit_setup
 -- (only when a binding column is written; existing bindings and other updates are untouched). Because the set-up tables
--- force row security, eight owner-only SELECT policies admit the owner definers below only while one of them has marked
+-- force row security, nine owner-only SELECT policies admit the owner definers below only while one of them has marked
 -- its own transaction (app.reward_config_item_owner_reading); no application or purpose role is a target.
 --
 -- Owner-owned function replacements (docs/SCALE-AND-RELEASE-RULES.md rule 9): app.reward_deletion_reason (from 0689)
@@ -67,6 +67,8 @@ CREATE POLICY reward_config_item_owner_read ON public.reward_unit_setup FOR SELE
 CREATE POLICY reward_config_item_owner_read ON public.reward_governance FOR SELECT TO ai_hr_owner
  USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
 CREATE POLICY reward_config_item_owner_read ON public.reward_uploaded_review FOR SELECT TO ai_hr_owner
+ USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
+CREATE POLICY reward_config_item_owner_read ON public.reward_governance_public FOR SELECT TO ai_hr_owner
  USING(tenant_id=app.current_tenant_id() AND (SELECT app.reward_config_item_owner_reading()));
 --> statement-breakpoint
 
@@ -307,21 +309,14 @@ GRANT EXECUTE ON FUNCTION app.reward_full_config_unit_delete(uuid,integer,text) 
 --    A command opts in per review and per operation (packs/rewards/service.ts load(..., delegate)): this definer proves
 --    the authority, the live review of this tenant and an allowed operation, and marks the transaction; the policies
 --    below then admit exactly that review, once per statement, as a Group Rewards seat reads it: the roster rows a
---    snapshot refresh rewrites, and never the actor's own Senior award. The actor's own line is withheld from every
---    output by the service (visibleEntry), exactly as for a Group Rewards seat holder. No approval step is granted: decisions never opt in, and the
+--    snapshot refresh rewrites and the Senior plan projection. The actor's own line is withheld from every output by
+--    the service (visibleEntry), exactly as for a Group Rewards seat holder. No approval step is granted: decisions never opt in, and the
 --    approval route reads the seats (app.reward_roles), which this does not change. Forging the mark gains nothing:
 --    app.reward_full_config_delegate_unit() re-checks the authority, which already reaches every company.
 CREATE FUNCTION app.reward_full_config_delegate_unit() RETURNS uuid LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT CASE WHEN split_part(coalesce(current_setting('app.reward_full_config_delegate',true),''),':',1)=txid_current()::text
   AND coalesce(app.reward_full_config_admin(),false)
   THEN nullif(split_part(current_setting('app.reward_full_config_delegate',true),':',2),'')::uuid END
-$$;
-CREATE FUNCTION app.reward_full_config_delegate_person() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT u.person_id::text FROM public.app_user u WHERE u.id=app.current_user_id() AND u.tenant_id=app.current_tenant_id()
-$$;
-CREATE FUNCTION app.reward_full_config_delegate_own_entries() RETURNS uuid[] LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT coalesce(array_agg(e.id),'{}'::uuid[]) FROM public.reward_entry e
- WHERE e.tenant_id=app.current_tenant_id() AND e.unit_id=app.reward_full_config_delegate_unit() AND e.source->>'personId'=app.reward_full_config_delegate_person()
 $$;
 CREATE FUNCTION app.reward_full_config_delegate_begin(p_unit uuid,p_operation text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -338,10 +333,24 @@ BEGIN
  PERFORM set_config('app.reward_full_config_delegate',txid_current()::text||':'||u.id::text,true);
  RETURN jsonb_build_object('unitId',u.id,'operation',p_operation,'required',coalesce(u.preparation_required,false),'released',coalesce(released,false),'uploaded',uploaded);
 END $$;
-REVOKE ALL ON FUNCTION app.reward_full_config_delegate_unit(),app.reward_full_config_delegate_person(),app.reward_full_config_delegate_own_entries(),
- app.reward_full_config_delegate_begin(uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.reward_full_config_delegate_unit(),app.reward_full_config_delegate_person(),app.reward_full_config_delegate_own_entries(),
- app.reward_full_config_delegate_begin(uuid,text) TO ai_hr_app;
+-- The review's PAT budget basis after a delegated Senior plan save: 2205's purpose-owned recorder needs a Group Rewards
+-- seat, so the delegated review records it here with the same checks (owner policies admit the configuration editor).
+CREATE FUNCTION app.reward_full_config_record_pat_basis(wanted_unit uuid,wanted_basis text,p_standard_payroll bigint,p_h_payroll bigint) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,app AS $$
+DECLARE u reward_unit%ROWTYPE;actual text;previous text:=coalesce(current_setting('app.reward_config_item_reading',true),'');
+BEGIN
+ IF app.reward_full_config_delegate_unit() IS DISTINCT FROM wanted_unit THEN RAISE EXCEPTION 'Canonical Rewards basis is unavailable' USING ERRCODE='42501';END IF;
+ SELECT * INTO u FROM reward_unit WHERE id=wanted_unit AND tenant_id=app.current_tenant_id() FOR UPDATE;
+ PERFORM set_config('app.reward_config_item_reading',txid_current()::text,true);
+ IF NOT EXISTS(SELECT 1 FROM reward_unit_setup s WHERE s.unit_id=wanted_unit AND s.tenant_id=app.current_tenant_id()) THEN PERFORM set_config('app.reward_config_item_reading',previous,true);RETURN;END IF;
+ IF u.id IS NULL OR p_standard_payroll NOT BETWEEN 0 AND 9007199254740991 OR p_h_payroll NOT BETWEEN 0 AND 9007199254740991 OR wanted_basis !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Canonical Rewards basis is unavailable' USING ERRCODE='42501';END IF;
+ actual:=app.reward_pat_basis_fingerprint(u.id);
+ IF actual IS NULL OR NOT EXISTS(SELECT 1 FROM reward_governance_public p WHERE p.unit_id=u.id AND p.tenant_id=u.tenant_id AND p.snapshot->>'basis'=wanted_basis) THEN RAISE EXCEPTION 'Refresh the current unit budget basis';END IF;
+ PERFORM set_config('app.reward_config_item_reading',previous,true);
+ INSERT INTO reward_pat_basis(unit_id,tenant_id,fingerprint,engine_basis,standard_payroll,h_payroll) VALUES(u.id,u.tenant_id,actual,wanted_basis,p_standard_payroll,p_h_payroll) ON CONFLICT(unit_id)DO UPDATE SET fingerprint=excluded.fingerprint,engine_basis=excluded.engine_basis,standard_payroll=excluded.standard_payroll,h_payroll=excluded.h_payroll,updated_at=now();
+END $$;
+REVOKE ALL ON FUNCTION app.reward_full_config_delegate_unit(),app.reward_full_config_delegate_begin(uuid,text),app.reward_full_config_record_pat_basis(uuid,text,bigint,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.reward_full_config_delegate_unit(),app.reward_full_config_delegate_begin(uuid,text),app.reward_full_config_record_pat_basis(uuid,text,bigint,bigint) TO ai_hr_app;
 --> statement-breakpoint
 CREATE POLICY reward_full_config_delegate_read ON public.reward_unit FOR SELECT TO ai_hr_app USING(tenant_id=app.current_tenant_id() AND id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_update ON public.reward_unit FOR UPDATE TO ai_hr_app
@@ -364,8 +373,8 @@ CREATE POLICY reward_full_config_delegate_insert ON public.reward_governance_his
 CREATE POLICY reward_full_config_delegate_all ON public.reward_governance_public TO ai_hr_app
  USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())) WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_all ON public.reward_senior_award TO ai_hr_app
- USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY(coalesce((SELECT app.reward_full_config_delegate_own_entries()),'{}'::uuid[])))
- WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND NOT entry_id=ANY(coalesce((SELECT app.reward_full_config_delegate_own_entries()),'{}'::uuid[])));
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()))
+ WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_read ON public.reward_senior_evidence FOR SELECT TO ai_hr_app USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_insert ON public.reward_senior_evidence FOR INSERT TO ai_hr_app WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 -- 5520's Senior plan level policies, restated: the delegated review passes them (the three roles are always Full on

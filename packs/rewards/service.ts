@@ -109,7 +109,7 @@ async function seniorAwardsTx(tx:Tx,unitId:string,posting=false):Promise<Record<
  if(posting){const [row]=await tx.execute<{awards:Record<string,SeniorAward>}>(sql`select app.reward_senior_awards_for_post(${unitId}::uuid) as awards`);return row?.awards??{};}
  return Object.fromEntries((await tx.select().from(rewardSeniorAward).where(eq(rewardSeniorAward.unitId,unitId))).map(row=>[row.entryId,row.award]));
 }
-async function projectGovernanceTx(tx:Tx,ctx:SessionContext,unitId:string,state:RewardGovernance){
+async function projectGovernanceTx(tx:Tx,ctx:SessionContext,unitId:string,state:RewardGovernance,delegated=false){
  const [unit]=await tx.select().from(rewardUnit).where(eq(rewardUnit.id,unitId)),entries=await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId,unitId)).orderBy(asc(rewardEntry.id));
  const policy=effectiveRewardPolicy(unit.policy,state),result=calculateRewards(entries,policy,{poolStatus:poolStatus(state),seniorAwards:confirmedSeniorAwards(state,entries)});
  const snapshot:RewardPublicGovernance={status:poolStatus(state),pools:{standard:result.budgets.standard.bonusPoolCents,h:result.budgets.h.bonusPoolCents},targetMonthsBp:policy.targetMonthsBp,multiplierBp:policy.bonusStructure==='branch'?10000:policy.multiplierBp,branchRatings:policy.branchRatings,selectionConfirmed:!!state.selection?.confirmedBy,previousPools:state.previousPools,basis:governanceBasis(unit.policy,entries)};
@@ -117,7 +117,9 @@ async function projectGovernanceTx(tx:Tx,ctx:SessionContext,unitId:string,state:
  // Derived amount projection has stricter SELECT custody than the public budget snapshot.
  await tx.delete(rewardSeniorAward).where(eq(rewardSeniorAward.unitId,unitId));
  for(const [entryId,award]of Object.entries(state.awards))await tx.insert(rewardSeniorAward).values({tenantId:ctx.tenantId,unitId,entryId,award});
- await tx.execute(sql`select app.reward_record_pat_basis(${unitId}::uuid,${snapshot.basis},${result.budgets.standard.bonusPayrollCents}::bigint,${result.budgets.h.bonusPayrollCents}::bigint)`);
+ // 44c00a5d: a delegated (seatless) set-up save records the basis through the owner path (migration 8080).
+ if(delegated)await tx.execute(sql`select app.reward_full_config_record_pat_basis(${unitId}::uuid,${snapshot.basis},${result.budgets.standard.bonusPayrollCents}::bigint,${result.budgets.h.bonusPayrollCents}::bigint)`);
+ else await tx.execute(sql`select app.reward_record_pat_basis(${unitId}::uuid,${snapshot.basis},${result.budgets.standard.bonusPayrollCents}::bigint,${result.budgets.h.bonusPayrollCents}::bigint)`);
 }
 async function saveGovernanceTx(tx:Tx,ctx:SessionContext,unitId:string,before:RewardGovernance|null,after:RewardGovernance,kind:string,reason:string,resetToDraft=false){
  const actor=idSchema.parse(ctx.userId);
@@ -1101,7 +1103,7 @@ export async function saveRewardSeniorMembership(ctx: SessionContext, unitId: st
   z.string().regex(/^[a-f0-9]{64}$/).parse(previewDigest);
   return withRewardsTenant(ctx, async tx => {
     await assertRewardPreparationMutableTx(tx,unitId);
-    const { unit, roles, entries } = await load(tx, unitId, true, 'review.view', 'senior.manage');
+    const { unit, roles, entries, delegated } = await load(tx, unitId, true, 'review.view', 'senior.manage');
     assertSeniorSelectionAuthority(unit, revision, roles);
     const prepared = prepareSeniorSelection(ctx, unit, entries, roles, raw);
     if (prepared.token !== previewDigest) throw new RewardError('Membership or the review changed. Preview it again before saving.');
@@ -1123,7 +1125,7 @@ export async function saveRewardSeniorMembership(ctx: SessionContext, unitId: st
     // touch was already performed for the roster write; persist the checkpoint atomically without another revision.
     await tx.insert(rewardGovernance).values({tenantId:ctx.tenantId,unitId,state:after}).onConflictDoUpdate({target:rewardGovernance.unitId,set:{state:after,updatedAt:new Date()}});
     await tx.insert(rewardGovernanceHistory).values({tenantId:ctx.tenantId,unitId,actorId:idSchema.parse(ctx.userId),kind:'senior-selection-proposed',reason:'Senior plan membership saved by Group Rewards',before:prior,after});
-    await projectGovernanceTx(tx,ctx,unitId,after);
+    await projectGovernanceTx(tx,ctx,unitId,after,!!delegated);
     await tx.update(rewardUnit).set({policy:{...unit.policy,seniorMembershipMode:'named-members',unitGovernanceDigest:createHash('sha256').update(JSON.stringify(after)).digest('hex')}}).where(eq(rewardUnit.id,unitId));
     // Board 60f1fdcd: the saved membership is active; the change log names the members' entries so a member never
     // reads the row about their own selection.

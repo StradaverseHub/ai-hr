@@ -57,7 +57,8 @@ no-salary-reduction rule cannot be switched off.
    the three roles snapshot refresh, the data check, reward history upload and the Senior plan list for every company.
    Each such command opts in per review and per operation (`load(..., delegate)` in `packs/rewards/service.ts`;
    `app.reward_full_config_delegate_begin`, 8080): the definer proves the authority and marks the transaction, and
-   once-per-statement policies then admit exactly that review, never the actor's own reward line. The actor acts with
+   once-per-statement policies then admit exactly that review, as a Group Rewards seat reads it; the actor's own line is
+   withheld from every output by the service (`visibleEntry`), as for a Group Rewards seat holder. The actor acts with
    Group Rewards' set-up view for that command only; decisions and figure edits never opt in, and the approval route
    still reads the seats, so HR Admin gains no approval step. The Data Centre data check (`app.reward_data_check`) and
    cycle refresh cover every review for the authority. Uploaded-award reviews are not delegated: their creation is a
