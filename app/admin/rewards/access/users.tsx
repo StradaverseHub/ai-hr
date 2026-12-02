@@ -11,7 +11,7 @@ import {RewardAccessUsersTable} from './users-table';
  * scope grants (app.reward_access_scope_rows), whole-group grants and per-review seats (rewardAccessAdministration),
  * and extra pages (reward_page_grant). Company CEO and BU CEO are changed in Organisation & route. */
 export async function RewardAccessUsers({value,scope,pages,groupPeople=[],cycleId,selfUserId,canEditGroup,canEditExtras}:{value:RewardAccessAdministration;scope:RewardAccessScopeRows;groupPeople?:{id:string;name:string}[];
- pages:Awaited<ReturnType<typeof rewardPersonalPages>>;cycleId:string|null;selfUserId:string|null;canEditGroup:boolean;canEditExtras:boolean}){
+ pages:readonly Awaited<ReturnType<typeof rewardPersonalPages>>[number][];cycleId:string|null;selfUserId:string|null;canEditGroup:boolean;canEditExtras:boolean}){
  const t=await getTranslations('rewardDeskAccess'),policy=await getTranslations('rewardAccessPolicy');
  const rows=buildAccessUserRows({reviews:value.reviews,members:value.members,wholeGroup:value.wholeGroup,scope,pages,cycleId,today:todayInKualaLumpur(),
   pageLabel:(capability,company)=>`${policy(`permissions.${capability}`)} · ${company}`.trim()});

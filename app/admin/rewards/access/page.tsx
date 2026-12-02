@@ -34,7 +34,7 @@ export default async function RewardAccessPage({searchParams}:{searchParams:Prom
  const value=await rewardAccessAdministration(s,scopeIds);
  const requests=(await rewardAccessRequests(s)).filter(q=>q.changes.every(c=>value.reviews.some(r=>r.id===c.unitId)));
  const pending=requests.filter(q=>q.status==='pending');
- const permissions=groupRewards?await roleGrid():null,pages=setup.manage?await rewardPersonalPages(s):[];
+ const permissions=groupRewards?await roleGrid():null,pages=setup.manage?[...await rewardPersonalPages(s)]:[];
  const cycleId=currentAccessCycle(value.reviews),scope=await rewardAccessScopeRows(s,cycleId);
  // Whole-group roles may be granted before any review exists: a group administrator picks from every active login.
  const groupPeople=setup.bootstrap?(await rewardSetupGrantAdministration(s)).users.filter(u=>u.active).map(u=>({id:u.id,name:u.name})):[];
