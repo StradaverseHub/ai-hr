@@ -14,7 +14,7 @@ import {RewardRolePermissions,type RolePermissionGridView} from '../app/admin/re
 
 const copies={en,ms,zh,ta,th,vi:viCopy};
 const grid=(over:Partial<RolePermissionGridView>={}):RolePermissionGridView=>({matrix:{'bu:review.decide':'none'},revision:3,heldRoles:['gr'],immediate:true,proposer:false,viewingAs:false,
- versions:[{revision:3,action:'saved',savedAt:'2026-11-10 09:30:00+08',savedBy:'Fictional Rewards lead',reason:'Narrowed the CTRO bonus page',changes:[{role:'ctro',capability:'bonus.view',before:'view',after:'none'}],matrix:{'ctro:bonus.view':'none'},restoredFrom:null}],
+ versions:[{revision:3,action:'saved',savedAt:'2026-11-10 09:30:00+08',savedBy:'Fictional Rewards lead',reason:'Narrowed the Executive Chairman Senior page',changes:[{role:'ec',capability:'senior.manage',before:'view',after:'none'}],matrix:{'ec:senior.manage':'none'},restoredFrom:null}],
  requests:[],...over});
 const show=(value=grid(),locale:keyof typeof copies='en')=>render(<NextIntlClientProvider locale={locale} messages={copies[locale]} onError={error=>{throw error;}}><RewardRolePermissions grid={value} holders={[{role:'gr',name:'Fictional Rewards lead',proxy:false}]}/></NextIntlClientProvider>);
 const cell=(name:RegExp)=>screen.getByRole('combobox',{name}) as HTMLSelectElement;
@@ -29,13 +29,18 @@ describe('Role permissions grid',()=>{
   expect(within(legend).getAllByRole('listitem').map(li=>li.textContent)).toEqual(['Full see and change','At their step act only at their approval step','View only see without changing','— no access']);
   expect(screen.getByText('Team Review')).toBeTruthy();expect(screen.getByText('Promotion nominations')).toBeTruthy();
   expect(screen.queryByText('Review Cycles')).toBeNull();expect(screen.getByRole('rowheader',{name:'Budgets & limits and Exemptions'})).toBeTruthy();
-  expect([...cell(/^CTRO · Budgets & limits and Exemptions$/).options].map(o=>o.value)).toEqual(['view','none']);expect([...cell(/^Executive Chairman · Budgets & limits and Exemptions$/).options].map(o=>o.value)).toEqual(['view','none']);
+  // Board 44c00a5d: Group Rewards, CTRO and HR Admin are locked to Full on configuration rows, with the agreed tooltip.
+  const ctroLimits=screen.getByLabelText(/^CTRO · Budgets & limits and Exemptions: Full\. This role always has full rights$/);
+  expect(ctroLimits.getAttribute('title')).toBe('This role always has full rights');expect([...cell(/^Executive Chairman · Budgets & limits and Exemptions$/).options].map(o=>o.value)).toEqual(['view','none']);
   expect(screen.getAllByText('HR Admin').length).toBeGreaterThan(0);expect(screen.getAllByText('Payroll').length).toBeGreaterThan(0);
   const scope=screen.getByText('Companies in scope').closest('tr')!;
   expect([...scope.querySelectorAll('td')].map(td=>td.textContent)).toEqual(['Assigned companies','Assigned Business Units','Whole group','Whole group','Whole group','Assigned companies (view only)','Assigned companies','Assigned Business Units','—']);
-  // Migration 5600: CTRO and HR Admin edit Salary structures, Matrices and PAT, so their default is Full.
-  expect([...cell(/^CTRO · Salary structures$/).options].map(o=>o.textContent)).toEqual(['Full','View only','—']);
-  expect([...cell(/^HR Admin · PAT inputs$/).options].map(o=>o.textContent)).toEqual(['Full','—']);
+  // Migration 5600 + board 44c00a5d: CTRO and HR Admin hold Full on Salary structures, Matrices and PAT, locked.
+  expect(screen.getByLabelText(/^CTRO · Salary structures: Full\. This role always has full rights$/)).toBeTruthy();
+  expect(screen.getByLabelText(/^HR Admin · PAT inputs: Full\. This role always has full rights$/)).toBeTruthy();
+  expect(screen.getByLabelText(/^HR Admin · Data Centre \(uploads and data check\): Full\. This role always has full rights$/)).toBeTruthy();
+  expect(screen.queryByRole('combobox',{name:/^(CTRO|HR Admin) · (Salary structures|Matrices|PAT inputs|Access \(this page\)|Cycle readiness|Rules)$/})).toBeNull();
+  expect(screen.getByText(/always have full rights on configuration, data and access rows/)).toBeTruthy();
   expect([...cell(/^BU CEO’s proxy · Approve, return or reject a request$/).options].map(o=>o.textContent)).toEqual(['At their step','—']);
   expect([...cell(/^Executive Chairman · Senior leadership bonus plan amounts$/).options].map(o=>o.value)).toEqual(['view','none']);
  });
@@ -57,9 +62,9 @@ describe('Role permissions grid',()=>{
   fireEvent.change(proxy,{target:{value:'none'}});
   expect(proxy.getAttribute('title')).toBe('Was: At their step');expect(proxy.dataset.changed).toBe('true');
   const bar=screen.getByRole('region',{name:'Unsaved changes'});expect(within(bar).getByText('1 change')).toBeTruthy();
-  fireEvent.change(cell(/^CTRO · Matrices$/),{target:{value:'none'}});expect(within(bar).getByText('2 changes')).toBeTruthy();
+  fireEvent.change(cell(/^Executive Chairman · Senior leadership bonus plan amounts$/),{target:{value:'none'}});expect(within(bar).getByText('2 changes')).toBeTruthy();
   // Reverting a cell removes it from the count.
-  fireEvent.change(cell(/^CTRO · Matrices$/),{target:{value:'full'}});expect(within(bar).getByText('1 change')).toBeTruthy();
+  fireEvent.change(cell(/^Executive Chairman · Senior leadership bonus plan amounts$/),{target:{value:'view'}});expect(within(bar).getByText('1 change')).toBeTruthy();
   fireEvent.click(screen.getByRole('checkbox',{name:'Changed from default only'}));
   const rows=[...document.querySelectorAll('tbody th[scope=row]')].map(th=>th.textContent);
   expect(rows).toEqual(['Submit or approve a company','Approve, return or reject a request']);
@@ -86,17 +91,17 @@ describe('Role permissions grid',()=>{
  });
  it('shows a typed refusal (stale revision) and keeps the edits',async()=>{
   ports.preview.mockResolvedValue({ok:false,error:'stale'});show();
-  fireEvent.change(cell(/^CTRO · Matrices$/),{target:{value:'none'}});
+  fireEvent.change(cell(/^Executive Chairman · Senior leadership bonus plan amounts$/),{target:{value:'none'}});
   const bar=screen.getByRole('region',{name:'Unsaved changes'});
   fireEvent.change(within(bar).getByRole('textbox'),{target:{value:'Narrow the CTRO bonus page'}});fireEvent.click(within(bar).getByRole('button',{name:'Save changes'}));
   expect((await screen.findByRole('alert')).textContent).toMatch(/permissions changed since you opened them/);
-  await waitFor(()=>expect(cell(/^CTRO · Matrices$/).value).toBe('none'));expect(ports.save).not.toHaveBeenCalled();
+  await waitFor(()=>expect(cell(/^Executive Chairman · Senior leadership bonus plan amounts$/).value).toBe('none'));expect(ports.save).not.toHaveBeenCalled();
  });
  it('warns before leaving with unsaved changes',()=>{
   show();const confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
   const link=document.createElement('a');link.href='/admin/rewards/change-log';link.textContent='Leave';document.body.append(link);
   fireEvent.click(link);expect(confirm).not.toHaveBeenCalled();
-  fireEvent.change(cell(/^CTRO · Matrices$/),{target:{value:'none'}});
+  fireEvent.change(cell(/^Executive Chairman · Senior leadership bonus plan amounts$/),{target:{value:'none'}});
   const event=new MouseEvent('click',{bubbles:true,cancelable:true});link.dispatchEvent(event);
   expect(confirm).toHaveBeenCalledWith('You have unsaved permission changes. Leave this page and lose them?');expect(event.defaultPrevented).toBe(true);
   const unload=new Event('beforeunload',{cancelable:true});window.dispatchEvent(unload);expect(unload.defaultPrevented).toBe(true);
@@ -107,7 +112,7 @@ describe('Role permissions grid',()=>{
   show(value);const confirm=vi.spyOn(window,'confirm').mockReturnValue(true);
   fireEvent.click(screen.getByRole('button',{name:'Reset role defaults'}));
   expect(confirm).toHaveBeenCalledWith("Load every role's defaults as unsaved changes? You can review them before saving.");
-  expect(cell(/^CTRO · Matrices$/).value).toBe('full');
+  expect(screen.getByLabelText(/^CTRO · Matrices: Full\. This role always has full rights$/)).toBeTruthy();
   expect(within(screen.getByRole('region',{name:'Unsaved changes'})).getByText('2 changes')).toBeTruthy();
   expect(screen.getByText('1 cell was left unchanged because it is locked for you.')).toBeTruthy();
   confirm.mockRestore();
@@ -116,12 +121,12 @@ describe('Role permissions grid',()=>{
   show(grid({matrix:{}}));
   fireEvent.click(screen.getByRole('button',{name:'Compare with current'}));
   const history=screen.getByRole('region',{name:'Version history'});
-  expect(within(history).getByRole('rowheader',{name:'CTRO · Matrices'}).closest('tr')!.textContent).toBe('CTRO · Matrices—Full');
+  expect(within(history).getByRole('rowheader',{name:'Executive Chairman · Senior leadership bonus plan amounts'}).closest('tr')!.textContent).toBe('Executive Chairman · Senior leadership bonus plan amounts—View only');
   fireEvent.click(within(history).getByRole('button',{name:'Restore'}));
-  expect(cell(/^CTRO · Matrices$/).value).toBe('none');
+  expect(cell(/^Executive Chairman · Senior leadership bonus plan amounts$/).value).toBe('none');
   const bar=screen.getByRole('region',{name:'Unsaved changes'});
   fireEvent.change(within(bar).getByRole('textbox'),{target:{value:'Restore version three settings'}});fireEvent.click(within(bar).getByRole('button',{name:'Save changes'}));
-  await waitFor(()=>expect(ports.preview).toHaveBeenCalledWith(expect.objectContaining({action:'restored',restoredFrom:3,changes:[{role:'ctro',capability:'bonus.view',after:'none'}]})));
+  await waitFor(()=>expect(ports.preview).toHaveBeenCalledWith(expect.objectContaining({action:'restored',restoredFrom:3,changes:[{role:'ec',capability:'senior.manage',after:'none'}]})));
  });
  it('is read only for users without authority and while viewing as someone',()=>{
   show(grid({immediate:false,proposer:false}));
@@ -139,7 +144,7 @@ describe('Role permissions grid',()=>{
   fireEvent.click(within(waiting).getByRole('button',{name:'Approve'}));
   await waitFor(()=>expect(ports.decide).toHaveBeenCalledWith({requestId:'40000000-0000-4000-8000-000000000001',approve:true,reason:''}));
   expect(within(waiting).getByRole('button',{name:'Reject'}).hasAttribute('disabled')).toBe(true);
-  fireEvent.change(await waitFor(()=>cell(/^CTRO · Matrices$/)),{target:{value:'none'}});
+  fireEvent.change(await waitFor(()=>cell(/^Executive Chairman · Senior leadership bonus plan amounts$/)),{target:{value:'none'}});
   const bar=screen.getByRole('region',{name:'Unsaved changes'});
   fireEvent.change(within(bar).getByRole('textbox'),{target:{value:'Ask to narrow CTRO bonus'}});fireEvent.click(within(bar).getByRole('button',{name:'Save changes'}));
   const dialog=await screen.findByRole('dialog');fireEvent.click(await within(dialog).findByRole('button',{name:'Send for approval'}));
