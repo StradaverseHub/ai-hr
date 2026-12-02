@@ -150,7 +150,8 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  const reads=await Promise.all(cycleIds.map(id=>rewardCycleCompanies(c,id)));
  if(reads.some(r=>!r.allowed||!r.value))throw Error('The creator must see Cycle readiness › Companies');
  const list={checklist:reads.some(r=>r.checklist),rows:reads.flatMap(r=>r.value!.rows)};
- expect(list.checklist).toBe(false);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>!r.opened)).toBe(true);
+ // Board 44c00a5d (8070): a whole-group CTRO holds full set-up rights, Cycle readiness's Checklist included.
+ expect(list.checklist).toBe(true);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>!r.opened)).toBe(true);
  const detail=await getRewardCreatorSetup(c,unitA);expect(detail).toMatchObject({unitId:unitA,released:false,steps:{},expectedRelease:null});
  const serialized=JSON.stringify([list,detail]);expect(serialized).not.toMatch(/Plain person/);
  for(const e of await owner.db.execute<{id:string;employment_id:string}>(sql`select id,employment_id from reward_entry where unit_id in(${unitA}::uuid,${unitB}::uuid)`)){expect(serialized).not.toContain(e.id);expect(serialized).not.toContain(e.employment_id);}
