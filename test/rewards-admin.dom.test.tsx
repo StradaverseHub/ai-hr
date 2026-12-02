@@ -15,7 +15,7 @@ vi.mock('../lib/scope', () => ({ scopedAdmin: ports.scopedAdmin, scopedSession: 
 vi.mock('../packs/rewards/access-policy', () => ({
   rewardVisibleCompanies: ports.visibleCompanies, rewardNavigation: ports.navigation, rewardAccessPageCompanies: ports.accessCompanies,
   rewardAccessPageEntry: ports.accessEntry, rewardPersonalPages: ports.accessPersonalPages,
-  rewardSetupEntry: async () => ({ bootstrap: false }),
+  rewardSetupEntry: async () => ({ bootstrap: false, manage: false }), rewardSetupGrantAdministration: async () => ({ users: [], companies: [], grants: [] }),
 }));
 // Board db14e49c: the Role permissions grid has its own owner; these destinations hold no grid authority.
 vi.mock('../packs/rewards/role-permission-grid', () => ({ rewardRolePermissionEntry: async () => ({ reader: false, immediate: false, proposer: false }), rewardRolePermissionGrid: ports.accessPermissions }));
