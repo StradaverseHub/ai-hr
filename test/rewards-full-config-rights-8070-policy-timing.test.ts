@@ -21,8 +21,10 @@ import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 
-/** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_8070 lines. */
-const LIMITS={executionMs:400,planningMs:200};
+/** Ceilings (rule 15, about 3x the worst CI value). Run 46845505122: worst execution 502 ms (single-company
+ * administrator, reward_library: 72 libraries, each row through the existing 5580/5520 per-row library policies),
+ * worst planning under 1 ms; every other read under 200 ms. */
+const LIMITS={executionMs:1500,planningMs:200};
 const CASE_TIMEOUT=300_000;
 let b:Base,fixture:ScaleFixture,ctro:SessionContext;
 beforeAll(async()=>{

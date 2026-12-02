@@ -123,11 +123,13 @@ ALTER TABLE public.reward_role_permission FORCE ROW LEVEL SECURITY;
 
 -- 3. Authority. Each predicate ORs in the whole-group full set-up authority; company-scoped holders keep their bounds.
 CREATE OR REPLACE FUNCTION app.reward_actor_page_level(wanted_capability text) RETURNS text LANGUAGE sql STABLE SET search_path=pg_catalog,public,app AS $$
- SELECT CASE
-  -- 44c00a5d: the whole-group full set-up authority is Full on every always-Full row, whatever seats it holds.
+ SELECT CASE WHEN held.level='full' THEN 'full'
+  -- 44c00a5d: the whole-group full set-up authority is Full on every always-Full row, whatever seats it holds (asked
+  -- only when the held roles do not already give Full, so the common case adds no call).
   WHEN wanted_capability=ANY(app.reward_full_config_rows()) AND coalesce(app.reward_full_config_admin(),false) THEN 'full'
-  ELSE coalesce((SELECT l FROM (SELECT app.reward_role_level(r,wanted_capability) AS l FROM unnest(ARRAY['gr','ctro','ec','hr_admin']) r WHERE app.reward_actor_holds_role(r)) x
-  ORDER BY app.reward_level_rank(l) DESC LIMIT 1),'none') END
+  ELSE held.level END
+ FROM (SELECT coalesce((SELECT l FROM (SELECT app.reward_role_level(r,wanted_capability) AS l FROM unnest(ARRAY['gr','ctro','ec','hr_admin']) r WHERE app.reward_actor_holds_role(r)) x
+  ORDER BY app.reward_level_rank(l) DESC LIMIT 1),'none') AS level) held
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.reward_config_editor(wanted_company uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$

@@ -306,8 +306,9 @@ GRANT EXECUTE ON FUNCTION app.reward_full_config_unit_delete(uuid,integer,text) 
 --    roles snapshot refresh, the data check and the Senior plan list for every company with no scope assignment.
 --    A command opts in per review and per operation (packs/rewards/service.ts load(..., delegate)): this definer proves
 --    the authority, the live review of this tenant and an allowed operation, and marks the transaction; the policies
---    below then admit exactly that review, once per statement, never the actor's own reward line (the entry whose
---    person is the actor, and its Senior award). No approval step is granted: decisions never opt in, and the
+--    below then admit exactly that review, once per statement, as a Group Rewards seat reads it: the roster rows a
+--    snapshot refresh rewrites, and never the actor's own Senior award. The actor's own line is withheld from every
+--    output by the service (visibleEntry), exactly as for a Group Rewards seat holder. No approval step is granted: decisions never opt in, and the
 --    approval route reads the seats (app.reward_roles), which this does not change. Forging the mark gains nothing:
 --    app.reward_full_config_delegate_unit() re-checks the authority, which already reaches every company.
 CREATE FUNCTION app.reward_full_config_delegate_unit() RETURNS uuid LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
@@ -350,12 +351,12 @@ DROP POLICY reward_preparation_unit_withholding ON public.reward_unit;
 CREATE POLICY reward_preparation_unit_withholding ON public.reward_unit AS RESTRICTIVE FOR SELECT TO ai_hr_app
  USING(kind<>'annual' OR NOT preparation_required OR id=(SELECT app.reward_full_config_delegate_unit()) OR EXISTS(SELECT 1 FROM app.reward_roles(id)));
 CREATE POLICY reward_full_config_delegate_read ON public.reward_entry FOR SELECT TO ai_hr_app
- USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()));
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_insert ON public.reward_entry FOR INSERT TO ai_hr_app
- WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()));
+ WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_update ON public.reward_entry FOR UPDATE TO ai_hr_app
- USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()))
- WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()) AND (source->>'personId') IS DISTINCT FROM (SELECT app.reward_full_config_delegate_person()));
+ USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()))
+ WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_all ON public.reward_governance TO ai_hr_app
  USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())) WITH CHECK(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
 CREATE POLICY reward_full_config_delegate_read ON public.reward_governance_history FOR SELECT TO ai_hr_app USING(tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit()));
