@@ -487,8 +487,8 @@ class SignedUpgradeTests(unittest.TestCase):
         return directory / 'runtime.json'
 
     def proof(self):
-        path = self.host.tmp / 'ci-builds' / INSTALL / 'runtime.json'
-        return ((OLD, OLD_BUILD), (path, path.read_bytes()))
+        store = self.host.tmp / 'ci-builds'
+        return ((OLD, OLD_BUILD), (store, INSTALL, (store / INSTALL / 'runtime.json').read_bytes()))
 
     @contextlib.contextmanager
     def through_deployment_state(self, healthy=True):
@@ -651,6 +651,57 @@ class SignedUpgradeTests(unittest.TestCase):
                 self.resume(runtime=False)
                 self.runtime(**overrides)
                 self.refused_resume('did not verify the active service and full migration ledger')
+
+    def test_resume_refuses_a_runtime_proof_verified_after_the_deploy_finished(self):
+        self.resume(runtime=False)
+        self.runtime(verifiedAt='2026-12-01T23:23:16.000Z')  # one second after finished_at
+        self.refused_resume('exactly one verified runtime proof')
+
+    def test_resume_refuses_malformed_or_inverted_deploy_times(self):
+        t = self.host.tmp / 'state/current'
+        for started, finished, pattern in (('x', '1796167395', 'deploy start time'), ('1796166468', '', 'deploy finish time'),
+                                           ('1796167395', '1796166468', 'deploy times are inverted')):
+            with self.subTest(started=started, finished=finished):
+                self.resume()
+                t.write_text(t.read_text().replace('started_at=1796166468', 'started_at=' + started)
+                             .replace('finished_at=1796167395', 'finished_at=' + finished))
+                self.refused_resume(pattern)
+
+    def test_resume_bounds_the_install_store_and_counts_only_install_directories(self):
+        self.resume()
+        store = self.host.tmp / 'ci-builds'
+        for index in range(signed.MAX_CI_INSTALLS - 1):
+            (store / ('6d0118ef-0000-4000-8000-%012d' % (index + 100))).mkdir()
+        for index in range(20):  # Other names do not count toward the bound.
+            (store / ('not-an-install-%d' % index)).mkdir()
+        self.run_resume('check')
+        (store / '6d0118ef-0000-4000-8000-999999999999').mkdir()
+        self.host.calls.clear()
+        self.refused_resume('exceeds its bound')
+
+    def test_resume_skips_symlinked_and_non_regular_entries(self):
+        self.resume()
+        store, outside = self.host.tmp / 'ci-builds', self.host.tmp / 'outside'
+        outside.mkdir()
+        foreign = dict(json.loads((store / INSTALL / 'runtime.json').read_text()), installId='6d0118ef-0000-4000-8000-0000000000aa')
+        (outside / 'runtime.json').write_text(json.dumps(foreign))
+        (store / '6d0118ef-0000-4000-8000-0000000000aa').symlink_to(outside)  # a symlinked install directory
+        linked = store / '6d0118ef-0000-4000-8000-0000000000bb'
+        linked.mkdir()
+        (linked / 'runtime.json').symlink_to(outside / 'runtime.json')  # a symlinked runtime.json
+        fifo = store / '6d0118ef-0000-4000-8000-0000000000cc'
+        fifo.mkdir()
+        os.mkfifo(fifo / 'runtime.json')  # never opened for a blocking read
+        (store / '6d0118ef-0000-4000-8000-0000000000dd').write_text('a file, not a directory')
+        summary, _, _ = self.run_resume('check')
+        self.assertEqual(summary['runtimeProof'], INSTALL, 'only the real proof counted')
+
+    def test_resume_refuses_a_symlinked_install_store(self):
+        self.resume()
+        store, real = self.host.tmp / 'ci-builds', self.host.tmp / 'real-builds'
+        store.rename(real)
+        store.symlink_to(real)
+        self.refused_resume('not a real directory')
 
     def test_resume_refuses_two_runtime_proofs_for_this_deploy(self):
         self.resume()
@@ -898,7 +949,7 @@ class ResumeFlow:
         canonical = lambda value: json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
         self.fmt = SimpleNamespace(MAX_ARCHIVE=1024, canonical=canonical, digest=update.digest, extract_archive=self.extract,
                                    inspect_archive=lambda *_: self.manifest)
-        self.web = signed.ResumeWeb(self.inner, NEW, BUILD, ((OLD, OLD_BUILD), (self.runtime, self.runtime.read_bytes())))
+        self.web = signed.ResumeWeb(self.inner, NEW, BUILD, ((OLD, OLD_BUILD), (root / 'ci-builds', INSTALL, self.runtime.read_bytes())))
 
     def service_unit(self, source):
         return 'WorkingDirectory=' + str(self.app / 'releases' / source) + '\nRestart=on-failure\n'

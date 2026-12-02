@@ -123,12 +123,16 @@ reach the bundle. Every other failed, running or unfinished record refuses as be
 is unchanged. After the worker activates, the session runs the unchanged `verify-resume-arrival` and
 `resume-arrival`, which finish the original deploy record.
 
-**Controls.** `test/fixtures/aihr-worker-signed-upgrade-tests.py` (58 controls) covers:
+**Controls.** `test/fixtures/aihr-worker-signed-upgrade-tests.py` (63 controls) covers:
 - the REAL `update.upgrade` drain and activate on a `ResumeWeb` with deterministic systemd/HTTP adapters (the drained
   identity, the deadline reaching the bundle, the health brackets), and activation refusing a changed record, runtime
   proof, build or health after the drain;
 - an absent, other-deploy, unverified, mismatched or duplicate runtime proof, and any exit code but 1;
 - the lease leaving `installing` between drain and activate, and a rerun resuming its own complete drain;
+- descriptor-relative, no-follow reads of the install store (a symlinked store refuses; a symlinked install directory
+  or `runtime.json`, a FIFO and a non-directory entry are skipped without a blocking read), a proof verified after
+  the deploy finished, malformed or inverted deploy times, and the 512-install bound (only UUID-named directories
+  count);
 - the positive drain and activate, and check mode;
 - refusals for: a different source; a different running or recorded build; any other phase or an unfinished record;
   a successful record naming the wrong release; no previous release; a pending deploy; every lease phase but

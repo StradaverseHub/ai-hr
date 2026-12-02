@@ -306,48 +306,94 @@ def epoch_seconds(base, value, what):
     return int(value)
 
 
+def read_runtime(base, store, name):
+    """One runtime.json, read without following links: the store is opened O_NOFOLLOW|O_DIRECTORY, then <installId> and
+    runtime.json relative to it, each O_NOFOLLOW, so a swapped symlink cannot redirect root's read. runtime.json opens
+    O_NONBLOCK and must be a regular file by fstat, so a FIFO cannot block root while it holds the queue lock.
+    None for an entry that is not a real directory holding a regular runtime.json; otherwise its bounded bytes."""
+    directory = open_store(store)
+    try:
+        return read_install(base, directory, name)
+    finally:
+        os.close(directory)
+
+
+def open_store(store):
+    return os.open(store, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
+def read_install(base, directory, name):
+    """runtime.json of one install, relative to the already-open store descriptor (see read_runtime)."""
+    try:
+        install = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+    except OSError:
+        return None  # A symlink (ELOOP), a non-directory (ENOTDIR) or a vanished entry.
+    try:
+        try:
+            fd = os.open('runtime.json', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=install)
+        except OSError:
+            return None  # Absent, or a symlink.
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None  # A FIFO, device or directory: never read.
+            chunks, size = [], 0
+            while True:
+                block = os.read(fd, 65536)
+                if not block:
+                    break
+                size += len(block)
+                refuse(base, size <= MAX_RUNTIME_RECORD, 'a runtime proof exceeds its bound')
+                chunks.append(block)
+            return b''.join(chunks)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(install)
+
+
 def verified_runtime(base, home, source, build, started, finished):
     """Exactly one installer runtime proof for this deploy: kind CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL for the
     exact source and build, full migration ledger verified, health 200, verified within the failed deploy's own
-    [started_at, finished_at]. A failed confirm-runtime leaves none, so it refuses. Returns (path, raw)."""
+    [started_at, finished_at]. A failed confirm-runtime leaves none, so it refuses. Returns (store, installId, raw)."""
     store = Path(home) / CI_INSTALL_STORE
     try:
-        info = store.lstat()
-    except FileNotFoundError:
-        info = None
-    refuse(base, info is not None and stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode),
-           'the CI installation store is absent')
-    found = []
-    with os.scandir(store) as entries:
-        for count, entry in enumerate(entries):
-            refuse(base, count < MAX_CI_INSTALLS, 'the CI installation store exceeds its bound')
-            if not INSTALL_ID.fullmatch(entry.name) or not entry.is_dir(follow_symlinks=False):
-                continue
-            path = Path(entry.path) / 'runtime.json'
-            try:
-                record_info = path.lstat()
-            except FileNotFoundError:
-                continue
-            if not stat.S_ISREG(record_info.st_mode):
-                continue
-            raw = base.read_bounded(path, MAX_RUNTIME_RECORD)
-            try:
-                record = json.loads(raw)
-            except ValueError:
-                record = None
-            if not isinstance(record, dict) or record.get('source') != source or record.get('nextBuildId') != build:
-                continue
-            try:
-                verified = datetime.fromisoformat(str(record.get('verifiedAt')).replace('Z', '+00:00')).timestamp()
-            except ValueError:
-                verified = None
-            if verified is None or not started <= verified <= finished:
-                continue  # Another deploy of the same build, not this one.
-            refuse(base, record.get('kind') == RUNTIME_KIND and record.get('installId') == entry.name and
-                   record.get('healthStatus') == 200 and record.get('fullMigrationLedgerVerified') is True and
-                   record.get('releaseAuthorized') is False,
-                   'this deploy\'s runtime proof did not verify the active service and full migration ledger')
-            found.append((path, raw))
+        directory = open_store(store)
+    except OSError:
+        directory = None
+    refuse(base, directory is not None, 'the CI installation store is absent or not a real directory')
+    try:
+        return only_runtime(base, store, directory, source, build, started, finished)
+    finally:
+        os.close(directory)
+
+
+def only_runtime(base, store, directory, source, build, started, finished):
+    found, installs = [], 0
+    for name in sorted(os.listdir(directory)):
+        if not INSTALL_ID.fullmatch(name):
+            continue
+        installs += 1
+        refuse(base, installs <= MAX_CI_INSTALLS, 'the CI installation store exceeds its bound (BANK-IMPORT.md: clean up old installs)')
+        raw = read_install(base, directory, name)
+        if raw is None:
+            continue
+        try:
+            record = json.loads(raw)
+        except ValueError:
+            record = None
+        if not isinstance(record, dict) or record.get('source') != source or record.get('nextBuildId') != build:
+            continue
+        try:
+            verified = datetime.fromisoformat(str(record.get('verifiedAt')).replace('Z', '+00:00')).timestamp()
+        except ValueError:
+            verified = None
+        if verified is None or not started <= verified <= finished:
+            continue  # Another deploy of the same build, not this one.
+        refuse(base, record.get('kind') == RUNTIME_KIND and record.get('installId') == name and
+               record.get('healthStatus') == 200 and record.get('fullMigrationLedgerVerified') is True and
+               record.get('releaseAuthorized') is False,
+               'this deploy\'s runtime proof did not verify the active service and full migration ledger')
+        found.append((store, name, raw))
     refuse(base, len(found) == 1, 'exactly one verified runtime proof of this deploy is required')
     return found[0]
 
@@ -360,7 +406,7 @@ def web_release(base, source, home):
     deploy, failed at `ci-build-health` while its exact build is the one running. The previous release stays in
     `last-ok`, exit code 1, and the installer's runtime proof of that deploy exists (verified_runtime). Every other failed
     or unfinished record refuses, as before. Returns (source, build, resumed), where resumed is None normally and
-    ((previous source, build), (runtime proof path, raw)) when resuming.
+    ((previous source, build), (store, installId, raw)) when resuming.
     """
     _, current, last_ok = deployment_records(base)
     previous = (last_ok.get('ref'), last_ok.get('build_id'))
@@ -408,7 +454,7 @@ class ResumeWeb:
         refuse(base, current.get('result') == 'failed' and current.get('phase') == RESUME_PHASE and current.get('exit_code') == '1' and
                current.get('ref') == source and current.get('build_id') == build,
                'the failed deploy record changed during resume after activation')
-        refuse(base, base.read_bounded(runtime[0], MAX_RUNTIME_RECORD) == runtime[1], 'the runtime proof changed during resume after activation')
+        refuse(base, read_runtime(base, runtime[0], runtime[1]) == runtime[2], 'the runtime proof changed during resume after activation')
         refuse(base, (last_ok.get('ref'), last_ok.get('build_id')) == previous, 'last-ok changed during resume after activation')
         refuse(base, running_build(base) == build, 'running build identity changed')
         return raws
@@ -503,7 +549,7 @@ def run(argv, fmt, base, update, stmt, now=time.time):
                    'leaseEpoch': lease['epoch'], 'leasePhase': phase, 'resume': resume, 'journeyVerified': False,
                    'webState': 'arrived' if resumed_from is None else 'resume-after-activation',
                    'previousWebSource': None if resumed_from is None else resumed_from[0],
-                   'runtimeProof': None if resumed is None else resumed[1][0].parent.name,
+                   'runtimeProof': None if resumed is None else resumed[1][1],
                    'releaseAuthorized': False}
         refuse(base, update.healthy_web_state(web, web_source, web_build) == state, 'web changed during verification')
         if mode == 'check':

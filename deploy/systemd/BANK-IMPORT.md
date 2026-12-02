@@ -436,6 +436,8 @@ normally `last-ok`. The helper admits one other state, exactly:
   kind `CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL`, same source and build, health 200,
   `fullMigrationLedgerVerified: true`, verified between the deploy's start and finish. A failed `confirm-runtime`
   leaves none, so it refuses;
+  root reads the store through one `O_NOFOLLOW` directory descriptor and opens each `<installId>/runtime.json`
+  relative to it, `O_NOFOLLOW|O_NONBLOCK`, reading only regular files;
 - `last-ok` is a different previous release;
 - no deploy is pending; `aihr` is active and `/health` is ok;
 - the lease is held for that candidate in phase **`installing`**;
@@ -445,6 +447,12 @@ That is what `deploy.sh` leaves when a release adds a bulk-job kind the old work
 `AIHR_IMPORT_WORKER_REQUIRED=1` fails the final check. Then run `check` and `upgrade` as below, followed by
 `verify-resume-arrival` and `resume-arrival` ([policy](../../docs/CI-STAGING-VERIFICATION-POLICY.md#resume-after-activation--aihr-resume-arrivalv1)).
 Every other failed or unfinished record refuses.
+
+**Install store bound.** The helper scans at most 512 install directories (UUID names) in `~ubuntu/.aihr-ci-builds`,
+and refuses beyond that with "exceeds its bound". Each CI install leaves one directory. Normal arrival's owned cleanup
+removes its packet, but resume-after-activation skips it (docs/CI-STAGING-VERIFICATION-POLICY.md). When the store
+nears the bound, remove old install directories as `ubuntu`: only those of releases that are no longer running or
+held, never the current or held installation's directory, and never during an active install. Then check disk space.
 
 **Before claiming the lease:** check whether the candidate adds a `bulk_job_kind` (`lib/bulk-job.ts`, or a migration
 inserting into `bulk_job_kind`). If it does, plan the worker route first: this resume path, or the owner's drain → web →
