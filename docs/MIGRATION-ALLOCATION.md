@@ -17,6 +17,12 @@ must recheck both installations' watermarks, ordered applied hashes and every co
 
 Unused slots in a range are released when the owning branch merges.
 
+Boards 5785648f + b47378d2 (lane L3, branch `claude/rewards-access-users-5785648f`): `8090_reward_access_whole_group_users`
+(index 11490, `1795495008090`, SQL SHA-256 `789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381`),
+`8100_reward_access_scope_grants` (index 11500, `1795495008100`, SHA-256 `b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b`) and
+`8110_reward_access_backfill` (index 11510, `1795495008110`, SHA-256 `970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5`). 8120 stays
+reserved for df0567ea.
+
 # ADR 0181 Audit Trail filter reads from the scope anchors, 1 December 2026
 
 Reserve `8040_audit_filter_anchors`, journal index `11440`, timestamp `1795495008040`, SQL SHA-256

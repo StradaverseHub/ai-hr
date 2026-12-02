@@ -564,6 +564,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11420,when:1795495008020,tag:'8020_reward_review_7662ab33_correction'},
  // ADR 0181 Audit Trail filter reads from the scope anchors (read switch step audit_filter_anchors, installed legacy).
  {idx:11440,when:1795495008040,tag:'8040_audit_filter_anchors'},
+ // Approved Rewards items (2 December 2026): the shared full set-up rights predicate.
+ {idx:11450,when:1795495008050,tag:'8050_reward_full_config_admin'},
+ // Board 5785648f: whole-group roles count and cover; review creation seats nobody; Business Units by name.
+ {idx:11490,when:1795495008090,tag:'8090_reward_access_whole_group_users'},
+ // Board b47378d2: scope grants, Organisation & route projection, leaver sweep and the Users read.
+ {idx:11500,when:1795495008100,tag:'8100_reward_access_scope_grants'},
+ // Board b47378d2: the separately run access backfill step (installs functions only).
+ {idx:11510,when:1795495008110,tag:'8110_reward_access_backfill'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -628,6 +636,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8010_reward_company_readiness':'3bf001052904faef68e58fd8f3cd7b7b41e9e6caf88c2248891bf942b3927f48',
  '8020_reward_review_7662ab33_correction':'83e72191bde2a48e81197cd0469919ca977af8714209cb957e7dd2c2662a7350',
  '8040_audit_filter_anchors':'d3a7bf506829a8b23b9e6c5cddfc41768510817ff2c1719b4cadd56a7a05a1b8',
+ '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
+ '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
+ '8090_reward_access_whole_group_users':'789382103571ffcec2706f46c6668ff8d2eff7f6c63af04fe6cdfb43a0e69381',
+ '8050_reward_full_config_admin':'a50341aa1dc8da18bac4d795f5ec52a267e779527d4c32adc67158233755ac97',
  '7110_payroll_draft_tax_readiness':'e4dd705e57e86344325f407fdf5f73e7d50838bc24475f5317e25afc088cb439',
  '7100_payroll_run_company_review':'558adf2530aa3961163841b6df000b3dbcc9af30d21e309258e3b2a72f2b5ec6',
  '7080_job_run_deterministic_order':'7f7b01ba1053bd6a39e8c5f04f50ae429e6553c04fb420d79318b0ba80bad736',
