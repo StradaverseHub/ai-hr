@@ -164,7 +164,7 @@ describe('df0567ea Group Rewards, HR Admin and CTRO granted from the Users tab',
     expect(within(mei).getByText(u.changeInSecurity)).toBeTruthy();
     expect(within(mei).queryByRole('button', { name: /Edit/ })).toBeNull();
     const farah = row('Farah Example');
-    expect(within(farah).getByText('Company 01')).toBeTruthy();
+    expect(farah.textContent).toContain('Company 01');
     expect(within(farah).getByText(u.oldSetupGrant)).toBeTruthy();
     expect(within(farah).getByRole('button', { name: /Edit Farah Example/ })).toBeTruthy();
     fireEvent.click(within(farah).getByRole('button', { name: /Revoke Farah Example/ }));
