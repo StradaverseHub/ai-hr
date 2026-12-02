@@ -3504,7 +3504,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row)),
   };
   // 8080 (44c00a5d) restates 3701's preparation withholding with one term: the seatless delegated review.
-  const isRewardsWithholding=(row:{schemaname:string;tablename:string;policyname:string})=>row.schemaname==='public'&&row.tablename==='reward_unit'&&row.policyname==='reward_preparation_unit_withholding';
+  const isRewardsWithholding=(row:Record<string,unknown>)=>row.schemaname==='public'&&row.tablename==='reward_unit'&&row.policyname==='reward_preparation_unit_withholding';
   const [withholdingBefore]=beforePerformancePrivileges.policies.filter(isRewardsWithholding),[withholdingAfter]=afterPerformancePrivileges.policies.filter(isRewardsWithholding);
   expect(withholdingAfter).toEqual({...withholdingBefore,qual:String(withholdingBefore.qual).replace('(NOT preparation_required) OR ','(NOT preparation_required) OR (id = ( SELECT app.reward_full_config_delegate_unit() AS reward_full_config_delegate_unit)) OR ')});
   terminalComparable.policies=terminalComparable.policies.filter(row=>!isRewardsWithholding(row));
