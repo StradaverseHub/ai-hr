@@ -2104,6 +2104,23 @@
             "reasonPlaceholder": "例如：误为错误的员工创建",
             "confirm": "删除事件",
             "cancel": "取消"
+          },
+          "reason": "原因",
+          "why": {
+            "both": "为何没有编辑或删除",
+            "edit": "为何没有编辑",
+            "delete": "为何没有删除"
+          },
+          "unavailable": {
+            "otherOwner": "此更正由其他页面或系统的早期版本记录，因此不在此处更改。请改为记录一项新的仅信息更正。",
+            "otherOwnerHire": "此更正通过“更正入职信息”记录。请在“入职”行中的该处更改。",
+            "otherOwnerDirectSuperior": "此更正在直属上级页面记录。请在“任职信息”标签页的直属上级部分更改。",
+            "groupJoinDate": "这是集团入职日期更正，它移动了每条带日期记录的起始日期。如需更改，请再次更正集团入职日期。",
+            "edited": "之后的一次编辑已取代此版本。请改为编辑或删除最新版本。",
+            "left": "该员工已离职，因此其更正不再在此处编辑或删除。",
+            "fields": "不提供编辑，因为此更正更改了通过仅信息更正 Excel 导入进行更正的资料。请使用该导入进行更正。",
+            "permissionEdit": "您的角色不包括记录或更改雇佣历史事件。",
+            "permissionDelete": "您的角色不包括删除事件。"
           }
         },
         "rehire": {
@@ -2339,6 +2356,10 @@
         "fix": "请先更正该记录，或使用 {recordDate} 当天或之后的终止日期，然后重新记录终止。",
         "fixMany": "请先更正这些记录，或检查终止日期，然后重新记录终止。",
         "openRecord": "打开此记录"
+      },
+      "correctionCompanyConflict": {
+        "named": "此{event}（{date}）与日期为 {recordDate} 的“资料已更正”事件{fields}冲突，该事件记录 {company} 为该日期之前的公司。请先更正或删除该事件，或使用 {recordDate} 当天或之后的日期。",
+        "unnamed": "此{event}（{date}）与日期为 {recordDate} 的“资料已更正”事件{fields}冲突，该事件记录了该日期之前的另一家公司。请先更正或删除该事件，或使用 {recordDate} 当天或之后的日期。"
       }
     },
     "import": {

@@ -29,6 +29,7 @@ import {InformationCorrectionDeleteCard} from './information-correction-delete';
 import {publicErrorMessage} from '@/lib/public-error';
 import {InformationCorrectionAudit,InformationCorrectionDrawer} from '../information-correction-form';
 import {INFORMATION_SCREEN_FIELDS} from '@/lib/information-correction';
+import {correctionActionsNote,correctionActionsUnavailable,type CorrectionActionsNote} from '@/lib/information-correction-withdrawal';
 import { getEmploymentCostAllocations,CostAllocationError } from '@/core/employment-cost-allocations';
 import { CostCenterAllocations } from '@/components/personnel/cost-center-allocations';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
@@ -3297,7 +3298,17 @@ export default async function EmployeePage({
   const recordFieldLabels: Record<string, string> = Object.fromEntries(
     (['companyId', 'employmentType', 'businessUnitId', 'departmentId', 'positionId'] as const).map((f) => [f, tPersonnel(`people.informationCorrection.fields.${f}`)]),
   );
-  const recordChangeLabels = (record: NonNullable<MovementHistoryRow['recordChange']>): MovementRecordChangeLabels => ({
+  // Board 63a82cd0 — why a correction line lacks Edit, Delete or both, in plain words naming the right place.
+  const correctionNoteLabels = (note: CorrectionActionsNote | null) => ({
+    whyNoActions: note ? t(`movement.recordChange.why.${note.missing}`) : '',
+    unavailable: note ? note.reasons.map((reason) => t(`movement.recordChange.unavailable.${reason}`)).join(' ') : '',
+  });
+  const recordActionsNote = (m: MovementHistoryRow) => !m.recordChange || m.recordChange.kind !== 'correction' || m.recordChange.withdrawn ? null
+    : correctionActionsNote({ unavailable: m.recordChange.unavailable ?? null, canCorrect: canCorrectMovement, canDelete: canDeleteMovement,
+      editOffered: m.canEdit, deleteOffered: m.canReverse && !!m.recordChange.eventId });
+  const recordChangeLabels = (record: NonNullable<MovementHistoryRow['recordChange']>, note: CorrectionActionsNote | null = null): MovementRecordChangeLabels => ({
+    ...correctionNoteLabels(note),
+    reason: t('movement.recordChange.reason'),
     title: t(`movement.recordChange.kind.${record.kind === 'movement' ? 'untagged' : record.kind}`),
     badge: t('movement.recordChange.badge'),
     recorded: record.recordedAt
@@ -3520,7 +3531,7 @@ export default async function EmployeePage({
               <td className="px-4 py-2.5 font-mono text-xs tabular-nums">{m.basic ?? '—'}</td>
               <td className="px-4 py-2.5">
                 {m.recordChange ? <MovementRecordChangeActions employmentId={employmentId} record={m.recordChange} fieldLabels={recordFieldLabels}
-                  labels={recordChangeLabels(m.recordChange)} effectiveDateText={formatDmy(m.effectiveDate)} canCorrect={canCorrectMovement}
+                  labels={recordChangeLabels(m.recordChange, recordActionsNote(m))} effectiveDateText={formatDmy(m.effectiveDate)} canCorrect={canCorrectMovement}
                   canEdit={m.canEdit} deleteHref={canDeleteMovement && m.canReverse && m.recordChange.eventId ? movementPageHref(employmentId, 'delete-correction', m.recordChange.eventId, movementContext) : undefined} /> : <>
                 <MovementHistoryActions context={movementContext} employmentId={employmentId} row={m} standalone={movementPage==='history'}
                   eventLabel={`${movementRecordLabel(m.kind, m.superiorChange)} · ${formatDmy(m.effectiveDate)}`}
@@ -3724,13 +3735,20 @@ export default async function EmployeePage({
         </details>
       )}
       {movementInformationAudit.length>0&&<div className="border-t border-border p-4"><InformationCorrectionAudit history={movementInformationAudit} labels={{deleted:t('movement.recordChange.deletedBadge')}}
-        actions={Object.fromEntries(movementInformationAudit.filter(event=>canCorrectMovement&&event.block===null&&!event.withdrawn).map(event=>{
+        actions={Object.fromEntries(movementInformationAudit.filter(event=>!event.withdrawn).map(event=>{
           // Board f3d30999 — a correction shown as "Information corrected" on a movement line is edited and deleted here.
+          // Board 63a82cd0 — when it cannot be, the same "Why no Edit or Delete" note as its own line says why.
           const p=(event.payload??{}) as {effectiveOn?:string;fields?:string[]};
           const screen=(p.fields??[]).every(f=>(INFORMATION_SCREEN_FIELDS as readonly string[]).includes(f));
-          return [event.id,<span key={event.id} className="flex flex-wrap gap-3">
-            {screen&&p.effectiveOn&&<InformationCorrectionDrawer employmentId={employmentId} effectiveOn={p.effectiveOn} label={t('movement.edit')} editsEventId={event.id}/>}
-            {canDeleteMovement&&<Link href={movementPageHref(employmentId,'delete-correction',event.id,movementContext)} data-record-delete={event.id} className="text-destructive hover:underline">{t('movement.delete')}</Link>}
+          const left=!!emp.terminatedOn&&emp.terminatedOn<=today,open=event.block===null&&!left;
+          const editOffered=open&&screen&&!!p.effectiveOn;
+          const note=correctionActionsNote({unavailable:correctionActionsUnavailable(event.block,event.payload,left,INFORMATION_SCREEN_FIELDS),
+            canCorrect:canCorrectMovement,canDelete:canDeleteMovement,editOffered,deleteOffered:open});
+          const labels=correctionNoteLabels(note);
+          return [event.id,<span key={event.id} className="flex flex-wrap items-start gap-3">
+            {canCorrectMovement&&editOffered&&p.effectiveOn&&<InformationCorrectionDrawer employmentId={employmentId} effectiveOn={p.effectiveOn} label={t('movement.edit')} editsEventId={event.id}/>}
+            {canCorrectMovement&&canDeleteMovement&&open&&<Link href={movementPageHref(employmentId,'delete-correction',event.id,movementContext)} data-record-delete={event.id} className="text-destructive hover:underline">{t('movement.delete')}</Link>}
+            {labels.unavailable&&<details className="max-w-sm text-sm" data-record-unavailable={event.block??(left?'left':'permission')}><summary className="cursor-pointer text-primary">{labels.whyNoActions}</summary><p className="mt-2 text-muted-foreground">{labels.unavailable}</p></details>}
           </span>];
         }))}/></div>}
       {movementDocuments.length > 0 && (

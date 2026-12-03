@@ -2104,6 +2104,23 @@
             "reasonPlaceholder": "e.g. Created by mistake for the wrong employee",
             "confirm": "Delete event",
             "cancel": "Cancel"
+          },
+          "reason": "Reason",
+          "why": {
+            "both": "Why no Edit or Delete",
+            "edit": "Why no Edit",
+            "delete": "Why no Delete"
+          },
+          "unavailable": {
+            "otherOwner": "This correction was recorded by another screen or by an earlier version of the system, so it is not changed here. Record a new Information-Only Correction instead.",
+            "otherOwnerHire": "This correction was recorded through Correct hire details. Change it there, on the Hired line.",
+            "otherOwnerDirectSuperior": "This correction was recorded on the Direct Superior screen. Change it there, in the Direct Superior section of the Employment tab.",
+            "groupJoinDate": "This is a Group Join Date correction, which moved the start of every dated record. To change it, correct the Group Join Date again.",
+            "edited": "A later edit replaced this version. Edit or delete the latest version instead.",
+            "left": "The employee has left, so their corrections are no longer edited or deleted here.",
+            "fields": "Edit is not offered because this correction changed details that are corrected through the Information-Only Correction Excel import. Correct them with the import.",
+            "permissionEdit": "Your role does not include recording or changing Employment History events.",
+            "permissionDelete": "Your role does not include deleting events."
           }
         },
         "rehire": {
@@ -2339,6 +2356,10 @@
         "fix": "Correct that record first, or use a termination date on or after {recordDate}, then record the termination again.",
         "fixMany": "Correct those records first, or check the termination date, then record the termination again.",
         "openRecord": "Open this record"
+      },
+      "correctionCompanyConflict": {
+        "named": "This {event} on {date} conflicts with the Information corrected event{fields} dated {recordDate}, which records {company} as the company before that date. Correct or delete that event first, or use a date on or after {recordDate}.",
+        "unnamed": "This {event} on {date} conflicts with the Information corrected event{fields} dated {recordDate}, which records a different company before that date. Correct or delete that event first, or use a date on or after {recordDate}."
       }
     },
     "import": {

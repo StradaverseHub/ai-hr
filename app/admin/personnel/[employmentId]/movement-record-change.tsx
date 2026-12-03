@@ -13,6 +13,10 @@ import { InformationCorrectionDrawer } from '../information-correction-form';
  * names the edited correction, so the list keeps one line) and Delete (the movement delete permission; it opens the
  * review of what goes back, then asks for the reason). A deleted correction's line is hidden with the other corrected
  * entries and, when shown, is marked Deleted with who, when and why.
+ *
+ * Board 63a82cd0 — when the line cannot offer Edit or Delete, a "Why no Edit or Delete" disclosure says why in plain
+ * words and names the right place (the page builds the text from the projection's reason and the viewer's access).
+ * View also shows the reason HR gave when the correction was saved, and each earlier version's.
  */
 export type MovementRecordChangeLabels = {
   title: string;
@@ -36,6 +40,12 @@ export type MovementRecordChangeLabels = {
   deletedBadge: string;
   /** "Deleted by NAME on DATE · REASON", already formatted; empty unless the correction was deleted. */
   deleted: string;
+  /** Board 63a82cd0 — the caption of the correction's reason in View. */
+  reason: string;
+  /** Board 63a82cd0 — the disclosure's caption ("Why no Edit or Delete") and its plain explanation, already
+   *  formatted; empty when the line offers every action it can. */
+  whyNoActions: string;
+  unavailable: string;
 };
 
 export function MovementRecordChangeSummary({ record, fieldLabels, labels }: {
@@ -94,6 +104,9 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
             </div>
           ))}
           {labels.recorded && <div><dd className="text-muted-foreground">{labels.recorded}</dd></div>}
+          {correction && record.reason && (
+            <div data-record-reason=""><dt className="inline text-muted-foreground">{labels.reason}: </dt><dd className="inline">{record.reason}</dd></div>
+          )}
           {record.withdrawn && labels.deleted && <div data-record-deleted-detail=""><dd className="text-muted-foreground">{labels.deleted}</dd></div>}
         </dl>
         {!!record.earlier?.length && (
@@ -108,6 +121,7 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
                   </div>
                 ))}
                 {labels.earlierRecorded[version.eventId] && <div><dd className="text-muted-foreground">{labels.earlierRecorded[version.eventId]}</dd></div>}
+                {version.reason && <div data-record-earlier-reason=""><dt className="inline text-muted-foreground">{labels.reason}: </dt><dd className="inline">{version.reason}</dd></div>}
               </dl>
             ))}
           </section>
@@ -119,6 +133,12 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
         : canEdit && record.eventId && <InformationCorrectionDrawer employmentId={employmentId} effectiveOn={record.effectiveDate} label={labels.edit} editsEventId={record.eventId} />)}
       {!record.withdrawn && canCorrect && correction && deleteHref && (
         <Link href={deleteHref} data-record-delete={record.eventId ?? ''} className="text-destructive hover:underline">{labels.delete}</Link>
+      )}
+      {!record.withdrawn && correction && labels.unavailable && (
+        <details className="max-w-sm text-sm" data-record-unavailable={record.unavailable?.reason ?? 'permission'}>
+          <summary className="cursor-pointer text-primary">{labels.whyNoActions}</summary>
+          <p className="mt-2 text-muted-foreground">{labels.unavailable}</p>
+        </details>
       )}
     </div>
   );

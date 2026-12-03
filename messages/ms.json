@@ -2104,6 +2104,23 @@
             "reasonPlaceholder": "cth. Dicipta secara tersilap untuk pekerja yang salah",
             "confirm": "Padam peristiwa",
             "cancel": "Batal"
+          },
+          "reason": "Sebab",
+          "why": {
+            "both": "Mengapa tiada Sunting atau Padam",
+            "edit": "Mengapa tiada Sunting",
+            "delete": "Mengapa tiada Padam"
+          },
+          "unavailable": {
+            "otherOwner": "Pembetulan ini direkodkan oleh skrin lain atau oleh versi sistem yang terdahulu, jadi ia tidak diubah di sini. Sebaliknya, rekodkan Pembetulan Maklumat Sahaja yang baharu.",
+            "otherOwnerHire": "Pembetulan ini direkodkan melalui Betulkan butiran pengambilan. Ubahnya di sana, pada baris Diambil Bekerja.",
+            "otherOwnerDirectSuperior": "Pembetulan ini direkodkan pada skrin Penyelia Langsung. Ubahnya di sana, dalam bahagian Penyelia Langsung pada tab Pekerjaan.",
+            "groupJoinDate": "Ini ialah pembetulan Tarikh Menyertai Kumpulan, yang mengalihkan permulaan setiap rekod bertarikh. Untuk mengubahnya, betulkan Tarikh Menyertai Kumpulan sekali lagi.",
+            "edited": "Suntingan yang kemudian telah menggantikan versi ini. Sunting atau padam versi terkini sebaliknya.",
+            "left": "Pekerja ini telah berhenti, jadi pembetulannya tidak lagi disunting atau dipadam di sini.",
+            "fields": "Sunting tidak ditawarkan kerana pembetulan ini mengubah butiran yang dibetulkan melalui import Excel Pembetulan Maklumat Sahaja. Betulkannya dengan import tersebut.",
+            "permissionEdit": "Peranan anda tidak termasuk merekod atau mengubah peristiwa Sejarah Pekerjaan.",
+            "permissionDelete": "Peranan anda tidak termasuk memadam peristiwa."
           }
         },
         "rehire": {
@@ -2339,6 +2356,10 @@
         "fix": "Betulkan rekod itu dahulu, atau gunakan tarikh penamatan pada atau selepas {recordDate}, kemudian rekod penamatan sekali lagi.",
         "fixMany": "Betulkan rekod-rekod itu dahulu, atau semak tarikh penamatan, kemudian rekod penamatan sekali lagi.",
         "openRecord": "Buka rekod ini"
+      },
+      "correctionCompanyConflict": {
+        "named": "{event} ini pada {date} bercanggah dengan peristiwa Maklumat dibetulkan{fields} bertarikh {recordDate}, yang merekodkan {company} sebagai syarikat sebelum tarikh itu. Betulkan atau padam peristiwa itu dahulu, atau gunakan tarikh pada atau selepas {recordDate}.",
+        "unnamed": "{event} ini pada {date} bercanggah dengan peristiwa Maklumat dibetulkan{fields} bertarikh {recordDate}, yang merekodkan syarikat yang berbeza sebelum tarikh itu. Betulkan atau padam peristiwa itu dahulu, atau gunakan tarikh pada atau selepas {recordDate}."
       }
     },
     "import": {
