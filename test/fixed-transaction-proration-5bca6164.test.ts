@@ -57,6 +57,8 @@ describe('5bca6164 — a Fixed Transaction prorates by its own Start Date and En
     await resetDb();
     base = await seedBase();
     await setModule(base.tenantId, 'typed_pay_components', 'active');
+    // Selective reprocess (case 7) runs only with this module on, as in test/change-detect-124a979e.test.ts.
+    await setModule(base.tenantId, 'multi_cycle_payroll', 'active');
     ctx = await entitledCtx(base);
     await seedPayComponentCatalog(ctx);
     ic = 610000;
