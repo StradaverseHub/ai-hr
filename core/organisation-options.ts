@@ -8,7 +8,7 @@
  * Here each list is read ONCE for all the companies and split per company in memory, by the rule the readers' SQL
  * applies:
  *   - a System Label (department, position, business unit) is usable by company X when X exists for this reader and
- *     the label is global or explicitly assigned to X (visibleLabelIdsCondition; labelUsableByCompany is its label
+ *     the label is global or explicitly assigned to X (visibleLabelIdsCondition; labelRowUsableByCompany is its label
  *     half, and the company read below is its existence half);
  *   - a location belongs to its own company (listLocations filters on location.company_id and joins company).
  * Each per-company list keeps the readers' own order (name, title, code), because filtering preserves it.
@@ -20,7 +20,7 @@ import { company } from '../db/schema';
 import { listBusinessUnits, listPositions } from './admin';
 import { listLocations } from './location';
 import { listDepartments } from './read';
-import { labelUsableByCompany } from './system-labels';
+import { labelRowUsableByCompany } from './system-labels';
 
 function readListsTx(ctx: SessionContext, tx: Tx, companyIds: string[]) {
   return Promise.all([
@@ -54,9 +54,9 @@ export async function readOrganisationOptionsByCompany(
   for (const id of ids) {
     out.set(id, visible.has(id)
       ? [
-          departments.filter(row => labelUsableByCompany(row, id)),
-          positions.filter(row => labelUsableByCompany(row, id)),
-          businessUnits.filter(row => labelUsableByCompany(row, id)),
+          departments.filter(row => labelRowUsableByCompany(row, id)),
+          positions.filter(row => labelRowUsableByCompany(row, id)),
+          businessUnits.filter(row => labelRowUsableByCompany(row, id)),
           locations.filter(row => row.companyId === id),
         ]
       : [[], [], [], []]);
