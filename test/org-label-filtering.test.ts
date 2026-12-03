@@ -232,10 +232,11 @@ describe('570e3311 — employee detail page wiring pins', () => {
   );
 
   it('scopes the departments load to the employee company (resolver-aware read)', () => {
-    const options = PAGE.slice(PAGE.indexOf('const readOrganisationOptions'),PAGE.indexOf('const emptyOrganisationOptions'));
-    expect(options).toContain('const companyIds = [companyId]');
-    expect(options).toContain('listDepartments(s, { companyIds }, tx)');
-    expect(PAGE).toContain('readOrganisationOptions(emp.companyId)');
+    // 3 Dec 2026: the readers moved to core/organisation-options.ts so the Movement destinations can share one read.
+    const OPTIONS = fs.readFileSync(path.resolve(__dirname, '../core/organisation-options.ts'), 'utf8');
+    expect(OPTIONS).toContain('readListsTx(ctx, tx, [companyId])');
+    expect(OPTIONS).toContain('listDepartments(ctx, { companyIds }, tx)');
+    expect(PAGE).toContain('readOrganisationOptions(s, emp.companyId)');
   });
 
   // 8ebabbf2 SUPERSEDES the pinned-current-option guard that stood here. 570e3311's problem was specific to
