@@ -60,3 +60,36 @@ export function payrollProrationRatio(
 export function payrollProrationFactor(...args:Parameters<typeof payrollProrationRatio>):number{
  const {numerator,denominator}=payrollProrationRatio(...args);return numerator/denominator;
 }
+
+/**
+ * 5bca6164 — a Fixed Transaction's own Start Date and End Date, for a pay item that prorates.
+ *
+ * The paid days run from the later of the hire date and the row's start to the earlier of the employment end and
+ * the row's end, counted by `payrollProrationRatio` with the caller's own divisor, working-day basis and salary
+ * window. Nothing else about the formula changes, so the ratio never exceeds the period's own.
+ *
+ * Returns null when the row's window does not cut into the employee's paid days in this period. The caller then
+ * keeps the period's factor itself, byte-identical to before. A ratio with numerator 0 means the row has no paid
+ * day in the period: the caller pays it nothing and prints no line.
+ */
+export function payrollRowProrationRatio(
+  payPeriod: string,
+  hiredOn: string,
+  terminatedOn: string | null,
+  row: { validFrom: string; validTo: string | null },
+  opts?: Parameters<typeof payrollProrationRatio>[3],
+): { numerator: number; denominator: number } | null {
+  const [year, month1] = payPeriod.split('-').map(Number);
+  const periodStart = opts?.window?.start ?? `${payPeriod}-01`;
+  const periodEnd = opts?.window?.end ?? `${payPeriod}-${String(daysInMonth(year, month1)).padStart(2, '0')}`;
+  const paidFrom = hiredOn > periodStart ? hiredOn : periodStart;
+  const paidTo = terminatedOn && terminatedOn < periodEnd ? terminatedOn : periodEnd;
+  // No paid day in the period at all: the period factor already pays nothing, so it stays the owner.
+  if (paidFrom > paidTo) return null;
+  const startsLater = row.validFrom > paidFrom;
+  const endsEarlier = row.validTo != null && row.validTo < paidTo;
+  if (!startsLater && !endsEarlier) return null;
+  const from = row.validFrom > hiredOn ? row.validFrom : hiredOn;
+  const to = row.validTo == null ? terminatedOn : terminatedOn == null || row.validTo < terminatedOn ? row.validTo : terminatedOn;
+  return payrollProrationRatio(payPeriod, from, to, opts);
+}

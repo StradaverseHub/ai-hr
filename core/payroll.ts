@@ -15,7 +15,7 @@ import {eligibleWorkingDays,payrollBasicSplit,payrollRateBasic,payrollRoundAmoun
 import {preparePayFormulaRuntimeTx} from './pay-formula-runtime';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {divideFormulaDecimal,applyFormulaAmount} from '../lib/pay-formula-language';
-import {payrollProrationRatio} from '../lib/payroll-proration';
+import {payrollProrationRatio,payrollRowProrationRatio} from '../lib/payroll-proration';
 import {payrollProrationFactor as prorationFactor} from '../lib/payroll-proration';
 import {z} from 'zod';
 import {ReviewedPayrollReopenSourceReceipt} from '../lib/assistant-actions/reviewed-payroll-reopen-contract';
@@ -5954,6 +5954,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // TXN_DEDUCTION). Optional so every recurring-row literal stays valid; absent ⇒ recurring.
       // Read by core/pay-rule.ts's fixed_allowances aggregate, which must NOT total one-offs.
       oneOff?: boolean;
+      // 5bca6164 — a recurring row's own window (valid_to INCLUSIVE) and, for a prorating row whose window cuts into the
+      // paid days, the ratio its own days give (payrollRowProrationRatio). No ratio ⇒ the period factor, as before.
+      validFrom?: string;
+      validTo?: string | null;
+      prorationRatio?: { numerator: number; denominator: number };
       sourceId?: string;
       inputQuantity?: { qty: number; unit: string | null };
       eaFormLine?: string | null;
@@ -5984,6 +5989,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     };
     const recurringByEmp = new Map<string, CompRow[]>();
     const batchCompByEmp = new Map<string, CompRow[]>();
+    // 5bca6164 — prorating rule-free rows that ended inside a salary cut-off window before the 1st. Paid as their own
+    // lines after the month's items, outside the resolved set, so no aggregate or formula read changes.
+    const beforeMonthByEmp = new Map<string, CompRow[]>();
     if (typedComponents && empIds.length) {
       const push = (map: Map<string, CompRow[]>, r: { employmentId: string; amount: string; prorateOverride?: boolean | null } & Omit<CompRow, 'amount' | 'prorateOverride'>) => {
         const list = map.get(r.employmentId) ?? [];
@@ -5991,13 +5999,28 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         list.push({ ...r, ...payFormulaRowInputs({ amount: r.amount }), amount: Number(r.amount), prorateOverride: r.prorateOverride ?? null });
         map.set(r.employmentId, list);
       };
-      const {recurring:rec,batch:bat}=await readPayrollComponentInputsTx(tx,{employmentIds:empIds,periodStart,periodEnd,batchId:p.batchId});
-      for(const r of rec)push(recurringByEmp,r);
+      // 5bca6164 — a salary cut-off window that opens before the 1st also owns the days a prorating row paid there.
+      const proratingFrom=[...prorationOptsByEmp.values()].map(o=>o.window?.start).filter((d):d is string=>!!d&&d<periodStart).sort()[0];
+      const {recurring:rec,batch:bat}=await readPayrollComponentInputsTx(tx,{employmentIds:empIds,periodStart,periodEnd,batchId:p.batchId,proratingFrom});
+      // 5bca6164 — a prorating row's own Start Date and End Date (lib/payroll-proration.ts payrollRowProrationRatio). A
+      // row whose window does not cut into the paid days keeps no ratio and pays with the period factor, as before.
+      const empForRow=new Map(emps.map(e=>[e.employmentId,e]));
+      const rowRatio=(r:(typeof rec)[number])=>{
+        const e=empForRow.get(r.employmentId);
+        if(!e||!(r.prorateOverride??r.prorates))return null;
+        return payrollRowProrationRatio(payPeriod,segHiredOn(e),segTerminatedOn(e),{validFrom:r.validFrom,validTo:r.validTo},prorationOptsByEmp.get(r.employmentId));
+      };
+      for(const r of rec){
+        const prorationRatio=rowRatio(r);
+        // A row that ended before the 1st is read only for a cut-off window; it is kept only when that window pays a day of it.
+        if(r.beforeMonth){if(prorationRatio&&prorationRatio.numerator>0)push(beforeMonthByEmp,{...r,prorationRatio});continue;}
+        push(recurringByEmp,prorationRatio?{...r,prorationRatio}:r);
+      }
       for(const r of bat)push(batchCompByEmp,r);
     }
 
     for(const id of postEmploymentIds){
-      recurringByEmp.delete(id);batchCompByEmp.delete(id);carryForwardByEmp.delete(id);
+      recurringByEmp.delete(id);batchCompByEmp.delete(id);beforeMonthByEmp.delete(id);carryForwardByEmp.delete(id);
       overtimeByEmp.delete(id);bonusByEmp.delete(id);claimAllowanceByEmp.delete(id);loanByEmp.delete(id);
       unpaidByEmp.delete(id);absentByEmp.delete(id);unpaidTimeOffByEmp.delete(id);
       basicSplitByEmp.delete(id);dailyPayByEmp.delete(id);
@@ -6648,17 +6671,25 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const resolvedByIdx = resolvePayComponentSet(comps, rscope);
       if(formulaRuntime)formulaRefsByEmp.set(e.employmentId,await formulaRuntime.record());
 
-      for (const [ci, c] of comps.entries()) {
+      // 5bca6164 — the prorating rule-free rows a salary cut-off window owns before the 1st come after the month's items.
+      // They are not in the resolved set (their amount is the stored amount), so no aggregate or formula read sees them.
+      for (const [ci, c] of [...comps, ...(beforeMonthByEmp.get(e.employmentId) ?? [])].entries()) {
         // Feedback 64fb5e48 — a BASIC component is inert in the engine: the Personnel record above already
         // seeded basicRaw/basicGross/rscope.basic, and a stale component amount must never override pay.
         if (c.code === 'BASIC') continue;
-        const resolved = resolvedByIdx[ci];
+        const beforeMonth = ci >= comps.length;
+        const resolved = beforeMonth ? c.amount : resolvedByIdx[ci];
         // 1.2.1 Fixed Transaction — the per-employee override wins over the catalog `prorates` flag; null
         // (every legacy/backfilled row + every one-off batch component) inherits the catalog flag, so this is
         // byte-identical to the prior `c.prorates` behaviour. `factor` is the EA-1955 join/resign tenure
         // factor (prorate ON = proportional for a mid-period joiner/resigner, OFF = full amount).
+        // 5bca6164 — a prorating row whose own Start Date or End Date cuts into the paid days carries its own ratio
+        // (same formula, divisor, working-day basis and window); every other row uses `factor` exactly as before.
         const prorate = c.prorateOverride ?? c.prorates;
-        const applied = c.rule?.kind==='formula_builder'?Number(formulaRuntime!.applied.get(c)):roundAmount(prorate ? resolved * factor : resolved, c.rounding);
+        const rowFactor = c.prorationRatio ? c.prorationRatio.numerator / c.prorationRatio.denominator : factor;
+        const applied = c.rule?.kind==='formula_builder'?Number(formulaRuntime!.applied.get(c)):roundAmount(prorate ? resolved * rowFactor : resolved, c.rounding);
+        // 5bca6164 — no paid day inside the row's own window: it pays nothing and prints no line (below).
+        const noPaidDay = c.prorationRatio?.numerator === 0;
         // 2333b7fb/0253dc7c — the ticks ride the line from the row this run folded (see the type).
         // ── a96d320c — THE RATE AND THE INPUT, WHERE THE RULE ACTUALLY MULTIPLIED THEM ──────────────
         //
@@ -6681,7 +6712,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
             ? { qty: qrQty, rate: qr.rate, unit: qr.unit }
             : null;
         currentLine = { code: c.code, name: c.name, amount: applied, displayCategory: c.displayCategory ?? null, ...(c.inputQuantity ? { inputQuantity: c.inputQuantity } : {}), buckets: [], epf: c.epf, socso: c.socso, pcb: c.pcb, hrdf: c.hrdf, ...(rateDetail ? { detail: rateDetail } : {}) };
-        if (c.epfBonus2012) bonus2012Codes.add(c.code);
+        if (c.epfBonus2012 && !noPaidDay) bonus2012Codes.add(c.code);
         // Feedback 3c473773 — the box THIS item declares, read for the display tally only.
         currentCategory = c.displayCategory ?? null;
         // ── 711adcd2 — "Add to Unpaid Leave ORP Calculation" ──────────────────────────────────────
@@ -6696,9 +6727,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // `c.nonPayable` / `c.oneOff` are passed EXPLICITLY rather than left to the branches below: the
         // record-only exits at 4552 and 4601 are further down the loop, so a non-payable row reaches this
         // accumulator and would raise the rate out of money nobody is paid. See the predicate's header.
-        if (payItemFeedsUnpaidLeaveOrp(c.code, c.kind, c.orpUnpaidLeave, c.nonPayable, c.oneOff)) {
+        // 5bca6164 — a row carried from before the 1st was never in this base, and still is not. A month row with no paid
+        // day stays in it, as it always was; it only stops paying.
+        if (!beforeMonth && payItemFeedsUnpaidLeaveOrp(c.code, c.kind, c.orpUnpaidLeave, c.nonPayable, c.oneOff)) {
           orpUnpaidLeaveExtra = round2(orpUnpaidLeaveExtra + roundAmount(resolved, c.rounding));
         }
+        if (noPaidDay) continue;
         // ── LHDN PCB 2026 declared classification (feedback 09b554e9) ──
         // Optional Deduction: the amount reduces this month's PCB exactly like an approved TP1 deduction
         // (fed into LP₁ below), capped by the LP code's remaining ANNUAL headroom (YTD replay). Cash-wise
