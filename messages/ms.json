@@ -7930,6 +7930,8 @@
         "cycleInactive": "{name} (tidak aktif)",
         "noCycles": "Syarikat ini tiada kitaran gaji aktif. Tambah satu di Gaji > Tetapan > Kitaran Gaji.",
         "endDateHint": "Dibayar bagi setiap bulan sehingga dan termasuk bulan tarikh ini, kemudian berhenti. Biarkan kosong untuk terus membayar.",
+        "endDateHintProratedLead": "Item gaji ini diprorata.",
+        "endDateHintProrated": "Pada bulan tarikh mula dan bulan tarikh ini, hanya hari dari tarikh mula hingga dan termasuk tarikh ini dibayar, sama seperti pekerja yang baru menyertai atau berhenti diprorata. Jika pekerja berhenti lebih awal, bayaran berhenti pada tarikh peletakan jawatan atau tarikh penamatan mereka. Biarkan kosong untuk terus membayar.",
         "notChangedHere": "Tidak diubah di sini",
         "saving": "Menyimpan…",
         "close": "Tutup",

@@ -55,6 +55,9 @@ export type FixedTxnRow = {
   cycleOptions: FixedEditCycleOption[];
   /** The select's empty option: the row's old run-type label, or "—". */
   cyclePlaceholder: string;
+  /** 5bca6164 — the row's resolved Prorates (its own override, else the pay item's): the End Date hint then says the
+   *  part month is paid by days. Absent ⇒ not prorated ⇒ today's hint. */
+  prorated?: boolean;
 };
 
 /** Query keys that belong to an opened item (cc8bd87f): cleared from the address when the pop-up closes. */

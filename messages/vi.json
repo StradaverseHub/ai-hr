@@ -7930,6 +7930,8 @@
         "cycleInactive": "{name} (ngừng hoạt động)",
         "noCycles": "Công ty này không có chu kỳ tính lương nào đang hoạt động. Hãy thêm tại Lương > Cài đặt > Chu kỳ tính lương.",
         "endDateHint": "Được trả cho mọi tháng đến hết tháng của ngày này, sau đó dừng. Để trống để tiếp tục trả.",
+        "endDateHintProratedLead": "Khoản lương này được tính theo tỷ lệ.",
+        "endDateHintProrated": "Trong tháng của ngày bắt đầu và tháng của ngày này, chỉ những ngày từ ngày bắt đầu đến hết ngày này được trả, giống như cách tính theo tỷ lệ cho người mới vào hoặc nghỉ việc. Nếu nhân viên nghỉ sớm hơn, việc trả sẽ dừng vào ngày từ chức hoặc ngày chấm dứt hợp đồng của họ. Để trống để tiếp tục trả.",
         "notChangedHere": "Không thay đổi tại đây",
         "saving": "Đang lưu…",
         "close": "Đóng",

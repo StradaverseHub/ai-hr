@@ -146,6 +146,8 @@ export default async function FixedTransactionPage({
     payrollCycleId: r.payrollCycleId ?? null,
     cycleOptions: fixedEditCycleOptions(activeCycles, r, (name) => t('fixed.cycleInactive', { name })),
     cyclePlaceholder: !r.payrollCycleId && r.runType ? t(`individual.cycle.${r.runType}` as never) : '—',
+    // 5bca6164 — the resolved Prorates flag (the row's override, else the pay item's) picks the End Date hint.
+    prorated: r.prorateOverride ?? r.prorates,
   }));
   // Pre-translated cycle labels: the list is a client component and these live in a DIFFERENT namespace
   // (`payroll.transactions.individual.cycle.*`), so resolving them there would make it a two-namespace
@@ -184,6 +186,8 @@ export default async function FixedTransactionPage({
     startDate: t('fixed.startDate'),
     endDate: t('fixed.endDate'),
     endDateHint: t('fixed.endDateHint'),
+    endDateHintProratedLead: t('fixed.endDateHintProratedLead'),
+    endDateHintProrated: t('fixed.endDateHintProrated'),
     remarks: t('fixed.remarks'),
     requiredField: t('fixed.requiredField'),
     save: t('fixed.save'),
@@ -254,7 +258,7 @@ export default async function FixedTransactionPage({
                 // value of the Add form was itself a reliable way to produce the refusal this item adds.
                 // Today, resolved server-side in the tenant timezone like the `ended` flag below.
                 defaultStart={today}
-                components={activeComponents.map((c) => ({ id: c.id, code: c.code, name: c.name }))}
+                components={activeComponents.map((c) => ({ id: c.id, code: c.code, name: c.name, prorates: c.prorates }))}
                 cycles={cycles.map((c) => ({ id: c.id, name: c.name }))}
                 // 2aed39d4 — what the employee ALREADY holds, so the dialog can show it on selection and
                 // turn amber before the save rather than after it. Superseded rows are already excluded
