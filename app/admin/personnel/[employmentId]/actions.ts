@@ -5,7 +5,7 @@ import { MOVEMENT_HISTORY_DATE_FIELDS, MOVEMENT_HISTORY_FIELDS } from '@/lib/mov
 import {recordPersonnelSalary,type SalaryRecordingChoice} from '@/core/personnel-salary-recording';
 
 import { editEntityHistoryMovement, recordHistoryMovement } from '@/core/movement-history-command';
-import { MovementHistoryError, type HistoryDateFacts } from '@/core/movement-history';
+import { CorrectionCompanyConflictError, MovementHistoryError, type HistoryDateFacts } from '@/core/movement-history';
 import { movementImportIssueText } from '@/lib/movement-import-issues';
 import {setEmploymentBlacklist,setEmploymentInfo,setReportingLine} from '@/core/workforce-commands';
 import { publicErrorMessage } from '@/lib/public-error';
@@ -14,7 +14,8 @@ import { correctDirectSuperiorPeriod } from '@/core/direct-superior-periods';
 import { DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError, ReportingCycleError } from '@/core/org';
 // Board eb01800b — a refusal that names the later assignment record and links to its line.
 import { AssignmentBeforeCurrentStartError, ReportingLineAfterTerminationError } from '@/core/org';
-import { assignmentBlockedMessage, withMovementRecordMarker } from '@/lib/assignment-blocked-message';
+import { assignmentBlockedMessage, correctionCompanyConflictMessage, withMovementRecordMarker } from '@/lib/assignment-blocked-message';
+import { movementKindLabel } from '@/lib/movement-kind-label';
 import { reportingLineBlockedMessage, withReportingLineBlockedLink } from '@/lib/reporting-line-blocked-message';
 import { reportingLinesFor } from '@/core/read';
 import { isCalendarDate } from '@/lib/calendar-date';
@@ -695,7 +696,7 @@ export async function editMovementEventAction(formData: FormData) {
         changeEffectiveOn: result.effectiveDate,
       });
   } catch (e) {
-    if(formData.get('movementPage'))throw new Error(withReportingLineLink(e, await compensationErrorMessage(e)));
+    if(formData.get('movementPage'))throw new Error(withEditRefusalLink(e, await compensationErrorMessage(e)));
     // r374 — the SAME translator as the create path, for the same reason and not a second one. A
     // correction is a rollback plus a REPLAY through the writer the New Event form uses, so it inherits
     // every refusal that path can raise, this one included (`editMovementEvent`'s own header says so).
@@ -975,6 +976,17 @@ async function compensationErrorMessage(e: unknown): Promise<string> {
     const t = await getTranslations('people.detail');
     return t('salaryBeforeCurrentRecordError', { date: formatDmy((e as SalaryBeforeCurrentRecordError).currentStart) });
   }
+  // Board 43b22d5e — an ACTIVE Information corrected event records another company before its date: name the event,
+  // the correction, its date and that company. Deleted corrections never reach here (core/movement-history.ts).
+  const conflict = correctionConflictSource(e);
+  if (conflict) {
+    const t = await getTranslations('people.detail');
+    const fields = await getTranslations('people.informationCorrection.fields');
+    const event = movementKindLabel(conflict.movementType.code, conflict.movementType.label, t as unknown as Parameters<typeof movementKindLabel>[2]);
+    const fieldLabel = (field: string) => typeof fields.has !== 'function' || fields.has(field as 'departmentId') ? fields(field as 'departmentId') : field;
+    return correctionCompanyConflictMessage(conflict, event,
+      t as unknown as Parameters<typeof correctionCompanyConflictMessage>[2], fieldLabel, (date) => formatDmy(date));
+  }
   // Board eb01800b — a later assignment record blocks the date: name it (what, its date, what it changed).
   const blocked = assignmentBlockedSource(e);
   if (blocked) {
@@ -991,7 +1003,19 @@ async function compensationErrorMessage(e: unknown): Promise<string> {
     return reportingLineBlockedMessage(lines.blockers, lines.date, t as unknown as Parameters<typeof reportingLineBlockedMessage>[2],
       (date) => formatDmy(date), lines.total);
   }
+  // Board 43b22d5e — any other movement-history refusal is a code: show its sentence, never the code.
+  if (e instanceof MovementHistoryError || name === 'MovementHistoryError') {
+    const labels = await getTranslations();
+    const has = (key: string) => typeof (labels as { has?: (key: string) => boolean }).has !== 'function' || (labels as unknown as { has: (key: string) => boolean }).has(key);
+    return movementImportIssueText((e as Error).message, (key, fallback) => (has(key) ? labels(key as never) : fallback));
+  }
   return publicErrorMessage(e);
+}
+/** Board 43b22d5e — the named correction behind a CorrectionCompanyConflictError. */
+function correctionConflictSource(e: unknown) {
+  if (!(e instanceof CorrectionCompanyConflictError) && (e as Error)?.name !== 'CorrectionCompanyConflictError') return null;
+  const error = e as CorrectionCompanyConflictError;
+  return error.correction ? { movementDate: error.movementDate, movementType: error.movementType, correction: error.correction } : null;
 }
 /** The named lines behind a ReportingLineAfterTerminationError, when the writer resolved them. */
 function reportingLineBlockedSource(e: unknown) {
@@ -1008,6 +1032,8 @@ function assignmentBlockedSource(e: unknown) {
 /** The inline New Event refusal: the ONE translator's message, plus a link to the line of a named correction,
  *  mapping or untagged record (board eb01800b). Not a second translator — it only marks the translated text. */
 function withBlockedRecordLink(e: unknown, message: string): string {
+  const conflict = correctionConflictSource(e);
+  if (conflict) return withCorrectionConflictLink(conflict, message);
   const blocked = assignmentBlockedSource(e);
   if (blocked) return blocked.source.kind !== 'movement' ? withMovementRecordMarker(message, blocked.source.versionId) : message;
   return withReportingLineLink(e, message);
@@ -1017,6 +1043,15 @@ function withBlockedRecordLink(e: unknown, message: string): string {
 function withReportingLineLink(e: unknown, message: string): string {
   const lines = reportingLineBlockedSource(e);
   return lines ? withReportingLineBlockedLink(message, lines.blockers) : message;
+}
+/** Board 43b22d5e — "Go to this record" on the conflicting correction's Employment History line, when it has one. */
+function withCorrectionConflictLink(conflict: NonNullable<ReturnType<typeof correctionConflictSource>>, message: string): string {
+  return conflict.correction.versionId ? withMovementRecordMarker(message, conflict.correction.versionId) : message;
+}
+/** Board 43b22d5e — the inline Edit refusal: a conflicting correction's line, else the reporting line (2f9404ea). */
+function withEditRefusalLink(e: unknown, message: string): string {
+  const conflict = correctionConflictSource(e);
+  return conflict ? withCorrectionConflictLink(conflict, message) : withReportingLineLink(e, message);
 }
 
 /** Salary Add and Edit share an explicit recording choice. The canonical composite command saves salary,

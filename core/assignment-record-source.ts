@@ -25,7 +25,7 @@
 import {and,asc,eq,inArray,isNull,or} from 'drizzle-orm';
 import type {Tx} from '../db/client';
 import {appUser,assignment,domainEvent,person} from '../db/schema';
-import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,editsSequenceOf,isWithdrawnCorrection,withdrawnCorrections} from '../lib/information-correction-withdrawal';
+import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,editsSequenceOf,isWithdrawnCorrection,withdrawnCorrections,type CorrectionActionsUnavailable} from '../lib/information-correction-withdrawal';
 
 /** The dated placement fields a record can change, in display order. */
 export const ASSIGNMENT_RECORD_FIELDS=['companyId','employmentType','businessUnitId','departmentId','positionId'] as const;
@@ -50,7 +50,12 @@ export type AssignmentRecordSource={
  /** The movement tag type when kind is 'movement'. */
  movementType:string|null;
  /** Board f3d30999 — a correction that was edited: its earlier versions, newest first (the row shows the latest). */
- earlier?:{eventId:string;sequence:number;recordedAt:string;actorId:string|null;actorName:string|null;values:{field:AssignmentRecordField;before:string|null;after:string|null}[]}[];
+ earlier?:{eventId:string;sequence:number;recordedAt:string;actorId:string|null;actorName:string|null;values:{field:AssignmentRecordField;before:string|null;after:string|null}[];reason?:string|null}[];
+ /** Board 63a82cd0 — a correction's reason as HR entered it (the latest version's; each earlier version carries its own). */
+ reason?:string|null;
+ /** Board 63a82cd0 — set by the Employment History projection when Edit or Delete is not offered on a live
+  *  correction line: why, so the line can say so. */
+ unavailable?:CorrectionActionsUnavailable;
  /** Board f3d30999 — the correction was deleted (withdrawn): who, when and why. Only on the hidden Deleted line. */
  withdrawn?:{at:string;actorId:string|null;actorName:string|null;reason:string|null};
 };
@@ -162,16 +167,18 @@ export function resolveAssignmentRecordSources(versions:readonly AssignmentRecor
    eventId:c?.event.id??null,sequence:c?.event.sequence??null,actorId:c?.event.actorId??null,actorName:null,
    recordedAt:c?c.event.occurredAt.toISOString():null,
    movementType:kind==='movement'?(c?.kind==='movement'?c.movementType??null:movementDates.get(v.validFrom)??null):null,
-   ...(kind==='correction'&&c?.earlier?.length?{earlier:c.earlier.map(x=>({eventId:x.id,sequence:x.sequence,recordedAt:x.occurredAt.toISOString(),actorId:x.actorId,actorName:null,values:correctionValues(x).values}))}:{}),
+   ...(kind==='correction'&&c?{reason:str(obj(c.event.payload).reason)}:{}),
+   ...(kind==='correction'&&c?.earlier?.length?{earlier:c.earlier.map(x=>({eventId:x.id,sequence:x.sequence,recordedAt:x.occurredAt.toISOString(),actorId:x.actorId,actorName:null,values:correctionValues(x).values,reason:str(obj(x.payload).reason)}))}:{}),
   });
  }
  return out;
 }
 
-async function readRecordFactsTx(tx:Tx,tenantId:string,employmentId:string,includeVersionId?:string){
+async function readRecordFactsTx(tx:Tx,tenantId:string,employmentId:string,includeVersionId?:string|readonly string[]){
+ const included=(typeof includeVersionId==='string'?[includeVersionId]:[...(includeVersionId??[])]);
  const rows=await tx.select({id:assignment.id,validFrom:assignment.validFrom,validTo:assignment.validTo,companyId:assignment.companyId,employmentType:assignment.employmentType,
   businessUnitId:assignment.businessUnitId,departmentId:assignment.departmentId,positionId:assignment.positionId}).from(assignment)
-  .where(and(eq(assignment.tenantId,tenantId),eq(assignment.employmentId,employmentId),includeVersionId?or(isNull(assignment.supersededAt),eq(assignment.id,includeVersionId)):isNull(assignment.supersededAt)))
+  .where(and(eq(assignment.tenantId,tenantId),eq(assignment.employmentId,employmentId),included.length?or(isNull(assignment.supersededAt),inArray(assignment.id,included)):isNull(assignment.supersededAt)))
   .orderBy(asc(assignment.validFrom),asc(assignment.createdAt));
  const versions:AssignmentRecordVersion[]=rows.filter(liveSpan).map(r=>({...r,employmentType:r.employmentType as string|null}));
  const events:AssignmentRecordEvent[]=await tx.select({id:domainEvent.id,eventType:domainEvent.eventType,aggregateId:domainEvent.aggregateId,payload:domainEvent.payload,sequence:domainEvent.sequence,occurredAt:domainEvent.occurredAt,actorId:domainEvent.actorId})
@@ -191,6 +198,17 @@ export async function nameActorsTx(tx:Tx,sources:readonly AssignmentRecordSource
  }
 }
 
+/** Board 43b22d5e — the Employment History line (its version id) of an information correction, or of the edit that
+ * replaced it, for a refusal's "Go to this record" link. `liftedVersionIds`: the correction boundaries a movement's
+ * comparison writer has just lifted in this transaction (core/movement-history.ts liftCorrectionBoundariesTx); the
+ * refusal rolls the lift back, so the line keeps the lifted version's id. Null when the correction has no dated line. */
+export async function correctionRecordLineTx(tx:Tx,tenantId:string,employmentId:string,eventId:string,liftedVersionIds:readonly string[]=[]):Promise<string|null>{
+ const {versions,events}=await readRecordFactsTx(tx,tenantId,employmentId,liftedVersionIds);
+ const sources=resolveAssignmentRecordSources(versions,events);
+ for(const source of sources.values())
+  if(source.kind==='correction'&&(source.eventId===eventId||!!source.earlier?.some(version=>version.eventId===eventId)))return source.versionId;
+ return null;
+}
 /** Every live version (oldest first) with the creator of its start; the first version (the hire record) has none. */
 export async function assignmentRecordSourcesTx(tx:Tx,tenantId:string,employmentId:string){
  const {versions,events}=await readRecordFactsTx(tx,tenantId,employmentId);
