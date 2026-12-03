@@ -8,7 +8,7 @@
  * Here each list is read ONCE for all the companies and split per company in memory, by the rule the readers' SQL
  * applies:
  *   - a System Label (department, position, business unit) is usable by company X when X exists for this reader and
- *     the label is global or explicitly assigned to X (visibleLabelIdsCondition; labelRowUsableByCompany is its label
+ *     the label is global or explicitly assigned to X (visibleLabelIdsCondition; labelRowUsableByCompany below is its label
  *     half, and the company read below is its existence half);
  *   - a location belongs to its own company (listLocations filters on location.company_id and joins company).
  * Each per-company list keeps the readers' own order (name, title, code), because filtering preserves it.
@@ -20,7 +20,16 @@ import { company } from '../db/schema';
 import { listBusinessUnits, listPositions } from './admin';
 import { listLocations } from './location';
 import { listDepartments } from './read';
-import { labelRowUsableByCompany } from './system-labels';
+
+/** visibleLabelIdsCondition's (core/system-labels.ts) label half for ONE company, over a row read with
+ * labelCompanyIdsSql: global, or explicitly assigned to that company. Its existence half is the company read below.
+ * Kept here, not in core/system-labels.ts, so the AI-approved source closure does not move for a read helper. */
+export function labelRowUsableByCompany(
+  row: { isGlobal: boolean | null; assignedCompanyIds: readonly string[] | null },
+  companyId: string,
+): boolean {
+  return row.isGlobal === true || (row.assignedCompanyIds ?? []).includes(companyId);
+}
 
 function readListsTx(ctx: SessionContext, tx: Tx, companyIds: string[]) {
   return Promise.all([
