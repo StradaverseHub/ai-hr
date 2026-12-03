@@ -360,6 +360,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11530,version:'7',when:1795495008130,tag:'8130_reward_merit_matrix_versions',breakpoints:true},
  // Board c0085e6b — off-cycle configuration (functions only).
  {idx:11540,version:'7',when:1795495008140,tag:'8140_reward_offcycle_configuration',breakpoints:true},
+ // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only, no key).
+ {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

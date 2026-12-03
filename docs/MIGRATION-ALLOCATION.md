@@ -1,3 +1,24 @@
+# Boards 43b22d5e + 63a82cd0: deleted Information corrected records decide nothing, 3 December 2026
+
+Reserve `8160_movement_withdrawn_corrections`, journal index `11560`, timestamp `1795495008160`, SQL SHA-256
+`278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890`. Slot assigned by the coordinator (8050-8150 belong to the Rewards release). Built on main `07a3626615`
+(Rewards approved items merged over staging candidate `94df278051`), whose journal ends at `8140` (index `11540`); the
+branch was first cut from `94df278051` and fast-forwarded before any commit. Depends on 2126, 5010/5012, 5696 and 7770
+(the installed reader bodies it rewrites) and on the f3d30999 withdrawal event (`employment.information.correction-withdrawn`,
+payload `withdrawnEventIds`). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation, and compare the six installed definitions with the reviewed shape below.
+
+Re-creates six SQL owners from their installed definitions (pg_get_functiondef), each after an owner check
+(migration owner, 42501) and an exact count of 5696's bounded correction reads (55000), skipping a reader that already
+carries the exclusion: `app.company_org_employment_company(uuid,date)` (1 read), `app._personnel_employment_tags(uuid[],date)`
+(1), `app.personnel_overview_facts(date,uuid[])` (1), `app.personnel_overview_filter_fields(date,uuid[])` (1),
+`app.personnel_overview_narrow_rows(date,uuid[])` (1) and `app.information_report_records(text,uuid,text)` (3). Each
+bounded read and its in-force subquery gain only `NOT EXISTS` a withdrawal event of the same tenant and subject whose
+`withdrawnEventIds` names the correction. Reviewed and unchanged: `app.reward_review_plan_population` (8060; reads only
+corrections dated after today, never written), `app.preserve_payroll_metadata_owner` and the Contract posting owners
+(6421/6431; save-time replay or original evidence). Functions only: no table, column, constraint, policy, grant or row
+change, no Access-exclusive lock, no backfill. This entry carries no deployment authority.
+
 # Approved Rewards board items (seven), 2 December 2026
 
 Reserved by the approved-items coordinator after a scan of main `51563060fc` (journal ends at `8040`, index `11440`) and
