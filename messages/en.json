@@ -7950,6 +7950,8 @@
         "cycleInactive": "{name} (inactive)",
         "noCycles": "This company has no active payroll cycles. Add one under Payroll > Settings > Payroll Cycles.",
         "endDateHint": "Paid for every month up to and including the month of this date, then stops. Leave blank to keep paying.",
+        "endDateHintProratedLead": "This pay item is prorated.",
+        "endDateHintProrated": "In the month of the start date and the month of this date, only the days from the start date up to and including this date are paid, the same way a joiner or leaver is prorated. If the employee leaves earlier, pay stops at their resignation or termination date. Leave blank to keep paying.",
         "notChangedHere": "Not changed here",
         "saving": "Saving…",
         "close": "Close",

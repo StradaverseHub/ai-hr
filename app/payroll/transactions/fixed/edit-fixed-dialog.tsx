@@ -55,6 +55,9 @@ export type EditFixedDialogLabels = {
   startDate: string;
   endDate: string;
   endDateHint: string;
+  /** 5bca6164 — the End Date hint for a row whose pay item prorates: a bold lead and the explanation. */
+  endDateHintProratedLead: string;
+  endDateHintProrated: string;
   remarks: string;
   requiredField: string;
   save: string;
@@ -88,6 +91,8 @@ export type EditFixedDialogRow = {
   cycleOptions: FixedEditCycleOption[];
   /** The empty option's words: the row's old run-type label, or "—". */
   cyclePlaceholder: string;
+  /** 5bca6164 — the row's resolved Prorates flag; true shows the prorated End Date hint. */
+  prorated?: boolean;
 };
 
 export function EditFixedDialog({
@@ -280,7 +285,11 @@ export function EditFixedDialog({
                     className={`${inputCls} tabular-nums`}
                   />
                 </Field>
-                <p className="text-xs text-muted-foreground">{labels.endDateHint}</p>
+                {row.prorated ? (
+                  <ProratedEndDateHint lead={labels.endDateHintProratedLead} body={labels.endDateHintProrated} />
+                ) : (
+                  <p className="text-xs text-muted-foreground">{labels.endDateHint}</p>
+                )}
               </div>
               <div className="sm:col-span-2">
                 <Field label={labels.remarks}>
@@ -348,4 +357,19 @@ function refusalText(
   openEnded: string,
 ): string {
   return FIXED_ERROR_KEYS.has(r.error) ? t(r.error, fixedErrorValues(r.args, openEnded)) : r.error;
+}
+
+/**
+ * 5bca6164 — the End Date hint for a pay item with Prorates ticked: the month of the start date and the month of the
+ * end date pay only the days inside them. Shared with the Add form (add-fixed-dialog.tsx) so both say the same thing.
+ */
+export function ProratedEndDateHint({ lead, body }: { lead: string; body: string }) {
+  return (
+    <p
+      data-testid="fixed-end-date-prorated-hint"
+      className="rounded-md border border-sky-200 bg-sky-50 px-2.5 py-2 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
+    >
+      <span className="font-semibold">{lead}</span> {body}
+    </p>
+  );
 }

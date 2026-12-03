@@ -998,6 +998,10 @@ export type ResolvablePayComponent = {
    *  `fixed_allowances` aggregate: the two ORP bases are independent, which is the point of the feature.
    *  Absent ⇒ false ⇒ the pre-0456 answer (nothing but basic salary feeds that base). */
   orpUnpaidLeave?: boolean | null;
+  /** 5bca6164 — a prorating recurring row whose own Start Date or End Date cuts into the paid days: the ratio of its
+   *  own days (lib/payroll-proration.ts payrollRowProrationRatio). The Formula Builder runtime prorates the row by it
+   *  instead of the period factor. Absent ⇒ the period factor, as before. Never read by this evaluator. */
+  prorationRatio?: { numerator: number; denominator: number };
 };
 
 /**
