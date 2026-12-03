@@ -143,7 +143,7 @@ import { movementKindLabel as movementKindLabelOf } from '@/lib/movement-kind-la
 // 476f23ed — the tenant's configurable movement event-type catalogue.
 import { listMovementEventTypes } from '@/core/movement-type';
 import { readPersonnelMovementFormData } from './movement-form-data';
-import { withTenant } from '@/db/client';
+import { readOrganisationOptions, readOrganisationOptionsByCompany, type OrganisationOptions } from '@/core/organisation-options';
 import { MovementNewEvent } from './movement-new-event';
 // Personnel postings (ADR 2026-11-15 decision 4): ?posting=<id> on the New Event page prefills from a pending posting.
 import { personnelPosting } from '@/packs/personnel-postings/service';
@@ -428,20 +428,11 @@ export default async function EmployeePage({
   // The org-assignment dropdowns scope to the PENDING company when one is chosen, else the current company.
   const orgScopeCompanyId = pendingCompany?.id ?? emp.companyId;
 
-  // The assignment and Movement forms share the same company-scoped label readers.
-  const readOrganisationOptions = (companyId: string) => {
-    const companyIds = [companyId];
-    return withTenant(s, tx => Promise.all([
-      listDepartments(s, { companyIds }, tx),
-      listPositions(s, { companyIds }, tx),
-      listBusinessUnits(s, { companyIds }, tx),
-      listLocations(s, companyIds, {}, tx),
-    ]));
-  };
-  const emptyOrganisationOptions: Awaited<ReturnType<typeof readOrganisationOptions>> = [[], [], [], []];
+  // The assignment and Movement forms share the same company-scoped label readers (core/organisation-options.ts).
+  const emptyOrganisationOptions: OrganisationOptions = [[], [], [], []];
   const [history, currentOrganisationOptions, reporting, employees, grades, delegations] = await Promise.all([
     readProfileCards ? assignmentHistory(s, employmentId) : [],
-    readMovementEditorChoices ? readOrganisationOptions(emp.companyId) : emptyOrganisationOptions,
+    readMovementEditorChoices ? readOrganisationOptions(s, emp.companyId) : emptyOrganisationOptions,
     readProfileCards ? reportingLinesFor(s, employmentId, undefined, { administrativeAsOf: today }) : {managers:[],reports:[]},
     readMovementEditorChoices || movementPage === 'correct-hire' ? listWorkforcePickOptions(s) : [],
     readMovementEditorChoices ? listJobGrades(s, { companyId: orgScopeCompanyId }) : [],
@@ -534,7 +525,7 @@ export default async function EmployeePage({
   );
   // A pending company changes only the Organisation Assignment picker scope.
   const [orgDepartments, orgPositions, orgBusinessUnits, orgLocations] = pendingCompany
-    ? await readOrganisationOptions(orgScopeCompanyId)
+    ? await readOrganisationOptions(s, orgScopeCompanyId)
     : currentOrganisationOptions;
   // Typed pay components (Wave 3 #9) — recurring components for this employee + the catalog to add from.
   // r298 — Payroll-owned: not read at all for a tenant without Payroll (see `payrollOn`).
@@ -765,9 +756,10 @@ export default async function EmployeePage({
    *
    * Read ONLY while the New Event / Edit screen is open, and only for companies the actor ADMINISTERS —
    * which is also exactly the set the writer will accept (it requires is_admin_for(destination)), so what
-   * the form offers and what the service permits cannot drift apart. Each list is resolved per company
-   * rather than filtered from one query on purpose: a System Label may be SHARED into a company it does not
-   * originate in, so "usable by company X" is a question only the resolver can answer.
+   * the form offers and what the service permits cannot drift apart. A System Label may be SHARED into a
+   * company it does not originate in, so "usable by company X" is the resolver's question: each list is read
+   * once for every destination and split per company by the resolver's own rule
+   * (readOrganisationOptionsByCompany), not four statements per company, which grew with the company count.
    */
   const movementCompanies =
     // Gated on movementCurrent, which is itself gated on New Event OR Edit: a correction of an Entity
@@ -784,24 +776,26 @@ export default async function EmployeePage({
           ];
         })()
       : [];
+  const destinationOrganisationOptions = await readOrganisationOptionsByCompany(
+    s,
+    movementCompanies.filter((c) => c.id !== emp.companyId).map((c) => c.id),
+  );
   const movementOrgByCompany = Object.fromEntries(
-    await Promise.all(
-      movementCompanies.map(async (c) => {
-        // The current-company form already loaded these exact scoped lists.
-        const [deps, poss, bus, locs] = c.id === emp.companyId
-          ? currentOrganisationOptions
-          : await readOrganisationOptions(c.id);
-        return [
-          c.id,
-          {
-            departments: organisationChoiceLabels(deps).map((d) => ({ id: d.id, name: d.displayLabel })),
-            positions: organisationChoiceLabels(poss).map((pos) => ({ id: pos.id, name: pos.displayLabel })),
-            businessUnits: organisationChoiceLabels(bus).map((bu) => ({ id: bu.id, name: bu.displayLabel })),
-            locations: locs.map((l) => ({ id: l.id, name: `${l.name} (${l.code})` })),
-          },
-        ] as const;
-      }),
-    ),
+    movementCompanies.map((c) => {
+      // The current-company form already loaded these exact scoped lists.
+      const [deps, poss, bus, locs] = c.id === emp.companyId
+        ? currentOrganisationOptions
+        : destinationOrganisationOptions.get(c.id) ?? emptyOrganisationOptions;
+      return [
+        c.id,
+        {
+          departments: organisationChoiceLabels(deps).map((d) => ({ id: d.id, name: d.displayLabel })),
+          positions: organisationChoiceLabels(poss).map((pos) => ({ id: pos.id, name: pos.displayLabel })),
+          businessUnits: organisationChoiceLabels(bus).map((bu) => ({ id: bu.id, name: bu.displayLabel })),
+          locations: locs.map((l) => ({ id: l.id, name: `${l.name} (${l.code})` })),
+        },
+      ] as const;
+    }),
   );
   // 7d309da7 — configurable profile-field dropdown catalogs (religion / race / nationality / state /
   // country / relationship). Active options only for the pickers; the ProfileOptionSelect renders any

@@ -164,6 +164,16 @@ export function visibleLabelIdsCondition(
   )))`;
 }
 
+/** visibleLabelIdsCondition's label half for ONE company, over a row that carries `isGlobal` and
+ * `assignedCompanyIds` (labelCompanyIdsSql): global, or explicitly assigned to that company. The condition's other
+ * half (the company exists for this reader) is the caller's to establish: core/organisation-options.ts reads it. */
+export function labelUsableByCompany(
+  row: { isGlobal: boolean | null; assignedCompanyIds: readonly string[] | null },
+  companyId: string,
+): boolean {
+  return row.isGlobal === true || (row.assignedCompanyIds ?? []).includes(companyId);
+}
+
 /** Common maintenance is independent of the company switcher. Database administrator scope
  * is applied to rows before any consumer search, count, page limit or export projection. */
 export function labelMaintenanceCondition(table:typeof department|typeof position|typeof costCenter|typeof businessUnit,kind:LabelKind):SQL{
