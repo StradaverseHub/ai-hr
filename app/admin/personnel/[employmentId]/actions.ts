@@ -1004,10 +1004,14 @@ async function compensationErrorMessage(e: unknown): Promise<string> {
       (date) => formatDmy(date), lines.total);
   }
   // Board 43b22d5e — any other movement-history refusal is a code: show its sentence, never the code.
-  if (e instanceof MovementHistoryError || name === 'MovementHistoryError') {
+  // The refusal's message IS its code (core/movement-history.ts); movementImportIssueText turns a known code into its
+  // sentence and an unknown one into the generic refusal, so the code itself never reaches HR.
+  const historyCode = e instanceof MovementHistoryError ? e.message
+    : name === 'MovementHistoryError' ? String((e as { message?: unknown }).message ?? '') : null;
+  if (historyCode !== null) {
     const labels = await getTranslations();
     const has = (key: string) => typeof (labels as { has?: (key: string) => boolean }).has !== 'function' || (labels as unknown as { has: (key: string) => boolean }).has(key);
-    return movementImportIssueText((e as Error).message, (key, fallback) => (has(key) ? labels(key as never) : fallback));
+    return movementImportIssueText(historyCode, (key, fallback) => (has(key) ? labels(key as never) : fallback));
   }
   return publicErrorMessage(e);
 }
