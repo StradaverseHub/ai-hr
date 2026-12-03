@@ -65,3 +65,17 @@ correction can now also be withdrawn by a compensating operation, matching the m
   deleting that line withdraws the whole chain. Corrections recorded by another owner (Direct Superior amendment,
   Organisation Hire Correction) and Group Join Date corrections (which align every dated record) are not edited or
   deleted here.
+
+## Amendment — deleted corrections and the missing-action note (boards 43b22d5e and 63a82cd0, December 2026)
+
+Status: implementation candidate; not merged, installed or accepted.
+
+- A deleted (withdrawn) correction no longer decides any date or company: "statutory dated readers use the correction
+  preimage for periods preceding the correction" now reads only ACTIVE corrections. See the dated-corrections ADR,
+  revision 6 (migration 8160).
+- An Information corrected line that cannot offer Edit or Delete says why under a "Why no Edit or Delete" disclosure:
+  recorded through Correct hire details (change it on the Hired line) or the Direct Superior screen (its section on
+  the Employment tab) or an older process; a Group Join Date correction (correct the date again); a later edit replaced
+  it; the employee has left; for Edit only, it changed details corrected through the Excel import; or the viewer's role
+  lacks recording/changing events or the movement delete permission. The correction history on a movement line shows
+  the same note. View shows the reason HR gave, for the line and each earlier version. Permissions are unchanged.
