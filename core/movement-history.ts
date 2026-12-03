@@ -27,6 +27,7 @@
  * and re-inserts copies of the originals, recording `replacement -> copy` in the same shape.
  */
 import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,WITHDRAWN_CORRECTION_VIEW_TYPE} from '../lib/information-correction-withdrawal';
+import {correctionNotWithdrawnSql} from './information-correction-history';
 import {canWriteMovementHistoryPayTx,normaliseMovementHistoryPay,storeMovementHistoryPayTx} from './movement-history-pay';
 import type {HistoryPayFacts,HistoryPayField} from '../lib/movement-history-pay';
 import {and,asc,eq,inArray,isNull,sql} from 'drizzle-orm';
@@ -52,6 +53,21 @@ const isHistoryField=(field:string):field is HistoryField=>(HISTORY_FIELDS as re
 
 /** An error that already IS a finite import row code (with an optional `:detail`). */
 export class MovementHistoryError extends Error{constructor(code:string){super(code);this.name='MovementHistoryError';}}
+/** Board 43b22d5e — a placement movement dated before an ACTIVE information correction whose recorded "before" company
+ * differs from the company the movement records for that day (assertCompanyRecordAgreesTx). The message stays the
+ * import code `movement_correction_company_record:<correction date>` (Movement import rows, receipts); New Event and
+ * Edit show a plain sentence naming the correction and link to its line (`versionId`, when it has one). */
+export type CorrectionCompanyConflict={eventId:string;effectiveOn:string;fields:string[];companyId:string;companyName:string|null;versionId:string|null};
+export class CorrectionCompanyConflictError extends MovementHistoryError{
+ readonly movementDate:string;
+ /** The movement's type code and the tenant's own name for it (null: the shipped translation). */
+ readonly movementType:{code:string;label:string|null};
+ readonly correction:CorrectionCompanyConflict;
+ constructor(movementDate:string,movementType:{code:string;label:string|null},correction:CorrectionCompanyConflict){
+  super('movement_correction_company_record:'+correction.effectiveOn);this.name='CorrectionCompanyConflictError';
+  this.movementDate=movementDate;this.movementType=movementType;this.correction=correction;
+ }
+}
 
 type Version={id:string;validFrom:string;validTo:string|null}&Record<Exclude<HistoryField,'employmentType'>,string|null>&{employmentType?:string|null};
 const covers=(v:{validFrom:string;validTo:string|null},day:string)=>v.validFrom<=day&&(v.validTo===null||v.validTo>day);
@@ -610,9 +626,21 @@ export async function companyRecordOnTx(tx:Tx,tenantId:string,employmentId:strin
 /** The before-image part of companyRecordOnTx alone: the company a correction saved after the one in force on `day`
  * and dated after it says the employee had then, or null when the organisation owner answers from the dated record. */
 export async function correctionCompanyOnTx(tx:Tx,tenantId:string,employmentId:string,day:string):Promise<string|null>{
- const inForce=sql`coalesce((select max(in_force.sequence) from domain_event in_force where in_force.tenant_id=${tenantId}::uuid and in_force.subject_employment_id=${employmentId}::uuid and in_force.event_type='employment.information.corrected' and in_force.payload->>'effectiveOn'<=${day} and (case when jsonb_typeof(in_force.payload->'fields')='array' then in_force.payload->'fields' @> '["companyId"]'::jsonb else (in_force.payload->'before'->>'companyId') is distinct from (in_force.payload->'after'->>'companyId') end)),0)`;
- const [correction]=await tx.select({companyId:sql<string|null>`nullif(${domainEvent.payload}->'before'->>'companyId','')`}).from(domainEvent)
-  .where(and(eq(domainEvent.tenantId,tenantId),eq(domainEvent.subjectEmploymentId,employmentId),eq(domainEvent.eventType,'employment.information.corrected'),sql`${domainEvent.payload}->>'effectiveOn' > ${day}`,sql`${domainEvent.sequence} > ${inForce}`))
+ return (await correctionCompanyRecordOnTx(tx,tenantId,employmentId,day))?.companyId??null;
+}
+/** Board 43b22d5e — the correction whose before-image answers `day` for the SQL organisation owner
+ * (app.company_org_employment_company): the earliest by sequence that is dated after `day` and saved after the company
+ * correction in force on it (board 4604dccc r4, 5696). A deleted (withdrawn) correction is neither (migration 8160):
+ * only active records decide. `companyId` is its recorded "before" company, null when it recorded none (the owner then
+ * answers from the dated record). */
+export type CorrectionCompanyRecord={eventId:string;sequence:number;effectiveOn:string;fields:string[];companyId:string|null};
+export async function correctionCompanyRecordOnTx(tx:Tx,tenantId:string,employmentId:string,day:string):Promise<CorrectionCompanyRecord|null>{
+ const inForce=sql`coalesce((select max(in_force.sequence) from domain_event in_force where in_force.tenant_id=${tenantId}::uuid and in_force.subject_employment_id=${employmentId}::uuid and in_force.event_type='employment.information.corrected' and in_force.payload->>'effectiveOn'<=${day} and (case when jsonb_typeof(in_force.payload->'fields')='array' then in_force.payload->'fields' @> '["companyId"]'::jsonb else (in_force.payload->'before'->>'companyId') is distinct from (in_force.payload->'after'->>'companyId') end) and ${correctionNotWithdrawnSql('in_force')}),0)`;
+ const [correction]=await tx.select({eventId:domainEvent.id,sequence:domainEvent.sequence,payload:domainEvent.payload,companyId:sql<string|null>`nullif(${domainEvent.payload}->'before'->>'companyId','')`}).from(domainEvent)
+  .where(and(eq(domainEvent.tenantId,tenantId),eq(domainEvent.subjectEmploymentId,employmentId),eq(domainEvent.eventType,'employment.information.corrected'),sql`${domainEvent.payload}->>'effectiveOn' > ${day}`,sql`${domainEvent.sequence} > ${inForce}`,correctionNotWithdrawnSql('domain_event')))
   .orderBy(asc(domainEvent.sequence)).limit(1);
- return correction?.companyId??null;
+ if(!correction)return null;
+ const p=(correction.payload??{}) as {effectiveOn?:unknown;fields?:unknown};
+ return {eventId:correction.eventId,sequence:correction.sequence,effectiveOn:typeof p.effectiveOn==='string'?p.effectiveOn:day,
+  fields:Array.isArray(p.fields)?p.fields.filter((f):f is string=>typeof f==='string'):[],companyId:correction.companyId};
 }

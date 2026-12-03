@@ -188,3 +188,39 @@ latest-saved rule of revision 4:
    open payroll uses the restored details from its next run.
 
 New and changed translations need translation review.
+
+## Revision 6 — a deleted correction decides nothing (boards 43b22d5e and 63a82cd0, plans approved by the reporter, December 2026)
+
+Status: implementation candidate; not merged, installed or accepted.
+
+Revision 5 item 3 assumed that a withdrawn correction's before-image always equals the restored value, so the
+before-image readers could keep reading it. That fails once a placement movement is dated before it: an Entity
+Transfer dated 1 April was refused because the organisation owner still answered that day from the "before" company
+of a correction deleted on 2 December (dated 12 November). Revision 5 item 3 is replaced:
+
+1. **Only active records decide.** A correction named by an `employment.information.correction-withdrawn` event of the
+   same tenant and subject employment (its `withdrawnEventIds`) is neither the correction in force on a day nor a
+   before-image, in every reader of the revision 4 rule: `employmentInformationAt`, `correctionCompanyRecordOnTx`
+   (and so `companyRecordOnTx` and the movement company check), and the SQL owners `app.company_org_employment_company`,
+   `app._personnel_employment_tags`, `app.personnel_overview_facts`, `app.personnel_overview_filter_fields`,
+   `app.personnel_overview_narrow_rows` and `app.information_report_records` (migration
+   `8160_movement_withdrawn_corrections`, re-created from their installed definitions with only that exclusion; no
+   table, grant, policy or row change). The exclusion is one set-based NOT EXISTS over the subject's own events
+   (`domain_event_subject_idx`), evaluated only for correction rows a reader already selected; with no withdrawal every
+   answer is unchanged. The deleted correction and its withdrawal stay on record and in the history under Show.
+2. **A real conflict is named.** A placement movement dated before an ACTIVE correction whose recorded "before"
+   company differs from the company the movement records for that day is still refused, by
+   `CorrectionCompanyConflictError` (a `MovementHistoryError` whose message stays the import code
+   `movement_correction_company_record:<date>` for Movement import rows and receipts). New Event and Edit show a plain
+   sentence in the viewer's language naming the event and its date, the correction's fields, date and recorded company,
+   with "Go to this record" to the correction's Employment History line. Any other movement-history refusal reaching
+   those screens is shown through the Movement import sentences, never as a code.
+3. **Reviewed and unchanged:** `app.reward_review_plan_population` reads only corrections dated after today, which the
+   owner never writes; the payslip-preservation owner and the Contract posting owners replay by save time or require
+   the original evidence; the tenant-wide "any correction dated after the day" presence gates remain a superset; the
+   historical leave guard (`assertInformationLeavePeriodTx`) and the boundary lift (`liftCorrectionBoundariesTx`) keep
+   reading every correction, which only refuses more or lifts a date the withdrawal already merged.
+4. The withdrawal guard of revision 5 (a Company, Join Date or derived Business Unit correction with a later-dated live
+   correction of the same fact is not deleted) stays: that later correction's before-image still carries the value.
+
+New translations need translation review.

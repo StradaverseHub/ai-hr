@@ -25,7 +25,7 @@ const labels=(kind:AssignmentRecordSource['kind']):MovementRecordChangeLabels=>(
  view:en.people.detail.movement.view,changed:r.changed,before:en.people.detail.movement.detail.beforeChanges,after:en.people.detail.movement.detail.afterChanges,
  effectiveDate:en.people.informationCorrection.effectiveDate,correct:r.correct,hint:kind==='mapping'?r.mappingHint:kind==='correction'?r.editHint:r.correctHint,
  edit:en.people.detail.movement.edit,delete:en.people.detail.movement.delete,earlierVersions:r.earlierVersions,earlierRecorded:{'fictional-earlier-event':'by SAMPLE HR USER on 10-Nov-2026'},
- deletedBadge:r.deletedBadge,deleted:''});
+ deletedBadge:r.deletedBadge,deleted:'',reason:r.reason,whyNoActions:'',unavailable:''});
 const wrap=(node:ReactNode)=>render(<NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>);
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 
@@ -100,11 +100,57 @@ describe('an Employment History record line',()=>{
  });
 });
 
+describe('why an Information corrected line has no Edit or Delete, and its reason (board 63a82cd0)',()=>{
+ it('shows the reason HR gave in View, for the line and for each earlier version',async()=>{
+  const user=userEvent.setup();
+  const reasoned:AssignmentRecordSource={...record,reason:'Company keyed wrongly at hire',earlier:[{eventId:'fictional-earlier-event',sequence:5,recordedAt:'2026-11-10T02:00:00.000Z',actorId:'fictional-user',actorName:'SAMPLE HR USER',values:[{field:'departmentId',before:'DP0007',after:'DP0008'}],reason:'Fictional first attempt'}]};
+  const {container}=wrap(<MovementRecordChangeActions employmentId="fictional-subject" record={reasoned} fieldLabels={fieldLabels} labels={labels('correction')} effectiveDateText="12-Nov-2026" canCorrect canEdit/>);
+  await user.click(screen.getByText(en.people.detail.movement.view));
+  expect(container.querySelector('[data-record-reason]')?.textContent).toBe(`${r.reason}: Company keyed wrongly at hire`);
+  expect(container.querySelector('[data-record-earlier-reason]')?.textContent).toBe(`${r.reason}: Fictional first attempt`);
+  // No disclosure when every action is offered.
+  expect(container.querySelector('[data-record-unavailable]')).toBeNull();
+ });
+ it('explains a Correct hire details correction in plain words and names where to change it',async()=>{
+  const user=userEvent.setup();
+  const hire:AssignmentRecordSource={...record,unavailable:{reason:'otherOwner',owner:'hire'}};
+  const blocked={...labels('correction'),whyNoActions:r.why.both,unavailable:r.unavailable.otherOwnerHire};
+  const {container}=wrap(<MovementRecordChangeActions employmentId="fictional-subject" record={hire} fieldLabels={fieldLabels} labels={blocked} effectiveDateText="12-Nov-2026" canCorrect canEdit={false}/>);
+  expect(screen.queryByRole('button',{name:en.people.detail.movement.edit})).toBeNull();
+  expect(screen.queryByRole('link',{name:en.people.detail.movement.delete})).toBeNull();
+  const note=container.querySelector('[data-record-unavailable]');
+  expect(note).toHaveAttribute('data-record-unavailable','otherOwner');
+  await user.click(screen.getByText(r.why.both));
+  expect(note?.textContent).toBe(r.why.both+r.unavailable.otherOwnerHire);
+  expect(note?.textContent).not.toMatch(/otherOwner|movement_|permission/);
+ });
+ it('explains a missing Delete for a role without the delete permission, beside Edit',()=>{
+  const {container}=wrap(<MovementRecordChangeActions employmentId="fictional-subject" record={record} fieldLabels={fieldLabels}
+   labels={{...labels('correction'),whyNoActions:r.why.delete,unavailable:r.unavailable.permissionDelete}} effectiveDateText="12-Nov-2026" canCorrect canEdit/>);
+  expect(screen.getByRole('button',{name:en.people.detail.movement.edit})).toBeInTheDocument();
+  expect(container.querySelector('[data-record-unavailable="permission"]')?.textContent).toBe(r.why.delete+r.unavailable.permissionDelete);
+ });
+ it('never shows the disclosure on a deleted line or on a record that is not a correction',()=>{
+  const blocked={...labels('correction'),whyNoActions:r.why.both,unavailable:r.unavailable.left};
+  const {container}=wrap(<><MovementRecordChangeActions employmentId="fictional-subject" record={{...record,withdrawn:{at:'2026-12-02T02:00:00.000Z',actorId:null,actorName:null,reason:'Fictional'}}} fieldLabels={fieldLabels} labels={blocked} effectiveDateText="12-Nov-2026" canCorrect/>
+   <MovementRecordChangeActions employmentId="fictional-subject" record={{...record,kind:'untagged',eventId:null,values:[]}} fieldLabels={fieldLabels} labels={blocked} effectiveDateText="12-Nov-2026" canCorrect/></>);
+  expect(container.querySelector('[data-record-unavailable]')).toBeNull();
+ });
+});
+
 describe('the New Event refusal',()=>{
  it('names the record and links to its line in Employment History',()=>{
   const message='An Information-Only Correction (Department, Position) dated 12-Nov-2026 starts after 02-Nov-2026. Move its Effective Date to on or before 02-Nov-2026, or check what it changed, then record this event again.';
   const {container}=wrap(<MovementRefusalText message={withMovementRecordMarker(message,record.versionId)} employmentId="fictional-subject"/>);
   expect(container.textContent).toBe(message+' '+en.people.detail.assignmentBlocked.goToRecord);
+  expect(screen.getByRole('link',{name:en.people.detail.assignmentBlocked.goToRecord})).toHaveAttribute('href','/admin/personnel/fictional-subject/movement/history#movement-record-'+record.versionId);
+ });
+ it('names an active correction that records another company before its date, with a link to its line (board 43b22d5e)',()=>{
+  const c=en.people.detail.correctionCompanyConflict;
+  const message=c.named.replace('{event}','Entity Transfer').replace('{date}','01-Apr-2026').replace('{fields}',' (Department)').replaceAll('{recordDate}','12-Nov-2026').replace('{company}','SAMPLE DEVELOPMENT SDN BHD');
+  const {container}=wrap(<MovementRefusalText message={withMovementRecordMarker(message,record.versionId)} employmentId="fictional-subject"/>);
+  expect(container.textContent).toBe(message+' '+en.people.detail.assignmentBlocked.goToRecord);
+  expect(container.textContent).not.toContain('movement_correction_');
   expect(screen.getByRole('link',{name:en.people.detail.assignmentBlocked.goToRecord})).toHaveAttribute('href','/admin/personnel/fictional-subject/movement/history#movement-record-'+record.versionId);
  });
  it('shows any other refusal unchanged, with no link',()=>{

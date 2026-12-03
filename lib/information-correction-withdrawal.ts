@@ -68,6 +68,51 @@ export function correctionWithdrawalBlock(event:{sequence:number;payload:unknown
  return null;
 }
 
+/** Board 63a82cd0 — why an Information corrected line offers no Edit or Delete, so the line can say so in plain words
+ * and point to the right place. Permission is not here: the page adds it from the viewer's own access.
+ *   - otherOwner: recorded through Correct hire details (`owner` 'hire') or the Direct Superior screen
+ *     ('directSuperior'), or by an older process (no owner); changed there, not here;
+ *   - groupJoinDate: a Group Join Date correction aligned every dated record; it is corrected again instead;
+ *   - edited: an earlier version a later edit replaced (correction history only); the latest version is changed;
+ *   - left: the employee has left;
+ *   - fields: Edit only. It changed details the single-employee form does not carry (the Excel template's further
+ *     details); Delete is still offered. */
+export type CorrectionUnavailableReason='otherOwner'|'groupJoinDate'|'edited'|'left'|'fields';
+export type CorrectionActionsUnavailable={reason:CorrectionUnavailableReason;owner?:'hire'|'directSuperior'};
+export function correctionActionsUnavailable(block:CorrectionWithdrawalBlock|null,payload:unknown,left:boolean,screenFields:readonly string[]):CorrectionActionsUnavailable|null{
+ if(block==='withdrawn')return null; // marked Deleted, with who, when and why
+ if(block==='edited')return {reason:'edited'};
+ if(block==='otherOwner'){
+  const source=object(payload).source;
+  return {reason:'otherOwner',...(source==='original-hire'?{owner:'hire' as const}:source==='direct-superior'?{owner:'directSuperior' as const}:{})};
+ }
+ if(block==='groupJoinDate')return {reason:'groupJoinDate'};
+ if(left)return {reason:'left'};
+ const fields=object(payload).fields;
+ if(Array.isArray(fields)&&fields.some(f=>typeof f==='string'&&!screenFields.includes(f)))return {reason:'fields'};
+ return null;
+}
+
+/** Board 63a82cd0 — what a correction line says when it lacks Edit, Delete or both: which is missing and why, as
+ * message keys (people.detail.movement.recordChange.why.<missing> and .unavailable.<reason>). The structural reason
+ * comes first; the viewer's own access (Edit needs the maintain access of recording an event, Delete the movement
+ * delete permission) is added where it is what keeps an action away. Null when every action is offered. */
+export type CorrectionActionsNoteReason=Exclude<CorrectionUnavailableReason,'otherOwner'>|'otherOwner'|'otherOwnerHire'|'otherOwnerDirectSuperior'|'permissionEdit'|'permissionDelete';
+export type CorrectionActionsNote={missing:'edit'|'delete'|'both';reasons:CorrectionActionsNoteReason[]};
+export function correctionActionsNote(p:{unavailable:CorrectionActionsUnavailable|null;canCorrect:boolean;canDelete:boolean;editOffered:boolean;deleteOffered:boolean}):CorrectionActionsNote|null{
+ const edit=p.canCorrect&&p.editOffered,del=p.canCorrect&&p.canDelete&&p.deleteOffered;
+ if(edit&&del)return null;
+ const missing=!edit&&!del?'both':!edit?'edit':'delete';
+ const u=p.unavailable,reasons:CorrectionActionsNoteReason[]=[];
+ // Without the maintain access neither action is offered; a structural reason that stops both still comes first.
+ if(u&&!(u.reason==='fields'&&!p.canCorrect))reasons.push(u.reason==='otherOwner'&&u.owner?(u.owner==='hire'?'otherOwnerHire':'otherOwnerDirectSuperior'):u.reason);
+ if(!u||u.reason==='fields'){
+  if(!p.canCorrect)reasons.push('permissionEdit');
+  else if(!p.canDelete)reasons.push('permissionDelete');
+ }
+ return reasons.length?{missing,reasons}:null;
+}
+
 /** Board f3d30999 — one line of the Delete review: the field, its value now and after the delete (display labels).
  * `kept`: a later change owns the field, so the delete leaves it as it is. */
 export type InformationWithdrawalRow={field:string;now:string|null;after:string|null;kept:boolean};

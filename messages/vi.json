@@ -2104,6 +2104,23 @@
             "reasonPlaceholder": "vd. Tạo nhầm cho sai nhân viên",
             "confirm": "Xóa sự kiện",
             "cancel": "Hủy"
+          },
+          "reason": "Lý do",
+          "why": {
+            "both": "Vì sao không có Sửa hoặc Xóa",
+            "edit": "Vì sao không có Sửa",
+            "delete": "Vì sao không có Xóa"
+          },
+          "unavailable": {
+            "otherOwner": "Lần sửa này được ghi nhận bởi một màn hình khác hoặc bởi phiên bản trước của hệ thống, nên không được thay đổi tại đây. Thay vào đó, hãy ghi nhận một lần Chỉ chỉnh sửa thông tin mới.",
+            "otherOwnerHire": "Lần sửa này được ghi nhận qua Điều chỉnh thông tin tuyển dụng. Hãy thay đổi tại đó, trên dòng Tuyển dụng.",
+            "otherOwnerDirectSuperior": "Lần sửa này được ghi nhận trên màn hình Cấp trên trực tiếp. Hãy thay đổi tại đó, trong phần Cấp trên trực tiếp của thẻ Việc làm.",
+            "groupJoinDate": "Đây là lần điều chỉnh Ngày vào tập đoàn, đã dời ngày bắt đầu của mọi bản ghi có ngày. Để thay đổi, hãy điều chỉnh lại Ngày vào tập đoàn.",
+            "edited": "Một lần sửa sau đã thay thế phiên bản này. Thay vào đó, hãy sửa hoặc xóa phiên bản mới nhất.",
+            "left": "Nhân viên đã nghỉ việc, nên các lần sửa của họ không còn được sửa hoặc xóa tại đây.",
+            "fields": "Không có Sửa vì lần sửa này đã thay đổi những thông tin được sửa qua tệp Excel nhập Chỉ chỉnh sửa thông tin. Hãy sửa chúng bằng tệp nhập đó.",
+            "permissionEdit": "Vai trò của bạn không bao gồm việc ghi nhận hoặc thay đổi sự kiện Lịch sử làm việc.",
+            "permissionDelete": "Vai trò của bạn không bao gồm việc xóa sự kiện."
           }
         },
         "rehire": {
@@ -2339,6 +2356,10 @@
         "fix": "Hãy sửa bản ghi đó trước, hoặc dùng ngày chấm dứt hợp đồng từ {recordDate} trở đi, rồi ghi nhận lại việc chấm dứt hợp đồng.",
         "fixMany": "Hãy sửa các bản ghi đó trước, hoặc kiểm tra ngày chấm dứt hợp đồng, rồi ghi nhận lại việc chấm dứt hợp đồng.",
         "openRecord": "Mở bản ghi này"
+      },
+      "correctionCompanyConflict": {
+        "named": "{event} này vào ngày {date} xung đột với sự kiện Thông tin đã được sửa{fields} ngày {recordDate}, sự kiện này ghi nhận {company} là công ty trước ngày đó. Hãy sửa hoặc xóa sự kiện đó trước, hoặc dùng ngày {recordDate} hoặc sau đó.",
+        "unnamed": "{event} này vào ngày {date} xung đột với sự kiện Thông tin đã được sửa{fields} ngày {recordDate}, sự kiện này ghi nhận một công ty khác trước ngày đó. Hãy sửa hoặc xóa sự kiện đó trước, hoặc dùng ngày {recordDate} hoặc sau đó."
       }
     },
     "import": {

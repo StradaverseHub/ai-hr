@@ -578,6 +578,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11520,when:1795495008120,tag:'8120_reward_group_grant_store'},
  {idx:11530,when:1795495008130,tag:'8130_reward_merit_matrix_versions'},
  {idx:11540,when:1795495008140,tag:'8140_reward_offcycle_configuration'},
+ // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only).
+ {idx:11560,when:1795495008160,tag:'8160_movement_withdrawn_corrections'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -648,6 +650,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8080_reward_config_item_removal':'e6a5c03db1b7a80e2a38f549e92b03956bf41dc6be34471dc7c821cd09707fa7',
  '8130_reward_merit_matrix_versions':'5485c859c076bb96d2705f21280bb952dd6e2fafaefe68f5e8af1ccdb497c1e6',
  '8140_reward_offcycle_configuration':'91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409',
+ '8160_movement_withdrawn_corrections':'278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

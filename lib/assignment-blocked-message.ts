@@ -23,6 +23,28 @@ export function assignmentBlockedMessage(
   return t(`assignmentBlocked.${record.kind}`, { fields, recordDate: formatDate(record.effectiveDate), date: formatDate(date) });
 }
 
+/** Board 43b22d5e — the refusal for a movement dated before an ACTIVE Information corrected event that records another
+ *  company before its date (core CorrectionCompanyConflictError). Names the event, its date, the correction's fields
+ *  and date and the company it recorded, in the viewer's language (people.detail.correctionCompanyConflict). Never the
+ *  internal code. Pure: the caller passes its translators, the event label and the date format. */
+export type CorrectionCompanyConflictFacts = {
+  movementDate: string;
+  correction: { effectiveOn: string; fields: readonly string[]; companyName: string | null };
+};
+export function correctionCompanyConflictMessage(
+  conflict: CorrectionCompanyConflictFacts,
+  eventLabel: string,
+  t: Translate,
+  fieldLabel: (field: string) => string,
+  formatDate: (date: string) => string,
+): string {
+  const fields = conflict.correction.fields.length ? ` (${conflict.correction.fields.map(fieldLabel).join(', ')})` : '';
+  const values = { event: eventLabel, date: formatDate(conflict.movementDate), fields, recordDate: formatDate(conflict.correction.effectiveOn) };
+  return conflict.correction.companyName
+    ? t('correctionCompanyConflict.named', { ...values, company: conflict.correction.companyName })
+    : t('correctionCompanyConflict.unnamed', values);
+}
+
 /** The marker is appended only on the inline New Event path, whose error area renders it as a link.
  *  Board 2f9404ea extends it beyond the assignment record line (`record`): a Movement row of this employee (`row`),
  *  this employee's Direct Superior card (`superior`) or another employee's Employment History (`employee`, carrying

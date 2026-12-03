@@ -97,8 +97,8 @@ import {
 import { assertTerminationReasonOfferedTx, resolveTerminationReasonTx } from './termination-reason-catalog';
 // Board eb01800b — the named refusal and the Movement tab's record-change rows.
 import { AssignmentBeforeCurrentStartError } from './org';
-import { ASSIGNMENT_RECORD_FIELDS, assignmentRecordSourcesTx, blockingAssignmentSourceTx, nameActorsTx, type AssignmentRecordSource } from './assignment-record-source';
-import { INFORMATION_CORRECTION_WITHDRAWN_EVENT, correctionWithdrawalBlock, editedCorrectionSequences, markWithdrawnCorrections, withdrawnCorrections } from '../lib/information-correction-withdrawal';
+import { ASSIGNMENT_RECORD_FIELDS, assignmentRecordSourcesTx, blockingAssignmentSourceTx, correctionRecordLineTx, nameActorsTx, type AssignmentRecordSource } from './assignment-record-source';
+import { INFORMATION_CORRECTION_WITHDRAWN_EVENT, correctionActionsUnavailable, correctionWithdrawalBlock, editedCorrectionSequences, markWithdrawnCorrections, withdrawnCorrections } from '../lib/information-correction-withdrawal';
 import { INFORMATION_SCREEN_FIELDS } from '../lib/information-correction';
 import {
   COMPARISON_KINDS,
@@ -127,7 +127,7 @@ import {
 import { movementFieldRuleViolations, type MovementFieldRule, type MovementFieldRuleViolation } from '../lib/movement-field-rules';
 // Board 154511c4 — history recorded backwards from the current record. Its event projects a movement row and
 // its row replacements join the hire correction's in the chain Roll Back follows.
-import { MOVEMENT_HISTORY_EVENT, MOVEMENT_HISTORY_EDITED_EVENT, MOVEMENT_HISTORY_REVERTED_EVENT, MovementHistoryError, isAssignmentReplacementEvent, alignHistoryToGroupJoinDateTx, reverseHistoryMovementTx, latestHistoryMovementRevisionTx, liftCorrectionBoundariesTx as maintainLiftCorrectionBoundariesTx,reapplyCorrectionBoundariesTx as maintainReapplyCorrectionBoundariesTx,replayContractPostingLiftBoundariesTx,replayContractPostingReapplyBoundariesTx, correctionCompanyOnTx } from './movement-history';
+import { MOVEMENT_HISTORY_EVENT, MOVEMENT_HISTORY_EDITED_EVENT, MOVEMENT_HISTORY_REVERTED_EVENT, MovementHistoryError, isAssignmentReplacementEvent, alignHistoryToGroupJoinDateTx, reverseHistoryMovementTx, latestHistoryMovementRevisionTx, liftCorrectionBoundariesTx as maintainLiftCorrectionBoundariesTx,reapplyCorrectionBoundariesTx as maintainReapplyCorrectionBoundariesTx,replayContractPostingLiftBoundariesTx,replayContractPostingReapplyBoundariesTx, correctionCompanyRecordOnTx, CorrectionCompanyConflictError } from './movement-history';
 // c063eea9 — the hire-details correction. It owns its event and the trace the Hired row wears; this module
 // loads the event (it projects no row of its own) and follows its row replacements when rolling back.
 import {
@@ -2011,15 +2011,19 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
         if(source.kind==='movement')continue;
         const placement=placementAt(source.effectiveDate,source.sequence??lastSequence,undefined,false);
         const correction=source.kind==='correction'&&source.sequence!==null?bySequence.get(source.sequence):undefined;
-        const open=!!correction&&correction.eventType==='employment.information.corrected'&&!leftOn&&correctionWithdrawalBlock(correction,withdrawn,edited)===null;
+        const live=!!correction&&correction.eventType==='employment.information.corrected';
+        const block=live?correctionWithdrawalBlock(correction!,withdrawn,edited):null;
+        const open=live&&!leftOn&&block===null;
         // Edit opens the single-employee correction, which corrects the screen fields only.
         const screen=open&&correctionFieldsOf(correction!.payload).every(field=>(INFORMATION_SCREEN_FIELDS as readonly string[]).includes(field));
+        // Board 63a82cd0 — when Edit or Delete is not offered, why (the line explains it and names the right screen).
+        const unavailable=live?correctionActionsUnavailable(block,correction!.payload,!!leftOn,INFORMATION_SCREEN_FIELDS):null;
         recordChanges.push({
           id:'record:'+source.versionId,recordedAt:source.recordedAt,sortSequence:source.sequence??lastSequence,kind:'recordChange',
           effectiveDate:source.effectiveDate,entryDate:source.recordedAt?dateOf(new Date(source.recordedAt)):null,status:'applied',
           endDate:null,remarks:null,reversed:null,canEdit:screen,canReverse:open,
           payrollLocked:false,payrollClosedPeriods:[],payrollWarning:false,
-          ...placement,hireCorrection:null,recordedExit:null,recordedResignation:null,recordChange:source,
+          ...placement,hireCorrection:null,recordedExit:null,recordedResignation:null,recordChange:unavailable?{...source,unavailable}:source,
         });
       }
       // Board f3d30999 — a deleted correction leaves the list; "Show corrected entries" shows it, marked Deleted.
@@ -2029,13 +2033,14 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
         const p=(event.payload??{}) as {withdrawnEventId?:string;reason?:string;effectiveOn?:string};
         const target=events.find(e=>e.id===p.withdrawnEventId);
         if(!target||typeof p.effectiveOn!=='string')continue;
-        const tp=(target.payload??{}) as {fields?:unknown;beforeLabels?:Record<string,unknown>;afterLabels?:Record<string,unknown>};
+        const tp=(target.payload??{}) as {fields?:unknown;beforeLabels?:Record<string,unknown>;afterLabels?:Record<string,unknown>;reason?:unknown};
         const fields=(Array.isArray(tp.fields)?tp.fields:[]).filter((f):f is AssignmentRecordSource['fields'][number]=>(ASSIGNMENT_RECORD_FIELDS as readonly string[]).includes(f as string));
         if(!fields.length)continue; // a correction with no dated record line is listed in the correction history only
         const label=(v:unknown)=>typeof v==='string'&&v?v:null;
         const source:AssignmentRecordSource={versionId:'withdrawn-'+target.id,kind:'correction',effectiveDate:p.effectiveOn,fields,
           values:fields.map(field=>({field,before:label(tp.beforeLabels?.[field]),after:label(tp.afterLabels?.[field])})),changesValues:true,
           eventId:target.id,sequence:target.sequence,actorId:target.actorId,actorName:null,recordedAt:target.occurredAt.toISOString(),movementType:null,
+          reason:typeof tp.reason==='string'&&tp.reason?tp.reason:null,
           withdrawn:{at:event.occurredAt.toISOString(),actorId:event.actorId,actorName:null,reason:p.reason??null}};
         deleted.push(source);
         deletedRows.push({
@@ -3087,7 +3092,7 @@ async function applyComparisonMovementTx(
   const lifted = placement && isCalendarDate(p.effectiveDate) && p.effectiveDate <= todayInKualaLumpur()
     ? await liftCorrectionBoundariesTx(tx, ctx, p.employmentId, p.effectiveDate)
     : null;
-  if (placement) await assertCompanyRecordAgreesTx(tx, ctx, p);
+  if (placement) await assertCompanyRecordAgreesTx(tx, ctx, p, lifted?.boundaries.map(boundary => boundary.liftedId) ?? []);
   const written = await applyComparisonLegsTx(tx, ctx, p, kind, opts);
   if (lifted) await reapplyCorrectionBoundariesTx(tx, ctx, p.employmentId, lifted);
   return written;
@@ -3102,21 +3107,32 @@ async function applyComparisonMovementTx(
  * company that app.company_org_employment_company does not give for that date. That SQL owner answers from the
  * "before" company of the earliest information correction dated after the day and saved after the correction in
  * force on it (ADR-0163's before-image rule, bounded by migration 5696: the latest saved correction controls). Where
- * the two disagree the movement is refused here with a named row code instead of a database error (ADR 2026-11-15
- * dated information corrections, Consequences).
+ * the two disagree the movement is refused here, typed and naming that correction, instead of a database error (ADR
+ * 2026-11-15 dated information corrections, Consequences). Board 43b22d5e (revision 6, migration 8160): a deleted
+ * (withdrawn) correction takes no part, here or in the SQL owner; only active records decide.
  */
-async function assertCompanyRecordAgreesTx(tx: Tx, ctx: SessionContext, p: CreateMovementInput) {
+async function assertCompanyRecordAgreesTx(tx: Tx, ctx: SessionContext, p: CreateMovementInput, liftedVersionIds: readonly string[]) {
   if (!isCalendarDate(p.effectiveDate)) return;
-  const [later] = await tx.select({ effectiveOn: sql<string>`${domainEvent.payload}->>'effectiveOn'` }).from(domainEvent)
-    .where(and(eq(domainEvent.tenantId, ctx.tenantId), eq(domainEvent.subjectEmploymentId, p.employmentId), eq(domainEvent.eventType, 'employment.information.corrected'), sql`${domainEvent.payload}->>'effectiveOn' > ${p.effectiveDate}`))
-    .orderBy(asc(domainEvent.sequence)).limit(1);
-  if (!later) return;
-  const [emp] = await tx.select({ companyId: employment.companyId }).from(employment).where(eq(employment.id, p.employmentId)).limit(1);
-  const recorded = p.kind === 'entityTransfer' && p.companyId ? p.companyId : emp?.companyId;
   // Board 4604dccc r4 (5696): only a before-image of a correction saved after the one in force contradicts the
   // movement; without one the owner answers from the dated record, which the movement itself writes.
-  const owner = await correctionCompanyOnTx(tx, ctx.tenantId, p.employmentId, p.effectiveDate);
-  if (recorded && owner && owner !== recorded) throw new MovementHistoryError('movement_correction_company_record:' + later.effectiveOn);
+  const owner = await correctionCompanyRecordOnTx(tx, ctx.tenantId, p.employmentId, p.effectiveDate);
+  if (!owner?.companyId) return;
+  const [emp] = await tx.select({ companyId: employment.companyId }).from(employment).where(eq(employment.id, p.employmentId)).limit(1);
+  const recorded = p.kind === 'entityTransfer' && p.companyId ? p.companyId : emp?.companyId;
+  if (!recorded || owner.companyId === recorded) return;
+  // The refusal path only: the company's name, the tenant's own name for the event type, and the correction's
+  // Employment History line (its live version, or that of the edit that replaced it), so New Event and Edit can name
+  // them and link to the line.
+  const [named] = await tx.select({ name: company.legalName }).from(company)
+    .where(and(eq(company.tenantId, ctx.tenantId), eq(company.id, owner.companyId))).limit(1);
+  const type = p.typeCode ?? p.kind;
+  const [configured] = await tx.select({ label: movementEventType.label }).from(movementEventType)
+    .where(and(eq(movementEventType.tenantId, ctx.tenantId), eq(movementEventType.code, type))).limit(1);
+  const versionId = await correctionRecordLineTx(tx, ctx.tenantId, p.employmentId, owner.eventId, liftedVersionIds);
+  throw new CorrectionCompanyConflictError(p.effectiveDate, { code: type, label: configured?.label ?? null }, {
+    eventId: owner.eventId, effectiveOn: owner.effectiveOn, fields: owner.fields, companyId: owner.companyId,
+    companyName: named?.name ?? null, versionId,
+  });
 }
 
 async function applyComparisonLegsTx(
