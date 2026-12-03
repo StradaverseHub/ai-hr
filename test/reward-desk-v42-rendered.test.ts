@@ -168,6 +168,9 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
    const at=new URL(page.url());
    expect(at.pathname,`${persona} ${link.from}`).toBe(link.path);
    if(link.search)expect(decodeURIComponent(at.search),`${persona} ${link.from} filters`).toMatch(link.search);
+   // A refused page can still be behind its loading boundary after the redirect settles: wait for the refusal itself
+   // before reading the text (gates 47086295965 and 47093555027 read it early, on a different page each time).
+   if(link.refused&&persona!=='gr')await page.locator('main').getByText(link.refused).first().waitFor({timeout:60000}).catch(()=>undefined);
    const main=await page.locator('main').innerText();
    expect(main).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
    if(link.testid)await page.getByTestId(persona==='gr'?link.testid.allowed:link.testid.refused).first().waitFor();
