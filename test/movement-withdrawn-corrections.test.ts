@@ -22,7 +22,7 @@ import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import {typedCatalogues} from './helpers/message-catalogues';
 
-type Translate=(key:string,values?:Record<string,string>)=>string;
+type Translate=(key:string,values?:Record<string,string|number>)=>string;
 const translator=(locale:string,messages:unknown,namespace:string)=>createTranslator({locale,messages:messages as AbstractIntlMessages,namespace} as Parameters<typeof createTranslator>[0]) as unknown as Translate;
 const dmy=(d:string)=>({'2026-11-12':'12-Nov-2026','2026-04-01':'01-Apr-2026'} as Record<string,string>)[d]??d;
 const catalogues=typedCatalogues({en,ms,ta,th,vi,zh});
