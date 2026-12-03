@@ -21,6 +21,7 @@ import { actorOf, appendEvent } from '../db/events';
 import {
   attendance,
   compensation,
+  companyPayrollConfig,
   employment,
   employmentPayComponent,
   payComponent,
@@ -47,6 +48,8 @@ import { addDaysIso, addMonths, monthOf, monthRange } from '../lib/roster-month'
 // a3d485f6 — "today" for the refusal's suggested date is a CALENDAR DAY, so it goes through the tenant
 // timezone (the repo rule this file's addDaysIso comment states from the other side).
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { resolveAssignedPolicy } from './payroll-policy';
+import { cutOffWindowFor } from './payroll-policy-config';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import { assertPayComponentReady, payComponentIdentityIssues, PENDING_PAY_INPUT_KINDS, type PendingPayInputKind } from '../lib/pay-component-contract';
 import { payItemImportFileName } from '../lib/pay-component-import';
@@ -1840,6 +1843,12 @@ export class FixedTransactionBackwardsError extends Error {
  * `nextFirstOfMonth` is the date the operator can actually use, computed from the tenant's MYT calendar
  * day (see the `today` parameter on setEmploymentPayComponent) rather than from a UTC instant, which
  * names YESTERDAY between 00:00 and 08:00 MYT.
+ *
+ * 5bca6164 (approved by the reporter, 2026-12) — the kernel now DOES prorate a row's own partial window by days, but
+ * only for a pay item with Prorates on (lib/payroll-proration.ts payrollRowProrationRatio): the paid days run from the
+ * later of the hire date and the row's start to the earlier of the employment end and the row's end. A row starting
+ * on the hire date (the production mid-month joiners above) is unchanged. This refusal is deliberately UNCHANGED for
+ * now: relaxing it for prorating items is a separate decision the plan defers.
  */
 export class FixedTransactionMidMonthError extends Error {
   constructor(
@@ -2815,7 +2824,7 @@ export class FixedTransactionEndClosedMonthError extends Error {
  * silent, but the kernel pays every row that touches a month in full (core/payroll.ts), so that month would
  * pay both lines. Same reasoning as the a3d485f6 month scan (FixedTransactionMidMonthError), from the other
  * side. `latestEnd` is the last day of the month before the next line starts: the latest end date that pays
- * once.
+ * once. 5bca6164 leaves it unchanged: a pay item without Prorates still pays every row that touches a month in full.
  */
 export class FixedTransactionEndSameMonthError extends Error {
   constructor(
@@ -2876,6 +2885,9 @@ export function editFixedTransaction(
         validTo: employmentPayComponent.validTo,
         remarks: employmentPayComponent.remarks,
         payrollCycleId: employmentPayComponent.payrollCycleId,
+        // 5bca6164 — the resolved Prorates flag (the row's override, else the pay item's), which decides whether the
+        // end date prorates the month it falls in.
+        prorates: sql<boolean>`coalesce(${employmentPayComponent.prorateOverride}, ${payComponent.prorates})`,
       })
       .from(employmentPayComponent)
       .innerJoin(payComponent, eq(payComponent.id, employmentPayComponent.componentId))
@@ -2919,6 +2931,19 @@ export function editFixedTransaction(
   });
 }
 
+/** 5bca6164 — each closed month's SALARY window for this employee (policy cut-off, else company cut-off, else the
+ * calendar month), resolved the way the payroll run resolves it (cutOffWindowFor). Two indexed reads for one employee. */
+async function salaryWindowsForClosedPeriodsTx(tx: Tx, employmentId: string, periods: readonly string[]) {
+  const policy = await resolveAssignedPolicy(tx, employmentId);
+  const [company] = await tx
+    .select({ cutOffDay: companyPayrollConfig.cutOffDay })
+    .from(companyPayrollConfig)
+    .innerJoin(employment, eq(employment.companyId, companyPayrollConfig.companyId))
+    .where(eq(employment.id, employmentId))
+    .limit(1);
+  return new Map(periods.map((period) => [period, cutOffWindowFor('salary', policy?.config ?? null, company ?? null, period)]));
+}
+
 /**
  * cc8bd87f — set (or clear) the INCLUSIVE end date of ONE live row in place, after the checks the old Stop
  * box never made. Internal to `editFixedTransaction`; `endEmploymentPayComponent` is deliberately left as it
@@ -2932,7 +2957,7 @@ export function editFixedTransaction(
 async function endDateInPlaceTx(
   tx: Tx,
   ctx: SessionContext,
-  row: { id: string; employmentId: string; componentId: string; code: string; validFrom: string; validTo: string | null },
+  row: { id: string; employmentId: string; componentId: string; code: string; validFrom: string; validTo: string | null; prorates?: boolean },
   effectiveTo: string | null,
 ) {
   if (effectiveTo != null && (!isTransactionEffectiveDate(effectiveTo) || effectiveTo < row.validFrom)) {
@@ -2944,9 +2969,19 @@ async function endDateInPlaceTx(
   // Ending part-way through a closed month keeps that month paid in full, so it stays allowed.
   const lo = row.validTo == null ? effectiveTo! : effectiveTo == null ? row.validTo : row.validTo < effectiveTo ? row.validTo : effectiveTo;
   const hi = row.validTo == null || effectiveTo == null ? null : row.validTo > effectiveTo ? row.validTo : effectiveTo;
-  const flipped = (await closedPeriodsTx(tx, row.employmentId))
-    .filter((period) => `${period}-01` > lo && (hi == null || `${period}-01` <= hi))
-    .sort();
+  const closed = await closedPeriodsTx(tx, row.employmentId);
+  const flipped = closed.filter((period) => `${period}-01` > lo && (hi == null || `${period}-01` <= hi));
+  // 5bca6164 — a PRORATING item pays only the days up to its end date in the month that date falls in, so a closed
+  // month changes too when the earlier end falls before that month's last salary day: [lo, hi] then cuts the salary
+  // window W (the calendar month, or the salary cut-off window). That month is refused the same way.
+  if (row.prorates && closed.length) {
+    const windows = await salaryWindowsForClosedPeriodsTx(tx, row.employmentId, closed);
+    for (const period of closed) {
+      const w = windows.get(period)!;
+      if (row.validFrom <= w.end && lo < w.end && (hi == null || hi >= w.start) && !flipped.includes(period)) flipped.push(period);
+    }
+  }
+  flipped.sort();
   if (flipped.length) throw new FixedTransactionEndClosedMonthError(row.code, flipped[0]);
 
   // OVERLAP with another live line of the same pay item. Only the end moves, so only a LATER line can
