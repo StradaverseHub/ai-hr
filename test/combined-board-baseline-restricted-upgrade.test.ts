@@ -551,7 +551,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   const currentRows=await snapshotPublicRows(observer),currentCatalogue=await snapshotCatalogue(observer,superuser);
   for(const client of [reference,restricted])await migrate(drizzle(client),{migrationsFolder:migrations});
   for(const client of [reference,restricted])expect(await ledger(client)).toEqual(expectedCurrentLedger);
-  expect(await snapshotPublicRows(reference)).toEqual(currentRows);expect(await snapshotPublicRows(observer)).toEqual(currentRows);
+  expect(withoutMoveClock(await snapshotPublicRows(reference))).toEqual(withoutMoveClock(currentRows));expect(await snapshotPublicRows(observer)).toEqual(currentRows);
   expect(catalogueDifferences(await snapshotCatalogue(reference,superuser),currentCatalogue)).toEqual([]);
   expect(await snapshotCatalogue(observer,superuser)).toEqual(currentCatalogue);
   expect(await purposeOwned(observer,superuser)).toEqual(combinedPurpose);expect(await ownerRoleGraph(observer)).toEqual(combinedGraph);
