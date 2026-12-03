@@ -36,10 +36,12 @@ vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
 vi.mock('../app/payroll/transactions/fixed/actions', () => ({
   saveFixedTransactionDialogAction: save,
   removeFixedTransactionDialogAction: remove,
+  createFixedTransactionAction: vi.fn(),
 }));
 
 import { FixedTxnList, type FixedTxnRow } from '../app/payroll/transactions/fixed/fixed-list';
 import type { EditFixedDialogLabels } from '../app/payroll/transactions/fixed/edit-fixed-dialog';
+import { FixedToolbar } from '../app/payroll/transactions/fixed/add-fixed-dialog';
 
 const f = messages.payroll.transactions.fixed;
 /** Built exactly as page.tsx builds them — same keys, same catalogue. */
@@ -58,6 +60,8 @@ const LABELS: EditFixedDialogLabels = {
   startDate: f.startDate,
   endDate: f.endDate,
   endDateHint: f.endDateHint,
+  endDateHintProratedLead: f.endDateHintProratedLead,
+  endDateHintProrated: f.endDateHintProrated,
   remarks: f.remarks,
   requiredField: f.requiredField,
   save: f.save,
@@ -93,11 +97,11 @@ const ROW: FixedTxnRow = {
 };
 const OPEN_ROW: FixedTxnRow = { ...ROW, id: 'row-2', code: 'A0031', name: 'TRANSPORT', validTo: null, remarks: null };
 
-function mount(p: { initialEditId?: string | null; initialEditError?: string | null } = {}) {
+function mount(p: { initialEditId?: string | null; initialEditError?: string | null; rows?: FixedTxnRow[] } = {}) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages as never} onError={(e) => { throw e; }}>
       <FixedTxnList
-        rows={[ROW, OPEN_ROW]}
+        rows={p.rows ?? [ROW, OPEN_ROW]}
         employmentId="emp-1"
         employee={{ code: 'A0102', name: 'Nur Aisyah binti Ahmad' }}
         cycleLabels={{ regular: 'Regular' }}
@@ -294,5 +298,42 @@ describe('cc8bd87f — an old link opens the pop-up', () => {
   it('no edit id: nothing opens by itself', () => {
     mount();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('5bca6164 — the End Date hint of a prorated pay item', () => {
+  it('a row whose pay item prorates says the part month is paid by days; any other row keeps today’s hint', async () => {
+    const user = userEvent.setup();
+    mount({ rows: [{ ...ROW, prorated: true }, OPEN_ROW] });
+    let dialog = await openRow(user, 0);
+    const hint = within(dialog).getByTestId('fixed-end-date-prorated-hint');
+    expect(hint).toHaveTextContent(`${f.endDateHintProratedLead} ${f.endDateHintProrated}`);
+    expect(within(dialog).queryByText(f.endDateHint)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: f.cancel }));
+    dialog = await openRow(user, 1);
+    expect(within(dialog).queryByTestId('fixed-end-date-prorated-hint')).toBeNull();
+    expect(within(dialog).getByText(f.endDateHint)).toBeInTheDocument();
+  });
+
+  it('the Add form shows the same hint only while a prorated pay item is chosen', async () => {
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages as never} onError={(e) => { throw e; }}>
+        <FixedToolbar
+          employmentId="emp-1"
+          defaultStart="2026-11-01"
+          components={[
+            { id: 'c-allowance', code: 'ALLOWANCE', name: 'Fixed allowance', prorates: true },
+            { id: 'c-housing', code: 'HOUSING', name: 'Housing allowance', prorates: false },
+          ]}
+          cycles={[{ id: 'cy-monthly', name: 'Monthly' }]}
+        />
+      </NextIntlClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: f.addNew }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByTestId('fixed-end-date-prorated-hint')).toHaveTextContent(f.endDateHintProrated);
+    await user.selectOptions(field<HTMLSelectElement>(dialog, 'select[name="componentId"]'), 'c-housing');
+    expect(within(dialog).queryByTestId('fixed-end-date-prorated-hint')).toBeNull();
   });
 });
