@@ -41054,29 +41054,25 @@
     }
   },
   "derivedOrganisation": {
-    "historical": "此日期没有适用的经审核映射。忽略手动组织值，并保留历史值。",
-    "title": "来自集团结构的组织信息",
+    "historical": "此日期没有适用的业务单元。手动填写的组织值将被忽略；历史值会保留。",
+    "title": "业务单元（来自公司）",
     "businessUnit": "业务单元",
-    "parentCompany": "母公司",
-    "businessGroup": "业务集团",
-    "derived": "根据集团结构设置",
+    "derived": "取自组织页面上公司的业务单元",
     "reference": "参考日期 {date} · 版本 {version}",
-    "pending": "公司不在集团结构中",
+    "pending": "公司尚未设置业务单元",
     "missingBusinessUnit": "尚未分配业务单元",
-    "topLevel": "顶层公司 — 无母公司",
-    "preparation": "尚未发布经审核的映射。继续使用现有组织字段。",
-    "loading": "正在加载集团结构…",
-    "unavailable": "集团结构暂不可用。保存组织信息前请重新加载。",
-    "groupingBlocked": "集团结构标记待处理",
-    "groupingHint": "请先审核并发布公司映射，再进行薪酬或工资分组。仍可保存雇佣信息。"
+    "preparation": "尚未启用业务单元。继续使用现有组织字段。",
+    "loading": "正在加载业务单元…",
+    "unavailable": "无法获取公司的业务单元。保存组织信息前请重新加载。",
+    "groupingBlocked": "业务单元标记待处理",
+    "groupingHint": "请先在组织页面设置公司的业务单元，再进行薪酬或工资分组。仍可保存雇佣信息。",
+    "assigned": "已分配业务单元（您无权查看）"
   },
   "personnelOrganisationFilters": {
     "updatingResults": "正在更新结果…",
     "applyFailed": "无法应用筛选条件。请重试。",
     "retryRead": "重试",
     "businessUnit": "业务单位",
-    "parentCompany": "母公司",
-    "businessGroup": "业务组",
     "jobGrade": "职级",
     "position": "职位",
     "confirmation": "转正状态",
@@ -41091,7 +41087,7 @@
     "missing_business_unit": "缺少业务单位",
     "missing_job_grade": "缺少职级",
     "missing_direct_superior": "缺少直属上司",
-    "company_not_in_structure": "公司不在集团架构中",
+    "company_not_in_structure": "公司没有业务单元",
     "suspected_duplicate": "疑似重复",
     "privateSearch": "私密搜索",
     "selectAll": "选择组内全部公司",
@@ -47613,9 +47609,9 @@
     "noneReady": "{year} 年尚无公司准备就绪。",
     "noneReadyLeftOut": "{count, plural, other {# 家公司未纳入}}。原因及修正位置列于下方。公司设置完成后会自动加入此表格。",
     "leftOutFix": {
-      "publish": "前往人事管理发布",
-      "setUp": "前往人事管理设置",
-      "check": "前往人事管理检查"
+      "publish": "前往组织页面设置",
+      "setUp": "前往组织页面设置",
+      "check": "前往组织页面检查"
     },
     "noYear": "尚未创建 {year} 薪酬年度。",
     "description": "创建薪酬年度，然后为每家公司选择薪资结构、奖金矩阵和计划类型。",
@@ -47672,10 +47668,10 @@
       "test_demo": "测试或演示公司",
       "alias": "其他公司的别名",
       "structure": "业务单元尚未确认",
-      "structure_not_published": "集团结构尚未发布",
-      "no_business_unit": "集团结构中没有业务单元",
-      "parent_unavailable": "集团结构中的母公司不可用",
-      "structure_cycle": "集团结构循环回到此公司"
+      "structure_not_published": "尚未设置业务单元",
+      "no_business_unit": "此公司未设置业务单元",
+      "parent_unavailable": "母公司不可用",
+      "structure_cycle": "母公司链接循环回到此公司"
     },
     "rebindNotificationTitle": "薪酬评审已更新",
     "rebindNotificationBody": "公司薪资结构或奖金矩阵已更改。作为当前审批人，请在批准前查看重新计算的建议。",
@@ -49388,8 +49384,8 @@
       "branch": "分行系数"
     },
     "coreMismatch": "员工核心：{unit}",
-    "coreMissing": "不在集团架构中",
-    "coreLink": "打开集团架构",
+    "coreMissing": "未设置业务单元",
+    "coreLink": "在组织页面设置业务单元",
     "tableNote": "公司 CEO、BU CEO 和 PBP 从员工核心模块的在职员工中选择。登录权限仍来自访问权限页面（显示在每个选择下方）。将公司移至另一业务单元，其审批也随之转至该 BU 的 CEO。奖金结构沿用该公司评审计划中的奖金库。",
     "route": {
       "title": "年终审批路线 · 时间线",

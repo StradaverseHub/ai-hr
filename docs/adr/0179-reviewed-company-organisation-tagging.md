@@ -15,3 +15,9 @@ Verification is hosted only: service database fixtures cover scope/tenant/date/i
 Account admission is separately owned by the canonical encrypted-credential bridge. The engine migration installs a fail-closed private placeholder; the following bridge migration must replace it and the server must refresh cryptographically bound proofs before use. Native roles alone never establish that a suspended or expired login may approve or publish.
 
 Already-entered future hire intervals appear in the frozen report with their proven projection date. Projection starts at that existing interval, before the next independently published mapping boundary. No interval is invented for a future or inactive employment.
+
+## Superseded in part, 4 December 2026 (board bdaae643)
+
+The prepare / approve / stage / publish workflow and its page are replaced by
+[Business Unit owned by the Organization page](2026-12-04-business-unit-owned-by-organization-page.md) (migration 8230).
+The stored mapping, its dated readers, the assignment guards, the parent guard and the audit owner described here stay.

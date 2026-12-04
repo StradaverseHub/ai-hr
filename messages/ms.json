@@ -41054,29 +41054,25 @@
     }
   },
   "derivedOrganisation": {
-    "historical": "Tiada pemetaan yang disemak berkuat kuasa pada tarikh ini. Nilai organisasi manual diabaikan; nilai sejarah dikekalkan.",
-    "title": "Organisasi daripada Struktur kumpulan",
+    "historical": "Tiada Unit Perniagaan berkuat kuasa pada tarikh ini. Nilai organisasi manual diabaikan; nilai sejarah dikekalkan.",
+    "title": "Unit Perniagaan (daripada syarikat)",
     "businessUnit": "Unit Perniagaan",
-    "parentCompany": "Syarikat induk",
-    "businessGroup": "Kumpulan perniagaan",
-    "derived": "Ditetapkan daripada Struktur kumpulan",
+    "derived": "Ditetapkan daripada Unit Perniagaan syarikat di halaman Organisasi",
     "reference": "Tarikh rujukan {date} · Versi {version}",
-    "pending": "Syarikat tiada dalam Struktur kumpulan",
+    "pending": "Syarikat belum mempunyai Unit Perniagaan",
     "missingBusinessUnit": "Unit Perniagaan belum ditetapkan",
-    "topLevel": "Syarikat peringkat atas — tiada induk",
-    "preparation": "Tiada pemetaan yang disemak telah diterbitkan. Medan organisasi sedia ada masih digunakan.",
-    "loading": "Memuatkan Struktur kumpulan…",
-    "unavailable": "Struktur kumpulan tidak tersedia. Muat semula sebelum menyimpan butiran organisasi.",
-    "groupingBlocked": "Penandaan Struktur kumpulan belum selesai",
-    "groupingHint": "Semak dan terbitkan pemetaan syarikat sebelum pengelompokan Ganjaran atau gaji. Butiran pekerjaan masih boleh disimpan."
+    "preparation": "Unit Perniagaan belum diaktifkan. Medan organisasi sedia ada masih digunakan.",
+    "loading": "Memuatkan Unit Perniagaan…",
+    "unavailable": "Unit Perniagaan syarikat tidak tersedia. Muat semula sebelum menyimpan butiran organisasi.",
+    "groupingBlocked": "Penandaan Unit Perniagaan belum selesai",
+    "groupingHint": "Tetapkan Unit Perniagaan syarikat di halaman Organisasi sebelum pengelompokan Ganjaran atau gaji. Butiran pekerjaan masih boleh disimpan.",
+    "assigned": "Unit Perniagaan ditetapkan (tidak kelihatan kepada anda)"
   },
   "personnelOrganisationFilters": {
     "updatingResults": "Mengemas kini hasil…",
     "applyFailed": "Penapis tidak dapat digunakan. Cuba lagi.",
     "retryRead": "Cuba lagi",
     "businessUnit": "Unit perniagaan",
-    "parentCompany": "Syarikat induk",
-    "businessGroup": "Kumpulan perniagaan",
     "jobGrade": "Gred jawatan",
     "position": "Jawatan",
     "confirmation": "Status pengesahan",
@@ -41091,7 +41087,7 @@
     "missing_business_unit": "Unit perniagaan tiada",
     "missing_job_grade": "Gred jawatan tiada",
     "missing_direct_superior": "Penyelia langsung tiada",
-    "company_not_in_structure": "Syarikat tiada dalam struktur kumpulan",
+    "company_not_in_structure": "Syarikat tiada Unit Perniagaan",
     "suspected_duplicate": "Disyaki pendua",
     "privateSearch": "Carian peribadi",
     "selectAll": "Pilih semua dalam kumpulan",
@@ -47613,9 +47609,9 @@
     "noneReady": "Belum ada syarikat yang sedia untuk {year}.",
     "noneReadyLeftOut": "{count, plural, other {# syarikat diketepikan}}. Sebab dan tempat untuk membetulkannya disenaraikan di bawah. Sebaik sahaja syarikat disediakan, ia masuk ke grid ini dengan sendirinya.",
     "leftOutFix": {
-      "publish": "Terbitkan dalam Pengurusan Kakitangan",
-      "setUp": "Sediakan dalam Pengurusan Kakitangan",
-      "check": "Semak dalam Pengurusan Kakitangan"
+      "publish": "Sediakan di halaman Organisasi",
+      "setUp": "Tetapkan di halaman Organisasi",
+      "check": "Semak di halaman Organisasi"
     },
     "noYear": "Tahun ganjaran {year} belum dicipta.",
     "description": "Cipta tahun ganjaran, kemudian pilih struktur gaji, matriks bonus dan jenis pelan bagi setiap syarikat.",
@@ -47672,10 +47668,10 @@
       "test_demo": "Syarikat ujian atau demo",
       "alias": "Alias syarikat lain",
       "structure": "Unit Perniagaan belum disahkan",
-      "structure_not_published": "Struktur kumpulan belum diterbitkan",
-      "no_business_unit": "Tiada Unit Perniagaan dalam struktur kumpulan",
-      "parent_unavailable": "Syarikat induk tidak tersedia dalam struktur kumpulan",
-      "structure_cycle": "Struktur kumpulan berpusing kembali kepada syarikat ini"
+      "structure_not_published": "Unit Perniagaan belum disediakan",
+      "no_business_unit": "Tiada Unit Perniagaan ditetapkan untuk syarikat ini",
+      "parent_unavailable": "Syarikat induk tidak tersedia",
+      "structure_cycle": "Pautan syarikat induk berpusing kembali kepada syarikat ini"
     },
     "rebindNotificationTitle": "Semakan ganjaran dikemas kini",
     "rebindNotificationBody": "Struktur gaji atau matriks bonus syarikat telah berubah. Sebagai pelulus semasa, semak cadangan yang dikira semula sebelum meluluskan.",
@@ -49388,8 +49384,8 @@
       "branch": "Faktor cawangan"
     },
     "coreMismatch": "Employee Core: {unit}",
-    "coreMissing": "Tiada dalam struktur Kumpulan",
-    "coreLink": "Buka struktur Kumpulan",
+    "coreMissing": "Tiada Unit Perniagaan ditetapkan",
+    "coreLink": "Tetapkan Unit Perniagaan di halaman Organisasi",
     "tableNote": "CEO Syarikat, CEO BU dan PBP dipilih daripada pekerja aktif dalam modul Employee Core. Hak log masuk masih datang daripada halaman Akses (ditunjukkan di bawah setiap pilihan). Memindahkan syarikat ke unit perniagaan lain memindahkan kelulusannya kepada CEO BU tersebut. Struktur bonus mengikut pustaka bonus dalam pelan semakan syarikat.",
     "route": {
       "title": "Laluan kelulusan akhir tahun · garis masa",

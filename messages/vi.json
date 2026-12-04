@@ -41054,29 +41054,25 @@
     }
   },
   "derivedOrganisation": {
-    "historical": "Không có ánh xạ đã xét duyệt áp dụng vào ngày này. Bỏ qua giá trị tổ chức nhập tay; giữ nguyên giá trị lịch sử.",
-    "title": "Cơ cấu từ Sơ đồ tập đoàn",
+    "historical": "Không có Đơn vị kinh doanh nào áp dụng vào ngày này. Giá trị tổ chức nhập tay bị bỏ qua; giá trị lịch sử được giữ lại.",
+    "title": "Đơn vị kinh doanh (theo công ty)",
     "businessUnit": "Đơn vị kinh doanh",
-    "parentCompany": "Công ty mẹ",
-    "businessGroup": "Tập đoàn kinh doanh",
-    "derived": "Được xác định từ Sơ đồ tập đoàn",
+    "derived": "Lấy từ Đơn vị kinh doanh của công ty trên trang Tổ chức",
     "reference": "Ngày tham chiếu {date} · Phiên bản {version}",
-    "pending": "Công ty chưa có trong Sơ đồ tập đoàn",
+    "pending": "Công ty chưa có Đơn vị kinh doanh",
     "missingBusinessUnit": "Chưa gán đơn vị kinh doanh",
-    "topLevel": "Công ty cấp cao nhất — không có công ty mẹ",
-    "preparation": "Chưa công bố ánh xạ đã xét duyệt. Các trường tổ chức hiện tại vẫn được áp dụng.",
-    "loading": "Đang tải Sơ đồ tập đoàn…",
-    "unavailable": "Không thể tải Sơ đồ tập đoàn. Hãy tải lại trước khi lưu thông tin tổ chức.",
-    "groupingBlocked": "Đang chờ gán cơ cấu tập đoàn",
-    "groupingHint": "Xét duyệt và công bố ánh xạ công ty trước khi nhóm Lương thưởng hoặc bảng lương. Vẫn có thể lưu thông tin việc làm."
+    "preparation": "Đơn vị kinh doanh chưa được bật. Các trường tổ chức hiện có vẫn tiếp tục áp dụng.",
+    "loading": "Đang tải Đơn vị kinh doanh…",
+    "unavailable": "Không có Đơn vị kinh doanh của công ty. Hãy tải lại trước khi lưu thông tin tổ chức.",
+    "groupingBlocked": "Việc gắn thẻ Đơn vị kinh doanh đang chờ xử lý",
+    "groupingHint": "Hãy đặt Đơn vị kinh doanh của công ty trên trang Tổ chức trước khi nhóm Đãi ngộ hoặc bảng lương. Vẫn có thể lưu thông tin việc làm.",
+    "assigned": "Đã gán Đơn vị kinh doanh (bạn không được xem)"
   },
   "personnelOrganisationFilters": {
     "updatingResults": "Đang cập nhật kết quả…",
     "applyFailed": "Không thể áp dụng bộ lọc. Vui lòng thử lại.",
     "retryRead": "Thử lại",
     "businessUnit": "Đơn vị kinh doanh",
-    "parentCompany": "Công ty mẹ",
-    "businessGroup": "Nhóm kinh doanh",
     "jobGrade": "Bậc công việc",
     "position": "Chức danh",
     "confirmation": "Trạng thái xác nhận",
@@ -41091,7 +41087,7 @@
     "missing_business_unit": "Thiếu đơn vị kinh doanh",
     "missing_job_grade": "Thiếu bậc công việc",
     "missing_direct_superior": "Thiếu cấp trên trực tiếp",
-    "company_not_in_structure": "Công ty không thuộc cơ cấu tập đoàn",
+    "company_not_in_structure": "Công ty chưa có Đơn vị kinh doanh",
     "suspected_duplicate": "Nghi trùng lặp",
     "privateSearch": "Tìm kiếm riêng tư",
     "selectAll": "Chọn tất cả trong nhóm",
@@ -47613,9 +47609,9 @@
     "noneReady": "Chưa có công ty nào sẵn sàng cho năm {year}.",
     "noneReadyLeftOut": "{count, plural, other {# công ty không được đưa vào}}. Lý do và nơi khắc phục được liệt kê bên dưới. Khi công ty được thiết lập, công ty sẽ tự động vào bảng này.",
     "leftOutFix": {
-      "publish": "Công bố trong Quản lý nhân sự",
-      "setUp": "Thiết lập trong Quản lý nhân sự",
-      "check": "Kiểm tra trong Quản lý nhân sự"
+      "publish": "Thiết lập trên trang Tổ chức",
+      "setUp": "Đặt trên trang Tổ chức",
+      "check": "Kiểm tra trên trang Tổ chức"
     },
     "noYear": "Chưa tạo năm đãi ngộ {year}.",
     "description": "Tạo năm đãi ngộ, rồi chọn cơ cấu lương, ma trận thưởng và loại kế hoạch cho từng công ty.",
@@ -47672,10 +47668,10 @@
       "test_demo": "Công ty thử nghiệm hoặc minh họa",
       "alias": "Bí danh của công ty khác",
       "structure": "Chưa xác nhận đơn vị kinh doanh",
-      "structure_not_published": "Cấu trúc tập đoàn chưa được công bố",
-      "no_business_unit": "Không có đơn vị kinh doanh trong cấu trúc tập đoàn",
-      "parent_unavailable": "Công ty mẹ không khả dụng trong cấu trúc tập đoàn",
-      "structure_cycle": "Cấu trúc tập đoàn vòng lại chính công ty này"
+      "structure_not_published": "Đơn vị kinh doanh chưa được thiết lập",
+      "no_business_unit": "Công ty này chưa được đặt Đơn vị kinh doanh",
+      "parent_unavailable": "Công ty mẹ không khả dụng",
+      "structure_cycle": "Liên kết công ty mẹ quay vòng lại công ty này"
     },
     "rebindNotificationTitle": "Đã cập nhật đánh giá đãi ngộ",
     "rebindNotificationBody": "Cơ cấu lương hoặc ma trận thưởng của công ty đã thay đổi. Với vai trò người phê duyệt hiện tại, hãy xem xét các đề xuất đã tính lại trước khi phê duyệt.",
@@ -49388,8 +49384,8 @@
       "branch": "Hệ số chi nhánh"
     },
     "coreMismatch": "Employee Core: {unit}",
-    "coreMissing": "Không có trong cơ cấu Tập đoàn",
-    "coreLink": "Mở cơ cấu Tập đoàn",
+    "coreMissing": "Chưa đặt Đơn vị kinh doanh",
+    "coreLink": "Đặt Đơn vị kinh doanh trên trang Tổ chức",
     "tableNote": "CEO công ty, BU CEO và PBP được chọn từ nhân viên đang làm việc trong mô-đun Employee Core. Quyền đăng nhập vẫn do trang Quyền truy cập cấp (hiển thị dưới mỗi lựa chọn). Chuyển một công ty sang đơn vị kinh doanh khác sẽ chuyển việc phê duyệt sang CEO của BU đó. Cơ cấu thưởng theo thư viện thưởng trong kế hoạch đánh giá của công ty.",
     "route": {
       "title": "Quy trình phê duyệt cuối năm · dòng thời gian",

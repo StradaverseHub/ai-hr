@@ -39,3 +39,11 @@ No production deployment is authorized by this decision or by a focused CI pass.
   `app.reward_year_cycle_merge` (owner only, `scripts/rewards-year-cycle-merge.ts`, dry run first). It refuses and lists
   each conflict (opened cycle, sign-offs, different settings, different named people or route dates for the same scope,
   rows in any other table referencing the cycle) instead of choosing; deployment does not run it.
+
+## Amendment, 4 December 2026 (board bdaae643): the Business Unit is set on the Organization page
+
+The Group structure page is removed. A company's dated Business Unit is now changed only from the Organization page
+(doer and independent checker; [Business Unit owned by the Organization page](2026-12-04-business-unit-owned-by-organization-page.md),
+migration 8230). It writes the same mapping record the grid reads and emits the same `organisation-tag-run.published`
+event, so membership and the outbox are unchanged. "Companies left out" links its structure reasons to
+`/admin/organization?unmapped=1` (`REWARD_GROUP_STRUCTURE_HREF`).
