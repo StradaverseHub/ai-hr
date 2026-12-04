@@ -261,6 +261,8 @@ export const COMPANY_REFERRERS: readonly CompanyRef[] = [
   { table: 'pay_formula_test', column: 'company_id', disposition: 'payroll', existsFunction: 'app.pay_formula_company_in_use', note: 'Immutable saved formula tests retain their selected paying company and private calculation evidence.' },
   { table: 'pay_formula_evaluation', column: 'company_id', disposition: 'payroll', existsFunction: 'app.pay_formula_company_in_use', note: 'Immutable payroll formula evaluations retain the original paying company, including after a payroll reset or draft deletion.' },
   { table: 'payroll_batch', column: 'company_id', disposition: 'payroll', note: 'A payroll run. Its payslips hang off it, so this is where every payslip is counted.' },
+  // Board 6c833a14 (migration 8210) — who payroll does not pay, with its audit trail (soft removal only, no DELETE grant).
+  { table: 'payroll_exclusion', column: 'company_id', disposition: 'payroll', note: 'A Payroll Exclusion with who added, changed or removed it: payroll history that stays with the company.' },
   { table: 'pay_period', column: 'company_id', disposition: 'payroll', note: 'A payroll period opened or closed for the company.' },
   { table: 'pcb_payment', column: 'company_id', disposition: 'payroll', note: 'A recorded PCB tax payment to LHDN. Money that has left the company.' },
   { table: 'payroll_individual_txn', column: 'company_id', disposition: 'payroll', note: 'A one-off payroll transaction keyed for an employee.' },

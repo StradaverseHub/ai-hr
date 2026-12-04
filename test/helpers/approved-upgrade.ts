@@ -584,6 +584,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11570,when:1795495008170,tag:'8170_reward_org_structure_sync'},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper only).
  {idx:11590,when:1795495008190,tag:'8190_reward_cycle_readiness_year'},
+ // Board 6c833a14 — Payroll Exclusion: one new table, its grants, row security and a per-statement policy helper.
+ {idx:11610,when:1795495008210,tag:'8210_payroll_exclusion'},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review (one new table, one
  // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
  {idx:11710,when:1795495008310,tag:'8310_reward_er_cases'},
@@ -660,6 +662,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8160_movement_withdrawn_corrections':'278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890',
  '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
  '8190_reward_cycle_readiness_year':'06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b',
+ '8210_payroll_exclusion':'28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5',
  '8310_reward_er_cases':'6a46184503f0f8434ae9936796ef93921d6eb48ac8100ac2118ff36d5732af03',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
