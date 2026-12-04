@@ -1083,7 +1083,9 @@ export async function correctHireDetails(
           validTo: v.row.validTo,
         })
         .returning({ id: assignment.id });
-      await recordEmploymentOrganisationTagsTx(tx,ctx,{employmentId:input.employmentId,companyId:v.companyId,asOf:v.row.validFrom,trigger:'correction'});
+      // Board 7266d016 — a zero-length hire record (closed by a movement on its own first day) covers no day: the
+      // organisation tags of that day belong to the movement's record, which this loop tags when it changes it.
+      if (!zeroLength(v.row)) await recordEmploymentOrganisationTagsTx(tx,ctx,{employmentId:input.employmentId,companyId:v.companyId,asOf:v.row.validFrom,trigger:'correction'});
       replaced.push({
         supersededId: v.row.id,
         replacementId: ins.id,
