@@ -26022,6 +26022,7 @@
         "notice": "已提交辞呈（正在通知期）",
         "grade": "职级变更",
         "salary": "薪资记录变更",
+        "exclusion": "日期在加薪排除期内的新薪资变更",
         "other": "其他记录详情变更"
       },
       "confirmHelp": "展开一行可查看姓名。确认后，快照日期将移至此日期，并清除有变化人员的数据核验。",
@@ -41361,6 +41362,13 @@
     "eyebrow": "薪酬审核",
     "eyebrowCycle": "周期 {cycle}",
     "dataAsAt": "数据截至 {date}",
+    "dataAsAtProvisional": "数据截至 {date}（届时之前为暂定）",
+    "dataAsAtFinal": "数据截至 {date} · 最终",
+    "dataAsAtHint": "正在使用截至 {date} 的数据；最终数据将按截至 {final} 提取",
+    "dataAsAtHintNone": "最终数据将按截至 {final} 提取",
+    "provisional": "暂定",
+    "final": "最终",
+    "rewardYear": "奖励年度",
     "greeting": {
       "greetingMorning": "早上好，{name}",
       "greetingAfternoon": "下午好，{name}",
@@ -41404,6 +41412,8 @@
     "caption": "显示中的公司及其状态、截止日期、人数和公司表单",
     "columns": {
       "company": "公司",
+      "year": "奖励年度",
+      "dataAsAt": "数据截至",
       "status": "状态",
       "due": "截止",
       "headcount": "人数",
@@ -49698,6 +49708,7 @@
       "offcycle": "在此期间生效的非周期调整会阻止年终调薪",
       "performanceYear": "开始日之后入职者按比例获得奖金",
       "snapshotDate": "评审的计量日期（截止日从此日起算）",
+      "snapshotDateFixed": "每个评审均以其奖励年度的 12 月 31 日为准。在此之前，仍在准备中的公司每晚更新；最终数据在此后的第一个晚上按截至 12 月 31 日提取。",
       "caseDecisionBy": "必须早于公司 CEO 截止日",
       "due_bu": "在公司 CEO 处",
       "due_returned": "已退回公司 CEO",
@@ -49735,7 +49746,8 @@
       "locked": "该更改未保存。请重试。",
       "failed": "该更改未保存。请重试。"
     },
-    "clear": "清除"
+    "clear": "清除",
+    "fixed": "固定：{date}"
   },
   "rewardTeamReview": {
     "title": "团队评审",
@@ -50626,7 +50638,6 @@
   },
   "rewardDataCentre": {
     "title": "数据中心",
-    "description": "本次评审所依据的数据。员工数据来自 Employee Core，公司数据来自“组织与审批路线”；此处只需上传薪资结构。",
     "noAccess": "您无权访问数据中心",
     "noAccessHelp": "Group Rewards 以及参与年度评审公司的 PBP 可以打开此页面。如需访问权限，请联系 Group Rewards。",
     "tabs": {
@@ -50854,39 +50865,12 @@
         "notice": "开始通知期",
         "grade": "职级变更",
         "salary": "薪资变更",
+        "exclusion": "排除期内薪资变更",
         "other": "其他记录变更"
       }
     },
     "sets": {
-      "note": "员工数据和公司数据均从系统读取，无需上传。晋升提名在团队审核中每个人的卡片上进行。薪资结构在下方上传或编辑，并以带日期、有记录的版本保存在 AIHR 中。",
-      "fieldsReceived": "已接收字段",
-      "fieldsUsed": "已使用字段",
-      "employee": {
-        "title": "员工数据",
-        "source": "来自 Employee Core",
-        "description": "员工详情、PIP / ER / 离职通知期 / 高管计划标记、职级、入职和转正日期、部门、分行和成本中心，按评审快照日期从 Employee Core 读取。无需上传。",
-        "read": "从 Employee Core 读取",
-        "readLine": "{companies, plural, one {# 家公司} other {# 家公司}}共 {people} 人 · 截至快照日期 {date}",
-        "corrections": "更正请在 Employee Core 中进行，而不是在这里。"
-      },
-      "employeeFields": {
-        "name": "姓名",
-        "code": "员工编号",
-        "company": "公司",
-        "businessUnit": "业务单位",
-        "grade": "职级",
-        "hire": "入职日期",
-        "confirmation": "转正日期",
-        "department": "部门",
-        "branch": "分行",
-        "costCentre": "成本中心",
-        "notice": "离职通知期",
-        "pip": "PIP",
-        "er": "ER",
-        "senior": "高管计划",
-        "directReports": "BU CEO / EC 直接下属",
-        "ratings": "评级"
-      },
+      "note": "员工数据和公司数据自动从 Employee Core 和 Organisation & route 同步。此处仅维护薪资结构。",
       "ratings": {
         "title": "评级与薪酬历史",
         "source": "来自校准和以往评审",
@@ -50896,22 +50880,29 @@
         "history": "薪酬历史 · 最近三年",
         "historyLine": "来自 AIHR 中的以往评审，以及 AIHR 之前年份的历史上传",
         "upload": "上传 AIHR 之前年份的历史"
-      },
-      "company": {
-        "title": "公司数据",
-        "source": "来自组织架构",
-        "description": "PAT 目标与达成、PBP 和奖金结构从“组织与审批路线”读取。无需上传。",
-        "read": "从“组织与审批路线”读取",
-        "readLine": "{units, plural, one {# 个业务单位} other {# 个业务单位}}中的 {companies, plural, one {# 家公司} other {# 家公司}}",
-        "open": "打开“组织与审批路线”"
-      },
-      "companyFields": {
-        "company": "公司",
-        "businessUnit": "业务单位",
-        "pat": "PAT 目标与达成",
-        "pbp": "PBP",
-        "bonusStructure": "奖金结构",
-        "route": "审批路线"
+      }
+    },
+    "sync": {
+      "asAt": "数据截至 {year} 年 12 月 31 日",
+      "provisional": "暂定",
+      "final": "最终",
+      "taken": "于 {at} 提取",
+      "lastSynced": "上次同步 {at}",
+      "running": "正在同步",
+      "none": "首次同步于今晚 02:00",
+      "partial": "{count, plural, other {# 家公司}}未更新 – 请查看数据检查",
+      "failed": "同步失败 {at} – 将于 {retry} 重试",
+      "stillFailing": "仍然失败 – 我们今晚会再试。如持续出现，请联系支持。",
+      "using": "正在使用截至 {date} 的数据",
+      "legacy": "{year} 年在自动同步上线前已结束。每个评审保留其准备时使用的数据。",
+      "provisionalHelp": "仍在准备中的公司，其员工数据每晚 02:00（吉隆坡时间）同步。最终数据在此后的第一个晚上按截至 {year} 年 12 月 31 日提取。",
+      "notSyncedTitle": "上次同步未更新",
+      "fixAtSource": "这些公司保留之前的数据。请在 Employee Core 或 Organization 中更正记录；下一次夜间同步会自动获取。",
+      "reasons": {
+        "structure_pending": "某员工的集团结构标签未确认",
+        "overlapping_assignment": "某员工的任职有重叠",
+        "review_changed": "同步期间该评审正在被修改；今晚会再试",
+        "other": "其他记录问题"
       }
     },
     "structure": {

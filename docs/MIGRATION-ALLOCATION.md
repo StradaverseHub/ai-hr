@@ -1,3 +1,23 @@
+# Boards 182c7136 + 88e26a6f: the Rewards nightly employee-data sync and the reward year's data, 5 December 2026
+
+Reserve `8270_reward_year_data_sync`, journal index `11670`, timestamp `1795495008270`, SQL SHA-256
+`cb13d962514fd72ac979524d1c8110241749716fe7c568f435222e211defe5b6`. Built on main `17175126a2`, whose journal ends at
+`8190` (index `11590`). The coordinator allocated 8270 on 4 December 2026 with `8230` (bdaae643), `8250` (another
+session) and `8290`/`8310` reserved; the timestamp sorts above 8250's slot. Depends on 6380 (the native system-kind
+kernel: `app.bulk_job_admit`, seals, held proofs), 7710 (the creator's OneHR, architecture and floor sources), 7970/8010
+(the Data check and readiness permission), 8170 (`reward_year_cycle`) and the reward tables it reads.
+
+New: four tables (`reward_year_data`, `reward_data_sync_run`, `reward_unit_data_update`, `reward_entry_source_prior`;
+RLS on, no policy, no application grant), the `reward_data_sync` bulk-job kind (the second native worker system kind,
+owner decision 4 December 2026), `app.bulk_job_admit()` restated from 6380 with one marked reward branch, owner-only
+functions (`app.reward_data_sync_job_held`, `_runner`, `_admit`, `_begin`, `_org_tags`, `_roster`, `_architecture`,
+`_record`, `_finish`), three runner-only owner SELECT policies on `reward_snapshot_comp_movement`,
+`job_architecture_position_revision` and `job_architecture_catalogue_revision`, and two application readers
+(`app.reward_data_sync_status(uuid)`, `app.reward_year_data_states()`). Backfill: one `legacy` row per tenant for each
+reward year before the current Kuala Lumpur year that has a year cycle; no review changes, no Access-exclusive lock.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. This
+entry carries no deployment authority.
+
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 
 Reserve `8170_reward_org_structure_sync`, journal index `11570`, timestamp `1795495008170`, SQL SHA-256

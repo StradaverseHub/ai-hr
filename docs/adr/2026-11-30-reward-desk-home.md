@@ -73,3 +73,15 @@ other roles see the tag only for a legacy unit-policy exemption, as on the revie
 - The old dashboard components (`app/rewards/dashboard*.tsx`, `offcycle-dashboard.tsx`) are no longer used by Home and
   remain for the interim Budget and Off-Cycle pages.
 - Raising a recorded Home budget needs a note here.
+
+## Amendment, 5 December 2026: reward year and "Data as at" (board 182c7136)
+
+- Home opens on the current reward year (the HR date owner's year when it has reviews in view, else the latest) and
+  offers a Reward year filter (`year` URL parameter; picking a year clears the business-unit and company picks).
+- The Companies table gains Reward year and Data as at: "31 Dec 2026 · Provisional" with the hover note "Using data as
+  at [the review's data date]; final data will be taken as at 31 Dec 2026", and "31 Dec 2026 · Final" once the 31
+  December data is taken (`packs/rewards/data-sync-model.ts`, nightly sync in the Data Centre ADR). A year that ended
+  before the sync shows the review's own data date. The header reads "Data as at 31 Dec 2026 (provisional until then)".
+- The year's state rides on the existing second statement (`app.reward_year_data_states()`), so Home is still two
+  statements (`test/rewards-home-read-budget.test.ts` unchanged).
+- Not yet: column sorting and the Excel export of the table.

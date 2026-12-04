@@ -8471,6 +8471,13 @@
       "when": 1795495008190,
       "tag": "8190_reward_cycle_readiness_year",
       "breakpoints": true
+    },
+    {
+      "idx": 11670,
+      "version": "7",
+      "when": 1795495008270,
+      "tag": "8270_reward_year_data_sync",
+      "breakpoints": true
     }
   ]
 }

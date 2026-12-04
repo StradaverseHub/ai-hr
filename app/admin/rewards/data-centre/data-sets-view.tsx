@@ -4,73 +4,38 @@ import {getTranslations} from 'next-intl/server';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Field,inputCls} from '@/components/ui';
 import {HomePill} from '@/app/rewards/home/pills';
-import {bulkJobActive,type BulkJobProgress} from '@/lib/bulk-job';
+import type {BulkJobProgress} from '@/lib/bulk-job';
 import {MATRIX_GRADES,resolveRewardSalaryRange,type SalaryOverride} from '@/packs/rewards/matrices-model';
 import type {RewardDataCheck} from '@/packs/rewards/data-check-model';
-import type {RewardCycleRefreshView} from '@/packs/rewards/data-check';
 import type {RewardMatricesView} from '@/packs/rewards/libraries';
 import {RewardHistoryUploadEditor} from '@/app/rewards/history-upload/upload-editor';
-import {applyCycleRefreshAction,previewCycleRefreshAction,saveSalaryStructureAction,uploadSalaryStructureAction} from './actions';
+import {saveSalaryStructureAction,uploadSalaryStructureAction} from './actions';
 import {dataCentreHref,type DataCentreSearch} from './href';
-import {RefreshProgress} from './refresh-progress';
 
-const day=(tag:string,iso:string|null)=>iso?new Intl.DateTimeFormat(tag,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso.slice(0,10)}T00:00:00Z`)):'';
 const rm=(cents:number)=>(cents/100).toLocaleString('en-MY',{maximumFractionDigits:2});
-const CATEGORIES=['joined','left','confirmed','notice','grade','salary','other'] as const;
-const EMPLOYEE_FIELDS=['name','code','company','businessUnit','grade','hire','confirmation','department','branch','costCentre','notice','pip','er','senior','directReports','ratings'] as const;
-const COMPANY_FIELDS=['company','businessUnit','pat','pbp','bonusStructure','route'] as const;
 
-/** v42 `datacentre()` Data sets: Employee data (From Employee Core, with the cycle refresh preview), Ratings and reward
- * history, Company data (From Organisation structure) and the Salary structure (Upload or edit). Group Rewards only. */
-export async function DataSetsView({data,sp,year,refresh,structure,history,tag}:{data:RewardDataCheck;sp:DataCentreSearch;year:number;refresh:RewardCycleRefreshView;
- structure:RewardMatricesView|null;history:{companies:{id:string;name:string}[];progress:BulkJobProgress|null}|null;tag:string}){
+/** v42 `datacentre()` Data sets: Ratings and reward history beside the Salary structure (Upload or edit). Group Rewards
+ * only. Board 88e26a6f removed the Employee data and Company data boxes: employee data syncs nightly from Employee Core
+ * and company data is read from Organisation & route, so only the salary structure is maintained here. */
+export async function DataSetsView({data,sp,year,structure,history}:{data:RewardDataCheck;sp:DataCentreSearch;year:number;
+ structure:RewardMatricesView|null;history:{companies:{id:string;name:string}[];progress:BulkJobProgress|null}|null}){
  const t=await getTranslations('rewardDataCentre');
  const back=dataCentreHref(sp,{tab:'up'});
  const card=(title:string,source:ReactNode,description:string,children:ReactNode,id?:string)=><section id={id} className="space-y-3 rounded-xl border border-border bg-card p-5">
   <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="text-lg font-semibold">{title}</h2>{source}</div>
   <p className="text-sm text-muted-foreground">{description}</p>{children}</section>;
  const stat=(title:string,line:ReactNode)=><div className="rounded-lg bg-muted px-4 py-3"><b className="block">{title}</b><span className="text-sm text-muted-foreground">{line}</span></div>;
- const job=refresh.job,running=!!job&&bulkJobActive(job.state);
- const preview=refresh.preview&&refresh.cycleId===data.cycleId&&sp.panel!=='closed'?refresh.preview:null;
- const changed=preview?CATEGORIES.filter(c=>(preview.counts[c]??0)>0):[];
- const employee=card(t('sets.employee.title'),<HomePill tone="ok">{t('sets.employee.source')}</HomePill>,t('sets.employee.description'),<>
-  {stat(t('sets.employee.read'),t('sets.employee.readLine',{people:data.sets.people,companies:data.sets.companies,date:day(tag,data.sets.snapshot)}))}
-  <div className="flex flex-wrap items-center gap-3">
-   <ActionNavigateForm action={previewCycleRefreshAction}><input type="hidden" name="back" value={dataCentreHref(sp,{tab:'up',panel:null})}/><input type="hidden" name="cycleId" value={data.cycleId??''}/>
-    <Button type="submit" disabled={running}>{t('refresh.button')}</Button></ActionNavigateForm>
-   <span className="text-sm text-muted-foreground">{t('refresh.help')}</span></div>
-  {job&&running&&<RefreshProgress initial={job}/>}
-  {job&&!running&&job.state!=='completed'&&<p className="text-sm text-destructive">{t('refresh.failed',{error:job.error??''})}</p>}
-  {job&&!running&&job.state==='completed'&&refresh.mode==='apply'&&<p className="text-sm text-emerald-700 dark:text-emerald-400">{t('refresh.applied',{count:Number((job.result as {applied?:number}|null)?.applied??0),failed:job.errors.length})}</p>}
-  {preview&&<div className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
-   <p className="text-sm"><b>{t('refresh.previewTitle')}</b> · {t('refresh.previewLine',{people:changed.reduce((n,c)=>n+(preview.counts[c]??0),0),reviews:preview.reviews})}</p>
-   {changed.length?<table className="w-full text-sm"><thead><tr className="text-left text-xs uppercase tracking-[0.08em] text-muted-foreground"><th scope="col" className="py-1.5 pr-3">{t('refresh.change')}</th><th scope="col" className="py-1.5">{t('refresh.peopleCol')}</th></tr></thead>
-    <tbody className="divide-y divide-border">{changed.map(c=><tr key={c} className="align-top"><td className="py-2 pr-3">{t(`refresh.categories.${c}`)}</td>
-     <td className="py-2">{(preview.people[c]??[]).map(p=>`${p.name} (${p.employeeCode}, ${p.company})`).join(' · ')}{(preview.counts[c]??0)>(preview.people[c]??[]).length&&<span className="text-muted-foreground"> {t('refresh.andMore',{count:(preview.counts[c]??0)-(preview.people[c]??[]).length})}</span>}</td></tr>)}</tbody></table>
-    :<p className="text-sm">{t('refresh.nothing')}</p>}
-   {preview.failed>0&&<p className="text-sm text-destructive">{t('refresh.previewFailed',{count:preview.failed})}</p>}
-   <div className="flex gap-2">{changed.length>0&&<ActionNavigateForm action={applyCycleRefreshAction}><input type="hidden" name="back" value={dataCentreHref(sp,{tab:'up',panel:'closed'})}/>
-    <input type="hidden" name="cycleId" value={data.cycleId??''}/><input type="hidden" name="previewJobId" value={job?.id??''}/><Button type="submit">{t('refresh.apply')}</Button></ActionNavigateForm>}
-    <Link href={dataCentreHref(sp,{tab:'up',panel:'closed'})} className="inline-flex items-center rounded-md border border-border px-3 text-sm font-semibold">{t('cancel')}</Link></div>
-   <p className="text-xs text-muted-foreground">{t('refresh.namesOnly')}</p>
-  </div>}
-  <details className="text-sm"><summary className="cursor-pointer font-semibold">{t('sets.fieldsReceived')}</summary><div className="mt-2 flex flex-wrap gap-1">{EMPLOYEE_FIELDS.map(f=><HomePill key={f} tone="mute">{t(`sets.employeeFields.${f}`)}</HomePill>)}</div></details>
-  <p className="text-[13px] text-muted-foreground">{t('sets.employee.corrections')}</p></>,'dc-employee');
  const ratings=card(t('sets.ratings.title'),<HomePill tone="ok">{t('sets.ratings.source')}</HomePill>,t('sets.ratings.description'),<>
   {stat(t('sets.ratings.ratings'),t('sets.ratings.ratingsLine',{rated:data.sets.rated,people:data.sets.people,missing:Math.max(0,data.sets.people-data.sets.rated)}))}
   {stat(t('sets.ratings.history'),t('sets.ratings.historyLine'))}
   {history?<div className="space-y-2"><RewardHistoryUploadEditor companies={history.companies} initialProgress={history.progress}/>
     <Link href={dataCentreHref(sp,{tab:'up',panel:null})} className="text-sm font-semibold text-primary">{t('close')}</Link></div>
    :<Link href={dataCentreHref(sp,{tab:'up',panel:'history'},'#dc-ratings')} className="text-sm font-semibold text-primary hover:underline">{t('sets.ratings.upload')} ›</Link>}</>,'dc-ratings');
- const company=card(t('sets.company.title'),<HomePill tone="ok">{t('sets.company.source')}</HomePill>,t('sets.company.description'),<>
-  {stat(t('sets.company.read'),t('sets.company.readLine',{companies:data.sets.companies,units:data.sets.businessUnits}))}
-  <details className="text-sm"><summary className="cursor-pointer font-semibold">{t('sets.fieldsUsed')}</summary><div className="mt-2 flex flex-wrap gap-1">{COMPANY_FIELDS.map(f=><HomePill key={f} tone="mute">{t(`sets.companyFields.${f}`)}</HomePill>)}</div></details>
-  <Link href="/admin/rewards/review-plans" className="inline-flex rounded-md border border-border px-3 py-2 text-sm font-semibold">{t('sets.company.open')}</Link></>);
  return<div className="space-y-4">
   <div className="rounded-lg bg-muted px-4 py-3 text-sm">{t('sets.note')}</div>
   <div className="grid gap-4 xl:grid-cols-2">
-   <div className="space-y-4">{employee}</div>
-   <div className="space-y-4">{ratings}{company}{structure&&<SalaryStructureCard structure={structure} sp={sp} year={year} back={back} canManage={structure.canManage.salary}/>}</div>
+   <div className="space-y-4">{ratings}</div>
+   <div className="space-y-4">{structure&&<SalaryStructureCard structure={structure} sp={sp} year={year} back={back} canManage={structure.canManage.salary}/>}</div>
   </div>
  </div>;
 }

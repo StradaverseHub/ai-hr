@@ -10,6 +10,7 @@ import {lockAccessConfigurationReadTx} from '../../core/access-configuration-loc
 import {bulkJobProgress,enqueueBulkJobTx,listBulkJobsTx} from '../../core/bulk-job';
 import {REWARD_CYCLE_REFRESH_KIND,isRewardCycleRefreshStepResult,rewardCycleRefreshAuthorityTx,rewardCycleRefreshUnitsTx,
  type RewardCycleRefreshStepResult} from './cycle-refresh-job';
+import type {RewardDataSyncStatus} from './data-sync-model';
 import {REWARD_DATA_CHECK_FILTERS,REWARD_DATA_CHECK_PAGE_SIZE,type RewardDataCheck,type RewardDataCheckFilter,type RewardDataCertificationState} from './data-check-model';
 
 /** Data readiness projection. It deliberately selects no salary, budget, award, or recommendation. */
@@ -63,9 +64,11 @@ async function dataCheckTx(tx:Tx,p:RewardDataCheckParams){
  const q=String(p.q??'').trim().slice(0,100);
  // Board ab2ec873: Group Rewards' datacentre.view row in Access closes the page (a PBP's Data check access is its seat,
  // decided inside app.reward_data_check as before). Same statement, so the page's read count is unchanged.
- const [row]=await tx.execute<{value:RewardDataCheck|null}>(sql`select case when ${rewardPageRowSql('datacentre.view')} then app.reward_data_check(${optionalId(p.cycleId)}::uuid,${optionalId(p.businessUnitId)}::uuid,${optionalId(p.companyId)}::uuid,
-  ${rewardDataCheckFilter(p.filter)},${q||null},${page*REWARD_DATA_CHECK_PAGE_SIZE},${REWARD_DATA_CHECK_PAGE_SIZE}) end as value`);
- return row?.value?{...row.value,page,pageSize:REWARD_DATA_CHECK_PAGE_SIZE}:null;
+ // Board 88e26a6f: the year's sync status line rides in the same statement (app.reward_data_sync_status, migration 8270).
+ const [row]=await tx.execute<{value:RewardDataCheck|null;sync:RewardDataSyncStatus|null}>(sql`select v.value,case when v.value->>'cycleId' is not null
+  then app.reward_data_sync_status((v.value->>'cycleId')::uuid) end as sync from (select case when ${rewardPageRowSql('datacentre.view')} then app.reward_data_check(${optionalId(p.cycleId)}::uuid,${optionalId(p.businessUnitId)}::uuid,${optionalId(p.companyId)}::uuid,
+  ${rewardDataCheckFilter(p.filter)},${q||null},${page*REWARD_DATA_CHECK_PAGE_SIZE},${REWARD_DATA_CHECK_PAGE_SIZE}) end as value) v`);
+ return row?.value?{...row.value,sync:row.sync??null,page,pageSize:REWARD_DATA_CHECK_PAGE_SIZE}:null;
 }
 /** The page read. Null without access (no Group Rewards data.check or PBP seat on any annual review). */
 export async function rewardCycleDataCheck(ctx:SessionContext,p:RewardDataCheckParams={}){

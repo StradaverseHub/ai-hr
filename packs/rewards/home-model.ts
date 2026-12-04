@@ -3,6 +3,7 @@
  * here: the year-end table carries no amount, and the off-cycle shares divide database aggregates for display only. */
 import {rewardDaysUntil} from './calendar';
 import type {RewardRole} from './model';
+import type {RewardYearDataState} from './data-sync-model';
 
 /** A row's place on the year-end route, as v42 names it (ST map). `preparing` is a review Group Rewards has not
  * released yet; `returned` is a draft whose latest decision was a return. */
@@ -51,6 +52,8 @@ export type RewardHomeRow={
  /** The viewer holds the current step and may decide it. */
  waiting:boolean;
  roles:RewardRole[];
+ /** 182c7136: the date the review's employee data is as at (reward_unit.snapshot_date; null for a notice only). */
+ dataDate?:string|null;
 };
 export type RewardHomeBusinessUnit={id:string;label:string;companies:number};
 export type RewardHome={
@@ -58,6 +61,10 @@ export type RewardHome={
  cycle:{year:number;names:string[]}|null;
  /** Latest snapshot date of the released reviews in view (companies can differ; each form shows its own). */
  snapshot:string|null;
+ /** 182c7136: the reward years in view (newest first) and the picked year's data state (provisional until the
+  *  31 December data is taken, then final; legacy for a year that ended before the nightly sync). */
+ years?:number[];
+ yearData?:{state:RewardYearDataState;finalAt:string|null};
  roles:RewardRole[];
  /** Group Rewards, CTRO or EC through a whole-group grant. */
  wholeGroup:boolean;
@@ -74,6 +81,14 @@ export type RewardHome={
   *  nominations row), the same predicate as the nominations read. */
  promotions:boolean;
 };
+
+/** 182c7136 — the reward year Home opens on: the one asked for (URL) when it is in view, else the current year (the
+ *  HR date owner's today), else the latest year in view. */
+export function rewardHomeYear(years:readonly number[],today:string,requested?:number|null){
+ if(requested&&years.includes(requested))return requested;
+ const current=Number(today.slice(0,4));
+ return years.includes(current)?current:Math.max(...years);
+}
 
 /** Rows under their business-unit heading, in reading order (business unit, then company). */
 export function rewardHomeGroups(rows:readonly RewardHomeRow[]){

@@ -156,3 +156,50 @@ Read budgets: the Matrices page is still one statement; the merit save drops two
 before-read now happen inside the definer). `test/reward-data-centre-read-budget.test.ts` keeps its recorded budgets.
 Tests: `test/reward-merit-matrix-engine.test.ts`, `test/reward-merit-matrix-model.test.ts`,
 `test/reward-merit-matrix-db.test.ts`.
+
+## Amendment, 5 December 2026: the nightly employee-data sync, the 31 December data and one status line (boards 182c7136, 88e26a6f)
+
+Owner decision, 4 December 2026 ("Approve both"), approving exactly two points: (1) a second native worker system job
+kind, the Rewards nightly employee-data sync, and (2) raising the Data Centre "Data sets" tab read budget by the one
+read the status line needs. Nothing else is approved by it.
+
+1. **Second native system kind.** `reward_data_sync` (migration 8270) joins the Contract kinds of 6380 on the worker's
+   fixed list (`core/bulk-job-worker.ts` `SYSTEM_JOB_KINDS`, after the Contract kinds; default lane after
+   `reward_cycle_refresh`). It never captures a person: `created_by` is NULL, the context names no user, and
+   `app.bulk_job_admit()` (restated from 6380 with one marked branch) admits a NULL creator only with its private run row.
+   `app.reward_data_sync_admit()` is called by the physical worker before each claim: from 02:00 Kuala Lumpur it admits
+   one run for one tenant and reward year per call (`FOR UPDATE SKIP LOCKED`, never a tenant loop), once per KL day; a
+   failed job is admitted again one hour after it ended, up to attempt 4, then the next night. Every step is one short
+   owner transaction that passes `app.reward_data_sync_job_held` (live lease capability, tenant active, Rewards on) and
+   handles exactly one review, locked `NOWAIT` so a person's edit always wins (a busy review is a transient retry).
+2. **What it changes.** A nightly run updates only reviews still being prepared (unreleased drafts, not uploaded
+   awards) to the roster as at the run's KL day. The first run after 31 December is the final run: as at 31 December
+   it updates the reviews still being prepared and compares every other live annual review (opened, with approvers,
+   approved or posted) without changing it (`pending`, listed in the run's review rows). The year is then `final`
+   (`reward_year_data`) and is never synced again. Years that ended before 8270 are `legacy`. The roster comes from one
+   owner statement per review (`app.reward_data_sync_roster`: the creator's source plus OneHR, architecture and the
+   confidentiality floor, through runner-only SELECT policies on the three forced tables it reads); a review whose
+   people have an unconfirmed Group structure tag or overlapping assignments keeps its data (`failed`, with the reason)
+   and the run is `partial`. The change rule is the manual refresh's (`packs/rewards/source-changes.ts`, now shared;
+   new category `exclusion`: a new basic-salary change dated inside the review's exclusion window). Prior sources are
+   kept (`reward_entry_source_prior`), the revision and data date move, `approved_digest` is cleared, the review's
+   event names the system, and one Activity row per run is written by the system (`reward_config_change`,
+   actor_kind `system`, action `data-sync` / `data-final`). No money is calculated or stored by the sync.
+3. **Status line.** `app.reward_data_sync_status(cycle)` returns the year's state, the latest run (a failed job is a
+   failed run) and the last completed run with the companies not updated (names for whole-group Group Rewards only).
+   It is read inside the Data check's existing single statement, so the page reads no more statements; the approved
+   raise of one read is therefore not used. The Data sets tab drops the manual cycle-refresh read with the Employee data
+   and Company data boxes, so it reads fewer statements than before; the recorded budgets are unchanged ceilings.
+4. **Data sets.** The Employee data box (with "Refresh from Employee Core" and its preview) and the Company data box are
+   removed; Ratings and reward history sits beside the Salary structure. The cycle-refresh job kind, its actions and
+   progress component stay in the source for the later 31 December correction path.
+5. **Eligibility & dates.** The snapshot date is fixed at 31 December of the reward year (defaults, the page shows
+   "Fixed: 31 Dec 2026", the single-date save no longer accepts it); saved settings are shown with the fixed date.
+
+Not in this change (recorded for follow-up): the approver's "accept the 31 Dec update" step and blocking approval until
+accepted, the Team Review banner and before/after panel, the post-final "Refresh 31 Dec data" correction, Approvals
+columns, the Off-Cycle meta line, Home sort and export, the per-review export header, failure notices (they need the
+notification registry), the SQL settings validator and saved-settings revision, and moving review creation and the
+manual refresh onto the SQL roster (the manual refresh still reads `snapshotRoster`; the DB test pins that the SQL
+roster equals the creator's source for an untouched person).
+Tests: `test/reward-data-sync-db.test.ts`, `test/reward-data-sync-model.test.ts`, `test/reward-desk-datacentre-rendered.test.ts`.

@@ -18,6 +18,7 @@ import {assertRewardCapabilityTx,assertRewardWritableTx} from './access-policy';
 import {personnelGroupingReadinessTx} from '../../core/personnel-quality';
 import {employedByCompanyDuring} from '../../core/employment-company';
 import {mobileRewardPersonBlock} from './mobile-review-projection';
+import {rewardRefreshCategories,rewardRefreshedFacts,rewardSourceChangeCounts,rewardSourceChanges,type RewardRefreshCategory,type RewardSourceChange,type RewardSourceLeaver} from './source-changes';
 import type { Tx as AiReadTx } from '../../db/client';
 import { withCanonicalAiReadTx } from '../../core/ai-read-transaction';
 import {withModulePresentationRead} from '../../core/module-presentation-read';
@@ -58,7 +59,7 @@ export {rewardPolicyMemberships,rewardPolicyTaken,saveRewardPolicyGroup,listRewa
 export type {RewardPolicyTaken,RewardSharedChoice,RewardPolicySummary} from './policy-groups';
 import { calculateOffcycle, offcyclePayPosition, offcycleBudgetYear, offcycleMidyearOpen, offcycleReturnSeat, offcycleRoute, offcycleTransition, offcycleUnitYearEndExclusion, offcycleEntryEffectiveFrom, type OffcycleBalance } from './offcycle';
 import { rewardOffcycleBlockedWindow, rewardOffcycleEcGrade, type RewardOffcycleRules } from './organisation-offcycle';
-import { applyConfidentialityFloor, belowConfidentialityFloor, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
+import { belowConfidentialityFloor, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
 
 import { emptyRewardCalendar, rewardCalendarSchema, rewardDaysUntil, rewardNextSeat, rewardRouteProgress, rewardStageDue, rewardStageSeat, rewardStageStep, type RewardCalendarValues, type RewardRouteStep } from './calendar';
 export { rewardCalendarStages, rewardOffcycleSlaStages, emptyRewardCalendar, rewardDueWording, rewardNextSeat, rewardRouteProgress } from './calendar';
@@ -1379,15 +1380,11 @@ export async function saveRewardBranchRatings(ctx: SessionContext, unitId: strin
   return saveRewardUnitInputs(ctx, unitId, revision, { ...current.inputs, branchRatings: parsed }, reason);
 }
 
-/** 40bf44f7 — what a source refresh changes, by category. `other` is a source change outside the six named
- *  categories (for example a newly closed performance review); it is shown so no person loses verification silently. */
-export const rewardRefreshCategories = ['joined', 'left', 'confirmed', 'notice', 'grade', 'salary', 'other'] as const;
-export type RewardRefreshCategory = typeof rewardRefreshCategories[number];
-type RefreshChange = { entry: typeof rewardEntry.$inferSelect | null; employmentId: string; source: RewardSource; categories: RewardRefreshCategory[] };
-/** The facts a refresh writes: verification cleared, confidentiality moved with the derived floor (6fd08f37). */
-const refreshedFacts = (c: RefreshChange): RewardFacts => c.entry && !c.categories.length ? c.entry.facts : c.entry
-  ? { ...c.entry.facts, confidentiality: applyConfidentialityFloor(c.entry.facts.confidentiality, c.entry.source.confidentialityFloor, c.source.confidentialityFloor), reviewed: false }
-  : { ...emptyFacts(), confidentiality: c.source.confidentialityFloor ?? 'standard' };
+/** 40bf44f7 — what a source refresh changes, by category: one pure rule (source-changes.ts), shared with the
+ *  182c7136 nightly and 31 December data sync. */
+export { rewardRefreshCategories, type RewardRefreshCategory } from './source-changes';
+type RefreshChange = RewardSourceChange<typeof rewardEntry.$inferSelect>;
+const refreshedFacts = (c: RefreshChange): RewardFacts => rewardRefreshedFacts(c);
 
 async function planSourceRefreshTx(tx: Tx, ctx: SessionContext, unit: typeof rewardUnit.$inferSelect, roles: RewardRole[], entries: (typeof rewardEntry.$inferSelect)[], revision: number, rawAsOf: unknown) {
   assertRevision(unit, revision); assertUnlocked(unit);
@@ -1396,37 +1393,22 @@ async function planSourceRefreshTx(tx: Tx, ctx: SessionContext, unit: typeof rew
   const today = todayInKualaLumpur(), asOf = rawAsOf == null || rawAsOf === '' ? today : isoDateSchema.parse(rawAsOf);
   if (asOf > today) throw new RewardError('The snapshot date cannot be in the future.');
   if (asOf < unit.snapshotDate) throw new RewardError('Refresh to a date on or after the current snapshot date.');
+  // 182c7136: once the reward year's 31 December data is final, a review's data stays as at 31 December.
+  const [year] = await tx.execute<{ states: Record<string, { state: string }> }>(sql`select app.reward_year_data_states() as states`);
+  if (year?.states?.[String(unit.policy.year)]?.state === 'final') throw new RewardError(`The ${unit.policy.year} data is final as at 31 Dec ${unit.policy.year}. It is no longer refreshed from a review.`);
   const roster = await snapshotRoster(tx, ctx, unit, asOf);
   const floors = await deriveConfidentialityTx(tx, unit.id, [...roster.keys()], asOf);
   for (const [id, source] of roster) roster.set(id, sourceWithFloor(source, floors.get(id)));
-  const changes: RefreshChange[] = [];
+  // Terminated on or before asOf; otherwise moved out of this business unit while still employed.
+  const leavers = new Map<string, RewardSourceLeaver>();
   for (const entry of entries) {
-    const old = entry.source, next = roster.get(entry.employmentId);
-    if (!next) {
-      if (old.leftOn) continue;
-      // Terminated on or before asOf; otherwise moved out of this business unit while still employed.
-      const [emp] = await tx.select({ terminatedOn: employment.terminatedOn }).from(employment).where(eq(employment.id, entry.employmentId));
-      const terminatedOn = emp?.terminatedOn && emp.terminatedOn <= asOf ? emp.terminatedOn : null;
-      const [moved] = terminatedOn ? [] : await tx.select({ on: sql<string | null>`max(${assignment.validTo})` }).from(assignment).where(and(eq(assignment.employmentId, entry.employmentId), eq(assignment.businessUnitId, unit.businessUnitId), isNull(assignment.supersededAt), lte(assignment.validTo, asOf)));
-      changes.push({ entry, employmentId: entry.employmentId, source: { ...old, leftOn: terminatedOn ?? moved?.on ?? asOf, leftReason: terminatedOn ? 'terminated' : 'moved' }, categories: ['left'] });
-      continue;
-    }
-    const source: RewardSource = { ...next, ...(old.onehrFactImport ? { onehrFactImport: old.onehrFactImport } : {}) };
-    if (isDeepStrictEqual(source, old)) continue;
-    // 8ad87ae8: a snapshot taken before pay-change history was recorded gains an empty history silently;
-    // nothing about the person changed, so their verification stands.
-    const { payChanges, ...rest } = source;
-    if (old.payChanges === undefined && !payChanges?.length && isDeepStrictEqual(rest, old)) { changes.push({ entry, employmentId: entry.employmentId, source, categories: [] }); continue; }
-    const categories: RewardRefreshCategory[] = [];
-    if (old.leftOn) categories.push('joined');
-    if (next.confirmedOn && next.confirmedOn !== old.confirmedOn) categories.push('confirmed');
-    if (next.notice && !old.notice) categories.push('notice');
-    if (next.gradeId !== old.gradeId || next.grade !== old.grade) categories.push('grade');
-    if (next.compensationId !== old.compensationId || next.basicCents !== old.basicCents || next.currency !== old.currency || next.payMode !== old.payMode || !isDeepStrictEqual(next.payChanges, old.payChanges)) categories.push('salary');
-    changes.push({ entry, employmentId: entry.employmentId, source, categories: categories.length ? categories : ['other'] });
+    if (roster.has(entry.employmentId) || entry.source.leftOn) continue;
+    const [emp] = await tx.select({ terminatedOn: employment.terminatedOn }).from(employment).where(eq(employment.id, entry.employmentId));
+    const terminatedOn = emp?.terminatedOn && emp.terminatedOn <= asOf ? emp.terminatedOn : null;
+    const [moved] = terminatedOn ? [] : await tx.select({ on: sql<string | null>`max(${assignment.validTo})` }).from(assignment).where(and(eq(assignment.employmentId, entry.employmentId), eq(assignment.businessUnitId, unit.businessUnitId), isNull(assignment.supersededAt), lte(assignment.validTo, asOf)));
+    leavers.set(entry.employmentId, { terminatedOn, movedOn: moved?.on ?? null });
   }
-  const existing = new Set(entries.map(e => e.employmentId));
-  for (const [employmentId, source] of roster) if (!existing.has(employmentId)) changes.push({ entry: null, employmentId, source, categories: ['joined'] });
+  const changes: RefreshChange[] = rewardSourceChanges(entries, roster, asOf, id => leavers.get(id) ?? { terminatedOn: null, movedOn: null }, unit.policy);
   const token = createHash('sha256').update(JSON.stringify({
     actor: { userId: ctx.userId, personId: ctx.personId }, unitId: unit.id, revision: unit.revision, from: unit.snapshotDate, asOf,
     snapshot: digest(unit, entries), changes: changes.map(c => [c.employmentId, c.categories, c.source]),
@@ -1475,7 +1457,7 @@ export async function saveRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, uni
       else await tx.insert(rewardEntry).values({ tenantId: ctx.tenantId, unitId, employmentId: c.employmentId, source: c.source, facts: refreshedFacts(c), recommendation: emptyRecommendation() });
     }
     await touch(tx, unitId);
-    const counts = Object.fromEntries(rewardRefreshCategories.map(c => [c, plan.changes.filter(x => x.categories.includes(c)).length]));
+    const counts = rewardSourceChangeCounts(plan.changes);
     await stamp(tx, ctx, unitId, 'sources-refreshed', { revision: unit.revision + 1, from: unit.snapshotDate, asOf: plan.asOf, counts, changed: plan.changes.length });
     return { changed: plan.changes.length };
   }

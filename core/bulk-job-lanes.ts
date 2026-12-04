@@ -8,8 +8,8 @@
  * Every handler kind is in exactly one lane; test/bulk-job-lanes.test.ts enforces that against BULK_JOB_HANDLERS, so a
  * new kind must be placed here when its handler is added.
  *
- * The singleton ticks (Bank, Individual Transaction, reward plan companies, probation reconciliation) and the Contract
- * schedule admission run only in a process that serves the default lane (an all-lane process does). They stay
+ * The singleton ticks (Bank, Individual Transaction, reward plan companies, probation reconciliation), the Contract
+ * schedule admission and the Rewards data sync admission run only in a process that serves the default lane (an all-lane process does). They stay
  * exactly once through their existing advisory locks and SKIP LOCKED claims either way. */
 export const WORKER_LANES=['payroll','tax','import','export','default'] as const;
 export type WorkerLane=(typeof WORKER_LANES)[number];
@@ -30,6 +30,8 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   'reward_plan_reviews','reward_person_history',
   // e19d105a — Reward Desk Data Centre: the cycle refresh from Employee Core, one review per step (upkeep, not payroll).
   'reward_cycle_refresh',
+  // 182c7136 — the Rewards nightly employee-data sync (native system kind, admitted by the worker like the Contract schedule).
+  'reward_data_sync',
   'leave_generation','leave_accrual','leave_recalc','leave_a2c','toil_expiry','toil_year_close',
   'roster_bulk','schedule_group_bulk','attendance_recompute_preview','attendance_recompute','system_label_import','section_import',
   'recruitment_candidate_import','contract_preview','contract_automation','contract_setup','contract_schedule','contract_scheduled_automation',

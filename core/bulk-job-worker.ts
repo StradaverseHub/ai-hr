@@ -2,7 +2,7 @@
  * leases and coordinates, and runs a kind's owner-only routines: discard always, finalize only for a kind that
  * declares it (handler.finalizeOwner and bulk_job_kind.finalize_owner). Every HR write runs through the app role under
  * the creator's freshly resolved authority, in short transactions that fence on the lease. The explicitly approved
- * fixed Contract system kinds use private native provenance and owner-only bounded units below; they never capture a human. The application role
+ * fixed system kinds (Contract, and the Rewards nightly data sync) use private native provenance and owner-only bounded units below; they never capture a human. The application role
  * cannot write the job store: the worker's own writes go through definers that require this claim's lease
  * capability, and what later privileged steps trust (input, plan, every step) is sealed and verified. A kind plugs in
  * with a BulkJobHandler (see the ADR section "Shared job kernel"). */
@@ -74,7 +74,7 @@ export type BulkJobSettleUnit=Omit<BulkJobUnit,'ownerTx'>&{ownerTx<T>(fn:(owner:
 export type BulkJobFinalized={result:unknown;counters?:Record<string,number>};
 type BulkJobHandlerBase<P>={
  kind:string;
- /** Fixed Contract timer consumers only; no app-role transaction or captured human identity. */
+ /** Registered native system kinds only (SYSTEM_JOB_KINDS); no app-role transaction or captured human identity. */
  systemOwner?:{prepare(job:BulkJobRow,unit:BulkJobDiscardUnit):Promise<unknown>;finalize(job:BulkJobRow,unit:BulkJobDiscardUnit):Promise<'more'|BulkJobFinalized>};
  /** 'atomic': a refused step stops the job and the kind's discard undoes the staged work (all-or-nothing).
   *  'per-step': a refused step is recorded on the job and the others continue (each step commits on its own). */
@@ -208,6 +208,8 @@ export async function runBulkJobTick(owner:postgres.Sql,options:BulkJobWorkerOpt
   if(!proof?.ok)throw new Error('The bulk job worker requires the physical queue owner connection.');
   await claimStep(beatBulkJobWorker(connection,[...kinds,...(options.lanes??[]).map(laneMarker)],options.workerId??processWorker),'the heartbeat');
   if(handlers.has('contract_schedule'))await claimStep(connection`select app.contract_shared_schedule_admit()`,'the contract schedule admission');
+  // 182c7136 (owner decision 4 Dec 2026): the Rewards nightly employee-data sync, one tenant/year per tick (migration 8270).
+  if(handlers.has('reward_data_sync'))await claimStep(connection`select app.reward_data_sync_admit()`,'the rewards data sync admission');
   const token=randomUUID();
   // Active work first, through the partial queue index (literal state list so the index predicate applies); then a
   // terminal job whose completion notice is still owed (its own partial index). History rows are never scanned.
@@ -326,7 +328,7 @@ async function processClaimed(connection:postgres.ReservedSql,handler:WorkerHand
  // owner callback. Even an injected handler cannot replace its preparation, failure or finalization.
  if(c.job.kind==='contract_posting_apply')handler=(await import('../packs/contracts/service')).contractPostingApplyJobHandler;
  const job=c.job;const unit=unitOf(connection,c);
- if(job.created_by===null)return processContractSystemClaimed(connection,handler,c,unit);
+ if(job.created_by===null)return processSystemClaimed(connection,handler,c,unit);
  if(handler.systemOwner)return failJob(connection,handler,c,null,'System jobs cannot use a captured human principal.',[],new BulkJobConfigurationError('Invalid system principal.'));
  if(TERMINAL.includes(job.state)){
   // A settle that failed on an earlier tick resumes here (afterTerminal already ran once; its clearPlan answer is
@@ -630,16 +632,24 @@ async function notifyFinished(connection:postgres.ReservedSql,c:Claimed,job:Bulk
  await connection`update bulk_job set notified_at=now() where id=${job.id}::uuid and notified_at is null`;
 }
 
-/** Explicitly approved fixed Contract boundary: private native provenance and the existing lease/seal capability.
+/** The registered native system kinds, each explicitly approved by the owner, with the private held proof its owner
+ * transactions must pass: the fixed Contract kinds (6380) and, owner decision 4 December 2026, the Rewards nightly
+ * employee-data sync (182c7136, migration 8270). Nothing else runs without a creator. */
+export const SYSTEM_JOB_KINDS:Readonly<Record<string,{phase:string;held:(owner:postgres.ReservedSql,jobId:string)=>Promise<boolean>}>>=Object.freeze({
+ contract_schedule:{phase:'contractSystem',held:async(owner,jobId)=>!!(await owner<{ok:boolean}[]>`select app.contract_shared_system_job_held(${jobId}::uuid) as ok`)[0]?.ok},
+ contract_scheduled_automation:{phase:'contractSystem',held:async(owner,jobId)=>!!(await owner<{ok:boolean}[]>`select app.contract_shared_system_job_held(${jobId}::uuid) as ok`)[0]?.ok},
+ reward_data_sync:{phase:'rewardSystem',held:async(owner,jobId)=>!!(await owner<{ok:boolean}[]>`select app.reward_data_sync_job_held(${jobId}::uuid) as ok`)[0]?.ok},
+});
+/** Explicitly approved fixed system boundary: private native provenance and the existing lease/seal capability.
  * Declaring a handler option or clearing a user never grants execution. Existing human fences remain above. */
-async function processContractSystemClaimed(connection:postgres.ReservedSql,handler:WorkerHandler,c:Claimed,unit:BulkJobUnit){
+async function processSystemClaimed(connection:postgres.ReservedSql,handler:WorkerHandler,c:Claimed,unit:BulkJobUnit){
  const job=c.job;
- if(!['contract_schedule','contract_scheduled_automation'].includes(job.kind)||!handler.systemOwner||!handler.finalizeOwner)
+ const kind=Object.hasOwn(SYSTEM_JOB_KINDS,job.kind)?SYSTEM_JOB_KINDS[job.kind]:null;
+ if(!kind||!handler.systemOwner||!handler.finalizeOwner)
   return failJob(connection,handler,c,null,'The system job has no registered native owner.',[],new BulkJobConfigurationError('Invalid system job kind.'));
- const systemUnit:BulkJobDiscardUnit={metric:unit.metric,set:unit.set,verifySeal:unit.verifySeal,step:async()=>{throw new BulkJobConfigurationError('System work has no application-role steps.');},ownerTx:fn=>ownerTransaction(connection,c,'contractSystem',async owner=>{
+ const systemUnit:BulkJobDiscardUnit={metric:unit.metric,set:unit.set,verifySeal:unit.verifySeal,step:async()=>{throw new BulkJobConfigurationError('System work has no application-role steps.');},ownerTx:fn=>ownerTransaction(connection,c,kind.phase,async owner=>{
   await owner`select set_config('app.tenant_id',${job.tenant_id},true),set_config('app.user_id','',true),set_config('app.roles','',true),set_config('app.grants','[]',true),set_config('jit','off',true)`;
-  const [proof]=await owner<{ok:boolean}[]>`select app.contract_shared_system_job_held(${job.id}::uuid) as ok`;
-  if(!proof?.ok)throw new BulkJobAuthorityLost();
+  if(!await kind.held(owner,job.id))throw new BulkJobAuthorityLost();
   return fn(owner);
  })};
  try{

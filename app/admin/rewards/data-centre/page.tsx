@@ -4,18 +4,22 @@ import {requireModule} from '@/lib/authz';
 import {scopedSession} from '@/lib/scope';
 import {PageHeader,Card} from '@/components/ui';
 import {todayInKualaLumpur} from '@/lib/hr-date';
-import {rewardCycleDataCheck,rewardCycleRefreshView} from '@/packs/rewards/data-check';
+import {rewardCycleDataCheck} from '@/packs/rewards/data-check';
 import {rewardMatricesView} from '@/packs/rewards/libraries';
 import {rewardHistoryUploadCompanies,latestRewardPersonHistoryImport} from '@/packs/rewards/service';
 import {DataCheckView} from './data-check-view';
 import {DataSetsView} from './data-sets-view';
+import {DataSyncStatus} from './data-sync-status';
 import {dataCentreHref,type DataCentreSearch} from './href';
 
 /** Boards e19d105a, 112d05a0 and 5cbc73b6 — Reward Desk › Configuration › Data Centre, as v42 (`datacentre()` with the
  * Data sets and Data check tabs). Group Rewards (whole group) sees both tabs and is the only one who refreshes,
  * certifies, decides PIP / ER cases and maintains the salary structure; a PBP sees the Data check of their own
  * companies without the confidential rows. Nobody sees a pay figure on the Data check. The Data check is one statement
- * for the whole cycle (app.reward_data_check, migration 7970). */
+ * for the whole cycle (app.reward_data_check, migration 7970).
+ * Board 88e26a6f: the Employee and Company data boxes and the manual cycle refresh are gone from Data sets (employee data
+ * syncs nightly, packs/rewards/data-sync-job.ts; company data is read live); one status line under the title, read in the
+ * Data check's own statement, says how fresh the reward year's data is. */
 export default async function DataCentrePage({searchParams}:{searchParams:Promise<DataCentreSearch>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardDataCentre');
  const data=await rewardCycleDataCheck(s,{cycleId:sp.cycle,businessUnitId:sp.bu,companyId:sp.company,filter:sp.filter,q:sp.q,page:Number(sp.page??0)});
@@ -26,16 +30,17 @@ export default async function DataCentrePage({searchParams}:{searchParams:Promis
  const blockers=data.certification?.blockers??data.tiles.blockers;
  const tabLink=(key:'up'|'check',label:string,extra?:string)=><Link role="tab" aria-selected={tab===key} href={dataCentreHref(sp,{tab:key,page:null,decide:null,panel:null})}
   className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-[15px] font-semibold ${tab===key?'bg-primary text-primary-foreground':'text-foreground hover:bg-muted'}`}>{label}{extra&&<span className={`text-sm ${tab===key?'':'text-muted-foreground'}`}>{extra}</span>}</Link>;
+ const year=cycle?.year??Number(todayInKualaLumpur().slice(0,4));
  let body;
  if(tab==='check')body=<DataCheckView data={data} sp={sp} today={todayInKualaLumpur()} tag={tag}/>;
  else{
-  const year=cycle?.year??Number(todayInKualaLumpur().slice(0,4));
-  const [refresh,structure,history]=await Promise.all([rewardCycleRefreshView(s,data.cycleId),rewardMatricesView(s,year).catch(()=>null),
+  const [structure,history]=await Promise.all([rewardMatricesView(s,year).catch(()=>null),
    sp.panel==='history'?Promise.all([rewardHistoryUploadCompanies(s),latestRewardPersonHistoryImport(s)]):Promise.resolve(null)]);
-  body=<DataSetsView data={data} sp={sp} year={year} refresh={refresh} structure={structure} history={history?{companies:history[0],progress:history[1]}:null} tag={tag}/>;
+  body=<DataSetsView data={data} sp={sp} year={year} structure={structure} history={history?{companies:history[0],progress:history[1]}:null}/>;
  }
  return<div className="space-y-5">
-  <PageHeader title={t('title')} description={t('description')}/>
+  <div className="space-y-1"><PageHeader title={t('title')}/>
+   <DataSyncStatus sync={data.sync??null} year={year} tag={tag} sp={sp} showCompanies={tab==='check'}/></div>
   <div className="flex flex-wrap items-center justify-between gap-3">
    <div role="tablist" aria-label={t('title')} className="inline-flex gap-1 rounded-lg border border-border bg-card p-1">
     {data.canAct&&tabLink('up',t('tabs.sets'))}

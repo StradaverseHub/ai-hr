@@ -366,6 +366,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper, no key).
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
+ // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions, no key).
+ {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1756,6 +1758,19 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
+   // 8270 (182c7136 + 88e26a6f): the nightly sync's admission, held proof, runner check, run steps and roster are owner
+   // only (the worker's fixed system kind); the Data Centre status line and the years' data states are the application's.
+   {fn:'app.reward_data_sync_job_held(uuid)',app:false},
+   {fn:'app.reward_data_sync_runner()',app:false},
+   {fn:'app.reward_data_sync_admit(timestamp with time zone)',app:false},
+   {fn:'app.reward_data_sync_begin(uuid)',app:false},
+   {fn:'app.reward_data_sync_org_tags(uuid,date)',app:false},
+   {fn:'app.reward_data_sync_roster(uuid,date)',app:false},
+   {fn:'app.reward_data_sync_architecture(uuid,uuid,date)',app:false},
+   {fn:'app.reward_data_sync_record(uuid,uuid,integer,text,text,jsonb,jsonb)',app:false},
+   {fn:'app.reward_data_sync_finish(uuid,integer)',app:false},
+   {fn:'app.reward_data_sync_status(uuid)',app:true},
+   {fn:'app.reward_year_data_states()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
