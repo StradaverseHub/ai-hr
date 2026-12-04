@@ -109,7 +109,7 @@ export function SuccessorPicker({row,label,compact=false}:{row:DeskRow;label:str
  const text=(x:{name:string;title:string|null;grade:string|null;company:string|null})=>[x.name,x.title,x.grade?t('people.jg',{grade:x.grade}):null,x.company].filter(Boolean).join(' · ');
  if(!row.editable.increase)return <span className={missing?'font-semibold text-destructive':''}>{current??(missing?t('people.successorMissing'):'—')}</span>;
  return <span className="relative inline-flex max-w-80 flex-col items-end gap-1">
-  <button type="button" aria-expanded={open} disabled={busy} onClick={()=>setOpen(v=>!v)} className={`rounded-md border px-2 py-1 text-left ${compact?'max-w-48 truncate text-[11px]':'text-sm'} ${missing?'border-destructive text-destructive':'border-violet-300 bg-violet-50 dark:border-violet-800 dark:bg-violet-950'}`}>
+  <button type="button" aria-expanded={open} disabled={busy} onClick={()=>setOpen(v=>!v)} className={`rounded-md border px-2 py-1 text-left ${compact?'max-w-40 truncate text-[11px]':'text-sm'} ${missing?'border-destructive text-destructive':'border-violet-300 bg-violet-50 dark:border-violet-800 dark:bg-violet-950'}`}>
    {current??(row.successorRequired?t('card.pickRequired'):t('card.pickOptional'))} ▾</button>
   {open&&<div role="dialog" aria-label={t('card.successor')} className="absolute right-0 top-full z-40 mt-1 w-80 space-y-2 rounded-md border border-border bg-popover p-2 text-left shadow-lg">
    <input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder={t('card.searchSuccessor')} aria-label={t('card.searchSuccessor')} className="h-8 w-full rounded border border-border bg-background px-2 text-sm"/>

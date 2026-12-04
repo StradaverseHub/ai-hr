@@ -4,7 +4,9 @@
  * review's own reward year with "This review" last (moving forward with the year), the header's reward year, Reset only
  * on a changed value, the person card's history years, and lump-sum wording that names the company. 045cfc16: grades named
  * from System Labels, "Invalid grade", the New grade dropdown (names, Upgrading, no-range grades not pickable, "From
- * calibration"), the successor picker and "Business case needed" in the row, and a confirmation before "No promotion". */
+ * calibration"), the successor picker and "Business case needed" in the row, and a confirmation before "No promotion".
+ * 251eb59b: the Columns menu (Special adjustment hidden at first, remembered in this browser), the sticky Employee column,
+ * filters that apply at once (no Apply), header icon links per role and the table notes behind "How to read this table". */
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import {NextIntlClientProvider,createTranslator} from 'next-intl';
@@ -157,5 +159,59 @@ describe('045cfc16 grades from System Labels and the New grade dropdown',()=>{
   const card=within(screen.getByRole('dialog'));
   expect(card.getByText('JG 14 · Fictional Executive')).toBeTruthy();
   expect(card.getByText(t.card.allowed.replace('{grades}','JG 15 · Fictional Senior Executive, JG 16 · Fictional Assistant Manager, JG 17 · Fictional Manager'))).toBeTruthy();
+ });
+});
+
+describe('251eb59b Team Review layout',()=>{
+ beforeEach(()=>{window.localStorage.clear();});
+ const headers=()=>[...document.querySelectorAll('[data-team-people] thead th')].map(th=>th.textContent??'');
+ it('hides Special adjustment at first and lets the viewer show or hide optional columns, remembered in this browser',async()=>{
+  await show();
+  expect(headers().some(h=>h.includes(t.people.special))).toBe(false);
+  fireEvent.click(screen.getByRole('button',{name:t.people.columns}));
+  const menu=within(screen.getByRole('group',{name:t.people.columns}));
+  fireEvent.click(menu.getByLabelText(t.people.column.special));
+  expect(headers().some(h=>h.includes(t.people.special))).toBe(true);
+  fireEvent.click(menu.getByLabelText(t.people.column.history));
+  expect(headers().some(h=>h.includes(t.people.talentPerf))).toBe(false);
+  expect(JSON.parse(window.localStorage.getItem('aihr.rewards.team.columns.v1')!)).toEqual(['history']);
+  // The Total row still lines up with the shown columns.
+  const total=document.querySelector('[data-team-people] tfoot tr')!;
+  const span=[...total.children].reduce((n,cell)=>n+Number(cell.getAttribute('colspan')??1),0);
+  expect(span).toBe(document.querySelectorAll('[data-team-people] thead th').length);
+  cleanup();
+  await show();
+  expect(headers().some(h=>h.includes(t.people.talentPerf))).toBe(false);
+  expect(headers().some(h=>h.includes(t.people.special))).toBe(true);
+ });
+ it('keeps the Employee column in place and puts the table notes behind "How to read this table"',async()=>{
+  await show();
+  const name=table().getByRole('link',{name:'Fictional Alpha'}).closest('th')!;
+  expect(name.className).toMatch(/sticky/);expect(name.className).toMatch(/left-0/);
+  const notes=screen.getByText(t.people.howToRead).closest('details')!;
+  expect(notes.open).toBe(false);
+  expect(within(notes).getByText(t.people.notes.money)).toBeTruthy();
+ });
+ it('applies a filter as soon as it is picked, keeping the other choices, with no Apply button',async()=>{
+  await show({sort:'name',dir:'asc',page:'1'});
+  expect(screen.queryByRole('button',{name:'Apply'})).toBeNull();
+  fireEvent.change(screen.getByRole('combobox',{name:new RegExp(t.filters.talent)}),{target:{value:'STAR'}});
+  await act(async()=>{});
+  expect(ports.replace).toHaveBeenCalledWith('/rewards/unit?sort=name&dir=asc&talent=STAR',{scroll:false});
+ });
+ it('shows the Activity, Rules and set-up links as header icons only to the people who could open them',async()=>{
+  await show();
+  const header=within(document.querySelector('[data-team-review] header') as HTMLElement);
+  expect(header.queryByRole('link',{name:t.activityLink})).toBeNull();
+  expect(header.queryByRole('link',{name:en.rewards.rules})).toBeNull();
+  expect(header.getByRole('button',{name:/Flags · 1/})).toBeTruthy();
+  cleanup();
+  await show({},2026,{roles:['gr'],fullView:true,unit:{...view().unit,status:'gr'}});
+  const gr=within(document.querySelector('[data-team-review] header') as HTMLElement);
+  expect(gr.getByRole('link',{name:t.activityLink}).getAttribute('href')).toBe('/rewards/activity?company=company');
+  expect(gr.getByRole('link',{name:en.rewards.rules}).getAttribute('href')).toBe('/rewards/rules?unit=unit');
+  expect(gr.queryByRole('link',{name:en.rewards.desk.openSetup})).toBeNull();
+  // Nothing left at the bottom of the page.
+  expect(screen.queryAllByRole('link',{name:t.activityLink})).toHaveLength(1);
  });
 });

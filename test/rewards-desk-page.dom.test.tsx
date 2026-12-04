@@ -37,17 +37,26 @@ describe('Team Review company form (v42)',()=>{
   ports.tabs.mockResolvedValue([{id:'unit',company:'Fictional Company 01',businessUnit:'Fictional BU Alpha',headcount:19,waiting:true},{id:'other',company:'Fictional Company 02',businessUnit:'Fictional BU Alpha',headcount:7,waiting:false}]);
   ports.read.mockResolvedValue(view({due:'2026-12-11'}));await show();
   expect(screen.getByRole('heading',{level:1,name:t.title})).toBeTruthy();
-  expect(screen.getByText('Fictional Company 01 · Fictional BU Alpha')).toBeTruthy();
+  expect(screen.getByText('Fictional Company 01 · Fictional BU Alpha · 2026/27')).toBeTruthy();
   expect(screen.getAllByText(en.rewardHome.stage.draft).length).toBeGreaterThan(0);
   const tabs=within(screen.getByRole('navigation',{name:t.tabs.label}));
   expect(tabs.getByRole('link',{name:/Fictional Company 01/}).getAttribute('aria-current')).toBe('page');
   expect(tabs.getByRole('link',{name:/Fictional Company 02/}).getAttribute('href')).toBe('/rewards/other');
   expect(tabs.getByText('7 people')).toBeTruthy();
   const salary=screen.getByRole('heading',{name:t.salary.title}),bonus=screen.getByRole('heading',{name:t.bonus.title}),people=screen.getByRole('heading',{name:t.people.title});
+  // 251eb59b: the budget tiles, then the People table at full width, then 1 Salary increase and 2 Bonus detail, closed.
+  const tiles=screen.getByRole('heading',{name:en.rewards.desk.tiles.salary});
+  expect(tiles.compareDocumentPosition(people)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(people.compareDocumentPosition(salary)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(salary.compareDocumentPosition(bonus)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(bonus.compareDocumentPosition(people)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect((document.getElementById('salary-increase') as HTMLDetailsElement).open).toBe(false);
-  const flags=within(screen.getByRole('complementary',{name:t.flags.aside}));
+  expect((document.getElementById('bonus') as HTMLDetailsElement).open).toBe(false);
+  expect(screen.queryByText(/^Showing:/)).toBeNull();
+  expect(screen.queryByRole('complementary')).toBeNull();
+  // Flags open as a side drawer from the header's Flags (n) button.
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Flags · 1'}));
+  const flags=within(screen.getByRole('dialog'));
   expect(flags.getByRole('heading',{name:'Flags · 1'})).toBeTruthy();
   expect(flags.getByText('1 blocking')).toBeTruthy();
  });
@@ -94,7 +103,8 @@ describe('Team Review company form (v42)',()=>{
  it('tells the Company CEO how many BU CEO direct reports are not listed, and keeps PIP / ER lines off their Flags panel',async()=>{
   ports.read.mockResolvedValue(view({bgHiddenCount:1,flags:[{code:'ELIG-02',severity:'block',message:'Record the BU CEO and PBP case decision.',entryId:'private'}]}));await show();
   expect(screen.getByText('1 BU CEO direct report is not listed here. The BU CEO sets their recommendation; the company budget totals include it.')).toBeTruthy();
-  const flags=within(screen.getByRole('complementary',{name:t.flags.aside}));
+  fireEvent.click(screen.getByRole('button',{name:'Flags · 1'}));
+  const flags=within(screen.getByRole('dialog'));
   expect(flags.getByText(t.flags.caseWaiting)).toBeTruthy();
   expect(flags.queryAllByRole('link').some(link=>link.getAttribute('href')?.includes('private'))).toBe(false);
  });

@@ -49612,7 +49612,6 @@
   },
   "rewardTeamReview": {
     "title": "Semakan Pasukan",
-    "showing": "Paparan: {bu} · {company} · {stage} · Semakan akhir tahun {cycle} · Data setakat {date}",
     "activityLink": "Lihat Aktiviti syarikat ini",
     "tabs": {
       "label": "Syarikat",
@@ -49674,9 +49673,6 @@
     },
     "flags": {
       "title": "Bendera · {count}",
-      "hide": "Sembunyi",
-      "show": "Tunjuk bendera · {count}",
-      "aside": "Bendera",
       "help": "Pengecualian dibawa bersama pek ke setiap peringkat.",
       "helpBlocked": "Selesaikan item penghalang sebelum ini boleh bergerak. Pengecualian dibawa bersama pek ke setiap peringkat.",
       "none": "Tiada yang dibenderakan. Setiap angka berada dalam peraturan.",
@@ -49696,7 +49692,7 @@
       "caseDecision": "Kes PIP atau ER: Group Rewards merekod keputusan bersama PBP pada Semakan Data."
     },
     "salary": {
-      "title": "Kenaikan gaji",
+      "title": "Butiran kenaikan gaji",
       "planPeople": "{count, plural, other {# orang}} dalam larian · gaji {payroll}/bln",
       "ofBudgetUsed": "daripada bajet digunakan",
       "usedOf": "{used} daripada {pool}",
@@ -49715,7 +49711,7 @@
       "matrix": "Matriks merit · mengikut penarafan dan kedudukan gaji"
     },
     "bonus": {
-      "title": "Bonus",
+      "title": "Butiran bonus",
       "branch": "Struktur faktor cawangan",
       "lump": "Bayaran sekaligus · tanda penghargaan",
       "lumpSummary": "{people, plural, other {# orang menerima}} bayaran sekaligus syarikat."
@@ -49760,7 +49756,16 @@
       "jgLabel": "JG {grade} · {label}",
       "invalidGrade": "Gred tidak sah",
       "invalidGradeHelp": "JG {grade} bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Tiada apa-apa dikira untuk orang ini sehingga ia dibetulkan di sana.",
-      "caseNeeded": "Kes perniagaan diperlukan"
+      "caseNeeded": "Kes perniagaan diperlukan",
+      "columns": "Lajur",
+      "column": {
+        "history": "Sejarah bakat · prestasi",
+        "currentBasic": "Gaji pokok semasa",
+        "promotion": "% kenaikan pangkat",
+        "special": "Pelarasan khas",
+        "bonus": "Bonus"
+      },
+      "howToRead": "Cara membaca jadual ini"
     },
     "chips": {
       "all": "Semua",
@@ -49778,7 +49783,6 @@
       "location": "Lokasi",
       "costCentre": "Pusat kos",
       "all": "Semua",
-      "apply": "Guna",
       "clear": "Kosongkan penapis",
       "showing": "Menunjukkan {shown} daripada {total} orang"
     },

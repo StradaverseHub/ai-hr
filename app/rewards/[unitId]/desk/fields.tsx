@@ -80,7 +80,7 @@ export function PromotionCell({ row, suggested = false }: { row: DeskRow; sugges
   const chosen = options.find(option => option.grade === row.promotionGrade);
   return <span className="inline-flex flex-col items-end gap-0.5">
     <select aria-label={`${r('promotion')} · ${row.name}`} value={row.promotionGrade ?? ''} disabled={busy} onChange={event => { const value = event.target.value; if (!value && row.promotionGrade) setConfirming(true); else void change(value); }}
-      className={`h-7 max-w-56 rounded border px-1 text-[13px] ${row.overrides.promotionGrade ? 'border-primary bg-amber-50 font-semibold dark:bg-amber-950' : 'border-border bg-background'}`}>
+      className={`h-7 w-full max-w-40 rounded border px-1 text-[13px] ${row.overrides.promotionGrade ? 'border-primary bg-amber-50 font-semibold dark:bg-amber-950' : 'border-border bg-background'}`}>
       <option value="">{t('noPromotion')}</option>
       {options.map(option => <option key={option.grade} value={option.grade} disabled={!option.hasRange && option.grade !== row.promotionGrade}>{optionText(option)}</option>)}
     </select>

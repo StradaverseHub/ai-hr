@@ -49612,7 +49612,6 @@
   },
   "rewardTeamReview": {
     "title": "团队评审",
-    "showing": "显示：{bu} · {company} · {stage} · 年终评审 {cycle} · 数据截至 {date}",
     "activityLink": "查看本公司的活动记录",
     "tabs": {
       "label": "公司",
@@ -49674,9 +49673,6 @@
     },
     "flags": {
       "title": "标记 · {count}",
-      "hide": "隐藏",
-      "show": "显示标记 · {count}",
-      "aside": "标记",
       "help": "例外会随资料包传递到每一级。",
       "helpBlocked": "请先清除阻断项，才能继续推进。例外会随资料包传递到每一级。",
       "none": "没有标记。所有数字都在规则范围内。",
@@ -49696,7 +49692,7 @@
       "caseDecision": "PIP 或 ER 个案：由 Group Rewards 与 PBP 在数据检查中记录决定。"
     },
     "salary": {
-      "title": "加薪",
+      "title": "加薪明细",
       "planPeople": "{count, plural, other {# 人}}参与 · 薪资 {payroll}/月",
       "ofBudgetUsed": "预算已使用",
       "usedOf": "{used} / {pool}",
@@ -49715,7 +49711,7 @@
       "matrix": "绩效加薪矩阵 · 按评级和薪酬位置"
     },
     "bonus": {
-      "title": "奖金",
+      "title": "奖金明细",
       "branch": "分行系数结构",
       "lump": "一次性奖励 · 感谢心意",
       "lumpSummary": "{people, plural, other {# 人获得}}公司一次性奖励。"
@@ -49760,7 +49756,16 @@
       "jgLabel": "JG {grade} · {label}",
       "invalidGrade": "无效职级",
       "invalidGradeHelp": "JG {grade} 不是本公司 System Labels › Job Grade 中的有效职级。在那里更正之前，不会为此人计算任何金额。",
-      "caseNeeded": "需要业务理由"
+      "caseNeeded": "需要业务理由",
+      "columns": "列",
+      "column": {
+        "history": "人才 · 绩效历史",
+        "currentBasic": "当前基本工资",
+        "promotion": "晋升 %",
+        "special": "特别调整",
+        "bonus": "奖金"
+      },
+      "howToRead": "如何阅读此表"
     },
     "chips": {
       "all": "全部",
@@ -49778,7 +49783,6 @@
       "location": "地点",
       "costCentre": "成本中心",
       "all": "全部",
-      "apply": "应用",
       "clear": "清除筛选",
       "showing": "显示 {shown} / {total} 人"
     },

@@ -49612,7 +49612,6 @@
   },
   "rewardTeamReview": {
     "title": "Đánh giá nhóm",
-    "showing": "Đang hiển thị: {bu} · {company} · {stage} · Đánh giá cuối năm {cycle} · Dữ liệu tính đến {date}",
     "activityLink": "Xem Hoạt động của công ty này",
     "tabs": {
       "label": "Công ty",
@@ -49674,9 +49673,6 @@
     },
     "flags": {
       "title": "Cờ · {count}",
-      "hide": "Ẩn",
-      "show": "Hiện cờ · {count}",
-      "aside": "Cờ",
       "help": "Các ngoại lệ đi cùng gói đến mọi cấp.",
       "helpBlocked": "Hãy xử lý các mục chặn trước khi tiếp tục. Các ngoại lệ đi cùng gói đến mọi cấp.",
       "none": "Không có cờ nào. Mọi số liệu đều nằm trong quy định.",
@@ -49696,7 +49692,7 @@
       "caseDecision": "Trường hợp PIP hoặc ER: Group Rewards ghi nhận quyết định cùng PBP trong Kiểm tra dữ liệu."
     },
     "salary": {
-      "title": "Tăng lương",
+      "title": "Chi tiết tăng lương",
       "planPeople": "{count, plural, other {# người}} trong đợt · quỹ lương {payroll}/tháng",
       "ofBudgetUsed": "ngân sách đã dùng",
       "usedOf": "{used} trên {pool}",
@@ -49715,7 +49711,7 @@
       "matrix": "Ma trận tăng lương · theo xếp hạng và vị trí lương"
     },
     "bonus": {
-      "title": "Thưởng",
+      "title": "Chi tiết thưởng",
       "branch": "Cấu trúc hệ số chi nhánh",
       "lump": "Khoản tiền một lần · quà tri ân",
       "lumpSummary": "{people, plural, other {# người nhận}} khoản tiền một lần của công ty."
@@ -49760,7 +49756,16 @@
       "jgLabel": "JG {grade} · {label}",
       "invalidGrade": "Bậc không hợp lệ",
       "invalidGradeHelp": "JG {grade} không phải là bậc đang hoạt động trong System Labels › Job Grade của công ty này. Không có khoản nào được tính cho người này cho đến khi sửa ở đó.",
-      "caseNeeded": "Cần lý do kinh doanh"
+      "caseNeeded": "Cần lý do kinh doanh",
+      "columns": "Cột",
+      "column": {
+        "history": "Lịch sử nhân tài · hiệu suất",
+        "currentBasic": "Lương cơ bản hiện tại",
+        "promotion": "% thăng chức",
+        "special": "Điều chỉnh đặc biệt",
+        "bonus": "Thưởng"
+      },
+      "howToRead": "Cách đọc bảng này"
     },
     "chips": {
       "all": "Tất cả",
@@ -49778,7 +49783,6 @@
       "location": "Địa điểm",
       "costCentre": "Trung tâm chi phí",
       "all": "Tất cả",
-      "apply": "Áp dụng",
       "clear": "Xóa bộ lọc",
       "showing": "Hiển thị {shown}/{total} người"
     },

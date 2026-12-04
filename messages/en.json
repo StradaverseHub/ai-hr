@@ -49612,7 +49612,6 @@
   },
   "rewardTeamReview": {
     "title": "Team Review",
-    "showing": "Showing: {bu} · {company} · {stage} · Year-end review {cycle} · Data as at {date}",
     "activityLink": "See this company's Activity",
     "tabs": {
       "label": "Companies",
@@ -49674,9 +49673,6 @@
     },
     "flags": {
       "title": "Flags · {count}",
-      "hide": "Hide",
-      "show": "Show flags · {count}",
-      "aside": "Flags",
       "help": "Exceptions travel with the pack to every level.",
       "helpBlocked": "Clear the blocking items before this can move on. Exceptions travel with the pack to every level.",
       "none": "Nothing flagged. Every figure sits inside the rules.",
@@ -49696,7 +49692,7 @@
       "caseDecision": "PIP or ER case: Group Rewards records the decision with the PBP on the Data check."
     },
     "salary": {
-      "title": "Salary increase",
+      "title": "Salary increase detail",
       "planPeople": "{count, plural, one {# person} other {# people}} in the run · payroll {payroll}/mo",
       "ofBudgetUsed": "of budget used",
       "usedOf": "{used} of {pool}",
@@ -49715,7 +49711,7 @@
       "matrix": "Merit matrix · by rating and pay position"
     },
     "bonus": {
-      "title": "Bonus",
+      "title": "Bonus detail",
       "branch": "Branch-factor structure",
       "lump": "Lump sum · token of appreciation",
       "lumpSummary": "{people, plural, one {# person receives} other {# people receive}} the company lump sum."
@@ -49760,7 +49756,16 @@
       "jgLabel": "JG {grade} · {label}",
       "invalidGrade": "Invalid grade",
       "invalidGradeHelp": "JG {grade} is not an active System Labels › Job Grade for this company. Nothing is worked out for this person until it is fixed there.",
-      "caseNeeded": "Business case needed"
+      "caseNeeded": "Business case needed",
+      "columns": "Columns",
+      "column": {
+        "history": "Talent · performance history",
+        "currentBasic": "Current basic",
+        "promotion": "Promotion %",
+        "special": "Special adjustment",
+        "bonus": "Bonus"
+      },
+      "howToRead": "How to read this table"
     },
     "chips": {
       "all": "All",
@@ -49778,7 +49783,6 @@
       "location": "Location",
       "costCentre": "Cost centre",
       "all": "All",
-      "apply": "Apply",
       "clear": "Clear filters",
       "showing": "Showing {shown} of {total} people"
     },
