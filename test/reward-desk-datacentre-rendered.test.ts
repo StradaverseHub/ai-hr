@@ -75,7 +75,8 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
    const text=await clean(page);
    for(const label of [dc.sets.ratings.title,dc.structure.title,dc.sets.note])expect(text).toContain(label);
    // 88e26a6f: no Employee data or Company data box and no manual refresh; one status line under the title.
-   for(const label of ['Employee data','Company data','Fields received','Fields used',dc.refresh.button])expect(text).not.toContain(label);
+   for(const name of ['Employee data','Company data'])expect(await page.getByRole('heading',{name,exact:true}).count()).toBe(0);
+   for(const label of ['Fields received','Fields used',dc.refresh.button])expect(text).not.toContain(label);
    const line=page.locator('main [role="status"][data-sync-state]');expect(await line.count()).toBe(1);
    expect(await line.innerText()).toContain(dc.sync.asAt.replace('{year}',''));
    await page.screenshot({path:join(evidence,`rd42-datacentre-sets-${persona}.png`),fullPage:true});

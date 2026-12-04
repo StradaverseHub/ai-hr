@@ -659,7 +659,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8160_movement_withdrawn_corrections':'278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890',
  '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
  '8190_reward_cycle_readiness_year':'06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b',
- '8270_reward_year_data_sync':'cb13d962514fd72ac979524d1c8110241749716fe7c568f435222e211defe5b6',
+ '8270_reward_year_data_sync':'446a5e98c41c2d1ef900bdd60f0ca7fb522266840942870ac4a4569b23f54c36',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

@@ -3231,6 +3231,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_senior_evidence',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
    // 8120 (df0567ea): the owner retires an old company-scoped Manage setup permissions grant (inactive only).
    {table:'reward_setup_grant',name:'reward_setup_grant_retire_owner',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL',check:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL AND NOT active'},
+   // 8270 (182c7136): the Rewards nightly data sync's held runner reads pay changes and the job architecture revisions.
+   {table:'reward_snapshot_comp_movement',name:'reward_data_sync_pay_change',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_runner())',check:null},
+   {table:'job_architecture_position_revision',name:'reward_data_sync_architecture_position',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_runner())',check:null},
+   {table:'job_architecture_catalogue_revision',name:'reward_data_sync_architecture_catalogue',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_runner())',check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

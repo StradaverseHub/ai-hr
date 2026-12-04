@@ -275,7 +275,9 @@ BEGIN
  IF NOT app.reward_data_sync_runner() THEN RAISE EXCEPTION 'Rewards data sync runner required' USING ERRCODE='42501';END IF;
  SELECT * INTO u FROM public.reward_unit WHERE tenant_id=t AND id=p_unit AND deleted_at IS NULL AND kind='annual';
  IF u.id IS NULL THEN RETURN jsonb_build_object('blocked','review_changed');END IF;
- IF p_as_of IS NULL OR p_as_of>timezone('Asia/Kuala_Lumpur',now())::date THEN RAISE EXCEPTION 'The data date cannot be in the future';END IF;
+ -- The data date is the held run's own (admitted on or before its Kuala Lumpur day), never a caller's choice.
+ IF p_as_of IS NULL OR NOT EXISTS(SELECT 1 FROM public.reward_data_sync_run r WHERE r.tenant_id=t AND r.job_id::text=current_setting('app.bulk_job',true) AND r.as_of=p_as_of AND r.state='running')
+ THEN RAISE EXCEPTION 'The data date is not the run''s' USING ERRCODE='42501';END IF;
  yr:=(u.policy->>'year')::integer;
  -- Every employment whose dated company could be this review's (its employer, an assignment's company, or a corrected
  -- earlier company), then the exact dated tags once per employment; kept only when the dated company is the review's.

@@ -34,7 +34,7 @@ type EntryRow={id:string;employmentId:string;source:RewardSource;facts:RewardFac
 type UnitRow={id:string;revision:number;policy:{year?:number;blockedFrom?:string|null;blockedTo?:string|null}};
 
 /** One review of the run, inside the held owner transaction. Returns the counters this review adds. */
-export async function syncRewardReviewOwner(owner:postgres.ReservedSql,tenantId:string,plan:Plan,target:Plan['units'][number]){
+export async function syncRewardReviewOwner(owner:postgres.ReservedSql,tenantId:string,plan:Plan,target:Plan['units'][number]):Promise<Record<string,number>>{
  const [unit]=await owner<UnitRow[]>`select id,revision,policy from reward_unit where id=${target.unitId}::uuid and tenant_id=${tenantId}::uuid and deleted_at is null for update nowait`;
  if(!unit)return{reviews:1};
  const record=(outcome:'applied'|'pending'|'failed'|'unchanged',reason:string|null,changes:unknown[],counts:Record<string,number>)=>
