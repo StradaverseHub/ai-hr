@@ -2,7 +2,7 @@
 
 Reserve `8290_reward_branch_ratings`, journal index `11690`, timestamp `1795495008290`, SQL SHA-256
 `ca20ea0bacf6702f6db3fe61a751fe5ca1c2bf72f7abddd621adfa1767a38dbb`. Slot assigned by the coordinator (8230, 8250, 8270 and 8310 belong to parallel builders). Built
-on main `17175126a2`, whose journal ends at `8190` (index `11590`). Depends on 7970 and 8130 (`app.reward_merit_matrix_manage`,
+on main `17175126a2`, whose journal ends at `8190` (index `11590`); main `1f07f55517` (8210 at index `11610`) merged in, so 8290 follows 8210. Depends on 7970 and 8130 (`app.reward_merit_matrix_manage`,
 the Matrices viewers, `app.reward_unit_merit`, whose 8130 body it restates adding `branch`), 8010 and 8050 (the
 Activity log and its area list), 8170 (the year cycle) and 8190 (`app.reward_cycle_readiness`, restated from its body
 with only D05 and M05 changed). Admission must recheck both installations' watermarks, ordered applied hashes and every
@@ -15,6 +15,23 @@ copy, upload facts, the recalculation mark), the company-deletion check `app.rew
 internal helpers. A one-off backfill (with `reward_governance` row security lifted for the statement, the 8020 pattern)
 copies the open years' branch-factor reviews into the two tables and records approved or posted ones as legacy; it
 raises a NOTICE with the counts. No Access-exclusive lock. This entry carries no deployment authority.
+
+# Board 6c833a14: Payroll Exclusion, 4 December 2026
+
+Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256
+`28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5`. Slot assigned by the board-round coordinator
+(4 December 2026); built on main `5e5f479a6f`, whose journal ended at `8160` (index `11560`); merged with main `fabaa5f372`, whose journal
+ends at `8170` (index `11570`). `8190` stays reserved for c0d8f827 (not on main); 8210 sorts after both. A survey of main
+found no 8200-8219 migration or journal entry. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation (the same round reserves neighbouring slots for other board items).
+
+Adds one table, `public.payroll_exclusion` (employment + company keyed, effective-dated, inclusive `effective_to`, soft
+remove), a gist exclusion constraint refusing overlapping live rows of one employment and company, two partial/list
+indexes, ENABLE + FORCE row security, `SELECT, INSERT, UPDATE` to `ai_hr_app` (no DELETE), three policies in the ADR 0181
+per-statement form, and one SECURITY DEFINER helper `app.payroll_admin_company_ids()` (EXECUTE to `ai_hr_app` only). The
+table starts empty: no existing table, row, policy, function or grant changes, no Access-exclusive lock on an existing
+relation, no backfill. Timing evidence: `test/payroll-exclusion-8210-policy-timing.test.ts`. This entry carries no
+deployment authority.
 
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 

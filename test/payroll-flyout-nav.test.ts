@@ -93,6 +93,9 @@ const EXPECTED_SET = [
   // a set guard that only checks a subset stops noticing a deletion.
   { href: '/payroll/payment-submission', labelKey: 'payrollPaymentSubmission' },
   { href: '/payroll/setup', labelKey: 'payrollSettings' },
+  // Board 6c833a14 — an ADDITION, like payment-submission / back-pay. Payroll Exclusion is a NEW screen (who a run
+  // does not pay), ranked 1 beside Settings and written after it, so it lands right after Settings.
+  { href: '/payroll/exclusion', labelKey: 'payrollExclusion' },
 ] as const;
 
 const byHref = (a: { href: string }, b: { href: string }) => a.href.localeCompare(b.href);
