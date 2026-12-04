@@ -44,7 +44,7 @@ describe('454d79a9 saved normal MTD Step 1 contract',()=>{
  });
  it('excess current rebate clamps normal to zero and leaves recorded additional treatment separate',()=>{
   const noRebate=readRun({additional:26000,epfOnAdditional:600});
-  const {x,r}=readRun({additional:26000,epfOnAdditional:600,zakatCurrent:noRebate.r.normal+125});
+  const {x,r}=readRun({additional:26000,epfOnAdditional:600,zakatCurrent:noRebate.x.trace!.mtdNormalCalc+125}); // 84c6bd0d: the offset runs on the unrounded leg
   expect(r.normal).toBe(0);expect(r.additional).toBeGreaterThan(0);expect(x.trace!.zakatLeftover).toBe(125);
   expect(pcbNormalMtdStep1Blocks(x,f)[1].result).toBe(0);expect(pcbNormalMtdStep1Blocks(x,f)[1].substituted).toMatch(/^max\( 0,/);
  });
