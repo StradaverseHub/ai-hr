@@ -1,7 +1,10 @@
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {TaxBasisCorrectionNotice} from '@/components/payroll-tax-basis-notice';
 import {taxBasisNoticeStrings} from '@/lib/payroll-tax-basis-notice-labels';
-import {taxBasisNoticesForPayslip} from '@/packs/payroll/service';
+import {pcbAdditionalBand, taxBasisCorrectionHistoryForPayslip, taxBasisNoticesForPayslip} from '@/packs/payroll/service';
+import {pcbP2BandQuery} from './lhdn-steps';
+import {TaxBasisCorrectionHistoryPanel, type TaxBasisHistoryLabels} from '@/components/payroll-tax-basis-history';
+import {dateTimeFormatter} from '@/lib/date-time-formatter';
 import { pcbExemptionDetail } from '@/core/pcb-exemptions';
 /**
  * Feedback 45df860a — PCB / MTD Calculation Detail.
@@ -30,7 +33,7 @@ import { payslipProvenance } from '@/core/payslip-recompute';
 // r372 — ONE month formatter for this screen and the downloaded document. See lib/month-name.ts on why:
 // the document printed the stored "2026-06" where this screen printed "June 2026", for the same payslip.
 import { monthYearLabel } from '@/lib/month-name';
-import { Card, PageHeader } from '@/components/ui';
+import { Card, PageHeader, pageWideCls } from '@/components/ui';
 import { PcbDetailView } from './pcb-detail-view';
 import { SLIP_ITEMS, SLIP_REBATES, pcbSlipData } from './slip-data';
 
@@ -67,8 +70,52 @@ export default async function PcbDetailPage({
   const taxNotices = row ? await taxBasisNoticesForPayslip(s, {companyIds: scopeIds, payslipId: row.id}) : null;
   const originalNoticeStrings = await taxBasisNoticeStrings('original');
   const appliedNoticeStrings = await taxBasisNoticeStrings('applied');
+  // 84c6bd0d — the correction HISTORY behind the button: one permission-checked, bounded, set-based read
+  // for this payslip (see core/payroll-tax-basis-notices.ts). It lists; it never overlays the working below.
+  const taxHistory = row ? await taxBasisCorrectionHistoryForPayslip(s, {companyIds: scopeIds, payslipId: row.id}) : null;
+  const tb = await getTranslations('payrollTaxBasis');
+  const moneyFmt = new Intl.NumberFormat(locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const whenFmt = dateTimeFormatter(locale, {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur'});
+  const historyLabels: TaxBasisHistoryLabels = {
+    button: count => tb('pcbHistory.button', {count}),
+    heading: tb('pcbHistory.heading'),
+    intro: tb('pcbHistory.intro'),
+    noAccess: tb('pcbHistory.noAccess'),
+    none: tb('pcbHistory.none'),
+    truncated: count => tb('pcbHistory.truncated', {count}),
+    colWhen: tb('pcbHistory.colWhen'),
+    colActor: tb('pcbHistory.colActor'),
+    colReason: tb('pcbHistory.colReason'),
+    colPrevious: tb('pcbHistory.colPrevious'),
+    colNew: tb('pcbHistory.colNew'),
+    reason: e => {
+      const period = e.year && e.upToMonth && e.upToMonth >= 1 && e.upToMonth <= 12
+        ? tb('periodRange', {year: e.year, month: tb(`months.${e.upToMonth}`)})
+        : tb('pcbHistory.periodUnknown');
+      if (e.kind === 'reprocess') {
+        return e.recalculated
+          ? tb('pcbHistory.reasonReprocessRecalculated', {reference: e.reference})
+          : tb('pcbHistory.reasonReprocess', {reference: e.reference});
+      }
+      return e.replacesEarlier
+        ? tb('pcbHistory.reasonReplaces', {reference: e.reference, period})
+        : tb('pcbHistory.reason', {reference: e.reference, period});
+    },
+    taxable: amount => tb('pcbHistory.taxable', {amount}),
+    exempt: amount => tb('pcbHistory.exempt', {amount}),
+    version: version => tb('pcbHistory.version', {version}),
+    notRecorded: tb('pcbHistory.notRecorded'),
+    when: iso => whenFmt.format(new Date(iso)),
+    money: amount => moneyFmt.format(amount),
+  };
   const explanation = row ? explainPcb(row.statutory, fallbackReliefs) : null;
   const prov = row ? payslipProvenance(row.statutory) : null;
+  // 84c6bd0d — P₂'s Table 1 row for Step 3's CS line, by the engine's own band function in the run's
+  // ruleset, returned ONLY when it reproduces the recorded CS to the sen (core/payroll-view.ts).
+  const p2Query = row && explanation?.kind === 'mtd' ? pcbP2BandQuery(explanation, prov?.rulesetVersion ?? null) : null;
+  const p2Band = row && p2Query
+    ? await pcbAdditionalBand(s, {companyIds: scopeIds, employmentId: row.employmentId, payPeriod: row.payPeriod, ...p2Query})
+    : null;
 
   // Item 7f251381 — the Form TP3 figures behind LHDN's Y, K, X and Z, for their OWN labelled rows on the
   // worksheet. The tax YEAR is the payslip's pay period's, parsed the same way the view parses it for the
@@ -146,14 +193,12 @@ export default async function PcbDetailPage({
     : '/payroll/transaction-view';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className={pageWideCls}>
       <PageHeader
         title={t('title')}
         description={t('subtitle')}
         back={{ href: backHref, label: row ? t('backToPayslip') : t('backToTransactionView') }}
       />
-
-      {taxNotices && <><TaxBasisCorrectionNotice references={taxNotices.original} strings={originalNoticeStrings}/><TaxBasisCorrectionNotice references={taxNotices.applied} strings={appliedNoticeStrings}/></>}
 
       {row && (
         // ad7bc503 section 11 — the whole page as a PDF. A PLAIN LINK and not a button with an action: the
@@ -165,7 +210,19 @@ export default async function PcbDetailPage({
         // both resolved to English. The locale is HANDED ON, never trusted: shared.ts allowlists it down to
         // the two languages the agency itself issues and Helvetica can actually print, so a Tamil, Thai,
         // Vietnamese or Chinese UI still yields the English document rather than pages of '?'.
-        <div className="flex justify-end">
+        // 84c6bd0d — ONE toolbar: the correction history button (the notices that used to sit permanently at the
+        // top of the page now live inside its panel) and the PDF link. The panel spans the toolbar's width when open.
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          {taxHistory && taxNotices && (
+            <div className="mr-auto min-w-0 flex-1">
+              <TaxBasisCorrectionHistoryPanel
+                history={taxHistory}
+                labels={historyLabels}
+                noticeCount={taxNotices.original.length + taxNotices.applied.length}
+                notices={<><TaxBasisCorrectionNotice references={taxNotices.original} strings={originalNoticeStrings}/><TaxBasisCorrectionNotice references={taxNotices.applied} strings={appliedNoticeStrings}/></>}
+              />
+            </div>
+          )}
           <ExportDownloadLink
             href={`/payroll/pcb-detail/download?${new URLSearchParams({ payslipId: row.id, lang: locale }).toString()}`}
             className="inline-flex items-center rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
@@ -193,9 +250,13 @@ export default async function PcbDetailPage({
             periodLabel: monthYearLabel(row.payPeriod, locale),
             payPeriod: row.payPeriod,
             runType: row.runType,
+            // 84c6bd0d — Calculation Source names the configured payroll cycle (payroll_batch.payroll_cycle_id),
+            // already on this row, instead of the run-type label.
+            cycleName: row.cycleName,
             runSeq: row.runSeq,
             currency: row.currency ?? null,
             rulesetVersion: prov?.rulesetVersion ?? null,
+            p2Band,
             // ad7bc503 — the reporter's section 1, completed. All four already come off the SAME
             // `payslipForReview` row this screen has always read; no second read was needed for them.
             identityNumber: row.identityNumber,

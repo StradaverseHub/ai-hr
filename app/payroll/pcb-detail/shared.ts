@@ -51,6 +51,7 @@ import { formatQualifyingChildCount } from '@/localization/child-qualification';
 import { getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
 import { currentPcbReliefs, payslipForReview, previousEmploymentForPayslip } from '@/core/payroll-view';
+import { pcbAdditionalBand } from '@/packs/payroll/service';
 import {
   CATEGORY_LABEL,pcbTaxCategoryIdentity,
   CYCLE_LABEL,
@@ -75,8 +76,10 @@ import { formatMoney } from '@/lib/money';
 import { monthYearLabel } from '@/lib/month-name';
 import { SLIP_ITEMS, SLIP_REBATES, pcbSlipData } from './slip-data';
 // r351 — the SAME assembly the screen paints. See the block comment where it is used.
-import { pcbFormulaBlocks, pcbFormulaByKey, pcbNormalMtdStep1Blocks, type PcbFormulaBlock } from './formulas';
-import { renderPcbDetailPdf, type PcbSlipPdfRow, type PcbSlipPdfSection } from './slip-pdf';
+import { pcbFormulaBlocks, pcbFormulaByKey, type PcbFormulaBlock } from './formulas';
+// 84c6bd0d — sequence 9 from 9.2 on, as the LHDN slip's Steps 1 to 5: the same model the screen paints.
+import { pcbLhdnSteps, pcbP2BandQuery } from './lhdn-steps';
+import { renderPcbDetailPdf, type PcbSlipPdfGridRow, type PcbSlipPdfRow, type PcbSlipPdfSection } from './slip-pdf';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -195,6 +198,11 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
   ]);
   const prov = payslipProvenance(row.statutory);
   const cur = row.currency ?? null;
+  // 84c6bd0d — the same P₂ row question the screen asks (`pcbP2BandQuery`), answered by the same service.
+  const p2Query = probe.kind === 'mtd' ? pcbP2BandQuery(probe, prov.rulesetVersion) : null;
+  const p2Band = p2Query
+    ? await pcbAdditionalBand(s, { companyIds: scopeIds, employmentId: row.employmentId, payPeriod: row.payPeriod, ...p2Query })
+    : null;
 
   /**
    * ⚠️ THE ONE PLACE A FIGURE BECOMES A STRING, AND THE ONLY PLACE AN ABSENCE IS WORDED.
@@ -236,6 +244,9 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
   const categoryIdentity=pcbTaxCategoryIdentity(model.explanation);
   const category=categoryIdentity.category;
   const cycleKey = CYCLE_LABEL[row.runType];
+  /** 84c6bd0d — the configured cycle's NAME (payroll_batch.payroll_cycle_id), as on the screen; the run-type
+   *  word only for a run that named none. */
+  const cycleLabel = row.cycleName?.trim() || (cycleKey ? t(cycleKey) : row.runType);
 
   /**
    * ⚠️ r372 — THE MONTH IS NAMED, NOT PRINTED AS A STORED STRING. This document used to carry the raw
@@ -261,7 +272,6 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
   const custom = x.kind === 'custom' ? x : null;
   const L = pcbBasisLabels(x.basis);
   const na = t('notRecordedShort');
-  const wholeMonth = x.basis != null && x.basis.prior != null;
   const basis = x.basis;
   const fb = pcbFormulaByKey(pcbFormulaBlocks(x, { b2, pct: pctOf, int: (v: number) => `${v}` }));
 
@@ -303,7 +313,7 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
    * `pcb-detail-view.tsx` calls, with the same explanation and equivalent formatters, so an expression
    * cannot differ between the page and the file that leaves the building.
    */
-  const bodyFor = (slot: PcbDetailBodySlot): { rows: PcbSlipPdfRow[]; columns?: string[]; labelColumn?: string; note?: string } => {
+  const bodyFor = (slot: PcbDetailBodySlot): { rows: PcbSlipPdfRow[]; columns?: string[]; labelColumn?: string; note?: string; grid?: PcbSlipPdfSection['grid'] } => {
     switch (slot) {
       // ⚠️ THE SAME EIGHT ROWS THE SCREEN RENDERS, AND NO MORE. Until r372 this block also carried the
       // statutory table version, which on the screen belongs to the "Calculation source" footer — and that
@@ -319,7 +329,7 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
             kv(t('fieldPeriod'), periodLabel),
             kv(t('fieldTaxCategory'), !categoryIdentity.applicable?t('taxCategoryNone'):category==null?null:String(category)),
             kv(t('fieldMaritalStatus'),categoryIdentity.labelKey?t(categoryIdentity.labelKey):null),
-            kv(t('fieldCycle'), `${cycleKey ? t(cycleKey) : row.runType}${row.runSeq > 1 ? ` #${row.runSeq}` : ''}`),
+            kv(t('fieldCycle'), `${cycleLabel}${row.runSeq > 1 ? ` #${row.runSeq}` : ''}`),
           ],
         };
 
@@ -403,193 +413,54 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
           ],
         };
 
-      // 9.2 / Step 1 [B] — the deductions the chargeable income is reduced by. Absent from this document
-      // entirely until r372, though every term of them appears inside the substituted P expression below.
-      case 'mtdReliefs':
-        return mtd == null
-          ? { rows: [] }
-          : {
-              columns: AMOUNT,
-              rows: [
-                figure(t('reliefIndividual'), money(mtd.reliefs.individual)),
-                figure(t('reliefSpouse'), money(mtd.reliefs.spouse)),
-                figure(t('reliefDisabledIndividual'), money(mtd.reliefs.disabledIndividual)),
-                figure(t('reliefDisabledSpouse'), money(mtd.reliefs.disabledSpouse)),
-                figure(t('reliefChildren'), money(mtd.reliefs.children)),
-                figure(t('reliefChildCount'), trace?.childCount != null ? formatQualifyingChildCount(trace.childCount) : na),
-                figure(t('reliefLpAccumulated'), trace ? money(trace.lpAccumulated) : na),
-                figure(t('reliefLpCurrent'), trace ? money(trace.lpCurrent) : na),
-                figure(t('reliefLpCombined'), money(mtd.reliefs.lp)),
-                figure(t('reliefTotal'), money(mtd.reliefs.total), true),
+      // 84c6bd0d — 9.2: the LHDN slip's Steps 1 to 5, the SAME rows in the SAME order as the screen's table,
+      // from the one model `pcbLhdnSteps` builds. Four columns, each wrapped inside its own width by
+      // slip-pdf.ts, so a long substituted expression or a long caption never runs into its neighbour.
+      case 'mtdLhdnSteps': {
+        if (mtd == null) return { rows: [] };
+        const grid: PcbSlipPdfGridRow[] = [];
+        for (const step of pcbLhdnSteps(mtd, { b2, pct: pctOf, int: (v: number) => `${v}` }, { p2Band })) {
+          const marks = [
+            ...(step.additional ? [t('lhdnAdditionalBadge')] : []),
+            ...(step.recordedOnly ? [t('lhdnRecordedBadge')] : []),
+          ];
+          grid.push({ band: marks.length ? `${t(step.heading)} · ${marks.join(' · ')}` : t(step.heading), additional: step.additional });
+          // The slip's own headline for the step: its captions in the label column, its formula in the formula
+          // column, so a long expression wraps inside the wider column rather than the narrow first one.
+          if (step.intro.length) {
+            grid.push({
+              cells: [
+                step.intro.filter((i) => !i.formula).map((i) => t(i.caption)),
+                step.intro.filter((i) => i.formula).map((i) => t(i.caption)),
+                [],
+                [],
               ],
-              note: mtd.reliefSource === 'snapshot' ? t('reliefFromSnapshot') : t('reliefFromCurrent'),
-            };
-
-      // 9.3 / Step 1 [B] — K₂ and the remuneration legs, which the specification determines FIRST.
-      case 'mtdK2':
-        return mtd == null
-          ? { rows: [] }
-          : {
-              columns: AMOUNT,
-              rows: [
-                figure(t('compAccNet'), money(mtd.ytdNetRemuneration)),
-                figure(t('compEpfClaimed'), money(mtd.epfClaimedYtd)),
-                figure(t('compY1'), trace ? money(trace.Y1) : na),
-                figure(t('compK1'), trace ? money(trace.K1) : money(mtd.epfThisMonth)),
-                figure(t('compY2'), trace ? money(trace.Y2) : na),
-                figure(t('compK2'), trace ? money(trace.K2) : na),
-                ...(trace && trace.Yt > 0 ? [figure(t('compK2t'), money(trace.K2t))] : []),
-                figure(t('compN'), `${mtd.remainingMonths}`),
-                ...(mtd.chargeableIncomeWithAdditional != null
-                  ? [figure(t('pWithAdditional'), money(mtd.chargeableIncomeWithAdditional))]
-                  : []),
+            });
+          }
+          for (const r of step.rows) {
+            const formula: string[] = [];
+            if (r.formula?.formula) formula.push(t(r.formula.formula));
+            if (r.formula?.legend) formula.push(t(r.formula.legend));
+            if (r.formula && r.formula.substituted !== undefined) formula.push(r.formula.substituted === null ? na : `= ${r.formula.substituted}`);
+            if (r.formula?.calculation !== undefined) formula.push(`= ${r.formula.calculation}`);
+            grid.push({
+              cells: [
+                [t(r.caption)],
+                formula,
+                r.result ? [cell(r.result)] : [],
+                r.other.map((o) => (o.value ? `${t(o.caption)}: ${cell(o.value)}` : t(o.caption))),
               ],
-            };
-
-      // 9.4 / Step 1 [B] — P, and P₂ when a bonus was paid. ONE section, as on the screen: this document
-      // used to push a separate section per formula block, so `pHeading` was printed TWICE in a bonus month.
-      case 'mtdP': {
-        const rows: PcbSlipPdfRow[] = [];
-        if (fb.p1) for (const r of formulaRows(fb.p1)) rows.push(r);
-        if (fb.p2) for (const r of formulaRows(fb.p2)) rows.push(r);
-        const both = [noteOf(fb.p1), noteOf(fb.p2)].filter((n): n is string => n !== undefined);
-        return { columns: AMOUNT, rows, note: both.length > 0 ? both.join(' ') : undefined };
-      }
-
-      // 9.5 / Step 1 [C] — the monthly deduction on net normal remuneration.
-      case 'mtdFormula':
-        return fb.mtd == null
-          ? { rows: [] }
-          : { columns: AMOUNT, rows: formulaRows(fb.mtd), note: noteOf(fb.mtd) };
-
-      // 9.5 continued — M, R and B, read off Table 1 once P is known. Absent from this document until r372.
-      case 'mtdBracket':
+              strong: r.emphasis === 'final',
+            });
+          }
+        }
         return {
-          columns: AMOUNT,
-          rows: [
-            ...(!mtd?.calculationScheme || mtd.calculationScheme === 'resident' ? [figure(t('bracketM'), trace ? money(trace.M) : na)] : []),
-            figure(t('bracketR'), trace ? pctOf(trace.R) : na),
-            ...(!mtd?.calculationScheme || mtd.calculationScheme === 'resident' ? [figure(t('bracketB'), trace ? money(trace.B) : na)] : mtd.calculationScheme === 'c_suite' ? [] : [figure(t('schemeRebate'), trace?.T == null ? na : money(trace.T))]),
-            figure(t('bracketTaxOnP'), trace ? money(trace.taxOnP1) : na),
-          ],
-          note: t(mtd?.calculationScheme && mtd.calculationScheme !== 'resident' ? 'schemeWorkingNote' : 'bracketNote'),
+          columns: [],
+          rows: [],
+          grid: { headings: [t('lhdnColStep'), t('lhdnColFormula'), t('lhdnColResult'), t('lhdnColOther')], rows: grid },
+          note: t('currencyNote', { currency: cur ?? '—' }),
         };
-
-      // 9.5 continued — the accumulators [C] subtracts and its divisor. Absent from this document until r372.
-      case 'mtdPrior':
-        return mtd == null
-          ? { rows: [] }
-          : {
-              columns: AMOUNT,
-              rows: [
-                figure(t('priorZakat'), trace ? money(trace.Z) : na),
-                figure(t('priorPcb'), money(mtd.pcbPaidYtd)),
-                figure(t('currentZakat'), money(mtd.zakat)),
-                figure(t('monthOfYear'), `${mtd.month} / 12`),
-                figure(t('monthsRemaining'), `${mtd.remainingMonths}`),
-                figure(t('monthsDivisor'), `${mtd.remainingMonths + 1}`),
-              ],
-              note: t('monthsNote'),
-            };
-
-      // 9.5 continued / §E — the zero floors and the RM10 rule, as a step a reader can see.
-      case 'mtdFloor':
-        return {
-          columns: AMOUNT,
-          rows: [
-            figure(t('mtdNormal'), trace ? money(trace.mtdNormalCalc) : na),
-            figure(t('netA'), trace ? money(trace.mtdNormalFloored) : na),
-            figure(t('mtdAdditional'), trace ? money(trace.mtdAdditionalCalc) : na),
-            figure(t('netE'), trace ? money(trace.mtdAdditionalFloored) : na),
-          ],
-          note: t('floorNote'),
-        };
-
-      // 9.6 / Step 1 [D] — the net deduction. ONE section: the zakat rows used to be pushed as a SECOND
-      // section under the same `netHeading`, so "Step 1 [D]" was printed twice on every document.
-      case 'mtdNet': {
-        if (mtd == null || fb.net == null) return { rows: [] };
-        const rows: PcbSlipPdfRow[] = [
-          figure(t('netA'), trace ? money(trace.mtdNormalFloored) : na),
-          figure(t('netE'), trace ? money(trace.mtdAdditionalFloored) : na),
-          figure(t('netZ1'), trace ? money(trace.zakatCurrent) : money(mtd.zakat)),
-          figure(t('netLeftover'), trace ? money(trace.zakatLeftover) : na),
-        ];
-        for (const r of formulaRows(fb.net)) rows.push(r);
-        const note = noteOf(fb.net);
-        // The screen states the unit once, under [D]; so does this. Without it every bare figure inside an
-        // expression above is a number with no currency anywhere near it.
-        const currency = t('currencyNote', { currency: cur ?? '—' });
-        return { columns: AMOUNT, rows, note: note === undefined ? currency : `${note} ${currency}` };
       }
-
-      // 9.6 continued — the two legs and the figure [D] lands on.
-      case 'mtdSummary':
-        return mtd == null
-          ? { rows: [] }
-          : {
-              columns: AMOUNT,
-              rows: [
-                figure(t('mtdNormal'), trace ? money(trace.mtdNormalCalc) : na),
-                figure(t('mtdAdditional'), trace ? money(trace.mtdAdditionalCalc) : na),
-                figure(t('currentZakat'), money(mtd.zakat)),
-                figure(basis ? t(L.netSystem) : t('netMtd'), money(x.pcbSystem), true),
-                ...(basis ? [figure(t(L.netDeducted), money(x.pcb), true)] : []),
-              ],
-              note: t('netMtdNote'),
-            };
-
-      // 9.7 / Step 1 [E] — the year's total. ONE section, for the same reason as [D] above.
-      case 'mtdYear': {
-        if (fb.year == null) return { rows: [] };
-        const rows: PcbSlipPdfRow[] = [
-          figure(t('yearTotalTax'), trace && trace.totalTaxYear != null ? money(trace.totalTaxYear) : na),
-        ];
-        if (fb.schemeAnnual) rows.push(...formulaRows(fb.schemeAnnual));
-        for (const r of formulaRows(fb.year)) rows.push(r);
-        return { columns: AMOUNT, rows, note: noteOf(fb.year) };
-      }
-
-      // 9.8 — additional remuneration. Absent from this document until r372.
-      case 'mtdAdditional':
-        return mtd == null
-          ? { rows: [] }
-          : {
-              columns: AMOUNT,
-              rows: [
-                figure(t('additionalAmount'), trace ? money(trace.Yt) : na),
-                figure(t('additionalEpf'), trace ? money(trace.Kt) : na),
-                figure(
-                  t('additionalChargeable'),
-                  mtd.chargeableIncomeWithAdditional != null
-                    ? money(mtd.chargeableIncomeWithAdditional)
-                    : t('additionalNone'),
-                ),
-                figure(t('additionalMtdCalc'), trace ? money(trace.mtdAdditionalCalc) : na),
-                figure(wholeMonth ? t('additionalMtdMonth') : t('additionalMtdDeducted'), money(mtd.pcbAdditional)),
-              ],
-            };
-
-      // 9.9 — the five lettered steps, and the figure the whole document is about.
-      case 'mtdSteps':
-        return mtd == null
-          ? { rows: [] }
-          : {
-              columns: AMOUNT,
-              rows: [
-                { line: 'A', label: t('stepA'), cells: [trace && CATEGORY_LABEL[trace.category] ? t(CATEGORY_LABEL[trace.category]) : na] },
-                { line: 'B', label: t('stepB'), cells: [money(mtd.chargeableIncome)] },
-                { line: 'C', label: t('stepC'), cells: [trace ? money(trace.mtdNormalCalc) : na] },
-                { line: 'D', label: t('stepD'), cells: [trace ? money(x.pcbSystem) : na] },
-                { line: 'E', label: t('stepE'), cells: [trace && trace.totalMtdYear != null ? money(trace.totalMtdYear) : na] },
-                figure(basis ? t(L.finalSystem) : t('finalPcb'), money(x.pcbSystem), true),
-                // The deduction gets its OWN labelled line whenever the working does not explain it —
-                // never the quiet answer to a chain that produced a different number. As on the screen.
-                ...(basis ? [figure(t(L.finalDeducted), money(x.pcb), true)] : []),
-                ...(wholeMonth ? [figure(t('additionalMtdMonth'), money(mtd.pcbAdditional))] : []),
-              ],
-              note: basis ? t(L.note) : undefined,
-            };
 
       // APPENDIX — LHDN's own worksheet order. Out of the numbered run since r372: every figure on it
       // appears again below, and it used to stand between the reporter's sequences 1 and 2.
@@ -620,7 +491,7 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
             kv(t('sourceTaxMethod'), x.kind==='not_subject'?t('taxCategoryNone'):x.kind === 'custom' ? t(x.method === 'rate' ? 'scheme_custom_rate' : 'scheme_custom_fixed') : x.kind === 'flat' ? t('methodFlat') : x.kind === 'mtd' && x.calculationScheme ? t(`scheme_${x.calculationScheme}`) : t('methodMtd')),
             kv(t('sourceTaxTable'), prov?.rulesetVersion ?? null),
             kv(t('sourcePeriod'), periodLabel),
-            kv(t('sourceCycle'), cycleKey ? t(cycleKey) : row.runType),
+            kv(t('sourceCycle'), cycleLabel),
           ],
           note: t('sourceNote'),
         };
@@ -674,8 +545,6 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
       ...(sec.thirdColumn ? [t(sec.thirdColumn)] : []),
     ],
     rows: [
-      ...(sec.normalMtdWorking ? [wide(t('slipStep1CombinedHeading')), wide(t('slipStep1CombinedFormula')), wide(t('slipStep1PMeaning')),
-        ...pcbNormalMtdStep1Blocks(x, {b2, pct: pctOf, int: value => `${value}`}).flatMap(block => [...formulaRows(block), ...block.notes.map(note => wide(t(note)))])] : []),
       ...sec.rows.map((r) => ({
       line: r.line,
       label: r.ns === 'taxRelief' ? tr(r.caption) : t(r.caption),
@@ -699,7 +568,7 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
    */
   for (const e of layout) {
     const b = e.kind === 'section' ? slipRows(e.section) : bodyFor(e.slot);
-    sections.push({ heading: entryTitle(e), columns: b.columns ?? AMOUNT, labelColumn: 'labelColumn' in b ? b.labelColumn : undefined, rows: b.rows, note: b.note });
+    sections.push({ heading: entryTitle(e), columns: b.columns ?? AMOUNT, labelColumn: 'labelColumn' in b ? b.labelColumn : undefined, rows: b.rows, note: b.note, grid: 'grid' in b ? b.grid : undefined });
   }
 
   const bytes = await renderPcbDetailPdf({

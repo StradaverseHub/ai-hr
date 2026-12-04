@@ -578,6 +578,17 @@ export interface CountryPack {
       zakatCurrent?: number;
       pcb?: StatutoryRuleset['pcb'];
     }) => PcbMonthResult;
+    /**
+     * 84c6bd0d — the annual-tax row `pcbMonth` itself applies: for chargeable income `P` and the tax
+     * category, the band's M, R, B and the tax (floored at 0). The engine records M, R and B for P only;
+     * the PCB detail page names P₂'s row with this and shows it ONLY when it reproduces the recorded CS.
+     * Optional: a jurisdiction without a banded annual tax omits it and the page shows CS as recorded.
+     */
+    pcbAnnualTaxBand?: (
+      P: number,
+      category: number,
+      bands: StatutoryRuleset['pcb']['bands'],
+    ) => { tax: number; M: number; R: number; B: number };
     overtimePay: (p: {
       monthlyWages: number;
       days: OtDay[];

@@ -2016,6 +2016,58 @@ export function currentPcbReliefs(
   });
 }
 
+/** The Table 1 row a payslip's P₂ fell in, confirmed against the payslip's own CS. */
+export type PcbAdditionalBand = { M: number; R: number; B: number };
+
+/**
+ * 84c6bd0d — THE TABLE 1 ROW FOR P₂, FOR DISPLAY ONLY, AND ONLY WHEN IT PROVES ITSELF.
+ *
+ * The engine records M, R and B for P (Step 1) but only the RESULT, CS, for P₂ (Step 3). To print
+ * `(P₂ − M) × R + B` with values, this looks P₂'s row up with the engine's own band function
+ * (`pack.payroll.pcbAnnualTaxBand`, which IS `annualTaxFor`) in the ruleset the run resolved — the kernel's
+ * `loadRuleset(asOf: period end)` — and returns it only when BOTH hold:
+ *   · that ruleset's version is the one stamped on the payslip (an unstamped payslip gets nothing), and
+ *   · the row's tax reproduces the recorded CS to the sen.
+ * Otherwise NULL, and the page shows CS as recorded with the symbolic formula. Nothing is written and no
+ * recorded figure is replaced: CS on the page is always the stored one.
+ *
+ * Scope-checked first (the employment must be in `companyIds`); fail closed on an empty scope.
+ */
+export function pcbAdditionalBand(
+  ctx: SessionContext,
+  p: {
+    companyIds: string[];
+    employmentId: string;
+    payPeriod: string;
+    /** The payslip's recorded figures, as `explainPcb` read them off the stamp. */
+    P2: number;
+    CS: number;
+    category: number;
+    rulesetVersion: string | null;
+  },
+): Promise<PcbAdditionalBand | null> {
+  const bounds = payPeriodBounds(p.payPeriod);
+  if (p.companyIds.length === 0 || !bounds || !p.rulesetVersion) return Promise.resolve(null);
+  if (![p.P2, p.CS, p.category].every(Number.isFinite)) return Promise.resolve(null);
+  return withTenant(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ country: company.country })
+      .from(employment)
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .where(and(eq(employment.id, p.employmentId), inArray(employment.companyId, p.companyIds)))
+      .limit(1);
+    if (!row) return null;
+    const pack = packFor(row.country);
+    if (!pack?.payroll.pcbAnnualTaxBand) return null;
+    const rules = await pack.payroll.loadRuleset(tx, { asOf: bounds.to });
+    if (rules.version !== p.rulesetVersion || !rules.pcb?.bands?.length) return null;
+    const band = pack.payroll.pcbAnnualTaxBand(p.P2, p.category, rules.pcb.bands);
+    // To the sen: the stored CS is round2(totalTaxYear); compare whole cents, never floats.
+    if (Math.round(band.tax * 100) !== Math.round(p.CS * 100)) return null;
+    return { M: band.M, R: band.R, B: band.B };
+  });
+}
+
 /**
  * Feedback 7f251381 — THE PREVIOUS-EMPLOYMENT FIGURES, READ FOR DISPLAY ONLY.
  *
