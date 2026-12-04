@@ -14,6 +14,9 @@
  *    docs/adr/2026-11-30-reward-desk-data-centre-matrices.md);
  *  - no per-company or per-row loop: the Data check for 60 companies costs exactly the statements of one company;
  *  - the read is right at scale: people and blocker counts equal values computed here from the fixture rows.
+ * Boards 5932fc04 + 8144aa3b add the IR / ER cases tab (casesPage, read as a Group ER contact) and its five actions
+ * (saveErCaseAction, closeErCaseAction, searchErCaseEmployeesAction, previewErCaseUploadAction, applyErCaseUploadAction):
+ * 200 cases in 2026 cost the statements of the one case in 2025 (no per-case loop).
  * Each measurement prints one `RD42DC_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {createElement} from 'react';
@@ -44,7 +47,11 @@ import * as schema from '../db/schema';
 import DataCentrePage from '../app/admin/rewards/data-centre/page';
 import MatricesPage from '../app/admin/rewards/matrices/page';
 import BranchRatingsPage from '../app/admin/rewards/matrices/branch-ratings/page';
-import {applyCycleRefreshAction,certifyDataCheckAction,cycleRefreshProgressAction,decideCaseAction,previewCycleRefreshAction,saveSalaryStructureAction,uploadSalaryStructureAction} from '../app/admin/rewards/data-centre/actions';
+import {applyCycleRefreshAction,applyErCaseUploadAction,certifyDataCheckAction,closeErCaseAction,cycleRefreshProgressAction,decideCaseAction,previewCycleRefreshAction,previewErCaseUploadAction,
+ saveErCaseAction,saveSalaryStructureAction,searchErCaseEmployeesAction,uploadSalaryStructureAction} from '../app/admin/rewards/data-centre/actions';
+import {REWARD_ER_CASE_TEMPLATE_HEADERS} from '../packs/rewards/er-case-model';
+import {runBulkJobTick} from '../core/bulk-job-worker';
+import {rewardErCaseUploadJobHandler} from '../packs/rewards/er-case-upload-job';
 import {saveBonusMonthsAction,saveBranchFactorsAction,saveMeritMatrixAction} from '../app/admin/rewards/matrices/actions';
 import {saveBranchRatingsAction} from '../app/admin/rewards/matrices/branch-ratings/actions';
 import {rewardCycleDataCheck} from '../packs/rewards/data-check';
@@ -57,7 +64,8 @@ import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 type Key='checkPage'|'setsPage'|'matricesPage'|'branchRatingsPage'|'previewCycleRefreshAction'|'applyCycleRefreshAction'|'certifyDataCheckAction'|'decideCaseAction'
- |'saveSalaryStructureAction'|'uploadSalaryStructureAction'|'cycleRefreshProgressAction'|'saveMeritMatrixAction'|'saveBonusMonthsAction'|'saveBranchFactorsAction'|'saveBranchRatingsAction';
+ |'saveSalaryStructureAction'|'uploadSalaryStructureAction'|'cycleRefreshProgressAction'|'saveMeritMatrixAction'|'saveBonusMonthsAction'|'saveBranchFactorsAction'|'saveBranchRatingsAction'
+ |'casesPage'|'saveErCaseAction'|'closeErCaseAction'|'searchErCaseEmployeesAction'|'previewErCaseUploadAction'|'applyErCaseUploadAction';
 /** Recorded budgets: ceilings this change was built to; the CI runner's measured values are printed (RD42DC_BUDGET).
  *  Budgets only go down. The Data check itself is one statement; the rest is the session and module gate. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -77,8 +85,17 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  saveBonusMonthsAction:{transactions:4,statements:60},
  saveBranchFactorsAction:{transactions:4,statements:60},
  saveBranchRatingsAction:{transactions:3,statements:80},
+ // 5932fc04: the IR / ER cases tab for a Group ER contact (session, Data check refusal, access, one list statement and
+ // the viewer's latest upload job) and its actions, tightened to the values measured on CI (run 47413898343). The
+ // upload's Save only admits a background job (writable check, authority, worker readiness, admission, job read).
+ casesPage:{transactions:4,statements:9},
+ saveErCaseAction:{transactions:1,statements:3},
+ closeErCaseAction:{transactions:1,statements:3},
+ searchErCaseEmployeesAction:{transactions:1,statements:2},
+ previewErCaseUploadAction:{transactions:1,statements:2},
+ applyErCaseUploadAction:{transactions:1,statements:6},
 };
-let b:Base,gr:SessionContext,bigCycle:string,smallCycle:string,people=0,blockedPeople=0,branchUnit:string,firstEntry:{id:string;unitId:string};
+let b:Base,gr:SessionContext,erc:SessionContext,caseCodes:string[]=[],bigCycle:string,smallCycle:string,people=0,blockedPeople=0,branchUnit:string,firstEntry:{id:string;unitId:string};
 const measured:Record<string,{transactions:number;statements:number}>={};
 
 beforeAll(async()=>{
@@ -88,7 +105,13 @@ beforeAll(async()=>{
   employmentType:'full_time',employeeCode:'DCS-'+randomUUID().slice(0,6),hiredOn:'2024-01-01'});
  const userId=await createAppUser(b.tenantId,hired.personId,'employee');
  gr={...fixture.personas.group,userId,personId:hired.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
- const employments=await owner.db.execute<{id:string;person_id:string;company_id:string}>(sql`select id,person_id,company_id from employment where tenant_id=${b.tenantId}::uuid and employee_code like 'FX-%' order by employee_code`);
+ // 5932fc04: a Group ER contact (whole-group role; no Rewards set-up grant), who sees only the IR / ER cases tab.
+ const ercHired=await hireEmployee(adminCtx(b),{person:{fullName:'Fictional scale Group ER contact',primaryEmail:randomUUID()+'@data-centre-scale.test'},companyId:b.companyId,departmentId:b.deptA,
+  employmentType:'full_time',employeeCode:'DCE-'+randomUUID().slice(0,6),hiredOn:'2024-01-01'});
+ const ercUser=await createAppUser(b.tenantId,ercHired.personId,'employee');
+ erc={...fixture.personas.group,userId:ercUser,personId:ercHired.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
+ await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${ercUser}::uuid,'er_contact',true,1)`);
+ const employments=await owner.db.execute<{id:string;person_id:string;company_id:string;employee_code:string}>(sql`select id,person_id,company_id,employee_code from employment where tenant_id=${b.tenantId}::uuid and employee_code like 'FX-%' order by employee_code`);
  expect(employments.length).toBeGreaterThanOrEqual(1000);
  const companies=[...new Set(employments.map(e=>e.company_id))];
  expect(companies.length).toBeGreaterThanOrEqual(60);
@@ -115,16 +138,27 @@ beforeAll(async()=>{
   await tx.insert(schema.rewardGovernance).values(reviews.map(r=>({tenantId:b.tenantId,unitId:r.id,state:{version:1,inputs:{targetCents:100000000,forecastCents:90000000,actualCents:null,targetMonthsBp:20000,multiplierBp:10000,branchRatings:{}},
    selection:null,exemption:null,awards:{},previousPools:null,preparation:{version:1,state:'preparing',expectedRelease:null,steps:{}}} as never})));
  });
+ // 200 IR / ER cases in 2026 (every fifth person) and one in 2025: the cases page must cost the same for both years.
+ await owner.db.transaction(async tx=>{
+  await tx.execute(sql`set local session_replication_role=replica`);
+  await tx.execute(sql`insert into reward_er_case(tenant_id,employment_id,company_id,reward_year,case_ref,recorded_on,created_by,updated_by)
+   select tenant_id,id,company_id,2026,'IR-SCALE-'||((n-1)/5),date '2026-06-01',${ercUser}::uuid,${ercUser}::uuid
+   from (select e.*,row_number() over (order by e.employee_code) as n from employment e where e.tenant_id=${b.tenantId}::uuid and e.employee_code like 'FX-%') x
+   where (n-1)%5=0 and n<=1000`);
+  await tx.execute(sql`insert into reward_er_case(tenant_id,employment_id,company_id,reward_year,case_ref,recorded_on,created_by,updated_by)
+   values(${b.tenantId}::uuid,${employments[1].id}::uuid,${employments[1].company_id}::uuid,2025,'IR-SCALE-2025',date '2025-06-01',${ercUser}::uuid,${ercUser}::uuid)`);
+ });
+ caseCodes=employments.filter((_,i)=>i%5!==0).slice(0,3).map(e=>e.employee_code);
  const [first]=await owner.db.execute<{id:string;unit_id:string}>(sql`select x.id,x.unit_id from reward_entry x join reward_unit u on u.id=x.unit_id where u.cycle_id=${bigCycle}::uuid and (x.facts->>'pipCase')::boolean order by x.id limit 1`);
  firstEntry={id:first.id,unitId:first.unit_id};
- await owner.db.execute(sql`analyze public.reward_entry, public.reward_unit, public.reward_member, public.employment, public.assignment, public.app_user`);
+ await owner.db.execute(sql`analyze public.reward_er_case, public.reward_entry, public.reward_unit, public.reward_member, public.employment, public.assignment, public.app_user`);
  // At least every seventh person is blocked (the undecided PIP case) — computed here from the rows written.
  blockedPeople=Math.ceil(people/7);
 },300_000);
 afterAll(async()=>{console.log('RD42DC_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
-async function measure<T>(key:Key,label:string,work:()=>Promise<T>){
- state.session=gr;
+async function measure<T>(key:Key,label:string,work:()=>Promise<T>,session:SessionContext=gr){
+ state.session=session;
  const observed=await observeStatements(()=>work().catch((error:unknown)=>{
   const digest=(error as {digest?:unknown})?.digest;if(typeof digest==='string'&&digest.startsWith('NEXT_'))return {redirect:digest} as T;throw error;}));
  const row={key,label,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
@@ -172,5 +206,37 @@ describe('e19d105a / 112d05a0 / 5cbc73b6 Data Centre and Matrices at group scale
   await measure('saveBranchFactorsAction','reset',()=>saveBranchFactorsAction(form({year:'2026',reason:'Fictional reset of the branch factors',reset:'1'})));
   const [branchRev]=await owner.db.execute<{revision:number}>(sql`select revision from reward_unit where id=${branchUnit}::uuid`);
   await measure('saveBranchRatingsAction','rate one branch',()=>saveBranchRatingsAction(form({unitId:branchUnit,revision:String(branchRev.revision),'branch.Fictional Ipoh':'ME',reason:'Fictional branch rating from the PBP'})));
+ },300_000);
+ it('5932fc04: reads the IR / ER cases tab for 200 cases in the statements of one, and measures its five actions',async()=>{
+  const render=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(DataCentrePage,{searchParams:Promise.resolve(sp)}));
+  state.session=erc;await render({tab:'cases',year:'2026'});
+  const wide=await measure('casesPage','2026 · 200 cases',()=>render({tab:'cases',year:'2026'}),erc),narrow=await measure('casesPage','2025 · 1 case',()=>render({tab:'cases',year:'2025'}),erc);
+  expect(wide.row.statements).toBe(narrow.row.statements);expect(wide.row.transactions).toBe(narrow.row.transactions);
+  const tree=JSON.stringify(wide.result);
+  expect(tree).toMatch(/IR-SCALE-\d/);expect(tree).not.toContain('IR-SCALE-2025');expect(tree).toMatch(/count\\?":200\b/);
+  expect(JSON.stringify(narrow.result)).toContain('IR-SCALE-2025');
+  const back='/admin/rewards/data-centre?tab=cases';
+  const found=await measure('searchErCaseEmployeesAction','by code',()=>searchErCaseEmployeesAction(caseCodes[0]),erc);
+  expect((found.result as {employeeCode:string}[]).map(p=>p.employeeCode)).toContain(caseCodes[0]);
+  const [target]=await owner.db.execute<{id:string}>(sql`select id from employment where tenant_id=${b.tenantId}::uuid and employee_code=${caseCodes[0]}`);
+  await measure('saveErCaseAction','add',()=>saveErCaseAction(form({back,id:'',revision:'0',employmentId:target.id,rewardYear:'2026',caseRef:'IR-SCALE-NEW',recordedOn:'2026-07-01',
+   promotion:'on',bonus:'on',increment:'on',note:'',reason:''})),erc);
+  const [added]=await owner.db.execute<{id:string;revision:number}>(sql`select id,revision from reward_er_case where tenant_id=${b.tenantId}::uuid and case_ref='IR-SCALE-NEW'`);
+  expect(added).toBeTruthy();
+  await measure('closeErCaseAction','close',()=>closeErCaseAction(form({back,id:added.id,revision:String(added.revision),reason:'Fictional case closed after the hearing'})),erc);
+  const [closed]=await owner.db.execute<{status:string}>(sql`select status from reward_er_case where id=${added.id}::uuid`);
+  expect(closed.status).toBe('closed');
+  const file=()=>new File([[REWARD_ER_CASE_TEMPLATE_HEADERS.join(','),`${caseCodes[1]},IR-SCALE-UP1,2026-07-01,2026,Y,Y,Y,Active,`,`${caseCodes[2]},IR-SCALE-UP2,2026-07-01,2026,N,Y,N,Active,`,
+   'NOBODY-SCALE,IR-SCALE-UP3,2026-07-01,2026,Y,Y,Y,Active,'].join('\n')+'\n'],'cases.csv',{type:'text/csv'});
+  const preview=await measure('previewErCaseUploadAction','3 rows',()=>{const data=form({back});data.set('file',file());return previewErCaseUploadAction(data);},erc);
+  const result=preview.result as {ok:true;preview:{token:string;counts:{add:number;rejected:number}}};
+  expect(result.ok).toBe(true);expect(result.preview.counts).toMatchObject({add:2,rejected:1});
+  await measure('applyErCaseUploadAction','2 added',()=>{const data=form({back,token:result.preview.token,reason:'Fictional upload from the ER register'});data.set('file',file());return applyErCaseUploadAction(data);},erc);
+  // The worker applies the admitted upload in its own chunk transactions (outside the request's budget).
+  const [job]=await owner.db.execute<{id:string}>(sql`select id from bulk_job where tenant_id=${b.tenantId}::uuid and kind='reward_er_case_upload' order by created_at desc limit 1`);
+  for(let i=0;i<200;i++){const [row]=await owner.db.execute<{state:string}>(sql`select state from bulk_job where id=${job.id}::uuid`);if(['completed','failed','cancelled'].includes(row.state))break;
+   if(!await runBulkJobTick(owner.client,{handlers:[rewardErCaseUploadJobHandler]}))await new Promise(r=>setTimeout(r,30));}
+  const [uploaded]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_er_case where tenant_id=${b.tenantId}::uuid and case_ref like 'IR-SCALE-UP%'`);
+  expect(uploaded.n).toBe(2);
  },300_000);
 });

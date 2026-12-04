@@ -23975,7 +23975,7 @@
         "calendar": {
           "annual": "Thời hạn hằng năm",
           "offcycle": "Thời hạn xử lý ngoài chu kỳ",
-          "caseDue": "Quyết định vụ việc ER/PIP",
+          "caseDue": "Quyết định PIP và vụ việc IR / ER",
           "notSet": "Chưa đặt",
           "days": "{days} ngày",
           "stage": {
@@ -26159,7 +26159,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26203,10 +26203,10 @@
     "branch": "Branch",
     "segment": "Bonus segment",
     "seniorPlan": "Senior leadership bonus plan",
-    "erCase": "ER case",
+    "erCase": "Vụ việc IR / ER",
     "pipCase": "PIP case",
     "reviewed": "Inputs verified",
-    "erDecision": "ER decision",
+    "erDecision": "Quyết định dấu ER",
     "pipDecision": "PIP decision",
     "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Lưu đề xuất",
@@ -26480,7 +26480,7 @@
         "ec": "Executive Chairman approves",
         "payroll": "Posted to payroll"
       },
-      "caseDue": "ER and PIP case decisions due",
+      "caseDue": "Hạn quyết định PIP và vụ việc IR / ER",
       "offcycle": "Off-cycle requests: days allowed at each step",
       "offcycleHelp": "An off-cycle request is due this many days after it reaches the step (1 to 90).",
       "save": "Save calendar",
@@ -26521,7 +26521,8 @@
         "salaryAdjustment": "Điều chỉnh lương",
         "other": "Thay đổi lương",
         "unrecorded": "Thay đổi lương (không ghi loại)"
-      }
+      },
+      "irErExcluded": "Loại khỏi cơ sở quỹ: {count, plural, other {# người}}, {amount} (IR / ER)"
     },
     "lumpChoice": {
       "auto": "Dùng số tiền đề xuất ({amount})",
@@ -26751,7 +26752,7 @@
         "withholdReasonRequired": "Nhập lý do ít nhất 10 ký tự.",
         "withheldReason": "Tạm giữ: {reason}",
         "viewOnly": "Đang ở {role} – chỉ xem",
-        "caseDecision": "Quyết định PIP / ER",
+        "caseDecision": "Quyết định PIP / dấu ER",
         "history": "Lịch sử đãi ngộ",
         "notFinal": "Kỳ xét này – chưa chốt",
         "offcycle": "Ngoài kỳ",
@@ -26962,7 +26963,7 @@
       "salaryWindow": "Loại khỏi tăng lương: lương cơ bản thay đổi trong {from}–{to}. Thưởng vẫn theo điều kiện riêng.",
       "bonus": "Thưởng: xếp hạng tối thiểu {rating}.",
       "notice": "Loại nhân viên đang trong thời hạn báo trước.",
-      "er": "Loại nhân viên có vụ việc ER.",
+      "er": "Loại trừ nhân viên có vụ việc IR / ER.",
       "senior": "Kế hoạch Senior (JG 21–23): chọn từng người trong kỳ xét; mức thưởng cuối được xử lý riêng.",
       "seniorLegacy": "Thành viên Senior theo quy tắc bậc cũ đã lưu.",
       "legacyDefaults": "Phiên bản này có trước các thiết lập điều kiện rõ ràng. Quy tắc bản chụp cũ vẫn áp dụng; kiểm tra dữ liệu trước khi lưu phiên bản mới.",
@@ -27005,8 +27006,8 @@
       "salaryRecord": "Người này cần một bản ghi lương tháng hiện hành bằng MYR.",
       "noRange": "Chưa thiết lập khung lương cho bậc công việc này.",
       "noBonusMonths": "Chưa thiết lập số tháng thưởng cho bậc công việc này.",
-      "caseDecision": "Ghi nhận quyết định của CEO BU và PBP về hồ sơ ER hoặc PIP của người này.",
-      "caseReason": "Nêu lý do cho quyết định hồ sơ ER hoặc PIP.",
+      "caseDecision": "Ghi nhận quyết định của Group Rewards và PBP về PIP hoặc dấu ER của người này.",
+      "caseReason": "Nêu lý do cho quyết định PIP hoặc dấu ER.",
       "promotionSteps": "Thăng chức phải tăng từ một đến ba bậc công việc.",
       "promotionCase": "Viết lý do kinh doanh ít nhất 30 ký tự cho lần thăng chức này.",
       "promotionIneligible": "Người này không đủ điều kiện thăng chức trong đánh giá thường niên.",
@@ -27034,7 +27035,9 @@
       "withheldAward": "Tạm giữ: {reason}",
       "catchUpCandidate": "Ứng viên điều chỉnh bù: STAR hoặc SSTAR dưới ngưỡng CR. Không tự động cộng điều chỉnh bù; nhập điều chỉnh bù (nếu có) như một điều chỉnh đặc biệt.",
       "invalidGrade": "Bậc công việc của người này không phải là bậc đang hoạt động trong System Labels › Job Grade của công ty này. Hãy sửa ở đó; cho đến lúc đó không có khoản nào được tính cho người này.",
-      "outsideCalibration": "Việc thăng chức này được đề cử ngoài hiệu chỉnh nhân tài. Nó đi kèm hồ sơ như một ngoại lệ."
+      "outsideCalibration": "Việc thăng chức này được đề cử ngoài hiệu chỉnh nhân tài. Nó đi kèm hồ sơ như một ngoại lệ.",
+      "irErNotEligible": "Không đủ điều kiện – vụ việc IR / ER",
+      "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER"
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -40386,8 +40389,8 @@
       "MTX-04": "Dùng ma trận Tiêu chuẩn hoặc Hệ số chi nhánh đã áp dụng. Hệ số chi nhánh thay hệ số đơn vị.",
       "ELIG-03": "Tăng lương cần vào trước {joinedBefore}, xác nhận trước {confirmedBy} và đang làm tại {activeAsOf}. Loại IMPRO/PIP.",
       "ELIG-04": "Đổi lương từ {from} đến {to} loại khỏi tăng lương và cơ sở quỹ; thưởng dùng lương đã điều chỉnh.",
-      "ELIG-05": "Xếp hạng thưởng tối thiểu: {rating}. Loại người đang báo nghỉ: {excludeNotice}; loại hồ sơ ER: {excludeEr}.",
-      "ELIG-02": "PIP/ER chưa quyết định sẽ chặn gửi. Company CEO và PBP ghi quyết định cùng lý do.",
+      "ELIG-05": "Xếp hạng thưởng tối thiểu: {rating}. Loại người đang báo nghỉ: {excludeNotice}; loại vụ việc IR / ER: {excludeEr}.",
+      "ELIG-02": "Vụ việc IR / ER đang hiệu lực tự động loại bỏ thăng chức, thưởng cuối năm và tăng lương. PIP chưa quyết định sẽ chặn việc mở biểu mẫu công ty; Group Rewards quyết định cùng PBP.",
       "ACC-02": "Luồng duyệt: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Không ai xem được dòng của mình. Mọi vai trò vẫn chịu phạm vi và bảo mật.",
       "ACC-03": "Company CEO không thấy nhân viên trực thuộc BU CEO. Nhân viên EC và thưởng Senior bị hạn chế.",
@@ -40457,7 +40460,8 @@
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
       "proxy_bg": "BU CEO ủy quyền",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "permissions": {
       "review": {
@@ -40493,7 +40497,7 @@
         "edit": "Sửa số liệu tại bước của mình"
       },
       "cases": {
-        "decide": "Quyết định PIP / ER"
+        "decide": "Quyết định vụ việc PIP"
       },
       "notes": {
         "add": "Ghi chú cho người duyệt tiếp"
@@ -40550,6 +40554,9 @@
       "override": {
         "annual": "Ghi đè (cuối năm)",
         "midyear": "Ghi đè (giữa năm và đột xuất)"
+      },
+      "ercases": {
+        "manage": "Ghi nhận vụ việc IR / ER"
       }
     },
     "restrictedName": "Tên bị hạn chế",
@@ -40916,7 +40923,7 @@
     "label": "Đã tải lên",
     "warnings": {
       "notice": "Đang trong thời gian báo nghỉ: cảnh báo điều kiện chương trình chung.",
-      "er": "Vụ việc quan hệ lao động: cảnh báo điều kiện chương trình chung.",
+      "er": "Vụ việc IR / ER: cảnh báo điều kiện chương trình chung.",
       "joined": "Gia nhập từ ngày 1 tháng 10 trở đi.",
       "pay_change": "Lương điều chỉnh từ ngày 1 tháng 10 đến ngày 31 tháng 12.",
       "increase": "Mức tăng vượt ngưỡng cảnh báo thông thường.",
@@ -41314,7 +41321,7 @@
     },
     "help": {
       "snapshot": "Ngày dữ liệu, làm mới nguồn và xem trước thay đổi.",
-      "data": "Phân loại, điều kiện, cờ PIP / ER và bản ghi nghi trùng.",
+      "data": "Phân loại, điều kiện, cờ PIP / IR / ER và bản ghi nghi trùng.",
       "excluded": "Thay đổi lương trong khoảng loại trừ đã cấu hình, có xuất dữ liệu.",
       "senior": "Chọn thành viên và lưu danh sách thành viên kế hoạch cấp cao.",
       "budget": "PAT và số tháng mục tiêu lấy từ PAT Inputs. Giá trị ghi đè và miễn trừ cần phê duyệt được lưu.",
@@ -41770,7 +41777,7 @@
     "categories": {
       "pools": {
         "title": "Quỹ tăng lương",
-        "sub": "riêng của mỗi công ty, {pool}% tổng lương của người đủ điều kiện và người được đề xuất không tăng"
+        "sub": "riêng của mỗi công ty, {pool}% tổng lương của người đủ điều kiện và người được đề xuất không tăng, không gồm vụ việc IR / ER đang hiệu lực"
       },
       "limits": {
         "title": "Giới hạn tăng lương",
@@ -41799,17 +41806,17 @@
     "rows": {
       "merit": {
         "title": "Quỹ thành tích · {merit}%",
-        "what": "% thành tích lấy từ ma trận: xếp hạng năng lực {year} × vị trí trong khung. Ma trận do Group Rewards duy trì trong Cấu hình · Ma trận. % thành tích đề xuất được điền sẵn từ ma trận; thay đổi cho một người là ngoại lệ.",
+        "what": "% thành tích lấy từ ma trận: xếp hạng năng lực {year} × vị trí trong khung. Ma trận do Group Rewards duy trì trong Cấu hình · Ma trận. % thành tích đề xuất được điền sẵn từ ma trận; thay đổi cho một người là ngoại lệ. Các quỹ là % của quỹ lương đủ điều kiện và được đề xuất không tăng, không gồm nhân viên có vụ việc IR / ER đang hiệu lực: lương của họ không được tính vào cơ sở quỹ merit, thăng chức hoặc điều chỉnh đặc biệt (kế hoạch Standard hoặc JG H).",
         "limit": "Không được vượt {merit}% tổng lương"
       },
       "promotion": {
         "title": "Quỹ thăng chức · {promotion}%",
-        "what": "Tiêu chuẩn {increment}% lương của chính người đó, cộng thêm vào mức thành tích. Lên 1 đến {maxGrades} ngạch; JG 12→13 và 16→17 là Nâng ngạch. Mọi % khác {increment}% là ngoại lệ. Đề cử được thực hiện trên thẻ của người đó trong Xét duyệt nhóm, không tải lên.",
+        "what": "Tiêu chuẩn {increment}% lương của chính người đó, cộng thêm vào mức thành tích. Lên 1 đến {maxGrades} ngạch; JG 12→13 và 16→17 là Nâng ngạch. Mọi % khác {increment}% là ngoại lệ. Đề cử được thực hiện trên thẻ của người đó trong Xét duyệt nhóm, không tải lên. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử; mọi đề cử từ hiệu chuẩn sẽ bị gỡ và gắn cờ.",
         "limit": "Không được vượt {promotion}% tổng lương"
       },
       "adhoc": {
         "title": "Đề cử đột xuất",
-        "what": "Chọn Ngạch mới trong bảng Xét duyệt nhóm (hoặc trên thẻ của người đó) để đề cử. Đề cử ngoài hiệu chỉnh nhân tài cần lý do kinh doanh trước khi công ty có thể được gửi, và đi kèm gói dưới dạng ngoại lệ.",
+        "what": "Chọn Ngạch mới trong bảng Xét duyệt nhóm (hoặc trên thẻ của người đó) để đề cử. Đề cử ngoài hiệu chỉnh nhân tài cần lý do kinh doanh trước khi công ty có thể được gửi, và đi kèm gói dưới dạng ngoại lệ. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử.",
         "limit": "Ngoại lệ"
       },
       "successor": {
@@ -41819,7 +41826,7 @@
       },
       "special": {
         "title": "Quỹ điều chỉnh đặc biệt · {special}%",
-        "what": "Mọi khoản ngoài thành tích và thăng chức: bù lên mức tối thiểu của khung, cộng mọi khoản bắt kịp do Company CEO nhập. STAR và SSTAR có CR dưới {crFloor} được đánh dấu là ứng viên bắt kịp để nhắc nhở; không điền sẵn % bắt kịp. Thay đổi khoản bù đã tính là ngoại lệ.",
+        "what": "Mọi khoản ngoài thành tích và thăng chức: bù lên mức tối thiểu của khung, cộng mọi khoản bắt kịp do Company CEO nhập. STAR và SSTAR có CR dưới {crFloor} được đánh dấu là ứng viên bắt kịp để nhắc nhở; không điền sẵn % bắt kịp. Thay đổi khoản bù đã tính là ngoại lệ. Cơ sở của quỹ này không gồm nhân viên có vụ việc IR / ER đang hiệu lực, như quỹ merit.",
         "limit": "Không được vượt {special}% tổng lương"
       },
       "separate": {
@@ -41829,7 +41836,7 @@
       },
       "jgh": {
         "title": "Kế hoạch JG H",
-        "what": "Nhân viên JG H không thuộc cấp điều hành nằm trong kế hoạch riêng: quỹ thành tích, thăng chức và điều chỉnh đặc biệt riêng ({hMerit}% / {hPromotion}% / {hSpecial}% tổng lương JG H, đặt trong Ngân sách & giới hạn) và quỹ thưởng riêng dựa trên PAT. Không có gì được chuyển giữa kế hoạch JG H và kế hoạch tiêu chuẩn.",
+        "what": "Nhân viên JG H không thuộc cấp điều hành nằm trong kế hoạch riêng: quỹ thành tích, thăng chức và điều chỉnh đặc biệt riêng ({hMerit}% / {hPromotion}% / {hSpecial}% tổng lương JG H, đặt trong Ngân sách & giới hạn) và quỹ thưởng riêng dựa trên PAT. Không có gì được chuyển giữa kế hoạch JG H và kế hoạch tiêu chuẩn. Nhân viên có vụ việc IR / ER đang hiệu lực cũng không được tính vào cơ sở quỹ JG H.",
         "limit": "Quỹ riêng · không được vượt"
       },
       "ecReports": {
@@ -41854,12 +41861,12 @@
       },
       "budget": {
         "title": "Ngân sách thưởng",
-        "what": "Mức đạt PAT (PAT đạt được ÷ PAT mục tiêu) × số tháng thưởng mục tiêu ({months}) × tổng lương đủ điều kiện nhận thưởng. Kế hoạch tiêu chuẩn và kế hoạch JG H mỗi bên có quỹ riêng.",
+        "what": "Mức đạt PAT (PAT đạt được ÷ PAT mục tiêu) × số tháng thưởng mục tiêu ({months}) × tổng lương đủ điều kiện nhận thưởng. Kế hoạch tiêu chuẩn và kế hoạch JG H mỗi bên có quỹ riêng. Quỹ lương đủ điều kiện thưởng không gồm nhân viên có vụ việc IR / ER đang hiệu lực.",
         "limit": "Trần {cap}% · vượt sẽ chặn · dưới {floor}% sẽ cảnh báo"
       },
       "lump": {
         "title": "Khoản trả một lần",
-        "what": "Khoản ghi nhận cho những người không đủ điều kiện nhận thưởng tiêu chuẩn (ví dụ vào làm muộn, chưa được xác nhận chính thức trước {confirmedBy}, hoặc chưa có xếp hạng). Mỗi công ty một số tiền, được gợi ý từ số dư thưởng còn lại của công ty (quỹ trừ thưởng tiêu chuẩn, chia đều cho người đủ điều kiện, làm tròn xuống; lấy mức thấp hơn giữa kế hoạch tiêu chuẩn và JG H). Company CEO có thể thay đổi số tiền của công ty và sửa từng con số cá nhân. Mọi số tiền trên MYR 0.00 được trao tự động; MYR 0.00 nghĩa là không chi khoản này. Khoản này được trả từ quỹ thưởng của kế hoạch mà người đó thuộc về và được tính vào trần {cap}%.",
+        "what": "Khoản ghi nhận cho những người không đủ điều kiện nhận thưởng tiêu chuẩn (ví dụ vào làm muộn, chưa được xác nhận chính thức trước {confirmedBy}, hoặc chưa có xếp hạng). Mỗi công ty một số tiền, được gợi ý từ số dư thưởng còn lại của công ty (quỹ trừ thưởng tiêu chuẩn, chia đều cho người đủ điều kiện, làm tròn xuống; lấy mức thấp hơn giữa kế hoạch tiêu chuẩn và JG H). Company CEO có thể thay đổi số tiền của công ty và sửa từng con số cá nhân. Mọi số tiền trên MYR 0.00 được trao tự động; MYR 0.00 nghĩa là không chi khoản này. Khoản này được trả từ quỹ thưởng của kế hoạch mà người đó thuộc về và được tính vào trần {cap}%. Nhân viên có vụ việc IR / ER đang hiệu lực không nhận khoản tiền tri ân.",
         "limit": "Số tiền cá nhân đã sửa là ngoại lệ"
       },
       "perPerson": {
@@ -41879,13 +41886,13 @@
       },
       "notEligible": {
         "title": "Không đủ điều kiện",
-        "what": "Đang trong thời gian báo trước nghỉ việc, vào làm từ {joinedBefore} trở đi, được xác nhận chính thức sau {confirmedBy}, có thay đổi ngoài chu kỳ trong {blockedFrom} – {blockedTo}, hoặc không có xếp hạng {year}. IMPRO không được tăng lương.",
-        "limit": "Ngoài đợt tính tăng lương"
+        "what": "Đang trong thời gian báo nghỉ, vào làm từ {joinedBefore} trở đi, chưa được xác nhận trước {confirmedBy}, nghỉ việc trước ngày xét, thay đổi ngoài kỳ {blockedFrom} – {blockedTo} (chỉ tăng lương), không có xếp loại năm {year}, hoặc có vụ việc IR / ER đang hiệu lực. IMPRO và PIP không được tăng lương.",
+        "limit": "Ngoài đợt tăng lương"
       },
       "cases": {
-        "title": "Trường hợp PIP và ER",
-        "what": "Được đánh dấu trong dữ liệu gốc nhân viên. Company CEO quyết định từng trường hợp cùng PBP của công ty trên thẻ của người đó: PIP được giữ (không tăng lương) hoặc gỡ bỏ; trường hợp ER được tiếp tục hoặc tạm loại ra. Trường hợp ER luôn nằm ngoài đợt tính thưởng.",
-        "limit": "Trường hợp chưa quyết định sẽ chặn việc gửi"
+        "title": "Vụ việc IR / ER",
+        "what": "Nhân viên có vụ việc IR / ER đang hiệu lực trong năm thưởng không đủ điều kiện thăng chức, nhận thưởng cuối năm hoặc tăng lương. Group Rewards, HR Admin hoặc Group ER contact ghi nhận vụ việc trong Data Centre trước ngày quyết định PIP / ER. Company CEO chỉ thấy “Không đủ điều kiện – vụ việc IR / ER”.",
+        "limit": "Áp dụng tự động"
       },
       "ocBudget": {
         "title": "Ngân sách ngoài chu kỳ",
@@ -41966,6 +41973,16 @@
         "title": "Cấu hình truy cập",
         "what": "Group Rewards đặt những gì mỗi vai trò được xem và làm, và gán cho người dùng được nêu tên một vai trò, phạm vi và các ứng dụng bổ sung, trong trang Truy cập. Mọi thay đổi đều được ghi nhật ký.",
         "limit": "Chỉ Group Rewards"
+      },
+      "pipCases": {
+        "title": "Vụ việc PIP",
+        "what": "Group Rewards cùng PBP xác định và quyết định các vụ việc PIP trước khi chu kỳ mở. PIP được giữ nguyên nghĩa là không tăng lương. Company CEO không quyết định vụ việc PIP.",
+        "limit": "PIP chưa quyết định sẽ chặn việc mở biểu mẫu công ty"
+      },
+      "bonusEligibility": {
+        "title": "Điều kiện nhận thưởng",
+        "what": "Xếp loại hiệu suất tối thiểu BE. Không thưởng cho người đang trong thời gian báo nghỉ hoặc có vụ việc IR / ER đang hiệu lực.",
+        "limit": "Ngoài đợt thưởng"
       }
     }
   },
@@ -42081,7 +42098,8 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "Người được BU CEO ủy quyền",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "groups": {
       "scopeRoute": {
@@ -42121,7 +42139,7 @@
       "figures_edit": "Thay đổi số liệu tại bước của mình (tăng lương, thưởng, ma trận, đề cử)",
       "review_decide": "Gửi hoặc phê duyệt một công ty",
       "review_batch": "Phê duyệt nhiều công ty cùng lúc",
-      "cases_decide": "Quyết định trường hợp PIP / ER cùng PBP",
+      "cases_decide": "Quyết định vụ việc PIP cùng PBP",
       "notes_add": "Thêm ghi chú cho cấp tiếp theo",
       "senior_manage": "Số tiền kế hoạch thưởng lãnh đạo cấp cao",
       "restricted_view": "Cấp dưới trực tiếp của EC",
@@ -42145,7 +42163,8 @@
       "eligibility_manage": "Điều kiện & ngày",
       "approvalmatrix_view": "Ma trận phê duyệt",
       "override_annual": "Ghi đè mọi dữ liệu ở mọi BU, cho đến kỳ lương",
-      "override_midyear": "Ghi đè yêu cầu giữa năm và đột xuất"
+      "override_midyear": "Ghi đè yêu cầu giữa năm và đột xuất",
+      "ercases_manage": "Ghi nhận vụ việc IR / ER (Data Centre)"
     },
     "routeSteps": {
       "bu": "Gửi BU CEO",
@@ -42156,7 +42175,8 @@
       "pbp": "Không có",
       "payroll": "Không có",
       "proxy_bg": "Phê duyệt thay BU CEO",
-      "hr_admin": "Không có"
+      "hr_admin": "Không có",
+      "er_contact": "Không có"
     },
     "coverageDetail": "Mức bao phủ theo đợt xét duyệt",
     "seatsHeading": "Vị trí trên mỗi đợt xét duyệt",
@@ -43140,6 +43160,20 @@
           "title": "Đã dừng làm mới chu kỳ",
           "body": "Việc làm mới đã dừng. Các công ty đã được làm mới vẫn giữ dữ liệu mới."
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "Đã lưu tệp tải lên vụ việc IR / ER",
+          "body": "Lần tải lên vụ việc IR / ER của bạn đã hoàn tất. Mở Trung tâm dữ liệu › Vụ việc IR / ER để xem kết quả."
+        },
+        "failed": {
+          "title": "Tải lên vụ việc IR / ER thất bại",
+          "body": "Lần tải lên vụ việc IR / ER của bạn không thể hoàn tất. Mở Trung tâm dữ liệu › Vụ việc IR / ER để xem điều gì đã xảy ra."
+        },
+        "cancelled": {
+          "title": "Đã dừng tải lên vụ việc IR / ER",
+          "body": "Lần tải lên vụ việc IR / ER của bạn đã dừng. Các dòng đã lưu được giữ lại."
+        }
       }
     },
     "panel": {
@@ -43248,7 +43282,8 @@
       "role_permission": "Quyền theo vai trò",
       "group_role": "Vai trò toàn tập đoàn",
       "limit": "Kiểm soát hạn mức",
-      "offcycle": "Ngoài chu kỳ"
+      "offcycle": "Ngoài chu kỳ",
+      "er_case": "Vụ việc IR / ER"
     },
     "actions": {
       "returned-to-draft": "Trả về bản nháp",
@@ -49194,8 +49229,8 @@
         "doneWhen": "Mỗi bước có hạn theo đúng thứ tự, kết thúc vào ngày trả lương."
       },
       "C02": {
-        "task": "Đặt ngày chốt dữ liệu của đợt xét và ngày quyết định PIP / ER",
-        "doneWhen": "Đã thống nhất ngày chốt; các trường hợp PIP và ER được quyết định trước hạn của CEO công ty."
+        "task": "Đặt ngày chốt dữ liệu của đợt xét và ngày quyết định PIP / IR / ER",
+        "doneWhen": "Đã thống nhất ngày chốt; các trường hợp PIP được quyết định và vụ việc IR / ER được ghi nhận trước hạn của CEO công ty."
       },
       "C03": {
         "task": "Xác nhận loại quyền truy cập cho mọi vai trò và quy trình",
@@ -49243,7 +49278,7 @@
       },
       "D04": {
         "task": "Đánh dấu các trường hợp đặc biệt trong dữ liệu nhân viên",
-        "doneWhen": "Đã đánh dấu PIP, ER, thời gian báo trước nghỉ việc, cấp dưới trực tiếp của BU CEO và Chủ tịch điều hành."
+        "doneWhen": "Vụ việc IR / ER được ghi nhận trong Data Centre trước ngày quyết định PIP / IR / ER; đã đánh dấu PIP, thời gian báo nghỉ, cấp dưới trực tiếp của BU CEO và Executive Chairman."
       },
       "D05": {
         "task": "Đặt nhóm thưởng cho nhân viên PPCH",
@@ -49336,10 +49371,10 @@
         "early": "{count, plural, other {# công ty}} có hạn của CEO công ty vào hoặc trước ngày mở cửa sổ ({date})"
       },
       "C02": {
-        "ok": "PIP / ER được quyết định trước {date}, trước hạn của CEO công ty",
-        "issue": "Ngày PIP / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}",
-        "okOf": "{total, number} trên {total, plural, other {# công ty}} quyết định PIP / ER trước {date}, trước hạn của CEO công ty",
-        "issueOf": "{count, number} trên {total, plural, other {# công ty}} có ngày PIP / ER không trước hạn của CEO công ty"
+        "ok": "PIP / IR / ER được quyết định trước {date}, trước hạn của CEO công ty",
+        "issue": "Ngày PIP / IR / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}",
+        "okOf": "{total, number} trên {total, plural, other {# công ty}} quyết định PIP / IR / ER trước {date}, trước hạn của CEO công ty",
+        "issueOf": "{count, number} trên {total, plural, other {# công ty}} có ngày PIP / IR / ER không trước hạn của CEO công ty"
       },
       "C04": {
         "ok": "{count, plural, other {# người dùng đang hoạt động}} bao phủ mọi công ty và vai trò",
@@ -49427,7 +49462,11 @@
         "na": "Không áp dụng – chưa có ngân sách công ty cần tính"
       },
       "na": "Không áp dụng – chưa có gì để kiểm tra",
-      "coverage": "đã kiểm tra ở {reviewed, number} trên {companies, number} công ty – phần còn lại khi đánh giá của họ được tạo"
+      "coverage": "đã kiểm tra ở {reviewed, number} trên {companies, number} công ty – phần còn lại khi đánh giá của họ được tạo",
+      "D04": {
+        "ok": "Đã ghi nhận {count, plural, other {# vụ việc IR / ER}} cho năm {year}, tất cả trước ngày quyết định PIP / IR / ER",
+        "late": "{count, number} trong {total, plural, other {# vụ việc IR / ER}} được ghi nhận sau ngày quyết định PIP / IR / ER ({date})"
+      }
     },
     "roles": {
       "gr": "Nhóm Đãi ngộ",
@@ -49657,7 +49696,7 @@
     "issues": {
       "missing": "Hãy đặt mọi ngày.",
       "reversed": "Ngày kết thúc trước ngày bắt đầu.",
-      "caseAfterBu": "Ngày PIP và ER phải trước hạn của CEO công ty{date}.",
+      "caseAfterBu": "Ngày PIP và IR / ER phải trước hạn của CEO công ty{date}.",
       "routeOrder": "Một bước không thể kết thúc trước bước đứng trước nó{date}.",
       "returnedOrder": "Ngày gửi lại phải sau hạn của CEO công ty.",
       "grade": "Hãy chọn bậc công việc."
@@ -49776,7 +49815,7 @@
     "checks": {
       "cutoffs": "Đã đặt cả ba mốc",
       "ranges": "Các khoảng ngày đã đặt và đúng thứ tự",
-      "caseDate": "Các trường hợp PIP và ER được quyết định trước hạn của CEO công ty ({date})"
+      "caseDate": "Các trường hợp PIP được quyết định và vụ việc IR / ER được ghi nhận trước hạn của CEO công ty ({date})"
     },
     "eligibility": "Điều kiện",
     "cycleDates": "Ngày của chu kỳ",
@@ -49798,7 +49837,7 @@
       "performanceYearFrom": "Năm hiệu suất (từ)",
       "performanceYearTo": "Năm hiệu suất (đến)",
       "snapshotDate": "Ngày chốt dữ liệu đánh giá",
-      "caseDecisionBy": "Quyết định trường hợp PIP và ER trước",
+      "caseDecisionBy": "Quyết định trường hợp PIP và IR / ER trước",
       "due_bu": "CEO công ty gửi",
       "due_returned": "CEO công ty gửi lại sau khi bị trả lại",
       "due_bg": "BU CEO phê duyệt",
@@ -49933,8 +49972,8 @@
         "people": "Nhân sự",
         "person": "Cá nhân"
       },
-      "caseWaiting": "Group Rewards vẫn đang ghi nhận quyết định PIP hoặc ER cùng PBP cho công ty này. Biểu mẫu có thể tiếp tục khi đã ghi nhận.",
-      "caseDecision": "Trường hợp PIP hoặc ER: Group Rewards ghi nhận quyết định cùng PBP trong Kiểm tra dữ liệu."
+      "caseWaiting": "Group Rewards vẫn đang ghi nhận quyết định PIP cùng PBP cho công ty này. Biểu mẫu có thể tiếp tục khi đã ghi nhận.",
+      "caseDecision": "Trường hợp PIP: Group Rewards ghi nhận quyết định cùng PBP trong Kiểm tra dữ liệu."
     },
     "salary": {
       "title": "Chi tiết tăng lương",
@@ -50083,12 +50122,12 @@
       "caseOptional": "Ghi chú tùy chọn cho người duyệt cấp trên",
       "caseLabel": "Lý do kinh doanh",
       "caseMin": "Ít nhất 30 ký tự. Nút Gửi bị tắt cho đến khi điền xong.",
-      "cases": "Trường hợp PIP / ER",
+      "cases": "PIP / dấu ER",
       "casesDecidedBy": "Group Rewards quyết định cùng PBP trước khi mở chu kỳ.",
       "er": {
-        "pending": "Trường hợp ER · chưa ghi nhận quyết định",
-        "in": "ER tiếp tục · vẫn được tăng lương",
-        "out": "ER tạm không tăng lương"
+        "pending": "Dấu ER · chưa ghi nhận quyết định",
+        "in": "Dấu ER · vẫn được tăng lương",
+        "out": "Dấu ER · không được tăng lương"
       },
       "pip": {
         "pending": "PIP · chưa ghi nhận quyết định",
@@ -50278,7 +50317,7 @@
       "withhold": "Khoản tạm giữ",
       "reason": "Lý do kinh doanh",
       "note": "Ghi chú",
-      "erDecision": "Trường hợp ER",
+      "erDecision": "Quyết định dấu ER",
       "pipDecision": "Trường hợp PIP"
     },
     "case": {
@@ -50385,7 +50424,7 @@
     "poolHelp": "Khoản chi tính theo % quỹ chuẩn của từng công ty. Vượt 100% không thể nộp trừ khi công ty được miễn.",
     "bonusByGradeBand": "Số tháng lương thưởng theo nhóm cấp bậc",
     "breakdown": "Phân tích chi tiết",
-    "bonusFootnote": "Số tháng thưởng là số tiền chi chia cho lương cơ bản tháng, nên đã gồm hệ số (hoặc hệ số chi nhánh PPCH) và tỷ lệ. Không đủ điều kiện: đang trong thời gian báo nghỉ, ER, xếp loại UA, chương trình cấp cao và các trường hợp loại trừ khác.",
+    "bonusFootnote": "Số tháng thưởng là số tiền chi chia cho lương cơ bản tháng, nên đã gồm hệ số (hoặc hệ số chi nhánh PPCH) và tỷ lệ. Không đủ điều kiện: đang trong thời gian báo nghỉ, vụ việc IR / ER, xếp loại UA, chương trình cấp cao và các trường hợp loại trừ khác.",
     "salaryFootnote": "Số liệu {basis}. Mọi người trong phạm vi đều được tính vào quỹ lương; người ngoài đợt tăng lương giữ nguyên lương trước và sau.",
     "eligible": "Đủ điều kiện",
     "paid": "Được chi trả",
@@ -50750,7 +50789,8 @@
     "tabs": {
       "sets": "Bộ dữ liệu",
       "check": "Kiểm tra dữ liệu",
-      "blockers": "{count, plural, one {# vướng mắc} other {# vướng mắc}}"
+      "blockers": "{count, plural, one {# vướng mắc} other {# vướng mắc}}",
+      "cases": "Vụ việc IR / ER"
     },
     "cycle": "Chu kỳ",
     "show": "Hiển thị",
@@ -50766,9 +50806,9 @@
     "hasBlocker": "có vướng mắc dữ liệu",
     "blockerLegend": "có vướng mắc dữ liệu: biểu mẫu không thể mở cho Company CEO cho đến khi được khắc phục",
     "showing": "Đang hiển thị: {unit} · {count, plural, one {# công ty} other {# công ty}} · {cycle} · đọc từ Employee Core tại ngày {date}",
-    "note": "Điều kiện được gắn theo các quy tắc trong Điều kiện & ngày. Các cờ PIP, ER, thời gian báo trước nghỉ việc và kế hoạch cấp cao lấy từ Employee Core. Mã được đối chiếu với Nhãn hệ thống. Không có số liệu lương nào hiển thị tại đây.",
+    "note": "Điều kiện được gắn theo các quy tắc trong Điều kiện & ngày. Các cờ PIP, thời gian báo trước nghỉ việc và kế hoạch cấp cao lấy từ Employee Core; vụ việc IR / ER lấy từ thẻ Vụ việc IR / ER. Mã được đối chiếu với Nhãn hệ thống. Không có số liệu lương nào hiển thị tại đây.",
     "strip": {
-      "title": "Quyết định PIP / ER",
+      "title": "Quyết định PIP",
       "decided": "Đã quyết định {decided} / {total}",
       "due": "Quyết định trước {date}",
       "daysLeft": "{days, plural, one {còn # ngày} other {còn # ngày}}",
@@ -50784,7 +50824,7 @@
       "bonus": "Đợt thưởng",
       "out": "{count} không tham gia",
       "flagged": "Được đánh dấu",
-      "flaggedSub": "{pip} PIP · {er} ER · {senior} kế hoạch cấp cao",
+      "flaggedSub": "{pip} PIP · {er} IR / ER · {senior} kế hoạch cấp cao",
       "blockers": "Vướng mắc dữ liệu",
       "blockersSub": "{count, plural, one {tại # công ty} other {tại # công ty}}"
     },
@@ -50808,7 +50848,7 @@
         "branchCode": "Chi nhánh không phải là Nhãn hệ thống › Chi nhánh đang hoạt động của công ty này",
         "costCentreCode": "Trung tâm chi phí không phải là Nhãn hệ thống đang hoạt động của công ty này",
         "duplicate": "Nghi trùng lặp: cùng một người, hoặc hai bản ghi có cùng họ tên và ngày sinh",
-        "case": "Trường hợp PIP / ER chưa được quyết định, hoặc được quyết định mà không có lý do"
+        "case": "Trường hợp PIP hoặc dấu ER chưa được quyết định, hoặc được quyết định mà không có lý do"
       },
       "short": {
         "grade": "Không có bậc",
@@ -50838,7 +50878,7 @@
       "out": "Không đủ điều kiện cho một hoặc cả hai",
       "tag": "Được đánh dấu",
       "blockers": "Vướng mắc dữ liệu",
-      "cases": "Trường hợp PIP / ER"
+      "cases": "PIP và IR / ER"
     },
     "columns": {
       "person": "Người",
@@ -50846,7 +50886,7 @@
       "increment": "Tăng lương",
       "bonus": "Thưởng",
       "flags": "Cờ",
-      "decision": "Quyết định PIP / ER"
+      "decision": "Quyết định PIP"
     },
     "pill": {
       "eligible": "Đủ điều kiện",
@@ -50856,11 +50896,12 @@
     },
     "flags": {
       "pip": "PIP",
-      "er": "ER",
+      "er": "Dấu ER (không có trong danh sách vụ việc)",
       "notice": "Báo trước nghỉ việc",
       "senior": "Kế hoạch cấp cao",
       "bgDirect": "Cấp dưới trực tiếp của BU CEO",
-      "ecDirect": "Cấp dưới trực tiếp của EC"
+      "ecDirect": "Cấp dưới trực tiếp của EC",
+      "irEr": "Vụ việc IR / ER"
     },
     "reasons": {
       "waiting": "Đang chờ quyết định {kind}",
@@ -50873,18 +50914,20 @@
         "confirmationPay": "Việc chính thức có kèm thay đổi lương",
         "payWindow": "Lương cơ bản thay đổi trong khoảng loại trừ",
         "noTalent": "Không có xếp hạng năng lực",
-        "erCase": "Trường hợp ER bị loại khỏi tăng lương",
+        "erCase": "Dấu ER bị loại khỏi tăng lương hoặc đang chờ quyết định",
         "pipCase": "PIP giữ nguyên · không tăng lương",
-        "nil": "Xếp hạng không tăng lương (IMPRO / PIP)"
+        "nil": "Xếp hạng không tăng lương (IMPRO / PIP)",
+        "irErCase": "Vụ việc IR / ER"
       },
       "bonus": {
         "left": "Đã nghỉ việc hoặc chuyển đi",
         "senior": "Kế hoạch lãnh đạo cấp cao",
         "notice": "Đang trong thời gian báo trước",
-        "erCase": "Trường hợp ER",
+        "erCase": "Dấu ER (không có trong danh sách vụ việc)",
         "confirmed": "Chưa chính thức trước {date}",
         "noPerformance": "Không có xếp hạng hiệu suất",
-        "belowMinimum": "Dưới xếp hạng thưởng tối thiểu"
+        "belowMinimum": "Dưới xếp hạng thưởng tối thiểu",
+        "irErCase": "Vụ việc IR / ER"
       }
     },
     "decide": {
@@ -50892,7 +50935,7 @@
       "notDecided": "{kind} chưa được quyết định",
       "by": "Do {name} quyết định cùng {pbp}, {date}",
       "reopen": "Công ty đã được mở. Hãy mở lại trong Thiết lập đơn vị để thay đổi quyết định.",
-      "title": "Quyết định PIP / ER cho {name}",
+      "title": "Quyết định PIP cho {name}",
       "outcome": "Kết quả",
       "pbp": "Đã thống nhất với PBP",
       "pbpTyped": "Tên PBP",
@@ -50906,11 +50949,9 @@
           "lift": "Đã gỡ PIP"
         },
         "er": {
-          "in": "ER tiếp tục (vẫn được tăng lương)",
-          "out": "ER bị loại khỏi tăng lương"
-        },
-        "markEr": "Đánh dấu là trường hợp ER",
-        "unmarkEr": "Không phải trường hợp ER"
+          "in": "Dấu ER: vẫn được tăng lương",
+          "out": "Dấu ER: không được tăng lương"
+        }
       },
       "outcomes": {
         "pip": {
@@ -51000,7 +51041,7 @@
         "costCentre": "Trung tâm chi phí",
         "notice": "Báo trước nghỉ việc",
         "pip": "PIP",
-        "er": "ER",
+        "er": "Dấu ER",
         "senior": "Kế hoạch cấp cao",
         "directReports": "Cấp dưới trực tiếp của BU CEO / EC",
         "ratings": "Xếp hạng"
@@ -51089,6 +51130,142 @@
         "duplicate": "bậc xuất hiện hai lần trong cùng một cơ cấu",
         "order": "mức tối thiểu phải thấp hơn trung điểm và trung điểm phải thấp hơn mức tối đa",
         "group": "cơ cấu tập đoàn cần đủ mọi bậc từ JG H đến JG 22"
+      }
+    },
+    "erCases": {
+      "description": "Ghi nhận các vụ việc IR / ER cho năm thưởng. Vụ việc đang hiệu lực tự động loại bỏ thăng chức, thưởng cuối năm và tăng lương.",
+      "title": "Vụ việc IR / ER",
+      "summary": "{year}: {count, plural, other {# vụ việc đang hiệu lực}} · {recent, plural, other {# được thêm}} trong 7 ngày qua",
+      "due": "Ghi nhận vụ việc trước ngày quyết định PIP / IR / ER: {date}",
+      "noDue": "Chưa đặt ngày quyết định PIP / IR / ER cho năm nay.",
+      "add": "Thêm vụ việc",
+      "edit": "Sửa",
+      "closeAction": "Đóng",
+      "cancel": "Hủy",
+      "system": "Hệ thống",
+      "fromDataCheck": "Từ dấu ER trước đây",
+      "new": "Mới",
+      "empty": "Không có vụ việc IR / ER cho năm {year}.",
+      "pages": "Trang",
+      "previous": "Trước",
+      "next": "Tiếp",
+      "pageOf": "Trang {page} / {pages}",
+      "status": {
+        "all": "Tất cả",
+        "active": "Đang hiệu lực",
+        "closed": "Đã đóng"
+      },
+      "effects": {
+        "promotion": "Không thăng chức",
+        "bonus": "Không thưởng",
+        "increment": "Không tăng lương"
+      },
+      "columns": {
+        "employee": "Nhân viên",
+        "company": "Công ty",
+        "businessUnit": "Đơn vị kinh doanh",
+        "caseRef": "Mã vụ việc",
+        "recordedOn": "Ngày ghi nhận",
+        "rewardYear": "Năm thưởng",
+        "effect": "Ảnh hưởng",
+        "status": "Trạng thái",
+        "addedBy": "Người thêm",
+        "actions": "Thao tác"
+      },
+      "filters": {
+        "year": "Năm thưởng",
+        "businessUnit": "Đơn vị kinh doanh",
+        "company": "Công ty",
+        "status": "Trạng thái",
+        "search": "Tìm kiếm",
+        "searchPlaceholder": "Tên, mã nhân viên hoặc mã vụ việc",
+        "all": "Tất cả",
+        "show": "Hiển thị"
+      },
+      "form": {
+        "addTitle": "Thêm vụ việc IR / ER",
+        "editTitle": "Sửa vụ việc của {name}",
+        "employee": "Nhân viên",
+        "employeeSearch": "Tên hoặc mã nhân viên",
+        "find": "Tìm",
+        "employeeHelp": "Không có nhân viên hiện tại nào khớp. Kiểm tra tên hoặc mã nhân viên.",
+        "caseRef": "Mã vụ việc",
+        "recordedOn": "Ngày ghi nhận",
+        "rewardYear": "Năm thưởng",
+        "effects": "Ảnh hưởng cho năm thưởng",
+        "no": {
+          "promotion": "Không thăng chức",
+          "bonus": "Không thưởng cuối năm",
+          "increment": "Không tăng lương"
+        },
+        "note": "Ghi chú (không bắt buộc, chỉ Group Rewards, HR Admin và Group ER contact xem được)",
+        "reason": "Lý do thay đổi",
+        "help": "Team Review chỉ hiển thị “Không đủ điều kiện – vụ việc IR / ER”. Mã vụ việc và ghi chú không bao giờ rời khỏi trang này.",
+        "save": "Lưu thay đổi",
+        "add": "Thêm vụ việc"
+      },
+      "close": {
+        "title": "Đóng vụ việc {ref} của {name}",
+        "reason": "Lý do đóng",
+        "help": "Điều kiện và cơ sở quỹ được khôi phục từ bây giờ. Không có gì đã được phê duyệt bị mở lại.",
+        "save": "Đóng vụ việc"
+      },
+      "upload": {
+        "open": "Tải lên",
+        "title": "Tải lên vụ việc IR / ER",
+        "template": "Tải mẫu",
+        "help": "Excel hoặc CSV, tối đa 2.000 dòng. Xem trước: không có gì được lưu cho đến khi bạn chọn Lưu.",
+        "file": "Tệp",
+        "preview": "Xem trước",
+        "counts": "{add, number} để thêm · {update, number} để cập nhật · {unchanged, number} không đổi · {rejected, number} bị từ chối",
+        "line": "Dòng",
+        "outcome": "Kết quả",
+        "outcomes": {
+          "add": "Sẽ thêm",
+          "update": "Sẽ cập nhật",
+          "unchanged": "Không đổi",
+          "rejected": "Bị từ chối"
+        },
+        "reasons": {
+          "employee": "Không có nhân viên hiện tại nào có mã nhân viên này",
+          "ambiguous": "Có hơn một nhân viên có mã nhân viên này",
+          "year": "Năm thưởng không hợp lệ",
+          "reference": "Thiếu mã vụ việc hoặc quá dài",
+          "date": "Ngày ghi nhận bị thiếu, không phải ngày hoặc ở tương lai",
+          "effects": "Chọn ít nhất một ảnh hưởng (Y)",
+          "status": "Trạng thái phải là Active hoặc Closed",
+          "note": "Ghi chú dài hơn 2.000 ký tự",
+          "duplicate": "Cùng một vụ việc xuất hiện nhiều lần trong tệp",
+          "closeUnknown": "Không có vụ việc đang hiệu lực để đóng",
+          "reopen": "Không thể mở lại vụ việc đã đóng bằng tải lên",
+          "header": "Các cột không khớp với mẫu",
+          "empty": "Tệp không có dòng nào",
+          "tooMany": "Tệp có hơn 2.000 dòng"
+        },
+        "reason": "Lý do tải lên",
+        "save": "Lưu {count, plural, other {# dòng}}",
+        "job": {
+         "running": "Đang lưu tệp tải lên {file}: đã lưu {done, number} trên {total, number} phần. Tải lại trang để xem tiến độ mới nhất.",
+         "completed": "Lần tải lên gần nhất ({file}) đã được lưu: thêm {added, number}, cập nhật {updated, number}, từ chối {rejected, number}.",
+         "failed": "Lần tải lên gần nhất ({file}) không thể hoàn tất: {error}",
+         "cancelled": "Lần tải lên gần nhất ({file}) đã dừng. Các dòng đã lưu được giữ lại."
+        }
+      },
+      "errors": {
+        "forbidden": "Chỉ Group Rewards, HR Admin và Group ER contact mới có thể thay đổi vụ việc IR / ER.",
+        "invalid": "Hoàn tất vụ việc: nhân viên, mã vụ việc, ngày ghi nhận, ít nhất một ảnh hưởng và, khi thay đổi, lý do từ 10 ký tự trở lên.",
+        "duplicate": "Nhân viên này đã có vụ việc với mã đó trong năm.",
+        "stale": "Vụ việc này đã thay đổi. Tải lại trước khi lưu.",
+        "file": "Chọn tệp Excel hoặc CSV tối đa 2 MB.",
+        "token": "Tệp đã thay đổi sau khi xem trước. Hãy xem trước lại.",
+        "failed": "Không thể lưu vụ việc. Hãy thử lại.",
+        "running": "Một lần tải lên vụ việc IR / ER khác vẫn đang được lưu. Hãy thử lại khi hoàn tất."
+      },
+      "toast": {
+        "added": "Đã thêm vụ việc",
+        "saved": "Đã lưu vụ việc",
+        "closed": "Đã đóng vụ việc",
+        "uploadStarted": "Đã bắt đầu tải lên: đang lưu {count, plural, other {# dòng}}. Danh sách sẽ cập nhật khi các dòng được lưu."
       }
     }
   },

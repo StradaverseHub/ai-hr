@@ -586,6 +586,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11590,when:1795495008190,tag:'8190_reward_cycle_readiness_year'},
  // Board 6c833a14 — Payroll Exclusion: one new table, its grants, row security and a per-statement policy helper.
  {idx:11610,when:1795495008210,tag:'8210_payroll_exclusion'},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review (one new table, one
+ // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
+ {idx:11710,when:1795495008310,tag:'8310_reward_er_cases'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -660,6 +663,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
  '8190_reward_cycle_readiness_year':'06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b',
  '8210_payroll_exclusion':'28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5',
+ '8310_reward_er_cases':'484271e7e6b585896ac422616874cf96c5c252cc7d4a6e1b4ea6c1a61d4dabb7',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
@@ -1110,6 +1114,9 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
+ // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
+ {tag:'8310_reward_er_cases',table:'reward_entry',columns:['case_effects']},
  // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
  {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},
  // b47378d2: the scope grant a projected Reward Desk seat came from; NULL on every seat that predates it (old access).

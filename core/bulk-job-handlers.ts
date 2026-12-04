@@ -1,7 +1,7 @@
 import {lifecyclePersonnelCompletionPreviewHandler,lifecyclePersonnelCompletionRecoveryHandler,lifecycleManagerRecoveryHandler} from '../packs/lifecycle/service';
 /** Every bulk operation the protected import worker runs on the shared kernel. A new kind adds its handler here,
  * its bulk_job_kind row in a migration and its completion-notice entry in lib/bulk-job.ts (ADR "Shared job kernel"). */
-import {rewardPlanReviewsJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler} from '../packs/rewards/service';
+import {rewardPlanReviewsJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler,rewardErCaseUploadJobHandler} from '../packs/rewards/service';
 import type {BulkJobWorkerOptions} from './bulk-job-worker';
 import {employeeImportJobHandler} from './employee-import-worker';
 import {leaveImportJobHandler} from './leave-import-worker';
@@ -37,4 +37,4 @@ export const BULK_JOB_HANDLERS:BulkJobWorkerOptions['handlers']= [lifecyclePerso
  earnedAccrualJobHandler,rosterBulkJobHandler,scheduleGroupBulkJobHandler,clockingImportJobHandler,attendanceRecomputePreviewJobHandler,
  attendanceRecomputeJobHandler,payrollProcessJobHandler,draftTaxReadinessJobHandler,taxBasisGroupJobHandler,systemLabelImportJobHandler,employeeImportRevertJobHandler,sectionImportJobHandler,fixedTransactionImportJobHandler,tp3ImportJobHandler,
  registerImportJobHandler,leaveRecalcJobHandler,leaveA2cJobHandler,toilExpiryJobHandler,toilYearCloseJobHandler,payrollHistoryJobHandler,
- payrollReprocessJobHandler,movementImportJobHandler,movementCheckJobHandler,movementImportRevertJobHandler,recruitmentCandidateImportJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler,contractPreviewJobHandler,contractAutomationJobHandler,contractSetupJobHandler,contractScheduleJobHandler,contractScheduledAutomationJobHandler,contractPostingApplyJobHandler,transactionExportJobHandler,payrollRunOutstandingRefreshJobHandler,accountInvitationBatchJobHandler];
+ payrollReprocessJobHandler,movementImportJobHandler,movementCheckJobHandler,movementImportRevertJobHandler,recruitmentCandidateImportJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler,rewardErCaseUploadJobHandler,contractPreviewJobHandler,contractAutomationJobHandler,contractSetupJobHandler,contractScheduleJobHandler,contractScheduledAutomationJobHandler,contractPostingApplyJobHandler,transactionExportJobHandler,payrollRunOutstandingRefreshJobHandler,accountInvitationBatchJobHandler];

@@ -20,18 +20,18 @@ export const REWARD_DATA_BLOCKER_FIX: Record<RewardDataBlocker, 'employee' | 'la
   gradeCode: 'jobGrades', departmentCode: 'labels', branchCode: 'labels', costCentreCode: 'labels', duplicate: 'duplicate', case: 'decide',
 };
 /** The engine's increment and bonus reasons (packs/rewards/engine.ts), as stable codes. */
-export const REWARD_INCREMENT_REASONS = ['left', 'senior', 'notice', 'joined', 'confirmed', 'confirmationPay', 'payWindow', 'noTalent', 'erCase', 'pipCase', 'nil'] as const;
-export const REWARD_BONUS_REASONS = ['left', 'senior', 'notice', 'erCase', 'confirmed', 'noPerformance', 'belowMinimum'] as const;
+export const REWARD_INCREMENT_REASONS = ['left', 'senior', 'notice', 'joined', 'confirmed', 'confirmationPay', 'payWindow', 'noTalent', 'irErCase', 'erCase', 'pipCase', 'nil'] as const;
+export const REWARD_BONUS_REASONS = ['left', 'senior', 'notice', 'irErCase', 'erCase', 'confirmed', 'noPerformance', 'belowMinimum'] as const;
 export type RewardIncrementReason = typeof REWARD_INCREMENT_REASONS[number];
 export type RewardBonusReason = typeof REWARD_BONUS_REASONS[number];
 /** The engine's own wording for each code, so the SQL mirror can be compared with calculateRewards one to one. */
 export const REWARD_INCREMENT_REASON_TEXT: Record<RewardIncrementReason, string> = {
   left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', joined: 'Joined after the increment cutoff',
   confirmed: 'Not confirmed by the cutoff', confirmationPay: 'Confirmation included a pay change', payWindow: 'Pay change in the exclusion window',
-  noTalent: 'No talent rating', erCase: 'ER case held or awaiting decision', pipCase: 'PIP confirmed or awaiting decision', nil: 'Nil increment rating',
+  noTalent: 'No talent rating', irErCase: 'IR / ER case', erCase: 'IR / ER case held or awaiting decision', pipCase: 'PIP confirmed or awaiting decision', nil: 'Nil increment rating',
 };
 export const REWARD_BONUS_REASON_TEXT: Record<RewardBonusReason, string> = {
-  left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', erCase: 'ER case',
+  left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', irErCase: 'IR / ER case', erCase: 'IR / ER case (Data check mark)',
   confirmed: 'Not confirmed by the cutoff', noPerformance: 'No performance rating', belowMinimum: 'Below the minimum bonus rating',
 };
 
@@ -39,7 +39,9 @@ export type RewardDataCheckRow = {
   entryId: string; unitId: string; revision: number; companyId: string; company: string; employeeCode: string; name: string; grade: string;
   talent: string | null; performance: string | null; incrementReason: RewardIncrementReason | null; bonusReason: RewardBonusReason | null;
   joinedBefore: string | null; confirmedBy: string | null; left: boolean; opened: boolean;
-  flags: { pip: boolean; er: boolean; notice: boolean; senior: boolean; bgDirect: boolean; ecDirect: boolean };
+  /** 5932fc04: `irEr` an active IR / ER case on the case list (the Data check shows it, never its details); `er` only
+   *  the earlier mark on a review the case list does not govern. */
+  flags: { pip: boolean; er: boolean; irEr?: boolean; notice: boolean; senior: boolean; bgDirect: boolean; ecDirect: boolean };
   case: { er: boolean; pip: boolean; erDecision: 'pending' | 'in' | 'out'; pipDecision: 'pending' | 'lift' | 'confirm'; reason: string | null;
     decidedAt: string | null; decidedByName: string | null; agreedWith: string | null };
   blockers: RewardDataBlocker[];
@@ -48,6 +50,8 @@ export type RewardDataCertificationState = { blockers: number; digest: string; c
   cleared: 'refresh' | 'recertified' | 'data-changed' | null };
 export type RewardDataCheck = {
   cycles: { id: string; name: string; year: number }[]; cycleId: string | null; canAct: boolean;
+  /** 5932fc04: the viewer may open Data Centre › IR / ER cases (Group Rewards, HR Admin, the Group ER contact). */
+  erCases?: boolean;
   companies: { unitId: string; companyId: string; company: string; businessUnitId: string; businessUnit: string; opened: boolean; revision: number;
     headcount: number; blockers: number; pbps: { userId: string; name: string | null }[] }[];
   tiles: { incrementEligible: number; incrementNil: number; notInIncrement: number; bonusEligible: number; bonusOut: number; flagged: number;

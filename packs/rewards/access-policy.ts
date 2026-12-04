@@ -154,6 +154,8 @@ function rewardPageFacts(ctx:SessionContext){
           or exists(select 1 from visible_units u where u.kind = 'annual'
           and 'pbp' in (select app.reward_roles(u.id)) and app.reward_capability(u.id, 'review.view')))
           and ${rewardPageRowSql('datacentre.view')} as "dataCentre",
+        -- Boards 5932fc04 + 8144aa3b: Data Centre › IR / ER cases (whole-group Group Rewards or HR Admin, or the Group ER contact).
+        coalesce(app.reward_er_case_allowed(), false) as "erCases",
         ((app.reward_role_permission_immediate() or app.reward_role_permission_seat())
           and app.reward_level_rank(app.reward_actor_page_level('approvalmatrix.view')) >= 1) as "approvalMatrix",
         ${REWARD_ACTIVITY_ACCESS_SQL} as activity,

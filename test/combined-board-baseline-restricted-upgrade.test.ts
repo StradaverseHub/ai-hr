@@ -160,6 +160,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
  // Board 6c833a14 — Payroll Exclusion (one new table, its grants and row security).
  {idx:11610,version:'7',when:1795495008210,tag:'8210_payroll_exclusion',breakpoints:true},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review.
+ {idx:11710,version:'7',when:1795495008310,tag:'8310_reward_er_cases',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

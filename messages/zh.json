@@ -23975,7 +23975,7 @@
         "calendar": {
           "annual": "年度截止日期",
           "offcycle": "非周期处理时限",
-          "caseDue": "ER/PIP 案例决定",
+          "caseDue": "PIP 决定与 IR / ER 案例",
           "notSet": "未设置",
           "days": "{days} 天",
           "stage": {
@@ -26159,7 +26159,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26203,10 +26203,10 @@
     "branch": "Branch",
     "segment": "Bonus segment",
     "seniorPlan": "Senior leadership bonus plan",
-    "erCase": "ER case",
+    "erCase": "IR / ER 案例",
     "pipCase": "PIP case",
     "reviewed": "Inputs verified",
-    "erDecision": "ER decision",
+    "erDecision": "ER 标记决定",
     "pipDecision": "PIP decision",
     "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "保存建议",
@@ -26480,7 +26480,7 @@
         "ec": "Executive Chairman approves",
         "payroll": "Posted to payroll"
       },
-      "caseDue": "ER and PIP case decisions due",
+      "caseDue": "PIP 决定与 IR / ER 案例截止",
       "offcycle": "Off-cycle requests: days allowed at each step",
       "offcycleHelp": "An off-cycle request is due this many days after it reaches the step (1 to 90).",
       "save": "Save calendar",
@@ -26521,7 +26521,8 @@
         "salaryAdjustment": "工资调整",
         "other": "工资变动",
         "unrecorded": "工资变动（未记录类型）"
-      }
+      },
+      "irErExcluded": "不计入资金池基数：{count, plural, other {# 人}}，{amount}（IR / ER）"
     },
     "lumpChoice": {
       "auto": "使用建议金额（{amount}）",
@@ -26751,7 +26752,7 @@
         "withholdReasonRequired": "请输入至少10个字符的原因。",
         "withheldReason": "暂不发放：{reason}",
         "viewOnly": "由{role}处理 – 仅供查看",
-        "caseDecision": "PIP / ER 决定",
+        "caseDecision": "PIP / ER 标记决定",
         "history": "奖励历史",
         "notFinal": "本次评审 – 尚未最终确定",
         "offcycle": "非年度调整",
@@ -26962,7 +26963,7 @@
       "salaryWindow": "加薪排除期：基本薪资在 {from}–{to} 之间发生变更。奖金仍按其独立资格规则处理。",
       "bonus": "奖金最低评级：{rating}。",
       "notice": "排除通知期内员工。",
-      "er": "排除有 ER 个案的员工。",
+      "er": "排除有 IR / ER 案例的员工。",
       "senior": "Senior 计划（JG 21–23）：在评审中逐人选择，最终奖励单独处理。",
       "seniorLegacy": "Senior 计划成员按已保存的旧职级规则确定。",
       "legacyDefaults": "此版本早于明确资格设置，仍适用原快照规则。保存新版本前请检查所示输入。",
@@ -27005,8 +27006,8 @@
       "salaryRecord": "此人需要一条有效的 MYR 月薪记录。",
       "noRange": "此职级尚未设置薪资范围。",
       "noBonusMonths": "此职级尚未设置奖金月数。",
-      "caseDecision": "请记录业务单位总裁和 PBP 对此人 ER 或 PIP 个案的决定。",
-      "caseReason": "请填写 ER 或 PIP 个案决定的原因。",
+      "caseDecision": "记录 Group Rewards 与 PBP 对此人 PIP 或 ER 标记的决定。",
+      "caseReason": "请填写 PIP 或 ER 标记决定的原因。",
       "promotionSteps": "晋升必须提升一至三个职级。",
       "promotionCase": "请为此晋升填写至少 30 个字符的业务理由。",
       "promotionIneligible": "此人不符合年度审核的晋升资格。",
@@ -27034,7 +27035,9 @@
       "withheldAward": "暂不发放：{reason}",
       "catchUpCandidate": "追补候选人：CR 低于下限的 STAR 或 SSTAR。不会自动加入追补；如需追补，请作为特别调整输入。",
       "invalidGrade": "此人的职级不是本公司 System Labels › Job Grade 中的有效职级。请在那里更正；更正前不会为此人计算任何金额。",
-      "outsideCalibration": "此晋升提名不在人才校准范围内，将作为例外随审批包一同提交。"
+      "outsideCalibration": "此晋升提名不在人才校准范围内，将作为例外随审批包一同提交。",
+      "irErNotEligible": "不符合资格 – IR / ER 案例",
+      "irErNominationRemoved": "已撤销提名 – IR / ER 案例"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -40386,8 +40389,8 @@
       "MTX-04": "使用已应用的标准或分行系数矩阵。分行系数替代单位倍数。",
       "ELIG-03": "调薪须于 {joinedBefore} 前入职、{confirmedBy} 前转正并于 {activeAsOf} 在职。IMPRO/PIP 不适用。",
       "ELIG-04": "{from} 至 {to} 的薪资调整会排除调薪资格及预算基数；奖金采用调整后基本工资。",
-      "ELIG-05": "最低奖金评级：{rating}。排除离职通知期：{excludeNotice}；排除 ER 案件：{excludeEr}。",
-      "ELIG-02": "未决定的 PIP/ER 案件会阻止提交。Company CEO 与 PBP 记录决定及理由。",
+      "ELIG-05": "最低奖金评级：{rating}。排除离职通知期：{excludeNotice}；排除 IR / ER 案例：{excludeEr}。",
+      "ELIG-02": "生效中的 IR / ER 案例会自动取消晋升、年终奖金和加薪。未决定的 PIP 会阻止公司表单开启；由 Group Rewards 与 PBP 决定。",
       "ACC-02": "审批路线：Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll。",
       "ACC-01": "任何人都不能查看自己的奖励。所有角色仍受范围及保密限制。",
       "ACC-03": "Company CEO 不可查看 BU CEO 直属员工。EC 直属员工及 Senior 奖励受限制。",
@@ -40457,7 +40460,8 @@
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
       "proxy_bg": "代理 BU CEO",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "permissions": {
       "review": {
@@ -40493,7 +40497,7 @@
         "edit": "在自己的阶段修改金额"
       },
       "cases": {
-        "decide": "决定 PIP / ER 案件"
+        "decide": "决定 PIP 案例"
       },
       "notes": {
         "add": "给下一级审批者的备注"
@@ -40550,6 +40554,9 @@
       "override": {
         "annual": "覆盖（年终）",
         "midyear": "覆盖（年中和临时）"
+      },
+      "ercases": {
+        "manage": "记录 IR / ER 案例"
       }
     },
     "restrictedName": "受限姓名",
@@ -40916,7 +40923,7 @@
     "label": "已上传",
     "warnings": {
       "notice": "正在履行离职通知期：一般计划资格警告。",
-      "er": "员工关系案件：一般计划资格警告。",
+      "er": "IR / ER 案例：一般计划资格警告。",
       "joined": "在 10 月 1 日或之后入职。",
       "pay_change": "在 10 月 1 日至 12 月 31 日之间调整薪资。",
       "increase": "加薪超过常规警告阈值。",
@@ -41314,7 +41321,7 @@
     },
     "help": {
       "snapshot": "快照日期、刷新源记录及预览更改。",
-      "data": "分类、资格、PIP / ER标记及疑似重复记录。",
+      "data": "分类、资格、PIP / IR / ER 标记及疑似重复记录。",
       "excluded": "已配置排除期间内的薪资变动，支持导出。",
       "senior": "选择成员并保存高级计划成员名单。",
       "budget": "PAT及目标月数来自PAT输入。覆盖值及豁免须有已记录的审批。",
@@ -41770,7 +41777,7 @@
     "categories": {
       "pools": {
         "title": "加薪资金池",
-        "sub": "各公司独立，为符合资格及建议零加薪人员薪资的 {pool}%"
+        "sub": "各公司独立，为符合资格及建议零加薪人员薪资的 {pool}%，不包括生效的 IR / ER 案例"
       },
       "limits": {
         "title": "加薪限额",
@@ -41799,17 +41806,17 @@
     "rows": {
       "merit": {
         "title": "绩效加薪资金池 · {merit}%",
-        "what": "绩效加薪 % 来自矩阵：{year} 年人才评级 × 区间位置。矩阵由 Group Rewards 在 配置 · 矩阵 中维护。建议的绩效加薪 % 据此预填；对个人的更改属于例外。",
+        "what": "绩效加薪 % 来自矩阵：{year} 年人才评级 × 区间位置。矩阵由 Group Rewards 在 配置 · 矩阵 中维护。建议的绩效加薪 % 据此预填；对个人的更改属于例外。资金池为符合资格及建议零加薪人员薪资的百分比，不包括有生效 IR / ER 案例的员工：其薪资不计入绩效、晋升或特别调整资金池基数（Standard 或 JG H 计划）。",
         "limit": "不得超过薪资的 {merit}%"
       },
       "promotion": {
         "title": "晋升资金池 · {promotion}%",
-        "what": "在绩效加薪之外，标准为本人薪资的 {increment}%。上调 1 至 {maxGrades} 个职级；JG 12→13 和 16→17 属于升级。{increment}% 以外的任何 % 均为例外。提名在团队审核中的个人卡片上进行，而不是上传。",
+        "what": "在绩效加薪之外，标准为本人薪资的 {increment}%。上调 1 至 {maxGrades} 个职级；JG 12→13 和 16→17 属于升级。{increment}% 以外的任何 % 均为例外。提名在团队审核中的个人卡片上进行，而不是上传。有生效 IR / ER 案例的员工不能被提名；任何校准提名都会被撤销并标记。",
         "limit": "不得超过薪资的 {promotion}%"
       },
       "adhoc": {
         "title": "临时提名",
-        "what": "在团队审核表格（或个人卡片）中选择新职级即可提名。人才校准以外的提名须先提供业务理由，公司才能提交，并作为例外随资料包一同提交。",
+        "what": "在团队审核表格（或个人卡片）中选择新职级即可提名。人才校准以外的提名须先提供业务理由，公司才能提交，并作为例外随资料包一同提交。有生效 IR / ER 案例的员工不能被提名。",
         "limit": "例外"
       },
       "successor": {
@@ -41819,7 +41826,7 @@
       },
       "special": {
         "title": "特别调整资金池 · {special}%",
-        "what": "绩效加薪和晋升以外的所有调整：补足至区间最低值，以及 Company CEO 录入的任何追赶调整。CR 低于 {crFloor} 的 STAR 和 SSTAR 会被标记为追赶候选人作为提醒；不预填追赶 %。更改计算出的补足金额属于例外。",
+        "what": "绩效加薪和晋升以外的所有调整：补足至区间最低值，以及 Company CEO 录入的任何追赶调整。CR 低于 {crFloor} 的 STAR 和 SSTAR 会被标记为追赶候选人作为提醒；不预填追赶 %。更改计算出的补足金额属于例外。与绩效资金池相同，其基数不包括有生效 IR / ER 案例的员工。",
         "limit": "不得超过薪资的 {special}%"
       },
       "separate": {
@@ -41829,7 +41836,7 @@
       },
       "jgh": {
         "title": "JG H 计划",
-        "what": "非管理层 JG H 员工属于独立计划：拥有自己的绩效加薪、晋升和特别调整资金池（JG H 薪资的 {hMerit}% / {hPromotion}% / {hSpecial}%，在预算与限额中设置），以及基于 PAT 的独立奖金池。JG H 计划与标准计划之间不作任何调拨。",
+        "what": "非管理层 JG H 员工属于独立计划：拥有自己的绩效加薪、晋升和特别调整资金池（JG H 薪资的 {hMerit}% / {hPromotion}% / {hSpecial}%，在预算与限额中设置），以及基于 PAT 的独立奖金池。JG H 计划与标准计划之间不作任何调拨。有生效 IR / ER 案例的员工同样不计入 JG H 资金池基数。",
         "limit": "独立资金池 · 不得超出"
       },
       "ecReports": {
@@ -41854,12 +41861,12 @@
       },
       "budget": {
         "title": "奖金预算",
-        "what": "PAT 达成率（PAT 实际 ÷ PAT 目标）× 目标奖金月数（{months}）× 符合奖金资格的薪资。标准计划和 JG H 计划各有独立的资金池。",
+        "what": "PAT 达成率（PAT 实际 ÷ PAT 目标）× 目标奖金月数（{months}）× 符合奖金资格的薪资。标准计划和 JG H 计划各有独立的资金池。符合奖金资格的薪资不包括有生效 IR / ER 案例的员工。",
         "limit": "上限 {cap}% · 超出即阻止 · 低于 {floor}% 警告"
       },
       "lump": {
         "title": "一次性奖金",
-        "what": "为不符合标准奖金资格的人员（例如入职较晚、未在 {confirmedBy} 前转正或没有评级）提供的感谢奖励。每家公司一个金额，根据公司剩余奖金余额建议（资金池减去标准奖金，平均分配给符合资格的人员，向下取整；取标准计划和 JG H 计划中较低者）。Company CEO 可以更改公司金额并修改个人金额。任何高于 MYR 0.00 的金额会自动发放；MYR 0.00 表示不发放。该款项从个人所属计划的奖金池中支付，并计入 {cap}% 上限。",
+        "what": "为不符合标准奖金资格的人员（例如入职较晚、未在 {confirmedBy} 前转正或没有评级）提供的感谢奖励。每家公司一个金额，根据公司剩余奖金余额建议（资金池减去标准奖金，平均分配给符合资格的人员，向下取整；取标准计划和 JG H 计划中较低者）。Company CEO 可以更改公司金额并修改个人金额。任何高于 MYR 0.00 的金额会自动发放；MYR 0.00 表示不发放。该款项从个人所属计划的奖金池中支付，并计入 {cap}% 上限。有生效 IR / ER 案例的员工不获一次性奖励。",
         "limit": "修改后的个人金额属于例外"
       },
       "perPerson": {
@@ -41879,13 +41886,13 @@
       },
       "notEligible": {
         "title": "不符合资格",
-        "what": "处于离职通知期、在 {joinedBefore} 或之后入职、在 {confirmedBy} 之后转正、在 {blockedFrom} – {blockedTo} 期间有周期外调整，或没有 {year} 年评级。IMPRO 不获加薪。",
+        "what": "处于离职通知期、在 {joinedBefore} 或之后入职、在 {confirmedBy} 前未转正、在评审日期前离职、在 {blockedFrom} – {blockedTo} 期间有周期外调整（仅限加薪）、没有 {year} 年评级，或有生效的 IR / ER 案例。IMPRO 和 PIP 不获加薪。",
         "limit": "不纳入加薪计算"
       },
       "cases": {
-        "title": "PIP 和 ER 案例",
-        "what": "在员工主数据中标记。Company CEO 与公司的 PBP 在个人卡片上决定每个案例：PIP 维持（不加薪）或撤销；ER 案例继续处理或暂不纳入。ER 案例不纳入奖金计算。",
-        "limit": "未决定的案例会阻止提交"
+        "title": "IR / ER 案例",
+        "what": "在奖励年度有生效 IR / ER 案例的员工不符合晋升、年终奖金或加薪资格。案例由 Group Rewards、HR Admin 或 Group ER contact 在 PIP / ER 决定日期前于 Data Centre 记录。Company CEO 只会看到“不符合资格 – IR / ER 案例”。",
+        "limit": "自动适用"
       },
       "ocBudget": {
         "title": "周期外预算",
@@ -41966,6 +41973,16 @@
         "title": "访问配置",
         "what": "Group Rewards 在访问页面中设置每个角色可以查看和执行的内容，并为指定用户分配角色、范围和任何额外应用。每项更改均记录在案。",
         "limit": "仅限 Group Rewards"
+      },
+      "pipCases": {
+        "title": "PIP 案例",
+        "what": "PIP 案例由 Group Rewards 与 PBP 在周期开启前识别并决定。维持的 PIP 表示不加薪。Company CEO 不决定 PIP 案例。",
+        "limit": "未决定的 PIP 会阻止公司表单开启"
+      },
+      "bonusEligibility": {
+        "title": "奖金资格",
+        "what": "最低绩效评级为 BE。处于离职通知期或有生效 IR / ER 案例的人员不获奖金。",
+        "limit": "不纳入奖金计算"
       }
     }
   },
@@ -42081,7 +42098,8 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "代理 BU CEO",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "groups": {
       "scopeRoute": {
@@ -42121,7 +42139,7 @@
       "figures_edit": "在自己的步骤更改金额（加薪、奖金、矩阵、提名）",
       "review_decide": "提交或审批公司",
       "review_batch": "一次审批多家公司",
-      "cases_decide": "与 PBP 一起决定 PIP / ER 案例",
+      "cases_decide": "与 PBP 共同决定 PIP 案例",
       "notes_add": "为下一级添加备注",
       "senior_manage": "高级领导奖金计划金额",
       "restricted_view": "EC 直接下属",
@@ -42145,7 +42163,8 @@
       "eligibility_manage": "资格与日期",
       "approvalmatrix_view": "审批矩阵",
       "override_annual": "在发薪前覆盖任何 BU 的任何输入",
-      "override_midyear": "覆盖年中和临时申请"
+      "override_midyear": "覆盖年中和临时申请",
+      "ercases_manage": "记录 IR / ER 案例（Data Centre）"
     },
     "routeSteps": {
       "bu": "提交给 BU CEO",
@@ -42156,7 +42175,8 @@
       "pbp": "无",
       "payroll": "无",
       "proxy_bg": "代 BU CEO 审批",
-      "hr_admin": "无"
+      "hr_admin": "无",
+      "er_contact": "无"
     },
     "coverageDetail": "按审核划分的覆盖情况",
     "seatsHeading": "每项审核的席位",
@@ -43140,6 +43160,20 @@
           "title": "周期刷新已停止",
           "body": "刷新已停止。已完成刷新的公司将保留其新数据。"
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "IR / ER 案例上传已保存",
+          "body": "您的 IR / ER 案例上传已完成。打开数据中心 › IR / ER 案例查看结果。"
+        },
+        "failed": {
+          "title": "IR / ER 案例上传失败",
+          "body": "您的 IR / ER 案例上传未能完成。打开数据中心 › IR / ER 案例查看原因。"
+        },
+        "cancelled": {
+          "title": "IR / ER 案例上传已停止",
+          "body": "您的 IR / ER 案例上传已停止。已保存的行会保留。"
+        }
       }
     },
     "panel": {
@@ -43248,7 +43282,8 @@
       "role_permission": "角色权限",
       "group_role": "全集团角色",
       "limit": "上限控制",
-      "offcycle": "周期外"
+      "offcycle": "周期外",
+      "er_case": "IR / ER 案例"
     },
     "actions": {
       "returned-to-draft": "已退回草稿",
@@ -49194,8 +49229,8 @@
         "doneWhen": "每个步骤都有按顺序排列的截止日期，最后为发薪日期。"
       },
       "C02": {
-        "task": "设置评审快照日期以及 PIP / ER 决定日期",
-        "doneWhen": "快照已商定；PIP 和 ER 案例在公司 CEO 截止日期之前作出决定。"
+        "task": "设置评审快照日期以及 PIP / IR / ER 决定日期",
+        "doneWhen": "快照已商定；PIP 案例已决定，IR / ER 案例已在公司 CEO 截止日期之前记录。"
       },
       "C03": {
         "task": "确认每个角色和流程的访问类型",
@@ -49243,7 +49278,7 @@
       },
       "D04": {
         "task": "在员工数据中标记特殊情况",
-        "doneWhen": "PIP、ER、离职通知期、BU CEO 和执行主席的直接下属均已标记。"
+        "doneWhen": "IR / ER 案例已在 PIP / IR / ER 决定日期前记录于 Data Centre；PIP、离职通知期、BU CEO 和 Executive Chairman 直接下属已标记。"
       },
       "D05": {
         "task": "为 PPCH 员工设置奖金类别",
@@ -49336,10 +49371,10 @@
         "early": "{count, plural, other {# 家公司}}的公司 CEO 截止日期不晚于窗口开放日（{date}）"
       },
       "C02": {
-        "ok": "PIP / ER 于 {date} 前决定，早于公司 CEO 截止日期",
-        "issue": "{count, plural, other {# 家公司}}的 PIP / ER 日期不早于公司 CEO 截止日期",
-        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家于 {date} 前决定 PIP / ER，早于公司 CEO 截止日期",
-        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家的 PIP / ER 日期不早于公司 CEO 截止日期"
+        "ok": "PIP / IR / ER 于 {date} 前决定，早于公司 CEO 截止日期",
+        "issue": "{count, plural, other {# 家公司}}的 PIP / IR / ER 日期不早于公司 CEO 截止日期",
+        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家于 {date} 前决定 PIP / IR / ER，早于公司 CEO 截止日期",
+        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家的 PIP / IR / ER 日期不早于公司 CEO 截止日期"
       },
       "C04": {
         "ok": "{count, plural, other {# 名活跃用户}}覆盖所有公司和角色",
@@ -49427,7 +49462,11 @@
         "na": "不适用 – 暂无需计算的公司预算"
       },
       "na": "不适用 – 暂无可检查内容",
-      "coverage": "已在 {companies, number} 家公司中的 {reviewed, number} 家检查 – 其余公司在评审创建后检查"
+      "coverage": "已在 {companies, number} 家公司中的 {reviewed, number} 家检查 – 其余公司在评审创建后检查",
+      "D04": {
+        "ok": "{year} 年已记录 {count, plural, other {# 个 IR / ER 案例}}，均在 PIP / IR / ER 决定日期之前",
+        "late": "{total, plural, other {# 个 IR / ER 案例}}中有 {count, number} 个在 PIP / IR / ER 决定日期（{date}）之后记录"
+      }
     },
     "roles": {
       "gr": "集团薪酬",
@@ -49657,7 +49696,7 @@
     "issues": {
       "missing": "请设置每个日期。",
       "reversed": "结束日期早于开始日期。",
-      "caseAfterBu": "PIP 和 ER 日期必须早于公司 CEO 截止日{date}。",
+      "caseAfterBu": "PIP 和 IR / ER 日期必须早于公司 CEO 截止日{date}。",
       "routeOrder": "任一步骤不能早于前一步骤结束{date}。",
       "returnedOrder": "重新提交日期必须晚于公司 CEO 截止日。",
       "grade": "请选择职级。"
@@ -49776,7 +49815,7 @@
     "checks": {
       "cutoffs": "三个截止日期均已设置",
       "ranges": "日期范围已设置且顺序正确",
-      "caseDate": "PIP 和 ER 个案在公司 CEO 截止日（{date}）前决定"
+      "caseDate": "PIP 个案已决定，IR / ER 案例已在公司 CEO 截止日（{date}）前记录"
     },
     "eligibility": "资格",
     "cycleDates": "周期日期",
@@ -49798,7 +49837,7 @@
       "performanceYearFrom": "绩效年度（起）",
       "performanceYearTo": "绩效年度（止）",
       "snapshotDate": "评审快照日期",
-      "caseDecisionBy": "PIP 和 ER 个案决定截止日",
+      "caseDecisionBy": "PIP 和 IR / ER 个案决定截止日",
       "due_bu": "公司 CEO 提交",
       "due_returned": "退回后公司 CEO 重新提交",
       "due_bg": "BU CEO 审批",
@@ -49933,8 +49972,8 @@
         "people": "人员",
         "person": "个人"
       },
-      "caseWaiting": "Group Rewards 仍在与 PBP 记录本公司的 PIP 或 ER 决定。记录后表格即可继续推进。",
-      "caseDecision": "PIP 或 ER 个案：由 Group Rewards 与 PBP 在数据检查中记录决定。"
+      "caseWaiting": "Group Rewards 仍在与 PBP 记录本公司的 PIP 决定。记录后表格即可继续推进。",
+      "caseDecision": "PIP 个案：由 Group Rewards 与 PBP 在数据检查中记录决定。"
     },
     "salary": {
       "title": "加薪明细",
@@ -50083,12 +50122,12 @@
       "caseOptional": "给上级评审人的选填备注",
       "caseLabel": "业务理由",
       "caseMin": "至少 30 个字符。填写之前无法提交。",
-      "cases": "PIP / ER 个案",
+      "cases": "PIP / ER 标记",
       "casesDecidedBy": "由 Group Rewards 与 PBP 在周期开启前决定。",
       "er": {
-        "pending": "ER 个案 · 尚未记录决定",
-        "in": "ER 继续 · 保留在加薪中",
-        "out": "ER 暂不加薪"
+        "pending": "ER 标记 · 尚未记录决定",
+        "in": "ER 标记 · 保留在加薪中",
+        "out": "ER 标记 · 不纳入加薪"
       },
       "pip": {
         "pending": "PIP · 尚未记录决定",
@@ -50278,7 +50317,7 @@
       "withhold": "暂扣奖励",
       "reason": "业务理由",
       "note": "备注",
-      "erDecision": "ER 个案",
+      "erDecision": "ER 标记决定",
       "pipDecision": "PIP 个案"
     },
     "case": {
@@ -50385,7 +50424,7 @@
     "poolHelp": "发放额占各公司自身标准奖金池的百分比。超过 100% 无法提交，除非该公司获豁免。",
     "bonusByGradeBand": "按职级分组查看奖金月数",
     "breakdown": "细分",
-    "bonusFootnote": "奖金月数为发放金额除以月基本工资，因此已包含乘数（或 PPCH 分行系数）及按比例。不符合资格：通知期内、ER、UA 评级、高级计划及其他排除情形。",
+    "bonusFootnote": "奖金月数为发放金额除以月基本工资，因此已包含乘数（或 PPCH 分行系数）及按比例。不符合资格：通知期内、IR / ER 案例、UA 评级、高级计划及其他排除情形。",
     "salaryFootnote": "{basis}数据。范围内所有人都计入薪资总额；不在调薪范围内的员工前后薪资不变。",
     "eligible": "符合资格",
     "paid": "获发奖金",
@@ -50750,7 +50789,8 @@
     "tabs": {
       "sets": "数据集",
       "check": "数据检查",
-      "blockers": "{count, plural, one {# 个阻碍} other {# 个阻碍}}"
+      "blockers": "{count, plural, one {# 个阻碍} other {# 个阻碍}}",
+      "cases": "IR / ER 案例"
     },
     "cycle": "周期",
     "show": "显示",
@@ -50766,9 +50806,9 @@
     "hasBlocker": "存在数据阻碍",
     "blockerLegend": "存在数据阻碍：修复之前，其表单无法向 Company CEO 开放",
     "showing": "显示：{unit} · {count, plural, one {# 家公司} other {# 家公司}} · {cycle} · 截至 {date} 从 Employee Core 读取",
-    "note": "资格按“资格与日期”中的规则标记。PIP、ER、离职通知期和高管计划标记来自 Employee Core。代码已与系统标签核对。此处不显示任何薪酬数字。",
+    "note": "资格按“资格与日期”中的规则标记。PIP、离职通知期和高管计划标记来自 Employee Core；IR / ER 案例来自 IR / ER 案例标签页。代码已与系统标签核对。此处不显示任何薪酬数字。",
     "strip": {
-      "title": "PIP / ER 决定",
+      "title": "PIP 决定",
       "decided": "已决定 {decided} / {total}",
       "due": "请于 {date} 前决定",
       "daysLeft": "{days, plural, one {剩余 # 天} other {剩余 # 天}}",
@@ -50784,7 +50824,7 @@
       "bonus": "奖金核算",
       "out": "{count} 人不参与",
       "flagged": "已标记",
-      "flaggedSub": "{pip} PIP · {er} ER · {senior} 高管计划",
+      "flaggedSub": "{pip} PIP · {er} IR / ER · {senior} 高管计划",
       "blockers": "数据阻碍",
       "blockersSub": "{count, plural, one {涉及 # 家公司} other {涉及 # 家公司}}"
     },
@@ -50808,7 +50848,7 @@
         "branchCode": "分行不是该公司有效的“系统标签 › 分行”",
         "costCentreCode": "成本中心不是该公司有效的系统标签",
         "duplicate": "疑似重复：同一人，或两条姓名和出生日期相同的记录",
-        "case": "PIP / ER 个案尚未决定，或决定时未填写理由"
+        "case": "PIP 个案或 ER 标记尚未决定，或决定时未填写理由"
       },
       "short": {
         "grade": "无职级",
@@ -50838,7 +50878,7 @@
       "out": "不符合其中一项或两项资格",
       "tag": "已标记",
       "blockers": "数据阻碍",
-      "cases": "PIP / ER 个案"
+      "cases": "PIP 与 IR / ER"
     },
     "columns": {
       "person": "人员",
@@ -50846,7 +50886,7 @@
       "increment": "加薪",
       "bonus": "奖金",
       "flags": "标记",
-      "decision": "PIP / ER 决定"
+      "decision": "PIP 决定"
     },
     "pill": {
       "eligible": "符合资格",
@@ -50856,11 +50896,12 @@
     },
     "flags": {
       "pip": "PIP",
-      "er": "ER",
+      "er": "ER 标记（不在案例列表中）",
       "notice": "离职通知期",
       "senior": "高管计划",
       "bgDirect": "BU CEO 直接下属",
-      "ecDirect": "EC 直接下属"
+      "ecDirect": "EC 直接下属",
+      "irEr": "IR / ER 案例"
     },
     "reasons": {
       "waiting": "等待 {kind} 决定",
@@ -50873,18 +50914,20 @@
         "confirmationPay": "转正时包含薪资调整",
         "payWindow": "基本工资在排除期内发生变动",
         "noTalent": "无人才评级",
-        "erCase": "ER 个案不参与加薪",
+        "erCase": "ER 标记：不纳入加薪或等待决定",
         "pipCase": "PIP 维持 · 零加薪",
-        "nil": "零加薪评级（IMPRO / PIP）"
+        "nil": "零加薪评级（IMPRO / PIP）",
+        "irErCase": "IR / ER 案例"
       },
       "bonus": {
         "left": "已离职或调出",
         "senior": "高级领导层计划",
         "notice": "正在通知期",
-        "erCase": "ER 个案",
+        "erCase": "ER 标记（不在案例列表中）",
         "confirmed": "未于 {date} 前转正",
         "noPerformance": "无绩效评级",
-        "belowMinimum": "低于最低奖金评级"
+        "belowMinimum": "低于最低奖金评级",
+        "irErCase": "IR / ER 案例"
       }
     },
     "decide": {
@@ -50892,7 +50935,7 @@
       "notDecided": "{kind} 未决定",
       "by": "由 {name} 与 {pbp} 于 {date} 决定",
       "reopen": "该公司已开放。请在单位设置中重新开启后再更改决定。",
-      "title": "{name} 的 PIP / ER 决定",
+      "title": "{name} 的 PIP 决定",
       "outcome": "结果",
       "pbp": "已与 PBP 商定",
       "pbpTyped": "PBP 姓名",
@@ -50906,11 +50949,9 @@
           "lift": "PIP 已解除"
         },
         "er": {
-          "in": "ER 继续（仍参与加薪）",
-          "out": "ER 不参与加薪"
-        },
-        "markEr": "标记为 ER 个案",
-        "unmarkEr": "非 ER 个案"
+          "in": "ER 标记：保留在加薪中",
+          "out": "ER 标记：不纳入加薪"
+        }
       },
       "outcomes": {
         "pip": {
@@ -51000,7 +51041,7 @@
         "costCentre": "成本中心",
         "notice": "离职通知期",
         "pip": "PIP",
-        "er": "ER",
+        "er": "ER 标记",
         "senior": "高管计划",
         "directReports": "BU CEO / EC 直接下属",
         "ratings": "评级"
@@ -51089,6 +51130,142 @@
         "duplicate": "同一结构中该职级出现了两次",
         "order": "最低值必须低于中位值，且中位值必须低于最高值",
         "group": "集团结构必须包含 JG H 至 JG 22 的所有职级"
+      }
+    },
+    "erCases": {
+      "description": "记录奖励年度的 IR / ER 案例。生效中的案例会自动取消晋升、年终奖金和加薪资格。",
+      "title": "IR / ER 案例",
+      "summary": "{year}：{count, plural, other {# 个生效案例}} · 最近 7 天新增 {recent, plural, other {# 个}}",
+      "due": "请在 PIP / IR / ER 决定日期前记录案例：{date}",
+      "noDue": "今年尚未设定 PIP / IR / ER 决定日期。",
+      "add": "添加案例",
+      "edit": "编辑",
+      "closeAction": "关闭",
+      "cancel": "取消",
+      "system": "系统",
+      "fromDataCheck": "来自之前的 ER 标记",
+      "new": "新",
+      "empty": "{year} 年没有 IR / ER 案例。",
+      "pages": "分页",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageOf": "第 {page} 页，共 {pages} 页",
+      "status": {
+        "all": "全部",
+        "active": "生效中",
+        "closed": "已关闭"
+      },
+      "effects": {
+        "promotion": "不晋升",
+        "bonus": "无奖金",
+        "increment": "不加薪"
+      },
+      "columns": {
+        "employee": "员工",
+        "company": "公司",
+        "businessUnit": "业务单位",
+        "caseRef": "案例编号",
+        "recordedOn": "记录日期",
+        "rewardYear": "奖励年度",
+        "effect": "影响",
+        "status": "状态",
+        "addedBy": "添加人",
+        "actions": "操作"
+      },
+      "filters": {
+        "year": "奖励年度",
+        "businessUnit": "业务单位",
+        "company": "公司",
+        "status": "状态",
+        "search": "搜索",
+        "searchPlaceholder": "姓名、员工编号或案例编号",
+        "all": "全部",
+        "show": "显示"
+      },
+      "form": {
+        "addTitle": "添加 IR / ER 案例",
+        "editTitle": "编辑 {name} 的案例",
+        "employee": "员工",
+        "employeeSearch": "姓名或员工编号",
+        "find": "查找",
+        "employeeHelp": "没有匹配的在职员工。请检查姓名或员工编号。",
+        "caseRef": "案例编号",
+        "recordedOn": "记录日期",
+        "rewardYear": "奖励年度",
+        "effects": "对奖励年度的影响",
+        "no": {
+          "promotion": "不晋升",
+          "bonus": "无年终奖金",
+          "increment": "不加薪"
+        },
+        "note": "备注（可选，仅 Group Rewards、HR Admin 和 Group ER contact 可见）",
+        "reason": "更改原因",
+        "help": "Team Review 只显示“不符合资格 – IR / ER 案例”。案例编号和备注不会离开此页面。",
+        "save": "保存更改",
+        "add": "添加案例"
+      },
+      "close": {
+        "title": "关闭 {name} 的案例 {ref}",
+        "reason": "关闭原因",
+        "help": "从现在起恢复资格和资金池基数。已批准的内容不会重新打开。",
+        "save": "关闭案例"
+      },
+      "upload": {
+        "open": "上传",
+        "title": "上传 IR / ER 案例",
+        "template": "下载模板",
+        "help": "Excel 或 CSV，最多 2,000 行。请先预览：在您选择保存之前不会保存任何内容。",
+        "file": "文件",
+        "preview": "预览",
+        "counts": "新增 {add, number} · 更新 {update, number} · 不变 {unchanged, number} · 拒绝 {rejected, number}",
+        "line": "行",
+        "outcome": "结果",
+        "outcomes": {
+          "add": "将新增",
+          "update": "将更新",
+          "unchanged": "不变",
+          "rejected": "已拒绝"
+        },
+        "reasons": {
+          "employee": "没有使用此员工编号的在职员工",
+          "ambiguous": "有多名员工使用此员工编号",
+          "year": "奖励年度无效",
+          "reference": "案例编号缺失或过长",
+          "date": "记录日期缺失、不是日期或在未来",
+          "effects": "请至少选择一项影响（Y）",
+          "status": "状态必须为 Active 或 Closed",
+          "note": "备注超过 2,000 个字符",
+          "duplicate": "同一案例在文件中出现多次",
+          "closeUnknown": "没有可关闭的生效案例",
+          "reopen": "已关闭的案例不能通过上传重新打开",
+          "header": "列与模板不匹配",
+          "empty": "文件中没有数据行",
+          "tooMany": "文件超过 2,000 行"
+        },
+        "reason": "上传原因",
+        "save": "保存 {count, plural, other {# 行}}",
+        "job": {
+         "running": "正在保存您的上传 {file}：已保存 {done, number}/{total, number} 部分。重新加载以查看最新进度。",
+         "completed": "您上次的上传（{file}）已保存：新增 {added, number}，更新 {updated, number}，拒绝 {rejected, number}。",
+         "failed": "您上次的上传（{file}）未能完成：{error}",
+         "cancelled": "您上次的上传（{file}）已停止。已保存的行会保留。"
+        }
+      },
+      "errors": {
+        "forbidden": "只有 Group Rewards、HR Admin 和 Group ER contact 可以更改 IR / ER 案例。",
+        "invalid": "请完善案例：员工、案例编号、记录日期、至少一项影响，以及（如为更改）不少于 10 个字符的原因。",
+        "duplicate": "该员工在该年度已有使用此编号的案例。",
+        "stale": "此案例已更改。请在保存前重新加载。",
+        "file": "请选择不超过 2 MB 的 Excel 或 CSV 文件。",
+        "token": "预览后文件已更改。请重新预览。",
+        "failed": "无法保存案例。请重试。",
+        "running": "另一个 IR / ER 案例上传仍在保存中。请在其完成后重试。"
+      },
+      "toast": {
+        "added": "已添加案例",
+        "saved": "已保存案例",
+        "closed": "已关闭案例",
+        "uploadStarted": "上传已开始：正在保存 {count, plural, other {# 行}}。保存后列表会更新。"
       }
     }
   },

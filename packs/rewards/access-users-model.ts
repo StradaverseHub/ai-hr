@@ -26,7 +26,7 @@ export type OrgSeatRow = { seat: 'bu' | 'bg'; scopeId: string; scopeName: string
 export type BackfillConflict = { kind: 'several-people' | 'named-differently' | 'no-employment'; seat: 'bu' | 'bg'; scopeId: string; scopeName: string | null; people: { name: string; organisation?: boolean }[] };
 export type RewardAccessScopeRows = { grants: ScopeGrantRow[]; org: OrgSeatRow[]; conflicts: BackfillConflict[] };
 
-export type AccessUserRole = 'bu' | 'bg' | 'proxy_bg' | 'gr' | 'ctro' | 'hr_admin' | 'ec' | 'pbp' | 'payroll';
+export type AccessUserRole = 'bu' | 'bg' | 'proxy_bg' | 'gr' | 'ctro' | 'hr_admin' | 'ec' | 'pbp' | 'payroll' | 'er_contact';
 export type AccessUserStatus = 'active' | 'inactive' | 'revoked';
 export type AccessUserNote = 'orgRoute' | 'left' | 'noLogin' | 'severalLogins' | 'oldSetup' | 'oldSetupGrant' | 'security' | 'notYet' | 'ended';
 export type AccessUserRow = {
@@ -37,7 +37,7 @@ export type AccessUserRow = {
   grant?: ScopeGrantRow; group?: { revision: number; active: boolean; validFrom: string | null; validTo: string | null };
   setup?: { id: string; revision: number; companyId: string | null }; seats?: { unitId: string; role: string; locked: boolean }[];
 };
-export const ACCESS_ROUTE_ORDER: readonly AccessUserRole[] = ['bu', 'bg', 'proxy_bg', 'gr', 'ctro', 'hr_admin', 'ec', 'pbp', 'payroll'];
+export const ACCESS_ROUTE_ORDER: readonly AccessUserRole[] = ['bu', 'bg', 'proxy_bg', 'gr', 'ctro', 'hr_admin', 'ec', 'pbp', 'payroll', 'er_contact'];
 
 type Review = { id: string; companyId: string; company: string; businessUnitId: string; unit: string; cycleId: string; year: number; kind: string; status: string;
   coverage?: { missing: readonly string[] } | null };
@@ -45,7 +45,7 @@ type Member = { userId: string; unitId: string; role: string; coversUserId?: str
   validFrom?: string | null; validTo?: string | null; source?: string };
 /** A whole-group holder (app.reward_access_group_holders). Board df0567ea adds HR Admin, each grant's dates and reason,
  *  platform group-wide HR Admins (source 'security') and old company-scoped set-up grants (source 'setup'). */
-type Holder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec' | 'hr_admin'; active: boolean; eligible: boolean; revision: number;
+type Holder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec' | 'hr_admin' | 'er_contact'; active: boolean; eligible: boolean; revision: number;
   changedOn: string | null; validFrom?: string | null; validTo?: string | null; source?: 'grant' | 'security' | 'setup'; setupId?: string | null;
   companyId?: string | null; companyName?: string | null };
 type Page = { userId: string; companyId: string; capability: string; active: boolean };

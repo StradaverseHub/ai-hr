@@ -8,13 +8,15 @@ export type RewardRuleControl='hard'|'soft'|'note'|'rule';
 export type RewardRuleRow={key:string;ref:string;control:RewardRuleControl};
 export type RewardRuleCategory={key:string;rows:readonly RewardRuleRow[]};
 const r=(key:string,ref:string,control:RewardRuleControl):RewardRuleRow=>({key,ref,control});
-/** v42's seven categories and 34 rules, in v42's order. */
+/** v42's seven categories and 34 rules, in v42's order, with boards 8144aa3b + 5932fc04's two eligibility rows (36): IR / ER
+ * cases (ELIG-02) are applied automatically, PIP cases (ELIG-06) block the company form from opening until decided, and
+ * Bonus eligibility (ELIG-07; ELIG-05 stays the off-cycle Year-end review row). */
 export const REWARD_RULE_CATEGORIES:readonly RewardRuleCategory[]=[
  {key:'pools',rows:[r('merit','POOL-01','hard'),r('promotion','PRO-01','hard'),r('adhoc','PRO-02','soft'),r('successor','PRO-03','hard'),r('special','POOL-04b','hard'),
   r('separate','POOL-03','hard'),r('jgh','POOL-10','hard'),r('ecReports','POOL-09','rule')]},
  {key:'limits',rows:[r('without','§5','soft'),r('with','§5','soft'),r('range','§5','note')]},
  {key:'bonus',rows:[r('budget','BUD-01','hard'),r('lump','BUD-05','soft'),r('perPerson','BUD-02','soft'),r('structure','MTX-04','rule'),r('senior','DATA-02','rule')]},
- {key:'eligibility',rows:[r('notEligible','ELIG-03','rule'),r('cases','ELIG-02','hard')]},
+ {key:'eligibility',rows:[r('cases','ELIG-02','rule'),r('notEligible','ELIG-03','rule'),r('pipCases','ELIG-06','hard'),r('bonusEligibility','ELIG-07','rule')]},
  {key:'offcycle',rows:[r('ocBudget','OC-01','hard'),r('ocException','OC-07','soft'),r('ocLimits','OC-04','soft'),r('ocAdhoc','OC-06','rule'),r('ocMidyear','OC-05','rule'),
   r('ocJds','OC-03','hard'),r('ocRoute','OC-02','rule'),r('ocYearEnd','ELIG-05','rule')]},
  {key:'configuration',rows:[r('exempt','CFG-01','rule')]},

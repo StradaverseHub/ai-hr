@@ -80,6 +80,15 @@ describe('Reward Desk v42 menu by role', () => {
     expect(rewardMenuFromFacts(null)).toEqual([]);
   });
 
+  it('gives the Group ER contact Data Centre (IR / ER cases) and Activity only (boards 5932fc04 + 8144aa3b)', () => {
+    const erContact: RewardPageFacts = { ...none, erCases: true, activity: true };
+    expect(menu(erContact)).toEqual({ managing: ['Activity'], configuration: ['Data Centre'], commands: [] });
+    expect(rewardPageDestinations(erContact)).toEqual(['/admin/rewards/data-centre', '/rewards/activity']);
+    // Without the fact the line is gone; a CEO seat never gains it.
+    expect(rewardMenuFromFacts({ ...none, activity: true })).not.toContain('/admin/rewards/data-centre');
+    expect(rewardMenuFromFacts(ROLES.companyCeo)).not.toContain('/admin/rewards/data-centre');
+  });
+
   it('follows the Off-Cycle, Activity, Data Centre, Eligibility & dates and Budget rows in Access (board ab2ec873)', () => {
     const gr = ROLES.groupRewards;
     const cases: [keyof RewardPageFacts, string, string][] = [

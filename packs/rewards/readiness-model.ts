@@ -50,7 +50,7 @@ const item = (code: string, section: RewardReadinessSection, task: string, where
 /** v42 RD_ITEMS, in v42 order. `{year}` in D03 is the cycle's year. */
 export const REWARD_READINESS_ITEMS: readonly RewardReadinessItem[] = Object.freeze([
   item('C01', 'cal', 'Confirm the year-end approval route dates', 'route', 'Every step has a due date in order, ending on the payroll date.', 'analyst', 'head', 'T-8 wks'),
-  item('C02', 'cal', 'Set the review snapshot date and the PIP / ER decision date', 'dates', 'Snapshot agreed; PIP and ER cases decided before the Company CEO due date.', 'analyst', 'head', 'T-8 wks'),
+  item('C02', 'cal', 'Set the review snapshot date and the PIP / IR / ER decision date', 'dates', 'Snapshot agreed; PIP cases decided and IR / ER cases recorded before the Company CEO due date.', 'analyst', 'head', 'T-8 wks'),
   item('C03', 'cal', 'Confirm access types for every role and process', 'matrix', 'Each role has the agreed access type for year-end, mid-year and ad hoc.', 'lead', 'ctro', 'T-7 wks'),
   item('C04', 'cal', 'Review users, roles and scopes', 'access', 'Every user active with the right companies or business units; leavers deactivated.', 'analyst', 'lead', 'T-6 wks'),
   item('C05', 'cal', 'Confirm role permissions', 'access', 'Full / At their step / View only / No access agreed for each row.', 'lead', 'head', 'T-6 wks'),
@@ -62,7 +62,7 @@ export const REWARD_READINESS_ITEMS: readonly RewardReadinessItem[] = Object.fre
   item('D01', 'data', 'Reconcile headcount per company', 'datacentre', 'Headcount equals Employee Core for each company at the snapshot date.', 'analyst', 'pbp', 'T-5 wks'),
   item('D02', 'data', 'Check mandatory employee fields', 'datacentre', 'Grade, basic, hire and confirmation dates, department, branch and cost centre filled for everyone.', 'analyst', 'pbp', 'T-5 wks'),
   item('D03', 'data', 'Load {year} talent and performance ratings', 'datacentre', 'Every eligible person has both ratings; three-year history available.', 'analyst', 'pbp', 'T-4 wks'),
-  item('D04', 'data', 'Flag special cases in the staff data', 'datacentre', 'PIP, ER, working notice, BU CEO and Executive Chairman direct reports flagged.', 'pbp', 'analyst', 'T-4 wks'),
+  item('D04', 'data', 'Flag special cases in the staff data', 'datacentre', 'IR / ER cases recorded in Data Centre before the PIP / IR / ER decision date; PIP, working notice, BU CEO and Executive Chairman direct reports flagged.', 'pbp', 'analyst', 'T-4 wks'),
   item('D05', 'data', 'Set the bonus segment for PPCH staff', 'datacentre', 'Every eligible PPCH employee is Sales, Non-sales or Non-exec.', 'pbp', 'analyst', 'T-4 wks'),
   item('D06', 'data', 'Load promotion nominations from talent calibration', 'datacentre', 'Each nomination has a business case, and a successor from JG 16.', 'analyst', 'pbp', 'T-3 wks'),
   item('D07', 'data', 'Run and certify the data check', 'datacentre', 'Data check run for every company with no data blockers left.', 'analyst', 'lead', 'T-3 wks'),
@@ -108,7 +108,7 @@ export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | nu
   Object.fromEntries(REWARD_READINESS_ITEMS.map(item => [item.code, REWARD_READINESS_WHERE_PAGES[item.where]])));
 
 /** The 17 v42 live checks (rdChecks). */
-export const REWARD_READINESS_LIVE = ['C01', 'C02', 'C04', 'O02', 'O04', 'D02', 'D03', 'D05', 'D06', 'D07', 'M01', 'M05', 'B02', 'B06', 'E01', 'E02', 'G01'] as const;
+export const REWARD_READINESS_LIVE = ['C01', 'C02', 'C04', 'O02', 'O04', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'M01', 'M05', 'B02', 'B06', 'E01', 'E02', 'G01'] as const;
 export type RewardReadinessLiveCode = typeof REWARD_READINESS_LIVE[number];
 
 /** The facts app.reward_cycle_readiness returns for one reward year: counts and dates only. c0d8f827 (migration 8190):
@@ -124,6 +124,9 @@ export type RewardReadinessFacts = {
   /** e19d105a — the Data check owner (migration 7970): the cycle's data blockers and whether its current data is
    *  certified. When present, D07 reads these instead of d07. */
   d07Blockers?: number; d07Certified?: boolean;
+  /** 5932fc04 (migration 8310): D04, the reward year's people with an active IR / ER case on the case list, those
+   *  recorded after the cycle's PIP / ER decision date, and that date. */
+  d04?: number; d04Late?: number; d04Due?: string | null;
   /** c0d8f827: companies whose Company CEO due date is before the window opens (route otherwise in order). */
   c01Early?: number; c01Window?: string | null;
   c01Total?: number; c02Total?: number; c04Total?: number; o02Total?: number; d02Total?: number; d03Total?: number; d05Total?: number;
@@ -203,13 +206,21 @@ export function rewardReadinessChecks(facts: Partial<RewardReadinessFacts> | nul
     if (blockers > 0) return { status: 'issue', count: blockers, messages: [{ key: 'D07.blockers', values: { count: blockers } }, ...coverage] };
     return f.d07Certified ? { status: 'ok', count: 0, messages: [{ key: 'D07.certified' }, ...coverage] } : { status: 'issue', count: 1, messages: [{ key: 'D07.uncertified' }, ...coverage] };
   })();
+  // 5932fc04: D04 counts the year's IR / ER cases (Data Centre › IR / ER cases); a case recorded after the PIP / ER
+  // decision date is an issue to look at.
+  const d04 = ((): RewardReadinessCheck => {
+    const n = num(f.d04), late = num(f.d04Late) ?? 0;
+    if (n === null) return MANUAL;
+    if (late > 0) return { status: 'issue', count: late, total: n, messages: [{ key: 'D04.late', values: { count: late, total: n, date: typeof f.d04Due === 'string' ? f.d04Due.slice(0, 10) : '' } }] };
+    return { status: 'ok', count: 0, total: n, messages: [{ key: 'D04.ok', values: { count: n, year } }] };
+  })();
   // "Not applicable – no PPCH companies in this cycle" when no review of the year is on branch factors.
   const branch = (code: 'D05' | 'M05', value: unknown, totalValue: unknown): RewardReadinessCheck =>
     num(f.branchCompanies) === 0 && num(value) === 0 ? na(code) : counted(code, value, totalValue);
   return {
     C01: c01, C02: dated('C02', f.c02Bad, f.c02Total, f.c02CaseDue), C04: c04,
     O02: counted('O02', f.o02, f.o02Total), O04: o04,
-    D02: counted('D02', f.d02, f.d02Total), D03: counted('D03', f.d03, f.d03Total, { year }), D05: branch('D05', f.d05, f.d05Total), D06: counted('D06', f.d06, f.d06Total), D07: d07,
+    D02: counted('D02', f.d02, f.d02Total), D03: counted('D03', f.d03, f.d03Total, { year }), D04: d04, D05: branch('D05', f.d05, f.d05Total), D06: counted('D06', f.d06, f.d06Total), D07: d07,
     M01: counted('M01', f.m01, f.m01Total), M05: branch('M05', f.m05, f.m05Total), B02: counted('B02', f.b02, f.b02Total), B06: counted('B06', f.b06, f.b06Total),
     E01: plain('E01', f.e01, f.e01Total), E02: plain('E02', f.e02, f.e02Total), G01: counted('G01', f.g01, f.g01Total),
   };

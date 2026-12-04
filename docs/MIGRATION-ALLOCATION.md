@@ -1,3 +1,30 @@
+# Boards 5932fc04 + 8144aa3b: IR / ER cases applied automatically in Team Review, 5 December 2026
+
+Reserve `8310_reward_er_cases`, journal index `11710`, timestamp `1795495008310`, SQL SHA-256
+`484271e7e6b585896ac422616874cf96c5c252cc7d4a6e1b4ea6c1a61d4dabb7`. Built on main `17175126a2`, whose journal ends at `8190` (index `11590`); merged with main `1f07f55517`, whose journal
+ends at `8210` (index `11610`), with 8310 after it; the
+board batch of 4 December 2026 took `8230`, `8250`, `8270` and `8290`, and a scan of the pushed builder branches on
+5 December 2026 found `8210`, `8230`, `8250` and `8270` and nothing at `8310`. None of those restates a function 8310
+restates. Depends on 5400, 5580, 7710, 7970, 8070, 8080, 8120 and 8190 (the installed bodies it restates with marked changes).
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+New: table `reward_er_case` (RLS on, no policy, no application grant; keys `(company_id,tenant_id)` and
+`(employment_id,tenant_id)`), the nullable column `reward_entry.case_effects` (no default; NULL on every existing row
+unless the backfill projects it), the BEFORE INSERT stamp trigger on `reward_entry`, the `er_contact` whole-group role
+(grant CHECK widened) and the change-log area `er_case`, the case-list definers (`app.reward_er_case_allowed`,
+`app.reward_er_contact_current`, list, employee picker, save, close, upload check, chunk apply and the upload's
+change-log row, and the company-delete in-use boolean) and the owner-only projection, log and backfill; the
+`bulk_job_kind` row `reward_er_case_upload` (tenant-exclusive, default lane). Restated with only marked changes: `app.reward_current_group_roles` (skips `er_contact`),
+`app.reward_actor_holds_role`, `app.reward_config_change_visible`, `app.reward_group_grant_save`,
+`app.reward_role_default_level`, `app.reward_role_level_options`, `app.reward_actor_page_level`, `app.reward_data_issues`,
+`app.reward_data_check`, `app.reward_cycle_readiness` (8190 body: D04 becomes a live count) and
+`app.reward_config_created_unit_source` (7710 body: each entry also returns its projection). The 5400 read rule `reward_config_change_read` is
+restated in the ADR 0181 per-statement form for the area `er_case` only (one `app.reward_er_case_allowed()` InitPlan per
+statement; same population; a brief Access-exclusive lock on `reward_config_change` while the migration runs). The one-off backfill
+(`app.reward_er_case_backfill`, run once by the migration with `reward_config_change` row security relaxed inside it)
+turns Data check ER marks into cases and reports its counts by NOTICE and one system change-log row per tenant with
+marks. No Access-exclusive lock on a read path. This entry carries no deployment authority.
+
 # Board 6c833a14: Payroll Exclusion, 4 December 2026
 
 Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256
