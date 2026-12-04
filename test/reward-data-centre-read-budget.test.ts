@@ -50,6 +50,8 @@ import BranchRatingsPage from '../app/admin/rewards/matrices/branch-ratings/page
 import {applyCycleRefreshAction,applyErCaseUploadAction,certifyDataCheckAction,closeErCaseAction,cycleRefreshProgressAction,decideCaseAction,previewCycleRefreshAction,previewErCaseUploadAction,
  saveErCaseAction,saveSalaryStructureAction,searchErCaseEmployeesAction,uploadSalaryStructureAction} from '../app/admin/rewards/data-centre/actions';
 import {REWARD_ER_CASE_TEMPLATE_HEADERS} from '../packs/rewards/er-case-model';
+import {runBulkJobTick} from '../core/bulk-job-worker';
+import {rewardErCaseUploadJobHandler} from '../packs/rewards/er-case-upload-job';
 import {saveBonusMonthsAction,saveBranchFactorsAction,saveMeritMatrixAction} from '../app/admin/rewards/matrices/actions';
 import {saveBranchRatingsAction} from '../app/admin/rewards/matrices/branch-ratings/actions';
 import {rewardCycleDataCheck} from '../packs/rewards/data-check';
@@ -83,13 +85,15 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  saveBonusMonthsAction:{transactions:4,statements:60},
  saveBranchFactorsAction:{transactions:4,statements:60},
  saveBranchRatingsAction:{transactions:3,statements:80},
- // 5932fc04: the IR / ER cases tab for a Group ER contact (session, Data check refusal, access, one list statement) and its actions.
- casesPage:{transactions:5,statements:16},
- saveErCaseAction:{transactions:1,statements:10},
- closeErCaseAction:{transactions:1,statements:10},
- searchErCaseEmployeesAction:{transactions:1,statements:6},
- previewErCaseUploadAction:{transactions:1,statements:8},
- applyErCaseUploadAction:{transactions:2,statements:14},
+ // 5932fc04: the IR / ER cases tab for a Group ER contact (session, Data check refusal, access, one list statement and
+ // the viewer's latest upload job) and its actions, tightened to the values measured on CI (run 47413898343). The
+ // upload's Save only admits a background job (writable check, authority, worker readiness, admission, job read).
+ casesPage:{transactions:4,statements:9},
+ saveErCaseAction:{transactions:1,statements:3},
+ closeErCaseAction:{transactions:1,statements:3},
+ searchErCaseEmployeesAction:{transactions:1,statements:2},
+ previewErCaseUploadAction:{transactions:1,statements:2},
+ applyErCaseUploadAction:{transactions:1,statements:6},
 };
 let b:Base,gr:SessionContext,erc:SessionContext,caseCodes:string[]=[],bigCycle:string,smallCycle:string,people=0,blockedPeople=0,branchUnit:string,firstEntry:{id:string;unitId:string};
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -228,6 +232,10 @@ describe('e19d105a / 112d05a0 / 5cbc73b6 Data Centre and Matrices at group scale
   const result=preview.result as {ok:true;preview:{token:string;counts:{add:number;rejected:number}}};
   expect(result.ok).toBe(true);expect(result.preview.counts).toMatchObject({add:2,rejected:1});
   await measure('applyErCaseUploadAction','2 added',()=>{const data=form({back,token:result.preview.token,reason:'Fictional upload from the ER register'});data.set('file',file());return applyErCaseUploadAction(data);},erc);
+  // The worker applies the admitted upload in its own chunk transactions (outside the request's budget).
+  const [job]=await owner.db.execute<{id:string}>(sql`select id from bulk_job where tenant_id=${b.tenantId}::uuid and kind='reward_er_case_upload' order by created_at desc limit 1`);
+  for(let i=0;i<200;i++){const [row]=await owner.db.execute<{state:string}>(sql`select state from bulk_job where id=${job.id}::uuid`);if(['completed','failed','cancelled'].includes(row.state))break;
+   if(!await runBulkJobTick(owner.client,{handlers:[rewardErCaseUploadJobHandler]}))await new Promise(r=>setTimeout(r,30));}
   const [uploaded]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_er_case where tenant_id=${b.tenantId}::uuid and case_ref like 'IR-SCALE-UP%'`);
   expect(uploaded.n).toBe(2);
  },300_000);

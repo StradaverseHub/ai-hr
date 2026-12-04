@@ -147,13 +147,17 @@ export async function previewErCaseUploadAction(data:FormData):Promise<{ok:true;
  try{return{ok:true,preview:await previewRewardErCaseUpload(await getBrowserCommandSession(),csv)};}
  catch(error){if(!(error instanceof RewardErCaseError))console.error('IR / ER case preview failed',error);return{ok:false,error:t(`errors.${error instanceof RewardErCaseError?error.code:'failed'}`)};}
 }
-/** Save an upload: the previewed file again, bound to its token; only accepted rows are applied. */
+/** Save an upload: the previewed file again, bound to its token, admitted as a background job (bulk-job kernel) that
+ *  applies only the accepted rows in short chunk transactions. The tab shows the job's progress; the bell its end. */
 export async function applyErCaseUploadAction(data:FormData):Promise<ActionNavigation>{
  const t=await getTranslations('rewardDataCentre.erCases'),file=data.get('file');
  const csv=await uploadCsv(file);if(csv===null)return go(data,back(data,{error:t('errors.file')}));
- let result:{added:number;updated:number;rejected:number};
- try{result=await applyRewardErCaseUpload(await getBrowserCommandSession(),{token:String(data.get('token')??''),reason:String(data.get('reason')??''),
+ const count=Math.max(0,Math.trunc(Number(data.get('accepted'))||0));
+ try{await applyRewardErCaseUpload(await getBrowserCommandSession(),{token:String(data.get('token')??''),reason:String(data.get('reason')??''),
   fileName:file instanceof File?file.name.slice(0,200):''},csv);}
- catch(error){return erCaseFail(data,error);}
- return go(data,back(data,{toast:t('toast.uploaded',result)},['panel']));
+ catch(error){
+  if(error instanceof BulkJobError&&error.message===BULK_JOB_ALREADY_RUNNING)return go(data,back(data,{error:t('errors.running')}));
+  return erCaseFail(data,error);
+ }
+ return go(data,back(data,{toast:t('toast.uploadStarted',{count})},['panel']));
 }

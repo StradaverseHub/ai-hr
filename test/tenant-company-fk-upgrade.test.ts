@@ -1774,7 +1774,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_er_case_save(uuid,integer,uuid,integer,text,date,boolean,boolean,boolean,text,text,date)',app:true},
    {fn:'app.reward_er_case_close(uuid,integer,text)',app:true},
    {fn:'app.reward_er_case_upload_check(jsonb,date)',app:true},
-   {fn:'app.reward_er_case_upload_apply(jsonb,text,text,date)',app:true},
+   {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
+   {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
    {fn:'app.reward_er_case_backfill()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.

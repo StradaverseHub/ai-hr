@@ -7,6 +7,8 @@ import {withRewardsTenant} from '../../core/module-gate';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {parseCsvWithLineNumbers} from '../../lib/csv';
 import {assertRewardWritableTx} from './access-policy';
+import {bulkJobProgress,enqueueBulkJobTx,listBulkJobsTx} from '../../core/bulk-job';
+import {REWARD_ER_CASE_UPLOAD_KIND,type RewardErCaseUploadInput} from './er-case-upload-job';
 import {REWARD_ER_CASE_PAGE_SIZE,REWARD_ER_CASE_UPLOAD_MAX_BYTES,rewardErCaseCloseSchema,rewardErCaseSaveSchema,rewardErCaseUploadFromCells,
  type RewardErCaseList,type RewardErCaseUploadChecked,type RewardErCaseUploadReason,type RewardErCaseUploadRow} from './er-case-model';
 
@@ -17,8 +19,9 @@ import {REWARD_ER_CASE_PAGE_SIZE,REWARD_ER_CASE_UPLOAD_MAX_BYTES,rewardErCaseClo
  * transaction: the case, its change-log row (area er_case, visible only to the three roles), the projection onto the
  * open reviews of the year (reward_entry.case_effects, so Team Review figures and pools recalculate at read time) and,
  * for each affected review whose form has opened, the 'reward-unit.eligibility-changed' notice to its current approver
- * (count only: no case details). An upload is checked in one statement and applied in one set-based statement (at most
- * 2,000 rows), bound to its preview by a token. */
+ * (count only: no case details). An upload (at most 2,000 rows) is checked in one statement in the request; Save admits
+ * a background job on the bulk-job kernel (er-case-upload-job.ts) bound to the preview by a token, which applies the
+ * accepted rows in short chunk transactions with their projection and notices. */
 export class RewardErCaseError extends Error{constructor(public code:'forbidden'|'invalid'|'duplicate'|'stale'|'file'|'token',message:string){super(message);this.name='RewardErCaseError';}}
 
 function refused(error:unknown):never{
@@ -44,7 +47,9 @@ export async function rewardErCases(ctx:SessionContext,raw:unknown):Promise<{all
    ${p.companyId??null}::uuid,${p.businessUnitId??null}::uuid,${p.query??''},${(page-1)*REWARD_ER_CASE_PAGE_SIZE}::integer,${REWARD_ER_CASE_PAGE_SIZE}::integer,${today}::date) as value`);
   const value=row?.value??null;
   if(!value)return{allowed:false,value:null};
-  return{allowed:true,value:{...value,page,pageSize:REWARD_ER_CASE_PAGE_SIZE}};
+  // The viewer's own latest upload job, so the tab shows its progress or outcome (one read of the job store).
+  const [job]=await listBulkJobsTx(tx,ctx,REWARD_ER_CASE_UPLOAD_KIND,1);
+  return{allowed:true,value:{...value,page,pageSize:REWARD_ER_CASE_PAGE_SIZE,upload:job?bulkJobProgress(job):null}};
  });
 }
 
@@ -116,16 +121,18 @@ export async function previewRewardErCaseUpload(ctx:SessionContext,csv:string):P
 }
 
 const applySchema=z.object({token:z.string().regex(/^[0-9a-f]{64}$/),reason:z.string().trim().min(10).max(2000),fileName:z.string().trim().max(200)}).strict();
-/** Save: the same file, bound to its preview token; only the accepted rows are applied. */
-export async function applyRewardErCaseUpload(ctx:SessionContext,raw:unknown,csv:string):Promise<{added:number;updated:number;rejected:number}>{
+/** Save: the same file, bound to its preview token, admitted as a background job (one per tenant at a time). The job
+ *  applies only the accepted rows, in chunks; the page shows its progress and the bell says when it has finished. */
+export async function applyRewardErCaseUpload(ctx:SessionContext,raw:unknown,csv:string):Promise<{jobId:string;existing:boolean}>{
  const p=applySchema.safeParse(raw);if(!p.success)throw new RewardErCaseError('invalid','Give a reason of 10 to 2,000 characters for the upload.');
  const {cells,lines}=rewardErCaseFileCells(csv),parsed=rewardErCaseUploadFromCells(cells,lines);
  if(parsed.problem||tokenOf(ctx,parsed.rows)!==p.data.token)throw new RewardErCaseError('token','The file changed after the preview. Preview it again.');
  return withRewardsTenant(ctx,async tx=>{
   await assertRewardWritableTx(tx);
-  const [row]=await tx.execute<{value:{added:number;updated:number;rejected:number}}>(sql`select app.reward_er_case_upload_apply(${rowsJson(parsed.rows)}::jsonb,${p.data.reason},
-   ${p.data.fileName||'file'},${todayInKualaLumpur()}::date) as value`).catch(refused);
-  if(!row?.value)throw new RewardErCaseError('invalid','The upload was not saved.');
-  return{added:Number(row.value.added)||0,updated:Number(row.value.updated)||0,rejected:Number(row.value.rejected)||0};
+  const [allowed]=await tx.execute<{allowed:boolean}>(sql`select coalesce(app.reward_er_case_allowed(),false) as allowed`);
+  if(!allowed?.allowed)throw new RewardErCaseError('forbidden','Only Group Rewards, HR Admin and the Group ER contact can upload IR / ER cases.');
+  const input:RewardErCaseUploadInput={token:p.data.token,reason:p.data.reason,fileName:(p.data.fileName||'file').slice(0,200)};
+  const admitted=await enqueueBulkJobTx(tx,ctx,{kind:REWARD_ER_CASE_UPLOAD_KIND,source:{name:input.fileName,content:Buffer.from(csv)},input});
+  return{jobId:admitted.row.id,existing:admitted.existing};
  });
 }

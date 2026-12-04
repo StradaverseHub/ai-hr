@@ -43042,6 +43042,20 @@
           "title": "Cycle refresh stopped",
           "body": "The refresh stopped. Companies already refreshed keep their new data."
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "IR / ER cases upload saved",
+          "body": "Your IR / ER cases upload finished. Open Data Centre › IR / ER cases to see the result."
+        },
+        "failed": {
+          "title": "IR / ER cases upload failed",
+          "body": "Your IR / ER cases upload could not finish. Open Data Centre › IR / ER cases to see what happened."
+        },
+        "cancelled": {
+          "title": "IR / ER cases upload stopped",
+          "body": "Your IR / ER cases upload stopped. Rows already saved are kept."
+        }
       }
     },
     "panel": {
@@ -49097,7 +49111,7 @@
         "doneWhen": "Every step has a due date in order, ending on the payroll date."
       },
       "C02": {
-        "task": "Set the review snapshot date and the PIP / ER decision date",
+        "task": "Set the review snapshot date and the PIP / IR / ER decision date",
         "doneWhen": "Snapshot agreed; PIP cases decided and IR / ER cases recorded before the Company CEO due date."
       },
       "C03": {
@@ -49146,7 +49160,7 @@
       },
       "D04": {
         "task": "Flag special cases in the staff data",
-        "doneWhen": "IR / ER cases recorded in Data Centre before the PIP / ER decision date; PIP, working notice, BU CEO and Executive Chairman direct reports flagged."
+        "doneWhen": "IR / ER cases recorded in Data Centre before the PIP / IR / ER decision date; PIP, working notice, BU CEO and Executive Chairman direct reports flagged."
       },
       "D05": {
         "task": "Set the bonus segment for PPCH staff",
@@ -49239,10 +49253,10 @@
         "early": "{count, plural, one {# company has its} other {# companies have their}} Company CEO due date on or before the window opens ({date})"
       },
       "C02": {
-        "ok": "PIP / ER decided by {date}, before the Company CEO due date",
-        "issue": "PIP / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}",
-        "okOf": "{total, number} of {total, plural, one {# company decides} other {# companies decide}} PIP / ER by {date}, before the Company CEO due date",
-        "issueOf": "{count, number} of {total, plural, one {# company has} other {# companies have}} a PIP / ER date that is not before the Company CEO due date"
+        "ok": "PIP / IR / ER decided by {date}, before the Company CEO due date",
+        "issue": "PIP / IR / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}",
+        "okOf": "{total, number} of {total, plural, one {# company decides} other {# companies decide}} PIP / IR / ER by {date}, before the Company CEO due date",
+        "issueOf": "{count, number} of {total, plural, one {# company has} other {# companies have}} a PIP / IR / ER date that is not before the Company CEO due date"
       },
       "C04": {
         "ok": "{count, plural, one {# active user covers} other {# active users cover}} every company and role",
@@ -49332,8 +49346,8 @@
       "na": "Not applicable – nothing to check yet",
       "coverage": "checked in {reviewed, number} of {companies, number} companies – the rest once their reviews are created",
       "D04": {
-        "ok": "{count, plural, one {# IR / ER case} other {# IR / ER cases}} recorded for {year}, all before the PIP / ER decision date",
-        "late": "{count, number} of {total, plural, one {# IR / ER case was} other {# IR / ER cases were}} recorded after the PIP / ER decision date ({date})"
+        "ok": "{count, plural, one {# IR / ER case} other {# IR / ER cases}} recorded for {year}, all before the PIP / IR / ER decision date",
+        "late": "{count, number} of {total, plural, one {# IR / ER case was} other {# IR / ER cases were}} recorded after the PIP / IR / ER decision date ({date})"
       }
     },
     "roles": {
@@ -49564,7 +49578,7 @@
     "issues": {
       "missing": "Set every date.",
       "reversed": "The end is before the start.",
-      "caseAfterBu": "The PIP and ER date must be before the Company CEO due date{date}.",
+      "caseAfterBu": "The PIP and IR / ER date must be before the Company CEO due date{date}.",
       "routeOrder": "A step cannot end before the one ahead of it{date}.",
       "returnedOrder": "The resubmission date must be after the Company CEO due date.",
       "grade": "Choose a job grade."
@@ -49705,7 +49719,7 @@
       "performanceYearFrom": "Performance year (from)",
       "performanceYearTo": "Performance year (to)",
       "snapshotDate": "Review snapshot date",
-      "caseDecisionBy": "PIP and ER cases decided by",
+      "caseDecisionBy": "PIP and IR / ER cases decided by",
       "due_bu": "Company CEO submits",
       "due_returned": "Company CEO resubmits after a return",
       "due_bg": "BU CEO approves",
@@ -51004,14 +51018,15 @@
       "description": "Record IR / ER cases for the reward year. An active case removes promotion, year-end bonus and salary increment automatically.",
       "title": "IR / ER cases",
       "summary": "{year}: {count, plural, one {# active case} other {# active cases}} · {recent, plural, one {# added} other {# added}} in the last 7 days",
-      "due": "Record cases before the PIP / ER decision date: {date}",
-      "noDue": "No PIP / ER decision date is set for this year yet.",
+      "due": "Record cases before the PIP / IR / ER decision date: {date}",
+      "noDue": "No PIP / IR / ER decision date is set for this year yet.",
       "add": "Add case",
       "edit": "Edit",
       "closeAction": "Close",
       "cancel": "Cancel",
       "system": "System",
       "fromDataCheck": "From the earlier ER mark",
+      "new": "New",
       "empty": "No IR / ER cases for {year}.",
       "pages": "Pages",
       "previous": "Previous",
@@ -51110,7 +51125,13 @@
           "tooMany": "The file has more than 2,000 rows"
         },
         "reason": "Reason for the upload",
-        "save": "Save {count, plural, one {# row} other {# rows}}"
+        "save": "Save {count, plural, one {# row} other {# rows}}",
+        "job": {
+         "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
+         "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
+         "failed": "Your last upload ({file}) could not finish: {error}",
+         "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
+        }
       },
       "errors": {
         "forbidden": "Only Group Rewards, HR Admin and the Group ER contact can change IR / ER cases.",
@@ -51119,13 +51140,14 @@
         "stale": "This case changed. Reload before saving.",
         "file": "Choose an Excel or CSV file up to 2 MB.",
         "token": "The file changed after the preview. Preview it again.",
-        "failed": "The case could not be saved. Try again."
+        "failed": "The case could not be saved. Try again.",
+        "running": "Another IR / ER cases upload is still being saved. Try again when it has finished."
       },
       "toast": {
         "added": "Case added",
         "saved": "Case saved",
         "closed": "Case closed",
-        "uploaded": "Upload saved: {added, number} added, {updated, number} updated, {rejected, number} rejected"
+        "uploadStarted": "Upload started: {count, plural, one {# row is} other {# rows are}} being saved. The list updates as they are saved."
       }
     }
   },

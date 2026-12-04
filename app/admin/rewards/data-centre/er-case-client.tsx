@@ -37,7 +37,7 @@ export function ErCaseUpload({back,cancelHref}:{back:string;cancelHref:string}){
   const result=await previewErCaseUploadAction(data);if(result.ok)setPreview(result.preview);else setError(result.error);});};
  const accepted=preview?preview.counts.add+preview.counts.update:0;
  return<ActionNavigateForm action={applyErCaseUploadAction} className="grid max-w-4xl gap-3 rounded-lg border border-border bg-muted/30 p-4">
-  <input type="hidden" name="back" value={back}/><input type="hidden" name="token" value={preview?.token??''}/>
+  <input type="hidden" name="back" value={back}/><input type="hidden" name="token" value={preview?.token??''}/><input type="hidden" name="accepted" value={accepted}/>
   <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{t('upload.title')}</p>
    <Button type="button" size="sm" variant="outline" onClick={download}>{t('upload.template')}</Button></div>
   <p className="text-xs text-muted-foreground">{t('upload.help')}</p>

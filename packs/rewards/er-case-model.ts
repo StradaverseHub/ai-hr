@@ -3,14 +3,24 @@
  * parsing of its rows. The case list (public.reward_er_case, migration 8310) is the one owner; only Group Rewards,
  * HR Admin and the Group ER contact read or change it. */
 import {z} from 'zod';
+import type {BulkJobProgress} from '../../lib/bulk-job';
 
 export type RewardErCaseStatus='active'|'closed';
 export type RewardErCaseSource='manual'|'data_check'|'core'|'upload';
 export type RewardErCaseRow={id:string;revision:number;employmentId:string;employeeCode:string;name:string;companyId:string;company:string;businessUnit:string|null;
  caseRef:string;recordedOn:string;rewardYear:number;promotion:boolean;bonus:boolean;increment:boolean;status:RewardErCaseStatus;source:RewardErCaseSource;
- note:string|null;closedReason:string|null;closedAt:string|null;createdByName:string|null;createdAt:string};
+ note:string|null;closedReason:string|null;closedAt:string|null;createdByName:string|null;createdAt:string;
+ /** Added or changed in the last 7 days: the list's "New" badge (no per-user visit marker exists). */
+ isNew:boolean};
 export type RewardErCaseList={year:number;years:number[];summary:{active:number;cases:number;closed:number;recent:number};caseDue:string|null;
- companies:{id:string;name:string}[];businessUnits:{id:string;name:string}[];total:number;rows:RewardErCaseRow[];page:number;pageSize:number};
+ companies:{id:string;name:string}[];businessUnits:{id:string;name:string}[];total:number;rows:RewardErCaseRow[];page:number;pageSize:number;
+ /** The viewer's latest upload job (bulk-job kernel), for its progress line; absent or null when there is none. */
+ upload?:BulkJobProgress|null};
+/** The finished upload job's result (packs/rewards/er-case-upload-job.ts). */
+export type RewardErCaseUploadResult={added:number;updated:number;rejected:number;failed:number};
+export function isRewardErCaseUploadResult(value:unknown):value is RewardErCaseUploadResult{
+ return!!value&&typeof value==='object'&&['added','updated','rejected'].every(k=>typeof (value as Record<string,unknown>)[k]==='number');
+}
 export const REWARD_ER_CASE_PAGE_SIZE=50;
 export const REWARD_ER_CASE_UPLOAD_MAX_ROWS=2000;
 export const REWARD_ER_CASE_UPLOAD_MAX_BYTES=2_000_000;

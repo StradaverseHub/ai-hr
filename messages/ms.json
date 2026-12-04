@@ -43042,6 +43042,20 @@
           "title": "Penyegaran kitaran dihentikan",
           "body": "Penyegaran telah dihentikan. Syarikat yang sudah disegarkan mengekalkan data baharunya."
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "Muat naik kes IR / ER disimpan",
+          "body": "Muat naik kes IR / ER anda telah selesai. Buka Pusat Data › Kes IR / ER untuk melihat hasilnya."
+        },
+        "failed": {
+          "title": "Muat naik kes IR / ER gagal",
+          "body": "Muat naik kes IR / ER anda tidak dapat diselesaikan. Buka Pusat Data › Kes IR / ER untuk melihat apa yang berlaku."
+        },
+        "cancelled": {
+          "title": "Muat naik kes IR / ER dihentikan",
+          "body": "Muat naik kes IR / ER anda telah dihentikan. Baris yang telah disimpan dikekalkan."
+        }
       }
     },
     "panel": {
@@ -49097,7 +49111,7 @@
         "doneWhen": "Setiap langkah mempunyai tarikh akhir mengikut urutan, berakhir pada tarikh gaji."
       },
       "C02": {
-        "task": "Tetapkan tarikh petikan semakan dan tarikh keputusan PIP / ER",
+        "task": "Tetapkan tarikh petikan semakan dan tarikh keputusan PIP / IR / ER",
         "doneWhen": "Petikan dipersetujui; kes PIP diputuskan dan kes IR / ER direkod sebelum tarikh akhir CEO Syarikat."
       },
       "C03": {
@@ -49146,7 +49160,7 @@
       },
       "D04": {
         "task": "Tandakan kes khas dalam data kakitangan",
-        "doneWhen": "Kes IR / ER direkod dalam Pusat Data sebelum tarikh keputusan PIP / ER; PIP, notis kerja, laporan langsung CEO BU dan Pengerusi Eksekutif ditandakan."
+        "doneWhen": "Kes IR / ER direkod dalam Pusat Data sebelum tarikh keputusan PIP / IR / ER; PIP, notis kerja, laporan langsung CEO BU dan Pengerusi Eksekutif ditandakan."
       },
       "D05": {
         "task": "Tetapkan segmen bonus untuk kakitangan PPCH",
@@ -49239,10 +49253,10 @@
         "early": "{count, plural, other {# syarikat}} mempunyai tarikh akhir CEO Syarikat pada atau sebelum tetingkap dibuka ({date})"
       },
       "C02": {
-        "ok": "PIP / ER diputuskan menjelang {date}, sebelum tarikh akhir CEO Syarikat",
-        "issue": "Tarikh PIP / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}",
-        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} memutuskan PIP / ER menjelang {date}, sebelum tarikh akhir CEO Syarikat",
-        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} mempunyai tarikh PIP / ER yang bukan sebelum tarikh akhir CEO Syarikat"
+        "ok": "PIP / IR / ER diputuskan menjelang {date}, sebelum tarikh akhir CEO Syarikat",
+        "issue": "Tarikh PIP / IR / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}",
+        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} memutuskan PIP / IR / ER menjelang {date}, sebelum tarikh akhir CEO Syarikat",
+        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} mempunyai tarikh PIP / IR / ER yang bukan sebelum tarikh akhir CEO Syarikat"
       },
       "C04": {
         "ok": "{count, plural, other {# pengguna aktif}} meliputi setiap syarikat dan peranan",
@@ -49332,8 +49346,8 @@
       "na": "Tidak berkenaan – belum ada apa-apa untuk disemak",
       "coverage": "disemak dalam {reviewed, number} daripada {companies, number} syarikat – selebihnya setelah semakan mereka dicipta",
       "D04": {
-        "ok": "{count, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod untuk {year}, semuanya sebelum tarikh keputusan PIP / ER",
-        "late": "{count, number} daripada {total, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod selepas tarikh keputusan PIP / ER ({date})"
+        "ok": "{count, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod untuk {year}, semuanya sebelum tarikh keputusan PIP / IR / ER",
+        "late": "{count, number} daripada {total, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod selepas tarikh keputusan PIP / IR / ER ({date})"
       }
     },
     "roles": {
@@ -49564,7 +49578,7 @@
     "issues": {
       "missing": "Tetapkan setiap tarikh.",
       "reversed": "Tarikh akhir sebelum tarikh mula.",
-      "caseAfterBu": "Tarikh PIP dan ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
+      "caseAfterBu": "Tarikh PIP dan IR / ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
       "routeOrder": "Satu langkah tidak boleh tamat sebelum langkah di hadapannya{date}.",
       "returnedOrder": "Tarikh hantar semula mesti selepas tarikh akhir CEO Syarikat.",
       "grade": "Pilih gred kerja."
@@ -49705,7 +49719,7 @@
       "performanceYearFrom": "Tahun prestasi (dari)",
       "performanceYearTo": "Tahun prestasi (hingga)",
       "snapshotDate": "Tarikh petikan semakan",
-      "caseDecisionBy": "Kes PIP dan ER diputuskan sebelum",
+      "caseDecisionBy": "Kes PIP dan IR / ER diputuskan sebelum",
       "due_bu": "CEO Syarikat menghantar",
       "due_returned": "CEO Syarikat menghantar semula selepas dipulangkan",
       "due_bg": "CEO BU meluluskan",
@@ -51004,14 +51018,15 @@
       "description": "Rekodkan kes IR / ER bagi tahun ganjaran. Kes aktif menghapuskan kenaikan pangkat, bonus akhir tahun dan kenaikan gaji secara automatik.",
       "title": "Kes IR / ER",
       "summary": "{year}: {count, plural, one {# kes aktif} other {# kes aktif}} · {recent, plural, one {# ditambah} other {# ditambah}} dalam 7 hari lalu",
-      "due": "Rekodkan kes sebelum tarikh keputusan PIP / ER: {date}",
-      "noDue": "Tarikh keputusan PIP / ER belum ditetapkan untuk tahun ini.",
+      "due": "Rekodkan kes sebelum tarikh keputusan PIP / IR / ER: {date}",
+      "noDue": "Tarikh keputusan PIP / IR / ER belum ditetapkan untuk tahun ini.",
       "add": "Tambah kes",
       "edit": "Edit",
       "closeAction": "Tutup",
       "cancel": "Batal",
       "system": "Sistem",
       "fromDataCheck": "Daripada tanda ER terdahulu",
+      "new": "Baharu",
       "empty": "Tiada kes IR / ER untuk {year}.",
       "pages": "Halaman",
       "previous": "Sebelumnya",
@@ -51110,7 +51125,13 @@
           "tooMany": "Fail mempunyai lebih daripada 2,000 baris"
         },
         "reason": "Sebab muat naik",
-        "save": "Simpan {count, plural, one {# baris} other {# baris}}"
+        "save": "Simpan {count, plural, one {# baris} other {# baris}}",
+        "job": {
+         "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
+         "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
+         "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
+         "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
+        }
       },
       "errors": {
         "forbidden": "Hanya Group Rewards, HR Admin dan Group ER contact boleh mengubah kes IR / ER.",
@@ -51119,13 +51140,14 @@
         "stale": "Kes ini telah berubah. Muat semula sebelum menyimpan.",
         "file": "Pilih fail Excel atau CSV sehingga 2 MB.",
         "token": "Fail berubah selepas pratonton. Pratonton semula.",
-        "failed": "Kes tidak dapat disimpan. Cuba lagi."
+        "failed": "Kes tidak dapat disimpan. Cuba lagi.",
+        "running": "Satu lagi muat naik kes IR / ER masih sedang disimpan. Cuba lagi selepas ia selesai."
       },
       "toast": {
         "added": "Kes ditambah",
         "saved": "Kes disimpan",
         "closed": "Kes ditutup",
-        "uploaded": "Muat naik disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak"
+        "uploadStarted": "Muat naik dimulakan: {count, plural, other {# baris}} sedang disimpan. Senarai dikemas kini apabila baris disimpan."
       }
     }
   },

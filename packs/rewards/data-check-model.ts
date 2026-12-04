@@ -28,10 +28,10 @@ export type RewardBonusReason = typeof REWARD_BONUS_REASONS[number];
 export const REWARD_INCREMENT_REASON_TEXT: Record<RewardIncrementReason, string> = {
   left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', joined: 'Joined after the increment cutoff',
   confirmed: 'Not confirmed by the cutoff', confirmationPay: 'Confirmation included a pay change', payWindow: 'Pay change in the exclusion window',
-  noTalent: 'No talent rating', irErCase: 'IR / ER case', erCase: 'ER case held or awaiting decision', pipCase: 'PIP confirmed or awaiting decision', nil: 'Nil increment rating',
+  noTalent: 'No talent rating', irErCase: 'IR / ER case', erCase: 'IR / ER case held or awaiting decision', pipCase: 'PIP confirmed or awaiting decision', nil: 'Nil increment rating',
 };
 export const REWARD_BONUS_REASON_TEXT: Record<RewardBonusReason, string> = {
-  left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', irErCase: 'IR / ER case', erCase: 'ER case',
+  left: 'Left or moved out', senior: 'Senior leadership plan', notice: 'Serving notice', irErCase: 'IR / ER case', erCase: 'IR / ER case (Data check mark)',
   confirmed: 'Not confirmed by the cutoff', noPerformance: 'No performance rating', belowMinimum: 'Below the minimum bonus rating',
 };
 

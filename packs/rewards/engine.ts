@@ -149,14 +149,14 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     else if (payChange) incrementReason = 'Pay change in the exclusion window';
     else if (!f.talent) incrementReason = 'No talent rating';
     else if (irEr?.increment) incrementReason = 'IR / ER case';
-    else if (legacyEr && f.erDecision !== 'in') incrementReason = 'ER case held or awaiting decision';
+    else if (legacyEr && f.erDecision !== 'in') incrementReason = 'IR / ER case held or awaiting decision';
     else if (f.pipCase && f.pipDecision !== 'lift') incrementReason = 'PIP confirmed or awaiting decision';
     else if (f.talent === 'IMPRO' || f.talent === 'PIP') incrementReason = 'Nil increment rating';
     if ((legacyEr && f.erDecision === 'pending') || (f.pipCase && f.pipDecision === 'pending')) add('block', 'ELIG-02', 'Record the BU CEO and PBP case decision.', e.id);
     if ((legacyEr && f.erDecision !== 'pending' || f.pipCase && f.pipDecision !== 'pending') && f.caseReason.length < 10) add('block', 'ELIG-02', 'Record the reason for the case decision.', e.id);
     const incrementEligible = !incrementReason;
     const senior = isSeniorPlanMember(policy, f, s.grade);
-    const bonusReason = left ? 'Left or moved out' : senior ? 'Senior leadership plan' : s.notice && policy.excludeNotice !== false ? 'Serving notice' : irEr?.bonus ? 'IR / ER case' : legacyEr && policy.excludeErCase !== false ? 'ER case' : !s.confirmedOn || s.confirmedOn > policy.confirmedBy ? 'Not confirmed by the cutoff' : !f.performance ? 'No performance rating' : policy.minimumBonusRating!==undefined&&performances.indexOf(f.performance) < performances.indexOf(policy.minimumBonusRating) ? 'Below the minimum bonus rating' : '';
+    const bonusReason = left ? 'Left or moved out' : senior ? 'Senior leadership plan' : s.notice && policy.excludeNotice !== false ? 'Serving notice' : irEr?.bonus ? 'IR / ER case' : legacyEr && policy.excludeErCase !== false ? 'IR / ER case (Data check mark)' : !s.confirmedOn || s.confirmedOn > policy.confirmedBy ? 'Not confirmed by the cutoff' : !f.performance ? 'No performance rating' : policy.minimumBonusRating!==undefined&&performances.indexOf(f.performance) < performances.indexOf(policy.minimumBonusRating) ? 'Below the minimum bonus rating' : '';
     const bonusEligible = !bonusReason;
     const range = policy.ranges[r.promotionGrade ?? s.grade];
     // 045cfc16: the current grade must be an active System Labels grade available to the company.

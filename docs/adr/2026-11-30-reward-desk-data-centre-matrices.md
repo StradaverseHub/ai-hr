@@ -167,7 +167,7 @@ gate) and decision 7 (PIP and ER decided before release) are amended as follows;
    bonus, no salary increment; all three by default), Active or Closed (a reason and who closed it), an optional note
    and its source (`manual`, `upload`, `data_check` for the backfill). RLS is enabled without a policy and the
    application role has no table grant: every read and write goes through definer functions
-   (`app.reward_er_case_list`, `_employees`, `_save`, `_close`, `_upload_check`, `_upload_apply`).
+   (`app.reward_er_case_list`, `_employees`, `_save`, `_close`, `_upload_check`, `_upload_apply`, `_upload_logged`).
 2. **Who.** Whole-group Group Rewards, whole-group HR Admin (or a platform HR Admin without a company) and the new
    **Group ER contact** (`reward_group_role_grant` role `er_contact`, assigned at group scope on Access › Users), through
    `app.reward_er_case_allowed()`; a viewer who is viewing as another person is refused. The Group ER contact is never
@@ -201,15 +201,30 @@ gate) and decision 7 (PIP and ER decided before release) are amended as follows;
    `DATA-CHECK-<year>`, source `data_check`): held out or undecided marks revoke promotion and increment, plus bonus
    unless the review's policy kept ER cases in the bonus run; a mark that "goes ahead" revokes the bonus only (active)
    or, where ER cases stayed in the bonus run, is recorded Closed. Counts are reported by NOTICE and one system
-   change-log row per tenant (area `er_case`).
+   change-log row per tenant (area `er_case`). The NOTICE also counts the reviews already in the approval route (past
+   draft) whose figures the backfill recalculates, so the operator sees them at install; the backfill sends no notice.
 8. **Audit and readiness.** Every add, edit, close and upload writes one Rewards change-log row (area `er_case`) that only
    the three roles see on Activity. Cycle readiness D04 is live: the year's active cases and those recorded after the
-   PIP / ER decision date. The Rules page (8144aa3b) states the rules the system applies: ELIG-02 IR / ER cases (rule,
+   PIP / IR / ER decision date. The Rules page (8144aa3b) states the rules the system applies: ELIG-02 IR / ER cases (rule,
    applied automatically), ELIG-06 PIP cases (hard), ELIG-07 Bonus eligibility (ELIG-05 stays the off-cycle Year-end
    review row), and the IR / ER sentences on the pool, bonus budget, lump sum and promotion rows.
 9. **AI.** No case detail reaches an AI provider: the Advisor sends only its closed reason references (an active case is
    `ineligible`, as an ER mark already was); no new outbound field or purpose.
+10. **"New".** The list marks a case **New** when it was added or changed in the last 7 days. The plan's "since your
+   last visit" needs a per-user visit marker, which does not exist; a fixed 7-day window is used instead, and the
+   summary says "in the last 7 days". A visit marker can replace it later without changing the case list.
+11. **Upload through the bulk-job kernel.** The preview stays in the request (one set-based statement, at most 2,000
+   rows). Save admits one `reward_er_case_upload` job (default lane, one per tenant at a time) with the file as its
+   source and the preview token and reason as its input. The worker repeats the preview as the uploader and refuses if
+   the token no longer matches; each step applies up to 50 accepted rows in its own short transaction
+   (`app.reward_er_case_upload_apply`: the cases, their projection and the approver notices), rechecking the uploader's
+   case-list authority; rows that changed since the preview are rejected again and counted. Finalize writes the
+   upload's one change-log row, keyed by the job so it is written once. The tab shows the uploader's latest job and the
+   bell says when it has finished.
+12. **Wording (8144aa3b).** Every screen says "IR / ER case"; the date by which PIP and IR / ER cases are settled is the
+   "PIP / IR / ER decision date". The earlier Employee Core mark keeps its own name, "ER mark", on the Data check.
 
-Read budgets: the IR / ER cases tab is one statement (`app.reward_er_case_list`); a save, close or upload apply is one
-statement after the writable check; the upload preview is one statement for up to 2,000 rows. Recorded in
+Read budgets: the IR / ER cases tab is one statement (`app.reward_er_case_list`) plus the viewer's latest upload job; a
+save or close is one statement after the writable check; the upload preview is one statement for up to 2,000 rows; the
+upload's Save admits a job (the writes run in the worker's chunk transactions). Recorded in
 `test/reward-data-centre-read-budget.test.ts`. Tests: `test/reward-er-cases-db.test.ts`, `test/reward-er-cases-model.test.ts`.

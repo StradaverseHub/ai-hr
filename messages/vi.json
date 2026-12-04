@@ -43042,6 +43042,20 @@
           "title": "Đã dừng làm mới chu kỳ",
           "body": "Việc làm mới đã dừng. Các công ty đã được làm mới vẫn giữ dữ liệu mới."
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "Đã lưu tệp tải lên vụ việc IR / ER",
+          "body": "Lần tải lên vụ việc IR / ER của bạn đã hoàn tất. Mở Trung tâm dữ liệu › Vụ việc IR / ER để xem kết quả."
+        },
+        "failed": {
+          "title": "Tải lên vụ việc IR / ER thất bại",
+          "body": "Lần tải lên vụ việc IR / ER của bạn không thể hoàn tất. Mở Trung tâm dữ liệu › Vụ việc IR / ER để xem điều gì đã xảy ra."
+        },
+        "cancelled": {
+          "title": "Đã dừng tải lên vụ việc IR / ER",
+          "body": "Lần tải lên vụ việc IR / ER của bạn đã dừng. Các dòng đã lưu được giữ lại."
+        }
       }
     },
     "panel": {
@@ -49097,7 +49111,7 @@
         "doneWhen": "Mỗi bước có hạn theo đúng thứ tự, kết thúc vào ngày trả lương."
       },
       "C02": {
-        "task": "Đặt ngày chốt dữ liệu của đợt xét và ngày quyết định PIP / ER",
+        "task": "Đặt ngày chốt dữ liệu của đợt xét và ngày quyết định PIP / IR / ER",
         "doneWhen": "Đã thống nhất ngày chốt; các trường hợp PIP được quyết định và vụ việc IR / ER được ghi nhận trước hạn của CEO công ty."
       },
       "C03": {
@@ -49146,7 +49160,7 @@
       },
       "D04": {
         "task": "Đánh dấu các trường hợp đặc biệt trong dữ liệu nhân viên",
-        "doneWhen": "Vụ việc IR / ER được ghi nhận trong Data Centre trước ngày quyết định PIP / ER; đã đánh dấu PIP, thời gian báo nghỉ, cấp dưới trực tiếp của BU CEO và Executive Chairman."
+        "doneWhen": "Vụ việc IR / ER được ghi nhận trong Data Centre trước ngày quyết định PIP / IR / ER; đã đánh dấu PIP, thời gian báo nghỉ, cấp dưới trực tiếp của BU CEO và Executive Chairman."
       },
       "D05": {
         "task": "Đặt nhóm thưởng cho nhân viên PPCH",
@@ -49239,10 +49253,10 @@
         "early": "{count, plural, other {# công ty}} có hạn của CEO công ty vào hoặc trước ngày mở cửa sổ ({date})"
       },
       "C02": {
-        "ok": "PIP / ER được quyết định trước {date}, trước hạn của CEO công ty",
-        "issue": "Ngày PIP / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}",
-        "okOf": "{total, number} trên {total, plural, other {# công ty}} quyết định PIP / ER trước {date}, trước hạn của CEO công ty",
-        "issueOf": "{count, number} trên {total, plural, other {# công ty}} có ngày PIP / ER không trước hạn của CEO công ty"
+        "ok": "PIP / IR / ER được quyết định trước {date}, trước hạn của CEO công ty",
+        "issue": "Ngày PIP / IR / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}",
+        "okOf": "{total, number} trên {total, plural, other {# công ty}} quyết định PIP / IR / ER trước {date}, trước hạn của CEO công ty",
+        "issueOf": "{count, number} trên {total, plural, other {# công ty}} có ngày PIP / IR / ER không trước hạn của CEO công ty"
       },
       "C04": {
         "ok": "{count, plural, other {# người dùng đang hoạt động}} bao phủ mọi công ty và vai trò",
@@ -49332,8 +49346,8 @@
       "na": "Không áp dụng – chưa có gì để kiểm tra",
       "coverage": "đã kiểm tra ở {reviewed, number} trên {companies, number} công ty – phần còn lại khi đánh giá của họ được tạo",
       "D04": {
-        "ok": "Đã ghi nhận {count, plural, other {# vụ việc IR / ER}} cho năm {year}, tất cả trước ngày quyết định PIP / ER",
-        "late": "{count, number} trong {total, plural, other {# vụ việc IR / ER}} được ghi nhận sau ngày quyết định PIP / ER ({date})"
+        "ok": "Đã ghi nhận {count, plural, other {# vụ việc IR / ER}} cho năm {year}, tất cả trước ngày quyết định PIP / IR / ER",
+        "late": "{count, number} trong {total, plural, other {# vụ việc IR / ER}} được ghi nhận sau ngày quyết định PIP / IR / ER ({date})"
       }
     },
     "roles": {
@@ -49564,7 +49578,7 @@
     "issues": {
       "missing": "Hãy đặt mọi ngày.",
       "reversed": "Ngày kết thúc trước ngày bắt đầu.",
-      "caseAfterBu": "Ngày PIP và ER phải trước hạn của CEO công ty{date}.",
+      "caseAfterBu": "Ngày PIP và IR / ER phải trước hạn của CEO công ty{date}.",
       "routeOrder": "Một bước không thể kết thúc trước bước đứng trước nó{date}.",
       "returnedOrder": "Ngày gửi lại phải sau hạn của CEO công ty.",
       "grade": "Hãy chọn bậc công việc."
@@ -49705,7 +49719,7 @@
       "performanceYearFrom": "Năm hiệu suất (từ)",
       "performanceYearTo": "Năm hiệu suất (đến)",
       "snapshotDate": "Ngày chốt dữ liệu đánh giá",
-      "caseDecisionBy": "Quyết định trường hợp PIP và ER trước",
+      "caseDecisionBy": "Quyết định trường hợp PIP và IR / ER trước",
       "due_bu": "CEO công ty gửi",
       "due_returned": "CEO công ty gửi lại sau khi bị trả lại",
       "due_bg": "BU CEO phê duyệt",
@@ -51004,14 +51018,15 @@
       "description": "Ghi nhận các vụ việc IR / ER cho năm thưởng. Vụ việc đang hiệu lực tự động loại bỏ thăng chức, thưởng cuối năm và tăng lương.",
       "title": "Vụ việc IR / ER",
       "summary": "{year}: {count, plural, other {# vụ việc đang hiệu lực}} · {recent, plural, other {# được thêm}} trong 7 ngày qua",
-      "due": "Ghi nhận vụ việc trước ngày quyết định PIP / ER: {date}",
-      "noDue": "Chưa đặt ngày quyết định PIP / ER cho năm nay.",
+      "due": "Ghi nhận vụ việc trước ngày quyết định PIP / IR / ER: {date}",
+      "noDue": "Chưa đặt ngày quyết định PIP / IR / ER cho năm nay.",
       "add": "Thêm vụ việc",
       "edit": "Sửa",
       "closeAction": "Đóng",
       "cancel": "Hủy",
       "system": "Hệ thống",
       "fromDataCheck": "Từ dấu ER trước đây",
+      "new": "Mới",
       "empty": "Không có vụ việc IR / ER cho năm {year}.",
       "pages": "Trang",
       "previous": "Trước",
@@ -51110,7 +51125,13 @@
           "tooMany": "Tệp có hơn 2.000 dòng"
         },
         "reason": "Lý do tải lên",
-        "save": "Lưu {count, plural, other {# dòng}}"
+        "save": "Lưu {count, plural, other {# dòng}}",
+        "job": {
+         "running": "Đang lưu tệp tải lên {file}: đã lưu {done, number} trên {total, number} phần. Tải lại trang để xem tiến độ mới nhất.",
+         "completed": "Lần tải lên gần nhất ({file}) đã được lưu: thêm {added, number}, cập nhật {updated, number}, từ chối {rejected, number}.",
+         "failed": "Lần tải lên gần nhất ({file}) không thể hoàn tất: {error}",
+         "cancelled": "Lần tải lên gần nhất ({file}) đã dừng. Các dòng đã lưu được giữ lại."
+        }
       },
       "errors": {
         "forbidden": "Chỉ Group Rewards, HR Admin và Group ER contact mới có thể thay đổi vụ việc IR / ER.",
@@ -51119,13 +51140,14 @@
         "stale": "Vụ việc này đã thay đổi. Tải lại trước khi lưu.",
         "file": "Chọn tệp Excel hoặc CSV tối đa 2 MB.",
         "token": "Tệp đã thay đổi sau khi xem trước. Hãy xem trước lại.",
-        "failed": "Không thể lưu vụ việc. Hãy thử lại."
+        "failed": "Không thể lưu vụ việc. Hãy thử lại.",
+        "running": "Một lần tải lên vụ việc IR / ER khác vẫn đang được lưu. Hãy thử lại khi hoàn tất."
       },
       "toast": {
         "added": "Đã thêm vụ việc",
         "saved": "Đã lưu vụ việc",
         "closed": "Đã đóng vụ việc",
-        "uploaded": "Đã lưu tải lên: thêm {added, number}, cập nhật {updated, number}, từ chối {rejected, number}"
+        "uploadStarted": "Đã bắt đầu tải lên: đang lưu {count, plural, other {# dòng}}. Danh sách sẽ cập nhật khi các dòng được lưu."
       }
     }
   },

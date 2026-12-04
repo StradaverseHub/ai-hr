@@ -43042,6 +43042,20 @@
           "title": "周期刷新已停止",
           "body": "刷新已停止。已完成刷新的公司将保留其新数据。"
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "IR / ER 案例上传已保存",
+          "body": "您的 IR / ER 案例上传已完成。打开数据中心 › IR / ER 案例查看结果。"
+        },
+        "failed": {
+          "title": "IR / ER 案例上传失败",
+          "body": "您的 IR / ER 案例上传未能完成。打开数据中心 › IR / ER 案例查看原因。"
+        },
+        "cancelled": {
+          "title": "IR / ER 案例上传已停止",
+          "body": "您的 IR / ER 案例上传已停止。已保存的行会保留。"
+        }
       }
     },
     "panel": {
@@ -49097,7 +49111,7 @@
         "doneWhen": "每个步骤都有按顺序排列的截止日期，最后为发薪日期。"
       },
       "C02": {
-        "task": "设置评审快照日期以及 PIP / ER 决定日期",
+        "task": "设置评审快照日期以及 PIP / IR / ER 决定日期",
         "doneWhen": "快照已商定；PIP 案例已决定，IR / ER 案例已在公司 CEO 截止日期之前记录。"
       },
       "C03": {
@@ -49146,7 +49160,7 @@
       },
       "D04": {
         "task": "在员工数据中标记特殊情况",
-        "doneWhen": "IR / ER 案例已在 PIP / ER 决定日期前记录于 Data Centre；PIP、离职通知期、BU CEO 和 Executive Chairman 直接下属已标记。"
+        "doneWhen": "IR / ER 案例已在 PIP / IR / ER 决定日期前记录于 Data Centre；PIP、离职通知期、BU CEO 和 Executive Chairman 直接下属已标记。"
       },
       "D05": {
         "task": "为 PPCH 员工设置奖金类别",
@@ -49239,10 +49253,10 @@
         "early": "{count, plural, other {# 家公司}}的公司 CEO 截止日期不晚于窗口开放日（{date}）"
       },
       "C02": {
-        "ok": "PIP / ER 于 {date} 前决定，早于公司 CEO 截止日期",
-        "issue": "{count, plural, other {# 家公司}}的 PIP / ER 日期不早于公司 CEO 截止日期",
-        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家于 {date} 前决定 PIP / ER，早于公司 CEO 截止日期",
-        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家的 PIP / ER 日期不早于公司 CEO 截止日期"
+        "ok": "PIP / IR / ER 于 {date} 前决定，早于公司 CEO 截止日期",
+        "issue": "{count, plural, other {# 家公司}}的 PIP / IR / ER 日期不早于公司 CEO 截止日期",
+        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家于 {date} 前决定 PIP / IR / ER，早于公司 CEO 截止日期",
+        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家的 PIP / IR / ER 日期不早于公司 CEO 截止日期"
       },
       "C04": {
         "ok": "{count, plural, other {# 名活跃用户}}覆盖所有公司和角色",
@@ -49332,8 +49346,8 @@
       "na": "不适用 – 暂无可检查内容",
       "coverage": "已在 {companies, number} 家公司中的 {reviewed, number} 家检查 – 其余公司在评审创建后检查",
       "D04": {
-        "ok": "{year} 年已记录 {count, plural, other {# 个 IR / ER 案例}}，均在 PIP / ER 决定日期之前",
-        "late": "{total, plural, other {# 个 IR / ER 案例}}中有 {count, number} 个在 PIP / ER 决定日期（{date}）之后记录"
+        "ok": "{year} 年已记录 {count, plural, other {# 个 IR / ER 案例}}，均在 PIP / IR / ER 决定日期之前",
+        "late": "{total, plural, other {# 个 IR / ER 案例}}中有 {count, number} 个在 PIP / IR / ER 决定日期（{date}）之后记录"
       }
     },
     "roles": {
@@ -49564,7 +49578,7 @@
     "issues": {
       "missing": "请设置每个日期。",
       "reversed": "结束日期早于开始日期。",
-      "caseAfterBu": "PIP 和 ER 日期必须早于公司 CEO 截止日{date}。",
+      "caseAfterBu": "PIP 和 IR / ER 日期必须早于公司 CEO 截止日{date}。",
       "routeOrder": "任一步骤不能早于前一步骤结束{date}。",
       "returnedOrder": "重新提交日期必须晚于公司 CEO 截止日。",
       "grade": "请选择职级。"
@@ -49705,7 +49719,7 @@
       "performanceYearFrom": "绩效年度（起）",
       "performanceYearTo": "绩效年度（止）",
       "snapshotDate": "评审快照日期",
-      "caseDecisionBy": "PIP 和 ER 个案决定截止日",
+      "caseDecisionBy": "PIP 和 IR / ER 个案决定截止日",
       "due_bu": "公司 CEO 提交",
       "due_returned": "退回后公司 CEO 重新提交",
       "due_bg": "BU CEO 审批",
@@ -51004,14 +51018,15 @@
       "description": "记录奖励年度的 IR / ER 案例。生效中的案例会自动取消晋升、年终奖金和加薪资格。",
       "title": "IR / ER 案例",
       "summary": "{year}：{count, plural, other {# 个生效案例}} · 最近 7 天新增 {recent, plural, other {# 个}}",
-      "due": "请在 PIP / ER 决定日期前记录案例：{date}",
-      "noDue": "今年尚未设定 PIP / ER 决定日期。",
+      "due": "请在 PIP / IR / ER 决定日期前记录案例：{date}",
+      "noDue": "今年尚未设定 PIP / IR / ER 决定日期。",
       "add": "添加案例",
       "edit": "编辑",
       "closeAction": "关闭",
       "cancel": "取消",
       "system": "系统",
       "fromDataCheck": "来自之前的 ER 标记",
+      "new": "新",
       "empty": "{year} 年没有 IR / ER 案例。",
       "pages": "分页",
       "previous": "上一页",
@@ -51110,7 +51125,13 @@
           "tooMany": "文件超过 2,000 行"
         },
         "reason": "上传原因",
-        "save": "保存 {count, plural, other {# 行}}"
+        "save": "保存 {count, plural, other {# 行}}",
+        "job": {
+         "running": "正在保存您的上传 {file}：已保存 {done, number}/{total, number} 部分。重新加载以查看最新进度。",
+         "completed": "您上次的上传（{file}）已保存：新增 {added, number}，更新 {updated, number}，拒绝 {rejected, number}。",
+         "failed": "您上次的上传（{file}）未能完成：{error}",
+         "cancelled": "您上次的上传（{file}）已停止。已保存的行会保留。"
+        }
       },
       "errors": {
         "forbidden": "只有 Group Rewards、HR Admin 和 Group ER contact 可以更改 IR / ER 案例。",
@@ -51119,13 +51140,14 @@
         "stale": "此案例已更改。请在保存前重新加载。",
         "file": "请选择不超过 2 MB 的 Excel 或 CSV 文件。",
         "token": "预览后文件已更改。请重新预览。",
-        "failed": "无法保存案例。请重试。"
+        "failed": "无法保存案例。请重试。",
+        "running": "另一个 IR / ER 案例上传仍在保存中。请在其完成后重试。"
       },
       "toast": {
         "added": "已添加案例",
         "saved": "已保存案例",
         "closed": "已关闭案例",
-        "uploaded": "上传已保存：新增 {added, number}，更新 {updated, number}，拒绝 {rejected, number}"
+        "uploadStarted": "上传已开始：正在保存 {count, plural, other {# 行}}。保存后列表会更新。"
       }
     }
   },

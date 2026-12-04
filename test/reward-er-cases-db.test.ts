@@ -15,24 +15,28 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
-import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {dispatchNotifications,listNotifications} from '../core/notifications';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {getRewardUnit} from '../packs/rewards/service';
-import {rewardActivity} from '../packs/rewards/team-review';
+import {rewardActivity,rewardTeamPeople} from '../packs/rewards/team-review';
+import {rewardPersonHistory} from '../packs/rewards/person-history';
 import {saveRewardAccessUser} from '../packs/rewards/access-users';
 import {RewardErCaseError,applyRewardErCaseUpload,closeRewardErCase,previewRewardErCaseUpload,rewardErCaseAccess,rewardErCaseEmployees,rewardErCases,saveRewardErCase} from '../packs/rewards/er-cases';
 import {REWARD_ER_CASE_TEMPLATE_HEADERS,REWARD_IR_ER_NOT_ELIGIBLE} from '../packs/rewards/er-case-model';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {runBulkJobTick} from '../core/bulk-job-worker';
+import {REWARD_ER_CASE_UPLOAD_CHUNK,rewardErCaseUploadJobHandler} from '../packs/rewards/er-case-upload-job';
 
 type Actor={userId:string;personId:string;employmentId:string;code:string;ctx:SessionContext};
-let b:Base,gr:Actor,hr:Actor,erc:Actor,ceo:Actor,pbp:Actor,ctro:Actor,cycleId:string,unitA:string,unitB:string;
+let b:Base,gr:Actor,hr:Actor,erc:Actor,ceo:Actor,pbp:Actor,ctro:Actor,cycleId:string,unitA:string,unitB:string,buA:string,buB:string;
 const staff:Actor[]=[];
 const year=2026,snapshot='2026-10-31',today=todayInKualaLumpur();
 const REF='IR-FICT-0001',NOTE='Fictional confidential note about the hearing';
-async function actor(name:string,base=b):Promise<Actor>{
+async function actor(name:string,base=b,businessUnitId?:string):Promise<Actor>{
  const code='ER-'+randomUUID().slice(0,8).toUpperCase();
  const hired=await hireEmployee(adminCtx(base),{person:{fullName:name,primaryEmail:randomUUID()+'@er-cases.test'},companyId:base.companyId,departmentId:base.deptA,costCenterId:base.costCenterId,
-  employmentType:'full_time',employeeCode:code,hiredOn:'2024-01-01'});
+  employmentType:'full_time',employeeCode:code,hiredOn:'2024-01-01',...(businessUnitId?{businessUnitId}:{})});
  const userId=await createAppUser(base.tenantId,hired.personId,'employee');
  return{userId,personId:hired.personId,employmentId:hired.employmentId,code,ctx:{...adminCtx(base),userId,personId:hired.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]}};
 }
@@ -49,19 +53,21 @@ const csv=(rows:string[][])=>[REWARD_ER_CASE_TEMPLATE_HEADERS.join(','),...rows.
 
 beforeAll(migrateTestDb,600_000);afterAll(closeAll);
 beforeAll(async()=>{
- await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await setModule(b.tenantId,'notifications','active');
+ // The business units exist before anyone is hired: a Company CEO's seat follows their current assignment to the
+ // review's business unit (app.reward_member_state, migration 2206), so the CEO is hired into unit B.
+ const [rowA,rowB]=await owner.db.insert(schema.businessUnit).values([{tenantId:b.tenantId,companyId:b.companyId,code:'ER-A',name:'Fictional unit A'},
+  {tenantId:b.tenantId,companyId:b.companyId,code:'ER-B',name:'Fictional unit B'}]).returning();buA=rowA.id;buB=rowB.id;
  gr=await actor('Fictional Group Rewards lead');hr=await actor('Fictional HR Admin');erc=await actor('Fictional Group ER contact');
- ceo=await actor('Fictional Company CEO');pbp=await actor('Fictional PBP');ctro=await actor('Fictional CTRO');
+ ceo=await actor('Fictional Company CEO',b,buB);pbp=await actor('Fictional PBP');ctro=await actor('Fictional CTRO');
  for(const name of ['Fictional Aina One','Fictional Bala Two','Fictional Chen Three','Fictional Dewi Four','Fictional Eko Five'])staff.push(await actor(name));
  await grant(gr,'gr');await grant(hr,'hr_admin');await grant(ctro,'ctro');
  await owner.db.transaction(async tx=>{
   await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);
-  const [buA]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'ER-A',name:'Fictional unit A'}).returning();
-  const [buB]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'ER-B',name:'Fictional unit B'}).returning();
   const [cycle]=await tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:'Fictional 2026 IR / ER cycle',year,createdBy:gr.userId}).returning();cycleId=cycle.id;
   const policy={...defaultPolicy(year),ranges:{'12':[300000,400000,500000] as [number,number,number],'13':[350000,450000,550000] as [number,number,number]}};
-  const units=await tx.insert(schema.rewardUnit).values([{tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:buA.id,policy,snapshotDate:snapshot,createdBy:gr.userId},
-   {tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:buB.id,policy,snapshotDate:snapshot,createdBy:gr.userId}]).returning({id:schema.rewardUnit.id});
+  const units=await tx.insert(schema.rewardUnit).values([{tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:buA,policy,snapshotDate:snapshot,createdBy:gr.userId},
+   {tenantId:b.tenantId,cycleId,companyId:b.companyId,businessUnitId:buB,policy,snapshotDate:snapshot,createdBy:gr.userId}]).returning({id:schema.rewardUnit.id});
   unitA=units[0].id;unitB=units[1].id;
   // Unit B's form is already open to its Company CEO; unit A is still being prepared.
   await tx.execute(sql`update reward_unit set preparation_required=false where id=${unitB}::uuid`);
@@ -115,6 +121,8 @@ describe('5932fc04 a case applies by itself',()=>{
   const list=(await rewardErCases(erc.ctx,{year})).value!;
   expect(list.summary).toMatchObject({active:1,cases:1,closed:0,recent:1});
   expect(list.rows.map(r=>[r.name,r.caseRef,r.status,r.source,r.createdByName])).toEqual([['Fictional Aina One',REF,'active','manual','Fictional Group ER contact']]);
+  // Added today, so the list marks it New (added or changed in the last 7 days).
+  expect(list.rows[0].isNew).toBe(true);
  });
  it('refuses a duplicate reference and a stale edit, and an edit needs a reason',async()=>{
   expect(await code(saveRewardErCase(gr.ctx,caseInput(staff[0])))).toBe('duplicate');
@@ -125,7 +133,7 @@ describe('5932fc04 a case applies by itself',()=>{
   expect(edited.revision).toBe(2);
   expect(await effects(staff[0])).toEqual({promotion:true,bonus:false,increment:true});
  });
- it('recalculates an opened review, sends one count-only notice and keeps case details out of the review',async()=>{
+ it('recalculates an opened review, sends one count-only notice and shows the Company CEO the words only',async()=>{
   const before=await getRewardUnit(gr.ctx,unitB),nominated=before.rows.find(r=>r.source.employmentId===staff[2].employmentId)!;
   expect(nominated.recommendation.promotionGrade).toBe('13');
   await saveRewardErCase(gr.ctx,caseInput(staff[2],{caseRef:'IR-FICT-0002',note:NOTE+' two'}));
@@ -139,8 +147,23 @@ describe('5932fc04 a case applies by itself',()=>{
   const mine=after.flags.filter(f=>f.entryId===row.id).map(f=>f.message);
   expect(mine).toContain(REWARD_IR_ER_NOT_ELIGIBLE);expect(mine).toContain('Nomination removed – IR / ER case');
   const [stored]=await owner.db.execute<{entry:unknown}>(sql`select to_jsonb(x) as entry from reward_entry x where unit_id=${unitB}::uuid and employment_id=${staff[2].employmentId}::uuid`);
+  const secrets=['IR-FICT-0002',NOTE,'2026-06-01','DATA-CHECK'];
   const seen=JSON.stringify(after)+JSON.stringify(stored);
-  for(const secret of ['IR-FICT-0002',NOTE,'2026-06-01','DATA-CHECK'])expect(seen,secret).not.toContain(secret);
+  for(const secret of secrets)expect(seen,secret).not.toContain(secret);
+  // The Company CEO of unit B reads the same review through their own seat: the form, the person card's facts and
+  // history, and the bell notice say only that eligibility changed.
+  const asCeo=await getRewardUnit(ceo.ctx,unitB),ceoRow=asCeo.rows.find(r=>r.source.employmentId===staff[2].employmentId)!;
+  expect([ceoRow.recommendation.promotionGrade,ceoRow.promotionBp,ceoRow.meritBp,ceoRow.bonusCents]).toEqual([null,0,0,0]);
+  const ceoFlags=asCeo.flags.filter(f=>f.entryId===ceoRow.id).map(f=>f.message);
+  expect(ceoFlags).toContain(REWARD_IR_ER_NOT_ELIGIBLE);
+  const card=(await rewardTeamPeople(ceo.ctx,unitB))[ceoRow.id],history=await rewardPersonHistory(ceo.ctx,unitB,ceoRow.id);
+  expect(card).toBeDefined();
+  for(let i=0;i<10;i++){const r=await dispatchNotifications(await entitledCtx(b),{limit:250});if(r.processed===0)break;}
+  const bell=(await listNotifications(ceo.ctx,undefined,{limit:100})).filter(n=>n.kind==='rewards.eligibility-changed');
+  expect(bell).toHaveLength(1);
+  expect(bell[0].body).toContain('Eligibility changed for 1 person');
+  const ceoSeen=JSON.stringify(asCeo)+JSON.stringify(card)+JSON.stringify(history)+JSON.stringify(bell);
+  for(const secret of [...secrets,'IR / ER case IR-','hearing'])expect(ceoSeen,secret).not.toContain(secret);
   const payloads=JSON.stringify((await notices(unitB)).map(n=>n.payload));
   for(const secret of ['IR-FICT',NOTE,'Fictional person',staff[2].employmentId])expect(payloads).not.toContain(secret);
   // Saving the same effects again changes nothing and sends nothing.
@@ -180,7 +203,13 @@ describe('5932fc04 change log and Activity',()=>{
  });
 });
 
-describe('5932fc04 upload: preview, then save the accepted rows',()=>{
+const runJob=async(id:string)=>{
+ const read=async()=>(await owner.client<{state:string;result:unknown;error:string|null}[]>`select state,result,error from bulk_job where id=${id}::uuid`)[0];
+ for(let i=0;i<400;i++){const row=await read();if(['completed','failed','cancelled'].includes(row.state))return row;
+  if(!await runBulkJobTick(owner.client,{handlers:[rewardErCaseUploadJobHandler]}))await new Promise(r=>setTimeout(r,30));}
+ throw new Error('the upload job did not finish');
+};
+describe('5932fc04 upload: preview, then save the accepted rows in a background job',()=>{
  it('gives each row its outcome and reason, and saves only what the preview showed',async()=>{
   const file=csv([
    [staff[1].code,'IR-FICT-0003','2026-07-01','2026','Y','N','N','Active',''],
@@ -198,8 +227,19 @@ describe('5932fc04 upload: preview, then save the accepted rows',()=>{
    [6,'rejected','closeUnknown'],[7,'unchanged',null],[8,'rejected','duplicate']]);
   expect(preview.counts).toEqual({add:1,update:0,unchanged:1,rejected:5});
   expect(await code(applyRewardErCaseUpload(erc.ctx,{token:preview.token,reason:'Fictional upload from the ER register',fileName:'cases.csv'},file.replace('IR-FICT-0003','IR-FICT-0033')))).toBe('token');
-  const result=await applyRewardErCaseUpload(erc.ctx,{token:preview.token,reason:'Fictional upload from the ER register',fileName:'cases.csv'},file);
-  expect(result).toEqual({added:1,updated:0,rejected:5});
+  // Save admits a background job (bulk-job kernel); nothing is written until the worker applies its chunks.
+  const admitted=await applyRewardErCaseUpload(erc.ctx,{token:preview.token,reason:'Fictional upload from the ER register',fileName:'cases.csv'},file);
+  expect(admitted.existing).toBe(false);
+  expect(await effects(staff[1])).toBeNull();
+  const job=await runJob(admitted.jobId);
+  expect(job.state).toBe('completed');
+  expect(job.result).toEqual({added:1,updated:0,rejected:5,failed:0});
+  // The upload's one change-log row carries the job as its item; a repeated finalize cannot add a second.
+  const logged=await owner.db.execute<{item_id:string;changed_count:number}>(sql`select item_id::text,changed_count from reward_config_change where tenant_id=${b.tenantId}::uuid and area='er_case' and action='uploaded'`);
+  expect(logged).toEqual([{item_id:admitted.jobId,changed_count:1}]);
+  // The tab shows the viewer's latest upload and its outcome.
+  expect((await rewardErCases(erc.ctx,{year})).value!.upload).toMatchObject({id:admitted.jobId,state:'completed'});
+  expect(REWARD_ER_CASE_UPLOAD_CHUNK).toBeLessThanOrEqual(200);
   expect(await effects(staff[1])).toEqual({promotion:true,bonus:false,increment:false});
   const uploaded=(await rewardErCases(gr.ctx,{year,query:'IR-FICT-0003'})).value!.rows;
   expect(uploaded.map(r=>[r.caseRef,r.source,r.promotion,r.bonus,r.increment])).toEqual([['IR-FICT-0003','upload',true,false,false]]);
@@ -224,7 +264,7 @@ describe('5932fc04 tenant isolation',()=>{
 describe('5932fc04 one-off backfill of Data check ER marks',()=>{
  const backfill=()=>owner.db.transaction(async tx=>{
   await tx.execute(sql`alter table reward_config_change no force row level security`);
-  const [r]=await tx.execute<{value:{cases:number;closed:number;entries:number}}>(sql`select app.reward_er_case_backfill() as value`);
+  const [r]=await tx.execute<{value:{cases:number;closed:number;entries:number;inRoute:number}}>(sql`select app.reward_er_case_backfill() as value`);
   await tx.execute(sql`alter table reward_config_change force row level security`);
   return r.value;
  });
@@ -232,9 +272,15 @@ describe('5932fc04 one-off backfill of Data check ER marks',()=>{
   const mark=(a:Actor,decision:'pending'|'out'|'in')=>owner.db.execute(sql`update reward_entry set facts=facts||jsonb_build_object('erCase',true,'erDecision',${decision}::text,'caseReason','Fictional reason recorded on the Data check')
    where employment_id=${a.employmentId}::uuid`);
   await mark(staff[3],'out');await mark(staff[4],'in');
+  // Unit B is in the approval route for the backfill, so the operator's NOTICE counts it as a recalculated review.
+  const route=(status:string)=>owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`update reward_unit set status=${status} where id=${unitB}::uuid`);});
+  await route('bg');
   const first=await backfill();
-  // staff[0] (and staff[2], closed) already have their own cases; only the two new marks are brought in.
-  expect(first).toMatchObject({cases:2,closed:0});
+  await route('draft');
+  // staff[0] (and staff[2], closed) already have their own cases; only the two new marks are brought in, and unit B
+  // (both people) is the one review in the approval route whose figures change. Unit A is a draft.
+  expect(first).toMatchObject({cases:2,closed:0,inRoute:1});
   const rows=await owner.db.execute<{employment_id:string;case_ref:string;source:string;status:string;revoke_promotion:boolean;revoke_bonus:boolean;revoke_increment:boolean;note:string|null}>(sql`
    select employment_id::text,case_ref,source,status,revoke_promotion,revoke_bonus,revoke_increment,note from reward_er_case where tenant_id=${b.tenantId}::uuid and source='data_check' order by case_ref,employment_id`);
   const by=new Map(rows.map(r=>[r.employment_id,r]));
@@ -247,7 +293,7 @@ describe('5932fc04 one-off backfill of Data check ER marks',()=>{
   expect([row.incrementEligible,row.bonusReason]).toEqual([true,'IR / ER case']);
   const log=await owner.db.execute<{action:string;actor_kind:string;changed_count:number}>(sql`select action,actor_kind,changed_count from reward_config_change where tenant_id=${b.tenantId}::uuid and area='er_case' and action='imported'`);
   expect(log).toEqual([{action:'imported',actor_kind:'system',changed_count:2}]);
-  expect(await backfill()).toMatchObject({cases:0,closed:0});
+  expect(await backfill()).toMatchObject({cases:0,closed:0,inRoute:0});
   expect((await owner.db.execute(sql`select 1 from reward_er_case where tenant_id=${b.tenantId}::uuid and source='data_check'`)).length).toBe(2);
  });
 });

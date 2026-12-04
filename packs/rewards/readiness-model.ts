@@ -50,7 +50,7 @@ const item = (code: string, section: RewardReadinessSection, task: string, where
 /** v42 RD_ITEMS, in v42 order. `{year}` in D03 is the cycle's year. */
 export const REWARD_READINESS_ITEMS: readonly RewardReadinessItem[] = Object.freeze([
   item('C01', 'cal', 'Confirm the year-end approval route dates', 'route', 'Every step has a due date in order, ending on the payroll date.', 'analyst', 'head', 'T-8 wks'),
-  item('C02', 'cal', 'Set the review snapshot date and the PIP / ER decision date', 'dates', 'Snapshot agreed; PIP cases decided and IR / ER cases recorded before the Company CEO due date.', 'analyst', 'head', 'T-8 wks'),
+  item('C02', 'cal', 'Set the review snapshot date and the PIP / IR / ER decision date', 'dates', 'Snapshot agreed; PIP cases decided and IR / ER cases recorded before the Company CEO due date.', 'analyst', 'head', 'T-8 wks'),
   item('C03', 'cal', 'Confirm access types for every role and process', 'matrix', 'Each role has the agreed access type for year-end, mid-year and ad hoc.', 'lead', 'ctro', 'T-7 wks'),
   item('C04', 'cal', 'Review users, roles and scopes', 'access', 'Every user active with the right companies or business units; leavers deactivated.', 'analyst', 'lead', 'T-6 wks'),
   item('C05', 'cal', 'Confirm role permissions', 'access', 'Full / At their step / View only / No access agreed for each row.', 'lead', 'head', 'T-6 wks'),
@@ -62,7 +62,7 @@ export const REWARD_READINESS_ITEMS: readonly RewardReadinessItem[] = Object.fre
   item('D01', 'data', 'Reconcile headcount per company', 'datacentre', 'Headcount equals Employee Core for each company at the snapshot date.', 'analyst', 'pbp', 'T-5 wks'),
   item('D02', 'data', 'Check mandatory employee fields', 'datacentre', 'Grade, basic, hire and confirmation dates, department, branch and cost centre filled for everyone.', 'analyst', 'pbp', 'T-5 wks'),
   item('D03', 'data', 'Load {year} talent and performance ratings', 'datacentre', 'Every eligible person has both ratings; three-year history available.', 'analyst', 'pbp', 'T-4 wks'),
-  item('D04', 'data', 'Flag special cases in the staff data', 'datacentre', 'IR / ER cases recorded in Data Centre before the PIP / ER decision date; PIP, working notice, BU CEO and Executive Chairman direct reports flagged.', 'pbp', 'analyst', 'T-4 wks'),
+  item('D04', 'data', 'Flag special cases in the staff data', 'datacentre', 'IR / ER cases recorded in Data Centre before the PIP / IR / ER decision date; PIP, working notice, BU CEO and Executive Chairman direct reports flagged.', 'pbp', 'analyst', 'T-4 wks'),
   item('D05', 'data', 'Set the bonus segment for PPCH staff', 'datacentre', 'Every eligible PPCH employee is Sales, Non-sales or Non-exec.', 'pbp', 'analyst', 'T-4 wks'),
   item('D06', 'data', 'Load promotion nominations from talent calibration', 'datacentre', 'Each nomination has a business case, and a successor from JG 16.', 'analyst', 'pbp', 'T-3 wks'),
   item('D07', 'data', 'Run and certify the data check', 'datacentre', 'Data check run for every company with no data blockers left.', 'analyst', 'lead', 'T-3 wks'),

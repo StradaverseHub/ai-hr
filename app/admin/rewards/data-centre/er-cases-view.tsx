@@ -3,7 +3,8 @@ import {getTranslations} from 'next-intl/server';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Field,inputCls} from '@/components/ui';
 import {HomePill} from '@/app/rewards/home/pills';
-import type {RewardErCaseList,RewardErCaseRow} from '@/packs/rewards/er-case-model';
+import {bulkJobActive} from '@/lib/bulk-job';
+import {isRewardErCaseUploadResult,type RewardErCaseList,type RewardErCaseRow} from '@/packs/rewards/er-case-model';
 import {closeErCaseAction,saveErCaseAction} from './actions';
 import {ErCaseEmployeePicker,ErCaseUpload} from './er-case-client';
 import {dataCentreHref,type DataCentreSearch} from './href';
@@ -21,6 +22,11 @@ export async function ErCasesView({list,sp,tag,today}:{list:RewardErCaseList;sp:
  const closing=panel.startsWith('close:')?list.rows.find(r=>r.id===panel.slice(6))??null:null;
  const effects=(r:Pick<RewardErCaseRow,'promotion'|'bonus'|'increment'>)=>(['promotion','bonus','increment'] as const).filter(k=>r[k]).map(k=>t(`effects.${k}`)).join(', ')||'—';
  const pages=Math.max(1,Math.ceil(list.total/list.pageSize));
+ // The viewer's latest upload (saved in the background by the bulk-job kernel): progress while it runs, then its outcome.
+ const job=list.upload??null,file=job?.sourceName||'file';
+ const uploadLine=!job?null:bulkJobActive(job.state)?t('upload.job.running',{file,done:job.stepsDone,total:job.stepsTotal})
+  :job.state==='completed'&&isRewardErCaseUploadResult(job.result)?t('upload.job.completed',{file,...job.result})
+  :job.state==='cancelled'?t('upload.job.cancelled',{file}):job.state==='failed'?t('upload.job.failed',{file,error:job.error??''}):null;
  const caseForm=(row:RewardErCaseRow|null)=><ActionNavigateForm action={saveErCaseAction} className="grid max-w-3xl gap-3 rounded-lg border border-border bg-muted/30 p-4">
   <input type="hidden" name="back" value={back}/><input type="hidden" name="id" value={row?.id??''}/><input type="hidden" name="revision" value={row?.revision??0}/>
   <p className="text-sm font-semibold">{row?t('form.editTitle',{name:row.name}):t('form.addTitle')}</p>
@@ -44,6 +50,7 @@ export async function ErCasesView({list,sp,tag,today}:{list:RewardErCaseList;sp:
     <h2 className="text-lg font-semibold">{t('title')}</h2>
     <p className="text-sm" role="status">{t('summary',{year:list.year,count:list.summary.active,recent:list.summary.recent})}</p>
     <p className="text-xs text-muted-foreground">{list.caseDue?t('due',{date:day(list.caseDue)}):t('noDue')}</p>
+    {uploadLine&&<p className="text-xs" role="status" data-testid="er-case-upload-job">{uploadLine}</p>}
    </div>
    <div className="flex flex-wrap gap-2">
     <Link href={dataCentreHref(sp,{panel:'add'})} className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground">{t('add')}</Link>
@@ -83,7 +90,7 @@ export async function ErCasesView({list,sp,tag,today}:{list:RewardErCaseList;sp:
     <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr>
      {(['employee','company','businessUnit','caseRef','recordedOn','rewardYear','effect','status','addedBy','actions'] as const).map(c=><th key={c} scope="col" className="px-3 py-2 font-semibold">{t(`columns.${c}`)}</th>)}</tr></thead>
     <tbody>{list.rows.length?list.rows.map(r=><tr key={r.id} className="border-t border-border align-top">
-     <td className="px-3 py-2"><div className="font-medium">{r.name}</div><div className="text-xs text-muted-foreground">{r.employeeCode}</div></td>
+     <td className="px-3 py-2"><div className="font-medium">{r.name}{r.isNew&&<span className="ml-2 align-middle"><HomePill tone="ok">{t('new')}</HomePill></span>}</div><div className="text-xs text-muted-foreground">{r.employeeCode}</div></td>
      <td className="px-3 py-2">{r.company}</td><td className="px-3 py-2">{r.businessUnit??'—'}</td>
      <td className="px-3 py-2 [overflow-wrap:anywhere]">{r.caseRef}{r.source==='data_check'&&<div className="text-xs text-muted-foreground">{t('fromDataCheck')}</div>}</td>
      <td className="px-3 py-2 tabular-nums">{day(r.recordedOn)}</td><td className="px-3 py-2 tabular-nums">{r.rewardYear}</td>

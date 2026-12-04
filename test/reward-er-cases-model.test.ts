@@ -81,7 +81,7 @@ describe('5932fc04 engine: an active IR / ER case applies by itself',()=>{
   expect([c.incrementEligible,c.bonusEligible,c.meritBp]).toEqual([true,true,p.meritBp]);
   expect(r.flags.some(f=>f.entryId===c.id&&(f.code==='IRER-01'||f.code==='ELIG-02'))).toBe(false);
   // No case on the list (NULL): the earlier mark reads exactly as before (held, awaiting a decision, a blocker).
-  expect(l.incrementReason).toBe('ER case held or awaiting decision');
+  expect(l.incrementReason).toBe('IR / ER case held or awaiting decision');
   expect(r.flags.some(f=>f.entryId===l.id&&f.code==='ELIG-02'&&f.severity==='block')).toBe(true);
   expect(r.budgets.standard.irErCount).toBe(0);
  });

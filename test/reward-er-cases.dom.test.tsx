@@ -50,10 +50,10 @@ import RewardRulesPage from '../app/rewards/rules/page';
 afterEach(()=>{cleanup();state.locale='en';state.preview=null;state.people=[];for(const k of Object.keys(state.calls))(state.calls as Record<string,unknown[]>)[k]=[];});
 const row=(over:Partial<RewardErCaseRow>):RewardErCaseRow=>({id:'k1',revision:2,employmentId:'e1',employeeCode:'FX-0001',name:'Fictional Aina One',companyId:'c1',company:'Fictional Company 01',
  businessUnit:'Fictional BU Alpha',caseRef:'IR-2026-001',recordedOn:'2026-06-01',rewardYear:2026,promotion:true,bonus:true,increment:true,status:'active',source:'manual',note:null,
- closedReason:null,closedAt:null,createdByName:'Fictional Group ER contact',createdAt:'2026-12-01T02:00:00.000Z',...over});
+ closedReason:null,closedAt:null,createdByName:'Fictional Group ER contact',createdAt:'2026-12-01T02:00:00.000Z',isNew:false,...over});
 const list:RewardErCaseList={year:2026,years:[2026,2025],summary:{active:1,cases:3,closed:1,recent:2},caseDue:'2026-11-15',
  companies:[{id:'c1',name:'Fictional Company 01'}],businessUnits:[{id:'b1',name:'Fictional BU Alpha'}],total:3,page:1,pageSize:50,rows:[
-  row({}),
+  row({isNew:true}),
   row({id:'k2',employmentId:'e2',employeeCode:'FX-0002',name:'Fictional Bala Two',caseRef:'DATA-CHECK-2026',promotion:false,increment:false,source:'data_check',createdByName:null}),
   row({id:'k3',employmentId:'e3',employeeCode:'FX-0003',name:'Fictional Chen Three',caseRef:'ER-2026-007',status:'closed',closedReason:'Fictional hearing found no case',closedAt:'2026-11-01T00:00:00.000Z'}),
  ]};
@@ -79,9 +79,11 @@ describe('5932fc04 Data Centre › IR / ER cases',()=>{
   await cases();
   expect(screen.getByRole('heading',{name:'IR / ER cases'})).toBeTruthy();
   expect(screen.getByText('2026: 1 active case · 2 added in the last 7 days')).toBeTruthy();
-  expect(screen.getByText('Record cases before the PIP / ER decision date: 15 Nov 2026')).toBeTruthy();
+  expect(screen.getByText('Record cases before the PIP / IR / ER decision date: 15 Nov 2026')).toBeTruthy();
   const rows=within(screen.getByTestId('er-cases')).getAllByRole('row').slice(1);
   expect(within(rows[0]).getByText('No promotion, No bonus, No increment')).toBeTruthy();
+  // "New": added or changed in the last 7 days (no per-user visit marker exists).
+  expect(within(rows[0]).getByText('New')).toBeTruthy();expect(within(rows[1]).queryByText('New')).toBeNull();
   expect(within(rows[1]).getByText('No bonus')).toBeTruthy();expect(within(rows[1]).getByText('From the earlier ER mark')).toBeTruthy();
   expect(within(rows[1]).getByText('System')).toBeTruthy();
   expect(within(rows[2]).getByText('Fictional hearing found no case')).toBeTruthy();
@@ -91,6 +93,15 @@ describe('5932fc04 Data Centre › IR / ER cases',()=>{
   expect(within(rows[2]).queryByRole('link')).toBeNull();
   expect(screen.getByRole('link',{name:'Add case'}).getAttribute('href')).toContain('panel=add');
   expect(screen.queryByText('No IR / ER cases for 2026.')).toBeNull();
+ });
+ it('shows the viewer\'s latest upload job: its progress while the worker saves it, then its outcome',async()=>{
+  const job={id:'j1',kind:'reward_er_case_upload',phase:'cases',sourceName:'cases.csv',errors:[],error:null,cancelRequested:false,counters:{},
+   createdAt:'2026-12-05T01:00:00.000Z',updatedAt:'2026-12-05T01:00:00.000Z',finishedAt:null};
+  await cases('en',undefined,{...list,upload:{...job,state:'running',stepsDone:1,stepsTotal:3,result:null}});
+  expect(screen.getByTestId('er-case-upload-job').textContent).toBe('Saving your upload cases.csv: 1 of 3 parts saved. Reload to see the latest.');
+  cleanup();
+  await cases('en',undefined,{...list,upload:{...job,state:'completed',stepsDone:3,stepsTotal:3,result:{added:120,updated:4,rejected:2,failed:0}}});
+  expect(screen.getByTestId('er-case-upload-job').textContent).toBe('Your last upload (cases.csv) was saved: 120 added, 4 updated, 2 rejected.');
  });
  it('adds a case for an employee found by the picker, with all three effects ticked by default',async()=>{
   state.people=[{employmentId:'e9',employeeCode:'FX-0009',name:'Fictional Eko Nine',company:'Fictional Company 01'}];

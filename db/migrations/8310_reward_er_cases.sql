@@ -246,7 +246,9 @@ BEGIN
   'rows',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'revision',x.revision,'employmentId',x.employment_id,'employeeCode',coalesce(x.employee_code,''),'name',x.name,
     'companyId',x.company_id,'company',x.company,'businessUnit',x.business_unit,'caseRef',x.case_ref,'recordedOn',x.recorded_on,'rewardYear',x.reward_year,
     'promotion',x.revoke_promotion,'bonus',x.revoke_bonus,'increment',x.revoke_increment,'status',x.status,'source',x.source,'note',x.note,
-    'closedReason',x.closed_reason,'closedAt',x.closed_at,'createdByName',x.created_by_name,'createdAt',x.created_at) ORDER BY x.status,x.name,x.case_ref,x.id),'[]'::jsonb)
+    'closedReason',x.closed_reason,'closedAt',x.closed_at,'createdByName',x.created_by_name,'createdAt',x.created_at,
+    -- "New": added or changed in the last 7 days (there is no per-user visit marker; ADR amendment of 5 December 2026).
+    'isNew',greatest(x.created_at,x.updated_at)>=now()-interval '7 days') ORDER BY x.status,x.name,x.case_ref,x.id),'[]'::jsonb)
     FROM (SELECT * FROM picked ORDER BY status,name,case_ref,id OFFSET off LIMIT lim) x)) INTO result;
  RETURN result;
 END $$;
@@ -415,17 +417,20 @@ REVOKE ALL ON FUNCTION app.reward_er_case_upload_check(jsonb,date) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.reward_er_case_upload_check(jsonb,date) TO ai_hr_app;
 --> statement-breakpoint
--- Apply an upload: the same check, then the accepted rows only (adds and updates, a closing row closes with the upload
--- reason), one change-log row for the upload, the projection and the notices. Set-based; no per-row loop.
-CREATE FUNCTION app.reward_er_case_upload_apply(p_rows jsonb,p_reason text,p_file text,p_today date) RETURNS jsonb
+-- Apply one chunk of an upload (the bulk-job kernel's step, packs/rewards/er-case-upload-job.ts): the same check, then
+-- the accepted rows of this chunk only (adds and updates; a closing row closes with the upload reason), the projection
+-- and the notices, in the step's own short transaction. Set-based; no per-row loop. Rows that changed since the preview
+-- are rejected again here and counted. The upload's one change-log row is written when the job finishes.
+CREATE FUNCTION app.reward_er_case_upload_apply(p_rows jsonb,p_reason text,p_today date) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); why text:=nullif(btrim(coalesce(p_reason,'')),''); checked jsonb;
- added integer:=0; updated integer:=0; rejected integer:=0; units jsonb:='[]'::jsonb; wanted integer; companies uuid[];
+ added integer:=0; updated integer:=0; rejected integer:=0; wanted integer; companies uuid[];
 BEGIN
  IF NOT coalesce(app.reward_er_case_allowed(),false) THEN RAISE EXCEPTION 'IR / ER case authority required' USING ERRCODE='42501'; END IF;
  IF why IS NULL OR char_length(why) NOT BETWEEN 10 AND 2000 THEN RAISE EXCEPTION 'Give a reason' USING ERRCODE='22023'; END IF;
+ IF jsonb_typeof(p_rows)<>'array' OR jsonb_array_length(p_rows)>200 THEN RAISE EXCEPTION 'Apply at most 200 rows at a time' USING ERRCODE='22023'; END IF;
  checked:=coalesce(app.reward_er_case_upload_check(p_rows,p_today)->'rows','[]'::jsonb);
- SELECT count(*) INTO rejected FROM jsonb_array_elements(checked) x WHERE x->>'outcome'='rejected';
+ SELECT count(*) INTO rejected FROM jsonb_array_elements(checked) x WHERE x->>'outcome' NOT IN ('add','update');
  WITH u AS (SELECT (x->>'employmentId')::uuid AS employment_id,(x->>'companyId')::uuid AS company_id,x->>'caseRef' AS ref,(x->>'recordedOn')::date AS recorded_on,
    (x->>'rewardYear')::integer AS yr,(x->>'promotion')::boolean AS p,(x->>'bonus')::boolean AS b,(x->>'increment')::boolean AS i,x->>'note' AS note
    FROM jsonb_array_elements(checked) x WHERE x->>'outcome'='add'),
@@ -438,24 +443,46 @@ BEGIN
    closed_reason=CASE WHEN u.status='closed' THEN coalesce(c.closed_reason,why) END,closed_at=CASE WHEN u.status='closed' THEN coalesce(c.closed_at,now()) END,
    closed_by=CASE WHEN u.status='closed' THEN coalesce(c.closed_by,actor) END,updated_by=actor,updated_at=now(),revision=c.revision+1
    FROM u WHERE c.id=u.case_id AND c.tenant_id=t RETURNING 1) SELECT count(*) INTO updated FROM upd;
- IF added+updated=0 THEN RETURN jsonb_build_object('added',0,'updated',0,'rejected',rejected,'units','[]'::jsonb); END IF;
- SELECT array_agg(DISTINCT (x->>'companyId')::uuid) INTO companies FROM jsonb_array_elements(checked) x WHERE x->>'outcome' IN ('add','update');
- PERFORM app.reward_er_case_log(t,actor,'uploaded',NULL,'IR / ER cases upload · '||coalesce(nullif(btrim(coalesce(p_file,'')),''),'file'),companies,why,
-  jsonb_build_array(jsonb_build_object('key','added','label','Cases added','before',NULL,'after',added::text),
-   jsonb_build_object('key','updated','label','Cases updated','before',NULL,'after',updated::text),
-   jsonb_build_object('key','rejected','label','Rows rejected','before',NULL,'after',rejected::text)),added+updated);
- -- One projection per reward year in the file (a file covers one or two years in practice).
+ SELECT coalesce(array_agg(DISTINCT (x->>'companyId')::uuid),'{}'::uuid[]) INTO companies FROM jsonb_array_elements(checked) x WHERE x->>'outcome' IN ('add','update');
+ -- One projection per reward year in the chunk (a file covers one or two years in practice).
  FOR wanted IN SELECT DISTINCT (x->>'rewardYear')::integer FROM jsonb_array_elements(checked) x WHERE x->>'outcome' IN ('add','update') LOOP
-  units:=units||(SELECT coalesce(jsonb_agg(jsonb_build_object('unitId',x.unit_id,'people',x.people,'opened',x.opened)),'[]'::jsonb)
-   FROM app.reward_er_case_project(t,actor,(SELECT array_agg(DISTINCT (y->>'employmentId')::uuid) FROM jsonb_array_elements(checked) y
-    WHERE y->>'outcome' IN ('add','update') AND (y->>'rewardYear')::integer=wanted),wanted) x);
+  PERFORM 1 FROM app.reward_er_case_project(t,actor,(SELECT array_agg(DISTINCT (y->>'employmentId')::uuid) FROM jsonb_array_elements(checked) y
+    WHERE y->>'outcome' IN ('add','update') AND (y->>'rewardYear')::integer=wanted),wanted);
  END LOOP;
- RETURN jsonb_build_object('added',added,'updated',updated,'rejected',rejected,'units',units);
+ RETURN jsonb_build_object('added',added,'updated',updated,'rejected',rejected,'companies',to_jsonb(companies));
 END $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.reward_er_case_upload_apply(jsonb,text,text,date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.reward_er_case_upload_apply(jsonb,text,date) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app.reward_er_case_upload_apply(jsonb,text,text,date) TO ai_hr_app;
+GRANT EXECUTE ON FUNCTION app.reward_er_case_upload_apply(jsonb,text,date) TO ai_hr_app;
+--> statement-breakpoint
+-- The finished upload's one change-log row (the job's finalize). Idempotent per job: the job id is the row's item, so a
+-- repeated finalize writes nothing. Only the job's creator, holding the case-list authority, can write it.
+CREATE FUNCTION app.reward_er_case_upload_logged(p_job uuid,p_reason text,p_file text,p_added integer,p_updated integer,p_rejected integer,p_companies uuid[])
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); why text:=nullif(btrim(coalesce(p_reason,'')),'');
+BEGIN
+ IF NOT coalesce(app.reward_er_case_allowed(),false) THEN RAISE EXCEPTION 'IR / ER case authority required' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.bulk_job j WHERE j.id=p_job AND j.tenant_id=t AND j.created_by=actor AND j.kind='reward_er_case_upload') THEN
+  RAISE EXCEPTION 'Upload unavailable' USING ERRCODE='42501'; END IF;
+ IF why IS NULL OR char_length(why) NOT BETWEEN 10 AND 2000 THEN RAISE EXCEPTION 'Give a reason' USING ERRCODE='22023'; END IF;
+ IF coalesce(p_added,0)+coalesce(p_updated,0)<=0
+  OR EXISTS(SELECT 1 FROM public.reward_config_change k WHERE k.tenant_id=t AND k.area='er_case' AND k.action='uploaded' AND k.item_id=p_job) THEN RETURN false; END IF;
+ PERFORM app.reward_er_case_log(t,actor,'uploaded',p_job,'IR / ER cases upload · '||coalesce(nullif(btrim(coalesce(p_file,'')),''),'file'),coalesce(p_companies,'{}'::uuid[]),why,
+  jsonb_build_array(jsonb_build_object('key','added','label','Cases added','before',NULL,'after',greatest(p_added,0)::text),
+   jsonb_build_object('key','updated','label','Cases updated','before',NULL,'after',greatest(p_updated,0)::text),
+   jsonb_build_object('key','rejected','label','Rows rejected','before',NULL,'after',greatest(coalesce(p_rejected,0),0)::text)),greatest(p_added,0)+greatest(p_updated,0));
+ RETURN true;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[]) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[]) TO ai_hr_app;
+--> statement-breakpoint
+-- The upload's background job (bulk-job kernel, default lane): the file is the job's source, the preview token and the
+-- reason its input. One upload per tenant at a time.
+INSERT INTO public.bulk_job_kind(kind,scope_kind,exclusive,input_shape,input_max_bytes,finalize_owner)
+VALUES('reward_er_case_upload',NULL,'tenant','{"token":"string","reason":"string","fileName":"string"}'::jsonb,8192,false);
 --> statement-breakpoint
 -- 5. Access. 8120 body of the whole-group grant writer; the Group ER contact is saved like Group Rewards, CTRO and HR
 --    Admin (a holder of full set-up rights or a group administrator; never oneself; reason and dates; one change-log row).
@@ -952,14 +979,15 @@ END $$;
 --    held out or undecided: promotion and increment, and the bonus unless the review's plan keeps ER cases in the bonus
 --    run (policy excludeErCase false); decided "goes ahead": the bonus only where the plan excludes ER cases from the
 --    bonus run, otherwise recorded as closed. The marks themselves are left as they are (history). Then the people's open
---    reviews of those years get their projection. Counts are reported by NOTICE and in one system change-log row per
+--    reviews of those years get their projection. Counts are reported by NOTICE (including how many reviews already past
+--    draft, in the approval route, are recalculated) and in one system change-log row per
 --    tenant (area er_case, shown on Activity only to the three case-list roles).
 ALTER TABLE public.reward_config_change NO FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 -- The backfill is a function (owner only: no grant to the application role) so the tests run the same statement on
 -- their own fixtures; the migration calls it once. It is idempotent: a mark already on the list is skipped.
 CREATE FUNCTION app.reward_er_case_backfill() RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE n_cases integer:=0; n_closed integer:=0; n_entries integer:=0;
+DECLARE n_cases integer:=0; n_closed integer:=0; n_entries integer:=0; n_in_route integer:=0;
 BEGIN
  WITH marks AS (
   SELECT DISTINCT ON (x.tenant_id,x.employment_id,c.year) x.tenant_id,x.employment_id,e.company_id,c.year,x.facts,x.updated_at,
@@ -981,6 +1009,13 @@ BEGIN
    'data_check',nullif(left(btrim(coalesce(s.facts->>'caseReason','')),2000),'')
   FROM shaped s ON CONFLICT ON CONSTRAINT reward_er_case_ref_unique DO NOTHING RETURNING tenant_id,status)
  SELECT count(*),count(*) FILTER (WHERE ins.status='closed') INTO n_cases,n_closed FROM ins;
+ -- Reported only: the reviews already in the approval route (past draft) whose figures this projection changes.
+ SELECT count(DISTINCT u.id) INTO n_in_route
+ FROM public.reward_entry x JOIN public.reward_unit u ON u.id=x.unit_id AND u.tenant_id=x.tenant_id
+ JOIN public.reward_cycle c ON c.id=u.cycle_id AND c.tenant_id=u.tenant_id
+ WHERE u.kind='annual' AND u.deleted_at IS NULL AND u.status IN('bg','gr','ctro','ec')
+  AND EXISTS(SELECT 1 FROM public.reward_er_case k WHERE k.tenant_id=x.tenant_id AND k.employment_id=x.employment_id AND k.reward_year=c.year)
+  AND x.case_effects IS DISTINCT FROM app.reward_er_case_effects(x.tenant_id,x.employment_id,c.year);
  UPDATE public.reward_entry x SET case_effects=app.reward_er_case_effects(x.tenant_id,x.employment_id,c.year)
  FROM public.reward_unit u JOIN public.reward_cycle c ON c.id=u.cycle_id AND c.tenant_id=u.tenant_id
  WHERE u.id=x.unit_id AND u.tenant_id=x.tenant_id AND u.kind='annual' AND u.deleted_at IS NULL AND u.status IN('draft','bg','gr','ctro','ec')
@@ -993,8 +1028,8 @@ BEGIN
    'lines',jsonb_build_array(jsonb_build_object('key','active','label','Active cases','before',NULL,'after',(count(*) FILTER (WHERE k.status='active'))::text),
     jsonb_build_object('key','closed','label','Closed ("goes ahead")','before',NULL,'after',(count(*) FILTER (WHERE k.status='closed'))::text)))
  FROM public.reward_er_case k WHERE k.source='data_check' AND k.created_at>=transaction_timestamp() GROUP BY k.tenant_id;
- RAISE NOTICE '5932fc04 backfill: % IR / ER cases created from Data check marks (% closed as "goes ahead"), % review entries projected',n_cases,n_closed,n_entries;
- RETURN jsonb_build_object('cases',n_cases,'closed',n_closed,'entries',n_entries);
+ RAISE NOTICE '5932fc04 backfill: % IR / ER cases created from Data check marks (% closed as "goes ahead"), % review entries projected, % reviews in the approval route (past draft) recalculated',n_cases,n_closed,n_entries,n_in_route;
+ RETURN jsonb_build_object('cases',n_cases,'closed',n_closed,'entries',n_entries,'inRoute',n_in_route);
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_er_case_backfill() FROM PUBLIC,ai_hr_app;
