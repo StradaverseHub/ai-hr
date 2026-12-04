@@ -49,6 +49,21 @@ describe('settings defaults and checks',()=>{
   expect(rewardSettingsIssues({...d,due:{...d.due,returned:'2026-12-11'}})).toEqual([{field:'due.returned',key:'returnedOrder',values:{date:'2026-12-11'}}]);
   expect(rewardSettingsBanner(rewardSettingsIssues({...d,performanceYearTo:'2025-12-31'}))).toEqual({cutoffs:true,ranges:false,caseDate:true});
  });
+ it('c0d8f827: keeps the window opening date optional and before the Company CEO due date',()=>{
+  const d=rewardCycleSettingsDefaults(2026);
+  // A cycle saved before the date existed (no key) stays valid, and the defaults do not invent one.
+  expect('windowOpens' in d).toBe(false);
+  expect(rewardCycleSettingsSchema.safeParse(d).success).toBe(true);expect(rewardSettingsIssues(d)).toEqual([]);
+  expect(rewardCycleSettingsSchema.safeParse({...d,windowOpens:'2026-11-02'}).success).toBe(true);
+  expect(rewardCycleSettingsSchema.safeParse({...d,windowOpens:'2 Nov'}).success).toBe(false);
+  expect(rewardSettingsIssues({...d,windowOpens:'2026-11-02'})).toEqual([]);
+  // On or after the Company CEO due date (11 Dec) is refused.
+  expect(rewardSettingsIssues({...d,windowOpens:'2026-12-11'})).toEqual([{field:'windowOpens',key:'windowAfterBu',values:{date:'2026-12-11'}}]);
+  expect(rewardSettingsIssues({...d,windowOpens:'2026-12-20'})).toEqual([{field:'windowOpens',key:'windowAfterBu',values:{date:'2026-12-11'}}]);
+  expect(rewardSettingsIssues({...d,windowOpens:'2026-11-02',due:{...d.due,bu:'2026-11-01'}}).map(i=>i.key)).toContain('windowAfterBu');
+  expect(rewardSettingsBanner(rewardSettingsIssues({...d,windowOpens:'2026-12-20'}))).toEqual({cutoffs:true,ranges:true,caseDate:true});
+  expect(en.rewardEligibility.issues.windowAfterBu).toBe('Must be before the Company CEO due date{date}.');
+ });
  it('shows the saved settings, else the current values with v42 defaults for the gaps',()=>{
   const d=rewardCycleSettingsDefaults(2026);
   expect(rewardEffectiveSettings(2026,d,null)).toEqual({settings:d,saved:true,fromDefaults:[]});

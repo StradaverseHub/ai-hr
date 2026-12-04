@@ -49042,7 +49042,9 @@
       "window": "窗口开放",
       "windowNotSet": "未设置",
       "ceoDue": "公司 CEO 截止 {date}",
-      "ceoDueNotSet": "公司 CEO 截止日期未设置"
+      "ceoDueNotSet": "公司 CEO 截止日期未设置",
+      "windowSet": "请在“资格与日期”中设置窗口开放日期",
+      "ceoDueEarly": "公司 CEO 截止 {date} 不晚于窗口开放日"
     },
     "openCycle": {
       "anyway": "仍然开放周期",
@@ -49054,7 +49056,15 @@
       "opened": "{name} 于 {date} 开放",
       "reasonLine": "原因：{reason}",
       "releasedBefore": "已开放：本周期的一份评审在就绪关口设立之前已发布。",
-      "toast": "周期已向公司 CEO 开放。"
+      "toast": "周期已向公司 CEO 开放。",
+      "dialogTitle": "向公司 CEO 开放周期？",
+      "openItems": "{count, plural, other {# 项}}尚未确认。",
+      "liveIssues": "{count, plural, other {# 项实时检查}}有问题：",
+      "noLiveIssues": "没有实时检查存在问题。",
+      "reasonPlaceholder": "为什么在所有项目确认前开放周期",
+      "logged": "开放操作将连同您的姓名和今天的日期一起记录。",
+      "cancel": "取消",
+      "confirm": "开放周期"
     },
     "filters": {
       "label": "显示",
@@ -49262,65 +49272,104 @@
       "noIssues": "未发现问题",
       "C01": {
         "ok": "六个截止日期顺序正确，发薪 {date}",
-        "issue": "{count, plural, other {# 家公司}}的截止日期缺失或顺序错误"
+        "issue": "{count, plural, other {# 家公司}}的截止日期缺失或顺序错误",
+        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家的六个截止日期顺序正确，发薪 {date}",
+        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家的截止日期缺失或顺序错误",
+        "early": "{count, plural, other {# 家公司}}的公司 CEO 截止日期不晚于窗口开放日（{date}）"
       },
       "C02": {
         "ok": "PIP / ER 于 {date} 前决定，早于公司 CEO 截止日期",
-        "issue": "{count, plural, other {# 家公司}}的 PIP / ER 日期不早于公司 CEO 截止日期"
+        "issue": "{count, plural, other {# 家公司}}的 PIP / ER 日期不早于公司 CEO 截止日期",
+        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家于 {date} 前决定 PIP / ER，早于公司 CEO 截止日期",
+        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家的 PIP / ER 日期不早于公司 CEO 截止日期"
       },
       "C04": {
         "ok": "{count, plural, other {# 名活跃用户}}覆盖所有公司和角色",
         "issue": "{count, plural, other {# 家公司或 BU}}没有 CEO 用户",
-        "roles": "没有活跃的 {roles} 用户"
+        "roles": "没有活跃的 {roles} 用户",
+        "issueOf": "{total, plural, other {# 份公司或 BU 评审}}中有 {count, number} 份没有 CEO 用户"
       },
       "O02": {
-        "issue": "{count, plural, other {# 家公司}}未指定公司 CEO、BU CEO 或 PBP"
+        "issue": "{count, plural, other {# 家公司}}未指定公司 CEO、BU CEO 或 PBP",
+        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家已指定公司 CEO、BU CEO 和 PBP",
+        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家未指定公司 CEO、BU CEO 或 PBP"
       },
       "O04": {
         "ok": "已指定 {count, plural, other {# 人}}",
         "issue": "{count, plural, other {# 名指定人员}}已不在职"
       },
       "D02": {
-        "issue": "{count, plural, other {# 名员工}}缺少必填字段"
+        "issue": "{count, plural, other {# 名员工}}缺少必填字段",
+        "okOf": "{total, plural, other {# 名员工}}中有 {total, number} 名填齐所有必填字段",
+        "issueOf": "{total, plural, other {# 名员工}}中有 {count, number} 名缺少必填字段"
       },
       "D03": {
-        "issue": "{count, plural, other {# 名符合资格的员工}}没有 {year} 年人才或绩效评级"
+        "issue": "{count, plural, other {# 名符合资格的员工}}没有 {year} 年人才或绩效评级",
+        "okOf": "{total, plural, other {# 名符合资格的人员}}中有 {total, number} 名具备 {year} 年两项评级",
+        "issueOf": "{total, plural, other {# 名符合资格的人员}}中有 {count, number} 名没有 {year} 年人才或绩效评级"
       },
       "D05": {
-        "issue": "{count, plural, other {# 名符合奖金资格的 PPCH 员工}}没有类别"
+        "issue": "{count, plural, other {# 名符合奖金资格的 PPCH 员工}}没有类别",
+        "okOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {total, number} 名已有类别",
+        "issueOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {count, number} 名没有类别",
+        "na": "不适用 – 本周期没有 PPCH 公司"
       },
       "D06": {
-        "issue": "{count, plural, other {# 项提名}}缺少业务理由或所需继任者"
+        "issue": "{count, plural, other {# 项提名}}缺少业务理由或所需继任者",
+        "okOf": "{total, plural, other {# 项提名}}中有 {total, number} 项具备业务理由及所需继任者",
+        "issueOf": "{total, plural, other {# 项提名}}中有 {count, number} 项缺少业务理由或所需继任者",
+        "na": "不适用 – 本周期没有提名"
       },
       "D07": {
         "issue": "各公司共有 {count, plural, other {# 个}}未解决的数据阻碍",
         "blockers": "{count, plural, one {数据检查中还剩 # 个数据阻碍} other {数据检查中还剩 # 个数据阻碍}}",
         "uncertified": "无数据阻碍 · 尚未认证",
-        "certified": "数据检查已认证"
+        "certified": "数据检查已认证",
+        "okOf": "{total, plural, other {# 条员工记录}}中有 {total, number} 条完整",
+        "issueOf": "{total, plural, other {# 条员工记录}}中有 {count, number} 条存在数据阻碍"
       },
       "M01": {
-        "issue": "{count, plural, other {# 个职级}}没有薪资区间"
+        "issue": "{count, plural, other {# 个职级}}没有薪资区间",
+        "okOf": "{total, plural, other {# 个职级}}中有 {total, number} 个已有薪资区间",
+        "issueOf": "{total, plural, other {# 个职级}}中有 {count, number} 个没有薪资区间"
       },
       "M05": {
-        "issue": "{count, plural, other {# 个 PPCH 分行}}没有评级"
+        "issue": "{count, plural, other {# 个 PPCH 分行}}没有评级",
+        "okOf": "{total, plural, other {# 个 PPCH 分行}}中有 {total, number} 个已有评级",
+        "issueOf": "{total, plural, other {# 个 PPCH 分行}}中有 {count, number} 个没有评级",
+        "na": "不适用 – 本周期没有 PPCH 公司"
       },
       "B02": {
-        "issue": "{count, plural, other {# 家公司}}没有 PAT 目标和实际值"
+        "issue": "{count, plural, other {# 家公司}}没有 PAT 目标和实际值",
+        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家已有 PAT 目标和实际值",
+        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家没有 PAT 目标和实际值"
       },
       "B06": {
-        "issue": "{count, plural, other {# 家豁免公司}}没有原因"
+        "issue": "{count, plural, other {# 家豁免公司}}没有原因",
+        "okOf": "{total, plural, other {# 家豁免公司}}中有 {total, number} 家已有原因",
+        "issueOf": "{total, plural, other {# 家豁免公司}}中有 {count, number} 家没有原因",
+        "na": "不适用 – 没有豁免公司"
       },
       "E01": {
         "ok": "三个截止日期均已设置",
-        "issue": "缺少一个截止日期"
+        "issue": "缺少一个截止日期",
+        "okOf": "{total, plural, other {# 份评审}}中有 {total, number} 份已设置全部三个截止日期",
+        "issueOf": "{total, plural, other {# 份评审}}中有 {count, number} 份缺少截止日期"
       },
       "E02": {
         "ok": "两个日期范围均已设置",
-        "issue": "某个日期范围缺失或颠倒"
+        "issue": "某个日期范围缺失或颠倒",
+        "okOf": "{total, plural, other {# 份评审}}中有 {total, number} 份已设置两个日期范围",
+        "issueOf": "{total, plural, other {# 份评审}}中有 {count, number} 份的日期范围缺失或颠倒"
       },
       "G01": {
-        "issue": "{count, plural, other {# 家公司}}的预算未能计算"
-      }
+        "issue": "{count, plural, other {# 家公司}}的预算未能计算",
+        "okOf": "{total, plural, other {# 家公司}}中有 {total, number} 家的预算已计算",
+        "issueOf": "{total, plural, other {# 家公司}}中有 {count, number} 家的预算未能计算",
+        "na": "不适用 – 暂无需计算的公司预算"
+      },
+      "na": "不适用 – 暂无可检查内容",
+      "coverage": "已在 {companies, number} 家公司中的 {reviewed, number} 家检查 – 其余公司在评审创建后检查"
     },
     "roles": {
       "gr": "集团薪酬",
@@ -49359,7 +49408,8 @@
         "all": "全部",
         "notReady": "未就绪",
         "ready": "就绪",
-        "opened": "已向公司 CEO 开放"
+        "opened": "已向公司 CEO 开放",
+        "noReview": "评审尚未创建"
       },
       "openSelected": "开放所选 ({count})",
       "openReady": "开放所有就绪 ({count})",
@@ -49428,8 +49478,13 @@
         "reason": "请提供至少 10 个字符的原因，以开放检查未通过的公司。",
         "invalid": "在此周期中找不到这些公司。请刷新页面。",
         "failed": "公司未开放。请重试。"
-      }
-    }
+      },
+      "noReviewLink": "在审核方案中创建"
+    },
+    "titleYear": "周期就绪 · 奖励年度 {year}",
+    "rewardYear": "奖励年度",
+    "yearOption": "奖励年度 {year}",
+    "overdue": "已逾期"
   },
   "rewardOrganisation": {
     "title": "组织与审批路线",
@@ -49692,7 +49747,8 @@
       "due_gr": "集团薪酬转交",
       "due_ctro": "CTRO 转交",
       "due_ec": "执行主席审批",
-      "due_payroll": "发薪日"
+      "due_payroll": "发薪日",
+      "windowOpens": "窗口开放"
     },
     "help": {
       "joinedBefore": "在此日期当天或之后入职：本周期不调薪",
@@ -49709,7 +49765,8 @@
       "due_gr": "在集团薪酬处",
       "due_ctro": "在 CTRO 处",
       "due_ec": "在执行主席处",
-      "due_payroll": "已批准 · 转薪资"
+      "due_payroll": "已批准 · 转薪资",
+      "windowOpens": "周期向公司 CEO 开放的日期。周期就绪从此日期往前倒数周数。可选；设置后必须早于公司 CEO 截止日。"
     },
     "routeNote": "路线日期与组织与审批路线中显示的相同。",
     "routeLink": "打开时间线",
@@ -49727,7 +49784,8 @@
       "caseAfterBu": "必须早于公司 CEO 截止日{date}。",
       "routeOrder": "必须晚于前一步骤{date}。",
       "returnedOrder": "必须晚于公司 CEO 截止日。",
-      "grade": "请选择职级。"
+      "grade": "请选择职级。",
+      "windowAfterBu": "必须早于公司 CEO 截止日{date}。"
     },
     "errors": {
       "forbidden": "只有集团薪酬可以更改资格与日期。",
@@ -49736,7 +49794,8 @@
       "inactive": "该更改未保存。请重试。",
       "locked": "该更改未保存。请重试。",
       "failed": "该更改未保存。请重试。"
-    }
+    },
+    "clear": "清除"
   },
   "rewardTeamReview": {
     "title": "团队评审",

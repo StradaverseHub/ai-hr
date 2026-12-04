@@ -12,7 +12,9 @@ import {RewardOrgError,rewardCycleSettingsDefaults,rewardCycleSettingsSchema,sav
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
-const FIELD=/^(joinedBefore|confirmedBy|confirmationPayChangeFrom|blockedFrom|blockedTo|offcycleBlockedFrom|offcycleBlockedTo|performanceYearFrom|performanceYearTo|snapshotDate|caseDecisionBy|due\.(bu|returned|bg|gr|ctro|ec|payroll))$/;
+const FIELD=/^(joinedBefore|confirmedBy|confirmationPayChangeFrom|blockedFrom|blockedTo|offcycleBlockedFrom|offcycleBlockedTo|performanceYearFrom|performanceYearTo|snapshotDate|caseDecisionBy|windowOpens|due\.(bu|returned|bg|gr|ctro|ec|payroll))$/;
+/** Dates that may be cleared: the resubmission date and (c0d8f827) the window opening date. */
+const CLEARABLE=new Set(['due.returned','windowOpens']);
 const str=(data:FormData,key:string)=>String(data.get(key)??'');
 const go=(data:FormData,href:string):ActionNavigation=>{if(requestsClientNavigation(data))return{navigate:href};redirect(href);};
 function page(data:FormData,extra:Record<string,string>={},hash=''){
@@ -36,20 +38,22 @@ async function save(data:FormData,settings:RewardCycleSettings,field:string,valu
  return go(data,page(data,{toast:t('saved')},field?`#ed-${field.replace('.','-')}`:''));
 }
 
-/** One date changed on the page (v42 data-chg "sysd|dates.*"). */
+/** One date changed on the page (v42 data-chg "sysd|dates.*"); an empty window opening date clears it. */
 export async function saveEligibilityDateAction(data:FormData):Promise<ActionNavigation>{
  const field=str(data,'field'),value=str(data,'value');
  let settings:RewardCycleSettings;
  try{settings=rewardCycleSettingsSchema.parse(JSON.parse(str(data,'settings')));}catch{return go(data,page(data,{error:(await getTranslations('rewardEligibility'))('errors.invalid')}));}
- if(!FIELD.test(field)||!(DATE.test(value)||(field==='due.returned'&&value==='')))return go(data,page(data,{field,value,issue:'missing'},`#ed-${field.replace('.','-')}`));
+ if(!FIELD.test(field)||!(DATE.test(value)||(CLEARABLE.has(field)&&value==='')))return go(data,page(data,{field,value,issue:'missing'},`#ed-${field.replace('.','-')}`));
  const next:RewardCycleSettings=field.startsWith('due.')
   ?{...settings,due:{...settings.due,[field.slice(4)]:value===''?null:value} as RewardCycleSettings['due']}
+  :field==='windowOpens'&&value===''?{...settings,windowOpens:undefined}
   :{...settings,[field]:value} as RewardCycleSettings;
  return save(data,next,field,value);
 }
 
 /** "Reset eligibility and dates to default": v42's defaults in the cycle's year (the engine's defaults for the dates it
- *  already had), keeping the off-cycle Executive Chairman threshold. */
+ *  already had), keeping the off-cycle Executive Chairman threshold. The window opening date has no default and is
+ *  cleared (c0d8f827). */
 export async function resetEligibilityAction(data:FormData):Promise<ActionNavigation>{
  const year=Number(str(data,'year')),grade=Number(str(data,'grade'))||22;
  if(!Number.isInteger(year)||year<2000||year>2200)return go(data,page(data,{error:(await getTranslations('rewardEligibility'))('errors.invalid')}));
