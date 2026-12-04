@@ -57,9 +57,10 @@ type Budgeted='listPage'|'unlockPage'|'groupPage';
 /** Recorded budgets: the largest (transactions, statements) measured below. Budgets only go down; raising one needs an
  * ADR note (docs/adr/0181-database-read-cost-architecture.md). */
 const BUDGETS:Record<Budgeted,{transactions:number;statements:number}>={
- listPage:{transactions:12,statements:60},
- unlockPage:{transactions:3,statements:12},
- groupPage:{transactions:2,statements:12},
+ // CI run 47393364794 measured listPage 5/18, unlockPage 1/8, groupPage 1/9 (two imports); small headroom kept.
+ listPage:{transactions:5,statements:20},
+ unlockPage:{transactions:1,statements:10},
+ groupPage:{transactions:1,statements:10},
 };
 let b:Base,ctx:SessionContext;
 const year=Number(todayInKualaLumpur().slice(0,4))-2,importPeriod=`${year}-01`,closedPeriod=`${year}-03`;
@@ -142,7 +143,9 @@ describe('02e2e6f6 — Payroll Process list, Unlock screen and combined By Impor
   // Three more imports join the same row: the reads do not grow with them.
   await importFile('third.csv',codes.slice(4,5),'5200.00');
   await importFile('fourth.csv',codes.slice(5,7),'5300.00');
-  await importFile('fifth.csv',codes.slice(0,8),'5400.00');
+  // The fifth overlaps the first on one employee only. (An import every one of whose employees a later import replaced
+  // holds no effective result and is not listed, so it would not join the row.)
+  await importFile('fifth.csv',[codes[7],codes[0]],'5400.00');
   expect(await importRuns()).toHaveLength(5);
   const listFive=await measure('listPage','five imports',()=>PayrollListPage({searchParams:Promise.resolve({year:String(year),m:'all'})}));
   expect(collectText(listFive.result).join(' ')).toContain('payroll.list.importsCombined{"n":5}');

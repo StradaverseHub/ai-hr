@@ -19,7 +19,7 @@
  * payroll_batch loops more often than there are stored rows, and execution, planning and shared buffers stay within
  * PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_8250 {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
-import {eq} from 'drizzle-orm';
+import {eq,inArray} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {client,withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -32,8 +32,10 @@ import {isIdentityStatement,observeStatements,type Captured} from './helpers/sta
  * statement). Set generously for the first CI measurement; lowered to the measured values with room for runner variance. */
 const PLAN_LIMITS={
  record:{executionMs:300,planningMs:400,buffers:6000},
- read:{executionMs:200,planningMs:400,buffers:4000},
- consume:{executionMs:300,planningMs:400,buffers:6000},
+ // read and consume lowered after CI run 47393364794 (read: at most 1.4 ms, 8.5 ms planning, 139 buffers; consume: at
+ // most 10.3 ms, 33.7 ms planning, 584 buffers). record keeps its first ceiling until a run measures it.
+ read:{executionMs:50,planningMs:100,buffers:600},
+ consume:{executionMs:100,planningMs:150,buffers:2000},
 } as const;
 type Kind=keyof typeof PLAN_LIMITS;
 // A month the scale fixture (test/helpers/ai-centre-scale-fixture.ts, 2026-01..2026-10) does not already hold.
@@ -120,7 +122,9 @@ describe('8250 payroll_closed_run_change rules at group scale (71 companies, 1,0
   const stored=await owner.db.select().from(schema.payrollClosedRunChange);
   expect(stored.map(r=>r.employmentId).sort()).toEqual(picked.map(e=>e.id).sort());
   expect(stored.every(r=>r.source==='compensation'&&r.consumedAt===null)).toBe(true);
-  const runs=await owner.db.select({status:schema.payrollBatch.status,at:schema.payrollBatch.needsRecalcAt}).from(schema.payrollBatch).where(eq(schema.payrollBatch.tenantId,b.tenantId));
+  // The closed runs this test made (the scale fixture's own processed runs are not part of it).
+  const runs=await owner.db.select({status:schema.payrollBatch.status,at:schema.payrollBatch.needsRecalcAt}).from(schema.payrollBatch).where(inArray(schema.payrollBatch.id,[...runOf.values()]));
+  expect(runs).toHaveLength(runOf.size);
   expect(runs.every(r=>r.status==='closed'&&r.at===null)).toBe(true);
   const {identity,statement}=statementOf(observed,/insert into "app"\."payroll_closed_run_change"/i);
   await owner.client.unsafe('delete from app.payroll_closed_run_change');
