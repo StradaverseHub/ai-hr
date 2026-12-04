@@ -1,7 +1,7 @@
 'use client';
 
 import { ActionButton } from '@/components/ui/action-button';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useFormatter,useTranslations} from 'next-intl';
@@ -54,7 +54,7 @@ function updateGroupProgressLink(job:TaxBasisGroupProgressLink|null){
   window.history.replaceState(null,'',url);
 }
 
-export function TaxBasisWorkflow({options,initialSelection,initialGroup}:{options:TaxBasisOptions;initialSelection?:TaxBasisSelection;initialGroup?:TaxBasisGroupProgressLink}){
+export function TaxBasisWorkflow({options,initialSelection,initialGroup,autoPreview=false}:{options:TaxBasisOptions;initialSelection?:TaxBasisSelection;initialGroup?:TaxBasisGroupProgressLink;autoPreview?:boolean}){
   const t=useTranslations('payrollTaxBasis'),format=useFormatter(),router=useRouter();
   const refresh=router.refresh;
   const [companyIds,setCompanyIds]=useState(()=>[initialSelection?.companyId??options.companies[0]?.id].filter((id):id is string=>!!id));
@@ -65,7 +65,8 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup}:{option
   const [loadingResultPage,setLoadingResultPage]=useState(false);
   const [job,setJob]=useState<TaxBasisGroupProgressLink|null>(initialGroup??null);
   const [jobProgress,setJobProgress]=useState<{active:'pending'|'processing';done:number;total:number;counts:{processed:number;total:number;failures:number}|null;companies:{companyId:string;name:string;state:'pending'|'processing'|'completed'|'failed';processed:number;total:number;failures:number}[]}|null>(null);
-  const [companyOutcomes,setCompanyOutcomes]=useState<{companyId:string;companyName:string;id:string|null;error:string|null}[]>([]);
+  const [companyOutcomes,setCompanyOutcomes]=useState<{companyId:string;companyName:string;id:string|null;error:string|null;refreshable?:boolean}[]>([]);
+  const autoPreviewed=useRef(false);
   const [year,setYear]=useState(initialSelection?.year??options.years[0]??0);
   const [upToMonth,setUpToMonth]=useState(initialSelection?.upToMonth??12);
   const [all,setAll]=useState(initialSelection?.employmentIds==null);
@@ -189,6 +190,15 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup}:{option
       setConfirmOpen(false);setPreview(null);setBusy(null);
     }finally{setAcknowledged(false);}
   }
+  // d5dca0c1 — "Refresh preview" on a recalculation's details page opens here and previews the same employees at once.
+  // The preview is only shown: the user still reviews and confirms it.
+  useEffect(()=>{
+    if(!autoPreview||autoPreviewed.current||!canRecalculate)return;
+    autoPreviewed.current=true;
+    const url=new URL(window.location.href);url.searchParams.delete('refresh');window.history.replaceState(null,'',url);
+    void generatePreview();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the page's own initial selection
+  },[autoPreview,canRecalculate]);
   const money=(value:number|null)=>value===null?t('unavailable'):formatMoney(value,'MYR');
   if(options.companies.length===0||options.years.length===0)return <section className="rounded-xl border border-border p-6"><p className="text-sm text-muted-foreground">{t('noHistoryAvailable')}</p></section>;
   return <div className="space-y-6">
@@ -248,6 +258,10 @@ export function TaxBasisWorkflow({options,initialSelection,initialGroup}:{option
         <span>{company.companyName}</span>
         {company.id?<Link className="text-primary underline" href={'/payroll/income-tax-recalculation/'+company.id}>{t('viewDetails')}</Link>:<span>{company.error?company.error:t('noCompanyChanges')}</span>}
       </li>)}</ul>
+      {companyOutcomes.some(company=>company.refreshable)&&canRecalculate&&<div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-amber-300 bg-amber-50/40 p-4 dark:border-amber-700 dark:bg-amber-950/10">
+        <p className="max-w-3xl text-sm">{t('outdatedHint')}</p>
+        <ActionButton guardNavigation={false} actionKind="generating" type="button" className={primary} onClick={generatePreview} disabled={busy!==null}>{t('refreshPreview')}</ActionButton>
+      </div>}
     </section>}
     {error&&<p role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}
     {preview&&<section className="space-y-5 rounded-xl border border-border p-5" aria-labelledby="tax-basis-preview-title">

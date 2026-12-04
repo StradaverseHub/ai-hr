@@ -22,7 +22,8 @@ import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {createBatch, generatePayslips} from '../core/payroll';
 import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
 import {previewPayrollHistoryUpload, confirmPayrollHistoryUpload} from '../core/payroll-history-revisions';
-import {confirmTaxBasisRecalculation, getTaxBasisBatch, previewTaxBasisRecalculation} from '../core/payroll-tax-basis';
+import {confirmTaxBasisRecalculation, continueTaxBasisBatch, getTaxBasisBatch, listTaxBasisHistory, prepareReviewedTaxBasisConfirmation, previewTaxBasisRecalculation} from '../core/payroll-tax-basis';
+import {readTaxBasisGroupProgress, requestTaxBasisGroupConfirmation, requestTaxBasisGroupPreview, taxBasisGroupJobHandler} from '../core/payroll-tax-basis-group';
 import {listPayComponents, setEmploymentPayComponent, upsertPayComponent} from '../core/pay-components';
 import {payrollProcessJobHandler, requestPayrollProcessing} from '../core/payroll-processing-job';
 import {groupTaxOpeningTx, groupTp3Outcome, readGroupTaxOpeningStamp, summarizeGroupTaxOpening, groupTaxPriorSlips} from '../core/payroll-group-tax-opening';
@@ -346,4 +347,140 @@ describe('a contributing month without a usable tax basis', () => {
     const direct = await createBatch(ctx, {companyId: coB, payPeriod: '2026-11'});
     await expect(generatePayslips(ctx, {batchId: direct.batchId})).rejects.toThrow(/Fictional Group Berhad for 2026-01 requires review/);
   }, 240000);
+});
+
+/**
+ * Board d5dca0c1 — the reporter's case on fictional data: imported January to March at company A, an Entity Transfer on
+ * 1 April, imported April to October and a processed November at company B. Before the fix every transferred employee
+ * failed at confirmation ("Employee history, rules or opening balances changed"), because the per-employee recheck
+ * compared the saved preview, which carries the display-only "Year to date from other group companies" section, with a
+ * fresh recomputation that never has it. The control never moved: the same history at B alone.
+ */
+describe('d5dca0c1: Recalculate Income Tax Value for an employee transferred between group companies with imported history in both', () => {
+  const tick = () => runBulkJobTick(owner.client, {handlers: [taxBasisGroupJobHandler]});
+  async function finishGroup(id: string) {
+    for (let n = 0; n < 40; n++) {
+      await tick();
+      const result = await readTaxBasisGroupProgress(ctx, id);
+      if (result.progress.state === 'completed') return result;
+      expect(result.progress.state, JSON.stringify(result.progress)).not.toBe('failed');
+    }
+    throw new Error('Grouped recalculation did not finish.');
+  }
+  async function transferred() {
+    await owner.db.update(schema.company).set({legalName: 'Fictional Kemas Sdn Bhd'}).where(eq(schema.company.id, b.companyId));
+    await owner.db.update(schema.company).set({legalName: 'Fictional Construction Sdn Bhd'}).where(eq(schema.company.id, coB));
+    // A travel allowance imported as outside PCB and later switched on: the recalculation has a real correction to make.
+    const [trv] = await owner.db.insert(schema.payComponent).values({tenantId: b.tenantId, code: 'TRV', name: 'Travel allowance', kind: 'allowance', displayCategory: 'allowance',
+      includedInPcb: false, pcbRemunerationType: 'normal', pcbExemptionCode: 'PCB_TAXABLE'}).returning({id: schema.payComponent.id});
+    const moved = await hire('0011', 'Fictional Wong', '850303035555', b.companyId, b.deptA);
+    const control = await hire('0012', 'Fictional Ong', '850404045555', coB, deptB);
+    await importHistory(historyRows('0011', 'COA', months(1, 3)));
+    await importHistory(historyRows('0012', 'COB', months(1, 3)));
+    await createMovementEvent(ctx, {employmentId: moved.employmentId, kind: 'entityTransfer', effectiveDate: '2026-04-01', companyId: coB, departmentId: deptB});
+    await importHistory([...historyRows('0011', 'COB', months(4, 10), [['TRV', '500']]), ...historyRows('0012', 'COB', months(4, 10), [['TRV', '500']])]);
+    const november = await run(coB, '2026-11');
+    await owner.db.update(schema.payComponent).set({includedInPcb: true}).where(eq(schema.payComponent.id, trv.id));
+    const selection = {companyId: coB, year: 2026, upToMonth: 11, employmentIds: [moved.employmentId, control.employmentId]};
+    return {moved: moved.employmentId, control: control.employmentId, november, trv: trv.id, selection};
+  }
+  /** Company A's payslips and runs, with their row versions: the recalculation of B must not touch them. */
+  const companyARows = () => owner.client<{t: string; id: string; v: string}[]>`
+    select 'payslip' as t,p.id::text as id,p.xmin::text as v from payslip p join payroll_batch r on r.id=p.batch_id where r.company_id=${b.companyId}::uuid
+    union all select 'batch',r.id::text,r.xmin::text from payroll_batch r where r.company_id=${b.companyId}::uuid order by 1,2`;
+  const kemas = {companyId: '', companyName: 'Fictional Kemas Sdn Bhd', periods: months(1, 3).map(m => `2026-${m}`), sources: ['imported']};
+
+  it('confirms with corrections only at B, shows the counted group months, previews Unchanged again and December matches the never-moved control', async () => {
+    const f = await transferred();
+    const preview = await previewTaxBasisRecalculation(ctx, f.selection);
+    const movedRow = preview.employees.find(e => e.id === f.moved)!, controlRow = preview.employees.find(e => e.id === f.control)!;
+    expect(movedRow.status, JSON.stringify({reason: movedRow.reason, missing: movedRow.missingEvidence})).toBe('ready');
+    expect(controlRow.status, JSON.stringify({reason: controlRow.reason})).toBe('ready');
+    expect(movedRow.groupOpening).toMatchObject({companies: [{...kemas, companyId: b.companyId}]});
+    expect(movedRow.groupOpening?.months?.map(m => [m.companyName, m.period])).toEqual(months(1, 3).map(m => ['Fictional Kemas Sdn Bhd', `2026-${m}`]));
+    expect(controlRow.groupOpening).toBeUndefined();
+    const before = await companyARows();
+    expect(before.filter(row => row.t === 'payslip')).toHaveLength(3);
+
+    const done = await confirmTaxBasisRecalculation(ctx, {previewId: preview.previewId, previewHash: preview.previewHash});
+    const batch = await getTaxBasisBatch(ctx, done.id);
+    const outcome = (id: string) => batch?.employees.find(e => e.id === id);
+    expect({completed: batch?.completedCount, failed: batch?.failedCount, outdated: batch?.outdatedCount, status: batch?.status, display: batch?.displayStatus},
+      JSON.stringify(batch?.employees.map(e => [e.name, e.status, e.reason]))).toEqual({completed: 2, failed: 0, outdated: 0, status: 'completed', display: 'completed'});
+    // The completed result lists the earlier group company and months counted, beside B's own corrected months.
+    expect(outcome(f.moved)?.groupOpening).toMatchObject({companies: [{...kemas, companyId: b.companyId}]});
+    expect(outcome(f.moved)?.months.map(m => m.period)).toEqual(months(4, 11).map(m => `2026-${m}`));
+
+    // Corrections are written only for B's own payslips; A's payslips and runs are untouched (EA stays per company).
+    const revisions = await owner.client<{companyId: string; runCompany: string; employmentId: string}[]>`
+      select r.company_id::text as "companyId",run.company_id::text as "runCompany",r.employment_id::text as "employmentId"
+      from payroll_tax_basis_revision r join payslip p on p.id=r.payslip_id join payroll_batch run on run.id=p.batch_id`;
+    expect(new Set(revisions.map(r => r.companyId))).toEqual(new Set([coB]));
+    expect(new Set(revisions.map(r => r.runCompany))).toEqual(new Set([coB]));
+    expect(revisions.filter(r => r.employmentId === f.moved)).toHaveLength(8);
+    expect(revisions.filter(r => r.employmentId === f.control)).toHaveLength(11);
+    expect(await companyARows()).toEqual(before);
+
+    // Running it again counts nothing twice: both employees are Unchanged.
+    const again = await previewTaxBasisRecalculation(ctx, f.selection);
+    expect(again.employees.map(e => [e.id, e.status])).toEqual(expect.arrayContaining([[f.moved, 'unchanged'], [f.control, 'unchanged']]));
+    expect(again.eligibleCount).toBe(0);
+
+    // Later payroll keeps building on the one year of history: November reprocessed and December equal the control.
+    await generatePayslips(ctx, {batchId: f.november, reprocessSubset: {employmentIds: [f.moved, f.control]}});
+    expect(await pcbOf(f.november, f.moved)).toBe(await pcbOf(f.november, f.control));
+    const december = await run(coB, '2026-12');
+    expect(Number.isFinite(await pcbOf(december, f.moved))).toBe(true);
+    expect(await pcbOf(december, f.moved)).toBe(await pcbOf(december, f.control));
+  }, 300000);
+
+  it('an out-of-date preview is recorded as such with what changed, and Refresh preview through the grouped route completes', async () => {
+    const f = await transferred();
+    const preview = await previewTaxBasisRecalculation(ctx, f.selection);
+    expect(preview.eligibleCount).toBe(2);
+    // The batch opens from the reviewed preview; a Pay Item setting then changes before the employees are processed.
+    const open = await prepareReviewedTaxBasisConfirmation(ctx, {previewId: preview.previewId, previewHash: preview.previewHash});
+    const {id} = await withTenant(ctx, tx => open(tx));
+    expect(id).toEqual(expect.any(String));
+    await owner.db.update(schema.payComponent).set({name: 'Travel allowance (renamed)'}).where(eq(schema.payComponent.id, f.trv));
+    await continueTaxBasisBatch(ctx, id!);
+    const stale = await getTaxBasisBatch(ctx, id!);
+    expect({completed: stale?.completedCount, failed: stale?.failedCount, outdated: stale?.outdatedCount, display: stale?.displayStatus})
+      .toEqual({completed: 0, failed: 0, outdated: 2, display: 'needs_refresh'});
+    for (const employee of stale!.employees) expect(employee).toMatchObject({status: 'outdated', outcome: 'preview_outdated', changes: [{area: 'settings'}]});
+    expect(await owner.db.select().from(schema.payrollTaxBasisRevision)).toHaveLength(0);
+    const history = (await listTaxBasisHistory(ctx)).rows.find(row => row.batches.some(x => x.id === id));
+    expect(history).toMatchObject({failedCount: 0, outdatedCount: 2, processedCount: 2, completedCount: 0});
+
+    // "Refresh preview": the same employees, a fresh preview through the grouped route, confirmed by the user.
+    const retry = stale!.employees.filter(e => e.status === 'failed' || e.status === 'outdated').map(e => e.id).sort();
+    expect(retry).toEqual([f.moved, f.control].sort());
+    const previewJob = await requestTaxBasisGroupPreview(ctx, [{...f.selection, employmentIds: retry}], randomUUID());
+    const reviewed = await finishGroup(previewJob);
+    expect(reviewed.previews?.map(p => p.eligibleCount)).toEqual([2]);
+    expect(reviewed.employees?.find(e => e.id === f.moved)?.groupOpening).toMatchObject({companies: [{...kemas, companyId: b.companyId}]});
+    const confirmation = await finishGroup(await requestTaxBasisGroupConfirmation(ctx, previewJob));
+    expect(confirmation.batches).toEqual([expect.objectContaining({companyId: coB, id: expect.any(String), error: null, refreshable: false})]);
+    const done = await getTaxBasisBatch(ctx, confirmation.batches![0].id!);
+    expect({completed: done?.completedCount, failed: done?.failedCount, outdated: done?.outdatedCount},
+      JSON.stringify(done?.employees.map(e => [e.name, e.status, e.reason]))).toEqual({completed: 2, failed: 0, outdated: 0});
+  }, 300000);
+
+  it('a genuine problem stays Failed and names the month and Pay Item to fix', async () => {
+    const f = await transferred();
+    const preview = await previewTaxBasisRecalculation(ctx, f.selection);
+    const open = await prepareReviewedTaxBasisConfirmation(ctx, {previewId: preview.previewId, previewHash: preview.previewHash});
+    const {id} = await withTenant(ctx, tx => open(tx));
+    await owner.db.update(schema.payComponent).set({archivedAt: new Date()}).where(eq(schema.payComponent.id, f.trv));
+    await continueTaxBasisBatch(ctx, id!);
+    const failed = await getTaxBasisBatch(ctx, id!);
+    expect({completed: failed?.completedCount, failed: failed?.failedCount, outdated: failed?.outdatedCount, status: failed?.status, display: failed?.displayStatus})
+      .toEqual({completed: 0, failed: 2, outdated: 0, status: 'failed', display: 'failed'});
+    for (const employee of failed!.employees) {
+      expect(employee.status).toBe('failed');
+      expect(employee.outcome).toBeUndefined();
+      expect(employee.reason).toMatch(/^April 2026: .*TRV/);
+    }
+    expect(await owner.db.select().from(schema.payrollTaxBasisRevision)).toHaveLength(0);
+  }, 300000);
 });

@@ -4,7 +4,7 @@ import {assertModuleGate} from './module-gate';
 import {bulkJobProgress,bulkJobTx,enqueueBulkJobTx} from './bulk-job';
 import type {BulkJobPreparedStepHandler} from './bulk-job-worker';
 import {calculateTaxBasisPreview,continueTaxBasisBatch,planTaxBasisPreviewTx,prepareReviewedTaxBasisConfirmation,saveTaxBasisPreviewTx} from './payroll-tax-basis';
-import {PayrollTaxBasisError,TAX_BASIS_PREVIEW_CHUNK_SIZE,type TaxBasisEmployee,type TaxBasisHistoryRow,type TaxBasisPreview,type TaxBasisSelection} from '../lib/payroll-tax-basis';
+import {PayrollTaxBasisError,TAX_BASIS_HISTORY_CHANGED,TAX_BASIS_PREVIEW_CHUNK_SIZE,type TaxBasisEmployee,type TaxBasisHistoryRow,type TaxBasisPreview,type TaxBasisSelection} from '../lib/payroll-tax-basis';
 
 const KIND='payroll_tax_basis_group';
 const validId=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
@@ -124,7 +124,7 @@ export async function readTaxBasisGroupProgress(ctx:SessionContext,id:string,off
       sum(coalesce(outcome.failures,0)) as failures
      from bulk_job_step s left join lateral (
       select count(distinct e.employment_id) as processed,
-       count(distinct e.employment_id) filter (where e.kind='employee_failed') as failures
+       count(distinct e.employment_id) filter (where e.kind='employee_failed' and e.detail->>'outcome' is distinct from 'preview_outdated') as failures
       from payroll_tax_basis_event e
       where s.kind='confirm' and e.batch_id=(s.result->>'id')::uuid and e.kind in ('employee_completed','employee_failed')
      ) outcome on true
@@ -162,7 +162,8 @@ export async function readTaxBasisGroupProgress(ctx:SessionContext,id:string,off
   const companies=await tx.execute<{id:string;name:string}>(sql`select id,legal_name as name
    from company where tenant_id=${ctx.tenantId}::uuid and id=any(${ids(job.company_ids)})`);
   const names=new Map(companies.map(company=>[company.id,company.name]));
-  return {progress,batches:result.outcomes.map(outcome=>({...outcome,companyName:names.get(outcome.companyId)??''}))};
+  // d5dca0c1 — a company refused because its inputs changed after the preview offers "Refresh preview" on the screen.
+  return {progress,batches:result.outcomes.map(outcome=>({...outcome,companyName:names.get(outcome.companyId)??'',refreshable:!outcome.id&&outcome.error===TAX_BASIS_HISTORY_CHANGED}))};
  });
 }
 
@@ -198,7 +199,7 @@ export async function listQueuedTaxBasisRuns(ctx:SessionContext):Promise<TaxBasi
   return rows.map(row=>({
    id:'queued:'+row.runId+':'+row.companyId,kind:'queued' as const,reference:null,companyId:row.companyId,companyName:row.companyName,
    year:row.year,upToMonth:row.upToMonth,status:'pending' as const,createdAt:row.createdAt,completedAt:null,actorName:row.actorName,
-   employeeCount:row.employeeCount,processedCount:0,completedCount:0,failedCount:0,notIncludedCount:row.notIncluded,interrupted:false,batches:[],
+   employeeCount:row.employeeCount,processedCount:0,completedCount:0,failedCount:0,outdatedCount:0,notIncludedCount:row.notIncluded,interrupted:false,batches:[],
   }));
  },{readOnlySnapshot:true});
 }

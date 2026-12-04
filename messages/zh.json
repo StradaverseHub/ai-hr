@@ -37213,14 +37213,16 @@
       "unchanged": "无变化",
       "blocked": "需处理",
       "completed": "已完成",
-      "failed": "失败"
+      "failed": "失败",
+      "outdated": "预览已过期"
     },
     "batchStates": {
       "pending": "等待中",
       "processing": "处理中",
       "completed": "已完成",
       "completed_with_errors": "完成，部分失败",
-      "failed": "失败"
+      "failed": "失败",
+      "needs_refresh": "预览已过期"
     },
     "months": {
       "1": "1月",
@@ -37344,7 +37346,19 @@
     "groupOpeningEpf": "EPF",
     "groupOpeningLimits": "在集团其他公司已使用的豁免限额",
     "groupOpeningUsed": "至今已使用",
-    "groupOpeningNoLimit": "无限额"
+    "groupOpeningNoLimit": "无限额",
+    "refreshPreview": "刷新预览",
+    "outdatedHint": "部分员工未重算，因为预览后其已保存的历史、期初余额、规则或薪资项目设置发生了变化。系统未为他们保存任何内容。请刷新预览查看新数据，然后再次确认。",
+    "outdatedTitle": "预览已过期",
+    "outdatedEmployeeHint": "系统未为该员工保存任何内容。预览后以下内容发生了变化：",
+    "outdatedCount": "{count} 名预览已过期",
+    "driftAreas": {
+      "history": "薪资历史已变更",
+      "opening": "期初余额已变更",
+      "group": "集团其他公司的历史已变更",
+      "rules": "所得税规则已变更",
+      "settings": "薪资项目设置已变更"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",
