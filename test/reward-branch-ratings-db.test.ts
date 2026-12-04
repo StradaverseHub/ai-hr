@@ -126,11 +126,14 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
    expect(await saveRewardYerBranches(ctx,{year,source:'edited',reason,rows:[{employmentId:people[0],branchId:mine.id,segment:'Sales',revision:yer.rows.find(r=>r.employmentId===people[0])!.revision}]}),role)
     .toMatchObject({updated:expect.any(Number)});
   }
-  const viewer=await seat('Fictional company CTRO (Matrices viewer)',null);
-  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
-   values(${b.tenantId}::uuid,${viewer.userId}::uuid,${b.companyId}::uuid,'ctro','2000-01-01',${b.adminUserId}::uuid,'Fictional company-scoped CTRO who views the Matrices')`);
+  // A Matrices viewer (7970 / 5580): a CTRO set-up grant reads the Matrices but is not a group role grant, so it does
+  // not maintain them.
+  const viewer=await seat('Fictional CTRO set-up viewer (Matrices viewer)',null);
+  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason)
+   values(${b.tenantId}::uuid,${viewer.userId}::uuid,'ctro','2000-01-01',${b.adminUserId}::uuid,'Fictional CTRO set-up grant who views the Matrices')`);
   const pbp=await seat('Fictional PBP','pbp'),staff=await seat('Fictional employee',null);
-  expect((await rewardBranchRatingsView(viewer,year))?.canManage).toBe(false);
+  const viewerView=await rewardBranchRatingsView(viewer,year);
+  expect(viewerView).not.toBeNull();expect(viewerView!.canManage).toBe(false);
   for(const [who,ctx] of [['pbp',pbp],['viewer',viewer],['employee',staff]] as const){
    await expect(saveRewardBranchRatings(ctx,{year,source:'edited',reason,rows:[row('NOPE','AE')]}),who).rejects.toMatchObject({code:'forbidden'});
    await expect(copyRewardBranchRatings(ctx,{year,reason}),who).rejects.toMatchObject({code:'forbidden'});
@@ -149,9 +152,11 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
   const [secondCompany]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Second Hardware Sdn Bhd'}).returning();
   const [secondBu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:secondCompany.id,code:'BR2',name:'Fictional second branch unit'}).returning();
   const [first]=await owner.db.select().from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitId));
-  const [second]=await owner.db.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId:first.cycleId,companyId:secondCompany.id,businessUnitId:secondBu.id,policy:first.policy,
-   snapshotDate:first.snapshotDate,createdBy:admin.userId!}).returning();
-  await owner.db.execute(sql`update reward_unit set preparation_required=false where id=${second.id}::uuid`);
+  // Written directly with triggers off for this fixture row only (the review-creation guards need a creating session).
+  const second=await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   const [row]=await tx.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId:first.cycleId,companyId:secondCompany.id,businessUnitId:secondBu.id,policy:first.policy,
+    snapshotDate:first.snapshotDate,createdBy:admin.userId!}).returning();
+   await tx.execute(sql`update reward_unit set preparation_required=false where id=${row.id}::uuid`);return row;});
   const outsider=await hireEmployee(admin,{person:{fullName:'Fictional Second Company Employee',primaryEmail:'second@branch-ratings.test'},companyId:b.companyId,departmentId:b.deptA,
    employmentType:'full_time',hiredOn:`${year-2}-01-01`});
   await owner.db.execute(sql`insert into reward_entry(tenant_id,unit_id,employment_id,source,facts,recommendation)
@@ -177,7 +182,7 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
 
   // A PBP seated only on the second company's review sees only its person.
   const secondSeat=await seat('Fictional PBP of the second company',null);
-  await owner.db.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId:second.id,userId:secondSeat.userId,role:'pbp'});
+  await owner.db.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId:second.id,userId:secondSeat.userId!,role:'pbp'});
   const secondView=(await rewardYerBranchView(secondSeat,year))!;
   expect(secondView.rows.map(r=>[r.employmentId,r.companyId])).toEqual([[outsider.employmentId,secondCompany.id]]);
   // A plain employee and a Company CEO seat holder still read nothing.
