@@ -1,7 +1,7 @@
 # Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
 
 Reserve `8230_company_business_unit_owner`, journal index `11630`, timestamp `1795495008230`, SQL SHA-256
-`287128120405dd08e79c4d7a55defc5aed9e9af7a5f632284091f62b559882d3`. Built on main `fabaa5f372`, whose journal ends at
+`3c9312e902cd22a9cb6d3ee02bd9a6972cc6c4e02eae12c6957db80c2c26c447`. Built on main `fabaa5f372`, whose journal ends at
 `8170` (index `11570`). Allocated by the coordinator above the unapplied reservations `8190` (Cycle readiness, c0d8f827)
 and `8210` (6c833a14, other branches); its timestamp is above 8210's. Depends on 2126 (the organisation run, mapping,
 `company_org_mapping_at`, `company_org_resolve`, `company_org_hr`, `company_org_bu_usable`, `company_org_append_event`

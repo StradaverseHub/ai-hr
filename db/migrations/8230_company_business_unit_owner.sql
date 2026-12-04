@@ -401,6 +401,8 @@ BEGIN
  IF p_batch IS NULL OR p_job IS NULL OR v_actor IS NULL OR NOT EXISTS(SELECT 1 FROM bulk_job j WHERE j.id=p_job AND j.tenant_id=v_t AND j.kind='company_business_unit_retag'
   AND j.created_by=v_actor AND j.input->>'batchId'=p_batch::text AND j.state IN('preparing','running')) THEN RAISE EXCEPTION 'Business Unit re-tag is unavailable' USING ERRCODE='42501';END IF;
  SELECT array_agg(company_id ORDER BY company_id) INTO v_companies FROM company_organisation_run WHERE tenant_id=v_t AND batch_id=p_batch AND kind='business_unit' AND state='published' AND retag_job_id=p_job;
+ -- A further run of an already tagged batch (another job, not recorded on its lines) re-checks the whole batch.
+ IF v_companies IS NULL THEN SELECT array_agg(company_id ORDER BY company_id) INTO v_companies FROM company_organisation_run WHERE tenant_id=v_t AND batch_id=p_batch AND kind='business_unit' AND state='published';END IF;
  IF v_companies IS NULL THEN RETURN false;END IF;
  IF app.principal_snapshot_current() AND app.company_bu_doer_authorised(v_actor,v_companies)
   AND NOT EXISTS(SELECT 1 FROM unnest(v_companies) c WHERE NOT app.access_workforce_company(c,'workforce.maintain')) THEN RETURN true;END IF;

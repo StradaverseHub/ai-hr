@@ -60,7 +60,7 @@ it('preserves legacy choice and historical prefix, then ignores manual BU in nat
  await correctInformation(ctx,{employmentId:next.employmentId,changes:{employmentType:'part_time'},reason:review.reason,fingerprint:review.fingerprint,method:'manual'});expect((await versions(next.employmentId)).at(-1)).toMatchObject({employmentType:'part_time',businessUnitId:newBu});
  expect(await withTenant(ctx,tx=>employmentOrganisationTagsTx(tx,ctx,{employmentId:next.employmentId,asOf:today}))).toMatchObject({mappingVersionId:mapping,businessUnitId:newBu,status:'ready'});
  const warnings=await withTenant(ctx,tx=>organisationImportWarningsTx(tx,ctx,{companyId:b.companyId,asOf:today,businessUnit:'Untrusted BU',parentCompany:'Untrusted Parent'}));expect(warnings.warnings).toHaveLength(3);expect(warnings.warnings.join(' ')).toContain(mapping);expect(warnings.warnings.join(' ')).toContain('Reviewed mapped unit');
- await expect(setCompanyParent(ctx,{companyId:b.companyId,parentCompanyId:b.companyId})).rejects.toThrow('reviewed dated changes');
+ await expect(setCompanyParent(ctx,{companyId:b.companyId,parentCompanyId:b.companyId})).rejects.toThrow('Business Unit on the Organization page');
 });
 it('makes a kept Group structure mapping without a Business Unit pending, saves Personnel and blocks payroll and Rewards by employee without creating financial outputs',async()=>{
  const pendingOn=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);

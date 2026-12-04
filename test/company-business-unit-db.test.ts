@@ -119,11 +119,12 @@ it('releases a Group Rewards confirmation to owed when the doer lost workforce.m
  const batchId=await request(adminCtx(b),[{companyId:b.companyId,businessUnitId:unitA,effectiveOn:today()}]);
  expect(await approve(gr,batchId)).toMatchObject({retag:'queued'});
  const [job]=await retagJob(batchId);
- // The doer keeps their login and grants (the job's fence still holds) but no longer has workforce.maintain: switching
- // the capability on with no allow for anyone removes it from every HR Admin.
+ // The doer keeps their login and grants (the job's fence still holds) but no longer has workforce.maintain: the
+ // capability is switched on and the doer carries an explicit denial.
  const capability=(on:boolean)=>owner.db.execute(on
   ?sql`update access_capability set supported=true,bindings='[{"owner":"business-unit-retag-fixture","operation":"read-write"}]'::jsonb where id='workforce.maintain'`
   :sql`update access_capability set supported=false,bindings='[]'::jsonb where id='workforce.maintain'`);
+ await owner.db.execute(sql`insert into access_user_override(tenant_id,user_id,capability_id,effect) values(${b.tenantId}::uuid,${b.adminUserId}::uuid,'workforce.maintain','deny')`);
  await capability(true);
  try{await drainBusinessUnitRetag();}finally{await capability(false);}
  const [ended]=await owner.client<{state:string;steps_total:number}[]>`select state,steps_total from bulk_job where id=${job.id}::uuid`;
