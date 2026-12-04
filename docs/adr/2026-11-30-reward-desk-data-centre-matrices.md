@@ -201,9 +201,9 @@ Owner plans (board items 36a2e10b and a40dcebd, built together as one release; m
    the review's saved ratings (else its policy's; the most recently changed review wins), and each person's branch and
    segment. Reviews approved or posted at that moment are recorded in `reward_branch_legacy`.
 
-Read budgets (raised, recorded here as `test/read-cost-ratchets/README.md` requires): the Data Centre Data sets tab reads
-the YER Branch card (one keyset page, one more read transaction); the Branch factors tab of Matrices reads the rating
-table (one statement). The eight new actions have their own budgets. `saveBranchRatingsAction` (per review) is removed.
+Read budgets: none is raised. The Data Centre Data sets tab reads the YER Branch card (one keyset page) within its
+existing budget (measured 5 transactions, 14 statements); the Branch factors tab of Matrices has its own budget (measured
+3 transactions, 8 statements with 201 branches). The eight new actions have their own budgets. `saveBranchRatingsAction` (per review) is removed.
 Tests: `test/reward-branch-ratings-model.test.ts`, `test/reward-branch-ratings-db.test.ts`,
 `test/reward-branch-rating-table.dom.test.tsx`, `test/reward-yer-branch-card.dom.test.tsx`,
 `test/reward-cycle-readiness.test.ts` (D05 / M05), `test/reward-data-centre-read-budget.test.ts`.

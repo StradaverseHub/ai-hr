@@ -69,8 +69,8 @@ type Key='checkPage'|'setsPage'|'matricesPage'|'branchRatingsPage'|'previewCycle
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // The pages read the scoped session first (the standard admin guard, lib/scope.ts): one more transaction each.
  checkPage:{transactions:2,statements:6},
- // 36a2e10b + a40dcebd: the Data sets tab also reads the YER Branch card (one keyset page; ADR note 2026-12-05).
- setsPage:{transactions:6,statements:20},
+ // 36a2e10b + a40dcebd: the Data sets tab also reads the YER Branch card (one keyset page) within its budget.
+ setsPage:{transactions:5,statements:16},
  matricesPage:{transactions:2,statements:7},
  branchRatingsPage:{transactions:2,statements:42},
  previewCycleRefreshAction:{transactions:1,statements:16},

@@ -100,7 +100,8 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
 
   // The application role reaches the tables only through the 8290 definers.
   for(const table of ['reward_branch_rating','reward_yer_branch','reward_branch_legacy'])
-   await expect(withTenant(admin,tx=>tx.execute(sql.raw(`select count(*) from public.${table}`))),table).rejects.toThrow(/permission denied/);
+   await expect(withTenant(admin,tx=>tx.execute(sql.raw(`select count(*) from public.${table}`))).catch((error:{cause?:{code?:string}})=>{throw error.cause??error;}),table)
+    .rejects.toMatchObject({code:'42501'});
 
   const other=await seedBase();await setModule(other.tenantId,'rewards','active');const otherAdmin=await entitledCtx(other);
   expect((await rewardBranchRatingsView(otherAdmin,year))?.rows??[]).toEqual([]);
@@ -207,6 +208,7 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
   expect(values.map(v=>[v.source,v.segment])).toEqual([['backfill','Sales'],['backfill','Sales'],['backfill','Sales']]);
   expect((await priced())[people[0]].suggestedMultiplierBp).toBe(12000);
   // An approved review is recorded as legacy: it keeps its own values and no change reaches it.
+  await owner.db.execute(sql`update reward_unit set preparation_required=false where id=${unitId}::uuid`);
   await owner.db.execute(sql`update reward_unit set status='approved' where id=${unitId}::uuid`);
   await owner.db.execute(sql.raw(legacy));
   expect((await owner.db.execute(sql`select 1 from reward_branch_legacy where unit_id=${unitId}::uuid`)).length).toBe(1);
