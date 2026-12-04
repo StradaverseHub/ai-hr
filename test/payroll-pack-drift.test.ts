@@ -52,6 +52,8 @@ const BOUNDARIES = [
   // r424 (50ed39e1) — the closed-run read the clocking import refuses days on. Payroll implementation, kept
   // out of core/payroll.ts (pinned byte-identical by r415); listed here AND in ALWAYS_ALLOWED like back-pay.
   'core/payroll-closed-runs',
+  // Board 6c833a14 — Payroll Exclusion's owner: payroll implementation, consumed through the facade.
+  'core/payroll-exclusion',
   'core/payroll-leave',
   'core/payroll-attendance-allowance',
   // The approved formula-OT pricing/transfer implementation is exported by the Payroll facade.
@@ -110,6 +112,7 @@ const ALWAYS_ALLOWED = [
   'core/payroll-overtime-pattern.ts',
   'core/back-pay.ts', // 2ef69d1e — Back Pay (Arrears); see the BOUNDARIES note above
   'core/payroll-closed-runs.ts', // r424 — see the BOUNDARIES note above
+  'core/payroll-exclusion.ts', // Board 6c833a14 — see the BOUNDARIES note above
   'core/payroll-leave.ts',
   'core/payroll-cycle.ts',
   'core/payroll-config.ts',

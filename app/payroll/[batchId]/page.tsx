@@ -10,7 +10,7 @@ import { formatPayPeriodMonth } from '@/lib/hr-date';
 import { requireAdmin } from '@/lib/authz';
 import { payrollRunRegisterPage, payrollHasRetiredAttendanceFormulaInputs, listBatchRecalcPayslipIdentities, listRecalcChangeCategories, listReprocessEmployeeOutcomes, leaverAdvisory, preProcessAdvisory, type PreProcessAdvisory, type BatchScope } from '@/core/payroll';
 import { payrollReadiness, type PayrollReadiness } from '@/core/payroll-readiness';
-import {batchScopeHeadcount,listClosedRunHistoryChanges} from '@/packs/payroll/service';
+import {batchScopeHeadcount,listClosedRunHistoryChanges,payrollExclusionRunCount} from '@/packs/payroll/service';
 import { reverseRetiredAttendanceFormulaAction } from './retired-attendance-formula-action';
 import {PendingMoneyStatus,PendingOvertimeCashAmount,PendingOvertimeCashDetails} from './pending-overtime';
 import { payrollPrecheckProfileHref } from '@/lib/payroll-precheck-profile';
@@ -164,6 +164,8 @@ export default async function BatchPage({
   };
   const totals = (batch.totals ?? {}) as Record<string, number>;
   const draftHeadcount = batch.status === 'draft' ? await batchScopeHeadcount(s, batchId) : null;
+  // 6c833a14 — who Payroll Exclusion keeps out of this draft run's month (whole month) or pays for part of it.
+  const draftExcluded = batch.status === 'draft' ? await payrollExclusionRunCount(s, batchId) : null;
   const leavers = batch.status === 'draft' ? await leaverAdvisory(s, batchId) : [];
   // Pre-processing checks (feedback f1564110, Phase 1): validate employee master data BEFORE the run
   // is calculated. Blockers (no salary record) disable Generate outright; warnings (no statutory
@@ -802,7 +804,7 @@ export default async function BatchPage({
 
       {batch.status === 'draft' && (
         <Card className="overflow-hidden">
-          <div className="grid grid-cols-2 divide-x divide-border sm:grid-cols-4">
+          <div className={`grid grid-cols-2 divide-x divide-border ${draftExcluded && (draftExcluded.excluded > 0 || draftExcluded.partial > 0) ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
             <div className="p-3">
               <div className="text-xs text-muted-foreground">{t('summaryPeriod')}</div>
               <div className="text-sm font-medium">{batch.payPeriod}</div>
@@ -825,6 +827,23 @@ export default async function BatchPage({
               <div className="text-xs text-muted-foreground">{t('summaryHeadcount')}</div>
               <div className="text-sm font-medium">{draftHeadcount ?? '—'}</div>
             </div>
+            {draftExcluded && (draftExcluded.excluded > 0 || draftExcluded.partial > 0) && (
+              <div className="p-3" data-payroll-excluded-cell="">
+                <div className="text-xs text-muted-foreground">{t('summaryExcluded')}</div>
+                <div className="flex items-baseline gap-2 text-sm font-medium">
+                  {draftExcluded.excluded}
+                  <Link
+                    href={`/payroll/exclusion?${new URLSearchParams({ company: draftExcluded.companyId, period: draftExcluded.payPeriod, status: 'all' })}`}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {t('summaryExcludedView')}
+                  </Link>
+                </div>
+                {draftExcluded.partial > 0 && (
+                  <div className="text-xs text-muted-foreground">{t('summaryExcludedPartial', { count: draftExcluded.partial })}</div>
+                )}
+              </div>
+            )}
           </div>
         </Card>
       )}

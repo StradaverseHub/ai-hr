@@ -109,6 +109,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/payroll/payrollStatutoryForms": {"id": "shell.payrollStatutoryForms", "sourceOwner": "packs/payroll/index.ts", "sourceKey": "shell-slot:payrollStatutoryForms", "status": "declared"},
   "audience/admin/payroll/payrollPaymentSubmission": {"id": "shell.payrollPaymentSubmission", "sourceOwner": "packs/payroll/index.ts", "sourceKey": "shell-slot:payrollPaymentSubmission", "status": "declared"},
   "audience/admin/payroll/payrollSettings": {"id": "shell.payrollSettings", "sourceOwner": "packs/payroll/index.ts", "sourceKey": "shell-slot:payrollSettings", "status": "declared"},
+  "audience/admin/payroll/payrollExclusion": {"id": "shell.payrollExclusion", "sourceOwner": "packs/payroll/index.ts", "sourceKey": "shell-slot:payrollExclusion", "status": "declared"},
   "audience/admin/reports/reportMaster": {"id": "shell.reportMaster", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:reportMaster", "status": "declared"},
   "audience/admin/reports/reportAttendance": {"id": "shell.reportAttendance", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:reportAttendance", "status": "declared"},
   "audience/admin/reports/reportLeave": {"id": "shell.reportLeave", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:reportLeave", "status": "declared"},
