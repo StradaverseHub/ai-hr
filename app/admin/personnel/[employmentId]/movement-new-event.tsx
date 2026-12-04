@@ -21,7 +21,8 @@ import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/der
 // state. The tab shell injects the hidden `tab` field on submit, so the save lands back on the Movement tab.
 import { startTransition, useRef, useState, useActionState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ProfileOptionSelect } from '@/components/profile-option-select';
+import { Combobox } from '@/components/ui/combobox';
+import { organisationChoiceLabels, sortChoicesByLabel } from '@/lib/organisation-choice-label';
 import { personnelWorkflowControl, personnelWorkflowInput, personnelFormLabel, personnelFormCatalog, personnelFormChoices } from '@/lib/personnel-form-contract';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { DatabaseErrorText } from '@/components/database-error-text';
@@ -491,17 +492,34 @@ export function MovementNewEvent({
    * b7b22514 — two things were added here, and both exist only because the option list can now CHANGE
    * while the form is open (an Entity Transfer re-scoping to the destination company).
    *
-   * `key` forces a REMOUNT when the scope changes. These are uncontrolled selects: without it React keeps
-   * the DOM node and `defaultValue` is ignored on re-render, so the browser would silently keep whatever
-   * was selected — or, if that option no longer exists, fall back to the first one in the new list. Either
-   * way HR would submit a value they never chose.
+   * `key` forces a REMOUNT when the scope changes, and the same scope-qualified slot holds the pick (see
+   * CONTROLLED MODE below): a value chosen from one company's list is never carried into another's.
    *
-   * `preselect` refuses to pre-fill an id the new list does not contain, and the placeholder option below
-   * is what that empties INTO. A required picker (emptyLabel null — Department) normally has no empty
-   * option, which is right when the stored value is always in the list; on a company move it is not, and
-   * without somewhere valid to sit the browser would auto-select the destination's first department. An
-   * empty submission is refused by name ("Department is required"), which is the honest outcome.
+   * `preselect` refuses to pre-fill an id the new list does not contain, and the empty row is what that
+   * empties INTO. An empty Department is refused by name ("Department is required"), which is the honest
+   * outcome.
+   *
+   * de4294b2 — the long reference pickers are the searchable Combobox the Currency row already uses (A to Z,
+   * type-ahead). Display only: the value posted under the same name is the id it always was.
+   *
+   * CROSS-COMPANY ISOLATION: Combobox resurrects an off-list value as a pre-selected "legacy" row and posts it.
+   * So it is given the sanitized `preselect` (empty when the id is not in the scoped list), never the raw
+   * after.* value, and keeps the scopeCompanyId remount key: on an Entity Transfer the leaving company's
+   * department/position is blanked, never submitted.
+   *
+   * CONTROLLED MODE: only Combobox's controlled mode drops its empty row from a search, which is what lets a
+   * non-matching search show "No results found" (the reporter's approved behaviour). So each pick is held in
+   * `picks`, keyed by its slot. A select() slot carries the scope company, so a pick made for one company is
+   * never offered as the value under another.
+   *
+   * TOUCHED: a Combobox selection changes its hidden input through React state, so no bubbling change event
+   * reaches onChangeCapture below. The pick handler records the field instead, exactly as a native select did.
    */
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const pick = (slot: string, field: keyof typeof MOVEMENT_FORM_IDS | null) => (next: string) => {
+    setPicks((previous) => ({ ...previous, [slot]: next }));
+    if (field) touched.current.add(personnelWorkflowControl(movementField(field),'movement').name);
+  };
   const select = (
     name: keyof typeof MOVEMENT_FORM_IDS,
     value: string | null,
@@ -509,22 +527,37 @@ export function MovementNewEvent({
     emptyLabel: string | null,
   ) => {
     const preselect = options.some((o) => o.id === value) ? (value ?? '') : '';
+    const slot = `${name}-${scopeCompanyId}`;
     return (
-      <select key={`${name}-${scopeCompanyId}`} {...personnelWorkflowControl(movementField(name),'movement')} defaultValue={preselect} className={inputCls}>
-        {(emptyLabel != null || preselect === '') && (
-          <option value="">{emptyLabel ?? t('form.selectPlaceholder')}</option>
-        )}
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
+      <Combobox
+        key={slot}
+        controlled
+        name={personnelWorkflowControl(movementField(name),'movement').name}
+        value={picks[slot] ?? preselect}
+        options={sortChoicesByLabel(options.map((o) => ({ value: o.id, label: o.name })))}
+        placeholder={emptyLabel ?? t('form.selectPlaceholder')}
+        searchPlaceholder={t('form.searchPlaceholder')}
+        noResultsLabel={t('form.noResults')}
+        legacySuffix={tPay('optionLegacySuffix')}
+        onValueChange={pick(slot, name)}
+      />
     );
   };
 
+  /** de4294b2 — the organisation labels: duplicate labels are still qualified by organisationChoiceLabels, then A to Z. */
   const text = (name: 'orgDivision'|'employmentCategory'|'orgRegion'|'orgBranch'|'orgTeam'|'orgSection'|'orgLine'|'orgBase', value: string | null) => (
-    <ProfileOptionSelect key={name} {...personnelWorkflowControl(movementField(name),'movement')} name={personnelWorkflowControl(movementField(name),'movement').name} personnelFieldId={movementField(name)} value={value} options={personnelFormCatalog(movementField(name),profileOptions)} placeholder={tPay('optionNotSet')} legacySuffix={tPay('optionLegacySuffix')} className={inputCls} />
+    <Combobox
+      key={name}
+      controlled
+      name={personnelWorkflowControl(movementField(name),'movement').name}
+      value={picks[name] ?? value}
+      options={sortChoicesByLabel(organisationChoiceLabels(personnelFormCatalog(movementField(name),profileOptions)).map((o) => ({ value: o.value, label: o.displayLabel })))}
+      placeholder={tPay('optionNotSet')}
+      searchPlaceholder={t('form.searchPlaceholder')}
+      noResultsLabel={t('form.noResults')}
+      legacySuffix={tPay('optionLegacySuffix')}
+      onValueChange={pick(name, name)}
+    />
   );
 
   // The requested field order, top to bottom (feedback 08913328).
@@ -532,16 +565,29 @@ export function MovementNewEvent({
   const historySelect = (field: 'companyId' | 'departmentId' | 'positionId' | 'businessUnitId' | 'locationId' | 'employmentType', options: MovementOption[]) => (
     <label key={field} className="block space-y-1 text-sm">
       <span className="text-xs font-medium text-muted-foreground">{label(movementField(field))}</span>
-      <select key={field === 'companyId' || field === 'employmentType' ? field : historyCompany}
-        name={`history.${field}`} defaultValue={field === 'companyId' ? historyCompany : ''} className={inputCls}
-        onChange={field === 'companyId' ? (event) => setHistoryCompany(event.target.value) : undefined}>
-        <option value="">{t('form.historyUnchanged')}</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
+      {field === 'companyId' || field === 'employmentType' ? (
+        // de4294b2 — Company (short, and it re-scopes the pickers below) and Employment Type (a short curated order) stay native.
+        <select key={field}
+          name={`history.${field}`} defaultValue={field === 'companyId' ? historyCompany : ''} className={inputCls}
+          onChange={field === 'companyId' ? (event) => setHistoryCompany(event.target.value) : undefined}>
+          <option value="">{t('form.historyUnchanged')}</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        // de4294b2 — the long placement lists are searchable and A to Z; still remounted (blank) on a company change.
+        <Combobox key={historyCompany} controlled
+          name={`history.${field}`} value={picks[`history.${field}-${historyCompany}`] ?? ''}
+          onValueChange={pick(`history.${field}-${historyCompany}`, null)}
+          options={sortChoicesByLabel(options.map((o) => ({ value: o.id, label: o.name })))}
+          placeholder={t('form.historyUnchanged')}
+          searchPlaceholder={t('form.searchPlaceholder')}
+          noResultsLabel={t('form.noResults')}
+          legacySuffix={tPay('optionLegacySuffix')} />
+      )}
     </label>
   );
   const dateContext=(field:string,title:string,before:string|null|undefined,afterValue=before)=>
