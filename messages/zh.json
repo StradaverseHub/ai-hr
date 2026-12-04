@@ -25853,7 +25853,7 @@
       "noReduction": "薪资审核中不允许降低薪资。",
       "appliesOnlyTo": "仅适用于本次审核：{company} / {unit}",
       "saveUnitMultiplierFor": "保存 {unit} 的单位系数",
-      "saveLumpFor": "保存 {unit} 的一次性奖金",
+      "saveLumpFor": "保存 {company} 的一次性奖金",
       "suggestedTitle": "建议单位系数",
       "achievement": "PAT 达成率（实际 / 目标）",
       "targetMonths": "目标奖金月数",
@@ -26409,17 +26409,17 @@
       "auto": "使用建议金额（{amount}）",
       "autoHelp": "预算变化时随建议金额调整。",
       "set": "设定金额",
-      "setHelp": "为本业务单位所有符合资格者设定至少 MYR 0.01 的固定金额。",
-      "withhold": "本业务单位不发放",
-      "withholdHelp": "本业务单位无人获得一次性奖励。",
+      "setHelp": "为本公司所有符合资格者设定至少 MYR 0.01 的固定金额。",
+      "withhold": "本公司不发放",
+      "withholdHelp": "本公司无人获得一次性奖励。",
       "aboveSuggestion": "该金额超出剩余预算可支持的金额（建议 {amount}）。",
       "reasonRequired": "原因（必填）",
       "reasonOptional": "原因（选填）",
       "reasonHelp": "不发放须填写至少 10 个字符的原因。",
-      "confirm": "确定不向 {unit} 的 {count} 人发放一次性奖励？",
-      "confirmAll": "确定不向 {unit} 所有符合资格者发放一次性奖励？",
+      "confirm": "确定不向 {company} 的 {count} 人发放一次性奖励？",
+      "confirmAll": "确定不向 {company} 所有符合资格者发放一次性奖励？",
       "cancel": "取消",
-      "withheldNote": "{name} 于 {date} 决定本业务单位不发放一次性奖励。",
+      "withheldNote": "{name} 于 {date} 决定本公司不发放一次性奖励。",
       "someone": "一名审核人"
     },
     "lumpImpact": {
@@ -26603,7 +26603,15 @@
           "withhold": "请输入至少10个字符的原因。",
           "decision": "请选择有效的个案决定。",
           "successor": "请从列表中选择继任者。"
-        }
+        },
+        "toGradeLabel": "升至 JG {grade} · {label}",
+        "upgrading": "升级",
+        "noRange": "无薪酬范围",
+        "fromCalibration": "来自校准",
+        "clearTitle": "移除此晋升？",
+        "clearHelp": "{name} 将恢复为不晋升。晋升加薪、继任者和业务理由将被移除。",
+        "clearConfirm": "移除晋升",
+        "clearCancel": "保留晋升"
       },
       "panel": {
         "suggested": "建议 {value}",
@@ -26906,7 +26914,9 @@
         "special": "特别调整"
       },
       "withheldAward": "暂不发放：{reason}",
-      "catchUpCandidate": "追补候选人：CR 低于下限的 STAR 或 SSTAR。不会自动加入追补；如需追补，请作为特别调整输入。"
+      "catchUpCandidate": "追补候选人：CR 低于下限的 STAR 或 SSTAR。不会自动加入追补；如需追补，请作为特别调整输入。",
+      "invalidGrade": "此人的职级不是本公司 System Labels › Job Grade 中的有效职级。请在那里更正；更正前不会为此人计算任何金额。",
+      "outsideCalibration": "此晋升提名不在人才校准范围内，将作为例外随审批包一同提交。"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -49670,7 +49680,6 @@
   },
   "rewardTeamReview": {
     "title": "团队评审",
-    "showing": "显示：{bu} · {company} · {stage} · 年终评审 {cycle} · 数据截至 {date}",
     "activityLink": "查看本公司的活动记录",
     "tabs": {
       "label": "公司",
@@ -49732,9 +49741,6 @@
     },
     "flags": {
       "title": "标记 · {count}",
-      "hide": "隐藏",
-      "show": "显示标记 · {count}",
-      "aside": "标记",
       "help": "例外会随资料包传递到每一级。",
       "helpBlocked": "请先清除阻断项，才能继续推进。例外会随资料包传递到每一级。",
       "none": "没有标记。所有数字都在规则范围内。",
@@ -49754,7 +49760,7 @@
       "caseDecision": "PIP 或 ER 个案：由 Group Rewards 与 PBP 在数据检查中记录决定。"
     },
     "salary": {
-      "title": "加薪",
+      "title": "加薪明细",
       "planPeople": "{count, plural, other {# 人}}参与 · 薪资 {payroll}/月",
       "ofBudgetUsed": "预算已使用",
       "usedOf": "{used} / {pool}",
@@ -49773,7 +49779,7 @@
       "matrix": "绩效加薪矩阵 · 按评级和薪酬位置"
     },
     "bonus": {
-      "title": "奖金",
+      "title": "奖金明细",
       "branch": "分行系数结构",
       "lump": "一次性奖励 · 感谢心意",
       "lumpSummary": "{people, plural, other {# 人获得}}公司一次性奖励。"
@@ -49793,7 +49799,6 @@
       "newBasic": "新基本工资",
       "bonus": "奖金",
       "lump": "一次性奖励",
-      "flag": "标记",
       "flags": "{count, plural, other {# 个标记}}",
       "jg": "JG {grade}",
       "cr": "CR {value}",
@@ -49811,7 +49816,23 @@
         "cr": "CR 以职级中点计算；晋升按新职级计算。",
         "click": "点击列标题排序，点击姓名打开人员卡片。",
         "dot": "红点：阻断标记。"
-      }
+      },
+      "thisReview": "本次评审",
+      "rangeMissing": "缺少薪酬范围",
+      "rangeMissingHelp": "本次评审未为该职级设置薪酬范围，因此不计算加薪。",
+      "jgLabel": "JG {grade} · {label}",
+      "invalidGrade": "无效职级",
+      "invalidGradeHelp": "JG {grade} 不是本公司 System Labels › Job Grade 中的有效职级。在那里更正之前，不会为此人计算任何金额。",
+      "caseNeeded": "需要业务理由",
+      "columns": "列",
+      "column": {
+        "history": "人才 · 绩效历史",
+        "currentBasic": "当前基本工资",
+        "promotion": "晋升 %",
+        "special": "特别调整",
+        "bonus": "奖金"
+      },
+      "howToRead": "如何阅读此表"
     },
     "chips": {
       "all": "全部",
@@ -49829,7 +49850,6 @@
       "location": "地点",
       "costCentre": "成本中心",
       "all": "全部",
-      "apply": "应用",
       "clear": "清除筛选",
       "showing": "显示 {shown} / {total} 人"
     },
@@ -49853,7 +49873,8 @@
       "range": {
         "below": "低于薪酬范围下限",
         "in": "在范围内",
-        "above": "高于薪酬范围上限"
+        "above": "高于薪酬范围上限",
+        "missing": "无薪酬范围"
       },
       "increment": "加薪",
       "meritAmount": "绩效加薪金额",
@@ -49899,7 +49920,8 @@
       },
       "flags": "此人的标记 · {count}",
       "notes": "备注"
-    }
+    },
+    "rewardYear": "奖励年度 {year}"
   },
   "rewardApprovals": {
     "title": "审批",

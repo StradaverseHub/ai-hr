@@ -54,3 +54,11 @@ export function rewardReturnTargets(stage:RewardStage,roles:readonly RewardRole[
  if((stage==='gr'||stage==='ctro'||stage==='ec')&&roles.includes(stage))return ['bg','bu'];
  return [];
 }
+
+/** 4f76a39f — the three history years of a review: its own reward year last ("This review", this cycle's calibrated
+ *  ratings) and the two before it (final ratings from reward history). Worked out from the review's reward year, never
+ *  fixed, and shared by the People table, the person card and the header so they cannot disagree. */
+export function rewardReviewYears(year:number):[number,number,number]{
+ if(!Number.isInteger(year))throw new Error('Invalid reward year.');
+ return [year-2,year-1,year];
+}

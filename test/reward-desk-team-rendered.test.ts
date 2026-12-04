@@ -77,7 +77,22 @@ it('renders the Reward Desk v42 Team Review, Approvals and Activity for each of 
   expect(main).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(main).toContain(unit.company);
   for(const name of [t.salary.title,t.bonus.title,t.people.title])expect(await page.getByRole('heading',{name,exact:true}).count(),`${step.persona} ${name}`).toBeGreaterThan(0);
-  expect(await page.getByRole('complementary',{name:t.flags.aside}).count(),`${step.persona} Flags panel`).toBe(1);
+  // 251eb59b: no Flags column; the header's Flags (n) button opens the Flags drawer.
+  expect(await page.locator('[data-team-review] aside').count(),`${step.persona} no Flags column`).toBe(0);
+  const flagsButton=page.locator('[data-team-flags-button]');
+  expect(await flagsButton.count(),`${step.persona} Flags button`).toBe(1);
+  await flagsButton.click();await page.locator('[data-team-flags]').waitFor();
+  expect(await page.getByRole('dialog').getByRole('heading',{name:/^Flags · \d+$/}).count(),`${step.persona} Flags drawer`).toBe(1);
+  await page.keyboard.press('Escape');await page.locator('[data-team-flags]').waitFor({state:'detached'});
+  // 251eb59b: the People table fits a 1366 px laptop screen beside the side menu without scrolling sideways.
+  if(step.persona==='ceoA'){
+   await page.setViewportSize({width:1366,height:900});await settle(page);
+   const fit=await page.locator('[data-team-people]').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth,table:(node.querySelector('table') as HTMLElement|null)?.offsetWidth??0,columns:[...node.querySelectorAll('thead th')].map(th=>Math.round((th as HTMLElement).getBoundingClientRect().width))}));
+   writeFileSync(join(evidence,'rd42-team-people-fit-1366.json'),JSON.stringify(fit));
+   await page.screenshot({path:join(evidence,'rd42-team-form-ceoA-1366.png'),fullPage:true});
+   expect(fit.scroll,`People table width at 1366 px ${JSON.stringify(fit)}`).toBeLessThanOrEqual(fit.client+1);
+   await page.setViewportSize({width:1440,height:960});
+  }
   for(const name of step.buttons)expect(await page.getByRole('button',{name,exact:true}).count(),`${step.persona} ${name}`).toBeGreaterThan(0);
   for(const name of step.absent)expect(await page.getByRole('button',{name,exact:true}).count(),`${step.persona} no ${name}`).toBe(0);
   // Leakage: the Company CEO never sees another company's name on the form.
