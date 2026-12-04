@@ -51209,6 +51209,7 @@
       "title": "YER Branch",
       "source": "Muat naik atau edit",
       "description": "Dipaparkan hanya untuk syarikat dengan bonus faktor cawangan. Cawangan yang penarafannya digunakan untuk bonus setiap orang, ditetapkan bagi setiap tahun ganjaran.",
+      "readOnly": "Baca sahaja: kakitangan dalam semakan di mana anda ialah PBP. Group Rewards menyelenggara nilai ini.",
       "summary": "YER Branch untuk {year}: {assigned, number} daripada {total, plural, other {# pekerja layak bonus}} telah ditetapkan",
       "missing": "{count, number} tiada",
       "blocks": "nilai yang tiada menghalang borang syarikat daripada dihantar",

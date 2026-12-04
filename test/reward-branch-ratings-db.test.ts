@@ -1,8 +1,10 @@
 /** Boards 36a2e10b (Branch performance rating table) and a40dcebd (YER Branch and bonus segment in Data Centre) on a
  * real database with fictional data, migration 8290 and packs/rewards/branch-ratings.ts:
- *  - rights: the group administrator (a maintainer) reads and saves both tables; a PBP seat holder reads the rating table
- *    only (no save, no Data Centre YER Branch); a Company CEO seat holder and an employee read neither; the application
- *    role cannot read the tables directly; another tenant sees none of it;
+ *  - rights: the maintainers (Group Rewards, CTRO and HR Admin for the whole group, and the group administrator) read
+ *    and save both tables; a PBP seat holder and a Matrices viewer read the rating table only; a PBP reads the YER
+ *    Branch of the people of their own released reviews' companies (the Data check's visibility rule), read only; a
+ *    Company CEO seat holder and an employee read neither; the application role cannot read the tables directly;
+ *    another tenant sees none of it;
  *  - one owner per fact: the review prices each person from the table's rating of their Data Centre YER Branch and
  *    their Data Centre segment (UA is nil, no rating or no YER Branch is nil and blocks PPCH-01); the stored entries keep
  *    their own branch and segment;
@@ -23,7 +25,7 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {defaultPolicy} from '../packs/rewards/model';
-import {copyRewardBranchRatings,copyRewardYerBranches,getRewardUnit,rewardBranchRatingsView,rewardBranchRecalcJobHandler,rewardYerBranchView,saveRewardBranchRatings,saveRewardYerBranches,
+import {copyRewardBranchRatings,copyRewardYerBranches,getRewardUnit,rewardBranchRatingsView,rewardYerTemplate,rewardBranchRecalcJobHandler,rewardYerBranchView,saveRewardBranchRatings,saveRewardYerBranches,
  RewardBranchError} from '../packs/rewards/service';
 import {adminCtx,closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -89,6 +91,7 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
   const pbpView=(await rewardBranchRatingsView(pbp,year))!;
   expect(pbpView.canManage).toBe(false);expect(pbpView.rows.map(r=>r.code)).toEqual(['IPH','KLG']);
   await expect(saveRewardBranchRatings(pbp,{year,source:'edited',reason,rows:[row('SAL','AE')]})).rejects.toMatchObject({code:'forbidden'});
+  // The review is still preparing, so the PBP seat is not yet in its audience: no YER Branch rows.
   expect(await rewardYerBranchView(pbp,year)).toBeNull();
   await expect(saveRewardYerBranches(pbp,{year,source:'edited',reason,rows:[{employmentId:people[0],branchId:null,segment:'Sales'}]})).rejects.toBeInstanceOf(RewardBranchError);
 
@@ -106,6 +109,80 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
   const other=await seedBase();await setModule(other.tenantId,'rewards','active');const otherAdmin=await entitledCtx(other);
   expect((await rewardBranchRatingsView(otherAdmin,year))?.rows??[]).toEqual([]);
   expect((await rewardYerBranchView(otherAdmin,year))?.total??0).toBe(0);
+ },180_000);
+
+ it('lets Group Rewards, CTRO and HR Admin for the whole group edit both tables, and refuses a PBP, a Matrices viewer and an employee',async()=>{
+  const holder=async(name:string,role:'gr'|'ctro'|'hr_admin')=>{const a=await seat(name,null);
+   await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${a.userId}::uuid,${role},true,1)`);return a;};
+  const editors={gr:await holder('Fictional Group Rewards','gr'),ctro:await holder('Fictional CTRO','ctro'),hr_admin:await holder('Fictional Rewards HR Admin','hr_admin')};
+  for(const [role,ctx] of Object.entries(editors)){
+   const code=`E${role.slice(0,3).toUpperCase()}`;
+   expect(await saveRewardBranchRatings(ctx,{year,source:'edited',reason,rows:[row(code,'ME')]}),role).toMatchObject({changed:1});
+   const view=(await rewardBranchRatingsView(ctx,year))!;
+   expect(view.canManage,role).toBe(true);
+   const mine=view.rows.find(r=>r.code===code)!;
+   const yer=(await rewardYerBranchView(ctx,year))!;
+   expect(yer.canManage,role).toBe(true);expect(yer.total,role).toBe(3);
+   expect(await saveRewardYerBranches(ctx,{year,source:'edited',reason,rows:[{employmentId:people[0],branchId:mine.id,segment:'Sales',revision:yer.rows.find(r=>r.employmentId===people[0])!.revision}]}),role)
+    .toMatchObject({updated:expect.any(Number)});
+  }
+  const viewer=await seat('Fictional company CTRO (Matrices viewer)',null);
+  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
+   values(${b.tenantId}::uuid,${viewer.userId}::uuid,${b.companyId}::uuid,'ctro','2000-01-01',${b.adminUserId}::uuid,'Fictional company-scoped CTRO who views the Matrices')`);
+  const pbp=await seat('Fictional PBP','pbp'),staff=await seat('Fictional employee',null);
+  expect((await rewardBranchRatingsView(viewer,year))?.canManage).toBe(false);
+  for(const [who,ctx] of [['pbp',pbp],['viewer',viewer],['employee',staff]] as const){
+   await expect(saveRewardBranchRatings(ctx,{year,source:'edited',reason,rows:[row('NOPE','AE')]}),who).rejects.toMatchObject({code:'forbidden'});
+   await expect(copyRewardBranchRatings(ctx,{year,reason}),who).rejects.toMatchObject({code:'forbidden'});
+   await expect(saveRewardYerBranches(ctx,{year,source:'edited',reason,rows:[{employmentId:people[1],branchId:null,segment:'Sales'}]}),who).rejects.toMatchObject({code:'forbidden'});
+   await expect(copyRewardYerBranches(ctx,{year,reason}),who).rejects.toMatchObject({code:'forbidden'});
+   await expect(rewardYerTemplate(ctx,year),who).rejects.toMatchObject({code:'forbidden'});
+  }
+  expect((await rewardBranchRatingsView(admin,year))!.rows.map(r=>r.code)).toEqual(['ECTR','EGR','EHR_']);
+ },180_000);
+
+ it('lets a PBP read the YER Branch of their own released reviews\' companies only, read only, under the Data check\'s rule',async()=>{
+  await saveRewardBranchRatings(admin,{year,source:'edited',reason,rows:[row('KLG','ME')]});
+  const klg=(await rewardBranchRatingsView(admin,year))!.rows[0];
+  await saveRewardYerBranches(admin,{year,source:'edited',reason,rows:people.map(employmentId=>({employmentId,branchId:klg.id,segment:'Sales'}))});
+  // A second company's branch-factor review of the same year, with one person; the PBP holds no seat on it.
+  const [secondCompany]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Second Hardware Sdn Bhd'}).returning();
+  const [secondBu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:secondCompany.id,code:'BR2',name:'Fictional second branch unit'}).returning();
+  const [first]=await owner.db.select().from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitId));
+  const [second]=await owner.db.insert(schema.rewardUnit).values({tenantId:b.tenantId,cycleId:first.cycleId,companyId:secondCompany.id,businessUnitId:secondBu.id,policy:first.policy,
+   snapshotDate:first.snapshotDate,createdBy:admin.userId!}).returning();
+  await owner.db.execute(sql`update reward_unit set preparation_required=false where id=${second.id}::uuid`);
+  const outsider=await hireEmployee(admin,{person:{fullName:'Fictional Second Company Employee',primaryEmail:'second@branch-ratings.test'},companyId:b.companyId,departmentId:b.deptA,
+   employmentType:'full_time',hiredOn:`${year-2}-01-01`});
+  await owner.db.execute(sql`insert into reward_entry(tenant_id,unit_id,employment_id,source,facts,recommendation)
+   select tenant_id,${second.id}::uuid,${outsider.employmentId}::uuid,source||jsonb_build_object('employmentId',${outsider.employmentId}::text,'personId',${outsider.personId}::text),facts,recommendation
+   from reward_entry where unit_id=${unitId}::uuid and employment_id=${people[0]}::uuid`);
+  expect((await rewardYerBranchView(admin,year))!.total).toBe(4);
+
+  // Released to the Company CEO: the PBP seat on the first review is in its audience.
+  await owner.db.execute(sql`update reward_unit set preparation_required=false where id=${unitId}::uuid`);
+  // The Data check's rule: only validated people; the third person is not yet reviewed.
+  await owner.db.execute(sql`update reward_entry set facts=facts||'{"reviewed":false}'::jsonb where unit_id=${unitId}::uuid and employment_id=${people[2]}::uuid`);
+  const pbp=await seat('Fictional PBP of the first company','pbp');
+  const view=(await rewardYerBranchView(pbp,year))!;
+  expect(view.canManage).toBe(false);
+  expect(view.total).toBe(2);expect(view.missing).toBe(0);
+  expect(view.rows.map(r=>r.employmentId).sort()).toEqual([people[0],people[1]].sort());
+  expect(view.companies.map(c=>c.id)).toEqual([b.companyId]);
+  expect(view.previous.values).toBe(0);
+  expect((await rewardYerBranchView(pbp,year,{company:secondCompany.id}))!.rows).toEqual([]);
+  expect((await rewardYerBranchView(pbp,year,{q:'Second Company'}))!.rows).toEqual([]);
+  await expect(saveRewardYerBranches(pbp,{year,source:'edited',reason,rows:[{employmentId:people[0],branchId:null,segment:'Non-exec'}]})).rejects.toMatchObject({code:'forbidden'});
+  await expect(rewardYerTemplate(pbp,year)).rejects.toMatchObject({code:'forbidden'});
+
+  // A PBP seated only on the second company's review sees only its person.
+  const secondSeat=await seat('Fictional PBP of the second company',null);
+  await owner.db.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId:second.id,userId:secondSeat.userId,role:'pbp'});
+  const secondView=(await rewardYerBranchView(secondSeat,year))!;
+  expect(secondView.rows.map(r=>[r.employmentId,r.companyId])).toEqual([[outsider.employmentId,secondCompany.id]]);
+  // A plain employee and a Company CEO seat holder still read nothing.
+  expect(await rewardYerBranchView(await seat('Fictional Company CEO','bu'),year)).toBeNull();
+  expect(await rewardYerBranchView(await seat('Fictional employee',null),year)).toBeNull();
  },180_000);
 
  it('prices the review from the table and Data Centre, never from its own branch values, and refuses stale or duplicate rows',async()=>{

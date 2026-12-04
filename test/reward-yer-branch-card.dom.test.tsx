@@ -33,14 +33,14 @@ afterEach(()=>{cleanup();state.previewed=[];state.saved=[];state.locale='en';});
 const person=(n:number,extra:Partial<RewardYerView['rows'][number]>)=>({employmentId:`e${n}`,employeeCode:`P2010${n}`,name:`Fictional Person ${n}`,companyId:'c1',company:'Fictional Hardware Sdn Bhd',
  hrBranch:'Klang',branchId:'b1',branchCode:'KLG',branchName:'Klang',branchArchived:false,segment:'Sales',source:'upload' as const,revision:1,updatedAt:'2026-12-02T03:00:00.000Z',
  updatedByName:'Fictional Group Rewards',unitId:'u1',key:['Fictional Hardware Sdn Bhd',`Fictional Person ${n}`,`P2010${n}`,`e${n}`] as [string,string,string,string],...extra});
-const view:RewardYerView={year:2026,total:4,missing:1,more:true,
+const view:RewardYerView={year:2026,canManage:true,total:4,missing:1,more:true,
  rows:[person(1,{}),person(2,{branchId:'b2',branchCode:'SAL',branchName:'Shah Alam',segment:'Non-sales',source:'edited'}),person(3,{branchId:'b3',branchCode:'IPH',branchName:'Ipoh',segment:'Non-exec',source:'copied'}),
   person(4,{hrBranch:'Penang',branchId:null,branchCode:null,branchName:null,branchArchived:null,segment:null,source:null,revision:null,updatedAt:null,updatedByName:null})],
  branches:[{id:'b1',code:'KLG',name:'Klang',companyId:'c1',rating:'ME'},{id:'b2',code:'SAL',name:'Shah Alam',companyId:'c1',rating:'AE'},{id:'b3',code:'IPH',name:'Ipoh',companyId:'c1',rating:null}],
  companies:[{id:'c1',name:'Fictional Hardware Sdn Bhd'}],previous:{year:2025,values:3}};
-async function card(locale:keyof typeof copies='en',sp:Record<string,string>={tab:'up'}){
+async function card(locale:keyof typeof copies='en',sp:Record<string,string>={tab:'up'},shown:RewardYerView=view,tab:'up'|'check'='up'){
  state.locale=locale;
- const element=await YerBranchCard({view,sp,year:2026,tag:'en-GB'});
+ const element=await YerBranchCard({view:shown,sp,year:2026,tag:'en-GB',tab});
  return render(<NextIntlClientProvider locale={locale} messages={copies[locale]} onError={error=>{throw error;}}>{element}</NextIntlClientProvider>);
 }
 const yerRow=(code:string)=>document.querySelector(`[data-yer-row="${code}"]`) as HTMLElement;
@@ -53,7 +53,21 @@ describe('a40dcebd Data Centre YER Branch',()=>{
   expect(screen.getByRole('heading',{name:t('yer.title')})).toBeTruthy();
   expect(document.querySelector('[data-yer-upload]')).toBeTruthy();cleanup();
   await card(locale,{tab:'up',panel:'yer-copy',yedit:'e4'});
-  expect(document.querySelector('[data-yer-copy]')).toBeTruthy();expect(document.querySelector('[data-yer-edit]')).toBeTruthy();
+  expect(document.querySelector('[data-yer-copy]')).toBeTruthy();expect(document.querySelector('[data-yer-edit]')).toBeTruthy();cleanup();
+  await card(locale,{tab:'check'},{...view,canManage:false},'check');
+  expect(screen.getByText(t('yer.readOnly'))).toBeTruthy();
+ });
+
+ it('is read only for a PBP on the Data check tab: no edit, copy, template or upload, and its links stay on that tab',async()=>{
+  await card('en',{tab:'check',panel:'yer-upload',yedit:'e2'},{...view,canManage:false},'check');
+  expect(document.querySelectorAll('[data-yer-row]')).toHaveLength(4);
+  expect(document.querySelector('[data-yer-read-only]')!.textContent).toBe('Read only: the people of the reviews where you are the PBP. Group Rewards keeps these values.');
+  expect(document.querySelector('[data-yer-edit]')).toBeNull();expect(document.querySelector('[data-yer-upload]')).toBeNull();
+  expect(screen.queryByRole('link',{name:'Edit'})).toBeNull();expect(screen.queryByRole('link',{name:'Copy from 2025'})).toBeNull();
+  expect(screen.queryByRole('link',{name:'Download template'})).toBeNull();
+  expect((document.querySelector('[data-yer-filters] input[name="tab"]') as HTMLInputElement).value).toBe('check');
+  const next=screen.getByRole('link',{name:/Next page/}) as HTMLAnchorElement;
+  expect(new URL(next.getAttribute('href')!,'http://in-app.invalid').searchParams.get('tab')).toBe('check');
  });
 
  it('shows the summary, the people with their source and the missing values, and the filters',async()=>{

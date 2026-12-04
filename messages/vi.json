@@ -51209,6 +51209,7 @@
       "title": "YER Branch",
       "source": "Tải lên hoặc sửa",
       "description": "Chỉ hiển thị cho các công ty dùng thưởng theo hệ số chi nhánh. Chi nhánh có xếp hạng được áp dụng cho thưởng của mỗi người, đặt theo từng năm thưởng.",
+      "readOnly": "Chỉ xem: nhân viên trong các đợt đánh giá mà bạn là PBP. Group Rewards duy trì các giá trị này.",
       "summary": "YER Branch cho {year}: đã gán {assigned, number} trên {total, plural, other {# nhân viên đủ điều kiện nhận thưởng}}",
       "missing": "thiếu {count, number}",
       "blocks": "giá trị bị thiếu sẽ chặn việc nộp biểu mẫu công ty",

@@ -51209,6 +51209,7 @@
       "title": "YER Branch",
       "source": "上传或编辑",
       "description": "仅对采用分行系数奖金的公司显示。每个人的奖金所适用评级的分行，按奖励年度设定。",
+      "readOnly": "只读：您担任 PBP 的评审中的员工。这些值由 Group Rewards 维护。",
       "summary": "{year} 的 YER Branch：{total, plural, other {# 名符合奖金资格的员工}}中已分配 {assigned, number} 名",
       "missing": "缺少 {count, number} 名",
       "blocks": "缺失的值会阻止公司表单提交",

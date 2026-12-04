@@ -51209,6 +51209,7 @@
       "title": "YER Branch",
       "source": "Upload or edit",
       "description": "Shown only for companies on a branch-factor bonus. The branch whose rating applies to each person's bonus, set for each reward year.",
+      "readOnly": "Read only: the people of the reviews where you are the PBP. Group Rewards keeps these values.",
       "summary": "YER Branch for {year}: {assigned, number} of {total, plural, one {# bonus-eligible employee} other {# bonus-eligible employees}} assigned",
       "missing": "{count, number} missing",
       "blocks": "missing values block the company form from being submitted",

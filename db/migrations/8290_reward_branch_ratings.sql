@@ -17,7 +17,8 @@
 -- (reward_governance, which forces it, is lifted for the one backfill read only and restored at once, the 8020 / 8130
 -- pattern). Who may: maintain both tables, app.reward_merit_matrix_manage() (8130: whole-group Group Rewards, CTRO, HR
 -- Admin, group administrator, or Group Rewards with the Matrices Full right); view the rating table, also the Matrices
--- viewers and anyone holding a PBP seat (read only); view the YER Branch section, the maintainers only.
+-- viewers and anyone holding a PBP seat (read only); view the YER Branch section, the maintainers, and a PBP read only for
+-- the people and companies of their released reviews (the 7970 Data check scoping).
 --
 -- Locks: a change that would move a review already approved or posted is refused (its figures are final); a change
 -- that reaches a review already open to its Company CEO is accepted with a reason, and the service then queues one
@@ -376,14 +377,35 @@ REVOKE ALL ON FUNCTION app.reward_yer_population(integer) FROM PUBLIC;
 -- 13. The Data Centre YER Branch section: the summary (assigned / missing of the population), one keyset page of
 --     people after p_after (company, name, employee ID, employment: the last row's key) with the filters (company, YER
 --     Branch, segment, missing only, name or employee ID), whether more follow, the year's live branches and the
---     companies. Maintainers only (NULL otherwise). p_limit up to 20000 (the template).
+--     companies. Maintainers see everyone (p_limit up to 20000, the template). A PBP reads only: the people of the
+--     year's branch-factor reviews where they hold the PBP seat with review.view, limited to those reviews' companies,
+--     with the Data check's own visibility rule (app.reward_data_check, 7970: never their own record, only validated
+--     standard-confidentiality people outside the EC direct reports), at most 200 rows a page. NULL for anyone else.
 CREATE FUNCTION app.reward_yer_branches(p_year integer,p_company uuid,p_branch uuid,p_segment text,p_missing boolean,p_q text,p_after text[],p_limit integer) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id(); q text:=nullif(lower(btrim(coalesce(p_q,''))),''); lim integer:=least(greatest(coalesce(p_limit,50),1),20000);
+DECLARE t uuid:=app.current_tenant_id(); me uuid:=app.current_user_id(); q text:=nullif(lower(btrim(coalesce(p_q,''))),'');
+ manage boolean:=coalesce(app.reward_merit_matrix_manage(),false); lim integer; my_person uuid; seen uuid[]; scope_companies uuid[];
 BEGIN
- IF t IS NULL OR p_year IS NULL OR p_year NOT BETWEEN 2000 AND 2200 OR NOT coalesce(app.reward_merit_matrix_manage(),false) THEN RETURN NULL; END IF;
+ IF t IS NULL OR me IS NULL OR p_year IS NULL OR p_year NOT BETWEEN 2000 AND 2200 THEN RETURN NULL; END IF;
  IF p_after IS NOT NULL AND cardinality(p_after)<>4 THEN RAISE EXCEPTION 'reward-yer-invalid' USING ERRCODE='22023'; END IF;
- RETURN (WITH pop AS MATERIALIZED (SELECT * FROM app.reward_yer_population(p_year)),
+ lim:=least(greatest(coalesce(p_limit,50),1),CASE WHEN manage THEN 20000 ELSE 200 END);
+ IF NOT manage THEN
+  SELECT au.person_id INTO my_person FROM public.app_user au WHERE au.id=me AND au.tenant_id=t;
+  WITH pu AS (SELECT u.id,u.company_id FROM public.reward_unit u
+    WHERE u.tenant_id=t AND u.kind='annual' AND u.deleted_at IS NULL AND u.status NOT IN('withdrawn','rejected')
+     AND u.policy->>'year'=p_year::text AND u.policy->>'bonusStructure'='branch'
+     AND NOT EXISTS(SELECT 1 FROM public.reward_uploaded_review x WHERE x.unit_id=u.id AND x.tenant_id=t)
+     AND 'pbp' IN (SELECT app.reward_roles(u.id)) AND coalesce(app.reward_capability(u.id,'review.view'),false)),
+   ecdr AS (SELECT pu.id AS unit_id,d AS employment_id FROM pu CROSS JOIN LATERAL app.reward_group_ec_direct_reports(pu.id) d)
+  SELECT array_agg(DISTINCT e.employment_id),array_agg(DISTINCT pu.company_id) INTO seen,scope_companies
+  FROM public.reward_entry e JOIN pu ON pu.id=e.unit_id
+  WHERE e.tenant_id=t AND e.employment_id IS NOT NULL AND (e.source->>'personId') IS DISTINCT FROM my_person::text
+   AND coalesce(e.facts->>'confidentiality','')='standard' AND e.facts->>'reviewed'='true'
+   AND NOT EXISTS(SELECT 1 FROM ecdr WHERE ecdr.unit_id=e.unit_id AND ecdr.employment_id=e.employment_id);
+  IF seen IS NULL THEN RETURN NULL; END IF;
+ END IF;
+ RETURN (WITH pop AS MATERIALIZED (SELECT p.* FROM app.reward_yer_population(p_year) p
+   WHERE manage OR p.employment_id=ANY(seen) AND p.company_id=ANY(scope_companies)),
   j AS MATERIALIZED (SELECT pop.*,c.legal_name AS company,y.segment,y.source,y.updated_at,y.revision,up.full_name AS updated_name,br.id AS branch_id,br.code AS branch_code,br.name AS branch_name,
     br.archived_at IS NOT NULL AS branch_archived,(br.id IS NULL OR br.archived_at IS NOT NULL OR y.segment IS NULL) AS missing
    FROM pop JOIN public.company c ON c.id=pop.company_id AND c.tenant_id=t
@@ -394,7 +416,7 @@ BEGIN
    AND (q IS NULL OR strpos(lower(j.name),q)>0 OR strpos(lower(j.employee_code),q)>0)),
   pg AS (SELECT * FROM f WHERE p_after IS NULL OR (coalesce(f.company,''),coalesce(f.name,''),coalesce(f.employee_code,''),f.employment_id::text)>(p_after[1],p_after[2],p_after[3],p_after[4])
    ORDER BY coalesce(f.company,''),coalesce(f.name,''),coalesce(f.employee_code,''),f.employment_id::text LIMIT lim+1)
- SELECT jsonb_build_object('year',p_year,'total',(SELECT count(*) FROM j),'missing',(SELECT count(*) FROM j WHERE j.missing),'more',(SELECT count(*) FROM pg)>lim,
+ SELECT jsonb_build_object('year',p_year,'canManage',manage,'total',(SELECT count(*) FROM j),'missing',(SELECT count(*) FROM j WHERE j.missing),'more',(SELECT count(*) FROM pg)>lim,
   'rows',(SELECT coalesce(jsonb_agg(jsonb_build_object('employmentId',x.employment_id,'employeeCode',x.employee_code,'name',x.name,'companyId',x.company_id,'company',x.company,
     'hrBranch',x.hr_branch,'branchId',x.branch_id,'branchCode',x.branch_code,'branchName',x.branch_name,'branchArchived',x.branch_archived,'segment',x.segment,
     'source',x.source,'revision',x.revision,'updatedAt',x.updated_at,'updatedByName',x.updated_name,'unitId',x.unit_id,
@@ -404,7 +426,7 @@ BEGIN
   'branches',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',br.id,'code',br.code,'name',br.name,'companyId',br.company_id,'rating',br.rating) ORDER BY lower(br.code),br.id),'[]'::jsonb)
    FROM public.reward_branch_rating br WHERE br.tenant_id=t AND br.reward_year=p_year AND br.archived_at IS NULL),
   'companies',(SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_object('id',j.company_id,'name',j.company)),'[]'::jsonb) FROM j),
-  'previous',jsonb_build_object('year',p_year-1,'values',(SELECT count(*) FROM public.reward_yer_branch y WHERE y.tenant_id=t AND y.reward_year=p_year-1))));
+  'previous',jsonb_build_object('year',p_year-1,'values',CASE WHEN manage THEN (SELECT count(*) FROM public.reward_yer_branch y WHERE y.tenant_id=t AND y.reward_year=p_year-1) ELSE 0 END)));
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_yer_branches(integer,uuid,uuid,text,boolean,text,text[],integer) FROM PUBLIC;

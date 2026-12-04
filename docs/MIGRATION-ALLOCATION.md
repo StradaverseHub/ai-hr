@@ -1,7 +1,7 @@
 # Boards 36a2e10b + a40dcebd: Branch performance rating table and YER Branch in Data Centre, 5 December 2026
 
 Reserve `8290_reward_branch_ratings`, journal index `11690`, timestamp `1795495008290`, SQL SHA-256
-`9b294abfbb4b323a3c9d00a4fef350b49fb38a19d7dc9bd6c7a1007fb358ab05`. Slot assigned by the coordinator (8230, 8250, 8270 and 8310 belong to parallel builders). Built
+`ca20ea0bacf6702f6db3fe61a751fe5ca1c2bf72f7abddd621adfa1767a38dbb`. Slot assigned by the coordinator (8230, 8250, 8270 and 8310 belong to parallel builders). Built
 on main `17175126a2`, whose journal ends at `8190` (index `11590`). Depends on 7970 and 8130 (`app.reward_merit_matrix_manage`,
 the Matrices viewers, `app.reward_unit_merit`, whose 8130 body it restates adding `branch`), 8010 and 8050 (the
 Activity log and its area list), 8170 (the year cycle) and 8190 (`app.reward_cycle_readiness`, restated from its body

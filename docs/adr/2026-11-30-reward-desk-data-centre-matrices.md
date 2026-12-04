@@ -177,11 +177,18 @@ Owner plans (board items 36a2e10b and a40dcebd, built together as one release; m
    every segment's factors is 0 (the plan; this amends 5cbc73b6's "UA takes the segment factor", which still applies to a
    review that does not use the table). A review approved or posted when 8290 ran (`reward_branch_legacy`) and a year
    with no table rows get NULL facts and keep their own values, so no released figure moves.
-3. **Rights.** Maintainers are `app.reward_merit_matrix_manage()` (Group Rewards, the CTRO and HR Admin over the whole
-   group). The rating table is also read by the Matrices viewers and by PBP seat holders (read only; a PBP who holds no
-   Matrices right sees the table alone on Matrices). Data Centre's YER Branch is maintainers only (the plan allowed PBP
-   reading "if existing Data Centre read rules allow"; they do not). Company CEOs and employees see neither. The tables
-   have row security on and no application grant; every read and write goes through the 8290 definers.
+3. **Rights.** Maintainers are `app.reward_merit_matrix_manage()` (8130 over 8050: an active whole-group Group
+   Rewards, CTRO or HR Admin grant, a group administrator, or Group Rewards with the Matrices Full right); that is the
+   plan's three roles, so no extra role check was added. A company-scoped CTRO, a Matrices viewer, a PBP and an employee
+   are refused every save, copy and template (DB test). The rating table is also read by the Matrices viewers and by
+   PBP seat holders (read only; a PBP who holds no Matrices right sees the table alone on Matrices). Data Centre's YER
+   Branch: the plan allowed PBP reading "if rules allow", and the Data check (7970 `app.reward_data_check`) already lets
+   a PBP read their released reviews' people, so a PBP sees a read-only YER Branch section on the Data check tab scoped
+   exactly as that check is: annual reviews of the year using branch factors where they hold the PBP seat with
+   `review.view` after preparation is released, standard-confidentiality reviewed people, never their own record or the
+   Group EC's direct reports, and only those reviews' companies; no previous-year counts, no template, at most 200 rows
+   a page. Company CEOs and employees see neither. The tables have row security on and no application grant; every read
+   and write goes through the 8290 definers.
 4. **Saves.** Every rating-table save (rows, upload, copy) needs a reason and writes Activity (`branch_rating`); a YER
    Branch save writes Activity (`yer_branch`) and needs a reason (10+ characters) once a review it reaches is open to its
    Company CEO (past Draft or Unit set-up released). A change that would move an approved or posted review is refused
@@ -206,4 +213,5 @@ existing budget (measured 5 transactions, 14 statements); the Branch factors tab
 3 transactions, 8 statements with 201 branches). The eight new actions have their own budgets. `saveBranchRatingsAction` (per review) is removed.
 Tests: `test/reward-branch-ratings-model.test.ts`, `test/reward-branch-ratings-db.test.ts`,
 `test/reward-branch-rating-table.dom.test.tsx`, `test/reward-yer-branch-card.dom.test.tsx`,
-`test/reward-cycle-readiness.test.ts` (D05 / M05), `test/reward-data-centre-read-budget.test.ts`.
+`test/reward-cycle-readiness.test.ts` (D05 / M05), `test/reward-data-centre-read-budget.test.ts`, and
+`test/reward-branch-ratings-backfill-upgrade.test.ts` (the backfill on a populated baseline: counts, codes, legacy).

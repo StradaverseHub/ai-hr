@@ -37,15 +37,22 @@ export default async function DataCentrePage({searchParams}:{searchParams:Promis
  const tabLink=(key:'up'|'check',label:string,extra?:string)=><Link role="tab" aria-selected={tab===key} href={dataCentreHref(sp,{tab:key,page:null,decide:null,panel:null})}
   className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-[15px] font-semibold ${tab===key?'bg-primary text-primary-foreground':'text-foreground hover:bg-muted'}`}>{label}{extra&&<span className={`text-sm ${tab===key?'':'text-muted-foreground'}`}>{extra}</span>}</Link>;
  let body;
- if(tab==='check')body=<DataCheckView data={data} sp={sp} today={todayInKualaLumpur()} tag={tag}/>;
+ if(tab==='check'){
+  // a40dcebd: a PBP (no Data sets tab) reads the YER Branch of their own seated reviews below the Data check, read only.
+  // One more statement for them only; Group Rewards' Data check read is unchanged.
+  const year=cycle?.year??Number(todayInKualaLumpur().slice(0,4));
+  const yer=data.canAct?null:await rewardYerBranchView(s,year,yerFilter(sp)).catch(()=>null);
+  body=<div className="space-y-4"><DataCheckView data={data} sp={sp} today={todayInKualaLumpur()} tag={tag}/>
+   {yer&&!yer.canManage&&yer.total>0&&<YerBranchCard view={yer} sp={sp} year={year} tag={tag} tab="check"/>}</div>;
+ }
  else{
   const year=cycle?.year??Number(todayInKualaLumpur().slice(0,4));
   const [refresh,structure,history,yer]=await Promise.all([rewardCycleRefreshView(s,data.cycleId),rewardMatricesView(s,year).catch(()=>null),
    sp.panel==='history'?Promise.all([rewardHistoryUploadCompanies(s),latestRewardPersonHistoryImport(s)]):Promise.resolve(null),
-   // a40dcebd: the YER Branch section (maintainers only; shown when the year has branch-factor reviews).
+   // a40dcebd: the YER Branch section (maintainers edit; shown when the year has branch-factor reviews).
    rewardYerBranchView(s,year,yerFilter(sp)).catch(()=>null)]);
   body=<div className="space-y-4"><DataSetsView data={data} sp={sp} year={year} refresh={refresh} structure={structure} history={history?{companies:history[0],progress:history[1]}:null} tag={tag}/>
-   {yer&&(yer.total>0||yer.branches.length>0)&&<YerBranchCard view={yer} sp={sp} year={year} tag={tag}/>}</div>;
+   {yer&&(yer.total>0||yer.branches.length>0)&&<YerBranchCard view={yer} sp={sp} year={year} tag={tag} tab="up"/>}</div>;
  }
  return<div className="space-y-5">
   <PageHeader title={t('title')} description={t('description')}/>

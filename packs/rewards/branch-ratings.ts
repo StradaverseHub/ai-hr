@@ -127,7 +127,7 @@ export async function previewRewardBranchRatingUpload(ctx:SessionContext,raw:{ye
 export type RewardYerRow={employmentId:string;employeeCode:string|null;name:string|null;companyId:string;company:string;hrBranch:string|null;branchId:string|null;branchCode:string|null;
  branchName:string|null;branchArchived:boolean|null;segment:string|null;source:'upload'|'edited'|'copied'|'backfill'|null;revision:number|null;updatedAt:string|null;updatedByName:string|null;unitId:string;
  key:[string,string,string,string]};
-export type RewardYerView={year:number;total:number;missing:number;more:boolean;rows:RewardYerRow[];branches:{id:string;code:string;name:string;companyId:string;rating:string|null}[];
+export type RewardYerView={year:number;canManage:boolean;total:number;missing:number;more:boolean;rows:RewardYerRow[];branches:{id:string;code:string;name:string;companyId:string;rating:string|null}[];
  companies:{id:string;name:string}[];previous:{year:number;values:number}};
 export const REWARD_YER_PAGE_SIZE=50;
 const yerFilter=z.object({company:z.uuid().nullable().optional(),branch:z.uuid().nullable().optional(),segment:z.enum(['Sales','Non-sales','Non-exec']).nullable().optional(),
@@ -137,7 +137,8 @@ async function yerViewTx(tx:Tx,year:number,f:RewardYerFilter,limit:number){
  const after=f.after?sql`ARRAY[${f.after[0]},${f.after[1]},${f.after[2]},${f.after[3]}]::text[]`:sql`NULL::text[]`;
  return(await tx.execute<{v:RewardYerView|null}>(sql`select app.reward_yer_branches(${year},${f.company??null}::uuid,${f.branch??null}::uuid,${f.segment??null},${f.missing??false},${f.q??null},${after},${limit}) as v`))[0]?.v??null;
 }
-/** The Data Centre YER Branch section (maintainers only; null otherwise): one keyset page. One statement. */
+/** The Data Centre YER Branch section: one keyset page, one statement. Maintainers see everyone; a PBP reads the
+ *  people of their own seated reviews' companies only (canManage false); null otherwise. */
 export async function rewardYerBranchView(ctx:SessionContext,year:number,raw:RewardYerFilter={}):Promise<RewardYerView|null>{
  const y=setupYear.parse(year),f=yerFilter.parse(raw);
  return setupReadTenant(ctx,tx=>yerViewTx(tx,y,f,REWARD_YER_PAGE_SIZE));
@@ -146,7 +147,8 @@ export async function rewardYerBranchView(ctx:SessionContext,year:number,raw:Rew
 export async function rewardYerTemplate(ctx:SessionContext,year:number){
  const y=setupYear.parse(year);
  const view=await setupReadTenant(ctx,tx=>yerViewTx(tx,y,{},YER_BRANCH_UPLOAD_MAX_ROWS));
- if(!view)throw fail('forbidden');
+ // The template is the upload's starting point: maintainers only (a PBP's read-only view is not an export).
+ if(!view?.canManage)throw fail('forbidden');
  return view;
 }
 /** The upload preview: one facts read for the file's employee IDs; nothing is saved. */
