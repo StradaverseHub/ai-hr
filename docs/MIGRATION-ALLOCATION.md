@@ -1,3 +1,19 @@
+# Board 6c833a14: Payroll Exclusion, 4 December 2026
+
+Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256
+`574df3f8857c09a4bc18bbf1a1172edf7935dfddd89aabb61712078a83a0d895`. Slot assigned by the board-round coordinator
+(4 December 2026); built on main `5e5f479a6f`, whose journal ends at `8160` (index `11560`). A survey of main found no
+8200-8219 migration or journal entry. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation (the same round reserves neighbouring slots for other board items).
+
+Adds one table, `public.payroll_exclusion` (employment + company keyed, effective-dated, inclusive `effective_to`, soft
+remove), a gist exclusion constraint refusing overlapping live rows of one employment and company, two partial/list
+indexes, ENABLE + FORCE row security, `SELECT, INSERT, UPDATE` to `ai_hr_app` (no DELETE), three policies in the ADR 0181
+per-statement form, and one SECURITY DEFINER helper `app.payroll_admin_company_ids()` (EXECUTE to `ai_hr_app` only). The
+table starts empty: no existing table, row, policy, function or grant changes, no Access-exclusive lock on an existing
+relation, no backfill. Timing evidence: `test/payroll-exclusion-8210-policy-timing.test.ts`. This entry carries no
+deployment authority.
+
 # Boards 43b22d5e + 63a82cd0: deleted Information corrected records decide nothing, 3 December 2026
 
 Reserve `8160_movement_withdrawn_corrections`, journal index `11560`, timestamp `1795495008160`, SQL SHA-256

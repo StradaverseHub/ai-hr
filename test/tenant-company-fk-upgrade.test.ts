@@ -362,6 +362,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11540,version:'7',when:1795495008140,tag:'8140_reward_offcycle_configuration',breakpoints:true},
  // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only, no key).
  {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
+ // Board 6c833a14 — Payroll Exclusion: one new table with its company/tenant key, grants and row security.
+ {idx:11610,version:'7',when:1795495008210,tag:'8210_payroll_exclusion',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1520,6 +1522,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_admin_company_arm(uuid,jsonb)',app:true},
    {fn:'app.payroll_admin_employment_arm(uuid,jsonb)',app:true},
    {fn:'app.payroll_original_employer_arm(uuid,jsonb)',app:true},
+   // 8210 (board 6c833a14): the payroll administrator's companies, asked once per statement by payroll_exclusion's row security.
+   {fn:'app.payroll_admin_company_ids()',app:true},
    // 7480 (payroll read P3): the own-payslip person reader and arm are evaluated by row security.
    {fn:'app.payroll_self_person_ids()',app:true},
    {fn:'app.payroll_self_person_arm(uuid,uuid[])',app:true},
@@ -2915,6 +2919,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'employee_cp38_revision':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 7560 (124a979e): pending recalculation marks from saves by people without payroll administration; append and consume.
    'payroll_recalc_pending':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 8210 (6c833a14): Payroll Exclusion, soft removal only (no DELETE for the application).
+   'payroll_exclusion':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
    // 7600 (0735d1b7): append-only login merge facts; no application grant, read and written only by the 7600 definer functions.
    'app_user_merge':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7700 (15c75a96): append-only External login deletion facts; no application grant, reached only through the 7700 definers.
@@ -3108,6 +3114,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'payroll_recalc_pending',name:'payroll_recalc_pending_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND requested_by IS NOT DISTINCT FROM app.current_user_id() AND EXISTS(SELECT 1 FROM public.employment e WHERE e.id=payroll_recalc_pending.employment_id AND e.tenant_id=payroll_recalc_pending.tenant_id)'},
    {table:'payroll_recalc_pending',name:'payroll_recalc_pending_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employment e WHERE e.id=payroll_recalc_pending.employment_id AND e.tenant_id=payroll_recalc_pending.tenant_id AND app.can_admin_payroll_for(e.company_id))',check:null},
    {table:'payroll_recalc_pending',name:'payroll_recalc_pending_consume',cmd:'DELETE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.employment e WHERE e.id=payroll_recalc_pending.employment_id AND e.tenant_id=payroll_recalc_pending.tenant_id AND app.can_admin_payroll_for(e.company_id))',check:null},
+   // 8210 (6c833a14): read and written only by a payroll administrator of the row's company, asked once per statement.
+   {table:'payroll_exclusion',name:'payroll_exclusion_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids()))',check:null},
+   {table:'payroll_exclusion',name:'payroll_exclusion_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())) AND removed_at IS NULL AND created_by IS NOT DISTINCT FROM app.current_user_id()'},
+   {table:'payroll_exclusion',name:'payroll_exclusion_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids()))',check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids()))'},
    // 7140 (0ec0ee00): an outcome is visible exactly when its import attempt is, and appended only while it is written.
    {table:'payroll_txn_import_outcome',name:'payroll_txn_import_outcome_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS (SELECT 1 FROM public.payroll_txn_import_attempt a WHERE a.id=payroll_txn_import_outcome.attempt_id AND a.tenant_id=payroll_txn_import_outcome.tenant_id)',check:null},
    {table:'payroll_txn_import_outcome',name:'payroll_txn_import_outcome_append',cmd:'INSERT',role:'ai_hr_app',using:null,check:"tenant_id=app.current_tenant_id() AND EXISTS (SELECT 1 FROM public.payroll_txn_import_attempt a WHERE a.id=payroll_txn_import_outcome.attempt_id AND a.tenant_id=payroll_txn_import_outcome.tenant_id AND a.state IN ('validated','importing'))"},

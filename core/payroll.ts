@@ -4,7 +4,7 @@ import {movementPayrollInvalidationDeferredTx} from './workforce-payroll-invalid
 import {employmentPaymentMethodOnSql} from './employment-payment-method';
 import {personnelGroupingReadinessTx} from './personnel-quality';
 import {pgErrorDetail} from '../lib/db-error';
-import {payrollEmploymentPredicate,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
+import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import type {ReprocessTaxEmployee,ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
 import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx} from './payroll-formula-inputs';
@@ -158,6 +158,7 @@ import { describeFiledEvidence, periodFiledTx, type FiledEvidence } from './stat
 import { assertNoPendingPayComponentsTx, setPayrollBatchComponent } from './pay-components';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
 import { cp38ForPeriod } from './cp38';
+import { payrollExclusionPayWindowsTx } from './payroll-exclusion';
 // The month-collapse rule for approved TP1 declarations. Imported rather than re-implemented: the
 // limit check, the screen's remaining strip, the printed ACCUMULATED column and this feed must all
 // agree on which row is the record for a month, and one function is the only way that stays true.
@@ -459,15 +460,19 @@ export function reprocessRunErrorCode(error: unknown): ReprocessRunErrorCode {
  * kernel's own window refused the other two), which stopped the WHOLE job with the generic message and
  * left the stale payslip paying. It is a per-employee outcome — 'excluded' — and never a run failure.
  */
-export type ReprocessExclusionReason = 'RESIGNED_BEFORE_PERIOD' | 'JOINED_AFTER_PERIOD' | 'NOT_WITH_COMPANY_IN_PERIOD';
-const REPROCESS_EXCLUSION_REASONS: ReadonlySet<string> = new Set<ReprocessExclusionReason>(['RESIGNED_BEFORE_PERIOD','JOINED_AFTER_PERIOD','NOT_WITH_COMPANY_IN_PERIOD']);
+// Board 6c833a14 — PAYROLL_EXCLUDED: a Payroll Exclusion now covers the whole month (core/payroll-exclusion.ts). The old
+// payslip leaves the run through the removal owner below, exactly like the three employment reasons.
+export type ReprocessExclusionReason = 'RESIGNED_BEFORE_PERIOD' | 'JOINED_AFTER_PERIOD' | 'NOT_WITH_COMPANY_IN_PERIOD' | 'PAYROLL_EXCLUDED';
+const REPROCESS_EXCLUSION_REASONS: ReadonlySet<string> = new Set<ReprocessExclusionReason>(['RESIGNED_BEFORE_PERIOD','JOINED_AFTER_PERIOD','NOT_WITH_COMPANY_IN_PERIOD','PAYROLL_EXCLUDED']);
 export class ReprocessEmploymentNotInPeriodError extends Error {
   constructor(public readonly reason: ReprocessExclusionReason, public readonly effectiveDate: string | null) {
     super(reason === 'RESIGNED_BEFORE_PERIOD'
       ? `The employment ended before this payroll month${effectiveDate ? ` (last day ${effectiveDate})` : ''}.`
       : reason === 'JOINED_AFTER_PERIOD'
         ? `The employment starts after this payroll month${effectiveDate ? ` (join date ${effectiveDate})` : ''}.`
-        : `The employee was not with this company during this payroll month${effectiveDate ? ` (moved on ${effectiveDate})` : ''}.`);
+        : reason === 'PAYROLL_EXCLUDED'
+          ? 'The employee is excluded from payroll for this month.'
+          : `The employee was not with this company during this payroll month${effectiveDate ? ` (moved on ${effectiveDate})` : ''}.`);
     this.name = 'ReprocessEmploymentNotInPeriodError';
   }
 }
@@ -1025,7 +1030,8 @@ export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targ
  * `listRecalcChangeCategories` for the run screen.
  */
 // 124a979e / 038c304b / bc6b5490 (26 Nov 2026): CP38, fixed items, Zakat, the tax profile and payroll policy mark processed runs too.
-export const RECALC_CHANGE_CATEGORIES = ['termination', 'hire_date', 'transfer', 'compensation', 'statutory', 'employment_information', 'cp38', 'fixed_item', 'zakat', 'tax_profile', 'payroll_policy'] as const;
+// Board 6c833a14 — a Payroll Exclusion added, changed or removed over a processed month (core/payroll-exclusion.ts).
+export const RECALC_CHANGE_CATEGORIES = ['termination', 'hire_date', 'transfer', 'compensation', 'statutory', 'employment_information', 'cp38', 'fixed_item', 'zakat', 'tax_profile', 'payroll_policy', 'payroll_exclusion'] as const;
 export type RecalcChangeCategory = (typeof RECALC_CHANGE_CATEGORIES)[number];
 
 /**
@@ -4870,9 +4876,16 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       if (mine.from <= periodStart && mine.to >= periodEnd) continue; // owns the whole month anyway
       segmentByEmp.set(e.employmentId, { from: mine.from, to: mine.to });
     }
+    // Board 6c833a14 — the PAID window: the entity segment narrowed by a Payroll Exclusion that starts or ends inside the
+    // month (one read for the run). It feeds only the proration inputs below (hire/termination stand-ins, the leave clip,
+    // the formula's as-of), so a partial month is prorated exactly as a mid-month company move is; coverage, segment
+    // stamps and the cross-company counterpart keep reading segmentByEmp. Absent = no exclusion touches the month.
+    const { windows: payWindowByEmp } = await payrollExclusionPayWindowsTx(tx, {
+      companyId: batch.companyId, employmentIds: emps.map((e) => e.employmentId), periodStart, periodEnd, segments: segmentByEmp,
+    });
     /** The first day of the period this employer pays for: the later of the hire date and the segment start. */
     const segHiredOn = (e: { employmentId: string; hiredOn: string }): string => {
-      const seg = segmentByEmp.get(e.employmentId);
+      const seg = payWindowByEmp.get(e.employmentId);
       return seg && seg.from > e.hiredOn ? seg.from : e.hiredOn;
     };
     /**
@@ -4882,7 +4895,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
      * exactly what they were passed before.
      */
     const segTerminatedOn = (e: { employmentId: string; terminatedOn: string | null }): string | null => {
-      const seg = segmentByEmp.get(e.employmentId);
+      const seg = payWindowByEmp.get(e.employmentId);
       if (!seg || seg.to >= periodEnd) return e.terminatedOn;
       return e.terminatedOn && e.terminatedOn < seg.to ? e.terminatedOn : seg.to;
     };
@@ -5093,7 +5106,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       //
       // Unsegmented ⇒ the window is untouched ⇒ byte-identical.
       const leaveWindow = cutOffWindowFor('leave', cfg, cutOffSchedule.companyCfg, payPeriod);
-      const entitySeg = segmentByEmp.get(e.employmentId);
+      const entitySeg = payWindowByEmp.get(e.employmentId);
       leaveWindowByEmp.set(
         e.employmentId,
         entitySeg
@@ -6665,7 +6678,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const ratio=builderComponents?payrollProrationRatio(payPeriod,segHiredOn(e),segTerminatedOn(e),prorationOptsByEmp.get(e.employmentId)):null;
       const exactFactor=ratio?divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)):'1';
       const effectivePaidBasic=dailyPayByEmp.get(e.employmentId)?.basic??hourlyPayByEmp.get(e.employmentId)?.basic;
-      const formulaRuntime=builderComponents?await preparePayFormulaRuntimeTx(tx,ctx,{companyId:batch.companyId,employmentId:e.employmentId,period:payPeriod,cycleId:batch.payrollCycleId??'',asOf:segmentByEmp.get(e.employmentId)?.to??periodEnd,currentCode:'',input:'0'},
+      const formulaRuntime=builderComponents?await preparePayFormulaRuntimeTx(tx,ctx,{companyId:batch.companyId,employmentId:e.employmentId,period:payPeriod,cycleId:batch.payrollCycleId??'',asOf:payWindowByEmp.get(e.employmentId)?.to??periodEnd,currentCode:'',input:'0'},
         {components:comps,scope:rscope,basic:String(e.basic??'0'),proratedBasic:String(effectivePaidBasic??basicGross),legacyFactor:factor,factor:exactFactor,batchId:batch.id}):null;
       if(formulaRuntime)rscope.formulaBuilder=formulaRuntime.runtime;
       const resolvedByIdx = resolvePayComponentSet(comps, rscope);
@@ -10940,6 +10953,12 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
       await tx.execute(sql`select set_config('app.unlock_pay_period', ${batch.payPeriodId}, true)`);
       await tx.update(payPeriod).set({ status: 'open' }).where(eq(payPeriod.id, batch.payPeriodId));
     }
+    // Board 6c833a14 — a reopened month cannot close unreviewed: every payslip on it whose month a Payroll Exclusion now
+    // covers in full is marked Reprocess Required (one set-based read; the Reprocess Required list then routes it out).
+    const nowExcluded = await tx.select({ employmentId: payslip.employmentId }).from(payslip)
+      .innerJoin(employment, eq(employment.id, payslip.employmentId))
+      .where(and(eq(payslip.batchId, p.batchId), payrollExclusionCoversPeriod(batch)));
+    if (nowExcluded.length) await markBatchNeedsRecalc(tx, ctx, { batchId: p.batchId, employmentIds: nowExcluded.map((r) => r.employmentId), category: 'payroll_exclusion' });
 
     const actor = actorOf(ctx);
     const history={id:randomUUID()};
@@ -11070,7 +11089,9 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
     // and nothing else, so a leaver with only a transaction still waiting (no run) is excluded, the stale payslip leaves
     // the run, and that transaction stays outstanding for the existing outstanding-payment route.
     outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'),{attachedOnly:true})}`,
-    withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`})
+    withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`,
+    // Board 6c833a14 — a Payroll Exclusion now covers the whole month.
+    payrollExcluded:sql<boolean>`${payrollExclusionCoversPeriod(currentBatch)}`})
     .from(employment).innerJoin(person,eq(person.id,employment.personId))
     .where(eq(employment.id,employmentId)).limit(1);
   if (!identity) throw new Error('Selected employment no longer belongs to this payroll period.');
@@ -11094,6 +11115,8 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
         eq(assignment.companyId,currentBatch.companyId),isNotNull(assignment.validTo)))
       .orderBy(desc(assignment.validTo)).limit(1);
     exclusion = new ReprocessEmploymentNotInPeriodError('NOT_WITH_COMPANY_IN_PERIOD', left?.validTo ?? null);
+  } else if (onThisRun && identity.payrollExcluded) {
+    exclusion = new ReprocessEmploymentNotInPeriodError('PAYROLL_EXCLUDED', null);
   }
   const [before] = await tx.select({id:nativePayrollPayslip.id,version:nativePayrollPayslip.version}).from(nativePayrollPayslip)
     .where(and(eq(nativePayrollPayslip.batchId,run.batchId),eq(nativePayrollPayslip.employmentId,employmentId))).limit(1);
@@ -11279,7 +11302,8 @@ export async function reprocessEmployeeGroupTx(tx:Tx,ctx:SessionContext,run:Sele
     // and nothing else, so a leaver with only a transaction still waiting (no run) is excluded, the stale payslip leaves
     // the run, and that transaction stays outstanding for the existing outstanding-payment route.
     outstanding:sql<boolean>`${outstandingPaymentPredicate(currentBatch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled'),{attachedOnly:true})}`,
-    withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`})
+    withCompany:sql<boolean>`${employedByCompanyDuring(currentBatch.companyId,periodStart,periodEnd)}`,
+    payrollExcluded:sql<boolean>`${payrollExclusionCoversPeriod(currentBatch)}`})
     .from(employment).innerJoin(person,eq(person.id,employment.personId))
     .where(inArray(employment.id,pending))).map(row=>[row.employmentId,row]));
   const before = new Map((await tx.select({employmentId:nativePayrollPayslip.employmentId,id:nativePayrollPayslip.id,version:nativePayrollPayslip.version})
@@ -11291,6 +11315,7 @@ export async function reprocessEmployeeGroupTx(tx:Tx,ctx:SessionContext,run:Sele
     const identity=identities.get(id);if(!identity||!before.has(id))return false;
     if(!identity.outstanding && identity.terminatedOn && identity.terminatedOn < periodStart)return false;
     if(identity.hiredOn > periodEnd)return false;
+    if(identity.payrollExcluded)return false; // Board 6c833a14 — leaves the run through the per-employee removal
     return identity.outstanding || identity.withCompany;
   };
   const ordinaryRun:string[]=[];
@@ -12277,7 +12302,10 @@ export type ReprocessRequiredEntry={employmentId:string;name:string;employeeCode
  /** a1a80747 r3 — skipped for income tax on this run (core/payroll-tax-holds.ts `runTaxSkippedSql`: held by processing,
   * or skipped by a Reprocess's tax readiness check, and nothing has happened to them since). Such a row is on the
   * Skipped tab even when the run owes them, never pre-ticked. */
- taxSkipped:boolean};
+ taxSkipped:boolean;
+ /** Board 6c833a14 — a `recalculated` row whose month a Payroll Exclusion now covers in full: reprocessing it removes the
+  * payslip through the removal owner (reason PAYROLL_EXCLUDED); the screen labels it and links to Remove from run. */
+ payrollExcluded?:boolean};
 export type ReprocessNotOwedReason='outsideScope'|'removed'|'notPaidByRun'|'other';
 /** a1a80747 r3 — the Reprocess screen's tabs that this list feeds: who still needs processing, and who is skipped. */
 export type ReprocessListTab='required'|'skipped';
@@ -12330,18 +12358,19 @@ export function reprocessRequiredPage(ctx:SessionContext,p:{batchId:string;searc
   const inTab=p.tab==='required'?sql`bucket='required'`:p.tab==='skipped'?sql`bucket='skipped'`:sql`true`;
   const entries=await tx.execute<{runTotal:number;addedRunTotal:number;total:number;owedRunTotal:number;owedTotal:number;
    requiredRunTotal:number;requiredTotal:number;skippedRunTotal:number;skippedTotal:number;tabTotal:number;
-   employmentId:string|null;name:string|null;employeeCode:string|null;kind:'added'|'recalculated'|null;hiredOn:string|null;owed:boolean|null;taxSkipped:boolean|null}>(sql`
+   employmentId:string|null;name:string|null;employeeCode:string|null;kind:'added'|'recalculated'|null;hiredOn:string|null;owed:boolean|null;taxSkipped:boolean|null;
+   payrollExcluded:boolean|null}>(sql`
    with stale_ids as materialized (${staleEmploymentIdsSql(p.batchId)}),
    pending_ids as materialized (select jsonb_array_elements_text(${pendingIds}::jsonb) as id),
    tax_ids as materialized (select t.eid as id from ${runTaxSkippedSql(sql`${p.batchId}::uuid`)} t),
    changed as (
     select ${payslip.employmentId} as "employmentId",${person.fullName} as name,${employment.employeeCode} as "employeeCode",
-     ${employment.hiredOn}::text as "hiredOn",'recalculated'::text as kind
+     ${employment.hiredOn}::text as "hiredOn",'recalculated'::text as kind,${payrollExclusionCoversPeriod(batch)} as "payrollExcluded"
     from ${payslip} join ${employment} on ${employment.id}=${payslip.employmentId} join ${person} on ${person.id}=${employment.personId}
     where ${payslip.batchId}=${p.batchId}::uuid and ${payslip.employmentId}::text in (select id from stale_ids)),
    added as (
     select ${employment.id} as "employmentId",${person.fullName} as name,${employment.employeeCode} as "employeeCode",
-     ${employment.hiredOn}::text as "hiredOn",'added'::text as kind
+     ${employment.hiredOn}::text as "hiredOn",'added'::text as kind,false as "payrollExcluded"
     from ${employment} join ${person} on ${person.id}=${employment.personId}
     where (${payrollEmploymentPredicate({...batch,id:p.batchId},settingEnabled(ctx,'payroll.individual_txn_pay_enabled'))}
       or ${employment.id}::text in (select id from pending_ids))
@@ -12363,11 +12392,11 @@ export function reprocessRequiredPage(ctx:SessionContext,p:{batchId:string;searc
     limit ${page.limit} offset ${Math.min(page.offset,Number.MAX_SAFE_INTEGER)})
    select totals."runTotal",totals."addedRunTotal",totals.total,totals."owedRunTotal",totals."owedTotal",
     totals."requiredRunTotal",totals."requiredTotal",totals."skippedRunTotal",totals."skippedTotal",totals."tabTotal",
-    v."employmentId",v.name,v."employeeCode",v.kind,v."hiredOn",v.owed,v."taxSkipped"
+    v."employmentId",v.name,v."employeeCode",v.kind,v."hiredOn",v.owed,v."taxSkipped",v."payrollExcluded"
    from totals left join selected_page v on true order by v.owed desc,v."taxSkipped" desc,v.name,v."employmentId"`);
   const listed=entries.flatMap(row=>row.employmentId===null||row.name===null||row.kind===null||row.hiredOn===null?[]:[{
    employmentId:row.employmentId,name:row.name,employeeCode:row.employeeCode,kind:row.kind,hiredOn:row.hiredOn,owed:row.owed===true,
-   taxSkipped:row.taxSkipped===true}]);
+   taxSkipped:row.taxSkipped===true,...(row.payrollExcluded===true?{payrollExcluded:true}:{})}]);
   const readiness=new Map((await payslipLessReadinessTx(tx,ctx,batch,listed.filter(row=>row.kind==='added'))).map(row=>[row.employmentId,row]));
   // Why a New row is not owed, for the page's rows only: the run type, its chosen list, then removals since its latest reset.
   const notOwed=listed.filter(row=>row.kind==='added'&&!row.owed&&batch.runType==='regular'&&!readiness.get(row.employmentId)?.outsideScope);
