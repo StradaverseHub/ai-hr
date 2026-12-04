@@ -49469,13 +49469,64 @@
       "inactive": "Pick an active employee.",
       "locked": "PAT figures are locked once an affected review reaches Executive Chairman approval.",
       "failed": "That change was not saved. Try again.",
-      "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one."
+      "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one.",
+      "unavailable": "This review can no longer move to the new Business Unit."
     },
     "toast": {
       "saved": "Saved"
     },
     "patInputsLink": "PAT versions, imports and export",
-    "plansState": "Stage: {state} · Roster snapshot date: {snapshot}"
+    "plansState": "Stage: {state} · Roster snapshot date: {snapshot}",
+    "sync": {
+      "title": "Organisation changes",
+      "summary": "{count, plural, one {# change} other {# changes}} since {date}",
+      "pending": "{count, plural, one {# review past Draft waits for a decision} other {# reviews past Draft wait for a decision}}",
+      "kinds": {
+        "new": "{count, plural, one {# new company} other {# new companies}}",
+        "moved": "{count} moved",
+        "renamed": "{count} renamed",
+        "bu_renamed": "{count, plural, one {# Business Unit renamed} other {# Business Units renamed}}",
+        "not_listed": "{count} not listed"
+      },
+      "item": {
+        "new": "{company}: new company under {unit}",
+        "moved": "{company}: moved from {from} to {to} on {date}",
+        "renamed": "{company}: renamed from {from}",
+        "bu_renamed": "{company}: Business Unit renamed from {from} to {to}",
+        "not_listed": "{company}: not listed from {date}"
+      },
+      "review": "Review",
+      "markAll": "Mark all reviewed",
+      "markOne": "Mark reviewed",
+      "more": "{count} more changes are listed in Activity.",
+      "flags": {
+        "new": "New – name Company CEO, BU CEO, PBP and enter PAT",
+        "moved": "Moved from {from} on {date} – check BU CEO and route",
+        "renamed": "Renamed from {from}",
+        "bu_renamed": "Business Unit renamed from {from}",
+        "blocked": "Review not moved: {unit} is not assigned to this company in System Labels",
+        "next": "Moves to {unit} on {date}",
+        "noReview": "No review yet"
+      },
+      "seat": {
+        "inactive": "{seat} no longer active – choose a replacement",
+        "moved": "{seat} changed position – choose a replacement"
+      },
+      "decide": {
+        "question": "Organisation changed after release – apply to this review?",
+        "detail": "Apply moves the review from {from} to {to} and to that Business Unit's BU CEO. Keep leaves it as released.",
+        "apply": "Apply",
+        "keep": "Keep",
+        "reason": "Reason (at least 10 characters)",
+        "submit": "Save decision"
+      },
+      "notListed": {
+        "title": "Not listed ({count})",
+        "help": "Companies left out of this reward year, with the reason and date. An archived company's review is never withdrawn automatically: Group Rewards decides in Approvals.",
+        "since": "since {date}"
+      },
+      "noBusinessUnit": "No Business Unit"
+    }
   },
   "rewardEligibility": {
     "offcycle": {

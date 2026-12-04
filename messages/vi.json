@@ -49469,13 +49469,64 @@
       "inactive": "Hãy chọn nhân viên đang làm việc.",
       "locked": "Số liệu PAT bị khóa khi một bản đánh giá liên quan đến bước phê duyệt của Chủ tịch điều hành.",
       "failed": "Thay đổi chưa được lưu. Hãy thử lại.",
-      "replacement": "Hãy thêm người thay thế trước: một đợt xét duyệt đang mở sẽ không còn vai trò này. Hãy chỉ định người khác thay vì xóa người này."
+      "replacement": "Hãy thêm người thay thế trước: một đợt xét duyệt đang mở sẽ không còn vai trò này. Hãy chỉ định người khác thay vì xóa người này.",
+      "unavailable": "Đánh giá này không thể chuyển sang Đơn vị kinh doanh mới nữa."
     },
     "toast": {
       "saved": "Đã lưu"
     },
     "patInputsLink": "Phiên bản, nhập và xuất PAT",
-    "plansState": "Giai đoạn: {state} · Ngày chốt danh sách: {snapshot}"
+    "plansState": "Giai đoạn: {state} · Ngày chốt danh sách: {snapshot}",
+    "sync": {
+      "title": "Thay đổi tổ chức",
+      "summary": "{count, plural, other {# thay đổi}} kể từ {date}",
+      "pending": "{count, plural, other {# đánh giá đã qua bản nháp đang chờ quyết định}}",
+      "kinds": {
+        "new": "{count, plural, other {# công ty mới}}",
+        "moved": "{count} đã chuyển",
+        "renamed": "{count} đã đổi tên",
+        "bu_renamed": "{count, plural, other {# Đơn vị kinh doanh đã đổi tên}}",
+        "not_listed": "{count} không có trong danh sách"
+      },
+      "item": {
+        "new": "{company}: công ty mới thuộc {unit}",
+        "moved": "{company}: chuyển từ {from} sang {to} ngày {date}",
+        "renamed": "{company}: đổi tên từ {from}",
+        "bu_renamed": "{company}: Đơn vị kinh doanh đổi tên từ {from} thành {to}",
+        "not_listed": "{company}: không có trong danh sách từ {date}"
+      },
+      "review": "Xem",
+      "markAll": "Đánh dấu tất cả đã xem",
+      "markOne": "Đánh dấu đã xem",
+      "more": "Còn {count} thay đổi khác trong Hoạt động.",
+      "flags": {
+        "new": "Mới – chỉ định CEO công ty, CEO BU, PBP và nhập PAT",
+        "moved": "Chuyển từ {from} ngày {date} – kiểm tra CEO BU và quy trình",
+        "renamed": "Đổi tên từ {from}",
+        "bu_renamed": "Đơn vị kinh doanh đổi tên từ {from}",
+        "blocked": "Chưa chuyển đánh giá: {unit} chưa được gán cho công ty này trong System Labels",
+        "next": "Chuyển sang {unit} ngày {date}",
+        "noReview": "Chưa có đánh giá"
+      },
+      "seat": {
+        "inactive": "{seat} không còn hoạt động – chọn người thay thế",
+        "moved": "{seat} đã đổi vị trí – chọn người thay thế"
+      },
+      "decide": {
+        "question": "Tổ chức thay đổi sau khi phát hành – áp dụng cho đánh giá này?",
+        "detail": "Áp dụng sẽ chuyển đánh giá từ {from} sang {to} và sang CEO BU của Đơn vị kinh doanh đó. Giữ nguyên sẽ để như khi phát hành.",
+        "apply": "Áp dụng",
+        "keep": "Giữ nguyên",
+        "reason": "Lý do (ít nhất 10 ký tự)",
+        "submit": "Lưu quyết định"
+      },
+      "notListed": {
+        "title": "Không có trong danh sách ({count})",
+        "help": "Các công ty không thuộc năm thưởng này, kèm lý do và ngày. Đánh giá của công ty đã lưu trữ không bao giờ tự động bị rút: Group Rewards quyết định trong Phê duyệt.",
+        "since": "từ {date}"
+      },
+      "noBusinessUnit": "Không có Đơn vị kinh doanh"
+    }
   },
   "rewardEligibility": {
     "offcycle": {

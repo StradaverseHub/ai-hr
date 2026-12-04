@@ -25,3 +25,17 @@ Day rule. Grid rows, the Business Unit filter, "Companies left out", new-year co
 Retention. A statically eligible company the year already holds (a company/year row or an annual review) stays in the grid even when it no longer resolves ready on the day. Once it has a review it keeps its review-time Business Unit (the saved plan binding, else the review's); otherwise a ready company takes the day's Business Unit and a held one its saved plan binding. A held company without any Business Unit cannot be saved; the save refuses with "Set up the company's Business Unit in the Group structure first" rather than an internal binding error. A reward year with no ready company can still be created: its companies join as they are set up.
 
 No production deployment is authorized by this decision or by a focused CI pass.
+
+## Amendment, 4 December 2026 (board 3ce28eef): one cycle per reward year
+
+- Starting a reward year records its one cycle (`reward_year_cycle`, migration 8170; "Rewards YYYY", or the year's
+  existing cycle when it already holds reviews). Every review of the year is created in it, whichever plan group creates
+  it (`app.reward_config_create_planned_unit` and the uploaded-awards branch of the Review Plans job); the per-group
+  `reward_setup_cycle` link is still written once and the cycle name is no longer fixed per group.
+- The grid's membership is `app.reward_year_companies` behind the 8060 viewer filter, the same list Organisation & route
+  and Cycle readiness read. Its held rule is amended (Draft reviews follow the day's structure; reviews past Draft keep
+  their Business Unit).
+- Reviews of one year created before 8170 in separate cycles are brought into the year's cycle by a separate data step,
+  `app.reward_year_cycle_merge` (owner only, `scripts/rewards-year-cycle-merge.ts`, dry run first). It refuses and lists
+  each conflict (opened cycle, sign-offs, different settings, different named people or route dates for the same scope,
+  rows in any other table referencing the cycle) instead of choosing; deployment does not run it.
