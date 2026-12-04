@@ -68,7 +68,7 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  companies:{transactions:1,statements:4},
  openCompaniesAction:{transactions:1,statements:12},
 };
-let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,expectedMissing=0,staffedCompanies=0;
+let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,expectedMissing=0,staffedCompanies=0,eligible=0;
 const measured:Record<string,{transactions:number;statements:number}>={};
 
 beforeAll(async()=>{
@@ -79,7 +79,7 @@ beforeAll(async()=>{
  const userId=await createAppUser(b.tenantId,hired.personId,'employee');
  gr={...fixture.personas.group,userId,personId:hired.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
  const employments=await owner.db.execute<{id:string;person_id:string;company_id:string}>(sql`select id,person_id,company_id from employment where tenant_id=${b.tenantId}::uuid and employee_code like 'FX-%' order by employee_code`);
- expect(employments.length).toBeGreaterThanOrEqual(1000);
+ expect(employments.length).toBeGreaterThanOrEqual(1000);eligible=employments.length;
  const companies=[...new Set(employments.map(e=>e.company_id))];staffedCompanies=companies.length;
  expect(staffedCompanies).toBeGreaterThanOrEqual(60);
  await owner.db.transaction(async tx=>{
@@ -136,7 +136,9 @@ describe('343ae9cf Cycle readiness at group scale',()=>{
   const page=(await rewardCycleReadiness(gr,bigCycle)).value!;
   expect(expectedMissing).toBeGreaterThan(0);
   expect([page.reviews,page.companies]).toEqual([staffedCompanies,staffedCompanies]);
-  expect(page.checks.D03).toEqual({status:'issue',count:expectedMissing,messages:[{key:'D03.issue',values:{count:expectedMissing,year:2026}}]});
+  // c0d8f827: "x of n" — every staffed employment is eligible (confirmed long before the cut-off, none on notice).
+  expect(page.checks.D03).toEqual({status:'issue',count:expectedMissing,total:eligible,messages:[{key:'D03.issueOf',values:{count:expectedMissing,total:eligible,year:2026}}]});
+  expect(page.reviewedCompanies).toBe(staffedCompanies);
   expect(page.checks.C01.status).toBe('ok');expect(page.checks.D07.status).toBe('issue');
   expect(card.result).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:0,total:34,liveIssues:page.summary.liveIssues,open:34});
   // The default cycle is the latest year's.
@@ -170,9 +172,9 @@ describe('3d3b46d4 Cycle readiness › Companies at group scale',()=>{
   // Every review lacks Review Plans choices and a certified data check, so none is Ready (independent of the fixture's people).
   expect(rows.every(r=>!r.opened&&r.failing.includes('salaryStructure')&&r.failing.includes('dataCertified'))).toBe(true);
   await owner.db.execute(sql`update reward_cycle set opened_at=coalesce(opened_at,now()),opened_by=coalesce(opened_by,${gr.userId}::uuid) where id in (${bigCycle}::uuid,${smallCycle}::uuid)`);
-  const smallUnits=(await rewardCycleCompanies(gr,smallCycle)).value!.rows.map(r=>r.unitId);
+  const smallUnits=(await rewardCycleCompanies(gr,smallCycle)).value!.rows.flatMap(r=>r.unitId?[r.unitId]:[]);
   const one=await measure('openCompaniesAction','1 company',()=>openCompaniesAction({cycleId:smallCycle,unitIds:smallUnits,reason:'Fictional scale opening of one company'}));
-  const all=await measure('openCompaniesAction','60 companies',()=>openCompaniesAction({cycleId:bigCycle,unitIds:rows.map(r=>r.unitId),reason:'Fictional scale opening of every company'}));
+  const all=await measure('openCompaniesAction','60 companies',()=>openCompaniesAction({cycleId:bigCycle,unitIds:rows.flatMap(r=>r.unitId?[r.unitId]:[]),reason:'Fictional scale opening of every company'}));
   expect(all.row.statements).toBe(one.row.statements);
   expect(one.result).toMatchObject({ok:true,opened:1,refused:[]});expect(all.result).toMatchObject({ok:true,opened:staffedCompanies,refused:[]});
   expect((await rewardCycleCompanies(gr,bigCycle)).value!.rows.every(r=>r.opened&&r.openReason==='Fictional scale opening of every company')).toBe(true);

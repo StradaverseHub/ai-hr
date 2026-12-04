@@ -48984,7 +48984,9 @@
       "window": "Ngày mở cửa sổ",
       "windowNotSet": "Chưa đặt",
       "ceoDue": "Hạn của CEO công ty {date}",
-      "ceoDueNotSet": "Chưa đặt hạn của CEO công ty"
+      "ceoDueNotSet": "Chưa đặt hạn của CEO công ty",
+      "windowSet": "Đặt ngày mở cửa sổ trong Điều kiện & ngày",
+      "ceoDueEarly": "Hạn của CEO công ty {date} không sau ngày mở cửa sổ"
     },
     "openCycle": {
       "anyway": "Vẫn mở chu kỳ",
@@ -48996,7 +48998,15 @@
       "opened": "Đã mở ngày {date} bởi {name}",
       "reasonLine": "Lý do: {reason}",
       "releasedBefore": "Đang mở: một đợt xét của chu kỳ này đã được phát hành trước khi có bước kiểm tra sẵn sàng.",
-      "toast": "Chu kỳ đã mở cho CEO công ty."
+      "toast": "Chu kỳ đã mở cho CEO công ty.",
+      "dialogTitle": "Mở chu kỳ cho CEO công ty?",
+      "openItems": "{count, plural, other {# mục}} chưa được xác nhận.",
+      "liveIssues": "{count, plural, other {# kiểm tra trực tiếp}} có vấn đề:",
+      "noLiveIssues": "Không có kiểm tra trực tiếp nào có vấn đề.",
+      "reasonPlaceholder": "Vì sao mở chu kỳ trước khi mọi mục được xác nhận",
+      "logged": "Việc mở được ghi lại kèm tên bạn và ngày hôm nay.",
+      "cancel": "Hủy",
+      "confirm": "Mở chu kỳ"
     },
     "filters": {
       "label": "Hiển thị",
@@ -49204,65 +49214,104 @@
       "noIssues": "Không phát hiện vấn đề",
       "C01": {
         "ok": "Sáu hạn theo đúng thứ tự, trả lương {date}",
-        "issue": "Thiếu hạn hoặc sai thứ tự ở {count, plural, other {# công ty}}"
+        "issue": "Thiếu hạn hoặc sai thứ tự ở {count, plural, other {# công ty}}",
+        "okOf": "{total, number} trên {total, plural, other {# công ty}} có sáu hạn đúng thứ tự, trả lương {date}",
+        "issueOf": "{count, number} trên {total, plural, other {# công ty}} thiếu hạn hoặc sai thứ tự",
+        "early": "{count, plural, other {# công ty}} có hạn của CEO công ty vào hoặc trước ngày mở cửa sổ ({date})"
       },
       "C02": {
         "ok": "PIP / ER được quyết định trước {date}, trước hạn của CEO công ty",
-        "issue": "Ngày PIP / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}"
+        "issue": "Ngày PIP / ER không trước hạn của CEO công ty ở {count, plural, other {# công ty}}",
+        "okOf": "{total, number} trên {total, plural, other {# công ty}} quyết định PIP / ER trước {date}, trước hạn của CEO công ty",
+        "issueOf": "{count, number} trên {total, plural, other {# công ty}} có ngày PIP / ER không trước hạn của CEO công ty"
       },
       "C04": {
         "ok": "{count, plural, other {# người dùng đang hoạt động}} bao phủ mọi công ty và vai trò",
         "issue": "{count, plural, other {# công ty hoặc BU}} không có người dùng CEO",
-        "roles": "không có người dùng {roles} đang hoạt động"
+        "roles": "không có người dùng {roles} đang hoạt động",
+        "issueOf": "{count, number} trên {total, plural, other {# đánh giá công ty hoặc BU}} không có người dùng CEO"
       },
       "O02": {
-        "issue": "{count, plural, other {# công ty}} chưa chọn CEO công ty, BU CEO hoặc PBP"
+        "issue": "{count, plural, other {# công ty}} chưa chọn CEO công ty, BU CEO hoặc PBP",
+        "okOf": "{total, number} trên {total, plural, other {# công ty}} đã chọn CEO công ty, BU CEO và PBP",
+        "issueOf": "{count, number} trên {total, plural, other {# công ty}} chưa chọn CEO công ty, BU CEO hoặc PBP"
       },
       "O04": {
         "ok": "Đã nêu tên {count, plural, other {# người}}",
         "issue": "{count, plural, other {# người được nêu tên}} không còn làm việc"
       },
       "D02": {
-        "issue": "{count, plural, other {# nhân viên}} thiếu trường bắt buộc"
+        "issue": "{count, plural, other {# nhân viên}} thiếu trường bắt buộc",
+        "okOf": "{total, number} trên {total, plural, other {# nhân viên}} có đủ mọi trường bắt buộc",
+        "issueOf": "{count, number} trên {total, plural, other {# nhân viên}} thiếu trường bắt buộc"
       },
       "D03": {
-        "issue": "{count, plural, other {# nhân viên đủ điều kiện}} chưa có xếp hạng năng lực hoặc hiệu suất năm {year}"
+        "issue": "{count, plural, other {# nhân viên đủ điều kiện}} chưa có xếp hạng năng lực hoặc hiệu suất năm {year}",
+        "okOf": "{total, number} trên {total, plural, other {# người đủ điều kiện}} có cả hai xếp hạng năm {year}",
+        "issueOf": "{count, number} trên {total, plural, other {# người đủ điều kiện}} chưa có xếp hạng năng lực hoặc hiệu suất năm {year}"
       },
       "D05": {
-        "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có nhóm"
+        "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có nhóm",
+        "okOf": "{total, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} đã có nhóm",
+        "issueOf": "{count, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có nhóm",
+        "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này"
       },
       "D06": {
-        "issue": "{count, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc"
+        "issue": "{count, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc",
+        "okOf": "{total, number} trên {total, plural, other {# đề cử}} có lý do kinh doanh và người kế nhiệm bắt buộc",
+        "issueOf": "{count, number} trên {total, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc",
+        "na": "Không áp dụng – không có đề cử trong chu kỳ này"
       },
       "D07": {
         "issue": "{count, plural, other {# vướng mắc dữ liệu}} còn mở trên các công ty",
         "blockers": "{count, plural, one {Còn # vướng mắc dữ liệu trong Kiểm tra dữ liệu} other {Còn # vướng mắc dữ liệu trong Kiểm tra dữ liệu}}",
         "uncertified": "Không có vướng mắc dữ liệu · chưa xác nhận",
-        "certified": "Đã xác nhận kiểm tra dữ liệu"
+        "certified": "Đã xác nhận kiểm tra dữ liệu",
+        "okOf": "{total, number} trên {total, plural, other {# hồ sơ nhân viên}} đầy đủ",
+        "issueOf": "{count, number} trên {total, plural, other {# hồ sơ nhân viên}} có trở ngại dữ liệu"
       },
       "M01": {
-        "issue": "{count, plural, other {# ngạch}} không có khung lương"
+        "issue": "{count, plural, other {# ngạch}} không có khung lương",
+        "okOf": "{total, number} trên {total, plural, other {# ngạch}} có khung lương",
+        "issueOf": "{count, number} trên {total, plural, other {# ngạch}} không có khung lương"
       },
       "M05": {
-        "issue": "{count, plural, other {# chi nhánh PPCH}} không có xếp hạng"
+        "issue": "{count, plural, other {# chi nhánh PPCH}} không có xếp hạng",
+        "okOf": "{total, number} trên {total, plural, other {# chi nhánh PPCH}} có xếp hạng",
+        "issueOf": "{count, number} trên {total, plural, other {# chi nhánh PPCH}} không có xếp hạng",
+        "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này"
       },
       "B02": {
-        "issue": "{count, plural, other {# công ty}} không có mục tiêu và kết quả đạt được của PAT"
+        "issue": "{count, plural, other {# công ty}} không có mục tiêu và kết quả đạt được của PAT",
+        "okOf": "{total, number} trên {total, plural, other {# công ty}} có mục tiêu và kết quả đạt được của PAT",
+        "issueOf": "{count, number} trên {total, plural, other {# công ty}} không có mục tiêu và kết quả đạt được của PAT"
       },
       "B06": {
-        "issue": "{count, plural, other {# công ty được miễn trừ}} không có lý do"
+        "issue": "{count, plural, other {# công ty được miễn trừ}} không có lý do",
+        "okOf": "{total, number} trên {total, plural, other {# công ty được miễn trừ}} có lý do",
+        "issueOf": "{count, number} trên {total, plural, other {# công ty được miễn trừ}} không có lý do",
+        "na": "Không áp dụng – không có công ty nào được miễn trừ"
       },
       "E01": {
         "ok": "Đã đặt cả ba ngày chốt",
-        "issue": "Thiếu một ngày chốt"
+        "issue": "Thiếu một ngày chốt",
+        "okOf": "Đã đặt cả ba ngày chốt ở {total, number} trên {total, plural, other {# đánh giá}}",
+        "issueOf": "Thiếu một ngày chốt ở {count, number} trên {total, plural, other {# đánh giá}}"
       },
       "E02": {
         "ok": "Đã đặt cả hai khoảng ngày",
-        "issue": "Một khoảng ngày bị thiếu hoặc bị đảo ngược"
+        "issue": "Một khoảng ngày bị thiếu hoặc bị đảo ngược",
+        "okOf": "Đã đặt cả hai khoảng ngày ở {total, number} trên {total, plural, other {# đánh giá}}",
+        "issueOf": "Một khoảng ngày bị thiếu hoặc bị đảo ngược ở {count, number} trên {total, plural, other {# đánh giá}}"
       },
       "G01": {
-        "issue": "{count, plural, other {# công ty}} không tính được ngân sách"
-      }
+        "issue": "{count, plural, other {# công ty}} không tính được ngân sách",
+        "okOf": "Đã tính ngân sách cho {total, number} trên {total, plural, other {# công ty}}",
+        "issueOf": "Không tính được ngân sách cho {count, number} trên {total, plural, other {# công ty}}",
+        "na": "Không áp dụng – chưa có ngân sách công ty cần tính"
+      },
+      "na": "Không áp dụng – chưa có gì để kiểm tra",
+      "coverage": "đã kiểm tra ở {reviewed, number} trên {companies, number} công ty – phần còn lại khi đánh giá của họ được tạo"
     },
     "roles": {
       "gr": "Nhóm Đãi ngộ",
@@ -49301,7 +49350,8 @@
         "all": "Tất cả",
         "notReady": "Chưa sẵn sàng",
         "ready": "Sẵn sàng",
-        "opened": "Đã mở cho CEO Công ty"
+        "opened": "Đã mở cho CEO Công ty",
+        "noReview": "Chưa tạo đánh giá"
       },
       "openSelected": "Mở mục đã chọn ({count})",
       "openReady": "Mở tất cả mục Sẵn sàng ({count})",
@@ -49370,8 +49420,13 @@
         "reason": "Hãy nêu lý do ít nhất 10 ký tự để mở công ty có kiểm tra không đạt.",
         "invalid": "Không tìm thấy các công ty đó trong chu kỳ này. Hãy tải lại trang.",
         "failed": "Chưa mở được các công ty. Hãy thử lại."
-      }
-    }
+      },
+      "noReviewLink": "Tạo trong Kế hoạch đánh giá"
+    },
+    "titleYear": "Sẵn sàng chu kỳ · Năm thưởng {year}",
+    "rewardYear": "Năm thưởng",
+    "yearOption": "Năm thưởng {year}",
+    "overdue": "Quá hạn"
   },
   "rewardOrganisation": {
     "title": "Tổ chức & quy trình",
@@ -49634,7 +49689,8 @@
       "due_gr": "Nhóm Đãi ngộ chuyển tiếp",
       "due_ctro": "CTRO chuyển tiếp",
       "due_ec": "Chủ tịch điều hành phê duyệt",
-      "due_payroll": "Ngày lương"
+      "due_payroll": "Ngày lương",
+      "windowOpens": "Ngày mở cửa sổ"
     },
     "help": {
       "joinedBefore": "Vào làm vào hoặc sau ngày này: không tăng lương trong chu kỳ này",
@@ -49651,7 +49707,8 @@
       "due_gr": "Đang ở Nhóm Đãi ngộ",
       "due_ctro": "Đang ở CTRO",
       "due_ec": "Đang ở Chủ tịch điều hành",
-      "due_payroll": "Đã duyệt · chuyển bảng lương"
+      "due_payroll": "Đã duyệt · chuyển bảng lương",
+      "windowOpens": "Ngày chu kỳ mở cho CEO công ty. Sẵn sàng chu kỳ đếm ngược số tuần từ ngày này. Không bắt buộc; nếu đặt, phải trước hạn của CEO công ty."
     },
     "routeNote": "Các ngày của quy trình giống với ngày hiển thị ở Tổ chức & quy trình.",
     "routeLink": "Mở dòng thời gian",
@@ -49669,7 +49726,8 @@
       "caseAfterBu": "Phải trước hạn của CEO công ty{date}.",
       "routeOrder": "Phải sau bước đứng trước{date}.",
       "returnedOrder": "Phải sau hạn của CEO công ty.",
-      "grade": "Hãy chọn bậc công việc."
+      "grade": "Hãy chọn bậc công việc.",
+      "windowAfterBu": "Phải trước hạn của CEO công ty{date}."
     },
     "errors": {
       "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể thay đổi Điều kiện & ngày.",
@@ -49678,7 +49736,8 @@
       "inactive": "Thay đổi chưa được lưu. Hãy thử lại.",
       "locked": "Thay đổi chưa được lưu. Hãy thử lại.",
       "failed": "Thay đổi chưa được lưu. Hãy thử lại."
-    }
+    },
+    "clear": "Xóa"
   },
   "rewardTeamReview": {
     "title": "Đánh giá nhóm",

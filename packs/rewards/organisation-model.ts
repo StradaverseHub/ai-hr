@@ -25,6 +25,9 @@ export const rewardCycleSettingsSchema = z.object({
   snapshotDate: iso, caseDecisionBy: iso,
   due: z.object({ bu: iso, returned: iso.nullable(), bg: iso, gr: iso, ctro: iso, ec: iso, payroll: iso }).strict(),
   offcycleEcGrade: z.number().int().min(1).max(99),
+  /** c0d8f827: the day the window opens to Company CEOs (Cycle readiness counts its weeks back from it). Optional: a
+   *  cycle saved before it existed, or never set, has none. When set, before the Company CEO due date. */
+  windowOpens: iso.optional(),
 }).strict();
 export type RewardCycleSettings = z.infer<typeof rewardCycleSettingsSchema>;
 /** Keys of the single dates on Eligibility & dates (ranges are pairs of these). */
@@ -69,7 +72,7 @@ export function rewardEffectiveSettings(year: number, saved: unknown, derived: R
 }
 
 /** One failed check, a key under the page namespace's `issues` with the field it belongs to. */
-export type RewardSettingsIssue = { field: string; key: 'missing' | 'reversed' | 'caseAfterBu' | 'routeOrder' | 'returnedOrder' | 'grade'; values?: Record<string, string> };
+export type RewardSettingsIssue = { field: string; key: 'missing' | 'reversed' | 'caseAfterBu' | 'routeOrder' | 'returnedOrder' | 'grade' | 'windowAfterBu'; values?: Record<string, string> };
 /** v42's three checks (all three cut-offs set; every window set and not reversed; PIP / ER date before the Company CEO
  *  due date) plus the route order the timeline enforces. Returns every failing check; an empty list saves. */
 export function rewardSettingsIssues(input: Omit<Partial<RewardCycleSettings>, 'due'> & { due?: Partial<RewardCycleSettings['due']> | null }): RewardSettingsIssue[] {
@@ -89,6 +92,8 @@ export function rewardSettingsIssues(input: Omit<Partial<RewardCycleSettings>, '
   if (!has(input.caseDecisionBy)) issues.push({ field: 'caseDecisionBy', key: 'missing' });
   else if (has(due.bu) && input.caseDecisionBy >= due.bu) issues.push({ field: 'caseDecisionBy', key: 'caseAfterBu', values: { date: due.bu } });
   if (input.offcycleEcGrade !== undefined && !(Number.isInteger(input.offcycleEcGrade) && input.offcycleEcGrade >= 1 && input.offcycleEcGrade <= 99)) issues.push({ field: 'offcycleEcGrade', key: 'grade' });
+  // c0d8f827: a Company CEO due date earlier than (or on) the window opening date is not saved for the cycle.
+  if (input.windowOpens != null && (!has(input.windowOpens) || (has(due.bu) && input.windowOpens >= due.bu))) issues.push({ field: 'windowOpens', key: 'windowAfterBu', values: { date: due.bu ?? '' } });
   return issues;
 }
 /** The three banner checks of v42 08405a0f (true = passes) for the given issues. */
