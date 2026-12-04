@@ -107,6 +107,11 @@ export const PAYROLL_PERMISSION_KEYS = [
   // HR company scope or the caller's own reporting line; the key alone never reaches an employee outside them.
   'attendance.request_on_behalf',
   'attendance.approve_on_behalf',
+  // Board 6c833a14 — Payroll Exclusion: add, edit and remove are three separate permissions (adjustable per company on
+  // the Payroll Permissions screen). Viewing follows the Payroll screen guard and the company scope.
+  'payroll.exclusion.add',
+  'payroll.exclusion.edit',
+  'payroll.exclusion.remove',
 ] as const;
 
 export type PayrollPermissionKey = (typeof PAYROLL_PERMISSION_KEYS)[number];
@@ -152,6 +157,9 @@ export const PAYROLL_PERMISSION_DEFAULTS: Record<PayrollPermissionKey, readonly 
   // change it per role here. A manager still acts only for people beneath them in their own reporting line.
   'attendance.request_on_behalf': ['hr_admin', 'super_admin', 'manager'],
   'attendance.approve_on_behalf': ['hr_admin', 'super_admin', 'manager'],
+  'payroll.exclusion.add': ['hr_admin', 'super_admin'],
+  'payroll.exclusion.edit': ['hr_admin', 'super_admin'],
+  'payroll.exclusion.remove': ['hr_admin', 'super_admin'],
 } as const;
 
 export function isPayrollPermissionKey(v: string): v is PayrollPermissionKey {
