@@ -74,6 +74,13 @@ import { pcbExemptionTable } from './exemption-table';
  * It does NOT print them as RM 0.00 and it does NOT back-derive them from P: both would be a statement
  * about someone's tax that nobody computed. Historical months are deliberately never recomputed — the
  * figure on the screen must stay the figure that was deducted.
+ *
+ * 84c6bd0d — AND FROM 9.2 ON, THE LHDN SLIP'S OWN STEPS 1 TO 5, ONE ROW PER FIGURE. The twelve cards r351 and
+ * r372 laid out (relief, K₂, P, [C] and its continuations, [D], the summary, [E], the additional remuneration
+ * and the lettered steps), together with the official slip's two numbered items, became ONE four-column
+ * table — label, formula with its values, result, other information — built by `./lhdn-steps.ts` and painted
+ * by the PDF as well. Every figure the cards showed is a row or an Other information entry of it; 9.1 is
+ * unchanged. The page is full width so the four columns have room.
  */
 import { formatQualifyingChildCount } from '@/localization/child-qualification';
 import { getTranslations } from 'next-intl/server';
@@ -94,7 +101,9 @@ import type {
 // r351 — THE SUBSTITUTED EXPRESSIONS MOVED OUT OF THIS FILE, and not for tidiness: the DOWNLOADED PDF
 // carried none of them. One assembly, painted by this screen and by `shared.ts`, is the only way the
 // promise that the document shows "the same calculation details displayed on screen" survives an edit.
-import { pcbFormulaBlocks, pcbFormulaByKey, pcbNormalMtdStep1Blocks } from './formulas';
+import { pcbFormulaBlocks, pcbFormulaByKey } from './formulas';
+// 84c6bd0d — sequence 9 from 9.2 on, as the LHDN slip's Steps 1 to 5. The same model `shared.ts` paints.
+import { pcbLhdnSteps } from './lhdn-steps';
 
 export type PcbDetailContext = {
   employeeCode: string | null;
@@ -106,6 +115,9 @@ export type PcbDetailContext = {
   payPeriod: string;
   runType: string;
   runSeq: number;
+  /** 84c6bd0d — the configured payroll cycle's name as the run recorded it (`payslipForReview.cycleName`).
+   *  Optional: a caller without one gets the run-type word, which is what every screen showed before. */
+  cycleName?: string | null;
   currency: string | null;
   /** Statutory ruleset version stamped on the payslip (`payslipProvenance`), or null when it predates it. */
   rulesetVersion: string | null;
@@ -356,6 +368,8 @@ export async function PcbDetailView({
   /** r351 — the assembled expressions. `formulas.ts` chooses which stored figure goes where; these three
    *  formatters are the only thing this screen contributes to them, which is why they are injected. */
   const fb = pcbFormulaByKey(pcbFormulaBlocks(explanation, { b2, pct, int: (v: number) => `${v}` }));
+  /** 84c6bd0d — Steps 1 to 5, built once with the same formatters; NULL for a payee with no MTD working. */
+  const lhdn = explanation.kind === 'mtd' ? pcbLhdnSteps(explanation, { b2, pct, int: (v: number) => `${v}` }) : null;
   const NotRecorded = () => <span className="font-normal text-muted-foreground">{t('notRecordedShort')}</span>;
   /**
    * 7f251381 — ONE WORKSHEET CELL. This switch chooses a FORMATTER; it never chooses or computes a value.
@@ -410,17 +424,6 @@ export async function PcbDetailView({
    */
   const slipBody = (sec: PcbSlipSection) => (
     <>
-      {sec.normalMtdWorking && <div className="mb-4 space-y-4">
-        <h3 className="font-semibold">{t('slipStep1CombinedHeading')}</h3>
-        <p className="break-words font-mono text-sm">{t('slipStep1CombinedFormula')}</p>
-        <p className="text-sm text-muted-foreground">{t('slipStep1PMeaning')}</p>
-        {pcbNormalMtdStep1Blocks(explanation, {b2, pct, int: value => `${value}`}).map(block => <div key={block.key}>
-          <Formula formulaLabel={t('formulaLabel')} formula={t(block.formula)} substitutedLabel={t('substitutedLabel')}
-            substituted={block.substituted ?? <NotRecorded />} calculationLabel={block.calculation === undefined ? undefined : t('calculationLabel')}
-            calculation={block.calculation} resultLabel={t(block.resultLabel)} result={block.result === null ? <NotRecorded /> : rm(block.result)} />
-          {block.notes.map(note => <p key={note} className="mt-2 text-xs text-muted-foreground">{t(note)}</p>)}
-        </div>)}
-      </div>}
       <div className="flex items-baseline gap-3 border-b border-border pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <span className="inline-block w-10 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1" />
@@ -454,6 +457,10 @@ export async function PcbDetailView({
   );
 
   const cycleKey = CYCLE_LABEL[ctx.runType];
+  /** 84c6bd0d — the CONFIGURED payroll cycle's name (payroll_batch.payroll_cycle_id → payroll_cycle.name, read
+   *  by `payslipForReview`), and the run-type word only for a run that named no cycle (pre-0441, or a caller
+   *  that did not pass one). The reporter's case: "Regular", never an internal code. */
+  const cycleLabel = ctx.cycleName?.trim() || (cycleKey ? t(cycleKey) : ctx.runType);
   const taxYear = /^\d{4}/.exec(ctx.payPeriod)?.[0] ?? ctx.payPeriod;
 
   const trace = explanation.kind === 'mtd' ? explanation.trace : null;
@@ -470,10 +477,6 @@ export async function PcbDetailView({
   // document (`pcbBasisSection`), which used to omit the banner altogether; one decision, two surfaces,
   // no second copy of an eight-branch ternary. Nothing about what this screen renders changed.
   const L = pcbBasisLabels(basis);
-  /** An additional run's working describes the WHOLE MONTH, so a line that lands on `sys` has to be
-   *  captioned as the month rather than as "what the system calculated". `pcbBasisLabels` applies this to
-   *  the caption set; this screen has one further row of its own that turns on it. */
-  const wholeMonth = basis != null && basis.prior != null;
 
   const notes = (keys: readonly string[]) =>
     keys.map((k) => (
@@ -531,7 +534,7 @@ export async function PcbDetailView({
             />
             <Row
               label={t('fieldCycle')}
-              value={`${cycleKey ? t(cycleKey) : ctx.runType}${ctx.runSeq > 1 ? ` #${ctx.runSeq}` : ''}`}
+              value={`${cycleLabel}${ctx.runSeq > 1 ? ` #${ctx.runSeq}` : ''}`}
             />
           </>
         );
@@ -640,7 +643,8 @@ export async function PcbDetailView({
         );
 
       // ── Sequence 9's own heading. The reporter asked for ONE section called MTD CALCULATION with the
-      //    working numbered beneath it; the band header is that section, and 9.1 to 9.9 are its steps. ──
+      //    working numbered beneath it; the band header is that section, and 9.1 (the category) and 9.2 (the
+      //    LHDN slip's Steps 1 to 5, 84c6bd0d) are beneath it. ──
       case 'mtdBand':
         return null;
 
@@ -664,329 +668,90 @@ export async function PcbDetailView({
           </>
         );
 
-      // ── 9.2 / Step 1 [B] — the deductions the chargeable income is reduced BY: the second bracket of
-      //    the agency's P formula, term for term. It sits ABOVE the P calculation now rather than below
-      //    it, because that is the order the specification's own worked examples read in. ──
-      case 'mtdReliefs':
-        return mtd == null ? null : (
+      // ── 84c6bd0d — 9.2: THE LHDN SLIP'S STEPS 1 TO 5, ONE ROW PER FIGURE, IN FOUR COLUMNS ──
+      //    Label · formula with the values substituted · result · other information, from ONE model built in
+      //    `./lhdn-steps.ts` that the downloaded PDF paints too. The twelve cards this replaced are re-seated
+      //    in it row by row; nothing here chooses, computes or rounds a figure — `wsValue` picks a formatter
+      //    and every string is a caption key or an assembled substitution. Steps 3 and 4 are the marked
+      //    additional-remuneration block. ──
+      case 'mtdLhdnSteps':
+        return lhdn == null ? null : (
           <>
-            <Row label={t('reliefIndividual')} value={rm(mtd.reliefs.individual)} />
-            <Row label={t('reliefSpouse')} value={rm(mtd.reliefs.spouse)} />
-            <Row label={t('reliefDisabledIndividual')} value={rm(mtd.reliefs.disabledIndividual)} />
-            <Row label={t('reliefDisabledSpouse')} value={rm(mtd.reliefs.disabledSpouse)} />
-            <Row label={t('reliefChildren')} value={rm(mtd.reliefs.children)} />
-            <Row
-              label={t('reliefChildCount')}
-              // Field, not trace — see the 9.1 row above.
-              value={trace?.childCount != null ? formatQualifyingChildCount(trace.childCount) : <NotRecorded />}
-              muted
-            />
-            <Row label={t('reliefLpAccumulated')} value={trace ? rm(trace.lpAccumulated) : <NotRecorded />} muted />
-            <Row label={t('reliefLpCurrent')} value={trace ? rm(trace.lpCurrent) : <NotRecorded />} muted />
-            <Row label={t('reliefLpCombined')} value={rm(mtd.reliefs.lp)} muted />
-            <div className="mt-2 flex items-baseline justify-between border-t border-border pt-2 text-sm font-semibold">
-              <span>{t('reliefTotal')}</span>
-              <span className="tabular-nums">{rm(mtd.reliefs.total)}</span>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[56rem] border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-border text-start text-xs font-semibold text-muted-foreground">
+                    <th scope="col" className="w-[24%] py-2 pe-3 text-start">{t('lhdnColStep')}</th>
+                    <th scope="col" className="py-2 pe-3 text-start">{t('lhdnColFormula')}</th>
+                    <th scope="col" className="w-40 py-2 pe-3 text-end">{t('lhdnColResult')}</th>
+                    <th scope="col" className="w-[24%] py-2 text-start">{t('lhdnColOther')}</th>
+                  </tr>
+                </thead>
+                {lhdn.map((step) => (
+                  <tbody key={step.step} data-lhdn-step={step.step}>
+                    <tr className={step.additional ? 'border-s-4 border-primary bg-primary/10' : 'bg-muted/50'}>
+                      <td colSpan={4} className="px-2 py-2 text-xs font-bold uppercase tracking-wide text-primary">
+                        {t(step.heading)}
+                        {step.additional && (
+                          <span className="ms-2 rounded-full border border-primary/40 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal">
+                            {t('lhdnAdditionalBadge')}
+                          </span>
+                        )}
+                        {step.recordedOnly && (
+                          <span className="ms-2 rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-muted-foreground">
+                            {t('lhdnRecordedBadge')}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                    {step.intro.length > 0 && (
+                      <tr className="border-b border-border/60">
+                        <td colSpan={4} className="px-2 py-2">
+                          {step.intro.map((i) => (
+                            <p key={i.caption} className={i.formula ? 'break-words font-mono text-xs' : 'font-semibold'}>{t(i.caption)}</p>
+                          ))}
+                        </td>
+                      </tr>
+                    )}
+                    {step.rows.map((r) => (
+                      <tr
+                        key={r.id}
+                        data-lhdn-row={r.id}
+                        className={`border-b border-border/60 align-top ${r.emphasis === 'final' ? 'bg-muted font-semibold' : r.emphasis === 'subtotal' ? 'font-medium' : ''}`}
+                      >
+                        <td className="py-1.5 pe-3">{t(r.caption)}</td>
+                        <td className="py-1.5 pe-3">
+                          {r.formula && (
+                            <div className="space-y-0.5">
+                              {r.formula.formula && <p className="break-words font-mono text-xs">{t(r.formula.formula)}</p>}
+                              {r.formula.legend && <p className="text-xs text-muted-foreground">{t(r.formula.legend)}</p>}
+                              {r.formula.substituted !== undefined && (
+                                <p className="break-words font-mono text-xs tabular-nums">
+                                  {r.formula.substituted === null ? <NotRecorded /> : `= ${r.formula.substituted}`}
+                                </p>
+                              )}
+                              {r.formula.calculation !== undefined && (
+                                <p className="break-words font-mono text-xs tabular-nums">{`= ${r.formula.calculation}`}</p>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-1.5 pe-3 text-end tabular-nums">{r.result ? wsValue(r.result) : null}</td>
+                        <td className="py-1.5 text-xs text-muted-foreground">
+                          {r.other.map((o) => (
+                            <p key={o.caption}>
+                              {t(o.caption)}
+                              {o.value ? <span className="tabular-nums text-foreground">{`: `}{wsValue(o.value)}</span> : null}
+                            </p>
+                          ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
+              </table>
             </div>
-            {/* WHICH relief position is on screen. A silent fallback would explain a closed month with a
-                position that did not exist when it was calculated. */}
-            <p className="pt-2 text-xs text-muted-foreground">
-              {mtd.reliefSource === 'snapshot' ? t('reliefFromSnapshot') : t('reliefFromCurrent')}
-            </p>
-          </>
-        );
-
-      // ── 9.3 / Step 1 [B] — K₂ and the remuneration legs. The specification's own worked example says
-      //    "Firstly determine value K2" INSIDE [B] and only then substitutes P, so these figures precede
-      //    the formula rather than trailing it. Until r372 they were rows at the foot of the P block. ──
-      case 'mtdK2':
-        return mtd == null ? null : (
-          <>
-            <Row label={t('compAccNet')} value={rm(mtd.ytdNetRemuneration)} />
-            <Row label={t('compEpfClaimed')} value={rm(mtd.epfClaimedYtd)} />
-            <Row label={t('compY1')} value={trace ? rm(trace.Y1) : <NotRecorded />} />
-            <Row label={t('compK1')} value={trace ? rm(trace.K1) : rm(mtd.epfThisMonth)} />
-            <Row label={t('compY2')} value={trace ? rm(trace.Y2) : <NotRecorded />} />
-            <Row label={t('compK2')} value={trace ? rm(trace.K2) : <NotRecorded />} />
-            {trace && trace.Yt > 0 && <Row label={t('compK2t')} value={rm(trace.K2t)} muted />}
-            <Row label={t('compN')} value={mtd.remainingMonths} />
-            {mtd.chargeableIncomeWithAdditional != null && (
-              <Row label={t('pWithAdditional')} value={rm(mtd.chargeableIncomeWithAdditional)} />
-            )}
-          </>
-        );
-
-      // ── 9.4 / Step 1 [B] — P, and P₂ when a bonus was paid ──
-      //    ONE PUBLISHED FORMULA, TWO CALCULATIONS. The specification prints a single P formula whose
-      //    (Yₜ − Kₜ) limb its own worked examples annotate "Where (Yt – Kt ) = 0" in a month with no
-      //    additional pay, so the limb is now ALWAYS printed — as that zero. It is not `trace.Yt`: §D.1
-      //    excludes additional remuneration entirely, in a bonus month too, and substituting the bonus
-      //    here would overshoot the P beside it by the whole bonus. The bonus enters through the second
-      //    calculation, which ALSO re-estimates the projected EPF leg as K₂ₜ because the EPF on the bonus
-      //    has consumed part of the same annual relief cap. Two expressions, two stored results, one
-      //    formula — and `formulas.ts` assembles both for this screen and the PDF. ──
-      case 'mtdP':
-        return (
-          <>
-            {fb.p1 && (
-              <Formula
-                formulaLabel={t('formulaLabel')}
-                formula={t(fb.p1.formula)}
-                legend={fb.p1.legend ? t(fb.p1.legend) : undefined}
-                substitutedLabel={t('substitutedLabel')}
-                substituted={fb.p1.substituted ?? <NotRecorded />}
-                calculationLabel={fb.p1.calculation === undefined ? undefined : t('calculationLabel')}
-                calculation={fb.p1.calculation}
-                resultLabel={t(fb.p1.resultLabel)}
-                result={fb.p1.result === null ? <NotRecorded /> : rm(fb.p1.result)}
-              />
-            )}
-            {fb.p2 && (
-              <div className="mt-3">
-                <Formula
-                  formulaLabel={t('formulaLabel')}
-                  formula={t(fb.p2.formula)}
-                  legend={fb.p2.legend ? t(fb.p2.legend) : undefined}
-                  substitutedLabel={t('substitutedLabel')}
-                  substituted={fb.p2.substituted ?? <NotRecorded />}
-                  calculationLabel={fb.p2.calculation === undefined ? undefined : t('calculationLabel')}
-                  calculation={fb.p2.calculation}
-                  resultLabel={t(fb.p2.resultLabel)}
-                  result={fb.p2.result === null ? <NotRecorded /> : rm(fb.p2.result)}
-                />
-                {notes(fb.p2.notes)}
-              </div>
-            )}
-            {notes(fb.p1?.notes ?? [])}
-          </>
-        );
-
-      // ── 9.5 / Step 1 [C] — the monthly tax deduction on net normal remuneration ──
-      //    THE FORMULA ROW IS THE AGENCY'S, FLOOR-FREE; THE SUBSTITUTION IS THE ARITHMETIC THAT RAN. The
-      //    two are not the same shape and that is deliberate: the specification's headline formula prints
-      //    no clamp, while its own rules treat a negative deduction as 0.00. B carries the RM400 / RM800
-      //    rebate as a NEGATIVE amount, so for a small P the bracket line falls below zero, and a month
-      //    whose accumulated Z and X already exceed the year's tax falls below zero again. Printing the
-      //    bare bracket would show a low earner a negative expression beside a RM 0.00 answer — so the
-      //    clamps stay in the substitution and the flooring is a VISIBLE step of its own below. ──
-      case 'mtdFormula':
-        return fb.mtd == null ? null : (
-          <>
-            <Formula
-              formulaLabel={t('formulaLabel')}
-              formula={t(fb.mtd.formula)}
-              substitutedLabel={t('substitutedLabel')}
-              substituted={fb.mtd.substituted ?? <NotRecorded />}
-              calculationLabel={fb.mtd.calculation === undefined ? undefined : t('calculationLabel')}
-              calculation={fb.mtd.calculation}
-              resultLabel={t(fb.mtd.resultLabel)}
-              result={fb.mtd.result === null ? <NotRecorded /> : rm(fb.mtd.result)}
-            />
-            {notes(fb.mtd.notes)}
-          </>
-        );
-
-      // ── 9.5 continued — M, R and B, the terms [C] reads off Table 1 once P is known. The category that
-      //    CHOSE the B column is 9.1 above and is not repeated here. ──
-      case 'mtdBracket':
-        return (
-          <>
-            {(!mtd?.calculationScheme || mtd.calculationScheme === 'resident') && <Row label={t('bracketM')} value={trace ? rm(trace.M) : <NotRecorded />} />}
-            <Row label={t('bracketR')} value={trace ? pct(trace.R) : <NotRecorded />} />
-            {(!mtd?.calculationScheme || mtd.calculationScheme === 'resident') ? <Row label={t('bracketB')} value={trace ? rm(trace.B) : <NotRecorded />} /> : mtd.calculationScheme !== 'c_suite' && <Row label={t('schemeRebate')} value={trace?.T == null ? <NotRecorded /> : rm(trace.T)} />}
-            <Row label={t('bracketTaxOnP')} value={trace ? rm(trace.taxOnP1) : <NotRecorded />} />
-            <p className="pt-2 text-xs text-muted-foreground">{t(mtd?.calculationScheme && mtd.calculationScheme !== 'resident' ? 'schemeWorkingNote' : 'bracketNote')}</p>
-          </>
-        );
-
-      // ── 9.5 continued — the accumulators [C] subtracts, and its divisor (requirements 8, 9) ──
-      case 'mtdPrior':
-        return mtd == null ? null : (
-          <>
-            <Row label={t('priorZakat')} value={trace ? rm(trace.Z) : <NotRecorded />} />
-            <Row label={t('priorPcb')} value={rm(mtd.pcbPaidYtd)} />
-            <Row label={t('currentZakat')} value={rm(mtd.zakat)} />
-            <Row label={t('monthOfYear')} value={`${mtd.month} / 12`} />
-            <Row label={t('monthsRemaining')} value={mtd.remainingMonths} />
-            <Row label={t('monthsDivisor')} value={mtd.remainingMonths + 1} />
-            <p className="pt-2 text-xs text-muted-foreground">{t('monthsNote')}</p>
-          </>
-        );
-
-      // ── 9.5 continued / §E — rounding, the zero floors and the RM10 rule, as a step a reader can see ──
-      //    These four rows are the whole distance between "what the formula produced" and A and E, and
-      //    until r351 they were a sentence in a footnote. Both calculated amounts are stored and so are
-      //    both post-rule amounts, so the rule is shown as two before/after pairs and nothing is derived. ──
-      case 'mtdFloor':
-        return (
-          <>
-            <Row label={t('mtdNormal')} value={trace ? rm(trace.mtdNormalCalc) : <NotRecorded />} />
-            <Row label={t('netA')} value={trace ? rm(trace.mtdNormalFloored) : <NotRecorded />} />
-            <Row label={t('mtdAdditional')} value={trace ? rm(trace.mtdAdditionalCalc) : <NotRecorded />} />
-            <Row label={t('netE')} value={trace ? rm(trace.mtdAdditionalFloored) : <NotRecorded />} />
-            <p className="pt-2 text-xs text-muted-foreground">{t('floorNote')}</p>
-          </>
-        );
-
-      // ── 9.6 / Step 1 [D] — the NET monthly tax deduction for the current month ──
-      //    The agency's own [D] is "Step [C] − zakat for the current month, if any", and the arithmetic
-      //    that runs is that sentence plus §E.5's cascade: zakat takes the normal amount first and only
-      //    its remainder reaches the additional one, each clamped at zero. Every figure in it is stored
-      //    (`zakatOffsetWorking`), so the expression lands on the figure the payslip carries. ──
-      case 'mtdNet':
-        return mtd == null || fb.net == null ? null : (
-          <>
-            <Row label={t('netA')} value={trace ? rm(trace.mtdNormalFloored) : <NotRecorded />} />
-            <Row label={t('netE')} value={trace ? rm(trace.mtdAdditionalFloored) : <NotRecorded />} />
-            <Row label={t('netZ1')} value={trace ? rm(trace.zakatCurrent) : rm(mtd.zakat)} muted />
-            <Row label={t('netLeftover')} value={trace ? rm(trace.zakatLeftover) : <NotRecorded />} muted />
-            <div className="mt-3">
-              <Formula
-                formulaLabel={t('formulaLabel')}
-                formula={t(fb.net.formula)}
-                substitutedLabel={t('substitutedLabel')}
-                substituted={fb.net.substituted ?? <NotRecorded />}
-                calculationLabel={fb.net.calculation === undefined ? undefined : t('calculationLabel')}
-                calculation={fb.net.calculation}
-                resultLabel={t(fb.net.resultLabel)}
-                result={fb.net.result === null ? <NotRecorded /> : rm(fb.net.result)}
-              />
-            </div>
-            {notes(fb.net.notes)}
             <p className="pt-2 text-xs text-muted-foreground">{t('currencyNote', { currency: cur ?? '—' })}</p>
-          </>
-        );
-
-      // ── 9.6 continued — the two legs and the figure [D] lands on, which the screen has carried since
-      //    45df860a. It sits under [D] rather than above the whole working, where it used to repeat
-      //    figures a reader had not met yet. ──
-      case 'mtdSummary':
-        return mtd == null ? null : (
-          <>
-            <Row label={t('mtdNormal')} value={trace ? rm(trace.mtdNormalCalc) : <NotRecorded />} />
-            <Row label={t('mtdAdditional')} value={trace ? rm(trace.mtdAdditionalCalc) : <NotRecorded />} />
-            <Row label={t('currentZakat')} value={rm(mtd.zakat)} muted />
-            <div className="mt-2 flex items-baseline justify-between border-t border-border pt-2 text-sm font-semibold">
-              <span>{basis ? t(L.netSystem) : t('netMtd')}</span>
-              <span className="tabular-nums">{rm(sys)}</span>
-            </div>
-            {basis && (
-              <div className="mt-2 flex items-baseline justify-between border-t border-border pt-2 text-sm font-semibold">
-                <span>{t(L.netDeducted)}</span>
-                <span className="tabular-nums">{rm(explanation.pcb)}</span>
-              </div>
-            )}
-            <p className="pt-2 text-xs text-muted-foreground">{t('netMtdNote')}</p>
-          </>
-        );
-
-      // ── 9.7 / Step 1 [E] — the total monthly tax deduction for the year ──
-      //    ⚠️ THE SUBSTITUTION IS ABSENT IN A MONTH WITH NO ADDITIONAL PAY, AND IS NOT DERIVED. `pcbMonth`
-      //    stamps `totalMtdYear` only inside its `Yt > 0` branch, because Step 1[E] exists to feed §D.2
-      //    Step 4 and nothing else reads it. Every term of X and [C] × (n + 1) is on this page, so
-      //    multiplying them here would be easy — and it is the one thing this screen must never do, since
-      //    a figure it computed could disagree with the payslip. The formula is shown either way; the
-      //    answer is shown only when the engine recorded one. ──
-      case 'mtdYear':
-        return fb.year == null ? null : (
-          <>
-            {fb.schemeAnnual && <Formula
-              formulaLabel={t('formulaLabel')} formula={t(fb.schemeAnnual.formula)}
-              substitutedLabel={t('substitutedLabel')} substituted={fb.schemeAnnual.substituted ?? <NotRecorded />}
-              resultLabel={t(fb.schemeAnnual.resultLabel)} result={fb.schemeAnnual.result == null ? <NotRecorded /> : rm(fb.schemeAnnual.result)} />}
-
-            <Row
-              label={t('yearTotalTax')}
-              value={trace && trace.totalTaxYear != null ? rm(trace.totalTaxYear) : <NotRecorded />}
-            />
-            <div className="mt-3">
-              <Formula
-                formulaLabel={t('formulaLabel')}
-                formula={t(fb.year.formula)}
-                substitutedLabel={t('substitutedLabel')}
-                substituted={fb.year.substituted ?? <NotRecorded />}
-                resultLabel={t(fb.year.resultLabel)}
-                result={fb.year.result === null ? <NotRecorded /> : rm(fb.year.result)}
-              />
-            </div>
-            {notes(fb.year.notes)}
-          </>
-        );
-
-      // ── 9.8 — additional remuneration (requirements 10, 12). Shown ALWAYS: the reporter asked for an
-      //    explicit zero rather than an absent section, because absence reads as "not handled". The year
-      //    totals that used to hang off the foot of this block are 9.7 above, where the specification puts
-      //    them. The separate §D.2 run of steps is still shown here as FIGURES and not yet as formula and
-      //    working — see the round entry for what that needs from the engine. ──
-      case 'mtdAdditional':
-        return mtd == null ? null : (
-          <>
-            <Row label={t('additionalAmount')} value={trace ? rm(trace.Yt) : <NotRecorded />} />
-            <Row label={t('additionalEpf')} value={trace ? rm(trace.Kt) : <NotRecorded />} />
-            <Row
-              label={t('additionalChargeable')}
-              value={
-                mtd.chargeableIncomeWithAdditional != null ? (
-                  rm(mtd.chargeableIncomeWithAdditional)
-                ) : (
-                  <Muted>{t('additionalNone')}</Muted>
-                )
-              }
-            />
-            <Row label={t('additionalMtdCalc')} value={trace ? rm(trace.mtdAdditionalCalc) : <NotRecorded />} />
-            {/* The split belongs to the CALCULATION, so on an additional run this leg is the whole
-                month's too — captioned as such, because "deducted" would be a false claim about a slip
-                that only carried the increase. */}
-            <Row
-              label={wholeMonth ? t('additionalMtdMonth') : t('additionalMtdDeducted')}
-              value={rm(mtd.pcbAdditional)}
-            />
-          </>
-        );
-
-      // ── 9.9 — the five steps of the specification's own monthly calculation, and the figure each lands
-      //    on. THIRTEEN STEPS OF OUR OWN BECAME THE AGENCY'S FIVE in r351; the thirteen captions are
-      //    RETIRED in all six catalogues rather than deleted, because a key deleted and later re-added is
-      //    the MISSING_MESSAGE trap this repo has hit before. ──
-      case 'mtdSteps':
-        return mtd == null ? null : (
-          <>
-            <ol className="space-y-0">
-              {(
-                [
-                  ['A', 'stepA', trace && CATEGORY_LABEL[trace.category] ? t(CATEGORY_LABEL[trace.category]) : null],
-                  ['B', 'stepB', rm(mtd.chargeableIncome)],
-                  ['C', 'stepC', trace ? rm(trace.mtdNormalCalc) : null],
-                  ['D', 'stepD', trace ? rm(sys) : null],
-                  ['E', 'stepE', trace && trace.totalMtdYear != null ? rm(trace.totalMtdYear) : null],
-                ] as [string, 'stepA' | 'stepB' | 'stepC' | 'stepD' | 'stepE', React.ReactNode][]
-              ).map(([letter, key, value]) => (
-                <li
-                  key={key}
-                  className="flex items-baseline justify-between gap-4 border-b border-border/60 py-1.5 text-sm last:border-0"
-                >
-                  <span>
-                    <span className="me-2 font-mono text-xs font-semibold text-primary">{letter}</span>
-                    {t(key)}
-                  </span>
-                  <span className="tabular-nums">{value ?? <NotRecorded />}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-3 flex items-baseline justify-between border-t border-border pt-3 text-base font-semibold">
-              <span>{basis ? t(L.finalSystem) : t('finalPcb')}</span>
-              <span className="tabular-nums">{rm(sys)}</span>
-            </div>
-            {/* The chain above ends where the CALCULATION ends. When the PCB was set by hand, or when this
-                run deducted only the month's increase, the deduction is a separate line with its own
-                label — never the quiet answer to a working that did not produce it. */}
-            {basis && (
-              <div className="mt-2 flex items-baseline justify-between border-t border-border pt-2 text-base font-semibold">
-                <span>{t(L.finalDeducted)}</span>
-                <span className="tabular-nums">{rm(explanation.pcb)}</span>
-              </div>
-            )}
-            {basis && <p className="pt-2 text-xs text-muted-foreground">{t(L.note)}</p>}
           </>
         );
 
@@ -1043,7 +808,7 @@ export async function PcbDetailView({
             />
             <Row label={t('sourceTaxTable')} value={ctx.rulesetVersion ?? <NotRecorded />} />
             <Row label={t('sourcePeriod')} value={ctx.periodLabel} />
-            <Row label={t('sourceCycle')} value={cycleKey ? t(cycleKey) : ctx.runType} />
+            <Row label={t('sourceCycle')} value={cycleLabel} />
             <p className="pt-2 text-xs text-muted-foreground">{t('sourceNote')}</p>
           </>
         );

@@ -152,6 +152,11 @@ const WIDENED_LATER = [
   'app/payroll/cp8d/preview/page.tsx',
   // Approved multi-company history preview and recovery workflow now spans the full page.
   'app/payroll/history-import/page.tsx',
+  // 84c6bd0d (Release B) — the PCB / MTD calculation detail, on the reporter's approved plan ("The page uses
+  // the full screen width"). Section 9 became a four-column LHDN row (label, formula with values, result,
+  // other information), which is exactly the sideways read the old cap was there to prevent. It left
+  // CAPPED_BY_DESIGN in section A.
+  'app/payroll/pcb-detail/page.tsx',
 ] as const;
 
 const ALL_WIDE = [...STANDARDISED, ...ALREADY_WIDE, ...WIDENED_LATER];
@@ -287,7 +292,8 @@ describe('152fea7f · A — every Payroll screen uses the one full-width contain
     // none of them a grid the reporter asked to widen. Untouched by any width round, and named so.
     'app/payroll/[batchId]/anomalies/page.tsx',
     'app/payroll/process/result/page.tsx',
-    'app/payroll/pcb-detail/page.tsx',
+    // 84c6bd0d — the PCB detail page STOOD HERE and is now in WIDENED_LATER: its section 9 is a four-column
+    // LHDN step table the reporter asked to read across the full width.
     // 6b4ca488 — the Statutory Explanation, capped for the SAME reason its PCB sibling above is and with
     // the same `mx-auto max-w-5xl`: it is one payslip's working read top to bottom, six short blocks of
     // label-and-figure rows, not a grid anybody reconciles sideways. Stretching that to a 27" monitor
