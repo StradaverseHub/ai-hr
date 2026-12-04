@@ -6988,6 +6988,37 @@ export const payrollClosedRunChange = payrollClosedRunChangePrivate.table('payro
   consumedByHistoryId: uuid('consumed_by_history_id'),
 });
 
+/**
+ * Board 6c833a14 (migration 8210) — Payroll Exclusion: an employment a company keeps in Personnel but does not pay
+ * through payroll for an effective period. Keyed to the EMPLOYMENT and the company. `effectiveTo` is the INCLUSIVE last
+ * excluded day (null = until further notice). Soft removal only (no DELETE grant); the gist rule refuses two live rows
+ * of one employment and company sharing a day, and core/payroll-exclusion.ts (the only writer) also refuses adjacency.
+ * Read and written only by a payroll administrator of the company (row security, once per statement).
+ */
+export const payrollExclusion = pgTable(
+  'payroll_exclusion',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull().references(() => company.id),
+    employmentId: uuid('employment_id').notNull().references(() => employment.id),
+    effectiveFrom: date('effective_from').notNull(),
+    effectiveTo: date('effective_to'),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    removedBy: uuid('removed_by'),
+    removeReason: text('remove_reason'),
+  },
+  (t) => [
+    index('payroll_exclusion_employment_live_idx').on(t.tenantId, t.employmentId, t.companyId, t.effectiveFrom).where(sql`removed_at IS NULL`),
+    index('payroll_exclusion_company_list_idx').on(t.tenantId, t.companyId, t.effectiveFrom.desc(), t.id.desc()),
+  ],
+);
+
 // ─────────────── ADR-0076: the payroll anomaly layer (the ADR-0074 control-tower keystone) ───────────────
 //
 // READ-ONLY RELATIVE TO MONEY. The evaluator reads payslips and writes verdicts; it never mutates a

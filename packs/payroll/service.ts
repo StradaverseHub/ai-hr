@@ -72,6 +72,9 @@ export * from '../../core/payroll-attendance-allowance';
 
 export * from '../../core/payroll-overtime-pattern';
 
+// Board 6c833a14 — Payroll Exclusion: employees kept in Personnel but not paid through payroll for an effective period.
+export * from '../../core/payroll-exclusion';
+
 // Own-profile read surfaces; no administrative mutations are re-exported here.
 export {listEmploymentPayComponents} from '../../core/pay-components';
 export {listCp38} from '../../core/cp38';
