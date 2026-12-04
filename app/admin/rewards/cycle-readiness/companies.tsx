@@ -11,12 +11,13 @@ import {useRouter} from 'next/navigation';
 import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {useTranslations} from 'next-intl';
 import {Button,inputCls,tableWrapCls,tbodyCls,thCls,theadCls} from '@/components/ui';
-import {REWARD_COMPANY_CHECKS,REWARD_COMPANY_CHECK_PAGES,REWARD_COMPANY_STATUSES,rewardCompanyOpenable,rewardCompanyRowsShown,rewardCompanyStatus,
- type RewardCompanyCheck,type RewardCompanyRow,type RewardCompanyStatus} from '@/packs/rewards/readiness-model';
+import {REWARD_COMPANY_CHECKS,REWARD_COMPANY_CHECK_PAGES,REWARD_COMPANY_NO_REVIEW_CHECKS,REWARD_COMPANY_NO_REVIEW_PAGE,REWARD_COMPANY_STATUSES,rewardCompanyOpenable,rewardCompanyRowKey,
+ rewardCompanyRowsShown,rewardCompanyStatus,type RewardCompanyCheck,type RewardCompanyRow,type RewardCompanyStatus} from '@/packs/rewards/readiness-model';
 import {openCompaniesAction,type OpenCompaniesResult} from './actions';
 
 type Props={cycleId:string;year:number;cycleOpen:boolean;rows:RewardCompanyRow[];locale:string;checklist:boolean};
 const STATUS_TONE:Record<RewardCompanyStatus,string>={
+ noReview:'bg-muted text-muted-foreground',
  notReady:'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-100',
  ready:'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100',
  opened:'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100',
@@ -32,7 +33,8 @@ export function CompaniesTable({cycleId,year,cycleOpen,rows,locale,checklist}:Pr
  const units=useMemo(()=>[...new Map(rows.filter(r=>r.businessUnitCode).map(r=>[r.businessUnitCode!,r.businessUnitName])).entries()].sort(([a],[b])=>a.localeCompare(b)),[rows]);
  const shown=rewardCompanyRowsShown(rows,{businessUnit,status,query});
  const counts=Object.fromEntries(REWARD_COMPANY_STATUSES.map(s=>[s,rows.filter(r=>rewardCompanyStatus(r)===s).length])) as Record<RewardCompanyStatus,number>;
- const openable=shown.filter(rewardCompanyOpenable),chosen=rows.filter(r=>selected.has(r.unitId)&&rewardCompanyOpenable(r));
+ // c0d8f827: a company without a review yet is listed (Review not created) but never opened from here.
+ const openable=shown.filter(rewardCompanyOpenable),chosen=rows.filter(r=>r.unitId!==null&&selected.has(r.unitId)&&rewardCompanyOpenable(r));
  const readyRows=rows.filter(r=>rewardCompanyOpenable(r)&&!r.failing.length);
  const day=(iso:string|null)=>iso?new Intl.DateTimeFormat(locale==='en'?'en-GB':locale,{day:'numeric',month:'short',year:'numeric',timeZone:iso.length===10?'UTC':'Asia/Kuala_Lumpur'}).format(new Date(iso.length===10?`${iso}T00:00:00Z`:iso)):'—';
  const role=(code:string)=>t(`roles.${code}`);
@@ -40,9 +42,9 @@ export function CompaniesTable({cycleId,year,cycleOpen,rows,locale,checklist}:Pr
  const missing=(row:RewardCompanyRow,check:RewardCompanyCheck)=>check==='approvalRoles'?t('companies.missing.approvalRoles',{roles:row.missingRoles.map(role).join(', ')})
   :check==='dataBlockers'?t('companies.missing.dataBlockers',{count:row.dataBlockers}):check==='pat'?t('companies.missing.pat',{year}):t(`companies.missing.${check}`);
  const toggle=(id:string)=>setSelected(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next;});
- const allShownChosen=openable.length>0&&openable.every(r=>selected.has(r.unitId));
+ const allShownChosen=openable.length>0&&openable.every(r=>r.unitId!==null&&selected.has(r.unitId));
  const submit=(list:RewardCompanyRow[],why?:string)=>{setResult(null);start(async()=>{
-  const outcome=await openCompaniesAction({cycleId,unitIds:list.map(r=>r.unitId),reason:why});
+  const outcome=await openCompaniesAction({cycleId,unitIds:list.flatMap(r=>r.unitId?[r.unitId]:[]),reason:why});
   setResult(outcome);
   if(outcome.ok){dialog.current?.close();setAsking(null);setReason('');setSelected(new Set());redrawPageKeepingFrame(router);}
  });};
@@ -75,17 +77,18 @@ export function CompaniesTable({cycleId,year,cycleOpen,rows,locale,checklist}:Pr
   <div className={`${tableWrapCls} bg-card`}><table className="w-full min-w-[1100px] text-sm">
    <thead className={theadCls}><tr>
     <th scope="col" className={`${thCls} w-10`}><input type="checkbox" aria-label={t('companies.selectAll')} checked={allShownChosen} disabled={!openable.length||!cycleOpen}
-     onChange={()=>setSelected(prev=>{const next=new Set(prev);for(const r of openable){if(allShownChosen)next.delete(r.unitId);else next.add(r.unitId);}return next;})} className="size-4 accent-primary"/></th>
+     onChange={()=>setSelected(prev=>{const next=new Set(prev);for(const r of openable){if(!r.unitId)continue;if(allShownChosen)next.delete(r.unitId);else next.add(r.unitId);}return next;})} className="size-4 accent-primary"/></th>
     {(['company','businessUnit','planType','snapshot','checks','status','openedOn','openedBy'] as const).map(k=><th key={k} scope="col" className={thCls}>{t(`companies.columns.${k}`)}</th>)}
    </tr></thead>
-   <tbody className={tbodyCls}>{shown.map(row=>{const st=rewardCompanyStatus(row);return<tr key={row.unitId} className="align-top">
-    <td className="px-3 py-3">{rewardCompanyOpenable(row)&&<input type="checkbox" checked={selected.has(row.unitId)} disabled={!cycleOpen} onChange={()=>toggle(row.unitId)}
+   <tbody className={tbodyCls}>{shown.map(row=>{const st=rewardCompanyStatus(row),unitId=row.unitId;return<tr key={rewardCompanyRowKey(row)} className="align-top">
+    <td className="px-3 py-3">{unitId&&rewardCompanyOpenable(row)&&<input type="checkbox" checked={selected.has(unitId)} disabled={!cycleOpen} onChange={()=>toggle(unitId)}
      aria-label={t('companies.select',{company:row.company})} className="size-4 accent-primary"/>}</td>
-    <td className="px-3 py-3 font-semibold [overflow-wrap:anywhere]"><Link href={`/rewards/${row.unitId}`} className="hover:underline">{row.company}</Link></td>
+    <td className="px-3 py-3 font-semibold [overflow-wrap:anywhere]">{unitId?<Link href={`/rewards/${unitId}`} className="hover:underline">{row.company}</Link>:<>{row.company}
+     <div className="mt-1 text-xs font-normal"><Link href={REWARD_COMPANY_NO_REVIEW_PAGE} className="text-primary underline underline-offset-2">{t('companies.noReviewLink')} ›</Link></div></>}</td>
     <td className="px-3 py-3">{row.businessUnitCode??'—'}{row.businessUnitName&&<div className="text-xs text-muted-foreground">{row.businessUnitName}</div>}</td>
     <td className="px-3 py-3">{['standard','uploaded','no_awards'].includes(row.planType)?t(`companies.planTypes.${row.planType}`):row.planType}</td>
     <td className="whitespace-nowrap px-3 py-3 tabular-nums">{day(row.snapshotDate)}</td>
-    <td className="px-3 py-3"><ul className="flex max-w-[30rem] flex-wrap gap-x-3 gap-y-1 text-[13px]" aria-label={t('companies.columns.checks')}>{REWARD_COMPANY_CHECKS.map(check=>{
+    <td className="px-3 py-3"><ul className="flex max-w-[30rem] flex-wrap gap-x-3 gap-y-1 text-[13px]" aria-label={t('companies.columns.checks')}>{(unitId?REWARD_COMPANY_CHECKS:REWARD_COMPANY_NO_REVIEW_CHECKS).map(check=>{
      const bad=row.failing.includes(check);
      return<li key={check} className="whitespace-nowrap">{bad
       ?<Link href={REWARD_COMPANY_CHECK_PAGES[check]} title={missing(row,check)} className="text-destructive underline underline-offset-2"><span aria-hidden>✗ </span><span className="sr-only">{t('companies.failed')} </span>{label(row,check)}</Link>

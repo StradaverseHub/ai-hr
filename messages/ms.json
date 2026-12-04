@@ -48982,7 +48982,9 @@
       "window": "Tetingkap dibuka",
       "windowNotSet": "Belum ditetapkan",
       "ceoDue": "Tarikh akhir CEO Syarikat {date}",
-      "ceoDueNotSet": "Tarikh akhir CEO Syarikat belum ditetapkan"
+      "ceoDueNotSet": "Tarikh akhir CEO Syarikat belum ditetapkan",
+      "windowSet": "Tetapkan tarikh tetingkap dibuka dalam Kelayakan & tarikh",
+      "ceoDueEarly": "Tarikh akhir CEO Syarikat {date} bukan selepas tetingkap dibuka"
     },
     "openCycle": {
       "anyway": "Buka kitaran juga",
@@ -48994,7 +48996,15 @@
       "opened": "Dibuka {date} oleh {name}",
       "reasonLine": "Sebab: {reason}",
       "releasedBefore": "Terbuka: satu semakan kitaran ini telah dilepaskan sebelum get kesediaan wujud.",
-      "toast": "Kitaran kini terbuka kepada CEO Syarikat."
+      "toast": "Kitaran kini terbuka kepada CEO Syarikat.",
+      "dialogTitle": "Buka kitaran kepada CEO Syarikat?",
+      "openItems": "{count, plural, other {# item}} belum disahkan.",
+      "liveIssues": "{count, plural, other {# semakan langsung}} ada isu:",
+      "noLiveIssues": "Tiada semakan langsung yang ada isu.",
+      "reasonPlaceholder": "Mengapa kitaran dibuka sebelum semua item disahkan",
+      "logged": "Pembukaan direkodkan dengan nama anda dan tarikh hari ini.",
+      "cancel": "Batal",
+      "confirm": "Buka kitaran"
     },
     "filters": {
       "label": "Papar",
@@ -49202,65 +49212,104 @@
       "noIssues": "Tiada isu ditemui",
       "C01": {
         "ok": "Enam tarikh akhir mengikut urutan, gaji {date}",
-        "issue": "Tarikh akhir tiada atau tidak mengikut urutan bagi {count, plural, other {# syarikat}}"
+        "issue": "Tarikh akhir tiada atau tidak mengikut urutan bagi {count, plural, other {# syarikat}}",
+        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} mempunyai enam tarikh akhir mengikut urutan, gaji {date}",
+        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} mempunyai tarikh akhir yang tiada atau tidak mengikut urutan",
+        "early": "{count, plural, other {# syarikat}} mempunyai tarikh akhir CEO Syarikat pada atau sebelum tetingkap dibuka ({date})"
       },
       "C02": {
         "ok": "PIP / ER diputuskan menjelang {date}, sebelum tarikh akhir CEO Syarikat",
-        "issue": "Tarikh PIP / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}"
+        "issue": "Tarikh PIP / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}",
+        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} memutuskan PIP / ER menjelang {date}, sebelum tarikh akhir CEO Syarikat",
+        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} mempunyai tarikh PIP / ER yang bukan sebelum tarikh akhir CEO Syarikat"
       },
       "C04": {
         "ok": "{count, plural, other {# pengguna aktif}} meliputi setiap syarikat dan peranan",
         "issue": "{count, plural, other {# syarikat atau BU}} tanpa pengguna CEO",
-        "roles": "tiada pengguna {roles} yang aktif"
+        "roles": "tiada pengguna {roles} yang aktif",
+        "issueOf": "{count, number} daripada {total, plural, other {# semakan syarikat atau BU}} tanpa pengguna CEO"
       },
       "O02": {
-        "issue": "{count, plural, other {# syarikat}} tanpa CEO Syarikat, CEO BU atau PBP dipilih"
+        "issue": "{count, plural, other {# syarikat}} tanpa CEO Syarikat, CEO BU atau PBP dipilih",
+        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} mempunyai CEO Syarikat, CEO BU dan PBP dipilih",
+        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} tanpa CEO Syarikat, CEO BU atau PBP dipilih"
       },
       "O04": {
         "ok": "{count, plural, other {# orang}} dinamakan",
         "issue": "{count, plural, other {# orang yang dinamakan}} tidak lagi aktif"
       },
       "D02": {
-        "issue": "{count, plural, other {# pekerja}} dengan medan wajib yang tiada"
+        "issue": "{count, plural, other {# pekerja}} dengan medan wajib yang tiada",
+        "okOf": "{total, number} daripada {total, plural, other {# pekerja}} mempunyai setiap medan wajib",
+        "issueOf": "{count, number} daripada {total, plural, other {# pekerja}} tiada medan wajib"
       },
       "D03": {
-        "issue": "{count, plural, other {# pekerja layak}} tanpa penarafan bakat atau prestasi {year}"
+        "issue": "{count, plural, other {# pekerja layak}} tanpa penarafan bakat atau prestasi {year}",
+        "okOf": "{total, number} daripada {total, plural, other {# orang yang layak}} mempunyai kedua-dua penarafan {year}",
+        "issueOf": "{count, number} daripada {total, plural, other {# orang yang layak}} tanpa penarafan bakat atau prestasi {year}"
       },
       "D05": {
-        "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa segmen"
+        "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa segmen",
+        "okOf": "{total, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} mempunyai segmen",
+        "issueOf": "{count, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} tanpa segmen",
+        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini"
       },
       "D06": {
-        "issue": "{count, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan"
+        "issue": "{count, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan",
+        "okOf": "{total, number} daripada {total, plural, other {# pencalonan}} mempunyai kes perniagaan dan pengganti yang diperlukan",
+        "issueOf": "{count, number} daripada {total, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan",
+        "na": "Tidak berkenaan – tiada pencalonan dalam kitaran ini"
       },
       "D07": {
         "issue": "{count, plural, other {# penghalang data}} terbuka merentas syarikat",
         "blockers": "{count, plural, one {# penghalang data masih ada dalam Semakan data} other {# penghalang data masih ada dalam Semakan data}}",
         "uncertified": "Tiada penghalang data · belum disahkan",
-        "certified": "Semakan data disahkan"
+        "certified": "Semakan data disahkan",
+        "okOf": "{total, number} daripada {total, plural, other {# rekod pekerja}} lengkap",
+        "issueOf": "{count, number} daripada {total, plural, other {# rekod pekerja}} mempunyai penghalang data"
       },
       "M01": {
-        "issue": "{count, plural, other {# gred}} tanpa julat gaji"
+        "issue": "{count, plural, other {# gred}} tanpa julat gaji",
+        "okOf": "{total, number} daripada {total, plural, other {# gred}} mempunyai julat gaji",
+        "issueOf": "{count, number} daripada {total, plural, other {# gred}} tanpa julat gaji"
       },
       "M05": {
-        "issue": "{count, plural, other {# cawangan PPCH}} tanpa penarafan"
+        "issue": "{count, plural, other {# cawangan PPCH}} tanpa penarafan",
+        "okOf": "{total, number} daripada {total, plural, other {# cawangan PPCH}} mempunyai penarafan",
+        "issueOf": "{count, number} daripada {total, plural, other {# cawangan PPCH}} tanpa penarafan",
+        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini"
       },
       "B02": {
-        "issue": "{count, plural, other {# syarikat}} tanpa sasaran dan pencapaian PAT"
+        "issue": "{count, plural, other {# syarikat}} tanpa sasaran dan pencapaian PAT",
+        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} mempunyai sasaran dan pencapaian PAT",
+        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} tanpa sasaran dan pencapaian PAT"
       },
       "B06": {
-        "issue": "{count, plural, other {# syarikat dikecualikan}} tanpa sebab"
+        "issue": "{count, plural, other {# syarikat dikecualikan}} tanpa sebab",
+        "okOf": "{total, number} daripada {total, plural, other {# syarikat dikecualikan}} mempunyai sebab",
+        "issueOf": "{count, number} daripada {total, plural, other {# syarikat dikecualikan}} tanpa sebab",
+        "na": "Tidak berkenaan – tiada syarikat dikecualikan"
       },
       "E01": {
         "ok": "Ketiga-tiga tarikh had ditetapkan",
-        "issue": "Satu tarikh had tiada"
+        "issue": "Satu tarikh had tiada",
+        "okOf": "Ketiga-tiga tarikh had ditetapkan dalam {total, number} daripada {total, plural, other {# semakan}}",
+        "issueOf": "Satu tarikh had tiada dalam {count, number} daripada {total, plural, other {# semakan}}"
       },
       "E02": {
         "ok": "Kedua-dua julat tarikh ditetapkan",
-        "issue": "Satu julat tarikh tiada atau terbalik"
+        "issue": "Satu julat tarikh tiada atau terbalik",
+        "okOf": "Kedua-dua julat tarikh ditetapkan dalam {total, number} daripada {total, plural, other {# semakan}}",
+        "issueOf": "Satu julat tarikh tiada atau terbalik dalam {count, number} daripada {total, plural, other {# semakan}}"
       },
       "G01": {
-        "issue": "{count, plural, other {# syarikat}} yang bajetnya tidak dapat dikira"
-      }
+        "issue": "{count, plural, other {# syarikat}} yang bajetnya tidak dapat dikira",
+        "okOf": "Bajet dikira bagi {total, number} daripada {total, plural, other {# syarikat}}",
+        "issueOf": "Bajet tidak dapat dikira bagi {count, number} daripada {total, plural, other {# syarikat}}",
+        "na": "Tidak berkenaan – belum ada bajet syarikat untuk dikira"
+      },
+      "na": "Tidak berkenaan – belum ada apa-apa untuk disemak",
+      "coverage": "disemak dalam {reviewed, number} daripada {companies, number} syarikat – selebihnya setelah semakan mereka dicipta"
     },
     "roles": {
       "gr": "Ganjaran Kumpulan",
@@ -49299,7 +49348,8 @@
         "all": "Semua",
         "notReady": "Belum sedia",
         "ready": "Sedia",
-        "opened": "Dibuka kepada CEO Syarikat"
+        "opened": "Dibuka kepada CEO Syarikat",
+        "noReview": "Semakan belum dicipta"
       },
       "openSelected": "Buka yang dipilih ({count})",
       "openReady": "Buka semua yang Sedia ({count})",
@@ -49368,8 +49418,13 @@
         "reason": "Berikan sebab sekurang-kurangnya 10 aksara untuk membuka syarikat dengan semakan yang gagal.",
         "invalid": "Syarikat tersebut tidak ditemui dalam kitaran ini. Muat semula halaman.",
         "failed": "Syarikat tidak dibuka. Cuba lagi."
-      }
-    }
+      },
+      "noReviewLink": "Ciptanya dalam Pelan Semakan"
+    },
+    "titleYear": "Kesediaan kitaran · Tahun ganjaran {year}",
+    "rewardYear": "Tahun ganjaran",
+    "yearOption": "Tahun ganjaran {year}",
+    "overdue": "Lewat"
   },
   "rewardOrganisation": {
     "title": "Organisasi & laluan",
@@ -49632,7 +49687,8 @@
       "due_gr": "Ganjaran Kumpulan menghantar",
       "due_ctro": "CTRO menghantar",
       "due_ec": "Pengerusi Eksekutif meluluskan",
-      "due_payroll": "Tarikh gaji"
+      "due_payroll": "Tarikh gaji",
+      "windowOpens": "Tetingkap dibuka"
     },
     "help": {
       "joinedBefore": "Menyertai pada atau selepas tarikh ini: tiada kenaikan dalam kitaran ini",
@@ -49649,7 +49705,8 @@
       "due_gr": "Dengan Ganjaran Kumpulan",
       "due_ctro": "Dengan CTRO",
       "due_ec": "Dengan Pengerusi Eksekutif",
-      "due_payroll": "Diluluskan · ke gaji"
+      "due_payroll": "Diluluskan · ke gaji",
+      "windowOpens": "Hari kitaran dibuka kepada CEO Syarikat. Kesediaan kitaran mengira minggunya ke belakang dari tarikh ini. Pilihan; jika ditetapkan, mesti sebelum tarikh akhir CEO Syarikat."
     },
     "routeNote": "Tarikh laluan adalah sama dengan yang dipaparkan di Organisasi & laluan.",
     "routeLink": "Buka garis masa",
@@ -49667,7 +49724,8 @@
       "caseAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}.",
       "routeOrder": "Mesti selepas langkah di hadapannya{date}.",
       "returnedOrder": "Mesti selepas tarikh akhir CEO Syarikat.",
-      "grade": "Pilih gred kerja."
+      "grade": "Pilih gred kerja.",
+      "windowAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}."
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Kelayakan & tarikh.",
@@ -49676,7 +49734,8 @@
       "inactive": "Perubahan itu tidak disimpan. Cuba lagi.",
       "locked": "Perubahan itu tidak disimpan. Cuba lagi.",
       "failed": "Perubahan itu tidak disimpan. Cuba lagi."
-    }
+    },
+    "clear": "Kosongkan"
   },
   "rewardTeamReview": {
     "title": "Semakan Pasukan",

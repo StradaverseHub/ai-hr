@@ -364,6 +364,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
  // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
+ // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper, no key).
+ {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1752,6 +1754,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_change_decide(uuid,text,text)',app:true},
    {fn:'app.reward_year_cycle_merge(integer,boolean)',app:false},
    {fn:'app.reward_org_delete_company(uuid)',app:true},
+   // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
+   {fn:'app.reward_readiness_cycles(uuid)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

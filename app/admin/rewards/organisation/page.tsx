@@ -38,7 +38,8 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
  const due:Record<RewardRouteStepKey,string>=routeCompany?.calendar&&REWARD_ROUTE_STEPS.every(k=>routeCompany.calendar![k])
   ?Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>[k,routeCompany.calendar![k]!])) as Record<RewardRouteStepKey,string>
   :Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>[k,data.settings.due[k]])) as Record<RewardRouteStepKey,string>;
- const windowStart=data.settings.offcycleBlockedFrom<=due.bu?data.settings.offcycleBlockedFrom:due.bu;
+ // c0d8f827: the timeline starts on the window opening date set in Eligibility & dates, when it is set.
+ const windowStart=data.settings.windowOpens&&data.settings.windowOpens<=due.bu?data.settings.windowOpens:data.settings.offcycleBlockedFrom<=due.bu?data.settings.offcycleBlockedFrom:due.bu;
  const access=(names:string[])=>names.length?names.join(', '):t('accessNone');
  const seat=(c:RewardOrgCompany,key:'bu'|'bg'|'pbp')=>{
   const current=c.seats[key],scope=key==='bg'?c.businessUnitId:c.companyId,scopeName=key==='bg'?c.businessUnit??'':c.company;
