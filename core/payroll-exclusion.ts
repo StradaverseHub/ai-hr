@@ -234,7 +234,7 @@ function validated(p: { from: string; to?: string | null; reason: string }) {
 const userOf = (ctx: SessionContext) => (ctx.userId && UUID.test(ctx.userId) ? ctx.userId : null);
 
 /** Add Employee: exclude one employment of `companyId` from payroll from `from` to `to` (INCLUSIVE; null = until removed). */
-export function addPayrollExclusion(
+export async function addPayrollExclusion(
   ctx: SessionContext,
   p: { companyId: string; employmentId: string; from: string; to?: string | null; reason: string } & ScopeOption,
 ): Promise<PayrollExclusionCommandResult> {
@@ -270,7 +270,7 @@ export function addPayrollExclusion(
 }
 
 /** Edit the dates and reason of a live exclusion. Nothing changed writes nothing. */
-export function editPayrollExclusion(
+export async function editPayrollExclusion(
   ctx: SessionContext,
   p: { id: string; from: string; to?: string | null; reason: string } & ScopeOption,
 ): Promise<PayrollExclusionCommandResult & { changed: boolean }> {
@@ -308,7 +308,7 @@ export function editPayrollExclusion(
 }
 
 /** Remove (soft): the row stays, with who removed it and why, and the Removed filter shows it. */
-export function removePayrollExclusion(
+export async function removePayrollExclusion(
   ctx: SessionContext,
   p: { id: string; reason?: string | null } & ScopeOption,
 ): Promise<PayrollExclusionCommandResult> {
@@ -535,12 +535,15 @@ export async function payrollExclusionRunCountTx(
 ): Promise<{ excluded: number; partial: number }> {
   const { payrollEmploymentBasePredicate, payrollExclusionCoversPeriod } = await import('./payroll-employment-eligibility');
   const { start, end } = monthBoundsOf(run.payPeriod);
+  // Built as its own fragment: drizzle drops the table name from columns written directly in a single-table selection,
+  // which inside this EXISTS would bind employment's columns to payroll_exclusion's.
+  const touchesMonth = sql`exists(select 1 from payroll_exclusion px
+    where px.tenant_id = ${employment.tenantId} and px.employment_id = ${employment.id} and px.company_id = ${run.companyId}::uuid
+      and px.removed_at is null and px.effective_from <= ${end}::date and (px.effective_to is null or px.effective_to >= ${start}::date))`;
   const [row] = await tx
     .select({
       excluded: sql<number>`count(*) filter (where ${payrollExclusionCoversPeriod(run)})::int`,
-      partial: sql<number>`count(*) filter (where not ${payrollExclusionCoversPeriod(run)} and exists(select 1 from payroll_exclusion px
-        where px.tenant_id = ${employment.tenantId} and px.employment_id = ${employment.id} and px.company_id = ${run.companyId}::uuid
-          and px.removed_at is null and px.effective_from <= ${end}::date and (px.effective_to is null or px.effective_to >= ${start}::date)))::int`,
+      partial: sql<number>`count(*) filter (where not ${payrollExclusionCoversPeriod(run)} and ${touchesMonth})::int`,
     })
     .from(employment)
     .where(payrollEmploymentBasePredicate(run as Parameters<typeof payrollEmploymentBasePredicate>[0], enabled));

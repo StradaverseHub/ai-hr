@@ -56,10 +56,10 @@ type Key='page'|'savePayrollExclusionAction'|'removePayrollExclusionAction'|'pay
 /** Recorded budgets: the largest (transactions, statements) measured over every persona and scope below. Budgets only
  * go down; raising one needs an ADR note. First recorded from alpha-focused-checks on this branch (see the PR). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:7,statements:24},
- savePayrollExclusionAction:{transactions:2,statements:22},
- removePayrollExclusionAction:{transactions:2,statements:20},
- payrollExclusionFactsAction:{transactions:2,statements:6},
+ page:{transactions:5,statements:14},
+ savePayrollExclusionAction:{transactions:2,statements:19},
+ removePayrollExclusionAction:{transactions:2,statements:18},
+ payrollExclusionFactsAction:{transactions:2,statements:5},
 };
 /** Ceilings for one statement reading payroll_exclusion (ms on the CI runner, EXPLAIN ANALYZE overhead included). */
 const PLAN_LIMITS={executionMs:400,planningMs:400};

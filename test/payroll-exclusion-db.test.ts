@@ -206,9 +206,16 @@ describe('6c833a14 Payroll Exclusion', () => {
       .where(and(eq(schema.domainEvent.aggregateId, added.id), eq(schema.domainEvent.aggregateType, 'payroll-exclusion')))
       .orderBy(schema.domainEvent.occurredAt);
     expect(events.map((x) => x.type)).toEqual(['payroll-exclusion.created', 'payroll-exclusion.updated', 'payroll-exclusion.removed']);
-    const history = await listPayrollExclusionHistory(ctx, [added.id]);
+    // The fixture administrator has no person record: the history names nobody (the screen says "System"), until the
+    // login is linked to a person, then it names that person.
+    expect((await listPayrollExclusionHistory(ctx, [added.id])).map((h) => h.actorName)).toEqual([null, null, null]);
+    const officer = await hire('Fictional Payroll Officer');
+    await owner.db.update(schema.appUser).set({ personId: officer.personId }).where(eq(schema.appUser.id, base.adminUserId));
+    let history: Awaited<ReturnType<typeof listPayrollExclusionHistory>>;
+    try { history = await listPayrollExclusionHistory(ctx, [added.id]); }
+    finally { await owner.db.update(schema.appUser).set({ personId: null }).where(eq(schema.appUser.id, base.adminUserId)); }
     expect(history.map((h) => h.eventType)).toEqual(['payroll-exclusion.removed', 'payroll-exclusion.updated', 'payroll-exclusion.created']);
-    expect(history.every((h) => h.actorName !== null)).toBe(true);
+    expect(history.map((h) => h.actorName)).toEqual(['Fictional Payroll Officer', 'Fictional Payroll Officer', 'Fictional Payroll Officer']);
     // A removed row cannot be removed or edited again.
     await expect(removePayrollExclusion(ctx, { id: added.id })).rejects.toMatchObject({ name: 'PayrollExclusionNotFoundError' });
 
