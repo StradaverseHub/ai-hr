@@ -1786,6 +1786,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_data_changes(uuid,text,text,uuid,text,integer)',app:true},
    {fn:'app.reward_data_correction_begin(uuid,text)',app:true},
    {fn:'app.reward_data_sync_recipients(uuid,boolean)',app:true},
+   // 8270 (182c7136): the fixed 31 December snapshot date of a cycle's settings, a trigger function, owner only.
+   {fn:'app.reward_cycle_setting_year_fixed()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

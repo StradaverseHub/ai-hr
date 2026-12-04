@@ -42,6 +42,8 @@ describe('settings defaults and checks',()=>{
  it('refuses a missing cut-off, a reversed window, a PIP / ER date on or after the Company CEO date and an unordered route',()=>{
   const d=rewardCycleSettingsDefaults(2026);
   expect(rewardSettingsIssues({...d,confirmedBy:''})).toEqual([{field:'confirmedBy',key:'missing'}]);
+  // 182c7136: the review snapshot date is fixed at 31 December.
+  expect(rewardSettingsIssues({...d,snapshotDate:'2026-11-30'})).toEqual([{field:'snapshotDate',key:'missing'}]);
   expect(rewardSettingsIssues({...d,offcycleBlockedFrom:'2027-01-31',offcycleBlockedTo:'2026-10-01'})).toEqual([{field:'offcycleBlockedFrom',key:'reversed',values:{from:'2027-01-31',to:'2026-10-01'}}]);
   expect(rewardSettingsIssues({...d,caseDecisionBy:'2026-12-12'})).toEqual([{field:'caseDecisionBy',key:'caseAfterBu',values:{date:'2026-12-11'}}]);
   expect(rewardSettingsIssues({...d,caseDecisionBy:'2026-12-11'})).toEqual([{field:'caseDecisionBy',key:'caseAfterBu',values:{date:'2026-12-11'}}]);

@@ -211,10 +211,14 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         body:`Reviews updated: ${n(p?.changedReviews)} (${n(p?.changedRecords)} people). Approved for payroll, differences listed: ${n(p?.pendingReviews)}. Not updated: ${n(p?.failedReviews)}. See What changed in Data Centre.`.slice(0,500),
         linkPath:'/admin/rewards/data-centre?tab=changes'};
     }},
-  // Board 88e26a6f: a night's first failed sync attempt tells Group Rewards and HR Admin once (retries do not repeat it).
+  // Board 88e26a6f: a night's first failed sync attempt tells Group Rewards and HR Admin once (retries do not repeat it);
+  // when the previous night failed too, the same one notice says the sync is still failing.
   'reward-data.sync-failed':{recipientAudience:'reader',kind:'rewards.data-sync-failed',category:'rewards',recipientPort:'rewardDataSyncFailed',recipients:readers.rewardDataSyncFailed,
     render:(p)=>{
       const day=typeof p?.klDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.klDay)?p.klDay:null;
+      if(p?.stillFailing===true)return {severity:'action',title:'Rewards data sync still failing',
+        body:`The nightly employee-data sync for Rewards failed again${day?` on ${day}`:''}, after failing the night before. Reviews keep their previous data. Contact support if this continues.`.slice(0,500),
+        linkPath:'/admin/rewards/data-centre'};
       return {severity:'action',title:'Rewards data sync failed',
         body:`The nightly employee-data sync for Rewards failed${day?` on ${day}`:''}. It retries every hour; until it succeeds, reviews keep their previous data. Contact support if it keeps failing.`.slice(0,500),
         linkPath:'/admin/rewards/data-centre'};

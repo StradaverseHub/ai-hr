@@ -57,6 +57,7 @@ import {rewardPolicyForReviewTx} from './policy-groups';
 import { deriveConfidentialityTx, sourceWithFloor } from './confidentiality';
 import {governanceProjection} from './governance-projection';
 import {planRewardDataUpdate,rewardDataStage,rewardRosterBlockedMessage,rewardSourceRosterSchema} from './data-update';
+import {rewardDataAsAt,type RewardYearDataState} from './data-sync-model';
 export {rewardCompanyExclusions,changeRewardCompanyExclusion,rewardPolicyHistory,rewardPolicyHiddenCount} from './shared-governance';
 export type {RewardCompanyExclusion,RewardPolicyHistory} from './shared-governance';
 export {rewardPolicyMemberships,rewardPolicyTaken,saveRewardPolicyGroup,listRewardPolicyGroups,rewardSharedPolicyChoices,rewardPolicyGroupUsage,RewardPolicyGroupError} from './policy-groups';
@@ -501,7 +502,11 @@ export function exportRewardReview(ctx:SessionContext,unitId:string,format:'revi
     const projection=await reviewProjectionTx(tx,ctx,unitId);
     if(!projection.roles.includes('gr'))throw new RewardError('Group Rewards access is required.');
     await stamp(tx,ctx,unitId,'review-exported',{format});
-    return projection;
+    // 182c7136: the review export's header carries the reward year and its "Data as at" (one statement, review format only).
+    if(format!=='review')return {...projection,dataAsAt:null};
+    const year=projection.unit.policy.year;
+    const [y]=await tx.execute<{state:RewardYearDataState|null}>(sql`select app.reward_year_data_states()->${String(year)}->>'state' as state`);
+    return {...projection,dataAsAt:{year,...rewardDataAsAt(year,projection.unit.snapshotDate??null,y?.state??'provisional')}};
   });
 }
 

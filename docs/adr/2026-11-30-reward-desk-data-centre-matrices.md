@@ -197,7 +197,7 @@ read the status line needs. Nothing else is approved by it.
    "Fixed: 31 Dec 2026", the single-date save no longer accepts it); saved settings are shown with the fixed date.
 
 Still not in this change: the per-review export header, the SQL settings validator and saved-settings revision, and
-moving review creation onto the SQL roster (see the second amendment).
+moving review creation onto the SQL roster (the second amendment adds the first two and records why creation stays).
 Tests: `test/reward-data-sync-db.test.ts`, `test/reward-data-sync-model.test.ts`, `test/reward-desk-datacentre-rendered.test.ts`.
 
 ## Amendment, 5 December 2026 (second part): the whole approved plan (boards 182c7136, 88e26a6f)
@@ -244,10 +244,19 @@ anywhere and was edited in place (its pins updated). Supersedes point 2 above wh
 7. **Notices.** Three kinds in `core/notification-registry.ts`: `reward-unit.data-updated` (everyone on the review's
    route, the pool notice's audience; counts only), `reward-data.final-taken` (one summary to whole-group Group Rewards)
    and `reward-data.sync-failed` (88e26a6f: the night's first failed attempt, to Group Rewards and HR Admin, once per
-   night: `failure_noticed_at`). Audiences are `app.reward_data_sync_recipients` (employment ids).
+   night: `failure_noticed_at`; when the night before failed too, that one notice reads "still failing", as the status
+   line does after the fourth attempt). Audiences are `app.reward_data_sync_recipients` (employment ids).
 8. **Removed.** The manual cycle-refresh actions and `refresh-progress.tsx` (nothing imported them). The
    `reward_cycle_refresh` job kind stays registered so queued or finished jobs still resolve.
 9. **Read budgets.** Home, Approvals, the Team Review and the decision read no more statements (each new value rides an
    existing statement). New measured keys: the What changed tab (`changesPage`), `applyDataCorrectionAction` and
    `acceptDataUpdateAction`; the cycle-refresh keys are gone.
+10. **Fixed snapshot date, enforced.** 8270 appends one revision (with a system change-log row, before and after) to
+    saved cycle settings whose snapshot date is not 31 December of the cycle's year; `app.reward_cycle_setting_valid`
+    (the table's CHECK) then takes only a 31 December and an owner-only trigger (`app.reward_cycle_setting_year_fixed`)
+    only the cycle's own year. The service refuses another date first (`rewardSettingsIssues`).
+11. **Review export header.** The per-review CSV opens with `rewardYear`, `dataAsAt`, `dataState` and, while provisional,
+    `usingDataAsAt` (one statement in `exportRewardReview`); the inputs template is unchanged so it still imports.
 
+Review creation stays on its 8170 creator (moving it would restate applied SQL and its lease-bound completion); the
+roster parity test keeps both readers equal.

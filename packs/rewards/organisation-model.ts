@@ -90,7 +90,8 @@ export function rewardSettingsIssues(input: Omit<Partial<RewardCycleSettings>, '
     else if (!has(input[to])) issues.push({ field: to, key: 'missing' });
     else if (input[to]! < input[from]!) issues.push({ field: from, key: 'reversed', values: { from: input[from]!, to: input[to]! } });
   }
-  if (!has(input.snapshotDate)) issues.push({ field: 'snapshotDate', key: 'missing' });
+  // 182c7136: the review snapshot date is fixed at 31 December (of the cycle's year: app.reward_cycle_setting_year_fixed).
+  if (!has(input.snapshotDate) || !input.snapshotDate.endsWith('-12-31')) issues.push({ field: 'snapshotDate', key: 'missing' });
   const due: Partial<RewardCycleSettings['due']> = input.due ?? {};
   for (const key of REWARD_ROUTE_STEPS) if (!has(due[key])) issues.push({ field: `due.${key}`, key: 'missing' });
   REWARD_ROUTE_STEPS.forEach((key, i) => { const prev = i ? due[REWARD_ROUTE_STEPS[i - 1]] : null; if (i && has(prev) && has(due[key]) && due[key]! <= prev!) issues.push({ field: `due.${key}`, key: 'routeOrder', values: { date: prev! } }); });

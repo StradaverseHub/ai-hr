@@ -142,6 +142,15 @@ it('refuses missing/unknown/inconsistent metadata rather than guessing subject o
  expect(()=>assertNotificationRecipeAudience({recipientAudience:'subject'},readers)).not.toThrow();
 });
 
+it('says the Rewards data sync is still failing when the night before failed too (88e26a6f, one notice a night)',()=>{
+ const selected=createNotificationRegistry(readers)['reward-data.sync-failed'];
+ if(!selected||Array.isArray(selected))throw Error('One explicit sync-failed recipe required');
+ expect(selected.render({year:2026,klDay:'2026-12-04',attempt:1,stillFailing:false},event)).toMatchObject({severity:'action',title:'Rewards data sync failed',linkPath:'/admin/rewards/data-centre'});
+ const again=selected.render({year:2026,klDay:'2026-12-05',attempt:1,stillFailing:true},event);
+ expect(again).toMatchObject({severity:'action',title:'Rewards data sync still failing',linkPath:'/admin/rewards/data-centre'});
+ expect(again.body).toContain('2026-12-05');
+});
+
 const preparationRecipes=[
  {eventType:'reward-unit.preparation-released',port:'rewardPreparationReleased',kind:'rewards.preparation-released',copy:'release'},
  {eventType:'reward-unit.preparation-changed',port:'rewardPreparationChanged',kind:'rewards.preparation-changed',copy:'change'},

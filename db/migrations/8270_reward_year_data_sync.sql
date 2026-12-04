@@ -309,7 +309,12 @@ BEGIN
   PERFORM set_config('app.tenant_id',failed.tenant_id::text,true);PERFORM set_config('app.user_id','',true);
   IF NOT EXISTS(SELECT 1 FROM public.reward_data_sync_run x WHERE x.tenant_id=failed.tenant_id AND x.year=failed.year AND x.kl_day=failed.kl_day AND x.actor_kind='system' AND x.failure_noticed_at IS NOT NULL) THEN
    INSERT INTO public.domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,payload)
-   VALUES(failed.tenant_id,'reward-data-sync',failed.id,'reward-data.sync-failed','system',NULL,jsonb_build_object('year',failed.year,'klDay',failed.kl_day,'attempt',failed.attempt));
+   VALUES(failed.tenant_id,'reward-data-sync',failed.id,'reward-data.sync-failed','system',NULL,jsonb_build_object('year',failed.year,'klDay',failed.kl_day,'attempt',failed.attempt,
+    -- The previous night also failed (noticed, nothing synced that night): the notice says the sync is still failing.
+    'stillFailing',EXISTS(SELECT 1 FROM public.reward_data_sync_run p WHERE p.tenant_id=failed.tenant_id AND p.year=failed.year AND p.kl_day=failed.kl_day-1
+      AND p.actor_kind='system' AND p.failure_noticed_at IS NOT NULL)
+     AND NOT EXISTS(SELECT 1 FROM public.reward_data_sync_run p WHERE p.tenant_id=failed.tenant_id AND p.year=failed.year AND p.kl_day=failed.kl_day-1
+      AND p.actor_kind='system' AND p.state IN('done','partial'))));
   END IF;
   UPDATE public.reward_data_sync_run SET failure_noticed_at=now() WHERE id=failed.id;
  END IF;
@@ -776,7 +781,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  runs AS(SELECT r.* FROM c JOIN public.reward_data_sync_run r ON r.tenant_id=app.current_tenant_id() AND r.year=c.year AND r.state IN('done','partial')
   AND (r.changed_reviews+r.pending_reviews+r.failed_reviews)>0),
  lim AS(SELECT least(greatest(coalesce(p_size,50),1),100) AS n),
- companies AS(SELECT d.*,r.mode,r.as_of,r.finished_at,co.legal_name AS sort_name,d.unit_id::text||':'||d.run_id::text AS sort_key FROM runs r JOIN public.reward_unit_data_update d ON d.run_id=r.id AND d.tenant_id=r.tenant_id
+ companies AS(SELECT d.*,r.mode,r.as_of,r.finished_at,co.legal_name,co.legal_name AS sort_name,d.unit_id::text||':'||d.run_id::text AS sort_key FROM runs r JOIN public.reward_unit_data_update d ON d.run_id=r.id AND d.tenant_id=r.tenant_id
   JOIN public.company co ON co.id=d.company_id AND co.tenant_id=d.tenant_id
   WHERE p_by='company' AND (p_run IS NULL OR r.id=p_run) AND coalesce(p_outcome,'all') IN('all',d.outcome)),
  units AS(SELECT u.unit_id,app.reward_level_rank(app.reward_unit_level(u.unit_id,'restricted.view'))>=1 AS restricted
@@ -861,3 +866,62 @@ $$;
 REVOKE ALL ON FUNCTION app.reward_data_sync_recipients(uuid,boolean) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.reward_data_sync_recipients(uuid,boolean) TO ai_hr_app;
+--> statement-breakpoint
+-- 14. Board 182c7136 (Eligibility & dates): the review snapshot date is fixed at 31 December of the cycle's reward year.
+--   a. Saved cycle settings with another snapshot date get one appended revision with the fixed date (revision + 1, the
+--      last editor kept as updated_by), each recorded in the Rewards change log as a system change (before and after).
+--      One set-based statement; reward_config_change is FORCE ROW LEVEL SECURITY, lifted for this insert only (8120).
+--   b. app.reward_cycle_setting_valid (8190 body; the reward_cycle_setting CHECK): snapshotDate must be a 31 December.
+--      Existing rows are not rechecked; after (a) every saved row passes.
+--   c. app.reward_cycle_setting_year_fixed (owner-only BEFORE INSERT/UPDATE trigger): that 31 December must be the
+--      cycle's own reward year. The only writer is app.reward_cycle_setting_save (7960), one row per save, which maps
+--      the refusal (23514) to "a date check failed; nothing was saved"; the trigger reads that one cycle row by its key.
+ALTER TABLE public.reward_config_change NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+WITH old AS (SELECT s.tenant_id,s.cycle_id,s.settings->>'snapshotDate' AS before,c.year,c.name FROM public.reward_cycle_setting s
+  JOIN public.reward_cycle c ON c.tenant_id=s.tenant_id AND c.id=s.cycle_id
+  WHERE s.settings->>'snapshotDate' IS DISTINCT FROM c.year::text||'-12-31'),
+fixed AS (UPDATE public.reward_cycle_setting s SET settings=jsonb_set(s.settings,'{snapshotDate}',to_jsonb(old.year::text||'-12-31')),revision=s.revision+1,updated_at=now()
+  FROM old WHERE s.tenant_id=old.tenant_id AND s.cycle_id=old.cycle_id
+  RETURNING s.tenant_id,s.cycle_id,s.revision,old.before,old.year,old.name)
+INSERT INTO public.reward_config_change(tenant_id,area,action,item_id,item_label,company_ids,version_ref,actor_kind,reason,changed_count,summary)
+SELECT f.tenant_id,'preparation','saved',f.cycle_id,left('Eligibility & dates · '||coalesce(f.name,'Rewards '||f.year),300),'{}',f.revision::text,'system',
+ 'Review snapshot date fixed at 31 December of the reward year (board 182c7136).',1,
+ jsonb_build_object('area','preparation','itemLabel',left('Eligibility & dates · '||coalesce(f.name,'Rewards '||f.year),300),'changedCount',1,'affected','[]'::jsonb,'highImpact','[]'::jsonb,
+  'lines',jsonb_build_array(jsonb_build_object('key','snapshotDate','label','Review snapshot date','before',f.before,'after',f.year::text||'-12-31')))
+FROM fixed f;
+--> statement-breakpoint
+ALTER TABLE public.reward_config_change FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION app.reward_cycle_setting_valid(s jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+ SELECT jsonb_typeof(s)='object' AND jsonb_typeof(s->'due')='object'
+  AND (SELECT bool_and(coalesce(s->>k ~ '^\d{4}-\d{2}-\d{2}$',false)) FROM unnest(ARRAY['joinedBefore','confirmedBy','confirmationPayChangeFrom','blockedFrom','blockedTo',
+   'offcycleBlockedFrom','offcycleBlockedTo','performanceYearFrom','performanceYearTo','snapshotDate','caseDecisionBy']) k)
+  AND (SELECT bool_and(coalesce(s->'due'->>k ~ '^\d{4}-\d{2}-\d{2}$',false)) FROM unnest(ARRAY['bu','bg','gr','ctro','ec','payroll']) k)
+  AND (s->'due'->'returned' IS NULL OR jsonb_typeof(s->'due'->'returned')='null' OR coalesce(s->'due'->>'returned' ~ '^\d{4}-\d{2}-\d{2}$',false))
+  AND s->>'blockedFrom'<=s->>'blockedTo' AND s->>'offcycleBlockedFrom'<=s->>'offcycleBlockedTo' AND s->>'performanceYearFrom'<=s->>'performanceYearTo'
+  AND s->'due'->>'bu'<s->'due'->>'bg' AND s->'due'->>'bg'<s->'due'->>'gr' AND s->'due'->>'gr'<s->'due'->>'ctro'
+  AND s->'due'->>'ctro'<s->'due'->>'ec' AND s->'due'->>'ec'<s->'due'->>'payroll'
+  AND (s->'due'->>'returned' IS NULL OR s->'due'->>'returned'>s->'due'->>'bu')
+  AND s->>'caseDecisionBy'<s->'due'->>'bu'
+  AND coalesce(s->>'offcycleEcGrade' ~ '^\d{1,2}$',false)
+  -- c0d8f827: the window opening date, optional; when set, a date before the Company CEO due date.
+  AND (s->'windowOpens' IS NULL OR jsonb_typeof(s->'windowOpens')='null'
+   OR (coalesce(s->>'windowOpens' ~ '^\d{4}-\d{2}-\d{2}$',false) AND s->>'windowOpens'<s->'due'->>'bu'))
+  -- 182c7136: the review snapshot date is fixed at 31 December (of the cycle's year: app.reward_cycle_setting_year_fixed).
+  AND coalesce(s->>'snapshotDate' ~ '^\d{4}-12-31$',false)
+$$;
+--> statement-breakpoint
+CREATE FUNCTION app.reward_cycle_setting_year_fixed() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF NEW.settings->>'snapshotDate' IS DISTINCT FROM (SELECT c.year::text||'-12-31' FROM public.reward_cycle c WHERE c.tenant_id=NEW.tenant_id AND c.id=NEW.cycle_id) THEN
+  RAISE EXCEPTION 'invalid-settings: snapshotDate is 31 December of the reward year' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_cycle_setting_year_fixed() FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+CREATE TRIGGER reward_cycle_setting_year_fixed BEFORE INSERT OR UPDATE OF settings,cycle_id ON public.reward_cycle_setting
+ FOR EACH ROW EXECUTE FUNCTION app.reward_cycle_setting_year_fixed();

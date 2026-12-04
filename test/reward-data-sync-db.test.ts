@@ -15,6 +15,8 @@
  *    the difference (What changed), in the person's transaction with their reason in Activity;
  *  - a night's first failed attempt raises one failure notice; a legacy year is only one ended over a year before install;
  *  - the application role reads the status line and the years' states, and cannot admit, forge or read the runs;
+ *  - the review export opens with the reward year and its "Data as at"; saved cycle settings take only 31 December of
+ *    the cycle's year (the CHECK and the year trigger);
  *  - the reads stay inside their tenant.
  * All names are invented; no pay value is asserted or printed. */
 import {randomUUID} from 'node:crypto';
@@ -28,7 +30,8 @@ import {runBulkJobTick} from '../core/bulk-job-worker';
 import {enqueueBulkJobTx} from '../core/bulk-job';
 import {rewardDataSyncJobHandler} from '../packs/rewards/data-sync-job';
 import {rewardHome} from '../packs/rewards/home';
-import {acceptRewardDataUpdate,applyRewardDataCorrection,decideRewardUnit,previewRewardDataCorrection} from '../packs/rewards/service';
+import {acceptRewardDataUpdate,applyRewardDataCorrection,decideRewardUnit,exportRewardReview,previewRewardDataCorrection} from '../packs/rewards/service';
+import {rewardCycleSettingsDefaults} from '../packs/rewards/organisation-model';
 import {pgSqlState} from '../lib/db-error';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addHrDays} from '../lib/today/audience';
@@ -259,12 +262,33 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
   const nights=await owner.client<{n:number}[]>`select count(*)::int as n from domain_event where tenant_id=${b.tenantId}::uuid and event_type='reward-data.sync-failed'`;
   const failedNights=await owner.client<{n:number}[]>`select count(distinct kl_day)::int as n from reward_data_sync_run r join bulk_job j on j.id=r.job_id where r.tenant_id=${b.tenantId}::uuid and j.state='failed'`;
   expect(nights[0].n).toBe(failedNights[0].n);
+  // Every failed night here is the first one (no night before it failed), so no notice says "still failing".
+  const still=await owner.client<{s:string|null}[]>`select payload->>'stillFailing' as s from domain_event where tenant_id=${b.tenantId}::uuid and event_type='reward-data.sync-failed'`;
+  expect(still).toHaveLength(failedNights[0].n);expect(still.every(r=>r.s==='false')).toBe(true);
   const legacy=async(at:string)=>(await owner.client<{y:number}[]>`select app.reward_year_data_legacy_before(${at}::timestamptz) as y`)[0].y;
   // Installed on 5 January 2027: 2026 still gets its first-run-after-31-December final; 2025 and earlier are legacy.
   expect(await legacy('2027-01-05T09:00:00+08:00')).toBe(2026);
   expect(await legacy('2026-12-05T09:00:00+08:00')).toBe(2025);
   expect(await legacy('2026-12-31T23:30:00+08:00')).toBe(2025);
   expect(await code(()=>withTenant(admin,tx=>tx.execute(sql`select app.reward_year_data_legacy_before(now())`)))).toBe('42501');
+ });
+
+ it('heads the review export with its reward year and final 31 December data, and fixes saved settings at 31 December of the cycle year',async()=>{
+  const v=await exportRewardReview(gr,units.B);
+  expect(v.dataAsAt).toEqual({year,date:`${year}-12-31`,state:'final',using:null});
+  expect((await exportRewardReview(gr,units.B,'template')).dataAsAt).toBeNull();
+  // Eligibility & dates (8270): the CHECK takes only a 31 December, the trigger only the cycle's own year.
+  const [cycle]=await owner.client<{year:number}[]>`select year from reward_cycle where id=${cycleId}::uuid`;
+  const settings=rewardCycleSettingsDefaults(cycle.year);
+  expect(settings.snapshotDate).toBe(`${cycle.year}-12-31`);
+  const valid=async(x:unknown)=>(await owner.client<{v:boolean}[]>`select app.reward_cycle_setting_valid(${JSON.stringify(x)}::jsonb) as v`)[0].v;
+  expect(await valid(settings)).toBe(true);
+  expect(await valid({...settings,snapshotDate:`${cycle.year}-11-30`})).toBe(false);
+  const insert=(x:unknown)=>code(()=>owner.client`insert into reward_cycle_setting(tenant_id,cycle_id,settings,updated_by) values(${b.tenantId}::uuid,${cycleId}::uuid,${JSON.stringify(x)}::jsonb,${gr.userId!}::uuid)`);
+  expect(await insert({...settings,snapshotDate:`${cycle.year-1}-12-31`})).toBe('23514');
+  expect(await insert(settings)).toBe('ok');
+  expect(await code(()=>owner.client`update reward_cycle_setting set settings=jsonb_set(settings,'{snapshotDate}',to_jsonb(${`${cycle.year+1}-12-31`}::text)) where cycle_id=${cycleId}::uuid`)).toBe('23514');
+  await owner.client`delete from reward_cycle_setting where cycle_id=${cycleId}::uuid`;
  });
 
  it('keeps the readers inside the tenant',async()=>{
