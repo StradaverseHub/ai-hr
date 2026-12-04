@@ -22,12 +22,13 @@
  * administration confirms, the job is "owed" and any HR Admin of the companies starts it from the Organization page
  * (a job runs under its creator's authority and Group Rewards cannot write assignments).
  */
+import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {refreshOrganisationAdmission} from '../lib/internal-auth/organisation-admission';
 import {isCalendarDate} from '../lib/calendar-date';
 import {pgErrorChain} from '../lib/db-error';
-import {enqueueBulkJobTx} from './bulk-job';
+import {BULK_JOB_BEING_INSTALLED,BulkJobError,bulkJobAdmissionReadinessTx,enqueueBulkJobTx} from './bulk-job';
 
 export const COMPANY_BUSINESS_UNIT_RETAG_JOB='company_business_unit_retag';
 export const BUSINESS_UNIT_BATCH_MAX=500;
@@ -50,13 +51,13 @@ export type BusinessUnitHistoryRow={runId:string;effectiveOn:string;businessUnit
 export type BusinessUnitDecision={published:string[];stale:string[];rejected:string[];hrChecker:boolean;retag:'queued'|'owed'|'none'};
 
 /** Stable refusal codes; the screen translates them (admin.organization.businessUnit.errors.*). */
-export type BusinessUnitErrorCode='reason'|'lines'|'scope'|'lineProblems'|'footprint'|'oneDate'|'notWaiting'|'samePerson'|'checker'|'sendBackReason'|'withdraw'|'unavailable'|'retag';
+export type BusinessUnitErrorCode='reason'|'lines'|'scope'|'lineProblems'|'footprint'|'oneDate'|'notWaiting'|'samePerson'|'checker'|'sendBackReason'|'withdraw'|'unavailable'|'retag'|'retagRunning';
 export class BusinessUnitChangeError extends Error{constructor(readonly code:BusinessUnitErrorCode,message?:string){super(message??code);this.name='BusinessUnitChangeError';}}
 const REFUSALS:[RegExp,BusinessUnitErrorCode][]=[
  [/reason of at least 5 characters to send it back/,'sendBackReason'],[/reason of at least 5 characters/,'reason'],[/between 1 and 500|each company once|company and a Business Unit on every line/,'lines'],
  [/HR administration of every company/,'scope'],[/Some lines cannot be sent/,'lineProblems'],[/must cover every active company/,'footprint'],[/uses one effective date/,'oneDate'],
  [/no longer waiting for a check/,'notWaiting'],[/different person must check/,'samePerson'],[/HR Admin or a Group Rewards user must check/,'checker'],
- [/Only the person who made a waiting change/,'withdraw'],[/re-tag is unavailable/,'retag'],[/unavailable/,'unavailable'],
+ [/Only the person who made a waiting change/,'withdraw'],[/re-tag is unavailable/,'retag'],[/tagging is already running/,'retagRunning'],[/unavailable/,'unavailable'],
 ];
 /** Translate a definer refusal to its stable code; anything else is rethrown unchanged. */
 function refusal(error:unknown):never{
@@ -109,14 +110,25 @@ export async function requestBusinessUnitChange(ctx:SessionContext,input:{lines:
  const payload=JSON.stringify({lines:input.lines.map(l=>({companyId:l.companyId,businessUnitId:l.businessUnitId,effectiveOn:l.effectiveOn})),reason:input.reason,source:input.source});
  return withTenant(ctx,async tx=>{const [row]=await tx.execute<{batch:string}>(sql`select app.request_company_business_unit(${payload}::jsonb) as batch`);return row.batch;}).catch(refusal);
 }
-/** Queue the batch's re-tag job in the caller's transaction (the caller holds HR administration of its companies). */
-async function queueRetagTx(tx:Tx,ctx:SessionContext,batchId:string){
+/** Queue the batch's re-tag job in the caller's transaction (the caller holds HR administration of its companies).
+ * app.company_business_unit_retag_started refuses, rolling the enqueue back, while a job of the batch is still queued or
+ * running. A confirmation keys the job by its batch; a Start (or Start again) by a fresh key, so it never rejoins a
+ * stopped job. */
+async function queueRetagTx(tx:Tx,ctx:SessionContext,batchId:string,operationKey:string){
  const companies=await tx.execute<{company_id:string}>(sql`select distinct company_id from app.company_business_unit_retag_plan(${batchId}::uuid)`);
- const {row}=await enqueueBulkJobTx(tx,ctx,{kind:COMPANY_BUSINESS_UNIT_RETAG_JOB,operationKey:batchId,companyIds:[...companies].map(c=>c.company_id),input:{batchId}});
+ const {row}=await enqueueBulkJobTx(tx,ctx,{kind:COMPANY_BUSINESS_UNIT_RETAG_JOB,operationKey,companyIds:[...companies].map(c=>c.company_id),input:{batchId}});
  await tx.execute(sql`select app.company_business_unit_retag_started(${batchId}::uuid,${row.id}::uuid)`);
  return row.id;
 }
-/** The checker confirms or sends back a batch. A confirmation by an HR checker queues the re-tag in the same transaction. */
+/** A Group Rewards checker confirmed: queue the re-tag in the same transaction under the doer's authority (re-checked by
+ * the definer). Null when the doer no longer qualifies: the lines stay owed for an HR Admin's Start tagging. */
+async function admitRetagForDoerTx(tx:Tx,batchId:string):Promise<string|null>{
+ if(await bulkJobAdmissionReadinessTx(tx,COMPANY_BUSINESS_UNIT_RETAG_JOB)==='installing')throw new BulkJobError(BULK_JOB_BEING_INSTALLED,503);
+ const [row]=await tx.execute<{job:string|null}>(sql`select app.company_business_unit_retag_admit(${batchId}::uuid) as job`);
+ return row?.job??null;
+}
+/** The checker confirms or sends back a batch. A confirmation queues the re-tag in the same transaction: under the
+ * checker when an HR Admin checks, under the doer when a Group Rewards user checks. */
 export async function decideBusinessUnitChange(ctx:SessionContext,input:{batchId:string;approve:boolean;reason:string}):Promise<BusinessUnitDecision>{
  const batchId=assertId(input.batchId);
  await refreshOrganisationAdmission(ctx).catch(refusal);
@@ -124,14 +136,18 @@ export async function decideBusinessUnitChange(ctx:SessionContext,input:{batchId
   const [row]=await tx.execute<{result:{published:string[];stale:string[];rejected:string[];hrChecker:boolean}}>(sql`select app.decide_company_business_unit(${batchId}::uuid,${input.approve},${input.reason}) as result`);
   const result=row.result;
   let retag:BusinessUnitDecision['retag']='none';
-  if(result.published.length){if(result.hrChecker){await queueRetagTx(tx,ctx,batchId);retag='queued';}else retag='owed';}
+  if(result.published.length){
+   if(result.hrChecker){await queueRetagTx(tx,ctx,batchId,batchId);retag='queued';}
+   else retag=await admitRetagForDoerTx(tx,batchId)?'queued':'owed';
+  }
   return {...result,retag};
  }).catch(refusal);
 }
-/** An HR Admin starts the owed re-tag of a confirmed batch (confirmed by a Group Rewards checker). */
+/** An HR Admin starts an owed re-tag (the doer had lost HR authority) or restarts a failed or stopped one. Refused while
+ * a job of the batch is still queued or running. */
 export async function startBusinessUnitRetag(ctx:SessionContext,batchId:string){
  const id=assertId(batchId);
- return withTenant(ctx,tx=>queueRetagTx(tx,ctx,id)).catch(refusal);
+ return withTenant(ctx,tx=>queueRetagTx(tx,ctx,id,randomUUID())).catch(refusal);
 }
 /** The doer withdraws a waiting batch, or one company of it. */
 export async function withdrawBusinessUnitChange(ctx:SessionContext,input:{batchId:string;companyId?:string}){

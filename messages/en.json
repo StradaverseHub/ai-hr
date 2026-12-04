@@ -12014,7 +12014,7 @@
           "ownChange": "You made this change, so a different HR Admin or a Group Rewards user must check it. You can withdraw it while it waits.",
           "done": {
             "confirmed": "Change confirmed. Employee tagging runs in the background.",
-            "owed": "Change confirmed. An HR Admin starts employee tagging on the Organization page.",
+            "owed": "Change confirmed. The person who made it can no longer tag employees, so an HR Admin starts employee tagging on the Organization page.",
             "sentBack": "Change sent back.",
             "withdrawn": "Change withdrawn.",
             "stale": "The change is out of date, so nothing was applied. Make a new change if it is still needed.",
@@ -12050,7 +12050,8 @@
           "sendBackReason": "Write a note of at least 5 characters to send the change back.",
           "withdraw": "Only the person who made a waiting change can withdraw it.",
           "unavailable": "This Business Unit change is not available.",
-          "retag": "Employee tagging cannot be started for this change."
+          "retag": "Employee tagging cannot be started for this change.",
+          "retagRunning": "Employee tagging for this change is already queued or running."
         }
       },
       "viewSectionPayroll": "Payroll"

@@ -20,7 +20,7 @@ import {decideBusinessUnitChangeAction,withdrawBusinessUnitChangeAction} from '.
  *
  * One i18n namespace (`admin.organization`), test/i18n-coverage.test.ts check C.
  */
-const ERRORS=['reason','lines','scope','lineProblems','footprint','oneDate','notWaiting','samePerson','checker','sendBackReason','withdraw','unavailable','retag'] as const satisfies readonly BusinessUnitErrorCode[];
+const ERRORS=['reason','lines','scope','lineProblems','footprint','oneDate','notWaiting','samePerson','checker','sendBackReason','withdraw','unavailable','retag','retagRunning'] as const satisfies readonly BusinessUnitErrorCode[];
 const DONE=['confirmed','owed','sentBack','withdrawn','stale','started'] as const;
 const TONE:Record<BusinessUnitBatchLine['state'],'accent'|'success'|'warning'|'danger'|'default'>={prepared:'accent',published:'success',stale:'warning',rejected:'danger',closed:'default'};
 

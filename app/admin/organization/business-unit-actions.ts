@@ -113,7 +113,8 @@ export async function withdrawBusinessUnitChangeAction(data:FormData){
  redirect(batchPage(batchId,{done:'withdrawn'}));
 }
 
-/** An HR Admin starts the employee tagging a Group Rewards checker's confirmation left owed (or restarts a stopped one). */
+/** An HR Admin starts employee tagging left owed (the doer lost HR authority after a Group Rewards confirmation) or
+ * restarts a stopped one. Refused while a job of the batch is queued or running. */
 export async function startBusinessUnitRetagAction(data:FormData){
  const batchId=String(data.get('batchId')??'');
  const back=data.get('returnTo')==='batch'&&UUID.test(batchId)?(query:Record<string,string>)=>batchPage(batchId,query)

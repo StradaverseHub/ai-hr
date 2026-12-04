@@ -82,23 +82,59 @@ it('never lets the doer check their own change, not even from a second login of 
  await drainBusinessUnitRetag();
 });
 
-it('lets a whole-group Group Rewards user check a change; the re-tag is owed until an HR Admin starts it',async()=>{
- const holder=async(name:string,role:'gr'|'ctro')=>{
-  const hired=await hire(name);const userId=await createAppUser(b.tenantId,hired.personId,'employee');
-  await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${userId}::uuid,${role},true,1)`);
-  return as(userId,{roles:['employee'],grants:[{role:'employee',companyId:null}]});
- };
- const gr=await holder('Fictional Group Rewards','gr'),ctro=await holder('Fictional CTRO','ctro');
+const groupRole=async(name:string,role:'gr'|'ctro')=>{
+ const hired=await hire(name);const userId=await createAppUser(b.tenantId,hired.personId,'employee');
+ await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${userId}::uuid,${role},true,1)`);
+ return as(userId,{roles:['employee'],grants:[{role:'employee',companyId:null}]});
+};
+const retagJob=(batchId:string)=>owner.client<{id:string;created_by:string;state:string}[]>`
+ select j.id::text,j.created_by::text,j.state from bulk_job j join company_organisation_run r on r.retag_job_id=j.id where r.batch_id=${batchId}::uuid`;
+
+it('lets a whole-group Group Rewards user check a change and queues the re-tag under the doer: employees are tagged with no HR click',async()=>{
+ const employee=await hire('Fictional Tagged Employee');
+ const gr=await groupRole('Fictional Group Rewards','gr'),ctro=await groupRole('Fictional CTRO','ctro');
  const batchId=await request(adminCtx(b),[{companyId:b.companyId,businessUnitId:unitA,effectiveOn:today()}]);
  // Only the whole-group Group Rewards role counts; another whole-group role does not.
  expect(await refusedWith(approve(ctro,batchId))).toBe('checker');
- expect(await approve(gr,batchId)).toMatchObject({hrChecker:false,retag:'owed'});
- expect((await businessUnitListFacts(adminCtx(b),[b.companyId])).get(b.companyId)?.retag).toMatchObject({state:'owed',batchId});
- // Group Rewards cannot write assignments, so it cannot start the re-tag; an HR Admin does.
+ expect(await approve(gr,batchId)).toMatchObject({hrChecker:false,retag:'queued'});
+ // Queued in the confirming transaction, under the doer (the HR Admin who made the change), never the checker.
+ const [job]=await retagJob(batchId);
+ expect(job).toMatchObject({created_by:b.adminUserId,state:'queued'});
+ const [captured]=await owner.client<{user_id:string}[]>`select context->>'userId' as user_id from bulk_job where id=${job.id}::uuid`;
+ expect(captured.user_id).toBe(b.adminUserId);
+ expect((await businessUnitListFacts(adminCtx(b),[b.companyId])).get(b.companyId)?.retag).toMatchObject({state:'running',batchId});
+ // Group Rewards cannot write assignments; an HR Admin's Start is refused while the job is queued (no duplicate).
  expect(await refusedWith(startBusinessUnitRetag(gr,batchId))).toBe('retag');
- await startBusinessUnitRetag(adminCtx(b),batchId);await drainBusinessUnitRetag();
+ expect(await refusedWith(startBusinessUnitRetag(checker,batchId))).toBe('retagRunning');
+ expect(await owner.client`select 1 from bulk_job where tenant_id=${b.tenantId}::uuid and kind='company_business_unit_retag'`).toHaveLength(1);
+ await drainBusinessUnitRetag();
+ expect((await current(employee.employmentId)).at(-1)).toEqual({validFrom:today(),businessUnitId:unitA});
  expect((await businessUnitListFacts(adminCtx(b),[b.companyId])).get(b.companyId)?.retag).toMatchObject({state:'done',batchId});
  expect((await businessUnitHistory(adminCtx(b),b.companyId))[0]).toMatchObject({state:'published',checkedAs:'group_rewards'});
+});
+
+it('releases a Group Rewards confirmation to owed when the doer lost workforce.maintain before the job prepared, for an HR Admin to start',async()=>{
+ const employee=await hire('Fictional Owed Employee');
+ const gr=await groupRole('Fictional Group Rewards Owed','gr');
+ const batchId=await request(adminCtx(b),[{companyId:b.companyId,businessUnitId:unitA,effectiveOn:today()}]);
+ expect(await approve(gr,batchId)).toMatchObject({retag:'queued'});
+ const [job]=await retagJob(batchId);
+ // The doer keeps their login and grants (the job's fence still holds) but no longer has workforce.maintain: switching
+ // the capability on with no allow for anyone removes it from every HR Admin.
+ const capability=(on:boolean)=>owner.db.execute(on
+  ?sql`update access_capability set supported=true,bindings='[{"owner":"business-unit-retag-fixture","operation":"read-write"}]'::jsonb where id='workforce.maintain'`
+  :sql`update access_capability set supported=false,bindings='[]'::jsonb where id='workforce.maintain'`);
+ await capability(true);
+ try{await drainBusinessUnitRetag();}finally{await capability(false);}
+ const [ended]=await owner.client<{state:string;steps_total:number}[]>`select state,steps_total from bulk_job where id=${job.id}::uuid`;
+ expect(ended).toMatchObject({state:'completed',steps_total:0});
+ expect(await runs(batchId)).toMatchObject([{state:'published',retag_job_id:null}]);
+ expect((await current(employee.employmentId)).at(-1)?.businessUnitId).not.toBe(unitA);
+ expect((await businessUnitListFacts(adminCtx(b),[b.companyId])).get(b.companyId)?.retag).toMatchObject({state:'owed',batchId});
+ // An HR Admin starts it from the Organization page.
+ await startBusinessUnitRetag(checker,batchId);await drainBusinessUnitRetag();
+ expect((await current(employee.employmentId)).at(-1)).toEqual({validFrom:today(),businessUnitId:unitA});
+ expect((await businessUnitListFacts(adminCtx(b),[b.companyId])).get(b.companyId)?.retag).toMatchObject({state:'done',batchId});
 });
 
 it('keeps a change waiting through ordinary HR edits and marks it out of date only for real conflicts',async()=>{

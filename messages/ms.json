@@ -12014,7 +12014,7 @@
           "ownChange": "Anda membuat perubahan ini, jadi HR Admin lain atau pengguna Group Rewards mesti menyemaknya. Anda boleh menariknya balik semasa ia menunggu.",
           "done": {
             "confirmed": "Perubahan disahkan. Penandaan pekerja berjalan di latar belakang.",
-            "owed": "Perubahan disahkan. HR Admin memulakan penandaan pekerja di halaman Organisasi.",
+            "owed": "Perubahan disahkan. Orang yang membuatnya tidak lagi boleh menanda pekerja, jadi Pentadbir HR memulakan penandaan pekerja di halaman Organisasi.",
             "sentBack": "Perubahan dihantar balik.",
             "withdrawn": "Perubahan ditarik balik.",
             "stale": "Perubahan ini sudah lapuk, jadi tiada apa-apa yang digunakan. Buat perubahan baharu jika masih diperlukan.",
@@ -12050,7 +12050,8 @@
           "sendBackReason": "Tulis nota sekurang-kurangnya 5 aksara untuk menghantar balik perubahan.",
           "withdraw": "Hanya orang yang membuat perubahan yang sedang menunggu boleh menariknya balik.",
           "unavailable": "Perubahan Unit Perniagaan ini tidak tersedia.",
-          "retag": "Penandaan pekerja tidak dapat dimulakan untuk perubahan ini."
+          "retag": "Penandaan pekerja tidak dapat dimulakan untuk perubahan ini.",
+          "retagRunning": "Penandaan pekerja untuk perubahan ini sudah dalam giliran atau sedang berjalan."
         }
       },
       "viewSectionPayroll": "Gaji"

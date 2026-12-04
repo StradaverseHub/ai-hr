@@ -181,7 +181,7 @@ export default async function OrganizationPage({
   };
   const selectable = pageRows.filter(row => !row.archived && !facts.get(row.id)?.waiting);
   const retagRunning = [...facts.values()].some(f => f.retag?.state === 'running');
-  const buErrorCode = (['retag', 'unavailable'] as BusinessUnitErrorCode[]).find(code => code === sp.buError);
+  const buErrorCode = (['retag', 'retagRunning', 'unavailable'] as BusinessUnitErrorCode[]).find(code => code === sp.buError);
   const startForm = (f: BusinessUnitListFact, label: string) => (
     <form action={startBusinessUnitRetagAction} className="inline">
       <input type="hidden" name="batchId" value={f.retag!.batchId} />

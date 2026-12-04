@@ -337,17 +337,75 @@ BEGIN
   WHERE r.tenant_id=app.current_tenant_id() AND r.batch_id=p_batch AND r.kind='business_unit' AND r.state='published' ORDER BY r.company_id,p.employment_id;
 END $$;
 --> statement-breakpoint
--- Records the re-tag job on the batch's confirmed lines (once). The job must be the caller's own re-tag job and the
+-- Records the re-tag job on the batch's confirmed lines: those never tagged ('owed') and those whose earlier job failed or
+-- was stopped. One set-based check refuses while a job of the batch is still queued or running, so a second Start never
+-- queues a duplicate (the refusal rolls back the caller's enqueue). The job must be the caller's own re-tag job and the
 -- caller must hold HR administration of every company. Executable by the application.
 CREATE FUNCTION app.company_business_unit_retag_started(p_batch uuid,p_job uuid) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE n integer;v_companies uuid[];
 BEGIN
- SELECT array_agg(company_id ORDER BY company_id) INTO v_companies FROM company_organisation_run WHERE tenant_id=app.current_tenant_id() AND batch_id=p_batch AND kind='business_unit' AND state='published' AND retag_job_id IS NULL;
+ PERFORM 1 FROM company_organisation_run WHERE tenant_id=app.current_tenant_id() AND batch_id=p_batch AND kind='business_unit' AND state='published' ORDER BY id FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM company_organisation_run r JOIN bulk_job j ON j.id=r.retag_job_id AND j.tenant_id=r.tenant_id
+  WHERE r.tenant_id=app.current_tenant_id() AND r.batch_id=p_batch AND r.kind='business_unit' AND r.state='published' AND j.id<>p_job AND j.state NOT IN('completed','failed','cancelled'))
+  THEN RAISE EXCEPTION 'Business Unit tagging is already running' USING ERRCODE='55000';END IF;
+ SELECT array_agg(r.company_id ORDER BY r.company_id) INTO v_companies FROM company_organisation_run r LEFT JOIN bulk_job j ON j.id=r.retag_job_id AND j.tenant_id=r.tenant_id
+ WHERE r.tenant_id=app.current_tenant_id() AND r.batch_id=p_batch AND r.kind='business_unit' AND r.state='published' AND (r.retag_job_id IS NULL OR j.state IN('failed','cancelled'));
  IF v_companies IS NULL THEN RETURN 0;END IF;
  IF NOT app.principal_snapshot_current() OR NOT EXISTS(SELECT 1 FROM bulk_job j WHERE j.id=p_job AND j.tenant_id=app.current_tenant_id() AND j.kind='company_business_unit_retag' AND j.created_by=app.current_user_id() AND j.input->>'batchId'=p_batch::text)
   OR NOT app.company_bu_doer_authorised(app.current_user_id(),v_companies) THEN RAISE EXCEPTION 'Business Unit re-tag is unavailable' USING ERRCODE='42501';END IF;
- UPDATE company_organisation_run SET retag_job_id=p_job WHERE tenant_id=app.current_tenant_id() AND batch_id=p_batch AND kind='business_unit' AND state='published' AND retag_job_id IS NULL;
+ UPDATE company_organisation_run r SET retag_job_id=p_job WHERE r.tenant_id=app.current_tenant_id() AND r.batch_id=p_batch AND r.kind='business_unit' AND r.state='published' AND r.company_id=ANY(v_companies);
  GET DIAGNOSTICS n=ROW_COUNT;RETURN n;
+END $$;
+--> statement-breakpoint
+-- A checker who is not an HR Admin (a Group Rewards user) confirmed: queue the re-tag in the SAME transaction under the
+-- doer's authority (the doer passed HR administration with workforce.maintain at request time and is re-checked here),
+-- so employees are tagged with no HR click. Only the lines this transaction itself confirmed (checked_by = caller,
+-- checked_at = now()) and never tagged qualify. The job's creator and captured context are the doer's real current
+-- grants (app.principal), set only for the kernel admission (app.bulk_job_enqueue and its admission trigger) and restored
+-- before returning; the worker's fence re-validates them against the doer's live grants on every chunk. Returns the job
+-- id, or NULL when the doer no longer qualifies (the lines stay 'owed' for an HR Admin's Start tagging). Executable by the
+-- application.
+CREATE FUNCTION app.company_business_unit_retag_admit(p_batch uuid) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_t uuid:=app.current_tenant_id();v_actor uuid:=app.current_user_id();v_doer uuid;v_doers integer;v_companies uuid[];v_grants jsonb;v_roles text;
+ s_user text;s_roles text;s_grants text;s_agent text;v_admitted jsonb;v_job uuid;
+BEGIN
+ IF p_batch IS NULL OR v_t IS NULL OR v_actor IS NULL OR NOT app.principal_snapshot_current() THEN RAISE EXCEPTION 'Business Unit re-tag is unavailable' USING ERRCODE='42501';END IF;
+ PERFORM 1 FROM company_organisation_run WHERE tenant_id=v_t AND batch_id=p_batch AND kind='business_unit' AND state='published' ORDER BY id FOR UPDATE;
+ SELECT min(r.requested_by::text)::uuid,count(DISTINCT r.requested_by),array_agg(r.company_id ORDER BY r.company_id) INTO v_doer,v_doers,v_companies
+ FROM company_organisation_run r WHERE r.tenant_id=v_t AND r.batch_id=p_batch AND r.kind='business_unit' AND r.state='published' AND r.retag_job_id IS NULL AND r.checked_by=v_actor AND r.checked_at=now();
+ IF v_companies IS NULL OR v_doers<>1 OR v_doer=v_actor THEN RETURN NULL;END IF;
+ IF NOT app.company_bu_doer_authorised(v_doer,v_companies) THEN RETURN NULL;END IF;
+ SELECT p.grants INTO v_grants FROM app.principal(v_doer) p WHERE p.tenant_id=v_t;
+ SELECT string_agg(DISTINCT g->>'role',',' ORDER BY g->>'role') INTO v_roles FROM jsonb_array_elements(coalesce(v_grants,'[]'::jsonb)) g;
+ s_user:=coalesce(current_setting('app.user_id',true),'');s_roles:=coalesce(current_setting('app.roles',true),'');
+ s_grants:=coalesce(current_setting('app.grants',true),'');s_agent:=coalesce(current_setting('app.agent_principal_id',true),'');
+ BEGIN
+  PERFORM set_config('app.user_id',v_doer::text,true),set_config('app.roles',coalesce(v_roles,''),true),set_config('app.grants',coalesce(v_grants,'[]'::jsonb)::text,true),set_config('app.agent_principal_id','',true);
+  v_admitted:=app.bulk_job_enqueue('company_business_unit_retag',p_batch,v_companies,'',NULL,jsonb_build_object('batchId',p_batch));
+  v_job:=nullif(v_admitted->>'id','')::uuid;
+ EXCEPTION WHEN insufficient_privilege THEN v_job:=NULL;
+ END;
+ PERFORM set_config('app.user_id',s_user,true),set_config('app.roles',s_roles,true),set_config('app.grants',s_grants,true),set_config('app.agent_principal_id',s_agent,true);
+ IF v_job IS NULL THEN RETURN NULL;END IF;
+ UPDATE company_organisation_run SET retag_job_id=v_job WHERE tenant_id=v_t AND batch_id=p_batch AND kind='business_unit' AND state='published' AND retag_job_id IS NULL AND company_id=ANY(v_companies);
+ RETURN v_job;
+END $$;
+--> statement-breakpoint
+-- The re-tag job's prepare step, once per job: re-checks the creator's HR administration with workforce.maintain over
+-- every company of the job, set-based. When it is gone, the job releases its lines (they show 'owed' again, with Start
+-- tagging for an HR Admin) and returns false; the job then finishes with nothing to do. Only the job's own creator, while
+-- the job is preparing. Executable by the application.
+CREATE FUNCTION app.company_business_unit_retag_authorised(p_batch uuid,p_job uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_t uuid:=app.current_tenant_id();v_actor uuid:=app.current_user_id();v_companies uuid[];
+BEGIN
+ IF p_batch IS NULL OR p_job IS NULL OR v_actor IS NULL OR NOT EXISTS(SELECT 1 FROM bulk_job j WHERE j.id=p_job AND j.tenant_id=v_t AND j.kind='company_business_unit_retag'
+  AND j.created_by=v_actor AND j.input->>'batchId'=p_batch::text AND j.state IN('preparing','running')) THEN RAISE EXCEPTION 'Business Unit re-tag is unavailable' USING ERRCODE='42501';END IF;
+ SELECT array_agg(company_id ORDER BY company_id) INTO v_companies FROM company_organisation_run WHERE tenant_id=v_t AND batch_id=p_batch AND kind='business_unit' AND state='published' AND retag_job_id=p_job;
+ IF v_companies IS NULL THEN RETURN false;END IF;
+ IF app.principal_snapshot_current() AND app.company_bu_doer_authorised(v_actor,v_companies)
+  AND NOT EXISTS(SELECT 1 FROM unnest(v_companies) c WHERE NOT app.access_workforce_company(c,'workforce.maintain')) THEN RETURN true;END IF;
+ UPDATE company_organisation_run SET retag_job_id=NULL WHERE tenant_id=v_t AND batch_id=p_batch AND kind='business_unit' AND state='published' AND retag_job_id=p_job;
+ RETURN false;
 END $$;
 --> statement-breakpoint
 -- The Organization list's Business Unit facts for the listed companies, one statement: today's Business Unit (through
@@ -484,10 +542,10 @@ END $$;
 DO $$ DECLARE f record;BEGIN FOR f IN SELECT p.oid::regprocedure signature,p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app' AND p.proname IN(
  'company_bu_at','company_bu_doer_authorised','company_bu_independent','company_bu_group_rewards','company_bu_may_check','company_bu_user_name','company_bu_footprint','company_bu_population','company_bu_checker_recipients','company_bu_notice_valid',
  'company_business_unit_preview','request_company_business_unit','decide_company_business_unit','withdraw_company_business_unit','company_business_unit_retag_plan','company_business_unit_retag_started',
- 'company_business_unit_list','company_business_unit_choices','company_business_unit_waiting_for_me','company_business_unit_batch','company_business_unit_history','company_organisation_close_open_runs') LOOP
+ 'company_business_unit_retag_admit','company_business_unit_retag_authorised','company_business_unit_list','company_business_unit_choices','company_business_unit_waiting_for_me','company_business_unit_batch','company_business_unit_history','company_organisation_close_open_runs') LOOP
  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,ai_hr_app',f.signature);
  IF f.proname IN('company_business_unit_preview','request_company_business_unit','decide_company_business_unit','withdraw_company_business_unit','company_business_unit_retag_plan','company_business_unit_retag_started',
-  'company_business_unit_list','company_business_unit_choices','company_business_unit_waiting_for_me','company_business_unit_batch','company_business_unit_history') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO ai_hr_app',f.signature);END IF;
+  'company_business_unit_retag_admit','company_business_unit_retag_authorised','company_business_unit_list','company_business_unit_choices','company_business_unit_waiting_for_me','company_business_unit_batch','company_business_unit_history') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO ai_hr_app',f.signature);END IF;
  END LOOP;END $$;
 --> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION app.prepare_company_organisation_run(jsonb),app.decide_company_organisation_run(uuid,text,boolean,text),app.process_company_organisation_run(uuid,integer),

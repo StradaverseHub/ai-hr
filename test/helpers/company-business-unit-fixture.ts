@@ -27,7 +27,7 @@ export async function drainBusinessUnitRetag(maxTicks=2000){
 }
 
 /** Request (doer) and confirm (checker) one batch, then re-tag. When a Group Rewards checker confirmed (the re-tag is
- * owed), the doer (an HR Admin) starts it, as on the Organization page. Returns the batch id and the decision. */
+ * owed: the doer lost HR authority), the doer (an HR Admin) starts it, as on the Organization page. Returns the batch id and the decision. */
 export async function publishBusinessUnits(doer:SessionContext,checker:SessionContext,input:{effectiveOn:string;changes:readonly {companyId:string;businessUnitId:string}[];reason?:string;retag?:boolean}):Promise<{batchId:string;decision:BusinessUnitDecision}>{
  const batchId=await requestBusinessUnitChange(doer,{lines:input.changes.map(c=>({companyId:c.companyId,businessUnitId:c.businessUnitId,effectiveOn:input.effectiveOn})),reason:input.reason??'Fictional Business Unit change for a test',source:input.changes.length>1?'bulk':'single'});
  const decision=await decideBusinessUnitChange(checker,{batchId,approve:true,reason:'Checked the fictional Business Unit change'});

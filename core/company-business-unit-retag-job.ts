@@ -1,7 +1,7 @@
 /**
  * Board bdaae643 — the background re-tag of a confirmed Business Unit change ('company_business_unit_retag', migration
- * 8230, default lane). Admission is core/company-business-unit.ts (queued in the confirming transaction, or started
- * by an HR Admin when a Group Rewards checker confirmed).
+ * 8230, default lane). Admission is core/company-business-unit.ts: queued in the confirming transaction (under the HR
+ * checker, or under the doer when a Group Rewards user confirmed), or started by an HR Admin when the lines are owed.
  *
  * Derived reads (app.company_business_unit_facts, app.employment_organisation_tags) are right from the effective date as
  * soon as the change is confirmed. This job only aligns the stored assignment Business Unit and records each
@@ -40,6 +40,11 @@ export const companyBusinessUnitRetagJobHandler:BulkJobHandler<Step>={
  stepRef:step=>step.payload.employmentId,
  async prepare(ctx,job){
   const batchId=batchOf(job);
+  // Once per job, set-based: the creator still holds HR administration with workforce.maintain over every company. When
+  // not (a doer whose authority went after a Group Rewards confirmation), the lines are released to 'owed' for an HR
+  // Admin's Start tagging and the job ends with nothing to do.
+  const [check]=await withTenant(ctx,tx=>tx.execute<{authorised:boolean}>(sql`select app.company_business_unit_retag_authorised(${batchId}::uuid,${job.id}::uuid) as authorised`));
+  if(!check?.authorised)return {steps:[],plan:{batchId,owed:true},counters:{total:0}};
   const rows=await withTenant(ctx,tx=>tx.execute<{run_id:string;company_id:string;employment_id:string;effective_on:string}>(sql`select * from app.company_business_unit_retag_plan(${batchId}::uuid)`));
   const steps=[...rows].map((row,i)=>({kind:'retag',rowNum:i+1,payload:{employmentId:row.employment_id,companyId:row.company_id,effectiveOn:day(row.effective_on),runId:row.run_id} satisfies Step}));
   return {steps,plan:{batchId},counters:{total:steps.length},companyIds:[...new Set(steps.map(s=>s.payload.companyId))]};

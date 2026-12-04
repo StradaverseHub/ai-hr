@@ -12014,7 +12014,7 @@
           "ownChange": "Bạn đã tạo thay đổi này, nên một HR Admin khác hoặc người dùng Group Rewards phải kiểm tra. Bạn có thể rút lại trong khi chờ.",
           "done": {
             "confirmed": "Đã xác nhận thay đổi. Việc gắn nhãn nhân viên chạy trong nền.",
-            "owed": "Đã xác nhận thay đổi. HR Admin bắt đầu gắn nhãn nhân viên trên trang Tổ chức.",
+            "owed": "Thay đổi đã được xác nhận. Người thực hiện không còn quyền gắn nhãn nhân viên, vì vậy Quản trị viên HR sẽ bắt đầu gắn nhãn nhân viên trên trang Tổ chức.",
             "sentBack": "Đã trả lại thay đổi.",
             "withdrawn": "Đã rút lại thay đổi.",
             "stale": "Thay đổi đã lỗi thời nên không có gì được áp dụng. Hãy tạo thay đổi mới nếu vẫn cần.",
@@ -12050,7 +12050,8 @@
           "sendBackReason": "Viết ghi chú ít nhất 5 ký tự để trả lại thay đổi.",
           "withdraw": "Chỉ người tạo thay đổi đang chờ mới có thể rút lại.",
           "unavailable": "Thay đổi Đơn vị kinh doanh này không khả dụng.",
-          "retag": "Không thể bắt đầu gắn nhãn nhân viên cho thay đổi này."
+          "retag": "Không thể bắt đầu gắn nhãn nhân viên cho thay đổi này.",
+          "retagRunning": "Việc gắn nhãn nhân viên cho thay đổi này đã được xếp hàng hoặc đang chạy."
         }
       },
       "viewSectionPayroll": "Bảng lương"

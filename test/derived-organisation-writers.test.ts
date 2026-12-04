@@ -79,7 +79,7 @@ it('makes a kept Group structure mapping without a Business Unit pending, saves 
  expect(await withTenant(ctx,tx=>employmentOrganisationTagsTx(tx,ctx,{employmentId:next.employmentId,asOf:pendingOn}))).toMatchObject({status:'pending',businessUnitId:null});
  const grChecker=await setupChecker(ctx),{policy,salary,bonus}=await setupRewardLibrariesFixture(ctx,year,undefined,grChecker);
  const target={companyId:b.companyId,businessUnitId:newBu},source=await saveRewardPlanConfiguration(ctx,{groupId:null,expectedRevision:0,name:'Pending review',policy,targets:[target]});
- await expect(saveRewardSetupPlan(ctx,{versionId:source.versionId,expectedRevision:0,cycleName:'Pending review',snapshotDate:pendingOn,bindings:[{...target,salaryVersionId:salary,bonusVersionId:bonus,branchAcknowledged:false}],reason:'Check historical company structure'})).rejects.toThrow(/Group structure at the plan snapshot date/);
+ await expect(saveRewardSetupPlan(ctx,{versionId:source.versionId,expectedRevision:0,cycleName:'Pending review',snapshotDate:pendingOn,bindings:[{...target,salaryVersionId:salary,bonusVersionId:bonus,branchAcknowledged:false}],reason:'Check historical company structure'})).rejects.toThrow(/Business Unit on the Organization page for the plan snapshot date/);
  expect(await owner.db.select().from(schema.rewardUnit)).toEqual([]);
  expect(await owner.db.select().from(schema.rewardEntry)).toEqual([]);
  expect(await owner.db.select().from(schema.rewardCycle)).toEqual([]);
@@ -93,7 +93,7 @@ it('bounds a backdated projection by the next reviewed mapping, keeps future tag
  const before=JSON.stringify(rows);const projected=await withTenant(ctx,tx=>projectEmploymentOrganisationAssignmentTx(tx,ctx,{employmentId:id,effectiveOn:earlierDate,trigger:'restructure'}));expect(projected).toEqual({changed:0,assignmentIds:[]});expect(JSON.stringify(await versions(id))).toBe(before);
  const events=await owner.db.execute<{count:string}>(sql`select count(*)::text as count from domain_event where subject_employment_id=${id}::uuid and event_type='employment.organisation.projected'`);expect(Number(events[0].count)).toBeGreaterThan(0);
 });
-it('ccd3a65c refuses a Business Unit correction where the Group structure sets it, naming the column',async()=>{
+it('ccd3a65c refuses a Business Unit correction where the Organization page sets it, naming the column',async()=>{
  const {employmentId:id}=await hire('ico-bu');
  await owner.db.update(schema.employment).set({employeeCode:'BU-001'}).where(eq(schema.employment.id,id));
  await owner.db.update(schema.company).set({companyLabel:'DEMO'}).where(eq(schema.company.id,b.companyId));
@@ -101,6 +101,6 @@ it('ccd3a65c refuses a Business Unit correction where the Group structure sets i
  const headers=[...INFORMATION_HEADERS_V2],row=headers.map(h=>({'Company Code':'DEMO','Employee ID':'BU-001','Business Unit':'LEGACY','Correction Reason':'Keyed in wrong at hire'} as Record<string,string>)[h]??'');
  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,row]),'Corrections');
  const preview=await previewInformationUpload(ctx,{name:'bu.xlsx',content:XLSX.write(book,{type:'buffer',bookType:'xlsx'}) as Buffer,operationKey:randomUUID()});
- expect(preview.plan.rows[0].errors).toEqual(['Business Unit: the Group structure sets the Business Unit for this company. Leave this cell blank.']);
+ expect(preview.plan.rows[0].errors).toEqual(['Business Unit: this company\'s Business Unit is set on the Organization page. Leave this cell blank.']);
  expect((await versions(id)).at(-1)?.businessUnitId).toBe(newBu);
 });
