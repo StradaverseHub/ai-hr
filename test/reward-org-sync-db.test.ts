@@ -94,7 +94,7 @@ describe('3ce28eef one list and one cycle per reward year',()=>{
  it('lists a new company under its new Business Unit, with no review yet, flagged New, with one notice',async()=>{
   const before=await notices();
   const [e]=await asTenant(tx=>tx.insert(schema.company).values({tenantId:tenant,legalName:'Fictional Home Company 05'}).returning());company.E=e.id;
-  const [bu]=await asTenant(tx=>tx.insert(schema.businessUnit).values({tenantId:tenant,companyId:e.id,code:'HOME-E',name:'Fictional BU Epsilon',label:'Fictional BU Epsilon',isGlobal:true}).returning());company.buE=bu.id;
+  const [bu]=await owner.withTenant(gr,tx=>tx.insert(schema.businessUnit).values({tenantId:tenant,companyId:e.id,code:'HOME-E',name:'Fictional BU Epsilon',label:'Fictional BU Epsilon',isGlobal:true}).returning());company.buE=bu.id;
   await publish([{companyId:e.id,businessUnitId:bu.id}],today);await drain();
   const rows=await changesOf(e.id);
   expect(rows.map(r=>[r.kind,r.source,r.after.businessUnit])).toEqual([['new','group_structure','Fictional BU Epsilon']]);
@@ -117,7 +117,7 @@ describe('3ce28eef one list and one cycle per reward year',()=>{
  });
 
  it('moves a Draft review with the structure, and holds reviews past Draft for Group Rewards',async()=>{
-  const [x]=await asTenant(tx=>tx.insert(schema.businessUnit).values({tenantId:tenant,companyId:f.units.A.companyId,code:'HOME-X',name:'Fictional BU Omega',label:'Fictional BU Omega',isGlobal:true}).returning());company.X=x.id;
+  const [x]=await owner.withTenant(gr,tx=>tx.insert(schema.businessUnit).values({tenantId:tenant,companyId:f.units.A.companyId,code:'HOME-X',name:'Fictional BU Omega',label:'Fictional BU Omega',isGlobal:true}).returning());company.X=x.id;
   await publish(['A','B','D'].map(k=>({companyId:f.units[k as 'A'].companyId,businessUnitId:x.id})),today);await drain();
   const follow=async(k:'A'|'B'|'D')=>(await changesOf(f.units[k].companyId)).filter(r=>r.kind==='moved').map(r=>[r.unit_follow,r.before?.businessUnit,r.after.businessUnit]);
   expect(await follow('A')).toEqual([['moved',f.units.A.label,'Fictional BU Omega']]);
