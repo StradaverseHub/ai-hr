@@ -3,7 +3,7 @@ import {lockLabelCriteriaTx} from './system-labels';
 import {movementInformationEvidence,type MovementInformationField,type MovementInformationFact} from '../lib/movement-information-evidence';
 import {employmentPaymentMethodOnTx} from './employment-payment-method';
 import type {PaymentMethod} from '../lib/payment-methods';
-import {correctHireEmploymentInformationTx,HIRE_EMPLOYMENT_INFORMATION_FIELDS,hireCompanyCorrectionReviewTx,hireEmploymentInformationBaseline,type HireEmploymentInformation} from './hire-employment-information';
+import {correctHireEmploymentInformationTx,HIRE_EMPLOYMENT_INFORMATION_FIELDS,HIRE_LINEAGE_SYNTHETIC,hireCompanyCorrectionReviewTx,hireCorrectionLineage,hireEmploymentInformationBaseline,type HireEmploymentInformation} from './hire-employment-information';
 import {withProtectedMovementHistoryTx} from './movement-payroll-protection';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
@@ -293,13 +293,8 @@ function rootOf(id: string, origin: Map<string, string>): string {
 
 const zeroLength = (r: { validFrom: string; validTo: string | null }) => r.validTo !== null && r.validTo <= r.validFrom;
 
-/** Board 4604dccc r4 — the version was created by an information correction (or its re-applied boundary) that set this field. */
-function correctionSetField(origin: LedgerEvent | null, field: string): boolean {
-  return origin?.eventType === INFORMATION_CORRECTED && Array.isArray(origin.payload?.fields) && origin.payload.fields.includes(field);
-}
-
 /** The before/after pair the creating event recorded, or null when it recorded none for this field. */
-function inheritedByEvent(origin: LedgerEvent | null, field: string): boolean {
+function inheritedByEvent(origin: Pick<LedgerEvent, 'eventType' | 'payload'> | null, field: string): boolean {
   if (!origin) return false;
   const p = origin.payload ?? {};
   // Board 4604dccc — a version an information-only correction (or its re-application after an earlier movement)
@@ -321,6 +316,34 @@ function inheritedByEvent(origin: LedgerEvent | null, field: string): boolean {
   }
   if (!before || !after || !(field in before) || !(field in after)) return false;
   return ((before[field] as string | null) ?? null) === ((after[field] as string | null) ?? null);
+}
+
+/**
+ * How many versions, from the hire (version 1), take a correction of an assignment field (always ≥ 1).
+ * Board 7266d016 (owner decision at plan review, 4 Dec 2026) — this replaces board 4604dccc r4's rule that a boundary
+ * any information correction set no longer stops a hire correction. A value a later record DELIBERATELY set stops the
+ * walk: a recorded movement, a standalone dated information correction, and a correction boundary put back after an
+ * earlier-dated movement. Only an inherited value carries the correction, plus a prior Correct Hire Details correction
+ * (it is superseded). A piece a correction withdrawal wrote carries only while the value it put back equals the record
+ * before it. The decision is shared with the Company / Employment Type walk (hireCorrectionLineage). Do not restore r4.
+ */
+export function hireAssignmentSpan(
+  chain: readonly { row: Pick<AsgRow, HireCorrectionAssignmentField>; origin: Pick<LedgerEvent, 'eventType' | 'payload'> | null }[],
+  f: HireCorrectionAssignmentField,
+): number {
+  let n = 1;
+  while (n < chain.length) {
+    const v = chain[n];
+    const prev = chain[n - 1];
+    const lineage = hireCorrectionLineage(v.origin, f);
+    if (lineage === 'stops') break;
+    const sameAsBefore = ((v.row[f] as string | null) ?? null) === ((prev.row[f] as string | null) ?? null);
+    const inherited =
+      lineage === 'carries' || ((lineage === 'restored' || inheritedByEvent(v.origin, f)) && sameAsBefore);
+    if (!inherited) break;
+    n++;
+  }
+  return n;
 }
 
 type AsgVersion = {
@@ -408,12 +431,12 @@ async function loadPlanTx(tx: Tx, tenantId: string, employmentId: string): Promi
   for (const e of withdrawals) {
     const spans = (Array.isArray(e.payload?.spans) ? e.payload.spans : []) as { field?: string }[];
     for (const id of Array.isArray(e.payload?.inserted) ? e.payload.inserted : [])
-      creatorOf.set(id, { ...e, eventType: INFORMATION_CORRECTED, payload: { fields: spans.map((x) => x.field).filter(Boolean) } });
+      creatorOf.set(id, { ...e, eventType: INFORMATION_CORRECTED, payload: { fields: spans.map((x) => x.field).filter(Boolean), synthetic: HIRE_LINEAGE_SYNTHETIC.withdrawal } });
   }
   for (const e of events) {
     if (e.eventType !== INFORMATION_BOUNDARY_REAPPLIED) continue;
     for (const b of (Array.isArray(e.payload?.boundaries) ? e.payload.boundaries : []) as { insertedId?: string; fields?: string[] }[])
-      if (b?.insertedId) creatorOf.set(b.insertedId, { ...e, eventType: INFORMATION_CORRECTED, payload: { fields: b.fields ?? [] } });
+      if (b?.insertedId) creatorOf.set(b.insertedId, { ...e, eventType: INFORMATION_CORRECTED, payload: { fields: b.fields ?? [], synthetic: HIRE_LINEAGE_SYNTHETIC.boundaryReapplied } });
   }
   for (const e of events) {
     if (
@@ -452,20 +475,9 @@ async function loadPlanTx(tx: Tx, tenantId: string, employmentId: string): Promi
   const span = {} as Record<HireCorrectionAssignmentField, number>;
   const stop = {} as Record<HireCorrectionAssignmentField, AsgVersion | null>;
   for (const f of HIRE_CORRECTION_ASSIGNMENT_FIELDS) {
-    let n = 1;
-    while (n < chain.length) {
-      const v = chain[n];
-      const prev = chain[n - 1];
-      // Board 4604dccc r4 — the latest saved correction controls: this hire correction is saved after every
-      // information correction, so a boundary one of them set for this field no longer stops it. A recorded
-      // movement's boundary still does.
-      const replacedCorrection = correctionSetField(v.origin, f);
-      const inherited =
-        replacedCorrection ||
-        (inheritedByEvent(v.origin, f) && ((v.row[f] as string | null) ?? null) === ((prev.row[f] as string | null) ?? null));
-      if (!inherited) break;
-      n++;
-    }
+    // Board 7266d016 — a value a later record deliberately set stops the walk; only an inherited value carries
+    // the correction (this narrows board 4604dccc r4; see hireAssignmentSpan).
+    const n = hireAssignmentSpan(chain, f);
     span[f] = n;
     stop[f] = n < chain.length ? chain[n] : null;
   }
