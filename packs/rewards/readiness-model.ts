@@ -50,7 +50,7 @@ const item = (code: string, section: RewardReadinessSection, task: string, where
 /** v42 RD_ITEMS, in v42 order. `{year}` in D03 is the cycle's year. */
 export const REWARD_READINESS_ITEMS: readonly RewardReadinessItem[] = Object.freeze([
   item('C01', 'cal', 'Confirm the year-end approval route dates', 'route', 'Every step has a due date in order, ending on the payroll date.', 'analyst', 'head', 'T-8 wks'),
-  item('C02', 'cal', 'Set the review snapshot date and the PIP / ER decision date', 'dates', 'Snapshot agreed; PIP and ER cases decided before the Company CEO due date.', 'analyst', 'head', 'T-8 wks'),
+  item('C02', 'cal', 'Set the review snapshot date and the PIP / ER decision date', 'dates', 'Snapshot agreed; PIP cases decided and IR / ER cases recorded before the Company CEO due date.', 'analyst', 'head', 'T-8 wks'),
   item('C03', 'cal', 'Confirm access types for every role and process', 'matrix', 'Each role has the agreed access type for year-end, mid-year and ad hoc.', 'lead', 'ctro', 'T-7 wks'),
   item('C04', 'cal', 'Review users, roles and scopes', 'access', 'Every user active with the right companies or business units; leavers deactivated.', 'analyst', 'lead', 'T-6 wks'),
   item('C05', 'cal', 'Confirm role permissions', 'access', 'Full / At their step / View only / No access agreed for each row.', 'lead', 'head', 'T-6 wks'),

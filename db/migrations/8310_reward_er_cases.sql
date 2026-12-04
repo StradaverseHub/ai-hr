@@ -25,7 +25,6 @@
 -- check and its blocker mirror (8080 and 7970 bodies) reading the case list. One-off backfill: every erCase mark on an
 -- annual review becomes a case (source data_check), with counts reported by NOTICE and one system change-log row per
 -- tenant.
---> statement-breakpoint
 
 -- 1. The case list.
 CREATE TABLE public.reward_er_case(
@@ -65,7 +64,7 @@ ALTER TABLE public.reward_entry ADD COLUMN case_effects jsonb;
 --> statement-breakpoint
 ALTER TABLE public.reward_entry ADD CONSTRAINT reward_entry_case_effects_shape CHECK (case_effects IS NULL OR (jsonb_typeof(case_effects)='object'
  AND jsonb_typeof(case_effects->'promotion')='boolean' AND jsonb_typeof(case_effects->'bonus')='boolean' AND jsonb_typeof(case_effects->'increment')='boolean'
- AND (SELECT count(*) FROM jsonb_object_keys(case_effects))=3));
+ AND case_effects-ARRAY['promotion','bonus','increment']='{}'::jsonb));
 --> statement-breakpoint
 
 -- 2. The Group ER contact role: a whole-group grant that is not a review role.
@@ -899,6 +898,33 @@ BEGIN
       OR coalesce(s.pool_recalculation_required,false))),
    'g01Total',(SELECT count(DISTINCT g.company_id) FROM g WHERE g.preparation_required),
    'companies',(SELECT count(*) FROM co),'reviewedCompanies',(SELECT count(DISTINCT u.company_id) FROM u))) INTO result;
+ RETURN result;
+END $$;
+--> statement-breakpoint
+-- 7b. 7710 body of the created-review source with one marked change: each entry carries its IR / ER case projection
+--     (stamped on insert), so a review created from an approved plan computes its first figures with the case list.
+CREATE OR REPLACE FUNCTION app.reward_config_created_unit_source(wanted_unit uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,app AS $$
+DECLARE t uuid:=app.current_tenant_id();result jsonb;
+BEGIN
+ IF NOT app.reward_config_created_unit(wanted_unit) THEN RAISE EXCEPTION 'Only the review created in this transaction can be completed' USING ERRCODE='42501';END IF;
+ SELECT jsonb_build_object(
+  'unit',jsonb_build_object('id',u.id,'cycleId',u.cycle_id,'companyId',u.company_id,'snapshotDate',u.snapshot_date,'policy',u.policy),
+  'binding',(SELECT jsonb_build_object('planVersionId',s.plan_version_id,'salaryVersionId',s.salary_version_id,'bonusVersionId',s.bonus_version_id,'patVersionId',s.pat_version_id,'inputs',pat.inputs)
+   FROM reward_unit_setup s JOIN reward_pat_version pat ON pat.tenant_id=s.tenant_id AND pat.id=s.pat_version_id AND pat.state='confirmed' WHERE s.tenant_id=t AND s.unit_id=u.id),
+  'entries',coalesce((SELECT jsonb_agg(jsonb_build_object('id',e.id,'tenantId',e.tenant_id,'unitId',e.unit_id,'employmentId',e.employment_id,'source',e.source,'facts',e.facts,'recommendation',e.recommendation,'caseEffects',e.case_effects,
+   'enactedCompensationId',e.enacted_compensation_id,'createdAt',e.created_at,'updatedAt',e.updated_at) ORDER BY e.id) FROM reward_entry e WHERE e.unit_id=u.id AND e.tenant_id=t),'[]'::jsonb),
+  'floors',coalesce((SELECT jsonb_agg(jsonb_build_object('employmentId',f.employment_id,'level',f.level,'managerEmploymentId',f.manager_employment_id) ORDER BY f.employment_id) FROM(SELECT DISTINCT ON (line.subordinate_employment_id) line.subordinate_employment_id AS employment_id,m.role AS level,line.manager_employment_id
+  FROM public.reward_unit r JOIN public.reward_member m ON m.unit_id=r.id AND m.tenant_id=r.tenant_id AND m.role IN('bg','ec')
+  JOIN public.app_user u ON u.id=m.user_id AND u.tenant_id=m.tenant_id
+  JOIN (SELECT * FROM public.employment WHERE import_pending_attempt_id IS NULL) manager ON manager.person_id=u.person_id AND manager.tenant_id=u.tenant_id AND manager.hired_on<=r.snapshot_date AND (manager.terminated_on IS NULL OR r.snapshot_date<manager.terminated_on)
+  JOIN public.reporting_line line ON line.manager_employment_id=manager.id AND line.tenant_id=manager.tenant_id AND line.line_type='administrative' AND line.superseded_at IS NULL AND line.valid_from<=r.snapshot_date AND (line.valid_to IS NULL OR r.snapshot_date<line.valid_to)
+  JOIN (SELECT * FROM public.employment WHERE import_pending_attempt_id IS NULL) subject ON subject.id=line.subordinate_employment_id AND subject.tenant_id=r.tenant_id AND subject.company_id=r.company_id
+  WHERE r.id=wanted_unit AND r.tenant_id=app.current_tenant_id() AND r.deleted_at IS NULL AND line.subordinate_employment_id IN(SELECT employment_id FROM public.reward_entry WHERE unit_id=wanted_unit AND tenant_id=app.current_tenant_id())
+  ORDER BY line.subordinate_employment_id,CASE m.role WHEN 'ec' THEN 0 ELSE 1 END,line.manager_employment_id)f),'[]'::jsonb),
+  'onehr',coalesce((SELECT jsonb_object_agg(e.employment_id,x.value) FROM reward_entry e CROSS JOIN LATERAL(SELECT app.reward_config_onehr_source(u.id,e.employment_id,(u.policy->>'year')::integer) AS value)x WHERE e.unit_id=u.id AND e.tenant_id=t AND x.value IS NOT NULL),'{}'::jsonb),
+  'architecture',coalesce((SELECT jsonb_object_agg(e.employment_id,x.value) FROM reward_entry e CROSS JOIN LATERAL(SELECT app.reward_config_architecture_for_source(u.id,e.employment_id,(e.source->>'positionId')::uuid,u.snapshot_date) AS value)x WHERE e.unit_id=u.id AND e.tenant_id=t AND e.source->>'positionId' IS NOT NULL AND x.value IS NOT NULL),'{}'::jsonb))
+ INTO result FROM reward_unit u WHERE u.id=wanted_unit AND u.tenant_id=t;
+ IF result->'binding' IS NULL OR jsonb_typeof(result->'binding')<>'object' THEN RAISE EXCEPTION 'The approved review could not be loaded.';END IF;
  RETURN result;
 END $$;
 --> statement-breakpoint

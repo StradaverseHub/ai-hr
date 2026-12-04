@@ -948,7 +948,7 @@ export async function completePlannedRewardUnitTx(tx:Tx,ctx:SessionContext,unitI
  const [read]=await tx.execute<{value:unknown}>(sql`select app.reward_config_created_unit_source(${idSchema.parse(unitId)}::uuid) as value`);
  const created=createdUnitSourceSchema.parse(read?.value);
  const {unit,binding}=created;
- const entries:RewardEntryRow[]=created.entries.map(entry=>({...entry,createdAt:new Date(entry.createdAt),updatedAt:new Date(entry.updatedAt)}));
+ const entries:RewardEntryRow[]=created.entries.map(entry=>({...entry,caseEffects:entry.caseEffects??null,createdAt:new Date(entry.createdAt),updatedAt:new Date(entry.updatedAt)}));
  const floors=new Map(created.floors.map(floor=>[floor.employmentId,{level:floor.level,managerEmploymentId:floor.managerEmploymentId}]));
  const enriched=entries.map((entry):RewardEntryRow=>{
   const raw=created.architecture[entry.employmentId],architecture=raw===undefined||raw===null?null:rewardArchitectureSourceSchema.parse(raw);
@@ -969,6 +969,8 @@ const createdUnitSourceSchema=z.object({
  binding:z.object({planVersionId:idSchema,salaryVersionId:idSchema,bonusVersionId:idSchema,patVersionId:idSchema,inputs:z.custom<PatVersion['inputs']>(value=>!!value&&typeof value==='object')}),
  entries:z.array(z.object({id:idSchema,tenantId:idSchema,unitId:idSchema,employmentId:idSchema,source:z.custom<RewardEntryRow['source']>(value=>!!value&&typeof value==='object'),
   facts:z.custom<RewardEntryRow['facts']>(value=>!!value&&typeof value==='object'),recommendation:z.custom<RewardEntryRow['recommendation']>(value=>!!value&&typeof value==='object'),
+  // 5932fc04 (8310): the entry's IR / ER case projection, stamped on insert; absent from a pre-8310 reader means none.
+  caseEffects:z.custom<RewardEntryRow['caseEffects']>(value=>value===null||!!value&&typeof value==='object').nullable().optional(),
   enactedCompensationId:idSchema.nullable(),createdAt:z.string(),updatedAt:z.string()})),
  floors:z.array(z.object({employmentId:idSchema,level:z.enum(['bg','ec']),managerEmploymentId:idSchema})),
  onehr:z.record(z.string(),z.unknown()),architecture:z.record(z.string(),z.unknown()),

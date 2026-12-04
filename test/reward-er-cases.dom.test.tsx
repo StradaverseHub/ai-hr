@@ -141,8 +141,9 @@ describe('8144aa3b Rules › Eligibility',()=>{
   state.locale=locale;
   render(<NextIntlClientProvider locale={locale} messages={copies[locale]} onError={error=>{throw error;}}>{await RewardRulesPage({searchParams:Promise.resolve({})})}</NextIntlClientProvider>);
   const copy=copies[locale].rewardDeskRules.rows;
-  const refs=screen.getAllByRole('row').map(r=>r.querySelector('td:last-child')?.textContent??'').filter(Boolean);
-  expect(new Set(refs).size).toBe(refs.length);
+  // Each eligibility rule names its own reference once.
+  const refs=screen.getAllByRole('row').filter(r=>r.id.startsWith('eligibility-')).map(r=>r.querySelector('td:last-child')?.textContent??'');
+  expect(refs.length).toBeGreaterThanOrEqual(4);expect(new Set(refs).size).toBe(refs.length);
   for(const [key,ref] of [['cases','ELIG-02'],['notEligible','ELIG-03'],['pipCases','ELIG-06'],['bonusEligibility','ELIG-07']] as const){
    const line=document.getElementById(`eligibility-${key}`)!;
    expect(line,key).toBeTruthy();
