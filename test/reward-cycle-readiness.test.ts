@@ -123,7 +123,7 @@ describe('343ae9cf Cycle readiness live checks',()=>{
   expect(await issues()).toEqual([['C04',1],['O02',1]]);
   await raw(tx=>tx.execute(sql`update app_user set archived_at=null where id=${seats.buA.userId}::uuid`));
   await entrySet(unitA,'facts.seniorPlan',true);
-  expect((await read()).checks.O04).toEqual({status:'ok',count:0,messages:[{key:'O04.ok',values:{count:1}}]});
+  expect((await read()).checks.O04).toEqual({status:'ok',count:0,total:1,messages:[{key:'O04.ok',values:{count:1}}]});
   await gap('O04',1,()=>entrySet(unitA,'source.notice',true),()=>entrySet(unitA,'source.notice',false));
   await entrySet(unitA,'facts.seniorPlan',false);
   await gap('D02',1,()=>raw(tx=>tx.execute(sql`update assignment set cost_center_id=null where employment_id=${staff[3].actor.employmentId}::uuid`)),

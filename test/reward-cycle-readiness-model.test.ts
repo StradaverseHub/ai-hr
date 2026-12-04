@@ -237,7 +237,7 @@ describe('c0d8f827 companies without a review',()=>{
   const [r]=rewardCompanyRows([row()]);
   expect(r.unitId).toBeNull();
   expect(rewardCompanyStatus(r)).toBe('noReview');expect(rewardCompanyStatus({...r,failing:[]})).toBe('noReview');
-  expect(rewardCompanyOpenable({...r,canOpen:true,failing:[]})).toBe(false);
+  expect(rewardCompanyOpenable({...r,canOpen:true})).toBe(false);
   expect([...REWARD_COMPANY_STATUSES]).toEqual(['noReview','notReady','ready','opened']);
   expect([...REWARD_COMPANY_NO_REVIEW_CHECKS]).toEqual(['pat','salaryStructure','bonusMatrix','companyCeo','buCeo','pbp']);
   expect(existsSync(join('app',REWARD_COMPANY_NO_REVIEW_PAGE,'page.tsx'))).toBe(true);

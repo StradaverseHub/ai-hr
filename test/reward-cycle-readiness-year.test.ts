@@ -67,7 +67,7 @@ beforeAll(async()=>{
  await setupCompanyStructureFixture(adminCtx(b),ids.map(companyId=>({companyId,businessUnitId:unitOf.get(companyId)!})),'2026-01-01');
  ids.forEach((companyId,i)=>companies.push({companyId,businessUnitId:unitOf.get(companyId)!,review:i<18?'old':i<36?'new':null,unitId:null,
   pat:i%3===0,seated:i<36?i%2===0:i%4===0,missingTalent:i<36&&i%4===1}));
- const people=[];for(let i=0;i<36;i++)people.push(await hire(`Fictional year reviewee ${i}`));
+ const people:Awaited<ReturnType<typeof hire>>[]=[];for(let i=0;i<36;i++)people.push(await hire(`Fictional year reviewee ${i}`));
  await raw(async tx=>{
   const [old]=await tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:'Fictional 2026 first run',year,createdBy:userId,createdAt:new Date('2026-09-01T00:00:00Z')}).returning();cycleOld=old.id;
   const [fresh]=await tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:'Fictional 2026 second run',year,createdBy:userId,createdAt:new Date('2026-10-01T00:00:00Z')}).returning();cycleNew=fresh.id;
