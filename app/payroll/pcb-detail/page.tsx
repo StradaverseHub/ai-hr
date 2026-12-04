@@ -1,7 +1,8 @@
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {TaxBasisCorrectionNotice} from '@/components/payroll-tax-basis-notice';
 import {taxBasisNoticeStrings} from '@/lib/payroll-tax-basis-notice-labels';
-import {taxBasisCorrectionHistoryForPayslip, taxBasisNoticesForPayslip} from '@/packs/payroll/service';
+import {pcbAdditionalBand, taxBasisCorrectionHistoryForPayslip, taxBasisNoticesForPayslip} from '@/packs/payroll/service';
+import {pcbP2BandQuery} from './lhdn-steps';
 import {TaxBasisCorrectionHistoryPanel, type TaxBasisHistoryLabels} from '@/components/payroll-tax-basis-history';
 import {dateTimeFormatter} from '@/lib/date-time-formatter';
 import { pcbExemptionDetail } from '@/core/pcb-exemptions';
@@ -109,6 +110,12 @@ export default async function PcbDetailPage({
   };
   const explanation = row ? explainPcb(row.statutory, fallbackReliefs) : null;
   const prov = row ? payslipProvenance(row.statutory) : null;
+  // 84c6bd0d — P₂'s Table 1 row for Step 3's CS line, by the engine's own band function in the run's
+  // ruleset, returned ONLY when it reproduces the recorded CS to the sen (core/payroll-view.ts).
+  const p2Query = row && explanation?.kind === 'mtd' ? pcbP2BandQuery(explanation, prov?.rulesetVersion ?? null) : null;
+  const p2Band = row && p2Query
+    ? await pcbAdditionalBand(s, {companyIds: scopeIds, employmentId: row.employmentId, payPeriod: row.payPeriod, ...p2Query})
+    : null;
 
   // Item 7f251381 — the Form TP3 figures behind LHDN's Y, K, X and Z, for their OWN labelled rows on the
   // worksheet. The tax YEAR is the payslip's pay period's, parsed the same way the view parses it for the
@@ -249,6 +256,7 @@ export default async function PcbDetailPage({
             runSeq: row.runSeq,
             currency: row.currency ?? null,
             rulesetVersion: prov?.rulesetVersion ?? null,
+            p2Band,
             // ad7bc503 — the reporter's section 1, completed. All four already come off the SAME
             // `payslipForReview` row this screen has always read; no second read was needed for them.
             identityNumber: row.identityNumber,

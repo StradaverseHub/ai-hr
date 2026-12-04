@@ -121,6 +121,8 @@ export type PcbDetailContext = {
   currency: string | null;
   /** Statutory ruleset version stamped on the payslip (`payslipProvenance`), or null when it predates it. */
   rulesetVersion: string | null;
+  /** 84c6bd0d — P₂'s Table 1 row from `pcbAdditionalBand`: present only when it reproduces the recorded CS. */
+  p2Band?: { M: number; R: number; B: number } | null;
   /**
    * ad7bc503 — the reporter's section 1, completed. IC, or the PASSPORT number when the employee has no
    * IC (`payslipForReview` already resolves which and says so), so the screen can LABEL which document it
@@ -369,7 +371,7 @@ export async function PcbDetailView({
    *  formatters are the only thing this screen contributes to them, which is why they are injected. */
   const fb = pcbFormulaByKey(pcbFormulaBlocks(explanation, { b2, pct, int: (v: number) => `${v}` }));
   /** 84c6bd0d — Steps 1 to 5, built once with the same formatters; NULL for a payee with no MTD working. */
-  const lhdn = explanation.kind === 'mtd' ? pcbLhdnSteps(explanation, { b2, pct, int: (v: number) => `${v}` }) : null;
+  const lhdn = explanation.kind === 'mtd' ? pcbLhdnSteps(explanation, { b2, pct, int: (v: number) => `${v}` }, { p2Band: ctx.p2Band }) : null;
   const NotRecorded = () => <span className="font-normal text-muted-foreground">{t('notRecordedShort')}</span>;
   /**
    * 7f251381 — ONE WORKSHEET CELL. This switch chooses a FORMATTER; it never chooses or computes a value.

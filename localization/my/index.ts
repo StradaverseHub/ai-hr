@@ -17,6 +17,7 @@ import { readReviewedTp3OpeningMYTx,prepareReviewedTp3OpeningMYTx,canMaintainPas
 import { annualEntitlement, entitlement, MY_LEAVE_TYPES } from './leave';
 import { MY_HOLIDAYS_2026, MY_STATES } from './holidays';
 import {
+  annualTaxFor,
   childReliefAmountFor,
   eis,
   epf,
@@ -187,6 +188,10 @@ export const myPack: CountryPack = {
     socso,
     eis,
     pcbMonth,
+    // 84c6bd0d — the Table 1 row (M, R, B) and annual tax for a chargeable income, by the engine's own
+    // `annualTaxFor`. The PCB detail page names P₂'s row with it; the engine itself still calls it inline.
+    pcbAnnualTaxBand: (P: number, category: number, bands: Parameters<typeof annualTaxFor>[2]) =>
+      annualTaxFor(P, category as Parameters<typeof annualTaxFor>[1], bands),
     overtimePay,
     hrdfLevy,
     // Feedback c2ea9567 — the rate hrdfLevy applies, stamped beside the HRDF wages on the payslip.

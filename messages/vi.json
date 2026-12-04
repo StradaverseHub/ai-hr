@@ -10694,6 +10694,7 @@
       "lhdnCs": "CS — thuế cả năm trên P₂",
       "lhdnCsFormula": "CS = (P₂ − M) × R + B (bậc của P₂)",
       "lhdnCsBracketNote": "M, R và B của bậc chứa P₂ không được ghi riêng cùng kỳ lương này, nên CS được hiển thị như đã ghi nhận.",
+      "lhdnCsBracketLookedUpNote": "M, R và B là bậc trong Bảng 1 mà P₂ thuộc về, tra trong bảng thuế mà kỳ lương này đã dùng. Với các giá trị này, công thức cho ra đúng CS đã ghi nhận đến từng sen.",
       "lhdnMtdC": "MTD (C) — MTD trên thù lao bổ sung",
       "lhdnMtdCFormula": "MTD (C) = CS − [MTD (B) + Z] (Z: zakat lũy kế)",
       "lhdnMtdCOnceNote": "Không làm tròn ở đây. Việc làm tròn 5 sen chỉ áp dụng một lần cho tổng ở Bước 5, như trên phiếu LHDN.",

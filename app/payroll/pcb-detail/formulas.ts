@@ -320,8 +320,11 @@ export function pcbNormalMtdStep1Blocks(x: PcbExplanation, f: PcbFormulaFormat):
 export function pcbLhdnSubstitutions(
   x: PcbExplanation,
   f: PcbFormulaFormat,
-): { n1: string | null; taxOnP: string | null; mtdC: string | null } {
-  if (x.kind !== 'mtd') return { n1: null, taxOnP: null, mtdC: null };
+  /** 84c6bd0d — P₂'s Table 1 row, ONLY as `pcbAdditionalBand` returns it: looked up by the engine's own band
+   *  function in the run's ruleset and confirmed to reproduce the recorded CS to the sen. Absent ⇒ no CS line. */
+  p2Band?: { M: number; R: number; B: number } | null,
+): { n1: string | null; taxOnP: string | null; mtdC: string | null; cs: string | null } {
+  if (x.kind !== 'mtd') return { n1: null, taxOnP: null, mtdC: null, cs: null };
   const t = x.trace;
   const incentive = !!x.calculationScheme && x.calculationScheme !== 'resident';
   const rebate = x.calculationScheme !== 'c_suite';
@@ -337,6 +340,12 @@ export function pcbLhdnSubstitutions(
     mtdC:
       t && t.roundingVersion === 2 && cs !== null && mtdB !== null
         ? `${f.b2(cs)} − ( ${f.b2(mtdB)} + ${f.b2(t.Z)} )`
+        : null,
+    // CS on P₂ for a RESIDENT payee, in the same shape as P's own row (`taxOnP` above): the engine floors the
+    // year's tax at 0, so the floor is printed too, or a rebate band would show a negative that is not CS.
+    cs:
+      !incentive && p2Band && x.chargeableIncomeWithAdditional != null && cs !== null
+        ? `max( 0, ( ${f.b2(x.chargeableIncomeWithAdditional)} − ${f.b2(p2Band.M)} ) × ${f.pct(p2Band.R)} + ${f.b2(p2Band.B)} )`
         : null,
   };
 }

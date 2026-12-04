@@ -51,6 +51,7 @@ import { formatQualifyingChildCount } from '@/localization/child-qualification';
 import { getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
 import { currentPcbReliefs, payslipForReview, previousEmploymentForPayslip } from '@/core/payroll-view';
+import { pcbAdditionalBand } from '@/packs/payroll/service';
 import {
   CATEGORY_LABEL,pcbTaxCategoryIdentity,
   CYCLE_LABEL,
@@ -77,7 +78,7 @@ import { SLIP_ITEMS, SLIP_REBATES, pcbSlipData } from './slip-data';
 // r351 — the SAME assembly the screen paints. See the block comment where it is used.
 import { pcbFormulaBlocks, pcbFormulaByKey, type PcbFormulaBlock } from './formulas';
 // 84c6bd0d — sequence 9 from 9.2 on, as the LHDN slip's Steps 1 to 5: the same model the screen paints.
-import { pcbLhdnSteps } from './lhdn-steps';
+import { pcbLhdnSteps, pcbP2BandQuery } from './lhdn-steps';
 import { renderPcbDetailPdf, type PcbSlipPdfGridRow, type PcbSlipPdfRow, type PcbSlipPdfSection } from './slip-pdf';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -197,6 +198,11 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
   ]);
   const prov = payslipProvenance(row.statutory);
   const cur = row.currency ?? null;
+  // 84c6bd0d — the same P₂ row question the screen asks (`pcbP2BandQuery`), answered by the same service.
+  const p2Query = probe.kind === 'mtd' ? pcbP2BandQuery(probe, prov.rulesetVersion) : null;
+  const p2Band = p2Query
+    ? await pcbAdditionalBand(s, { companyIds: scopeIds, employmentId: row.employmentId, payPeriod: row.payPeriod, ...p2Query })
+    : null;
 
   /**
    * ⚠️ THE ONE PLACE A FIGURE BECOMES A STRING, AND THE ONLY PLACE AN ABSENCE IS WORDED.
@@ -413,7 +419,7 @@ export async function pcbDetailPdfResponse(req: Request, disposition: PcbDetailD
       case 'mtdLhdnSteps': {
         if (mtd == null) return { rows: [] };
         const grid: PcbSlipPdfGridRow[] = [];
-        for (const step of pcbLhdnSteps(mtd, { b2, pct: pctOf, int: (v: number) => `${v}` })) {
+        for (const step of pcbLhdnSteps(mtd, { b2, pct: pctOf, int: (v: number) => `${v}` }, { p2Band })) {
           const marks = [
             ...(step.additional ? [t('lhdnAdditionalBadge')] : []),
             ...(step.recordedOnly ? [t('lhdnRecordedBadge')] : []),

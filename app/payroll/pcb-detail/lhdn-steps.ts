@@ -104,16 +104,38 @@ const fromBlock = (b: PcbFormulaBlock | undefined): PcbLhdnFormula | null =>
 const notesOf = (b: PcbFormulaBlock | undefined): PcbLhdnOther[] => (b?.notes ?? []).map((caption) => ({ caption }));
 
 /**
+ * 84c6bd0d — WHEN the page asks for P₂'s Table 1 row, and with which RECORDED figures. Pure, so the screen and
+ * the PDF ask the identical question. NULL — and no lookup at all — unless the payee is on the resident
+ * table (an incentive scheme's CS is already substituted from its recorded rate and rebate), §D.2 ran (CS and
+ * P₂ are on the stamp) and the payslip carries the ruleset version to look the row up in.
+ */
+export function pcbP2BandQuery(
+  x: Extract<PcbExplanation, { kind: 'mtd' }>,
+  rulesetVersion: string | null,
+): { P2: number; CS: number; category: number; rulesetVersion: string } | null {
+  const t = x.trace;
+  const resident = !x.calculationScheme || x.calculationScheme === 'resident';
+  if (!resident || t == null || t.totalTaxYear == null || x.chargeableIncomeWithAdditional == null || !rulesetVersion) return null;
+  return { P2: x.chargeableIncomeWithAdditional, CS: t.totalTaxYear, category: t.category, rulesetVersion };
+}
+
+/**
  * Sequence 9 from 9.2 onward, as the LHDN slip's Steps 1 to 5.
  *
  * @param x what `explainPcb` read off the payslip — the ONLY source of a figure here.
  * @param f the caller's formatters, the same three `pcbFormulaBlocks` takes.
  */
-export function pcbLhdnSteps(x: Extract<PcbExplanation, { kind: 'mtd' }>, f: PcbFormulaFormat): PcbLhdnStep[] {
+export function pcbLhdnSteps(
+  x: Extract<PcbExplanation, { kind: 'mtd' }>,
+  f: PcbFormulaFormat,
+  /** P₂'s Table 1 row from `pcbAdditionalBand` (core/payroll-view.ts) — present ONLY when the engine's own band
+   *  function, in the run's ruleset, reproduces the recorded CS to the sen. NULL/absent ⇒ CS as recorded. */
+  opts: { p2Band?: { M: number; R: number; B: number } | null } = {},
+): PcbLhdnStep[] {
   const t = x.trace;
   const fb = pcbFormulaByKey(pcbFormulaBlocks(x, f));
-  // The three expressions this table adds, assembled in ./formulas.ts with every other substitution.
-  const sub = pcbLhdnSubstitutions(x, f);
+  // The four expressions this table adds, assembled in ./formulas.ts with every other substitution.
+  const sub = pcbLhdnSubstitutions(x, f, opts.p2Band);
   // The official slip's own Step 1 net: max(0, A − Z₁) landing on the NORMAL leg, never on the combined PCB.
   const normalNet = pcbNormalMtdStep1Blocks(x, f).find((b) => b.heading === 'slipStep1NetMtd');
   const resident = !x.calculationScheme || x.calculationScheme === 'resident';
@@ -303,13 +325,26 @@ export function pcbLhdnSteps(x: Extract<PcbExplanation, { kind: 'mtd' }>, f: Pcb
     {
       id: 'CS',
       caption: 'lhdnCs',
-      // ⚠️ THE TABLE 1 ROW FOR P₂ IS NOT RECORDED. The engine stores M, R and B for P only, and CS as a
-      // result; looking P₂'s row up in today's table would be a second calculation. The symbolic formula
-      // is shown and the Other information column says why there are no values beside it.
-      formula: fromBlock(fb.schemeAnnual) ?? { formula: 'lhdnCsFormula' },
+      // THE TABLE 1 ROW FOR P₂ IS NOT RECORDED: the engine stores M, R and B for P only, and CS as a result.
+      // 84c6bd0d (coordinator, plan item "each with its formula and values") — when `pcbAdditionalBand` found
+      // P₂'s row with the engine's own band function in the run's ruleset AND that row reproduces the recorded
+      // CS to the sen, its M, R and B are substituted and named in Other information. Otherwise the symbolic
+      // formula stays and the note says CS is shown as recorded. Either way the RESULT is the stored CS.
+      formula: fromBlock(fb.schemeAnnual) ?? (sub.cs ? { formula: 'lhdnCsFormula', substituted: sub.cs } : { formula: 'lhdnCsFormula' }),
       result: cs,
       emphasis: 'subtotal',
-      other: fb.schemeAnnual ? notesOf(fb.schemeAnnual) : additionalRan ? [{ caption: 'lhdnCsBracketNote' }] : [],
+      other: fb.schemeAnnual
+        ? notesOf(fb.schemeAnnual)
+        : sub.cs && opts.p2Band
+          ? [
+              { caption: 'bracketM', value: money(opts.p2Band.M) },
+              { caption: 'bracketR', value: { kind: 'rate', rate: opts.p2Band.R } },
+              { caption: 'bracketB', value: money(opts.p2Band.B) },
+              { caption: 'lhdnCsBracketLookedUpNote' },
+            ]
+          : additionalRan
+            ? [{ caption: 'lhdnCsBracketNote' }]
+            : [],
     },
   ];
 
@@ -464,6 +499,7 @@ export const PCB_LHDN_STEP_KEYS = [
   'lhdnCs',
   'lhdnCsFormula',
   'lhdnCsBracketNote',
+  'lhdnCsBracketLookedUpNote',
   'lhdnMtdC',
   'lhdnMtdCFormula',
   'lhdnMtdCOnceNote',

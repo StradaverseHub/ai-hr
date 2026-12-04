@@ -10694,6 +10694,7 @@
       "lhdnCs": "CS — P₂ 的全年税额",
       "lhdnCsFormula": "CS = (P₂ − M) × R + B（P₂ 所在级距）",
       "lhdnCsBracketNote": "P₂ 所在级距的 M、R、B 未随本次薪资单独记录，因此 CS 按记录值显示。",
+      "lhdnCsBracketLookedUpNote": "M、R 和 B 是 P₂ 所属的表 1 级距，取自本次发薪所用的税率表。代入这些数值，公式得出的结果与记录的 CS 精确到分一致。",
       "lhdnMtdC": "MTD (C) — 额外薪酬的 MTD",
       "lhdnMtdCFormula": "MTD (C) = CS − [MTD (B) + Z]（Z：累计天课）",
       "lhdnMtdCOnceNote": "此处不舍入。按 LHDN 计算单，5 仙舍入只在步骤 5 的总额上进行一次。",

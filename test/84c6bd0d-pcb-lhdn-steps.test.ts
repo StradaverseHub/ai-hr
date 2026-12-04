@@ -20,7 +20,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pcbMonth } from '../localization/my/payroll';
+import { annualTaxFor, pcbMonth } from '../localization/my/payroll';
+import { MY_PCB_BANDS } from '../localization/my/statutory-tables';
 import {
   explainPcb,
   pcbCalculationResultsSection,
@@ -31,7 +32,7 @@ import {
   type PcbWorksheetValue,
 } from '../core/pcb-explain';
 import { pcbFormulaBlocks, pcbNormalMtdStep1Blocks } from '../app/payroll/pcb-detail/formulas';
-import { PCB_LHDN_STEP_KEYS, pcbLhdnSteps, type PcbLhdnStep } from '../app/payroll/pcb-detail/lhdn-steps';
+import { PCB_LHDN_STEP_KEYS, pcbLhdnSteps, pcbP2BandQuery, type PcbLhdnStep } from '../app/payroll/pcb-detail/lhdn-steps';
 import {
   PCB_PDF_PAGE_WIDTH,
   pcbPdfText,
@@ -104,6 +105,14 @@ const shownExpressions = (steps: PcbLhdnStep[]) =>
   steps.flatMap((s) => s.rows.flatMap((r) => [r.formula?.substituted, r.formula?.calculation].filter((v): v is string => typeof v === 'string')));
 const money = (amount: number): PcbWorksheetValue => ({ kind: 'money', amount });
 
+/**
+ * The fixture's P₂, worked by hand: 89,000 + (12,600 − 1,386) + 12,600 × 3 + (21,000 − 114) − 17,000 reliefs
+ * (9,000 + 4,000 spouse + 2 × 2,000 children) − 425 LP = RM141,475.00. Its LHDN 2026 Table 1 row, written out
+ * from the published table, is 100,001 – 400,000: M 100,000, R 25%, B 9,400 (Category 2), so
+ * CS = (141,475 − 100,000) × 25% + 9,400 = RM19,768.75.
+ */
+const P2_BAND = { M: 100000, R: 0.25, B: 9400 };
+
 // ───────────────────────────── (a) the five steps, in the slip's order ─────────────────────────────
 
 describe('84c6bd0d — 9.2 is the LHDN slip’s Steps 1 to 5, one row per figure', () => {
@@ -155,7 +164,8 @@ describe('84c6bd0d — 9.2 is the LHDN slip’s Steps 1 to 5, one row per figure
     expect(rowOf(steps, 4, 'mtdB4').result).toEqual(money(t.totalMtdYear!));
     expect(rowOf(steps, 4, 'Z4').result).toEqual(money(t.Z));
     expect(rowOf(steps, 4, 'mtdC').result).toEqual(money(t.mtdAdditionalCalc));
-    // Each row has its formula (P₂ substituted from formulas.ts; CS symbolic, its bracket is not recorded).
+    // Each row has its formula (P₂ substituted from formulas.ts; CS symbolic here because no confirmed P₂ row
+    // was supplied — see the CS block below for the looked-up case).
     expect(rowOf(steps, 3, 'P2').formula?.formula).toBe('p2Formula');
     expect(rowOf(steps, 3, 'CS').formula?.formula).toBe('lhdnCsFormula');
     expect(rowOf(steps, 3, 'CS').other.map((o) => o.caption)).toContain('lhdnCsBracketNote');
@@ -194,6 +204,65 @@ describe('84c6bd0d — 9.2 is the LHDN slip’s Steps 1 to 5, one row per figure
     }
     // …but the deducted figure is on the payslip whether or not the working is.
     expect(rowOf(steps, 5, 'total').result).toEqual(money(402.65));
+  });
+});
+
+// ──────────── CS names P₂'s Table 1 row only when that row reproduces the recorded CS ────────────
+
+describe('84c6bd0d — CS shows (P₂ − M) × R + B with values only for a confirmed Table 1 row', () => {
+  it('premise: the fixture lands on the hand-worked P₂ and CS, and the engine’s own band function agrees', () => {
+    const x = month();
+    expect(x.chargeableIncomeWithAdditional).toBe(141475);
+    expect(x.trace!.totalTaxYear).toBe(19768.75);
+    expect(annualTaxFor(141475, 2, MY_PCB_BANDS)).toEqual({ tax: 19768.75, ...P2_BAND });
+  });
+
+  it('with the confirmed row: the substituted formula and M, R and B, beside the RECORDED CS', () => {
+    const cs = rowOf(pcbLhdnSteps(month(), FMT, { p2Band: P2_BAND }), 3, 'CS');
+    expect(cs.formula).toEqual({
+      formula: 'lhdnCsFormula',
+      substituted: 'max( 0, ( 141,475.00 − 100,000.00 ) × 25.00% + 9,400.00 )',
+    });
+    expect(cs.result, 'the figure is still the stored CS').toEqual(money(19768.75));
+    expect(cs.other).toEqual([
+      { caption: 'bracketM', value: money(100000) },
+      { caption: 'bracketR', value: { kind: 'rate', rate: 0.25 } },
+      { caption: 'bracketB', value: money(9400) },
+      { caption: 'lhdnCsBracketLookedUpNote' },
+    ]);
+  });
+
+  it('without one (the lookup was refused or did not reproduce CS): symbolic formula, recorded CS and the note', () => {
+    for (const p2Band of [undefined, null]) {
+      const cs = rowOf(pcbLhdnSteps(month(), FMT, { p2Band }), 3, 'CS');
+      expect(cs.formula).toEqual({ formula: 'lhdnCsFormula' });
+      expect(cs.result).toEqual(money(19768.75));
+      expect(cs.other).toEqual([{ caption: 'lhdnCsBracketNote' }]);
+    }
+  });
+
+  it('a row handed in for a month whose §D.2 did not run is ignored', () => {
+    const cs = rowOf(pcbLhdnSteps(month({ bonus: false }), FMT, { p2Band: P2_BAND }), 3, 'CS');
+    expect(cs.formula).toEqual({ formula: 'lhdnCsFormula' });
+    expect(cs.result).toEqual({ kind: 'didNotRun' });
+    expect(cs.other).toEqual([]);
+  });
+
+  it('the page asks for the row only for a resident month that ran §D.2 and carries its ruleset version', () => {
+    const x = month();
+    expect(pcbP2BandQuery(x, '2026.11')).toEqual({ P2: 141475, CS: 19768.75, category: 2, rulesetVersion: '2026.11' });
+    expect(pcbP2BandQuery(x, null), 'no stamped version, no lookup').toBeNull();
+    expect(pcbP2BandQuery(month({ bonus: false }), '2026.11'), 'no §D.2, no lookup').toBeNull();
+    expect(pcbP2BandQuery({ ...x, calculationScheme: 'rep' }, '2026.11'), 'an incentive scheme substitutes its own').toBeNull();
+  });
+
+  it('both surfaces ask the same question of the same service', () => {
+    for (const rel of ['app/payroll/pcb-detail/page.tsx', 'app/payroll/pcb-detail/shared.ts']) {
+      const src = code(rel);
+      expect(src, rel).toContain('pcbP2BandQuery(');
+      expect(src, rel).toContain('pcbAdditionalBand(');
+    }
+    expect(code('app/payroll/pcb-detail/pcb-detail-view.tsx')).toContain('p2Band: ctx.p2Band');
   });
 });
 
@@ -384,7 +453,8 @@ describe('84c6bd0d — the screen and the PDF paint the same model, and the PDF 
     const en = catalogue('en');
     const ms = catalogue('ms');
     for (const cat of [en, ms]) {
-      const steps = stepsOf(month());
+      // With P₂'s row, so the longest CS line (substitution plus M, R and B) is drawn too.
+      const steps = pcbLhdnSteps(month(), FMT, { p2Band: P2_BAND });
       const rows: PcbSlipPdfGridRow[] = [];
       for (const s of steps) {
         rows.push({ band: `${cat[s.heading]} · ${cat.lhdnAdditionalBadge} · ${cat.lhdnRecordedBadge}`, additional: s.additional });

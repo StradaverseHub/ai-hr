@@ -10694,6 +10694,7 @@
       "lhdnCs": "CS — cukai setahun atas P₂",
       "lhdnCsFormula": "CS = (P₂ − M) × R + B (kurungan P₂)",
       "lhdnCsBracketNote": "M, R dan B bagi kurungan P₂ tidak direkodkan secara berasingan dengan gaji ini, jadi CS ditunjukkan seperti yang direkodkan.",
+      "lhdnCsBracketLookedUpNote": "M, R dan B ialah kurungan Jadual 1 bagi P₂, dirujuk dalam jadual cukai yang digunakan oleh gaji ini. Dengan nilai ini, formula memberikan CS yang direkodkan tepat hingga ke sen.",
       "lhdnMtdC": "MTD (C) — MTD atas saraan tambahan",
       "lhdnMtdCFormula": "MTD (C) = CS − [MTD (B) + Z] (Z: zakat terkumpul)",
       "lhdnMtdCOnceNote": "Tidak dibundarkan di sini. Pembundaran 5 sen dibuat sekali sahaja, pada jumlah dalam Langkah 5, seperti slip LHDN.",

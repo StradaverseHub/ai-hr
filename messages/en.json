@@ -10694,6 +10694,7 @@
       "lhdnCs": "CS — annual tax on P₂",
       "lhdnCsFormula": "CS = (P₂ − M) × R + B",
       "lhdnCsBracketNote": "The M, R and B of the bracket P₂ falls in are not recorded separately with this payroll, so CS is shown as recorded.",
+      "lhdnCsBracketLookedUpNote": "M, R and B are the Table 1 bracket P₂ falls in, looked up in the tax table this payroll used. With them the formula gives the recorded CS to the sen.",
       "lhdnMtdC": "MTD (C) — MTD on the additional remuneration",
       "lhdnMtdCFormula": "MTD (C) = CS − [MTD (B) + Z]",
       "lhdnMtdCOnceNote": "Not rounded here. The 5-sen rounding is applied once, to the total in Step 5, as on the LHDN slip.",
