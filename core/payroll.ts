@@ -1053,13 +1053,32 @@ async function recordClosedRunChangesTx(tx: Tx, ctx: SessionContext, changes: re
 
 /** Historical-source invalidation under the existing history barrier, before effective source release.
  * One batch-lock set and one update; existing closed artifacts and processing/payment decisions stay owned. */
-export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targets:readonly {companyId:string;employmentId:string;period:string}[]){
- if(!targets.length)return;
+/** 02e2e6f6 — a CLOSED native run that a history correction or revert changed (its month, or a later month of the
+ * same year that paid the employee): recorded in the closed-run change log, and returned for the run's notice. */
+export type HistoryClosedRunHit={batchId:string;companyId:string;period:string;employmentIds:string[]};
+export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targets:readonly {companyId:string;employmentId:string;period:string}[]):Promise<HistoryClosedRunHit[]>{
+ if(!targets.length)return[];
  const selected=JSON.stringify([...new Map(targets.map(row=>[[row.companyId,row.employmentId,row.period].join(':'),row])).values()]);
+ // 02e2e6f6 — closed runs are never marked (the 0011 trigger freezes the row and Close is final until Unlock); the
+ // employees they paid are remembered in the closed-run change log instead, so Unlock marks exactly them Reprocess
+ // Required. ONE statement: the closed native runs of the same year from the corrected month on that paid the employee
+ // (the payslip relation shows effective payslips), share-locked against a concurrent Unlock, recorded, and returned.
+ const closed=await tx.execute<HistoryClosedRunHit>(sql`with source as(select distinct * from jsonb_to_recordset(${selected}::jsonb) s("companyId" uuid,"employmentId" uuid,period text)),
+   hit as(select b.id,b.company_id,b.pay_period,s."employmentId" as employment_id from source s
+    join ${payrollBatch} b on b.company_id=s."companyId" and b.tenant_id=${ctx.tenantId}::uuid and b.status='closed' and b.history_import_attempt_id is null
+     and b.pay_period>=s.period and left(b.pay_period,4)=left(s.period,4)
+    where app.can_admin_payroll_for(b.company_id) and exists(select 1 from ${payslip} p where p.batch_id=b.id and p.employment_id=s."employmentId")
+    for share of b),
+   recorded as(insert into ${payrollClosedRunChange}(tenant_id,batch_id,employment_id,source,recorded_by)
+    select distinct ${ctx.tenantId}::uuid,h.id,h.employment_id,'statutory',app.current_user_id() from hit h
+    on conflict (batch_id,employment_id,source) where consumed_at is null do nothing)
+  select h.id as "batchId",h.company_id as "companyId",h.pay_period as period,array_agg(distinct h.employment_id::text order by h.employment_id::text) as "employmentIds"
+  from hit h group by h.id,h.company_id,h.pay_period order by h.id`);
  const locked=await tx.execute<{id:string;ids:string[];existing:unknown;at:Date|null}>(sql`select * from app.payroll_history_native_affected(${selected}::jsonb)`);
- const rows=locked.filter(row=>row.ids.length).map(row=>({...row,next:[...new Set([...asIdArray(row.existing),...row.ids])].sort()}));if(!rows.length)return;
+ const rows=locked.filter(row=>row.ids.length).map(row=>({...row,next:[...new Set([...asIdArray(row.existing),...row.ids])].sort()}));if(!rows.length)return[...closed];
  await tx.execute(sql`update payroll_batch b set needs_recalc_at=coalesce(b.needs_recalc_at,now()),recalc_employment_ids=u.ids from jsonb_to_recordset(${JSON.stringify(rows.map(row=>({id:row.id,ids:row.next})))}::jsonb) u(id uuid,ids jsonb) where b.id=u.id and b.tenant_id=${ctx.tenantId}::uuid and b.status in ('processed','processing')`);
  await appendEvents(tx,rows.map(row=>({tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:row.id,eventType:'payroll-batch.recalc-required',actor:actorOf(ctx),payload:{employmentIds:row.next,addedEmploymentIds:row.ids,changeCategory:'statutory',source:'payroll_history_maintenance'}})));
+ return[...closed];
 }
 
 /**

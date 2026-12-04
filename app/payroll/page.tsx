@@ -34,6 +34,7 @@ import {
   cycleFilterOptions,
   dashboardCycleLabel,
   dashboardHref,
+  groupImportRows,
   hasExplicitPeriod,
   monthCells,
   needsReprocess,
@@ -201,7 +202,9 @@ export default async function PayrollPage({
     yearBatches.filter((b) => b.status === 'processed').map((b) => b.id),
     RUN_OUTSTANDING_FRESH_MS,
   );
-  const yearRows = yearBatches.map((b) => ({ ...b, outstandingCount: outstanding.get(b.id)?.count ?? null,
+  // 02e2e6f6 — several imports of one company, period and pay cycle read as ONE "By Import" row, grouped from this same
+  // read (groupImportRows; storage keeps every import separate). Native runs are untouched.
+  const yearRows = groupImportRows(yearBatches).map((b) => ({ ...b, outstandingCount: outstanding.get(b.id)?.count ?? null,
     heldCount: outstanding.get(b.id)?.held ?? null }));
 
   // TWO passes, and the split is what makes the timeline honest. The counts on the month cells are
@@ -315,7 +318,13 @@ export default async function PayrollPage({
             ? payrollRunLabel(b, t(`runType.${b.runType}`))
             : dashboardCycleLabel(b, t(`runType.${b.runType}`))}
         </td>
-        <td className="px-3 py-2.5 text-muted-foreground">{b.company}</td>
+        <td className="px-3 py-2.5 text-muted-foreground">
+          {b.company}
+          {/* 02e2e6f6 — a By Import row that combines several imports says so under the company. */}
+          {(b.importCount ?? 1) > 1 && (
+            <div className="mt-0.5 text-xs text-muted-foreground">{t('importsCombined', { n: b.importCount ?? 1 })}</div>
+          )}
+        </td>
         <td
           className="whitespace-nowrap px-3 py-2.5 tabular-nums text-muted-foreground"
           title={b.batchDate?.endsWith('-28') ? t('paymentDateLegacyNote') : undefined}
@@ -419,12 +428,23 @@ export default async function PayrollPage({
         </td>
         <td className="whitespace-nowrap px-3 py-2.5 text-right first:pl-4 last:pr-4">
           <div className="flex items-center justify-end gap-1.5">
-            <Link
-              href={`/payroll/${b.id}?from=${fromQuery}`}
-              className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
-            >
-              {t('rowView')}
-            </Link>
+            {/* 02e2e6f6 — View on a combined By Import row lists every employee of all its imports together, on the
+                grouped history screen; any other row opens its run, as before. */}
+            {(b.importCount ?? 1) > 1 ? (
+              <Link
+                href={`/payroll/history-import/group/${b.id}?from=${fromQuery}`}
+                className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
+              >
+                {t('rowView')}
+              </Link>
+            ) : (
+              <Link
+                href={`/payroll/${b.id}?from=${fromQuery}`}
+                className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
+              >
+                {t('rowView')}
+              </Link>
+            )}
             {b.status === 'draft' && (
               <Link
                 href={resumeHref(b.id, b.status, fromQuery)}
@@ -537,6 +557,17 @@ export default async function PayrollPage({
                   className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
                 >
                   {tb('unlockAction')}
+                </Link>
+              )}
+              {/* 02e2e6f6 — REVERT, on By Import rows only (never a native run), where the operator holds
+                  payroll.history.revert for the row's company. A LINK to the grouped history screen, which lists each
+                  import in the row and reverts the one chosen, all or nothing, through the history maintenance job. */}
+              {b.historyImportAttemptId && revertCompanies.has(b.companyId) && (
+                <Link
+                  href={`/payroll/history-import/group/${b.id}?from=${fromQuery}#revert`}
+                  className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
+                >
+                  {tb('revertImportAction')}
                 </Link>
               )}
             </PayrollRowActions>

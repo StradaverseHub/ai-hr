@@ -6482,7 +6482,8 @@
       "rowView": "查看",
       "rowContinue": "继续",
       "rowMoreActions": "更多操作",
-      "reprocessHeld": "{n, plural, other {# 名因所得税复核暂缓}}"
+      "reprocessHeld": "{n, plural, other {# 名因所得税复核暂缓}}",
+      "importsCombined": "{n, plural, other {已合并 # 次导入}}"
     },
     "reports": {
       "pageTitle": "薪资",
@@ -7831,7 +7832,8 @@
       "unlockScreenBody": "解锁会将该批次退回“已处理”，不会重新计算任何人。已发放的工资单仍然可见。请通过“重新处理”更正，然后再次关闭。",
       "unlockScreenMarked": "本批次关闭期间有 {n, plural, other {# 名员工}}发生变更，将被标记为“需要重新处理”。其他人保留原结果。",
       "unlockScreenNoneMarked": "本批次关闭期间没有记录到变更，因此不会有人被标记为“需要重新处理”。本版本之前的变更无法检测：请对您知道已变更的员工使用“重新处理”。",
-      "unlockScreenNotUndone": "解锁不会撤销这些操作。任何修订仍需按现行方式单独申报。"
+      "unlockScreenNotUndone": "解锁不会撤销这些操作。任何修订仍需按现行方式单独申报。",
+      "revertImportAction": "撤销"
     },
     "transactions": {
       "title": "交易录入",
@@ -11552,6 +11554,39 @@
       "applyStatuses": "应用状态",
       "statusHint": "B、H 和 M 取自记录。在员工旁输入 S 或 T 即可将其列入表格；该状态会带到预览和每次下载中。",
       "openRecord": "打开记录"
+    },
+    "historyGroup": {
+      "back": "返回薪资处理",
+      "title": "已导入的薪资历史",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "无发薪周期",
+      "importsHeading": "此行中的导入",
+      "importsHelp": "每次导入都单独保存在此行之后，因此可以只撤销其中一次导入而不影响其他导入。",
+      "colImportedAt": "导入时间",
+      "colImportedBy": "导入人",
+      "colFile": "文件",
+      "statusCurrent": "使用中",
+      "statusReverted": "已撤销",
+      "statusRevertedHere": "已撤销本月",
+      "openLog": "日志文件",
+      "runsCapped": "显示最新的 {n} 次导入。",
+      "employeesHeading": "员工",
+      "employeesHelp": "这些导入中的每位员工只列出一次，显示当前使用的结果。",
+      "employeesEmpty": "此行中已没有员工结果。",
+      "colEmployeeCode": "员工编号",
+      "colEmployee": "员工",
+      "employeesCapped": "显示前 {n} 位员工。其余员工请在<link>薪资历史记录</link>中查看。",
+      "revertHeading": "撤销导入",
+      "revertNoCycle": "此行没有发薪周期，因此只能从每次导入的日志文件中撤销导入。",
+      "revertNoPermission": "撤销此公司的导入需要薪资历史撤销权限。",
+      "revertNothing": "此行中的所有导入均已撤销。",
+      "importOption": "{date} · {user} · {count, plural, other {# 位员工}}",
+      "revertHelp": "选择要撤销的此公司、月份和发薪周期的导入。撤销要么全部完成，要么完全不执行：任何一步失败，都不会删除任何内容。每次导入只能撤销一次。之后您可以导入更正后的文件。",
+      "revertChoose": "要撤销的导入",
+      "revertReason": "原因",
+      "revertReasonHelp": "将与撤销操作一起记录，包括您的姓名和时间。",
+      "revertReview": "检查撤销",
+      "revertImpactHelp": "已使用此历史的后续月份：已处理的月份会标记为需重新处理；已关闭的月份保持已发放的状态并显示通知。已生成的银行文件和法定申报不会重做。"
     }
   },
   "admin": {

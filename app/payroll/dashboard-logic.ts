@@ -473,3 +473,75 @@ export function toggleMonth(months: readonly number[], month: number): number[] 
   else next.add(month);
   return [...next].sort((a, b) => a - b);
 }
+
+/**
+ * 02e2e6f6 — ONE "By Import" ROW PER COMPANY, PERIOD AND PAY CYCLE.
+ *
+ * Several imports of the same month used to list as several rows (one per import), so one month could read four
+ * times. They are combined ON SCREEN only: every import stays its own run behind the row, which is what lets the
+ * grouped view revert one of them on its own. Native runs pass through untouched and in place.
+ *
+ * Grouped from the ONE listBatches read the page already makes (no second read, no per-row call): its imported rows'
+ * employee counts and totals come from `payroll_history_effective_batch`, which counts a record only in the run that
+ * holds its EFFECTIVE revision. A history record is unique per company, employee, period and cycle, so the runs of one
+ * group never count the same employee twice and their counts and net pay simply add up (the effective revision wins
+ * when two imports touched the same employee). Net pay is added in whole sen, never as floating ringgit.
+ *
+ * The first run of a group in list order represents it (its id is the row's key and its View/Revert anchor);
+ * `importBatchIds` lists every run combined, in list order.
+ */
+export type ImportGroupFields = { importCount?: number; importBatchIds?: string[] };
+export function groupImportRows<
+  T extends {
+    id: string;
+    companyId: string;
+    payPeriod: string;
+    payrollCycleId?: string | null;
+    historyImportAttemptId?: string | null;
+    historyImportCycleName?: string | null;
+    employeeCount: number | null;
+    totals: unknown;
+  },
+>(rows: readonly T[]): (T & ImportGroupFields)[] {
+  const out: (T & ImportGroupFields)[] = [];
+  const groups = new Map<string, { row: T & ImportGroupFields; employees: number; netSen: number; hasNet: boolean }>();
+  for (const row of rows) {
+    if (!row.historyImportAttemptId) {
+      out.push(row);
+      continue;
+    }
+    const key = importGroupKey(row);
+    const net = (row.totals as { net?: unknown } | null)?.net;
+    const netSen = typeof net === 'number' && Number.isFinite(net) ? Math.round(net * 100) : 0;
+    const group = groups.get(key);
+    if (!group) {
+      const first: T & ImportGroupFields = { ...row, importCount: 1, importBatchIds: [row.id] };
+      groups.set(key, { row: first, employees: row.employeeCount ?? 0, netSen, hasNet: typeof net === 'number' });
+      out.push(first);
+      continue;
+    }
+    group.employees += row.employeeCount ?? 0;
+    group.netSen += netSen;
+    group.hasNet ||= typeof net === 'number';
+    group.row.importCount = (group.row.importCount ?? 1) + 1;
+    group.row.importBatchIds!.push(row.id);
+  }
+  for (const group of groups.values()) {
+    if ((group.row.importCount ?? 1) < 2) continue;
+    group.row.employeeCount = group.employees;
+    // Only the net pay the row prints: the first run's other totals would describe one import, not the group.
+    group.row.totals = group.hasNet ? { net: group.netSen / 100 } : null;
+  }
+  return out;
+}
+
+/** 02e2e6f6 — the identity of a combined "By Import" row: company, period, the configured cycle, and the cycle name the
+ * history was imported under (case and spacing ignored), so two differently named cycles never merge. */
+export function importGroupKey(row: {
+  companyId: string;
+  payPeriod: string;
+  payrollCycleId?: string | null;
+  historyImportCycleName?: string | null;
+}): string {
+  return [row.companyId, row.payPeriod, row.payrollCycleId ?? '', (row.historyImportCycleName ?? '').trim().toLowerCase()].join('|');
+}

@@ -1,0 +1,200 @@
+/**
+ * 02e2e6f6 parts 2 and 3 — the combined "By Import" row of Payroll Process, its grouped view and the scoped Revert.
+ *
+ *   A. Two imports of one company, period and pay cycle that touch the same employee list as ONE row: employees and net
+ *      pay are counted once (the effective revision wins), and the grouped view lists every employee once, from the
+ *      import holding their effective result.
+ *   B. A Revert limited to one company, period and pay cycle removes that scope only; each scope is reverted once; the
+ *      import reads as reverted as a whole only when every scope it holds was reverted; a whole-import Revert after a
+ *      partial one is refused.
+ *   C. All or nothing: a scoped Revert whose review went stale is refused and removes nothing.
+ *   D. Later months that used the history: a processed run is marked Reprocess Required; a closed run keeps what was
+ *      issued, is remembered in the closed-run change log (so Unlock marks the employee) and shows the notice.
+ *   E. A Closed run whose payslip an import replaced cannot be unlocked; the Unlock screen's read says so. (Its payslip
+ *      stays adopted history after a revert too: app.payroll_history_batch_adopted, unchanged by this item.)
+ * All names, codes and figures are invented.
+ */
+import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {and,eq} from 'drizzle-orm';
+import {randomUUID} from 'node:crypto';
+import {withTenant,type SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import {
+ previewPayrollHistoryUpload,confirmPayrollHistoryUpload,previewPayrollHistoryRevert,revertPayrollHistoryUpload,payrollHistoryImportGroup,
+ listClosedRunHistoryChanges,PAYROLL_HISTORY_SCOPE_REVERTED,
+ createBatch,generatePayslips,closeBatch,listBatches,unlockClosedBatch,unlockClosedBatchPreview,
+} from '../packs/payroll/service';
+import {groupImportRows} from '../app/payroll/dashboard-logic';
+import {hireEmployee} from '../core/org';
+import {createCompany,createDepartment} from '../core/admin';
+import {setCompensation} from '../core/comp';
+import {setStatutoryProfileMY} from '../localization/my/statutory';
+import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
+import {PAYROLL_HISTORY_HEADERS} from '../lib/payroll-history-import-schema';
+import {toCsv} from '../lib/csv';
+import {todayInKualaLumpur} from '../lib/hr-date';
+import {historyRecordKey} from '../lib/payroll-history-revisions';
+import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
+
+let b:Base,ctx:SessionContext,ana:string,anaPerson:string,ben:string;
+const year=Number(todayInKualaLumpur().slice(0,4))-2,period=`${year}-01`;
+const rows=(employee:string,amount:string,company='000AC',month=period)=>[
+ [employee,month,'ME','BASIC',company,amount],[employee,month,'ME','EEEPF',company,'0.00'],
+ [employee,month,'ME','EESOCSO',company,'0.00'],[employee,month,'ME','EEEIS',company,'0.00'],[employee,month,'ME','PCB',company,'0.00'],
+];
+const upload=(name:string,...lines:string[][][])=>previewPayrollHistoryUpload(ctx,{name,content:Buffer.from(toCsv([Array.from(PAYROLL_HISTORY_HEADERS),...lines.flat()])),operationKey:randomUUID()});
+const confirm=(preview:Awaited<ReturnType<typeof upload>>,extra:Record<string,unknown>={})=>confirmPayrollHistoryUpload(ctx,{attemptId:preview.attemptId,previewHash:preview.plan.previewHash,confirmReplacement:true,...extra});
+const effective=()=>withTenant(ctx,tx=>tx.select({id:schema.payslip.id,employmentId:schema.payslip.employmentId,batchId:schema.payslip.batchId,gross:schema.payslip.grossPay,net:schema.payslip.netPay}).from(schema.payslip));
+const cycleOf=async(companyId:string)=>(await owner.db.select().from(schema.payrollCycle).where(and(eq(schema.payrollCycle.companyId,companyId),eq(schema.payrollCycle.code,'ME'))))[0].id;
+const scopeEvents=(attemptId:string)=>owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,attemptId),eq(schema.domainEvent.eventType,PAYROLL_HISTORY_SCOPE_REVERTED)));
+const reverted=(attemptId:string)=>owner.db.select().from(schema.payrollHistoryImportEvent).where(and(eq(schema.payrollHistoryImportEvent.attemptId,attemptId),eq(schema.payrollHistoryImportEvent.kind,'reverted')));
+const importRunOf=async(attemptId:string)=>(await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.historyImportAttemptId,attemptId)));
+
+beforeAll(migrateTestDb);
+beforeEach(async()=>{
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'payroll','active');
+ await owner.db.insert(schema.roleAssignment).values([{tenantId:b.tenantId,appUserId:b.adminUserId,companyId:null,role:'super_admin'}]);
+ await setSetting(b.tenantId,'payroll.unlock_enabled',true);
+ ctx=await entitledCtx(b,['hr_admin','super_admin']);
+ await owner.db.update(schema.company).set({companyLabel:'000AC'}).where(eq(schema.company.id,b.companyId));
+ await seedPayrollCycleCatalog(ctx,b.companyId);
+ await owner.db.insert(schema.payComponent).values({tenantId:b.tenantId,code:'BASIC',name:'Basic salary',kind:'allowance',displayCategory:'basic'});
+ const first=await hireEmployee(ctx,{person:{fullName:'Fictional Ana Scoped',primaryEmail:'ana-scoped@fixture.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',employeeCode:'0007',hiredOn:`${year-1}-01-01`});
+ const second=await hireEmployee(ctx,{person:{fullName:'Fictional Ben Scoped',primaryEmail:'ben-scoped@fixture.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',employeeCode:'0008',hiredOn:`${year-1}-01-01`});
+ ana=first.employmentId;ben=second.employmentId;
+ anaPerson=(await owner.db.select().from(schema.employment).where(eq(schema.employment.id,ana)))[0].personId;
+});
+afterAll(closeAll);
+
+describe('02e2e6f6 — combined By Import row and its grouped view',()=>{
+ it('counts employees and net pay once when two imports of the same month touch the same employee',async()=>{
+  await confirm(await upload('first.csv',rows('0007','5000.00'),rows('0008','3000.00')));
+  // The second import overwrites Ana only: her effective result is now the second import's.
+  const second=await upload('second.csv',rows('0007','6000.00'));expect(second.plan.counts).toMatchObject({replaced:1});
+  await confirm(second);
+  const listed=(await listBatches(ctx,[b.companyId])).filter(row=>row.historyImportAttemptId);
+  expect(listed,'fixture: two imported runs for one company, period and cycle').toHaveLength(2);
+  const grouped=groupImportRows(listed);
+  expect(grouped).toHaveLength(1);
+  expect(grouped[0]).toMatchObject({importCount:2,employeeCount:2});
+  expect(new Set(grouped[0].importBatchIds)).toEqual(new Set(listed.map(row=>row.id)));
+  // Net pay equals the effective payslips, independently read: no double count of Ana.
+  const money=await effective();
+  expect(money.map(row=>row.employmentId).sort()).toEqual([ana,ben].sort());
+  const expectedNet=money.reduce((sum,row)=>sum+Math.round(Number(row.net)*100),0)/100;
+  expect((grouped[0].totals as {net:number}).net).toBe(expectedNet);
+
+  const group=await payrollHistoryImportGroup(ctx,listed[1].id);
+  expect(group).not.toBeNull();
+  expect(group!.runs).toHaveLength(2);
+  expect(group!.runs.every(run=>!run.reverted&&!run.revertedHere)).toBe(true);
+  expect(group!.employees.map(row=>row.employmentId).sort()).toEqual([ana,ben].sort());
+  const anaRow=group!.employees.find(row=>row.employmentId===ana)!;
+  expect(anaRow.batchId).toBe((await importRunOf(second.attemptId))[0].id);
+  expect(group!.canRevert).toBe(true);
+  // A native run is not a By Import row.
+  const native=await createBatch(ctx,{companyId:b.companyId,payPeriod:`${year}-02`});
+  expect(await payrollHistoryImportGroup(ctx,native.batchId)).toBeNull();
+ });
+});
+
+describe('02e2e6f6 — scoped Revert',()=>{
+ it('reverts one company, period and pay cycle once each; the import is reverted as a whole only when every scope is',async()=>{
+  const other=await createCompany(ctx,{legalName:'Fictional Scoped Two Sdn Bhd',companyLabel:'000BC',country:'MY',currency:'MYR'});
+  const department=await createDepartment(ctx,{companyId:other.id,name:'Fixture department'});await seedPayrollCycleCatalog(ctx,other.id);
+  const cai=(await hireEmployee(ctx,{person:{fullName:'Fictional Cai Scoped',primaryEmail:'cai-scoped@fixture.test'},companyId:other.id,departmentId:department.id,employmentType:'full_time',employeeCode:'0009',hiredOn:`${year-1}-01-01`})).employmentId;
+  const both=await upload('two-companies.csv',rows('0007','5000.00'),rows('0009','7000.00','000BC'));
+  await confirm(both);
+  const scopeA={companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)},scopeB={companyId:other.id,period,cycleId:await cycleOf(other.id)};
+
+  await expect(previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeA,reason:'  '})).rejects.toThrow(/reason/);
+  await expect(previewPayrollHistoryRevert(ctx,both.attemptId,{scope:{...scopeA,period:`${year}-02`},reason:'Fictional wrong month'})).rejects.toThrow(/no records for this company, period and pay cycle/);
+  const reviewA=await previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeA,reason:'Fictional wrong figures for company A'});
+  expect(reviewA.count).toBe(1);
+  expect(reviewA.plan.rows.map(row=>row.employmentId)).toEqual([ana]);
+  await revertPayrollHistoryUpload(ctx,both.attemptId,reviewA.previewHash);
+  // Only company A's result is gone; company B's stays.
+  expect((await effective()).map(row=>row.employmentId)).toEqual([cai]);
+  const [eventA]=await scopeEvents(both.attemptId);
+  expect(eventA.payload).toMatchObject({scope:scopeA,reason:'Fictional wrong figures for company A',operation:'remove_batch'});
+  expect(eventA.actorId).toBe(b.adminUserId);
+  expect(await reverted(both.attemptId)).toEqual([]);
+  const groupA=await payrollHistoryImportGroup(ctx,(await importRunOf(both.attemptId)).find(run=>run.companyId===b.companyId)!.id);
+  expect(groupA!.runs).toMatchObject([{attemptId:both.attemptId,revertedHere:true,reverted:false}]);
+
+  // Once only per scope; the Log File's whole-import Revert would revert company A twice, so it is refused.
+  await expect(previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeA,reason:'Fictional second try'})).rejects.toThrow(/already been reverted for this company/);
+  await expect(previewPayrollHistoryRevert(ctx,both.attemptId)).rejects.toThrow(/Part of this import has already been reverted/);
+
+  const reviewB=await previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeB,reason:'Fictional wrong figures for company B'});
+  await revertPayrollHistoryUpload(ctx,both.attemptId,reviewB.previewHash);
+  expect(await effective()).toEqual([]);
+  expect(await scopeEvents(both.attemptId)).toHaveLength(2);
+  // Every scope reverted: the import now reads as reverted as a whole, exactly once.
+  const whole=await reverted(both.attemptId);
+  expect(whole).toHaveLength(1);
+  expect(whole[0].detail).toMatchObject({completedByScope:scopeB,reason:'Fictional wrong figures for company B'});
+  await expect(previewPayrollHistoryRevert(ctx,both.attemptId,{scope:scopeB,reason:'Fictional again'})).rejects.toThrow(/already been reverted/);
+ });
+
+ it('is all or nothing: a revert whose review went stale is refused and removes nothing',async()=>{
+  const first=await upload('first.csv',rows('0007','5000.00'),rows('0008','3000.00'));await confirm(first);
+  const scope={companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)};
+  const review=await previewPayrollHistoryRevert(ctx,first.attemptId,{scope,reason:'Fictional stale review'});
+  expect(review.count).toBe(2);
+  // A later correction of Ben changes a revision the review was based on.
+  await confirm(await upload('correction.csv',rows('0008','3100.00')));
+  const before=await effective();
+  await expect(revertPayrollHistoryUpload(ctx,first.attemptId,review.previewHash)).rejects.toThrow();
+  expect((await effective()).sort((x,y)=>x.id.localeCompare(y.id))).toEqual(before.sort((x,y)=>x.id.localeCompare(y.id)));
+  expect(await scopeEvents(first.attemptId)).toEqual([]);
+  expect(await reverted(first.attemptId)).toEqual([]);
+ });
+
+ it('marks a later processed month Reprocess Required and leaves a later closed month as issued, remembered and noticed',async()=>{
+  for(const [employmentId,basic] of [[ana,4000],[ben,4100]] as const)await setCompensation(ctx,{employmentId,basicSalary:basic,effectiveFrom:`${year-1}-01-01`});
+  await setStatutoryProfileMY(ctx,{personId:anaPerson,icNumber:'850202025555',taxCategory:1,numChildren:0});
+  const benPerson=(await owner.db.select().from(schema.employment).where(eq(schema.employment.id,ben)))[0].personId;
+  await setStatutoryProfileMY(ctx,{personId:benPerson,icNumber:'850303035555',taxCategory:1,numChildren:0});
+  const january=await upload('january.csv',rows('0007','5000.00'));await confirm(january);
+  // February closed, March processed: both later months of the year paid both employees.
+  const closed=await createBatch(ctx,{companyId:b.companyId,payPeriod:`${year}-02`});await generatePayslips(ctx,{batchId:closed.batchId});await closeBatch(ctx,{batchId:closed.batchId});
+  const processed=await createBatch(ctx,{companyId:b.companyId,payPeriod:`${year}-03`});await generatePayslips(ctx,{batchId:processed.batchId});
+  const closedSlips=await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,closed.batchId));
+  expect(closedSlips.map(row=>row.employmentId).sort(),'fixture: the closed run paid both employees').toEqual([ana,ben].sort());
+
+  const review=await previewPayrollHistoryRevert(ctx,january.attemptId,{scope:{companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)},reason:'Fictional January file was wrong'});
+  await revertPayrollHistoryUpload(ctx,january.attemptId,review.previewHash);
+
+  const [marked]=await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,processed.batchId));
+  expect(marked.needsRecalcAt).not.toBeNull();
+  expect(marked.recalcEmploymentIds).toEqual([ana]);
+  const [kept]=await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,closed.batchId));
+  expect(kept.status).toBe('closed');expect(kept.needsRecalcAt).toBeNull();
+  expect(await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,closed.batchId))).toEqual(closedSlips);
+  const remembered=await owner.db.select().from(schema.payrollClosedRunChange).where(eq(schema.payrollClosedRunChange.batchId,closed.batchId));
+  expect(remembered.map(row=>[row.employmentId,row.source,row.consumedAt])).toEqual([[ana,'statutory',null]]);
+  const notices=await listClosedRunHistoryChanges(ctx,closed.batchId);
+  expect(notices).toHaveLength(1);expect(notices[0]).toMatchObject({count:1,reverted:false});
+  // Unlock then marks exactly Ana Reprocess Required on the reopened run.
+  expect(await unlockClosedBatch(ctx,{batchId:closed.batchId,reason:'Fictional reopen after the January revert'})).toMatchObject({reprocessRequired:1});
+  const [reopened]=await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,closed.batchId));
+  expect(reopened.status).toBe('processed');expect(reopened.recalcEmploymentIds).toEqual([ana]);
+ });
+});
+
+describe('02e2e6f6 — Unlock of a run an import replaced',()=>{
+ it('refuses, and the Unlock screen says so',async()=>{
+  await setCompensation(ctx,{employmentId:ana,basicSalary:4000,effectiveFrom:`${year-1}-01-01`});
+  await setStatutoryProfileMY(ctx,{personId:anaPerson,icNumber:'850202025555',taxCategory:1,numChildren:0});
+  const run=await createBatch(ctx,{companyId:b.companyId,payPeriod:period});
+  await generatePayslips(ctx,{batchId:run.batchId});await closeBatch(ctx,{batchId:run.batchId});
+  const preview=await upload('overwrite.csv',rows('0007','6000.00'));
+  const row=preview.plan.rows.find(item=>item.employmentId===ana)!;
+  expect(row,'fixture: the import replaces the closed run\'s payslip').toMatchObject({operation:'replace',overwriteSource:'processed'});
+  await confirm(preview,{selectedRecordKeys:[historyRecordKey(row)],acknowledgeWarnings:true});
+  expect(await unlockClosedBatchPreview(ctx,run.batchId)).toMatchObject({status:'closed',adoptedByImport:true});
+  await expect(unlockClosedBatch(ctx,{batchId:run.batchId,reason:'Fictional reopen'})).rejects.toMatchObject({name:'BatchOverwrittenByImportError'});
+  expect((await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,run.batchId)))[0].status).toBe('closed');
+ });
+});

@@ -11,5 +11,8 @@ export type PayrollHistoryMaintenanceQuery={companyId?:string;period?:string;sea
 export type PayrollHistoryMaintenanceRequest=
  |{version:1;operation:'edit';recordId:string;expectedRevisionId:string;items:{key:string;amount:string}[];reason:string}
  |{version:1;operation:'remove_items';recordId:string;expectedRevisionId:string;itemKeys:string[];reason:string}
- |{version:1;operation:'remove_batch';attemptId:string;reason:string};
+ |{version:1;operation:'remove_batch';attemptId:string;reason:string;scope?:PayrollHistoryRevertScope};
+/** 02e2e6f6 — a Revert limited to one company, payroll period and pay cycle of an import (the Payroll Process list's
+ * combined "By Import" row). Absent: the whole import, as before. */
+export type PayrollHistoryRevertScope={companyId:string;period:string;cycleId:string};
 export type PayrollHistoryMaintenancePreview={attemptId:string;plan:HistoryRevisionPlan};
