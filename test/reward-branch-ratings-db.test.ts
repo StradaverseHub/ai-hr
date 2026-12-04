@@ -31,7 +31,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 const reason='Fictional ratings agreed with the Company CEO';
-const factors={Sales:[4000,8000,10000,12000,14000],'Non-sales':[4000,9000,10000,11000,12000],'Non-exec':[4000,9000,10000,11000,12000]} as Record<string,[number,number,number,number,number]>;
+const factors={Sales:[0,8000,10000,12000,14000],'Non-sales':[0,9000,10000,11000,12000],'Non-exec':[0,9000,10000,11000,12000]} as Record<string,[number,number,number,number,number]>;
 
 describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()=>{
  let b:Base,admin:SessionContext,bu:string,unitId:string;
