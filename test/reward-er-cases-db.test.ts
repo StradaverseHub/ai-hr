@@ -93,7 +93,8 @@ describe('5932fc04 who may read and change IR / ER cases',()=>{
   expect(facts).toEqual({roles:[],gr:false,er:true});
   await expect(getRewardUnit(erc.ctx,unitA)).rejects.toThrow();
   // The application role has no table access: every read goes through the definer functions.
-  await expect(withTenant(gr.ctx,tx=>tx.execute(sql`select count(*) from reward_er_case`))).rejects.toThrow(/permission denied/);
+  const denied=await withTenant(gr.ctx,tx=>tx.execute(sql`select count(*) from reward_er_case`)).then(()=>'read',(e:unknown)=>String((e as {cause?:{message?:string}}).cause?.message??(e as Error).message));
+  expect(denied).toMatch(/permission denied/);
   // The employee picker finds current employees by name or ID for the three roles.
   const found=await rewardErCaseEmployees(erc.ctx,staff[0].code);
   expect(found.map(p=>p.employmentId)).toEqual([staff[0].employmentId]);
@@ -124,7 +125,7 @@ describe('5932fc04 a case applies by itself',()=>{
   expect(edited.revision).toBe(2);
   expect(await effects(staff[0])).toEqual({promotion:true,bonus:false,increment:true});
  });
- it('recalculates an opened review, sends one count-only notice and shows the Company CEO the words only',async()=>{
+ it('recalculates an opened review, sends one count-only notice and keeps case details out of the review',async()=>{
   const before=await getRewardUnit(gr.ctx,unitB),nominated=before.rows.find(r=>r.source.employmentId===staff[2].employmentId)!;
   expect(nominated.recommendation.promotionGrade).toBe('13');
   await saveRewardErCase(gr.ctx,caseInput(staff[2],{caseRef:'IR-FICT-0002',note:NOTE+' two'}));
@@ -133,10 +134,12 @@ describe('5932fc04 a case applies by itself',()=>{
   expect([row.recommendation.promotionGrade,row.promotionBp,row.meritBp,row.bonusCents]).toEqual([null,0,0,0]);
   // The salary leaves the pool base: the plan's payroll is the other two people's only (computed from the fixture).
   expect(after.payWindow.standard).toMatchObject({irErCount:1,irErPayrollCents:450000});
-  const asCeo=await getRewardUnit(ceo.ctx,unitB);
-  const mine=asCeo.flags.filter(f=>f.entryId===row.id).map(f=>f.message);
+  // The review form carries only the words: no case reference, note or date ever enters a review (its entries hold the
+  // three effect flags only), whatever role reads it.
+  const mine=after.flags.filter(f=>f.entryId===row.id).map(f=>f.message);
   expect(mine).toContain(REWARD_IR_ER_NOT_ELIGIBLE);expect(mine).toContain('Nomination removed – IR / ER case');
-  const seen=JSON.stringify(asCeo);
+  const [stored]=await owner.db.execute<{entry:unknown}>(sql`select to_jsonb(x) as entry from reward_entry x where unit_id=${unitB}::uuid and employment_id=${staff[2].employmentId}::uuid`);
+  const seen=JSON.stringify(after)+JSON.stringify(stored);
   for(const secret of ['IR-FICT-0002',NOTE,'2026-06-01','DATA-CHECK'])expect(seen,secret).not.toContain(secret);
   const payloads=JSON.stringify((await notices(unitB)).map(n=>n.payload));
   for(const secret of ['IR-FICT',NOTE,'Fictional person',staff[2].employmentId])expect(payloads).not.toContain(secret);

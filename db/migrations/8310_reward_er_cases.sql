@@ -60,6 +60,24 @@ ALTER TABLE public.reward_er_case ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 REVOKE ALL ON public.reward_er_case FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
+-- Company deletion's in-use check for IR / ER cases (core/company-refs.ts), the 8010 opening pattern: an
+-- administrator of the company learns only whether a case row exists, never the case.
+CREATE FUNCTION app.reward_er_case_company_in_use(wanted_company uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE WHEN app.principal_snapshot_current() AND app.is_admin() AND EXISTS (
+    SELECT 1 FROM public.company c
+    WHERE c.tenant_id = app.current_tenant_id() AND c.id = wanted_company
+      AND app.is_admin_for(coalesce(app.company_org_current_parent(c.id), c.id))
+  ) THEN EXISTS (
+    SELECT 1 FROM public.reward_er_case e
+    WHERE e.tenant_id = app.current_tenant_id() AND e.company_id = wanted_company
+  ) ELSE false END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_er_case_company_in_use(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.reward_er_case_company_in_use(uuid) TO ai_hr_app;
+--> statement-breakpoint
 ALTER TABLE public.reward_entry ADD COLUMN case_effects jsonb;
 --> statement-breakpoint
 ALTER TABLE public.reward_entry ADD CONSTRAINT reward_entry_case_effects_shape CHECK (case_effects IS NULL OR (jsonb_typeof(case_effects)='object'
@@ -374,7 +392,8 @@ BEGIN
     AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on))
    LEFT JOIN public.person p ON p.id=e.person_id AND p.tenant_id=t GROUP BY r.line),
  j AS (SELECT r.*,emp.n,emp.employment_id,emp.company_id,emp.name,
-   count(*) OVER (PARTITION BY emp.employment_id,r.yr,lower(r.ref)) AS dup,
+   -- the first row for a case is judged; a later row for the same employee, year and reference is the duplicate.
+   row_number() OVER (PARTITION BY emp.employment_id,r.yr,lower(r.ref) ORDER BY r.line) AS dup,
    c.id AS case_id,c.revision AS case_revision,c.status AS case_status,c.recorded_on AS c_recorded,c.revoke_promotion AS cp,c.revoke_bonus AS cb,c.revoke_increment AS ci,c.note AS c_note
    FROM r JOIN emp ON emp.line=r.line
    LEFT JOIN public.reward_er_case c ON c.tenant_id=t AND c.employment_id=emp.employment_id AND c.reward_year=r.yr AND c.case_ref=r.ref),

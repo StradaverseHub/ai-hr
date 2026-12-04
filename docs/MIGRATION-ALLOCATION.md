@@ -1,7 +1,7 @@
 # Boards 5932fc04 + 8144aa3b: IR / ER cases applied automatically in Team Review, 5 December 2026
 
 Reserve `8310_reward_er_cases`, journal index `11710`, timestamp `1795495008310`, SQL SHA-256
-`7e3669d9c43a58aba3466a6cd258036e9982d92b9798fa8c94007dd22b42ed2a`. Built on main `17175126a2`, whose journal ends at `8190` (index `11590`); the
+`693a279dab8c842676cb86d7904d6c874e0aa1d34238d5117768c5d26cd4554a`. Built on main `17175126a2`, whose journal ends at `8190` (index `11590`); the
 board batch of 4 December 2026 took `8230`, `8250`, `8270` and `8290`, and a scan of the pushed builder branches on
 5 December 2026 found `8210`, `8230`, `8250` and `8270` and nothing at `8310`. None of those restates a function 8310
 restates. Depends on 5400, 5580, 7710, 7970, 8070, 8080, 8120 and 8190 (the installed bodies it restates with marked changes).

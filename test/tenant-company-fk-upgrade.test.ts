@@ -1763,6 +1763,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // the effect text and the one-off backfill are owner only.
    {fn:'app.reward_er_contact_current()',app:true},
    {fn:'app.reward_er_case_allowed()',app:true},
+   {fn:'app.reward_er_case_company_in_use(uuid)',app:true},
    {fn:'app.reward_er_case_effects(uuid,uuid,integer)',app:false},
    {fn:'app.reward_entry_case_effects_stamp()',app:false},
    {fn:'app.reward_er_case_project(uuid,uuid,uuid[],integer)',app:false},

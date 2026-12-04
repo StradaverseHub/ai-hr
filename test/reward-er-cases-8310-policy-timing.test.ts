@@ -97,6 +97,7 @@ describe('8310 IR / ER case access rules at group scale (71 companies, 1,000 emp
   const held=await withTenant(erContact,tx=>tx.execute<{roles:string[];er:boolean}>(sql`select array(select app.reward_current_group_roles()) as roles,app.reward_actor_holds_role('er_contact') as er`));
   expect(held[0]).toEqual({roles:[],er:true});
   // The case table itself is reached only through the definer functions: no grant to the application role.
-  await expect(withTenant(erContact,tx=>tx.execute(sql`select count(*) from reward_er_case`))).rejects.toThrow(/permission denied/);
+  const denied=await withTenant(erContact,tx=>tx.execute(sql`select count(*) from reward_er_case`)).then(()=>'read',(e:unknown)=>String((e as {cause?:{message?:string}}).cause?.message??(e as Error).message));
+  expect(denied).toMatch(/permission denied/);
  },CASE_TIMEOUT);
 });
