@@ -18,22 +18,22 @@ describe('9070acae unit scope on the review', () => {
   it('titles the review with its company and business unit', () => {
     expect(rewardReviewTitle('2026 Annual Compensation Review', 'Sample Trading Sdn Bhd', 'Northern Sales')).toBe('2026 Annual Compensation Review · Sample Trading Sdn Bhd / Northern Sales');
   });
-  it('states the scope above the lump-sum box and names the unit on its button', () => {
+  it('states the scope above the lump-sum box and names the company on its button (4f76a39f)', () => {
     const t = createTranslator({ locale: 'en', messages: en, namespace: 'rewards' });
     render(<NextIntlClientProvider locale="en" messages={en} onError={error => { throw error; }}>
-      <UnitLumpSum value={{ unitId: 'unit-01', revision: 1, unitName: 'Northern Sales', editable: true, suggestedLumpCents: 30000, lumpUnitCents: null, reason: null, decision: null,
+      <UnitLumpSum value={{ unitId: 'unit-01', revision: 1, companyName: 'Sample Trading Sdn Bhd', editable: true, suggestedLumpCents: 30000, lumpUnitCents: null, reason: null, decision: null,
         scope: t('unitBonus.appliesOnlyTo', { company: 'Sample Trading Sdn Bhd', unit: 'Northern Sales' }) }} />
     </NextIntlClientProvider>);
     expect(screen.getByText('Applies only to this review: Sample Trading Sdn Bhd / Northern Sales')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save lump sum for Northern Sales' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save lump sum for Sample Trading Sdn Bhd' })).toBeVisible();
     expect(screen.queryByRole('button', { name: en.rewards.saveAmount })).toBeNull();
   });
   it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('formats the unit-scoped wording in %s', locale => {
     const t = createTranslator({ locale, messages: catalogues[locale], namespace: 'rewards' });
-    for (const text of [t('unitBonus.appliesOnlyTo', { company: 'Sample Trading Sdn Bhd', unit: 'Northern Sales' }), t('unitBonus.saveUnitMultiplierFor', { unit: 'Northern Sales' }), t('unitBonus.saveLumpFor', { unit: 'Northern Sales' })]) {
+    for (const text of [t('unitBonus.appliesOnlyTo', { company: 'Sample Trading Sdn Bhd', unit: 'Northern Sales' }), t('unitBonus.saveUnitMultiplierFor', { unit: 'Northern Sales' }), t('unitBonus.saveLumpFor', { company: 'Northern Sales' })]) {
       expect(text).toContain('Northern Sales');
     }
     expect(t('unitBonus.appliesOnlyTo', { company: 'Sample Trading Sdn Bhd', unit: 'Northern Sales' })).toContain('Sample Trading Sdn Bhd');
-    if (locale !== 'en') expect(t('unitBonus.saveLumpFor', { unit: 'N' })).not.toBe(createTranslator({ locale: 'en', messages: en, namespace: 'rewards' })('unitBonus.saveLumpFor', { unit: 'N' }));
+    if (locale !== 'en') expect(t('unitBonus.saveLumpFor', { company: 'N' })).not.toBe(createTranslator({ locale: 'en', messages: en, namespace: 'rewards' })('unitBonus.saveLumpFor', { company: 'N' }));
   });
 });

@@ -44,12 +44,15 @@ afterEach(()=>{cleanup();vi.clearAllMocks();});
 describe('Team Review · People (v42)',()=>{
  it('lists one row per person with three-year ratings, pay now and after, and the flag dot',async()=>{
   await show();
-  for(const name of [t.people.employee,t.people.currentGrade,t.people.newGrade,t.people.currentBasic,t.people.merit,t.people.promotion,t.people.special,t.people.total,t.people.newBasic,t.people.bonus])expect(table().getAllByRole('columnheader',{name:new RegExp(name.replace('.','\\.'))}).length).toBeGreaterThan(0);
+  // 251eb59b: Special adjustment starts hidden (Columns menu); every other column shows.
+  expect(table().queryByRole('columnheader',{name:new RegExp(t.people.special)})).toBeNull();
+  for(const name of [t.people.employee,t.people.currentGrade,t.people.newGrade,t.people.currentBasic,t.people.merit,t.people.promotion,t.people.total,t.people.newBasic,t.people.bonus])expect(table().getAllByRole('columnheader',{name:new RegExp(name.replace('.','\\.'))}).length).toBeGreaterThan(0);
   const bravo=within(table().getByRole('link',{name:'Fictional Bravo'}).closest('tr')!);
   expect(bravo.getByText('Fictional Sales Executive · Fictional Sales')).toBeTruthy();
   expect(bravo.getByText(/SSTAR/)).toBeTruthy();
   expect(bravo.getByText('+17.5%')).toBeTruthy();expect(bravo.getByText('MYR 5,375.00')).toBeTruthy();expect(bravo.getByText('MYR 12,000.00')).toBeTruthy();
-  expect(bravo.getByText(t.people.successorOptional)).toBeTruthy();
+  // 045cfc16: where the viewer may edit, the row carries the successor picker itself (optional below JG 16).
+  expect(bravo.getByRole('button',{name:new RegExp(t.card.pickOptional)})).toBeTruthy();
   expect(bravo.getByLabelText('2 flags')).toBeTruthy();
   expect(table().getByRole('link',{name:'Fictional Bravo'}).getAttribute('href')).toBe('/rewards/unit?person=b');
   const charlie=within(table().getByRole('link',{name:'Fictional Charlie'}).closest('tr')!);

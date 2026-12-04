@@ -35,7 +35,7 @@ export function TaxBasisHistory({rows}:{rows:TaxBasisHistoryRow[]}){
         <td className="min-w-40 p-3"><TaxProgressBar percent={percent} state={row.status} label={t('companyProgressFor',{company:row.companyName})}/></td>
         <td className="p-3 whitespace-nowrap">{row.kind==='queued'?<span className="text-muted-foreground">{t('waitingToStart')}</span>:<>
           <span className="tabular-nums">{t('processedOfTotal',{processed:row.processedCount,total:row.employeeCount})}</span>
-          <p className="mt-1 text-xs text-muted-foreground">{t('failedAndNotIncluded',{failed:row.failedCount,notIncluded:row.notIncludedCount})}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t('failedAndNotIncluded',{failed:row.failedCount,notIncluded:row.notIncludedCount})}{row.outdatedCount>0&&' · '+t('outdatedCount',{count:row.outdatedCount})}</p>
         </>}</td>
         <td className="p-3"><TaxStatePill state={row.status} label={t(row.interrupted?'interruptedStatus':`batchStates.${row.status}`)}/></td>
         <td className="p-3 whitespace-nowrap">{row.completedAt?when(row.completedAt):'—'}</td>
