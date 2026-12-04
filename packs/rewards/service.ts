@@ -3,6 +3,7 @@ import { lockAccessConfigurationReadTx } from '../../core/access-configuration-l
 export {rewardPlanReviewsJobHandler} from './review-plans-job';
 export {rewardPersonHistoryJobHandler} from './person-history-worker';
 export {rewardCycleRefreshJobHandler} from './cycle-refresh-job';
+export {rewardErCaseUploadJobHandler} from './er-case-upload-job';
 export {runRewardPlanCompanyTick} from './review-plans-outbox';
 import { applyRewardCell, parseRewardCellValue, rewardCellSuggestion, type RewardCellField } from './review-cell';
 import { recordRewardPersonHistoryTx } from './person-history';
