@@ -6944,7 +6944,7 @@
       "reprocessLegacyOutcomeUnavailable": "This earlier job did not record individual outcomes. Its saved calculation history remains available below.",
       "publishStateHistory": "Imported history",
       "historyNoPayment": "No payment date is recorded by a history import.",
-      "unlockOverwrittenByImport": "A payslip in this run was overwritten by Import Payroll History. Revert that import from its Log File before unlocking the run.",
+      "unlockOverwrittenByImport": "This run's payslips were replaced by imported payroll history, so the run cannot be unlocked. Reverting the import does not change this.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "Resigned before this payroll month.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "Resigned before this payroll month (last day {date}).",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "Joins after this payroll month.",

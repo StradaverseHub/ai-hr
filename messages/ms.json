@@ -7692,7 +7692,7 @@
       "reprocessLegacyOutcomeUnavailable": "Tugas terdahulu ini tidak merekodkan hasil individu. Sejarah pengiraan yang disimpan masih tersedia di bawah.",
       "publishStateHistory": "Sejarah diimport",
       "historyNoPayment": "Import sejarah tidak merekodkan tarikh bayaran.",
-      "unlockOverwrittenByImport": "Slip gaji dalam larian ini telah ditulis ganti oleh Import Sejarah Gaji. Batalkan import itu daripada Log File sebelum membuka kunci larian.",
+      "unlockOverwrittenByImport": "Slip gaji larian ini telah digantikan oleh sejarah gaji yang diimport, jadi larian ini tidak boleh dibuka kunci. Mengembalikan import itu tidak mengubah perkara ini.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "Meletak jawatan sebelum bulan gaji ini.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "Meletak jawatan sebelum bulan gaji ini (hari terakhir {date}).",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "Menyertai selepas bulan gaji ini.",

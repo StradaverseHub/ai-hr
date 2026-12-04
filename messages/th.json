@@ -7692,7 +7692,7 @@
       "reprocessLegacyOutcomeUnavailable": "งานก่อนหน้านี้ไม่ได้บันทึกผลรายบุคคล ประวัติการคำนวณที่บันทึกไว้ยังดูได้ด้านล่าง",
       "publishStateHistory": "ประวัติที่นำเข้า",
       "historyNoPayment": "การนำเข้าประวัติไม่ได้บันทึกวันที่ชำระเงิน",
-      "unlockOverwrittenByImport": "สลิปเงินเดือนในรอบนี้ถูกเขียนทับโดยการนำเข้าประวัติเงินเดือน โปรดยกเลิกการนำเข้านั้นจาก Log File ก่อนปลดล็อกรอบนี้",
+      "unlockOverwrittenByImport": "สลิปเงินเดือนของรอบนี้ถูกแทนที่ด้วยประวัติเงินเดือนที่นำเข้า จึงไม่สามารถปลดล็อกรอบนี้ได้ การย้อนกลับการนำเข้าไม่ได้เปลี่ยนแปลงสิ่งนี้",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "ลาออกก่อนเดือนเงินเดือนนี้",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "ลาออกก่อนเดือนเงินเดือนนี้ (วันทำงานวันสุดท้าย {date})",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "เริ่มงานหลังเดือนเงินเดือนนี้",

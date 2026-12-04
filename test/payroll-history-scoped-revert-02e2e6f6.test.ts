@@ -10,8 +10,8 @@
  *   C. All or nothing: a scoped Revert whose review went stale is refused and removes nothing.
  *   D. Later months that used the history: a processed run is marked Reprocess Required; a closed run keeps what was
  *      issued, is remembered in the closed-run change log (so Unlock marks the employee) and shows the notice.
- *   E. A Closed run whose payslip an import replaced cannot be unlocked; the Unlock screen's read says so. (Its payslip
- *      stays adopted history after a revert too: app.payroll_history_batch_adopted, unchanged by this item.)
+ *   E. A Closed run whose payslip an import replaced cannot be unlocked; the Unlock screen's read says so, and the refusal
+ *      says reverting the import does not change this (the adopted payslip stays frozen after a revert, migration 0660).
  * All names, codes and figures are invented.
  */
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
@@ -262,7 +262,15 @@ describe('02e2e6f6 — Unlock of a run an import replaced',()=>{
   expect(row,'fixture: the import replaces the closed run\'s payslip').toMatchObject({operation:'replace',overwriteSource:'processed'});
   await confirm(preview,{selectedRecordKeys:[historyRecordKey(row)],acknowledgeWarnings:true});
   expect(await unlockClosedBatchPreview(ctx,run.batchId)).toMatchObject({status:'closed',adoptedByImport:true});
-  await expect(unlockClosedBatch(ctx,{batchId:run.batchId,reason:'Fictional reopen'})).rejects.toMatchObject({name:'BatchOverwrittenByImportError'});
+  // The refusal says what is true: the run cannot be unlocked, and reverting the import does not change that.
+  const refusal=/replaced by imported payroll history, so the run cannot be unlocked\. Reverting the import does not change this\./;
+  await expect(unlockClosedBatch(ctx,{batchId:run.batchId,reason:'Fictional reopen'})).rejects.toMatchObject({name:'BatchOverwrittenByImportError',message:expect.stringMatching(refusal)});
   expect((await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,run.batchId)))[0].status).toBe('closed');
+  // 02e2e6f6 — after the import is reverted the payslip it set aside is in use again but stays frozen (migration 0660),
+  // so Unlock is still refused with the same message. (Releasing it is an open owner decision, not built.)
+  const review=await previewPayrollHistoryRevert(ctx,preview.attemptId,{scope:{companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)},reason:'Fictional overwrite was wrong'});
+  await revertPayrollHistoryUpload(ctx,preview.attemptId,review.previewHash);
+  expect(await unlockClosedBatchPreview(ctx,run.batchId)).toMatchObject({status:'closed',adoptedByImport:true});
+  await expect(unlockClosedBatch(ctx,{batchId:run.batchId,reason:'Fictional reopen after the revert'})).rejects.toMatchObject({name:'BatchOverwrittenByImportError',message:expect.stringMatching(refusal)});
  });
 });

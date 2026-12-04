@@ -7692,7 +7692,7 @@
       "reprocessLegacyOutcomeUnavailable": "此较早的任务未记录个人处理结果。其已保存的计算历史仍可在下方查看。",
       "publishStateHistory": "导入历史",
       "historyNoPayment": "历史导入不记录付款日期。",
-      "unlockOverwrittenByImport": "此工资运行中的工资单已被导入工资历史覆盖。请先从其 Log File 撤销该导入，再解锁此运行。",
+      "unlockOverwrittenByImport": "此工资运行的工资单已被导入的工资历史替换，因此无法解锁此运行。撤销该导入也不会改变这一点。",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "已在本薪资月份之前离职。",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "已在本薪资月份之前离职（最后工作日 {date}）。",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "在本薪资月份之后入职。",

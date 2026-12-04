@@ -7692,7 +7692,7 @@
       "reprocessLegacyOutcomeUnavailable": "Tác vụ trước đây không ghi nhận kết quả từng người. Lịch sử tính toán đã lưu vẫn có ở bên dưới.",
       "publishStateHistory": "Lịch sử đã nhập",
       "historyNoPayment": "Nhập lịch sử không ghi nhận ngày thanh toán.",
-      "unlockOverwrittenByImport": "Một phiếu lương trong đợt này đã bị ghi đè bởi Nhập lịch sử lương. Hãy hoàn tác lần nhập đó từ Log File trước khi mở khóa đợt.",
+      "unlockOverwrittenByImport": "Phiếu lương của đợt này đã được thay thế bằng lịch sử lương đã nhập, nên không thể mở khóa đợt này. Hoàn tác lần nhập không thay đổi điều này.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "Đã nghỉ việc trước tháng lương này.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "Đã nghỉ việc trước tháng lương này (ngày làm việc cuối {date}).",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "Vào làm sau tháng lương này.",

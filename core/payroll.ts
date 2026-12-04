@@ -14350,10 +14350,11 @@ export function batchScopeHeadcount(ctx: SessionContext, batchId: string): Promi
   });
 }
 
-/** d28501b8 r2 — the run holds a payslip that Import Payroll History overwrote; revert the import first. */
+/** d28501b8 r2 — the run holds a payslip that Import Payroll History overwrote; it stays closed (02e2e6f6: a revert does not release it). */
 export class BatchOverwrittenByImportError extends Error {
   constructor() {
-    super('A payslip in this run was overwritten by Import Payroll History. Revert that import from its Log File before unlocking the run.');
+    // 02e2e6f6 — a revert keeps the adopted payslip frozen (migration 0660), so reverting the import does not release it.
+    super("This run's payslips were replaced by imported payroll history, so the run cannot be unlocked. Reverting the import does not change this.");
     this.name = 'BatchOverwrittenByImportError';
   }
 }

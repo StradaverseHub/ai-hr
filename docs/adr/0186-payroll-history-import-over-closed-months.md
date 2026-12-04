@@ -76,4 +76,6 @@ a month whose run was CLOSED in Payroll. HR needs to correct or migrate figures 
    shown on the Unlock screen. It reads the adopted snapshot, which a revert keeps. Releasing it after a revert, as the
    approved plan describes, is NOT built: the adopted payslip stays frozen (`payroll_history_adopted_payslip_frozen`)
    and is the history snapshot's own row (foreign key snapshot.id -> payslip.id), so a reopened run could not reprocess
-   or reset that employee. Releasing it needs a decision on how a fully reverted adoption leaves payroll history.
+   or reset that employee. Releasing it needs a decision on how a fully reverted adoption leaves payroll history. Until
+   then the refusal says so: the run's payslips were replaced by imported payroll history, so the run cannot be unlocked,
+   and reverting the import does not change this (the Consequences' "until the import is reverted" was not true).
