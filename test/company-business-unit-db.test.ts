@@ -50,7 +50,7 @@ const current=async(employmentId:string)=>(await owner.db.select().from(schema.a
  .filter(row=>!row.supersededAt).sort((x,y)=>x.validFrom.localeCompare(y.validFrom)).map(row=>({validFrom:row.validFrom,businessUnitId:row.businessUnitId}));
 async function company(name:string,extra:{label?:string;archived?:boolean;parent?:string}={}){
  const [row]=await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name,company_label,archived_at,parent_company_id)
-  values(${b.tenantId}::uuid,${name},${extra.label??null},${extra.archived?new Date():null},${extra.parent??null}) returning id`;
+  values(${b.tenantId}::uuid,${name},${extra.label??null},${extra.archived?new Date().toISOString():null}::timestamptz,${extra.parent??null}::uuid) returning id`;
  return row.id;
 }
 

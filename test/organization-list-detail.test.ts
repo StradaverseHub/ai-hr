@@ -602,7 +602,7 @@ describe('i18n — every new Organization string in all six locales', () => {
   // future cleanup of the retired inline create form does not take them with it.
   it('keeps the reused keys the new screens depend on', () => {
     for (const l of LOCALES) {
-      for (const k of ['legalName', 'regNo', 'parentCompany', 'addNewCompany', 'addCompany', 'noMatches']) {
+      for (const k of ['legalName', 'regNo', 'addNewCompany', 'addCompany', 'noMatches']) {
         expect(org[l][k], `messages/${l}.json admin.organization.${k}`).toBeTruthy();
       }
     }

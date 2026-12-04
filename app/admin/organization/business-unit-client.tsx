@@ -23,6 +23,8 @@ import {previewBusinessUnitChangeAction,previewBusinessUnitImportAction,requestB
 export type BusinessUnitCompany={id:string;name:string;code:string|null;businessUnitId:string|null;businessUnitName:string|null};
 export type BusinessUnitOption={companyId:string;businessUnitId:string;code:string;name:string};
 type PreviewLine=Extract<BusinessUnitPreviewResult,{ok:true}>['lines'][number];
+/** A refused line: the preview's, or the request's own re-read (no spreadsheet row number). */
+type ProblemLine=Omit<PreviewLine,'row'>;
 
 const STATUS_KEY={change:'change',unchanged:'unchanged','unknown-company':'unknownCompany','ambiguous-company':'ambiguousCompany','invalid-date':'invalidDate',
  'duplicate-company':'duplicateCompany','unknown-business-unit':'unknownBusinessUnit','not-available':'notAvailable',waiting:'waiting'} as const;
@@ -105,7 +107,7 @@ function ChangeDialog({companies,choices,today,onClose}:{companies:BusinessUnitC
   return first?[...first.values()].filter(option=>companies.every(company=>byCompany.get(company.id)?.has(option.businessUnitId))).sort((a,b)=>a.name.localeCompare(b.name)):[];
  },[choices,companies]);
  const [unit,setUnit]=useState(''),[effectiveOn,setEffectiveOn]=useState(today),[reason,setReason]=useState('');
- const [preview,setPreview]=useState<PreviewLine[]|null>(null),[error,setError]=useState<string|null>(null),[problems,setProblems]=useState<PreviewLine[]>([]);
+ const [preview,setPreview]=useState<PreviewLine[]|null>(null),[error,setError]=useState<string|null>(null),[problems,setProblems]=useState<ProblemLine[]>([]);
  const ask=useRef(0);
  const lines=useMemo(()=>unit&&ISO_DAY.test(effectiveOn)?companies.map(company=>({companyId:company.id,businessUnitId:unit,effectiveOn})):[],[companies,unit,effectiveOn]);
  useEffect(()=>{
@@ -122,7 +124,7 @@ function ChangeDialog({companies,choices,today,onClose}:{companies:BusinessUnitC
   if(result.ok){onClose(true);redrawPageKeepingFrame(router);return;}
   setError(t(`businessUnit.errors.${result.error}`));if(result.lines)setProblems(result.lines);
  });};
- const statusText=(line:PreviewLine)=>t(`businessUnit.status.${STATUS_KEY[line.status]}`);
+ const statusText=(line:ProblemLine)=>t(`businessUnit.status.${STATUS_KEY[line.status]}`);
  return <dialog {...props} aria-labelledby="bu-change-title" className="m-0 h-full max-h-none w-full max-w-none overflow-auto bg-card p-0 text-foreground backdrop:bg-black/40 sm:m-auto sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-lg">
   <form onSubmit={e=>{e.preventDefault();if(sendable)submit();}}>
    <div className="flex items-start justify-between gap-3 border-b border-border px-6 py-4">

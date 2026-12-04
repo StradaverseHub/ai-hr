@@ -1,7 +1,7 @@
 # Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
 
 Reserve `8230_company_business_unit_owner`, journal index `11630`, timestamp `1795495008230`, SQL SHA-256
-`fd270a8c69c32dd6989d0822e6f14774cd8d639f5e09b9425817db3d9185569b`. Built on main `fabaa5f372`, whose journal ends at
+`6eadbb833dc6aeebf1e638fcb8c3bc4e81368808d0d87bd19f8ee63a3d98fbe7`. Built on main `fabaa5f372`, whose journal ends at
 `8170` (index `11570`). Allocated by the coordinator above the unapplied reservations `8190` (Cycle readiness, c0d8f827)
 and `8210` (6c833a14, other branches); its timestamp is above 8210's. Depends on 2126 (the organisation run, mapping,
 `company_org_mapping_at`, `company_org_resolve`, `company_org_hr`, `company_org_bu_usable`, `company_org_append_event`
@@ -18,7 +18,7 @@ start, the list, choices, waiting-for-me, batch and history reads, and the owner
 `app.company_organisation_close_open_runs` (run separately by `scripts/company-organisation-close-open-runs.ts`, dry run
 first; deployment does not run it). Revokes the application EXECUTE on the old run workflow functions. Adds one typed
 branch to `app.guard_letter_notification` (the 6300 needle-replace pattern) for the checker notice of a Business Unit
-change (`app.company_bu_notice_valid`).
+change (`app.company_bu_notice_valid`), and widens the `notification_audience_xor` CHECK by that one kind (NOT VALID, then VALIDATE).
 
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 

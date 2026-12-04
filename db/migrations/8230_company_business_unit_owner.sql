@@ -121,6 +121,17 @@ CREATE FUNCTION app.company_bu_notice_valid(p public.notification) RETURNS boole
    AND app.company_bu_independent((p).recipient_user_id,r.requested_by));
 $$;
 --> statement-breakpoint
+-- The audience CHECK (6300) admits a user-addressed notice without a letter job only for its typed kinds. Widened by one
+-- kind, business_unit_check; every other branch is unchanged, so no existing row or writer is affected. Added NOT VALID
+-- and validated separately so the scan of existing rows does not hold the table's exclusive lock.
+ALTER TABLE public.notification DROP CONSTRAINT notification_audience_xor;
+ALTER TABLE public.notification ADD CONSTRAINT notification_audience_xor CHECK(
+ (recipient_employment_id IS NOT NULL AND recipient_user_id IS NULL AND letter_job_id IS NULL AND company_id IS NULL) OR
+ (recipient_employment_id IS NULL AND recipient_user_id IS NOT NULL AND letter_job_id IS NOT NULL AND company_id IS NOT NULL) OR
+ (recipient_employment_id IS NULL AND recipient_user_id IS NOT NULL AND letter_job_id IS NULL AND company_id IS NOT NULL AND kind IN('rewards.access-suspended','resignation_journey','business_unit_check'))) NOT VALID;
+--> statement-breakpoint
+ALTER TABLE public.notification VALIDATE CONSTRAINT notification_audience_xor;
+--> statement-breakpoint
 -- Preserve the installed notification guard byte-for-byte except the one typed Business Unit check branch (the 6300
 -- pattern).
 DO $migration$
