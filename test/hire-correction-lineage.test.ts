@@ -5,7 +5,7 @@
  * fields (hireAssignmentSpan). Pure: no database. The origins are the shapes core/hire-correction.ts loadPlanTx builds.
  */
 import {describe,expect,it} from 'vitest';
-import {HIRE_LINEAGE_SYNTHETIC,hireCorrectionLineage,inheritedLength} from '../core/hire-employment-information';
+import {HIRE_LINEAGE_SYNTHETIC,hireCorrectionLineage,inheritedLength,recordedMovementOn} from '../core/hire-employment-information';
 import {hireAssignmentSpan} from '../core/hire-correction';
 
 type Origin={eventType:string;payload:unknown}|null;
@@ -79,5 +79,16 @@ describe('the Company walk',()=>{
   expect(inheritedLength(companyChain([OTHER_CO,priorHire(['companyId'])]),'companyId')).toBe(2);
   expect(inheritedLength(companyChain([HIRE_CO,withdrawal(['companyId'])]),'companyId')).toBe(2);
   expect(inheritedLength(companyChain([OTHER_CO,withdrawal(['companyId'])]),'companyId')).toBe(1);
+ });
+});
+
+describe('recordedMovementOn: which version on the first day of the history is a later record',()=>{
+ it('a movement recorded for that date is; the pre-transaction company re-home (no Effective Date) is not',()=>{
+  const leg=(movement:Record<string,unknown>)=>({eventType:'employment.assignment.changed',payload:{before:{},after:{},movement}});
+  expect(recordedMovementOn(leg({type:'entityTransfer',groupId:'g',effectiveDate:'2026-03-01'}),'2026-03-01')).toBe(true);
+  expect(recordedMovementOn(leg({type:'entityTransfer',groupId:'g',effectiveDate:'2026-04-01'}),'2026-03-01')).toBe(false);
+  expect(recordedMovementOn(leg({type:'orgAssignmentChange',groupId:'g'}),'2026-03-01')).toBe(false);
+  expect(recordedMovementOn(standalone(['companyId']),'2026-03-01')).toBe(false);
+  expect(recordedMovementOn(null,'2026-03-01')).toBe(false);
  });
 });

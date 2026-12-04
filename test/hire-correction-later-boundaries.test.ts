@@ -36,8 +36,8 @@ beforeEach(async()=>{
 const HIRED='2025-07-01',EARLIER_MOVE='2025-10-01',LATER='2026-03-01';
 const REASON='Fictional correction of the original hire';
 const ctx=()=>adminCtx(b);
-async function hire(code:string){
- const e=await hireEmployee(ctx(),{person:{fullName:'Fictional '+code,primaryEmail:`${randomUUID().slice(0,8)}@fixture.test`},employeeCode:code,companyId:b.companyId,departmentId:b.deptA,positionId:b.positionId,employmentType:'full_time',hiredOn:HIRED});
+async function hire(code:string,hiredOn=HIRED){
+ const e=await hireEmployee(ctx(),{person:{fullName:'Fictional '+code,primaryEmail:`${randomUUID().slice(0,8)}@fixture.test`},employeeCode:code,companyId:b.companyId,departmentId:b.deptA,positionId:b.positionId,employmentType:'full_time',hiredOn});
  return e.employmentId as string;
 }
 async function correct(id:string,changes:InformationChanges,effectiveOn:string){
@@ -126,6 +126,36 @@ describe('7266d016 — a standalone dated correction: set stops, inherited carri
   await correctHireCompany(id,gamma);
   expect((await versions(id)).map(v=>[v.validFrom,v.companyId])).toEqual([[HIRED,gamma],[EARLIER_MOVE,gamma]]);
   expect(await companyOf(id)).toBe(gamma);
+ });
+});
+
+describe('7266d016 — an Entity Transfer dated on the first day of the dated history (the reported shape)',()=>{
+ it('the hire correction changes the hire\'s own zero-length record; the transfer keeps its destination and today\'s Company is unchanged',async()=>{
+  const START='2026-03-01',EARLIER_JOIN='2025-07-01';
+  const id=await hire('LB-ANCHOR',START);
+  // Company X→Y from the first day of the history.
+  await correct(id,{companyId:beta},START);
+  // The record's joining dates were later moved back without moving the start of the dated history (an older
+  // correction did this); written directly, as the current writer aligns the history instead.
+  await owner.db.update(schema.employment).set({hiredOn:EARLIER_JOIN,joinDate:EARLIER_JOIN}).where(eq(schema.employment.id,id));
+  await createMovementEvent(ctx(),{employmentId:id,kind:'entityTransfer',effectiveDate:START,companyId:b.companyId,remarks:'Fictional entity transfer back'});
+  const zeroLength=(v:{validFrom:string;validTo:string|null})=>v.validTo===v.validFrom;
+  const shape=async()=>(await owner.db.select({validFrom:schema.assignment.validFrom,validTo:schema.assignment.validTo,companyId:schema.assignment.companyId,departmentId:schema.assignment.departmentId}).from(schema.assignment).where(and(eq(schema.assignment.employmentId,id),isNull(schema.assignment.supersededAt))).orderBy(asc(schema.assignment.validFrom),asc(schema.assignment.validTo)));
+  // The transfer closed the hire's own record to zero length on its first day.
+  expect((await shape()).map(v=>[v.validFrom,v.validTo,v.companyId])).toEqual([[START,START,beta],[START,null,b.companyId]]);
+  expect(await companyOf(id)).toBe(b.companyId);
+  // The form shows the hire's Company (Y), not the transfer's destination.
+  const view=await hireCorrectionView(ctx(),id);
+  expect(view.companyId).toBe(beta);
+  // Before the fix the transfer's version was taken as the hire, so this rewrote the transfer's destination and today's Company.
+  await correctHireCompany(id,gamma);
+  const after=await shape();
+  expect(after.map(v=>[v.validFrom,v.validTo,v.companyId])).toEqual([[START,START,gamma],[START,null,b.companyId]]);
+  expect(zeroLength(after[0])).toBe(true);
+  expect(await companyOf(id)).toBe(b.companyId);
+  // An assignment field the transfer only inherited still carries into it.
+  await correctHireDetails(ctx(),{employmentId:id,changes:{departmentId:deptC},reason:REASON});
+  expect((await shape()).map(v=>[v.validTo,v.companyId,v.departmentId])).toEqual([[START,gamma,deptC],[null,b.companyId,deptC]]);
  });
 });
 

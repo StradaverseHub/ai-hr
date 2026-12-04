@@ -3,7 +3,7 @@ import {lockLabelCriteriaTx} from './system-labels';
 import {movementInformationEvidence,type MovementInformationField,type MovementInformationFact} from '../lib/movement-information-evidence';
 import {employmentPaymentMethodOnTx} from './employment-payment-method';
 import type {PaymentMethod} from '../lib/payment-methods';
-import {correctHireEmploymentInformationTx,HIRE_EMPLOYMENT_INFORMATION_FIELDS,HIRE_LINEAGE_SYNTHETIC,hireCompanyCorrectionReviewTx,hireCorrectionLineage,hireEmploymentInformationBaseline,type HireEmploymentInformation} from './hire-employment-information';
+import {correctHireEmploymentInformationTx,HIRE_EMPLOYMENT_INFORMATION_FIELDS,HIRE_LINEAGE_SYNTHETIC,hireCompanyCorrectionReviewTx,hireCorrectionLineage,hireEmploymentInformationBaseline,recordedMovementOn,type HireEmploymentInformation} from './hire-employment-information';
 import {withProtectedMovementHistoryTx} from './movement-payroll-protection';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
@@ -465,8 +465,20 @@ async function loadPlanTx(tx: Tx, tenantId: string, employmentId: string): Promi
     });
   // Version 1 is the first version that covers a day. A zero-length row BEFORE it is dead history — the
   // pre-transaction company correction leaves one on the hire date when it re-homes the hire.
-  const v1Index = live.findIndex((r) => !zeroLength(r));
+  let v1Index = live.findIndex((r) => !zeroLength(r));
   if (v1Index < 0) throw new HireCorrectionError('This employee has no organisation assignment to correct.');
+  // Board 7266d016 — except when a recorded movement dated on that first day created version 1 (an Entity Transfer
+  // on the day the dated history starts): then the zero-length row it closed is the hire, and the movement's version
+  // is a later record that keeps its own values. Without this the hire correction rewrote the transfer's Company.
+  const firstCovering = live[v1Index];
+  const closedHire = v1Index > 0 ? live[v1Index - 1] : null;
+  if (
+    closedHire &&
+    zeroLength(closedHire) &&
+    closedHire.validFrom === firstCovering.validFrom &&
+    recordedMovementOn(creatorOf.get(rootOf(firstCovering.id, origin)) ?? null, firstCovering.validFrom)
+  )
+    v1Index--;
   const chain: AsgVersion[] = live.slice(v1Index).map((row) => {
     const o = creatorOf.get(rootOf(row.id, origin)) ?? null;
     return { row, origin: o, companyId: row.companyId ?? emp.companyId, kind: tagType(o) };

@@ -59,6 +59,18 @@ export function hireCorrectionLineage(origin:{eventType:string;payload:unknown}|
  return 'stops';
 }
 
+/**
+ * Board 7266d016 — the version was created by a movement recorded for `date` (an Entity Transfer, Transfer or
+ * Promotion leg carries its Effective Date in its movement tag). When such a movement is dated on the first day of
+ * the dated history it closes the hire's own version to zero length on that day; that zero-length version is still
+ * the hire, and the movement's version is a later, deliberately set record. The pre-transaction company re-home
+ * (changeEmploymentCompany) tags no Effective Date: the zero-length row it leaves stays dead history.
+ */
+export function recordedMovementOn(origin:{eventType:string;payload:unknown}|null,date:string){
+ if(!origin||!['employment.assignment.changed','assignment.transferred'].includes(origin.eventType))return false;
+ return object(object(origin.payload).movement).effectiveDate===date;
+}
+
 /** How many versions, from the hire, take a correction of Company / Employment Type (always ≥ 1). */
 export function inheritedLength(plan:Pick<Plan,'chain'>,field:'companyId'|'employmentType'){
  let count=1;
