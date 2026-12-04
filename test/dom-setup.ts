@@ -32,6 +32,26 @@ if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = function scrollIntoView() {};
 }
 
-afterEach(() => {
+/**
+ * The REAL setTimeout, captured before any test can install fake timers (vi.useFakeTimers replaces the global,
+ * not this reference). Used only to let one macrotask pass after cleanup — see below.
+ */
+const realSetTimeout = globalThis.setTimeout;
+
+/**
+ * After unmounting, let one real macrotask pass before the next test (or the file's teardown) runs.
+ *
+ * Radix FocusScope (every Dialog, AlertDialog, Popover and Sheet) restores focus on unmount from a
+ * setTimeout(…, 0) that builds a CustomEvent and dispatches it on the old container. When that unmount is the
+ * cleanup of a file's LAST test, the worker can tear the jsdom environment down before the timer fires; the
+ * timer then runs against a different realm and throws "Failed to execute 'dispatchEvent' on 'EventTarget':
+ * parameter 1 is not of type 'Event'" as an unhandled error. Every test passes, yet Vitest fails the shard
+ * (full gate 47431951732, test/r299-leave-credit-dialogs.dom.test.tsx). Timers are first in, first out, so
+ * waiting one real zero-delay timer here runs the Radix one while its document is still alive. A test that
+ * installed fake timers scheduled Radix's timer on the fake clock, which never fires once it is uninstalled,
+ * so the real wait cannot hang on it.
+ */
+afterEach(async () => {
   cleanup();
+  await new Promise<void>((resolve) => realSetTimeout(resolve, 0));
 });
