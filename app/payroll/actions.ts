@@ -684,7 +684,8 @@ export async function unlockAction(formData: FormData) {
   const toast = marked > 0
     ? (warned ? t('unlockDoneMarkedWarned', { n: marked }) : t('unlockDoneMarked', { n: marked }))
     : warned ? t('unlockDoneWarned') : t('unlockDone');
-  if (onUnlockScreen) redirect(withQueryParam(payrollListAfterUnlock(formData.get('from'), marked > 0 ? 'reprocess_required' : 'processed'), 'toast', toast));
+  const listAfterUnlock = payrollListAfterUnlock(formData.get('from'), marked > 0 ? 'reprocess_required' : 'processed');
+  if (onUnlockScreen) redirect(withQueryParam(listAfterUnlock, 'toast', toast));
   redirect(withQueryParam(home, 'toast', toast));
 }
 

@@ -1007,7 +1007,7 @@ export async function payrollHistoryImportGroup(ctx:SessionContext,batchId:strin
   const runs=await tx.execute<{batchId:string;attemptId:string;sourceName:string;importedAt:Date|string;companyId:string;companyName:string;currency:string|null;payPeriod:string;payrollCycleId:string|null;cycleName:string|null;employeeCount:number|null}>(sql`
    with anchor as(select b.company_id,b.pay_period,b.payroll_cycle_id,lower(btrim(coalesce(b.history_import_cycle_name,''))) as cycle_key
     from payroll_batch b where b.id=${batchId}::uuid and b.history_import_attempt_id is not null)
-   select b.id as "batchId",b.history_import_attempt_id as "attemptId",a.source_name as "sourceName",a.created_at as "importedAt",b.company_id as "companyId",c.name as "companyName",c.currency as "currency",
+   select b.id as "batchId",b.history_import_attempt_id as "attemptId",a.source_name as "sourceName",a.created_at as "importedAt",b.company_id as "companyId",c.legal_name as "companyName",c.currency as "currency",
     b.pay_period as "payPeriod",b.payroll_cycle_id as "payrollCycleId",coalesce(pc.name,b.history_import_cycle_name) as "cycleName",e.employee_count as "employeeCount"
    from anchor x
    join payroll_batch b on b.company_id=x.company_id and b.pay_period=x.pay_period and b.payroll_cycle_id is not distinct from x.payroll_cycle_id

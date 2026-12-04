@@ -116,11 +116,13 @@ afterAll(async()=>{console.log('PAGE_BUDGET_SUMMARY '+JSON.stringify(measured));
 
 describe('02e2e6f6 — Payroll Process list, Unlock screen and combined By Import view read budgets',()=>{
  it('reads each page in a bounded number of statements, whatever the number of imports combined or employees paid',async()=>{
+  // The closed run is processed before the imports: a later month calculated over imported history needs the import's
+  // tax projection reviewed first, which is not what this test measures.
+  const closed=await createBatch(ctx,{companyId:b.companyId,payPeriod:closedPeriod});
+  await generatePayslips(ctx,{batchId:closed.batchId});await closeBatch(ctx,{batchId:closed.batchId});
   // Two imports of the same company, period and cycle, overlapping on one employee.
   await importFile('first.csv',codes.slice(0,3),'5000.00');
   await importFile('second.csv',codes.slice(2,4),'5100.00');
-  const closed=await createBatch(ctx,{companyId:b.companyId,payPeriod:closedPeriod});
-  await generatePayslips(ctx,{batchId:closed.batchId});await closeBatch(ctx,{batchId:closed.batchId});
   const listParams={searchParams:Promise.resolve({year:String(year),m:'all'})};
   // One unmeasured render first: process-level caches fill once.
   await PayrollListPage({searchParams:Promise.resolve({year:String(year),m:'all'})});

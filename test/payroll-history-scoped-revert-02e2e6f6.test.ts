@@ -21,9 +21,10 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {
  previewPayrollHistoryUpload,confirmPayrollHistoryUpload,previewPayrollHistoryRevert,revertPayrollHistoryUpload,payrollHistoryImportGroup,
- listClosedRunHistoryChanges,PAYROLL_HISTORY_SCOPE_REVERTED,
+ listClosedRunHistoryChanges,
  createBatch,generatePayslips,closeBatch,listBatches,unlockClosedBatch,unlockClosedBatchPreview,
 } from '../packs/payroll/service';
+import {PAYROLL_HISTORY_SCOPE_REVERTED} from '../core/payroll-history-maintenance';
 import {groupImportRows} from '../app/payroll/dashboard-logic';
 import {hireEmployee} from '../core/org';
 import {createCompany,createDepartment} from '../core/admin';
@@ -33,6 +34,7 @@ import {seedPayrollCycleCatalog} from '../core/payroll-cycle';
 import {PAYROLL_HISTORY_HEADERS} from '../lib/payroll-history-import-schema';
 import {toCsv} from '../lib/csv';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {MY_STATUTORY_VERSION} from '../localization/my/statutory-tables';
 import {historyRecordKey} from '../lib/payroll-history-revisions';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 
@@ -156,15 +158,22 @@ describe('02e2e6f6 — scoped Revert',()=>{
   await setStatutoryProfileMY(ctx,{personId:anaPerson,icNumber:'850202025555',taxCategory:1,numChildren:0});
   const benPerson=(await owner.db.select().from(schema.employment).where(eq(schema.employment.id,ben)))[0].personId;
   await setStatutoryProfileMY(ctx,{personId:benPerson,icNumber:'850303035555',taxCategory:1,numChildren:0});
-  const january=await upload('january.csv',rows('0007','5000.00'));await confirm(january);
+  // A later month can be calculated over imported history only when the import's tax projection is ready: the bundled
+  // assessment year, and Basic salary set up for income tax (as test/payroll-history-open-native-db.test.ts does).
+  const readyYear=Number(MY_STATUTORY_VERSION.slice(0,4)),january=`${readyYear}-01`;
+  await owner.db.update(schema.payComponent).set({includedInPcb:true,pcbRemunerationType:'normal',pcbExemptionCode:'PCB_TAXABLE'}).where(and(eq(schema.payComponent.tenantId,b.tenantId),eq(schema.payComponent.code,'BASIC')));
+  const imported=await upload('january.csv',rows('0007','5000.00','000AC',january));
+  const stamp=(imported.plan.rows[0].values?.statutory as {importedTaxBasis?:{state:string;missing:string[]}}|undefined)?.importedTaxBasis;
+  expect(stamp?.state,'fixture: the import\'s tax projection is ready '+JSON.stringify(stamp?.missing??[])).toBe('ready');
+  await confirm(imported);
   // February closed, March processed: both later months of the year paid both employees.
-  const closed=await createBatch(ctx,{companyId:b.companyId,payPeriod:`${year}-02`});await generatePayslips(ctx,{batchId:closed.batchId});await closeBatch(ctx,{batchId:closed.batchId});
-  const processed=await createBatch(ctx,{companyId:b.companyId,payPeriod:`${year}-03`});await generatePayslips(ctx,{batchId:processed.batchId});
+  const closed=await createBatch(ctx,{companyId:b.companyId,payPeriod:`${readyYear}-02`});await generatePayslips(ctx,{batchId:closed.batchId});await closeBatch(ctx,{batchId:closed.batchId});
+  const processed=await createBatch(ctx,{companyId:b.companyId,payPeriod:`${readyYear}-03`});await generatePayslips(ctx,{batchId:processed.batchId});
   const closedSlips=await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,closed.batchId));
   expect(closedSlips.map(row=>row.employmentId).sort(),'fixture: the closed run paid both employees').toEqual([ana,ben].sort());
 
-  const review=await previewPayrollHistoryRevert(ctx,january.attemptId,{scope:{companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)},reason:'Fictional January file was wrong'});
-  await revertPayrollHistoryUpload(ctx,january.attemptId,review.previewHash);
+  const review=await previewPayrollHistoryRevert(ctx,imported.attemptId,{scope:{companyId:b.companyId,period:january,cycleId:await cycleOf(b.companyId)},reason:'Fictional January file was wrong'});
+  await revertPayrollHistoryUpload(ctx,imported.attemptId,review.previewHash);
 
   const [marked]=await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,processed.batchId));
   expect(marked.needsRecalcAt).not.toBeNull();
@@ -187,7 +196,8 @@ describe('02e2e6f6 — Unlock of a run an import replaced',()=>{
  it('refuses, and the Unlock screen says so',async()=>{
   await setCompensation(ctx,{employmentId:ana,basicSalary:4000,effectiveFrom:`${year-1}-01-01`});
   await setStatutoryProfileMY(ctx,{personId:anaPerson,icNumber:'850202025555',taxCategory:1,numChildren:0});
-  const run=await createBatch(ctx,{companyId:b.companyId,payPeriod:period});
+  // Only Ana is set up for payroll in this case, so the run is limited to her.
+  const run=await createBatch(ctx,{companyId:b.companyId,payPeriod:period,scope:{employmentIds:[ana]}});
   await generatePayslips(ctx,{batchId:run.batchId});await closeBatch(ctx,{batchId:run.batchId});
   const preview=await upload('overwrite.csv',rows('0007','6000.00'));
   const row=preview.plan.rows.find(item=>item.employmentId===ana)!;

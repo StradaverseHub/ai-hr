@@ -36,7 +36,8 @@ const PLAN_LIMITS={
  consume:{executionMs:300,planningMs:400,buffers:6000},
 } as const;
 type Kind=keyof typeof PLAN_LIMITS;
-const PERIOD='2026-03';
+// A month the scale fixture (test/helpers/ai-centre-scale-fixture.ts, 2026-01..2026-10) does not already hold.
+const PERIOD='2025-03';
 
 let b:Base,fixture:ScaleFixture,group:SessionContext,single:SessionContext,companyId:string;
 let staff:{id:string;companyId:string}[]=[];
