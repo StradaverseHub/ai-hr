@@ -8464,6 +8464,13 @@
       "when": 1795495008170,
       "tag": "8170_reward_org_structure_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 11630,
+      "version": "7",
+      "when": 1795495008230,
+      "tag": "8230_company_business_unit_owner",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  contract_posting_apply:{messages:'contractPosting',linkPath:'/lifecycle/contracts/postings'},
  // 0735d1b7 — Security Center › Users › By Batch Send Invitation.
  account_invitation_batch:{messages:'accountInvitationBatch',linkPath:'/admin/users/invitations/batch'},
+ // bdaae643 — Organization › the employee re-tag after a confirmed Business Unit change.
+ company_business_unit_retag:{messages:'companyBusinessUnitRetag',linkPath:'/admin/organization'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];
