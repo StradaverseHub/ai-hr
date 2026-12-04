@@ -159,9 +159,13 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
    await tx.execute(sql`update reward_unit set preparation_required=false where id=${row.id}::uuid`);return row;});
   const outsider=await hireEmployee(admin,{person:{fullName:'Fictional Second Company Employee',primaryEmail:'second@branch-ratings.test'},companyId:b.companyId,departmentId:b.deptA,
    employmentType:'full_time',hiredOn:`${year-2}-01-01`});
-  await owner.db.execute(sql`insert into reward_entry(tenant_id,unit_id,employment_id,source,facts,recommendation)
-   select tenant_id,${second.id}::uuid,${outsider.employmentId}::uuid,source||jsonb_build_object('employmentId',${outsider.employmentId}::text,'personId',${outsider.personId}::text),facts,recommendation
-   from reward_entry where unit_id=${unitId}::uuid and employment_id=${people[0]}::uuid`);
+  // The outsider belongs to the second company (moved there with triggers off for this fixture only; the second
+  // company has no department of its own in the base seed) and is the second review's one person.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`update employment set company_id=${secondCompany.id}::uuid where id=${outsider.employmentId}::uuid`);
+   await tx.execute(sql`insert into reward_entry(tenant_id,unit_id,employment_id,source,facts,recommendation)
+    select tenant_id,${second.id}::uuid,${outsider.employmentId}::uuid,source||jsonb_build_object('employmentId',${outsider.employmentId}::text,'personId',${outsider.personId}::text,'companyId',${secondCompany.id}::text),facts,recommendation
+    from reward_entry where unit_id=${unitId}::uuid and employment_id=${people[0]}::uuid`);});
   expect((await rewardYerBranchView(admin,year))!.total).toBe(4);
 
   // Released to the Company CEO: the PBP seat on the first review is in its audience.
