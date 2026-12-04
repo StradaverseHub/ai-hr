@@ -61,7 +61,7 @@ const AGENCY = ['epfEmployee', 'epfEmployer', 'socsoEmployee', 'socsoEmployer', 
 //      = 12,121 + 12,509 × 5 − 9,000 = 12,121 + 62,545 − 9,000 = 65,666.00
 //   Table 1: 50,001–70,000 → tax = (65,666 − 50,000) × 11 % + 1,500 = 15,666 × 0.11 + 1,500 = 1,723.26 + 1,500 = 3,223.26
 //   MTD = (tax − (Z + X)) / (n + 1) = (3,223.26 − 0) / 6 = 537.21 exactly → truncated 537.21
-//   5-sen rule: 537.21 → 537.25.   RM10 floor: 537.25 ≥ 10, kept.   No additional remuneration → total MTD 537.25.
+//   5-sen rule (applied once, to the deduction — 84c6bd0d): 537.21 → 537.25.   RM10 floor: 537.25 ≥ 10, kept.
 //
 // (2) BKBOP as ADDITIONAL (Yt = 4,111, Kt = 0 because a benefit has no EPF):
 //   Step 1  Y1 = 9,000.00 (cash only)
@@ -72,8 +72,8 @@ const AGENCY = ['epfEmployee', 'epfEmployer', 'socsoEmployee', 'socsoEmployer', 
 //   Step 2  K2 with Kt: [4,000 − (0 + 990 + 0)] / 5 = 602.00 (unchanged because Kt = 0)
 //           P2 = 0 + (9,000 − 990) + (9,000 − 602) × 5 + (Yt − Kt) − 9,000 = 41,000 + (4,111 − 0) = 45,111.00
 //   Step 3  tax on P2 (35,001–50,000) = (45,111 − 35,000) × 6 % + 600 = 10,111 × 0.06 + 600 = 606.66 + 600 = 1,206.66
-//   Step 4  additional MTD = 1,206.66 − 960.00 + 0 (zakat) = 246.66 → truncated 246.66 → 5-sen 246.70 → RM10 floor kept
-//   Step 5  MTD for the month = 160.00 + 246.70 = 406.70
+//   Step 4  additional MTD = 1,206.66 − (960.00 + 0 zakat) = 246.66 → truncated 246.66 → RM10 floor kept
+//   Step 5  MTD for the month = 160.00 + 246.66 = 406.66 → 5-sen 406.70 (additional share 406.70 − 160.00 = 246.70)
 //
 // RM10 FLOOR CASE: a BKBOP of RM100.00 instead of RM4,111.00.
 //   As Normal:     Y1 = 9,100; P1 = (9,100 − 990) + (9,100 − 602) × 5 − 9,000 = 8,110 + 42,490 − 9,000 = 41,600.00
@@ -112,8 +112,10 @@ describe('8edeef41 worked PCB example: BKBOP as Normal, as Additional, and by ha
     expect(meta.trace.Yt).toBe(0); expect(meta).not.toHaveProperty('P2');
     expect(meta.P1).toBe(HAND.normal.P1);
     expect(meta.trace.taxOnP1).toBe(HAND.normal.taxOnP1);
-    expect(meta.trace.mtdNormalCalc).toBe(HAND.normal.mtd); // 537.21 truncated, then up to the next 5 sen
-    expect(meta.trace.mtdNormalFloored).toBe(HAND.normal.mtd); // RM10 floor does not apply
+    // 84c6bd0d — the working keeps [C] at two decimals; the 5-sen round-up is applied once, to the deduction.
+    expect(meta.trace.mtdNormalCalc).toBe(HAND.normal.mtdTruncated); // 537.21, unrounded
+    expect(meta.trace.mtdNormalFloored).toBe(HAND.normal.mtdTruncated); // RM10 floor does not apply
+    expect(meta.trace.roundingVersion).toBe(2);
     expect(s.pcb).toBe(HAND.normal.mtd); expect(s.pcbBonus).toBe(0);
   });
 
@@ -129,8 +131,10 @@ describe('8edeef41 worked PCB example: BKBOP as Normal, as Additional, and by ha
     expect(meta.trace.Yt).toBe(HAND.additional.Yt); expect(meta.trace.Kt).toBe(HAND.additional.Kt); expect(meta.trace.K2t).toBe(HAND.additional.K2t);
     expect(meta.P2).toBe(HAND.additional.P2);
     expect(meta.trace.totalTaxYear).toBe(HAND.additional.totalTaxYear);
-    expect(meta.trace.mtdAdditionalCalc).toBe(HAND.additional.additionalMtd); // 246.66 truncated, then up to 246.70
-    expect(meta.trace.mtdAdditionalFloored).toBe(HAND.additional.additionalMtd);
+    // 84c6bd0d — 246.66 stays unrounded in the working; 160.00 + 246.66 = 406.66 rounds up once to 406.70.
+    expect(meta.trace.mtdAdditionalCalc).toBe(HAND.additional.additionalTruncated);
+    expect(meta.trace.mtdAdditionalFloored).toBe(HAND.additional.additionalTruncated);
+    expect(meta.trace.mtdBeforeRounding).toBe(406.66);
     expect(s.pcbBonus).toBe(HAND.additional.additionalMtd);
     expect(s.pcb).toBe(HAND.additional.mtd);
   });

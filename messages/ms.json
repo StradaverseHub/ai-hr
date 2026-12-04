@@ -10376,6 +10376,7 @@
       "netA": "A — PCB saraan biasa selepas peraturan RM10",
       "netE": "E — PCB saraan tambahan selepas peraturan RM10",
       "netFormulaNote": "PCB di bawah RM10 tidak dipotong langsung, jadi setiap amaun melalui peraturan itu dahulu — itulah yang menjadikan dua amaun yang dikira sebagai A dan E. Zakat bulan ini kemudian mengurangkan A, dan hanya baki yang tidak dapat diserap oleh A sampai ke E. Kedua-dua amaun tidak boleh menjadi negatif.",
+      "netRoundOnceNote": "Kedua-dua amaun dijumlahkan menjadi angka sebelum pembundaran; amaun yang dipotong ialah angka itu dibundarkan ke atas kepada 5 sen yang berikutnya.",
       "netHeading": "Langkah 1 [D] — potongan cukai bulanan bersih bagi bulan semasa",
       "netLeftover": "Baki zakat selepas bahagian biasa, dikenakan kepada bahagian tambahan",
       "netMtd": "Potongan cukai bulanan bersih (PCB dipotong)",
@@ -10422,6 +10423,7 @@
       "reliefsHeading": "Pelepasan cukai",
       "resultLabel": "Keputusan",
       "roundingNote": "Keputusan dipotong kepada dua tempat perpuluhan kemudian dibundarkan ke atas kepada 5 sen berikutnya, seperti yang dikehendaki spesifikasi LHDN. Had sifar yang dibawa oleh ungkapan yang digantikan ditunjukkan sebagai langkahnya sendiri di bawah.",
+      "roundingNoteOnce": "Hasilnya dipangkas kepada dua titik perpuluhan dan tidak dibundarkan sepanjang baki pengiraan, seperti pada slip pengiraan LHDN. Pembundaran ke atas kepada 5 sen dibuat sekali sahaja, pada amaun yang dipotong. Had sifar dalam ungkapan yang digantikan ditunjukkan sebagai langkah tersendiri di bawah.",
       "sourceCycle": "Kitaran gaji",
       "sourceHeading": "Sumber pengiraan",
       "sourceNote": "Versi jadual berkanun ialah yang dicap pada slip gaji ini semasa ia dijalankan, bukan yang berkuat kuasa hari ini.",
@@ -10519,6 +10521,7 @@
       "yearHeading": "Langkah 1 [E] — jumlah potongan cukai bulanan bagi tahun",
       "yearNoAdditional": "Bulan ini tidak membayar saraan tambahan, jadi langkah jumlah tahunan dalam pengiraan tidak dijalankan.",
       "yearNote": "Langkah ini menyuap pengiraan saraan tambahan: cukai tahun atas P₂ tolak jumlah ini ialah amaun tambahan bagi bulan tersebut.",
+      "yearNoteZakat": "Langkah ini menyuap pengiraan saraan tambahan: cukai tahun atas P₂, tolak jumlah ini dan tolak zakat yang telah dibayar tahun ini, ialah amaun tambahan bagi bulan tersebut.",
       "yearTotalMtd": "Jumlah MTD bagi tahun yang telah diambil kira",
       "yearTotalTax": "Jumlah cukai bagi tahun atas P₂",
       "fieldIdentityNo": "Identification No. (NRIC)",
@@ -49479,13 +49482,64 @@
       "inactive": "Pilih pekerja aktif.",
       "locked": "Angka PAT dikunci apabila semakan yang terjejas mencapai kelulusan Pengerusi Eksekutif.",
       "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
-      "replacement": "Tambah pengganti dahulu: semakan yang terbuka akan ditinggalkan tanpa peranan ini. Namakan orang lain dan bukannya mengosongkan yang ini."
+      "replacement": "Tambah pengganti dahulu: semakan yang terbuka akan ditinggalkan tanpa peranan ini. Namakan orang lain dan bukannya mengosongkan yang ini.",
+      "unavailable": "Semakan ini tidak lagi boleh dipindahkan ke Unit Perniagaan baharu."
     },
     "toast": {
       "saved": "Disimpan"
     },
     "patInputsLink": "Versi, import dan eksport PAT",
-    "plansState": "Peringkat: {state} · Tarikh petikan senarai pekerja: {snapshot}"
+    "plansState": "Peringkat: {state} · Tarikh petikan senarai pekerja: {snapshot}",
+    "sync": {
+      "title": "Perubahan organisasi",
+      "summary": "{count, plural, other {# perubahan}} sejak {date}",
+      "pending": "{count, plural, other {# semakan selepas Draf menunggu keputusan}}",
+      "kinds": {
+        "new": "{count, plural, other {# syarikat baharu}}",
+        "moved": "{count} dipindahkan",
+        "renamed": "{count} dinamakan semula",
+        "bu_renamed": "{count, plural, other {# Unit Perniagaan dinamakan semula}}",
+        "not_listed": "{count} tidak disenaraikan"
+      },
+      "item": {
+        "new": "{company}: syarikat baharu di bawah {unit}",
+        "moved": "{company}: dipindahkan dari {from} ke {to} pada {date}",
+        "renamed": "{company}: dinamakan semula daripada {from}",
+        "bu_renamed": "{company}: Unit Perniagaan dinamakan semula daripada {from} kepada {to}",
+        "not_listed": "{company}: tidak disenaraikan mulai {date}"
+      },
+      "review": "Semak",
+      "markAll": "Tandakan semua telah disemak",
+      "markOne": "Tandakan telah disemak",
+      "more": "{count} perubahan lagi tersenarai dalam Aktiviti.",
+      "flags": {
+        "new": "Baharu – namakan CEO Syarikat, CEO BU, PBP dan masukkan PAT",
+        "moved": "Dipindahkan dari {from} pada {date} – semak CEO BU dan laluan",
+        "renamed": "Dinamakan semula daripada {from}",
+        "bu_renamed": "Unit Perniagaan dinamakan semula daripada {from}",
+        "blocked": "Semakan tidak dipindahkan: {unit} tidak ditetapkan kepada syarikat ini dalam Label Sistem",
+        "next": "Berpindah ke {unit} pada {date}",
+        "noReview": "Belum ada semakan"
+      },
+      "seat": {
+        "inactive": "{seat} tidak lagi aktif – pilih pengganti",
+        "moved": "{seat} bertukar jawatan – pilih pengganti"
+      },
+      "decide": {
+        "question": "Organisasi berubah selepas dikeluarkan – gunakan pada semakan ini?",
+        "detail": "Gunakan memindahkan semakan dari {from} ke {to} dan kepada CEO BU Unit Perniagaan itu. Kekalkan membiarkannya seperti yang dikeluarkan.",
+        "apply": "Gunakan",
+        "keep": "Kekalkan",
+        "reason": "Sebab (sekurang-kurangnya 10 aksara)",
+        "submit": "Simpan keputusan"
+      },
+      "notListed": {
+        "title": "Tidak disenaraikan ({count})",
+        "help": "Syarikat yang dikecualikan daripada tahun ganjaran ini, dengan sebab dan tarikh. Semakan syarikat yang diarkibkan tidak pernah ditarik balik secara automatik: Ganjaran Kumpulan membuat keputusan dalam Kelulusan.",
+        "since": "sejak {date}"
+      },
+      "noBusinessUnit": "Tiada Unit Perniagaan"
+    }
   },
   "rewardEligibility": {
     "offcycle": {

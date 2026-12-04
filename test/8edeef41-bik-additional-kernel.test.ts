@@ -69,12 +69,12 @@ describe('8edeef41 BIK/VOLA Additional through the payroll kernel', () => {
     await setPayrollBatchComponent(ctx, { batchId: july.batchId, employmentId: n.employmentId, componentId: normal.id, amount: BKBOP });
     await generatePayslips(ctx, { batchId: july.batchId });
     const sa = await slip(july.batchId, a.employmentId), sn = await slip(july.batchId, n.employmentId), s0 = await slip(july.batchId, none.employmentId);
-    // Additional: Y1 9,000, Yt 4,111, Kt 0, P1 41,000, P2 45,111, MTD 160.00 + 246.70.
-    expect(st(sa).pcbMeta.trace).toMatchObject({ Y1: 9000, Yt: BKBOP, Kt: 0, taxOnP1: 960, totalTaxYear: 1206.66, mtdNormalCalc: 160, mtdAdditionalCalc: 246.7 });
+    // Additional: Y1 9,000, Yt 4,111, Kt 0, P1 41,000, P2 45,111, MTD 160.00 + 246.66 (84c6bd0d: legs unrounded) → 406.66 → 406.70 once.
+    expect(st(sa).pcbMeta.trace).toMatchObject({ Y1: 9000, Yt: BKBOP, Kt: 0, taxOnP1: 960, totalTaxYear: 1206.66, mtdNormalCalc: 160, mtdAdditionalCalc: 246.66 });
     expect(st(sa).pcbMeta.P1).toBe(41000); expect(st(sa).pcbMeta.P2).toBe(45111);
     expect(pcb(sa)).toBe(406.7); expect(Number(st(sa).pcbBonus)).toBe(246.7);
-    // Normal: Y1 13,111, P1 65,666, MTD 537.25, no Yt.
-    expect(st(sn).pcbMeta.trace).toMatchObject({ Y1: 13111, Yt: 0, taxOnP1: 3223.26, mtdNormalCalc: 537.25 });
+    // Normal: Y1 13,111, P1 65,666, C 537.21 (84c6bd0d: unrounded) → MTD 537.25, no Yt.
+    expect(st(sn).pcbMeta.trace).toMatchObject({ Y1: 13111, Yt: 0, taxOnP1: 3223.26, mtdNormalCalc: 537.21 });
     expect(st(sn).pcbMeta.P1).toBe(65666); expect(pcb(sn)).toBe(537.25); expect(Number(st(sn).pcbBonus)).toBe(0);
     for (const s of [sa, sn]) {
       expect(s.grossPay).toBe(s0.grossPay); expect(Number(s.bonus)).toBe(0);

@@ -961,18 +961,20 @@ describe('§4 only an administrator for the company can delete it', () => {
     const fns = [...new Set(COMPANY_REFERRERS.flatMap((r) => (r.deleteFunction ? [r.deleteFunction] : [])))];
     // 5851 added the Recruitment setup remover (stages, processes and archive reasons, which the app role
     // cannot DELETE); it is held to exactly the same definer/search_path/execute contract.
-    expect(fns).toEqual(['app.delete_unused_usage_snapshots', 'app.recruitment_delete_company_setup']);
+    // 8170 (3ce28eef) added the Rewards organisation sync's remover (its last seen list and detected changes).
+    expect(fns.sort()).toEqual(['app.delete_unused_usage_snapshots', 'app.recruitment_delete_company_setup', 'app.reward_org_delete_company']);
     const rows = (await owner.db.execute(sql`
       select p.proname, p.prosecdef, p.proconfig,
              has_function_privilege('ai_hr_app', p.oid, 'EXECUTE') as app_exec,
              exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as public_exec
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'app' and p.proname in ('delete_unused_usage_snapshots', 'recruitment_delete_company_setup')
+       where n.nspname = 'app' and p.proname in ('delete_unused_usage_snapshots', 'recruitment_delete_company_setup', 'reward_org_delete_company')
        order by p.proname
     `)) as unknown as { proname: string; prosecdef: boolean; proconfig: string[]; app_exec: boolean; public_exec: boolean }[];
     expect(rows).toEqual([
       { proname: 'delete_unused_usage_snapshots', prosecdef: true, proconfig: ['search_path=pg_catalog, public, pg_temp'], app_exec: true, public_exec: false },
       { proname: 'recruitment_delete_company_setup', prosecdef: true, proconfig: ['search_path=pg_catalog, public, app, pg_temp'], app_exec: true, public_exec: false },
+      { proname: 'reward_org_delete_company', prosecdef: true, proconfig: ['search_path=pg_catalog, public, pg_temp'], app_exec: true, public_exec: false },
     ]);
   });
 });

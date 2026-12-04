@@ -141,6 +141,10 @@ export type PcbTrace = {
   mtdNormalFloored: number;
   mtdAdditionalFloored: number;
   zakatLeftover: number;
+  /** 84c6bd0d — 2 when the legs above are unrounded and the 5-sen round-up was applied once, to
+   *  `mtdBeforeRounding`; absent on payslips calculated before that change, whose legs were rounded first. */
+  roundingVersion?: 2;
+  mtdBeforeRounding: number | null;
 };
 
 /**
@@ -435,6 +439,8 @@ function readTrace(raw: unknown, savedChildRelief?: unknown): PcbTrace | null {
     mtdNormalFloored: n(t.mtdNormalFloored),
     mtdAdditionalFloored: n(t.mtdAdditionalFloored),
     zakatLeftover: n(t.zakatLeftover),
+    ...(t.roundingVersion === 2 ? { roundingVersion: 2 as const } : {}),
+    mtdBeforeRounding: t.roundingVersion === 2 && hasRecordedNumbers(t, ['mtdBeforeRounding']) ? (t.mtdBeforeRounding as number) : null,
   };
 }
 
