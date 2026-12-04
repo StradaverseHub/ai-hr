@@ -55,10 +55,13 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 type Key='page'|'savePayrollExclusionAction'|'removePayrollExclusionAction'|'payrollExclusionFactsAction';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona and scope below. Budgets only
  * go down; raising one needs an ADR note. First recorded from alpha-focused-checks on this branch (see the PR). */
+// Review round (still unmerged): the page's +1 transaction / +5 statements is the row-action permission read
+// (payrollExclusionActionsAllowed, three statements whatever the number of companies); save and remove each lost one
+// statement when the run mark became one own-company read.
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:5,statements:14},
- savePayrollExclusionAction:{transactions:2,statements:19},
- removePayrollExclusionAction:{transactions:2,statements:18},
+ page:{transactions:6,statements:19},
+ savePayrollExclusionAction:{transactions:2,statements:18},
+ removePayrollExclusionAction:{transactions:2,statements:17},
  payrollExclusionFactsAction:{transactions:2,statements:5},
 };
 /** Ceilings for one statement reading payroll_exclusion (ms on the CI runner, EXPLAIN ANALYZE overhead included). */

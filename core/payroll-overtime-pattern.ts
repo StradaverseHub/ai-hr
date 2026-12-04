@@ -52,6 +52,14 @@ function record(raw:unknown):Record<string,unknown>|null{return raw&&typeof raw=
 function periodEnd(period:string){if(!/^\d{4}-\d{2}$/.test(period))fail('invalid');const [y,m]=period.split('-').map(Number);if(m<1||m>12)fail('invalid');return period+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0');}
 async function financial(tx:Tx,companyId:string){const rows=await tx.execute(sql`select app.can_admin_payroll_for(${companyId}::uuid) as allowed`) as unknown as {allowed:boolean}[];if(!rows[0]?.allowed)fail('permission');}
 
+/** Board 6c833a14 — generation's check over the formula overtime cash it is about to pay: a line dated on a day a
+ * Payroll Exclusion of the run's company covers is refused by name ('coverage'), the transfer's own refusal. One
+ * statement for every line; the cash reader itself is unchanged. */
+export async function assertNoExcludedOvertimeCashTx(tx:Tx,p:{companyId:string;lines:readonly {employmentId:string;date:string}[]}){
+ if(!p.lines.length)return;
+ if((await payrollExcludedDaysTx(tx,{companyId:p.companyId,days:p.lines.map(l=>({employmentId:l.employmentId,date:l.date}))})).size)fail('coverage');
+}
+
 /** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal. */
 export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{companyId:string;from:string;to:string;employmentIds?:readonly string[];refuseUnresolved?:boolean;payPeriod?:string}){
  await financial(tx,p.companyId);
@@ -221,11 +229,7 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
 
 /** Retained obligations remain readable after Attendance module removal. No employee/source locks here. */
 export async function readPayrollOvertimePatternCashTx(tx:Tx,ctx:SessionContext,p:{batchId:string}):Promise<PayrollOvertimePatternCash>{
- const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const lines:PayrollOvertimePatternLine[]=[];
- // 6c833a14 — a settled day a Payroll Exclusion takes out of this company's pay is refused by name, like a day another
- // company owns (targetTx 'coverage'); one statement for every claim.
- if(claims.length){const [run]=await tx.select({companyId:payrollBatch.companyId}).from(payrollBatch).where(eq(payrollBatch.id,p.batchId)).limit(1);
-  if(run&&(await payrollExcludedDaysTx(tx,{companyId:run.companyId,days:claims.map(c=>({employmentId:c.source.employmentId,date:c.source.attendanceDate}))})).size)fail('coverage');}const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
+ const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const lines:PayrollOvertimePatternLine[]=[];const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
  for(const claim of claims){
   if(claim.settlement.formulaBindingId){const bindingId=claim.settlement.formulaBindingId;let proof=formulaBindings.get(bindingId);if(!proof){const [batch]=await tx.select().from(payrollBatch).where(eq(payrollBatch.id,p.batchId));if(!batch)fail('unavailable');proof=await readAttendanceFormulaOvertimeBindingTx(tx,ctx,bindingId,batch);formulaBindings.set(bindingId,proof);}
    const day=proof.days.find(day=>day.sourceId===claim.source.id);if(!day)fail('coverage');

@@ -35,7 +35,7 @@ import {
   lockPayrollPeriodsTx, lockPayrollBatchPeriodTx, lockNativePayrollPeriodsTx,
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
-import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -4909,6 +4909,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // Formula cash is always a Payroll input, including when individual transaction pay is disabled.
     // Read under the batch lock without employee/source locks (the inverse would deadlock Attendance writers).
     const formulaCash = await readPayrollOvertimePatternCashTx(tx, ctx, { batchId: p.batchId });
+    await assertNoExcludedOvertimeCashTx(tx, { companyId: batch.companyId, lines: formulaCash.lines }); // 6c833a14
     const formulaSchedule = await loadBatchCutOffSchedule(tx, batch.companyId);
     const formulaWindow = await unionTypeWindow(tx, formulaSchedule, batch.companyId, 'overtime', payPeriod);
     const formulaCoverage = await readPayrollOvertimeCoverageTx(tx, ctx, { companyId: batch.companyId,

@@ -387,12 +387,13 @@ describe('6c833a14 Payroll Exclusion', () => {
     await generatePayslips(ctx, { batchId });
     expect(await slip(batchId, moved.employmentId)).toBeUndefined();
 
-    // The backstop: the save saw a whole month in the first company; the move is recorded afterwards.
+    // The backstop: the save saw a whole month in the first company; the move is recorded afterwards (a past date, so
+    // the company history changes now rather than when a future-dated move takes effect).
     const later = await hire('Fictional Moves After Save');
-    await exclude(later.employmentId, '2026-12-01', '2026-12-20');
-    await createMovementEvent(ctx, { employmentId: later.employmentId, kind: 'entityTransfer', effectiveDate: '2026-12-16', companyId: two.companyId, departmentId: two.departmentId });
-    const { batchId: december } = await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-12' });
-    await expect(generatePayslips(ctx, { batchId: december })).rejects.toMatchObject({ name: 'PayrollExclusionUnpayableMonthError', period: '2026-12' });
-    expect(await slip(december, later.employmentId)).toBeUndefined();
+    await exclude(later.employmentId, '2026-10-01', '2026-10-20');
+    await createMovementEvent(ctx, { employmentId: later.employmentId, kind: 'entityTransfer', effectiveDate: '2026-10-16', companyId: two.companyId, departmentId: two.departmentId });
+    const { batchId: october } = await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-10' });
+    await expect(generatePayslips(ctx, { batchId: october })).rejects.toMatchObject({ name: 'PayrollExclusionUnpayableMonthError', period: '2026-10' });
+    expect(await slip(october, later.employmentId)).toBeUndefined();
   });
 });
