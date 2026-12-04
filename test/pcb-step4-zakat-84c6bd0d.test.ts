@@ -35,7 +35,7 @@ describe('84c6bd0d — Step 4 subtracts accumulated zakat', () => {
   });
 
   it('works the LHDN slip sequence to the sen', () => {
-    const t = november.snapshot.trace;
+    const t = november.snapshot.trace!;
     expect(november.snapshot.P1).toBe(63000);
     expect(november.snapshot.P2).toBe(66000);
     expect(t.taxOnP1).toBe(2930);
@@ -67,8 +67,8 @@ describe('84c6bd0d — Step 4 subtracts accumulated zakat', () => {
     });
     // Without zakat: C = (2,930 − 1,199.97) / 2 = 865.015 → 865.01; MTD(B) = 1,199.97 + 1,730.02 = 2,929.99;
     // MTD(C) = 3,260.00 − 2,929.99 = 330.01. The additional leg is the tax the bonus adds, with or without zakat.
-    expect(noZakat.snapshot.trace.mtdAdditionalCalc).toBe(330.01);
-    expect(november.snapshot.trace.mtdAdditionalCalc).toBe(noZakat.snapshot.trace.mtdAdditionalCalc);
+    expect(noZakat.snapshot.trace!.mtdAdditionalCalc).toBe(330.01);
+    expect(november.snapshot.trace!.mtdAdditionalCalc).toBe(noZakat.snapshot.trace!.mtdAdditionalCalc);
   });
 
   it('a December bonus (n = 0) with zakat paid earlier in the year', () => {
@@ -85,9 +85,9 @@ describe('84c6bd0d — Step 4 subtracts accumulated zakat', () => {
       additional: 5000,
       epfOnAdditional: 0,
     });
-    expect(december.snapshot.trace.mtdNormalCalc).toBe(40.02);
-    expect(december.snapshot.trace.totalMtdYear).toBe(2440);
-    expect(december.snapshot.trace.mtdAdditionalCalc).toBe(550);
+    expect(december.snapshot.trace!.mtdNormalCalc).toBe(40.02);
+    expect(december.snapshot.trace!.totalMtdYear).toBe(2440);
+    expect(december.snapshot.trace!.mtdAdditionalCalc).toBe(550);
     expect(december.total).toBe(590.05);
     expect(december.normal).toBe(40.05);
     expect(december.additional).toBe(550);
@@ -107,7 +107,7 @@ describe('84c6bd0d — rounding once leaves an ordinary month unchanged', () => 
       acc: { netRemuneration: 30000, epfClaimed: 3300, pcbPaid: 600, zakatPaid: 200 },
     });
     expect(july.snapshot.P1).toBe(50300);
-    expect(july.snapshot.trace.mtdNormalCalc).toBe(122.16);
+    expect(july.snapshot.trace!.mtdNormalCalc).toBe(122.16);
     expect(july.total).toBe(122.2);
     expect(july.normal).toBe(122.2);
     expect(july.additional).toBe(0);
