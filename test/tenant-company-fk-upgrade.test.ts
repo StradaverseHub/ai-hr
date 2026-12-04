@@ -366,6 +366,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper, no key).
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
+ // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
+ {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1756,6 +1758,32 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
+   // 8230 (bdaae643): the Business Unit change commands and reads, and the re-tag admission/plan/start, are the
+   // application's; the company_bu_* helpers and the owner-only close-open-runs data step have no grant.
+   {fn:'app.company_bu_at(uuid,date)',app:false},
+   {fn:'app.company_bu_doer_authorised(uuid,uuid[])',app:false},
+   {fn:'app.company_bu_independent(uuid,uuid)',app:false},
+   {fn:'app.company_bu_group_rewards()',app:false},
+   {fn:'app.company_bu_may_check(uuid,uuid)',app:false},
+   {fn:'app.company_bu_user_name(uuid)',app:false},
+   {fn:'app.company_bu_footprint()',app:false},
+   {fn:'app.company_bu_population(uuid,date)',app:false},
+   {fn:'app.company_bu_checker_recipients(uuid,uuid[])',app:false},
+   {fn:'app.company_bu_notice_valid(notification)',app:false},
+   {fn:'app.company_business_unit_preview(jsonb)',app:true},
+   {fn:'app.request_company_business_unit(jsonb)',app:true},
+   {fn:'app.decide_company_business_unit(uuid,boolean,text)',app:true},
+   {fn:'app.withdraw_company_business_unit(uuid,uuid)',app:true},
+   {fn:'app.company_business_unit_retag_plan(uuid)',app:true},
+   {fn:'app.company_business_unit_retag_started(uuid,uuid)',app:true},
+   {fn:'app.company_business_unit_retag_admit(uuid)',app:true},
+   {fn:'app.company_business_unit_retag_authorised(uuid,uuid)',app:true},
+   {fn:'app.company_business_unit_list(uuid[])',app:true},
+   {fn:'app.company_business_unit_choices(uuid[])',app:true},
+   {fn:'app.company_business_unit_waiting_for_me()',app:true},
+   {fn:'app.company_business_unit_batch(uuid)',app:true},
+   {fn:'app.company_business_unit_history(uuid)',app:true},
+   {fn:'app.company_organisation_close_open_runs(uuid,boolean)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
