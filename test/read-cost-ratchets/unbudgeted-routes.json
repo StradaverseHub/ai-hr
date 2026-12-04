@@ -50,7 +50,6 @@
  "app/admin/actions.ts#setAttendancePolicyAction",
  "app/admin/actions.ts#setCompanyBankProfileAction",
  "app/admin/actions.ts#setCompanyLogoAction",
- "app/admin/actions.ts#setCompanyParentAction",
  "app/admin/actions.ts#setCompanyStatutoryAction",
  "app/admin/actions.ts#setCompanyStatutoryAuthorityAction",
  "app/admin/actions.ts#setLeaveEncashmentPolicyAction",
