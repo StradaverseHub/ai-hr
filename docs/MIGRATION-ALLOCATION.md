@@ -1,3 +1,20 @@
+# Board 6c833a14 follow-up: payroll_exclusion has no application DELETE, 5 December 2026
+
+Reserve `8330_payroll_exclusion_revoke_delete`, journal index `11730`, timestamp `1795495008330`, SQL SHA-256
+`c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34`. Slot assigned by the board-round coordinator
+(5 December 2026). Built on main `1f07f55517`, whose journal ends at `8210` (index `11610`); a scan of the origin branches
+on 5 December 2026 found 8230, 8250, 8270, 8290 and 8310 held by open branches and nothing at `8330`. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving
+after 8330 is applied would be silently skipped.
+
+One statement, `REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.payroll_exclusion FROM ai_hr_app`. Staging's
+read-only acceptance found `ai_hr_app` holding DELETE on the 8210 table, given by the installation's
+`ALTER DEFAULT PRIVILEGES FOR ROLE ai_hr_owner` (deploy/bootstrap-db.sql), although 8210 grants only SELECT, INSERT and
+UPDATE. Revoking a privilege that is not held is a no-op. No row, column, policy, function or other grant changes, no
+Access-exclusive lock. The 8170 tables (`reward_year_cycle`, `reward_org_seen`, `reward_org_change`) already run
+`REVOKE ALL ... FROM PUBLIC,ai_hr_app` and 8190 creates no table, so nothing else from this round needs the same fix.
+This entry carries no deployment authority.
+
 # Board 6c833a14: Payroll Exclusion, 4 December 2026
 
 Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256
