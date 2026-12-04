@@ -404,7 +404,10 @@ BEGIN
   PERFORM set_config('app.reward_roster_unit',p_unit::text,true);
  ELSE
   IF NOT app.reward_source_roster_allowed(p_unit) THEN RAISE EXCEPTION 'Your Rewards role does not permit this action.' USING ERRCODE='42501';END IF;
-  IF p_as_of IS NULL OR p_as_of>timezone('Asia/Kuala_Lumpur',now())::date THEN RAISE EXCEPTION 'The snapshot date cannot be in the future.' USING ERRCODE='22023';END IF;
+  -- Never a future date, except a year's final 31 December once that data is taken (the late correction's preview).
+  IF p_as_of IS NULL OR (p_as_of>timezone('Asia/Kuala_Lumpur',now())::date
+   AND NOT EXISTS(SELECT 1 FROM public.reward_year_data y WHERE y.tenant_id=t AND y.state='final' AND y.final_as_of=p_as_of))
+  THEN RAISE EXCEPTION 'The snapshot date cannot be in the future.' USING ERRCODE='22023';END IF;
   PERFORM set_config('app.reward_roster_unit',p_unit::text,true);
  END IF;
  SELECT * INTO u FROM public.reward_unit WHERE tenant_id=t AND id=p_unit AND deleted_at IS NULL AND kind='annual';

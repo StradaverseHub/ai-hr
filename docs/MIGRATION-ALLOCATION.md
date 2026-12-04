@@ -18,7 +18,7 @@ deployment authority.
 # Boards 182c7136 + 88e26a6f: the Rewards nightly employee-data sync and the reward year's data, 5 December 2026
 
 Reserve `8270_reward_year_data_sync`, journal index `11670`, timestamp `1795495008270`, SQL SHA-256
-`745690f56aabc939bdf20460022984d15722890bdaa168718c735c9f3e62ba5e`. Built on main `17175126a2`, whose journal ends at
+`316e93ebad0ec8fb21dfe27b6d17e830a4834caa2bbb07bda555568cb56242a7`. Built on main `17175126a2`, whose journal ends at
 `8190` (index `11590`); merged with main `1f07f55517`, whose journal ends at `8210` (index `11610`), so the order is
 8170 -> 8190 -> 8210 -> 8270 (8230 for bdaae643 sorts between 8210 and 8270 when it lands). The coordinator allocated 8270
 on 4 December 2026 with `8230` (bdaae643), `8250` (another session) and `8290`/`8310` reserved; the timestamp sorts above
