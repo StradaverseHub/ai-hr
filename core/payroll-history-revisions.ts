@@ -1031,11 +1031,12 @@ export async function payrollHistoryImportGroup(ctx:SessionContext,batchId:strin
  assertModuleGate(ctx,'payroll');if(!uuid.test(batchId))return null;
  return withTenant(ctx,async tx=>{
   await principal(tx,ctx);
-  const runs=await tx.execute<{batchId:string;attemptId:string;sourceName:string;importedAt:Date|string;companyId:string;companyName:string;currency:string|null;payPeriod:string;payrollCycleId:string|null;cycleName:string|null;employeeCount:number|null}>(sql`
+  const runs=await tx.execute<{batchId:string;attemptId:string;sourceName:string;importedAt:Date|string;companyId:string;companyName:string;currency:string|null;payPeriod:string;payrollCycleId:string|null;cycleName:string|null;employeeCount:number|null;removal:boolean}>(sql`
    with anchor as(select b.company_id,b.pay_period,b.payroll_cycle_id,lower(btrim(coalesce(b.history_import_cycle_name,''))) as cycle_key
     from payroll_batch b where b.id=${batchId}::uuid and b.history_import_attempt_id is not null)
    select b.id as "batchId",b.history_import_attempt_id as "attemptId",a.source_name as "sourceName",a.created_at as "importedAt",b.company_id as "companyId",c.legal_name as "companyName",c.currency as "currency",
-    b.pay_period as "payPeriod",b.payroll_cycle_id as "payrollCycleId",coalesce(pc.name,b.history_import_cycle_name) as "cycleName",e.employee_count as "employeeCount"
+    b.pay_period as "payPeriod",b.payroll_cycle_id as "payrollCycleId",coalesce(pc.name,b.history_import_cycle_name) as "cycleName",e.employee_count as "employeeCount",
+    coalesce(a.plan->'maintenance'->>'mode' in ('remove_batch','remove_items'),false) as "removal"
    from anchor x
    join payroll_batch b on b.company_id=x.company_id and b.pay_period=x.pay_period and b.payroll_cycle_id is not distinct from x.payroll_cycle_id
     and b.history_import_attempt_id is not null and lower(btrim(coalesce(b.history_import_cycle_name,'')))=x.cycle_key
@@ -1046,7 +1047,9 @@ export async function payrollHistoryImportGroup(ctx:SessionContext,batchId:strin
    order by a.created_at desc,b.id
    limit ${HISTORY_GROUP_RUN_LIMIT+1}`);
   const anchor=runs.find(row=>row.batchId===batchId)??runs[0];if(!anchor)return null;
-  const chosen=runs.slice(0,HISTORY_GROUP_RUN_LIMIT),attemptIds=[...new Set(chosen.map(row=>row.attemptId))],batchIds=chosen.map(row=>row.batchId);
+  // 02e2e6f6 — a reviewed removal's own run (the results it restored) is not an import: it is neither listed nor offered
+  // for Revert, while the employees it holds are still listed below.
+  const listedRuns=runs.slice(0,HISTORY_GROUP_RUN_LIMIT),chosen=listedRuns.filter(row=>!row.removal),attemptIds=[...new Set(chosen.map(row=>row.attemptId))],batchIds=listedRuns.map(row=>row.batchId);
   const reverted=new Set((await tx.select({attemptId:historyEvent.attemptId}).from(historyEvent).where(and(inArray(historyEvent.attemptId,attemptIds),eq(historyEvent.kind,'reverted')))).map(row=>row.attemptId));
   const revertedHere=new Set(anchor.payrollCycleId?(await tx.select({attemptId:domainEvent.aggregateId}).from(domainEvent).where(and(eq(domainEvent.aggregateType,'payroll-history-import'),inArray(domainEvent.aggregateId,attemptIds),
    eq(domainEvent.eventType,PAYROLL_HISTORY_SCOPE_REVERTED),sql`${domainEvent.payload}->'scope'=${JSON.stringify({companyId:anchor.companyId,period:anchor.payPeriod,cycleId:anchor.payrollCycleId})}::jsonb`))).map(row=>row.attemptId):[]);
