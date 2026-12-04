@@ -10,6 +10,9 @@ import {REWARD_READINESS_CODES,REWARD_READINESS_ITEMS,REWARD_READINESS_LIVE,REWA
  REWARD_READINESS_WHERE_INTERIM,REWARD_READINESS_WHERE_LABELS,rewardReadinessChecks,rewardReadinessFilter,rewardReadinessShows,rewardReadinessSummary,rewardReadinessTask,
  type RewardReadinessFacts} from '../packs/rewards/readiness-model';
 import {REWARD_COMPANY_CHECKS,REWARD_COMPANY_CHECK_PAGES,rewardCompanyOpenable,rewardCompanyRows,rewardCompanyRowsShown,rewardCompanyStatus} from '../packs/rewards/readiness-model';
+import {REWARD_COMPANY_NO_REVIEW_CHECKS,REWARD_COMPANY_NO_REVIEW_PAGE,REWARD_COMPANY_STATUSES,rewardCompanyRowKey,rewardReadinessDue,rewardReadinessOverdue,rewardReadinessRatingsYear,
+ rewardReadinessWeeks,type RewardReadinessCheck} from '../packs/rewards/readiness-model';
+import {createTranslator} from 'next-intl';
 import enMessages from '../messages/en.json';
 
 const root=join(__dirname,'..');
@@ -142,5 +145,109 @@ describe('3d3b46d4 Companies model',()=>{
  it('drops unknown check codes and malformed rows from the database read',()=>{
   expect(rewardCompanyRows([row({failing:['pat','unknown'],dataBlockers:'3'}),{unitId:1},null])).toEqual([{...row({failing:['pat'],dataBlockers:3})}]);
   expect(rewardCompanyRows(null)).toEqual([]);
+ });
+});
+
+/* Board c0d8f827 — every result says what it counted, "Not applicable" where nothing applies, the ratings year from
+ * Eligibility & dates, real dates beside the weeks, and companies without a review. */
+describe('c0d8f827 counted checks',()=>{
+ const totals:RewardReadinessFacts={...clean,c01Total:52,c01Early:0,c02Total:52,c04Total:12,o02Total:52,d02Total:1210,d03Total:1210,d05Total:40,branchCompanies:2,d06Total:3,d07Total:1210,
+  m01Total:9,m05Total:4,b02Total:52,b06Total:1,e01Total:12,e02Total:12,g01Total:12,companies:52,reviewedCompanies:12};
+ const t=createTranslator({locale:'en',messages:enMessages,namespace:'rewardReadiness'});
+ const text=(check:RewardReadinessCheck)=>check.messages.map(m=>t(`checks.${m.key}` as 'checks.noIssues',m.values as Record<string,string>)).join(' · ');
+ it('says "x of n" on an issue and "n of n" when in place, with the staff checks naming how many companies they covered',()=>{
+  const ok=rewardReadinessChecks(totals,2026);
+  expect(Object.values(ok).every(c=>c.status==='ok')).toBe(true);
+  expect(ok.B02).toEqual({status:'ok',count:0,total:52,messages:[{key:'B02.okOf',values:{total:52}}]});
+  expect(text(ok.B02)).toBe('52 of 52 companies have PAT target and achieved');
+  expect(text(ok.D03)).toBe('1,210 of 1,210 eligible people have both 2026 ratings · checked in 12 of 52 companies – the rest once their reviews are created');
+  // The coverage note is on staff checks only (they read each review's own staff list).
+  expect(ok.B02.messages.some(m=>m.key==='coverage')).toBe(false);expect(ok.M01.messages.at(-1)).toEqual({key:'coverage',values:{reviewed:12,companies:52}});
+  const bad=rewardReadinessChecks({...totals,d03:6,b02:3},2026);
+  expect(bad.D03).toEqual({status:'issue',count:6,total:1210,messages:[{key:'D03.issueOf',values:{count:6,total:1210,year:2026}},{key:'coverage',values:{reviewed:12,companies:52}}]});
+  expect(text(bad.D03)).toBe('6 of 1,210 eligible people are without a 2026 talent or performance rating · checked in 12 of 52 companies – the rest once their reviews are created');
+  expect(text(bad.B02)).toBe('3 of 52 companies are without PAT target and achieved');
+  // Every company reviewed: no coverage note.
+  expect(rewardReadinessChecks({...totals,reviewedCompanies:52},2026).D03.messages).toEqual([{key:'D03.okOf',values:{total:1210,year:2026}}]);
+ });
+ it('is Not applicable (grey, neither ok nor an issue) where there is nothing to count, and the summary ignores it',()=>{
+  const none=rewardReadinessChecks({...totals,d05Total:0,m05Total:0,branchCompanies:0,b06Total:0,d06Total:0,g01Total:0,m01Total:0},2026);
+  expect(none.D05).toEqual({status:'na',count:0,total:0,messages:[{key:'D05.na'},{key:'coverage',values:{reviewed:12,companies:52}}]});
+  expect(text(none.M05)).toBe('Not applicable – no PPCH companies in this cycle');
+  expect([none.B06.messages[0].key,none.D06.messages[0].key,none.G01.messages[0].key,none.M01.messages[0].key]).toEqual(['B06.na','D06.na','G01.na','na']);
+  expect(rewardReadinessSummary(new Set(),none)).toEqual({total:34,signedOff:0,open:34,liveIssues:0});
+  expect(rewardReadinessShows('issues','D05',new Set(),none)).toBe(false);
+  // No PPCH company: D05/M05 are not applicable even if the denominators were read from elsewhere.
+  expect(rewardReadinessChecks({...totals,branchCompanies:0,d05:0,m05:0},2026).M05.status).toBe('na');
+  // A PPCH company with nothing missing is in place, not "Not applicable".
+  expect(rewardReadinessChecks(totals,2026).M05.status).toBe('ok');
+  // No review created yet: the review-level checks are not applicable, the company-level ones still count.
+  const empty=rewardReadinessChecks({...totals,c04Total:0,e01Total:0,e02Total:0,reviewedCompanies:0,d03Total:0,b02:52},2026);
+  expect([empty.C04.status,empty.E01.status,empty.D03.status,empty.B02.status]).toEqual(['na','na','na','issue']);
+  expect(text(empty.D03)).toBe('Not applicable – nothing to check yet · checked in 0 of 52 companies – the rest once their reviews are created');
+ });
+ it('flags a Company CEO due date on or before the window opening date beside the route order',()=>{
+  const early=rewardReadinessChecks({...totals,c01Early:2,c01Window:'2026-08-20'},2026).C01;
+  expect(early).toEqual({status:'issue',count:2,total:52,messages:[{key:'C01.early',values:{count:2,date:'2026-08-20'}}]});
+  const both=rewardReadinessChecks({...totals,c01Bad:1,c01Early:2,c01Window:'2026-08-20'},2026).C01;
+  expect(both.messages.map(m=>m.key)).toEqual(['C01.issueOf','C01.early']);expect(both.count).toBe(3);
+  expect(t('checks.C01.early',{count:2,date:'20 Aug'})).toBe('2 companies have their Company CEO due date on or before the window opens (20 Aug)');
+ });
+ it('every key a check can produce is an English message',()=>{
+  const sets:Partial<RewardReadinessFacts>[]=[clean,totals,{...totals,c01Bad:1,c01Early:1,c02Bad:1,c04Reviews:1,c04MissingRoles:['gr'],o02:1,o04Inactive:1,d02:1,d03:1,d05:1,d06:1,d07:1,m01:1,m05:1,b02:1,b06:1,e01:1,e02:1,g01:1},
+   {...totals,d05Total:0,m05Total:0,branchCompanies:0,b06Total:0,d06Total:0,g01Total:0,m01Total:0,c01Total:0,c02Total:0,c04Total:0,o02Total:0,d02Total:0,d03Total:0,d07Total:0,b02Total:0,e01Total:0,e02Total:0},
+   {...clean,c01Bad:1,c02Bad:1,c04Reviews:1,o02:1,d02:1,d03:1,d05:1,d06:1,d07:1,m01:1,m05:1,b02:1,b06:1,e01:1,e02:1,g01:1}];
+  const checks=enMessages.rewardReadiness.checks as Record<string,unknown>;
+  const has=(key:string)=>typeof key.split('.').reduce<unknown>((n,k)=>(n as Record<string,unknown>|undefined)?.[k],checks)==='string';
+  const keys=new Set(sets.flatMap(f=>Object.values(rewardReadinessChecks(f,2026)).flatMap(c=>c.messages.map(m=>m.key))));
+  expect(keys.size).toBeGreaterThan(40);
+  for(const key of keys)expect(has(key),key).toBe(true);
+ });
+});
+
+describe('c0d8f827 ratings year and dates',()=>{
+ it('names the ratings year from the performance year in Eligibility & dates, else the reward year',()=>{
+  expect(rewardReadinessRatingsYear('2026-12-31',2026)).toBe(2026);
+  expect(rewardReadinessRatingsYear('2025-12-31',2026)).toBe(2025);
+  expect(rewardReadinessRatingsYear(null,2026)).toBe(2026);expect(rewardReadinessRatingsYear('2026-13-40',2027)).toBe(2027);
+  expect(rewardReadinessTask('D03',rewardReadinessRatingsYear(null,2026))).toBe('Load 2026 talent and performance ratings');
+ });
+ it('counts each item\'s weeks back from the window opening date (T-0 is the day it opens)',()=>{
+  expect(['T-8 wks','T-1 wk','T-0','T-6 to T-3 weeks',''].map(rewardReadinessWeeks)).toEqual([8,1,0,null,null]);
+  // Every catalogue timing is a single week count.
+  for(const item of REWARD_READINESS_ITEMS)expect(rewardReadinessWeeks(item.timing),item.code).not.toBeNull();
+  expect(rewardReadinessDue('T-6 wks','2026-08-20')).toBe('2026-07-09');
+  expect(rewardReadinessDue('T-0','2026-08-20')).toBe('2026-08-20');
+  expect(rewardReadinessDue('T-2 wks','2026-01-05')).toBe('2025-12-22');
+  expect([rewardReadinessDue('T-6 wks',null),rewardReadinessDue('T-6 wks','not a date'),rewardReadinessDue('T-6 to T-3 weeks','2026-08-20')]).toEqual([null,null,null]);
+ });
+ it('is overdue only before today and not signed off',()=>{
+  expect(rewardReadinessOverdue('2026-12-03','2026-12-04',false)).toBe(true);
+  expect(rewardReadinessOverdue('2026-12-04','2026-12-04',false)).toBe(false);
+  expect(rewardReadinessOverdue('2026-12-05','2026-12-04',false)).toBe(false);
+  expect(rewardReadinessOverdue('2026-12-03','2026-12-04',true)).toBe(false);
+  expect(rewardReadinessOverdue(null,'2026-12-04',false)).toBe(false);
+ });
+});
+
+describe('c0d8f827 companies without a review',()=>{
+ const row=(over:Record<string,unknown>={})=>({unitId:null,companyId:'c9',company:'Fictional Delta Bhd',businessUnitCode:'CHGB',businessUnitName:'Fictional Group',planType:'standard',
+  snapshotDate:null,opened:false,openedAt:null,openedByName:null,openReason:null,failing:['pat'],missingRoles:[],dataBlockers:0,canOpen:false,...over});
+ it('reads a null review as "Review not created", never openable, with only the checks that need no review',()=>{
+  const [r]=rewardCompanyRows([row()]);
+  expect(r.unitId).toBeNull();
+  expect(rewardCompanyStatus(r)).toBe('noReview');expect(rewardCompanyStatus({...r,failing:[]})).toBe('noReview');
+  expect(rewardCompanyOpenable({...r,canOpen:true})).toBe(false);
+  expect([...REWARD_COMPANY_STATUSES]).toEqual(['noReview','notReady','ready','opened']);
+  expect([...REWARD_COMPANY_NO_REVIEW_CHECKS]).toEqual(['pat','salaryStructure','bonusMatrix','companyCeo','buCeo','pbp']);
+  expect(existsSync(join('app',REWARD_COMPANY_NO_REVIEW_PAGE,'page.tsx'))).toBe(true);
+  expect(enMessages.rewardReadiness.companies.status.noReview).toBe('Review not created');
+  expect(rewardCompanyRowsShown(rewardCompanyRows([row(),row({unitId:'u1',companyId:'c1',failing:[]})]),{status:'noReview'}).map(x=>x.companyId)).toEqual(['c9']);
+ });
+ it('keys a row by its review, or by its company when there is none',()=>{
+  const [a,b]=rewardCompanyRows([row(),row({unitId:'u1',companyId:'c1'})]);
+  expect([rewardCompanyRowKey(a),rewardCompanyRowKey(b)]).not.toContain(undefined);
+  expect(rewardCompanyRowKey(a)).not.toBe(rewardCompanyRowKey(b));
+  expect(rewardCompanyRowKey(b)).toBe('u1');
  });
 });
