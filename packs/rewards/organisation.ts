@@ -9,7 +9,7 @@ import {previewRewardPatBatch,saveRewardPatBatch} from './pat-inputs';
 import {rewardPageRowSql} from './page-rows';
 import {rewardOffcycleSectionFrom,type RewardOffcycleSection,type RewardOffcycleSectionRaw} from './offcycle-section';
 import {REWARD_DATES_ROUTE_ROWS,REWARD_ROUTE_STEPS,REWARD_SETTING_DATE_KEYS,rewardCycleSettingsSchema,rewardEffectiveSettings,rewardSettingsIssues,
- type RewardCycleSettings,type RewardDerivedSettings,type RewardOrgReadinessFacts,type RewardSettingsIssue} from './organisation-model';
+ type RewardCycleSettings,type RewardDerivedSettings,type RewardOrgChange,type RewardOrgChanges,type RewardOrgReadinessFacts,type RewardSettingsIssue} from './organisation-model';
 export * from './organisation-model';
 
 /** Boards ae15b9d4 (Organisation & route) and 08405a0f (Eligibility & dates)
@@ -26,10 +26,16 @@ export * from './organisation-model';
  * and change log); bonus structure in each review's policy (from the plan's bonus library, read only here); business
  * unit mapping in the review and Employee Core's Group structure (read only here); Access names in reward_member.
  *
+ * Board 3ce28eef: the companies are the reward year's one list (app.reward_year_companies, migration 8170: the Group
+ * structure through app.company_business_unit_facts and System Labels), with or without a review, all in the year's
+ * one cycle; organisation changes found by the background sync (reward_org_change) are flagged until Group Rewards marks
+ * them reviewed, and a review past Draft waits for Group Rewards to Apply or Keep a move, with a reason.
+ *
  * Reads: the whole page is one statement (app.reward_org_route) for the cycle, whatever the number of companies.
  * Writes: one definer call and one change-log row (area "preparation", shown in Activity) per save. */
-export type RewardOrgSeat={employmentId:string;name:string;grade:string|null;company:string|null;active:boolean};
-export type RewardOrgCompany={companyId:string;company:string;unitId:string;status:string;businessUnitId:string;businessUnit:string|null;
+export type RewardOrgSeat={employmentId:string;name:string;grade:string|null;company:string|null;active:boolean;moved?:boolean};
+export type RewardOrgCompany={companyId:string;company:string;unitId:string|null;status:string|null;businessUnitId:string|null;businessUnit:string|null;reviewBusinessUnitId?:string|null;
+ next?:{businessUnitId:string;businessUnit:string|null;effectiveOn:string}|null;flags?:RewardOrgChange[];
  coreStatus:string|null;coreBusinessUnitId:string|null;coreBusinessUnit:string|null;bonusStructure:'standard'|'branch'|null;
  seats:{bu:RewardOrgSeat|null;bg:RewardOrgSeat|null;pbp:RewardOrgSeat|null};access:{bu:string[];bg:string[]};
  pat:{revision:number;inputs:{targetCents:number|null;forecastCents:number|null;actualCents:number|null;targetMonthsBp:number}}|null;patRevision:number;
@@ -41,16 +47,20 @@ export type RewardOrganisation={
  senior:{employmentId:string;name:string;grade:string|null;company:string|null}[];facts:RewardOrgReadinessFacts;
  /** Board ab2ec873: the whole-group review plans (moved from All reviews), for whole-group Rewards roles only. */
  plans:RewardWholeGroupPlanSummary[];
+ /** Board 3ce28eef: the reward year, its unreviewed organisation changes and the companies not listed this year. */
+ year:number;changes:RewardOrgChanges;notListed:RewardOrgNotListed[];
  /** Board c0085e6b: Eligibility & dates › Off-cycle (null on Organisation & route). */
  offcycle:RewardOffcycleSection|null;
 };
+export type RewardOrgNotListed={companyId:string;company:string;reason:string;since:string|null};
 export type RewardWholeGroupPlanSummary={id:string;cycle:string;year:number;snapshot:string;state:'draft'|'pending'|'approved';companies:string[]};
 type Raw={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number}|null;canEdit:boolean;patVisible:boolean;
  setting?:{settings:unknown;revision:number;updatedAt:string|null;updatedByName:string|null}|null;derived?:RewardDerivedSettings;
- companies?:RewardOrgCompany[];senior?:RewardOrganisation['senior'];facts?:Partial<RewardOrgReadinessFacts>|null};
+ companies?:RewardOrgCompany[];senior?:RewardOrganisation['senior'];facts?:Partial<RewardOrgReadinessFacts>|null;
+ year?:number;changes?:Partial<RewardOrgChanges>|null;notListed?:RewardOrgNotListed[]|null};
 
 export class RewardOrgError extends Error{
- constructor(public code:'forbidden'|'invalid'|'changed'|'inactive'|'locked'|'replacement',message:string,public issues:RewardSettingsIssue[]=[]){super(message);this.name='RewardOrgError';}
+ constructor(public code:'forbidden'|'invalid'|'changed'|'inactive'|'locked'|'replacement'|'unavailable',message:string,public issues:RewardSettingsIssue[]=[]){super(message);this.name='RewardOrgError';}
 }
 const uuid=z.uuid();
 const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
@@ -59,14 +69,16 @@ function shape(raw:Raw|null,plans:RewardWholeGroupPlanSummary[]=[],offcycle:Rewa
  if(!raw)return{allowed:false,value:null};
  if(!raw.cycle)return{allowed:true,value:null};
  const eff=rewardEffectiveSettings(raw.cycle.year,raw.setting?.settings,raw.derived);
- const companies=(raw.companies??[]).map(c=>({...c,access:{bu:c.access?.bu??[],bg:c.access?.bg??[]},
+ const companies=(raw.companies??[]).map(c=>({...c,flags:c.flags??[],next:c.next?{...c.next,effectiveOn:String(c.next.effectiveOn).slice(0,10)}:null,access:{bu:c.access?.bu??[],bg:c.access?.bg??[]},
   calendar:c.calendar?{...c.calendar,bu:c.calendar.bu?.slice(0,10)??null,returned:c.calendar.returned?.slice(0,10)??null,bg:c.calendar.bg?.slice(0,10)??null,gr:c.calendar.gr?.slice(0,10)??null,
    ctro:c.calendar.ctro?.slice(0,10)??null,ec:c.calendar.ec?.slice(0,10)??null,payroll:c.calendar.payroll?.slice(0,10)??null,caseDue:c.calendar.caseDue?.slice(0,10)??null}:null}));
- const f=raw.facts??{};
+ const f=raw.facts??{},ch=raw.changes??{};
  return{allowed:true,value:{cycles:raw.cycles??[],cycle:raw.cycle,canEdit:!!raw.canEdit,patVisible:!!raw.patVisible,
   settings:eff.settings,saved:eff.saved,revision:raw.setting?.revision??0,fromDefaults:eff.fromDefaults,updatedAt:raw.setting?.updatedAt??null,updatedByName:raw.setting?.updatedByName??null,
-  issues:rewardSettingsIssues(eff.settings),companies,businessUnits:new Set(companies.map(c=>c.businessUnitId)).size,senior:raw.senior??[],
-  facts:{o01:num(f.o01),o02:num(f.o02),e02:num(f.e02)},plans,offcycle:rewardOffcycleSectionFrom(offcycle,eff.settings)}};
+  issues:rewardSettingsIssues(eff.settings),companies,businessUnits:new Set(companies.map(c=>c.businessUnitId).filter(Boolean)).size,senior:raw.senior??[],
+  facts:{o01:num(f.o01),o02:num(f.o02),e02:num(f.e02)},plans,offcycle:rewardOffcycleSectionFrom(offcycle,eff.settings),
+  year:raw.year??raw.cycle.year,changes:{since:ch.since?String(ch.since):null,total:num(ch.total)??0,counts:ch.counts??{},pending:num(ch.pending)??0,items:ch.items??[]},
+  notListed:(raw.notListed??[]).map(n=>({...n,since:n.since?String(n.since).slice(0,10):null}))}};
 }
 async function readTx(tx:Tx,cycleId:string|null,page:'organisation'|'eligibility'='organisation'){
  // Board ab2ec873: Eligibility & dates also follows its own row in Access (eligibility.manage), in the same statement.
@@ -108,7 +120,7 @@ function mapError(error:unknown):never{
  if(code==='22023')throw new RewardOrgError(message.includes('inactive-employee')?'inactive':'invalid','Choose an active employee and a company of this cycle.');
  throw error;
 }
-const AUTO_REASON={seat:'Organisation & route: named person changed.',dates:'Eligibility & dates: cycle dates changed.',route:'Organisation & route: approval route due date changed.',grade:'Organisation & route: off-cycle Executive Chairman threshold changed.',pat:'Organisation & route: PAT target or achieved changed.'} as const;
+const AUTO_REASON={seat:'Organisation & route: named person changed.',dates:'Eligibility & dates: cycle dates changed.',route:'Organisation & route: approval route due date changed.',grade:'Organisation & route: off-cycle Executive Chairman threshold changed.',pat:'Organisation & route: PAT target or achieved changed.',reviewed:'Organisation & route: organisation changes marked reviewed.'} as const;
 const SEAT_LABEL={bu:'Company CEO',bg:'BU CEO',pbp:'PBP'} as const;
 
 const seatSchema=z.object({cycleId:uuid,seat:z.enum(['bu','bg','pbp']),scopeId:uuid,employmentId:uuid.nullable()}).strict();
@@ -213,4 +225,42 @@ export async function saveRewardOrgPat(ctx:SessionContext,raw:unknown):Promise<{
   mapError(error);
  }
  return{saved:true};
+}
+
+const reviewedSchema=z.object({year:z.number().int().min(2000).max(2200),ids:z.array(uuid).min(1).max(500).nullable()}).strict();
+/** Board 3ce28eef: mark the year's organisation changes reviewed (all of them, or the ones named) for the whole team.
+ *  Group Rewards only (re-checked by app.reward_org_changes_reviewed); one change-log row. */
+export async function markRewardOrgChangesReviewed(ctx:SessionContext,raw:unknown){
+ const p=reviewedSchema.safeParse(raw);if(!p.success)throw new RewardOrgError('invalid','Choose the changes to mark reviewed.');
+ return withRewardsTenant(ctx,async tx=>{
+  const ids=p.data.ids?sql`ARRAY[${sql.join(p.data.ids.map(id=>sql`${id}::uuid`),sql`, `)}]::uuid[]`:sql`null::uuid[]`;
+  const [row]=await tx.execute<{r:{count:number;cycleId:string|null;companies:string[];kinds:string[]}}>(sql`select app.reward_org_changes_reviewed(${p.data.year},${ids}) as r`).catch(mapError);
+  const r=row!.r;if(!r.count)return{count:0};
+  const itemLabel=`Organisation & route · ${p.data.year}`;
+  await recordRewardConfigChangeTx(tx,ctx,{area:'preparation',action:'org-reviewed',itemId:r.cycleId,itemLabel,companyIds:r.companies??[],reason:AUTO_REASON.reviewed,
+   summary:rewardConfigSummary({area:'preparation',itemLabel,lines:[{key:'reviewed',label:'Organisation changes marked reviewed',before:null,after:String(r.count)}]})});
+  return{count:r.count};
+ });
+}
+
+const decideSchema=z.object({changeId:uuid,decision:z.enum(['apply','keep']),reason:z.string().trim().min(10).max(2000)}).strict();
+/** Board 3ce28eef: "Organisation changed after release – apply to this review?" Group Rewards applies the move to a
+ *  review past Draft (it moves to the new Business Unit and its BU CEO) or keeps it, with a reason. Re-checked by
+ *  app.reward_org_change_decide (unit locked, still open, Business Unit usable); one change-log row. */
+export async function decideRewardOrgChange(ctx:SessionContext,raw:unknown){
+ const p=decideSchema.safeParse(raw);if(!p.success)throw new RewardOrgError('invalid','Choose Apply or Keep and give a reason of at least 10 characters.');
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{r:{changeId:string;unitId:string;cycleId:string|null;companyId:string;company:string|null;before:string|null;after:string|null;decision:'apply'|'keep';moved:boolean;stage:string|null;year:number}}>(
+   sql`select app.reward_org_change_decide(${p.data.changeId}::uuid,${p.data.decision},${p.data.reason}) as r`).catch(error=>{
+    const code=pgCode(error),message=pgMessage(error);
+    if(code==='22023'&&message.includes('unit-unavailable'))throw new RewardOrgError('unavailable','This review can no longer move to the new Business Unit.');
+    if(code==='22023')throw new RewardOrgError('invalid','Choose Apply or Keep and give a reason of at least 10 characters.');
+    return mapError(error);
+   });
+  const r=row!.r,itemLabel=`Organisation & route · ${r.year} · ${r.company??''}`;
+  await recordRewardConfigChangeTx(tx,ctx,{area:'preparation',action:r.decision==='apply'?'org-applied':'org-kept',itemId:r.cycleId,itemLabel,companyIds:[r.companyId],reason:p.data.reason,
+   subjectUnitId:r.unitId,summary:rewardConfigSummary({area:'preparation',itemLabel,lines:[{key:`bu:${r.unitId}`,label:`Business Unit · ${r.company??''}`,before:r.before,after:r.decision==='apply'?r.after:r.before}],
+    affected:r.decision==='apply'?[{reviewId:r.unitId,label:r.company??'Review',stage:r.stage??'',consequence:'recalculation-required'}]:[]})});
+  return{decision:r.decision,moved:r.moved};
+ });
 }

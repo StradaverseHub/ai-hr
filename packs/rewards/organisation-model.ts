@@ -141,3 +141,40 @@ export function rewardPatAchievement(targetCents: number | null | undefined, ach
 
 /** Readiness facts these pages own (app.reward_org_readiness_facts): counts, null = manual check. */
 export type RewardOrgReadinessFacts = { o01: number | null; o02: number | null; e02: number | null };
+
+/** Board 3ce28eef: organisation changes detected by the sync (app.reward_org_sync, migration 8170). */
+export const REWARD_ORG_CHANGE_KINDS = ['new', 'moved', 'renamed', 'bu_renamed', 'not_listed'] as const;
+export type RewardOrgChangeKind = typeof REWARD_ORG_CHANGE_KINDS[number];
+export type RewardOrgChange = {
+  id: string; companyId: string; company: string | null; kind: RewardOrgChangeKind;
+  before: { company?: string | null; businessUnitId?: string | null; businessUnit?: string | null; leftOut?: string | null } | null;
+  after: { company?: string | null; businessUnitId?: string | null; businessUnit?: string | null; reason?: string | null };
+  effectiveOn: string; detectedAt: string; source?: 'group_structure' | 'company' | 'system_labels'; unitFollow: 'moved' | 'after_release' | 'blocked' | null;
+  reviewed: boolean; pending: boolean;
+};
+export type RewardOrgChanges = { since: string | null; total: number; counts: Partial<Record<RewardOrgChangeKind, number>>; pending: number; items: RewardOrgChange[] };
+
+/** Companies grouped under their Business Unit heading, in the order the read returns them (Business Unit name, then
+ *  company); a company without a Business Unit closes the list under a null heading. */
+export function rewardOrgGroups<T extends { businessUnitId: string | null; businessUnit: string | null }>(companies: readonly T[]) {
+  const groups: { businessUnitId: string | null; businessUnit: string | null; companies: T[] }[] = [];
+  for (const c of companies) {
+    const last = groups[groups.length - 1];
+    if (last && last.businessUnitId === c.businessUnitId) last.companies.push(c);
+    else groups.push({ businessUnitId: c.businessUnitId, businessUnit: c.businessUnit, companies: [c] });
+  }
+  return groups;
+}
+
+/** The notice's counts in a fixed order (new, moved, renamed, Business Unit renamed, not listed), zeros left out. */
+export function rewardOrgChangeCounts(counts: RewardOrgChanges['counts']): { kind: RewardOrgChangeKind; count: number }[] {
+  return REWARD_ORG_CHANGE_KINDS.map(kind => ({ kind, count: Math.max(0, Math.trunc(Number(counts[kind] ?? 0)) || 0) })).filter(x => x.count > 0);
+}
+
+/** A named Company CEO, BU CEO or PBP needs replacing when they are no longer active or changed position after being
+ *  named (an assignment starting after the seat was saved). */
+export function rewardOrgSeatAttention(seat: { active: boolean; moved?: boolean } | null): 'inactive' | 'moved' | null {
+  if (!seat) return null;
+  if (!seat.active) return 'inactive';
+  return seat.moved ? 'moved' : null;
+}

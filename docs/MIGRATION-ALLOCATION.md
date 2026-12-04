@@ -1,3 +1,22 @@
+# Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
+
+Reserve `8170_reward_org_structure_sync`, journal index `11570`, timestamp `1795495008170`, SQL SHA-256
+`e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a`. Built on main `5e5f479a6f`, whose journal ends at
+`8160` (index `11560`); a scan of every origin branch and the sibling builder worktrees on 4 December 2026 found `8190`
+reserved by the Cycle readiness builder (c0d8f827) and nothing at `8170`. Depends on 2126 (company_org_mapping_at,
+company_org_resolve, company_org_bu_usable), 6100 (the Review Plans company outbox and tick), 7630, 7710, 7960, 8060,
+8070, 8090/8100 and 8120 (the installed bodies it restates). Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation.
+
+New: `app.company_business_unit_facts(date)` (the organisation-domain company → Business Unit reader), three tables
+(`reward_year_cycle`, `reward_org_seen`, `reward_org_change`; RLS on, no policy, no application grant), the year-cycle
+functions, the year list `app.reward_year_companies`, the organisation sync (run by the Review Plans company tick), two
+Group Rewards commands, the company-deletion remover `app.reward_org_delete_company` and the owner-only data step `app.reward_year_cycle_merge` (run separately, dry run first, through
+`scripts/rewards-year-cycle-merge.ts`). Restated with only marked changes: `app.reward_review_plan_members`,
+`app.reward_config_create_planned_unit`, `app.reward_policy_binding_guard`, `app.reward_org_route`,
+`app.reward_org_readiness_facts`, `app.reward_org_seat_set`, `app.reward_config_change_recipients`,
+`app.reward_review_plan_company_enqueue` and `app.reward_review_plan_company_tick`. The backfill records each open reward
+year's cycle and its first list (no review moves; no Access-exclusive lock). This entry carries no deployment authority.
 # Board c0d8f827: Cycle readiness live checks cover the reward year, 4 December 2026
 
 Reserve `8190_reward_cycle_readiness_year`, journal index `11590`, timestamp `1795495008190`, SQL SHA-256

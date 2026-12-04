@@ -147,7 +147,8 @@ describe('case 149 — the job reward is set by administrators and frozen on eac
     const events = await owner.db.execute<{ payload: Record<string, unknown> }>(sql`select payload from domain_event where tenant_id = ${base.tenantId}::uuid
       and event_type = 'recruitment-job.referral-reward-changed' order by sequence`);
     expect(events.map((e) => [e.payload.from, e.payload.to])).toEqual([['none', 'set'], ['set', 'set'], ['set', 'none']]);
-    expect(JSON.stringify(events)).not.toContain('500');
+    // Random ids are masked first: a uuid can contain "500" by chance.
+    expect(JSON.stringify(events).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')).not.toContain('500');
   });
 });
 

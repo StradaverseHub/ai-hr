@@ -10376,6 +10376,7 @@
       "netA": "A — normal-remuneration MTD after the RM10 rule",
       "netE": "E — additional-remuneration MTD after the RM10 rule",
       "netFormulaNote": "An MTD below RM10 is not deducted at all, so each amount goes through that rule first — that is what turns the two calculated amounts into A and E. This month's zakat then reduces A, and only what A cannot absorb reaches E. Neither amount can go below zero.",
+      "netRoundOnceNote": "The two amounts add up to the figure before rounding; the amount deducted is that figure rounded up to the next 5 sen.",
       "netHeading": "Step 1 [D] — net monthly tax deduction for the current month",
       "netLeftover": "Zakat left over after the normal leg, applied to the additional leg",
       "netMtd": "Net monthly tax deduction (PCB deducted)",
@@ -10422,6 +10423,7 @@
       "reliefsHeading": "Tax relief",
       "resultLabel": "Result",
       "roundingNote": "The result is truncated to two decimals and then rounded up to the next 5 sen, as the LHDN specification requires. The zero floors the substituted expression carries are shown as their own step below.",
+      "roundingNoteOnce": "The result is truncated to two decimals and kept unrounded through the rest of the calculation, as on the LHDN calculation slip. The 5-sen round-up is applied once, to the amount deducted. The zero floors the substituted expression carries are shown as their own step below.",
       "sourceCycle": "Payroll cycle",
       "sourceHeading": "Calculation source",
       "sourceNote": "The statutory table version is the one stamped on this payslip when it ran, not the one in force today.",
@@ -10519,6 +10521,7 @@
       "yearHeading": "Step 1 [E] — total monthly tax deduction for the year",
       "yearNoAdditional": "This month paid no additional remuneration, so the yearly-total step of the calculation did not run.",
       "yearNote": "This step feeds the additional-remuneration calculation: the year's tax on P₂ less this total is the additional amount for the month.",
+      "yearNoteZakat": "This step feeds the additional-remuneration calculation: the year’s tax on P₂, less this total and less the zakat already paid this year, is the additional amount for the month.",
       "yearTotalMtd": "Total MTD for the year already accounted for",
       "yearTotalTax": "Total tax for the year on P₂",
       "fieldIdentityNo": "Identification No. (NRIC)",
@@ -49524,13 +49527,64 @@
       "inactive": "Pick an active employee.",
       "locked": "PAT figures are locked once an affected review reaches Executive Chairman approval.",
       "failed": "That change was not saved. Try again.",
-      "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one."
+      "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one.",
+      "unavailable": "This review can no longer move to the new Business Unit."
     },
     "toast": {
       "saved": "Saved"
     },
     "patInputsLink": "PAT versions, imports and export",
-    "plansState": "Stage: {state} · Roster snapshot date: {snapshot}"
+    "plansState": "Stage: {state} · Roster snapshot date: {snapshot}",
+    "sync": {
+      "title": "Organisation changes",
+      "summary": "{count, plural, one {# change} other {# changes}} since {date}",
+      "pending": "{count, plural, one {# review past Draft waits for a decision} other {# reviews past Draft wait for a decision}}",
+      "kinds": {
+        "new": "{count, plural, one {# new company} other {# new companies}}",
+        "moved": "{count} moved",
+        "renamed": "{count} renamed",
+        "bu_renamed": "{count, plural, one {# Business Unit renamed} other {# Business Units renamed}}",
+        "not_listed": "{count} not listed"
+      },
+      "item": {
+        "new": "{company}: new company under {unit}",
+        "moved": "{company}: moved from {from} to {to} on {date}",
+        "renamed": "{company}: renamed from {from}",
+        "bu_renamed": "{company}: Business Unit renamed from {from} to {to}",
+        "not_listed": "{company}: not listed from {date}"
+      },
+      "review": "Review",
+      "markAll": "Mark all reviewed",
+      "markOne": "Mark reviewed",
+      "more": "{count} more changes are listed in Activity.",
+      "flags": {
+        "new": "New – name Company CEO, BU CEO, PBP and enter PAT",
+        "moved": "Moved from {from} on {date} – check BU CEO and route",
+        "renamed": "Renamed from {from}",
+        "bu_renamed": "Business Unit renamed from {from}",
+        "blocked": "Review not moved: {unit} is not assigned to this company in System Labels",
+        "next": "Moves to {unit} on {date}",
+        "noReview": "No review yet"
+      },
+      "seat": {
+        "inactive": "{seat} no longer active – choose a replacement",
+        "moved": "{seat} changed position – choose a replacement"
+      },
+      "decide": {
+        "question": "Organisation changed after release – apply to this review?",
+        "detail": "Apply moves the review from {from} to {to} and to that Business Unit's BU CEO. Keep leaves it as released.",
+        "apply": "Apply",
+        "keep": "Keep",
+        "reason": "Reason (at least 10 characters)",
+        "submit": "Save decision"
+      },
+      "notListed": {
+        "title": "Not listed ({count})",
+        "help": "Companies left out of this reward year, with the reason and date. An archived company's review is never withdrawn automatically: Group Rewards decides in Approvals.",
+        "since": "since {date}"
+      },
+      "noBusinessUnit": "No Business Unit"
+    }
   },
   "rewardEligibility": {
     "offcycle": {

@@ -41,11 +41,13 @@ to these tables is traceable to the exact runs it affects.
     snapshot for reproducibility.
   - **Rounding (spec §E.1–4, verbatim):** intermediate values truncate to 2 dp; the MTD rounds
     **up** to the next 5 sen (287.02→287.05, 152.06→152.10); an MTD below **RM10** is not
-    deducted (applied separately to normal and additional).
+    deducted (applied separately to normal and additional). **From 4 Dec 2026 (board 84c6bd0d,
+    ADR-0014 amendment):** as on the LHDN calculation slip, [C] is carried unrounded through Step 1[E]
+    and the current-month zakat, and the 5-sen round-up is applied once, to the amount deducted.
 - **Additional remuneration (bonus) — ✅ spec §D.2 Steps 1–5 with accumulators.** Step 1 computes
   the normal-remuneration MTD and the year total `X + [C]×(n+1)`; Steps 2–3 recompute P and the
-  annual tax **including** (Yₜ−Kₜ) with K₂ re-projected; Step 4's difference is the bonus MTD;
-  Step 5 sums. The bonus carries its own 11% EPF relief, pooled under the cumulative RM4,000 cap.
+  annual tax **including** (Yₜ−Kₜ) with K₂ re-projected; Step 4 is `CS − [MTD(B) + Z]` (corrected
+  4 Dec 2026, board 84c6bd0d: it previously added Z back); Step 5 sums. The bonus carries its own 11% EPF relief, pooled under the cumulative RM4,000 cap.
   - **EPF:** bonus **is** subject. ⚠️ **CORRECTED IN r210 (item bdf7d248).** This entry previously
     recorded that KWSP fixes the employer rate by the *normal* wage — a ≤RM5,000 earner staying at 13%
     even once the bonus pushed the month over RM5,000. The customer rejected that reading twice, with

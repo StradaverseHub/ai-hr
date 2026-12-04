@@ -5,7 +5,9 @@
  *    the cycle (app.reward_org_route);
  *  - organisation/actions.ts setOrgSeatAction, searchOrgEmployeesAction, moveRouteDueAction, setEcGradeAction and
  *    savePatAction (PAT through the PAT Inputs owner), and eligibility/actions.ts saveEligibilityDateAction and
- *    resetEligibilityAction.
+ *    resetEligibilityAction;
+ *  - board 3ce28eef: organisation/actions.ts markOrgChangesReviewedAction and decideOrgChangeAction (the year's list
+ *    replaces the cycle's reviews in the page read, still one statement).
  *
  * On the fictional 71-company / 1,000-employment group fixture (test/helpers/ai-centre-scale-fixture.ts) a 2026
  * year-end cycle holds one annual review for each of the 60 staffed companies with seats and calendars; a 2025 cycle
@@ -45,7 +47,7 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import OrganisationPage from '../app/admin/rewards/organisation/page';
 import EligibilityPage from '../app/admin/rewards/eligibility/page';
-import {moveRouteDueAction,savePatAction,searchOrgEmployeesAction,setEcGradeAction,setOrgSeatAction} from '../app/admin/rewards/organisation/actions';
+import {decideOrgChangeAction,markOrgChangesReviewedAction,moveRouteDueAction,savePatAction,searchOrgEmployeesAction,setEcGradeAction,setOrgSeatAction} from '../app/admin/rewards/organisation/actions';
 import {resetEligibilityAction,saveEligibilityDateAction} from '../app/admin/rewards/eligibility/actions';
 import {rewardCycleSettingsDefaults,rewardOrganisation} from '../packs/rewards/organisation';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
@@ -56,7 +58,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='organisationPage'|'eligibilityPage'|'setOrgSeatAction'|'searchOrgEmployeesAction'|'moveRouteDueAction'|'setEcGradeAction'|'savePatAction'|'saveEligibilityDateAction'|'resetEligibilityAction';
+type Key='organisationPage'|'eligibilityPage'|'setOrgSeatAction'|'markOrgChangesReviewedAction'|'decideOrgChangeAction'|'searchOrgEmployeesAction'|'moveRouteDueAction'|'setEcGradeAction'|'savePatAction'|'saveEligibilityDateAction'|'resetEligibilityAction';
 /** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
  * Set to the values measured on the CI runner (run 46376582531, RDORG_BUDGET lines). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -71,6 +73,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  resetEligibilityAction:{transactions:1,statements:5},
  // PAT goes through the PAT Inputs owner: its preview and its save are separate transactions (pat-inputs.ts).
  savePatAction:{transactions:2,statements:35},
+ // 3ce28eef: mark organisation changes reviewed and Apply / Keep (one definer call, then the change-log row and notice).
+ markOrgChangesReviewedAction:{transactions:1,statements:5},
+ decideOrgChangeAction:{transactions:1,statements:5},
 };
 let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,companies:string[]=[],employment='';
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -173,5 +178,11 @@ describe('ae15b9d4 / 08405a0f at group scale',()=>{
   // Without an approved plan for the company the PAT owner refuses; the cost of the refusal and of a save are both bounded by its own budget.
   const pat=await measure('savePatAction','one company',()=>savePatAction(form({cycleId:bigCycle,companyId:companies[1],year:'2026',revision:'0',target:'48000000',achieved:'45600000',forecast:'',targetMonthsBp:'20000'})));
   expect(navigate(pat.result)).toMatch(/^\/admin\/rewards\/organisation\?/);
+ },120_000);
+ it('3ce28eef: marks organisation changes reviewed and decides one in a bounded number of statements',async()=>{
+  const none=await measure('markOrgChangesReviewedAction','nothing to mark',()=>markOrgChangesReviewedAction(form({cycleId:bigCycle,year:'2026'})));
+  expect(navigate(none.result)).toMatch(/^\/admin\/rewards\/organisation\?/);expect(navigate(none.result)).not.toContain('error=');
+  const unknown=await measure('decideOrgChangeAction','unknown change refused',()=>decideOrgChangeAction(form({cycleId:bigCycle,companyId:companies[1],changeId:randomUUID(),decision:'keep',reason:'Fictional reason to keep the released review'})));
+  expect(navigate(unknown.result)).toContain('error=');
  },120_000);
 });

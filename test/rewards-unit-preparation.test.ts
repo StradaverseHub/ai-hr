@@ -232,14 +232,16 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
 
   const byDefault=await rewardDashboard(reviewer,[base.companyId],{version:2,period:'monthly',businessUnit:buId});
   expect(byDefault).toMatchObject({year:2026,years:[2026,2025],choice:{year:2026}});
-  expect(byDefault.context).toMatchObject({cycle:'Preparation fixture',companies:1});
+  // Board 3ce28eef (8170): every review of a reward year joins the year's one cycle, which the Review Plans year started as
+  // "Rewards 2026"; the fixture's own cycle name no longer names a cycle of its own.
+  expect(byDefault.context).toMatchObject({cycle:'Rewards 2026',companies:1});
   expect(byDefault.figures!.bonus.standard).toMatchObject({used:latest.budgets.standard.bonusUsedCents,pool:latest.budgets.standard.bonusPoolCents});
   expect(byDefault.figures!.salary.standard.merit).toMatchObject({used:latest.budgets.standard.used[0],pool:latest.budgets.standard.pools[0]});
   expect(byDefault.companies).toEqual([{id:base.companyId,label:expect.any(String),headcount:seenLatest.rows.length,blocked:seenLatest.flags.some(f=>f.severity==='block'),preparing:false}]);
 
   const picked=await rewardDashboard(reviewer,[base.companyId],{version:2,period:'monthly',businessUnit:buId,year:2025});
   expect(picked).toMatchObject({year:2025,years:[2026,2025],choice:{year:2025,businessUnit:buId,companies:[]}});
-  expect(picked.context).toMatchObject({cycle:'Earlier year fixture',companies:1,cycleVaries:false});
+  expect(picked.context).toMatchObject({cycle:'Rewards 2025',companies:1,cycleVaries:false});
   expect(picked.figures!.bonus.standard).toMatchObject({used:earlier.budgets.standard.bonusUsedCents,pool:earlier.budgets.standard.bonusPoolCents});
   expect(picked.figures!.salary.standard.merit).toMatchObject({used:earlier.budgets.standard.used[0],pool:earlier.budgets.standard.pools[0]});
   expect(picked.figures!.bonus.standard.pool).not.toBe(byDefault.figures!.bonus.standard.pool);

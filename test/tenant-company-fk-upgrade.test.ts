@@ -362,6 +362,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11540,version:'7',when:1795495008140,tag:'8140_reward_offcycle_configuration',breakpoints:true},
  // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only, no key).
  {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
+ // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
+ {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and two internal helpers, no key).
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
 ];
@@ -1736,6 +1738,22 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8060 (347ff415): the Review Plans day (application) and the internal membership reader (no grant).
    {fn:'app.reward_review_plan_day(integer,date)',app:true},
    {fn:'app.reward_review_plan_members(integer,date)',app:false},
+   // 8170 (3ce28eef): the organisation-domain company → Business Unit reader, the year cycle, the year list, the
+   // organisation sync and the cycle merge are owner only; the year cycle id (Review Plans job) and the two Group Rewards
+   // commands are the application's.
+   {fn:'app.company_business_unit_facts(date)',app:false},
+   {fn:'app.reward_year_cycle_of(integer)',app:false},
+   {fn:'app.reward_year_cycle_id(integer)',app:true},
+   {fn:'app.reward_year_cycle_ensure(integer,uuid,text)',app:false},
+   {fn:'app.reward_year_companies(integer,date)',app:false},
+   {fn:'app.reward_org_seen_seed(integer)',app:false},
+   {fn:'app.reward_plan_year_started()',app:false},
+   {fn:'app.reward_org_move_units(jsonb)',app:false},
+   {fn:'app.reward_org_sync(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_org_changes_reviewed(integer,uuid[])',app:true},
+   {fn:'app.reward_org_change_decide(uuid,text,text)',app:true},
+   {fn:'app.reward_year_cycle_merge(integer,boolean)',app:false},
+   {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): the reward year's company list and the year's cycles for Cycle readiness are internal (no grant).
    {fn:'app.reward_readiness_year_companies(integer)',app:false},
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
@@ -2952,6 +2970,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_catch_up_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7980 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7980 definers.
    'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8170 (3ce28eef): the year cycle, the list last seen and the organisation changes; no application grant (8170 definers only).
+   'reward_year_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_org_seen':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_org_change':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

@@ -137,13 +137,14 @@ describe('45df860a — pcbMonth records the steps it used to discard', () => {
       const tr = r.snapshot.trace as Trace;
       const P = r.snapshot.P1;
       const X = r.snapshot.pcbPaid;
-      const substituted = ceil5sen(trunc2(Math.max(0, ((P - tr.M) * tr.R + tr.B - (tr.Z + X)) / (r.snapshot.n + 1))));
+      // 84c6bd0d: C is recorded at two decimals, unrounded; the 5-sen round-up happens once, on the deduction.
+      const substituted = trunc2(Math.max(0, ((P - tr.M) * tr.R + tr.B - (tr.Z + X)) / (r.snapshot.n + 1)));
       expect(substituted, `the substituted formula must land on the engine's own MTD for ${JSON.stringify(c)}`)
         .toBeCloseTo(tr.mtdNormalCalc, 2);
       // …and that IS the figure the payslip carries once §E.3/§E.5 have run, which for a month with no
       // zakat and an MTD above the RM10 floor is the same number.
       if (tr.mtdNormalCalc >= 10 && tr.zakatCurrent === 0 && tr.mtdAdditionalCalc === 0) {
-        expect(r.total).toBeCloseTo(tr.mtdNormalCalc, 2);
+        expect(r.total).toBeCloseTo(ceil5sen(tr.mtdNormalCalc), 2);
       }
     }
   });
@@ -235,10 +236,11 @@ describe('45df860a — pcbMonth records the steps it used to discard', () => {
         Math.max(0, r2(tr.mtdNormalFloored - tr.zakatCurrent)) +
           Math.max(0, r2(tr.mtdAdditionalFloored - Math.max(0, r2(tr.zakatCurrent - tr.mtdNormalFloored)))),
       );
-      expect(substituted, `the substituted net line must land on the deduction for ${label}`).toBeCloseTo(
-        r.total,
-        2,
-      );
+      // 84c6bd0d: the net line evaluates to the amount before rounding, which is recorded; the deduction
+      // is that amount rounded up to 5 sen once.
+      expect(substituted, `the substituted net line must land on the recorded pre-rounding MTD for ${label}`)
+        .toBeCloseTo(tr.mtdBeforeRounding!, 2);
+      expect(ceil5sen(substituted), `…and rounding it once gives the deduction for ${label}`).toBeCloseTo(r.total, 2);
     }
   });
 
@@ -275,7 +277,9 @@ describe('45df860a — pcbMonth records the steps it used to discard', () => {
     expect(bt.Kt).toBeGreaterThanOrEqual(0);
     expect(bt.totalTaxYear, '§D.2 Step 3 ran, so its total is recorded').toBeTypeOf('number');
     expect(bt.totalMtdYear, '§D.2 Step 1[E] ran too').toBeTypeOf('number');
-    expect(bt.mtdAdditionalCalc).toBeCloseTo(withBonus.additional, 2);
+    // 84c6bd0d: the leg is recorded unrounded and the deduction is rounded once, so the deducted additional
+    // part sits within one 5-sen step of it.
+    expect(Math.abs(bt.mtdAdditionalCalc - withBonus.additional)).toBeLessThan(0.05);
 
     const plain = pcbMonth({ monthlyWage: 12000, epfMonthly: 1320, month: 6, profile: { category: 1 } });
     const pt = plain.snapshot.trace as Trace;
@@ -300,7 +304,8 @@ describe('45df860a — pcbMonth records the steps it used to discard', () => {
     expect(tr.zakatCurrent).toBe(60);
     // The pre-offset leg is recorded, so the screen can show the offset happening rather than presenting
     // the net figure as though the formula produced it directly.
-    expect(tr.mtdNormalCalc).toBe(r.normalPreZakat);
+    // 84c6bd0d: recorded unrounded; normalPreZakat stays the 5-sen figure the percent-of-PCB zakat multiplies.
+    expect(r.normalPreZakat).toBe(ceil5sen(tr.mtdNormalCalc));
     expect(r.normal).toBeLessThan(tr.mtdNormalCalc);
   });
 
@@ -1215,15 +1220,13 @@ describe('45df860a — a payroll run processed today closes its own formula', ()
 
     // THE CLOSING OF THE LOOP: what the SCREEN will read, put back through the LHDN steps, is the PCB the
     // employee actually had deducted. If these ever diverge, the detail screen is lying about the payslip.
-    const substituted = ceil5sen(
-      trunc2(
-        Math.max(0, ((x.chargeableIncome - tr.M) * tr.R + tr.B - (tr.Z + x.pcbPaidYtd)) / (x.remainingMonths + 1)),
-      ),
+    const substituted = trunc2(
+      Math.max(0, ((x.chargeableIncome - tr.M) * tr.R + tr.B - (tr.Z + x.pcbPaidYtd)) / (x.remainingMonths + 1)),
     );
     expect(substituted).toBeCloseTo(tr.mtdNormalCalc, 2);
     expect(tr.mtdNormalCalc, 'and this month is above the RM10 floor with no zakat, so it IS the deduction')
       .toBeGreaterThanOrEqual(10);
-    expect(x.pcb).toBeCloseTo(tr.mtdNormalCalc, 2);
+    expect(x.pcb).toBeCloseTo(ceil5sen(tr.mtdNormalCalc), 2);
   });
 
   it('an ADDITIONAL run records the month it explains, and the working closes on THAT figure', async () => {
@@ -1293,13 +1296,11 @@ describe('45df860a — a payroll run processed today closes its own formula', ()
     const net =
       Math.max(0, tr.mtdNormalFloored - tr.zakatCurrent) +
       Math.max(0, tr.mtdAdditionalFloored - Math.max(0, tr.zakatCurrent - tr.mtdNormalFloored));
-    expect(net).toBeCloseTo(x.pcbSystem, 2);
+    expect(ceil5sen(r2(net)), '84c6bd0d: rounded up to 5 sen once').toBeCloseTo(x.pcbSystem, 2);
 
     // …and the P₁ bracket line still closes on the normal leg it is printed above.
-    const substituted = ceil5sen(
-      trunc2(
-        Math.max(0, ((x.chargeableIncome - tr.M) * tr.R + tr.B - (tr.Z + x.pcbPaidYtd)) / (x.remainingMonths + 1)),
-      ),
+    const substituted = trunc2(
+      Math.max(0, ((x.chargeableIncome - tr.M) * tr.R + tr.B - (tr.Z + x.pcbPaidYtd)) / (x.remainingMonths + 1)),
     );
     expect(substituted).toBeCloseTo(tr.mtdNormalCalc, 2);
 
@@ -1309,7 +1310,7 @@ describe('45df860a — a payroll run processed today closes its own formula', ()
     expect(x.pcbAdditional).toBeGreaterThan(0);
     expect(x.pcbNormal + x.pcbAdditional).toBeCloseTo(x.pcbSystem, 2);
     expect(rm10Floor(r2(x.pcbNormal)), 'the normal leg is the one the trace shows').toBeCloseTo(
-      tr.mtdNormalCalc,
+      ceil5sen(tr.mtdNormalCalc),
       2,
     );
   });
