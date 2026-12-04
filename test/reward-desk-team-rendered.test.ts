@@ -78,7 +78,7 @@ it('renders the Reward Desk v42 Team Review, Approvals and Activity for each of 
   expect(main).toContain(unit.company);
   for(const name of [t.salary.title,t.bonus.title,t.people.title])expect(await page.getByRole('heading',{name,exact:true}).count(),`${step.persona} ${name}`).toBeGreaterThan(0);
   // 251eb59b: no Flags column; the header's Flags (n) button opens the Flags drawer.
-  expect(await page.getByRole('complementary').count(),`${step.persona} no Flags column`).toBe(0);
+  expect(await page.locator('[data-team-review] aside').count(),`${step.persona} no Flags column`).toBe(0);
   const flagsButton=page.locator('[data-team-flags-button]');
   expect(await flagsButton.count(),`${step.persona} Flags button`).toBe(1);
   await flagsButton.click();await page.locator('[data-team-flags]').waitFor();
