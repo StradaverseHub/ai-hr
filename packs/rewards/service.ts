@@ -1468,10 +1468,11 @@ async function correctionPlanTx(tx: Tx, ctx: SessionContext, unitId: string, loc
   if (!auth?.ok) throw new RewardError('Only Group Rewards for the whole group can refresh the 31 Dec data.');
   const { unit, roles, entries } = await load(tx, unitId, lock);
   const asOf = `${unit.policy.year}-12-31`;
-  const [meta] = await tx.execute<{ prep: RewardPreparationView | null; state: string | null; roster: unknown }>(sql`select app.reward_preparation_view(${unitId}::uuid) as prep,
+  const [meta] = await tx.execute<{ prep: RewardPreparationView | null; required: boolean; state: string | null; roster: unknown }>(sql`select app.reward_preparation_view(${unitId}::uuid) as prep,
+   coalesce((select preparation_required from reward_unit where id=${unitId}::uuid),false) as required,
    app.reward_year_data_states()->${String(unit.policy.year)}->>'state' as state,app.reward_source_roster(${unitId}::uuid,${asOf}::date) as roster`);
   if (meta?.state !== 'final') throw new RewardError(`The ${unit.policy.year} data is not final yet; the nightly sync still updates this review.`);
-  const stage = rewardDataStage(unit, meta.prep);
+  const stage = rewardDataStage({ kind: unit.kind, status: unit.status, preparationRequired: meta.required }, meta.prep);
   if (!stage) throw new RewardError('This review cannot be refreshed from Employee Core.');
   const roster = rewardSourceRosterSchema.parse(meta.roster);
   if ('blocked' in roster) throw new RewardError(rewardRosterBlockedMessage(roster));
