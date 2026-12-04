@@ -20,6 +20,7 @@ import { assertStatutory } from './company-tier';
 import { resolveAssignedPolicy } from './payroll-policy';
 import { applyOvertimeCapsDetailed } from './payroll-policy-config';
 import { employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
+import { payrollExcludedDaysTx } from './payroll-exclusion';
 import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, type BatchScope } from './payroll';
 
 /** Shared policy configuration precedes a batch lock; source locking remains the transfer
@@ -50,6 +51,14 @@ function stableJSON(raw:unknown):string {if(Array.isArray(raw))return '['+raw.ma
 function record(raw:unknown):Record<string,unknown>|null{return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw as Record<string,unknown>:null;}
 function periodEnd(period:string){if(!/^\d{4}-\d{2}$/.test(period))fail('invalid');const [y,m]=period.split('-').map(Number);if(m<1||m>12)fail('invalid');return period+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0');}
 async function financial(tx:Tx,companyId:string){const rows=await tx.execute(sql`select app.can_admin_payroll_for(${companyId}::uuid) as allowed`) as unknown as {allowed:boolean}[];if(!rows[0]?.allowed)fail('permission');}
+
+/** Board 6c833a14 — generation's check over the formula overtime cash it is about to pay: a line dated on a day a
+ * Payroll Exclusion of the run's company covers is refused by name ('coverage'), the transfer's own refusal. One
+ * statement for every line; the cash reader itself is unchanged. */
+export async function assertNoExcludedOvertimeCashTx(tx:Tx,p:{companyId:string;lines:readonly {employmentId:string;date:string}[]}){
+ if(!p.lines.length)return;
+ if((await payrollExcludedDaysTx(tx,{companyId:p.companyId,days:p.lines.map(l=>({employmentId:l.employmentId,date:l.date}))})).size)fail('coverage');
+}
 
 /** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal. */
 export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{companyId:string;from:string;to:string;employmentIds?:readonly string[];refuseUnresolved?:boolean;payPeriod?:string}){
@@ -306,6 +315,8 @@ export async function transferOvertimePatternToPayroll(ctx:SessionContext,p:{emp
   await lockPayrollOvertimeBatchContextTx(tx,ctx,p.batchId);
   const [locked]=await tx.select().from(payrollBatch).where(eq(payrollBatch.id,p.batchId)).limit(1).for('update');if(!locked)fail('coverage');
   const batch=await targetTx(tx,ctx,{...p,dates:calculationDates(read),companyId:available.source.companyId,status:'draft'});
+  // 6c833a14 — no transfer of a day a Payroll Exclusion takes out of the run's company pay.
+  if((await payrollExcludedDaysTx(tx,{companyId:batch.companyId,days:calculationDates(read).map(date=>({employmentId:p.employmentId,date}))})).size)fail('coverage');
   await pricedLinesTx(tx,ctx,read,batch,available.existing?.id??'pending');
   if(available.existing&&(available.existing.payrollBatchId!==p.batchId||available.existing.calculationId!==p.expectedCalculationId))fail('conflict');
   const settlement=await reserveOvertimeSettlementTx(tx,ctx,{employmentId:p.employmentId,date:p.date,mode:'cash',calculationId:p.expectedCalculationId,payrollBatchId:p.batchId});
