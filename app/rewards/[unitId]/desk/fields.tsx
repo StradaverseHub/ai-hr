@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import * as AlertDialog from '@radix-ui/react-alert-dialog';
+import { Button } from '@/components/ui';
 import { formatMoney } from '@/lib/money';
 import type { DeskRow } from './desk-model';
 import type { RewardCellField } from '../../actions';
@@ -43,24 +45,63 @@ export function EditCell({ row, field, label, placeholder, step, suggested = fal
   </span>;
 }
 
+/** 045cfc16 — the current grade as System Labels › Job Grade names it ("JG 14 · Senior Executive"), or "Invalid grade" in
+ *  red when the code is not an active grade for the company (nothing is worked out for the person until it is fixed). */
+export function CurrentGrade({ row }: { row: Pick<DeskRow, 'grade' | 'gradeLabel' | 'gradeInvalid'> }) {
+  const t = useTranslations('rewardTeamReview.people');
+  if (row.gradeInvalid) return <span data-grade-invalid title={t('invalidGradeHelp', { grade: row.grade })} className="font-semibold text-destructive">{t('jg', { grade: row.grade })}<span className="block text-[11px]">{t('invalidGrade')}</span></span>;
+  return <span data-grade-label={row.gradeLabel ?? undefined}>{row.gradeLabel ? t('jgLabel', { grade: row.grade, label: row.gradeLabel }) : t('jg', { grade: row.grade })}</span>;
+}
+
+/** 045cfc16 — the words of one New grade choice: grade and System Labels name, "Upgrading" (JG 12→13, 16→17) and, for a grade
+ *  without a salary range in this review, that it cannot be picked. */
+export function usePromotionOptionText() {
+  const t = useTranslations('rewards.desk.cell');
+  return (option: DeskRow['promotionOptions'][number]) => [option.label ? t('toGradeLabel', { grade: option.grade, label: option.label }) : t('toGrade', { grade: option.grade }), option.upgrading ? t('upgrading') : null, option.hasRange ? null : t('noRange')].filter(Boolean).join(' · ');
+}
+
+/** The New grade dropdown: "No promotion" first, then the allowed grades in order. A grade without a salary range is listed
+ *  but cannot be picked. Going back to "No promotion" asks first, because it also removes the successor and business case. */
 export function PromotionCell({ row, suggested = false }: { row: DeskRow; suggested?: boolean }) {
   const { save } = useReviewDesk();
   const t = useTranslations('rewards.desk.cell'), r = useTranslations('rewards');
+  const optionText = usePromotionOptionText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
   const change = async (grade: string) => {
     setBusy(true); setError('');
     const result = await save(row.id, 'promotionGrade', grade);
     setBusy(false);
     if (!result.ok) setError(result.error);
   };
+  const options = row.promotionGrade && !row.promotionOptions.some(option => option.grade === row.promotionGrade)
+    ? [{ grade: row.promotionGrade, label: null, upgrading: false, hasRange: true }, ...row.promotionOptions] : row.promotionOptions;
+  const chosen = options.find(option => option.grade === row.promotionGrade);
   return <span className="inline-flex flex-col items-end gap-0.5">
-    <select aria-label={`${r('promotion')} · ${row.name}`} value={row.promotionGrade ?? ''} disabled={busy} onChange={event => void change(event.target.value)}
-      className={`h-7 rounded border px-1 text-[13px] ${row.overrides.promotionGrade ? 'border-primary bg-amber-50 font-semibold dark:bg-amber-950' : 'border-border bg-background'}`}>
+    <select aria-label={`${r('promotion')} · ${row.name}`} value={row.promotionGrade ?? ''} disabled={busy} onChange={event => { const value = event.target.value; if (!value && row.promotionGrade) setConfirming(true); else void change(value); }}
+      className={`h-7 max-w-56 rounded border px-1 text-[13px] ${row.overrides.promotionGrade ? 'border-primary bg-amber-50 font-semibold dark:bg-amber-950' : 'border-border bg-background'}`}>
       <option value="">{t('noPromotion')}</option>
-      {[...new Set([...(row.promotionGrade ? [row.promotionGrade] : []), ...row.promotionGrades])].map(grade => <option key={grade} value={grade}>{t('toGrade', { grade })}</option>)}
+      {options.map(option => <option key={option.grade} value={option.grade} disabled={!option.hasRange && option.grade !== row.promotionGrade}>{optionText(option)}</option>)}
     </select>
+    {(chosen?.upgrading || row.fromCalibration) && <span className="flex flex-wrap justify-end gap-1">
+      {chosen?.upgrading && <span data-upgrading className="rounded-full bg-sky-100 px-1.5 py-px text-[10px] font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">{t('upgrading')}</span>}
+      {row.fromCalibration && <span data-from-calibration className="rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t('fromCalibration')}</span>}
+    </span>}
     {row.promotionGrade && <EditCell row={row} field="promotionBp" label={`${r('promotion')} %`} placeholder={String((row.promotionBp ?? 0) / 100)} step="0.01" suggested={suggested} />}
     {error && <span role="alert" className="max-w-40 whitespace-normal text-[11px] text-destructive">{error}</span>}
+    <AlertDialog.Root open={confirming} onOpenChange={open => { if (!open) setConfirming(false); }}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-3 rounded-lg border border-border bg-popover p-6 text-left text-popover-foreground shadow-lg">
+          <AlertDialog.Title className="text-base font-semibold">{t('clearTitle')}</AlertDialog.Title>
+          <AlertDialog.Description className="text-sm text-muted-foreground">{t('clearHelp', { name: row.name })}</AlertDialog.Description>
+          <div className="flex justify-end gap-2">
+            <AlertDialog.Cancel asChild><Button type="button" variant="outline" size="sm">{t('clearCancel')}</Button></AlertDialog.Cancel>
+            <AlertDialog.Action asChild><Button type="button" size="sm" variant="destructive" onClick={() => { setConfirming(false); void change(''); }}>{t('clearConfirm')}</Button></AlertDialog.Action>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   </span>;
 }

@@ -26600,7 +26600,15 @@
           "withhold": "Enter a reason of at least 10 characters.",
           "decision": "Choose a valid case decision.",
           "successor": "Choose a successor from the list."
-        }
+        },
+        "toGradeLabel": "To JG {grade} · {label}",
+        "upgrading": "Upgrading",
+        "noRange": "no salary range",
+        "fromCalibration": "From calibration",
+        "clearTitle": "Remove this promotion?",
+        "clearHelp": "{name} goes back to No promotion. The promotion increase, the successor and the business case are removed.",
+        "clearConfirm": "Remove promotion",
+        "clearCancel": "Keep promotion"
       },
       "panel": {
         "suggested": "Suggested {value}",
@@ -26903,7 +26911,9 @@
         "special": "special adjustment"
       },
       "withheldAward": "Withheld: {reason}",
-      "catchUpCandidate": "Catch-up candidate: STAR or SSTAR below the CR floor. No catch-up is added automatically; enter any catch-up as a special adjustment."
+      "catchUpCandidate": "Catch-up candidate: STAR or SSTAR below the CR floor. No catch-up is added automatically; enter any catch-up as a special adjustment.",
+      "invalidGrade": "This person's job grade is not an active System Labels › Job Grade for this company. Fix it there; nothing is worked out for the person until then.",
+      "outsideCalibration": "This promotion was nominated outside talent calibration. It travels with the pack as an exception."
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -49746,7 +49756,11 @@
       },
       "thisReview": "This review",
       "rangeMissing": "Range missing",
-      "rangeMissingHelp": "No salary range is set up for this job grade in this review, so no increase is worked out."
+      "rangeMissingHelp": "No salary range is set up for this job grade in this review, so no increase is worked out.",
+      "jgLabel": "JG {grade} · {label}",
+      "invalidGrade": "Invalid grade",
+      "invalidGradeHelp": "JG {grade} is not an active System Labels › Job Grade for this company. Nothing is worked out for this person until it is fixed there.",
+      "caseNeeded": "Business case needed"
     },
     "chips": {
       "all": "All",

@@ -4,7 +4,7 @@ import {useLocale,useTranslations} from 'next-intl';
 import {formatMoney} from '@/lib/money';
 import type {RewardPersonHistoryRow} from '@/packs/rewards/service';
 import type {DeskRow} from '../desk/desk-model';
-import {EditCell,PromotionCell} from '../desk/fields';
+import {CurrentGrade,EditCell,PromotionCell} from '../desk/fields';
 import {useReviewDesk} from '../desk/review-desk';
 import {SaveStatus} from '../desk/header-actions';
 import {useFlagWording} from '../desk/flags-drawer';
@@ -32,12 +32,12 @@ export function TeamPersonCard({entryId,year,snapshot,effectiveFrom,history,note
  const date=(iso:string)=>new Intl.DateTimeFormat(locale==='en'?'en-GB':locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso}T00:00:00Z`));
  const line=(label:ReactNode,value:ReactNode,strong=false)=><div className="flex items-baseline justify-between gap-4 py-1.5"><dt className="text-muted-foreground">{label}</dt><dd className={`text-right tabular-nums ${strong?'font-semibold':'font-medium'}`}>{value}</dd></div>;
  const flags=desk.flags.filter(flag=>flag.entryId===entryId&&!(caseReadOnly&&flag.code==='ELIG-02'));
- const promotionShown=row.promotionGrade||row.editable.increase&&row.promotionGrades.length>0;
+ const promotionShown=row.promotionGrade||row.editable.increase&&row.promotionOptions.length>0;
  return <div className="space-y-4 text-sm" data-team-person-card={entryId}>
   <div className="flex flex-wrap items-center gap-1.5">
    {row.talent&&<span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">{row.talent}</span>}
    {row.performance&&<span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{t(`performance.${row.performance}`)}</span>}
-   <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{row.promotionGrade?t('card.gradeMove',{from:row.grade,to:row.promotionGrade}):t('people.jg',{grade:row.grade})}</span>
+   <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{row.promotionGrade&&!row.gradeInvalid?t('card.gradeMove',{from:row.grade,to:row.promotionGrade}):<CurrentGrade row={row}/>}</span>
    {row.tags.map(tag=><span key={tag} className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t(`tags.${tag}`)}</span>)}
    <span className="ml-auto"><SaveStatus/></span>
   </div>
@@ -70,13 +70,13 @@ export function TeamPersonCard({entryId,year,snapshot,effectiveFrom,history,note
    <dl className="divide-y divide-border">
     {line(<span><span className="block text-foreground">{t('card.newGrade')}</span><span className="text-xs">{t('card.allowedFor',{grade:row.grade})}</span></span>,
      <span className="inline-flex flex-col items-end gap-1">{row.editable.increase?<PromotionCell row={row}/>:<span>{row.promotionGrade?t('card.gradeMove',{from:row.grade,to:row.promotionGrade}):'—'}</span>}
-      <span className="text-xs text-muted-foreground">{t('card.allowed',{grades:row.promotionGrades.map(g=>t('people.jg',{grade:g})).join(', ')||'—'})}</span></span>)}
+      <span className="text-xs text-muted-foreground">{t('card.allowed',{grades:row.promotionOptions.map(o=>o.label?t('people.jgLabel',{grade:o.grade,label:o.label}):t('people.jg',{grade:o.grade})).join(', ')||'—'})}</span></span>)}
     {line(<span><span className="block text-foreground">{t('card.calibration')}</span><span className="text-xs">{t('card.calibrationSource')}</span></span>,
      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${row.calibrated?'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300':'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300'}`}>{row.calibrated?t('card.nominated',{year}):t('card.notNominated')}</span>)}
     {row.promotionGrade&&line(<span><span className="block text-foreground">{t('card.successor')}</span><span className="text-xs">{row.successorRequired?t('card.successorRequired',{bu:businessUnit}):t('card.successorOptional')}</span></span>,
      <SuccessorPicker row={row} label={facts?.successor??null}/>)}
    </dl>
-   {row.promotionGrade&&<div className="mt-2 space-y-1 border-t border-border pt-2">
+   {row.promotionGrade&&<div id="reward-business-case" className="mt-2 space-y-1 border-t border-border pt-2">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><span>{r('businessCase')}</span><span className="text-xs text-muted-foreground">{row.calibrated?t('card.caseNotNeeded'):t('card.caseRequired')}</span></div>
     <TextEdit row={row} field="reason" label={row.calibrated?t('card.caseOptional'):t('card.caseLabel')} value={row.businessCase} max={4000} editable={row.notesEditable}/>
     {!row.calibrated&&row.businessCase.trim().length<30&&<p className="text-xs text-destructive">{t('card.caseMin')}</p>}
@@ -94,8 +94,9 @@ export function TeamPersonCard({entryId,year,snapshot,effectiveFrom,history,note
  </div>;
 }
 
-/** Picks the successor from active staff in the review's business unit (name, job title, grade and company only). */
-function SuccessorPicker({row,label}:{row:DeskRow;label:string|null}){
+/** Picks the successor from active staff in the review's business unit (name, job title, grade and company only). Also used
+ *  in the People table row (045cfc16, `compact`). */
+export function SuccessorPicker({row,label,compact=false}:{row:DeskRow;label:string|null;compact?:boolean}){
  const {unitId,save}=useReviewDesk();
  const t=useTranslations('rewardTeamReview');
  const [current,setCurrent]=useState<string|null>(row.successorEmploymentId?label:null);
@@ -108,7 +109,7 @@ function SuccessorPicker({row,label}:{row:DeskRow;label:string|null}){
  const text=(x:{name:string;title:string|null;grade:string|null;company:string|null})=>[x.name,x.title,x.grade?t('people.jg',{grade:x.grade}):null,x.company].filter(Boolean).join(' · ');
  if(!row.editable.increase)return <span className={missing?'font-semibold text-destructive':''}>{current??(missing?t('people.successorMissing'):'—')}</span>;
  return <span className="relative inline-flex max-w-80 flex-col items-end gap-1">
-  <button type="button" aria-expanded={open} disabled={busy} onClick={()=>setOpen(v=>!v)} className={`rounded-md border px-2 py-1 text-left text-sm ${missing?'border-destructive text-destructive':'border-violet-300 bg-violet-50 dark:border-violet-800 dark:bg-violet-950'}`}>
+  <button type="button" aria-expanded={open} disabled={busy} onClick={()=>setOpen(v=>!v)} className={`rounded-md border px-2 py-1 text-left ${compact?'max-w-48 truncate text-[11px]':'text-sm'} ${missing?'border-destructive text-destructive':'border-violet-300 bg-violet-50 dark:border-violet-800 dark:bg-violet-950'}`}>
    {current??(row.successorRequired?t('card.pickRequired'):t('card.pickOptional'))} ▾</button>
   {open&&<div role="dialog" aria-label={t('card.successor')} className="absolute right-0 top-full z-40 mt-1 w-80 space-y-2 rounded-md border border-border bg-popover p-2 text-left shadow-lg">
    <input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder={t('card.searchSuccessor')} aria-label={t('card.searchSuccessor')} className="h-8 w-full rounded border border-border bg-background px-2 text-sm"/>

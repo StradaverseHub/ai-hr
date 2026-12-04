@@ -49,7 +49,8 @@ describe('Team Review · People (v42)',()=>{
   expect(bravo.getByText('Fictional Sales Executive · Fictional Sales')).toBeTruthy();
   expect(bravo.getByText(/SSTAR/)).toBeTruthy();
   expect(bravo.getByText('+17.5%')).toBeTruthy();expect(bravo.getByText('MYR 5,375.00')).toBeTruthy();expect(bravo.getByText('MYR 12,000.00')).toBeTruthy();
-  expect(bravo.getByText(t.people.successorOptional)).toBeTruthy();
+  // 045cfc16: where the viewer may edit, the row carries the successor picker itself (optional below JG 16).
+  expect(bravo.getByRole('button',{name:new RegExp(t.card.pickOptional)})).toBeTruthy();
   expect(bravo.getByLabelText('2 flags')).toBeTruthy();
   expect(table().getByRole('link',{name:'Fictional Bravo'}).getAttribute('href')).toBe('/rewards/unit?person=b');
   const charlie=within(table().getByRole('link',{name:'Fictional Charlie'}).closest('tr')!);

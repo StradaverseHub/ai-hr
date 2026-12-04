@@ -26600,7 +26600,15 @@
           "withhold": "请输入至少10个字符的原因。",
           "decision": "请选择有效的个案决定。",
           "successor": "请从列表中选择继任者。"
-        }
+        },
+        "toGradeLabel": "升至 JG {grade} · {label}",
+        "upgrading": "升级",
+        "noRange": "无薪酬范围",
+        "fromCalibration": "来自校准",
+        "clearTitle": "移除此晋升？",
+        "clearHelp": "{name} 将恢复为不晋升。晋升加薪、继任者和业务理由将被移除。",
+        "clearConfirm": "移除晋升",
+        "clearCancel": "保留晋升"
       },
       "panel": {
         "suggested": "建议 {value}",
@@ -26903,7 +26911,9 @@
         "special": "特别调整"
       },
       "withheldAward": "暂不发放：{reason}",
-      "catchUpCandidate": "追补候选人：CR 低于下限的 STAR 或 SSTAR。不会自动加入追补；如需追补，请作为特别调整输入。"
+      "catchUpCandidate": "追补候选人：CR 低于下限的 STAR 或 SSTAR。不会自动加入追补；如需追补，请作为特别调整输入。",
+      "invalidGrade": "此人的职级不是本公司 System Labels › Job Grade 中的有效职级。请在那里更正；更正前不会为此人计算任何金额。",
+      "outsideCalibration": "此晋升提名不在人才校准范围内，将作为例外随审批包一同提交。"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -49746,7 +49756,11 @@
       },
       "thisReview": "本次评审",
       "rangeMissing": "缺少薪酬范围",
-      "rangeMissingHelp": "本次评审未为该职级设置薪酬范围，因此不计算加薪。"
+      "rangeMissingHelp": "本次评审未为该职级设置薪酬范围，因此不计算加薪。",
+      "jgLabel": "JG {grade} · {label}",
+      "invalidGrade": "无效职级",
+      "invalidGradeHelp": "JG {grade} 不是本公司 System Labels › Job Grade 中的有效职级。在那里更正之前，不会为此人计算任何金额。",
+      "caseNeeded": "需要业务理由"
     },
     "chips": {
       "all": "全部",

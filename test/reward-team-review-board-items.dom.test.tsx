@@ -2,9 +2,11 @@
 /** Rewards › Team Review board items, rendered from a fictional review projection through the real page (as
  * test/rewards-desk-step2.dom.test.tsx does). 4f76a39f: "Range missing" with no increase input, history years from the
  * review's own reward year with "This review" last (moving forward with the year), the header's reward year, Reset only
- * on a changed value, the person card's history years, and lump-sum wording that names the company. */
+ * on a changed value, the person card's history years, and lump-sum wording that names the company. 045cfc16: grades named
+ * from System Labels, "Invalid grade", the New grade dropdown (names, Upgrading, no-range grades not pickable, "From
+ * calibration"), the successor picker and "Business case needed" in the row, and a confirmation before "No promotion". */
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {cleanup,render,screen,within} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import en from '../messages/en.json';
 import {defaultPolicy} from '../packs/rewards/model';
@@ -79,5 +81,81 @@ describe('4f76a39f Team Review fixes',()=>{
   expect(screen.getByText(en.rewards.lumpChoice.setHelp)).toBeTruthy();
   expect(screen.getByRole('button',{name:'Save lump sum for Fictional Company Sdn Bhd'})).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/this BU/);
+ });
+});
+
+const reason='Fictional business case of more than thirty characters.';
+const options=[{grade:'15',label:'Fictional Senior Executive',upgrading:false,hasRange:true},{grade:'16',label:'Fictional Assistant Manager',upgrading:false,hasRange:false},{grade:'17',label:'Fictional Manager',upgrading:true,hasRange:true}];
+const gradeRows=()=>[
+ row('a','Fictional Alpha',{gradeLabel:'Fictional Executive',gradeInvalid:false,promotionOptions:options,allowedPromotionGrades:['15','17']}),
+ row('x','Fictional Invalid',{source:{name:'Fictional Invalid',employeeCode:'E-x',grade:'AM',basicCents:731300,leftOn:null},gradeLabel:null,gradeInvalid:true,promotionOptions:[],allowedPromotionGrades:[],meritBp:0,specialBp:0,meritCents:0,specialCents:0,bonusCents:0,newBasicCents:731300,totalIncreaseBp:0}),
+ row('c','Fictional Calibrated',{gradeLabel:'Fictional Executive',gradeInvalid:false,promotionOptions:options,allowedPromotionGrades:['15','17'],source:{name:'Fictional Calibrated',employeeCode:'E-c',grade:'14',basicCents:500000,leftOn:null,onehr:{promotion:true}},recommendation:{...recommendation,promotionGrade:'17',promotionSource:'calibration'},promotionBp:1000,promotionCents:50000}),
+ row('o','Fictional Outside',{gradeLabel:'Fictional Executive',gradeInvalid:false,promotionOptions:options,allowedPromotionGrades:['15','17'],successorRequired:true,recommendation:{...recommendation,promotionGrade:'15'},promotionBp:1000,promotionCents:50000}),
+ row('r','Fictional Reasoned',{gradeLabel:'Fictional Executive',gradeInvalid:false,promotionOptions:options,allowedPromotionGrades:['15','17'],recommendation:{...recommendation,promotionGrade:'15',reason},promotionBp:1000,promotionCents:50000}),
+];
+const gradeView={rows:gradeRows(),flags:[{code:'GRADE-01',severity:'block',message:'The job grade is not an active System Labels job grade for this company.',entryId:'x'},{code:'PRO-05',severity:'exception',message:'Promotion nominated outside talent calibration.',entryId:'o'}]};
+const cell=en.rewards.desk.cell;
+// The save's answer is not under test here (the review owner's projection); only what is sent.
+const saved={ok:false,stale:false,error:''};
+
+describe('045cfc16 grades from System Labels and the New grade dropdown',()=>{
+ it('names the current grade from System Labels, in the table and the grade filter, and marks an invalid grade',async()=>{
+  await show({},2026,gradeView);
+  expect(personRow('Fictional Alpha').getByText('JG 14 · Fictional Executive')).toBeTruthy();
+  const invalid=personRow('Fictional Invalid');
+  const mark=invalid.getByText(t.people.invalidGrade);
+  expect(mark.closest('[data-grade-invalid]')?.className).toMatch(/text-destructive/);
+  // Nothing can be entered for the person until the grade is fixed.
+  expect(invalid.queryByRole('textbox')).toBeNull();
+  expect(invalid.queryByRole('combobox')).toBeNull();
+  const filter=screen.getByRole('combobox',{name:new RegExp(t.filters.grade)});
+  const labels=[...filter.querySelectorAll('option')].map(o=>o.textContent);
+  expect(labels).toContain('JG 14 · Fictional Executive');
+  expect(labels).toContain(`JG AM · ${t.people.invalidGrade}`);
+  // The flags read in plain words.
+  expect(en.rewards.flagText.invalidGrade).toMatch(/System Labels/);
+ });
+ it('offers "No promotion" first, then the allowed grades with names and Upgrading; a grade without a range cannot be picked',async()=>{
+  await show({},2026,gradeView);
+  const select=personRow('Fictional Alpha').getByRole('combobox',{name:`${en.rewards.promotion} · Fictional Alpha`}) as HTMLSelectElement;
+  const opts=[...select.options];
+  expect(opts.map(o=>o.textContent)).toEqual([cell.noPromotion,'To JG 15 · Fictional Senior Executive',`To JG 16 · Fictional Assistant Manager · ${cell.noRange}`,`To JG 17 · Fictional Manager · ${cell.upgrading}`]);
+  expect(opts.map(o=>o.disabled)).toEqual([false,false,true,false]);
+  expect(select.value).toBe('');
+  ports.save.mockResolvedValueOnce(saved);
+  await act(async()=>{fireEvent.change(select,{target:{value:'17'}});});
+  expect(ports.save).toHaveBeenCalledWith('unit',4,'a','promotionGrade','17',{});
+ });
+ it('marks a calibration pre-selection, shows the successor picker in the row and links to the business case outside calibration',async()=>{
+  await show({},2026,gradeView);
+  const calibrated=personRow('Fictional Calibrated');
+  expect(calibrated.getByText(cell.fromCalibration)).toBeTruthy();
+  expect(calibrated.getByText(cell.upgrading)).toBeTruthy();
+  expect(calibrated.queryByText(t.people.caseNeeded)).toBeNull();
+  const outside=personRow('Fictional Outside');
+  expect(outside.queryByText(cell.fromCalibration)).toBeNull();
+  expect(outside.getByRole('button',{name:new RegExp(t.card.pickRequired)})).toBeTruthy();
+  expect(outside.getByRole('link',{name:t.people.caseNeeded}).getAttribute('href')).toBe('/rewards/unit?person=o#reward-business-case');
+  expect(personRow('Fictional Reasoned').queryByText(t.people.caseNeeded)).toBeNull();
+ });
+ it('asks before going back to "No promotion", and saves only after the confirmation',async()=>{
+  await show({},2026,gradeView);
+  const select=personRow('Fictional Outside').getByRole('combobox',{name:`${en.rewards.promotion} · Fictional Outside`});
+  await act(async()=>{fireEvent.change(select,{target:{value:''}});});
+  const dialog=within(await screen.findByRole('alertdialog'));
+  expect(dialog.getByText(cell.clearHelp.replace('{name}','Fictional Outside'))).toBeTruthy();
+  expect(ports.save).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole('button',{name:cell.clearCancel}));
+  expect(ports.save).not.toHaveBeenCalled();
+  await act(async()=>{fireEvent.change(select,{target:{value:''}});});
+  ports.save.mockResolvedValueOnce(saved);
+  await act(async()=>{fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button',{name:cell.clearConfirm}));});
+  expect(ports.save).toHaveBeenCalledWith('unit',4,'o','promotionGrade','',{});
+ });
+ it('shows the grade name and allowed grades in the person card',async()=>{
+  await show({person:'a'},2026,gradeView);
+  const card=within(screen.getByRole('dialog'));
+  expect(card.getByText('JG 14 · Fictional Executive')).toBeTruthy();
+  expect(card.getByText(t.card.allowed.replace('{grades}','JG 15 · Fictional Senior Executive, JG 16 · Fictional Assistant Manager, JG 17 · Fictional Manager'))).toBeTruthy();
  });
 });

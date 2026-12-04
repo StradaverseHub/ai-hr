@@ -90,6 +90,9 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
   ['jgh',{plan:filters.plan==='h'?null:'h',f:null},filters.plan==='h',chipBase.filter(row=>row.plan==='h').length],
   ['lump',{f:filters.f==='lump'?null:'lump',plan:null},filters.f==='lump',chipBase.filter(row=>row.lumpEligible).length],
  ];
+ // 045cfc16: grades as System Labels › Job Grade names them ("JG 14 · Senior Executive"); an invalid one says so.
+ const gradeNames=new Map(v.rows.map(row=>[row.source.grade,{label:row.gradeLabel??null,invalid:!!row.gradeInvalid}]));
+ const gradeText=(grade:string)=>{const g=gradeNames.get(grade);return g?.invalid?`${t('people.jg',{grade})} · ${t('people.invalidGrade')}`:g?.label?t('people.jgLabel',{grade,label:g.label}):t('people.jg',{grade});};
  const options=(pick:(row:typeof base[number])=>string|null|undefined,order?:readonly string[])=>{const set=[...new Set(base.map(pick).filter((x):x is string=>!!x))];return order?order.filter(x=>set.includes(x)):set.sort((a,b)=>a.localeCompare(b));};
  const selects:[keyof typeof filters,string,string[]][]=[
   ['talent',t('filters.talent'),options(row=>row.facts.talent,talents)],['perf',t('filters.performance'),options(row=>row.facts.performance,[...performances].reverse())],
@@ -160,7 +163,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
      </div>
      <form className="flex flex-wrap items-end gap-2">{Object.entries(keep).filter(([k])=>!selects.some(([key])=>key===k)).map(([k,value])=><input key={k} type="hidden" name={k} value={value}/>)}
       {selects.map(([key,label,values])=><label key={key} className="inline-flex items-center gap-2 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground">{label}
-       <select name={key} defaultValue={String(filters[key]??'')} className="bg-transparent text-sm font-medium text-foreground"><option value="">{t('filters.all')}</option>{values.map(x=><option key={x} value={x}>{key==='jg'?t('people.jg',{grade:x}):x}</option>)}</select></label>)}
+       <select name={key} defaultValue={String(filters[key]??'')} className="bg-transparent text-sm font-medium text-foreground"><option value="">{t('filters.all')}</option>{values.map(x=><option key={x} value={x}>{key==='jg'?gradeText(x):x}</option>)}</select></label>)}
       <button type="submit" className="h-8 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent">{t('filters.apply')}</button>
       {anyFilter&&<Link href={href({talent:null,perf:null,jg:null,dept:null,loc:null,cc:null,page:null,person:null})} className="text-sm text-primary hover:underline">{t('filters.clear')}</Link>}
       <span className="ml-auto text-xs text-muted-foreground">{t('filters.showing',{shown:rows.length,total:base.length})}</span>
@@ -189,7 +192,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
    </div>
    <aside className="xl:sticky xl:top-4" aria-label={t('flags.aside')}><TeamFlagsPanel personLinks={personLinks} caseLinesHidden={caseLinesHidden}/></aside>
   </div>
-  {open&&<PersonDrawer title={open.source.name} description={`${open.source.employeeCode} · ${t('people.jg',{grade:open.source.grade})} · ${r(open.plan==='ec'?'ecPlan':open.plan)}`} prevId={filtered[openIndex-1]?.id??null} nextId={filtered[openIndex+1]?.id??null} position={{index:openIndex+1,total:filtered.length}} editHref={v.fullView?`/rewards/${unitId}/people/${open.id}`:undefined}>
+  {open&&<PersonDrawer title={open.source.name} description={`${open.source.employeeCode} · ${gradeText(open.source.grade)} · ${r(open.plan==='ec'?'ecPlan':open.plan)}`} prevId={filtered[openIndex-1]?.id??null} nextId={filtered[openIndex+1]?.id??null} position={{index:openIndex+1,total:filtered.length}} editHref={v.fullView?`/rewards/${unitId}/people/${open.id}`:undefined}>
    <TeamPersonCard key={open.id} entryId={open.id} year={policy.year} snapshot={unit.snapshotDate} effectiveFrom={policy.effectiveFrom} history={history} noteMax={REWARD_NOTE_MAX} facts={people[open.id]??null} companyName={v.companyName} businessUnit={v.name} caseReadOnly={caseLinesHidden}/>
   </PersonDrawer>}
  </div>

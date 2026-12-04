@@ -27,8 +27,13 @@ export function applyRewardCell(entry: { recommendation: Recommendation; facts: 
     if (value.reason) withhold[value.award] = value.reason; else delete withhold[value.award];
     return { recommendation: { ...entry.recommendation, withhold } };
   }
-  // Clearing the promotion also clears its successor (6cf6ad1c).
-  if (field === 'promotionGrade') return { recommendation: { ...entry.recommendation, promotionGrade: value as string | null, promotionBp: null, ...(value == null && entry.recommendation.successorEmploymentId !== undefined ? { successorEmploymentId: null } : {}) } };
+  // Clearing the promotion also clears its successor (6cf6ad1c) and, 045cfc16, its business case, and records "No promotion"
+  // so a later calibration import does not pre-select a grade again. Choosing a grade is the reviewer's own choice.
+  if (field === 'promotionGrade') {
+    const { promotionSource: _source, promotionDeclined: _declined, ...rest } = entry.recommendation;
+    if (value == null) return { recommendation: { ...rest, promotionGrade: null, promotionBp: null, reason: '', promotionDeclined: true, ...(entry.recommendation.successorEmploymentId !== undefined ? { successorEmploymentId: null } : {}) } };
+    return { recommendation: { ...rest, promotionGrade: value as string, promotionBp: null } };
+  }
   return { recommendation: { ...entry.recommendation, [field]: value } };
 }
 /** 4f76a39f — the calculated value a numeric cell follows while nothing is stored for it. A typed value equal to it is

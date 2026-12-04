@@ -26600,7 +26600,15 @@
           "withhold": "Nhập lý do ít nhất 10 ký tự.",
           "decision": "Chọn quyết định hồ sơ hợp lệ.",
           "successor": "Hãy chọn người kế nhiệm từ danh sách."
-        }
+        },
+        "toGradeLabel": "Lên JG {grade} · {label}",
+        "upgrading": "Nâng hạng",
+        "noRange": "chưa có khung lương",
+        "fromCalibration": "Từ hiệu chỉnh",
+        "clearTitle": "Bỏ việc thăng chức này?",
+        "clearHelp": "{name} trở lại Không thăng chức. Mức tăng thăng chức, người kế nhiệm và lý do kinh doanh sẽ bị xoá.",
+        "clearConfirm": "Bỏ thăng chức",
+        "clearCancel": "Giữ thăng chức"
       },
       "panel": {
         "suggested": "Đề xuất {value}",
@@ -26903,7 +26911,9 @@
         "special": "điều chỉnh đặc biệt"
       },
       "withheldAward": "Tạm giữ: {reason}",
-      "catchUpCandidate": "Ứng viên điều chỉnh bù: STAR hoặc SSTAR dưới ngưỡng CR. Không tự động cộng điều chỉnh bù; nhập điều chỉnh bù (nếu có) như một điều chỉnh đặc biệt."
+      "catchUpCandidate": "Ứng viên điều chỉnh bù: STAR hoặc SSTAR dưới ngưỡng CR. Không tự động cộng điều chỉnh bù; nhập điều chỉnh bù (nếu có) như một điều chỉnh đặc biệt.",
+      "invalidGrade": "Bậc công việc của người này không phải là bậc đang hoạt động trong System Labels › Job Grade của công ty này. Hãy sửa ở đó; cho đến lúc đó không có khoản nào được tính cho người này.",
+      "outsideCalibration": "Việc thăng chức này được đề cử ngoài hiệu chỉnh nhân tài. Nó đi kèm hồ sơ như một ngoại lệ."
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -49746,7 +49756,11 @@
       },
       "thisReview": "Kỳ xét này",
       "rangeMissing": "Thiếu khung lương",
-      "rangeMissingHelp": "Chưa thiết lập khung lương cho bậc công việc này trong kỳ xét, nên không tính mức tăng."
+      "rangeMissingHelp": "Chưa thiết lập khung lương cho bậc công việc này trong kỳ xét, nên không tính mức tăng.",
+      "jgLabel": "JG {grade} · {label}",
+      "invalidGrade": "Bậc không hợp lệ",
+      "invalidGradeHelp": "JG {grade} không phải là bậc đang hoạt động trong System Labels › Job Grade của công ty này. Không có khoản nào được tính cho người này cho đến khi sửa ở đó.",
+      "caseNeeded": "Cần lý do kinh doanh"
     },
     "chips": {
       "all": "Tất cả",

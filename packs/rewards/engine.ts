@@ -1,5 +1,5 @@
 import {rewardArchitectureFlags} from './architecture-parity';
-import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired } from './model';
+import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, limitValue, type RewardLimits } from './limit-controls-model';
 
 /** BigInt intermediates prevent precision loss while keeping JSON outputs as safe integers. */
@@ -30,6 +30,15 @@ export type CalculatedEntry = RewardEntry & {
    *  special adjustment is worked out and nothing is drawn from the salary pools until the range is set up. The person's
    *  basic still counts toward the pool size; bonus and lump sum are unaffected. DATA-03 is the only flag it raises. */
   rangeMissing: boolean;
+  /** 045cfc16 — the current grade as System Labels › Job Grade names it ("Senior Executive"), when the grade list was read. */
+  gradeLabel: string | null;
+  /** 045cfc16 — the current grade is not an active System Labels grade for the company (GRADE-01). In a review in
+   *  preparation nothing is worked out for the person (no increase, bonus or lump sum, nothing drawn from any pool). */
+  gradeInvalid: boolean;
+  /** 045cfc16 — the New grade choices (all shown; only those with a salary range can be picked: allowedPromotionGrades). */
+  promotionOptions: RewardPromotionOption[];
+  /** 045cfc16 — a successor is required: the current grade is at or above Limit Controls' promotion.successorFrom. */
+  successorRequired: boolean;
   /** Paid bonus divided by its actual basic, distinct from matrix months before prorating. */
   paidBonusMonthsBp: number;
   /** 8ad87ae8 — the latest basic-salary change inside the exclusion window, and whether Group Rewards kept the
@@ -57,7 +66,10 @@ export type RewardCalculationControls = { bonusPools?:{standard:number;h:number}
    *  CATCHUP-01 as a catch-up candidate and no catch-up amount is added; the top-up to the range minimum stays.
    *  'cohort': the earlier special-pool cohort catch-up, kept only for reviews released before that change
    *  (reward_catch_up_legacy, migration 8130) so their amounts never move. */
-  catchUp?: 'flag' | 'cohort' };
+  catchUp?: 'flag' | 'cohort';
+  /** 045cfc16 — System Labels › Job Grade (one tenant-wide read). Absent: no grade check and the earlier allowed list
+   *  (the numbered grades with a salary range), which off-cycle and older callers keep. */
+  grades?: RewardGradeCheck };
 /** 5cbc73b6 — the one accessor for "is this company on the branch-factor bonus structure". Pricing follows the
  *  company's Bonus structure chosen on Organisation & route, never the company's name. That flag is owned by the
  *  Organisation & route lane (ae15b9d4) and is not on this base yet: until a caller passes it, the review's own
@@ -75,6 +87,10 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     : parsed;
   const versioned = limits.source === 'version';
   const promotionIncrementBp = limitNumber(limits, 'promotion.increment'), maxGrades = limitNumber(limits, 'promotion.maxGrades'), maxGrade = limitNumber(limits, 'promotion.maxGrade');
+  const successorFrom = limitNumber(limits, 'promotion.successorFrom');
+  const gradeCheck = controls.grades;
+  /** 045cfc16: people whose invalid grade means nothing is worked out (a review in preparation only). */
+  const zeroed = new Set<string>();
   const crFloorBp = limitNumber(limits, 'catchUp.crFloor'), withoutPromotionBp = limitNumber(limits, 'increase.withoutPromotion'), withPromotionBp = limitNumber(limits, 'increase.withPromotion');
   const poolCapBp = limitNumber(limits, 'bonus.poolCap'), underUseBp = limitNumber(limits, 'bonus.underUse'), ceilingMonthsBp = limitNumber(limits, 'bonus.individualCeiling');
   const flags: RewardFlag[] = [];
@@ -85,6 +101,21 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   const confirmationPayChangeFrom = policy.confirmationPayChangeFrom ?? policy.blockedFrom;
   const branchStructure = rewardBonusStructure(policy, controls.bonusStructure) === 'branch';
   const cohortCatchUp = controls.catchUp === 'cohort';
+  /** 045cfc16 — the New grade ladder. With System Labels: active grades available to the company, numbered 1 to
+   *  promotion.maxGrades above the current grade and at most promotion.maxGrade, in rank order (numbered order breaks ties
+   *  and orders grades whose rank was never set); JG H and other unnumbered grades have none. Without the list: the numbered
+   *  grades that have a salary range (the earlier rule). */
+  const promotionOptions = (grade: string): RewardPromotionOption[] => {
+    const allowedStep = (to: string) => { const jump = Number(to) - Number(grade); return /^\d+$/.test(to) && Number.isInteger(jump) && jump >= 1 && jump <= maxGrades && (!versioned || Number(to) <= maxGrade); };
+    if (!/^\d+$/.test(grade.trim())) return [];
+    if (!gradeCheck) return Object.keys(policy.ranges).filter(allowedStep).sort((a, b) => Number(a) - Number(b)).map(to => ({ grade: to, label: null, upgrading: rewardUpgrading(grade, to), hasRange: true }));
+    const seen = new Set<string>();
+    return gradeCheck.list.filter(g => rewardGradeValid(g, gradeCheck.companyId))
+      .map(g => ({ g, code: g.code.trim().replace(/^JG\s*/i, '').toUpperCase() }))
+      .filter(({ code }) => allowedStep(code) && Number(code) <= maxGrade && !seen.has(code) && !!seen.add(code))
+      .sort((a, b) => Number(a.code) - Number(b.code) || a.g.rank - b.g.rank)
+      .map(({ g, code }) => ({ grade: code, label: g.label, upgrading: rewardUpgrading(grade, code), hasRange: !!policy.ranges[code] }));
+  };
   const rows: CalculatedEntry[] = entries.map(e => {
     const f = factsSchema.parse(e.facts), r = recommendationSchema.parse(e.recommendation), s = e.source;
     flags.push(...rewardArchitectureFlags(e.id,s));
@@ -120,13 +151,20 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     const bonusReason = left ? 'Left or moved out' : senior ? 'Senior leadership plan' : s.notice && policy.excludeNotice !== false ? 'Serving notice' : f.erCase && policy.excludeErCase !== false ? 'ER case' : !s.confirmedOn || s.confirmedOn > policy.confirmedBy ? 'Not confirmed by the cutoff' : !f.performance ? 'No performance rating' : policy.minimumBonusRating!==undefined&&performances.indexOf(f.performance) < performances.indexOf(policy.minimumBonusRating) ? 'Below the minimum bonus rating' : '';
     const bonusEligible = !bonusReason;
     const range = policy.ranges[r.promotionGrade ?? s.grade];
-    const rangeMissing = !range && incrementEligible && plan !== 'ec';
+    // 045cfc16: the current grade must be an active System Labels grade available to the company.
+    const gradeRow = gradeCheck ? rewardGradeLabelFor(gradeCheck.list, s) : null;
+    const gradeInvalid = !!gradeCheck && !left && !senior && plan !== 'ec' && !rewardGradeValid(gradeRow, gradeCheck.companyId);
+    if (gradeInvalid) { add('block', 'GRADE-01', 'The job grade is not an active System Labels job grade for this company.', e.id); if (!gradeCheck.frozen) zeroed.add(e.id); }
+    const rangeMissing = !range && incrementEligible && plan !== 'ec' && !gradeInvalid;
     if (rangeMissing) add('block', 'DATA-03', 'Configure the salary range for this grade.', e.id);
-    if (bonusEligible && !policy.bonusMatrix[s.grade] && plan !== 'ec') add('block', 'DATA-04', 'Configure the bonus matrix for this grade.', e.id);
+    // 4f76a39f / 045cfc16: no range, or an invalid grade in preparation, means no increase is worked out.
+    const noIncrease = rangeMissing || zeroed.has(e.id);
+    if (bonusEligible && !gradeInvalid && !policy.bonusMatrix[s.grade] && plan !== 'ec') add('block', 'DATA-04', 'Configure the bonus matrix for this grade.', e.id);
     const pos = range ? s.basicCents < range[0] ? 0 : s.basicCents > range[2] ? 2 : 1 : 1;
-    const meritDefault = incrementEligible && f.talent && !rangeMissing ? policy.meritMatrix[f.talent][pos] : 0;
-    const meritBp = left || rangeMissing ? 0 : plan === 'ec' ? r.meritBp ?? meritDefault : incrementEligible ? r.meritBp ?? meritDefault : 0;
-    const promotionBp = !left && !rangeMissing && (incrementEligible || plan === 'ec') && r.promotionGrade ? r.promotionBp ?? promotionIncrementBp : 0;
+    const meritDefault = incrementEligible && f.talent && !noIncrease ? policy.meritMatrix[f.talent][pos] : 0;
+    const meritBp = left || noIncrease ? 0 : plan === 'ec' ? r.meritBp ?? meritDefault : incrementEligible ? r.meritBp ?? meritDefault : 0;
+    const promotionBp = !left && !noIncrease && (incrementEligible || plan === 'ec') && r.promotionGrade ? r.promotionBp ?? promotionIncrementBp : 0;
+    const successorRequired = rewardSuccessorRequired(s.grade, successorFrom);
     if (r.promotionGrade && !left) {
       if (!incrementEligible && plan !== 'ec') add('block', 'PRO-03', 'This employee is not eligible for an annual promotion award.', e.id);
       const jump = Number(r.promotionGrade) - Number(s.grade);
@@ -135,11 +173,14 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
       // 6cf6ad1c (v42 PRO-02 / successor rule): the business case is needed only outside talent calibration, and a role at
       // JG 16 or above needs a successor (PRO-04). Both read only the entry; amounts are unchanged.
       if (r.reason.length < REWARD_BUSINESS_CASE_MIN && !rewardCalibrationNominated(s)) add('block', 'PRO-02', 'A promotion needs a business case of at least 30 characters.', e.id);
-      if (rewardSuccessorRequired(s.grade) && !r.successorEmploymentId) add('block', 'PRO-04', 'A promotion from JG 16 or above needs a successor for the current role.', e.id);
+      if (successorRequired && !r.successorEmploymentId) add('block', 'PRO-04', `A promotion from JG ${successorFrom} or above needs a successor for the current role.`, e.id);
+      // 045cfc16: a nomination outside talent calibration is an exception that travels with the pack.
+      if (!rewardCalibrationNominated(s) && r.promotionSource !== 'calibration') add('exception', 'PRO-05', 'Promotion nominated outside talent calibration.', e.id);
     }
-    if (!left && !rangeMissing && r.meritBp != null && r.meritBp !== meritDefault && plan !== 'ec') add('exception', 'POOL-05', 'Individual merit differs from the matrix.', e.id);
-    if (!left && !rangeMissing && r.promotionBp != null && r.promotionBp !== promotionIncrementBp && r.promotionGrade) { const severity = limitSeverity(limits, 'promotion.increment'); add(severity, 'POOL-05', limitFlagText('Promotion increment differs from the standard', severity, 'use the standard promotion increment'), e.id); }
-    return { ...e, facts: f, recommendation: r, suggestedMeritBp: meritDefault, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: (['below', 'in', 'above'] as const)[pos], rangeMissing, allowedPromotionGrades: Object.keys(policy.ranges).filter(grade => { const jump = Number(grade) - Number(s.grade); return Number.isInteger(jump) && jump >= 1 && jump <= maxGrades && (!versioned || Number(grade) <= maxGrade); }).sort((a,b) => Number(a)-Number(b)), paidBonusMonthsBp: 0, activeInReview:!left, plan, incrementEligible, bonusEligible, lumpEligible: !left && !bonusEligible && !senior && plan !== 'ec' && !f.erCase, incrementReason, bonusReason, meritBp, promotionBp, specialBp: 0, payChange: windowChange && { on: windowChange.on, kind: windowChange.kind }, payWindowKept: kept && !!windowChange, bonusBasicCents: payChange ? payChange.basicCents : s.basicCents, meritCents: increase(s.basicCents, meritBp), promotionCents: increase(s.basicCents, promotionBp), specialCents: 0, newBasicCents: s.basicCents, bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0 };
+    const options = promotionOptions(s.grade);
+    if (!left && !noIncrease && r.meritBp != null && r.meritBp !== meritDefault && plan !== 'ec') add('exception', 'POOL-05', 'Individual merit differs from the matrix.', e.id);
+    if (!left && !noIncrease && r.promotionBp != null && r.promotionBp !== promotionIncrementBp && r.promotionGrade) { const severity = limitSeverity(limits, 'promotion.increment'); add(severity, 'POOL-05', limitFlagText('Promotion increment differs from the standard', severity, 'use the standard promotion increment'), e.id); }
+    return { ...e, facts: f, recommendation: r, suggestedMeritBp: meritDefault, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: (['below', 'in', 'above'] as const)[pos], rangeMissing, gradeLabel: gradeRow?.label ?? null, gradeInvalid, promotionOptions: options, successorRequired, allowedPromotionGrades: options.filter(o => o.hasRange).map(o => o.grade), paidBonusMonthsBp: 0, activeInReview:!left, plan, incrementEligible, bonusEligible, lumpEligible: !left && !bonusEligible && !senior && plan !== 'ec' && !f.erCase && !zeroed.has(e.id), incrementReason, bonusReason, meritBp, promotionBp, specialBp: 0, payChange: windowChange && { on: windowChange.on, kind: windowChange.kind }, payWindowKept: kept && !!windowChange, bonusBasicCents: payChange ? payChange.basicCents : s.basicCents, meritCents: increase(s.basicCents, meritBp), promotionCents: increase(s.basicCents, promotionBp), specialCents: 0, newBasicCents: s.basicCents, bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0 };
   });
   const budgets = { standard: blankBudget(), h: blankBudget(), ec: blankBudget() };
   const inPool = (x: CalculatedEntry) => x.incrementEligible || ['Nil increment rating', 'PIP confirmed or awaiting decision'].includes(x.incrementReason) && !(x.facts.pipCase && x.facts.pipDecision === 'pending');
@@ -154,7 +195,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     b.bonusPoolCents = plan!=='ec'&&controls.bonusPools ? controls.bonusPools[plan] : ratio(ratio(b.bonusPayrollCents, policy.patActual, policy.patTarget), policy.targetMonthsBp, 10000);
     // STAR / SSTAR below the CR floor. Cohort mode (reviews released before e87723c4 only): the special pool funds the
     // same half-percent catch-up cohort as the reference, within each plan. Flag mode: candidates only.
-    const stars = group.filter(x => x.incrementEligible && ['STAR', 'SSTAR'].includes(x.facts.talent ?? '') && policy.ranges[x.recommendation.promotionGrade ?? x.source.grade] && x.source.basicCents * 10000 < policy.ranges[x.recommendation.promotionGrade ?? x.source.grade][1] * crFloorBp);
+    const stars = group.filter(x => x.incrementEligible && !zeroed.has(x.id) && ['STAR', 'SSTAR'].includes(x.facts.talent ?? '') && policy.ranges[x.recommendation.promotionGrade ?? x.source.grade] && x.source.basicCents * 10000 < policy.ranges[x.recommendation.promotionGrade ?? x.source.grade][1] * crFloorBp);
     const starPayroll = sum(stars.map(x => x.source.basicCents));
     const maximumNeed = Math.max(0, ...stars.map(x => Math.max(0, ratio(Math.max(0, ratio(policy.ranges[x.recommendation.promotionGrade ?? x.source.grade][1], crFloorBp, 10000) - x.source.basicCents - x.meritCents - x.promotionCents), 10000, x.source.basicCents))));
     const cohortBp = starPayroll > 0 ? Math.floor(Math.min(ratio(b.pools[2], 10000, starPayroll), maximumNeed) / 50) * 50 : 0;
@@ -163,23 +204,23 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
       // e87723c4: a catch-up candidate is only flagged; the Company CEO keys any catch-up as a special adjustment.
       if (!cohortCatchUp && stars.includes(x) && x.activeInReview) add('review', 'CATCHUP-01', `Catch-up candidate: ${x.facts.talent} below CR ${(crFloorBp / 10000).toFixed(2)}. No catch-up is added automatically.`, x.id);
       const catchUp = cohortCatchUp && stars.includes(x) ? increase(x.source.basicCents, x.promotionBp ? cohortBp : Math.min(cohortBp, Math.max(0, 1000 - x.meritBp))) : 0;
-      const topUp = range && x.incrementEligible ? Math.max(0, Math.ceil((range[0] - x.source.basicCents - x.meritCents - x.promotionCents - catchUp) / 100) * 100) : 0;
+      const topUp = range && x.incrementEligible && !zeroed.has(x.id) ? Math.max(0, Math.ceil((range[0] - x.source.basicCents - x.meritCents - x.promotionCents - catchUp) / 100) * 100) : 0;
       x.suggestedSpecialCents = catchUp + topUp;
       x.suggestedSpecialBp = x.source.basicCents ? ratio(x.suggestedSpecialCents, 10000, x.source.basicCents, 'nearest') : 0;
-      x.specialCents = !x.activeInReview || x.rangeMissing || isSeniorPlanMember(policy,x.facts,x.source.grade) ? 0 : plan === 'ec' ? increase(x.source.basicCents, r.specialBp ?? 0) : x.incrementEligible ? r.specialBp != null ? increase(x.source.basicCents, r.specialBp) : catchUp + topUp : 0;
+      x.specialCents = !x.activeInReview || x.rangeMissing || zeroed.has(x.id) || isSeniorPlanMember(policy,x.facts,x.source.grade) ? 0 : plan === 'ec' ? increase(x.source.basicCents, r.specialBp ?? 0) : x.incrementEligible ? r.specialBp != null ? increase(x.source.basicCents, r.specialBp) : catchUp + topUp : 0;
       x.specialBp = x.source.basicCents ? ratio(x.specialCents, 10000, x.source.basicCents, 'nearest') : 0;
       if (r.withhold?.increase && x.activeInReview && !isSeniorPlanMember(policy,x.facts,x.source.grade)) {
         x.meritBp = 0; x.promotionBp = 0; x.specialBp = 0; x.meritCents = 0; x.promotionCents = 0; x.specialCents = 0;
         add('exception', 'WITHHOLD-01', `Withheld: ${r.withhold.increase}`, x.id);
       }
       x.newBasicCents = sum([x.source.basicCents, x.meritCents, x.promotionCents, x.specialCents]);
-      if (!x.source.leftOn && !x.rangeMissing && r.specialBp != null && x.specialCents !== catchUp + topUp && plan !== 'ec') add('exception', 'POOL-05', 'Special adjustment differs from the calculated amount.', x.id);
+      if (!x.source.leftOn && !x.rangeMissing && !zeroed.has(x.id) && r.specialBp != null && x.specialCents !== catchUp + topUp && plan !== 'ec') add('exception', 'POOL-05', 'Special adjustment differs from the calculated amount.', x.id);
       if (plan !== 'ec' && (x.recommendation.promotionGrade ? (x.newBasicCents - x.source.basicCents) * 10000 >= x.source.basicCents * withPromotionBp : (x.newBasicCents - x.source.basicCents) * 10000 > x.source.basicCents * withoutPromotionBp)) { const severity = limitSeverity(limits, x.recommendation.promotionGrade ? 'increase.withPromotion' : 'increase.withoutPromotion'); add(severity, 'INC-01', limitFlagText('This increase is above the individual review threshold', severity, 'reduce the increase'), x.id); }
       if (range && x.newBasicCents > range[2]) add('review', 'RANGE-01', 'New salary is above the range maximum.', x.id);
     }
   }
   const bonusBase = (x: CalculatedEntry) => {
-    if (!x.bonusEligible || !x.facts.performance) return 0;
+    if (!x.bonusEligible || !x.facts.performance || zeroed.has(x.id)) return 0;
     const months = policy.bonusMatrix[x.source.grade]?.[performances.indexOf(x.facts.performance)] ?? 0;
     const days = Math.max(0, Math.min(yearDays, dateNumber(end) - Math.max(dateNumber(start), dateNumber(x.source.hiredOn)) + 1));
     return ratio(ratio(x.bonusBasicCents, months, 10000), days, yearDays);
@@ -208,7 +249,8 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     x.bonusMonthsBp = x.activeInReview && x.bonusEligible && x.facts.performance ? ratio(policy.bonusMatrix[x.source.grade]?.[performances.indexOf(x.facts.performance)] ?? 0, x.bonusMultiplierBp, 10000, 'nearest') : 0;
     if (r.withhold?.bonus && x.activeInReview && !isSeniorPlanMember(policy,x.facts,x.source.grade)) { x.bonusCents = 0; x.bonusMonthsBp = 0; add('exception', 'WITHHOLD-02', `Withheld: ${r.withhold.bonus}`, x.id); }
     x.paidBonusMonthsBp = x.bonusBasicCents ? ratio(x.bonusCents, 10000, x.bonusBasicCents, 'nearest') : 0;
-    if (r.multiplierBp != null && r.multiplierBp !== multiplier && x.bonusEligible && x.plan !== 'ec') { const severity = limitSeverity(limits, 'bonus.individualMultiplier'); add(severity, 'BUD-02', limitFlagText('Individual bonus differs from the unit multiplier', severity, 'use the unit multiplier'), x.id); }
+    if (zeroed.has(x.id)) x.bonusMonthsBp = 0;
+    if (r.multiplierBp != null && r.multiplierBp !== multiplier && x.bonusEligible && x.plan !== 'ec' && !zeroed.has(x.id)) { const severity = limitSeverity(limits, 'bonus.individualMultiplier'); add(severity, 'BUD-02', limitFlagText('Individual bonus differs from the unit multiplier', severity, 'use the unit multiplier'), x.id); }
     // The individual ceiling is a Limit Controls check; the baseline keeps the earlier check set.
     if (versioned && x.activeInReview && x.plan !== 'ec' && x.bonusBasicCents > 0 && x.bonusCents * 10000 > x.bonusBasicCents * ceilingMonthsBp) { const severity = limitSeverity(limits, 'bonus.individualCeiling'); add(severity, 'BUD-03', limitFlagText('Bonus for this person is above the individual bonus ceiling', severity, 'reduce the bonus'), x.id); }
   }

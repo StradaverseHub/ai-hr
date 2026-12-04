@@ -26600,7 +26600,15 @@
           "withhold": "Masukkan sebab sekurang-kurangnya 10 aksara.",
           "decision": "Pilih keputusan kes yang sah.",
           "successor": "Pilih pengganti daripada senarai."
-        }
+        },
+        "toGradeLabel": "Ke JG {grade} · {label}",
+        "upgrading": "Naik taraf",
+        "noRange": "tiada julat gaji",
+        "fromCalibration": "Daripada kalibrasi",
+        "clearTitle": "Buang kenaikan pangkat ini?",
+        "clearHelp": "{name} kembali kepada Tiada kenaikan pangkat. Kenaikan gaji kenaikan pangkat, pengganti dan kes perniagaan dibuang.",
+        "clearConfirm": "Buang kenaikan pangkat",
+        "clearCancel": "Kekalkan kenaikan pangkat"
       },
       "panel": {
         "suggested": "Cadangan {value}",
@@ -26903,7 +26911,9 @@
         "special": "pelarasan khas"
       },
       "withheldAward": "Ditahan: {reason}",
-      "catchUpCandidate": "Calon penyesuaian: STAR atau SSTAR di bawah lantai CR. Tiada penyesuaian ditambah secara automatik; masukkan sebarang penyesuaian sebagai pelarasan khas."
+      "catchUpCandidate": "Calon penyesuaian: STAR atau SSTAR di bawah lantai CR. Tiada penyesuaian ditambah secara automatik; masukkan sebarang penyesuaian sebagai pelarasan khas.",
+      "invalidGrade": "Gred kerja orang ini bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Betulkan di sana; tiada apa-apa dikira untuk orang ini sehingga itu.",
+      "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian."
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -49746,7 +49756,11 @@
       },
       "thisReview": "Semakan ini",
       "rangeMissing": "Tiada julat gaji",
-      "rangeMissingHelp": "Tiada julat gaji ditetapkan untuk gred jawatan ini dalam semakan ini, jadi tiada kenaikan dikira."
+      "rangeMissingHelp": "Tiada julat gaji ditetapkan untuk gred jawatan ini dalam semakan ini, jadi tiada kenaikan dikira.",
+      "jgLabel": "JG {grade} · {label}",
+      "invalidGrade": "Gred tidak sah",
+      "invalidGradeHelp": "JG {grade} bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Tiada apa-apa dikira untuk orang ini sehingga ia dibetulkan di sana.",
+      "caseNeeded": "Kes perniagaan diperlukan"
     },
     "chips": {
       "all": "Semua",

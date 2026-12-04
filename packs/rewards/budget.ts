@@ -21,7 +21,7 @@ import type {SessionContext} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {rewardPageRowSql} from './page-rows';
 import {calculateRewards} from './engine';
-import {annualRewardCalculationInputs} from './service';
+import {annualRewardCalculationInputs,rewardGradeCheck,rewardGradeLabelsSql} from './service';
 import {baselineRewardLimits,limitNumber,versionRewardLimits} from './limit-controls-model';
 import {maySeeSeniorAmounts,type RewardGovernance,type RewardPublicGovernance,type SeniorAward} from './governance-model';
 import {isSeniorPlanMember,visibleEntry,type RewardEntry,type RewardPolicy,type RewardRole} from './model';
@@ -32,7 +32,9 @@ type Head={allowed:boolean;notices:{unitId:string;companyId:string;company:strin
 type UnitRow={id:string;companyId:string;company:string;businessUnitId:string;businessUnit:string;cycle:string;year:number;snapshot:string;
  roles:RewardRole[];released:boolean;uploaded:boolean};
 type InputRow={id:string;policy:RewardPolicy;state:RewardGovernance|null;publicState:RewardPublicGovernance|null;
- limit:{version:{id:string;revision:number;year:number;values:unknown}|null}|null;merit:import('./merit-binding').RewardMeritFacts;ecReports:string[];restrictedRank:number;seniorRank:number;exempt:boolean};
+ limit:{version:{id:string;revision:number;year:number;values:unknown}|null}|null;merit:import('./merit-binding').RewardMeritFacts;
+ /** 045cfc16: System Labels job grades (the review's grade check), the review's company and stage. */
+ grades:import('./model').RewardGradeLabel[];companyId:string;status:string;ecReports:string[];restrictedRank:number;seniorRank:number;exempt:boolean};
 type EntryRow=RewardEntry&{unitId:string;employmentId:string};
 
 export async function rewardBudget(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null;company?:string|null}={}):Promise<RewardBudget>{
@@ -78,6 +80,7 @@ export async function rewardBudget(ctx:SessionContext,companyIds:readonly string
   const unitArray=sql`string_to_array(${releasedIds.join(',')},',')::uuid[]`;
   const inputs=releasedIds.length?[...await tx.execute<InputRow>(sql`
    select u.id::text as id,u.policy,g.state,p.snapshot as "publicState",app.reward_unit_limit_version(u.id) as limit,app.reward_unit_merit(u.id) as merit,
+    ${rewardGradeLabelsSql} as grades,u.company_id::text as "companyId",u.status,
     array(select app.reward_group_ec_direct_reports(u.id))::text[] as "ecReports",
     coalesce(app.reward_level_rank(app.reward_unit_level(u.id,'restricted.view')),0) as "restrictedRank",
     coalesce(app.reward_level_rank(app.reward_unit_level(u.id,'senior.manage')),0) as "seniorRank",
@@ -114,7 +117,7 @@ export async function rewardBudget(ctx:SessionContext,companyIds:readonly string
    const unitAwards=Object.fromEntries(awards.filter(a=>a.unitId===unit.id).map(a=>[a.entryId,a.award]));
    const limits=input.limit?.version?versionRewardLimits(input.limit.version):baselineRewardLimits(input.policy);
    const engineEntries:RewardEntry[]=list.map(e=>({id:e.id,source:e.source,facts:e.facts,recommendation:e.recommendation}));
-   const {policy,controls}=annualRewardCalculationInputs({policy:input.policy},engineEntries,input.state,input.publicState,unitAwards,limits,input.merit??null);
+   const {policy,controls}=annualRewardCalculationInputs({policy:input.policy},engineEntries,input.state,input.publicState,unitAwards,limits,input.merit??null,rewardGradeCheck(input,input.grades));
    const result=calculateRewards(engineEntries,policy,controls);
    const count=(plan:'standard'|'h')=>result.rows.filter(r=>r.plan===plan).length;
    rows.push({unitId:unit.id,companyId:unit.companyId,company:unit.company,businessUnitId:unit.businessUnitId,businessUnit:unit.businessUnit,exempt:input.exempt,

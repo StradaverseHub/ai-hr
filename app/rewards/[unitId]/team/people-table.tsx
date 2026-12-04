@@ -4,7 +4,8 @@ import {useLocale,useTranslations} from 'next-intl';
 import {formatMoney} from '@/lib/money';
 import {rewardReviewYears} from '@/packs/rewards/team-review-model';
 import type {DeskRow} from '../desk/desk-model';
-import {EditCell,PromotionCell} from '../desk/fields';
+import {CurrentGrade,EditCell,PromotionCell,usePromotionOptionText} from '../desk/fields';
+import {SuccessorPicker} from './person-card';
 import {useReviewDesk} from '../desk/review-desk';
 
 export type TeamPersonFacts={title:string|null;department:string|null;location:string|null;costCentre:string|null;
@@ -24,7 +25,7 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
  facts:Readonly<Record<string,TeamPersonFacts>>;year:number;sortHrefs:Readonly<Record<TeamSortKey,string>>;sort:{key:TeamSortKey;dir:1|-1}|null;emptyText:string}){
  const {rows,totals}=useReviewDesk();
  const t=useTranslations('rewardTeamReview'),r=useTranslations('rewards');
- const locale=useLocale();
+ const locale=useLocale(),optionText=usePromotionOptionText();
  const list=order.map(id=>rows[id]).filter((row):row is DeskRow=>!!row);
  // 4f76a39f: the review's own reward year last ("This review": this cycle's calibrated ratings), the two before it final.
  const years=rewardReviewYears(year);
@@ -53,9 +54,12 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
        <span className="block max-w-56 truncate text-[11px] text-muted-foreground">{[f?.title,f?.department].filter(Boolean).join(' · ')||row.employeeCode}</span>
        <span className="block max-w-56 truncate text-[11px] text-muted-foreground">{[f?.location,f?.costCentre].filter(Boolean).join(' · ')}</span>
       </th>
-      <td className="border-t border-border px-2 py-2 whitespace-nowrap">{t('people.jg',{grade:row.grade})}</td>
-      <td className="border-t border-border px-2 py-2">{row.editable.increase&&row.promotionGrades.length?<PromotionCell row={row}/>:row.promotionGrade?<span className="rounded border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">{t('people.jg',{grade:row.promotionGrade})}</span>:<span className="text-muted-foreground">—</span>}
-       {row.promotionGrade&&<span className={`mt-1 block max-w-48 truncate text-[11px] ${!f?.successor&&row.successorRequired?'font-semibold text-destructive':'text-muted-foreground'}`}>{f?.successor??(row.successorRequired?t('people.successorMissing'):t('people.successorOptional'))}</span>}</td>
+      <td className="border-t border-border px-2 py-2 whitespace-nowrap"><CurrentGrade row={row}/></td>
+      {/* 045cfc16: the New grade dropdown, then the successor picker (required from Limit Controls' grade) and, outside
+          talent calibration, a link to the business case in the person card. */}
+      <td className="border-t border-border px-2 py-2">{row.editable.increase&&row.promotionOptions.length?<PromotionCell row={row}/>:row.promotionGrade?<span className="rounded border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">{(()=>{const option=row.promotionOptions.find(o=>o.grade===row.promotionGrade);return option?optionText(option):t('people.jg',{grade:row.promotionGrade});})()}</span>:<span className="text-muted-foreground">—</span>}
+       {row.promotionGrade&&(row.editable.increase?<span className="mt-1 block"><SuccessorPicker row={row} label={f?.successor??null} compact/></span>:<span className={`mt-1 block max-w-48 truncate text-[11px] ${!f?.successor&&row.successorRequired?'font-semibold text-destructive':'text-muted-foreground'}`}>{f?.successor??(row.successorRequired?t('people.successorMissing'):t('people.successorOptional'))}</span>)}
+       {row.promotionGrade&&!row.calibrated&&row.businessCase.trim().length<30&&<Link scroll={false} href={`${personHrefs[row.id]??'#'}#reward-business-case`} data-case-needed className="mt-1 block text-[11px] font-semibold text-destructive underline">{t('people.caseNeeded')}</Link>}</td>
       <td className="border-t border-border px-2 py-2"><span className="grid grid-cols-3 gap-2 text-[11px] leading-4">{years.map(y=>{const x=y===year?{talent:row.talent,performance:row.performance}:history.get(y);
        return <span key={y} className={y===year?'font-semibold':'text-muted-foreground'}>{x?.talent??'—'}<br/>{x?.performance??'—'}</span>;})}</span></td>
       <td className="border-t border-border px-2 py-2 text-right tabular-nums">{money(row.basicCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.cr',{value:ratio(row.crBeforeBp,locale)})}</span></td>
