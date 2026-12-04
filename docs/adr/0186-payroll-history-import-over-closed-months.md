@@ -49,3 +49,26 @@ a month whose run was CLOSED in Payroll. HR needs to correct or migrate figures 
   reverted (existing frozen-payslip guard).
 - A record whose processed run was imported over while open (detached baseline) and closed later is not flagged as a
   closed month on a further import; its run already shows the issued payslip through its capture.
+
+## Addendum, 5 December 2026 (board 02e2e6f6): combined display, scoped Revert, closed-run change log
+
+1. **Combined display.** Payroll Process lists the imported runs of one company, payroll period, pay cycle and imported
+   cycle name as one "By Import" row ("N imports combined"), grouped in memory from the list's one read
+   (`groupImportRows`). Employees and net pay are added from `payroll_history_effective_batch`, which counts an employee
+   only in the run holding their effective revision, so overlapping imports are not double counted. Storage is
+   unchanged: every import remains its own attempt and run. View opens `/payroll/history-import/group/[batchId]`
+   (`payrollHistoryImportGroup`): each import, and every employee once from the import holding their effective result.
+2. **Scoped Revert.** `remove_batch` takes an optional scope `{companyId, period, cycleId}`. The review needs
+   `payroll.history.revert` for that company only and covers only the import's records in that scope; the confirmation
+   is the existing all-or-nothing job. Each scope is reverted once (`payroll-history-import.scope-reverted`, with the
+   reason and the changes); the import's `reverted` event is written when every scope it holds has been reverted and
+   every company in it is administered by the confirming session. A whole-import Revert (Log File) after a partial one
+   is refused. One Revert reverts one import; reverting several imports of a row is several confirmations (no
+   multi-import transaction).
+3. **Later months.** A history correction or revert marks later processed runs as before (§4). Closed native runs of the
+   corrected month or a later month of the year that paid the employee are now recorded in the closed-run change log
+   (migration 8250), so a later Unlock marks those employees Reprocess Required, and they receive the same read-only
+   closed-run notice (`payroll-batch.history-import-changed`, naming the maintenance attempt).
+4. **Unlock and adopted payslips.** The Consequences' unlock guard (`app.payroll_history_batch_adopted`) is unchanged and
+   shown on the Unlock screen. It reads the adopted snapshot, which a revert keeps; whether a reverted import releases
+   the guard was not established by this build.
