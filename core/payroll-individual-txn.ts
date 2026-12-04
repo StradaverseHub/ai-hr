@@ -52,6 +52,7 @@ import {
   type BatchScope,
 } from './payroll';
 import { employedByCompanyDuring } from './employment-company';
+import { PayrollExclusionCoversPeriodError, payrollExclusionCoversPeriodTx } from './payroll-exclusion';
 import { settingEnabled } from './entitlements';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import {lockNativePayrollPeriodsTx,lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
@@ -809,6 +810,10 @@ export function createIndividualTxn(
     if (!emp || emp.companyId !== target.companyId) {
       throw new CompanyMismatchError(emp?.companyId ?? 'unknown', target.companyId);
     }
+    // Board 6c833a14 — never keyed for a month the employee is excluded from payroll in full.
+    if ((await payrollExclusionCoversPeriodTx(tx, { employmentIds: [p.employmentId], companyId: target.companyId, period: target.payPeriod })).size) {
+      throw new PayrollExclusionCoversPeriodError(target.payPeriod);
+    }
     await assertPayComponentCompaniesTx(tx, ctx, [{componentId:p.componentId, employmentId:p.employmentId, effectiveDate:p.txnDate}]);
     const [row] = await tx
       .insert(payrollIndividualTxn)
@@ -1275,6 +1280,10 @@ export async function createIndividualTxnsBulkTx(
     // (earning/deduction) row REQUIRES a component while INDIVIDUAL_TXN_PAY_ENABLED is on.
     await assertTxnComponents(tx, validated, individualTxnPayEnabled(ctx));
     if (p.refuseAfterLeavingDate) await assertTxnDatesWithinEmploymentTx(tx, employmentIds, validated.map((r) => r.txnDate));
+    // Board 6c833a14 — one set-based read: no payee may be excluded from payroll for the whole month.
+    if ((await payrollExclusionCoversPeriodTx(tx, { employmentIds, companyId: targetCompanyId, period: payPeriod })).size) {
+      throw new PayrollExclusionCoversPeriodError(payPeriod);
+    }
 
     await assertPayComponentCompaniesTx(tx, ctx, employmentIds.flatMap(employmentId => validated.map(row => ({componentId:row.componentId,employmentId,effectiveDate:row.txnDate}))));
 

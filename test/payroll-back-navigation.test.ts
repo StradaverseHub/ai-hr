@@ -62,6 +62,9 @@ const NO_BACK_ALLOWLIST = new Set([
   // back-pay or statutory-adjustment — they come from the sidebar to FILE, which is why a Back link here
   // would point at Payroll Process, a screen that is not its parent.
   'app/payroll/payment-submission/page.tsx',
+  // 6c833a14 — Payroll Exclusion is a flyout entry of its own (packs/payroll navLinks). The run page's count opens it
+  // filtered to that company and month, as a list to manage, not as a screen below the run, so Back has no parent.
+  'app/payroll/exclusion/page.tsx',
 ]);
 
 function pagesRenderingPageHeader(): string[] {

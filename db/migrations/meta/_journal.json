@@ -8471,6 +8471,13 @@
       "when": 1795495008190,
       "tag": "8190_reward_cycle_readiness_year",
       "breakpoints": true
+    },
+    {
+      "idx": 11610,
+      "version": "7",
+      "when": 1795495008210,
+      "tag": "8210_payroll_exclusion",
+      "breakpoints": true
     }
   ]
 }
