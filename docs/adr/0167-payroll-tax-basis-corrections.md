@@ -184,3 +184,32 @@ remuneration, counted for income tax), whatever the company item's settings, whi
 company item keeps the code BASIC for lines that do not name the built-in identity (imported history rows mapped to it,
 legacy itemised BASIC lines). The built-in identity joins the replay settings only in that case, so earlier replays keep
 identical settings and evidence. Holds for a missing or archived Pay Item now name the month and the item in plain words.
+
+## Amendment, 4 December 2026: the confirmation recheck compares decision figures; out-of-date previews refresh (board d5dca0c1)
+
+The reporter approved plan revision 1 of board item d5dca0c1. Since the 26 November group TP3 amendment (board 4ce2c481,
+owner decision "Automatic group TP3"), the preview attaches the display-only "Year to date from other group companies"
+section to each employee after the preview hash, and the saved preview keeps it. The per-employee recheck at
+confirmation compared that saved employee, section included, with a fresh recomputation that never has it, so every
+transferred employee with earlier months at another group company failed with "Employee history, rules or opening
+balances changed" on every attempt. Nothing was saved by those attempts.
+
+1. The per-employee recheck compares only the decision figures: the employee without the keys listed in
+   `DISPLAY_ONLY_EMPLOYEE_KEYS` (`lib/payroll-tax-basis.ts`; today only `groupOpening`). Any key attached to a previewed
+   employee after hashing must be listed there; a unit test pins the preview code against the list. The saved preview,
+   its hash, the batch-level inputs digest and the batch-level refusal are unchanged, so previews saved earlier stay
+   valid, and the completed result keeps the group section (companies and months counted).
+2. An employee whose decision inputs really changed after the preview (history, prior-employer opening, other group
+   company months, rules or Pay Item settings) is recorded as "Preview out of date", not Failed. The event kind stays
+   `employee_failed` (migration 0874's CHECK; no migration) with `outcome: 'preview_outdated'` and the changes found
+   (area, and the month and other company where they can be named). Readers count it separately from failures; a batch
+   that finished with only out-of-date employees shows "Preview out of date". "Refresh preview" creates a new preview
+   for those employees (with any failed ones) from the latest saved data. It is never applied automatically: corrections
+   are still written only from a preview the user reviewed and confirmed.
+3. A recomputation that cannot calculate the employee (held or blocked: a missing or archived Pay Item, unusable history,
+   a group month without a usable tax basis) stays Failed with its own reason, which names the month, and for group
+   holds the company.
+
+Unchanged: the LHDN formula, the group opening rules (`core/payroll-group-tax-opening.ts`), the TP3 replacement rule,
+correction authority per original employer (revisions only for the selected company), per-company EA/CP8A, and the
+semantics of ADR-0009, ADR-0010 and ADR-0014.

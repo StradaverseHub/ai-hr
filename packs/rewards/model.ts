@@ -66,6 +66,11 @@ export type Recommendation = {
   /** 606b13aa: the single role change summary of an off-cycle promotion, written by the requester (no model drafts it).
    * Only this summary is kept, never the job descriptions. Absent on older entries, which keep the two summaries above. */
   roleChange?: RewardRoleChange;
+  /** 045cfc16 — the new grade was pre-selected from the talent calibration result (Group Rewards' import). Absent when a
+   *  reviewer chose it or on older entries. */
+  promotionSource?: 'calibration';
+  /** 045cfc16 — a reviewer chose "No promotion": the next calibration import does not pre-select a grade again. */
+  promotionDeclined?: boolean;
 };
 /** 606b13aa: v42 OC_REASONS, stored as codes and displayed through Messages. */
 export const offcycleReasonCategories = ['retention', 'market', 'role', 'equity', 'other'] as const;
@@ -133,6 +138,8 @@ export const recommendationSchema: z.ZodType<Recommendation> = z.object({
   reasonCategory: z.enum(offcycleReasonCategories).optional(),
   effectiveFrom: isoDateSchema.optional(),
   roleChange: roleChangeSchema.optional(),
+  promotionSource: z.literal('calibration').optional(),
+  promotionDeclined: z.boolean().optional(),
 }).strict();
 /** 328ebe84 — a negative increase or award is a salary reduction attempt, not a technical range error. */
 const reductionFields = ['meritBp', 'promotionBp', 'specialBp', 'bonusCents', 'lumpCents'];
@@ -297,7 +304,40 @@ export function decisionActorRole(fromStage: string, actorRoles: readonly Reward
 /** 6cf6ad1c — promotion rules on the person card. A successor is required when the role the nominee holds now is
  *  JG 16 or above (JG H and other non-numeric grades count as below 16). */
 export const REWARD_SUCCESSOR_FROM_GRADE = 16;
-export const rewardSuccessorRequired = (grade: string) => /^\d+$/.test(grade.trim()) && Number(grade) >= REWARD_SUCCESSOR_FROM_GRADE;
+/** 045cfc16: the threshold is the review's Limit Controls setting promotion.successorFrom (16 in the baseline). */
+export const rewardSuccessorRequired = (grade: string, from = REWARD_SUCCESSOR_FROM_GRADE) => /^\d+$/.test(grade.trim()) && Number(grade) >= from;
+
+/** 045cfc16 — one System Labels › Job Grade row as the engine reads it: `code` without its "JG " prefix (as the review
+ *  snapshot stores grades), the label people read, the rank, whether it is active, and the companies it is limited to
+ *  (empty: every company). One tenant-wide read per calculation (service.ts gradeLabelsSql). */
+export type RewardGradeLabel = { id: string; code: string; label: string; rank: number; active: boolean; scope: string[] };
+/** The review's grade facts: the System Labels list, the review's company and whether amounts are frozen (after Submit a
+ *  grade that turns invalid only blocks the next approval; it does not change submitted figures). */
+export type RewardGradeCheck = { list: readonly RewardGradeLabel[]; companyId: string; frozen: boolean };
+/** One New grade choice: an active System Labels grade 1 to `promotion.maxGrades` above the current one, up to
+ *  `promotion.maxGrade`, in rank order. `hasRange` false: shown, but cannot be picked until the review has its salary range. */
+export type RewardPromotionOption = { grade: string; label: string | null; upgrading: boolean; hasRange: boolean };
+/** 045cfc16 — the agreed design's "Upgrading" steps (fixed): a move across JG 12 → 13 or JG 16 → 17. */
+export const REWARD_UPGRADING_STEPS: readonly (readonly [number, number])[] = [[12, 13], [16, 17]];
+export const rewardUpgrading = (from: string, to: string) => /^\d+$/.test(from) && /^\d+$/.test(to)
+  && REWARD_UPGRADING_STEPS.some(([low, high]) => Number(from) <= low && Number(to) >= high);
+const normalisedGrade = (code: string) => code.trim().replace(/^JG\s*/i, '').toUpperCase();
+/** The System Labels row of a snapshot grade: by the snapshot's grade id when it has one, otherwise the active row with
+ *  the same code (the Data check's rule, migration 7970 gradeCode). */
+export function rewardGradeLabelFor(list: readonly RewardGradeLabel[], source: Pick<RewardSource, 'grade' | 'gradeId'>): RewardGradeLabel | null {
+  if (source.gradeId) return list.find(g => g.id === source.gradeId) ?? null;
+  const code = normalisedGrade(source.grade ?? '');
+  return code ? list.find(g => g.active && normalisedGrade(g.code) === code) ?? null : null;
+}
+/** A grade is valid when it is an active System Labels grade available to the review's company. */
+export const rewardGradeValid = (row: RewardGradeLabel | null, companyId: string) => !!row && row.active && (!row.scope.length || row.scope.includes(companyId));
+/** 045cfc16 — the New grade Group Rewards' calibration import pre-selects: the calibration's confirmed grade, when the person
+ *  was nominated, the grade is allowed for them, and no reviewer has chosen a grade or "No promotion". Otherwise null. */
+export function rewardCalibrationPreselect(recommendation: Pick<Recommendation, 'promotionGrade' | 'promotionDeclined'>, onehr: { promotion: boolean; confirmedGrade?: string } | null | undefined, allowed: readonly string[]): string | null {
+  if (!onehr?.promotion || recommendation.promotionGrade || recommendation.promotionDeclined) return null;
+  const grade = normalisedGrade(onehr.confirmedGrade ?? '');
+  return grade && allowed.includes(grade) ? grade : null;
+}
 /** The nomination came from talent calibration (Performance & Talent): the frozen calibrated result marks a promotion. */
 export const rewardCalibrationNominated = (source: Pick<RewardSource, 'onehr'>) => source.onehr?.promotion === true;
 /** v42 business case length for a nomination outside talent calibration. */
