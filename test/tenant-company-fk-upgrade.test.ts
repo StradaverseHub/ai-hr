@@ -368,6 +368,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
  // Board 6c833a14 — Payroll Exclusion: one new table with its company/tenant key, grants and row security.
  {idx:11610,version:'7',when:1795495008210,tag:'8210_payroll_exclusion',breakpoints:true},
+ // Board 6c833a14 follow-up — payroll_exclusion keeps SELECT, INSERT, UPDATE only (default-privilege DELETE revoked; no key).
+ {idx:11730,version:'7',when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2983,6 +2985,21 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
   expect(beforePerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
+  // 8330 (6c833a14 follow-up): the application role never holds DELETE (or TRUNCATE, REFERENCES, TRIGGER) on
+  // payroll_exclusion; removal is soft. This cleanroom has no ALTER DEFAULT PRIVILEGES, so the installations' leak is
+  // reproduced here (the owner grants what deploy/bootstrap-db.sql's default privileges would have) and 8330's exact
+  // bytes must take it away again, leaving SELECT, INSERT and UPDATE.
+  const exclusionPrivileges=async()=>(await storage.client`select p.privilege,has_table_privilege('ai_hr_app','public.payroll_exclusion',p.privilege) as held
+   from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) with ordinality p(privilege,ord) order by p.ord`)
+   .map(row=>[row.privilege,row.held]);
+  const exclusionDesign=[['SELECT',true],['INSERT',true],['UPDATE',true],['DELETE',false],['TRUNCATE',false],['REFERENCES',false],['TRIGGER',false]];
+  expect(await exclusionPrivileges()).toEqual(exclusionDesign);
+  await storage.client`grant delete,truncate,references,trigger on public.payroll_exclusion to ai_hr_app`;
+  expect((await exclusionPrivileges()).filter(([,held])=>held)).toHaveLength(7);
+  await storage.client.unsafe(readFileSync('db/migrations/8330_payroll_exclusion_revoke_delete.sql','utf8'));
+  expect(await exclusionPrivileges()).toEqual(exclusionDesign);
+  const exclusionAcl=(snapshot:typeof afterPerformancePrivileges)=>snapshot.relations.find(row=>row.rel==='payroll_exclusion')?.acl;
+  expect(exclusionAcl(await privileges())).toBe(exclusionAcl(afterPerformancePrivileges));
   const approvedColumns=['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'}));
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
   expect(beforePerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
