@@ -54,9 +54,9 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
  const show=(column:TeamOptionalColumn)=>!hidden.includes(column);
  // The Employee column stays in place while scrolling sideways (and the header row while scrolling down).
  const stickyCell='sticky left-0 z-10 bg-card';
- const head=(key:TeamSortKey,label:string,right=false,extra='')=><th scope="col" aria-sort={sort?.key===key?(sort.dir>0?'ascending':'descending'):undefined} className={`px-2 py-2 text-xs font-semibold text-muted-foreground ${right?'text-right':'text-left'} ${extra}`}>
+ const head=(key:TeamSortKey,label:string,right=false,extra='')=><th scope="col" aria-sort={sort?.key===key?(sort.dir>0?'ascending':'descending'):undefined} className={`px-1.5 py-2 text-xs font-semibold text-muted-foreground ${right?'text-right':'text-left'} ${extra}`}>
   <Link scroll={false} href={sortHrefs[key]} className="hover:text-foreground">{label}{sort?.key===key?(sort.dir>0?' ▲':' ▼'):''}</Link></th>;
- const th='px-2 py-2 text-left text-xs font-semibold text-muted-foreground';
+ const th='px-1.5 py-2 text-left text-xs font-semibold text-muted-foreground';
  return <div className="space-y-2">
   <div className="relative flex justify-end">
    <button type="button" aria-expanded={menu} aria-controls="team-people-columns" onClick={()=>setMenu(open=>!open)} className="rounded-md border border-border px-3 py-1 text-sm font-medium hover:bg-accent">{t('people.columns')}</button>
@@ -78,36 +78,36 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
     </tr></thead>
     <tbody>{list.map(row=>{const f=facts[row.id],history=new Map((f?.ratings??[]).map(x=>[x.year,x]));
      return <tr key={row.id} className="align-top hover:bg-muted/30">
-      <th scope="row" className={`${stickyCell} min-w-40 max-w-52 border-t border-border px-2 py-2 text-left font-normal ${row.flag==='block'?'border-l-2 border-l-destructive':''}`}>
+      <th scope="row" className={`${stickyCell} min-w-40 max-w-52 border-t border-border px-1.5 py-2 text-left font-normal ${row.flag==='block'?'border-l-2 border-l-destructive':''}`}>
        <Link scroll={false} href={personHrefs[row.id]??'#'} className="font-semibold text-foreground hover:text-primary hover:underline">{row.name}</Link>
        {row.flag==='block'&&<span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-destructive align-middle"/>}
        {row.tags.map(tag=><span key={tag} className="ml-1 rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t(`tags.${tag}`)}</span>)}
        <span className="block max-w-48 truncate text-[11px] text-muted-foreground">{[f?.title,f?.department].filter(Boolean).join(' · ')||row.employeeCode}</span>
        <span className="block max-w-48 truncate text-[11px] text-muted-foreground">{[f?.location,f?.costCentre].filter(Boolean).join(' · ')}</span>
       </th>
-      <td className="min-w-16 max-w-28 border-t border-border px-2 py-2 text-[12px] leading-4"><CurrentGrade row={row}/></td>
+      <td className="min-w-16 max-w-28 border-t border-border px-1.5 py-2 text-[12px] leading-4"><CurrentGrade row={row}/></td>
       {/* 045cfc16: the New grade dropdown, then the successor picker (required from Limit Controls' grade) and, outside
           talent calibration, a link to the business case in the person card. */}
-      <td className="border-t border-border px-2 py-2">{row.editable.increase&&row.promotionOptions.length?<PromotionCell row={row}/>:row.promotionGrade?<span className="rounded border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">{(()=>{const option=row.promotionOptions.find(o=>o.grade===row.promotionGrade);return option?optionText(option):t('people.jg',{grade:row.promotionGrade});})()}</span>:<span className="text-muted-foreground">—</span>}
+      <td className="border-t border-border px-1.5 py-2">{row.editable.increase&&row.promotionOptions.length?<PromotionCell row={row}/>:row.promotionGrade?<span className="rounded border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">{(()=>{const option=row.promotionOptions.find(o=>o.grade===row.promotionGrade);return option?optionText(option):t('people.jg',{grade:row.promotionGrade});})()}</span>:<span className="text-muted-foreground">—</span>}
        {row.promotionGrade&&(row.editable.increase?<span className="mt-1 block"><SuccessorPicker row={row} label={f?.successor??null} compact/></span>:<span className={`mt-1 block max-w-40 truncate text-[11px] ${!f?.successor&&row.successorRequired?'font-semibold text-destructive':'text-muted-foreground'}`}>{f?.successor??(row.successorRequired?t('people.successorMissing'):t('people.successorOptional'))}</span>)}
        {row.promotionGrade&&!row.calibrated&&row.businessCase.trim().length<30&&<Link scroll={false} href={`${personHrefs[row.id]??'#'}#reward-business-case`} data-case-needed className="mt-1 block text-[11px] font-semibold text-destructive underline">{t('people.caseNeeded')}</Link>}</td>
-      {show('history')&&<td className="border-t border-border px-2 py-2"><span className="grid grid-cols-3 gap-2 text-[11px] leading-4">{years.map(y=>{const x=y===year?{talent:row.talent,performance:row.performance}:history.get(y);
+      {show('history')&&<td className="border-t border-border px-1.5 py-2"><span className="grid grid-cols-3 gap-2 text-[11px] leading-4">{years.map(y=>{const x=y===year?{talent:row.talent,performance:row.performance}:history.get(y);
        return <span key={y} className={y===year?'font-semibold':'text-muted-foreground'}>{x?.talent??'—'}<br/>{x?.performance??'—'}</span>;})}</span></td>}
-      {show('currentBasic')&&<td className="border-t border-border px-2 py-2 text-right tabular-nums">{money(row.basicCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.cr',{value:ratio(row.crBeforeBp,locale)})}</span></td>}
-      <td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.rangeMissing?<span data-range-missing title={t('people.rangeMissingHelp')} className="whitespace-nowrap font-semibold text-destructive">{t('people.rangeMissing')}</span>:row.editable.increase?<EditCell row={row} field="meritBp" label={t('people.merit')} placeholder={pct(row.meritBp,locale).replace('%','')} step="0.01"/>:<>{row.meritBp?`+${pct(row.meritBp,locale)}`:'—'}{row.meritCents?<span className="block text-[11px] text-muted-foreground">+{money(row.meritCents,locale)}</span>:null}</>}</td>
-      {show('promotion')&&<td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.promotionGrade?<>{`+${pct(row.promotionBp,locale)}`}{row.promotionCents?<span className="block text-[11px] text-muted-foreground">+{money(row.promotionCents,locale)}</span>:null}</>:'—'}</td>}
-      {show('special')&&<td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.editable.increase?<EditCell row={row} field="specialBp" label={t('people.special')} placeholder={pct(row.specialBp,locale).replace('%','')} step="0.01"/>:row.specialBp?`+${pct(row.specialBp,locale)}`:'—'}</td>}
-      <td className="border-t border-border px-2 py-2 text-right font-semibold tabular-nums">{row.withhold?.increase?t('people.withheld'):row.totalIncreaseBp?`+${pct(row.totalIncreaseBp,locale)}`:'—'}</td>
-      <td className="border-t border-border px-2 py-2 text-right font-semibold tabular-nums">{money(row.newBasicCents,locale)}<span className="block text-[11px] font-normal text-muted-foreground">{t('people.cr',{value:ratio(row.crAfterBp,locale)})}</span></td>
-      {show('bonus')&&<td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.withhold?.bonus?t('people.withheld'):row.bonusCents?money(row.bonusCents,locale):row.lumpCents?<>{row.editable.lump?<EditCell row={row} field="lumpCents" label={t('people.lump')} placeholder={(row.lumpCents/100).toFixed(2)} step="0.01"/>:money(row.lumpCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.lump')}</span></>:'—'}
+      {show('currentBasic')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{money(row.basicCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.cr',{value:ratio(row.crBeforeBp,locale)})}</span></td>}
+      <td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.rangeMissing?<span data-range-missing title={t('people.rangeMissingHelp')} className="whitespace-nowrap font-semibold text-destructive">{t('people.rangeMissing')}</span>:row.editable.increase?<EditCell row={row} field="meritBp" label={t('people.merit')} placeholder={pct(row.meritBp,locale).replace('%','')} step="0.01"/>:<>{row.meritBp?`+${pct(row.meritBp,locale)}`:'—'}{row.meritCents?<span className="block text-[11px] text-muted-foreground">+{money(row.meritCents,locale)}</span>:null}</>}</td>
+      {show('promotion')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.promotionGrade?<>{`+${pct(row.promotionBp,locale)}`}{row.promotionCents?<span className="block text-[11px] text-muted-foreground">+{money(row.promotionCents,locale)}</span>:null}</>:'—'}</td>}
+      {show('special')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.editable.increase?<EditCell row={row} field="specialBp" label={t('people.special')} placeholder={pct(row.specialBp,locale).replace('%','')} step="0.01"/>:row.specialBp?`+${pct(row.specialBp,locale)}`:'—'}</td>}
+      <td className="border-t border-border px-1.5 py-2 text-right font-semibold tabular-nums">{row.withhold?.increase?t('people.withheld'):row.totalIncreaseBp?`+${pct(row.totalIncreaseBp,locale)}`:'—'}</td>
+      <td className="border-t border-border px-1.5 py-2 text-right font-semibold tabular-nums">{money(row.newBasicCents,locale)}<span className="block text-[11px] font-normal text-muted-foreground">{t('people.cr',{value:ratio(row.crAfterBp,locale)})}</span></td>
+      {show('bonus')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.withhold?.bonus?t('people.withheld'):row.bonusCents?money(row.bonusCents,locale):row.lumpCents?<>{row.editable.lump?<EditCell row={row} field="lumpCents" label={t('people.lump')} placeholder={(row.lumpCents/100).toFixed(2)} step="0.01"/>:money(row.lumpCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.lump')}</span></>:'—'}
        {row.bonusCents!=null&&row.bonusCents>0&&row.multiplierBp!=null&&<span className="block text-[11px] text-muted-foreground">{t('people.months',{months:ratio(row.bonusMonthsBp,locale)})}</span>}</td>}
-      <td className="border-t border-border px-2 py-2 text-center">{row.flag?<span aria-label={t('people.flags',{count:row.flagCount})} className={`inline-block size-2 rounded-full ${row.flag==='block'?'bg-destructive':'bg-amber-500'}`}/>:null}</td>
+      <td className="border-t border-border px-1.5 py-2 text-center">{row.flag?<span aria-label={t('people.flags',{count:row.flagCount})} className={`inline-block size-2 rounded-full ${row.flag==='block'?'bg-destructive':'bg-amber-500'}`}/>:null}</td>
      </tr>;})}</tbody>
     {list.length>0&&<tfoot className="sticky bottom-0 z-20 bg-muted"><tr className="font-semibold">
-     <th scope="row" colSpan={show('history')?4:3} className="sticky left-0 z-10 bg-muted px-2 py-2 text-left">{t('people.totalRow',{count:totals.people})}</th>
-     {show('currentBasic')&&<td className="px-2 py-2 text-right tabular-nums">{money(totals.basicCents,locale)}</td>}<td colSpan={2+(show('promotion')?1:0)+(show('special')?1:0)}/>
-     <td className="px-2 py-2 text-right tabular-nums">{money(totals.newBasicCents,locale)}</td>
-     {show('bonus')&&<td className="px-2 py-2 text-right tabular-nums">{money(totals.bonusCents+totals.lumpCents,locale)}</td>}<td/>
+     <th scope="row" colSpan={show('history')?4:3} className="sticky left-0 z-10 bg-muted px-1.5 py-2 text-left">{t('people.totalRow',{count:totals.people})}</th>
+     {show('currentBasic')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.basicCents,locale)}</td>}<td colSpan={2+(show('promotion')?1:0)+(show('special')?1:0)}/>
+     <td className="px-1.5 py-2 text-right tabular-nums">{money(totals.newBasicCents,locale)}</td>
+     {show('bonus')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.bonusCents+totals.lumpCents,locale)}</td>}<td/>
     </tr></tfoot>}
    </table>
    {!list.length&&<p className="p-6 text-sm text-muted-foreground">{emptyText}</p>}
