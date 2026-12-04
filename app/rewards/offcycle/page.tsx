@@ -90,18 +90,18 @@ function OffcycleList({desk,co}:{desk:OffcycleDesk;co:string|null}){
    </section>
    <div className="min-w-0 space-y-5">
     <section className="space-y-2" aria-labelledby="oc-waiting"><SectionTitle><span id="oc-waiting">{t('waiting',{count:waiting.length})}</span></SectionTitle>
-     {waiting.length?<ul className={`${panel} divide-y divide-border`}>{waiting.map(r=><RequestRow key={r.id} request={r} today={desk.today} href={requestHref(r)} showCompany={multi}/>)}</ul>
+     {waiting.length?<ul className={`${panel} divide-y divide-border`}>{waiting.map(r=><RequestRow key={r.id} request={r} today={desk.today} href={requestHref(r)} showCompany={multi} budgetYear={desk.cycle?.budgetYear??null}/>)}</ul>
       :<p className="px-1 text-sm text-muted-foreground">{t('nothingWaiting')}</p>}</section>
     <section className="space-y-2" aria-labelledby="oc-sets"><SectionTitle aside={t('setsAside')}><span id="oc-sets">{t('sets')}</span></SectionTitle>
      {sets.length||notStarted.length?<ul className={`${panel} divide-y divide-border`}>
-      {sets.map(r=><RequestRow key={r.id} request={r} today={desk.today} href={requestHref(r)} showCompany={false}/>)}
+      {sets.map(r=><RequestRow key={r.id} request={r} today={desk.today} href={requestHref(r)} showCompany={false} budgetYear={desk.cycle?.budgetYear??null}/>)}
       {notStarted.map(b=><li key={b.companyId}><Link href={offcycleHref(co,{new:'midyear',company:b.companyId})} scroll={false} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/60">
        <span><b>{t('setTitle',{company:b.company})}</b><small className="block text-xs text-muted-foreground">{t('setEmptyLine')}</small></span><span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{t('notStarted')}</span></Link></li>)}
      </ul>:<p className="px-1 text-sm text-muted-foreground">{t('noSets')}</p>}</section>
     <section className="space-y-2" aria-labelledby="oc-adhoc"><SectionTitle><span id="oc-adhoc">{t('adhoc',{count:adhoc.length})}</span></SectionTitle>
      {adhoc.length?groups.map(([id,label])=>{const rows=adhoc.filter(r=>r.businessUnitId===id);return <div key={id} className={panel}>
       {groups.length>1||multi?<div className="flex justify-between bg-primary/5 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary"><span>{label}</span><span className="normal-case tracking-normal text-muted-foreground">{t('companyCount',{count:new Set(rows.map(r=>r.companyId)).size})}</span></div>:null}
-      <ul className="divide-y divide-border">{rows.map(r=><RequestRow key={r.id} request={r} today={desk.today} href={requestHref(r)} showCompany={multi}/>)}</ul></div>;})
+      <ul className="divide-y divide-border">{rows.map(r=><RequestRow key={r.id} request={r} today={desk.today} href={requestHref(r)} showCompany={multi} budgetYear={desk.cycle?.budgetYear??null}/>)}</ul></div>;})
       :<p className="px-1 text-sm text-muted-foreground">{t('noRequests')}</p>}</section>
    </div>
   </div>}

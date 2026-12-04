@@ -191,13 +191,13 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/rewards/budgets-limits/actions.ts":{"previewBudgetsAction":"internal:session_and_presentation","saveBudgetsAction":"backlog:approve"},
  "app/admin/rewards/cycle-readiness/actions.ts":{"openCompaniesAction":"backlog:approve","openRewardCycleAction":"backlog:approve","signReadinessItemAction":"backlog:approve"},
  "app/admin/rewards/config-items/actions.ts":{"removeConfigItemAction":"backlog:approve","restoreConfigItemAction":"backlog:approve"},
- "app/rewards/[unitId]/team/team-actions.ts":{"decideTeamAction":"backlog:approve","saveTeamCell":"backlog:approve","searchSuccessorsAction":"internal:session_and_presentation"},
+ "app/rewards/[unitId]/team/team-actions.ts":{"acceptDataUpdateAction":"backlog:approve","decideTeamAction":"backlog:approve","saveTeamCell":"backlog:approve","searchSuccessorsAction":"internal:session_and_presentation"},
  "app/admin/rewards/exemptions/actions.ts":{"previewExemptionAction":"internal:session_and_presentation","saveExemptionAction":"backlog:approve"},
  "app/admin/rewards/eligibility/actions.ts":{"resetEligibilityAction":"backlog:approve","saveEligibilityDateAction":"backlog:approve"},
  "app/admin/rewards/organisation/actions.ts":{"decideOrgChangeAction":"backlog:approve","markOrgChangesReviewedAction":"backlog:approve","moveRouteDueAction":"backlog:approve","savePatAction":"backlog:approve","searchOrgEmployeesAction":"internal:session_and_presentation","setEcGradeAction":"backlog:approve","setOrgSeatAction":"backlog:approve"},
  "app/admin/rewards/data-centre/actions.ts":{
-  "applyCycleRefreshAction":"backlog:approve","certifyDataCheckAction":"backlog:approve","cycleRefreshProgressAction":"internal:session_and_presentation","decideCaseAction":"backlog:approve",
-  "previewCycleRefreshAction":"backlog:automatic","saveSalaryStructureAction":"backlog:approve","uploadSalaryStructureAction":"backlog:approve",
+  "applyDataCorrectionAction":"backlog:approve","certifyDataCheckAction":"backlog:approve","decideCaseAction":"backlog:approve",
+  "saveSalaryStructureAction":"backlog:approve","uploadSalaryStructureAction":"backlog:approve",
  },
  "app/admin/rewards/libraries/actions.ts":{
   "decideLibraryAction":"backlog:approve","importLibraryAction":"internal:session_and_presentation","restoreLibraryAction":"backlog:approve","saveLibraryAction":"backlog:approve",

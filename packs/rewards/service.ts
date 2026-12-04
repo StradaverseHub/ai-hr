@@ -8,6 +8,7 @@ export {runRewardPlanCompanyTick} from './review-plans-outbox';
 import { applyRewardCell, parseRewardCellValue, rewardCellSuggestion, type RewardCellField } from './review-cell';
 import { recordRewardPersonHistoryTx } from './person-history';
 import { formatMoney } from '../../lib/money';
+import { pgErrorChain, pgSqlState } from '../../lib/db-error';
 import { emptyRewardPreparation, REWARD_PREPARATION_STEPS } from './preparation-model';
 import {aiCentreActivity} from '../../lib/ai/centre-activity';
 import {assertAiCentreRunningTx} from '../../core/ai-centre-control';
@@ -54,6 +55,8 @@ import { onehrRewardResultTx, onehrRewardResultsTx } from '../performance/servic
 import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, rewardCalibrationPreselect, rewardCaseUndecided, type RewardReturnTarget, type RewardGradeLabel, type RewardGradeCheck } from './model';
 import {rewardPolicyForReviewTx} from './policy-groups';
 import { deriveConfidentialityTx, sourceWithFloor } from './confidentiality';
+import {governanceProjection} from './governance-projection';
+import {planRewardDataUpdate,rewardDataStage,rewardRosterBlockedMessage,rewardSourceRosterSchema} from './data-update';
 export {rewardCompanyExclusions,changeRewardCompanyExclusion,rewardPolicyHistory,rewardPolicyHiddenCount} from './shared-governance';
 export type {RewardCompanyExclusion,RewardPolicyHistory} from './shared-governance';
 export {rewardPolicyMemberships,rewardPolicyTaken,saveRewardPolicyGroup,listRewardPolicyGroups,rewardSharedPolicyChoices,rewardPolicyGroupUsage,RewardPolicyGroupError} from './policy-groups';
@@ -511,9 +514,10 @@ async function reviewFinancialProjectionTx(tx: Tx, ctx: SessionContext, unitId: 
   const [uploadedReview]=await tx.execute<{present:boolean;pending:boolean}>(sql`select true as present,(current_version=0 or checked_version is distinct from current_version) as pending from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()`);
   const [groupScope]=await tx.execute<{wholeGroup:boolean}>(sql`select exists(select 1 from app.reward_current_group_roles()) as "wholeGroup"`);
   assertUploadOpen(uploadedReview,roles,groupScope);
-  const calculated = await calculateUnit(tx, unit, entries);
+  // 182c7136: the calculation facts are kept so the 31 Dec before/after panel reruns the same engine on the earlier data.
+  const facts = await calculateUnitFactsTx(tx, unit, entries), calculated = calculateUnitFrom(unit, entries, facts);
   const state=await governanceStateTx(tx,unitId),publicState=await governancePublicTx(tx,unitId);
-  return financialProjectionFrom(ctx,{unit,roles,entries,seniorAmounts,caps,uploadedReview,groupScope,calculated,state,publicState});
+  return {...financialProjectionFrom(ctx,{unit,roles,entries,seniorAmounts,caps,uploadedReview,groupScope,calculated,state,publicState}),facts};
 }
 type RewardReviewCaps={figuresEdit:boolean;reviewDecide:boolean;batch:boolean;dataCheck:boolean;snapshotRefresh:boolean;offcycleRaise:boolean;notesAdd:boolean;casesDecide:boolean};
 /** The review's capability facts (Role permissions grid), as one SQL value for one review or, in the set-based reader, each. */
@@ -625,10 +629,35 @@ async function reviewFinancialProjectionsTx(tx:Tx,ctx:SessionContext,unitIds:rea
  * authority, own-person exclusion and flag filtering are owned by reviewFinancialProjectionTx above,
  * which the compact list also uses. Detail-only reads remain here.
  */
+/** 182c7136 — the "Updated to 31 Dec data" panel of a review: the latest update the final data (or a late correction)
+ * applied, whether this step must still accept it, and each changed person the viewer may see with their figures before
+ * and after, both worked out by the same engine over the same calculation facts (the earlier sources kept by the update
+ * against the current ones). Senior plan amounts stay hidden where the review hides them. No statement of its own. */
+type RewardDataUpdateRaw={runId:string;mode:'final'|'correction';asOf:string;at:string;changed:number;counts:Record<string,number>;stage:string;needsAccept:boolean;acceptedAt:string|null;
+  acceptedBy:string|null;pendingAccept:boolean;people:{employmentId:string;entryId:string|null;categories:string[];prior:RewardSource|null}[]};
+export type RewardDataUpdateFigures={grade:string;basicCents:number;meritBp:number|null;newBasicCents:number|null;bonusCents:number|null;bonusEligible:boolean|null;left:boolean};
+export type RewardDataUpdateView=Omit<RewardDataUpdateRaw,'people'>&{people:{entryId:string;name:string;employeeCode:string;categories:string[];before:RewardDataUpdateFigures|null;after:RewardDataUpdateFigures}[];hidden:number};
+function rewardDataUpdateFrom(raw:RewardDataUpdateRaw|null,input:{unit:typeof rewardUnit.$inferSelect;entries:RewardEntry[];facts:UnitCalculationFacts;visible:CalculatedEntry[];seniorAmounts:boolean}):RewardDataUpdateView|null{
+  if(!raw||input.facts.source!=='annual')return null;
+  const {people,...meta}=raw;
+  const prior=new Map(people.filter(p=>p.entryId).map(p=>[p.entryId!,p]));
+  // Before: joiners were not on the review; everyone else carries the source the update replaced.
+  const before=input.entries.filter(e=>{const p=prior.get(e.id);return !p||!!p.prior;}).map(e=>{const p=prior.get(e.id);return p?.prior?{...e,source:p.prior}:e;});
+  const beforeRows=new Map(calculateUnitFrom(input.unit,before,input.facts).rows.map(row=>[row.id,row]));
+  const visible=new Map(input.visible.map(row=>[row.id,row]));
+  const figures=(row:CalculatedEntry):RewardDataUpdateFigures=>{
+    const hidden=!input.seniorAmounts&&isSeniorPlanMember(input.unit.policy,row.facts,row.source.grade);
+    return {grade:row.source.grade,basicCents:row.source.basicCents,left:!!row.source.leftOn,meritBp:hidden?null:row.meritBp,newBasicCents:hidden?null:row.newBasicCents,
+      bonusCents:hidden?null:row.bonusCents+row.lumpCents,bonusEligible:hidden?null:row.bonusEligible};
+  };
+  const shown=people.flatMap(p=>{const after=p.entryId?visible.get(p.entryId):undefined;if(!after)return [];const b=beforeRows.get(after.id);
+    return [{entryId:after.id,name:after.source.name,employeeCode:after.source.employeeCode,categories:p.categories,before:b?figures(b):null,after:figures(after)}];});
+  return {...meta,people:shown,hidden:people.length-shown.length};
+}
 async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,capability:import('./access-policy-model').RewardCapability='review.view', includeAnalytics = false) {
   {
     const { unit, roles, entries, calculated, state, publicState, effectivePolicy, visible, visibleIds, flags,
-      route, canEdit, caps, uploadedReview, groupScope, seniorAmounts } = await reviewFinancialProjectionTx(tx, ctx, unitId, capability);
+      route, canEdit, caps, uploadedReview, groupScope, seniorAmounts, facts } = await reviewFinancialProjectionTx(tx, ctx, unitId, capability);
     const [cycle] = await tx.select().from(rewardCycle).where(eq(rewardCycle.id, unit.cycleId));
     const [bu] = await tx.select({ name: businessUnitDisplayName }).from(businessUnit).where(eq(businessUnit.id, unit.businessUnitId));
     // 9070acae: a review is always one company and one unit; the page names both on every save.
@@ -654,12 +683,14 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
     const [lumpDecision] = unit.policy.lumpUnitCents === 0 ? await tx.select({ at: domainEvent.occurredAt, actorName: person.fullName }).from(domainEvent)
       .leftJoin(appUser, eq(appUser.id, domainEvent.actorId)).leftJoin(person, and(eq(person.id, appUser.personId), visibleSeatHolder))
       .where(and(eq(domainEvent.aggregateType, 'reward-unit'), eq(domainEvent.aggregateId, unitId), eq(domainEvent.eventType, 'reward-unit.lump-updated'))).orderBy(desc(domainEvent.occurredAt)).limit(1) : [];
-    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit`);
+    // 182c7136: the review's latest 31 Dec data update rides in this statement (app.reward_data_update_view, migration 8270).
+    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate"`);
+    const dataUpdate = rewardDataUpdateFrom(libraryBinding?.dataUpdate ?? null, { unit, entries, facts, visible, seniorAmounts });
     const fullView = rewardFullView(roles);
     const analytics = includeAnalytics ? await analyticsRowsTx(tx, ctx, {
       unit, roles, rows: calculated.rows, flags, state, effectivePolicy, publicState, uploaded: !!uploadedReview?.present, seniorAmounts,
     }) : null;
-    return { ...(analytics ? { analytics } : {}), libraryBound:libraryBinding?.bound??false,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectivePolicy,libraryBinding?.merit),roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
+    return { ...(analytics ? { analytics } : {}), dataUpdate, libraryBound:libraryBinding?.bound??false,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectivePolicy,libraryBinding?.merit),roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
       // 37f82412: pay position before and after (basis points of the approved midpoint), worked out here so
       // the screen never does pay arithmetic. Null where the figures are hidden or no midpoint is configured.
       rows: visible.map(e=>{const {uploadedAward:_award,groupEcDirectReport:_groupEc,restrictedHidden:_hidden,restrictedReadOnly:_readOnly,...safe}=e as typeof e&{uploadedAward?:unknown;groupEcDirectReport?:boolean;restrictedHidden?:boolean;restrictedReadOnly?:boolean};
@@ -849,68 +880,6 @@ export async function getRewardConfiguration(ctx: SessionContext, unitId: string
   });
 }
 
-/** The unit's roster as Personnel and Compensation stand on `at`. Read-only; refresh preview and save share it. */
-async function snapshotRoster(tx: Tx, ctx:SessionContext, unit: typeof rewardUnit.$inferSelect, at: string) {
-  await requireAdmin(tx, unit.companyId);
-  // Check the whole dated company population BEFORE BU filtering. Pending tags must be
-  // named blockers, never invisible omissions from a frozen reward membership.
-  const candidates=await tx.select({employmentId:employment.id,name:person.fullName,employeeCode:employment.employeeCode}).from(employment).innerJoin(person,eq(person.id,employment.personId)).where(and(employedByCompanyDuring(unit.companyId,at,at),lte(employment.hiredOn,at),or(isNull(employment.terminatedOn),gt(employment.terminatedOn,at))));
-  const readiness=await personnelGroupingReadinessTx(tx,ctx,{employmentIds:candidates.map(row=>row.employmentId),asOf:at});
-  const pending=new Map(readiness.filter(row=>!row.ready).map(row=>[row.employmentId,row.reason]));
-  if(pending.size)throw new RewardError('Group structure tagging is pending: '+candidates.filter(row=>pending.has(row.employmentId)).map(row=>`${row.employeeCode??row.employmentId} · ${row.name} (${pending.get(row.employmentId)})`).join('; '));
-  const records = await tx.select({ employmentId: employment.id, personId: employment.personId, companyId: employment.companyId, employeeCode: employment.employeeCode, name: person.fullName, grade: jobGrade.code, gradeId: employment.gradeId, hiredOn: employment.hiredOn, confirmedOn: employment.confirmationDate, tenderDate: employment.tenderResignationDate, resignedOn: employment.resignationDate, assignmentId: assignment.id, positionId:assignment.positionId })
-    .from(employment).innerJoin(person, eq(person.id, employment.personId)).innerJoin(assignment, eq(assignment.employmentId, employment.id)).leftJoin(jobGrade, eq(jobGrade.id, employment.gradeId))
-    .where(and(employedByCompanyDuring(unit.companyId,at,at), sql`(case when app.employment_organisation_tags(${employment.id},${at}::date)->>'status'='legacy' then ${assignment.businessUnitId} else (app.employment_organisation_tags(${employment.id},${at}::date)->>'businessUnitId')::uuid end) = ${unit.businessUnitId}::uuid`, lte(employment.hiredOn, at), or(isNull(employment.terminatedOn), gt(employment.terminatedOn, at)), lte(assignment.validFrom, at), or(isNull(assignment.validTo), gt(assignment.validTo, at)), isNull(assignment.supersededAt)))
-    .orderBy(asc(employment.employeeCode), asc(employment.id));
-  const roster = new Map<string, RewardSource>();
-  const kinds = new Map((await tx.select({ code: movementEventType.code, behaviourKind: movementEventType.behaviourKind }).from(movementEventType)).map(k => [k.code, k.behaviourKind]));
-  for (const e of records) {
-    if (roster.has(e.employmentId)) throw new RewardError('An employee has overlapping assignments. Correct Personnel before importing.');
-    const [comp] = await tx.select().from(compensation).where(and(eq(compensation.employmentId, e.employmentId), lte(compensation.validFrom, at), or(isNull(compensation.validTo), gt(compensation.validTo, at)), isNull(compensation.supersededAt))).orderBy(desc(compensation.validFrom)).limit(1);
-    const [review] = await tx.select({ id: performanceReview.id, rating: performanceReview.overallRating }).from(performanceReview).innerJoin(reviewCycle, eq(reviewCycle.id, performanceReview.cycleId)).where(and(eq(performanceReview.employmentId, e.employmentId), lte(reviewCycle.periodStart, `${unit.policy.year}-12-31`), sql`${reviewCycle.periodEnd} >= ${`${unit.policy.year}-01-01`}`, sql`${performanceReview.closedAt} is not null`)).orderBy(desc(performanceReview.closedAt), desc(performanceReview.id)).limit(1);
-    roster.set(e.employmentId, {
-      employmentId: e.employmentId, personId: e.personId, compensationId: comp?.id ?? null,
-      assignmentId:e.assignmentId,positionId:e.positionId,architecture:await rewardArchitectureForSourceTx(tx,unit.id,e.employmentId,e.positionId,at),
-      employeeCode: e.employeeCode ?? e.employmentId, name: e.name, grade: (e.grade ?? '').replace(/^JG\s*/i, ''), gradeId: e.gradeId,
-      basicCents: comp ? moneyToCents(comp.basicSalary) : 0, currency: comp?.currency ?? 'MYR', payMode: comp?.payMode ?? 'monthly',
-      hiredOn: e.hiredOn, confirmedOn: e.confirmedOn, notice: !!((e.tenderDate && e.tenderDate <= at) || (e.resignedOn && e.resignedOn <= at)),
-      lastPayChange: comp && comp.validFrom > e.hiredOn ? comp.validFrom : null,
-      confirmationPayChange: !!(comp && e.confirmedOn && comp.validFrom === e.confirmedOn && comp.validFrom > e.hiredOn),
-      payChanges: await payChangesTx(tx, e.employmentId, e.hiredOn, unit.policy.year, kinds),
-      performanceReviewId: review?.id ?? null, performanceRating: review?.rating ?? null,
-      onehr: await onehrRewardResultTx(tx, e.employmentId, unit.policy.year, unit.id),
-    });
-  }
-  return roster;
-}
-/**
- * 8ad87ae8 — basic-salary changes effective from 1 January of the reward year to the end of the next year, oldest
- * first, including records dated after the snapshot. The engine applies the review's exclusion window, so Group
- * Rewards can move the window without a refresh. A record whose basic equals the one before it (a lateral transfer
- * or a re-save) is not a change. The kind is the movement behaviour tagged on the compensation event, if any.
- */
-async function payChangesTx(tx: Tx, employmentId: string, hiredOn: string, year: number, kinds: Map<string, string>) {
-  const rows = await tx.select({ id: compensation.id, validFrom: compensation.validFrom, basicSalary: compensation.basicSalary }).from(compensation)
-    .where(and(eq(compensation.employmentId, employmentId), isNull(compensation.supersededAt), lte(compensation.validFrom, `${year + 1}-12-31`))).orderBy(asc(compensation.validFrom), asc(compensation.id));
-  const changed = rows.filter((row, i) => i > 0 && row.validFrom > hiredOn && row.validFrom >= `${year}-01-01` && moneyToCents(row.basicSalary) !== moneyToCents(rows[i - 1].basicSalary));
-  if (!changed.length) return [];
-  const tags = await tx.select({ id: domainEvent.aggregateId, type: sql<string | null>`${domainEvent.payload}->'movement'->>'type'` }).from(domainEvent)
-    .where(and(eq(domainEvent.aggregateType, 'compensation'), eq(domainEvent.eventType, 'compensation.set'), inArray(domainEvent.aggregateId, changed.map(row => row.id))));
-  const tagOf = new Map(tags.filter(t => t.type).map(t => [t.id, t.type!]));
-  return changed.map(row => { const type = tagOf.get(row.id); return { on: row.validFrom, basicCents: moneyToCents(row.basicSalary), kind: type ? kinds.get(type) ?? type : null }; });
-}
-/** Creation snapshot. A later refresh goes through previewRewardSourceRefresh/saveRewardSourceRefresh. */
-async function snapshotEmployees(tx: Tx, ctx: SessionContext, unit: typeof rewardUnit.$inferSelect) {
-  const roster = await snapshotRoster(tx, ctx, unit, unit.snapshotDate);
-  // 6fd08f37: derived confidentiality floor (BG/EC seats assigned later re-derive through the access commit).
-  const floors = await deriveConfidentialityTx(tx, unit.id, [...roster.keys()], unit.snapshotDate);
-  for (const raw of roster.values()) {
-    const source = sourceWithFloor(raw, floors.get(raw.employmentId));
-    await tx.insert(rewardEntry).values({ tenantId: ctx.tenantId, unitId: unit.id, employmentId: source.employmentId, source, facts: { ...emptyFacts(), confidentiality: source.confidentialityFloor ?? 'standard' }, recommendation: emptyRecommendation() });
-  }
-  return new Set(roster.keys());
-}
-
 export type PlannedRewardUnitInput={name?:string;year:number;companyId:string;businessUnitId:string;cycleId?:string;snapshotDate:string;sharedPolicyVersionId?:string;approvedPlanVersionId?:string};
 export async function createRewardUnit(ctx:SessionContext,raw:PlannedRewardUnitInput){
  if(!raw.approvedPlanVersionId)throw new RewardError('Create unit reviews from an approved (active) Shared Rewards Configuration.');
@@ -973,14 +942,6 @@ const createdUnitSourceSchema=z.object({
  floors:z.array(z.object({employmentId:idSchema,level:z.enum(['bg','ec']),managerEmploymentId:idSchema})),
  onehr:z.record(z.string(),z.unknown()),architecture:z.record(z.string(),z.unknown()),
 });
-/** The public budget snapshot and the payroll basis of a governance state, computed by the engine (projectGovernanceTx's
- * calculation, without its writes). Entries are in id order, as projectGovernanceTx reads them. */
-function governanceProjection(unitPolicy:RewardPolicy,unsorted:readonly RewardEntryRow[],state:RewardGovernance){
- const entries=[...unsorted].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
- const policy=effectiveRewardPolicy(unitPolicy,state),result=calculateRewards(entries,policy,{poolStatus:poolStatus(state),seniorAwards:confirmedSeniorAwards(state,entries)});
- const snapshot:RewardPublicGovernance={status:poolStatus(state),pools:{standard:result.budgets.standard.bonusPoolCents,h:result.budgets.h.bonusPoolCents},targetMonthsBp:policy.targetMonthsBp,multiplierBp:policy.bonusStructure==='branch'?10000:policy.multiplierBp,branchRatings:policy.branchRatings,selectionConfirmed:!!state.selection?.confirmedBy,previousPools:state.previousPools,basis:governanceBasis(unitPolicy,entries)};
- return {snapshot,standardPayrollCents:result.budgets.standard.bonusPayrollCents,hPayrollCents:result.budgets.h.bonusPayrollCents};
-}
 
 export async function saveRewardPolicy(ctx: SessionContext, unitId: string, revision: number, raw: unknown) {
   const parsed = policySchema.parse(raw);
@@ -1394,22 +1355,15 @@ async function planSourceRefreshTx(tx: Tx, ctx: SessionContext, unit: typeof rew
   const today = todayInKualaLumpur(), asOf = rawAsOf == null || rawAsOf === '' ? today : isoDateSchema.parse(rawAsOf);
   if (asOf > today) throw new RewardError('The snapshot date cannot be in the future.');
   if (asOf < unit.snapshotDate) throw new RewardError('Refresh to a date on or after the current snapshot date.');
-  // 182c7136: once the reward year's 31 December data is final, a review's data stays as at 31 December.
-  const [year] = await tx.execute<{ states: Record<string, { state: string }> }>(sql`select app.reward_year_data_states() as states`);
-  if (year?.states?.[String(unit.policy.year)]?.state === 'final') throw new RewardError(`The ${unit.policy.year} data is final as at 31 Dec ${unit.policy.year}. It is no longer refreshed from a review.`);
-  const roster = await snapshotRoster(tx, ctx, unit, asOf);
-  const floors = await deriveConfidentialityTx(tx, unit.id, [...roster.keys()], asOf);
-  for (const [id, source] of roster) roster.set(id, sourceWithFloor(source, floors.get(id)));
-  // Terminated on or before asOf; otherwise moved out of this business unit while still employed.
-  const leavers = new Map<string, RewardSourceLeaver>();
-  for (const entry of entries) {
-    if (roster.has(entry.employmentId) || entry.source.leftOn) continue;
-    const [emp] = await tx.select({ terminatedOn: employment.terminatedOn }).from(employment).where(eq(employment.id, entry.employmentId));
-    const terminatedOn = emp?.terminatedOn && emp.terminatedOn <= asOf ? emp.terminatedOn : null;
-    const [moved] = terminatedOn ? [] : await tx.select({ on: sql<string | null>`max(${assignment.validTo})` }).from(assignment).where(and(eq(assignment.employmentId, entry.employmentId), eq(assignment.businessUnitId, unit.businessUnitId), isNull(assignment.supersededAt), lte(assignment.validTo, asOf)));
-    leavers.set(entry.employmentId, { terminatedOn, movedOn: moved?.on ?? null });
-  }
-  const changes: RefreshChange[] = rewardSourceChanges(entries, roster, asOf, id => leavers.get(id) ?? { terminatedOn: null, movedOn: null }, unit.policy);
+  // 182c7136: one roster owner. The review's roster as at asOf is the same set-based statement the nightly and 31 Dec
+  // sync read (app.reward_source_roster, migration 8270: the creator's source with its OneHR, architecture and
+  // confidentiality floor), instead of a read per person. A data reason is named, never an invisible omission.
+  const [read] = await tx.execute<{ value: unknown }>(sql`select app.reward_source_roster(${unit.id}::uuid,${asOf}::date) as value`);
+  const parsed = rewardSourceRosterSchema.parse(read?.value);
+  if ('blocked' in parsed) throw new RewardError(rewardRosterBlockedMessage(parsed));
+  const roster = new Map(Object.entries(parsed.roster));
+  const leaver = (id: string): RewardSourceLeaver => parsed.left[id] ?? { terminatedOn: null, movedOn: null };
+  const changes: RefreshChange[] = rewardSourceChanges(entries, roster, asOf, leaver, unit.policy);
   const token = createHash('sha256').update(JSON.stringify({
     actor: { userId: ctx.userId, personId: ctx.personId }, unitId: unit.id, revision: unit.revision, from: unit.snapshotDate, asOf,
     snapshot: digest(unit, entries), changes: changes.map(c => [c.employmentId, c.categories, c.source]),
@@ -1417,6 +1371,13 @@ async function planSourceRefreshTx(tx: Tx, ctx: SessionContext, unit: typeof rew
   return { asOf, changes, token };
 }
 
+/** Not an uploaded review, and (182c7136) not a reward year whose 31 December data is final: from then on a review's data
+ *  changes only through "Refresh 31 Dec data" in Data Centre, with a reason. One statement. */
+async function assertRefreshableTx(tx: Tx, unit: typeof rewardUnit.$inferSelect) {
+  const [row] = await tx.execute<{ uploaded: boolean; state: string | null }>(sql`select exists(select 1 from reward_uploaded_review where unit_id=${unit.id}::uuid) as uploaded,app.reward_year_data_states()->${String(unit.policy.year)}->>'state' as state`);
+  if (row?.uploaded) throw new RewardError('Refresh Payroll sources from the Uploaded awards page.');
+  if (row?.state === 'final') throw new RewardError(`The ${unit.policy.year} data is final as at 31 Dec ${unit.policy.year}. Use Refresh 31 Dec data in Data Centre, with a reason.`);
+}
 export type RewardRefreshPerson = { employmentId: string; name: string; employeeCode: string };
 /** Read-only preview. Names are limited to what visibleEntry lets this viewer see; hidden people are not counted. */
 export async function previewRewardSourceRefresh(ctx: SessionContext, unitId: string, revision: number, asOf?: string) {
@@ -1426,7 +1387,7 @@ export async function previewRewardSourceRefresh(ctx: SessionContext, unitId: st
 export async function previewRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, asOf?: string) {
   {
     const { unit, roles, entries, delegated } = await load(tx, unitId, false, 'review.view', 'snapshot.refresh');if(!delegated)await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
-    if((await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unitId}::uuid`)).length)throw new RewardError('Refresh Payroll sources from the Uploaded awards page.');
+    await assertRefreshableTx(tx, unit);
     const plan = await planSourceRefreshTx(tx, ctx, unit, roles, entries, revision, asOf);
     const people = Object.fromEntries(rewardRefreshCategories.map(c => [c, [] as RewardRefreshPerson[]])) as Record<RewardRefreshCategory, RewardRefreshPerson[]>;
     for (const c of plan.changes) {
@@ -1449,7 +1410,7 @@ export async function saveRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, uni
   {
     await assertRewardPreparationMutableTx(tx,unitId);
     const { unit, roles, entries, delegated } = await load(tx, unitId, true, 'review.view', 'snapshot.refresh');if(!delegated)await assertRewardCapabilityTx(tx,unitId,'snapshot.refresh');
-    if((await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unitId}::uuid`)).length)throw new RewardError('Refresh Payroll sources from the Uploaded awards page.');
+    await assertRefreshableTx(tx, unit);
     const plan = await planSourceRefreshTx(tx, ctx, unit, roles, entries, revision, date);
     if (plan.token !== previewDigest) throw new RewardError('The source records or the review changed. Preview the refresh again before confirming.');
     await tx.update(rewardUnit).set({ snapshotDate: plan.asOf }).where(eq(rewardUnit.id, unitId));
@@ -1468,6 +1429,83 @@ export async function saveRewardSourceRefreshTx(tx: Tx, ctx: SessionContext, uni
 export async function refreshRewardSources(ctx: SessionContext, unitId: string, revision: number, asOf?: string) {
   const preview = await previewRewardSourceRefresh(ctx, unitId, revision, asOf);
   await saveRewardSourceRefresh(ctx, unitId, revision, preview.asOf, preview.digest);
+}
+
+/** 182c7136 — the approver at the review's current step accepts the 31 Dec data update applied to it (recorded on the
+ *  review's Activity), so the updated inputs are pinned for approval. Authorize first (app.reward_data_update_accept:
+ *  their own seat at that step with the decide capability, not viewing as someone else); the review is not changed
+ *  otherwise. Returning the review instead works as today. */
+/** The refusals the 31 Dec update functions raise are written for the reader (migration 8270): they surface as
+ *  RewardError; any other database error stays a database error (lib/public-error.ts). */
+async function dataUpdateRefusals<T>(run: () => Promise<T>): Promise<T> {
+  try { return await run(); } catch (error) {
+    const state = pgSqlState(error);
+    if (state === '42501' || state === '22023') throw new RewardError(pgErrorChain(error).find(link => link.code === state)?.message ?? 'This could not be saved.');
+    if (state === '55P03' || state === '40001') throw new RewardError('The review is being changed elsewhere. Try again in a moment.');
+    throw error;
+  }
+}
+export async function acceptRewardDataUpdate(ctx: SessionContext, unitId: string, revision: number) {
+  idSchema.parse(unitId);
+  return dataUpdateRefusals(() => withRewardsTenant(ctx, async tx => {
+    const [accepted] = await tx.execute<{ value: { runId: string; changed: number; stage: string } }>(sql`select app.reward_data_update_accept(${unitId}::uuid) as value`);
+    const { unit, entries } = await load(tx, unitId, true, 'review.decide'); assertRevision(unit, revision);
+    await tx.update(rewardUnit).set({ approvedDigest: digest(unit, entries) }).where(eq(rewardUnit.id, unitId));
+    await stamp(tx, ctx, unitId, 'data-update-accepted', { runId: accepted?.value.runId, changed: accepted?.value.changed, stage: accepted?.value.stage, revision: unit.revision });
+    return { changed: accepted?.value.changed ?? 0 };
+  }));
+}
+
+/** 182c7136 — a late correction after the final data ("Refresh 31 Dec data", Data Centre): whole-group Group Rewards
+ *  refreshes one review's 31 December data, previewed first, then applied with a reason in one transaction by the same
+ *  roster, plan and recorder as the final run (data-update.ts): a review still being prepared is refreshed, one released
+ *  or with an approver keeps its step and facts (the approver accepts the update), one approved for payroll is only
+ *  compared. Activity records it under the person's name with the reason (app.reward_data_sync_finish). */
+export type RewardDataCorrectionPreview = { unitId: string; revision: number; asOf: string; stage: 'open' | 'route' | 'settled'; digest: string;
+  counts: Record<string, number>; people: (RewardRefreshPerson & { categories: RewardRefreshCategory[] })[]; hidden: number };
+async function correctionPlanTx(tx: Tx, ctx: SessionContext, unitId: string, lock: boolean, runId: string | null) {
+  const [auth] = await tx.execute<{ ok: boolean }>(sql`select app.principal_snapshot_current() and app.reward_not_viewing_as() and coalesce(app.reward_cycle_readiness_allowed(),false) as ok`);
+  if (!auth?.ok) throw new RewardError('Only Group Rewards for the whole group can refresh the 31 Dec data.');
+  const { unit, roles, entries } = await load(tx, unitId, lock);
+  const asOf = `${unit.policy.year}-12-31`;
+  const [meta] = await tx.execute<{ prep: RewardPreparationView | null; state: string | null; roster: unknown }>(sql`select app.reward_preparation_view(${unitId}::uuid) as prep,
+   app.reward_year_data_states()->${String(unit.policy.year)}->>'state' as state,app.reward_source_roster(${unitId}::uuid,${asOf}::date) as roster`);
+  if (meta?.state !== 'final') throw new RewardError(`The ${unit.policy.year} data is not final yet; the nightly sync still updates this review.`);
+  const stage = rewardDataStage(unit, meta.prep);
+  if (!stage) throw new RewardError('This review cannot be refreshed from Employee Core.');
+  const roster = rewardSourceRosterSchema.parse(meta.roster);
+  if ('blocked' in roster) throw new RewardError(rewardRosterBlockedMessage(roster));
+  const governance = runId && stage === 'route' ? { state: await governanceStateTx(tx, unitId), publicState: await governancePublicTx(tx, unitId) } : undefined;
+  const plan = planRewardDataUpdate({ entries, roster, asOf, policy: unit.policy, stage, runId: runId ?? '00000000-0000-4000-8000-000000000000', governance });
+  const token = createHash('sha256').update(JSON.stringify({ actor: { userId: ctx.userId, personId: ctx.personId }, unitId, revision: unit.revision, stage, asOf,
+    changes: plan.changes.map(c => [c.employmentId, c.categories, c.source]) })).digest('hex');
+  return { unit, roles, entries, asOf, stage, plan, token };
+}
+export async function previewRewardDataCorrection(ctx: SessionContext, unitId: string): Promise<RewardDataCorrectionPreview> {
+  idSchema.parse(unitId);
+  return dataUpdateRefusals(() => withRewardsTenant(ctx, async tx => {
+    const { unit, roles, asOf, stage, plan, token } = await correctionPlanTx(tx, ctx, unitId, false, null);
+    const people = plan.changes.filter(c => visibleEntry({ id: c.entry?.id ?? c.employmentId, source: c.source, facts: { ...(c.entry?.facts ?? emptyFacts()), reviewed: true }, recommendation: c.entry?.recommendation ?? emptyRecommendation() }, roles, ctx.personId))
+      .map(c => ({ employmentId: c.employmentId, name: c.source.name, employeeCode: c.source.employeeCode, categories: c.categories }));
+    return { unitId, revision: unit.revision, asOf, stage, digest: token, counts: plan.counts, people, hidden: plan.changes.length - people.length };
+  }));
+}
+export async function applyRewardDataCorrection(ctx: SessionContext, unitId: string, revision: number, previewDigest: string, reason: string) {
+  idSchema.parse(unitId); z.string().regex(/^[a-f0-9]{64}$/).parse(previewDigest);
+  const why = z.string().trim().max(4000).parse(reason);
+  if (why.length < 10) throw new RewardError('Give a reason of at least 10 characters.');
+  return dataUpdateRefusals(() => withRewardsTenant(ctx, async tx => {
+    // Authorize first: the run is opened only for whole-group Group Rewards, a final year and a reason (migration 8270).
+    const [run] = await tx.execute<{ id: string }>(sql`select app.reward_data_correction_begin(${unitId}::uuid,${why}) as id`);
+    const runId = idSchema.parse(run?.id);
+    const { unit, stage, plan, token } = await correctionPlanTx(tx, ctx, unitId, true, runId);
+    assertRevision(unit, revision);
+    if (token !== previewDigest) throw new RewardError('The source records or the review changed. Preview the refresh again before confirming.');
+    await tx.execute(sql`select app.reward_data_sync_record(${runId}::uuid,${unitId}::uuid,${unit.revision}::integer,${stage},null,${JSON.stringify(plan.payload)}::text::jsonb,
+     ${JSON.stringify(plan.counts)}::text::jsonb,${plan.projection ? JSON.stringify(plan.projection) : null}::text::jsonb)`);
+    const [done] = await tx.execute<{ value: { state: string; changedRecords: number; pendingReviews: number } }>(sql`select app.reward_data_sync_finish(${runId}::uuid,1) as value`);
+    return { stage, changed: plan.changes.length, applied: stage !== 'settled', state: done?.value.state ?? 'done' };
+  }));
 }
 
 /**
@@ -1584,8 +1622,10 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
   z.enum(['submit', 'approve', 'return', 'reject', 'withdraw']).parse(action); reason = z.string().trim().max(4000).parse(reason);
     idSchema.parse(unitId);const [uploadKind]=await tx.execute<{present:boolean}>(sql`select exists(select 1 from reward_uploaded_review where unit_id=${unitId}::uuid and tenant_id=app.current_tenant_id()) as present`);if(uploadKind?.present)await tx.execute(sql`select app.access_configuration_write_lock()`);await funding(tx, unitId, true);
     const { unit, roles, entries } = await load(tx, unitId, true);
-  const [preparationAdmission]=await tx.execute<{value:RewardPreparationView|null}>(sql`select app.reward_preparation_view(${unitId}::uuid) as value`);
+  // 182c7136: and whether a 31 Dec data update applied at this step still needs the approver's acceptance (same statement).
+  const [preparationAdmission]=await tx.execute<{value:RewardPreparationView|null;dataPending:boolean}>(sql`select app.reward_preparation_view(${unitId}::uuid) as value,app.reward_data_update_pending(${unitId}::uuid) as "dataPending"`);
   if(preparationAdmission?.value?.required&&!preparationAdmission.value.released)throw new RewardError('Unit set-up must be released before a review decision.'); assertRevision(unit, revision);
+  if(action==='approve'&&preparationAdmission?.dataPending)throw new RewardError('Accept the 31 Dec update first. It changed this review after it reached your step.');
     await assertRewardCapabilityTx(tx,unitId,'review.decide');// 606b13aa: withdrawing a draft is the preparing seat's action (raise), like submitting it.
     if(unit.kind!=='annual')await assertRewardCapabilityTx(tx,unitId,action==='submit'||action==='withdraw'?'offcycle.raise':'offcycle.decide');
     const route = unit.kind === 'annual' ? ['bu', 'bg', 'gr', 'ctro', 'ec'] as RewardRole[] : offcycleRoute(unit.kind, unit.offcycle!, entries);

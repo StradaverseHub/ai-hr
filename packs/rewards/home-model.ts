@@ -54,7 +54,32 @@ export type RewardHomeRow={
  roles:RewardRole[];
  /** 182c7136: the date the review's employee data is as at (reward_unit.snapshot_date; null for a notice only). */
  dataDate?:string|null;
+ /** 182c7136: "Updated to 31 Dec data – N people changed" (the final data or a late correction changed this review),
+  *  and whether its approver must still accept the update. Null when no update changed it. */
+ dataUpdate?:RewardHomeDataUpdate|null;
 };
+export type RewardHomeDataUpdate={changed:number;pendingAccept:boolean;at:string};
+/** The flag from the reader's value (app.reward_data_update_flags); a missing or empty value is no flag. */
+export function rewardHomeDataUpdate(value:{changed?:unknown;pendingAccept?:unknown;at?:unknown}|null|undefined):RewardHomeDataUpdate|null{
+ if(!value||typeof value.changed!=='number'||value.changed<=0)return null;
+ return {changed:value.changed,pendingAccept:value.pendingAccept===true,at:typeof value.at==='string'?value.at:''};
+}
+
+/** 182c7136 — every column of the Companies table sorts (URL `sort` and `dir`, as the Approvals list); a sorted table is
+ *  one flat list. Ties keep the reading order (business unit, then company). */
+export const REWARD_HOME_SORTS=['company','year','dataAsAt','status','due','headcount','waiting'] as const;
+export type RewardHomeSort=typeof REWARD_HOME_SORTS[number];
+export const rewardHomeSort=(value:unknown):RewardHomeSort|null=>REWARD_HOME_SORTS.includes(value as RewardHomeSort)?value as RewardHomeSort:null;
+export function sortRewardHomeRows<R extends RewardHomeRow>(rows:readonly R[],sort:RewardHomeSort|null,dir:'asc'|'desc'):R[]{
+ if(!sort)return [...rows];
+ const sign=dir==='desc'?-1:1,stage=(row:R)=>REWARD_HOME_STAGES.indexOf(row.stage);
+ const value=(row:R):string|number|null=>sort==='company'?row.company.toLocaleLowerCase():sort==='status'?stage(row):sort==='due'?row.due:sort==='headcount'?row.headcount
+  :sort==='waiting'?(row.waiting?0:1):sort==='dataAsAt'?row.dataDate??null:0;
+ return [...rows].sort((a,b)=>{const x=value(a),y=value(b);
+  // Empty values (no due date, no headcount) always come last.
+  if(x===null||y===null)return x===y?compareRewardHomeRows(a,b):x===null?1:-1;
+  return (x<y?-1:x>y?1:0)*sign||compareRewardHomeRows(a,b);});
+}
 export type RewardHomeBusinessUnit={id:string;label:string;companies:number};
 export type RewardHome={
  today:string;

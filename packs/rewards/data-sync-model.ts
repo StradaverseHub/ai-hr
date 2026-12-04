@@ -19,6 +19,8 @@ export function rewardDataAsAt(year:number,dataDate:string|null,state:RewardYear
 
 export type RewardDataSyncStatus={
  year:number;state:RewardYearDataState;finalAt:string|null;
+ /** 182c7136: whole-group Group Rewards may "Refresh 31 Dec data" (the year's data is final). */
+ canCorrect?:boolean;
  latest:{mode:'nightly'|'final';attempt:number;klDay:string;asOf:string;endedAt:string|null;state:'running'|'done'|'partial'|'failed'}|null;
  lastSynced:{at:string;asOf:string;mode:'nightly'|'final';state:'done'|'partial';failedReviews:number;changedRecords:number;notSynced:{company:string;reason:string}[]}|null;
 };
@@ -53,3 +55,21 @@ export function rewardDataSyncLine(status:RewardDataSyncStatus|null):RewardDataS
  if(last)return{kind:'synced',tone:'ok',lastSynced:last.at};
  return{kind:'none',tone:'mute'};
 }
+
+/** 182c7136 — Data Centre › What changed (app.reward_data_changes): the runs of the year that changed, compared or could
+ *  not update a review, and one keyset page of rows by company or by person. Counts, names and categories only. */
+export const REWARD_DATA_CHANGES_BY=['company','person'] as const;
+export const REWARD_DATA_CHANGES_OUTCOMES=['all','applied','pending','failed'] as const;
+export type RewardDataChangesBy=typeof REWARD_DATA_CHANGES_BY[number];
+export type RewardDataChangesOutcome=typeof REWARD_DATA_CHANGES_OUTCOMES[number];
+export type RewardDataChangeRun={id:string;mode:'nightly'|'final'|'correction';asOf:string;at:string;actorKind:'system'|'user';changedRecords:number;pendingReviews:number;failedReviews:number};
+export type RewardDataChangeCompanyRow={key:string;unitId:string;company:string;runId:string;mode:RewardDataChangeRun['mode'];asOf:string;at:string;
+ outcome:'applied'|'pending'|'failed';reason:string|null;stage:string|null;changed:number;counts:Record<string,number>;needsAccept:boolean;acceptedAt:string|null};
+export type RewardDataChangePersonRow={key:string;unitId:string;company:string;runId:string;mode:RewardDataChangeRun['mode'];asOf:string;at:string;
+ employeeCode:string;name:string;categories:string[];applied:boolean};
+export type RewardDataChanges={year:number;size:number;total:number;more:boolean;runs:RewardDataChangeRun[]}&
+ ({by:'company';rows:RewardDataChangeCompanyRow[]}|{by:'person';rows:RewardDataChangePersonRow[]});
+export const rewardDataChangesBy=(value:unknown):RewardDataChangesBy=>value==='person'?'person':'company';
+export const rewardDataChangesOutcome=(value:unknown):RewardDataChangesOutcome=>REWARD_DATA_CHANGES_OUTCOMES.includes(value as RewardDataChangesOutcome)?value as RewardDataChangesOutcome:'all';
+/** "1,000+" past the cap (the reader counts at most 1,001 rows). */
+export const rewardDataChangesTotal=(total:number)=>total>1000?{count:1000,capped:true}:{count:total,capped:false};

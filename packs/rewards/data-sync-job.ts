@@ -5,11 +5,14 @@
  * job never captures a human and has no application-role step: every unit is one short owner transaction that passes the
  * private held proof (core/bulk-job-worker.ts SYSTEM_JOB_KINDS) and handles exactly one review:
  *  - the review row is locked NOWAIT (a busy review is a transient retry, so a person's edit always wins);
- *  - the roster as at the run's date comes from one owner statement (app.reward_data_sync_roster: the review creator's
- *    source plus its OneHR, architecture and confidentiality enrichment), or a data reason (the review keeps its data);
- *  - the changes are the manual refresh's own rule (source-changes.ts); a review still being prepared is updated
- *    (app.reward_data_sync_record keeps the prior sources), an opened review is only compared (final run), and nothing
- *    is ever calculated in money here.
+ *  - the roster as at the run's date comes from one owner statement (app.reward_source_roster: the review creator's
+ *    source plus its OneHR, architecture and confidentiality enrichment, the same roster the per-review refresh reads),
+ *    or a data reason (the review keeps its data);
+ *  - what is written is the shared plan (data-update.ts, the manual refresh's change rule): a nightly run updates only
+ *    reviews still being prepared; the final run also updates reviews released or with an approver (facts kept, the
+ *    engine's budget snapshot re-worked, the approver accepts before approving) and only lists the differences of
+ *    reviews approved for payroll. app.reward_data_sync_record keeps every earlier source. No money is worked out here
+ *    beyond the engine's own budget projection.
  * The last unit closes the run (done or partial), records the 31 December final data for a final run and writes one
  * Activity row by the system. A failed job is re-admitted an hour later, up to four attempts a night. */
 import 'server-only';
@@ -18,44 +21,43 @@ import type postgres from 'postgres';
 import type {BulkJobHandler,BulkJobDiscardUnit} from '../../core/bulk-job-worker';
 import {isTransientBulkJobError} from '../../core/bulk-job-worker';
 import type {BulkJobRow} from '../../core/bulk-job';
-import {emptyRecommendation,type RewardFacts,type RewardSource} from './model';
-import {rewardRefreshedFacts,rewardSourceChangeCounts,rewardSourceChanges,type RewardSourceLeaver} from './source-changes';
+import type {RewardEntry,RewardPolicy} from './model';
+import type {RewardGovernance,RewardPublicGovernance} from './governance-model';
+import {planRewardDataUpdate,rewardDataStage,rewardSourceRosterSchema} from './data-update';
 
 export const REWARD_DATA_SYNC_KIND='reward_data_sync';
 const inputSchema=z.object({runId:z.uuid()}).strict();
 const planSchema=z.object({runId:z.uuid(),year:z.number().int(),mode:z.enum(['nightly','final']),asOf:z.iso.date(),
  units:z.array(z.object({unitId:z.uuid(),companyId:z.uuid(),apply:z.boolean()})),index:z.number().int().min(0).default(0)});
 type Plan=z.infer<typeof planSchema>;
-const rosterSchema=z.union([z.object({blocked:z.enum(['structure_pending','overlapping_assignment','review_changed'])}),
- z.object({roster:z.record(z.string(),z.custom<RewardSource>(value=>!!value&&typeof value==='object')),left:z.record(z.string(),z.object({terminatedOn:z.string().nullable(),movedOn:z.string().nullable()}))})]);
 const forbidden=async():Promise<never>=>{throw new Error('This fixed system kind never captures a human or uses application-role steps.');};
 
-type EntryRow={id:string;employmentId:string;source:RewardSource;facts:RewardFacts};
-type UnitRow={id:string;revision:number;policy:{year?:number;blockedFrom?:string|null;blockedTo?:string|null}};
+type EntryRow=RewardEntry&{employmentId:string};
+type UnitRow={id:string;kind:string;status:string;revision:number;preparationRequired:boolean;policy:RewardPolicy;released:boolean;uploaded:boolean;
+ state:RewardGovernance|null;publicState:RewardPublicGovernance|null};
 
 /** One review of the run, inside the held owner transaction. Returns the counters this review adds. */
 export async function syncRewardReviewOwner(owner:postgres.ReservedSql,tenantId:string,plan:Plan,target:Plan['units'][number]):Promise<Record<string,number>>{
- const [unit]=await owner<UnitRow[]>`select id,revision,policy from reward_unit where id=${target.unitId}::uuid and tenant_id=${tenantId}::uuid and deleted_at is null for update nowait`;
+ // The review row is locked NOWAIT (a busy review is a transient retry, so a person's edit always wins). Release state,
+ // upload and the governance state are read through the run's writer policies (migration 8270).
+ const [unit]=await owner<UnitRow[]>`select u.id,u.kind::text,u.status::text,u.revision,u.preparation_required as "preparationRequired",u.policy,
+  coalesce(g.state->'preparation'->>'state','')='released' as released,exists(select 1 from reward_uploaded_review x where x.unit_id=u.id and x.tenant_id=u.tenant_id) as uploaded,
+  g.state,p.snapshot as "publicState"
+  from reward_unit u left join reward_governance g on g.unit_id=u.id and g.tenant_id=u.tenant_id left join reward_governance_public p on p.unit_id=u.id and p.tenant_id=u.tenant_id
+  where u.id=${target.unitId}::uuid and u.tenant_id=${tenantId}::uuid and u.deleted_at is null for update of u nowait`;
  if(!unit)return{reviews:1};
- const record=(outcome:'applied'|'pending'|'failed'|'unchanged',reason:string|null,changes:unknown[],counts:Record<string,number>)=>
-  owner`select app.reward_data_sync_record(${plan.runId}::uuid,${unit.id}::uuid,${unit.revision}::integer,${outcome},${reason},${JSON.stringify(changes)}::text::jsonb,${JSON.stringify(counts)}::text::jsonb) as n`;
- const [read]=await owner<{value:unknown}[]>`select app.reward_data_sync_roster(${unit.id}::uuid,${plan.asOf}::date) as value`;
- const parsed=rosterSchema.parse(read?.value);
- if('blocked' in parsed){await record('failed',parsed.blocked,[],{});return{reviews:1,failed:1};}
- const entries=await owner<EntryRow[]>`select id,employment_id::text as "employmentId",source,facts from reward_entry where unit_id=${unit.id}::uuid and tenant_id=${tenantId}::uuid order by id`;
- const roster=new Map(Object.entries(parsed.roster));
- const leaver=(employmentId:string):RewardSourceLeaver=>parsed.left[employmentId]??{terminatedOn:null,movedOn:null};
- const changes=rewardSourceChanges(entries,roster,plan.asOf,leaver,unit.policy);
- const counts=rewardSourceChangeCounts(changes);
- if(!changes.length){if(target.apply)await record('unchanged',null,[],{});return{reviews:1};}
- if(!target.apply){
-  // An opened, approved or posted review keeps its data: its differences are listed for Group Rewards (final run).
-  await record('pending',null,changes.map(change=>({employmentId:change.employmentId,categories:change.categories})),counts);
-  return{reviews:1,pending:1};
- }
- await record('applied',null,changes.map(change=>({entry_id:change.entry?.id??null,employment_id:change.employmentId,source:change.source,facts:rewardRefreshedFacts(change),
-  recommendation:change.entry?null:emptyRecommendation(),categories:change.categories})),counts);
- return{reviews:1,changed:1,records:changes.length};
+ const stage=rewardDataStage(unit,{released:unit.released,uploaded:unit.uploaded});
+ if(!stage||plan.mode==='nightly'&&stage!=='open')return{reviews:1};
+ const record=(reason:string|null,changes:unknown[],counts:Record<string,number>,projection:unknown)=>
+  owner`select app.reward_data_sync_record(${plan.runId}::uuid,${unit.id}::uuid,${unit.revision}::integer,${stage},${reason},${JSON.stringify(changes)}::text::jsonb,${JSON.stringify(counts)}::text::jsonb,${projection===null?null:JSON.stringify(projection)}::text::jsonb) as n`;
+ const [read]=await owner<{value:unknown}[]>`select app.reward_source_roster(${unit.id}::uuid,${plan.asOf}::date) as value`;
+ const roster=rewardSourceRosterSchema.parse(read?.value);
+ if('blocked' in roster){await record(roster.blocked,[],{},null);return{reviews:1,failed:1};}
+ const entries=await owner<EntryRow[]>`select id,employment_id::text as "employmentId",source,facts,recommendation from reward_entry where unit_id=${unit.id}::uuid and tenant_id=${tenantId}::uuid order by id`;
+ const update=planRewardDataUpdate({entries,roster,asOf:plan.asOf,policy:unit.policy,stage,runId:plan.runId,governance:{state:unit.state,publicState:unit.publicState}});
+ await record(null,update.payload,update.counts,update.projection);
+ if(!update.changes.length)return{reviews:1};
+ return stage==='settled'?{reviews:1,pending:1}:{reviews:1,changed:1,records:update.changes.length};
 }
 
 async function finalizeUnit(job:BulkJobRow,unit:BulkJobDiscardUnit){

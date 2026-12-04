@@ -41514,6 +41514,15 @@
       },
       "open": "打开周期外审核 ›",
       "notOpen": "年终周期结束且 Group Rewards 开启新预算年度后，即可提交周期外申请。"
+    },
+    "export": "导出",
+    "dataUpdated": "已更新为 12 月 31 日数据 – {count, plural, other {# 人}}有变动",
+    "dataUpdatedAccept": "待审批人接受",
+    "exportColumns": {
+      "businessUnit": "业务单元",
+      "dataState": "数据状态",
+      "dataUsing": "当前使用数据截至",
+      "dataUpdated": "因 12 月 31 日数据变动的人数"
     }
   },
   "rewardDeskBudgets": {
@@ -49992,7 +50001,34 @@
       "flags": "此人的标记 · {count}",
       "notes": "备注"
     },
-    "rewardYear": "奖励年度 {year}"
+    "rewardYear": "奖励年度 {year}",
+    "dataUpdate": {
+      "title": "已更新为 12 月 31 日数据 – {count, plural, other {# 人}}有变动",
+      "line": "截至 {date} 的最终数据已于 {at} 获取。原有数据已保留。",
+      "lineCorrection": "Group Rewards 已于 {at} 刷新截至 {date} 的数据并注明原因（见活动记录）。原有数据已保留。",
+      "acceptFirst": "请先接受更新再批准，或照常退回评审。",
+      "awaitingAccept": "此步骤的审批人需先接受更新再批准。",
+      "accepted": "已于 {at} 接受。",
+      "accept": "接受更新",
+      "acceptedToast": "已接受更新。现在可以批准。",
+      "show": "查看每位变动人员的前后对比",
+      "caption": "变动人员：12 月 31 日数据前后对比",
+      "columns": {
+        "person": "人员",
+        "what": "变动内容",
+        "grade": "职级",
+        "basic": "基本工资",
+        "merit": "绩效调薪",
+        "newBasic": "新基本工资",
+        "bonus": "奖金"
+      },
+      "noBonus": "不符合资格",
+      "joined": "新加入",
+      "left": "已离开",
+      "hidden": "另有 {count, plural, other {# 人}}（您在此评审中无权查看）发生变动。",
+      "help": "数字采用与评审相同的计算方式。变动人员保持“在 12 月 31 日数据中变动”标记。",
+      "personTag": "在 12 月 31 日数据中变动"
+    }
   },
   "rewardApprovals": {
     "title": "审批",
@@ -50100,7 +50136,9 @@
       "help": "贵公司年终评审中所有被提名晋升的人员，包括当前职级、建议职级和理由。点击姓名可打开该人员的卡片。",
       "noAccess": "您无法使用晋升视图。",
       "noAccessHelp": "晋升视图向在访问权限中拥有“晋升提名”行的 Group Rewards 开放。"
-    }
+    },
+    "yearColumn": "奖励年度",
+    "dataAsAtColumn": "数据截至"
   },
   "rewardActivity": {
     "title": "活动记录",
@@ -50634,7 +50672,9 @@
       "system": "申请无法保存。请重试。"
     },
     "noAccess": "您无权访问 Off-Cycle",
-    "noAccessHelp": "Off-Cycle 遵循 Reward Desk › 访问权限中您角色的设置。如需使用，请联系 Group Rewards。"
+    "noAccessHelp": "Off-Cycle 遵循 Reward Desk › 访问权限中您角色的设置。如需使用，请联系 Group Rewards。",
+    "budgetYearLine": "预算年度 {year}",
+    "dataAsAtLine": "数据截至 {date}"
   },
   "rewardDataCentre": {
     "title": "数据中心",
@@ -50643,7 +50683,8 @@
     "tabs": {
       "sets": "数据集",
       "check": "数据检查",
-      "blockers": "{count, plural, one {# 个阻碍} other {# 个阻碍}}"
+      "blockers": "{count, plural, one {# 个阻碍} other {# 个阻碍}}",
+      "changes": "变动内容"
     },
     "cycle": "周期",
     "show": "显示",
@@ -50903,7 +50944,8 @@
         "overlapping_assignment": "某员工的任职有重叠",
         "review_changed": "同步期间该评审正在被修改；今晚会再试",
         "other": "其他记录问题"
-      }
+      },
+      "correct": "刷新 12 月 31 日数据"
     },
     "structure": {
       "title": "薪资结构",
@@ -50963,6 +51005,68 @@
         "order": "最低值必须低于中位值，且中位值必须低于最高值",
         "group": "集团结构必须包含 JG H 至 JG 22 的所有职级"
       }
+    },
+    "changes": {
+      "note": "每晚同步、12 月 31 日最终数据以及每次后续刷新所做的变动。已批准发薪的评审不会被更改：其差异列于此处，由您决定。",
+      "none": "本年度尚无数据更新更改过任何评审。",
+      "empty": "没有符合这些筛选条件的内容。",
+      "filters": "变动筛选",
+      "by": "显示",
+      "byCompany": "按公司",
+      "byPerson": "按人员",
+      "outcome": "结果",
+      "outcomes": {
+        "all": "全部",
+        "applied": "已更新",
+        "pending": "未应用 – 已批准发薪",
+        "failed": "未更新"
+      },
+      "run": "运行",
+      "allRuns": "全部运行",
+      "mode": {
+        "nightly": "每晚同步",
+        "final": "12 月 31 日最终数据",
+        "correction": "后续刷新"
+      },
+      "asOf": "截至 {date}",
+      "total": "{count, plural, other {# 行}}",
+      "totalCapped": "1,000+ 行",
+      "captionCompany": "变动内容（按公司）",
+      "captionPerson": "变动内容（按人员）",
+      "columns": {
+        "company": "公司",
+        "person": "人员",
+        "run": "运行",
+        "outcome": "结果",
+        "people": "变动人数",
+        "what": "变动内容",
+        "open": "打开评审"
+      },
+      "open": "打开",
+      "accepted": "审批人已于 {at} 接受",
+      "awaitingAccept": "等待审批人接受",
+      "first": "第一页"
+    },
+    "correct": {
+      "title": "刷新 12 月 31 日数据",
+      "help": "最终数据之后，如有记录较晚修正，可更正某一公司的 12 月 31 日数据。先预览变动，再填写原因后应用。应用方式与最终数据相同，活动记录会记下您的姓名和原因。",
+      "review": "公司评审",
+      "pick": "选择公司",
+      "preview": "预览变动",
+      "previewTitle": "{company}：截至 {date} 数据的变动",
+      "stage": {
+        "open": "此评审仍在准备中：变动人员将被更新，需要重新核实。",
+        "route": "此评审已发布或在审批人处：保持当前步骤，变动人员标记为“在 12 月 31 日数据中变动”，审批人需先接受更新再批准。",
+        "settled": "此评审已批准发薪：不会有任何更改。差异将列在“变动内容”中，由您决定。"
+      },
+      "nothing": "没有变动：该评审已与 12 月 31 日数据一致。",
+      "hidden": "另有 {count, plural, other {# 人}}（您在此评审中无权查看）发生变动。",
+      "reason": "原因（至少 10 个字符）",
+      "applyHelp": "仅对此公司一次性应用。其审批路线上的审批人会收到通知。",
+      "apply": "应用刷新",
+      "link": "刷新 12 月 31 日数据",
+      "applied": "已刷新 12 月 31 日数据：{count, plural, other {# 人}}有变动。",
+      "listed": "已批准发薪，因此未作任何更改：{count, plural, other {# 项差异}}已列入“变动内容”。"
     }
   },
   "rewardMatrices": {

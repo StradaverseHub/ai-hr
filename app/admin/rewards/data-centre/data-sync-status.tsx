@@ -10,7 +10,8 @@ const TEXT={ok:'text-foreground',info:'text-foreground',warn:'text-amber-800 dar
 /** Board 88e26a6f — the one read-only status line under the Data Centre title (both tabs, Group Rewards and PBP):
  * the reward year's data date, provisional or final, and the last nightly sync (or its failure and next retry).
  * Times in Kuala Lumpur. On the Data check, the companies the last sync could not update are listed with the reason
- * (whole-group Group Rewards only; the read returns no names to anyone else). Nothing here edits data. */
+ * (whole-group Group Rewards only; the read returns no names to anyone else). Nothing here edits data. After the final
+ * data, whole-group Group Rewards gets the "Refresh 31 Dec data" link (board 182c7136, What changed tab). */
 export async function DataSyncStatus({sync,year,tag,sp,showCompanies}:{sync:RewardDataSyncStatus|null;year:number;tag:string;sp:DataCentreSearch;showCompanies:boolean}){
  const t=await getTranslations('rewardDataCentre.sync');
  const at=(iso:string|null)=>iso?new Intl.DateTimeFormat(tag,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:HR_LOCAL_TZ}).format(new Date(iso)):'';
@@ -35,6 +36,7 @@ export async function DataSyncStatus({sync,year,tag,sp,showCompanies}:{sync:Rewa
    <span aria-hidden className={`inline-block size-2 rounded-full ${DOT[line.tone]}`}/>
    <span>{text}</span>
    {line.kind==='partial'&&<Link href={dataCentreHref(sp,{tab:'check',page:null,panel:null},'#dc-not-synced')} className="font-semibold underline">{t('partial',{count:line.companies})}</Link>}
+   {sync?.canCorrect&&<Link href={dataCentreHref(sp,{tab:'changes',page:null,panel:'correct',decide:null},'#dc-correct')} className="font-semibold underline" data-testid="dc-correct-link">{t('correct')}</Link>}
    {(line.kind==='failed'||line.kind==='stillFailing')&&line.using&&<span className="text-muted-foreground">{t('using',{date:day(line.using)})}</span>}
   </p>
   {line.kind!=='final'&&line.kind!=='legacy'&&<p className="text-xs text-muted-foreground">{t('provisionalHelp',{year:String(year)})}</p>}

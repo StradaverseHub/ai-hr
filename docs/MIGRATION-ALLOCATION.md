@@ -1,7 +1,7 @@
 # Boards 182c7136 + 88e26a6f: the Rewards nightly employee-data sync and the reward year's data, 5 December 2026
 
 Reserve `8270_reward_year_data_sync`, journal index `11670`, timestamp `1795495008270`, SQL SHA-256
-`446a5e98c41c2d1ef900bdd60f0ca7fb522266840942870ac4a4569b23f54c36`. Built on main `17175126a2`, whose journal ends at
+`08310da73dee0d33b5fc8a608c473c7a5fafec9275abff076a6502ea3518ba8d`. Built on main `17175126a2`, whose journal ends at
 `8190` (index `11590`). The coordinator allocated 8270 on 4 December 2026 with `8230` (bdaae643), `8250` (another
 session) and `8290`/`8310` reserved; the timestamp sorts above 8250's slot. Depends on 6380 (the native system-kind
 kernel: `app.bulk_job_admit`, seals, held proofs), 7710 (the creator's OneHR, architecture and floor sources), 7970/8010

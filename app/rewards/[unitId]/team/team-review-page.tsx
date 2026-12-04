@@ -28,6 +28,7 @@ import {OverrideReason,TeamDecisionActions} from './decision-actions';
 import {TeamFlagsButton,TeamFlagsPanel} from './flags-panel';
 import {TeamFilterSelects} from './filters';
 import {SummaryTiles} from '../desk/summary-tiles';
+import {DataUpdateBanner} from './data-update-banner';
 import {TeamPeopleTable,type TeamSortKey} from './people-table';
 import {TeamPersonCard} from './person-card';
 import {BonusSection,SalarySection} from './sections';
@@ -149,6 +150,9 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
     {active&&v.flags.some(f=>f.severity==='block')?<span aria-label={t('tabs.blocked')} className="inline-block size-1.5 rounded-full bg-destructive"/>:tab.waiting&&!active?<span aria-label={t('tabs.waiting')} className="inline-block size-1.5 rounded-full bg-primary"/>:null}</Link>;})}</nav>}
   <ErrorBanner message={sp.error}/>
   <StaleBanner/>
+  {/* 182c7136: the 31 Dec data update banner, with its before/after panel; the approver at this step accepts it here. */}
+  {v.dataUpdate&&<DataUpdateBanner update={v.dataUpdate} unitId={unitId} revision={unit.revision}
+   canAccept={decide&&!!seat&&seat!=='bu'&&roles.includes(seat)&&['bg','gr','ctro','ec'].includes(unit.status)}/>}
   {(v.bgHiddenCount??0)>0&&<p role="note" className="rounded-md bg-muted/60 px-3 py-2 text-sm">{t('notes.buDirectReports',{count:v.bgHiddenCount})}</p>}
   {v.returned&&<p role="note" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{t('notes.returned',{reason:v.returned.reason})}</p>}
   <OverrideReason/>

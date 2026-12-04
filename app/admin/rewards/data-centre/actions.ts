@@ -1,19 +1,18 @@
 'use server';
-/** Boards e19d105a / 112d05a0 / 5cbc73b6 — Data Centre saves: refresh from Employee Core (preview, apply), Certify, the
- * PIP / ER decision, and the salary structure (edit in page, upload). Each keeps the app frame (ADR 0181 decision 4):
+/** Boards e19d105a / 112d05a0 / 5cbc73b6 — Data Centre saves: Certify, the PIP / ER decision, the salary structure (edit
+ * in page, upload) and (182c7136) the late "Refresh 31 Dec data" of one review. Board 88e26a6f removed the manual
+ * cycle refresh: employee data syncs nightly (packs/rewards/data-sync-job.ts). Each keeps the app frame (ADR 0181 decision 4):
  * from an <ActionNavigateForm> it returns where to go; from a plain form it redirects without revalidating the layout.
  * Every owner re-checks its authority, scope and data in its own transaction. */
 import {redirect} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
 import {inAppHref,requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {certifyRewardDataCheck,startRewardCycleRefresh,RewardDataCheckError} from '@/packs/rewards/data-check';
-import {recordRewardCaseDecision,RewardError} from '@/packs/rewards/service';
+import {certifyRewardDataCheck,RewardDataCheckError} from '@/packs/rewards/data-check';
+import {applyRewardDataCorrection,recordRewardCaseDecision,RewardError} from '@/packs/rewards/service';
 import {saveRewardGroupSalaryStructure,saveRewardSalaryOverride,uploadRewardSalaryStructure,RewardMatrixError} from '@/packs/rewards/libraries';
 import {RewardSetupError} from '@/packs/rewards/setup-model';
-import {BulkJobError,BULK_JOB_ALREADY_RUNNING,bulkJobProgress,readBulkJob} from '@/core/bulk-job';
-import type {BulkJobProgress} from '@/lib/bulk-job';
-import {REWARD_CYCLE_REFRESH_KIND} from '@/packs/rewards/cycle-refresh-job';
+import {BulkJobError,BULK_JOB_ALREADY_RUNNING} from '@/core/bulk-job';
 import {MATRIX_GRADES,type SalaryRange} from '@/packs/rewards/matrices-model';
 
 const PAGE='/admin/rewards/data-centre';
@@ -34,21 +33,20 @@ async function fail(data:FormData,error:unknown,drop:string[]=[]):Promise<Action
  return go(data,back(data,{error:message},drop));
 }
 
-export async function previewCycleRefreshAction(data:FormData):Promise<ActionNavigation>{
- try{await startRewardCycleRefresh(await getBrowserCommandSession(),{cycleId:String(data.get('cycleId')??''),mode:'preview'});}
- catch(error){return fail(data,error);}
- const t=await getTranslations('rewardDataCentre');return go(data,back(data,{toast:t('refresh.previewStarted')}));
-}
-export async function applyCycleRefreshAction(data:FormData):Promise<ActionNavigation>{
- try{await startRewardCycleRefresh(await getBrowserCommandSession(),{cycleId:String(data.get('cycleId')??''),mode:'apply',previewJobId:String(data.get('previewJobId')??'')});}
- catch(error){return fail(data,error);}
- const t=await getTranslations('rewardDataCentre');return go(data,back(data,{toast:t('refresh.applyStarted')}));
-}
 export async function certifyDataCheckAction(data:FormData):Promise<ActionNavigation>{
  let certified=false;
  try{certified=(await certifyRewardDataCheck(await getBrowserCommandSession(),{cycleId:String(data.get('cycleId')??''),digest:String(data.get('digest')??'')})).certified;}
  catch(error){return fail(data,error);}
  const t=await getTranslations('rewardDataCentre');return go(data,back(data,{toast:certified?t('certify.toast'):t('certify.already')}));
+}
+/** 182c7136 — "Refresh 31 Dec data": applies exactly the previewed late refresh of one review with the reason, in one
+ *  transaction (the service authorizes first: whole-group Group Rewards, a final year). */
+export async function applyDataCorrectionAction(data:FormData):Promise<ActionNavigation>{
+ let result:{applied:boolean;changed:number};
+ try{result=await applyRewardDataCorrection(await getBrowserCommandSession(),String(data.get('unitId')??''),Number(data.get('revision')),String(data.get('digest')??''),String(data.get('reason')??''));}
+ catch(error){return fail(data,error);}
+ const t=await getTranslations('rewardDataCentre');
+ return go(data,back(data,{toast:result.applied?t('correct.applied',{count:result.changed}):t('correct.listed',{count:result.changed})},['panel','unit']));
 }
 export async function decideCaseAction(data:FormData):Promise<ActionNavigation>{
  const [field,outcome]=String(data.get('outcome')??'').split(':');
@@ -100,9 +98,4 @@ export async function uploadSalaryStructureAction(data:FormData):Promise<ActionN
   }
   return go(data,back(data,{toast:t('structure.uploaded',{count:result.overrides+result.groups})},['confirm']));
  }catch(error){return fail(data,error);}
-}
-
-/** Progress of the signed-in user's own cycle refresh job (row-level security: the creator only). */
-export async function cycleRefreshProgressAction(jobId:string):Promise<{ok:true;progress:BulkJobProgress}|{ok:false}>{
- try{return{ok:true,progress:bulkJobProgress(await readBulkJob(await getBrowserCommandSession(),jobId,REWARD_CYCLE_REFRESH_KIND))};}catch{return{ok:false};}
 }

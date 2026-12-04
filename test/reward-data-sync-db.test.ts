@@ -8,8 +8,12 @@
  *    after it ended, up to four attempts;
  *  - the review being prepared is updated (prior sources kept, revision and data date moved, the system named on the
  *    review's event and in Activity) and an untouched person is not changed (the SQL roster equals the creator's);
- *  - the opened review keeps its data on a nightly run and is only compared on the final run;
+ *  - the opened review keeps its data on a nightly run; the final run updates it at its step, keeping its facts marked
+ *    "Changed in 31 Dec data", and its approver must accept the update before approving (then may approve);
  *  - the first run after 31 December takes the final data as at 31 December and the year becomes final;
+ *  - a late "Refresh 31 Dec data" by whole-group Group Rewards on a review approved for payroll changes nothing and lists
+ *    the difference (What changed), in the person's transaction with their reason in Activity;
+ *  - a night's first failed attempt raises one failure notice; a legacy year is only one ended over a year before install;
  *  - the application role reads the status line and the years' states, and cannot admit, forge or read the runs;
  *  - the reads stay inside their tenant.
  * All names are invented; no pay value is asserted or printed. */
@@ -24,15 +28,16 @@ import {runBulkJobTick} from '../core/bulk-job-worker';
 import {enqueueBulkJobTx} from '../core/bulk-job';
 import {rewardDataSyncJobHandler} from '../packs/rewards/data-sync-job';
 import {rewardHome} from '../packs/rewards/home';
+import {acceptRewardDataUpdate,applyRewardDataCorrection,decideRewardUnit,previewRewardDataCorrection} from '../packs/rewards/service';
 import {pgSqlState} from '../lib/db-error';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addHrDays} from '../lib/today/audience';
 import {createApprovedRewardUnit,createPreparingRewardUnit} from './rewards-setup-fixture';
-import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 const kl=(day:string,time='02:30')=>`${day}T${time}:00+08:00`;
-let b:Base,admin:SessionContext,grade13:string,cycleId:string;
+let b:Base,admin:SessionContext,gr:SessionContext,grade13:string,cycleId:string;
 const units={A:'',B:''},staff:{A:string[];B:string[]}={A:[],B:[]};
 
 async function admit(at:string):Promise<string|null>{
@@ -83,6 +88,16 @@ beforeAll(async()=>{
  await owner.db.update(schema.employment).set({gradeId:g13.id}).where(eq(schema.employment.id,staff.A[0]));
  await owner.db.update(schema.employment).set({gradeId:g13.id}).where(eq(schema.employment.id,staff.B[0]));
  await hire('A','A-joiner');
+ // A whole-group Group Rewards lead (fictional), who later also holds B's BU CEO seat to accept the final update.
+ // Employed by a third company with no review, so no roster includes them.
+ const [hq]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Sync Holding'}).returning();
+ const [hqDept]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:hq.id,name:'Fictional sync rewards team'}).returning();
+ const lead=await hireEmployee(admin,{person:{fullName:'Fictional sync Group Rewards lead',primaryEmail:`${randomUUID()}@reward-sync.test`},companyId:hq.id,departmentId:hqDept.id,
+  employmentType:'full_time',hiredOn:`${year-3}-01-01`});
+ const userId=await createAppUser(b.tenantId,lead.personId,'employee');
+ gr={...adminCtx(b),userId,personId:lead.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
+ await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason) values(${b.tenantId}::uuid,${userId}::uuid,'gr','2000-01-01',${b.adminUserId}::uuid,'Fictional whole-group Group Rewards editor')`);
+ await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${userId}::uuid,'gr',true,1)`);
 },600_000);
 afterAll(closeAll);
 
@@ -121,8 +136,10 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
   expect(update.counts).toMatchObject({joined:1,grade:1});
   expect(afterA.map(e=>e.employment_id).sort()).toEqual(staff.A.slice().sort());
   expect(afterA.find(e=>e.employment_id===staff.A[0])!.source).toMatchObject({grade:'13',gradeId:grade13});
-  const kept=await owner.client<{employment_id:string;prior_source:{grade:string};categories:string[]}[]>`select employment_id::text,prior_source,categories from reward_entry_source_prior where run_id=${r.id}::uuid`;
-  expect(kept).toEqual([{employment_id:staff.A[0],prior_source:expect.objectContaining({grade:'12'}),categories:['grade']}]);
+  const kept=await owner.client<{employment_id:string;prior_source:{grade:string}|null;categories:string[];applied:boolean}[]>`select employment_id::text,prior_source,categories,applied from reward_entry_source_prior where run_id=${r.id}::uuid order by prior_source is null,employment_id`;
+  // Every changed person's earlier source is kept (none for the joiner), with what changed.
+  expect(kept).toEqual([{employment_id:staff.A[0],prior_source:expect.objectContaining({grade:'12'}),categories:['grade'],applied:true},
+   {employment_id:staff.A[2],prior_source:null,categories:['joined'],applied:true}]);
   const afterUnitA=await unitRow(units.A);
   expect(afterUnitA).toMatchObject({revision:before.A.revision+1,snapshot:today,approved_digest:null});
   const events=await owner.client<{actor_type:string;actor_id:string|null;payload:{runId:string;changed:number}}[]>`select actor_type,actor_id,payload from domain_event where aggregate_id=${units.A}::uuid and event_type='reward-unit.sources-refreshed'`;
@@ -157,15 +174,33 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
   expect(s.v.latest).toMatchObject({state:'failed',attempt:4,klDay:next});
  },120_000);
 
- it('takes the final data as at 31 December in the first run after it, comparing the opened review without changing it',async()=>{
+ it('takes the final data as at 31 December in the first run after it, updating the opened review at its step for its approver to accept',async()=>{
+  // B is with its BU CEO (the Group Rewards lead holds that seat): the final data updates it there.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`update reward_unit set status='bg' where id=${units.B}::uuid`);
+   await tx.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role) values(${b.tenantId}::uuid,${units.B}::uuid,${gr.userId}::uuid,'bg')`);});
   const before={B:await unitRow(units.B)},priorB=await entries(units.B);
+  const [factsBefore]=await owner.client<{facts:Record<string,unknown>}[]>`select facts from reward_entry where unit_id=${units.B}::uuid and employment_id=${staff.B[0]}::uuid`;
   const job=await admit(kl(`${year+1}-01-01`));expect(job).toBeTruthy();
   await finish(job!);
   const r=await run(job!);
-  expect(r).toMatchObject({mode:'final',as_of:`${year}-12-31`,kl_day:`${year+1}-01-01`,state:'done',reviews:2,pending_reviews:1});
-  const [pending]=await owner.client<{outcome:string;applied:boolean;changed_people:number;stage_at_apply:string}[]>`select outcome,applied,changed_people,stage_at_apply from reward_unit_data_update where run_id=${r.id}::uuid and unit_id=${units.B}::uuid`;
-  expect(pending).toMatchObject({outcome:'pending',applied:false,changed_people:1});
-  expect(await unitRow(units.B)).toEqual(before.B);expect(await entries(units.B)).toEqual(priorB);
+  expect(r).toMatchObject({mode:'final',as_of:`${year}-12-31`,kl_day:`${year+1}-01-01`,state:'done',reviews:2,changed_reviews:1,changed_records:1,pending_reviews:0});
+  const [update]=await owner.client<{outcome:string;applied:boolean;changed_people:number;stage_at_apply:string;needs_accept:boolean;revision_after:number}[]>`select outcome,applied,changed_people,stage_at_apply,needs_accept,revision_after from reward_unit_data_update where run_id=${r.id}::uuid and unit_id=${units.B}::uuid`;
+  expect(update).toEqual({outcome:'applied',applied:true,changed_people:1,stage_at_apply:'bg',needs_accept:true,revision_after:before.B.revision+1});
+  // B keeps its step and approval pin; the promoted person takes the new source, keeps their facts and is marked.
+  const afterB=await unitRow(units.B);
+  expect(afterB).toEqual({revision:before.B.revision+1,snapshot:`${year}-12-31`,approved_digest:before.B.approved_digest});
+  const changed=(await entries(units.B)).find(e=>e.employment_id===staff.B[0])!;
+  expect(changed.source).toMatchObject({grade:'13',gradeId:grade13});
+  const [facts]=await owner.client<{facts:Record<string,unknown>}[]>`select facts from reward_entry where id=${changed.id}::uuid`;
+  const {dataUpdate,...kept}=facts.facts;
+  expect(dataUpdate).toEqual({runId:r.id,asOf:`${year}-12-31`,categories:['grade']});
+  expect(kept).toEqual(factsBefore.facts);
+  expect(await entries(units.B).then(list=>list.filter(e=>e.employment_id!==staff.B[0]))).toEqual(priorB.filter(e=>e.employment_id!==staff.B[0]));
+  const notices=await owner.client<{payload:{changed:number;acceptRequired:boolean;stage:string}}[]>`select payload from domain_event where aggregate_id=${units.B}::uuid and event_type='reward-unit.data-updated'`;
+  expect(notices).toEqual([{payload:expect.objectContaining({changed:1,acceptRequired:true,stage:'bg'})}]);
+  const summary=await owner.client<{payload:{changedReviews:number;pendingReviews:number}}[]>`select payload from domain_event where aggregate_id=${r.id}::uuid and event_type='reward-data.final-taken'`;
+  expect(summary).toEqual([{payload:expect.objectContaining({year,changedReviews:1,pendingReviews:0})}]);
   expect((await unitRow(units.A)).snapshot).toBe(`${year}-12-31`);
   const [data]=await owner.client<{state:string;final_as_of:string;final_run_id:string}[]>`select state,final_as_of::text,final_run_id from reward_year_data where tenant_id=${b.tenantId}::uuid and year=${year}`;
   expect(data).toEqual({state:'final',final_as_of:`${year}-12-31`,final_run_id:r.id});
@@ -176,10 +211,61 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
   expect(s.v.state).toBe('final');expect(s.v.finalAt).toBeTruthy();
   const [states]=await withTenant(admin,tx=>tx.execute<{v:Record<string,{state:string}>}>(sql`select app.reward_year_data_states() as v`));
   expect(states.v[String(year)]).toMatchObject({state:'final'});
-  // Home reads the year's state in its existing statement.
+  // Home reads the year's state and the review's flag in its existing statement.
   const home=await rewardHome(admin,[b.companyId]);
   if(home.cycle)expect(home.yearData).toMatchObject({state:'final'});
+  const [flags]=await withTenant(gr,tx=>tx.execute<{v:Record<string,{changed:number;pendingAccept:boolean}>}>(sql`select app.reward_data_update_flags(array[${units.B}::uuid]) as v`));
+  expect(flags.v[units.B]).toMatchObject({changed:1,pendingAccept:true});
+  // The approver cannot approve before accepting; accepting is theirs alone, pins the updated inputs and is recorded.
+  await expect(decideRewardUnit(gr,units.B,afterB.revision,'approve','')).rejects.toThrow(/Accept the 31 Dec update first/);
+  await expect(acceptRewardDataUpdate(admin,units.B,afterB.revision)).rejects.toThrow();
+  await acceptRewardDataUpdate(gr,units.B,afterB.revision);
+  const [accepted]=await owner.client<{accepted_by:string;approved_digest:string|null}[]>`select d.accepted_by::text,u.approved_digest from reward_unit_data_update d join reward_unit u on u.id=d.unit_id where d.run_id=${r.id}::uuid and d.unit_id=${units.B}::uuid`;
+  expect(accepted.accepted_by).toBe(gr.userId);expect(accepted.approved_digest).toBeTruthy();
+  expect(await owner.client`select 1 from domain_event where aggregate_id=${units.B}::uuid and event_type='reward-unit.data-update-accepted'`).toHaveLength(1);
+  const [pending]=await withTenant(gr,tx=>tx.execute<{v:boolean}>(sql`select app.reward_data_update_pending(${units.B}::uuid) as v`));
+  expect(pending.v).toBe(false);
+  const approved=await decideRewardUnit(gr,units.B,afterB.revision,'approve','').then(()=>'approved',(error:unknown)=>String((error as Error).message));
+  expect(approved).not.toMatch(/Accept the 31 Dec update/);
+  // What changed, by company, for Group Rewards.
+  const [changes]=await withTenant(gr,tx=>tx.execute<{v:{total:number;rows:{unitId:string;outcome:string;changed:number;needsAccept:boolean}[]}}>(sql`select app.reward_data_changes(${cycleId}::uuid,'company','all',${r.id}::uuid,null,50) as v`));
+  expect(changes.v.rows).toEqual([expect.objectContaining({unitId:units.B,outcome:'applied',changed:1,needsAccept:true})]);
+  expect(changes.v.total).toBe(1);
  },300_000);
+
+ it('lets Group Rewards refresh a review approved for payroll with a reason, changing nothing and listing the difference',async()=>{
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(sql`update reward_unit set status='approved' where id=${units.A}::uuid`);});
+  await owner.db.update(schema.employment).set({gradeId:grade13}).where(eq(schema.employment.id,staff.A[1]));
+  const before=await unitRow(units.A),prior=await entries(units.A);
+  // Never without a reason (whole-group Group Rewards only: app.reward_data_correction_begin authorizes first).
+  const preview=await previewRewardDataCorrection(gr,units.A);
+  expect(preview).toMatchObject({stage:'settled',asOf:`${year}-12-31`,counts:expect.objectContaining({grade:1})});
+  expect(preview.people.map(p=>p.employmentId)).toEqual([staff.A[1]]);
+  await expect(applyRewardDataCorrection(gr,units.A,before.revision,preview.digest,'short')).rejects.toThrow(/at least 10 characters/);
+  const result=await applyRewardDataCorrection(gr,units.A,before.revision,preview.digest,'Fictional grade fixed late in Employee Core');
+  expect(result).toMatchObject({stage:'settled',applied:false,changed:1});
+  expect(await unitRow(units.A)).toEqual(before);expect(await entries(units.A)).toEqual(prior);
+  const [correction]=await owner.client<{id:string;actor_kind:string;actor_id:string;state:string;pending_reviews:number}[]>`select id,actor_kind,actor_id::text,state,pending_reviews from reward_data_sync_run where mode='correction' and unit_id=${units.A}::uuid`;
+  expect(correction).toMatchObject({actor_kind:'user',actor_id:gr.userId,state:'done',pending_reviews:1});
+  const [activity]=await owner.client<{actor_kind:string;actor_id:string;reason:string;subject_unit_id:string}[]>`select actor_kind,actor_id::text,reason,subject_unit_id::text from reward_config_change where action='data-refresh' and tenant_id=${b.tenantId}::uuid`;
+  expect(activity).toEqual({actor_kind:'user',actor_id:gr.userId,reason:'Fictional grade fixed late in Employee Core',subject_unit_id:units.A});
+  const [listed]=await withTenant(gr,tx=>tx.execute<{v:{rows:{employeeCode:string;categories:string[];applied:boolean}[];more:boolean}}>(sql`select app.reward_data_changes(${cycleId}::uuid,'person','pending',${correction.id}::uuid,null,50) as v`));
+  expect(listed.v.rows).toHaveLength(1);expect(listed.v.rows[0]).toMatchObject({categories:['grade'],applied:false});expect(listed.v.more).toBe(false);
+  // The definer refuses a correction without a reason even when called directly.
+  expect(await code(()=>withTenant(gr,tx=>tx.execute(sql`select app.reward_data_correction_begin(${units.A}::uuid,'')`)))).toBe('22023');
+ },300_000);
+
+ it('raises one failure notice per night and marks legacy only years that ended over a year before install',async()=>{
+  const nights=await owner.client<{n:number}[]>`select count(*)::int as n from domain_event where tenant_id=${b.tenantId}::uuid and event_type='reward-data.sync-failed'`;
+  const failedNights=await owner.client<{n:number}[]>`select count(distinct kl_day)::int as n from reward_data_sync_run r join bulk_job j on j.id=r.job_id where r.tenant_id=${b.tenantId}::uuid and j.state='failed'`;
+  expect(nights[0].n).toBe(failedNights[0].n);
+  const legacy=async(at:string)=>(await owner.client<{y:number}[]>`select app.reward_year_data_legacy_before(${at}::timestamptz) as y`)[0].y;
+  // Installed on 5 January 2027: 2026 still gets its first-run-after-31-December final; 2025 and earlier are legacy.
+  expect(await legacy('2027-01-05T09:00:00+08:00')).toBe(2026);
+  expect(await legacy('2026-12-05T09:00:00+08:00')).toBe(2025);
+  expect(await legacy('2026-12-31T23:30:00+08:00')).toBe(2025);
+  expect(await code(()=>withTenant(admin,tx=>tx.execute(sql`select app.reward_year_data_legacy_before(now())`)))).toBe('42501');
+ });
 
  it('keeps the readers inside the tenant',async()=>{
   const other=randomUUID();

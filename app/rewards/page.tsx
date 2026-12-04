@@ -12,7 +12,7 @@ import {getRewardDashboardPreference,rewardOffcycleDashboard} from '@/packs/rewa
 import {decodeRewardDashboardPreference} from '@/packs/rewards/dashboard-model';
 import {rewardHome} from '@/packs/rewards/home';
 import {rewardCycleReadinessCard} from '@/packs/rewards/readiness';
-import {rewardHomeCompanies,rewardHomePayrollOnly} from '@/packs/rewards/home-model';
+import {rewardHomeCompanies,rewardHomePayrollOnly,rewardHomeSort} from '@/packs/rewards/home-model';
 import type {RewardRole} from '@/packs/rewards/model';
 import {rewardReviewsRedirect,type RewardReviewFilters} from '@/packs/rewards/review-list-model';
 import {RewardHomeKindSwitch} from './home/kind-switch';
@@ -22,7 +22,7 @@ import {RewardHomeCompaniesCard} from './home/companies-card';
 import {RewardHomeReadinessCard} from './home/readiness-card';
 import {RewardHomeOffcycle} from './home/offcycle-home';
 
-type Search=RewardReviewFilters&{error?:string;bu?:string;co?:string;basis?:string;year?:string};
+type Search=RewardReviewFilters&{error?:string;bu?:string;co?:string;basis?:string;year?:string;sort?:string;dir?:string};
 const one=(value:unknown)=>typeof value==='string'?value:undefined;
 
 /** Reward Desk › Home (board 2a0572ae): the v42 Home for each role. docs/adr/2026-11-30-reward-desk-home.md. */
@@ -95,7 +95,8 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
     {offcycle?<RewardHomeOffcycle value={offcycle} today={home.today} companies={pills} company={company} period={offcyclePeriod} waitingIds={home.offcycleWaiting.map(w=>w.id)} query={query}/>
      :<>
       <RewardHomeReadinessCard value={readiness}/>
-      <RewardHomeCompaniesCard home={home} flat={flat}/>
+      <RewardHomeCompaniesCard home={home} flat={flat} sort={rewardHomeSort(sp.sort)} dir={sp.dir==='desc'?'desc':'asc'}
+       query={Object.fromEntries(['bu','year','sort','dir'].flatMap(key=>{const v=one(sp[key as keyof Search]);return v?[[key,v]]:[];}))}/>
      </>}
    </>}
  </div>;

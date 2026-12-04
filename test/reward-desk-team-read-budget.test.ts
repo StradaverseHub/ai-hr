@@ -8,7 +8,8 @@
  *    than for one (docs/adr/2026-11-30-reward-desk-team-review.md decision 9; owner, 1 December 2026: "Until C").
  *  - app/rewards/activity/page.tsx: one page, the capped counts and the scope choices (three statements), no wider.
  *  - app/admin/rewards/change-log/page.tsx: a redirect to Activity, no read.
- *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell and searchSuccessorsAction.
+ *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell, searchSuccessorsAction and (182c7136)
+ *    acceptDataUpdateAction.
  * The fixture is the stage 1 interim pages' (test/reward-desk-interim-pages-read-budget.test.ts): 71 companies, 1,000
  * employments, one annual review per company at every stage, calendars and seats, written as the owner with triggers off.
  * Every measurement is printed as one `RD42_TEAM_BUDGET {json}` line. All names are invented. */
@@ -43,7 +44,7 @@ import TeamReviewRoute from '../app/rewards/[unitId]/page';
 import ApprovalsRoute from '../app/rewards/approvals/page';
 import ActivityRoute from '../app/rewards/activity/page';
 import ChangeLogRoute from '../app/admin/rewards/change-log/page';
-import {decideTeamAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
+import {acceptDataUpdateAction,decideTeamAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {defaultPolicy,emptyFacts,emptyRecommendation,type RewardEntry} from '../packs/rewards/model';
 import {rewardReviewDigest} from '../packs/rewards/service';
@@ -54,10 +55,12 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='team'|'approvals'|'approvalsList'|'promotions'|'activity'|'changeLog'|'decide'|'cell'|'successors';
+type Key='team'|'approvals'|'approvalsList'|'promotions'|'activity'|'changeLog'|'decide'|'cell'|'successors'|'accept';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
+ // 182c7136: accepting the 31 Dec update is one transaction; with nothing to accept it is refused at its first read.
+ accept:{transactions:1,statements:12},
  // Measured on the CI runner (alpha-focused-checks run 46378445468, 71 companies / 1,000 employments):
  // the form 7 transactions and 46 statements for every persona and scope, 8 and 49 with the person card open.
  team:{transactions:8,statements:49},
@@ -227,6 +230,10 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   const [after]=await owner.db.select({revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,gr.id));
   const decided=await measure('decide','return-to-bu-ceo','group','all',()=>decideTeamAction(form({unitId:gr.id,revision:String(after.revision),action:'return',returnTo:'bg',reason:'Fictional return reason for the budget'})));
   expect(decided.result.navigate.startsWith(`/rewards/${gr.id}?`)).toBe(true);
+  // 182c7136: no 31 Dec update waits on this review, so accepting it is refused (authorize first, nothing written).
+  const [ec]=await owner.db.select({id:schema.rewardUnit.id,revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitAt('ec').id));
+  const accepted=await measure('accept','nothing-to-accept','group','all',()=>acceptDataUpdateAction(form({unitId:ec.id,revision:String(ec.revision)})));
+  expect(accepted.result.navigate).toContain('error=');
  },300_000);
 
  it('never takes a write on page load',async()=>{

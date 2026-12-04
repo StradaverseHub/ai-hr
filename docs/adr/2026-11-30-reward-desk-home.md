@@ -84,4 +84,11 @@ other roles see the tag only for a legacy unit-policy exemption, as on the revie
   before the sync shows the review's own data date. The header reads "Data as at 31 Dec 2026 (provisional until then)".
 - The year's state rides on the existing second statement (`app.reward_year_data_states()`), so Home is still two
   statements (`test/rewards-home-read-budget.test.ts` unchanged).
-- Not yet: column sorting and the Excel export of the table.
+- Every column of the Companies table sorts (`sort` and `dir` in the URL, as Approvals; a sorted table is one flat
+  list, empty values last). Export downloads the table in view to Excel (`app/rewards/home/export/route.ts`: the same
+  Home read, scope, business unit, year and sort, through `makeWorkbook` as the sibling Rewards exports; no pay figure).
+- A review the final data or a late "Refresh 31 Dec data" changed is flagged "Updated to 31 Dec data – N people
+  changed" (with "approver to accept" while its approver must accept it), read by `app.reward_data_update_flags` in the
+  same second statement. Approvals (List) shows Reward year and Data as at as sortable columns and the same flag (it
+  rides the Home read); the Matrix shows the flag under the company. Off-Cycle requests show "Budget year 2027 · Data
+  as at 12 Mar 2027" (the request's own data date, read in the existing request statement).

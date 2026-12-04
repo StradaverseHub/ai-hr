@@ -196,10 +196,58 @@ read the status line needs. Nothing else is approved by it.
 5. **Eligibility & dates.** The snapshot date is fixed at 31 December of the reward year (defaults, the page shows
    "Fixed: 31 Dec 2026", the single-date save no longer accepts it); saved settings are shown with the fixed date.
 
-Not in this change (recorded for follow-up): the approver's "accept the 31 Dec update" step and blocking approval until
-accepted, the Team Review banner and before/after panel, the post-final "Refresh 31 Dec data" correction, Approvals
-columns, the Off-Cycle meta line, Home sort and export, the per-review export header, failure notices (they need the
-notification registry), the SQL settings validator and saved-settings revision, and moving review creation and the
-manual refresh onto the SQL roster (the manual refresh still reads `snapshotRoster`; the DB test pins that the SQL
-roster equals the creator's source for an untouched person).
+Still not in this change: the per-review export header, the SQL settings validator and saved-settings revision, and
+moving review creation onto the SQL roster (see the second amendment).
 Tests: `test/reward-data-sync-db.test.ts`, `test/reward-data-sync-model.test.ts`, `test/reward-desk-datacentre-rendered.test.ts`.
+
+## Amendment, 5 December 2026 (second part): the whole approved plan (boards 182c7136, 88e26a6f)
+
+The reporter approved the whole plan, so the rest of it ships with the sync. Migration 8270 had not been applied
+anywhere and was edited in place (its pins updated). Supersedes point 2 above where they differ.
+
+1. **Stages.** One rule (`packs/rewards/data-update.ts`, shared by the sync and the late correction) puts every live
+   annual, non-uploaded review in a stage: `open` (an unreleased draft still being prepared), `route` (released, or with
+   an approver at bg..ec) or `settled` (approved for payroll or posted). Nightly runs update `open` reviews only. The
+   final run (and a late correction) updates `open` reviews as before; `route` reviews keep their step, their facts and
+   their approval pin: each changed person takes the new source and is marked `facts.dataUpdate` ("Changed in 31 Dec
+   data"), the engine's budget snapshot and payroll basis are re-worked in TypeScript and stored by the recorder (so no
+   stale-basis block), and the route is told (`reward-unit.data-updated`); `settled` reviews never change and each
+   difference is listed (`pending`). `app.reward_data_sync_record` re-checks stage and revision under the review's lock
+   (`NOWAIT`); a mismatch writes nothing (`failed`, `review_changed`). Every changed person's earlier source is kept
+   (joiners with none).
+2. **Accept before approve.** An update applied at bg..ec needs the approver's acceptance (`needs_accept`,
+   `revision_after`). `decideRewardUnitTx` refuses Approve while `app.reward_data_update_pending` holds (read in its
+   existing preparation statement, no extra read). `acceptRewardDataUpdate` authorizes first
+   (`app.reward_data_update_accept`: the person's own seat at the current step with `review.decide`, not viewing as),
+   then re-pins `approved_digest` to the updated inputs and stamps `reward-unit.data-update-accepted` (Activity).
+   Returning the review works as before. The Team Review shows the banner and the before/after panel
+   (`app.reward_data_update_view` rides the review's existing library statement; figures are the engine's, worked out on
+   the earlier and current sources; people the viewer may not see are only counted; Senior plan amounts stay hidden).
+3. **What changed.** A Data Centre tab for whole-group Group Rewards lists each run's outcomes by company or by person
+   (`app.reward_data_changes`: one statement, keyset pages of 50 by row key, a total capped at "1,000+", never the
+   viewer's own record, EC-restricted people only with the restricted row; no pay).
+4. **Refresh 31 Dec data.** After the final data, whole-group Group Rewards previews one review's late correction in the
+   What changed tab and applies it with a reason (10-4,000 characters): `applyRewardDataCorrection` opens the run first
+   (`app.reward_data_correction_begin` authorizes: current principal, not viewing as, Cycle readiness authority, final
+   year, not uploaded), then plans under the review's lock, compares the preview token, records and finishes, all in the
+   person's one transaction; Activity names the person and the reason (`data-refresh`). The status line links to it.
+5. **One roster owner for refreshes.** `app.reward_source_roster(unit, as_of)` (renamed from the sync's roster) is
+   authorize-first: the held sync, the person's own correction, or Group Rewards / the refresh capability / the
+   full-config delegate for that review with a date not after today. The manual per-review refresh
+   (`planSourceRefreshTx`) now reads it instead of the per-person `snapshotRoster` (removed with `payChangesTx` and
+   `snapshotEmployees`), and once a year is final it points to "Refresh 31 Dec data". Review creation keeps 8170's SQL
+   creator: moving it would restate the creator and its lease-bound completion (a large rewrite of applied SQL); the
+   DB test still pins that the roster equals the creator's source for an untouched person.
+6. **Legacy years.** The install marks `legacy` only years before the KL install year minus one
+   (`app.reward_year_data_legacy_before`), so an install on 5 January 2027 still takes 2026's final data in its first
+   run.
+7. **Notices.** Three kinds in `core/notification-registry.ts`: `reward-unit.data-updated` (everyone on the review's
+   route, the pool notice's audience; counts only), `reward-data.final-taken` (one summary to whole-group Group Rewards)
+   and `reward-data.sync-failed` (88e26a6f: the night's first failed attempt, to Group Rewards and HR Admin, once per
+   night: `failure_noticed_at`). Audiences are `app.reward_data_sync_recipients` (employment ids).
+8. **Removed.** The manual cycle-refresh actions and `refresh-progress.tsx` (nothing imported them). The
+   `reward_cycle_refresh` job kind stays registered so queued or finished jobs still resolve.
+9. **Read budgets.** Home, Approvals, the Team Review and the decision read no more statements (each new value rides an
+   existing statement). New measured keys: the What changed tab (`changesPage`), `applyDataCorrectionAction` and
+   `acceptDataUpdateAction`; the cycle-refresh keys are gone.
+

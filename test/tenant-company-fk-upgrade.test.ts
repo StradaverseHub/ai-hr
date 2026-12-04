@@ -1758,19 +1758,34 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
-   // 8270 (182c7136 + 88e26a6f): the nightly sync's admission, held proof, runner check, run steps and roster are owner
-   // only (the worker's fixed system kind); the Data Centre status line and the years' data states are the application's.
+   // 8270 (182c7136 + 88e26a6f): the nightly sync's admission, held proofs, runner and writer checks, run steps and the
+   // legacy-year rule are owner only (the worker's fixed system kind); the roster (authorize-first: Group Rewards for
+   // the review, the held sync or the person's own correction), the recorder and finish (runner or correction held), the
+   // Data Centre readers, the update flag / view / accept, the late correction's opening and the notice audience are
+   // the application's.
+   {fn:'app.reward_year_data_legacy_before(timestamp with time zone)',app:false},
    {fn:'app.reward_data_sync_job_held(uuid)',app:false},
    {fn:'app.reward_data_sync_runner()',app:false},
+   {fn:'app.reward_data_correction_held()',app:false},
+   {fn:'app.reward_data_sync_writer()',app:false},
+   {fn:'app.reward_source_roster_allowed(uuid)',app:false},
+   {fn:'app.reward_source_roster_reading()',app:false},
    {fn:'app.reward_data_sync_admit(timestamp with time zone)',app:false},
    {fn:'app.reward_data_sync_begin(uuid)',app:false},
    {fn:'app.reward_data_sync_org_tags(uuid,date)',app:false},
-   {fn:'app.reward_data_sync_roster(uuid,date)',app:false},
+   {fn:'app.reward_source_roster(uuid,date)',app:true},
    {fn:'app.reward_data_sync_architecture(uuid,uuid,date)',app:false},
-   {fn:'app.reward_data_sync_record(uuid,uuid,integer,text,text,jsonb,jsonb)',app:false},
-   {fn:'app.reward_data_sync_finish(uuid,integer)',app:false},
+   {fn:'app.reward_data_sync_record(uuid,uuid,integer,text,text,jsonb,jsonb,jsonb)',app:true},
+   {fn:'app.reward_data_sync_finish(uuid,integer)',app:true},
    {fn:'app.reward_data_sync_status(uuid)',app:true},
    {fn:'app.reward_year_data_states()',app:true},
+   {fn:'app.reward_data_update_flags(uuid[])',app:true},
+   {fn:'app.reward_data_update_pending(uuid)',app:true},
+   {fn:'app.reward_data_update_view(uuid)',app:true},
+   {fn:'app.reward_data_update_accept(uuid)',app:true},
+   {fn:'app.reward_data_changes(uuid,text,text,uuid,text,integer)',app:true},
+   {fn:'app.reward_data_correction_begin(uuid,text)',app:true},
+   {fn:'app.reward_data_sync_recipients(uuid,boolean)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3236,10 +3251,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_senior_evidence',name:'reward_full_config_delegate_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND unit_id=(SELECT app.reward_full_config_delegate_unit())'},
    // 8120 (df0567ea): the owner retires an old company-scoped Manage setup permissions grant (inactive only).
    {table:'reward_setup_grant',name:'reward_setup_grant_retire_owner',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL',check:'tenant_id = app.current_tenant_id() AND company_id IS NOT NULL AND NOT active'},
-   // 8270 (182c7136): the Rewards nightly data sync's held runner reads pay changes and the job architecture revisions.
-   {table:'reward_snapshot_comp_movement',name:'reward_data_sync_pay_change',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_runner())',check:null},
-   {table:'job_architecture_position_revision',name:'reward_data_sync_architecture_position',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_runner())',check:null},
-   {table:'job_architecture_catalogue_revision',name:'reward_data_sync_architecture_catalogue',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_runner())',check:null},
+   // 8270 (182c7136): the roster's forced tables for the held sync and the person reading that review's roster; the
+   // forced tables a run's writer reads and re-works for the held sync and a person's own correction.
+   {table:'reward_snapshot_comp_movement',name:'reward_data_sync_pay_change',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND ((SELECT app.reward_data_sync_runner()) OR (SELECT app.reward_source_roster_reading()))',check:null},
+   {table:'job_architecture_position_revision',name:'reward_data_sync_architecture_position',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND ((SELECT app.reward_data_sync_runner()) OR (SELECT app.reward_source_roster_reading()))',check:null},
+   {table:'job_architecture_catalogue_revision',name:'reward_data_sync_architecture_catalogue',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND ((SELECT app.reward_data_sync_runner()) OR (SELECT app.reward_source_roster_reading()))',check:null},
+   {table:'reward_governance',name:'reward_data_sync_governance_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
+   {table:'reward_uploaded_review',name:'reward_data_sync_upload_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
+   {table:'reward_unit_setup',name:'reward_data_sync_setup_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
+   {table:'reward_governance_public',name:'reward_data_sync_public_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
+   {table:'reward_pat_basis',name:'reward_data_sync_pat_basis_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

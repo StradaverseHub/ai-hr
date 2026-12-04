@@ -6,11 +6,7 @@ import { businessUnit, company, rewardEntry, rewardUnit } from '../../db/schema'
 import {recordRewardConfigChangeTx,rewardConfigSummary} from './config-change';
 import {assertRewardWritableTx} from './access-policy';
 import {rewardPageRowSql} from './page-rows';
-import {lockAccessConfigurationReadTx} from '../../core/access-configuration-lock';
-import {bulkJobProgress,enqueueBulkJobTx,listBulkJobsTx} from '../../core/bulk-job';
-import {REWARD_CYCLE_REFRESH_KIND,isRewardCycleRefreshStepResult,rewardCycleRefreshAuthorityTx,rewardCycleRefreshUnitsTx,
- type RewardCycleRefreshStepResult} from './cycle-refresh-job';
-import type {RewardDataSyncStatus} from './data-sync-model';
+import {rewardDataChangesBy,rewardDataChangesOutcome,type RewardDataChanges,type RewardDataSyncStatus} from './data-sync-model';
 import {REWARD_DATA_CHECK_FILTERS,REWARD_DATA_CHECK_PAGE_SIZE,type RewardDataCheck,type RewardDataCheckFilter,type RewardDataCertificationState} from './data-check-model';
 
 /** Data readiness projection. It deliberately selects no salary, budget, award, or recommendation. */
@@ -75,6 +71,18 @@ export async function rewardCycleDataCheck(ctx:SessionContext,p:RewardDataCheckP
  return withRewardsTenant(ctx,tx=>dataCheckTx(tx,p));
 }
 
+/** 182c7136 — Data Centre › What changed: one statement (app.reward_data_changes, migration 8270), whole-group Group
+ *  Rewards only (null for anyone else). A keyset page of at most 50 rows after the row key `after`. */
+export async function rewardDataChanges(ctx:SessionContext,p:{cycleId:string;by?:unknown;outcome?:unknown;run?:unknown;after?:unknown}):Promise<RewardDataChanges|null>{
+ const cycleId=uuid.parse(p.cycleId),by=rewardDataChangesBy(p.by),outcome=rewardDataChangesOutcome(p.outcome);
+ const run=uuid.safeParse(p.run).success?String(p.run):null;
+ const after=typeof p.after==='string'&&/^[0-9a-f-]{36}:[0-9a-f-]{36}$/.test(p.after)?p.after:null;
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{value:RewardDataChanges|null}>(sql`select app.reward_data_changes(${cycleId}::uuid,${by},${outcome},${run}::uuid,${after},50) as value`);
+  return row?.value??null;
+ });
+}
+
 /** Certify the cycle's data check: whole-group Group Rewards, refused while any data blocker is left or when the data
  *  changed since the page was read. Logged in the configuration change log (Activity) with the name and time. */
 export async function certifyRewardDataCheck(ctx:SessionContext,raw:{cycleId:string;digest:string}){
@@ -100,43 +108,6 @@ export async function certifyRewardDataCheck(ctx:SessionContext,raw:{cycleId:str
  });
 }
 
-export type RewardCycleRefreshView={job:ReturnType<typeof bulkJobProgress>|null;mode:'preview'|'apply'|null;cycleId:string|null;
- preview:{reviews:number;failed:number;counts:Record<string,number>;people:Record<string,{name:string;employeeCode:string;company:string}[]>}|null};
-/** The signed-in Group Rewards user's latest cycle refresh job and, for a completed preview, what it would change
- *  (names only, never pay figures). Two statements: the job and its steps. */
-export async function rewardCycleRefreshView(ctx:SessionContext,cycleId:string|null):Promise<RewardCycleRefreshView>{
- return withRewardsTenant(ctx,async tx=>{
-  const [job]=await listBulkJobsTx(tx,ctx,REWARD_CYCLE_REFRESH_KIND,1);
-  if(!job)return{job:null,mode:null,cycleId:null,preview:null};
-  const input=job.input as {cycleId?:string;mode?:'preview'|'apply'}|null;
-  const view:RewardCycleRefreshView={job:bulkJobProgress(job),mode:input?.mode??null,cycleId:input?.cycleId??null,preview:null};
-  if(job.state!=='completed'||input?.mode!=='preview'||(cycleId&&input.cycleId!==cycleId))return view;
-  const steps=await tx.execute<{state:string;result:unknown;company:string|null}>(sql`select s.state,s.result,c.legal_name as company from bulk_job_step s
-   left join reward_unit u on u.id=(s.result->>'unitId')::uuid and u.tenant_id=s.tenant_id left join company c on c.id=u.company_id and c.tenant_id=u.tenant_id
-   where s.job_id=${job.id}::uuid order by s.seq`);
-  const counts:Record<string,number>={},people:Record<string,{name:string;employeeCode:string;company:string}[]>={};
-  let reviews=0,failed=0;
-  for(const step of steps){
-   if(step.state!=='applied'||!isRewardCycleRefreshStepResult(step.result)){if(step.state==='failed')failed++;continue;}
-   reviews++;const r=step.result as RewardCycleRefreshStepResult;
-   for(const [k,n] of Object.entries(r.counts)){counts[k]=(counts[k]??0)+n;const list=people[k]??=[];for(const x of r.people[k]??[])if(list.length<200)list.push({...x,company:step.company??''});}
-  }
-  view.preview={reviews,failed,counts,people};
-  return view;
- });
-}
-/** Start a cycle refresh job: 'preview' (nothing changes), or 'apply' of the creator's latest completed preview. */
-export async function startRewardCycleRefresh(ctx:SessionContext,raw:{cycleId:string;mode:'preview'|'apply';previewJobId?:string|null}){
- const cycleId=uuid.parse(raw.cycleId),mode=z.enum(['preview','apply']).parse(raw.mode),previewJobId=raw.previewJobId?uuid.parse(raw.previewJobId):undefined;
- if(mode==='apply'&&!previewJobId)throw new RewardDataCheckError('invalid','Preview the refresh before applying it.');
- return withRewardsTenant(ctx,async tx=>{
-  await assertRewardWritableTx(tx);await lockAccessConfigurationReadTx(tx,ctx.tenantId);
-  try{await rewardCycleRefreshAuthorityTx(tx);}catch{throw new RewardDataCheckError('forbidden','Only Group Rewards can refresh the cycle from Employee Core.');}
-  if(mode==='preview'&&!(await rewardCycleRefreshUnitsTx(tx,cycleId)).length)throw new RewardDataCheckError('invalid','Every company in this cycle is already open to its Company CEO. Refresh an open company from its own review.');
-  const admitted=await enqueueBulkJobTx(tx,ctx,{kind:REWARD_CYCLE_REFRESH_KIND,input:{cycleId,mode,...(previewJobId?{previewJobId}:{})}});
-  return{jobId:admitted.row.id,existing:admitted.existing};
- });
-}
 export type {RewardDataCertificationState};
 /** Where the retired per-review Data check (/rewards/[unitId]/data-check) now lives: the review's cycle and company on
  *  the Data Centre Data check, for a viewer who could open the old page (Group Rewards with data.check, or the PBP). */

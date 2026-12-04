@@ -41514,6 +41514,15 @@
       },
       "open": "Mở Xét duyệt ngoài chu kỳ ›",
       "notOpen": "Yêu cầu ngoài chu kỳ mở khi chu kỳ cuối năm kết thúc và Group Rewards mở năm ngân sách mới."
+    },
+    "export": "Xuất",
+    "dataUpdated": "Đã cập nhật theo dữ liệu 31/12 – {count, plural, other {# người}} thay đổi",
+    "dataUpdatedAccept": "chờ người duyệt chấp nhận",
+    "exportColumns": {
+      "businessUnit": "Đơn vị kinh doanh",
+      "dataState": "Trạng thái dữ liệu",
+      "dataUsing": "Đang dùng dữ liệu tính đến",
+      "dataUpdated": "Số người thay đổi theo dữ liệu 31/12"
     }
   },
   "rewardDeskBudgets": {
@@ -49992,7 +50001,34 @@
       "flags": "Cờ của người này · {count}",
       "notes": "Ghi chú"
     },
-    "rewardYear": "Năm thưởng {year}"
+    "rewardYear": "Năm thưởng {year}",
+    "dataUpdate": {
+      "title": "Đã cập nhật theo dữ liệu 31/12 – {count, plural, other {# người}} thay đổi",
+      "line": "Dữ liệu cuối cùng tính đến {date} được lấy lúc {at}. Dữ liệu trước đó vẫn được lưu.",
+      "lineCorrection": "Group Rewards đã làm mới dữ liệu tính đến {date} lúc {at}, kèm lý do (xem Hoạt động). Dữ liệu trước đó vẫn được lưu.",
+      "acceptFirst": "Chấp nhận cập nhật trước khi duyệt, hoặc trả lại đợt xét như thường lệ.",
+      "awaitingAccept": "Người duyệt ở bước này chấp nhận cập nhật trước khi duyệt.",
+      "accepted": "Đã chấp nhận {at}.",
+      "accept": "Chấp nhận cập nhật",
+      "acceptedToast": "Đã chấp nhận cập nhật. Bạn có thể duyệt ngay.",
+      "show": "Xem từng người thay đổi trước và sau",
+      "caption": "Những người thay đổi, trước và sau dữ liệu 31/12",
+      "columns": {
+        "person": "Người",
+        "what": "Thay đổi",
+        "grade": "Bậc",
+        "basic": "Lương cơ bản",
+        "merit": "Tăng theo thành tích",
+        "newBasic": "Lương cơ bản mới",
+        "bonus": "Thưởng"
+      },
+      "noBonus": "Không đủ điều kiện",
+      "joined": "mới vào",
+      "left": "đã nghỉ",
+      "hidden": "Thêm {count, plural, other {# người}} mà bạn không xem được trong đợt xét này cũng thay đổi.",
+      "help": "Số liệu được tính bằng cùng phép tính như đợt xét. Những người thay đổi vẫn được đánh dấu \"Thay đổi theo dữ liệu 31/12\".",
+      "personTag": "Thay đổi theo dữ liệu 31/12"
+    }
   },
   "rewardApprovals": {
     "title": "Phê duyệt",
@@ -50100,7 +50136,9 @@
       "help": "Mọi người được đề cử thăng chức trong đợt xét cuối năm của các công ty bạn, kèm bậc hiện tại, bậc đề xuất và lý do. Bấm vào tên để mở thẻ của người đó.",
       "noAccess": "Bạn không thể dùng mục Thăng chức.",
       "noAccessHelp": "Mục Thăng chức dành cho Group Rewards có dòng Đề cử thăng chức trong Quyền truy cập."
-    }
+    },
+    "yearColumn": "Năm thưởng",
+    "dataAsAtColumn": "Dữ liệu tính đến"
   },
   "rewardActivity": {
     "title": "Hoạt động",
@@ -50634,7 +50672,9 @@
       "system": "Không thể lưu yêu cầu. Hãy thử lại."
     },
     "noAccess": "Bạn không có quyền truy cập Off-Cycle",
-    "noAccessHelp": "Off-Cycle theo dòng vai trò của bạn trong Reward Desk › Quyền truy cập. Hãy hỏi Group Rewards nếu bạn cần."
+    "noAccessHelp": "Off-Cycle theo dòng vai trò của bạn trong Reward Desk › Quyền truy cập. Hãy hỏi Group Rewards nếu bạn cần.",
+    "budgetYearLine": "Năm ngân sách {year}",
+    "dataAsAtLine": "Dữ liệu tính đến {date}"
   },
   "rewardDataCentre": {
     "title": "Trung tâm dữ liệu",
@@ -50643,7 +50683,8 @@
     "tabs": {
       "sets": "Bộ dữ liệu",
       "check": "Kiểm tra dữ liệu",
-      "blockers": "{count, plural, one {# vướng mắc} other {# vướng mắc}}"
+      "blockers": "{count, plural, one {# vướng mắc} other {# vướng mắc}}",
+      "changes": "Những gì đã thay đổi"
     },
     "cycle": "Chu kỳ",
     "show": "Hiển thị",
@@ -50903,7 +50944,8 @@
         "overlapping_assignment": "Một nhân viên có các phân công chồng lấn",
         "review_changed": "Đợt xét duyệt đang được thay đổi trong lúc đồng bộ; sẽ thử lại tối nay",
         "other": "Vấn đề hồ sơ khác"
-      }
+      },
+      "correct": "Làm mới dữ liệu 31/12"
     },
     "structure": {
       "title": "Cơ cấu lương",
@@ -50963,6 +51005,68 @@
         "order": "mức tối thiểu phải thấp hơn trung điểm và trung điểm phải thấp hơn mức tối đa",
         "group": "cơ cấu tập đoàn cần đủ mọi bậc từ JG H đến JG 22"
       }
+    },
+    "changes": {
+      "note": "Những gì đồng bộ hằng đêm, dữ liệu cuối cùng ngày 31/12 và mỗi lần làm mới muộn đã thay đổi. Các đợt xét đã duyệt để trả lương không bao giờ bị thay đổi: chênh lệch được liệt kê ở đây để bạn quyết định.",
+      "none": "Chưa có lần cập nhật dữ liệu nào thay đổi đợt xét của năm này.",
+      "empty": "Không có mục nào khớp với bộ lọc này.",
+      "filters": "Bộ lọc thay đổi",
+      "by": "Hiển thị",
+      "byCompany": "Theo công ty",
+      "byPerson": "Theo người",
+      "outcome": "Kết quả",
+      "outcomes": {
+        "all": "Tất cả",
+        "applied": "Đã cập nhật",
+        "pending": "Chưa áp dụng – đã duyệt để trả lương",
+        "failed": "Không cập nhật"
+      },
+      "run": "Lần chạy",
+      "allRuns": "Tất cả lần chạy",
+      "mode": {
+        "nightly": "Đồng bộ hằng đêm",
+        "final": "Dữ liệu cuối cùng 31/12",
+        "correction": "Làm mới muộn"
+      },
+      "asOf": "tính đến {date}",
+      "total": "{count, plural, other {# dòng}}",
+      "totalCapped": "1.000+ dòng",
+      "captionCompany": "Những gì đã thay đổi, theo công ty",
+      "captionPerson": "Những gì đã thay đổi, theo người",
+      "columns": {
+        "company": "Công ty",
+        "person": "Người",
+        "run": "Lần chạy",
+        "outcome": "Kết quả",
+        "people": "Số người thay đổi",
+        "what": "Thay đổi",
+        "open": "Mở đợt xét"
+      },
+      "open": "Mở",
+      "accepted": "Người duyệt đã chấp nhận {at}",
+      "awaitingAccept": "Chờ người duyệt chấp nhận",
+      "first": "Trang đầu"
+    },
+    "correct": {
+      "title": "Làm mới dữ liệu 31/12",
+      "help": "Sau dữ liệu cuối cùng, sửa dữ liệu 31/12 của một công ty khi hồ sơ được sửa muộn. Xem trước các thay đổi, rồi áp dụng kèm lý do. Chúng được áp dụng giống như dữ liệu cuối cùng và Hoạt động ghi lại tên và lý do của bạn.",
+      "review": "Đợt xét của công ty",
+      "pick": "Chọn công ty",
+      "preview": "Xem trước thay đổi",
+      "previewTitle": "{company}: thay đổi đối với dữ liệu tính đến {date}",
+      "stage": {
+        "open": "Đợt xét này vẫn đang được chuẩn bị: những người thay đổi được cập nhật và cần xác minh lại.",
+        "route": "Đợt xét này đã phát hành hoặc đang ở người duyệt: nó giữ nguyên bước, những người thay đổi được đánh dấu \"Thay đổi theo dữ liệu 31/12\" và người duyệt chấp nhận cập nhật trước khi duyệt.",
+        "settled": "Đợt xét này đã được duyệt để trả lương: không có gì thay đổi. Chênh lệch được liệt kê trong Những gì đã thay đổi để bạn quyết định."
+      },
+      "nothing": "Không có thay đổi: đợt xét đã khớp với dữ liệu 31/12.",
+      "hidden": "Thêm {count, plural, other {# người}} mà bạn không xem được trong đợt xét này cũng thay đổi.",
+      "reason": "Lý do (ít nhất 10 ký tự)",
+      "applyHelp": "Áp dụng trong một bước chỉ cho công ty này. Người duyệt trên luồng sẽ được thông báo.",
+      "apply": "Áp dụng làm mới",
+      "link": "Làm mới dữ liệu 31/12",
+      "applied": "Đã làm mới dữ liệu 31/12: {count, plural, other {# người}} thay đổi.",
+      "listed": "Đã duyệt để trả lương nên không thay đổi gì: {count, plural, other {# chênh lệch}} được liệt kê trong Những gì đã thay đổi."
     }
   },
   "rewardMatrices": {

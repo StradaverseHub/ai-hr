@@ -45,6 +45,8 @@ export type DeskFlagMark = 'block' | 'warn' | null;
 /** One People-table row: values for display plus which cells the viewer may change. */
 export type DeskRow = {
   id: string; name: string; employeeCode: string; grade: string; promotionGrade: string | null;
+  /** 182c7136: marked "Changed in 31 Dec data" (the final data or a late refresh changed this person on a released review). */
+  dataUpdated?: boolean;
   talent: string | null; performance: string | null; plan: 'standard' | 'h' | 'ec';
   basicCents: number; crBeforeBp: number | null;
   meritBp: number | null; promotionBp: number | null; specialBp: number | null; totalIncreaseBp: number | null;
@@ -102,6 +104,7 @@ export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[])
   const gradeInvalid = !!r.gradeInvalid;
   return {
     id: r.id, name: r.source.name, employeeCode: r.source.employeeCode, grade: r.source.grade, promotionGrade: rec.promotionGrade,
+    dataUpdated: !!r.facts.dataUpdate,
     talent: r.facts.talent, performance: r.facts.performance, plan: r.plan,
     basicCents: r.source.basicCents, crBeforeBp: r.crBeforeBp ?? null,
     meritBp: hidden ? null : r.meritBp, promotionBp: hidden ? null : r.promotionBp, specialBp: hidden ? null : r.specialBp,

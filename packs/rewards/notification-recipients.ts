@@ -43,6 +43,13 @@ export async function rewardOffcycleOpenedRecipients(tx:Tx,eventId:string|undefi
  return rows.map(row=>row.employmentId);
 }
 /** Board 60f1fdcd: the other current Rewards configuration holders for a configuration change, never its editor. */
+/** Boards 182c7136 / 88e26a6f: whole-group Group Rewards for a sync run's summary, plus HR Admin for a failed night
+ *  (app.reward_data_sync_recipients, migration 8270). */
+export async function rewardDataSyncRecipients(tx:Tx,runId:string,hrAdmin:boolean):Promise<string[]>{
+ const rows=await tx.execute<{employmentId:string}>(sql`select app.reward_data_sync_recipients(${runId}::uuid,${hrAdmin}) as "employmentId"`);
+ return rows.map(row=>row.employmentId);
+}
+
 export async function rewardConfigChangeRecipients(tx:Tx,changeId:string):Promise<string[]>{
  const rows=await tx.execute<{employmentId:string}>(sql`select app.reward_config_change_recipients(${changeId}::uuid) as "employmentId"`);
  return rows.map(row=>row.employmentId);

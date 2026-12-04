@@ -41514,6 +41514,15 @@
       },
       "open": "Open Off-Cycle Reviews ›",
       "notOpen": "Off-cycle requests open once the year-end cycle closes and Group Rewards opens the new budget year."
+    },
+    "export": "Export",
+    "dataUpdated": "Updated to 31 Dec data – {count, plural, one {# person} other {# people}} changed",
+    "dataUpdatedAccept": "approver to accept",
+    "exportColumns": {
+      "businessUnit": "Business unit",
+      "dataState": "Data state",
+      "dataUsing": "Using data as at",
+      "dataUpdated": "People changed by the 31 Dec data"
     }
   },
   "rewardDeskBudgets": {
@@ -49992,7 +50001,34 @@
       "flags": "Flags on this person · {count}",
       "notes": "Notes"
     },
-    "rewardYear": "Reward year {year}"
+    "rewardYear": "Reward year {year}",
+    "dataUpdate": {
+      "title": "Updated to 31 Dec data – {count, plural, one {# person} other {# people}} changed",
+      "line": "The final data as at {date} was taken {at}. The earlier data is kept.",
+      "lineCorrection": "Group Rewards refreshed the data as at {date} on {at}, with a reason (see Activity). The earlier data is kept.",
+      "acceptFirst": "Accept the update before approving, or return the review as usual.",
+      "awaitingAccept": "The approver at this step accepts the update before approving.",
+      "accepted": "Accepted {at}.",
+      "accept": "Accept the update",
+      "acceptedToast": "Update accepted. You can now approve.",
+      "show": "See each changed person before and after",
+      "caption": "Changed people, before and after the 31 Dec data",
+      "columns": {
+        "person": "Person",
+        "what": "What changed",
+        "grade": "Grade",
+        "basic": "Basic",
+        "merit": "Merit",
+        "newBasic": "New basic",
+        "bonus": "Bonus"
+      },
+      "noBonus": "Not eligible",
+      "joined": "joined",
+      "left": "left",
+      "hidden": "{count, plural, one {# more person} other {# more people}} changed whom you cannot see on this review.",
+      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Changed in 31 Dec data\".",
+      "personTag": "Changed in 31 Dec data"
+    }
   },
   "rewardApprovals": {
     "title": "Approvals",
@@ -50100,7 +50136,9 @@
       "help": "Everyone nominated for promotion in your companies’ year-end reviews, with current and proposed grade and the reason. A name opens that person’s card.",
       "noAccess": "Promotions is not available to you.",
       "noAccessHelp": "Promotions is open to Group Rewards with the Promotion nominations row in Access."
-    }
+    },
+    "yearColumn": "Reward year",
+    "dataAsAtColumn": "Data as at"
   },
   "rewardActivity": {
     "title": "Activity",
@@ -50634,7 +50672,9 @@
       "system": "The request could not be saved. Try again."
     },
     "noAccess": "You don’t have access to Off-Cycle",
-    "noAccessHelp": "Off-Cycle follows your role’s row in Reward Desk › Access. Ask Group Rewards if you need it."
+    "noAccessHelp": "Off-Cycle follows your role’s row in Reward Desk › Access. Ask Group Rewards if you need it.",
+    "budgetYearLine": "Budget year {year}",
+    "dataAsAtLine": "Data as at {date}"
   },
   "rewardDataCentre": {
     "title": "Data Centre",
@@ -50643,7 +50683,8 @@
     "tabs": {
       "sets": "Data sets",
       "check": "Data check",
-      "blockers": "{count, plural, one {# blocker} other {# blockers}}"
+      "blockers": "{count, plural, one {# blocker} other {# blockers}}",
+      "changes": "What changed"
     },
     "cycle": "Cycle",
     "show": "Show",
@@ -50903,7 +50944,8 @@
         "overlapping_assignment": "An employee has overlapping assignments",
         "review_changed": "The review was being changed during the sync; it is tried again tonight",
         "other": "Another record problem"
-      }
+      },
+      "correct": "Refresh 31 Dec data"
     },
     "structure": {
       "title": "Salary structure",
@@ -50963,6 +51005,68 @@
         "order": "minimum must be below midpoint and midpoint below maximum",
         "group": "the group structure needs every grade from JG H to JG 22"
       }
+    },
+    "changes": {
+      "note": "What the nightly sync, the 31 December final data and each late refresh changed. Reviews approved for payroll are never changed: their differences are listed here for you to decide.",
+      "none": "No data update has changed a review of this year yet.",
+      "empty": "Nothing matches these filters.",
+      "filters": "What changed filters",
+      "by": "Show",
+      "byCompany": "By company",
+      "byPerson": "By person",
+      "outcome": "Outcome",
+      "outcomes": {
+        "all": "All",
+        "applied": "Updated",
+        "pending": "Not applied – approved for payroll",
+        "failed": "Not updated"
+      },
+      "run": "Run",
+      "allRuns": "All runs",
+      "mode": {
+        "nightly": "Nightly sync",
+        "final": "31 Dec final data",
+        "correction": "Late refresh"
+      },
+      "asOf": "as at {date}",
+      "total": "{count, plural, one {# row} other {# rows}}",
+      "totalCapped": "1,000+ rows",
+      "captionCompany": "What changed, by company",
+      "captionPerson": "What changed, by person",
+      "columns": {
+        "company": "Company",
+        "person": "Person",
+        "run": "Run",
+        "outcome": "Outcome",
+        "people": "People changed",
+        "what": "What changed",
+        "open": "Open the review"
+      },
+      "open": "Open",
+      "accepted": "Accepted by the approver {at}",
+      "awaitingAccept": "Waiting for the approver to accept",
+      "first": "First page"
+    },
+    "correct": {
+      "title": "Refresh 31 Dec data",
+      "help": "After the final data, correct one company's 31 Dec data when a record was fixed late. Preview the changes, then apply them with a reason. They are applied the same way as the final data, and Activity records your name and reason.",
+      "review": "Company review",
+      "pick": "Choose a company",
+      "preview": "Preview changes",
+      "previewTitle": "{company}: changes to the data as at {date}",
+      "stage": {
+        "open": "This review is still being prepared: the changed people are updated and need verifying again.",
+        "route": "This review is released or with an approver: it stays at its step, the changed people are marked \"Changed in 31 Dec data\" and the approver accepts the update before approving.",
+        "settled": "This review is approved for payroll: nothing on it changes. The differences are listed in What changed for you to decide."
+      },
+      "nothing": "No changes: the review already matches the 31 Dec data.",
+      "hidden": "{count, plural, one {# more person} other {# more people}} changed whom you cannot see on this review.",
+      "reason": "Reason (at least 10 characters)",
+      "applyHelp": "Applied in one step for this company only. Approvers on its route are told.",
+      "apply": "Apply the refresh",
+      "link": "Refresh 31 Dec data",
+      "applied": "31 Dec data refreshed: {count, plural, one {# person} other {# people}} changed.",
+      "listed": "Approved for payroll, so nothing was changed: {count, plural, one {# difference} other {# differences}} listed in What changed."
     }
   },
   "rewardMatrices": {

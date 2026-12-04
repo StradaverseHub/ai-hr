@@ -47,6 +47,9 @@ export type RewardFacts = {
   /** 112d05a0 — who recorded the PIP / ER decision on the Data check and when, and the PBP it was agreed with. Set only
    *  by recordRewardCaseDecision (Group Rewards, before release); absent on older entries and on undecided cases. */
   caseDecidedBy?: string; caseDecidedAt?: string; caseAgreedWithUserId?: string | null; caseAgreedWithName?: string;
+  /** 182c7136 — set when the 31 December data (or a late "Refresh 31 Dec data") changed this person on a review already
+   *  released or with an approver: "Changed in 31 Dec data". Verification is kept; absent elsewhere. */
+  dataUpdate?: { runId: string; asOf: string; categories: string[] };
 };
 export type Recommendation = {
   meritBp: number | null; promotionGrade: string | null; promotionBp: number | null; specialBp: number | null;
@@ -123,6 +126,7 @@ export const factsSchema: z.ZodType<RewardFacts> = z.object({
   reviewed: z.boolean(),
   caseDecidedBy: z.uuid().optional(), caseDecidedAt: z.iso.datetime({ offset: true }).optional(),
   caseAgreedWithUserId: z.uuid().nullable().optional(), caseAgreedWithName: z.string().trim().min(1).max(200).optional(),
+  dataUpdate: z.object({ runId: z.uuid(), asOf: z.iso.date(), categories: z.array(z.string().max(40)).max(20) }).strict().optional(),
 }).strict();
 /** 37f82412 — the person-panel note length cap. */
 export const REWARD_NOTE_MAX = 2000;
