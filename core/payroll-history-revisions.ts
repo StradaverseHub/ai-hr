@@ -6,7 +6,7 @@ import {historyAnalyzeBatchTx,historyAnalyzeBatchFact} from './payroll-history-i
 import {preprocessHistoryMaintenanceTx,maintenanceIdentity,type MaintenanceOptions} from './payroll-history-maintenance-plan';
 import {effectiveHistoryItems} from '../lib/payroll-history-maintenance-lineage';
 import {personnelFormulaPermissionsTx} from './pay-formula-personnel-permissions';
-import type {PayrollHistoryUploadMaintenance,PayrollHistoryMaintenanceRequest,PayrollHistoryRevertScope} from '../lib/payroll-history-maintenance';
+import {historyRevertTargets,type PayrollHistoryUploadMaintenance,type PayrollHistoryMaintenanceRequest,type PayrollHistoryRevertScope} from '../lib/payroll-history-maintenance';
 import {createHash,randomUUID} from 'node:crypto';
 import {and,asc,desc,eq,getTableColumns,inArray,isNull,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
@@ -658,7 +658,17 @@ async function writeSnapshotRevisionTx(tx:Tx,ctx:SessionContext,attemptId:string
 
 async function recordMaintenanceRemovalTx(tx:Tx,ctx:SessionContext,source:AttemptRow,changes:HistoryRevisionChange[]){
  const operation=source.plan.maintenance;if(operation?.request?.operation!=='remove_batch')return;
- const target=operation.request.attemptId,scope=operation.request.scope;
+ // 02e2e6f6 — one removal may revert several imports of one combined row; each is recorded exactly as if alone, in the
+ // order chosen, inside this one confirmation (a refusal of any of them rolls the whole removal back).
+ const targets=historyRevertTargets(operation.request);
+ if(targets.length===1)return recordImportRemovalTx(tx,ctx,source,operation.request,operation.reason,targets[0],changes);
+ // Each import's audit names the records it held among those this removal changed.
+ const held=changes.length?await tx.selectDistinct({attemptId:revision.attemptId,recordId:revision.recordId}).from(revision).where(and(inArray(revision.attemptId,targets),inArray(revision.recordId,changes.map(change=>change.recordId)))):[];
+ for(const target of targets){const mine=new Set(held.filter(row=>row.attemptId===target).map(row=>row.recordId));
+  await recordImportRemovalTx(tx,ctx,source,operation.request,operation.reason,target,changes.filter(change=>mine.has(change.recordId)));}
+}
+async function recordImportRemovalTx(tx:Tx,ctx:SessionContext,source:AttemptRow,request:{scope?:PayrollHistoryRevertScope},reason:string,target:string,changes:HistoryRevisionChange[]){
+ const scope=request.scope;
  if(scope){
   // 02e2e6f6 — a Revert of one company, period and pay cycle of the import. Once only, re-checked here under the
   // confirmation's own locks (a refusal rolls the whole removal back). The import reads as reverted as a whole only when
@@ -669,7 +679,7 @@ async function recordMaintenanceRemovalTx(tx:Tx,ctx:SessionContext,source:Attemp
    eq(domainEvent.eventType,PAYROLL_HISTORY_SCOPE_REVERTED),sql`${domainEvent.payload}->'scope'=${JSON.stringify(scope)}::jsonb`)).limit(1);
   if(prior)fail('This import has already been reverted for this company, period and pay cycle.');
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:target,eventType:PAYROLL_HISTORY_SCOPE_REVERTED,actor:actorOf(ctx),
-   payload:{scope,changes,maintenanceAttemptId:source.id,operation:'remove_batch',reason:operation.reason}});
+   payload:{scope,changes,maintenanceAttemptId:source.id,operation:'remove_batch',reason}});
   const remaining=await tx.execute<{one:number}>(sql`select 1 as one from (select distinct r.company_id,r.period,r.cycle_id from ${record} r
     where r.id in (select v.record_id from ${revision} v where v.attempt_id=${target}::uuid)) s
    where not exists(select 1 from ${domainEvent} e where e.aggregate_type='payroll-history-import' and e.aggregate_id=${target}::uuid and e.event_type=${PAYROLL_HISTORY_SCOPE_REVERTED}
@@ -680,8 +690,8 @@ async function recordMaintenanceRemovalTx(tx:Tx,ctx:SessionContext,source:Attemp
   const [unseen]=await tx.execute<{one:number}>(sql`select 1 as one from ${attempt} a,unnest(a.company_ids) c(id) where a.id=${target}::uuid and not app.can_admin_payroll_for(c.id) limit 1`);
   if(unseen)return;
  }
- const inserted=await tx.insert(historyEvent).values({tenantId:ctx.tenantId,attemptId:target,kind:'reverted',actorId:ctx.userId!,changes,detail:{restored:changes.length,operation:'remove_batch',maintenanceAttemptId:source.id,reason:operation.reason,...(scope?{completedByScope:scope}:{})}}).onConflictDoNothing().returning({id:historyEvent.id});
- if(inserted.length)await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:target,eventType:'payroll-history-import.reverted',actor:actorOf(ctx),payload:{changes,maintenanceAttemptId:source.id,operation:'remove_batch',reason:operation.reason}});
+ const inserted=await tx.insert(historyEvent).values({tenantId:ctx.tenantId,attemptId:target,kind:'reverted',actorId:ctx.userId!,changes,detail:{restored:changes.length,operation:'remove_batch',maintenanceAttemptId:source.id,reason,...(scope?{completedByScope:scope}:{})}}).onConflictDoNothing().returning({id:historyEvent.id});
+ if(inserted.length)await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-history-import',aggregateId:target,eventType:'payroll-history-import.reverted',actor:actorOf(ctx),payload:{changes,maintenanceAttemptId:source.id,operation:'remove_batch',reason}});
 }
 
 async function writeHistoryWithdrawalTx(tx:Tx,ctx:SessionContext,attemptId:string,row:HistoryRevisionRow):Promise<HistoryRevisionChange>{
@@ -882,12 +892,15 @@ async function revertVolatileDigestTx(tx:Tx,keys:RevertVolatileKeys){
  return hash(canonical({periods:[...await periodFactsTx(tx,keys.pairs)].sort(([a],[b])=>byText(a,b)),downstream:[...await downstreamFactsTx(tx,keys.batches)].sort(([a],[b])=>byText(a,b))}));
 }
 /** User-requested read-only eligibility review. No recovery event or money changes occur here. */
-export async function previewPayrollHistoryRevert(ctx:SessionContext,id:string,options:{scope?:PayrollHistoryRevertScope;reason?:string}={}){
- assertModuleGate(ctx,'payroll');if(!uuid.test(id))fail('Import attempt unavailable.');
+export async function previewPayrollHistoryRevert(ctx:SessionContext,id:string,options:{scope?:PayrollHistoryRevertScope;reason?:string;alsoAttemptIds?:string[]}={}){
+ assertModuleGate(ctx,'payroll');if(!uuid.test(id)||options.alsoAttemptIds?.some(other=>!uuid.test(other)))fail('Import attempt unavailable.');
+ // 02e2e6f6 — the combined row's Revert may choose several of its imports (all, or any of them): one review, one reason,
+ // one confirmation. They are removed together in one transaction; any refusal removes nothing.
+ if(options.alsoAttemptIds?.length&&!options.scope)fail('Choose the company, period and pay cycle to revert.');
  // 02e2e6f6 — the Payroll Process "By Import" row reverts one company, period and pay cycle of the import, with the
  // operator's own reason; the Log File keeps the whole import and its fixed reason.
  const reason=options.reason===undefined?'Revert import batch':options.reason.trim();if(!reason||reason.length>2000)fail('Give a reason for the revert.');
- const {previewPayrollHistoryMaintenance}=await import('./payroll-history-maintenance');const preview=await previewPayrollHistoryMaintenance(ctx,{version:1,operation:'remove_batch',attemptId:id,reason,...(options.scope?{scope:options.scope}:{})});
+ const {previewPayrollHistoryMaintenance}=await import('./payroll-history-maintenance');const preview=await previewPayrollHistoryMaintenance(ctx,{version:1,operation:'remove_batch',attemptId:id,reason,...(options.scope?{scope:options.scope}:{}),...(options.alsoAttemptIds?.length?{alsoAttemptIds:options.alsoAttemptIds}:{})});
  return{attemptId:id,count:preview.plan.rows.filter(row=>row.operation==='replace'||row.operation==='create').length,previewHash:preview.plan.previewHash,plan:preview.plan,impact:preview.plan.rows.flatMap(row=>row.impact??[])};
 }
 export async function revertPayrollHistoryUpload(ctx:SessionContext,id:string,expectedPreviewHash:string){

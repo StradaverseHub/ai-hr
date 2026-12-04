@@ -11,8 +11,11 @@ export type PayrollHistoryMaintenanceQuery={companyId?:string;period?:string;sea
 export type PayrollHistoryMaintenanceRequest=
  |{version:1;operation:'edit';recordId:string;expectedRevisionId:string;items:{key:string;amount:string}[];reason:string}
  |{version:1;operation:'remove_items';recordId:string;expectedRevisionId:string;itemKeys:string[];reason:string}
- |{version:1;operation:'remove_batch';attemptId:string;reason:string;scope?:PayrollHistoryRevertScope};
+ |{version:1;operation:'remove_batch';attemptId:string;reason:string;scope?:PayrollHistoryRevertScope;alsoAttemptIds?:string[]};
 /** 02e2e6f6 — a Revert limited to one company, payroll period and pay cycle of an import (the Payroll Process list's
  * combined "By Import" row). Absent: the whole import, as before. */
 export type PayrollHistoryRevertScope={companyId:string;period:string;cycleId:string};
+/** 02e2e6f6 — every import one removal reverts: `attemptId` first, then the other imports of the same combined row the
+ * operator chose (`alsoAttemptIds`, scoped Revert only). One reviewed removal, one confirmation, all or nothing. */
+export function historyRevertTargets(request:{attemptId:string;alsoAttemptIds?:readonly string[]}):string[]{return [request.attemptId,...(request.alsoAttemptIds??[])];}
 export type PayrollHistoryMaintenancePreview={attemptId:string;plan:HistoryRevisionPlan};

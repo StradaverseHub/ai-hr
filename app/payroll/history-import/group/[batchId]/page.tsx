@@ -14,8 +14,9 @@ import {GroupRevertControl} from './group-revert-control';
 /**
  * 02e2e6f6 — VIEW of one combined "By Import" row of Payroll Process: the imports of one company, payroll period and
  * pay cycle, and every employee they hold now, once each (the import holding the effective result). The Revert section
- * (#revert) reverts ONE import for this company, period and pay cycle; the service decides everything (scope,
- * permission for this company, once only, all or nothing in one job). One bounded read: payrollHistoryImportGroup.
+ * (#revert) reverts all of this row's imports, or any of them, for this company, period and pay cycle, in one reviewed
+ * removal; the service decides everything (scope, permission for this company, once only per import and scope, all or
+ * nothing in one job and one transaction). Imports already reverted here are not offered. One bounded read: payrollHistoryImportGroup.
  */
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TH='px-3 py-2 text-left text-xs font-medium text-muted-foreground';

@@ -11576,17 +11576,18 @@
       "colEmployeeCode": "Mã nhân viên",
       "colEmployee": "Nhân viên",
       "employeesCapped": "Đang hiển thị {n} nhân viên đầu tiên. Xem phần còn lại trong <link>Hồ sơ lịch sử lương</link>.",
-      "revertHeading": "Hoàn tác một lần nhập",
+      "revertHeading": "Hoàn tác các lần nhập",
       "revertNoCycle": "Dòng này không có chu kỳ lương, nên chỉ có thể hoàn tác các lần nhập từ Tệp nhật ký của từng lần nhập.",
       "revertNoPermission": "Cần quyền hoàn tác Lịch sử lương để hoàn tác các lần nhập của công ty này.",
       "revertNothing": "Mọi lần nhập trong dòng này đều đã được hoàn tác.",
       "importOption": "{date} · {user} · {count, plural, other {# nhân viên}}",
-      "revertHelp": "Chọn lần nhập cần hoàn tác cho công ty, tháng và chu kỳ lương này. Hoàn tác là tất cả hoặc không gì cả: nếu có lỗi, không có gì bị xóa. Mỗi lần nhập chỉ có thể hoàn tác một lần. Sau đó bạn có thể nhập tệp đã sửa.",
-      "revertChoose": "Lần nhập cần hoàn tác",
+      "revertHelp": "Chọn tất cả các lần nhập trong hàng này, hoặc chỉ một số, để hoàn tác cho công ty, tháng và chu kỳ lương này. Chúng được hoàn tác cùng nhau: nếu có bất kỳ lỗi nào, không có gì bị xóa. Mỗi lần nhập chỉ có thể hoàn tác một lần. Sau đó bạn có thể nhập tệp đã sửa.",
+      "revertChoose": "Các lần nhập cần hoàn tác",
       "revertReason": "Lý do",
       "revertReasonHelp": "Được ghi lại cùng lần hoàn tác, kèm tên bạn và thời gian.",
       "revertReview": "Xem lại hoàn tác",
-      "revertImpactHelp": "Các tháng sau đã dùng lịch sử này: tháng đã xử lý được đánh dấu Cần xử lý lại; tháng đã đóng giữ nguyên như đã phát hành và hiển thị thông báo. Tệp ngân hàng và tờ khai theo luật định đã lập không được làm lại."
+      "revertImpactHelp": "Các tháng sau đã dùng lịch sử này: tháng đã xử lý được đánh dấu Cần xử lý lại; tháng đã đóng giữ nguyên như đã phát hành và hiển thị thông báo. Tệp ngân hàng và tờ khai theo luật định đã lập không được làm lại.",
+      "revertChooseAll": "Tất cả các lần nhập trong hàng này ({n})"
     }
   },
   "admin": {

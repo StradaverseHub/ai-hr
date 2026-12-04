@@ -63,12 +63,17 @@ a month whose run was CLOSED in Payroll. HR needs to correct or migrate figures 
    is the existing all-or-nothing job. Each scope is reverted once (`payroll-history-import.scope-reverted`, with the
    reason and the changes); the import's `reverted` event is written when every scope it holds has been reverted and
    every company in it is administered by the confirming session. A whole-import Revert (Log File) after a partial one
-   is refused. One Revert reverts one import; reverting several imports of a row is several confirmations (no
-   multi-import transaction).
+   is refused. The row's view may choose all of its imports or any of them (`alsoAttemptIds`, scoped only): their
+   contributions are removed together as ONE reviewed removal (`removeHistoryAttempt` applied for each), confirmed by one
+   job in one transaction; each chosen import is recorded exactly as if reverted alone, in the chosen order, so any
+   once-only refusal rolls back the whole removal. An import already reverted for the scope is not offered and is
+   refused by the review.
 3. **Later months.** A history correction or revert marks later processed runs as before (§4). Closed native runs of the
    corrected month or a later month of the year that paid the employee are now recorded in the closed-run change log
    (migration 8250), so a later Unlock marks those employees Reprocess Required, and they receive the same read-only
    closed-run notice (`payroll-batch.history-import-changed`, naming the maintenance attempt).
 4. **Unlock and adopted payslips.** The Consequences' unlock guard (`app.payroll_history_batch_adopted`) is unchanged and
-   shown on the Unlock screen. It reads the adopted snapshot, which a revert keeps; whether a reverted import releases
-   the guard was not established by this build.
+   shown on the Unlock screen. It reads the adopted snapshot, which a revert keeps. Releasing it after a revert, as the
+   approved plan describes, is NOT built: the adopted payslip stays frozen (`payroll_history_adopted_payslip_frozen`)
+   and is the history snapshot's own row (foreign key snapshot.id -> payslip.id), so a reopened run could not reprocess
+   or reset that employee. Releasing it needs a decision on how a fully reverted adoption leaves payroll history.

@@ -13,27 +13,31 @@ import type {PayrollHistoryMaintenanceImpact,PayrollHistoryRevertScope} from '@/
 import type {BulkJobProgress} from '@/lib/bulk-job';
 
 /**
- * 02e2e6f6 — Revert ONE import of a combined "By Import" row, limited to this company, period and pay cycle.
- * Choose the import, give a reason, review (the before-and-after values and the later months that used this history:
+ * 02e2e6f6 — Revert the imports of a combined "By Import" row, limited to this company, period and pay cycle.
+ * Choose all of them or any of them (an import already reverted here is not offered), give one reason, review (the before-and-after values and the later months that used this history:
  * processed months are marked Reprocess Required, closed months keep what was issued and show a notice), acknowledge,
- * confirm. The revert runs as one all-or-nothing background job; the screen follows it, then redraws below the frame.
+ * confirm. The chosen imports are removed by ONE reviewed removal, run as one all-or-nothing background job (one
+ * transaction: if any import's revert is refused, nothing is removed); the screen follows it, then redraws below the frame.
  * The service re-checks everything at review and again at confirmation.
  */
 export function GroupRevertControl({scope,imports}:{scope:PayrollHistoryRevertScope;imports:{attemptId:string;label:string}[]}){
  const g=useTranslations('payroll.historyGroup'),m=useTranslations('payrollHistoryMaintenance'),t=useTranslations('payroll.historyRevisions'),router=useRouter();
- const [attemptId,setAttemptId]=useState(imports.length===1?imports[0].attemptId:''),[reason,setReason]=useState('');
+ // Kept in the row's own order (newest import first), whatever order they were ticked in.
+ const [chosen,setChosen]=useState<Set<string>>(()=>new Set(imports.length===1?[imports[0].attemptId]:[])),[reason,setReason]=useState('');
+ const selected=imports.filter(item=>chosen.has(item.attemptId)).map(item=>item.attemptId),anchor=selected[0]??'';
+ const toggle=(id:string,on:boolean)=>{setChosen(prior=>{const next=new Set(prior);if(on)next.add(id);else next.delete(id);return next;});};
  const [count,setCount]=useState(0),[plan,setPlan]=useState<HistoryRevisionPlan|null>(null),[impact,setImpact]=useState<PayrollHistoryMaintenanceImpact[]>([]);
  const [previewHash,setPreviewHash]=useState<string|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[jobId,setJobId]=useState<string|null>(null);
  const reset=()=>{setPreviewHash(null);setConfirmed(false);setPlan(null);setImpact([]);};
  async function review(){
-  if(!attemptId||!reason.trim())return;setBusy(true);setError(null);reset();
-  try{const result=await previewHistoryRevertAction(attemptId,{scope,reason});if(!result.ok)setError(result.error??t('failed'));else{setCount(result.result.count);setPlan(result.result.plan??null);setImpact(result.result.impact??[]);setPreviewHash(result.result.previewHash);}}
+  if(!anchor||!reason.trim())return;setBusy(true);setError(null);reset();
+  try{const result=await previewHistoryRevertAction(anchor,{scope,reason,...(selected.length>1?{alsoAttemptIds:selected.slice(1)}:{})});if(!result.ok)setError(result.error??t('failed'));else{setCount(result.result.count);setPlan(result.result.plan??null);setImpact(result.result.impact??[]);setPreviewHash(result.result.previewHash);}}
   catch{setError(t('failed'));}finally{setBusy(false);}
  }
  const finished=useCallback((job:BulkJobProgress)=>{setJobId(null);setBusy(false);reset();if(job.state!=='completed')setError(job.error??t('failed'));redrawPageKeepingFrame(router);},[router,t]);
  async function revert(){
   if(!previewHash)return;setBusy(true);setError(null);let following=false;
-  try{const result=await revertHistoryUploadAction(attemptId,previewHash);if(!result.ok){setError(result.error??t('failed'));reset();}else{following=true;setJobId(result.jobId);}}
+  try{const result=await revertHistoryUploadAction(anchor,previewHash);if(!result.ok){setError(result.error??t('failed'));reset();}else{following=true;setJobId(result.jobId);}}
   catch{setError(t('failed'));reset();}finally{if(!following)setBusy(false);}
  }
  const field='min-h-11 w-full rounded-lg border px-3 py-2 text-sm';
@@ -41,12 +45,13 @@ export function GroupRevertControl({scope,imports}:{scope:PayrollHistoryRevertSc
   <p className="text-sm text-muted-foreground">{g('revertHelp')}</p>
   {!previewHash?<div className="space-y-3">
    <fieldset className="space-y-2"><legend className="text-sm font-medium">{g('revertChoose')}</legend>
-    {imports.map(item=><label key={item.attemptId} className="flex min-h-11 items-start gap-3 text-sm"><input type="radio" name="history-group-revert-import" value={item.attemptId} checked={attemptId===item.attemptId} disabled={busy} onChange={()=>setAttemptId(item.attemptId)} className="mt-1"/><span>{item.label}</span></label>)}
+    {imports.length>1&&<label className="flex min-h-11 items-start gap-3 text-sm font-medium"><input type="checkbox" checked={selected.length===imports.length} disabled={busy} onChange={event=>setChosen(new Set(event.target.checked?imports.map(item=>item.attemptId):[]))} className="mt-1"/><span>{g('revertChooseAll',{n:imports.length})}</span></label>}
+    {imports.map(item=><label key={item.attemptId} className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" name="history-group-revert-import" value={item.attemptId} checked={chosen.has(item.attemptId)} disabled={busy} onChange={event=>toggle(item.attemptId,event.target.checked)} className="mt-1"/><span>{item.label}</span></label>)}
    </fieldset>
    <label className="block space-y-1 text-sm"><span className="font-medium">{g('revertReason')}</span>
     <textarea className={field} rows={3} maxLength={2000} required value={reason} disabled={busy} onChange={event=>setReason(event.target.value)}/>
     <span className="block text-xs text-muted-foreground">{g('revertReasonHelp')}</span></label>
-   <ActionButton type="button" className="min-h-11 rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-40" disabled={busy||!attemptId||!reason.trim()} aria-busy={busy} onClick={review}>{busy?t('working'):g('revertReview')}</ActionButton>
+   <ActionButton type="button" className="min-h-11 rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-40" disabled={busy||!anchor||!reason.trim()} aria-busy={busy} onClick={review}>{busy?t('working'):g('revertReview')}</ActionButton>
   </div>:<div className="space-y-3">
    <p className="text-sm">{m('revertReview',{count})}</p>{plan&&<RevisionPreview plan={plan}/>}
    <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm"><h3 className="font-medium">{m('impact')}</h3><p>{g('revertImpactHelp')}</p><HistoryMaintenanceImpacts items={impact}/></div>

@@ -8,6 +8,7 @@ import {readHistoryField,type ImportCodeEntry,type PayrollHistoryRecord} from '.
 import type {HistoryRevisionPlan,HistoryRevisionRow,ImportedPayrollValues} from '../lib/payroll-history-revisions';
 import {appendHistoryContribution,effectiveHistoryItems,historyContributionChanges,historyMoney,historyMoneyCents,removeHistoryAttempt,removeHistoryItems,retainedNativeHistoryBaseline,type HistoryContributionState,type HistoryOwnedItem} from '../lib/payroll-history-maintenance-lineage';
 import {historyMaintenanceStatesTx,maintenanceNativeItems,maintenanceSourceItems} from './payroll-history-maintenance-state';
+import {historyRevertTargets} from '../lib/payroll-history-maintenance';
 import {toIsoPeriod,type HistoryAnalyzeBatchContext,type HistoryMaintenanceSubject} from './payroll-history-import';
 export type MaintenanceOptions=NonNullable<HistoryRevisionPlan['maintenance']>;
 export type MaintenanceGroup={company:{id:string;name:string;label:string|null};cycle:{id:string;name:string;code:string|null};records:PayrollHistoryRecord[];indices:number[]};
@@ -64,13 +65,13 @@ export async function preprocessHistoryMaintenanceTx(tx:Tx,ctx:SessionContext,gr
   let after:HistoryContributionState;
   if(request?.operation==='edit'){const old=new Map(effectiveHistoryItems(before).map(item=>[item.key,item]));const edited=request.items.map(change=>{const item=old.get(change.key);if(!item)fail('A selected Pay Item is no longer effective.');return{...item,amount:historyMoney(historyMoneyCents(change.amount)),sourceRows:[]};});if(new Set(edited.map(item=>item.key)).size!==edited.length)fail('Choose each Pay Item once.');const verified=maintenanceSourceItems(edited.map(item=>({rowNum:item.sourceRows[0]??1,code:item.code,amount:item.amount})),batch.codes);if(verified.some(item=>!edited.some(old=>old.key===item.key&&old.destination===item.destination)))fail('A selected Pay Item changed its configured identity or monetary kind.');after=appendHistoryContribution(before,attemptId,edited,'update_listed');}
   else if(request?.operation==='remove_items')after=removeHistoryItems(before,attemptId,request.itemKeys);
-  else if(request?.operation==='remove_batch')after=removeHistoryAttempt(before,request.attemptId);
+  else if(request?.operation==='remove_batch')after=historyRevertTargets(request).reduce(removeHistoryAttempt,before);
   else after=appendHistoryContribution(before,attemptId,incoming,options.mode==='update_listed'?'update_listed':'replace');
   if(!request||request.operation==='edit'){const signature=(state:HistoryContributionState)=>JSON.stringify(effectiveHistoryItems(state).map(item=>[item.key,item.code,item.destination,item.direction,item.amount]));if(signature(before)===signature(after))after=structuredClone(before);}
   let items=effectiveHistoryItems(after),restoreSnapshotId:string|null=null,restoreValues:ImportedPayrollValues|null=null;
   const withdrawal=!Object.values(after.chains).some(entries=>entries[0]?.item&&entries[0].attemptId!==null);
   if(withdrawal){restoreSnapshotId=after.baselineSnapshotId;restoreValues=restoreSnapshotId?baselines.get(restoreSnapshotId)??fail('The adopted native baseline is unavailable.'):null;after=restoreValues?retainedNativeHistoryBaseline(before):baselineState(null,[]);items=effectiveHistoryItems(after);}
-  const changes=historyContributionChanges(before,after,request?.operation==='remove_batch'?request.attemptId:undefined);
+  const changes=historyContributionChanges(before,after,request?.operation==='remove_batch'?historyRevertTargets(request):undefined);
   metadata.set(key,{sourceRows:[...new Set(month.records.map(source=>source.row))].sort((a,b)=>a-b),...(detachedNativeBaseline?{detachedNativeBaseline}:{}),before,after,beforeValues,withdrawal,restoreSnapshotId,restoreValues,itemChanges:changes});
   // Board 6a93d02e — a record whose first revision adopted a processed payslip has no retained calendar segment (the
   // payslip carried none), so a later upload of the same month would drop the segment the accepted import saved and an

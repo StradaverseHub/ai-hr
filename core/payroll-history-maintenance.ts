@@ -8,14 +8,18 @@ import {assertModuleGate} from './module-gate';
 import {personnelFormulaPermissionsTx} from './pay-formula-personnel-permissions';
 import {toCsv} from '../lib/csv';
 import {PAYROLL_HISTORY_HEADERS} from '../lib/payroll-history-import-schema';
-import type {PayrollHistoryMaintenanceRequest,PayrollHistoryMaintenancePreview} from '../lib/payroll-history-maintenance';
+import {historyRevertTargets,type PayrollHistoryMaintenanceRequest,type PayrollHistoryMaintenancePreview,type PayrollHistoryRevertScope} from '../lib/payroll-history-maintenance';
+const isSameScope=(value:unknown,scope:PayrollHistoryRevertScope)=>!!value&&typeof value==='object'&&(value as Record<string,unknown>).companyId===scope.companyId&&(value as Record<string,unknown>).period===scope.period&&(value as Record<string,unknown>).cycleId===scope.cycleId;
 const reason=z.string().trim().min(1).max(2000),reference={version:z.literal(1),recordId:z.uuid(),expectedRevisionId:z.uuid(),reason};
 export const payrollHistoryMaintenanceRequestSchema=z.discriminatedUnion('operation',[
  z.object({...reference,operation:z.literal('edit'),items:z.array(z.object({key:z.string().min(1).max(200),amount:z.string().regex(/^\d+(?:\.\d{1,2})?$/)}).strict()).min(1).max(1000)}).strict(),
  z.object({...reference,operation:z.literal('remove_items'),itemKeys:z.array(z.string().min(1).max(200)).min(1).max(1000)}).strict(),
  // 02e2e6f6 — `scope` limits a Revert to one company, payroll period and pay cycle of the import.
  z.object({version:z.literal(1),operation:z.literal('remove_batch'),attemptId:z.uuid(),reason,
-  scope:z.object({companyId:z.uuid(),period:z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/),cycleId:z.uuid()}).strict().optional()}).strict(),
+  scope:z.object({companyId:z.uuid(),period:z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/),cycleId:z.uuid()}).strict().optional(),
+  // 02e2e6f6 — the other imports of the same combined row, reverted with `attemptId` in one removal (scoped only).
+  alsoAttemptIds:z.array(z.uuid()).min(1).max(199).optional()}).strict()
+  .refine(value=>!value.alsoAttemptIds||!!value.scope&&new Set([value.attemptId,...value.alsoAttemptIds]).size===value.alsoAttemptIds.length+1,{message:'Choose each import once, for one company, period and pay cycle.'}),
 ]);
 function fail(message:string):never{throw new PayrollHistoryRevisionError(message);}
 /** 02e2e6f6 — the audit event of a Revert limited to one company, payroll period and pay cycle of an import. */
@@ -33,26 +37,29 @@ async function previewPayrollHistoryMaintenanceOwner(ctx:SessionContext,input:Pa
   const [principal]=await tx.execute<{ok:boolean}>(sql`select app.principal_snapshot_current() as ok`);if(!ctx.userId||principal?.ok!==true)fail('Your current payroll history access is unavailable.');
   let records:typeof record.$inferSelect[];
   if(request.operation==='remove_batch'){
-   const [source]=await tx.select({id:attempt.id,companyIds:attempt.companyIds}).from(attempt).where(eq(attempt.id,request.attemptId));if(!source)fail('This import batch is unavailable in your current scope.');
+   // 02e2e6f6 — a scoped Revert may take several imports of one combined row: each is checked exactly as one alone, and
+   // the records of all of them become the one reviewed removal (confirmed once, in one transaction, all or nothing).
+   const targets=historyRevertTargets(request),scope=request.scope;
+   const sources=await tx.select({id:attempt.id,companyIds:attempt.companyIds}).from(attempt).where(inArray(attempt.id,targets));
+   if(sources.length!==targets.length)fail('This import batch is unavailable in your current scope.');
    // 02e2e6f6 — a scoped Revert needs the permission for its one company only; the whole import, for every company in it.
-   const scope=request.scope,revertCompanies=scope?[scope.companyId]:source.companyIds;
-   if(scope&&!source.companyIds.includes(scope.companyId))fail('This import has no records for this company, period and pay cycle.');
+   const revertCompanies=scope?[scope.companyId]:sources[0].companyIds;
+   if(scope&&sources.some(source=>!source.companyIds.includes(scope.companyId)))fail('This import has no records for this company, period and pay cycle.');
    const permissions=await personnelFormulaPermissionsTx(tx,ctx,revertCompanies,['payroll.history.revert']);if(revertCompanies.some(id=>!permissions.get('payroll.history.revert')?.has(id)))fail('Payroll history removal permission is unavailable for a company in this batch.');
-   const confirmed=await tx.select({id:event.id,kind:event.kind}).from(event).where(and(eq(event.attemptId,source.id),inArray(event.kind,['confirmed','reverted'])));if(!confirmed.some(row=>row.kind==='confirmed'))fail('This batch has no accepted import to remove.');
+   const events=await tx.select({attemptId:event.attemptId,kind:event.kind}).from(event).where(and(inArray(event.attemptId,targets),inArray(event.kind,['confirmed','reverted'])));
+   if(targets.some(id=>!events.some(row=>row.attemptId===id&&row.kind==='confirmed')))fail('This batch has no accepted import to remove.');
+   const scopeEvents=await tx.select({attemptId:domainEvent.aggregateId,scope:sql<unknown>`${domainEvent.payload}->'scope'`}).from(domainEvent).where(and(eq(domainEvent.aggregateType,'payroll-history-import'),inArray(domainEvent.aggregateId,targets),eq(domainEvent.eventType,PAYROLL_HISTORY_SCOPE_REVERTED)));
    if(scope){
     // Each import is reverted once: as a whole, or once per company, period and pay cycle.
-    if(confirmed.some(row=>row.kind==='reverted'))fail('This import has already been reverted.');
-    const [prior]=await tx.select({id:domainEvent.id}).from(domainEvent).where(and(eq(domainEvent.aggregateType,'payroll-history-import'),eq(domainEvent.aggregateId,source.id),
-     eq(domainEvent.eventType,PAYROLL_HISTORY_SCOPE_REVERTED),sql`${domainEvent.payload}->'scope'=${JSON.stringify(scope)}::jsonb`)).limit(1);
-    if(prior)fail('This import has already been reverted for this company, period and pay cycle.');
+    if(events.some(row=>row.kind==='reverted'))fail('This import has already been reverted.');
+    if(scopeEvents.some(row=>isSameScope(row.scope,scope)))fail('This import has already been reverted for this company, period and pay cycle.');
    }else{
     // A whole-import Revert after part of it was reverted on Payroll Process would revert those records twice.
-    const [partial]=await tx.select({id:domainEvent.id}).from(domainEvent).where(and(eq(domainEvent.aggregateType,'payroll-history-import'),eq(domainEvent.aggregateId,source.id),eq(domainEvent.eventType,PAYROLL_HISTORY_SCOPE_REVERTED))).limit(1);
-    if(partial)fail('Part of this import has already been reverted on Payroll Process. Revert the rest there, one company, period and pay cycle at a time.');
+    if(scopeEvents.length)fail('Part of this import has already been reverted on Payroll Process. Revert the rest there, one company, period and pay cycle at a time.');
    }
-   const ids=await tx.selectDistinct({id:revision.recordId}).from(revision).where(eq(revision.attemptId,source.id));
-   records=ids.length?await tx.select().from(record).where(and(inArray(record.id,ids.map(row=>row.id)),scope?and(eq(record.companyId,scope.companyId),eq(record.period,scope.period),eq(record.cycleId,scope.cycleId)):undefined)):[];
-   if(scope&&!records.length)fail('This import has no records for this company, period and pay cycle.');
+   const ids=await tx.selectDistinct({id:revision.recordId,attemptId:revision.attemptId}).from(revision).where(inArray(revision.attemptId,targets));
+   records=ids.length?await tx.select().from(record).where(and(inArray(record.id,[...new Set(ids.map(row=>row.id))]),scope?and(eq(record.companyId,scope.companyId),eq(record.period,scope.period),eq(record.cycleId,scope.cycleId)):undefined)):[];
+   if(scope){const inScope=new Set(records.map(row=>row.id));if(!records.length||targets.some(id=>!ids.some(row=>row.attemptId===id&&inScope.has(row.id))))fail('This import has no records for this company, period and pay cycle.');}
   }else{records=await tx.select().from(record).where(eq(record.id,request.recordId));}
   if(!records.length)fail('The original history record is unavailable.');if(records.length>50000)fail('Remove this large batch through a smaller reviewed selection.');
   const permission=request.operation==='edit'?'payroll.history.import':'payroll.history.revert';

@@ -19,7 +19,7 @@ export async function confirmHistoryUploadAction(input:{attemptId:string;preview
 }
 /** 02e2e6f6 — the Payroll Process "By Import" row reviews a Revert of one company, period and pay cycle of an import,
  * with the operator's reason; the service re-checks the scope, the permission for that company and once-only. */
-export async function previewHistoryRevertAction(id:string,options?:{scope?:PayrollHistoryRevertScope;reason?:string}){
+export async function previewHistoryRevertAction(id:string,options?:{scope?:PayrollHistoryRevertScope;reason?:string;alsoAttemptIds?:string[]}){
  const ctx=await requireAdmin();try{return {ok:true as const,result:await previewPayrollHistoryRevert(ctx,id,options??{})};}catch(error){if(!(error instanceof PayrollHistoryRevisionError))console.error('[history revert eligibility]',error);return {ok:false as const,error:error instanceof PayrollHistoryRevisionError?error.message:null};}
 }
 /** Revert starts the background job after the attempt's checks; the log screen follows it and refreshes when done. */

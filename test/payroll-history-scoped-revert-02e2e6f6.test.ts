@@ -18,6 +18,7 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {and,eq} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {withTenant,type SessionContext} from '../db/client';
+import {actorOf,appendEvent} from '../db/events';
 import * as schema from '../db/schema';
 import {
  previewPayrollHistoryUpload,confirmPayrollHistoryUpload,previewPayrollHistoryRevert,revertPayrollHistoryUpload,payrollHistoryImportGroup,
@@ -189,6 +190,63 @@ describe('02e2e6f6 — scoped Revert',()=>{
   expect(await unlockClosedBatch(ctx,{batchId:closed.batchId,reason:'Fictional reopen after the January revert'})).toMatchObject({reprocessRequired:1});
   const [reopened]=await owner.db.select().from(schema.payrollBatch).where(eq(schema.payrollBatch.id,closed.batchId));
   expect(reopened.status).toBe('processed');expect(reopened.recalcEmploymentIds).toEqual([ana]);
+ });
+});
+
+describe('02e2e6f6 — several imports of one combined row reverted together',()=>{
+ const grossOf=async()=>Object.fromEntries((await effective()).map(row=>[row.employmentId,row.gross]));
+ it('reverts the chosen imports only (a subset), each once, and an import already reverted here cannot be chosen again',async()=>{
+  const first=await upload('first.csv',rows('0007','5000.00'),rows('0008','3000.00'));await confirm(first);
+  const second=await upload('second.csv',rows('0007','6000.00'));await confirm(second);
+  const third=await upload('third.csv',rows('0008','3100.00'));await confirm(third);
+  expect(await grossOf(),'fixture: the later imports hold the results in use').toEqual({[ana]:'6000.00',[ben]:'3100.00'});
+  const scope={companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)};
+  // The second and third, not the first: one review, one reason, one confirmation.
+  const review=await previewPayrollHistoryRevert(ctx,third.attemptId,{scope,reason:'Fictional two wrong files',alsoAttemptIds:[second.attemptId]});
+  expect(review.count).toBe(2);
+  expect(review.plan.rows.map(row=>row.employmentId).sort()).toEqual([ana,ben].sort());
+  await revertPayrollHistoryUpload(ctx,third.attemptId,review.previewHash);
+  // The first import's figures are in use again; it was not touched.
+  expect(await grossOf()).toEqual({[ana]:'5000.00',[ben]:'3000.00'});
+  for(const chosen of [second,third]){
+   const events=await scopeEvents(chosen.attemptId);
+   expect(events).toHaveLength(1);
+   expect(events[0].payload).toMatchObject({scope,reason:'Fictional two wrong files',operation:'remove_batch'});
+   // Each chosen import held only this company, period and pay cycle, so each now reads as reverted as a whole.
+   expect(await reverted(chosen.attemptId)).toHaveLength(1);
+  }
+  // Each import's audit names only its own record.
+  const ownRecords=async(attemptId:string)=>(await owner.db.select({recordId:schema.payrollHistoryImportRevision.recordId}).from(schema.payrollHistoryImportRevision).where(eq(schema.payrollHistoryImportRevision.attemptId,attemptId))).map(row=>row.recordId);
+  expect(((await scopeEvents(second.attemptId))[0].payload as {changes:{recordId:string}[]}).changes.map(change=>change.recordId)).toEqual(await ownRecords(second.attemptId));
+  expect(((await scopeEvents(third.attemptId))[0].payload as {changes:{recordId:string}[]}).changes.map(change=>change.recordId)).toEqual(await ownRecords(third.attemptId));
+  expect(await scopeEvents(first.attemptId)).toEqual([]);expect(await reverted(first.attemptId)).toEqual([]);
+  // The view offers only the import still in use; the service refuses a choice that includes a reverted one.
+  const group=await payrollHistoryImportGroup(ctx,(await importRunOf(first.attemptId))[0].id);
+  expect(group!.runs.filter(run=>!run.reverted&&!run.revertedHere).map(run=>run.attemptId)).toEqual([first.attemptId]);
+  await expect(previewPayrollHistoryRevert(ctx,first.attemptId,{scope,reason:'Fictional again',alsoAttemptIds:[second.attemptId]})).rejects.toThrow(/already been reverted/);
+  await expect(previewPayrollHistoryRevert(ctx,first.attemptId,{scope,reason:'Fictional twice',alsoAttemptIds:[first.attemptId]})).rejects.toThrow();
+  // Several imports are reverted together only for one company, period and pay cycle.
+  await expect(previewPayrollHistoryRevert(ctx,first.attemptId,{reason:'Fictional whole',alsoAttemptIds:[second.attemptId]})).rejects.toThrow(/company, period and pay cycle/);
+ });
+
+ it('is all or nothing: when the second chosen import is refused at confirmation, the first is not reverted either',async()=>{
+  const first=await upload('first.csv',rows('0007','5000.00'),rows('0008','3000.00'));await confirm(first);
+  const second=await upload('second.csv',rows('0008','3100.00'));await confirm(second);
+  const scope={companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)};
+  // All of the row: the newest first, then the first import (the second scope of this one removal).
+  const review=await previewPayrollHistoryRevert(ctx,second.attemptId,{scope,reason:'Fictional revert the whole row',alsoAttemptIds:[first.attemptId]});
+  expect(review.count).toBe(2);
+  const before=(await effective()).sort((x,y)=>x.id.localeCompare(y.id));
+  // Injected failure: after the review, the first import's scope is recorded as reverted by someone else, so its own
+  // once-only re-check at confirmation refuses — after the second import's scope was already handled in the same transaction.
+  await withTenant(ctx,tx=>appendEvent(tx,{tenantId:b.tenantId,aggregateType:'payroll-history-import',aggregateId:first.attemptId,eventType:PAYROLL_HISTORY_SCOPE_REVERTED,actor:actorOf(ctx),
+   payload:{scope,changes:[],maintenanceAttemptId:randomUUID(),operation:'remove_batch',reason:'Fictional injected refusal'}}));
+  await expect(revertPayrollHistoryUpload(ctx,second.attemptId,review.previewHash)).rejects.toThrow(/already been reverted for this company/);
+  // Nothing was removed and nothing recorded for the import handled first.
+  expect((await effective()).sort((x,y)=>x.id.localeCompare(y.id))).toEqual(before);
+  expect(await scopeEvents(second.attemptId)).toEqual([]);
+  expect(await reverted(second.attemptId)).toEqual([]);
+  expect(await reverted(first.attemptId)).toEqual([]);
  });
 });
 

@@ -11581,12 +11581,13 @@
       "revertNoPermission": "Mengembalikan import untuk syarikat ini memerlukan kebenaran kembalikan Sejarah Gaji.",
       "revertNothing": "Setiap import dalam baris ini telah dikembalikan.",
       "importOption": "{date} · {user} · {count, plural, one {# pekerja} other {# pekerja}}",
-      "revertHelp": "Pilih import untuk dikembalikan bagi syarikat, bulan dan kitaran gaji ini. Pengembalian adalah semua atau tiada: jika apa-apa gagal, tiada apa yang dibuang. Setiap import hanya boleh dikembalikan sekali. Selepas itu anda boleh mengimport fail yang telah dibetulkan.",
+      "revertHelp": "Pilih semua import dalam baris ini, atau sebahagian sahaja, untuk dikembalikan bagi syarikat, bulan dan kitaran gaji ini. Semuanya dikembalikan bersama: jika apa-apa gagal, tiada apa yang dibuang. Setiap import hanya boleh dikembalikan sekali. Selepas itu anda boleh mengimport fail yang telah dibetulkan.",
       "revertChoose": "Import untuk dikembalikan",
       "revertReason": "Sebab",
       "revertReasonHelp": "Direkodkan bersama pengembalian, dengan nama anda dan masanya.",
       "revertReview": "Semak pengembalian",
-      "revertImpactHelp": "Bulan kemudian yang telah menggunakan sejarah ini: bulan yang telah diproses ditandakan Perlu Diproses Semula; bulan yang ditutup kekal seperti dikeluarkan dan menunjukkan notis. Fail bank dan penyata berkanun yang telah dihasilkan tidak dibuat semula."
+      "revertImpactHelp": "Bulan kemudian yang telah menggunakan sejarah ini: bulan yang telah diproses ditandakan Perlu Diproses Semula; bulan yang ditutup kekal seperti dikeluarkan dan menunjukkan notis. Fail bank dan penyata berkanun yang telah dihasilkan tidak dibuat semula.",
+      "revertChooseAll": "Semua import dalam baris ini ({n})"
     }
   },
   "admin": {

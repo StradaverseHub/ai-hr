@@ -11576,17 +11576,18 @@
       "colEmployeeCode": "Employee ID",
       "colEmployee": "Employee",
       "employeesCapped": "Showing the first {n} employees. See the rest in <link>Payroll History Records</link>.",
-      "revertHeading": "Revert an import",
+      "revertHeading": "Revert imports",
       "revertNoCycle": "This row has no pay cycle, so its imports can be reverted only from each import's Log File.",
       "revertNoPermission": "Reverting imports for this company needs the Payroll History revert permission.",
       "revertNothing": "Every import in this row has already been reverted.",
       "importOption": "{date} · {user} · {count, plural, one {# employee} other {# employees}}",
-      "revertHelp": "Choose the import to revert for this company, month and pay cycle. Revert is all or nothing: if anything fails, nothing is removed. Each import can be reverted only once. You can then import the corrected file.",
-      "revertChoose": "Import to revert",
+      "revertHelp": "Choose all of the imports in this row, or just some, to revert for this company, month and pay cycle. They are reverted together: if anything fails, nothing is removed. Each import can be reverted only once. You can then import the corrected file.",
+      "revertChoose": "Imports to revert",
       "revertReason": "Reason",
       "revertReasonHelp": "Recorded with the revert, with your name and the time.",
       "revertReview": "Review revert",
-      "revertImpactHelp": "Later months that already used this history: processed months are marked Reprocess Required; closed months stay as issued and show a notice. Bank files and statutory returns already produced are not redone."
+      "revertImpactHelp": "Later months that already used this history: processed months are marked Reprocess Required; closed months stay as issued and show a notice. Bank files and statutory returns already produced are not redone.",
+      "revertChooseAll": "All imports in this row ({n})"
     }
   },
   "admin": {
