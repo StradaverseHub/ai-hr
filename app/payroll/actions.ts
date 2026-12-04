@@ -70,6 +70,7 @@ import { transferAllowancesToBatch } from '@/packs/attendance/service';
 import {
   adjustmentReturnTo,
   payrollListAfterClose,
+  payrollListAfterUnlock,
   payrollListAfterReset,
   payrollListReturnTo,
   withPayrollFrom,
@@ -644,11 +645,18 @@ export async function unlockAction(formData: FormData) {
   const reason = String(formData.get('reason') ?? '').trim();
   // r253 — the run screen it returns to keeps the filter selection the operator arrived with.
   const home = withPayrollFrom(`/payroll/${batchId}`, formData.get('from'));
+  // 02e2e6f6 — WHICH SURFACE PRESSED IT: the run screen's own Unlock (no flag — unchanged) or the Unlock screen the
+  // Payroll Process list's row menu opens. A FLAG, never a posted destination, exactly as closeAction's: the screen's
+  // success lands on the LIST (where the row now reads Processed or Reprocess Required) and its refusal comes back to
+  // the screen it was pressed on.
+  const onUnlockScreen = formData.get('surface') === 'unlock-screen';
   const t = await getTranslations('payroll.batch');
   let warned = false;
+  let marked = 0;
   try {
     const r = await unlockClosedBatch(s, { batchId, reason: reason || undefined });
     warned = r.warnings.paymentDisbursed || r.warnings.statutoryFiled;
+    marked = r.reprocessRequired;
   } catch (e) {
     const msg =
       e instanceof PayrollPermissionDeniedError
@@ -659,12 +667,24 @@ export async function unlockAction(formData: FormData) {
             ? t('unlockOverwrittenByImport')
           : e instanceof BatchNotUnlockableError
             ? t('unlockNotClosed')
+            : e instanceof SettingNotEnabledError
+              ? t('unlockDisabled')
             : publicErrorMessage(e);
+    if (onUnlockScreen) {
+      const q = new URLSearchParams({ error: msg });
+      const refusalFrom = payrollListReturnTo(formData.get('from'));
+      if (refusalFrom !== '/payroll') q.set('from', refusalFrom);
+      redirect(`/payroll/${batchId}/unlock?${q.toString()}`);
+    }
     redirect(withQueryParam(home, 'error', msg));
   }
   revalidatePath(`/payroll/${batchId}`);
   revalidatePath('/payroll');
-  const toast = warned ? t('unlockDoneWarned') : t('unlockDone');
+  // 02e2e6f6 — the employees the closed-run change log marked Reprocess Required are counted in the toast.
+  const toast = marked > 0
+    ? (warned ? t('unlockDoneMarkedWarned', { n: marked }) : t('unlockDoneMarked', { n: marked }))
+    : warned ? t('unlockDoneWarned') : t('unlockDone');
+  if (onUnlockScreen) redirect(withQueryParam(payrollListAfterUnlock(formData.get('from'), marked > 0 ? 'reprocess_required' : 'processed'), 'toast', toast));
   redirect(withQueryParam(home, 'toast', toast));
 }
 

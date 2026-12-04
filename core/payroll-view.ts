@@ -63,7 +63,7 @@ import {
   reprocessRequiredPage,
   type ReprocessListTab,
   type ReprocessRequiredEntry,
-  payrollCloseCompanyIdsTx,
+  payrollRowActionCompaniesTx,
   resolveBatchScopeFilter,
   resolvePayrollPermission,
   type BatchScope,
@@ -3307,19 +3307,36 @@ async function listBatchProcessedDatesTx(tx: Tx, batchIds: readonly string[]): P
   return new Map(rows.map((row) => [row.batchId, row.processedOn]));
 }
 
-/** Only visible-page metadata, using one Payroll history barrier and the original close authority. */
+/** Only visible-page metadata, using one Payroll history barrier and the original close authority.
+ *
+ * 02e2e6f6 — and the companies whose CLOSED native rows may offer Unlock (payroll.unlock) and whose By Import rows may
+ * offer Revert (payroll.history.revert). All three keys are resolved by ONE company-scope read and ONE permission read
+ * for the page (payrollRowActionCompaniesTx), never per row; a key the page does not ask about costs nothing. The
+ * services re-authorize every attempted action. */
 export function payrollDashboardBatchMetadata(
   ctx: SessionContext,
   batchIds: readonly string[],
   processedCompanyIds: readonly string[],
-): Promise<{ processedOn: Map<string, string>; closeCompanies: Set<string> }> {
-  if (batchIds.length === 0 && processedCompanyIds.length === 0) {
-    return Promise.resolve({ processedOn: new Map(), closeCompanies: new Set() });
+  rowActions: { unlockCompanyIds?: readonly string[]; revertCompanyIds?: readonly string[] } = {},
+): Promise<{ processedOn: Map<string, string>; closeCompanies: Set<string>; unlockCompanies: Set<string>; revertCompanies: Set<string> }> {
+  const unlockCompanyIds = rowActions.unlockCompanyIds ?? [];
+  const revertCompanyIds = rowActions.revertCompanyIds ?? [];
+  if (batchIds.length === 0 && processedCompanyIds.length === 0 && unlockCompanyIds.length === 0 && revertCompanyIds.length === 0) {
+    return Promise.resolve({ processedOn: new Map(), closeCompanies: new Set(), unlockCompanies: new Set(), revertCompanies: new Set() });
   }
   return withTenant(ctx, async tx => {
     const processedOn = await listBatchProcessedDatesTx(tx, batchIds);
-    const closeCompanies = await payrollCloseCompanyIdsTx(tx, ctx, processedCompanyIds);
-    return { processedOn, closeCompanies };
+    const permitted = await payrollRowActionCompaniesTx(tx, ctx, {
+      'payroll.close': processedCompanyIds,
+      'payroll.unlock': unlockCompanyIds,
+      'payroll.history.revert': revertCompanyIds,
+    });
+    return {
+      processedOn,
+      closeCompanies: permitted.get('payroll.close') ?? new Set(),
+      unlockCompanies: permitted.get('payroll.unlock') ?? new Set(),
+      revertCompanies: permitted.get('payroll.history.revert') ?? new Set(),
+    };
   });
 }
 

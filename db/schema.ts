@@ -6968,6 +6968,26 @@ export const payrollRecalcPending = pgTable('payroll_recalc_pending', {
   requestedBy: uuid('requested_by'),
 });
 
+/**
+ * 02e2e6f6 (migration 8250) — the closed-run change log. A payroll input that moved while a run was CLOSED, per run,
+ * employee and source (the change category, or the writer kind when it has none). Written by core/payroll.ts's marking
+ * paths in the save's own transaction (never the closed batch row: the 0011 trigger freezes it); consumed once by
+ * unlockClosedBatchTx, which marks exactly these employees Reprocess Required on the reopened run. Append and consume
+ * only (SELECT, INSERT and UPDATE of the two consumed columns for the application; no DELETE).
+ */
+const payrollClosedRunChangePrivate = pgSchema('app');
+export const payrollClosedRunChange = payrollClosedRunChangePrivate.table('payroll_closed_run_change', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+  batchId: uuid('batch_id').notNull().references(() => payrollBatch.id, { onDelete: 'cascade' }),
+  employmentId: uuid('employment_id').notNull().references(() => employment.id, { onDelete: 'cascade' }),
+  source: text('source').notNull(),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  recordedBy: uuid('recorded_by'),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  consumedByHistoryId: uuid('consumed_by_history_id'),
+});
+
 // ─────────────── ADR-0076: the payroll anomaly layer (the ADR-0074 control-tower keystone) ───────────────
 //
 // READ-ONLY RELATIVE TO MONEY. The evaluator reads payslips and writes verdicts; it never mutates a

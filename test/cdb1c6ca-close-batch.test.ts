@@ -313,7 +313,8 @@ describe('cdb1c6ca · D — payroll.close is enforced by the service and mirrore
       expect([...closeCompanies]).toEqual([b.companyId]);
       expect(begin).toHaveBeenCalledTimes(2);
       begin.mockClear();
-      expect(await payrollDashboardBatchMetadata(ctx, [batchId], companies)).toEqual({ processedOn, closeCompanies });
+      // 02e2e6f6 — the same read now also answers Unlock and Revert (empty here: the page asked about neither).
+      expect(await payrollDashboardBatchMetadata(ctx, [batchId], companies)).toEqual({ processedOn, closeCompanies, unlockCompanies: new Set(), revertCompanies: new Set() });
       expect(begin).toHaveBeenCalledTimes(1);
     } finally {
       begin.mockRestore();
@@ -331,6 +332,7 @@ describe('cdb1c6ca · D — payroll.close is enforced by the service and mirrore
 
   it('the visibility read asks nothing for an empty list', async () => {
     expect(await payrollCloseCompanyIds(ctx, [])).toEqual(new Set());
-    expect(await payrollDashboardBatchMetadata(ctx, [], [])).toEqual({ processedOn: new Map(), closeCompanies: new Set() });
+    // 02e2e6f6 — the Unlock and Revert company sets are answered by the same read, empty here.
+    expect(await payrollDashboardBatchMetadata(ctx, [], [])).toEqual({ processedOn: new Map(), closeCompanies: new Set(), unlockCompanies: new Set(), revertCompanies: new Set() });
   });
 });

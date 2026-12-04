@@ -7074,7 +7074,16 @@
       "reprocessNoPayrollResignedApproval": "Their payslip for this month is kept, with its old amounts, until it is removed from the run. Removing employees from a run must be switched on for your company, and done by someone with the “Remove employees from this run” permission (by default HR Admin or Super Admin).",
       "reprocessNotEligibleTaxHistorySource": "Their payslip for this month is kept: its income-tax correction comes from imported payroll history, so it cannot be removed while that history depends on it. Withdraw or correct the payroll history for this month first, or ask your payroll administrator.",
       "reprocessNotEligibleRemovalScope": "Their payslip for this month is kept, because the employee’s record now belongs to a company whose payroll you do not manage. Someone who manages payroll for that company can remove it.",
-      "removeTaxHistorySource": "A selected employee’s payslip is kept: its income-tax correction comes from imported payroll history, so it cannot be removed while that history depends on it. Nothing was changed."
+      "removeTaxHistorySource": "A selected employee’s payslip is kept: its income-tax correction comes from imported payroll history, so it cannot be removed while that history depends on it. Nothing was changed.",
+      "unlockAction": "Unlock",
+      "unlockDisabled": "Payroll unlock is not enabled for your organisation.",
+      "unlockDoneMarked": "Payroll process unlocked. {n, plural, one {# employee is} other {# employees are}} marked Reprocess Required.",
+      "unlockDoneMarkedWarned": "Payroll process unlocked. {n, plural, one {# employee is} other {# employees are}} marked Reprocess Required. Note: payment and/or statutory submissions had already occurred — review whether an amended filing is needed.",
+      "unlockScreenQuestion": "Unlock the closed payroll of {company} for {month} and {cycle}?",
+      "unlockScreenBody": "Unlocking returns the run to Processed without recalculating anyone. Payslips already issued stay visible. Correct it with Reprocess, then close it again.",
+      "unlockScreenMarked": "{n, plural, one {# employee} other {# employees}} changed while this run was closed and will be marked Reprocess Required. Everyone else keeps their result.",
+      "unlockScreenNoneMarked": "No recorded changes were made while this run was closed, so nobody will be marked Reprocess Required. Changes made before this release cannot be detected: use Reprocess for employees you know changed.",
+      "unlockScreenNotUndone": "Unlocking does not undo these. Any amendment is filed separately, as today."
     },
     "reports": {
       "pageTitle": "Payroll",

@@ -7822,7 +7822,16 @@
       "reprocessNoPayrollResignedApproval": "Slip gaji mereka bagi bulan ini dikekalkan, dengan amaun lamanya, sehingga ia dikeluarkan daripada larian. Pengeluaran pekerja daripada larian mesti dihidupkan untuk syarikat anda dan dilakukan oleh seseorang yang mempunyai kebenaran “Keluarkan pekerja daripada larian ini” (secara lalai HR Admin atau Super Admin).",
       "reprocessNotEligibleTaxHistorySource": "Slip gaji mereka bagi bulan ini dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tarik balik atau betulkan sejarah gaji bagi bulan ini dahulu, atau minta pentadbir gaji anda.",
       "reprocessNotEligibleRemovalScope": "Slip gaji mereka bagi bulan ini dikekalkan kerana rekod pekerja kini milik syarikat yang gajinya tidak anda uruskan. Seseorang yang menguruskan gaji syarikat itu boleh mengeluarkannya.",
-      "removeTaxHistorySource": "Slip gaji pekerja yang dipilih dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tiada apa-apa yang diubah."
+      "removeTaxHistorySource": "Slip gaji pekerja yang dipilih dikekalkan: pembetulan cukai pendapatannya datang daripada sejarah gaji yang diimport, jadi ia tidak boleh dikeluarkan selagi sejarah itu bergantung padanya. Tiada apa-apa yang diubah.",
+      "unlockAction": "Buka kunci",
+      "unlockDisabled": "Buka kunci gaji tidak didayakan untuk organisasi anda.",
+      "unlockDoneMarked": "Proses gaji dibuka kunci. {n, plural, one {# pekerja} other {# pekerja}} ditandakan Perlu Diproses Semula.",
+      "unlockDoneMarkedWarned": "Proses gaji dibuka kunci. {n, plural, one {# pekerja} other {# pekerja}} ditandakan Perlu Diproses Semula. Nota: pembayaran dan/atau penyerahan berkanun telah pun berlaku — semak sama ada pemfailan pindaan diperlukan.",
+      "unlockScreenQuestion": "Buka kunci gaji yang ditutup bagi {company} untuk {month} dan {cycle}?",
+      "unlockScreenBody": "Membuka kunci mengembalikan larian kepada Diproses tanpa mengira semula sesiapa. Slip gaji yang telah dikeluarkan kekal kelihatan. Betulkan dengan Proses Semula, kemudian tutup semula.",
+      "unlockScreenMarked": "{n, plural, one {# pekerja} other {# pekerja}} berubah semasa larian ini ditutup dan akan ditandakan Perlu Diproses Semula. Orang lain mengekalkan keputusan mereka.",
+      "unlockScreenNoneMarked": "Tiada perubahan direkodkan semasa larian ini ditutup, jadi tiada sesiapa akan ditandakan Perlu Diproses Semula. Perubahan sebelum keluaran ini tidak dapat dikesan: gunakan Proses Semula bagi pekerja yang anda tahu telah berubah.",
+      "unlockScreenNotUndone": "Membuka kunci tidak membatalkan perkara ini. Sebarang pindaan difailkan secara berasingan, seperti sekarang."
     },
     "transactions": {
       "title": "Kemasukan Transaksi",

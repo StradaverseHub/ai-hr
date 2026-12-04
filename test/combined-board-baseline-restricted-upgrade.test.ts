@@ -156,6 +156,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
  // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
+ // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
+ {idx:11650,version:'7',when:1795495008250,tag:'8250_payroll_closed_run_change',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

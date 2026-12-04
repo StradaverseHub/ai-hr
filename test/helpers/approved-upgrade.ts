@@ -582,6 +582,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11560,when:1795495008160,tag:'8160_movement_withdrawn_corrections'},
  // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
  {idx:11570,when:1795495008170,tag:'8170_reward_org_structure_sync'},
+ // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
+ {idx:11650,when:1795495008250,tag:'8250_payroll_closed_run_change'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -654,6 +656,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8140_reward_offcycle_configuration':'91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409',
  '8160_movement_withdrawn_corrections':'278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890',
  '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
+ '8250_payroll_closed_run_change':'31448d745ef4b4c03d485b971c5b935d3090d868872ea132601d6ea78336263e',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

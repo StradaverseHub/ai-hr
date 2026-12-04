@@ -130,6 +130,9 @@ export default async function PayrollPage({
   // never offers a door the destination will refuse. This screen did not read the flag before: it had
   // no reprocess action at all, which was the whole complaint.
   const multiCycleOn = isModuleEnabledOrFalse(s, 'multi_cycle_payroll');
+  // 02e2e6f6 — the Unlock row action rides the tenant's platform-set payroll.unlock_enabled switch (ADR-0162), the same
+  // switch unlockClosedBatch asserts: off, the list never offers it and asks nothing about it.
+  const unlockOn = settingEnabledOrDefault(s, 'payroll.unlock_enabled');
   const sp = await searchParams;
   const { error } = sp;
 
@@ -225,10 +228,16 @@ export default async function PayrollPage({
   // The visible runs need the HR-local processed date and, for processed rows, the companies
   // offering Close Batch. Both reads share the Payroll carrier. The close action still authorizes
   // each attempted close independently.
-  const { processedOn, closeCompanies } = await payrollDashboardBatchMetadata(
+  // 02e2e6f6 — the same one read answers Unlock (CLOSED native rows, only while the switch is on) and Revert (By Import
+  // rows): one company-scope read and one permission read for the page, never per row.
+  const { processedOn, closeCompanies, unlockCompanies, revertCompanies } = await payrollDashboardBatchMetadata(
     s,
     batchPage.map((b) => b.id),
     batchPage.filter((b) => b.status === 'processed').map((b) => b.companyId),
+    {
+      unlockCompanyIds: unlockOn ? batchPage.filter((b) => b.status === 'closed' && !b.historyImportAttemptId).map((b) => b.companyId) : [],
+      revertCompanyIds: batchPage.filter((b) => b.historyImportAttemptId).map((b) => b.companyId),
+    },
   );
 
   const unpublishedCount = allTimeCounts.unpublishedCount;
@@ -515,6 +524,19 @@ export default async function PayrollPage({
                   className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
                 >
                   {tb('resetPayroll')}
+                </Link>
+              )}
+              {/* 02e2e6f6 — UNLOCK, from the list. CLOSED native rows only (imported history is never unlocked; it is
+                  reverted), only while the tenant's payroll.unlock_enabled switch is on, and only where the operator
+                  holds payroll.unlock for the row's company. A LINK to its own confirmation screen (9f8cd608), which
+                  names the company, period and cycle, the downstream warnings and how many employees will be marked
+                  Reprocess Required, and asks for the reason. unlockClosedBatch re-asserts every rule. */}
+              {b.status === 'closed' && !b.historyImportAttemptId && unlockOn && unlockCompanies.has(b.companyId) && (
+                <Link
+                  href={`/payroll/${b.id}/unlock?from=${fromQuery}`}
+                  className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline"
+                >
+                  {tb('unlockAction')}
                 </Link>
               )}
             </PayrollRowActions>

@@ -86,8 +86,9 @@ describe('9f8cd608 · A — the row menu is handed links only', () => {
     expect(menuBody, 'a form is back inside the menu').not.toContain('<form');
     // Four actions, four links — nothing was lost on the way to links-only. (cdb1c6ca added Close Batch,
     // as a link to its own confirmation screen for exactly this file's reason.)
-    expect((menuBody.match(/<Link/g) ?? []).length).toBe(4);
-    for (const label of ["tb('reprocessAction')", "tb('removeAction')", "tb('closeBatch')", "tb('resetPayroll')"]) {
+    // 02e2e6f6 added Unlock (Closed rows), a link to its own screen for the same reason — five actions, five links.
+    expect((menuBody.match(/<Link/g) ?? []).length).toBe(5);
+    for (const label of ["tb('reprocessAction')", "tb('removeAction')", "tb('closeBatch')", "tb('resetPayroll')", "tb('unlockAction')"]) {
       expect(menuBody, `the menu lost ${label}`).toContain(label);
     }
   });

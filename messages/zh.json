@@ -7822,7 +7822,16 @@
       "reprocessNoPayrollResignedApproval": "该员工本月的工资单（含原有金额）将予保留，直至从本次运行中移除。贵公司须开启从运行中移除员工的功能，并由拥有“从本次运行中移除员工”权限的人员执行（默认为 HR Admin 或 Super Admin）。",
       "reprocessNotEligibleTaxHistorySource": "该员工本月的工资单予以保留：其所得税更正来自已导入的薪资历史，在该历史仍依赖它时无法移除。请先撤回或更正本月的薪资历史，或联系薪资管理员。",
       "reprocessNotEligibleRemovalScope": "该员工本月的工资单予以保留，因为该员工的记录现属于您不管理其薪资的公司。管理该公司薪资的人员可以将其移除。",
-      "removeTaxHistorySource": "所选员工的工资单予以保留：其所得税更正来自已导入的薪资历史，在该历史仍依赖它时无法移除。未作任何更改。"
+      "removeTaxHistorySource": "所选员工的工资单予以保留：其所得税更正来自已导入的薪资历史，在该历史仍依赖它时无法移除。未作任何更改。",
+      "unlockAction": "解锁",
+      "unlockDisabled": "您的组织未启用薪资解锁。",
+      "unlockDoneMarked": "薪资流程已解锁。{n, plural, other {# 名员工}}已标记为“需要重新处理”。",
+      "unlockDoneMarkedWarned": "薪资流程已解锁。{n, plural, other {# 名员工}}已标记为“需要重新处理”。注意：已发生付款和/或法定申报——请检查是否需要提交修订申报。",
+      "unlockScreenQuestion": "解锁 {company} 在 {month}、{cycle} 已关闭的薪资？",
+      "unlockScreenBody": "解锁会将该批次退回“已处理”，不会重新计算任何人。已发放的工资单仍然可见。请通过“重新处理”更正，然后再次关闭。",
+      "unlockScreenMarked": "本批次关闭期间有 {n, plural, other {# 名员工}}发生变更，将被标记为“需要重新处理”。其他人保留原结果。",
+      "unlockScreenNoneMarked": "本批次关闭期间没有记录到变更，因此不会有人被标记为“需要重新处理”。本版本之前的变更无法检测：请对您知道已变更的员工使用“重新处理”。",
+      "unlockScreenNotUndone": "解锁不会撤销这些操作。任何修订仍需按现行方式单独申报。"
     },
     "transactions": {
       "title": "交易录入",

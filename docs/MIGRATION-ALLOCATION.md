@@ -1,3 +1,19 @@
+# Board 02e2e6f6: Payroll Process Unlock, closed-run change log, By Import rows, scoped Revert, 5 December 2026
+
+Reserve `8250_payroll_closed_run_change`, journal index `11650`, timestamp `1795495008250`, SQL SHA-256
+`31448d745ef4b4c03d485b971c5b935d3090d868872ea132601d6ea78336263e`. Built on main `4ab68541e1`, whose journal ends at
+`8170` (index `11570`, `1795495008170`). The coordinator reported `8170` (applied), `8190`, `8210` and `8230` used or
+reserved by branches not yet on main; a scan of every origin branch on 5 December 2026 found `8190_reward_cycle_readiness_year`,
+`8210_payroll_exclusion` and `8230_company_business_unit_owner` and nothing above `8230`, so this takes the next slot
+above every reservation. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation.
+
+New: `app.payroll_closed_run_change` (append and consume only; RLS enabled and forced; `ai_hr_app` SELECT, INSERT and
+UPDATE of `consumed_at` and `consumed_by_history_id` only; read where the run is visible, insert only for a closed
+native run the caller administers payroll for, consume only an unconsumed row of such a run), its partial unique index
+on unconsumed (batch, employment, source) and an employment index. No existing table, row, policy or function changes;
+no backfill; no Access-exclusive lock. This entry carries no deployment authority.
+
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 
 Reserve `8170_reward_org_structure_sync`, journal index `11570`, timestamp `1795495008170`, SQL SHA-256

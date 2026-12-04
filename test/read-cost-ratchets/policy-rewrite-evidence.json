@@ -16,5 +16,6 @@
  "8050_reward_full_config_admin.sql": "test/rewards-full-config-rights-8070-policy-timing.test.ts",
  "8070_reward_full_config_rights.sql": "test/rewards-full-config-rights-8070-policy-timing.test.ts",
  "8080_reward_config_item_removal.sql": "test/rewards-full-config-rights-8070-policy-timing.test.ts",
- "8120_reward_group_grant_store.sql": "test/reward-group-grant-8120-policy-timing.test.ts"
+ "8120_reward_group_grant_store.sql": "test/reward-group-grant-8120-policy-timing.test.ts",
+ "8250_payroll_closed_run_change.sql": "test/payroll-closed-run-change-8250-policy-timing.test.ts"
 }
