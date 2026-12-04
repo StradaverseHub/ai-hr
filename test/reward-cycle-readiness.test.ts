@@ -23,6 +23,7 @@ import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
+import {rewardCycleSettingsDefaults} from '../packs/rewards/organisation-model';
 import {REWARD_READINESS_CODES,REWARD_READINESS_LIVE,RewardReadinessError,openRewardCompanies,openRewardCycle,rewardCycleCompanies,rewardCycleReadiness,rewardCycleReadinessCard,signRewardReadinessItem} from '../packs/rewards/readiness';
 
 type Actor={userId:string;personId:string;employmentId:string;ctx:SessionContext};
@@ -94,10 +95,18 @@ describe('343ae9cf Cycle readiness live checks',()=>{
   expect(clean.cycle).toMatchObject({id:cycleId,name:'Fictional 2026 year-end',year,openedAt:null,releasedReview:false});
   expect([clean.companies,clean.reviews,clean.companyCeoDue,clean.windowOpens]).toEqual([2,2,'2026-12-11',null]);
   expect(Object.keys(clean.checks).sort()).toEqual([...REWARD_READINESS_LIVE].sort());
-  expect(Object.entries(clean.checks).filter(([code,c])=>c.status!=='ok'&&code!=='D07')).toEqual([]);
+  // c0d8f827: a check with nothing to count is Not applicable (no PPCH company, no exemption, no nomination), not in place.
+  expect(Object.entries(clean.checks).filter(([,c])=>c.status==='na').map(([code])=>code).sort()).toEqual(['B06','D05','D06','M05']);
+  expect(Object.entries(clean.checks).filter(([code,c])=>c.status!=='ok'&&c.status!=='na'&&code!=='D07')).toEqual([]);
   expect(clean.checks.D07.status).toBe('issue');
-  expect(clean.checks.C01.messages).toEqual([{key:'C01.ok',values:{date:'2027-01-25'}}]);
-  expect(clean.checks.C02.messages).toEqual([{key:'C02.ok',values:{date:'2026-12-10'}}]);
+  // c0d8f827: every result says what it counted (both companies, all four eligible people, both reviews).
+  expect(clean.checks.C01.messages).toEqual([{key:'C01.okOf',values:{total:2,date:'2027-01-25'}}]);
+  expect(clean.checks.C02.messages).toEqual([{key:'C02.okOf',values:{total:2,date:'2026-12-10'}}]);
+  expect(clean.checks.B02.messages).toEqual([{key:'B02.okOf',values:{total:2}}]);
+  expect(clean.checks.D03.messages).toEqual([{key:'D03.okOf',values:{total:4,year:2026}}]);
+  expect(clean.checks.E01.messages).toEqual([{key:'E01.okOf',values:{total:2}}]);
+  expect(clean.checks.D05.messages).toEqual([{key:'D05.na'}]);
+  expect([clean.reviewedCompanies,clean.ratingsYear]).toEqual([2,2026]);
   // Six seat holders and the CTRO and EC whole-group holders are active users.
   expect(clean.checks.C04.messages).toEqual([{key:'C04.ok',values:{count:8}}]);
   expect(clean.summary).toEqual({total:34,signedOff:0,open:34,liveIssues:1});
@@ -138,9 +147,15 @@ describe('343ae9cf Cycle readiness live checks',()=>{
   await gap('E01',1,()=>policySet(unitA,'joinedBefore','2025-10-01'),()=>policySet(unitA,'joinedBefore','2026-10-01'));
   await gap('E02',1,()=>policySet(unitB,'blockedFrom','2027-01-01'),()=>policySet(unitB,'blockedFrom','2026-10-01'));
   await gap('G01',1,()=>stateSet(unitA,governance({inputs:{...inputs,targetCents:null,forecastCents:null}})),()=>stateSet(unitA,governance()));
-  // The Window opens tile reads the earliest expected release.
+  // c0d8f827: the Window opens tile reads the window opening date saved in Eligibility & dates, never the retired
+  // Review Set-up expected release.
   await stateSet(unitB,governance({preparation:{version:1,state:'preparing',expectedRelease:'2026-11-02',steps:{}}}));
-  expect((await read()).windowOpens).toBe('2026-11-02');
+  expect((await read()).windowOpens).toBeNull();
+  await raw(tx=>tx.execute(sql`insert into reward_cycle_setting(tenant_id,cycle_id,settings,updated_by)
+   values(${b.tenantId}::uuid,${cycleId}::uuid,${JSON.stringify({...rewardCycleSettingsDefaults(year),windowOpens:'2026-11-02'})}::jsonb,${gr.userId}::uuid)`));
+  const windowed=await read();
+  expect(windowed.windowOpens).toBe('2026-11-02');expect(windowed.checks.C01.status).toBe('ok');
+  await stateSet(unitB,governance());
  },180_000);
 });
 

@@ -141,9 +141,9 @@ const DATE_LABELS:Record<string,string>={joinedBefore:'Joiner cut-off',confirmed
  blockedFrom:'Salary increase exclusion window from',blockedTo:'Salary increase exclusion window to',offcycleBlockedFrom:'Off-cycle blocked window from',offcycleBlockedTo:'Off-cycle blocked window to',
  performanceYearFrom:'Performance year from',performanceYearTo:'Performance year to',snapshotDate:'Review snapshot date',caseDecisionBy:'PIP and ER cases decided by',
  'due.bu':'Company CEO submits','due.returned':'Company CEO resubmits after a return','due.bg':'BU CEO approves','due.gr':'Group Rewards sends on','due.ctro':'CTRO sends on',
- 'due.ec':'Executive Chairman approves','due.payroll':'Payroll date',offcycleEcGrade:'Off-cycle: Executive Chairman approves from'};
+ 'due.ec':'Executive Chairman approves','due.payroll':'Payroll date',offcycleEcGrade:'Off-cycle: Executive Chairman approves from',windowOpens:'Window opens'};
 const flat=(s:RewardCycleSettings|null):Record<string,string|null>|null=>s?{...Object.fromEntries(REWARD_SETTING_DATE_KEYS.map(k=>[k,s[k]])),
- ...Object.fromEntries(REWARD_DATES_ROUTE_ROWS.map(k=>[`due.${k}`,s.due[k]??null])),offcycleEcGrade:`JG ${s.offcycleEcGrade}`}:null;
+ ...Object.fromEntries(REWARD_DATES_ROUTE_ROWS.map(k=>[`due.${k}`,s.due[k]??null])),offcycleEcGrade:`JG ${s.offcycleEcGrade}`,windowOpens:s.windowOpens??null}:null;
 
 const settingsSchema=z.object({cycleId:uuid,expectedRevision:z.number().int().nonnegative(),settings:z.unknown(),source:z.enum(['dates','route','grade'])}).strict();
 /** Save the cycle's settings (Eligibility & dates, the route timeline's cycle dates, the EC threshold). Checked here

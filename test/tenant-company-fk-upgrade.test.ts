@@ -362,6 +362,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11540,version:'7',when:1795495008140,tag:'8140_reward_offcycle_configuration',breakpoints:true},
  // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only, no key).
  {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
+ // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and two internal helpers, no key).
+ {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1734,6 +1736,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8060 (347ff415): the Review Plans day (application) and the internal membership reader (no grant).
    {fn:'app.reward_review_plan_day(integer,date)',app:true},
    {fn:'app.reward_review_plan_members(integer,date)',app:false},
+   // 8190 (c0d8f827): the reward year's company list and the year's cycles for Cycle readiness are internal (no grant).
+   {fn:'app.reward_readiness_year_companies(integer)',app:false},
+   {fn:'app.reward_readiness_cycles(uuid)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
