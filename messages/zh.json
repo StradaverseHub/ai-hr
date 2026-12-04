@@ -49731,7 +49731,6 @@
       "newBasic": "新基本工资",
       "bonus": "奖金",
       "lump": "一次性奖励",
-      "flag": "标记",
       "flags": "{count, plural, other {# 个标记}}",
       "jg": "JG {grade}",
       "cr": "CR {value}",

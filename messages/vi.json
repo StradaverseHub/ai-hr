@@ -49731,7 +49731,6 @@
       "newBasic": "Lương cơ bản mới",
       "bonus": "Thưởng",
       "lump": "Khoản một lần",
-      "flag": "Cờ",
       "flags": "{count, plural, other {# cờ}}",
       "jg": "JG {grade}",
       "cr": "CR {value}",

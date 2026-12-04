@@ -49731,7 +49731,6 @@
       "newBasic": "เงินเดือนพื้นฐานใหม่",
       "bonus": "โบนัส",
       "lump": "เงินก้อน",
-      "flag": "ธง",
       "flags": "{count, plural, other {# ธง}}",
       "jg": "JG {grade}",
       "cr": "CR {value}",

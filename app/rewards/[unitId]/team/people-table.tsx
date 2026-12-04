@@ -74,13 +74,13 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
      {show('currentBasic')&&head('basic',t('people.currentBasic'),true)}{head('merit',t('people.merit'),true)}
      {show('promotion')&&<th scope="col" className={`${th} text-right`}>{t('people.promotion')}</th>}{show('special')&&<th scope="col" className={`${th} text-right`}>{t('people.special')}</th>}
      {head('total',t('people.total'),true)}{head('newBasic',t('people.newBasic'),true)}{show('bonus')&&head('bonus',t('people.bonus'),true)}
-     <th scope="col" className={th}><span className="sr-only">{t('people.flag')}</span></th>
     </tr></thead>
     <tbody>{list.map(row=>{const f=facts[row.id],history=new Map((f?.ratings??[]).map(x=>[x.year,x]));
      return <tr key={row.id} className="align-top hover:bg-muted/30">
-      <th scope="row" className={`${stickyCell} min-w-40 max-w-52 border-t border-border px-1.5 py-2 text-left font-normal ${row.flag==='block'?'border-l-2 border-l-destructive':''}`}>
+      <th scope="row" className={`${stickyCell} min-w-36 max-w-52 border-t border-border px-1.5 py-2 text-left font-normal ${row.flag==='block'?'border-l-2 border-l-destructive':''}`}>
        <Link scroll={false} href={personHrefs[row.id]??'#'} className="font-semibold text-foreground hover:text-primary hover:underline">{row.name}</Link>
-       {row.flag==='block'&&<span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-destructive align-middle"/>}
+       {/* 251eb59b: the flag dot sits beside the name (red: blocking; amber: other flags), so no extra column is needed. */}
+       {row.flag&&<span role="img" aria-label={t('people.flags',{count:row.flagCount})} className={`ml-1 inline-block size-2 rounded-full align-middle ${row.flag==='block'?'bg-destructive':'bg-amber-500'}`}/>}
        {row.tags.map(tag=><span key={tag} className="ml-1 rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t(`tags.${tag}`)}</span>)}
        <span className="block max-w-48 truncate text-[11px] text-muted-foreground">{[f?.title,f?.department].filter(Boolean).join(' · ')||row.employeeCode}</span>
        <span className="block max-w-48 truncate text-[11px] text-muted-foreground">{[f?.location,f?.costCentre].filter(Boolean).join(' · ')}</span>
@@ -101,13 +101,12 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
       <td className="border-t border-border px-1.5 py-2 text-right font-semibold tabular-nums">{money(row.newBasicCents,locale)}<span className="block text-[11px] font-normal text-muted-foreground">{t('people.cr',{value:ratio(row.crAfterBp,locale)})}</span></td>
       {show('bonus')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.withhold?.bonus?t('people.withheld'):row.bonusCents?money(row.bonusCents,locale):row.lumpCents?<>{row.editable.lump?<EditCell row={row} field="lumpCents" label={t('people.lump')} placeholder={(row.lumpCents/100).toFixed(2)} step="0.01"/>:money(row.lumpCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.lump')}</span></>:'—'}
        {row.bonusCents!=null&&row.bonusCents>0&&row.multiplierBp!=null&&<span className="block text-[11px] text-muted-foreground">{t('people.months',{months:ratio(row.bonusMonthsBp,locale)})}</span>}</td>}
-      <td className="border-t border-border px-1.5 py-2 text-center">{row.flag?<span aria-label={t('people.flags',{count:row.flagCount})} className={`inline-block size-2 rounded-full ${row.flag==='block'?'bg-destructive':'bg-amber-500'}`}/>:null}</td>
      </tr>;})}</tbody>
     {list.length>0&&<tfoot className="sticky bottom-0 z-20 bg-muted"><tr className="font-semibold">
      <th scope="row" colSpan={show('history')?4:3} className="sticky left-0 z-10 bg-muted px-1.5 py-2 text-left">{t('people.totalRow',{count:totals.people})}</th>
      {show('currentBasic')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.basicCents,locale)}</td>}<td colSpan={2+(show('promotion')?1:0)+(show('special')?1:0)}/>
      <td className="px-1.5 py-2 text-right tabular-nums">{money(totals.newBasicCents,locale)}</td>
-     {show('bonus')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.bonusCents+totals.lumpCents,locale)}</td>}<td/>
+     {show('bonus')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.bonusCents+totals.lumpCents,locale)}</td>}
     </tr></tfoot>}
    </table>
    {!list.length&&<p className="p-6 text-sm text-muted-foreground">{emptyText}</p>}

@@ -87,7 +87,7 @@ it('renders the Reward Desk v42 Team Review, Approvals and Activity for each of 
   // 251eb59b: the People table fits a 1366 px laptop screen beside the side menu without scrolling sideways.
   if(step.persona==='ceoA'){
    await page.setViewportSize({width:1366,height:900});await settle(page);
-   const fit=await page.locator('[data-team-people]').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth}));
+   const fit=await page.locator('[data-team-people]').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth,table:(node.querySelector('table') as HTMLElement|null)?.offsetWidth??0,columns:[...node.querySelectorAll('thead th')].map(th=>Math.round((th as HTMLElement).getBoundingClientRect().width))}));
    writeFileSync(join(evidence,'rd42-team-people-fit-1366.json'),JSON.stringify(fit));
    await page.screenshot({path:join(evidence,'rd42-team-form-ceoA-1366.png'),fullPage:true});
    expect(fit.scroll,`People table width at 1366 px ${JSON.stringify(fit)}`).toBeLessThanOrEqual(fit.client+1);

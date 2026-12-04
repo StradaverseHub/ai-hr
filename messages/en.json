@@ -49731,7 +49731,6 @@
       "newBasic": "New basic",
       "bonus": "Bonus",
       "lump": "Lump sum",
-      "flag": "Flags",
       "flags": "{count, plural, one {# flag} other {# flags}}",
       "jg": "JG {grade}",
       "cr": "CR {value}",

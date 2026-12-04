@@ -49731,7 +49731,6 @@
       "newBasic": "புதிய அடிப்படை",
       "bonus": "போனஸ்",
       "lump": "மொத்தத் தொகை",
-      "flag": "கொடிகள்",
       "flags": "{count, plural, one {# கொடி} other {# கொடிகள்}}",
       "jg": "JG {grade}",
       "cr": "CR {value}",
