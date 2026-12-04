@@ -27,7 +27,7 @@ describe('an inactive custom Movement keeps its authorized Edit behavior metadat
   expect(screen.getByText(messages.people.detail.movement.detail.afterChanges)).toBeInTheDocument();
   expect(container.querySelector('select[name="kind"]')).toHaveValue(inactive.code);
   expect(screen.getByRole('option',{name:inactive.label})).toHaveValue(inactive.code);
-  expect(container.querySelector('select[name="departmentId"]')).toHaveValue('department-a');
+  expect(container.querySelector('input[type="hidden"][name="departmentId"]')).toHaveValue('department-a'); // de4294b2 — searchable Combobox
   expect(container.querySelector('input[name="basicSalary"]')).toHaveValue(3500);
   expect(container.querySelector('select[name="companyId"]')).toBeNull();
   expect(screen.queryByRole('option',{name:'Other inactive type'})).toBeNull();

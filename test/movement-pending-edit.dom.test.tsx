@@ -2,7 +2,7 @@ vi.mock('../components/derived-organisation-fields',()=>({useDerivedOrganisation
 import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach,describe,it,expect,vi} from 'vitest';
-import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {NextIntlClientProvider} from 'next-intl';
 import {MovementNewEvent,type MovementCurrentValues} from '../app/admin/personnel/[employmentId]/movement-new-event';
 import {PERSONNEL_FIELDS} from '../lib/personnel-field-registry';
@@ -18,12 +18,16 @@ const base={employmentId:'fictional-subject',today,isBlacklisted:false,current,d
 const edit=(kind:string,pendingInput:Record<string,string|null>)=>({movementId:'fictional-pending',kind,effectiveDate:day(14),endDate:null,remarks:'Original fictional remarks',allowedKinds:[kind],payrollWarning:false,pendingInput});
 const mount=(props:Parameters<typeof MovementNewEvent>[0])=>render(<NextIntlClientProvider locale="en" messages={messages} onError={e=>{throw e;}}><MovementNewEvent {...props}/></NextIntlClientProvider>);
 afterEach(()=>{cleanup();vi.clearAllMocks();});
+// de4294b2 — the long pickers are searchable Comboboxes: a button that opens a listbox, and a hidden input the form posts.
+const picked=(container:HTMLElement,name:string)=>container.querySelector(`input[type="hidden"][name="${name}"]`);
+function pick(container:HTMLElement,field:string,option:string){fireEvent.click(container.querySelector(`[data-field="${field}"] button[aria-haspopup="listbox"]`)!);fireEvent.mouseDown(within(screen.getByRole('listbox')).getByRole('option',{name:option}));}
 async function submit(container:HTMLElement){fireEvent.change(container.querySelector('input[name="reason"]')!,{target:{value:'Fictional correction'}});fireEvent.submit(container.querySelector('form')!);await waitFor(()=>expect(actions.editMovementEventAction).toHaveBeenCalledTimes(1));return actions.editMovementEventAction.mock.calls[0][0];}
 
 describe('pending Movement Edit retains its saved target independently of current information',()=>{
  it('submits the saved future manager after a date/remarks-only correction, without freezing current defaults',async()=>{
   const {container}=mount({...base,edit:edit('reportingLineChange',{managerEmploymentId:'manager-dest'})});
-  expect(container.querySelector('select[name="managerEmploymentId"]')).toHaveValue('manager-dest');
+  expect(picked(container,'managerEmploymentId')).toHaveValue('manager-dest');
+  expect(container.querySelector('[data-field="managerEmploymentId"] button')).toHaveTextContent('Fictional Destination Manager');
   expect(screen.getByText('3000.00')).toBeInTheDocument(); // Current salary stays the current baseline.
   fireEvent.change(container.querySelector('input[name="effectiveDate"]')!,{target:{value:day(15)}});
   fireEvent.change(container.querySelector('input[name="remarks"]')!,{target:{value:'Corrected fictional remarks'}});
@@ -33,11 +37,21 @@ describe('pending Movement Edit retains its saved target independently of curren
  });
  it('prefills destination-company controls and saved salary/explicit clears while retaining changed optional fields',async()=>{
   const {container}=mount({...base,edit:edit('entityTransfer',{companyId:'company-b',departmentId:'department-b',managerEmploymentId:'manager-dest',basicSalary:'3500',positionId:null})});
-  expect(container.querySelector('select[name="companyId"]')).toHaveValue('company-b');expect(container.querySelector('select[name="departmentId"]')).toHaveValue('department-b');
-  expect(container.querySelector('select[name="managerEmploymentId"]')).toHaveValue('manager-dest');expect(container.querySelector('input[name="basicSalary"]')).toHaveValue(3500);
+  expect(container.querySelector('select[name="companyId"]')).toHaveValue('company-b');expect(picked(container,'departmentId')).toHaveValue('department-b');
+  expect(picked(container,'managerEmploymentId')).toHaveValue('manager-dest');expect(container.querySelector('input[name="basicSalary"]')).toHaveValue(3500);
   expect(screen.getByText('3000.00')).toBeInTheDocument();expect(screen.getAllByText('Fictional Main').length).toBeGreaterThan(0);
-  fireEvent.change(container.querySelector('select[name="gradeId"]')!,{target:{value:'grade-b'}});
+  pick(container,'gradeId','Fictional Grade B');expect(picked(container,'gradeId')).toHaveValue('grade-b');
   const data=await submit(container);expect(data.get('companyId')).toBe('company-b');expect(data.get('departmentId')).toBe('department-b');expect(data.get('basicSalary')).toBe('3500');expect(data.get('positionId')).toBe('');expect(data.get('gradeId')).toBe('grade-b');
+ });
+ it('de4294b2: a searchable picker set back to its original value still counts as touched and is posted',async()=>{
+  const {container}=mount({...base,edit:edit('reportingLineChange',{managerEmploymentId:'manager-dest'})});
+  expect(picked(container,'gradeId')).toHaveValue('');
+  pick(container,'gradeId','Fictional Grade B');expect(picked(container,'gradeId')).toHaveValue('grade-b');
+  pick(container,'gradeId',messages.people.detail.movement.form.none);expect(picked(container,'gradeId')).toHaveValue('');
+  const data=await submit(container);
+  // A native select reported this through its bubbling change event; the Combobox reports it through onValueChange.
+  expect(data.has('gradeId'),'touched, so not dropped as an untouched default').toBe(true);expect(data.get('gradeId')).toBe('');
+  expect(data.has('departmentId'),'untouched fields are still omitted').toBe(false);
  });
  it('fails closed when a saved reference is no longer in authorized choices instead of silently selecting None',()=>{
   const {container}=mount({...base,managers:[],edit:edit('reportingLineChange',{managerEmploymentId:'manager-dest'})});

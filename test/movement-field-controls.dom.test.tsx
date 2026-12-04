@@ -266,7 +266,8 @@ describe('1d58019a Step 2 — the New Event form follows the type’s Field Cont
     const { container } = newEvent([{ code: 'redeployment', label: 'Redeployment', behaviourKind: 'transfer', rules }]);
     expect(container.querySelector('[data-field="orgDivision"]'), 'excluded: not drawn').toBeNull();
     expect(container.querySelector('[name="orgDivision"]')).toBeNull();
-    expect(container.querySelector('select[name="positionId"]'), 'not editable: no control').toBeNull();
+    // de4294b2 — the pickers are searchable Comboboxes now (a button plus a hidden input), so look for any control by name.
+    expect(container.querySelector('[name="positionId"]'), 'not editable: no control').toBeNull();
     expect(screen.getByTestId('readonly-positionId').textContent).toBe('Fictional Analyst');
     expect(container.querySelector('[data-field="departmentId"]')!.getAttribute('data-must-change')).toBe('true');
     expect(container.querySelector('[data-field="departmentId"]')!.textContent).toContain(tf.mustChange);
@@ -285,7 +286,10 @@ describe('1d58019a Step 2 — the New Event form follows the type’s Field Cont
     expect(alert.textContent).toContain(tf.mustChangeRefused.split('{field}')[1].trim().split('.')[0]);
     expect(createAction).not.toHaveBeenCalled();
 
-    await user.selectOptions(container.querySelector('select[name="departmentId"]') as HTMLSelectElement, 'department-b');
+    // de4294b2 — Department is the searchable Combobox: open it and pick the row, as a user does.
+    await user.click(container.querySelector('[data-field="departmentId"] button[aria-haspopup="listbox"]') as HTMLButtonElement);
+    await user.click(screen.getByRole('option', { name: 'Fictional B dept' }));
+    expect(container.querySelector('input[type="hidden"][name="departmentId"]')).toHaveValue('department-b');
     fireEvent.submit(container.querySelector('form')!);
     await waitFor(() => expect(createAction).toHaveBeenCalled());
     const posted = createAction.mock.calls[0]![0] as FormData;
@@ -296,7 +300,7 @@ describe('1d58019a Step 2 — the New Event form follows the type’s Field Cont
 
   it('a type with no Field Controls renders exactly today’s grid', () => {
     const { container } = newEvent([{ code: 'transfer', label: null, behaviourKind: 'transfer' }]);
-    expect(container.querySelector('select[name="positionId"]')).not.toBeNull();
+    expect(container.querySelector('input[type="hidden"][name="positionId"]')).not.toBeNull(); // de4294b2 — Combobox transport
     expect(container.querySelector('[data-field="orgDivision"]')).not.toBeNull();
     expect(container.querySelector('[data-must-change="true"]')).toBeNull();
     expect(container.querySelector('input[type="file"]')).toBeNull();
