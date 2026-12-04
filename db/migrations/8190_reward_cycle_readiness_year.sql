@@ -1,28 +1,33 @@
 -- Board c0d8f827: Cycle readiness live checks cover the whole reward year, state what they counted, use the window
 -- opening date and the performance year. docs/adr/2026-11-30-reward-desk-cycle-readiness.md (amended 4 December 2026)
--- records the decision. Built on 7960 (cycle settings), 8010 (per-company readiness) and 8060 (Review Plans members).
+-- records the decision. Built on 7960 (cycle settings), 8010 (per-company readiness), 8060 (Review Plans day) and 8170
+-- (board 3ce28eef: one cycle per reward year, app.reward_year_cycle_of; one company list per reward year,
+-- app.reward_year_companies). 8170 replaces none of the functions restated here; each is its 7960/8010 body with the
+-- marked c0d8f827 changes.
 --
--- Functions only: two new internal helpers and four replaced functions (CREATE OR REPLACE keeps owners, signatures and
+-- Functions only: one new internal helper and four replaced functions (CREATE OR REPLACE keeps owners, signatures and
 -- EXECUTE grants). No table, column, row, policy or grant changes; no backfill.
 --  1. app.reward_cycle_setting_valid (7960; the reward_cycle_setting CHECK): an optional windowOpens date. Absent (every
 --     saved row today) stays valid; present, it must be a date before the cycle's Company CEO due date. Existing rows
 --     are not rechecked and stay valid.
---  2. app.reward_readiness_year_companies (internal, new): the reward year's company list, read through the Review
---     Plans membership owner (app.reward_review_plan_members, 8060: grid members, never "Companies left out"). Board
---     3ce28eef replaces this one body with its year list (app.reward_year_companies); nothing else here changes then.
---  3. app.reward_readiness_cycles (internal, new): one entry per reward year (the year's latest cycle holding an annual
---     review, the cycle Eligibility & dates and Organisation & route open on) and the chosen year's cycle.
---  4. app.reward_cycle_company_facts (8010): rows for every live annual review of the reward year, whichever cycle of
---     that year holds it, plus (whole-year reads only, p_units NULL) one row with a NULL review for each listed company
---     without one: PAT and the Review Plans choices from their year owners, the three named people from the cycle's
---     Organisation & route seats (reward_org_seat). Data checks and approval roles are NULL there (they need a review).
---  5. app.reward_cycle_readiness (8010 body): the year's companies and reviews, every count with what it counted (its
+--  2. app.reward_readiness_cycles (internal, new): the picker, one entry per reward year (the Review Plans years and the
+--     years with an annual review, as Organisation & route lists them), each the year's cycle as 8170 owns it
+--     (app.reward_year_cycle_of), and the chosen year's cycle. Cycle readiness, Eligibility & dates and Organisation &
+--     route therefore open the same cycle of a year, with its settings, seats and sign-offs.
+--  3. app.reward_cycle_company_facts (8010): rows for every live annual review of the reward year (until a year's older
+--     cycles are merged, app.reward_year_cycle_merge, a review may still sit in another cycle of that year, as
+--     app.reward_year_companies also reads it), plus (whole-year reads only, p_units NULL) one row with a NULL review for
+--     each company of the year's list (app.reward_year_companies on the Review Plans day, left_out NULL) without one: PAT
+--     and the Review Plans choices from their year owners, the three named people from the cycle's Organisation & route
+--     seats (reward_org_seat). Data checks and approval roles are NULL there (they need a review).
+--  4. app.reward_cycle_readiness (8010 body): the year's companies and reviews, every count with what it counted (its
 --     denominator), the window opening date from the cycle settings (the retired Review Set-up expectedRelease is no
 --     longer read), route dates for companies without their own calendar from the cycle settings, Company CEO dates
 --     before the window counted (c01Early), and the performance year.
---  6. app.reward_cycle_companies (8010 body): rows for listed companies without a review (no unit, not openable here);
---     a review held in another cycle of the year is listed but opened from its own cycle until 3ce28eef brings it in.
--- Every read stays one set-based statement for the whole year: no per-company loop, no lock.
+--  5. app.reward_cycle_companies (8010 body): rows for listed companies without a review (no unit, not openable here);
+--     a review still held in another cycle of the year is listed but opened from its own cycle until the merge.
+-- Every read stays one set-based statement for the whole year: no per-company loop, no lock. The year's list is read
+-- once per statement (the facts reader is MATERIALIZED where the Checklist reuses it).
 CREATE OR REPLACE FUNCTION app.reward_cycle_setting_valid(s jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
  SELECT jsonb_typeof(s)='object' AND jsonb_typeof(s->'due')='object'
   AND (SELECT bool_and(coalesce(s->>k ~ '^\d{4}-\d{2}-\d{2}$',false)) FROM unnest(ARRAY['joinedBefore','confirmedBy','confirmationPayChangeFrom','blockedFrom','blockedTo',
@@ -40,20 +45,14 @@ CREATE OR REPLACE FUNCTION app.reward_cycle_setting_valid(s jsonb) RETURNS boole
    OR (coalesce(s->>'windowOpens' ~ '^\d{4}-\d{2}-\d{2}$',false) AND s->>'windowOpens'<s->'due'->>'bu'))
 $$;
 --> statement-breakpoint
-CREATE FUNCTION app.reward_readiness_year_companies(p_year integer) RETURNS TABLE(company_id uuid,business_unit_id uuid)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp SET jit=off AS $$
- SELECT m.company_id,m.business_unit_id FROM app.reward_review_plan_members(p_year,app.reward_review_plan_day(p_year,NULL)) m WHERE m.left_out IS NULL
-$$;
---> statement-breakpoint
-REVOKE ALL ON FUNCTION app.reward_readiness_year_companies(integer) FROM PUBLIC;
---> statement-breakpoint
 CREATE FUNCTION app.reward_readiness_cycles(p_cycle uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- WITH y AS (SELECT DISTINCT ON (c.year) c.id,c.name,c.year FROM public.reward_cycle c
-   WHERE c.tenant_id=app.current_tenant_id()
-    AND EXISTS(SELECT 1 FROM public.reward_unit u WHERE u.tenant_id=c.tenant_id AND u.cycle_id=c.id AND u.kind='annual' AND u.deleted_at IS NULL)
-   ORDER BY c.year DESC,c.created_at DESC,c.id),
- l AS (SELECT y.id,y.name,y.year FROM y ORDER BY y.year DESC LIMIT 50)
+ WITH y AS (SELECT p.year FROM public.reward_plan_year p WHERE p.tenant_id=app.current_tenant_id()
+   UNION SELECT c.year FROM public.reward_cycle c WHERE c.tenant_id=app.current_tenant_id()
+    AND EXISTS(SELECT 1 FROM public.reward_unit u WHERE u.tenant_id=c.tenant_id AND u.cycle_id=c.id AND u.kind='annual' AND u.deleted_at IS NULL)),
+ -- The year's cycle is 8170's (app.reward_year_cycle_of), never re-derived here; at most 50 years.
+ l AS (SELECT c.id,c.name,y.year FROM y CROSS JOIN LATERAL (SELECT app.reward_year_cycle_of(y.year) AS id) k
+   JOIN public.reward_cycle c ON c.tenant_id=app.current_tenant_id() AND c.id=k.id ORDER BY y.year DESC LIMIT 50)
  SELECT jsonb_build_object(
   'cycles',coalesce((SELECT jsonb_agg(jsonb_build_object('id',l.id,'name',l.name,'year',l.year) ORDER BY l.year DESC) FROM l),'[]'::jsonb),
   'chosen',coalesce((SELECT l.id FROM l JOIN public.reward_cycle p ON p.id=p_cycle AND p.tenant_id=app.current_tenant_id() AND p.year=l.year),
@@ -62,21 +61,24 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_readiness_cycles(uuid) FROM PUBLIC;
 --> statement-breakpoint
--- 4. 8010 body with the marked c0d8f827 changes.
+-- 3. 8010 body with the marked c0d8f827 changes.
 CREATE OR REPLACE FUNCTION app.reward_cycle_company_facts(p_cycle uuid,p_today date,p_units uuid[],p_data boolean)
 RETURNS TABLE(unit_id uuid,company_id uuid,business_unit_id uuid,status text,snapshot_date date,uploaded boolean,preparation_required boolean,
  released boolean,released_at timestamp with time zone,released_by_person uuid,plan_type text,pat boolean,salary_structure boolean,bonus_matrix boolean,
  company_ceo boolean,bu_ceo boolean,pbp boolean,missing_roles text[],data_blockers integer,data_certified boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH cy AS (SELECT c.id,c.year,c.tenant_id FROM public.reward_cycle c WHERE c.id=p_cycle AND c.tenant_id=app.current_tenant_id()),
- -- c0d8f827: every live annual review of the reward year, whichever cycle of the year holds it.
+ -- c0d8f827: every live annual review of the reward year (one cycle per year since 8170; until the merge, whichever
+ -- cycle of the year still holds it, as app.reward_year_companies reads it).
  u AS (SELECT r.id,r.company_id,r.business_unit_id,r.status,r.snapshot_date,r.preparation_required,cy.year,cy.tenant_id AS t
    FROM cy JOIN public.reward_cycle yc ON yc.tenant_id=cy.tenant_id AND yc.year=cy.year
    JOIN public.reward_unit r ON r.tenant_id=cy.tenant_id AND r.cycle_id=yc.id
    WHERE r.kind='annual' AND r.deleted_at IS NULL AND r.status NOT IN('withdrawn','rejected') AND (p_units IS NULL OR r.id=ANY(p_units))),
- -- c0d8f827: the year's listed companies without a live review (whole-year reads only).
- nr AS MATERIALIZED (SELECT DISTINCT ON (l.company_id) l.company_id,l.business_unit_id FROM cy CROSS JOIN LATERAL app.reward_readiness_year_companies(cy.year) l
-   WHERE p_units IS NULL AND NOT EXISTS(SELECT 1 FROM u WHERE u.company_id=l.company_id) ORDER BY l.company_id),
+ -- c0d8f827: the year's listed companies without a live review (whole-year reads only): 8170's one list per reward
+ -- year on the Review Plans day, read as app.reward_org_readiness_facts reads it (callers apply their own authority).
+ nr AS MATERIALIZED (SELECT DISTINCT ON (l.company_id) l.company_id,l.business_unit_id
+   FROM cy CROSS JOIN LATERAL app.reward_year_companies(cy.year,app.reward_review_plan_day(cy.year,NULL)) l
+   WHERE p_units IS NULL AND l.left_out IS NULL AND NOT EXISTS(SELECT 1 FROM u WHERE u.company_id=l.company_id) ORDER BY l.company_id),
  cand AS (SELECT m.user_id FROM public.reward_member m JOIN u ON u.id=m.unit_id AND m.tenant_id=u.t
    UNION SELECT gg.user_id FROM cy JOIN public.reward_group_role_grant gg ON gg.tenant_id=cy.tenant_id AND gg.active
    UNION SELECT sg.user_id FROM cy JOIN public.reward_setup_grant sg ON sg.tenant_id=cy.tenant_id AND sg.active),
@@ -138,14 +140,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  FROM nr LEFT JOIN pat ON pat.company_id=nr.company_id LEFT JOIN plan ON plan.company_id=nr.company_id
 $$;
 --> statement-breakpoint
--- 5. The Checklist read, 8010 body with the marked c0d8f827 changes.
+-- 4. The Checklist read, 8010 body with the marked c0d8f827 changes.
 CREATE OR REPLACE FUNCTION app.reward_cycle_readiness(p_cycle uuid,p_today date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id(); chosen uuid; picked jsonb; cycles jsonb; result jsonb;
 BEGIN
  IF t IS NULL OR NOT coalesce(app.reward_cycle_readiness_allowed(),false) THEN RETURN NULL; END IF;
  IF p_today IS NULL THEN RAISE EXCEPTION 'The Kuala Lumpur date is required' USING ERRCODE='22004'; END IF;
- -- c0d8f827: one entry per reward year; a cycle of a year opens that year's cycle.
+ -- c0d8f827: one entry per reward year; a cycle of a year opens that year's cycle (app.reward_year_cycle_of, 8170).
  picked:=app.reward_readiness_cycles(p_cycle); cycles:=picked->'cycles'; chosen:=(picked->>'chosen')::uuid;
  IF chosen IS NULL THEN RETURN jsonb_build_object('cycles',cycles,'cycle',NULL); END IF;
  WITH cy AS (SELECT c.id,c.name,c.year,c.opened_at,c.open_reason,p.full_name AS opened_by_name
@@ -154,7 +156,7 @@ BEGIN
  -- c0d8f827: the cycle's settings: the window opening date, the route date defaults and the performance year.
  st AS (SELECT s.settings FROM public.reward_cycle_setting s WHERE s.tenant_id=t AND s.cycle_id=chosen),
  win AS (SELECT (SELECT CASE WHEN st.settings->>'windowOpens' ~ '^\d{4}-\d{2}-\d{2}$' THEN (st.settings->>'windowOpens')::date END FROM st) AS d),
- -- c0d8f827: the reward year's live annual reviews, whichever cycle of the year holds them.
+ -- c0d8f827: the reward year's live annual reviews (the year's cycle, or another cycle of the year until the merge).
  u AS (SELECT u.id,u.cycle_id,u.company_id,u.status,u.policy,u.snapshot_date,u.preparation_required FROM cy
    JOIN public.reward_cycle yc ON yc.tenant_id=t AND yc.year=cy.year JOIN public.reward_unit u ON u.tenant_id=t AND u.cycle_id=yc.id
    WHERE u.kind='annual' AND u.deleted_at IS NULL AND u.status NOT IN('withdrawn','rejected')),
@@ -277,7 +279,7 @@ BEGIN
  RETURN result;
 END $$;
 --> statement-breakpoint
--- 6. The Companies tab read, 8010 body with the marked c0d8f827 changes.
+-- 5. The Companies tab read, 8010 body with the marked c0d8f827 changes.
 CREATE OR REPLACE FUNCTION app.reward_cycle_companies(p_cycle uuid,p_today date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id(); whole boolean; chosen uuid; picked jsonb; cycles jsonb; result jsonb;

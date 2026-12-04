@@ -145,7 +145,7 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  // Boards 3d3b46d4 + 7662ab33: the Review Set-up list became Cycle readiness › Companies. A CTRO configures every
  // company, so this creator sees all three reviews there (not yet opened), without the Group Rewards Checklist. The
  // seatless creator view is checked with the company-scoped HR Admin below.
- // Each run creates its own cycle, so read the tab for each review's cycle.
+ // Since 3ce28eef (8170) every run joins the reward year's one cycle; read the tab for each review's cycle all the same.
  const cycleIds=[...new Set((await owner.db.execute<{id:string}>(sql`select cycle_id::text as id from reward_unit where id in(${unitA}::uuid,${unitB}::uuid,${unitGr}::uuid)`)).map(r=>r.id))];
  const reads=await Promise.all(cycleIds.map(id=>rewardCycleCompanies(c,id)));
  if(reads.some(r=>!r.allowed||!r.value))throw Error('The creator must see Cycle readiness › Companies');

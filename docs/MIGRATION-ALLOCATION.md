@@ -17,24 +17,23 @@ Group Rewards commands, the company-deletion remover `app.reward_org_delete_comp
 `app.reward_org_readiness_facts`, `app.reward_org_seat_set`, `app.reward_config_change_recipients`,
 `app.reward_review_plan_company_enqueue` and `app.reward_review_plan_company_tick`. The backfill records each open reward
 year's cycle and its first list (no review moves; no Access-exclusive lock). This entry carries no deployment authority.
+
 # Board c0d8f827: Cycle readiness live checks cover the reward year, 4 December 2026
 
 Reserve `8190_reward_cycle_readiness_year`, journal index `11590`, timestamp `1795495008190`, SQL SHA-256
-`9d9ea9466322c9ca2fb72f1ff0f5f417e999dc883b2dc0f47702343b5b863594`. Built on main `5e5f479a6f` (main and alpha identical),
-whose journal ends at `8160` (index `11560`); a scan of origin's branches and the builder worktrees found no other
-reservation above 8160. `8170` and `8180` are left free for board 3ce28eef (one company list and cycle per reward year),
-which this item depends on and which must sort before it. Depends on 7960 (cycle settings), 8010 (per-company readiness)
-and 8060 (Review Plans members).
+`06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b`. Reserved on main `5e5f479a6f` and rebuilt on main
+`fabaa5f372` (main and alpha identical), whose journal ends at `8170` (index `11570`, board 3ce28eef, installed on
+staging); 8190 sorts after it, and `8180` stays free. Not applied anywhere before this rebuild. Depends on 7960 (cycle
+settings), 8010 (per-company readiness), 8060 (the Review Plans day) and 8170 (`app.reward_year_cycle_of`,
+`app.reward_year_companies`); 8170 replaces none of the functions 8190 restates.
 
 Functions only: `app.reward_cycle_setting_valid(jsonb)` gains an optional `windowOpens` date before the Company CEO due
-date (absent stays valid; existing rows are not rechecked); new internal definers `app.reward_readiness_year_companies(integer)`
-and `app.reward_readiness_cycles(uuid)` (no application grant); `app.reward_cycle_company_facts(uuid,date,uuid[],boolean)`,
-`app.reward_cycle_readiness(uuid,date)` and `app.reward_cycle_companies(uuid,date)` are replaced in place with their
-signatures, owners and grants. No table, column, constraint, policy, grant or row change, no Access-exclusive lock, no
-backfill. If 3ce28eef lands first with `app.reward_year_companies`, only the body of
-`app.reward_readiness_year_companies` should point at it (a later migration). Admission must recheck both
-installations' watermarks, ordered applied hashes and every competing reservation. This entry carries no deployment
-authority.
+date (absent stays valid; existing rows are not rechecked); new internal definer `app.reward_readiness_cycles(uuid)`
+(the year picker over 8170's year cycle; no application grant); `app.reward_cycle_company_facts(uuid,date,uuid[],boolean)`
+(now reading 8170's year list directly), `app.reward_cycle_readiness(uuid,date)` and `app.reward_cycle_companies(uuid,date)`
+are replaced in place with their signatures, owners and grants. No table, column, constraint, policy, grant or row
+change, no Access-exclusive lock, no backfill. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. This entry carries no deployment authority.
 
 # Boards 43b22d5e + 63a82cd0: deleted Information corrected records decide nothing, 3 December 2026
 

@@ -135,16 +135,18 @@ Both cost the same for 60 companies as for one (`test/reward-cycle-readiness-rea
 
 Migration 8190 (functions only) and the Cycle readiness page.
 
-1. **One reward year, every listed company.** The Checklist and the Companies tab read the reward year, not one cycle:
-   every live annual review of the year, whichever cycle holds it, plus every company Review Plans lists for the year
-   (`app.reward_readiness_year_companies`, over the Review Plans membership owner). The picker has one entry per reward
-   year (the year's latest cycle holding an annual review, the cycle Eligibility & dates and Organisation & route open
-   on), is always shown, and the page opens on the latest year. A company without a review is listed as "Review not
-   created" with a link to Review Plans and only the checks that need no review (PAT, salary structure, bonus matrix
-   and the three named people, from Organisation & route); it cannot be opened from Companies. A review held in another
-   cycle of the year is listed and opened from its own cycle. Board 3ce28eef (one company list and one cycle per reward
-   year) replaces the body of `app.reward_readiness_year_companies` and makes the second rule moot; nothing else here
-   changes then.
+1. **One reward year, every listed company.** The Checklist and the Companies tab read the reward year, not one cycle,
+   on board 3ce28eef's year model (migration 8170): every live annual review of the year plus every company of the
+   year's one company list (`app.reward_year_companies` on the Review Plans day, the companies not left out), read
+   unscoped as `app.reward_org_readiness_facts` reads it, with each caller applying its own authority. The picker has
+   one entry per reward year (the Review Plans years and the years with an annual review), each the year's one cycle as
+   8170 owns it (`app.reward_year_cycle_of`: its recorded row, else the earliest cycle of the year holding a live annual
+   review), so Cycle readiness, Eligibility & dates and Organisation & route open the same cycle with the same settings,
+   seats and sign-offs; it is always shown and the page opens on the latest year. A company without a review is listed
+   as "Review not created" with a link to Review Plans and only the checks that need no review (PAT, salary structure,
+   bonus matrix and the three named people, from Organisation & route); it cannot be opened from Companies. Until a
+   year's older per-company cycles are merged into its cycle (`app.reward_year_cycle_merge`, the separate 8170 data
+   step), a review still held in another cycle of the year is counted and listed, and opened from its own cycle.
 2. **Counted results.** Every live check carries its denominator: "x of n" on an issue, "n of n" when in place. With
    nothing to count it is Not applicable (grey), neither in place nor an issue, and the summary ignores it; D05 and M05
    say "no PPCH companies in this cycle". Checks on staff data (D02, D03, D05, D06, D07, M01) read each review's own staff

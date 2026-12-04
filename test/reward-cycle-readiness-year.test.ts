@@ -3,10 +3,13 @@
  *
  * The fixture is a published Group structure of 72 companies, each in its own business unit, so all 72 are Review Plans
  * members for 2026. Half of them (36) have a 2026 annual review, split over two 2026 cycles (the way each Review Plans
- * run used to make its own cycle); the other 36 have none. A 2025 cycle holds one review. Independently of the code, the
+ * run used to make its own cycle, before board 3ce28eef's one cycle per year and its merge); the other 36 have none. The
+ * second 2026 run is recorded as the year's cycle (reward_year_cycle, 8170). A 2025 cycle holds one review and has no
+ * recorded row. Independently of the code, the
  * fixture chooses which companies have confirmed PAT, which reviews have their three named people seated, which companies
  * without a review have them on Organisation & route, and which reviewed people lack a talent rating. It proves:
- *  - one entry per reward year, the year's latest cycle, whichever 2026 cycle is asked for;
+ *  - one entry per reward year, the year's cycle as 8170 owns it (app.reward_year_cycle_of: the recorded row, else the
+ *    earliest cycle of the year with a review), whichever 2026 cycle is asked for;
  *  - every count is over the 72 companies (or the 36 reviews or their 36 people) and equals the sum over the Companies
  *    tab rows; companies without a review are listed as "Review not created", never openable here; reviews held in the
  *    other 2026 cycle are listed but opened from their own cycle;
@@ -14,7 +17,8 @@
  *  - D03 names the performance year saved in Eligibility & dates; route dates come from the cycle settings for a company
  *    without its own calendar; a Company CEO due date on or before the window opening date is counted;
  *  - the window opening date stays optional and before the Company CEO due date in the database and the service;
- *  - another tenant's cycles and companies never appear, and the two helpers are closed to the application role;
+ *  - another tenant's cycles and companies never appear, and the picker helper and 8170's year list are closed to the
+ *    application role;
  *  - the Checklist and the Companies tab cost the same statements for 72 companies as for one review. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
@@ -79,6 +83,8 @@ beforeAll(async()=>{
    {tenantId:b.tenantId,cycleId:cycle2025,companyId:companies[0].companyId,businessUnitId:companies[0].businessUnitId,policy:defaultPolicy(2025),snapshotDate:'2025-10-31',createdBy:userId}])
    .returning({id:schema.rewardUnit.id,companyId:schema.rewardUnit.companyId,cycleId:schema.rewardUnit.cycleId});
   for(const r of rows)if(r.cycleId!==cycle2025)companies.find(c=>c.companyId===r.companyId)!.unitId=r.id;
+  // 8170: the second 2026 run is the year's recorded cycle (its earlier run waits for the merge).
+  await tx.execute(sql`insert into reward_year_cycle(tenant_id,year,cycle_id) values(${b.tenantId}::uuid,${year},${cycleNew}::uuid)`);
   const unit2025=rows.find(r=>r.cycleId===cycle2025)!.id;
   await tx.insert(schema.rewardMember).values(reviewed.filter(c=>c.seated).flatMap(c=>(['bu','bg','pbp'] as const).map(role=>({tenantId:b.tenantId,unitId:c.unitId!,userId,role}))));
   await tx.execute(sql`insert into reward_org_seat(tenant_id,cycle_id,seat,scope_id,employment_id,updated_by)
@@ -97,12 +103,24 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 describe('c0d8f827 the whole reward year',()=>{
- it('opens one entry per reward year on the year\'s latest cycle, whichever 2026 cycle is asked for',async()=>{
+ it('opens one entry per reward year on the year\'s cycle (app.reward_year_cycle_of), whichever 2026 cycle is asked for',async()=>{
   const fromOld=await read(cycleOld),fromNew=await read(cycleNew),latest=await read(null);
   expect([fromOld.cycle.id,fromNew.cycle.id,latest.cycle.id]).toEqual([cycleNew,cycleNew,cycleNew]);
   expect(fromNew.cycles.map(c=>[c.id,c.year])).toEqual([[cycleNew,2026],[cycle2025,2025]]);
   expect((await read(cycle2025)).cycle.id).toBe(cycle2025);
   expect((await tab(cycleOld)).cycle.id).toBe(cycleNew);
+  // The same cycle Organisation & route and Eligibility & dates open (the one owner, 8170).
+  const owned=async()=>(await raw(tx=>tx.execute<{c:string}>(sql`select app.reward_year_cycle_of(${year}) as c`)))[0].c;
+  expect(await owned()).toBe(cycleNew);
+  // Without the recorded row the owner falls back to the year's earliest cycle with a review, and so does the page.
+  await raw(tx=>tx.execute(sql`delete from reward_year_cycle where tenant_id=${b.tenantId}::uuid and year=${year}`));
+  try{
+   expect(await owned()).toBe(cycleOld);
+   expect([(await read(cycleNew)).cycle.id,(await tab(null)).cycle.id]).toEqual([cycleOld,cycleOld]);
+  }finally{
+   await raw(tx=>tx.execute(sql`insert into reward_year_cycle(tenant_id,year,cycle_id) values(${b.tenantId}::uuid,${year},${cycleNew}::uuid)`));
+  }
+  expect((await read(null)).cycle.id).toBe(cycleNew);
  },120_000);
 
  it('counts over every company of the year, and every count equals the Companies tab rows',async()=>{
@@ -198,7 +216,7 @@ describe('c0d8f827 the whole reward year',()=>{
   const page=await read(foreign.id);
   expect(page.cycle.id).toBe(cycleNew);expect(page.cycles.map(c=>c.id)).not.toContain(foreign.id);expect(page.companies).toBe(COMPANIES);
   expect((await tab(foreign.id)).rows.map(r=>r.companyId)).not.toContain(other.companyId);
-  for(const call of [sql`select app.reward_readiness_cycles(${cycleNew}::uuid)`,sql`select * from app.reward_readiness_year_companies(2026)`]){
+  for(const call of [sql`select app.reward_readiness_cycles(${cycleNew}::uuid)`,sql`select * from app.reward_year_companies(2026,'2026-12-01'::date)`]){
    const e=await withTenant(gr.ctx,tx=>tx.execute(call)).then(()=>null,(err:unknown)=>err);
    expect(errorCode(e)).toBe('42501');
   }

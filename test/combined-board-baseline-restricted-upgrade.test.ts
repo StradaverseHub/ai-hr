@@ -156,7 +156,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
  // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
- // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and two internal helpers only).
+ // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper only).
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[

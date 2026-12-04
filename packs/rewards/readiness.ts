@@ -41,11 +41,12 @@ export * from './readiness-model';
  * | G01 budgets | checked-preparation reviews whose budget inputs are missing or not set, or whose pool needs recalculation |
  *
  * Board c0d8f827 (migration 8190, docs/adr/2026-11-30-reward-desk-cycle-readiness.md amended 4 December 2026): the page
- * is one reward year. Its companies are the year's company list (Review Plans' members, through
- * app.reward_readiness_year_companies, which board 3ce28eef points at its year list) plus every company with a live
- * annual review of the year in any cycle of it; a company without a review counts in C01, C02, O02 and B02 (Organisation
- * & route seats, the cycle's route dates, PAT) and the staff-data checks say how many companies they covered. Every
- * count comes with what it counted; nothing to count is "Not applicable". The window opening date is Eligibility &
+ * is one reward year on board 3ce28eef's model (migration 8170): one cycle per year (app.reward_year_cycle_of, the
+ * cycle Eligibility & dates and Organisation & route open) and one company list per year (app.reward_year_companies).
+ * Its companies are the year's listed companies plus every company with a live annual review of the year; a company
+ * without a review counts in C01, C02, O02 and B02 (Organisation & route seats, the cycle's route dates, PAT) and the
+ * staff-data checks say how many companies they covered. Every count comes with what it counted; nothing to count is
+ * "Not applicable". The window opening date is Eligibility &
  * dates' windowOpens (reward_cycle_setting); C01 also counts companies whose Company CEO due date is before it. D03
  * names the performance year's end year (normally the reward year).
  */
@@ -91,8 +92,8 @@ function shape(raw:Raw|null,today:string):{allowed:boolean;value:RewardCycleRead
 }
 
 /** The page read: `allowed` false for anyone without the authority; `value` null when there is no annual cycle yet.
- *  `cycleId` picks that cycle's reward year (c0d8f827: one cycle per year, see app.reward_readiness_cycles); anything
- *  else falls back to the latest reward year. */
+ *  `cycleId` picks that cycle's reward year (c0d8f827: the year's one cycle, app.reward_year_cycle_of through
+ *  app.reward_readiness_cycles); anything else falls back to the latest reward year. */
 export async function rewardCycleReadiness(ctx:SessionContext,cycleId?:string|null){
  const id=cycleId&&uuid.safeParse(cycleId).success?cycleId:null,today=todayInKualaLumpur();
  return withRewardsTenant(ctx,async tx=>shape(await readTx(tx,id,today),today));
