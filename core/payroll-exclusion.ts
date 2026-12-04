@@ -24,7 +24,8 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
-import { employment, payrollExclusion } from '../db/schema';
+import { employment, payrollBatch, payrollExclusion } from '../db/schema';
+import { settingEnabled } from './entitlements';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { withPayrollHistoryTenant as withTenant } from './payroll-history-lock';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
@@ -544,6 +545,28 @@ export async function payrollExclusionRunCountTx(
     .from(employment)
     .where(payrollEmploymentBasePredicate(run as Parameters<typeof payrollEmploymentBasePredicate>[0], enabled));
   return { excluded: Number(row?.excluded ?? 0), partial: Number(row?.partial ?? 0) };
+}
+
+/**
+ * The run page's "Excluded from payroll" cell for a draft run: the run's company and month counted by
+ * payrollExclusionRunCountTx, in one read-only snapshot (the run row and one count). Null when the run is not readable.
+ */
+export function payrollExclusionRunCount(ctx: SessionContext, batchId: string): Promise<{ excluded: number; partial: number; companyId: string; payPeriod: string } | null> {
+  if (!UUID.test(batchId)) return Promise.resolve(null);
+  return withTenant(
+    ctx,
+    async (tx) => {
+      const [run] = await tx
+        .select({ id: payrollBatch.id, companyId: payrollBatch.companyId, payPeriod: payrollBatch.payPeriod, runType: payrollBatch.runType, payrollCycleId: payrollBatch.payrollCycleId })
+        .from(payrollBatch)
+        .where(eq(payrollBatch.id, batchId))
+        .limit(1);
+      if (!run) return null;
+      const counts = await payrollExclusionRunCountTx(tx, run, settingEnabled(ctx, 'payroll.individual_txn_pay_enabled'));
+      return { ...counts, companyId: run.companyId, payPeriod: run.payPeriod };
+    },
+    { readOnlySnapshot: true },
+  );
 }
 
 /**
