@@ -48,6 +48,9 @@ export type RewardFacts = {
    *  by recordRewardCaseDecision (Group Rewards, before release); absent on older entries and on undecided cases. */
   caseDecidedBy?: string; caseDecidedAt?: string; caseAgreedWithUserId?: string | null; caseAgreedWithName?: string;
 };
+/** 5932fc04 — what an active IR / ER case removes: a promotion, the year-end bonus (and lump sum), the salary increment. */
+export type RewardIrErEffects = { promotion: boolean; bonus: boolean; increment: boolean };
+export const rewardIrErActive = (effects: RewardIrErEffects | null | undefined): boolean => !!(effects && (effects.promotion || effects.bonus || effects.increment));
 export type Recommendation = {
   meritBp: number | null; promotionGrade: string | null; promotionBp: number | null; specialBp: number | null;
   multiplierBp: number | null; bonusCents: number | null; lumpCents: number | null; reason: string;
@@ -178,7 +181,11 @@ export type RewardSource = {
     talent: 'PIP/Improvement'|'Solid Core'|'Star'|'Super Star'|null;
     pip: boolean; promotion: boolean; specialReward: boolean; policyDigest: string; confirmedGrade?:string; confirmedTitle?:string; pipReason?:string; promotionReason?:string; specialRewardReason?:string } | null;
 };
-export type RewardEntry = { id: string; source: RewardSource; facts: RewardFacts; recommendation: Recommendation };
+/** 5932fc04: `caseEffects` is reward_entry.case_effects, the database's projection of the person's IR / ER cases for
+ *  the review's reward year (public.reward_er_case, migration 8310), kept while the review is open and frozen after.
+ *  Present (even all false), the case list governs and the earlier erCase / erDecision marks are ignored; absent (older
+ *  and posted reviews, off-cycle requests), the earlier marks apply. The application never writes it. */
+export type RewardEntry = { id: string; source: RewardSource; facts: RewardFacts; recommendation: Recommendation; caseEffects?: RewardIrErEffects | null };
 export type Plan = 'standard' | 'h' | 'ec';
 export type RewardFlag = { severity: 'block' | 'exception' | 'warning' | 'review'; code: string; message: string; entryId?: string };
 
@@ -227,8 +234,10 @@ export function rollRewardPolicyDates<T extends Pick<RewardPolicy, typeof REWARD
 /** Existing policy snapshots retain their historical grade rule until explicitly converted. */
 /** 112d05a0 — a PIP or ER case still to decide on the Data check: no outcome yet, or an outcome without a reason of
  *  10 characters. The same rule as the engine's ELIG-02 and the Data check blocker "case" (migration 7970). */
-export function rewardCaseUndecided(f: Pick<RewardFacts, 'erCase' | 'pipCase' | 'erDecision' | 'pipDecision' | 'caseReason'>): boolean {
-  return (f.erCase && f.erDecision === 'pending') || (f.pipCase && f.pipDecision === 'pending') || ((f.erCase || f.pipCase) && f.caseReason.trim().length < 10);
+export function rewardCaseUndecided(f: Pick<RewardFacts, 'erCase' | 'pipCase' | 'erDecision' | 'pipDecision' | 'caseReason'>, caseEffects?: RewardIrErEffects | null): boolean {
+  // 5932fc04: an IR / ER case on the case list needs no decision; only the earlier ER mark (no case effects) still does.
+  const er = f.erCase && !caseEffects;
+  return (er && f.erDecision === 'pending') || (f.pipCase && f.pipDecision === 'pending') || ((er || f.pipCase) && f.caseReason.trim().length < 10);
 }
 export function isSeniorPlanMember(policy: RewardPolicy, facts: RewardFacts, grade: string): boolean {
   return facts.seniorPlan || policy.seniorMembershipMode !== 'named-members' && policy.seniorGrades.includes(grade);

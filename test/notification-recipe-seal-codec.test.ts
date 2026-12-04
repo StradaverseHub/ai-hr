@@ -43,8 +43,8 @@ it('binds both complete qualified source contracts while refusing operational ov
  // the bulk-job completion notice (shared job kernel), the Attendance escalation reader (daa76ed4) and the board
  // release's Rewards configuration-change and limits-reapplied readers (60f1fdcd, fc804e8c),
  // and Review Plans' reward-unit.plan-rebound and reward-plan.company-added readers, and the off-cycle-opened
- // Company CEO notice (c0085e6b).
- expect(projection.recipeCount).toBe(77);expect(assessment.recipeCount).toBe(77);expect(projection.sha256).not.toBe(assessment.sha256);
+ // Company CEO notice (c0085e6b), and the IR / ER eligibility-changed approver notice (5932fc04).
+ expect(projection.recipeCount).toBe(78);expect(assessment.recipeCount).toBe(78);expect(projection.sha256).not.toBe(assessment.sha256);
  expect(projection.byteLength).toBe(projection.bytes.length);expect(assessment.byteLength).toBe(assessment.bytes.length);expect(assessment.byteLength).toBeLessThan(notificationRecipeSealFormat.maximumBytes);
  expect(()=>notificationRecipeSealBytes([],2)).toThrow();
  expect(()=>notificationRecipeSealBytes([{...row,eventType:'x'.repeat(notificationRecipeSealFormat.maximumBytes)}],2)).toThrow('byte bound');

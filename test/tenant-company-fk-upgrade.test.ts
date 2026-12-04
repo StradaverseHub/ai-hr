@@ -366,6 +366,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper, no key).
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
+ {idx:11710,version:'7',when:1795495008310,tag:'8310_reward_er_cases',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1756,6 +1758,23 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
+   // 8310 (5932fc04 + 8144aa3b): the case-list authority, the Group ER contact check, the list, the employee picker and
+   // the four commands are the application's; the projection, its insert stamp, the effects, the change-log writer,
+   // the effect text and the one-off backfill are owner only.
+   {fn:'app.reward_er_contact_current()',app:true},
+   {fn:'app.reward_er_case_allowed()',app:true},
+   {fn:'app.reward_er_case_effects(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_entry_case_effects_stamp()',app:false},
+   {fn:'app.reward_er_case_project(uuid,uuid,uuid[],integer)',app:false},
+   {fn:'app.reward_er_case_list(integer,text,uuid,uuid,text,integer,integer,date)',app:true},
+   {fn:'app.reward_er_case_employees(text,date)',app:true},
+   {fn:'app.reward_er_case_log(uuid,uuid,text,uuid,text,uuid[],text,jsonb,integer)',app:false},
+   {fn:'app.reward_er_case_effect_text(boolean,boolean,boolean)',app:false},
+   {fn:'app.reward_er_case_save(uuid,integer,uuid,integer,text,date,boolean,boolean,boolean,text,text,date)',app:true},
+   {fn:'app.reward_er_case_close(uuid,integer,text)',app:true},
+   {fn:'app.reward_er_case_upload_check(jsonb,date)',app:true},
+   {fn:'app.reward_er_case_upload_apply(jsonb,text,text,date)',app:true},
+   {fn:'app.reward_er_case_backfill()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2973,6 +2992,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_year_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_seen':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_change':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8310 (5932fc04): the IR / ER case list; no application grant, reached only through the 8310 definers.
+   'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

@@ -647,7 +647,9 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
     };
     // 8ad87ae8: people left out of the salary-increase base for a pay change, under the same hidden-record rule.
     const payWindow = (plan: 'standard' | 'h') => calculated.rows.some(e => e.plan === plan && !visibleIds.has(e.id)) ? null
-      : { count: calculated.budgets[plan].excludedCount, payrollCents: calculated.budgets[plan].excludedPayrollCents };
+      : { count: calculated.budgets[plan].excludedCount, payrollCents: calculated.budgets[plan].excludedPayrollCents,
+        // 5932fc04: people an active IR / ER case takes out of the pool base (count and salary only; no case detail).
+        irErCount: calculated.budgets[plan].irErCount, irErPayrollCents: calculated.budgets[plan].irErPayrollCents };
     // 4e3e1af7: who withheld the unit lump sum and when; the name only where the viewer may see that person.
     const [lumpDecision] = unit.policy.lumpUnitCents === 0 ? await tx.select({ at: domainEvent.occurredAt, actorName: person.fullName }).from(domainEvent)
       .leftJoin(appUser, eq(appUser.id, domainEvent.actorId)).leftJoin(person, and(eq(person.id, appUser.personId), visibleSeatHolder))
@@ -1306,10 +1308,12 @@ export async function importRewardFacts(ctx: SessionContext, unitId: string, rev
  *  decision stays on reward_entry.facts (erCase / pipCase, erDecision / pipDecision, caseReason) in the shape the
  *  engine already reads; caseDecidedBy / caseDecidedAt / caseAgreedWith* record who, when and with whom. The audit
  *  event carries the outcome, the actor and the PBP, never the reason text (ADR-0099). */
+// 5932fc04: IR / ER cases are recorded on Data Centre › IR / ER cases (packs/rewards/er-cases.ts) and apply without a
+// decision; marking a person as an ER case here is gone. The PIP decision stays. The older ER decision stays only for an
+// Employee Core ER mark with no case in the list (reward_entry.case_effects null), so such a review never stalls.
 export const rewardCaseDecisionSchema = z.discriminatedUnion('field', [
   z.object({ field: z.literal('er'), outcome: z.enum(['in', 'out']) }).strict(),
   z.object({ field: z.literal('pip'), outcome: z.enum(['lift', 'confirm']) }).strict(),
-  z.object({ field: z.literal('erCase'), outcome: z.enum(['mark', 'unmark']) }).strict(),
 ]);
 export async function recordRewardCaseDecision(ctx: SessionContext, raw: { unitId: string; entryId: string; revision: number; decision: unknown; reason: string; agreedWithUserId?: string | null; agreedWithName?: string | null }) {
   const unitId = idSchema.parse(raw.unitId), entryId = idSchema.parse(raw.entryId), revision = z.number().int().nonnegative().parse(raw.revision);
@@ -1330,7 +1334,7 @@ export async function recordRewardCaseDecision(ctx: SessionContext, raw: { unitI
     const entry = entries.find(e => e.id === entryId);
     if (!entry || !visibleEntry(entry, roles, ctx.personId) || entry.source.leftOn) throw new RewardError('This reward record is not available to you.');
     const f = factsSchema.parse(entry.facts);
-    if (decision.field === 'er' && !f.erCase || decision.field === 'pip' && !f.pipCase) throw new RewardError('This person has no such case to decide.');
+    if (decision.field === 'er' && (!f.erCase || entry.caseEffects) || decision.field === 'pip' && !f.pipCase) throw new RewardError('This person has no such case to decide.');
     // The PBP the decision was agreed with: one of the company's PBP seats, or (before Organisation & route names one) a typed name.
     let agreedWithName = typedName;
     if (agreedWithUserId) {
@@ -1340,10 +1344,9 @@ export async function recordRewardCaseDecision(ctx: SessionContext, raw: { unitI
       if (!seat) throw new RewardError('Choose the PBP of this company.');
       agreedWithName = seat.name ?? typedName;
     }
-    if (decision.field !== 'erCase' && !agreedWithName && !agreedWithUserId) throw new RewardError('Name the PBP the decision was agreed with.');
-    const before = decision.field === 'er' ? f.erDecision : decision.field === 'pip' ? f.pipDecision : f.erCase ? 'mark' : 'unmark';
-    const next: RewardFacts = decision.field === 'er' ? { ...f, erDecision: decision.outcome } : decision.field === 'pip' ? { ...f, pipDecision: decision.outcome }
-      : { ...f, erCase: decision.outcome === 'mark', erDecision: 'pending' };
+    if (!agreedWithName && !agreedWithUserId) throw new RewardError('Name the PBP the decision was agreed with.');
+    const before = decision.field === 'er' ? f.erDecision : f.pipDecision;
+    const next: RewardFacts = decision.field === 'er' ? { ...f, erDecision: decision.outcome } : { ...f, pipDecision: decision.outcome };
     const stampFacts: RewardFacts = factsSchema.parse({ ...next, caseReason: reason, caseDecidedBy: idSchema.parse(ctx.userId), caseDecidedAt: new Date().toISOString(),
       ...(agreedWithName ? { caseAgreedWithUserId: agreedWithUserId, caseAgreedWithName: agreedWithName } : {}) });
     await tx.update(rewardEntry).set({ facts: stampFacts, updatedAt: new Date() }).where(eq(rewardEntry.id, entryId));
@@ -2893,7 +2896,7 @@ async function preparationReadinessTx(tx:Tx,ctx:SessionContext,unit:typeof rewar
  return {
   snapshot:refresh.changes.length===0,
   // 112d05a0: every PIP and ER case is decided by Group Rewards on the Data check before release.
-  data:present.every(entry=>entry.facts.reviewed&&entry.facts.performance&&entry.facts.talent&&!rewardCaseUndecided(entry.facts))&&new Set(personIds).size===personIds.length,
+  data:present.every(entry=>entry.facts.reviewed&&entry.facts.performance&&entry.facts.talent&&!rewardCaseUndecided(entry.facts,entry.caseEffects))&&new Set(personIds).size===personIds.length,
   // 70d5e7c5: a window outside the review's own year blocks this step until Group Rewards fixes it.
   excluded:refresh.changes.length===0&&!!unit.policy.blockedFrom&&!!unit.policy.blockedTo&&!exclusionWindowOutsideYear(unit.policy),
   senior:!!state.selection?.confirmedBy&&entries.filter(entry=>entry.facts.seniorPlan).every(entry=>seniorGrade(entry.source.grade)),

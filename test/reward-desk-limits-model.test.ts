@@ -127,9 +127,9 @@ describe('f156ce40 grid rows (8000)',()=>{
 });
 
 describe('Rules and Access layout',()=>{
- it('lists v42\'s 34 rules once each, with words in every locale',()=>{
+ it('lists v42\'s 34 rules and the two 8144aa3b eligibility rows once each, with words in every locale',()=>{
   const keys=REWARD_RULE_CATEGORIES.flatMap(c=>c.rows.map(r=>r.key));
-  expect(keys).toHaveLength(34);expect(new Set(keys).size).toBe(34);
+  expect(keys).toHaveLength(36);expect(new Set(keys).size).toBe(36);
   for(const [locale,messages] of Object.entries(copies)){
    for(const c of REWARD_RULE_CATEGORIES){expect(typeof at(messages,`rewardDeskRules.categories.${c.key}.title`),`${locale} ${c.key}`).toBe('string');
     for(const r of c.rows)for(const part of ['title','what','limit'])expect(typeof at(messages,`rewardDeskRules.rows.${r.key}.${part}`),`${locale} ${r.key}.${part}`).toBe('string');}

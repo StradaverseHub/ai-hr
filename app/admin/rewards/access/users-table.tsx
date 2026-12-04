@@ -12,8 +12,8 @@ import { beginRewardViewAsAction } from './policy-actions';
 import { saveRewardAccessUserAction } from './users-actions';
 import { previewRewardAccessBatchAction, saveRewardAccessBatchAction } from './actions';
 
-type FormRole = 'gr' | 'ctro' | 'hr_admin' | 'ec' | 'pbp' | 'payroll' | 'proxy';
-const WHOLE_GROUP: readonly FormRole[] = ['gr', 'ctro', 'hr_admin', 'ec'];
+type FormRole = 'gr' | 'ctro' | 'hr_admin' | 'ec' | 'er_contact' | 'pbp' | 'payroll' | 'proxy';
+const WHOLE_GROUP: readonly FormRole[] = ['gr', 'ctro', 'hr_admin', 'ec', 'er_contact'];
 /** df0567ea: granted by a holder of Group Rewards, HR Admin or CTRO, or a group administrator. */
 const FULL_RIGHTS: readonly FormRole[] = ['gr', 'ctro', 'hr_admin'];
 const EXTRA_PAGES = ['review.view', 'analytics.view', 'approvals.view', 'rules.view'] as const;
@@ -43,7 +43,7 @@ export function RewardAccessUsersTable({ rows, people, companies, units, cycleId
   const today = todayInKualaLumpur();
   const options: ComboboxOption[] = useMemo(() => people.filter(p => p.id !== selfUserId).map(p => ({ value: p.id, label: p.name, description: p.description })), [people, selfUserId]);
   const editing = draft?.key ? rows.find(r => r.key === draft.key) ?? null : null;
-  const allowedRole = (r: FormRole) => FULL_RIGHTS.includes(r) ? canEditGroup : r === 'ec' ? canEditEc : true;
+  const allowedRole = (r: FormRole) => FULL_RIGHTS.includes(r) || r === 'er_contact' ? canEditGroup : r === 'ec' ? canEditEc : true;
   const listed: FormRole[] = [...WHOLE_GROUP, ...(cycleId ? ['pbp', 'payroll', 'proxy'] as const : [])];
   const roles: FormRole[] = listed.filter(allowedRole);
   const fresh = (): Draft => ({ key: null, userId: '', role: '', wholeGroup: false, companyIds: [], unitIds: [], coversUserId: '', validFrom: today, validTo: '', status: 'active', reason: '', extraPages: [], legacySetupId: null });
