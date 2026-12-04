@@ -6,7 +6,7 @@ import {withRewardsTenant} from '../../core/module-gate';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {appendEvents,actorOf} from '../../db/events';
 import {recordRewardConfigChangeTx,rewardConfigSummary} from './config-change';
-import {REWARD_READINESS_CODES,isRewardReadinessCode,isRewardCompanyCheck,rewardCompanyRows,rewardReadinessChecks,rewardReadinessSummary,rewardReadinessTask,
+import {REWARD_READINESS_CODES,isRewardReadinessCode,isRewardCompanyCheck,rewardCompanyRows,rewardReadinessChecks,rewardReadinessRatingsYear,rewardReadinessSummary,rewardReadinessTask,
  type RewardCompanyCheck,type RewardCompanyRow,type RewardReadinessCheck,type RewardReadinessFacts,type RewardReadinessLiveCode} from './readiness-model';
 export * from './readiness-model';
 
@@ -39,53 +39,72 @@ export * from './readiness-model';
  * | E01 cut-offs | reviews whose joiner and confirmation cut-offs are missing or outside the review year |
  * | E02 window and year | reviews whose off-cycle window is missing, reversed or outside the review year (the performance year is the review year) |
  * | G01 budgets | checked-preparation reviews whose budget inputs are missing or not set, or whose pool needs recalculation |
+ *
+ * Board c0d8f827 (migration 8190, docs/adr/2026-11-30-reward-desk-cycle-readiness.md amended 4 December 2026): the page
+ * is one reward year on board 3ce28eef's model (migration 8170): one cycle per year (app.reward_year_cycle_of, the
+ * cycle Eligibility & dates and Organisation & route open) and one company list per year (app.reward_year_companies).
+ * Its companies are the year's listed companies plus every company with a live annual review of the year; a company
+ * without a review counts in C01, C02, O02 and B02 (Organisation & route seats, the cycle's route dates, PAT) and the
+ * staff-data checks say how many companies they covered. Every count comes with what it counted; nothing to count is
+ * "Not applicable". The window opening date is Eligibility &
+ * dates' windowOpens (reward_cycle_setting); C01 also counts companies whose Company CEO due date is before it. D03
+ * names the performance year's end year (normally the reward year).
  */
 export type RewardCycleReadinessCycle={id:string;name:string;year:number;openedAt:string|null;openedByName:string|null;openReason:string|null;releasedReview:boolean};
 export type RewardCycleReadiness={
  cycles:{id:string;name:string;year:number}[];
  cycle:RewardCycleReadinessCycle;
- companies:number;reviews:number;companyCeoDue:string|null;windowOpens:string|null;
+ companies:number;reviews:number;reviewedCompanies:number;companyCeoDue:string|null;windowOpens:string|null;
+ /** c0d8f827: the year D03 names (the performance year's end, else the reward year) and today's Kuala Lumpur date, for
+  *  the dated timing and what is overdue. */
+ ratingsYear:number;today:string;
  signoffs:Record<string,{at:string;byName:string|null}>;
  checks:Record<RewardReadinessLiveCode,RewardReadinessCheck>;
  summary:ReturnType<typeof rewardReadinessSummary>;
  /** Opened, or treated as opened because a review of the cycle was already released before the gate existed. */
  open:boolean;
 };
-type Raw={cycles:{id:string;name:string;year:number}[];cycle:RewardCycleReadinessCycle|null;companies?:number;reviews?:number;companyCeoDue?:string|null;windowOpens?:string|null;
- signoffs?:{code:string;at:string;byName:string|null}[];facts?:Partial<RewardReadinessFacts>};
+type Raw={cycles:{id:string;name:string;year:number}[];cycle:RewardCycleReadinessCycle|null;companies?:number;reviews?:number;reviewedCompanies?:number;companyCeoDue?:string|null;windowOpens?:string|null;
+ performanceYearTo?:string|null;signoffs?:{code:string;at:string;byName:string|null}[];facts?:Partial<RewardReadinessFacts>};
 const uuid=z.uuid();
 export class RewardReadinessError extends Error{constructor(public code:'forbidden'|'invalid'|'reason'|'opened'|'notFound'|'cycleClosed',message:string){super(message);this.name='RewardReadinessError';}}
 
-async function readTx(tx:Tx,cycleId:string|null){
+async function readTx(tx:Tx,cycleId:string|null,today:string){
  // e19d105a: the same statement also reads the cycle's Data check certification (migration 7970) for D07.
  const [row]=await tx.execute<{value:Raw|null;cert:{blockers:number;certified:boolean}|null}>(sql`select x.v as value,
   case when x.v->'cycle'->>'id' is not null then app.reward_data_certification_state((x.v->'cycle'->>'id')::uuid) end as cert
-  from (select app.reward_cycle_readiness(${cycleId}::uuid,${todayInKualaLumpur()}::date) as v) x`);
+  from (select app.reward_cycle_readiness(${cycleId}::uuid,${today}::date) as v) x`);
  const value=row?.value??null;
  if(value&&row?.cert)value.facts={...value.facts,d07Blockers:row.cert.blockers,d07Certified:row.cert.certified};
  return value;
 }
-function shape(raw:Raw|null):{allowed:boolean;value:RewardCycleReadiness|null}{
+const isoDay=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null;
+function shape(raw:Raw|null,today:string):{allowed:boolean;value:RewardCycleReadiness|null}{
  if(!raw)return{allowed:false,value:null};
  if(!raw.cycle)return{allowed:true,value:null};
- const checks=rewardReadinessChecks(raw.facts??null,raw.cycle.year);
+ const ratingsYear=rewardReadinessRatingsYear(isoDay(raw.performanceYearTo),raw.cycle.year);
+ const windowOpens=isoDay(raw.windowOpens);
+ const checks=rewardReadinessChecks(raw.facts?{...raw.facts,c01Window:isoDay(raw.facts.c01Window)}:null,ratingsYear);
  const signoffs=Object.fromEntries((raw.signoffs??[]).filter(s=>isRewardReadinessCode(s.code)).map(s=>[s.code,{at:s.at,byName:s.byName}]));
- return{allowed:true,value:{cycles:raw.cycles??[],cycle:raw.cycle,companies:raw.companies??0,reviews:raw.reviews??0,companyCeoDue:raw.companyCeoDue??null,windowOpens:raw.windowOpens??null,
+ return{allowed:true,value:{cycles:raw.cycles??[],cycle:raw.cycle,companies:raw.companies??0,reviews:raw.reviews??0,reviewedCompanies:raw.reviewedCompanies??raw.companies??0,
+  companyCeoDue:isoDay(raw.companyCeoDue),windowOpens,ratingsYear,today,
   signoffs,checks,summary:rewardReadinessSummary(new Set(Object.keys(signoffs)),checks),open:!!raw.cycle.openedAt||raw.cycle.releasedReview}};
 }
 
 /** The page read: `allowed` false for anyone without the authority; `value` null when there is no annual cycle yet.
- *  `cycleId` picks a cycle with an annual review; anything else falls back to the latest year's cycle. */
+ *  `cycleId` picks that cycle's reward year (c0d8f827: the year's one cycle, app.reward_year_cycle_of through
+ *  app.reward_readiness_cycles); anything else falls back to the latest reward year. */
 export async function rewardCycleReadiness(ctx:SessionContext,cycleId?:string|null){
- const id=cycleId&&uuid.safeParse(cycleId).success?cycleId:null;
- return withRewardsTenant(ctx,async tx=>shape(await readTx(tx,id)));
+ const id=cycleId&&uuid.safeParse(cycleId).success?cycleId:null,today=todayInKualaLumpur();
+ return withRewardsTenant(ctx,async tx=>shape(await readTx(tx,id,today),today));
 }
 
 /** The Cycle readiness card on Group Rewards' Home (board 2a0572ae consumes it). Null without the authority or a cycle.
  *  One statement, the same read as the page. */
 export async function rewardCycleReadinessCard(ctx:SessionContext):Promise<{href:string;signedOff:number;total:number;liveIssues:number;open:number}|null>{
  if(!ctx.userId)return null;
- const read=await withRewardsTenant(ctx,async tx=>shape(await readTx(tx,null)));
+ const today=todayInKualaLumpur();
+ const read=await withRewardsTenant(ctx,async tx=>shape(await readTx(tx,null,today),today));
  if(!read.value)return null;
  const s=read.value.summary;
  return{href:'/admin/rewards/cycle-readiness',signedOff:s.signedOff,total:s.total,liveIssues:s.liveIssues,open:s.open};

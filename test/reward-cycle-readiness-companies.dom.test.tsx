@@ -99,6 +99,25 @@ describe('3d3b46d4 Cycle readiness › Companies',()=>{
   await waitFor(()=>expect(calls.open).toEqual([{cycleId:'cycle-1',unitIds:['u2'],reason:'Fictional board agreed to open now'}]));
   await waitFor(()=>expect(dialog.hasAttribute('open')).toBe(false));
  });
+ it('c0d8f827: lists a company without a review as "Review not created", with a link to Review Plans and only the checks that need no review',async()=>{
+  const none:RewardCompanyRow={...base,unitId:null,companyId:'c6',company:'Fictional Company 06',snapshotDate:null,failing:['pat','salaryStructure'],canOpen:false};
+  show('en',{rows:[...rows,none]});
+  const row=within(body()).getAllByRole('row')[5];
+  expect(within(row).getByText(t.status.noReview)).toBeTruthy();
+  expect(within(row).getByRole('link',{name:new RegExp(t.noReviewLink)}).getAttribute('href')).toBe('/admin/rewards/review-plans');
+  expect(within(row).queryByRole('link',{name:'Fictional Company 06'})).toBeNull();
+  expect(within(row).getAllByRole('listitem').map(li=>li.textContent?.replace(/^[✓✗]\s*/,'').replace(/^Not passing:\s*/,'').replace(/^Passing:\s*/,'').trim()))
+   .toEqual(['PAT','Salary structure','Bonus matrix','Company CEO','BU CEO','PBP']);
+  expect(within(row).getByRole('link',{name:new RegExp(t.checks.pat)}).getAttribute('href')).toBe('/admin/rewards/pat-inputs');
+  expect(within(row).queryByRole('checkbox')).toBeNull();
+  expect(screen.getByRole('radio',{name:`${t.status.noReview} 1`})).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio',{name:new RegExp(`^${t.status.noReview}`)}));
+  expect(shownCompanies()).toEqual(['Fictional Company 06'+t.noReviewLink+' ›']);
+  // Open all Ready and Select all leave it out.
+  fireEvent.click(screen.getByRole('radio',{name:new RegExp(`^${t.status.all}`)}));
+  fireEvent.click(screen.getByRole('button',{name:'Open all Ready (1)'}));
+  await waitFor(()=>expect(calls.open).toEqual([{cycleId:'cycle-1',unitIds:['u1'],reason:undefined}]));
+ });
  it('cannot open anything before the cycle is open, and points to the Checklist',()=>{
   show('en',{cycleOpen:false});
   expect(screen.getByRole('button',{name:'Open all Ready (1)'})).toBeDisabled();

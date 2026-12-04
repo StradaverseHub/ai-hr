@@ -8,10 +8,10 @@ import {Button,Card,ErrorBanner,Field,PageHeader,inputCls} from '@/components/ui
 import {REWARD_DATES_ROUTE_ROWS,rewardCycleSettingsDefaults,rewardOrganisation,rewardSettingsBanner,type RewardCycleSettings} from '@/packs/rewards/organisation';
 import {DateField} from './date-field';
 import {OffcycleSection} from './offcycle-section';
-import {resetEligibilityAction} from './actions';
+import {resetEligibilityAction,saveEligibilityDateAction} from './actions';
 
 type Search={cycle?:string;error?:string;field?:string;value?:string;issue?:string;at?:string};
-const ISSUES=['missing','reversed','caseAfterBu','routeOrder','returnedOrder','grade'] as const;
+const ISSUES=['missing','reversed','caseAfterBu','routeOrder','returnedOrder','grade','windowAfterBu'] as const;
 
 /** Board 08405a0f — Reward Desk › Configuration › Eligibility & dates, as v42 cfgDates (Group Rewards 07): the checks
  * banner, the ELIGIBILITY card (joiner, confirmation and confirmation-with-pay-change cut-offs, the salary increase
@@ -29,11 +29,12 @@ export default async function EligibilityPage({searchParams}:{searchParams:Promi
  const locale=await getLocale(),ed=data.canEdit,set=data.settings,defaults=rewardCycleSettingsDefaults(data.cycle.year);
  const day=(iso:string|null|undefined)=>iso&&/^\d{4}-\d{2}-\d{2}/.test(iso)?new Intl.DateTimeFormat(locale==='en'?'en-GB':locale,{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso.slice(0,10)}T00:00:00Z`)):(iso??'');
  const fields={cycleId:data.cycle.id,revision:String(data.revision),settings:JSON.stringify(set)};
+ // c0d8f827: the window opening date has no default; it is optional and can be cleared.
  const failed=sp.field&&sp.issue&&(ISSUES as readonly string[]).includes(sp.issue)?{field:sp.field,value:sp.value??'',issue:sp.issue,at:sp.at??''}:null;
  const labelOf=(field:string)=>t.has(`labels.${field.replace('.','_')}`)?t(`labels.${field.replace('.','_')}`):t('cycleDates');
  const issueText=(key:string,at:string)=>t(`issues.${key}`,{date:at?`, ${day(at)}`:''});
  const value=(key:string)=>key.startsWith('due.')?set.due[key.slice(4) as keyof RewardCycleSettings['due']]??'':String(set[key as keyof RewardCycleSettings]??'');
- const defaultOf=(key:string)=>key.startsWith('due.')?defaults.due[key.slice(4) as keyof RewardCycleSettings['due']]??'':String(defaults[key as keyof RewardCycleSettings]??'');
+ const defaultOf=(key:string)=>key.startsWith('due.')?defaults.due[key.slice(4) as keyof RewardCycleSettings['due']]??'':key==='windowOpens'?'':String(defaults[key as keyof RewardCycleSettings]??'');
  const input=(key:string,label:string)=>ed
   ?<DateField fields={fields} field={key} value={value(key)} label={label} invalid={failed?.field===key||data.issues.some(i=>i.field===key)} changed={value(key)!==defaultOf(key)}/>
   :<span className="font-mono text-[13px]">{day(value(key))||'—'}</span>;
@@ -66,6 +67,9 @@ export default async function EligibilityPage({searchParams}:{searchParams:Promi
     {range('performanceYearFrom','performanceYearTo',t('labels.performanceYear'),t('help.performanceYear'))}
    </Card>
    <Card className="px-4 pb-2 pt-4"><h2 className="mb-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{t('cycleDates')}</h2>
+    {row('windowOpens',t('labels.windowOpens'),t('help.windowOpens'),ed&&set.windowOpens?<ActionNavigateForm action={saveEligibilityDateAction} className="ml-2 inline">
+     {Object.entries(fields).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}<input type="hidden" name="field" value="windowOpens"/><input type="hidden" name="value" value=""/>
+     <button type="submit" className="text-xs font-semibold text-primary hover:underline">{t('clear')}</button></ActionNavigateForm>:null)}
     {row('snapshotDate',t('labels.snapshotDate'),t('help.snapshotDate'))}
     {row('caseDecisionBy',t('labels.caseDecisionBy'),t('help.caseDecisionBy'))}
     {REWARD_DATES_ROUTE_ROWS.map(k=><div key={k}>{row(`due.${k}`,t(`labels.due_${k}`),t(`help.due_${k}`))}</div>)}

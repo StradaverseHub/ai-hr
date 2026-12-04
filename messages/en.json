@@ -48993,7 +48993,9 @@
       "window": "Window opens",
       "windowNotSet": "Not set",
       "ceoDue": "Company CEO due {date}",
-      "ceoDueNotSet": "Company CEO due date not set"
+      "ceoDueNotSet": "Company CEO due date not set",
+      "windowSet": "Set the window opening date in Eligibility & dates",
+      "ceoDueEarly": "Company CEO due {date} is not after the window opens"
     },
     "openCycle": {
       "anyway": "Open the cycle anyway",
@@ -49005,7 +49007,15 @@
       "opened": "Opened {date} by {name}",
       "reasonLine": "Reason: {reason}",
       "releasedBefore": "Open: a review of this cycle was released before the readiness gate.",
-      "toast": "The cycle is open to Company CEOs."
+      "toast": "The cycle is open to Company CEOs.",
+      "dialogTitle": "Open the cycle to Company CEOs?",
+      "openItems": "{count, plural, one {# item is} other {# items are}} not yet signed off.",
+      "liveIssues": "{count, plural, one {# live check has an issue} other {# live checks have issues}}:",
+      "noLiveIssues": "No live check has an issue.",
+      "reasonPlaceholder": "Why the cycle opens before every item is signed off",
+      "logged": "The opening is logged with your name and today's date.",
+      "cancel": "Cancel",
+      "confirm": "Open the cycle"
     },
     "filters": {
       "label": "Show",
@@ -49213,65 +49223,104 @@
       "noIssues": "No issues found",
       "C01": {
         "ok": "Six due dates in order, payroll {date}",
-        "issue": "Due dates missing or out of order for {count, plural, one {# company} other {# companies}}"
+        "issue": "Due dates missing or out of order for {count, plural, one {# company} other {# companies}}",
+        "okOf": "{total, number} of {total, plural, one {# company has} other {# companies have}} six due dates in order, payroll {date}",
+        "issueOf": "{count, number} of {total, plural, one {# company has} other {# companies have}} due dates missing or out of order",
+        "early": "{count, plural, one {# company has its} other {# companies have their}} Company CEO due date on or before the window opens ({date})"
       },
       "C02": {
         "ok": "PIP / ER decided by {date}, before the Company CEO due date",
-        "issue": "PIP / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}"
+        "issue": "PIP / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}",
+        "okOf": "{total, number} of {total, plural, one {# company decides} other {# companies decide}} PIP / ER by {date}, before the Company CEO due date",
+        "issueOf": "{count, number} of {total, plural, one {# company has} other {# companies have}} a PIP / ER date that is not before the Company CEO due date"
       },
       "C04": {
         "ok": "{count, plural, one {# active user covers} other {# active users cover}} every company and role",
         "issue": "{count, plural, one {# company or BU} other {# companies or BUs}} without a CEO user",
-        "roles": "no active {roles} user"
+        "roles": "no active {roles} user",
+        "issueOf": "{count, number} of {total, plural, one {# company or BU review is} other {# company or BU reviews are}} without a CEO user"
       },
       "O02": {
-        "issue": "{count, plural, one {# company} other {# companies}} without a Company CEO, BU CEO or PBP picked"
+        "issue": "{count, plural, one {# company} other {# companies}} without a Company CEO, BU CEO or PBP picked",
+        "okOf": "{total, number} of {total, plural, one {# company has} other {# companies have}} a Company CEO, BU CEO and PBP picked",
+        "issueOf": "{count, number} of {total, plural, one {# company is} other {# companies are}} without a Company CEO, BU CEO or PBP picked"
       },
       "O04": {
         "ok": "{count, plural, one {# person} other {# people}} named",
         "issue": "{count, plural, one {# named person is} other {# named people are}} no longer active"
       },
       "D02": {
-        "issue": "{count, plural, one {# employee} other {# employees}} with a missing mandatory field"
+        "issue": "{count, plural, one {# employee} other {# employees}} with a missing mandatory field",
+        "okOf": "{total, number} of {total, plural, one {# employee has} other {# employees have}} every mandatory field",
+        "issueOf": "{count, number} of {total, plural, one {# employee is} other {# employees are}} missing a mandatory field"
       },
       "D03": {
-        "issue": "{count, plural, one {# eligible employee} other {# eligible employees}} without a {year} talent or performance rating"
+        "issue": "{count, plural, one {# eligible employee} other {# eligible employees}} without a {year} talent or performance rating",
+        "okOf": "{total, number} of {total, plural, one {# eligible person has} other {# eligible people have}} both {year} ratings",
+        "issueOf": "{count, number} of {total, plural, one {# eligible person is} other {# eligible people are}} without a {year} talent or performance rating"
       },
       "D05": {
-        "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a segment"
+        "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a segment",
+        "okOf": "{total, number} of {total, plural, one {# PPCH bonus-eligible employee has} other {# PPCH bonus-eligible employees have}} a segment",
+        "issueOf": "{count, number} of {total, plural, one {# PPCH bonus-eligible employee is} other {# PPCH bonus-eligible employees are}} without a segment",
+        "na": "Not applicable – no PPCH companies in this cycle"
       },
       "D06": {
-        "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor"
+        "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor",
+        "okOf": "{total, number} of {total, plural, one {# nomination has} other {# nominations have}} a business case and any required successor",
+        "issueOf": "{count, number} of {total, plural, one {# nomination is} other {# nominations are}} missing a business case or a required successor",
+        "na": "Not applicable – no nominations in this cycle"
       },
       "D07": {
         "issue": "{count, plural, one {# data blocker} other {# data blockers}} open across companies",
         "blockers": "{count, plural, one {# data blocker left on the Data check} other {# data blockers left on the Data check}}",
         "uncertified": "No data blockers · not yet certified",
-        "certified": "Data check certified"
+        "certified": "Data check certified",
+        "okOf": "{total, number} of {total, plural, one {# employee record is} other {# employee records are}} complete",
+        "issueOf": "{count, number} of {total, plural, one {# employee record has} other {# employee records have}} a data blocker"
       },
       "M01": {
-        "issue": "{count, plural, one {# grade} other {# grades}} without a salary range"
+        "issue": "{count, plural, one {# grade} other {# grades}} without a salary range",
+        "okOf": "{total, number} of {total, plural, one {# grade has} other {# grades have}} a salary range",
+        "issueOf": "{count, number} of {total, plural, one {# grade is} other {# grades are}} without a salary range"
       },
       "M05": {
-        "issue": "{count, plural, one {# PPCH branch} other {# PPCH branches}} without a rating"
+        "issue": "{count, plural, one {# PPCH branch} other {# PPCH branches}} without a rating",
+        "okOf": "{total, number} of {total, plural, one {# PPCH branch has} other {# PPCH branches have}} a rating",
+        "issueOf": "{count, number} of {total, plural, one {# PPCH branch is} other {# PPCH branches are}} without a rating",
+        "na": "Not applicable – no PPCH companies in this cycle"
       },
       "B02": {
-        "issue": "{count, plural, one {# company} other {# companies}} without PAT target and achieved"
+        "issue": "{count, plural, one {# company} other {# companies}} without PAT target and achieved",
+        "okOf": "{total, number} of {total, plural, one {# company has} other {# companies have}} PAT target and achieved",
+        "issueOf": "{count, number} of {total, plural, one {# company is} other {# companies are}} without PAT target and achieved"
       },
       "B06": {
-        "issue": "{count, plural, one {# exempt company} other {# exempt companies}} without a reason"
+        "issue": "{count, plural, one {# exempt company} other {# exempt companies}} without a reason",
+        "okOf": "{total, number} of {total, plural, one {# exempt company has} other {# exempt companies have}} a reason",
+        "issueOf": "{count, number} of {total, plural, one {# exempt company is} other {# exempt companies are}} without a reason",
+        "na": "Not applicable – no company is exempt"
       },
       "E01": {
         "ok": "All three cut-offs set",
-        "issue": "A cut-off date is missing"
+        "issue": "A cut-off date is missing",
+        "okOf": "All three cut-offs set in {total, number} of {total, plural, one {# review} other {# reviews}}",
+        "issueOf": "A cut-off date is missing in {count, number} of {total, plural, one {# review} other {# reviews}}"
       },
       "E02": {
         "ok": "Both date ranges set",
-        "issue": "A date range is missing or reversed"
+        "issue": "A date range is missing or reversed",
+        "okOf": "Both date ranges set in {total, number} of {total, plural, one {# review} other {# reviews}}",
+        "issueOf": "A date range is missing or reversed in {count, number} of {total, plural, one {# review} other {# reviews}}"
       },
       "G01": {
-        "issue": "{count, plural, one {# company} other {# companies}} whose budgets did not compute"
-      }
+        "issue": "{count, plural, one {# company} other {# companies}} whose budgets did not compute",
+        "okOf": "Budgets computed for {total, number} of {total, plural, one {# company} other {# companies}}",
+        "issueOf": "Budgets did not compute for {count, number} of {total, plural, one {# company} other {# companies}}",
+        "na": "Not applicable – no company budget to compute yet"
+      },
+      "na": "Not applicable – nothing to check yet",
+      "coverage": "checked in {reviewed, number} of {companies, number} companies – the rest once their reviews are created"
     },
     "roles": {
       "gr": "Group Rewards",
@@ -49310,7 +49359,8 @@
         "all": "All",
         "notReady": "Not ready",
         "ready": "Ready",
-        "opened": "Opened to Company CEO"
+        "opened": "Opened to Company CEO",
+        "noReview": "Review not created"
       },
       "openSelected": "Open selected ({count})",
       "openReady": "Open all Ready ({count})",
@@ -49379,8 +49429,13 @@
         "reason": "Give a reason of at least 10 characters to open a company with failing checks.",
         "invalid": "Those companies were not found in this cycle. Reload the page.",
         "failed": "The companies were not opened. Try again."
-      }
-    }
+      },
+      "noReviewLink": "Create it in Review Plans"
+    },
+    "titleYear": "Cycle readiness · Reward year {year}",
+    "rewardYear": "Reward year",
+    "yearOption": "Reward year {year}",
+    "overdue": "Overdue"
   },
   "rewardOrganisation": {
     "title": "Organisation & route",
@@ -49643,7 +49698,8 @@
       "due_gr": "Group Rewards sends on",
       "due_ctro": "CTRO sends on",
       "due_ec": "Executive Chairman approves",
-      "due_payroll": "Payroll date"
+      "due_payroll": "Payroll date",
+      "windowOpens": "Window opens"
     },
     "help": {
       "joinedBefore": "Joined on or after this date: no increment this cycle",
@@ -49660,7 +49716,8 @@
       "due_gr": "With Group Rewards",
       "due_ctro": "With CTRO",
       "due_ec": "With Executive Chairman",
-      "due_payroll": "Approved · to payroll"
+      "due_payroll": "Approved · to payroll",
+      "windowOpens": "The day the cycle opens to Company CEOs. Cycle readiness counts its weeks back from it. Optional; when set, it must be before the Company CEO due date."
     },
     "routeNote": "Route dates are the same ones shown on Organisation & route.",
     "routeLink": "Open the timeline",
@@ -49678,7 +49735,8 @@
       "caseAfterBu": "Must be before the Company CEO due date{date}.",
       "routeOrder": "Must be after the step ahead of it{date}.",
       "returnedOrder": "Must be after the Company CEO due date.",
-      "grade": "Choose a job grade."
+      "grade": "Choose a job grade.",
+      "windowAfterBu": "Must be before the Company CEO due date{date}."
     },
     "errors": {
       "forbidden": "Only Group Rewards can change Eligibility & dates.",
@@ -49687,7 +49745,8 @@
       "inactive": "That change was not saved. Try again.",
       "locked": "That change was not saved. Try again.",
       "failed": "That change was not saved. Try again."
-    }
+    },
+    "clear": "Clear"
   },
   "rewardTeamReview": {
     "title": "Team Review",
