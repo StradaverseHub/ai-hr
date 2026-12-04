@@ -1239,7 +1239,8 @@ export function foldPriorSlipIntoAccumulators(
 /** Spec §E.1: calculations are limited to two decimals — TRUNCATE, do not round. */
 const trunc2 = (n: number) => Math.trunc(n * 100 + (n >= 0 ? 1e-7 : -1e-7)) / 100;
 /** Spec §E.2: the MTD amount rounds UP to the next 5 sen (287.02 → 287.05, 152.06 → 152.10). */
-const ceil5sen = (n: number) => Math.ceil(n * 20 - 1e-7) / 20;
+// `+ 0` turns the −0 that Math.ceil gives for an exact zero into +0 (84c6bd0d rounds totals of 0 here).
+const ceil5sen = (n: number) => Math.ceil(n * 20 - 1e-7) / 20 + 0;
 /** Spec §E.3/4: an MTD amount below RM10 is not deducted. */
 const rm10Floor = (n: number) => (n < 10 ? 0 : n);
 
@@ -1309,6 +1310,26 @@ export function zakatOffsetWorking(
 }
 
 /** The two answers alone — the shape the kernel and the golden tests have always seen. */
+/**
+ * 84c6bd0d — the §E.3 / §E.5 working on UNROUNDED legs, for the round-once-at-the-end order (owner sign-off
+ * 2026-12-04). The RM10 rule is judged on each leg as it would be deducted (rounded up to 5 sen), so a leg
+ * deducted before is deducted now and a leg below RM10 is still dropped; the leg itself stays at two
+ * decimals. Identical to `zakatOffsetWorking` in every other respect.
+ */
+export function zakatOffsetWorkingExact(
+  normalCalc: number,
+  additionalCalc: number,
+  zakatCurrent: number,
+): ReturnType<typeof zakatOffsetWorking> {
+  const A = ceil5sen(normalCalc) < 10 ? 0 : normalCalc;
+  const E = ceil5sen(additionalCalc) < 10 ? 0 : additionalCalc;
+  const z = Math.max(0, zakatCurrent);
+  const normal = Math.max(0, round2(A - z));
+  const leftover = Math.max(0, round2(z - A));
+  const additional = Math.max(0, round2(E - leftover));
+  return { flooredNormal: A, flooredAdditional: E, zakatLeftover: leftover, normal, additional };
+}
+
 export function applyZakatOffset(
   normalCalc: number,
   additionalCalc: number,
@@ -1451,9 +1472,10 @@ export type PcbMonthResult = {
        *  which is a different statement from "zero". */
       totalTaxYear?: number;
       totalMtdYear?: number;
-      /** The two MTD legs as the formula produced them: post §E.1 truncation and §E.2 5-sen round-up,
-       *  BEFORE the §E.3 RM10 floor and the §E.5 zakat offset. `normal`/`additional` on the result are
-       *  the same figures after both. */
+      /** The two MTD legs as the formula produced them: post §E.1 truncation, BEFORE the §E.3 RM10 floor
+       *  and the §E.5 zakat offset. With `roundingVersion: 2` (84c6bd0d) they are unrounded and the 5-sen
+       *  round-up is applied once to `mtdBeforeRounding`; without it (every earlier payslip) each leg was
+       *  already rounded up to 5 sen here. */
       mtdNormalCalc: number;
       mtdAdditionalCalc: number;
       /** …and the SAME two legs after the §E.3 RM10 rule (A and E in the spec's own tables), plus the
@@ -1463,6 +1485,10 @@ export type PcbMonthResult = {
       mtdNormalFloored: number;
       mtdAdditionalFloored: number;
       zakatLeftover: number;
+      /** 84c6bd0d — present from the round-once order on; see `mtdNormalCalc`. */
+      roundingVersion?: 2;
+      /** 84c6bd0d — net normal + net additional before the single 5-sen round-up to the deducted total. */
+      mtdBeforeRounding?: number;
     };
   };
 };
@@ -1593,7 +1619,13 @@ export function pcbMonth(p: {
   const annualFor = (P: number) => scheme === 'resident' ? annualTaxFor(P, category, pcb.bands)
     : { M: 0, R: incentive.rate, B: -rebateFor(P), tax: Math.max(0, P * incentive.rate - rebateFor(P)) };
   const bracket = annualFor(P1);
-  const mtdNormalCalc = ceil5sen(trunc2(Math.max(0, (bracket.tax - (Z + X)) / (n + 1))));
+  // 84c6bd0d (owner sign-off 2026-12-04, ADR-0014 addendum) — [C] IS KEPT AT TWO DECIMALS, NOT ROUNDED HERE.
+  // The LHDN calculation slip carries C unrounded through Step 1[E] (MTD(B)) and the current-month zakat, and
+  // rounds up to 5 sen once, on the amount deducted. Rounding C here first put up to 4 sen × (n + 1) into
+  // MTD(B) and left an odd-sen zakat month off a 5-sen multiple. `mtdNormalRounded` is the old figure, kept
+  // only for the 'percent_of_pcb' zakat election (`normalPreZakat`), whose meaning does not change.
+  const mtdNormalCalc = trunc2(Math.max(0, (bracket.tax - (Z + X)) / (n + 1)));
+  const mtdNormalRounded = ceil5sen(mtdNormalCalc);
 
   // Steps 2–4 — additional remuneration via the year-total difference.
   const Yt = Math.max(0, p.additional ?? 0);
@@ -1610,22 +1642,32 @@ export function pcbMonth(p: {
     K2a = n > 0 ? trunc2(Math.min((cap - K - K1 - Kt) / n, K1)) : 0;
     P2 = trunc2(acc.netRemuneration + (Y1 - K1) + (Y1 - K2a) * n + (Yt - Kt) - reliefs - lp);
     totalTaxYear = annualFor(P2).tax; // Step 3
-    totalMtdYear = X + mtdNormalCalc * (n + 1); // Step 1[E]
-    additionalCalc = ceil5sen(trunc2(Math.max(0, totalTaxYear - totalMtdYear + Z))); // Step 4
+    totalMtdYear = trunc2(X + mtdNormalCalc * (n + 1)); // Step 1[E] — MTD(B)
+    // Step 4 — MTD(C) = CS − [MTD(B) + Z]. 84c6bd0d: this read `CS − MTD(B) + Z` from ADR-0014 until
+    // 2026-12-04. The spec's prose ("total tax − total MTD + zakat which has been paid") was taken literally;
+    // its own worked example brackets it (RM2,011.50 − [RM1,284.00 + RM0.00]) and the LHDN slip prints
+    // CS − [MTD(B) + Accumulated Zakat]. MTD(B) already has Z taken out through [C], so adding Z back over-
+    // deducted twice the year's accumulated zakat in every additional-remuneration month.
+    additionalCalc = trunc2(Math.max(0, totalTaxYear - (totalMtdYear + Z)));
   }
 
   // §E.5: current-month zakat offsets normal first, remainder offsets additional. The WORKING form is
   // called (identical arithmetic — `applyZakatOffset` is now a two-member view of it) so the RM10-floored
   // legs and the zakat remainder can be recorded instead of thrown away with everything else.
-  const offset = zakatOffsetWorking(mtdNormalCalc, additionalCalc, p.zakatCurrent ?? 0);
-  const { normal, additional } = offset;
+  const offset = zakatOffsetWorkingExact(mtdNormalCalc, additionalCalc, p.zakatCurrent ?? 0);
+  // §E.2 — rounded up to the next 5 sen ONCE, on what is deducted (84c6bd0d). The two reported legs still sum
+  // to the total: the normal leg is rounded up on its own and the additional leg takes the rest, so a month
+  // with no additional remuneration reports exactly the normal figure it always did.
+  const total = ceil5sen(round2(offset.normal + offset.additional));
+  const normal = Math.min(total, ceil5sen(offset.normal));
+  const additional = round2(total - normal);
   return {
     normal,
     additional,
-    total: round2(normal + additional),
-    // 1.2.4 Zakat — the pre-offset normal MTD (mtdNormalCalc), so the percent-of-PCB election can multiply
-    // it without re-deriving. Additive; the offset/total above are unchanged.
-    normalPreZakat: mtdNormalCalc,
+    total,
+    // 1.2.4 Zakat — the pre-offset normal MTD rounded up to 5 sen, exactly as before 84c6bd0d, so the
+    // percent-of-PCB election multiplies the same figure it always has.
+    normalPreZakat: mtdNormalRounded,
     snapshot: {
       calculationScheme: scheme,
       ...(p.taxSchemeDeclarationId ? {taxSchemeDeclarationId:p.taxSchemeDeclarationId} : {}),
@@ -1702,6 +1744,11 @@ export function pcbMonth(p: {
         mtdNormalFloored: offset.flooredNormal,
         mtdAdditionalFloored: offset.flooredAdditional,
         zakatLeftover: offset.zakatLeftover,
+        // 84c6bd0d — marks a working whose C, MTD(B), A and E are unrounded and whose 5-sen round-up is the
+        // last step (`mtdBeforeRounding` → the deducted total). Absent on every earlier payslip, whose legs
+        // were rounded first; the detail page reads its notes from this marker.
+        roundingVersion: 2 as const,
+        mtdBeforeRounding: round2(offset.normal + offset.additional),
       },
     },
   };

@@ -33,7 +33,11 @@ import {withTenant} from '../db/client';
 import {adminCtx,closeAll,createAppUser,entitledCtx,harnessSnapshot,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 
 /** The synchronous path's digest for this fixture (test/payroll-lock-equivalence.test.ts, recorded on the base). */
-const GOLDEN='5b4730ac081e0d12377359c31d0c7272bf3440a64fd03495f367398d26343aa6';
+/** 84c6bd0d (4 December 2026): the PCB trace now records [C] unrounded plus `mtdBeforeRounding` and `roundingVersion`,
+ * so the document moved from 5b4730ac… to the value below. No figure moved: the gate 47320075089 document, with
+ * those two members removed and the four MTD legs rounded up to 5 sen as the old trace recorded them, hashes to
+ * exactly 5b4730ac… again. */
+const GOLDEN='388da22ca36c3c9d1e8e73b62c8e464366b01683b7f33ee6263abd57af20ca66';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP=/^\d{4}-\d{2}-\d{2}T/;
 const DROPPED=new Set(['id','createdAt','updatedAt','version','tenantId','batchId','reservedBatchId','appliedBatchId','appliedAt','loanId']);

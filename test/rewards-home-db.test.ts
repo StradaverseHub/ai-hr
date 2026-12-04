@@ -145,7 +145,8 @@ describe('Reward Desk Home by role (2a0572ae)',()=>{
    {date:addHrDays(today,-3),days:-3,wording:'overdue',tone:'block'},{date:addHrDays(today,1),days:1,wording:'tomorrow',tone:'warn'},
    {date:addHrDays(today,20),days:20,wording:'in',tone:'mute'},{date:today,days:0,wording:'today',tone:'warn'}]);
   expect(h.rows.map(r=>r.waiting)).toEqual([false,false,false,true]);
-  expect(h).toMatchObject({waiting:1,approved:1,today,cycle:{year,names:[`Fictional Home Cycle ${year}`]},snapshot:today,offcycleWaiting:[]});
+  // Board 3ce28eef (8170): the year's reviews share the year's one cycle, "Rewards YYYY" as Review Plans started it.
+  expect(h).toMatchObject({waiting:1,approved:1,today,cycle:{year,names:[`Rewards ${year}`]},snapshot:today,offcycleWaiting:[]});
   expect(h.roles[0]).toBe('gr');
   // The confirmed exemption is Group Rewards' to see (reward_governance), as on the review itself.
   expect(h.rows.map(r=>r.exempt)).toEqual([false,false,true,false]);

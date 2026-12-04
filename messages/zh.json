@@ -10376,6 +10376,7 @@
       "netA": "A — 适用 RM10 规则后的正常薪酬 PCB",
       "netE": "E — 适用 RM10 规则后的额外薪酬 PCB",
       "netFormulaNote": "低于 RM10 的 PCB 完全不予扣缴，因此每个金额先经过该规则——算出的两个金额由此成为 A 与 E。本月天课先抵扣 A，只有 A 无法吸收的余额才会用于抵扣 E。两个金额都不会低于零。",
+      "netRoundOnceNote": "两项金额相加为取整前的数额；实际扣除金额为该数额向上取整至下一个 5 仙。",
       "netHeading": "步骤 1 [D] — 本月的每月扣税净额",
       "netLeftover": "正常部分抵扣后剩余的天课，用于抵扣额外部分",
       "netMtd": "每月净扣税（已扣缴的 PCB）",
@@ -10422,6 +10423,7 @@
       "reliefsHeading": "税务减免",
       "resultLabel": "结果",
       "roundingNote": "结果先截取至两位小数，再按 LHDN 规范向上进位至 5 分。代入表达式所带的零下限，在下方作为独立步骤列出。",
+      "roundingNoteOnce": "结果截取至两位小数，并按照 LHDN 计算单的做法，在其余计算中保持不进位。向上取整至 5 仙只在最终扣除金额上进行一次。替换表达式中的零下限在下方作为单独步骤显示。",
       "sourceCycle": "薪资周期",
       "sourceHeading": "计算依据",
       "sourceNote": "法定税表版本是本薪资单运行时所标记的版本，而非今天生效的版本。",
@@ -10519,6 +10521,7 @@
       "yearHeading": "步骤 1 [E] — 全年每月扣税总额",
       "yearNoAdditional": "本月没有发放额外薪酬，因此计算中的全年总额步骤没有执行。",
       "yearNote": "此步骤供额外薪酬的计算使用：全年 P₂ 的税额减去此总额，即为该月的额外薪酬扣税金额。",
+      "yearNoteZakat": "此步骤供额外薪酬的计算使用：全年 P₂ 的税额减去此总额，再减去本年已缴纳的天课，即为该月的额外薪酬扣税金额。",
       "yearTotalMtd": "全年已计入的 MTD 总计",
       "yearTotalTax": "全年 P₂ 的税额总计",
       "fieldIdentityNo": "Identification No. (NRIC)",
@@ -49483,13 +49486,64 @@
       "inactive": "请选择在职员工。",
       "locked": "受影响的评审到达执行主席审批后，PAT 数值即被锁定。",
       "failed": "该更改未保存。请重试。",
-      "replacement": "请先添加替代人员：一个进行中的评审将缺少此角色。请指定另一人，而不是清空此人。"
+      "replacement": "请先添加替代人员：一个进行中的评审将缺少此角色。请指定另一人，而不是清空此人。",
+      "unavailable": "此审核已无法调至新的业务单位。"
     },
     "toast": {
       "saved": "已保存"
     },
     "patInputsLink": "PAT 版本、导入和导出",
-    "plansState": "阶段：{state} · 人员快照日期：{snapshot}"
+    "plansState": "阶段：{state} · 人员快照日期：{snapshot}",
+    "sync": {
+      "title": "组织变更",
+      "summary": "自 {date} 起 {count, plural, other {# 项变更}}",
+      "pending": "{count, plural, other {# 份已过草稿阶段的审核等待决定}}",
+      "kinds": {
+        "new": "{count, plural, other {# 家新公司}}",
+        "moved": "{count} 家已调动",
+        "renamed": "{count} 家已更名",
+        "bu_renamed": "{count, plural, other {# 个业务单位已更名}}",
+        "not_listed": "{count} 家未列入"
+      },
+      "item": {
+        "new": "{company}：{unit} 下的新公司",
+        "moved": "{company}：于 {date} 从 {from} 调至 {to}",
+        "renamed": "{company}：原名 {from}",
+        "bu_renamed": "{company}：业务单位由 {from} 更名为 {to}",
+        "not_listed": "{company}：自 {date} 起未列入"
+      },
+      "review": "查看",
+      "markAll": "全部标记为已查看",
+      "markOne": "标记为已查看",
+      "more": "另有 {count} 项变更列在活动中。",
+      "flags": {
+        "new": "新公司 – 请指定公司 CEO、业务单位 CEO、PBP 并输入 PAT",
+        "moved": "于 {date} 从 {from} 调入 – 请检查业务单位 CEO 和审批路线",
+        "renamed": "原名 {from}",
+        "bu_renamed": "业务单位原名 {from}",
+        "blocked": "审核未调动：系统标签中 {unit} 未分配给该公司",
+        "next": "将于 {date} 调至 {unit}",
+        "noReview": "尚无审核"
+      },
+      "seat": {
+        "inactive": "{seat} 已不在职 – 请选择替代人选",
+        "moved": "{seat} 职位已变更 – 请选择替代人选"
+      },
+      "decide": {
+        "question": "发布后组织已变更 – 是否应用到此审核？",
+        "detail": "应用会把审核从 {from} 调至 {to}，并交由该业务单位的 CEO。保留则维持发布时的状态。",
+        "apply": "应用",
+        "keep": "保留",
+        "reason": "原因（至少 10 个字符）",
+        "submit": "保存决定"
+      },
+      "notListed": {
+        "title": "未列入（{count}）",
+        "help": "本奖励年度未列入的公司，附原因和日期。已归档公司的审核不会被自动撤回：由集团薪酬在审批中决定。",
+        "since": "自 {date} 起"
+      },
+      "noBusinessUnit": "无业务单位"
+    }
   },
   "rewardEligibility": {
     "offcycle": {
