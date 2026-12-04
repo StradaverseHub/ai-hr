@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
+import { useFormStatus } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Button, type ButtonProps } from './button';
 
@@ -49,6 +50,10 @@ type Props = {
   /** f00bd1eb — the confirm button's variant when it differs from the trigger's (a destructive-looking
    *  trigger whose dialog offers a safe alternative, e.g. Delete → "Archive instead"). Defaults to `variant`. */
   confirmVariant?: ButtonProps['variant'];
+  /** 82a98bda — keep the trigger disabled while the enclosing form's action is in flight. The dialog closes as
+   *  soon as Confirm is pressed, so without this the trigger is clickable again before the first submit has
+   *  finished and a second confirm posts the same action twice. Opt-in, so every other caller is unchanged. */
+  disableWhilePending?: boolean;
 } & Omit<ButtonProps, 'type'>;
 
 /**
@@ -72,10 +77,14 @@ export function ConfirmSubmit({
   twoStep,
   cancelLabel,
   confirmVariant,
+  disableWhilePending,
   variant = 'destructive',
+  disabled,
   ...props
 }: Props) {
   const t = useTranslations('components.confirmSubmit');
+  const { pending } = useFormStatus();
+  const triggerDisabled = disabled || (!!disableWhilePending && pending);
   const resolvedTitle = title ?? t('title');
   const resolvedConfirmLabel = confirmLabel ?? t('confirm');
   const ref = React.useRef<HTMLButtonElement>(null);
@@ -106,7 +115,7 @@ export function ConfirmSubmit({
         ? checked.map((v) => <input key={v} type="hidden" name={twoStep.name} value={v} />)
         : null}
       <AlertDialog.Trigger asChild>
-        <Button ref={ref} type="button" variant={variant} {...props}>
+        <Button ref={ref} type="button" variant={variant} disabled={triggerDisabled} aria-busy={disableWhilePending && pending ? true : undefined} {...props}>
           {children}
         </Button>
       </AlertDialog.Trigger>
