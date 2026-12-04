@@ -9,6 +9,7 @@ import { EditCell, PromotionCell } from './fields';
 import { useReviewDesk } from './review-desk';
 import { SaveStatus } from './header-actions';
 import { flagText } from './flag-text';
+import { rewardReviewYears } from '@/packs/rewards/team-review-model';
 
 /** Text edits share the table's revision queue and preserve a refused draft for correction. */
 export function TextEdit({ row, field, label, value, max, editable }: { row: DeskRow; field: 'note' | 'reason' | 'caseReason'; label: string; value: string; max: number; editable: boolean }) {
@@ -107,7 +108,8 @@ export function PersonHistory({ row, year, history }: { row: DeskRow; year: numb
   const money = (cents: number | null | undefined) => cents == null ? '—' : formatMoney(cents / 100, 'MYR', locale);
   const decimal = (bp: number | null | undefined, scale: number) => bp == null ? '—' : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bp / scale);
   const current = <tr className="border-t border-border"><th scope="row" className="px-2 py-2 text-left font-medium">{year}<span className="block text-xs font-normal text-muted-foreground">{t('notFinal')}</span></th><td className="px-2 py-2">{row.talent ?? '—'}</td><td className="px-2 py-2">{row.performance ?? '—'}</td><td className="px-2 py-2 text-right">{row.withhold?.increase ? t('withheld') : row.historyIncreaseBp == null ? '—' : `${decimal(row.historyIncreaseBp,100)}%`}{row.promotionGrade && <abbr title={r('promotion')}> P</abbr>}</td><td className="px-2 py-2 text-right">{row.withhold?.increase ? t('withheld') : money(row.incrementCents)}</td><td className="px-2 py-2 text-right">{row.withhold?.bonus ? t('withheld') : money(row.bonusCents)}</td><td className="px-2 py-2 text-right">{decimal(row.paidBonusMonthsBp,10000)}</td></tr>;
-  const past = [year,year-1,year-2].flatMap(wanted => {
+  // 4f76a39f: the same three years as the People table, worked out from the review's reward year.
+  const past = [...rewardReviewYears(year)].reverse().flatMap(wanted => {
     const records = history.filter(item => item.year === wanted && (wanted !== year || item.kind === 'offcycle'));
     if (wanted === year && !records.length) return [];
     return records.length ? records.map((item,index) => <tr key={`${wanted}:${index}`} className="border-t border-border"><th scope="row" className="px-2 py-2 text-left font-medium">{wanted}{item.kind === 'offcycle' && <span className="block text-xs font-normal text-muted-foreground">{t('offcycle')}</span>}</th><td className="px-2 py-2">{item.talent ?? '—'}</td><td className="px-2 py-2">{item.performance ?? '—'}</td><td className="px-2 py-2 text-right">{item.withheld?.increase ? t('withheld') : item.totalIncreaseBp == null ? '—' : `${decimal(item.totalIncreaseBp,100)}%`}{item.promoted && <abbr title={r('promotion')}> P</abbr>}</td><td className="px-2 py-2 text-right">{item.withheld?.increase ? t('withheld') : money(item.incrementCents)}</td><td className="px-2 py-2 text-right">{item.withheld?.bonus ? t('withheld') : money(item.bonusCents)}</td><td className="px-2 py-2 text-right">{decimal(item.bonusMonthsBp,10000)}</td></tr>) : [<tr key={wanted} className="border-t border-border"><th scope="row" className="px-2 py-2 text-left font-medium">{wanted}</th><td colSpan={6} className="px-2 py-2 text-muted-foreground">— · {t('notOnRecord')}</td></tr>];

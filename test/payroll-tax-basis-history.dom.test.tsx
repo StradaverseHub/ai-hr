@@ -36,7 +36,7 @@ const companies:TaxBasisOptions['companies']=[
 const options:TaxBasisOptions={companies,employees:[],years:[2026],canRecalculate:true};
 function row(overrides:Partial<TaxBasisHistoryRow>={}):TaxBasisHistoryRow{
  return {id:'run-1:company-a',kind:'batch',reference:'TAX-B1',companyId:'company-a',companyName:'Harbour Foods Sdn Bhd',year:2026,upToMonth:8,status:'completed',
-  createdAt:'2026-11-23 14:10:00+08',completedAt:'2026-11-23 14:14:00+08',actorName:'Payroll Admin A',employeeCount:96,processedCount:96,completedCount:96,failedCount:0,
+  createdAt:'2026-11-23 14:10:00+08',completedAt:'2026-11-23 14:14:00+08',actorName:'Payroll Admin A',employeeCount:96,processedCount:96,completedCount:96,failedCount:0,outdatedCount:0,
   notIncludedCount:2,interrupted:false,batches:[{id:'b1111111-1111-4111-8111-111111111111',reference:'TAX-B1'}],...overrides};
 }
 afterEach(()=>{cleanup();vi.useRealTimers();vi.resetAllMocks();});

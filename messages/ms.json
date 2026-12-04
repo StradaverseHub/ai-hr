@@ -26013,7 +26013,7 @@
       "noReduction": "Pengurangan gaji tidak dibenarkan dalam semakan gaji.",
       "appliesOnlyTo": "Hanya terpakai untuk semakan ini: {company} / {unit}",
       "saveUnitMultiplierFor": "Simpan pengganda unit untuk {unit}",
-      "saveLumpFor": "Simpan bayaran sekali gus untuk {unit}",
+      "saveLumpFor": "Simpan bayaran sekali gus untuk {company}",
       "suggestedTitle": "Pengganda unit dicadangkan",
       "achievement": "Pencapaian PAT (sebenar / sasaran)",
       "targetMonths": "Bulan bonus sasaran",
@@ -26569,17 +26569,17 @@
       "auto": "Guna jumlah dicadangkan ({amount})",
       "autoHelp": "Mengikut cadangan jika bajet berubah.",
       "set": "Tetapkan jumlah",
-      "setHelp": "Jumlah tetap sekurang-kurangnya MYR 0.01 untuk semua yang layak dalam BU ini.",
-      "withhold": "Tahan untuk BU ini",
-      "withholdHelp": "Tiada sesiapa dalam BU ini menerima token sekaligus.",
+      "setHelp": "Jumlah tetap sekurang-kurangnya MYR 0.01 untuk semua yang layak dalam syarikat ini.",
+      "withhold": "Tahan untuk syarikat ini",
+      "withholdHelp": "Tiada sesiapa dalam syarikat ini menerima token sekaligus.",
       "aboveSuggestion": "Jumlah ini melebihi apa yang disokong oleh baki bajet (cadangan {amount}).",
       "reasonRequired": "Sebab (wajib)",
       "reasonOptional": "Sebab (pilihan)",
       "reasonHelp": "Beri sebab sekurang-kurangnya 10 aksara untuk menahan.",
-      "confirm": "Tahan bayaran sekaligus untuk {count, plural, one {# orang} other {# orang}} dalam {unit}?",
-      "confirmAll": "Tahan bayaran sekaligus untuk semua yang layak dalam {unit}?",
+      "confirm": "Tahan bayaran sekaligus untuk {count, plural, one {# orang} other {# orang}} dalam {company}?",
+      "confirmAll": "Tahan bayaran sekaligus untuk semua yang layak dalam {company}?",
       "cancel": "Batal",
-      "withheldNote": "Bayaran sekaligus ditahan untuk BU ini oleh {name} pada {date}.",
+      "withheldNote": "Bayaran sekaligus ditahan untuk syarikat ini oleh {name} pada {date}.",
       "someone": "seorang penyemak"
     },
     "lumpImpact": {
@@ -26763,7 +26763,15 @@
           "withhold": "Masukkan sebab sekurang-kurangnya 10 aksara.",
           "decision": "Pilih keputusan kes yang sah.",
           "successor": "Pilih pengganti daripada senarai."
-        }
+        },
+        "toGradeLabel": "Ke JG {grade} · {label}",
+        "upgrading": "Naik taraf",
+        "noRange": "tiada julat gaji",
+        "fromCalibration": "Daripada kalibrasi",
+        "clearTitle": "Buang kenaikan pangkat ini?",
+        "clearHelp": "{name} kembali kepada Tiada kenaikan pangkat. Kenaikan gaji kenaikan pangkat, pengganti dan kes perniagaan dibuang.",
+        "clearConfirm": "Buang kenaikan pangkat",
+        "clearCancel": "Kekalkan kenaikan pangkat"
       },
       "panel": {
         "suggested": "Cadangan {value}",
@@ -27066,7 +27074,9 @@
         "special": "pelarasan khas"
       },
       "withheldAward": "Ditahan: {reason}",
-      "catchUpCandidate": "Calon penyesuaian: STAR atau SSTAR di bawah lantai CR. Tiada penyesuaian ditambah secara automatik; masukkan sebarang penyesuaian sebagai pelarasan khas."
+      "catchUpCandidate": "Calon penyesuaian: STAR atau SSTAR di bawah lantai CR. Tiada penyesuaian ditambah secara automatik; masukkan sebarang penyesuaian sebagai pelarasan khas.",
+      "invalidGrade": "Gred kerja orang ini bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Betulkan di sana; tiada apa-apa dikira untuk orang ini sehingga itu.",
+      "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian."
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -37376,14 +37386,16 @@
       "unchanged": "Tidak berubah",
       "blocked": "Perlu perhatian",
       "completed": "Selesai",
-      "failed": "Gagal"
+      "failed": "Gagal",
+      "outdated": "Pratonton tidak terkini"
     },
     "batchStates": {
       "pending": "Menunggu",
       "processing": "Sedang diproses",
       "completed": "Selesai",
       "completed_with_errors": "Selesai dengan ralat",
-      "failed": "Gagal"
+      "failed": "Gagal",
+      "needs_refresh": "Pratonton tidak terkini"
     },
     "months": {
       "1": "Januari",
@@ -37507,7 +37519,19 @@
     "groupOpeningEpf": "KWSP",
     "groupOpeningLimits": "Had pengecualian yang digunakan di syarikat kumpulan lain",
     "groupOpeningUsed": "Digunakan setakat ini",
-    "groupOpeningNoLimit": "Tiada had"
+    "groupOpeningNoLimit": "Tiada had",
+    "refreshPreview": "Muat semula pratonton",
+    "outdatedHint": "Sesetengah pekerja tidak dikira semula kerana sejarah tersimpan, baki pembukaan, peraturan atau tetapan Item Gaji mereka berubah selepas pratonton. Tiada apa-apa disimpan untuk mereka. Muat semula pratonton untuk melihat angka baharu mereka, kemudian sahkan semula.",
+    "outdatedTitle": "Pratonton tidak terkini",
+    "outdatedEmployeeHint": "Tiada apa-apa disimpan untuk pekerja ini. Perkara berikut berubah selepas pratonton:",
+    "outdatedCount": "{count} pratonton tidak terkini",
+    "driftAreas": {
+      "history": "sejarah gaji berubah",
+      "opening": "baki pembukaan berubah",
+      "group": "sejarah daripada syarikat kumpulan lain berubah",
+      "rules": "peraturan cukai pendapatan berubah",
+      "settings": "tetapan Item Gaji berubah"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",
@@ -49768,7 +49792,6 @@
   },
   "rewardTeamReview": {
     "title": "Semakan Pasukan",
-    "showing": "Paparan: {bu} · {company} · {stage} · Semakan akhir tahun {cycle} · Data setakat {date}",
     "activityLink": "Lihat Aktiviti syarikat ini",
     "tabs": {
       "label": "Syarikat",
@@ -49830,9 +49853,6 @@
     },
     "flags": {
       "title": "Bendera · {count}",
-      "hide": "Sembunyi",
-      "show": "Tunjuk bendera · {count}",
-      "aside": "Bendera",
       "help": "Pengecualian dibawa bersama pek ke setiap peringkat.",
       "helpBlocked": "Selesaikan item penghalang sebelum ini boleh bergerak. Pengecualian dibawa bersama pek ke setiap peringkat.",
       "none": "Tiada yang dibenderakan. Setiap angka berada dalam peraturan.",
@@ -49852,7 +49872,7 @@
       "caseDecision": "Kes PIP atau ER: Group Rewards merekod keputusan bersama PBP pada Semakan Data."
     },
     "salary": {
-      "title": "Kenaikan gaji",
+      "title": "Butiran kenaikan gaji",
       "planPeople": "{count, plural, other {# orang}} dalam larian · gaji {payroll}/bln",
       "ofBudgetUsed": "daripada bajet digunakan",
       "usedOf": "{used} daripada {pool}",
@@ -49871,7 +49891,7 @@
       "matrix": "Matriks merit · mengikut penarafan dan kedudukan gaji"
     },
     "bonus": {
-      "title": "Bonus",
+      "title": "Butiran bonus",
       "branch": "Struktur faktor cawangan",
       "lump": "Bayaran sekaligus · tanda penghargaan",
       "lumpSummary": "{people, plural, other {# orang menerima}} bayaran sekaligus syarikat."
@@ -49891,7 +49911,6 @@
       "newBasic": "Gaji pokok baharu",
       "bonus": "Bonus",
       "lump": "Bayaran sekaligus",
-      "flag": "Bendera",
       "flags": "{count, plural, other {# bendera}}",
       "jg": "JG {grade}",
       "cr": "CR {value}",
@@ -49909,7 +49928,23 @@
         "cr": "CR berbanding titik tengah gred, diukur pada gred baharu bagi kenaikan pangkat.",
         "click": "Klik tajuk untuk mengisih, nama untuk membuka individu.",
         "dot": "Titik merah: bendera penghalang."
-      }
+      },
+      "thisReview": "Semakan ini",
+      "rangeMissing": "Tiada julat gaji",
+      "rangeMissingHelp": "Tiada julat gaji ditetapkan untuk gred jawatan ini dalam semakan ini, jadi tiada kenaikan dikira.",
+      "jgLabel": "JG {grade} · {label}",
+      "invalidGrade": "Gred tidak sah",
+      "invalidGradeHelp": "JG {grade} bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Tiada apa-apa dikira untuk orang ini sehingga ia dibetulkan di sana.",
+      "caseNeeded": "Kes perniagaan diperlukan",
+      "columns": "Lajur",
+      "column": {
+        "history": "Sejarah bakat · prestasi",
+        "currentBasic": "Gaji pokok semasa",
+        "promotion": "% kenaikan pangkat",
+        "special": "Pelarasan khas",
+        "bonus": "Bonus"
+      },
+      "howToRead": "Cara membaca jadual ini"
     },
     "chips": {
       "all": "Semua",
@@ -49927,7 +49962,6 @@
       "location": "Lokasi",
       "costCentre": "Pusat kos",
       "all": "Semua",
-      "apply": "Guna",
       "clear": "Kosongkan penapis",
       "showing": "Menunjukkan {shown} daripada {total} orang"
     },
@@ -49951,7 +49985,8 @@
       "range": {
         "below": "Di bawah minimum julat",
         "in": "Dalam julat",
-        "above": "Melebihi maksimum julat"
+        "above": "Melebihi maksimum julat",
+        "missing": "Tiada julat gaji"
       },
       "increment": "Kenaikan gaji",
       "meritAmount": "Jumlah merit",
@@ -49997,7 +50032,8 @@
       },
       "flags": "Bendera pada individu ini · {count}",
       "notes": "Nota"
-    }
+    },
+    "rewardYear": "Tahun ganjaran {year}"
   },
   "rewardApprovals": {
     "title": "Kelulusan",
