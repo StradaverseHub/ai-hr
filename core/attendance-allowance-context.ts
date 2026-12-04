@@ -8,6 +8,7 @@ import { datesBetween } from '../lib/roster-month';
 import { absenceBreakdownByEmployment } from './absence-days';
 import { approvedLeaveMeasurementsTx } from '../packs/leave/service';
 import type { AllowanceDay, AllowanceEmployeeFacts } from '../lib/attendance-allowance-rules';
+import { payrollExclusionWindowCovers, payrollExclusionWindowsTx } from '../packs/payroll/service';
 export async function allowanceInputsTx(tx:Tx,companyId:string,from:string,to:string,today:string,version:2|3=2){
   const employees=await tx.select({id:employment.id,name:person.fullName,companyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:employment.terminatedOn,gradeId:employment.gradeId,branch:employment.orgBranch,division:employment.orgDivision,region:employment.orgRegion,line:employment.orgLine,section:employment.orgSection,team:employment.orgTeam,base:employment.orgBase,employmentCategory:employment.employmentCategory,allowed:sql<boolean>`app.can_admin_employment(${employment.id})`})
     .from(employment).innerJoin(person,eq(person.id,employment.personId)).where(and(employedByCompanyDuring(companyId,from,to),lte(employment.hiredOn,to),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,from)))).orderBy(asc(employment.id));
@@ -16,12 +17,14 @@ export async function allowanceInputsTx(tx:Tx,companyId:string,from:string,to:st
   if(employees.length>2000)throw new Error('Allowance calculations support at most 2,000 employees per company; narrow the policy company before transferring');
   const ids=employees.map(e=>e.id);
   if(!ids.length)return [];
-  const [records,assignments,segments,memo]=await Promise.all([
+  const [records,assignments,segments,memo,excluded]=await Promise.all([
     tx.select().from(attendance).where(and(inArray(attendance.employmentId,ids),gte(attendance.attendanceDate,from),lte(attendance.attendanceDate,to))).orderBy(asc(attendance.employmentId),asc(attendance.attendanceDate)),
     tx.select({employmentId:assignment.employmentId,companyId:assignment.companyId,departmentId:assignment.departmentId,businessUnitId:assignment.businessUnitId,departmentBusinessUnitId:department.businessUnitId,positionId:assignment.positionId,employmentType:assignment.employmentType,validFrom:assignment.validFrom,validTo:assignment.validTo})
       .from(assignment).leftJoin(department,eq(department.id,assignment.departmentId)).where(and(inArray(assignment.employmentId,ids),isNull(assignment.supersededAt),lte(assignment.validFrom,to),or(isNull(assignment.validTo),gte(assignment.validTo,from)))).orderBy(asc(assignment.employmentId),asc(assignment.validFrom)),
     companySegmentsForPeriodBulk(tx,ids,from,to,new Map(employees.map(e=>[e.id,e.companyId]))),
     newScheduleMemo(tx,{employmentIds:ids,from,to}),
+    // 6c833a14 — days a Payroll Exclusion takes out of this company's pay earn no allowance (skipped like another company's days).
+    payrollExclusionWindowsTx(tx,{companyId,employmentIds:ids,from,to}),
   ]);
   // V2 explicitly opts into the canonical scheduled absence semantics. Do not infer leave from
   // request spans: the owner resolves per-date approvals, partial leave, calendar, roster and tenure.
@@ -39,6 +42,7 @@ export async function allowanceInputsTx(tx:Tx,companyId:string,from:string,to:st
     for(const date of datesBetween(from,to)){
       if(date<employee.hiredOn||(employee.terminatedOn&&date>employee.terminatedOn))continue;
       if(!(segments.get(employee.id)??[]).some(s=>s.companyId===companyId&&s.from<=date&&s.to>=date))continue;
+      if(payrollExclusionWindowCovers(excluded.get(employee.id),date))continue;
       const placement=assignments.find(a=>a.employmentId===employee.id&&a.validFrom<=date&&(!a.validTo||a.validTo>date));
       factsByDate.set(date,{companyId,departmentId:placement?.departmentId??null,businessUnitId:placement?.businessUnitId??placement?.departmentBusinessUnitId??null,positionId:placement?.positionId??null,gradeId:employee.gradeId,branch:employee.branch,division:employee.division,region:employee.region,line:employee.line,section:employee.section,team:employee.team,base:employee.base,employmentType:placement?.employmentType??null,employmentCategory:employee.employmentCategory,status:employee.terminatedOn&&employee.terminatedOn<=date?'terminated':'active'});
       const schedule=await allowanceScheduleFactsTx(tx,employee.id,date,memo);

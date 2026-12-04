@@ -237,7 +237,9 @@ export default async function ReprocessPage({
     ? { kind: 'added', employmentId: r.employmentId, employeeCode: r.employeeCode, name: r.name, hiredOn: r.hiredOn,
         outsideScope: r.outsideScope, blockers: r.blockers, warnings: r.warnings, skip: r.skip,
         owed: r.owed, notOwedReason: r.notOwedReason, taxSkipped: r.taxSkipped }
-    : { kind: 'recalculated', employmentId: r.employmentId, employeeCode: r.employeeCode, name: r.name, taxSkipped: r.taxSkipped }) : [];
+    : { kind: 'recalculated', employmentId: r.employmentId, employeeCode: r.employeeCode, name: r.name, taxSkipped: r.taxSkipped,
+        // 6c833a14 — excluded from payroll for the whole month: the row routes to Remove from run, not a recalculation.
+        ...(r.payrollExcluded ? { payrollExcluded: true } : {}) }) : [];
   /** This screen with these parameters changed (and the page back to 1); every other parameter (search, sizes, from) kept.
    * A one-time Select all token is never carried on. */
   const hrefWith = (set: Record<string, string>) => {

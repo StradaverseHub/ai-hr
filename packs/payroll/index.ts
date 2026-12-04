@@ -165,7 +165,7 @@
  * via `modulePackById('payroll')` and fails closed (D3) — and the country calculators already fail
  * closed on an unresolvable pack (D3, `countryPackInactive`). No entitlement machinery is built here.
  */
-import { ArrowLeftRight, Banknote, FileUp, History, Landmark, ReceiptText, Settings2, SlidersHorizontal, Table2, Wallet } from 'lucide-react';
+import { ArrowLeftRight, Banknote, FileUp, History, Landmark, ReceiptText, Settings2, SlidersHorizontal, Table2, UserMinus, Wallet } from 'lucide-react';
 import { registerPack, type ModulePack, type NavNodeGroupDescriptor } from '../registry';
 import { payrollNavRank } from './phases';
 
@@ -249,6 +249,8 @@ const PAYROLL_ADMIN_NAV: NavNodeGroupDescriptor = {
     // Statutory Forms row. Ranked 9 in phases.ts, so it lands last; it is not spliced by hand here.
     { href: '/payroll/payment-submission', labelKey: 'payrollPaymentSubmission', icon: FileUp },
     { href: '/payroll/setup', labelKey: 'payrollSettings', icon: Settings2, ownedSubpaths: ['/admin/payroll-config','/admin/payroll-cycle','/admin/pay-components','/admin/payroll-policy','/payroll/formula-builder','/payroll/income-tax-recalculation','/payroll/configuration','/payroll/payslip-information'] },
+    // Board 6c833a14 — Payroll Exclusion: who a run does NOT pay. Rank 1 like Settings (phases.ts), written after it.
+    { href: '/payroll/exclusion', labelKey: 'payrollExclusion', icon: UserMinus },
     // Sorted by the canonical sequence, NOT by the literal order above. Written declaratively so a
     // future row is placed by giving it a rank in phases.ts rather than by guessing where to splice
     // it in here. `sort` is stable, so two rows sharing a rank keep their literal order.
@@ -274,6 +276,8 @@ export const payrollPack: ModulePack = {
     { table: 'payroll_batch', note: 'a payroll run: draft → processing → processed/unlocked, per company/period' },
     { table: 'payslip', note: 'the per-employee processed result: earnings, deductions, statutory, net pay' },
     { table: 'payroll_status_history', note: 'batch status-transition audit trail' },
+    // Board 6c833a14 (migration 8210) — written by core/payroll-exclusion.ts, read by the payroll population.
+    { table: 'payroll_exclusion', note: 'effective-dated employees not paid through payroll, per employment and company (soft removal)' },
     { table: 'payroll_employee_result_history', note: 'per-employee reprocess/result history within a batch' },
     { table: 'payroll_reprocess_job', note: 'async reprocess job state (app/api/payroll/reprocess-job)' },
     // a1a80747 (migration 7450) — written by core/payroll-run-outstanding.ts, read by the Payroll Process list.

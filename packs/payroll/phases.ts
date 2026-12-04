@@ -80,6 +80,9 @@ export const PAYROLL_PHASES: readonly PayrollPhase[] = [
 export const PAYROLL_NAV_PHASE: Readonly<Record<string, number>> = {
   '/payroll': 0,
   '/payroll/setup': 1,
+  // Board 6c833a14 — Payroll Exclusion is set-up for who a run pays: same rank as Settings, written after it in the
+  // nav list, so the stable sort places it right after Settings, where the approved plan puts it.
+  '/payroll/exclusion': 1,
   '/payroll/transactions': 2,
   // 6d72816e — staff loans are a payroll INPUT: a recurring deduction reserved onto a regular draft
   // run (ADR-0060, core/loans.ts). Same phase as the other transaction keying screens.

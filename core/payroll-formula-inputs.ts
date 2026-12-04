@@ -6,6 +6,7 @@ import type {PayRule} from '../db/schema';
 import type {Tx} from '../db/client';
 import {attendance,employmentPayComponent,payComponent,payrollBatchComponent,payrollIndividualTxn} from '../db/schema';
 import {collectableCycleIds,intendedCycleFilter} from '../packs/payroll/service';
+import {payrollExclusionCoversDay} from './payroll-employment-eligibility';
 const formulaContext=sql<{ordinaryRate?:string;hoursPerDay?:string;rate?:string}|null>`${payComponent}.formula_context`;
 const componentColumns={
  amount:employmentPayComponent.amount,code:payComponent.code,name:payComponent.name,kind:payComponent.kind,
@@ -51,10 +52,12 @@ export async function readPayrollIndividualLedgerTx(tx:Tx,p:{batchId?:string;emp
  }).from(payrollIndividualTxn).leftJoin(payComponent,eq(payComponent.id,payrollIndividualTxn.componentId)).where(and(or(...predicates),p.employmentIds?inArray(payrollIndividualTxn.employmentId,p.employmentIds):undefined)).orderBy(payrollIndividualTxn.id);
 }
 export type PayrollIndividualLedgerRows=Awaited<ReturnType<typeof readPayrollIndividualLedgerTx>>;
-export async function readPayrollAttendanceHoursTx(tx:Tx,p:{employmentIds:string[];periodStart:string;periodEnd:string}):Promise<Map<string,number>>{
+/** `companyId` (board 6c833a14): the paying company; its Payroll Exclusion days add no worked hours. */
+export async function readPayrollAttendanceHoursTx(tx:Tx,p:{employmentIds:string[];periodStart:string;periodEnd:string;companyId?:string}):Promise<Map<string,number>>{
  const hours=new Map<string,number>();if(!p.employmentIds.length)return hours;
  const rows=await tx.select({employmentId:attendance.employmentId,minutes:sql<string>`coalesce(sum(${attendance.workedMinutes}),0)`}).from(attendance)
-  .where(and(inArray(attendance.employmentId,p.employmentIds),gte(attendance.attendanceDate,p.periodStart),lte(attendance.attendanceDate,p.periodEnd))).groupBy(attendance.employmentId).orderBy(attendance.employmentId);
+  .where(and(inArray(attendance.employmentId,p.employmentIds),gte(attendance.attendanceDate,p.periodStart),lte(attendance.attendanceDate,p.periodEnd),
+  p.companyId?sql`not ${payrollExclusionCoversDay(p.companyId,attendance.tenantId,attendance.employmentId,attendance.attendanceDate)}`:undefined)).groupBy(attendance.employmentId).orderBy(attendance.employmentId);
  // Native attendance scope is a legacy Number boundary. Missing rows stay absent; the caller owns
  // the canonical no-attendance=>zero-hours rule, distinct from an unavailable source/permission.
  for(const row of rows)hours.set(row.employmentId,Number(row.minutes)/60);return hours;
