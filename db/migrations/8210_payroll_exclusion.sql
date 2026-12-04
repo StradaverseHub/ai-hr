@@ -73,12 +73,12 @@ REVOKE ALL ON public.payroll_exclusion FROM PUBLIC;
 GRANT SELECT,INSERT,UPDATE ON public.payroll_exclusion TO ai_hr_app;
 --> statement-breakpoint
 CREATE POLICY payroll_exclusion_read ON public.payroll_exclusion FOR SELECT TO ai_hr_app
- USING(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())));
+ USING(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY payroll_exclusion_insert ON public.payroll_exclusion FOR INSERT TO ai_hr_app
- WITH CHECK(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids()))
+ WITH CHECK(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])
   AND removed_at IS NULL AND created_by IS NOT DISTINCT FROM app.current_user_id());
 --> statement-breakpoint
 CREATE POLICY payroll_exclusion_update ON public.payroll_exclusion FOR UPDATE TO ai_hr_app
- USING(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())))
- WITH CHECK(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())));
+ USING(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[]))
+ WITH CHECK(tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[]));

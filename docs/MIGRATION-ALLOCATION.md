@@ -1,7 +1,7 @@
 # Board 6c833a14: Payroll Exclusion, 4 December 2026
 
 Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256
-`574df3f8857c09a4bc18bbf1a1172edf7935dfddd89aabb61712078a83a0d895`. Slot assigned by the board-round coordinator
+`28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5`. Slot assigned by the board-round coordinator
 (4 December 2026); built on main `5e5f479a6f`, whose journal ends at `8160` (index `11560`). A survey of main found no
 8200-8219 migration or journal entry. Admission must recheck both installations' watermarks, ordered applied hashes and
 every competing reservation (the same round reserves neighbouring slots for other board items).
