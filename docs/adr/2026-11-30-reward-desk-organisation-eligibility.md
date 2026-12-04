@@ -99,3 +99,31 @@ changing or clearing one projects their Reward Desk access onto the cycle's open
 sign-in: the access is projected only when the person has exactly one unarchived sign-in. Nobody names themselves.
 The PBP seat is not projected (PBP access is an Access scope grant). See the amendment of
 `2026-11-30-reward-desk-limits-rules-access.md`.
+
+## Amendment, 4 December 2026 (board 3ce28eef): year list and organisation changes
+
+- Organisation & route, Cycle readiness (o01, o02, e02) and Review Plans read one company list per reward year,
+  `app.reward_year_companies(year, day)` (migration 8170), with or without a review; Review Plans keeps only its viewer
+  filter. The company → Business Unit fact comes from one organisation-domain owner, `app.company_business_unit_facts(day)`
+  (core/company-organisation's mapping and resolve, computed once per day); Rewards never reads the Group-structure
+  proposal tables or the parent-company layer directly (constraint from board bdaae643, which may change that owner's
+  body without touching Rewards).
+- Held rule, amended: a Draft review follows the day's Group structure; a review past Draft keeps its Business Unit; a
+  company without a review takes the structure's Business Unit when ready, else its saved plan binding.
+- Rows are grouped under their Business Unit. A company without a review is listed (flagged "No review yet"); a company
+  left out (archived, test, grouping, not in the structure, …) shows under "Not listed" with its reason and date. Its
+  review is never withdrawn automatically.
+- Changes are detected by the background organisation sync (`app.reward_org_sync`, run by the Review Plans company tick
+  on company, Business Unit, System Labels and Group-structure events; at most 100 companies per call, set-based, against
+  the last seen list `reward_org_seen`). One `reward_org_change` row per change (new, moved, renamed, bu_renamed,
+  not_listed), one system Activity row (area preparation, action `org-changes`) and one `rewards-config.changed` notice
+  per batch (recipients as for a person's configuration change). A move dated later waits for its date (the outbox item's
+  `not_before`) and shows meanwhile as "Moves to [BU] on [date]".
+- A Draft review of a moved company moves to the new Business Unit at once, its BU CEO access re-projected
+  (`app.reward_access_project`), unless that Business Unit is not usable for the company ("blocked", shown on the row).
+  A review past Draft waits: Group Rewards applies or keeps the move with a reason of 10+ characters
+  (`app.reward_org_change_decide`; Activity `org-applied` / `org-kept`). A newer move supersedes an undecided older one.
+- "Since" in the notice is shared by the team: the oldest change nobody marked reviewed (`app.reward_org_changes_reviewed`,
+  Group Rewards only; Activity `org-reviewed`).
+- A named Company CEO, BU CEO or PBP is flagged when no longer active (7960) or when their position changed after they
+  were named (an assignment dated after the seat was saved).

@@ -154,6 +154,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11540,version:'7',when:1795495008140,tag:'8140_reward_offcycle_configuration',breakpoints:true},
  // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only).
  {idx:11560,version:'7',when:1795495008160,tag:'8160_movement_withdrawn_corrections',breakpoints:true},
+ // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
+ {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
  // Board 6c833a14 — Payroll Exclusion (one new table, its grants and row security).
  {idx:11610,version:'7',when:1795495008210,tag:'8210_payroll_exclusion',breakpoints:true},
 ];
@@ -544,6 +546,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
    const volatile:Record<string,(row:Record<string,unknown>)=>string[]>={
     'public.reward_config_change':row=>row.area==='group_role'&&row.action==='moved'&&row.actor_kind==='system'?['id','at']:[],
     'public.reward_setup_grant':row=>row.company_id===null&&row.active===false?['updated_at']:[],
+    // 8170 (3ce28eef) records each open reward year's cycle (a new "Rewards YYYY" cycle when the year has none) and the
+    // list's first view, stamped with the time it ran and a fresh cycle id; only those values differ between the twins.
+    'public.reward_cycle':row=>row.name===`Rewards ${row.year}`?['id','created_at']:[],
+    'public.reward_year_cycle':()=>['cycle_id','created_at'],
+    'public.reward_org_seen':()=>['seen_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

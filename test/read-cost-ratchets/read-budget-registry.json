@@ -82,6 +82,8 @@
  "app/admin/rewards/eligibility/actions.ts#resetEligibilityAction": "test/reward-organisation-eligibility-read-budget.test.ts",
  "app/admin/rewards/eligibility/actions.ts#saveEligibilityDateAction": "test/reward-organisation-eligibility-read-budget.test.ts",
  "app/admin/rewards/eligibility/page.tsx": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/actions.ts#decideOrgChangeAction": "test/reward-organisation-eligibility-read-budget.test.ts",
+ "app/admin/rewards/organisation/actions.ts#markOrgChangesReviewedAction": "test/reward-organisation-eligibility-read-budget.test.ts",
  "app/admin/rewards/organisation/actions.ts#moveRouteDueAction": "test/reward-organisation-eligibility-read-budget.test.ts",
  "app/admin/rewards/organisation/actions.ts#savePatAction": "test/reward-organisation-eligibility-read-budget.test.ts",
  "app/admin/rewards/organisation/actions.ts#searchOrgEmployeesAction": "test/reward-organisation-eligibility-read-budget.test.ts",

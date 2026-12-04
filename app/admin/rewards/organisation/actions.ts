@@ -7,7 +7,7 @@ import {redirect} from 'next/navigation';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {RewardOrgError,rewardCycleSettingsSchema,rewardShiftRouteDue,saveRewardCompanyRoute,saveRewardCycleSettings,saveRewardOrgPat,searchRewardOrgEmployees,setRewardOrgSeat,
+import {RewardOrgError,decideRewardOrgChange,markRewardOrgChangesReviewed,rewardCycleSettingsSchema,rewardShiftRouteDue,saveRewardCompanyRoute,saveRewardCycleSettings,saveRewardOrgPat,searchRewardOrgEmployees,setRewardOrgSeat,
  REWARD_ROUTE_STEPS,type RewardRouteStepKey} from '@/packs/rewards/organisation';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,4 +96,20 @@ export async function savePatAction(data:FormData):Promise<ActionNavigation>{
  }catch(error){return failed(data,error,hash);}
  const t=await getTranslations('rewardOrganisation');
  return go(data,page(data,{toast:t('toast.saved')},hash));
+}
+
+/** Board 3ce28eef: mark the year's organisation changes reviewed (all, or the one named) for the whole team. */
+export async function markOrgChangesReviewedAction(data:FormData):Promise<ActionNavigation>{
+ const id=str(data,'changeId'),year=Number(str(data,'year'));
+ try{await markRewardOrgChangesReviewed(await getBrowserCommandSession(),{year,ids:UUID.test(id)?[id]:null});}
+ catch(error){return failed(data,error,'#org-changes');}
+ return go(data,page(data,{},'#org-changes'));
+}
+
+/** Board 3ce28eef: Apply or Keep an organisation change for a review past Draft, with a reason. */
+export async function decideOrgChangeAction(data:FormData):Promise<ActionNavigation>{
+ const hash=`#org-${str(data,'companyId')}`;
+ try{await decideRewardOrgChange(await getBrowserCommandSession(),{changeId:str(data,'changeId'),decision:str(data,'decision'),reason:str(data,'reason')});}
+ catch(error){return failed(data,error,hash);}
+ return go(data,page(data,{},hash));
 }

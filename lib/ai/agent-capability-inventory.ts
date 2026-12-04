@@ -194,7 +194,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/rewards/[unitId]/team/team-actions.ts":{"decideTeamAction":"backlog:approve","saveTeamCell":"backlog:approve","searchSuccessorsAction":"internal:session_and_presentation"},
  "app/admin/rewards/exemptions/actions.ts":{"previewExemptionAction":"internal:session_and_presentation","saveExemptionAction":"backlog:approve"},
  "app/admin/rewards/eligibility/actions.ts":{"resetEligibilityAction":"backlog:approve","saveEligibilityDateAction":"backlog:approve"},
- "app/admin/rewards/organisation/actions.ts":{"moveRouteDueAction":"backlog:approve","savePatAction":"backlog:approve","searchOrgEmployeesAction":"internal:session_and_presentation","setEcGradeAction":"backlog:approve","setOrgSeatAction":"backlog:approve"},
+ "app/admin/rewards/organisation/actions.ts":{"decideOrgChangeAction":"backlog:approve","markOrgChangesReviewedAction":"backlog:approve","moveRouteDueAction":"backlog:approve","savePatAction":"backlog:approve","searchOrgEmployeesAction":"internal:session_and_presentation","setEcGradeAction":"backlog:approve","setOrgSeatAction":"backlog:approve"},
  "app/admin/rewards/data-centre/actions.ts":{
   "applyCycleRefreshAction":"backlog:approve","certifyDataCheckAction":"backlog:approve","cycleRefreshProgressAction":"internal:session_and_presentation","decideCaseAction":"backlog:approve",
   "previewCycleRefreshAction":"backlog:automatic","saveSalaryStructureAction":"backlog:approve","uploadSalaryStructureAction":"backlog:approve",

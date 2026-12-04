@@ -580,6 +580,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11540,when:1795495008140,tag:'8140_reward_offcycle_configuration'},
  // Boards 43b22d5e + 63a82cd0 — withdrawn corrections leave the SQL before-image readers (function replacements only).
  {idx:11560,when:1795495008160,tag:'8160_movement_withdrawn_corrections'},
+ // Board 3ce28eef — Organisation & route keeps companies and Business Units in sync (one cycle per reward year).
+ {idx:11570,when:1795495008170,tag:'8170_reward_org_structure_sync'},
  // Board 6c833a14 — Payroll Exclusion: one new table, its grants, row security and a per-statement policy helper.
  {idx:11610,when:1795495008210,tag:'8210_payroll_exclusion'},
 ] as const;
@@ -653,6 +655,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8130_reward_merit_matrix_versions':'5485c859c076bb96d2705f21280bb952dd6e2fafaefe68f5e8af1ccdb497c1e6',
  '8140_reward_offcycle_configuration':'91a1b5609f86b94afa436b80074774ccd334a435996d7dd4d2aa5a6a66e30409',
  '8160_movement_withdrawn_corrections':'278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890',
+ '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
  '8210_payroll_exclusion':'28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
