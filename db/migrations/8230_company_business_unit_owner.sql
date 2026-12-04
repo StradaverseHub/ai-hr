@@ -108,6 +108,30 @@ CREATE FUNCTION app.company_bu_checker_recipients(p_doer uuid,p_companies uuid[]
  ORDER BY u.id LIMIT 200;
 $$;
 --> statement-breakpoint
+-- The notification guard (0603, 0681, 6300) admits a user-addressed notice only through its typed owners. A Business
+-- Unit check notice is admitted only from app.request_company_business_unit's own transaction: its link names a batch
+-- the signed-in doer created in this transaction (created_at is the transaction's now()), for the notice's company, and
+-- its recipient is a different login and person. Internal.
+CREATE FUNCTION app.company_bu_notice_valid(p public.notification) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT (p).kind='business_unit_check' AND (p).tenant_id=app.current_tenant_id() AND (p).recipient_employment_id IS NULL AND (p).letter_job_id IS NULL AND (p).source_event_id IS NULL
+  AND (p).read_at IS NULL AND (p).severity='info' AND (p).title='Business Unit change waiting for your check'
+  AND (p).link_path ~ '^/admin/organization/business-unit-changes/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  AND EXISTS(SELECT 1 FROM company_organisation_run r WHERE r.tenant_id=(p).tenant_id AND r.kind='business_unit' AND r.state='prepared'
+   AND r.batch_id=substring((p).link_path FROM 43)::uuid AND r.company_id=(p).company_id AND r.requested_by=app.current_user_id() AND r.created_at=now()
+   AND app.company_bu_independent((p).recipient_user_id,r.requested_by));
+$$;
+--> statement-breakpoint
+-- Preserve the installed notification guard byte-for-byte except the one typed Business Unit check branch (the 6300
+-- pattern).
+DO $migration$
+DECLARE definition text;needle text:=' IF NEW.recipient_user_id IS NULL THEN RETURN NEW;END IF;';
+BEGIN
+ SELECT pg_get_functiondef('app.guard_letter_notification()'::regprocedure) INTO definition;
+ IF position(needle IN definition)=0 THEN RAISE EXCEPTION 'Canonical notification guard shape changed; review the Business Unit check notice';END IF;
+ definition:=replace(definition,needle,needle||E'\n IF NEW.kind=''business_unit_check'' AND NEW.letter_job_id IS NULL THEN\n  IF app.company_bu_notice_valid(NEW) IS NOT TRUE THEN RAISE EXCEPTION ''Business Unit check notice identity is invalid'' USING ERRCODE=''42501'';END IF;RETURN NEW;\n END IF;');
+ EXECUTE definition;
+END $migration$;
+--> statement-breakpoint
 -- Preview of requested lines, one set-based statement. A line names its company by id or by company code, and its
 -- Business Unit by id or by code (Import from Excel). Each line returns its resolved identities, the company's
 -- Business Unit on the effective date, the employees it re-tags and its status. A company outside the caller's
@@ -446,7 +470,7 @@ END $$;
 -- The removed Group structure page's writers and option reader lose their application grant; the run view and report
 -- stay owner-only history.
 DO $$ DECLARE f record;BEGIN FOR f IN SELECT p.oid::regprocedure signature,p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='app' AND p.proname IN(
- 'company_bu_at','company_bu_doer_authorised','company_bu_independent','company_bu_group_rewards','company_bu_may_check','company_bu_user_name','company_bu_footprint','company_bu_population','company_bu_checker_recipients',
+ 'company_bu_at','company_bu_doer_authorised','company_bu_independent','company_bu_group_rewards','company_bu_may_check','company_bu_user_name','company_bu_footprint','company_bu_population','company_bu_checker_recipients','company_bu_notice_valid',
  'company_business_unit_preview','request_company_business_unit','decide_company_business_unit','withdraw_company_business_unit','company_business_unit_retag_plan','company_business_unit_retag_started',
  'company_business_unit_list','company_business_unit_choices','company_business_unit_waiting_for_me','company_business_unit_batch','company_business_unit_history','company_organisation_close_open_runs') LOOP
  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,ai_hr_app',f.signature);

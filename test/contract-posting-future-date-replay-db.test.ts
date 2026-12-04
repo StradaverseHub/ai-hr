@@ -7,11 +7,11 @@ import {createBusinessUnit} from '../core/admin';
 import {setLabelGlobal} from '../core/system-labels';
 import {hireEmployee} from '../core/org';
 import {createMovementEvent,movementHistory,movementCorrectionBaseTx,applyDueMovementsTx} from '../core/movement';
-import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
 import {approveContractSharedPosting,readContractSharedPostingApprovalJob} from '../packs/contracts/service';
 import {todayInKualaLumpur,addCalendarMonths} from '../lib/hr-date';
 import {addDaysIso} from '../lib/roster-month';
 import {migrateTestDb,closeAll,owner,createAppUser} from './harness';
+import {publishBusinessUnits} from './helpers/company-business-unit-fixture';
 import {contractPostingFixture,releaseContractPosting,finishContractPostingJob} from './helpers/contract-posting-fixture';
 beforeAll(migrateTestDb);afterAll(closeAll);
 async function publishManaged(admin:SessionContext,b:{tenantId:string;companyId:string;deptA:string},start:string){
@@ -21,12 +21,8 @@ async function publishManaged(admin:SessionContext,b:{tenantId:string;companyId:
  expect(checker.userId).not.toBe(admin.userId);expect(checker.personId).not.toBe(admin.personId);
  const unitId=(await createBusinessUnit(admin,{companyId:b.companyId,code:'FUTURE-ORG',name:'Fictional managed date replay unit'})).id;
  await setLabelGlobal(admin,{kind:'business_unit',labelId:unitId,isGlobal:true});
- const id=await prepareCompanyOrganisationRun(admin,{kind:'mapping',companyIds:[b.companyId],effectiveOn:start,changes:[{companyId:b.companyId,businessUnitId:unitId,parentCompanyId:null}]});
- const report=await companyOrganisationRunReport(checker,id);
- await decideCompanyOrganisationRun(checker,{id,digest:report.run.digest,approve:true,reason:'Independent review of fictional future-date mapping'});
- let run=await processCompanyOrganisationRun(admin,id);
- for(let attempt=0;attempt<30&&run.state==='staging';attempt++)run=await processCompanyOrganisationRun(admin,id);
- expect(run.state).toBe('published');return unitId;
+ const {decision}=await publishBusinessUnits(admin,checker,{effectiveOn:start,changes:[{companyId:b.companyId,businessUnitId:unitId}],reason:'Fictional future-date Business Unit change'});
+ expect(decision.published).toHaveLength(1);return unitId;
 }
 async function facts(tenant:string,employment:string){
  const[row]=await owner.db.execute<{join:string|null;extended:string|null;counter:number;start:string;end:string;unit:string;department:string}>(sql`select e.join_date::text as "join",e.extended_confirmation_date::text as extended,e.contract_number as counter,e.contract_start_date::text as start,e.contract_end_date::text as end,a.business_unit_id as unit,a.department_id as department from public.employment e join public.assignment a on a.tenant_id=e.tenant_id and a.employment_id=e.id and a.valid_to is null and a.superseded_at is null where e.tenant_id=${tenant}::uuid and e.id=${employment}::uuid`);return row;

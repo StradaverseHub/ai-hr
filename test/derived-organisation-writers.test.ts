@@ -8,7 +8,8 @@ import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,
 import {hireEmployee,setEmploymentAssignment,projectEmploymentOrganisationAssignmentTx} from '../core/org';
 import {setCompanyParent} from '../core/admin';
 import {setCompensation} from '../core/comp';
-import {prepareCompanyOrganisationRun,companyOrganisationRuns,decideCompanyOrganisationRun,processCompanyOrganisationRun,employmentOrganisationTagsTx} from '../core/company-organisation';
+import {employmentOrganisationTagsTx} from '../core/company-organisation';
+import {publishBusinessUnits,publishLegacyGroupStructureMapping} from './helpers/company-business-unit-fixture';
 import {organisationImportWarningsTx} from '../core/derived-organisation-display';
 import {createMovementEvent,reverseMovementEvent,movementHistory} from '../core/movement';
 import {correctHireDetails} from '../core/hire-correction';
@@ -34,12 +35,12 @@ beforeEach(async()=>{
  const units=await owner.db.insert(schema.businessUnit).values([{tenantId:b.tenantId,companyId:b.companyId,code:'LEGACY',name:'Legacy chosen unit'},{tenantId:b.tenantId,companyId:b.companyId,code:'MAPPED',name:'Reviewed mapped unit',label:'Reviewed mapped unit'}]).returning();oldBu=units[0].id;newBu=units[1].id;
 });
 const hire=(key:string,extra:Partial<Parameters<typeof hireEmployee>[1]>={})=>hireEmployee(ctx,{person:{fullName:'Fictional '+key,primaryEmail:key+'@org.invalid'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:hireDate,businessUnitId:oldBu,...extra});
+/** A Business Unit change through the Organization page owner (returns its run id, the mapping version). A null Business
+ * Unit is a mapping published earlier by the removed Group structure page (kept history): the page can no longer write one. */
 async function publish(effectiveOn=today,businessUnitId:string|null=newBu){
- const id=await prepareCompanyOrganisationRun(ctx,{kind:'mapping',companyIds:[b.companyId],effectiveOn,changes:[{companyId:b.companyId,businessUnitId,parentCompanyId:null}]});
- const run=(await companyOrganisationRuns(ctx)).find(run=>run.id===id);expect(run).toBeTruthy();
- await decideCompanyOrganisationRun(checker,{id,digest:run!.digest,approve:true,reason:'Checked explicit company and independent BU identities'});
- let result=await processCompanyOrganisationRun(ctx,id);for(let n=0;n<5&&result.state==='staging';n++)result=await processCompanyOrganisationRun(ctx,id);
- expect(result.state,result.failure??'reviewed publication').toBe('published');return id;
+ if(businessUnitId===null)return publishLegacyGroupStructureMapping({tenantId:b.tenantId,requestedBy:ctx.userId!,checkedBy:checker.userId!,effectiveOn,companyId:b.companyId,businessUnitId:null});
+ const {decision}=await publishBusinessUnits(ctx,checker,{effectiveOn,changes:[{companyId:b.companyId,businessUnitId}],reason:'Checked explicit company and independent BU identities'});
+ expect(decision.published).toHaveLength(1);return decision.published[0];
 }
 const versions=(id:string)=>owner.db.select().from(schema.assignment).where(and(eq(schema.assignment.employmentId,id),isNull(schema.assignment.supersededAt))).orderBy(asc(schema.assignment.validFrom));
 it('preserves legacy choice and historical prefix, then ignores manual BU in native hire, assignment, movement and correction owners',async()=>{
@@ -61,7 +62,7 @@ it('preserves legacy choice and historical prefix, then ignores manual BU in nat
  const warnings=await withTenant(ctx,tx=>organisationImportWarningsTx(tx,ctx,{companyId:b.companyId,asOf:today,businessUnit:'Untrusted BU',parentCompany:'Untrusted Parent'}));expect(warnings.warnings).toHaveLength(3);expect(warnings.warnings.join(' ')).toContain(mapping);expect(warnings.warnings.join(' ')).toContain('Reviewed mapped unit');
  await expect(setCompanyParent(ctx,{companyId:b.companyId,parentCompanyId:b.companyId})).rejects.toThrow('reviewed dated changes');
 });
-it('makes an explicit missing-BU mapping pending, saves Personnel and blocks payroll and Rewards by employee without creating financial outputs',async()=>{
+it('makes a kept Group structure mapping without a Business Unit pending, saves Personnel and blocks payroll and Rewards by employee without creating financial outputs',async()=>{
  const pendingOn=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
  await publish(pendingOn,null);const next=await hire('pending',{hiredOn:pendingOn,businessUnitId:oldBu});
  expect((await versions(next.employmentId)).at(-1)?.businessUnitId).toBeNull();

@@ -69,7 +69,7 @@ vi.mock('next-intl/server', async () => {
 import * as schema from '../db/schema';
 import { createApprovedRewardUnit } from './rewards-setup-fixture';
 import {classifyRewardCompany} from '../packs/rewards/company-classification';
-import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun} from '../core/company-organisation';
+import {decideBusinessUnitChange,requestBusinessUnitChange} from '../core/company-business-unit';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { withTenant } from '../db/client';
 import { hireEmployee,transferEmploymentCompanyTx } from '../core/org';
@@ -1432,21 +1432,21 @@ describe('approved organisation and Rewards company retention',()=>{
    values(${b.tenantId},'mapping',${todayInKualaLumpur()},'published',${[b.companyId]}::uuid[],${[b.companyId]}::uuid[],'{}',0,'fictional-retained-mapping',${b.adminUserId},${checker}) returning id`;
   return row.id as string;
  }
- it('retains an actual prepared and rejected review scope without publishing or changing classifications',async()=>{
+ it('retains a waiting and a sent-back Business Unit change scope without publishing or changing classifications',async()=>{
   const id=await bare();expect(await verdict(ADMIN(),id)).toBeNull();
   const [unit]=await owner.withTenant(ADMIN(),tx=>tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'RETAIN-REVIEW',name:'Fictional reviewed unit',isGlobal:true}).returning());
-  const runId=await prepareCompanyOrganisationRun(ADMIN(),{kind:'mapping',companyIds:[id],effectiveOn:todayInKualaLumpur(),changes:[{companyId:id,businessUnitId:unit.id,parentCompanyId:null}]});
-  await refusal(id);
+  // Before Business Units are switched on, the first change covers every active company of the tenant.
+  const active=await owner.client<{id:string}[]>`select id from company where tenant_id=${b.tenantId} and archived_at is null order by id`;
+  const request=()=>requestBusinessUnitChange(ADMIN(),{lines:active.map(c=>({companyId:c.id,businessUnitId:unit.id,effectiveOn:todayInKualaLumpur()})),reason:'Fictional first Business Unit change',source:'bulk'});
   const checker={...ADMIN(),userId:await createAppUser(b.tenantId,null,'hr_admin')};
-  // Creating the checker after preview changes the source epoch, so prepare the actual decided preview
-  // after its principal exists. Both retained scopes must continue to refuse deletion.
-  const reviewed=await prepareCompanyOrganisationRun(ADMIN(),{kind:'mapping',companyIds:[id],effectiveOn:todayInKualaLumpur(),changes:[{companyId:id,businessUnitId:unit.id,parentCompanyId:null}]});
-  const {run}=await companyOrganisationRunReport(checker,reviewed);
-  await decideCompanyOrganisationRun(checker,{id:reviewed,digest:run.digest,approve:false,reason:'Retain reviewed proposal; no publication requested'});
-  expect((await companyOrganisationRunReport(ADMIN(),reviewed)).run.state).toBe('rejected');
-  const [before]=await owner.client`select jsonb_agg(to_jsonb(r)||jsonb_build_object('_xmin',r.xmin::text) order by r.id) rows from company_organisation_run r where r.id in(${runId},${reviewed})`;
+  const sentBack=await request();
+  await decideBusinessUnitChange(checker,{batchId:sentBack,approve:false,reason:'Retain reviewed proposal; no publication requested'});
+  const waiting=await request();await refusal(id);
+  const runs=sql`select jsonb_agg(to_jsonb(r)||jsonb_build_object('_xmin',r.xmin::text) order by r.id) rows from company_organisation_run r where r.batch_id in(${sentBack}::uuid,${waiting}::uuid)`;
+  const [before]=await owner.db.execute<{rows:{state:string;company_id:string}[]}>(runs);
+  expect(before.rows.filter(r=>r.company_id===id).map(r=>r.state).sort()).toEqual(['prepared','rejected']);
   await refusal(id);
-  const [after]=await owner.client`select jsonb_agg(to_jsonb(r)||jsonb_build_object('_xmin',r.xmin::text) order by r.id) rows from company_organisation_run r where r.id in(${runId},${reviewed})`;
+  const [after]=await owner.db.execute<{rows:unknown[]}>(runs);
   expect(after.rows).toEqual(before.rows);
   const [published]=await owner.client`select count(*)::int count from company_organisation_mapping where tenant_id=${b.tenantId}`;expect(published.count).toBe(0);
  });

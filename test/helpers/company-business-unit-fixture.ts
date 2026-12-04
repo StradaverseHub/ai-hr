@@ -10,7 +10,7 @@
 import {sql} from 'drizzle-orm';
 import {runBulkJobTick} from '../../core/bulk-job-worker';
 import {companyBusinessUnitRetagJobHandler} from '../../core/company-business-unit-retag-job';
-import {decideBusinessUnitChange,requestBusinessUnitChange,type BusinessUnitDecision} from '../../core/company-business-unit';
+import {decideBusinessUnitChange,requestBusinessUnitChange,startBusinessUnitRetag,type BusinessUnitDecision} from '../../core/company-business-unit';
 import type {SessionContext} from '../../db/client';
 import {owner} from '../harness';
 
@@ -26,10 +26,27 @@ export async function drainBusinessUnitRetag(maxTicks=2000){
  throw new Error('Business Unit re-tag did not finish');
 }
 
-/** Request (doer) and confirm (checker) one batch, then re-tag. Returns the batch id and the decision. */
+/** Request (doer) and confirm (checker) one batch, then re-tag. When a Group Rewards checker confirmed (the re-tag is
+ * owed), the doer (an HR Admin) starts it, as on the Organization page. Returns the batch id and the decision. */
 export async function publishBusinessUnits(doer:SessionContext,checker:SessionContext,input:{effectiveOn:string;changes:readonly {companyId:string;businessUnitId:string}[];reason?:string;retag?:boolean}):Promise<{batchId:string;decision:BusinessUnitDecision}>{
  const batchId=await requestBusinessUnitChange(doer,{lines:input.changes.map(c=>({companyId:c.companyId,businessUnitId:c.businessUnitId,effectiveOn:input.effectiveOn})),reason:input.reason??'Fictional Business Unit change for a test',source:input.changes.length>1?'bulk':'single'});
  const decision=await decideBusinessUnitChange(checker,{batchId,approve:true,reason:'Checked the fictional Business Unit change'});
- if(input.retag!==false)await drainBusinessUnitRetag();
+ if(decision.published.length!==input.changes.length)throw new Error(`Business Unit change not published: ${JSON.stringify(decision)}`);
+ if(input.retag!==false){
+  if(decision.retag==='owed')await startBusinessUnitRetag(doer,batchId);
+  await drainBusinessUnitRetag();
+ }
  return {batchId,decision};
+}
+
+/** Owner fixture: a mapping published earlier by the removed Group structure page (kept as history), e.g. an explicit
+ * "no Business Unit" mapping, which the Organization page can no longer write. Returns the run id. */
+export async function publishLegacyGroupStructureMapping(input:{tenantId:string;requestedBy:string;checkedBy:string;effectiveOn:string;companyId:string;businessUnitId:string|null;parentCompanyId?:string|null}){
+ const parent=input.parentCompanyId??null;
+ const mapping=JSON.stringify({[input.companyId]:{companyId:input.companyId,businessUnitId:input.businessUnitId,parentCompanyId:parent}});
+ const [run]=await owner.client<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,checked_by,checked_at,published_at)
+  values(${input.tenantId},'mapping',${input.effectiveOn},'published',${[input.companyId]}::uuid[],${[input.companyId]}::uuid[],${mapping}::jsonb,0,'fictional-legacy-group-structure',${input.requestedBy},${input.checkedBy},now(),now()) returning id`;
+ await owner.client`insert into company_organisation_mapping(run_id,tenant_id,company_id,business_unit_id,parent_company_id,business_group_id)
+  values(${run.id},${input.tenantId},${input.companyId},${input.businessUnitId},${parent},${parent??input.companyId})`;
+ return run.id;
 }
