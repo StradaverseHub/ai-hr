@@ -105,7 +105,7 @@ export async function previewBusinessUnitLines(ctx:SessionContext,lines:readonly
 export async function requestBusinessUnitChange(ctx:SessionContext,input:{lines:readonly {companyId:string;businessUnitId:string;effectiveOn:string}[];reason:string;source:'single'|'bulk'|'import'}):Promise<string>{
  if(!input.lines.length||input.lines.length>BUSINESS_UNIT_BATCH_MAX)throw new BusinessUnitChangeError('lines');
  for(const line of input.lines){assertId(line.companyId);assertId(line.businessUnitId);if(!isCalendarDate(line.effectiveOn))throw new BusinessUnitChangeError('lines');}
- await refreshOrganisationAdmission(ctx);
+ await refreshOrganisationAdmission(ctx).catch(refusal);
  const payload=JSON.stringify({lines:input.lines.map(l=>({companyId:l.companyId,businessUnitId:l.businessUnitId,effectiveOn:l.effectiveOn})),reason:input.reason,source:input.source});
  return withTenant(ctx,async tx=>{const [row]=await tx.execute<{batch:string}>(sql`select app.request_company_business_unit(${payload}::jsonb) as batch`);return row.batch;}).catch(refusal);
 }
@@ -119,7 +119,7 @@ async function queueRetagTx(tx:Tx,ctx:SessionContext,batchId:string){
 /** The checker confirms or sends back a batch. A confirmation by an HR checker queues the re-tag in the same transaction. */
 export async function decideBusinessUnitChange(ctx:SessionContext,input:{batchId:string;approve:boolean;reason:string}):Promise<BusinessUnitDecision>{
  const batchId=assertId(input.batchId);
- await refreshOrganisationAdmission(ctx);
+ await refreshOrganisationAdmission(ctx).catch(refusal);
  return withTenant(ctx,async tx=>{
   const [row]=await tx.execute<{result:{published:string[];stale:string[];rejected:string[];hrChecker:boolean}}>(sql`select app.decide_company_business_unit(${batchId}::uuid,${input.approve},${input.reason}) as result`);
   const result=row.result;

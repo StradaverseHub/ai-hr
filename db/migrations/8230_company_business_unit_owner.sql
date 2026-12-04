@@ -445,7 +445,8 @@ END $$;
 CREATE FUNCTION app.company_business_unit_history(p_company uuid) RETURNS TABLE(run_id uuid,effective_on date,business_unit_name text,state text,requested_by text,checked_by text,checked_as text,requested_at timestamptz,checked_at timestamptz,reason text,upcoming boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
- IF NOT app.principal_snapshot_current() OR NOT app.is_admin_for(p_company) THEN RAISE EXCEPTION 'Company is unavailable' USING ERRCODE='42501';END IF;
+ IF NOT app.principal_snapshot_current() OR NOT app.is_admin_for(p_company)
+  OR NOT EXISTS(SELECT 1 FROM company c WHERE c.id=p_company AND c.tenant_id=app.current_tenant_id()) THEN RAISE EXCEPTION 'Company is unavailable' USING ERRCODE='42501';END IF;
  RETURN QUERY
  SELECT r.id,r.effective_on,b.name,r.state,app.company_bu_user_name(r.requested_by),CASE WHEN r.checked_by IS NOT NULL THEN app.company_bu_user_name(r.checked_by) END,
   (SELECT e.payload->>'checkedAs' FROM domain_event e WHERE e.tenant_id=r.tenant_id AND e.aggregate_type='organisation-tag-run' AND e.aggregate_id=r.id AND e.event_type='business-unit-change.confirmed' ORDER BY e.sequence DESC LIMIT 1),

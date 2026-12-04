@@ -50,7 +50,6 @@ const company = (over: Partial<PanelCompany>): PanelCompany => ({
   archivedAt: null,
   deleteBlockedBy: null,
   canDelete: true,
-  parentId: null,
   hasLogo: false,
   defaultPayrollCycle: 'Monthly',
   ...over,
@@ -71,7 +70,6 @@ function renderPanel(over: Partial<PanelCompany>) {
     >
       <CompanyPanel
         company={company(over)}
-        companies={[{ id: 'c1', name: 'ABC Comapny' }]}
         statutory={null}
         bankProfiles={[]}
         statutoryAuthorities={[]}

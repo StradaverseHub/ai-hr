@@ -12,8 +12,8 @@
  *    tab's display group card, app/admin/actions.ts setCompanyDisplayGroupAction.
  * Every measurement is printed as one `BU_BUDGET {json}` line.
  *
- * ⚠️ THE BUDGETS BELOW ARE INITIAL CEILINGS, set generously before the first CI measurement. Tighten each one to the
- * measured value from the first alpha-focused-checks run (BU_BUDGET lines); after that, budgets only go down.
+ * The budgets below are the values measured by alpha-focused-checks run 47370435814 (BU_BUDGET lines; the list page
+ * reads 16 statements for both 3 and 30 companies). Budgets only go down.
  * Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
@@ -59,15 +59,15 @@ type Key='listPage'|'batchPage'|'previewBusinessUnitChangeAction'|'previewBusine
  |'decideBusinessUnitChangeAction'|'withdrawBusinessUnitChangeAction'|'startBusinessUnitRetagAction'|'setCompanyDisplayGroupAction';
 /** Initial ceilings (transactions, statements) — see the header: tighten to the first CI measurement. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- listPage:{transactions:12,statements:60},
- batchPage:{transactions:4,statements:16},
- previewBusinessUnitChangeAction:{transactions:3,statements:8},
- previewBusinessUnitImportAction:{transactions:3,statements:8},
- requestBusinessUnitChangeAction:{transactions:8,statements:80},
- decideBusinessUnitChangeAction:{transactions:10,statements:120},
- withdrawBusinessUnitChangeAction:{transactions:3,statements:10},
- startBusinessUnitRetagAction:{transactions:6,statements:60},
- setCompanyDisplayGroupAction:{transactions:4,statements:30},
+ listPage:{transactions:8,statements:16},
+ batchPage:{transactions:1,statements:2},
+ previewBusinessUnitChangeAction:{transactions:1,statements:2},
+ previewBusinessUnitImportAction:{transactions:1,statements:2},
+ requestBusinessUnitChangeAction:{transactions:2,statements:4},
+ decideBusinessUnitChangeAction:{transactions:2,statements:9},
+ withdrawBusinessUnitChangeAction:{transactions:1,statements:2},
+ startBusinessUnitRetagAction:{transactions:1,statements:6},
+ setCompanyDisplayGroupAction:{transactions:1,statements:8},
 };
 
 let b:Base,admin:SessionContext,checker:SessionContext,unitA:string,unitB:string;
