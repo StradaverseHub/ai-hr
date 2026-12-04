@@ -1751,6 +1751,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_changes_reviewed(integer,uuid[])',app:true},
    {fn:'app.reward_org_change_decide(uuid,text,text)',app:true},
    {fn:'app.reward_year_cycle_merge(integer,boolean)',app:false},
+   {fn:'app.reward_org_delete_company(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

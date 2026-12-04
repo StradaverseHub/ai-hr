@@ -943,6 +943,28 @@ END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_year_cycle_merge(integer,boolean) FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
+-- Company deletion (core/admin.ts, core/company-refs.ts 'config'): the list last seen and the detected changes of a
+-- company are removed with it. Only an unused company is ever deleted (a company with a review is refused first by its
+-- reward_unit rows, so no decided change is lost); the application cannot DELETE these tables, so it calls this
+-- definer, which re-checks the company's administrator (the 5867 recruitment pattern) and returns the rows removed.
+CREATE FUNCTION app.reward_org_delete_company(p_company uuid) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE removed integer:=0; n integer;
+BEGIN
+ IF p_company IS NULL OR app.current_tenant_id() IS NULL OR NOT app.is_admin_for(p_company) THEN
+  RAISE EXCEPTION 'Deleting a company''s Rewards organisation records needs its administrator' USING ERRCODE='42501';
+ END IF;
+ DELETE FROM public.reward_org_change WHERE tenant_id=app.current_tenant_id() AND company_id=p_company;
+ GET DIAGNOSTICS n=ROW_COUNT; removed:=removed+n;
+ DELETE FROM public.reward_org_seen WHERE tenant_id=app.current_tenant_id() AND company_id=p_company;
+ GET DIAGNOSTICS n=ROW_COUNT; removed:=removed+n;
+ RETURN removed;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_org_delete_company(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.reward_org_delete_company(uuid) TO ai_hr_app;
+--> statement-breakpoint
 -- 12. Backfill: for every open reward year, record its cycle (the existing one when the year already has reviews,
 --     else a new "Rewards YYYY" cycle by the year's creator) and the list's baseline. No review is moved.
 DO $$

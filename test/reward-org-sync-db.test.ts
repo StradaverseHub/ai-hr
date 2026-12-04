@@ -64,9 +64,16 @@ beforeAll(async()=>{
  const [unit]=await owner.db.select({cycleId:schema.rewardUnit.cycleId}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,f.units.A.id));cycleId=unit.cycleId;
  const [cycle]=await owner.db.select({year:schema.rewardCycle.year}).from(schema.rewardCycle).where(eq(schema.rewardCycle.id,cycleId));year=cycle.year;
  await drain();
- // The reward year starts in Review Plans (the 6100 insert, here as the owner with the tenant set).
- await asTenant(tx=>tx.execute(sql`insert into reward_plan_year(tenant_id,year,settings,created_by,created_by_person_id)
-  values(${tenant}::uuid,${year},${JSON.stringify({snapshotDate:today})}::jsonb,${gr.userId}::uuid,${gr.personId??null}::uuid)`));
+ // The fixture's approved plans started the reward year in Review Plans before its companies and reviews existed, so
+ // the first view recorded then predates them; record the baseline afresh now that the fixture is complete (the
+ // backfill and the reward year trigger do the same through app.reward_org_seen_seed).
+ await asTenant(async tx=>{
+  await tx.execute(sql`insert into reward_plan_year(tenant_id,year,settings,created_by,created_by_person_id)
+   values(${tenant}::uuid,${year},${JSON.stringify({snapshotDate:today})}::jsonb,${gr.userId}::uuid,${gr.personId??null}::uuid) on conflict do nothing`);
+  await tx.execute(sql`delete from reward_org_change where tenant_id=${tenant}::uuid`);
+  await tx.execute(sql`delete from reward_org_seen where tenant_id=${tenant}::uuid`);
+  await tx.execute(sql`select app.reward_org_seen_seed(${year})`);
+ });
 },300_000);
 afterAll(async()=>{await closeAll();});
 
