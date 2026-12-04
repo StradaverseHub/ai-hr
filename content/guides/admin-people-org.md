@@ -44,14 +44,30 @@ Group administrators open [Users](/admin/users). Eligible employees without an e
 - Blocked deletion: use the supported archive or correction action; referenced history is retained.
 
 
-## Review dated Group structure and re-tagging
+## Set a company's Business Unit
 
-Open [Organization](/admin/organization#organisation-tagging) and **Group structure and organisation tags**. An authorised HR doer selects explicit Company, independent Business Unit and parent Company identities and an effective date, then prepares a frozen preview. An empty parent is a valid standalone root. The first reviewed mapping activates the feature; deployment does not choose mappings or change employees. Before that publication, legacy stored Business Units remain in use.
+A company's Business Unit is set on [Organization](/admin/organization). Its employees follow their company: from the effective date they carry the company's Business Unit, and their earlier records keep the old one. Business Units themselves are listed under System Labels › Business Units; only ones available to the company can be chosen.
 
-The [organisation review page](/admin/organization/organisation-tagging) requires the exact run link issued by the native preview. Share that link with a different authorised HR or eligible Group Rewards checker. Opening a general page address or receiving a link does not grant access. The native owner checks both login and Person independence, current account availability, and the complete affected scope. Check the Company identities, effective date, frozen before/after tags and all report outcomes before approving or rejecting with a reason.
+The company list shows each company's Business Unit, **Not set**, **Waiting for check**, or **Moves to [Business Unit] on [date]** for a change dated in the future. Use the **Business Unit** filter, or **Unmapped only** to list companies with no Business Unit yet.
 
-Approval does not execute the run. The original authorised HR doer separately continues the approved staging checkpoints. Publication and native assignment projection commit together only after every frozen row reconciles. A changed source or revoked authority requires a fresh preview; retrying a published run does not apply it twice. Future and backdated changes retain their dated boundaries. Already-entered future assignments are shown with their proven projection date.
+1. To change one company, choose **Change Business Unit** on its row or on its Edit page. Pick the Business Unit, an effective date and a reason. Before you send it, the dialog shows how many employees will be re-tagged and from which date. A backdated date re-tags employees from that past date; closed payslips are not changed.
+2. To change several companies, tick them and choose **Bulk assign**. Pick one Business Unit and an effective date, check the preview, then send it for checking. Where a company's Display group names a Business Unit, Bulk assign suggests it for that unmapped company; you still confirm it.
+3. To change many companies from a file, choose **Import from Excel**. Download the template (company code, Business Unit code, effective date), fill it in and upload it, up to 500 rows. The preview marks each row **Will change**, **No change** or the problem, such as an unknown company or a Business Unit that isn't available to that company. Then send the changes for checking.
 
-**Re-tag all employment records** prepares a run-date report including active, inactive, blacklisted, future and voided records. Inactive classifications do not invent an active assignment interval. Review changed, unchanged, skipped and failed outcomes, and download the complete report from the authorised run. Missing mappings remain explicitly pending; resolve them before affected Rewards or payroll grouping can proceed.
+If Business Units have never been switched on for your group, the first change must cover every active company. Use **Unmapped only** with **Import from Excel** to do that in one step. Until it is confirmed, employees keep the Business Unit already on their own records. After that, companies can be changed one at a time.
 
-AI guidance explains this process only. It does not inspect private runs, infer Company-to-Business-Unit mappings, decide an approval, continue a run, publish, export employee records or perform a re-tag. Keep those decisions and actions on the native screens. No re-tag is executed by installing or releasing the software.
+### Check a Business Unit change
+
+An HR Admin makes the change; it waits until a different person checks it. The checker is a second HR Admin with authority over the companies, or a Group Rewards user for the whole group, and must be a different person, not only a different login. Checkers get a notification, and the Organization page shows **Business Unit changes waiting for your check** at the top. Open the change, review each company's old and new Business Unit and the effective date, then **Confirm** it or **Send back** with a reason. The person who made a change can withdraw it while it is waiting. Only one change per company can wait at a time.
+
+A waiting change goes out of date only if that company's Business Unit was changed by someone else in the meantime, or if the chosen Business Unit was archived. Ordinary HR edits elsewhere do not affect it. Make a new change if it goes out of date.
+
+### Employee tagging
+
+After a change is confirmed, the company's employees are re-tagged in the background in small steps, so nobody waits and other work isn't slowed down. The company row shows progress, for example **Tagging employees: 340 of 1,200**, until it finishes. Running it again never tags anyone twice. If a Group Rewards user confirmed the change, an HR Admin starts the tagging from the company row (**Start tagging**). Reports that read the company's Business Unit, such as Rewards › Organisation & route and Review Plans, follow the change from its effective date as soon as it is confirmed.
+
+Every change is recorded with the company, old and new Business Unit, effective date, reason, who made it and who confirmed it; sent-back, withdrawn and out-of-date changes are recorded too. Find them in the Audit Trail and in the company's history on its View page.
+
+Parent companies are no longer shown or edited. Links recorded earlier are kept and still decide which companies an HR Admin limited to a parent company can reach. Only group-wide HR Admins can add a new company.
+
+AI guidance explains this process only. It does not choose Business Units, read a waiting change, confirm or send it back, withdraw it, or start employee tagging. Keep those decisions on the Organization page. Installing or releasing the software never re-tags employees.

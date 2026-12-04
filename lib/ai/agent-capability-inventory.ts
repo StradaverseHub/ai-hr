@@ -50,7 +50,6 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/automation/templates/case-files/route.ts#route":{"POST":"backlog:approve"},
  "app/me/document-signing/actions.ts":{"actOnRoutedDocument":"handoff:employment_exit_or_discipline","submitRoutedDocumentCompletion":"backlog:approve","editRoutedDocument":"backlog:approve","refreshRoutedDocument":"internal:session_and_presentation"},
  "app/control-tower/agents/centre-control-actions.ts":{"setAiCentreFunctionAction":"handoff:ai_governance","setAiCentreJobAction":"handoff:ai_governance","setAiCentreStopAction":"handoff:ai_governance"},
- "app/admin/organization/organisation-tagging-actions.ts":{"prepareOrganisationAction":"backlog:approve","decideOrganisationAction":"backlog:approve","processOrganisationAction":"backlog:approve"},
  "app/admin/personnel/derived-organisation-actions.ts":{"derivedOrganisationAction":"internal:session_and_presentation"},
  "app/admin/personnel/search/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/personnel/list/route.ts#route":{"POST":"internal:session_and_presentation"},

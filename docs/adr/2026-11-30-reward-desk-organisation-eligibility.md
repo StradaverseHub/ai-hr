@@ -127,3 +127,10 @@ The PBP seat is not projected (PBP access is an Access scope grant). See the ame
   Group Rewards only; Activity `org-reviewed`).
 - A named Company CEO, BU CEO or PBP is flagged when no longer active (7960) or when their position changed after they
   were named (an assignment dated after the seat was saved).
+
+## Amendment, 4 December 2026 (board bdaae643): writer and link target
+
+The company-to-Business-Unit record Organisation & route reads is now written only from the Organization page
+([Business Unit owned by the Organization page](2026-12-04-business-unit-owned-by-organization-page.md), migration
+8230); the Group structure page is removed. The page's "Not in the Group structure" marker reads "No Business Unit set"
+and its link opens the Organization page with Unmapped only. Nothing else in this record changes.

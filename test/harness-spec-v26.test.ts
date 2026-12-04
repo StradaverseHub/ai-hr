@@ -20,7 +20,7 @@ it('registers one literal public topic with no input handles or additional provi
  expect(GUIDANCE_TOPICS).toEqual(HARNESS_SPEC.offer.guidanceTopics);
  expect(CONTEXT_TOOL_SPECS.product_guidance.inputSchema).toMatchObject({properties:{topic:{enum:['password_policy','correction_controls','organisation_tagging','reward_reviews','offboarding_requisitions','document_signing','payroll_history_records']}}});
  const read=TERAS_READS.find(row=>row.name==='organisation_tagging_guidance')!;expect(read.input).toEqual([]);
- const entity=terasEntity(read.entity);expect(entity).toMatchObject({module:null,audience:'admin',page:'/admin/organization/organisation-tagging',owners:['core/explainers/capabilities.ts#organisationTaggingGuidance']});
+ const entity=terasEntity(read.entity);expect(entity).toMatchObject({module:null,audience:'admin',page:'/admin/organization',owners:['core/explainers/capabilities.ts#organisationTaggingGuidance']});
  expect(entity.fields.map(field=>field.name)).toEqual(['page','purpose','navigation','humanBoundary','provenance']);
  expect(TERAS_CAPABILITIES.find(row=>row.name===read.name)).toMatchObject({topic:'organisation_tagging',admin:true,module:null,worker:null});
  expect(KIT_CAPABILITIES.some(row=>row.declaration.name===read.name)).toBe(true);

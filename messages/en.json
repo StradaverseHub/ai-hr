@@ -41054,29 +41054,25 @@
     }
   },
   "derivedOrganisation": {
-    "historical": "No reviewed mapping applies on this date. Manual organisation values are ignored; historical values are retained.",
-    "title": "Organisation from Group structure",
+    "historical": "No Business Unit applies on this date. Manual organisation values are ignored; historical values are retained.",
+    "title": "Business Unit (from the company)",
     "businessUnit": "Business Unit",
-    "parentCompany": "Parent company",
-    "businessGroup": "Business group",
-    "derived": "Set from Group structure",
+    "derived": "Set from the company's Business Unit on the Organization page",
     "reference": "Reference date {date} · Version {version}",
-    "pending": "Company not in Group structure",
+    "pending": "Company has no Business Unit yet",
     "missingBusinessUnit": "Business Unit not assigned",
-    "topLevel": "Top-level company — no parent",
-    "preparation": "No reviewed mapping has been published. Existing organisation fields continue to apply.",
-    "loading": "Loading Group structure…",
-    "unavailable": "Group structure is unavailable. Reload before saving organisation details.",
-    "groupingBlocked": "Group structure tagging is pending",
-    "groupingHint": "Review and publish the company mapping before Rewards or payroll grouping. Employment details can still be saved."
+    "preparation": "Business Units have not been switched on yet. Existing organisation fields continue to apply.",
+    "loading": "Loading the Business Unit…",
+    "unavailable": "The company's Business Unit is unavailable. Reload before saving organisation details.",
+    "groupingBlocked": "Business Unit tagging is pending",
+    "groupingHint": "Set the company's Business Unit on the Organization page before Rewards or payroll grouping. Employment details can still be saved.",
+    "assigned": "Business Unit assigned (not visible to you)"
   },
   "personnelOrganisationFilters": {
     "updatingResults": "Updating results…",
     "applyFailed": "Could not apply the filters. Try again.",
     "retryRead": "Try again",
     "businessUnit": "Business unit",
-    "parentCompany": "Parent company",
-    "businessGroup": "Business group",
     "jobGrade": "Job grade",
     "position": "Position",
     "confirmation": "Confirmation status",
@@ -41091,7 +41087,7 @@
     "missing_business_unit": "Missing Business unit",
     "missing_job_grade": "Missing Job grade",
     "missing_direct_superior": "Missing Direct superior",
-    "company_not_in_structure": "Company not in Group structure",
+    "company_not_in_structure": "Company has no Business Unit",
     "suspected_duplicate": "Suspected duplicate",
     "privateSearch": "Private search",
     "selectAll": "Select all in group",
@@ -47613,9 +47609,9 @@
     "noneReady": "No companies are ready for {year} yet.",
     "noneReadyLeftOut": "{count, plural, one {# company is left out} other {# companies are left out}}. The reasons and where to fix them are listed below. Once a company is set up, it joins this grid on its own.",
     "leftOutFix": {
-      "publish": "Publish it in People Management",
-      "setUp": "Set up in People Management",
-      "check": "Check it in People Management"
+      "publish": "Set them up on the Organization page",
+      "setUp": "Set it on the Organization page",
+      "check": "Check it on the Organization page"
     },
     "noYear": "No reward year has been created for {year}.",
     "description": "Create a reward year, then choose the salary structure, bonus matrix and plan type for each company.",
@@ -47672,10 +47668,10 @@
       "test_demo": "Test or demo company",
       "alias": "Alias of another company",
       "structure": "Business Unit not confirmed",
-      "structure_not_published": "Group structure not published yet",
-      "no_business_unit": "No Business Unit in the Group structure",
-      "parent_unavailable": "Parent company is not available in the Group structure",
-      "structure_cycle": "The Group structure loops back to this company"
+      "structure_not_published": "Business Units are not set up yet",
+      "no_business_unit": "No Business Unit set for this company",
+      "parent_unavailable": "Parent company is not available",
+      "structure_cycle": "The parent company link loops back to this company"
     },
     "rebindNotificationTitle": "Rewards review updated",
     "rebindNotificationBody": "The company salary structure or bonus matrix changed. As the current approver, review the recalculated recommendations before approving.",
@@ -49388,8 +49384,8 @@
       "branch": "Branch factors"
     },
     "coreMismatch": "Employee Core: {unit}",
-    "coreMissing": "Not in the Group structure",
-    "coreLink": "Open the Group structure",
+    "coreMissing": "No Business Unit set",
+    "coreLink": "Set Business Units on the Organization page",
     "tableNote": "Company CEO, BU CEO and PBP are picked from active employees in the Employee Core module. Sign-in rights still come from the Access page (shown under each pick). Moving a company to another business unit moves its approval to that BU's CEO. The bonus structure follows the bonus library of the company's review plan.",
     "route": {
       "title": "Year-end approval route · timeline",

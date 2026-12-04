@@ -6,6 +6,7 @@ import {todayInKualaLumpur} from '@/lib/hr-date';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Card,ErrorBanner,Field,PageHeader,inputCls,tableWrapCls,tbodyCls,thCls,theadCls} from '@/components/ui';
 import {REWARD_EC_GRADES,REWARD_ROUTE_STEPS,rewardOrgGroups,rewardOrgSeatAttention,rewardOrganisation,rewardPatAchievement,type RewardOrgCompany,type RewardRouteStepKey} from '@/packs/rewards/organisation';
+import {REWARD_GROUP_STRUCTURE_HREF} from '@/packs/rewards/review-plans-model';
 import {AutoSelect,PatCell,RouteTimeline,SeatPicker} from './controls';
 import {OrgChangesNotice,OrgRowFlags} from './changes';
 import {savePatAction} from './actions';
@@ -116,7 +117,7 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
    <thead className={theadCls}><tr>{(['businessUnit','company','companyCeo','buCeo',...(data.patVisible?['patTarget','patAchieved','patPct']:[]),'pbp','bonusStructure'] as string[]).map(k=>
     <th key={k} scope="col" className={`${thCls} ${k==='patPct'?'text-right':''}`}>{t(`columns.${k}`)}</th>)}</tr></thead>
    <tbody className={tbodyCls}>{rows}</tbody></table></div>
-  <p className="text-[12.5px] text-muted-foreground">{t('tableNote')} <Link href="/admin/organization/organisation-tagging" className="text-primary hover:underline">{t('coreLink')}</Link></p>
+  <p className="text-[12.5px] text-muted-foreground">{t('tableNote')} <Link href={REWARD_GROUP_STRUCTURE_HREF} className="text-primary hover:underline">{t('coreLink')}</Link></p>
   {/* 3ce28eef: companies left out of this reward year, with the reason and date. */}
   {data.notListed.length>0&&<details id="org-not-listed" className="rounded-lg border border-border bg-card p-4" data-testid="org-not-listed">
    <summary className="cursor-pointer text-sm font-medium">{t('sync.notListed.title',{count:data.notListed.length})}</summary>

@@ -1,3 +1,23 @@
+# Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
+
+Reserve `8230_company_business_unit_owner`, journal index `11630`, timestamp `1795495008230`, SQL SHA-256
+`e3e397a2fbdf115542b4e62faab9fb8d1402f83e2e82a09d90a4bf91b82afff6`. Built on main `fabaa5f372`, whose journal ends at
+`8170` (index `11570`). Allocated by the coordinator above the unapplied reservations `8190` (Cycle readiness, c0d8f827)
+and `8210` (6c833a14, other branches); its timestamp is above 8210's. Depends on 2126 (the organisation run, mapping,
+`company_org_mapping_at`, `company_org_resolve`, `company_org_hr`, `company_org_bu_usable`, `company_org_append_event`
+and its audit permit), 3701 (run access), 5121, the bulk-job kernel tables and 8170 (`company_business_unit_facts`,
+the Review Plans outbox on `organisation-tag-run.published`). Applies as the restricted owner. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation.
+
+No new table. New columns on the existing RLS-forced, owner-only `company_organisation_run` (`batch_id`, `company_id`,
+`request_reason`, `closed_reason`, `closed_at`, `retag_job_id`) and `company_organisation_mapping`
+(`before_business_unit_id`); the kind and state CHECKs are dropped and re-added with `business_unit` and `closed` after
+a review of every writer (only the 2126 definers and the new 8230 definers write these tables). New bulk-job kind
+`company_business_unit_retag`. New definers: request / decide / withdraw a Business Unit change, the re-tag plan and
+start, the list, choices, waiting-for-me, batch and history reads, and the owner-only data step
+`app.company_organisation_close_open_runs` (run separately by `scripts/company-organisation-close-open-runs.ts`, dry run
+first; deployment does not run it). Revokes the application EXECUTE on the old run workflow functions.
+
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 
 Reserve `8170_reward_org_structure_sync`, journal index `11570`, timestamp `1795495008170`, SQL SHA-256

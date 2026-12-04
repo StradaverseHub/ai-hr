@@ -212,7 +212,7 @@ describe('public administrative page guidance',()=>{
   expect((await password.run(hr,{},scope)).humanBoundary).toContain('internal embedded HR login');
   expect(await corrections.run(hr,{},scope)).toMatchObject({page:'/payroll/setup/correction-controls',humanBoundary:expect.stringContaining('only a group administrator'),provenance:{owner:'core/explainers/capabilities.ts#correctionControlsGuidance'}});
   expect((await corrections.run(hr,{},scope)).humanBoundary).toContain('separately chooses');
-  expect(await organisation.run(hr,{runId:'FICTIONAL_PRIVATE_RUN',digest:'FICTIONAL_SOURCE_HASH',employee:'FICTIONAL_EMPLOYEE'},scope)).toMatchObject({page:'/admin/organization/organisation-tagging',humanBoundary:expect.stringContaining('different login and Person'),provenance:{owner:'core/explainers/capabilities.ts#organisationTaggingGuidance'}});
+  expect(await organisation.run(hr,{runId:'FICTIONAL_PRIVATE_RUN',digest:'FICTIONAL_SOURCE_HASH',employee:'FICTIONAL_EMPLOYEE'},scope)).toMatchObject({page:'/admin/organization',humanBoundary:expect.stringContaining('A different person'),provenance:{owner:'core/explainers/capabilities.ts#organisationTaggingGuidance'}});
   expect(JSON.stringify(await organisation.run(hr,{runId:'FICTIONAL_PRIVATE_RUN'},scope))).not.toContain('FICTIONAL_PRIVATE_RUN');
   await setModule(base.tenantId,'payroll','disabled');
   const disabled={...hr,entitlements:(await entitledCtx(base,['hr_admin'])).entitlements};
@@ -232,7 +232,7 @@ describe('public administrative page guidance',()=>{
   expect(names).not.toContain('password_policy_guidance');expect(names).not.toContain('correction_controls_guidance');expect(names).not.toContain('organisation_tagging_guidance');
   expect(names).toContain('product_guidance');expect(new Set(names).size).toBe(names.length);
   const guidance=admin.bindings.find(binding=>binding.name==='product_guidance')!;
-  expect(await guidance.run({query:'How is an organisation proposal reviewed?',topic:'organisation_tagging'})).toMatchObject({ok:true,content:{page:'/admin/organization/organisation-tagging',humanBoundary:expect.stringContaining('Guidance cannot choose mappings')}});
+  expect(await guidance.run({query:'Where do I set a company Business Unit?',topic:'organisation_tagging'})).toMatchObject({ok:true,content:{page:'/admin/organization',humanBoundary:expect.stringContaining('Guidance cannot choose Business Units')}});
   expect(guidance).toMatchObject({kind:'context',entity:null});
   expect(guidance.spec.inputSchema).toMatchObject({properties:{topic:{type:'string',enum:['password_policy','correction_controls','organisation_tagging','reward_reviews','offboarding_requisitions','document_signing','payroll_history_records']}},required:['query']});
   const gate=gateTurn('Where are Password Policy and Correction Controls, and who confirms changes?',{sensitive:HARNESS_SPEC.sensitive.topics});
