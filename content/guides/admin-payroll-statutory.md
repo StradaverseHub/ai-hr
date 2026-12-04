@@ -26,7 +26,7 @@ To undo an eligible batch, select **Revert Import** and check the batch named in
 ## Create, process and review
 
 1. Open [Payroll](/payroll), start the process, and choose the company, period, cycle and payment date.
-2. Review employee selection, including joiners and leavers active during the period. Confirm the population before continuing.
+2. Review employee selection, including joiners and leavers active during the period. Confirm the population before continuing. A leaver's overtime, shift differential, worked hours and attendance allowance count only the days up to their last paid day (the earlier of the Resignation Date and the termination date), and a joiner's only from their join date; attendance recorded outside those days stays on record but is not paid.
 3. Review the draft and its warnings. Use the offered consolidation actions for attendance, claims, loans and other configured sources. Inspect existing inputs before repeating an action or overriding an amount.
 4. Process payroll. Review individual results, gross-to-net totals and warnings. Use [PCB detail](/payroll/pcb-detail), [Statutory detail](/payroll/statutory-detail), [Transaction view](/payroll/transaction-view) and the run's employee detail to investigate differences.
 5. Correct issues using the supported draft, reset or reprocess action for the run's current state. Review its scope and consequences before confirming. A closed run must not be silently edited.

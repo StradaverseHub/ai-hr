@@ -21,6 +21,7 @@ import { resolveAssignedPolicy } from './payroll-policy';
 import { applyOvertimeCapsDetailed } from './payroll-policy-config';
 import { employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
 import { payrollExcludedDaysTx } from './payroll-exclusion';
+import { payrollDaysOutsideTenureTx } from './payroll-employment-eligibility';
 import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, type BatchScope } from './payroll';
 
 /** Shared policy configuration precedes a batch lock; source locking remains the transfer
@@ -40,7 +41,9 @@ const SAFE: Record<OvertimePayrollErrorCode,string> = {
  coverage:'This overtime day or employee is outside the run scope or overtime cut-off window.', conflict:'This day already has an incompatible Payroll or TOIL settlement.',
  unknownHours:'A monthly overtime hours cap requires evidenced hours for every cash input. Review manual or one-off overtime.',
 };
-export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode){super(SAFE[code]);this.name='OvertimePayrollError';} }
+/** `detail` (board 11feba6f): a refusal that names the employee and day it is about; the code, and so every caller's
+ * handling, is unchanged. Without it the message is the code's safe sentence, exactly as before. */
+export class OvertimePayrollError extends Error { constructor(readonly code:OvertimePayrollErrorCode,detail?:string){super(detail??SAFE[code]);this.name='OvertimePayrollError';} }
 function fail(code:OvertimePayrollErrorCode):never{throw new OvertimePayrollError(code);}
 const round2=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 function uuid(v:string){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail('invalid');return v;}
@@ -58,6 +61,19 @@ async function financial(tx:Tx,companyId:string){const rows=await tx.execute(sql
 export async function assertNoExcludedOvertimeCashTx(tx:Tx,p:{companyId:string;lines:readonly {employmentId:string;date:string}[]}){
  if(!p.lines.length)return;
  if((await payrollExcludedDaysTx(tx,{companyId:p.companyId,days:p.lines.map(l=>({employmentId:l.employmentId,date:l.date}))})).size)fail('coverage');
+}
+
+/** Board 11feba6f (owner approved 2026-12-04) — a formula overtime cash day outside the employment's payroll tenure (after
+ * a leaver's pay end, before a joiner's hire date) is never paid: it is refused by code 'coverage', like an excluded day,
+ * with a message naming the employee and the day so the administrator knows which overtime to take off the run. One
+ * statement for every day. */
+export async function assertOvertimeCashInsideTenureTx(tx:Tx,p:{lines:readonly {employmentId:string;date:string}[]}){
+ if(!p.lines.length)return;
+ const [first]=await payrollDaysOutsideTenureTx(tx,p.lines);
+ if(!first)return;
+ const who=first.employeeCode?`${first.name} (${first.employeeCode})`:first.name;
+ const bound=first.payEnd&&first.date>first.payEnd?`after their last paid day, ${first.payEnd}`:`before their hire date, ${first.hiredOn}`;
+ throw new OvertimePayrollError('coverage',`Overtime for ${who} on ${first.date} is ${bound}, so it cannot be paid. Remove it from this payroll run.`);
 }
 
 /** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal. */
@@ -317,6 +333,8 @@ export async function transferOvertimePatternToPayroll(ctx:SessionContext,p:{emp
   const batch=await targetTx(tx,ctx,{...p,dates:calculationDates(read),companyId:available.source.companyId,status:'draft'});
   // 6c833a14 — no transfer of a day a Payroll Exclusion takes out of the run's company pay.
   if((await payrollExcludedDaysTx(tx,{companyId:batch.companyId,days:calculationDates(read).map(date=>({employmentId:p.employmentId,date}))})).size)fail('coverage');
+  // 11feba6f — nor a day outside the employee's payroll tenure (after the pay end, before the hire date).
+  await assertOvertimeCashInsideTenureTx(tx,{lines:calculationDates(read).map(date=>({employmentId:p.employmentId,date}))});
   await pricedLinesTx(tx,ctx,read,batch,available.existing?.id??'pending');
   if(available.existing&&(available.existing.payrollBatchId!==p.batchId||available.existing.calculationId!==p.expectedCalculationId))fail('conflict');
   const settlement=await reserveOvertimeSettlementTx(tx,ctx,{employmentId:p.employmentId,date:p.date,mode:'cash',calculationId:p.expectedCalculationId,payrollBatchId:p.batchId});
