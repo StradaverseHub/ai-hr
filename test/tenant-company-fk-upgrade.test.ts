@@ -2988,6 +2988,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_year_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_seen':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_change':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8270 (182c7136): the reward year's data state, the nightly sync runs, each review's update and the kept earlier sources; no application grant (8270 definers and the held sync only).
+   'reward_year_data':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_data_sync_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_unit_data_update':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_entry_source_prior':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
