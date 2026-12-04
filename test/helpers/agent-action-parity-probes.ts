@@ -308,6 +308,9 @@ async function submitParityRewardReview(w:World,h:Home,returnAtBg:boolean){
    // Canonical Group structure puts the whole company in its published Business unit.
    const companyEmployees=await owner.db.select({id:schema.employment.id}).from(schema.employment)
     .where(and(eq(schema.employment.tenantId,h.base.tenantId),eq(schema.employment.companyId,h.companyId)));
+   // 045cfc16: once the tenant has a System Labels job grade, a person without an active grade blocks the review (GRADE-01).
+   await owner.db.update(schema.employment).set({gradeId:grade.id})
+    .where(and(eq(schema.employment.tenantId,h.base.tenantId),eq(schema.employment.companyId,h.companyId)));
    for(const employee of companyEmployees)if(employee.id!==h.person.employmentId){
     await setCompensation(root,{employmentId:employee.id,basicSalary:5000,monthlyAllowance:0,effectiveFrom:hiredOn()});
    }
