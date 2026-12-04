@@ -37216,14 +37216,16 @@
       "unchanged": "Không thay đổi",
       "blocked": "Cần xem xét",
       "completed": "Hoàn tất",
-      "failed": "Thất bại"
+      "failed": "Thất bại",
+      "outdated": "Bản xem trước đã cũ"
     },
     "batchStates": {
       "pending": "Đang chờ",
       "processing": "Đang xử lý",
       "completed": "Hoàn tất",
       "completed_with_errors": "Hoàn tất có lỗi",
-      "failed": "Thất bại"
+      "failed": "Thất bại",
+      "needs_refresh": "Bản xem trước đã cũ"
     },
     "months": {
       "1": "1",
@@ -37347,7 +37349,19 @@
     "groupOpeningEpf": "EPF",
     "groupOpeningLimits": "Hạn mức miễn trừ đã dùng tại các công ty khác trong tập đoàn",
     "groupOpeningUsed": "Đã dùng đến nay",
-    "groupOpeningNoLimit": "Không giới hạn"
+    "groupOpeningNoLimit": "Không giới hạn",
+    "refreshPreview": "Làm mới bản xem trước",
+    "outdatedHint": "Một số nhân viên chưa được tính lại vì lịch sử đã lưu, số dư đầu kỳ, quy tắc hoặc thiết lập khoản lương của họ đã thay đổi sau khi xem trước. Không có gì được lưu cho họ. Hãy làm mới bản xem trước để xem số liệu mới, rồi xác nhận lại.",
+    "outdatedTitle": "Bản xem trước đã cũ",
+    "outdatedEmployeeHint": "Không có gì được lưu cho nhân viên này. Những mục sau đã thay đổi sau khi xem trước:",
+    "outdatedCount": "{count} bản xem trước đã cũ",
+    "driftAreas": {
+      "history": "lịch sử lương đã thay đổi",
+      "opening": "số dư đầu kỳ đã thay đổi",
+      "group": "lịch sử từ công ty khác trong tập đoàn đã thay đổi",
+      "rules": "quy tắc thuế thu nhập đã thay đổi",
+      "settings": "thiết lập khoản lương đã thay đổi"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",

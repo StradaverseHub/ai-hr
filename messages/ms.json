@@ -37216,14 +37216,16 @@
       "unchanged": "Tidak berubah",
       "blocked": "Perlu perhatian",
       "completed": "Selesai",
-      "failed": "Gagal"
+      "failed": "Gagal",
+      "outdated": "Pratonton tidak terkini"
     },
     "batchStates": {
       "pending": "Menunggu",
       "processing": "Sedang diproses",
       "completed": "Selesai",
       "completed_with_errors": "Selesai dengan ralat",
-      "failed": "Gagal"
+      "failed": "Gagal",
+      "needs_refresh": "Pratonton tidak terkini"
     },
     "months": {
       "1": "Januari",
@@ -37347,7 +37349,19 @@
     "groupOpeningEpf": "KWSP",
     "groupOpeningLimits": "Had pengecualian yang digunakan di syarikat kumpulan lain",
     "groupOpeningUsed": "Digunakan setakat ini",
-    "groupOpeningNoLimit": "Tiada had"
+    "groupOpeningNoLimit": "Tiada had",
+    "refreshPreview": "Muat semula pratonton",
+    "outdatedHint": "Sesetengah pekerja tidak dikira semula kerana sejarah tersimpan, baki pembukaan, peraturan atau tetapan Item Gaji mereka berubah selepas pratonton. Tiada apa-apa disimpan untuk mereka. Muat semula pratonton untuk melihat angka baharu mereka, kemudian sahkan semula.",
+    "outdatedTitle": "Pratonton tidak terkini",
+    "outdatedEmployeeHint": "Tiada apa-apa disimpan untuk pekerja ini. Perkara berikut berubah selepas pratonton:",
+    "outdatedCount": "{count} pratonton tidak terkini",
+    "driftAreas": {
+      "history": "sejarah gaji berubah",
+      "opening": "baki pembukaan berubah",
+      "group": "sejarah daripada syarikat kumpulan lain berubah",
+      "rules": "peraturan cukai pendapatan berubah",
+      "settings": "tetapan Item Gaji berubah"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",

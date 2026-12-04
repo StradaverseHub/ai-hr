@@ -37216,14 +37216,16 @@
       "unchanged": "Unchanged",
       "blocked": "Needs attention",
       "completed": "Completed",
-      "failed": "Failed"
+      "failed": "Failed",
+      "outdated": "Preview out of date"
     },
     "batchStates": {
       "pending": "Pending",
       "processing": "Processing",
       "completed": "Completed",
       "completed_with_errors": "Completed with errors",
-      "failed": "Failed"
+      "failed": "Failed",
+      "needs_refresh": "Preview out of date"
     },
     "months": {
       "1": "January",
@@ -37347,7 +37349,19 @@
     "groupOpeningEpf": "EPF",
     "groupOpeningLimits": "Exemption limits used at other group companies",
     "groupOpeningUsed": "Used so far",
-    "groupOpeningNoLimit": "No limit"
+    "groupOpeningNoLimit": "No limit",
+    "refreshPreview": "Refresh preview",
+    "outdatedHint": "Some employees were not recalculated because their saved history, opening balances, rules or Pay Item settings changed after the preview. Nothing was saved for them. Refresh the preview to see their new figures, then confirm again.",
+    "outdatedTitle": "Preview out of date",
+    "outdatedEmployeeHint": "Nothing was saved for this employee. These changed after the preview:",
+    "outdatedCount": "{count} preview out of date",
+    "driftAreas": {
+      "history": "payroll history changed",
+      "opening": "opening balance changed",
+      "group": "history from another group company changed",
+      "rules": "income tax rules changed",
+      "settings": "Pay Item settings changed"
+    }
   },
   "entra": {
     "title": "Microsoft Entra ID",
