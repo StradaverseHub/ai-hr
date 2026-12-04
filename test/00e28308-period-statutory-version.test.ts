@@ -105,8 +105,12 @@ const GOLDEN_STATUTORY = {
       lpCurrent: 0,
       mtdAdditionalCalc: 0,
       mtdAdditionalFloored: 0,
+      // 84c6bd0d — the 5-sen round-up runs once, on this pre-rounding total; the version marks the payslip as
+      // rounded that way. Both are new members of the stored trace, noticed here as this guard intends.
+      mtdBeforeRounding: 0,
       mtdNormalCalc: 0,
       mtdNormalFloored: 0,
+      roundingVersion: 2,
       taxOnP1: 0,
       zakatCurrent: 0,
       zakatLeftover: 0,

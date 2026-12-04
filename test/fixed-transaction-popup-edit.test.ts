@@ -156,7 +156,8 @@ describe('cc8bd87f — one save for the View / Edit pop-up', () => {
     expect(ended[0].actorType).toBe('user');
     expect(ended[0].payload).toEqual({ employmentId: r.employmentId, effectiveTo: '2026-12-31', previousEffectiveTo: null });
     // ADR-0030 Layer 0: no amount and no free-text remarks in the immutable log.
-    expect(JSON.stringify(ended[0].payload)).not.toContain('500');
+    // Random ids are masked first: a uuid can contain "500" by chance (gate 47326369527 drew …-b500-…).
+    expect(JSON.stringify(ended[0].payload).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')).not.toContain('500');
     expect(JSON.stringify(ended[0].payload)).not.toContain('phone');
   });
 

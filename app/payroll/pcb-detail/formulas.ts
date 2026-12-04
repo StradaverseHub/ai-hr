@@ -230,7 +230,8 @@ export function pcbFormulaBlocks(x: PcbExplanation, f: PcbFormulaFormat): PcbFor
       : undefined,
     resultLabel: 'resultLabel',
     result: t ? t.mtdNormalCalc : null,
-    notes: ['roundingNote'],
+    // 84c6bd0d — from the round-once order on, [C] is kept at two decimals and rounded only at the end.
+    notes: [t?.roundingVersion === 2 ? 'roundingNoteOnce' : 'roundingNote'],
   });
 
   // ── Step 1[D] — the NET monthly tax deduction: §E.3's RM10 rule, then §E.5's zakat cascade. ───────
@@ -249,7 +250,8 @@ export function pcbFormulaBlocks(x: PcbExplanation, f: PcbFormulaFormat): PcbFor
       : undefined,
     resultLabel: 'resultLabel',
     result: x.pcbSystem,
-    notes: ['netFormulaNote'],
+    // 84c6bd0d — the expression lands on `mtdBeforeRounding`; the deducted figure is that rounded up to 5 sen.
+    notes: t?.roundingVersion === 2 ? ['netFormulaNote', 'netRoundOnceNote'] : ['netFormulaNote'],
   });
 
   // ── Step 1[E] — total monthly tax deduction for the year. ─────────────────────────────────────────
@@ -273,7 +275,8 @@ export function pcbFormulaBlocks(x: PcbExplanation, f: PcbFormulaFormat): PcbFor
     // `yearNoAdditional` is the sentence this screen has carried since 45df860a for exactly this case —
     // "the yearly-total step of the calculation did not run" — so it is reused rather than a second
     // wording of one fact being minted. See the catalogue sweep in test/r351-pcb-detail-pdf.test.ts.
-    notes: t && t.totalMtdYear !== null ? ['yearNote'] : ['yearNoAdditional'],
+    // 84c6bd0d — the corrected Step 4 subtracts the year's zakat as well; earlier payslips keep the old note.
+    notes: t && t.totalMtdYear !== null ? [t.roundingVersion === 2 ? 'yearNoteZakat' : 'yearNote'] : ['yearNoAdditional'],
   });
 
   return blocks;
