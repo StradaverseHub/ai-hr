@@ -373,6 +373,9 @@ describe('d5dca0c1: Recalculate Income Tax Value for an employee transferred bet
     // A travel allowance imported as outside PCB and later switched on: the recalculation has a real correction to make.
     const [trv] = await owner.db.insert(schema.payComponent).values({tenantId: b.tenantId, code: 'TRV', name: 'Travel allowance', kind: 'allowance', displayCategory: 'allowance',
       includedInPcb: false, pcbRemunerationType: 'normal', pcbExemptionCode: 'PCB_TAXABLE'}).returning({id: schema.payComponent.id});
+    // Native payslips save their itemised Pay Item detail (componentLines), which the recalculation replays.
+    await setModule(b.tenantId, 'typed_pay_components', 'active');
+    ctx = await entitledCtx(b);
     const moved = await hire('0011', 'Fictional Wong', '850303035555', b.companyId, b.deptA);
     const control = await hire('0012', 'Fictional Ong', '850404045555', coB, deptB);
     await importHistory(historyRows('0011', 'COA', months(1, 3)));
