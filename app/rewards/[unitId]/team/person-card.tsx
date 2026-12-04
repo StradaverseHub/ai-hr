@@ -44,13 +44,13 @@ export function TeamPersonCard({entryId,year,snapshot,effectiveFrom,history,note
   <p className="text-xs text-muted-foreground">{[facts?.title,facts?.department,facts?.location,companyName].filter(Boolean).join(' · ')}</p>
   {row.viewOnlyStage&&<p className="text-xs text-muted-foreground">{t('card.viewOnly')}</p>}
   <div className="grid items-center gap-3 rounded-lg border border-border p-4 sm:grid-cols-[1fr_auto_1fr]">
-   <div><p className="text-xs text-muted-foreground">{t('card.basicAsOf',{date:date(snapshot)})}</p><p className="text-xl font-semibold tabular-nums">{money(row.basicCents)}</p><p className="text-xs text-muted-foreground">{t('people.cr',{value:ratio(row.crBeforeBp)})} · {t(`card.range.${row.rangePosition}`)}</p></div>
+   <div><p className="text-xs text-muted-foreground">{t('card.basicAsOf',{date:date(snapshot)})}</p><p className="text-xl font-semibold tabular-nums">{money(row.basicCents)}</p><p className="text-xs text-muted-foreground">{t('people.cr',{value:ratio(row.crBeforeBp)})} · {row.rangeMissing?<span className="font-semibold text-destructive">{t('card.range.missing')}</span>:t(`card.range.${row.rangePosition}`)}</p></div>
    <span aria-hidden className="text-muted-foreground">›</span>
    <div className="sm:text-right"><p className="text-xs text-muted-foreground">{t('card.basicFrom',{date:date(effectiveFrom)})}</p><p className="text-xl font-semibold tabular-nums text-primary">{money(row.newBasicCents)}</p><p className="text-xs text-muted-foreground">{row.totalIncreaseBp!=null?`+${pct(row.totalIncreaseBp)}`:'—'} · {t('people.cr',{value:ratio(row.crAfterBp)})}</p></div>
   </div>
   <div className="grid gap-3 lg:grid-cols-2">
    <section className="rounded-lg border border-border p-4"><h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('card.increment')}</h3><dl className="divide-y divide-border">
-    {line(t('people.merit'),row.editable.increase?<EditCell row={row} field="meritBp" label={t('people.merit')} placeholder={String((row.meritBp??0)/100)} step="0.01" suggested/>:pct(row.meritBp))}
+    {line(t('people.merit'),row.rangeMissing?<span data-range-missing title={t('people.rangeMissingHelp')} className="font-semibold text-destructive">{t('people.rangeMissing')}</span>:row.editable.increase?<EditCell row={row} field="meritBp" label={t('people.merit')} placeholder={String((row.meritBp??0)/100)} step="0.01" suggested/>:pct(row.meritBp))}
     {line(t('card.meritAmount'),money(row.meritCents))}
     {row.promotionGrade&&line(t('card.promotionLine',{from:row.grade,to:row.promotionGrade}),row.editable.increase?<EditCell row={row} field="promotionBp" label={t('people.promotion')} placeholder={String((row.promotionBp??0)/100)} step="0.01" suggested/>:pct(row.promotionBp))}
     {line(t('people.special'),row.editable.increase?<EditCell row={row} field="specialBp" label={t('people.special')} placeholder={String((row.specialBp??0)/100)} step="0.01" suggested/>:pct(row.specialBp))}

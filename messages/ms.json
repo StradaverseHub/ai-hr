@@ -25850,7 +25850,7 @@
       "noReduction": "Pengurangan gaji tidak dibenarkan dalam semakan gaji.",
       "appliesOnlyTo": "Hanya terpakai untuk semakan ini: {company} / {unit}",
       "saveUnitMultiplierFor": "Simpan pengganda unit untuk {unit}",
-      "saveLumpFor": "Simpan bayaran sekali gus untuk {unit}",
+      "saveLumpFor": "Simpan bayaran sekali gus untuk {company}",
       "suggestedTitle": "Pengganda unit dicadangkan",
       "achievement": "Pencapaian PAT (sebenar / sasaran)",
       "targetMonths": "Bulan bonus sasaran",
@@ -26406,17 +26406,17 @@
       "auto": "Guna jumlah dicadangkan ({amount})",
       "autoHelp": "Mengikut cadangan jika bajet berubah.",
       "set": "Tetapkan jumlah",
-      "setHelp": "Jumlah tetap sekurang-kurangnya MYR 0.01 untuk semua yang layak dalam BU ini.",
-      "withhold": "Tahan untuk BU ini",
-      "withholdHelp": "Tiada sesiapa dalam BU ini menerima token sekaligus.",
+      "setHelp": "Jumlah tetap sekurang-kurangnya MYR 0.01 untuk semua yang layak dalam syarikat ini.",
+      "withhold": "Tahan untuk syarikat ini",
+      "withholdHelp": "Tiada sesiapa dalam syarikat ini menerima token sekaligus.",
       "aboveSuggestion": "Jumlah ini melebihi apa yang disokong oleh baki bajet (cadangan {amount}).",
       "reasonRequired": "Sebab (wajib)",
       "reasonOptional": "Sebab (pilihan)",
       "reasonHelp": "Beri sebab sekurang-kurangnya 10 aksara untuk menahan.",
-      "confirm": "Tahan bayaran sekaligus untuk {count, plural, one {# orang} other {# orang}} dalam {unit}?",
-      "confirmAll": "Tahan bayaran sekaligus untuk semua yang layak dalam {unit}?",
+      "confirm": "Tahan bayaran sekaligus untuk {count, plural, one {# orang} other {# orang}} dalam {company}?",
+      "confirmAll": "Tahan bayaran sekaligus untuk semua yang layak dalam {company}?",
       "cancel": "Batal",
-      "withheldNote": "Bayaran sekaligus ditahan untuk BU ini oleh {name} pada {date}.",
+      "withheldNote": "Bayaran sekaligus ditahan untuk syarikat ini oleh {name} pada {date}.",
       "someone": "seorang penyemak"
     },
     "lumpImpact": {
@@ -49743,7 +49743,10 @@
         "cr": "CR berbanding titik tengah gred, diukur pada gred baharu bagi kenaikan pangkat.",
         "click": "Klik tajuk untuk mengisih, nama untuk membuka individu.",
         "dot": "Titik merah: bendera penghalang."
-      }
+      },
+      "thisReview": "Semakan ini",
+      "rangeMissing": "Tiada julat gaji",
+      "rangeMissingHelp": "Tiada julat gaji ditetapkan untuk gred jawatan ini dalam semakan ini, jadi tiada kenaikan dikira."
     },
     "chips": {
       "all": "Semua",
@@ -49785,7 +49788,8 @@
       "range": {
         "below": "Di bawah minimum julat",
         "in": "Dalam julat",
-        "above": "Melebihi maksimum julat"
+        "above": "Melebihi maksimum julat",
+        "missing": "Tiada julat gaji"
       },
       "increment": "Kenaikan gaji",
       "meritAmount": "Jumlah merit",
@@ -49831,7 +49835,8 @@
       },
       "flags": "Bendera pada individu ini · {count}",
       "notes": "Nota"
-    }
+    },
+    "rewardYear": "Tahun ganjaran {year}"
   },
   "rewardApprovals": {
     "title": "Kelulusan",

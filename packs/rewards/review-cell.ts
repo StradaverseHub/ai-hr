@@ -31,3 +31,10 @@ export function applyRewardCell(entry: { recommendation: Recommendation; facts: 
   if (field === 'promotionGrade') return { recommendation: { ...entry.recommendation, promotionGrade: value as string | null, promotionBp: null, ...(value == null && entry.recommendation.successorEmploymentId !== undefined ? { successorEmploymentId: null } : {}) } };
   return { recommendation: { ...entry.recommendation, [field]: value } };
 }
+/** 4f76a39f — the calculated value a numeric cell follows while nothing is stored for it. A typed value equal to it is
+ *  stored as "no change" (null), so the cell keeps following the calculation and shows no Reset. */
+export type RewardCellSuggestions = { suggestedMeritBp: number; suggestedPromotionBp: number; suggestedSpecialBp: number; suggestedMultiplierBp: number; suggestedLumpCents: number };
+export function rewardCellSuggestion(row: RewardCellSuggestions, field: RewardCellField): number | undefined {
+  return field === 'meritBp' ? row.suggestedMeritBp : field === 'promotionBp' ? row.suggestedPromotionBp : field === 'specialBp' ? row.suggestedSpecialBp
+    : field === 'multiplierBp' ? row.suggestedMultiplierBp : field === 'lumpCents' ? row.suggestedLumpCents : undefined;
+}

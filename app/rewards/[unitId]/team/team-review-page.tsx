@@ -116,7 +116,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
   <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
    <div className="min-w-0 space-y-1">
     <h1 className="text-2xl font-semibold leading-tight">{t('title')}</h1>
-    <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><span>{v.companyName} · {v.name}</span>{stage&&<HomePill tone={REWARD_HOME_STAGE_TONE[stage]}>{h(`stage.${stage}`)}</HomePill>}{due&&<DuePill due={due}/>}<SaveStatus/></p>
+    <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><span>{v.companyName} · {v.name}</span><span data-reward-year={policy.year}>{t('rewardYear',{year:policy.year})}</span>{stage&&<HomePill tone={REWARD_HOME_STAGE_TONE[stage]}>{h(`stage.${stage}`)}</HomePill>}{due&&<DuePill due={due}/>}<SaveStatus/></p>
    </div>
    <TeamDecisionActions forward={forward} returnTargets={returnTargets} open={sp.decide==='return'?'return':sp.decide==='approve'||sp.decide==='submit'?'forward':null}/>
   </header>
@@ -144,7 +144,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
         <table className="w-full text-sm"><caption className="pb-2 text-left text-xs text-muted-foreground">{r('branchGrid.ratings')}</caption><tbody className="divide-y divide-border">{Object.entries(policy.branchRatings).map(([branch,rating])=><tr key={branch}><th scope="row" className="px-2 py-1 text-left">{branch}</th><td className="px-2 py-1">{rating}</td></tr>)}</tbody></table>
        </section>}
        <section className="space-y-2 rounded-lg border border-border p-4"><h3 className="font-semibold">{t('bonus.lump')}</h3>
-        {editable?<UnitLumpSum value={{unitId,revision:unit.revision,unitName:v.name,scope,editable,suggestedLumpCents:v.suggestedLumpCents,lumpUnitCents:policy.lumpUnitCents,reason:policy.lumpReason??null,decision:v.lumpDecision}}/>
+        {editable?<UnitLumpSum value={{unitId,revision:unit.revision,companyName:v.companyName,scope,editable,suggestedLumpCents:v.suggestedLumpCents,lumpUnitCents:policy.lumpUnitCents,reason:policy.lumpReason??null,decision:v.lumpDecision}}/>
          :<p className="text-sm">{t('bonus.lumpSummary',{people:v.budgets.standard.lumpCount+v.budgets.h.lumpCount})}</p>}</section>
        {v.fullView&&<BonusPoolWorking value={v}/>}
       </div>

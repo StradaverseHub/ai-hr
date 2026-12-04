@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import {useLocale,useTranslations} from 'next-intl';
 import {formatMoney} from '@/lib/money';
+import {rewardReviewYears} from '@/packs/rewards/team-review-model';
 import type {DeskRow} from '../desk/desk-model';
 import {EditCell,PromotionCell} from '../desk/fields';
 import {useReviewDesk} from '../desk/review-desk';
@@ -25,7 +26,8 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
  const t=useTranslations('rewardTeamReview'),r=useTranslations('rewards');
  const locale=useLocale();
  const list=order.map(id=>rows[id]).filter((row):row is DeskRow=>!!row);
- const years=[year-2,year-1,year];
+ // 4f76a39f: the review's own reward year last ("This review": this cycle's calibrated ratings), the two before it final.
+ const years=rewardReviewYears(year);
  const head=(key:TeamSortKey,label:string,right=false)=><th scope="col" aria-sort={sort?.key===key?(sort.dir>0?'ascending':'descending'):undefined} className={`px-2 py-2 text-xs font-semibold text-muted-foreground ${right?'text-right':'text-left'}`}>
   <Link scroll={false} href={sortHrefs[key]} className="hover:text-foreground">{label}{sort?.key===key?(sort.dir>0?' ▲':' ▼'):''}</Link></th>;
  const th='px-2 py-2 text-left text-xs font-semibold text-muted-foreground';
@@ -36,7 +38,7 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
     <thead className="sticky top-0 z-20 bg-card"><tr className="align-bottom">
      {head('name',t('people.employee'))}{head('grade',t('people.currentGrade'))}
      <th scope="col" className={th}>{t('people.newGrade')}</th>
-     <th scope="col" className={th}><span className="text-primary">{t('people.talentPerf')}</span><span className="mt-0.5 grid grid-cols-3 gap-2 font-normal">{years.map(y=><span key={y}>’{String(y).slice(2)}</span>)}</span></th>
+     <th scope="col" className={th}><span className="text-primary">{t('people.talentPerf')}</span><span className="mt-0.5 grid grid-cols-3 gap-2 font-normal">{years.map(y=><span key={y} data-history-year={y}>’{String(y).slice(2)}{y===year&&<span className="block text-[10px] font-semibold text-primary">{t('people.thisReview')}</span>}</span>)}</span></th>
      {head('basic',t('people.currentBasic'),true)}{head('merit',t('people.merit'),true)}
      <th scope="col" className={`${th} text-right`}>{t('people.promotion')}</th><th scope="col" className={`${th} text-right`}>{t('people.special')}</th>
      {head('total',t('people.total'),true)}{head('newBasic',t('people.newBasic'),true)}{head('bonus',t('people.bonus'),true)}
@@ -57,7 +59,7 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
       <td className="border-t border-border px-2 py-2"><span className="grid grid-cols-3 gap-2 text-[11px] leading-4">{years.map(y=>{const x=y===year?{talent:row.talent,performance:row.performance}:history.get(y);
        return <span key={y} className={y===year?'font-semibold':'text-muted-foreground'}>{x?.talent??'—'}<br/>{x?.performance??'—'}</span>;})}</span></td>
       <td className="border-t border-border px-2 py-2 text-right tabular-nums">{money(row.basicCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.cr',{value:ratio(row.crBeforeBp,locale)})}</span></td>
-      <td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.editable.increase?<EditCell row={row} field="meritBp" label={t('people.merit')} placeholder={pct(row.meritBp,locale).replace('%','')} step="0.01"/>:<>{row.meritBp?`+${pct(row.meritBp,locale)}`:'—'}{row.meritCents?<span className="block text-[11px] text-muted-foreground">+{money(row.meritCents,locale)}</span>:null}</>}</td>
+      <td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.rangeMissing?<span data-range-missing title={t('people.rangeMissingHelp')} className="whitespace-nowrap font-semibold text-destructive">{t('people.rangeMissing')}</span>:row.editable.increase?<EditCell row={row} field="meritBp" label={t('people.merit')} placeholder={pct(row.meritBp,locale).replace('%','')} step="0.01"/>:<>{row.meritBp?`+${pct(row.meritBp,locale)}`:'—'}{row.meritCents?<span className="block text-[11px] text-muted-foreground">+{money(row.meritCents,locale)}</span>:null}</>}</td>
       <td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.promotionGrade?<>{`+${pct(row.promotionBp,locale)}`}{row.promotionCents?<span className="block text-[11px] text-muted-foreground">+{money(row.promotionCents,locale)}</span>:null}</>:'—'}</td>
       <td className="border-t border-border px-2 py-2 text-right tabular-nums">{row.editable.increase?<EditCell row={row} field="specialBp" label={t('people.special')} placeholder={pct(row.specialBp,locale).replace('%','')} step="0.01"/>:row.specialBp?`+${pct(row.specialBp,locale)}`:'—'}</td>
       <td className="border-t border-border px-2 py-2 text-right font-semibold tabular-nums">{row.withhold?.increase?t('people.withheld'):row.totalIncreaseBp?`+${pct(row.totalIncreaseBp,locale)}`:'—'}</td>

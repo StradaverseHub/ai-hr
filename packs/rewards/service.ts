@@ -4,7 +4,7 @@ export {rewardPlanReviewsJobHandler} from './review-plans-job';
 export {rewardPersonHistoryJobHandler} from './person-history-worker';
 export {rewardCycleRefreshJobHandler} from './cycle-refresh-job';
 export {runRewardPlanCompanyTick} from './review-plans-outbox';
-import { applyRewardCell, parseRewardCellValue, type RewardCellField } from './review-cell';
+import { applyRewardCell, parseRewardCellValue, rewardCellSuggestion, type RewardCellField } from './review-cell';
 import { recordRewardPersonHistoryTx } from './person-history';
 import { formatMoney } from '../../lib/money';
 import { emptyRewardPreparation, REWARD_PREPARATION_STEPS } from './preparation-model';
@@ -1162,9 +1162,13 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
     if (!entry || !visibleEntry(entry, roles, ctx.personId)) throw new RewardError('This reward record is not available to you.');
     if (cellPatch) {
       if (unit.kind !== 'annual' || isSeniorPlanMember(unit.policy, entry.facts, entry.source.grade) || entry.source.leftOn || ((entry.facts.confidentiality === 'ec' || entry.groupEcDirectReport) && entry.restrictedReadOnly)) throw new RewardError('This value cannot be changed here at this step.');
-      const parsed = parseRewardCellValue(cellPatch.field, cellPatch.value);
+      let parsed = parseRewardCellValue(cellPatch.field, cellPatch.value);
       const calculated = await calculateUnit(tx, unit, entries);
       const row = calculated.rows.find(item => item.id === entryId)!;
+      // 4f76a39f: no salary range for the grade means no increase until the range is set up.
+      if (row.rangeMissing && parsed != null && (['meritBp','promotionBp','specialBp'] as RewardCellField[]).includes(cellPatch.field)) throw new RewardError('Set up the salary range for this grade before entering an increase.');
+      // 4f76a39f: typing the calculated figure is no change, so the cell keeps following the calculation.
+      if (typeof parsed === 'number' && parsed === rewardCellSuggestion(row, cellPatch.field)) parsed = null;
       const caseField = ['erDecision','pipDecision','caseReason'].includes(cellPatch.field);
       const award = typeof parsed === 'object' && parsed !== null ? parsed.award : cellPatch.field === 'multiplierBp' ? 'bonus' : cellPatch.field === 'lumpCents' ? 'lump' : 'increase';
       if (caseField) {

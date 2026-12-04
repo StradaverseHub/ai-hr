@@ -50,7 +50,8 @@ export type DeskRow = {
   meritBp: number | null; promotionBp: number | null; specialBp: number | null; totalIncreaseBp: number | null;
   newBasicCents: number | null; crAfterBp: number | null;
   bonusMonthsBp: number | null; multiplierBp: number | null; bonusCents: number | null; lumpCents: number;
-  /** Which values are this person's own overrides (highlighted, with Reset). */
+  /** Which values are this person's own overrides (highlighted, with Reset): stored AND different from the calculated
+   *  value (4f76a39f), so a stored figure equal to the calculation is not shown as changed. */
   overrides: { meritBp: boolean; promotionBp: boolean; specialBp: boolean; multiplierBp: boolean; lumpCents: boolean; promotionGrade: boolean };
   /** The stored overrides themselves, for the edit inputs. */
   inputs: { meritBp: number | null; promotionBp: number | null; specialBp: number | null; multiplierBp: number | null; lumpCents: number | null; promotionGrade: string | null };
@@ -58,7 +59,9 @@ export type DeskRow = {
   promotionGrades: string[];
   suggested: { meritBp: number | null; promotionBp: number | null; specialBp: number | null; multiplierBp: number | null; lumpCents: number | null };
   differences: { meritBp: number | null; promotionBp: number | null; specialBp: number | null; multiplierBp: number | null; lumpCents: number | null };
-  rangePosition: 'below' | 'in' | 'above'; bonusBasicCents: number | null; paidBonusMonthsBp: number | null; historyIncreaseBp: number | null;
+  rangePosition: 'below' | 'in' | 'above';
+  /** 4f76a39f — no salary range for the grade in this review: "Range missing", no increase, nothing to edit. */
+  rangeMissing: boolean; bonusBasicCents: number | null; paidBonusMonthsBp: number | null; historyIncreaseBp: number | null;
   meritCents: number | null; promotionCents: number | null; specialCents: number | null; incrementCents: number | null;
   incrementReason: string; bonusReason: string; businessCase: string; note: string; withhold: NonNullable<Recommendation['withhold']>;
   erCase: boolean; pipCase: boolean; erDecision: string; pipDecision: string; caseReason: string;
@@ -77,6 +80,8 @@ export function deskCellsEditable(v: Pick<RewardView, 'uploaded' | 'canEdit' | '
   return v.unit.status === 'draft' || (v.unit.status === 'bg' && v.roles.includes('bg')) || !!v.approvalStageEdit;
 }
 
+/** 4f76a39f — a stored value is an override only when it differs from the calculated one. */
+const differs = (stored: number | null | undefined, calculated: number) => stored != null && stored !== calculated;
 export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[]): DeskRow {
   const senior = isSeniorPlanMember(v.unit.policy, r.facts, r.source.grade);
   const hidden = senior && !v.seniorAmountsVisible;
@@ -94,17 +99,17 @@ export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[])
     totalIncreaseBp: hidden ? null : r.totalIncreaseBp ?? null,
     newBasicCents: hidden ? null : r.newBasicCents, crAfterBp: r.crAfterBp ?? null,
     bonusMonthsBp: hidden ? null : r.bonusMonthsBp ?? null, multiplierBp: hidden ? null : r.bonusMultiplierBp, bonusCents: hidden ? null : r.bonusCents, lumpCents: r.lumpCents,
-    overrides: { meritBp: rec.meritBp != null, promotionBp: rec.promotionBp != null, specialBp: rec.specialBp != null, multiplierBp: rec.multiplierBp != null, lumpCents: rec.lumpCents != null, promotionGrade: !!rec.promotionGrade },
+    overrides: { meritBp: differs(rec.meritBp, r.suggestedMeritBp), promotionBp: differs(rec.promotionBp, r.suggestedPromotionBp), specialBp: differs(rec.specialBp, r.suggestedSpecialBp), multiplierBp: differs(rec.multiplierBp, r.suggestedMultiplierBp), lumpCents: differs(rec.lumpCents, r.suggestedLumpCents), promotionGrade: !!rec.promotionGrade },
     inputs: { meritBp: rec.meritBp, promotionBp: rec.promotionBp, specialBp: rec.specialBp, multiplierBp: rec.multiplierBp, lumpCents: rec.lumpCents, promotionGrade: rec.promotionGrade },
     editable: {
-      increase: cells && !(r.payChange && payWindowReasons.includes(r.incrementReason)),
+      increase: cells && !r.rangeMissing && !(r.payChange && payWindowReasons.includes(r.incrementReason)),
       bonus: cells && r.bonusEligible,
       lump: cells && r.lumpEligible,
     },
     promotionGrades: grades,
     suggested: { meritBp: hidden ? null : r.suggestedMeritBp, promotionBp: hidden ? null : r.suggestedPromotionBp, specialBp: hidden ? null : r.suggestedSpecialBp, multiplierBp: hidden ? null : r.suggestedMultiplierBp, lumpCents: hidden ? null : r.suggestedLumpCents },
     differences: { meritBp: hidden ? null : r.meritBp - r.suggestedMeritBp, promotionBp: hidden ? null : r.promotionBp - r.suggestedPromotionBp, specialBp: hidden ? null : r.specialBp - r.suggestedSpecialBp, multiplierBp: hidden ? null : r.bonusMultiplierBp - r.suggestedMultiplierBp, lumpCents: hidden ? null : r.lumpCents - r.suggestedLumpCents },
-    rangePosition: r.rangePosition ?? 'in', bonusBasicCents: hidden ? null : r.bonusBasicCents, paidBonusMonthsBp: history?.bonusMonthsBp ?? null, historyIncreaseBp: history?.totalIncreaseBp ?? null,
+    rangePosition: r.rangePosition ?? 'in', rangeMissing: !!r.rangeMissing, bonusBasicCents: hidden ? null : r.bonusBasicCents, paidBonusMonthsBp: history?.bonusMonthsBp ?? null, historyIncreaseBp: history?.totalIncreaseBp ?? null,
     meritCents: hidden ? null : r.meritCents, promotionCents: hidden ? null : r.promotionCents, specialCents: hidden ? null : r.specialCents, incrementCents: hidden ? null : r.newBasicCents - r.source.basicCents,
     incrementReason: r.incrementReason, bonusReason: r.bonusReason, businessCase: hidden ? '' : rec.reason, note: hidden ? '' : rec.note ?? '', withhold: hidden ? {} : rec.withhold ?? {},
     // 112d05a0: the case reason is shown to Group Rewards, the PBP, the CTRO and EC; the Company CEO and BU CEO see the outcome only.
