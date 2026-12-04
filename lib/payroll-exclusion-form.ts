@@ -20,6 +20,7 @@ export const PAYROLL_EXCLUSION_ERROR_KEYS = [
   'overlap',
   'adjacent',
   'splitMonth',
+  'noPaidDays',
   'notFound',
   'permission',
 ] as const;
@@ -46,6 +47,8 @@ export function payrollExclusionErrorKey(e: unknown): { key: PayrollExclusionErr
       return { key: 'adjacent', args: { from: String(err.from ?? ''), to: err.to ? String(err.to) : null } };
     case 'PayrollExclusionSplitMonthError':
       return { key: 'splitMonth', args: { period: String(err.period ?? '') } };
+    case 'PayrollExclusionNoPaidDaysError':
+      return { key: 'noPaidDays', args: { period: String(err.period ?? '') } };
     case 'PayrollExclusionNotFoundError':
       return { key: 'notFound', args: {} };
     case 'PayrollPermissionDeniedError':

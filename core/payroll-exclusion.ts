@@ -30,7 +30,7 @@ import { uuidArrayParam } from '../db/sql-arrays';
 import { withPayrollHistoryTenant as withTenant } from './payroll-history-lock';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
 import { lockPayrollInputsTx } from './payroll-inputs-lock';
-import { employedByCompanyDuring } from './employment-company';
+import { companySegmentsForPeriodBulk, employedByCompanyDuring } from './employment-company';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { foldEmployeeCode } from '../lib/employee-search';
 import { cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
@@ -90,6 +90,22 @@ export class PayrollExclusionSplitMonthError extends Error {
   constructor(public readonly period: string) {
     super(`An exclusion inside ${period} with paid days on both sides cannot be paid; record unpaid leave instead.`);
     this.name = 'PayrollExclusionSplitMonthError';
+  }
+}
+/** The company employs the employee in `period` only on days the exclusion covers, but the exclusion leaves other days
+ * of the month paid: those days belong to another company, so this company would pay nothing. Exclude the whole month. */
+export class PayrollExclusionNoPaidDaysError extends Error {
+  constructor(public readonly period: string) {
+    super(`In ${period} this company employs the employee only on excluded days; extend the exclusion to cover the whole month.`);
+    this.name = 'PayrollExclusionNoPaidDaysError';
+  }
+}
+/** Generation's backstop for a company move recorded AFTER an exclusion was saved (the save refuses the shape): the
+ * run names the employees instead of paying an unnarrowed month. */
+export class PayrollExclusionUnpayableMonthError extends Error {
+  constructor(public readonly period: string, public readonly employeeCodes: readonly string[]) {
+    super(`Payroll cannot be processed for ${period}: a payroll exclusion leaves ${employeeCodes.length} employee(s) (${employeeCodes.join(', ')}) with no days paid by this company although it does not cover the whole month. Extend the exclusion to the whole month in Payroll > Payroll Exclusion, then process again.`);
+    this.name = 'PayrollExclusionUnpayableMonthError';
   }
 }
 export class PayrollExclusionNotFoundError extends Error {
@@ -167,26 +183,67 @@ async function assertShapeTx(tx: Tx, p: { employmentId: string; companyId: strin
     }
   }
   const all = [...others.map((o) => ({ from: o.from, to: o.to })), w];
-  for (const month of new Set([w.from.slice(0, 7), ...(w.to ? [w.to.slice(0, 7)] : [])])) {
+  const months = [...new Set([w.from.slice(0, 7), ...(w.to ? [w.to.slice(0, 7)] : [])])].sort();
+  const paidByMonth = new Map<string, ReturnType<typeof paidWindowFor>>();
+  for (const month of months) {
     const { start, end } = monthBoundsOf(month);
-    if (paidWindowFor(start, end, all).kind === 'split') throw new PayrollExclusionSplitMonthError(month);
+    const paid = paidWindowFor(start, end, all);
+    if (paid.kind === 'split') throw new PayrollExclusionSplitMonthError(month);
+    paidByMonth.set(month, paid);
+  }
+  // A month the employee moved company in: the days left paid must include at least one day THIS company employs them,
+  // or the run would have nobody's days to pay. Extending the exclusion to the whole month is the way to say "none".
+  const partial = months.filter((m) => paidByMonth.get(m)?.kind === 'window');
+  if (partial.length) {
+    const own = await companyDaysByMonthTx(tx, p.employmentId, p.companyId, partial);
+    for (const month of partial) {
+      const paid = paidByMonth.get(month) as { kind: 'window'; from: string; to: string };
+      const spans = own.get(month);
+      // spans null: the company holds the month throughout; empty: it employs them on no day of it (not in its run).
+      if (spans && spans.length > 0 && !spans.some((s) => s.from <= paid.to && s.to >= paid.from)) throw new PayrollExclusionNoPaidDaysError(month);
+    }
   }
 }
 
 /**
+ * The days of each month the company employs this employment, from the dated company history (null for a month it
+ * holds the employment throughout, the ordinary case). One history read for all the months.
+ */
+async function companyDaysByMonthTx(tx: Tx, employmentId: string, companyId: string, months: readonly string[]): Promise<Map<string, { from: string; to: string }[] | null>> {
+  const out = new Map<string, { from: string; to: string }[] | null>();
+  const [row] = await tx.select({ companyId: employment.companyId }).from(employment).where(eq(employment.id, employmentId)).limit(1);
+  if (!row || months.length === 0) return out;
+  const first = monthBoundsOf(months[0]).start, last = monthBoundsOf(months[months.length - 1]).end;
+  const segs = (await companySegmentsForPeriodBulk(tx, [employmentId], first, last, new Map([[employmentId, row.companyId]]))).get(employmentId) ?? [];
+  for (const month of months) {
+    const { start, end } = monthBoundsOf(month);
+    const inMonth = segs.filter((s) => s.from <= end && s.to >= start);
+    if (inMonth.length <= 1 && (inMonth.length === 0 || inMonth[0].companyId === companyId)) { out.set(month, null); continue; }
+    out.set(month, inMonth.filter((s) => s.companyId === companyId).map((s) => ({ from: s.from < start ? start : s.from, to: s.to > end ? end : s.to })));
+  }
+  return out;
+}
+
+/**
  * The processed (not closed) runs that paid the employee for a month any of these windows touches become Reprocess
- * Required; then the read-only notice of CLOSED runs of this company that paid them in the same months. One statement
- * each (markRunsAffectedByEmploymentChangeTx reads the employee's payslips by index).
+ * Required — only runs of the exclusion's own company; then the read-only notice of CLOSED runs of this company that
+ * paid them in the same months. One read each, by the payslip's employment index.
  */
 async function markAndNoticeTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; companyId: string; windows: readonly ExclusionWindow[] }): Promise<ClosedRunNotice[]> {
   const from = p.windows.map((w) => w.from).sort()[0];
   const open = p.windows.some((w) => w.to === null);
   const lastDay = open ? null : p.windows.map((w) => w.to as string).sort().at(-1)!;
-  const { markRunsAffectedByEmploymentChangeTx } = await import('./payroll');
-  // `until` is EXCLUSIVE: the day after the last excluded day.
-  await markRunsAffectedByEmploymentChangeTx(tx, ctx, {
-    employmentIds: [p.employmentId], category: 'payroll_exclusion', from, until: lastDay ? dayAfterIso(lastDay) : null,
-  });
+  // Only runs of the exclusion's OWN company that paid THIS employment in the months the windows touch: an exclusion
+  // in one company never marks another company's run (a transferred employee's other employer pays them as before).
+  // One read; the marks go through the shared set-based owner (same status rules, lock order and events).
+  const { markBatchesNeedRecalcTx } = await import('./payroll');
+  const runs = await tx.execute<{ id: string }>(sql`
+    select distinct b.id from payroll_batch b
+    where b.tenant_id = ${ctx.tenantId}::uuid and b.company_id = ${p.companyId}::uuid and b.status in ('processed', 'processing')
+      and b.pay_period >= ${from.slice(0, 7)} ${lastDay ? sql`and b.pay_period <= ${lastDay.slice(0, 7)}` : sql``}
+      and exists (select 1 from payslip ps where ps.batch_id = b.id and ps.employment_id = ${p.employmentId}::uuid)
+    order by b.id`);
+  await markBatchesNeedRecalcTx(tx, ctx, Array.from(runs).map((r) => ({ batchId: r.id, employmentIds: [p.employmentId], category: 'payroll_exclusion' as const })));
   return Array.from(
     await tx.execute<ClosedRunNotice>(sql`
       select b.id as "batchId", b.pay_period as "payPeriod", b.run_type::text as "runType"
@@ -500,6 +557,30 @@ export const PAYROLL_EXCLUSION_HISTORY_LIMIT = 200;
  * The change history of the page's rows (one read by their ids, bounded). Readable where the exclusion is: the ids are
  * first narrowed to rows this session can read under payroll_exclusion's own row security.
  */
+/**
+ * Board 6c833a14 — which row actions the list shows: Edit where this session holds payroll.exclusion.edit for the row's
+ * company, Remove where it holds payroll.exclusion.remove (and Add for the company filter). The services still refuse a
+ * write without the key; this only hides what would be refused. One read-only snapshot, three statements whatever
+ * the number of companies (resolvePayrollPermissionsTx).
+ */
+export function payrollExclusionActionsAllowed(ctx: SessionContext, companyIds: readonly string[]): Promise<Map<string, { add: boolean; edit: boolean; remove: boolean }>> {
+  const ids = [...new Set(companyIds.filter((id) => UUID.test(id)))];
+  if (ids.length === 0) return Promise.resolve(new Map());
+  return withTenant(
+    ctx,
+    async (tx) => {
+      const { resolvePayrollPermissionsTx } = await import('./payroll');
+      const allowed = await resolvePayrollPermissionsTx(tx, ctx, ['payroll.exclusion.add', 'payroll.exclusion.edit', 'payroll.exclusion.remove'], ids);
+      return new Map(ids.map((id) => [id, {
+        add: allowed.get(`${id}|payroll.exclusion.add`) === true,
+        edit: allowed.get(`${id}|payroll.exclusion.edit`) === true,
+        remove: allowed.get(`${id}|payroll.exclusion.remove`) === true,
+      }]));
+    },
+    { readOnlySnapshot: true },
+  );
+}
+
 export function listPayrollExclusionHistory(ctx: SessionContext, ids: readonly string[]): Promise<PayrollExclusionHistoryEntry[]> {
   const valid = ids.filter((id) => UUID.test(id));
   if (valid.length === 0) return Promise.resolve([]);
@@ -534,6 +615,10 @@ export async function payrollExclusionRunCountTx(
   enabled: boolean,
 ): Promise<{ excluded: number; partial: number }> {
   const { payrollEmploymentBasePredicate, payrollExclusionCoversPeriod } = await import('./payroll-employment-eligibility');
+  const { resolveBatchScopeFilter } = await import('./payroll');
+  // The run's own scope (departments / chosen employees), exactly as batchScopeHeadcount and generation apply it, so
+  // the count names only people this run would otherwise pay.
+  const { filter: scopeFilter } = await resolveBatchScopeFilter(tx, (run.scope ?? null) as Parameters<typeof resolveBatchScopeFilter>[1]);
   const { start, end } = monthBoundsOf(run.payPeriod);
   // Built as its own fragment: drizzle drops the table name from columns written directly in a single-table selection,
   // which inside this EXISTS would bind employment's columns to payroll_exclusion's.
@@ -546,7 +631,7 @@ export async function payrollExclusionRunCountTx(
       partial: sql<number>`count(*) filter (where not ${payrollExclusionCoversPeriod(run)} and ${touchesMonth})::int`,
     })
     .from(employment)
-    .where(payrollEmploymentBasePredicate(run as Parameters<typeof payrollEmploymentBasePredicate>[0], enabled));
+    .where(and(payrollEmploymentBasePredicate(run as Parameters<typeof payrollEmploymentBasePredicate>[0], enabled), scopeFilter));
   return { excluded: Number(row?.excluded ?? 0), partial: Number(row?.partial ?? 0) };
 }
 
@@ -560,7 +645,7 @@ export function payrollExclusionRunCount(ctx: SessionContext, batchId: string): 
     ctx,
     async (tx) => {
       const [run] = await tx
-        .select({ id: payrollBatch.id, companyId: payrollBatch.companyId, payPeriod: payrollBatch.payPeriod, runType: payrollBatch.runType, payrollCycleId: payrollBatch.payrollCycleId })
+        .select({ id: payrollBatch.id, companyId: payrollBatch.companyId, payPeriod: payrollBatch.payPeriod, runType: payrollBatch.runType, payrollCycleId: payrollBatch.payrollCycleId, scope: payrollBatch.scope })
         .from(payrollBatch)
         .where(eq(payrollBatch.id, batchId))
         .limit(1);
@@ -577,7 +662,8 @@ export function payrollExclusionRunCount(ctx: SessionContext, batchId: string): 
  * still PAYS once the live exclusions starting or ending inside it are taken out, intersected with the employee's entity
  * segment when they moved company this month. ONE statement for the whole run. Returns only employees whose paid window
  * is narrower than the period (sparse, like the segment map): everyone else is untouched, byte for byte. A window the
- * save refuses (paid days on both sides) or an empty intersection is left unnarrowed and reported in `unpayable`.
+ * save refuses (paid days on both sides) or an empty intersection with the company's days refuses the run by name
+ * (PayrollExclusionUnpayableMonthError); it is never paid unnarrowed.
  */
 export async function payrollExclusionPayWindowsTx(
   tx: Tx,
@@ -610,10 +696,56 @@ export async function payrollExclusionPayWindowsTx(
     }
     windows.set(employmentId, { from, to });
   }
+  // Never an unnarrowed month: an exclusion that leaves no day this company pays (a company move recorded after the save)
+  // or paid days on both sides stops the run by name, listing who to fix.
+  if (unpayable.length) {
+    const named = await tx.select({ code: employment.employeeCode, id: employment.id }).from(employment)
+      .where(sql`${employment.id} = any(${uuidArrayParam(unpayable)})`).orderBy(employment.employeeCode);
+    throw new PayrollExclusionUnpayableMonthError(p.periodStart.slice(0, 7), named.map((r) => r.code ?? r.id));
+  }
   return { windows, unpayable };
 }
 
 /** Is the employment excluded from `companyId`'s payroll for the whole of `period`? (one-off transaction refusal) */
+/**
+ * Board 6c833a14 — the live Payroll Exclusion windows of `companyId` over [from, to] for these employments, for per-day
+ * pay engines (the attendance allowance engine) that walk each date: a covered date is skipped exactly as a date the
+ * employment does not belong to the company. One statement.
+ */
+export async function payrollExclusionWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; from: string; to: string }): Promise<Map<string, { from: string; to: string | null }[]>> {
+  const out = new Map<string, { from: string; to: string | null }[]>();
+  const ids = p.employmentIds.filter((id) => UUID.test(id));
+  if (ids.length === 0 || !UUID.test(p.companyId)) return out;
+  const rows = await tx.execute<{ id: string; from: string; to: string | null }>(sql`
+    select x.employment_id::text as id, x.effective_from::text as "from", x.effective_to::text as "to" from payroll_exclusion x
+    where x.employment_id = any(${uuidArrayParam(ids)}) and x.company_id = ${p.companyId}::uuid and x.removed_at is null
+      and x.effective_from <= ${p.to}::date and (x.effective_to is null or x.effective_to >= ${p.from}::date)
+    order by x.employment_id, x.effective_from`);
+  for (const r of Array.from(rows)) out.set(r.id, [...(out.get(r.id) ?? []), { from: r.from, to: r.to }]);
+  return out;
+}
+/** Does one of these windows cover `date`? */
+export function payrollExclusionWindowCovers(windows: readonly { from: string; to: string | null }[] | undefined, date: string): boolean {
+  return !!windows?.some((w) => w.from <= date && (w.to === null || w.to >= date));
+}
+
+/**
+ * Board 6c833a14 — which of these (employment, day) pairs a live Payroll Exclusion of `companyId` covers, as
+ * "employmentId|YYYY-MM-DD" keys. One statement for any number of pairs (unnest), for the formula overtime cash
+ * path, which pays settled days one by one: a day the company does not pay is refused by name ('coverage'), the same
+ * refusal as a day another company owns.
+ */
+export async function payrollExcludedDaysTx(tx: Tx, p: { companyId: string; days: readonly { employmentId: string; date: string }[] }): Promise<Set<string>> {
+  const days = p.days.filter((d) => UUID.test(d.employmentId) && /^\d{4}-\d{2}-\d{2}$/.test(d.date));
+  if (days.length === 0 || !UUID.test(p.companyId)) return new Set();
+  const rows = await tx.execute<{ id: string; day: string }>(sql`
+    select d.employment_id::text as id, d.day::text as day
+    from unnest(${uuidArrayParam(days.map((d) => d.employmentId))}, ${`{${days.map((d) => d.date).join(',')}}`}::date[]) as d(employment_id, day)
+    where exists(select 1 from payroll_exclusion x where x.employment_id = d.employment_id and x.company_id = ${p.companyId}::uuid
+      and x.removed_at is null and x.effective_from <= d.day and (x.effective_to is null or x.effective_to >= d.day))`);
+  return new Set(Array.from(rows).map((r) => `${r.id}|${r.day}`));
+}
+
 export async function payrollExclusionCoversPeriodTx(tx: Tx, p: { employmentIds: readonly string[]; companyId: string | null; period: string }): Promise<Set<string>> {
   if (p.employmentIds.length === 0 || !PERIOD.test(p.period)) return new Set();
   const { start, end } = monthBoundsOf(p.period);

@@ -67,6 +67,7 @@ describe('6c833a14 payroll exclusion dates', () => {
     expect(payrollExclusionErrorKey(named('PayrollExclusionInputError', { problem: 'endBeforeStart' }))).toEqual({ key: 'endBeforeStart', args: {} });
     expect(payrollExclusionErrorKey(named('PayrollExclusionOverlapError', { from: '2026-11-01', to: null }))).toEqual({ key: 'overlap', args: { from: '2026-11-01', to: null } });
     expect(payrollExclusionErrorKey(named('PayrollExclusionSplitMonthError', { period: '2026-11' }))).toEqual({ key: 'splitMonth', args: { period: '2026-11' } });
+    expect(payrollExclusionErrorKey(named('PayrollExclusionNoPaidDaysError', { period: '2026-11' }))).toEqual({ key: 'noPaidDays', args: { period: '2026-11' } });
     expect(payrollExclusionErrorKey(named('PayrollPermissionDeniedError'))).toEqual({ key: 'permission', args: {} });
     expect(payrollExclusionErrorKey(new Error('boom'))).toEqual({ key: null, args: {} });
     for (const k of ['outOfScope', 'notInCompany', 'adjacent', 'notFound', 'companyRequired', 'employeeRequired']) {

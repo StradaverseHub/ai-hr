@@ -5,6 +5,7 @@ import { requireModule } from '@/lib/authz';
 import { listCompanies } from '@/core/read';
 import {
   listPayrollExclusionHistory,
+  payrollExclusionActionsAllowed,
   listPayrollExclusions,
   payrollExclusionStatusCounts,
   type PayrollExclusionHistoryEntry,
@@ -74,7 +75,11 @@ export default async function PayrollExclusionPage({
     payrollExclusionStatusCounts(s, filter),
   ]);
   const pgState = keysetPageState(pq, read, rows.map((r) => r.id));
-  const history = rows.length ? await listPayrollExclusionHistory(s, rows.map((r) => r.id)) : [];
+  // History and the row actions this session may use (Edit/Remove hidden without payroll.exclusion.edit/.remove).
+  const [history, actions] = await Promise.all([
+    rows.length ? listPayrollExclusionHistory(s, rows.map((r) => r.id)) : Promise.resolve([]),
+    payrollExclusionActionsAllowed(s, rows.map((r) => r.companyId)),
+  ]);
 
   const filterParams: Record<string, string> = {
     ...(companyId ? { company: companyId } : {}),
@@ -277,6 +282,8 @@ export default async function PayrollExclusionPage({
                         labels={labels}
                         history={historyByRow.get(r.id) ?? []}
                         removeDescription={t('removeConfirm', { name: r.employeeName, from: formatDmy(r.effectiveFrom), to: dateText(r.effectiveTo) })}
+                        canEdit={actions.get(r.companyId)?.edit === true}
+                        canRemove={actions.get(r.companyId)?.remove === true}
                       />
                     </td>
                   </tr>

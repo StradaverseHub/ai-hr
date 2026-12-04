@@ -4,7 +4,7 @@ import {movementPayrollInvalidationDeferredTx} from './workforce-payroll-invalid
 import {employmentPaymentMethodOnSql} from './employment-payment-method';
 import {personnelGroupingReadinessTx} from './personnel-quality';
 import {pgErrorDetail} from '../lib/db-error';
-import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
+import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,payrollExclusionCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import type {ReprocessTaxEmployee,ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
 import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx} from './payroll-formula-inputs';
@@ -3860,6 +3860,8 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
           lte(attendance.attendanceDate, otWindow.end),
           gt(attendance.otMinutes, 0),
           excludeToilDays,
+          // 6c833a14 — a day a Payroll Exclusion takes out of this company's pay pays no overtime (per day, like 3c88d593).
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
           // A narrowed call reads only its own employments' days (the per-employment filter below is unchanged).
           p.employmentIds ? inArray(attendance.employmentId, p.employmentIds.length ? [...p.employmentIds] : ['00000000-0000-0000-0000-000000000000']) : undefined,
         ),
@@ -4101,6 +4103,8 @@ export async function prefillShiftDifferentialFromRoster(ctx: SessionContext, p:
           lte(attendance.attendanceDate, attWindow.end),
           gt(attendance.workedMinutes, 0),
           isNotNull(shift.differential),
+          // 6c833a14 — no shift differential for a day a Payroll Exclusion takes out of this company's pay.
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
         ),
       );
     // Resolved once per employment, over the SAME window the rows were fetched for — see the OT prefill's
@@ -5224,7 +5228,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         .select({ employmentId: attendance.employmentId, d: attendance.attendanceDate, m: attendance.otMinutes })
         .from(attendance)
         .innerJoin(employment, eq(employment.id, attendance.employmentId))
-        .where(and(employedByCompanyDuring(batch.companyId, wStart, wEnd), gte(attendance.attendanceDate, wStart), lte(attendance.attendanceDate, wEnd), gt(attendance.otMinutes, 0), EXCLUDE_TOIL_BANKED_DAYS));
+        .where(and(employedByCompanyDuring(batch.companyId, wStart, wEnd), gte(attendance.attendanceDate, wStart), lte(attendance.attendanceDate, wEnd), gt(attendance.otMinutes, 0), EXCLUDE_TOIL_BANKED_DAYS,
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`)); // 6c833a14
       // Resolved over the CYCLE window, which can reach outside [periodStart, periodEnd] when a cut-off
       // shifts it — so `segmentByEmp` (clamped to the period) cannot answer for those days and is not used.
       const cycleEmpIds = [...new Set(otCycleRows.map((r) => r.employmentId))];
@@ -6229,7 +6234,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const hourlyModeEmps = emps.filter((e) => e.payMode === 'hourly' && e.rateAmount != null);
     const hoursByEmp = new Map<string, number>();
     if ((typedComponents || hourlyModeEmps.length > 0) && empIds.length) {
-      for(const [id,hours]of await readPayrollAttendanceHoursTx(tx,{employmentIds:empIds,periodStart,periodEnd}))hoursByEmp.set(id,hours);
+      for(const [id,hours]of await readPayrollAttendanceHoursTx(tx,{employmentIds:empIds,periodStart,periodEnd,companyId:batch.companyId}))hoursByEmp.set(id,hours);
     }
 
     // ── ADR-0078 (642ecc55) — Hourly pay mode: basic = per-hour rate × attendance hours in the period ──
@@ -10856,6 +10861,49 @@ export async function resolvePayrollPermission(
     callerRoles: effective.map(row=>row.role),
     overrides: rows.map((r) => ({ role: r.role, allowed: r.allowed, companyScoped: r.companyId != null })),
   });
+}
+
+/**
+ * Board 6c833a14 — resolvePayrollPermission for several keys at several companies in a fixed three statements (the
+ * principal check, the effective roles per company, the grants of every key and company), decided by the same pure
+ * owner (decidePayrollPermission). For screens that show or hide row actions: the service still decides each write.
+ * Answers "companyId|key" -> allowed; every pair resolvePayrollPermission would answer the same way.
+ */
+export async function resolvePayrollPermissionsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  keys: readonly PayrollPermissionKey[],
+  companyIds: readonly string[],
+): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  const companies = [...new Set(companyIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).sort();
+  for (const c of companies) for (const k of keys) out.set(`${c}|${k}`, false);
+  if (!ctx.userId || companies.length === 0 || keys.length === 0) return out;
+  const candidates = ctx.grants ?? (ctx.roles ?? []).map((role) => ({ role, companyId: null }));
+  const [principal] = await tx.execute<{ current: boolean }>(sql`select exists(select 1 from public.app_user u
+    where u.id=${ctx.userId}::uuid and u.tenant_id=${ctx.tenantId}::uuid and u.id=app.current_user_id()
+     and u.tenant_id=app.current_tenant_id() and u.archived_at is null and not app.login_blocked(u.id)
+     and app.principal_snapshot_current()) as current`);
+  if (principal?.current !== true) return out;
+  const effective = await tx.execute<{ companyId: string; role: string }>(sql`select distinct c.id::text as "companyId", candidate.role
+    from unnest(${`{${companies.join(',')}}`}::uuid[]) as c(id)
+    cross join jsonb_to_recordset(${JSON.stringify(candidates)}::jsonb) as candidate(role text,"companyId" uuid)
+    where (candidate."companyId" is null or candidate."companyId"=c.id or app.is_company_descendant(c.id,candidate."companyId"))
+     and app.has_role_for(candidate.role,c.id) order by 1,2`);
+  const grants = await tx
+    .select({ key: payrollPermissionGrant.permissionKey, role: payrollPermissionGrant.role, allowed: payrollPermissionGrant.allowed, companyId: payrollPermissionGrant.companyId })
+    .from(payrollPermissionGrant)
+    .where(and(eq(payrollPermissionGrant.tenantId, ctx.tenantId), inArray(payrollPermissionGrant.permissionKey, [...keys]),
+      or(isNull(payrollPermissionGrant.companyId), inArray(payrollPermissionGrant.companyId, companies))));
+  for (const c of companies) {
+    const callerRoles = Array.from(effective).filter((r) => r.companyId === c).map((r) => r.role);
+    for (const key of keys) {
+      const overrides = grants.filter((g) => g.key === key && (g.companyId === null || g.companyId === c))
+        .map((g) => ({ role: g.role, allowed: g.allowed, companyScoped: g.companyId != null }));
+      out.set(`${c}|${key}`, decidePayrollPermission({ key, callerRoles, overrides }));
+    }
+  }
+  return out;
 }
 
 async function assertPayrollPermission(tx: Tx, ctx: SessionContext, key: PayrollPermissionKey, companyId?: string | null) {

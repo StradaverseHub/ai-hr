@@ -20,6 +20,7 @@ import { assertStatutory } from './company-tier';
 import { resolveAssignedPolicy } from './payroll-policy';
 import { applyOvertimeCapsDetailed } from './payroll-policy-config';
 import { employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
+import { payrollExcludedDaysTx } from './payroll-exclusion';
 import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, type BatchScope } from './payroll';
 
 /** Shared policy configuration precedes a batch lock; source locking remains the transfer
@@ -220,7 +221,11 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
 
 /** Retained obligations remain readable after Attendance module removal. No employee/source locks here. */
 export async function readPayrollOvertimePatternCashTx(tx:Tx,ctx:SessionContext,p:{batchId:string}):Promise<PayrollOvertimePatternCash>{
- const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const lines:PayrollOvertimePatternLine[]=[];const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
+ const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const lines:PayrollOvertimePatternLine[]=[];
+ // 6c833a14 — a settled day a Payroll Exclusion takes out of this company's pay is refused by name, like a day another
+ // company owns (targetTx 'coverage'); one statement for every claim.
+ if(claims.length){const [run]=await tx.select({companyId:payrollBatch.companyId}).from(payrollBatch).where(eq(payrollBatch.id,p.batchId)).limit(1);
+  if(run&&(await payrollExcludedDaysTx(tx,{companyId:run.companyId,days:claims.map(c=>({employmentId:c.source.employmentId,date:c.source.attendanceDate}))})).size)fail('coverage');}const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
  for(const claim of claims){
   if(claim.settlement.formulaBindingId){const bindingId=claim.settlement.formulaBindingId;let proof=formulaBindings.get(bindingId);if(!proof){const [batch]=await tx.select().from(payrollBatch).where(eq(payrollBatch.id,p.batchId));if(!batch)fail('unavailable');proof=await readAttendanceFormulaOvertimeBindingTx(tx,ctx,bindingId,batch);formulaBindings.set(bindingId,proof);}
    const day=proof.days.find(day=>day.sourceId===claim.source.id);if(!day)fail('coverage');
@@ -306,6 +311,8 @@ export async function transferOvertimePatternToPayroll(ctx:SessionContext,p:{emp
   await lockPayrollOvertimeBatchContextTx(tx,ctx,p.batchId);
   const [locked]=await tx.select().from(payrollBatch).where(eq(payrollBatch.id,p.batchId)).limit(1).for('update');if(!locked)fail('coverage');
   const batch=await targetTx(tx,ctx,{...p,dates:calculationDates(read),companyId:available.source.companyId,status:'draft'});
+  // 6c833a14 — no transfer of a day a Payroll Exclusion takes out of the run's company pay.
+  if((await payrollExcludedDaysTx(tx,{companyId:batch.companyId,days:calculationDates(read).map(date=>({employmentId:p.employmentId,date}))})).size)fail('coverage');
   await pricedLinesTx(tx,ctx,read,batch,available.existing?.id??'pending');
   if(available.existing&&(available.existing.payrollBatchId!==p.batchId||available.existing.calculationId!==p.expectedCalculationId))fail('conflict');
   const settlement=await reserveOvertimeSettlementTx(tx,ctx,{employmentId:p.employmentId,date:p.date,mode:'cash',calculationId:p.expectedCalculationId,payrollBatchId:p.batchId});

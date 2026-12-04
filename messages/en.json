@@ -11654,6 +11654,7 @@
         "overlap": "The employee is already excluded from {from} to {to}. Edit that exclusion instead.",
         "adjacent": "This runs straight on from the exclusion {from} to {to}. Extend that one instead.",
         "splitMonth": "This would leave paid days on both sides of the exclusion in {period}, which one payslip cannot pay. Record unpaid leave for those days instead.",
+        "noPaidDays": "In {period} this company employs the employee only on days the exclusion covers, so it would pay nothing for the other days. Extend the exclusion to cover the whole of {period}.",
         "notFound": "This exclusion no longer exists or was already removed.",
         "permission": "You do not have the payroll permission for this change."
       }

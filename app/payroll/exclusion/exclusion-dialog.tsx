@@ -487,8 +487,11 @@ export function ExclusionAddButton({ companies, defaultCompanyId, defaultFrom, r
  * offered to every reader of the list (a payroll administrator of the row's company); the service refuses a caller
  * without payroll.exclusion.edit / .remove by name.
  */
-export function ExclusionRowActions({ record, returnTo, labels, history, removeDescription }: {
+export function ExclusionRowActions({ record, returnTo, labels, history, removeDescription, canEdit, canRemove }: {
   record: ExclusionDialogRecord;
+  /** payroll.exclusion.edit / .remove for the row's company (the service still refuses without them). */
+  canEdit: boolean;
+  canRemove: boolean;
   returnTo: string;
   labels: ExclusionDialogLabels;
   history: readonly ExclusionHistoryItem[];
@@ -549,7 +552,7 @@ export function ExclusionRowActions({ record, returnTo, labels, history, removeD
           </div>
         )}
       </Shell>
-      {!record.removed && (
+      {!record.removed && canEdit && (
         <Shell
           trigger={<Button size="sm" variant="outline">{labels.edit}</Button>}
           title={labels.editTitle}
@@ -574,7 +577,7 @@ export function ExclusionRowActions({ record, returnTo, labels, history, removeD
           )}
         </Shell>
       )}
-      {!record.removed && (
+      {!record.removed && canRemove && (
         <form onSubmit={rem.submit(removePayrollExclusionAction)}>
           <input type="hidden" name="id" value={record.id} />
           <input type="hidden" name="returnTo" value={returnTo} />

@@ -14,7 +14,14 @@
  *   f. one-off transactions are refused for a month the employee is excluded from in full;
  *   g. permission keys payroll.exclusion.add / .edit / .remove (override to deny refuses), soft remove with reason,
  *      every change a domain event, and row security keeps the table to payroll administrators;
- *   h. Remove brings the employee back into the next run's population.
+ *   h. Remove brings the employee back into the next run's population;
+ *   i. time-based pay stops on excluded days: overtime, worked hours and attendance allowance days are counted only on
+ *      the days the company still pays (per day, like a day another company owns after a mid-month transfer);
+ *   j. the save marks only runs of the exclusion's own company: another company's processed run is untouched;
+ *   k. the row actions follow payroll.exclusion.edit / .remove, answered as resolvePayrollPermission answers each;
+ *   l. the run page's count respects the run's own scope;
+ *   m. a company move plus a partial exclusion that leaves this company no paid day is refused by name at the save,
+ *      and a move recorded afterwards stops the run by name instead of paying an unnarrowed month.
  * All names are invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -31,6 +38,8 @@ import {
   createBatch,
   generatePayslips,
   listRecalcChangeCategories,
+  prefillOvertimeFromAttendance,
+  resolvePayrollPermission,
   reprocessSelectedEmployees,
   type ReprocessJobResult,
 } from '../core/payroll';
@@ -39,11 +48,15 @@ import {
   editPayrollExclusion,
   listPayrollExclusionHistory,
   listPayrollExclusions,
+  payrollExclusionActionsAllowed,
   payrollExclusionRunCount,
   payrollExclusionStatusCounts,
   removePayrollExclusion,
 } from '../packs/payroll/service';
 import { createIndividualTxn } from '../core/payroll-individual-txn';
+import { readPayrollAttendanceHoursTx } from '../core/payroll-formula-inputs';
+import { allowanceInputsTx } from '../core/attendance-allowance-context';
+import { createMovementEvent } from '../core/movement';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 describe('6c833a14 Payroll Exclusion', () => {
@@ -253,5 +266,133 @@ describe('6c833a14 Payroll Exclusion', () => {
     expect(await batchScopeHeadcount(ctx, batchId)).toBe(1);
     await generatePayslips(ctx, { batchId });
     expect(await slip(batchId, e.employmentId)).toBeDefined();
+  });
+
+  /** Fictional attendance: `minutes` worked and `ot` overtime minutes on an ordinary working day. */
+  const day = (employmentId: string, date: string, ot: number, minutes = 480) =>
+    owner.db.insert(schema.attendance).values({ tenantId: base.tenantId, employmentId, attendanceDate: date, status: 'present', dayType: 'workday', workedMinutes: minutes + ot, otMinutes: ot });
+  const inputOf = async (batchId: string, employmentId: string) =>
+    (await owner.db.select().from(schema.payrollInput)
+      .where(and(eq(schema.payrollInput.batchId, batchId), eq(schema.payrollInput.employmentId, employmentId))))[0];
+  async function secondCompany() {
+    const [co] = await owner.db.insert(schema.company).values({ tenantId: base.tenantId, legalName: 'Fictional Second Entity Sdn Bhd' }).returning({ id: schema.company.id });
+    const [d] = await owner.db.insert(schema.department).values({ tenantId: base.tenantId, companyId: co.id, name: 'Fictional Second Ops' }).returning({ id: schema.department.id });
+    return { companyId: co.id, departmentId: d.id };
+  }
+
+  it('i. overtime, worked hours and allowance days on excluded days are not paid', async () => {
+    const away = await hire('Fictional Leaves Mid Month', 3000);
+    const control = await hire('Fictional Works All Month', 3000);
+    const leaver = await hire('Fictional Mid Month Leaver', 3000);
+    await exclude(away.employmentId, '2026-11-16');
+    await terminateEmployment(ctx, { employmentId: leaver.employmentId, terminationDate: '2026-11-15', terminationType: 'voluntary' });
+    for (const e of [away, control, leaver]) {
+      await day(e.employmentId, '2026-11-10', 120);
+      await day(e.employmentId, '2026-11-20', 120);
+    }
+    const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-11' });
+    await prefillOvertimeFromAttendance(ctx, { batchId });
+    const [a, c, l] = await Promise.all([away, control, leaver].map((e) => inputOf(batchId, e.employmentId)));
+    expect(Number(c.overtimeAmount)).toBeGreaterThan(0);
+    // One of the two overtime days is excluded: exactly half the control's overtime (same wage, same day type).
+    expect(Number(a.overtimeAmount)).toBeCloseTo(Number(c.overtimeAmount) / 2, 2);
+    // The comparison asked for: what a mid-month leaver's day after the last day pays today (printed, not asserted).
+    console.log('LEAVER_OT_COMPARISON ' + JSON.stringify({ control: c.overtimeAmount, excluded: a.overtimeAmount, leaver: l?.overtimeAmount ?? null }));
+    await generatePayslips(ctx, { batchId });
+    const [pa, pc] = await Promise.all([slip(batchId, away.employmentId), slip(batchId, control.employmentId)]);
+    expect(Number(pa.overtimePay)).toBeCloseTo(Number(pc.overtimePay) / 2, 2);
+
+    // Worked hours (hourly pay, per-hour items): the excluded day adds none for the paying company; without a company
+    // the reader is unchanged.
+    const hours = await withTenant(ctx, (tx) => readPayrollAttendanceHoursTx(tx, { employmentIds: [away.employmentId, control.employmentId], periodStart: '2026-11-01', periodEnd: '2026-11-30', companyId: base.companyId }));
+    expect(hours.get(control.employmentId)).toBe(20);
+    expect(hours.get(away.employmentId)).toBe(10);
+    const unclipped = await withTenant(ctx, (tx) => readPayrollAttendanceHoursTx(tx, { employmentIds: [away.employmentId], periodStart: '2026-11-01', periodEnd: '2026-11-30' }));
+    expect(unclipped.get(away.employmentId)).toBe(20);
+
+    // Attendance allowance engine: excluded dates are skipped like another company's dates.
+    const inputs = await withTenant(ctx, (tx) => allowanceInputsTx(tx, base.companyId, '2026-11-01', '2026-11-30', '2026-11-30'));
+    const awayDays = inputs.find((r) => r.employmentId === away.employmentId)!.days.map((d) => d.date);
+    const controlDays = inputs.find((r) => r.employmentId === control.employmentId)!.days.map((d) => d.date);
+    expect(controlDays).toContain('2026-11-20');
+    expect(awayDays.length).toBeGreaterThan(0);
+    expect(awayDays.every((d) => d < '2026-11-16')).toBe(true);
+    expect(awayDays).toEqual(controlDays.filter((d) => d < '2026-11-16'));
+  });
+
+  it('j. the save marks only runs of the exclusion\'s own company', async () => {
+    const two = await secondCompany();
+    const moved = await hire('Fictional Moves Entity', 6000);
+    await createMovementEvent(ctx, { employmentId: moved.employmentId, kind: 'entityTransfer', effectiveDate: '2026-11-16', companyId: two.companyId, departmentId: two.departmentId });
+    const outgoing = await processed('2026-11');
+    const { batchId: incoming } = await createBatch(ctx, { companyId: two.companyId, payPeriod: '2026-11' });
+    await generatePayslips(ctx, { batchId: incoming });
+    expect(await slip(outgoing, moved.employmentId)).toBeDefined();
+    expect(await slip(incoming, moved.employmentId)).toBeDefined();
+    // Excluded in the FIRST company from the 10th (its days are 1-15, so 1-9 stay paid).
+    await exclude(moved.employmentId, '2026-11-10');
+    expect((await batchRow(outgoing)).recalcEmploymentIds).toEqual([moved.employmentId]);
+    expect(await listRecalcChangeCategories(ctx, { batchId: outgoing })).toEqual({ [moved.employmentId]: ['payroll_exclusion'] });
+    const other = await batchRow(incoming);
+    expect(other.needsRecalcAt).toBeNull();
+    expect(other.recalcEmploymentIds ?? []).toEqual([]);
+  });
+
+  it('k. Edit and Remove are offered exactly where the permission keys allow them', async () => {
+    const two = await secondCompany();
+    const allowed = await payrollExclusionActionsAllowed(ctx, [base.companyId, two.companyId]);
+    expect(allowed.get(base.companyId)).toEqual({ add: true, edit: true, remove: true });
+    await owner.db.insert(schema.payrollPermissionGrant).values({ tenantId: base.tenantId, companyId: two.companyId, permissionKey: 'payroll.exclusion.remove', role: 'hr_admin', allowed: false });
+    await owner.db.insert(schema.payrollPermissionGrant).values({ tenantId: base.tenantId, permissionKey: 'payroll.exclusion.edit', role: 'hr_admin', allowed: false });
+    const after = await payrollExclusionActionsAllowed(ctx, [base.companyId, two.companyId]);
+    expect(after.get(base.companyId)).toEqual({ add: true, edit: false, remove: true });
+    expect(after.get(two.companyId)).toEqual({ add: true, edit: false, remove: false });
+    // The set-wise answer is the single resolver's answer, pair by pair (the service decides writes with that one).
+    for (const companyId of [base.companyId, two.companyId]) {
+      for (const key of ['payroll.exclusion.add', 'payroll.exclusion.edit', 'payroll.exclusion.remove'] as const) {
+        const one = await withTenant(ctx, (tx) => resolvePayrollPermission(tx, ctx, key, companyId));
+        expect(after.get(companyId)![key.split('.')[2] as 'add' | 'edit' | 'remove']).toBe(one);
+      }
+    }
+    // An employee session holds none of them.
+    const employeeCtx = await entitledCtx(base, ['employee']);
+    expect((await payrollExclusionActionsAllowed(employeeCtx, [base.companyId])).get(base.companyId)).toEqual({ add: false, edit: false, remove: false });
+  });
+
+  it('l. the run page count names only people inside the run\'s own scope', async () => {
+    const inScope = await hire('Fictional In Scope');
+    const outOfScope = await hire('Fictional Out Of Scope');
+    const partIn = await hire('Fictional Part In Scope');
+    await exclude(inScope.employmentId, '2026-11-01');
+    await exclude(outOfScope.employmentId, '2026-11-01');
+    await exclude(partIn.employmentId, '2026-11-20');
+    const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-11', scope: { employmentIds: [inScope.employmentId, partIn.employmentId] } });
+    expect(await payrollExclusionRunCount(ctx, batchId)).toMatchObject({ excluded: 1, partial: 1 });
+    const { batchId: whole } = await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-12' });
+    // December: all three are excluded for the whole month (the partial one's exclusion runs on), none partly.
+    expect(await payrollExclusionRunCount(ctx, whole)).toMatchObject({ excluded: 3, partial: 0 });
+  });
+
+  it('m. a move that leaves this company no paid day: refused at the save, and named by the run when recorded later', async () => {
+    const two = await secondCompany();
+    const moved = await hire('Fictional Moves Before Return');
+    await createMovementEvent(ctx, { employmentId: moved.employmentId, kind: 'entityTransfer', effectiveDate: '2026-11-16', companyId: two.companyId, departmentId: two.departmentId });
+    // The first company employs them 1-15 November; excluding 1-20 leaves 21-30 paid, which are the second company's.
+    await expect(exclude(moved.employmentId, '2026-11-01', '2026-11-20')).rejects.toMatchObject({ name: 'PayrollExclusionNoPaidDaysError', period: '2026-11' });
+    // Excluding 5-31 still leaves 1-4 for the first company to pay; excluding the whole month is the way to say "none".
+    const ok = await exclude(moved.employmentId, '2026-11-05', '2026-11-30');
+    await removePayrollExclusion(ctx, { id: ok.id });
+    await exclude(moved.employmentId, '2026-11-01', '2026-11-30');
+    const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-11' });
+    await generatePayslips(ctx, { batchId });
+    expect(await slip(batchId, moved.employmentId)).toBeUndefined();
+
+    // The backstop: the save saw a whole month in the first company; the move is recorded afterwards.
+    const later = await hire('Fictional Moves After Save');
+    await exclude(later.employmentId, '2026-12-01', '2026-12-20');
+    await createMovementEvent(ctx, { employmentId: later.employmentId, kind: 'entityTransfer', effectiveDate: '2026-12-16', companyId: two.companyId, departmentId: two.departmentId });
+    const { batchId: december } = await createBatch(ctx, { companyId: base.companyId, payPeriod: '2026-12' });
+    await expect(generatePayslips(ctx, { batchId: december })).rejects.toMatchObject({ name: 'PayrollExclusionUnpayableMonthError', period: '2026-12' });
+    expect(await slip(december, later.employmentId)).toBeUndefined();
   });
 });

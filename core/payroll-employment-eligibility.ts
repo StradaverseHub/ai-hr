@@ -1,7 +1,7 @@
 import type {Tx} from '../db/client';
 /** Payroll eligibility is a payment fact, separate from continued employment.
  * These predicates never reactivate Personnel or widen database visibility. */
-import {and,or,sql,lte,isNull,eq,inArray,type SQL} from 'drizzle-orm';
+import {and,or,sql,lte,isNull,eq,inArray,type SQL,type AnyColumn} from 'drizzle-orm';
 import {employment,compensation,payrollCycle} from '../db/schema';
 import {employedByCompanyDuring} from './employment-company';
 export type PayrollEligibilityRun={companyId:string;payPeriod:string;id?:string;batchId?:string;runType?:string;payrollCycleId?:string|null};
@@ -47,6 +47,16 @@ export function payrollExclusionCoversPeriod(run:Pick<PayrollEligibilityRun,'com
  return sql`exists(select 1 from payroll_exclusion px where px.tenant_id=${employment.tenantId} and px.employment_id=${employment.id}
   and px.company_id=${run.companyId}::uuid and px.removed_at is null and px.effective_from<=${start}::date
   and (px.effective_to is null or px.effective_to>=${end}::date))`;
+}
+/** Board 6c833a14 — a live Payroll Exclusion of `companyId` covers this one DAY of this employment. The day-level twin of
+ * payrollExclusionCoversPeriod for the time-based pay reads (overtime, shift differential, worked hours): a day the
+ * company does not pay because of an exclusion contributes nothing, exactly as a day another company owns (3c88d593 /
+ * 1b0943d5 per-day ownership). One correlated EXISTS per row on payroll_exclusion_employment_live_idx, set-based. */
+export function payrollExclusionCoversDay(companyId:string|SQL,tenantId:AnyColumn|SQL,employmentId:AnyColumn|SQL,day:AnyColumn|SQL):SQL{
+ const company=typeof companyId==='string'?sql`${companyId}::uuid`:companyId;
+ return sql`exists(select 1 from payroll_exclusion pxd where pxd.tenant_id=${tenantId} and pxd.employment_id=${employmentId}
+  and pxd.company_id=${company} and pxd.removed_at is null and pxd.effective_from<=${day}
+  and (pxd.effective_to is null or pxd.effective_to>=${day}))`;
 }
 /** Who a run pays: the base population less anyone a Payroll Exclusion takes out for the whole month (6c833a14). Every
  * consumer (generation, readiness, headcount, the reprocess lists, the run chooser, draft tax readiness, one-off

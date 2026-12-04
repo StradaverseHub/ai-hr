@@ -11654,6 +11654,7 @@
         "overlap": "Pekerja sudah dikecualikan dari {from} hingga {to}. Edit pengecualian itu.",
         "adjacent": "Ini bersambung terus dengan pengecualian {from} hingga {to}. Panjangkan pengecualian itu.",
         "splitMonth": "Ini akan meninggalkan hari berbayar di kedua-dua belah pengecualian dalam {period}, yang tidak boleh dibayar oleh satu slip gaji. Rekodkan cuti tanpa gaji untuk hari tersebut.",
+        "noPaidDays": "Dalam {period} syarikat ini menggaji pekerja hanya pada hari yang diliputi pengecualian, jadi ia tidak akan membayar apa-apa untuk hari lain. Lanjutkan pengecualian untuk meliputi keseluruhan {period}.",
         "notFound": "Pengecualian ini tidak lagi wujud atau sudah dikeluarkan.",
         "permission": "Anda tidak mempunyai kebenaran gaji untuk perubahan ini."
       }

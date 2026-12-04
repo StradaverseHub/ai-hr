@@ -11654,6 +11654,7 @@
         "overlap": "Nhân viên đã bị loại trừ từ {from} đến {to}. Hãy sửa mục đó.",
         "adjacent": "Khoảng này nối liền với loại trừ {from} đến {to}. Hãy kéo dài mục đó.",
         "splitMonth": "Điều này để lại ngày được trả ở cả hai phía của khoảng loại trừ trong {period}, một phiếu lương không thể trả được. Hãy ghi nghỉ không lương cho những ngày đó.",
+        "noPaidDays": "Trong {period}, công ty này chỉ tuyển dụng nhân viên vào những ngày thuộc khoảng loại trừ, nên sẽ không trả gì cho các ngày còn lại. Hãy kéo dài khoảng loại trừ để bao trọn {period}.",
         "notFound": "Mục loại trừ này không còn tồn tại hoặc đã bị gỡ bỏ.",
         "permission": "Bạn không có quyền tiền lương cho thay đổi này."
       }
