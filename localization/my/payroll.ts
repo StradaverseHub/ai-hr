@@ -1239,7 +1239,8 @@ export function foldPriorSlipIntoAccumulators(
 /** Spec §E.1: calculations are limited to two decimals — TRUNCATE, do not round. */
 const trunc2 = (n: number) => Math.trunc(n * 100 + (n >= 0 ? 1e-7 : -1e-7)) / 100;
 /** Spec §E.2: the MTD amount rounds UP to the next 5 sen (287.02 → 287.05, 152.06 → 152.10). */
-const ceil5sen = (n: number) => Math.ceil(n * 20 - 1e-7) / 20;
+// `+ 0` turns the −0 that Math.ceil gives for an exact zero into +0 (84c6bd0d rounds totals of 0 here).
+const ceil5sen = (n: number) => Math.ceil(n * 20 - 1e-7) / 20 + 0;
 /** Spec §E.3/4: an MTD amount below RM10 is not deducted. */
 const rm10Floor = (n: number) => (n < 10 ? 0 : n);
 
