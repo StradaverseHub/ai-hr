@@ -68,6 +68,13 @@ a month whose run was CLOSED in Payroll. HR needs to correct or migrate figures 
    job in one transaction; each chosen import is recorded exactly as if reverted alone, in the chosen order, so any
    once-only refusal rolls back the whole removal. An import already reverted for the scope is not offered and is
    refused by the review.
+   Owner approval, 5 December 2026 ("Yes, widen it"): the database state binding
+   (`app.payroll_history_maintenance_state_bind`, migration 6690) accepted one removed import per `remove_batch`
+   removal; migration 8250 widens it to `attemptId` plus `alsoAttemptIds`. Every named import must be confirmed and none
+   may be the removal itself, the record must hold a revision of at least one of them, and the new state must be the old
+   state minus every named import's entries (or the retained native owner when no imported contribution remains). A
+   revision for a record none of them holds is still refused, and every other check is unchanged. The once-only rule is
+   checked for every chosen import with the confirmation's other checks, before anything is written.
 3. **Later months.** A history correction or revert marks later processed runs as before (§4). Closed native runs of the
    corrected month or a later month of the year that paid the employee are now recorded in the closed-run change log
    (migration 8250), so a later Unlock marks those employees Reprocess Required, and they receive the same read-only

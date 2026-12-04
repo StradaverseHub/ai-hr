@@ -1,7 +1,7 @@
 # Board 02e2e6f6: Payroll Process Unlock, closed-run change log, By Import rows, scoped Revert, 5 December 2026
 
 Reserve `8250_payroll_closed_run_change`, journal index `11650`, timestamp `1795495008250`, SQL SHA-256
-`31448d745ef4b4c03d485b971c5b935d3090d868872ea132601d6ea78336263e`. Built on main `4ab68541e1`, whose journal ends at
+`d169ae9b4dfff2626685607bc17c6cebcf2cc06bdb5bc1fdb947e557e811a976`. Built on main `4ab68541e1`, whose journal ends at
 `8170` (index `11570`, `1795495008170`). The coordinator reported `8170` (applied), `8190`, `8210` and `8230` used or
 reserved by branches not yet on main; a scan of every origin branch on 5 December 2026 found `8190_reward_cycle_readiness_year`,
 `8210_payroll_exclusion` and `8230_company_business_unit_owner` and nothing above `8230`, so this takes the next slot
@@ -11,8 +11,18 @@ competing reservation.
 New: `app.payroll_closed_run_change` (append and consume only; RLS enabled and forced; `ai_hr_app` SELECT, INSERT and
 UPDATE of `consumed_at` and `consumed_by_history_id` only; read where the run is visible, insert only for a closed
 native run the caller administers payroll for, consume only an unconsumed row of such a run), its partial unique index
-on unconsumed (batch, employment, source) and an employment index. No existing table, row, policy or function changes;
-no backfill; no Access-exclusive lock. This entry carries no deployment authority.
+on unconsumed (batch, employment, source) and an employment index. No existing table, row or policy changes; no
+backfill; no Access-exclusive lock. This entry carries no deployment authority.
+
+Amended 5 December 2026, owner approval ("Yes, widen it"), before 8250 was applied anywhere (staging was at main
+`17175126a2`, which does not contain it): the SQL bytes and SHA-256 above changed (previously
+`31448d745ef4b4c03d485b971c5b935d3090d868872ea132601d6ea78336263e`). Appended statements: `CREATE OR REPLACE` of the
+6690 trigger function `app.payroll_history_maintenance_state_bind()` (owner, SECURITY DEFINER, search path, ACL and
+trigger unchanged), which now accepts a `remove_batch` removal of `attemptId` plus `alsoAttemptIds` (every one
+confirmed and not the removal itself, the record holding a revision of at least one, the new state the old minus every
+one of them); and a new private overload `app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])`
+(SECURITY DEFINER, STABLE, pinned search path, no EXECUTE to PUBLIC or `ai_hr_app`). The 6690 single-import
+`legacy_proven(uuid,uuid,jsonb,uuid,uuid)` is unchanged. No table, row or policy changes.
 
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 

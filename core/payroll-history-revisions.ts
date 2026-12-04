@@ -507,6 +507,19 @@ async function recordMaintenanceClosedNoticesTx(tx:Tx,ctx:SessionContext,source:
   payload:{attemptId:source.id,companyId:hit.companyId,period:hit.period,employmentIds:hit.employmentIds,count:hit.employmentIds.length,reason:source.plan.maintenance?.reason??'',maintenance:source.plan.maintenance?.mode??null}})));
 }
 type AttemptRow=typeof attempt.$inferSelect;
+/** 02e2e6f6 — a scoped Revert's once-only rule for EVERY import it removes, checked with the confirmation's other
+ * checks, before anything is written (single transaction, the staged job's check, prepare and release alike): an import
+ * reverted as a whole, or already reverted for this company, period and pay cycle, refuses the whole removal. Two
+ * set-based reads, whatever the number of imports chosen. recordImportRemovalTx repeats it as it records each one. */
+async function removalOnceOnlyTx(tx:Tx,source:AttemptRow){
+ const request=source.plan.maintenance?.request;if(request?.operation!=='remove_batch'||!request.scope)return;
+ const targets=historyRevertTargets(request),scope=request.scope;
+ const [whole]=await tx.select({id:historyEvent.id}).from(historyEvent).where(and(inArray(historyEvent.attemptId,targets),eq(historyEvent.kind,'reverted'))).limit(1);
+ if(whole)fail('This import has already been reverted.');
+ const [prior]=await tx.select({id:domainEvent.id}).from(domainEvent).where(and(eq(domainEvent.aggregateType,'payroll-history-import'),inArray(domainEvent.aggregateId,targets),
+  eq(domainEvent.eventType,PAYROLL_HISTORY_SCOPE_REVERTED),sql`${domainEvent.payload}->'scope'=${JSON.stringify(scope)}::jsonb`)).limit(1);
+ if(prior)fail('This import has already been reverted for this company, period and pay cycle.');
+}
 /** The confirm's checks on the attempt as it was validated, in the single transaction's order: authority, the
  * selection rules and the acknowledgement. `confirmed` when an earlier confirmation already committed it. */
 async function confirmChecksTx(tx:Tx,ctx:SessionContext,input:HistoryConfirmInput,lock:boolean):Promise<{source:AttemptRow;confirmed:typeof historyEvent.$inferSelect|null;applies:(row:HistoryRevisionRow)=>boolean;closedReason:string|null}>{
@@ -525,6 +538,7 @@ async function confirmChecksTx(tx:Tx,ctx:SessionContext,input:HistoryConfirmInpu
  const selected=input.selectedRecordKeys?new Set(input.selectedRecordKeys):null;
  const applies=(row:HistoryRevisionRow)=>row.operation==='create'||(row.operation==='replace'&&!skip&&(selected?selected.has(historyRecordKey(row)):input.confirmReplacement));
  if(confirmed)return{source,confirmed,applies,closedReason:null};
+ await removalOnceOnlyTx(tx,source);
  if(input.previewHash!==source.plan.previewHash||source.plan.counts.invalid||source.plan.issues.length)fail('Correct the file and validate a new attempt before confirming.');
  if(source.plan.counts.replaced&&!input.confirmReplacement&&!skip&&!selected)fail('Confirm replacement of the existing imported history before continuing.');
  if(selected?.size&&!input.confirmReplacement)fail('Confirm replacement of the existing imported history before continuing.');

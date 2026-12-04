@@ -12,10 +12,13 @@
  *      issued, is remembered in the closed-run change log (so Unlock marks the employee) and shows the notice.
  *   E. A Closed run whose payslip an import replaced cannot be unlocked; the Unlock screen's read says so, and the refusal
  *      says reverting the import does not change this (the adopted payslip stays frozen after a revert, migration 0660).
+ *   F. Several imports of one combined row reverted as ONE reviewed removal (owner approval 5 December 2026, migration
+ *      8250's widened state binding): directly and through the screen's background job, all or nothing, and the
+ *      database still refuses a removal revision for a record no chosen import holds.
  * All names, codes and figures are invented.
  */
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
-import {and,eq} from 'drizzle-orm';
+import {and,eq,sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {withTenant,type SessionContext} from '../db/client';
 import {actorOf,appendEvent} from '../db/events';
@@ -26,6 +29,8 @@ import {
  createBatch,generatePayslips,closeBatch,listBatches,unlockClosedBatch,unlockClosedBatchPreview,
 } from '../packs/payroll/service';
 import {PAYROLL_HISTORY_SCOPE_REVERTED} from '../core/payroll-history-maintenance';
+import {requestPayrollHistoryRevert,payrollHistoryJobHandler} from '../core/payroll-history-job';
+import {runBulkJobTick} from '../core/bulk-job-worker';
 import {groupImportRows} from '../app/payroll/dashboard-logic';
 import {hireEmployee} from '../core/org';
 import {createCompany,createDepartment} from '../core/admin';
@@ -37,6 +42,7 @@ import {toCsv} from '../lib/csv';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {MY_STATUTORY_VERSION} from '../localization/my/statutory-tables';
 import {historyRecordKey} from '../lib/payroll-history-revisions';
+import type {PayrollHistoryMaintenanceRequest} from '../lib/payroll-history-maintenance';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 
 let b:Base,ctx:SessionContext,ana:string,anaPerson:string,ben:string;
@@ -247,6 +253,79 @@ describe('02e2e6f6 — several imports of one combined row reverted together',()
   expect(await scopeEvents(second.attemptId)).toEqual([]);
   expect(await reverted(second.attemptId)).toEqual([]);
   expect(await reverted(first.attemptId)).toEqual([]);
+ });
+});
+
+describe('02e2e6f6 — several imports reverted together: the screen\'s job and the database binding',()=>{
+ const grossOf=async()=>Object.fromEntries((await effective()).map(row=>[row.employmentId,row.gross]));
+ const tick=()=>runBulkJobTick(owner.client,{handlers:[payrollHistoryJobHandler]});
+ async function drain(jobId:string){
+  for(let i=0;i<5000;i++){
+   const [row]=await owner.client<{state:string;notified:boolean}[]>`select state,notified_at is not null as notified from bulk_job where id=${jobId}::uuid`;
+   if(['completed','failed','cancelled'].includes(row.state)&&row.notified)return row.state;
+   if(!await tick())await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  throw new Error('history job did not finish');
+ }
+ it('reverts two imports that both hold one employee in one background job, the way the screen confirms it',async()=>{
+  const first=await upload('first.csv',rows('0007','5000.00'),rows('0008','3000.00'));await confirm(first);
+  const second=await upload('second.csv',rows('0007','6000.00'));await confirm(second);
+  const third=await upload('third.csv',rows('0007','7000.00'),rows('0008','3100.00'));await confirm(third);
+  expect(await grossOf(),'fixture: the third import holds both results in use').toEqual({[ana]:'7000.00',[ben]:'3100.00'});
+  const scope={companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)};
+  // Ana's record holds the first, second and third imports: removing the second and third together returns her to the first.
+  const review=await previewPayrollHistoryRevert(ctx,third.attemptId,{scope,reason:'Fictional two wrong files, one job',alsoAttemptIds:[second.attemptId]});
+  expect(review.count).toBe(2);
+  const started=await requestPayrollHistoryRevert(ctx,third.attemptId,review.previewHash);
+  expect(await drain(started.jobId)).toBe('completed');
+  expect(await owner.client`select count(*)::int as n from bulk_job where tenant_id=${b.tenantId}::uuid`,'one job for the whole removal').toEqual([{n:1}]);
+  expect(await grossOf()).toEqual({[ana]:'5000.00',[ben]:'3000.00'});
+  // One removal: every revision it wrote belongs to its one maintenance attempt.
+  const written=await owner.db.selectDistinct({attemptId:schema.payrollHistoryImportRevision.attemptId}).from(schema.payrollHistoryImportRevision)
+   .where(sql`${schema.payrollHistoryImportRevision.attemptId} not in (${first.attemptId}::uuid,${second.attemptId}::uuid,${third.attemptId}::uuid)`);
+  expect(written).toHaveLength(1);
+  for(const chosen of [second,third]){
+   const events=await scopeEvents(chosen.attemptId);
+   expect(events).toHaveLength(1);
+   expect(events[0].payload).toMatchObject({scope,reason:'Fictional two wrong files, one job',operation:'remove_batch',maintenanceAttemptId:written[0].attemptId});
+   expect(await reverted(chosen.attemptId)).toHaveLength(1);
+  }
+  expect(await scopeEvents(first.attemptId)).toEqual([]);expect(await reverted(first.attemptId)).toEqual([]);
+ });
+
+ it('still refuses a removal revision for a record that none of the chosen imports holds',async()=>{
+  const first=await upload('first.csv',rows('0007','5000.00'),rows('0008','3000.00'));await confirm(first);
+  const second=await upload('second.csv',rows('0007','6000.00'));await confirm(second);
+  const third=await upload('third.csv',rows('0008','3100.00'));await confirm(third);
+  const scope={companyId:b.companyId,period,cycleId:await cycleOf(b.companyId)};
+  const review=await previewPayrollHistoryRevert(ctx,third.attemptId,{scope,reason:'Fictional binding check',alsoAttemptIds:[second.attemptId]});
+  const [removal]=await owner.db.select().from(schema.payrollHistoryImportAttempt).where(sql`${schema.payrollHistoryImportAttempt.plan}->>'previewHash'=${review.previewHash}`);
+  expect(removal,'fixture: the reviewed removal').toBeTruthy();
+  const anaRow=removal.plan.rows.find(row=>row.employmentId===ana)!;
+  expect(anaRow.recordId&&anaRow.contributions,'fixture: Ana\'s planned removal state').toBeTruthy();
+  // The same reviewed removal, except that it names only the third import: Ana's record holds the first and second only.
+  const narrowed={...removal.plan.maintenance!.request as Extract<PayrollHistoryMaintenanceRequest,{operation:'remove_batch'}>};
+  expect(narrowed.alsoAttemptIds,'fixture: the removal names the second import').toEqual([second.attemptId]);
+  delete narrowed.alsoAttemptIds;
+  const [lone]=await owner.db.insert(schema.payrollHistoryImportAttempt).values({...removal,id:randomUUID(),operationKey:randomUUID(),createdAt:undefined,
+   plan:{...removal.plan,maintenance:{...removal.plan.maintenance!,request:narrowed}}}).returning({id:schema.payrollHistoryImportAttempt.id});
+  const [current]=await owner.db.select().from(schema.payrollHistoryImportRevision).where(eq(schema.payrollHistoryImportRevision.id,anaRow.expectedRevisionId!));
+  const refusal=async(attemptId:string)=>{
+   try{
+    await withTenant(ctx,async tx=>{
+     await tx.insert(schema.payrollHistoryImportRevision).values({tenantId:b.tenantId,recordId:anaRow.recordId!,ordinal:current.ordinal+1,attemptId,snapshotId:null,previousRevisionId:current.id,kind:'correction',cycleName:anaRow.cycleName,
+      maintenance:{version:1,state:anaRow.contributions!,operation:'remove_batch',reason:removal.plan.maintenance!.reason}});
+     throw new Error('fixture: inserted (rolled back)');
+    });
+   }catch(error){return String((error as {cause?:{message?:string}}).cause?.message??(error as Error).message);}
+   return 'unreachable';
+  };
+  // Named by the removal (the second import holds Ana's record): the ownership binding admits it; a later check refuses
+  // the fabricated revision for its own reason.
+  expect(await refusal(removal.id)).not.toMatch(/removal ownership unavailable/);
+  // Not named: refused by the ownership binding, exactly as before 8250.
+  expect(await refusal(lone.id)).toMatch(/Payroll history maintenance removal ownership unavailable/);
+  expect(await owner.db.select().from(schema.payrollHistoryImportRevision).where(eq(schema.payrollHistoryImportRevision.previousRevisionId,current.id))).toEqual([]);
  });
 });
 
