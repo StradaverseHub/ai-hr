@@ -404,7 +404,7 @@ BEGIN
   'branches',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',br.id,'code',br.code,'name',br.name,'companyId',br.company_id,'rating',br.rating) ORDER BY lower(br.code),br.id),'[]'::jsonb)
    FROM public.reward_branch_rating br WHERE br.tenant_id=t AND br.reward_year=p_year AND br.archived_at IS NULL),
   'companies',(SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_object('id',j.company_id,'name',j.company)),'[]'::jsonb) FROM j),
-  'previous',jsonb_build_object('year',p_year-1,'values',(SELECT count(*) FROM public.reward_yer_branch y WHERE y.tenant_id=t AND y.reward_year=p_year-1)));
+  'previous',jsonb_build_object('year',p_year-1,'values',(SELECT count(*) FROM public.reward_yer_branch y WHERE y.tenant_id=t AND y.reward_year=p_year-1))));
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_yer_branches(integer,uuid,uuid,text,boolean,text,text[],integer) FROM PUBLIC;

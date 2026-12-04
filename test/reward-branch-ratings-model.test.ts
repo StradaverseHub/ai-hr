@@ -5,14 +5,14 @@
  * are never changed. Uploads are classified with the plan's reasons. Fictional values only. */
 import {describe,expect,it} from 'vitest';
 import {calculateRewards} from '../packs/rewards/engine';
-import {defaultPolicy,emptyFacts,emptyRecommendation,type RewardEntry} from '../packs/rewards/model';
+import {defaultPolicy,emptyFacts,emptyRecommendation,type RewardEntry,type RewardPolicy} from '../packs/rewards/model';
 import {BRANCH_RATING_TEMPLATE_HEADERS,YER_BRANCH_TEMPLATE_HEADERS,branchFactorText,canonicalSegment,classifyBranchRatingUpload,classifyYerUpload,withBranchTable,yerUploadCodes,
  type RewardBranchFacts} from '../packs/rewards/branch-ratings-model';
 
 const entry=(id:string,branch='Old review branch',segment='Non-exec'):RewardEntry=>({id,source:{employmentId:id,personId:'person-'+id,compensationId:'comp-'+id,gradeId:null,employeeCode:id,
  name:'Fictional '+id,grade:'21',basicCents:500000,currency:'MYR',payMode:'monthly',hiredOn:'2020-01-01',confirmedOn:'2020-04-01',notice:false,lastPayChange:null,confirmationPayChange:false,
  performanceReviewId:null,performanceRating:null},facts:{...emptyFacts(),talent:'STAR',performance:'ME',reviewed:true,branch,segment},recommendation:emptyRecommendation()} as RewardEntry);
-const policy=()=>({...defaultPolicy(2026),patActual:100000,patTarget:100000,multiplierBp:10000,bonusStructure:'branch' as const,ranges:{'21':[300000,500000,700000] as [number,number,number]},
+const policy=():RewardPolicy=>({...defaultPolicy(2026),patActual:100000,patTarget:100000,multiplierBp:10000,bonusStructure:'branch' as const,ranges:{'21':[300000,500000,700000] as [number,number,number]},
  branchRatings:{'Old review branch':'OU' as const},branchFactors:{Sales:[4000,8000,10000,12000,14000],'Non-sales':[4000,9000,10000,11000,12000],'Non-exec':[4000,9000,10000,11000,12000]}});
 const facts:RewardBranchFacts={year:2026,ratings:{KLG:'AE',BTW:'UA'},names:{KLG:'Klang',BTW:'Butterworth',IPH:'Ipoh'},
  people:{a:['KLG','Sales'],b:['BTW','Non-sales'],c:['IPH','Sales'],d:['KLG','']}};
