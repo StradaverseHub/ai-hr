@@ -156,6 +156,13 @@ CREATE OR REPLACE FUNCTION app.reward_config_change_visible(wanted_area text,wan
   OR wanted_area IN('salary','bonus') AND app.reward_config_library_viewer()) END;
 $$;
 --> statement-breakpoint
+-- 5400 read rule in the ADR 0181 per-statement form for the new area: an 'er_case' row asks the case-list question once
+-- per statement (an InitPlan), not once per row; every other area keeps the function above unchanged. Same population.
+ALTER POLICY reward_config_change_read ON public.reward_config_change USING(
+ tenant_id=app.current_tenant_id()
+ AND CASE WHEN area='er_case' THEN coalesce((SELECT app.reward_er_case_allowed()),false) ELSE app.reward_config_change_visible(area,company_ids) END
+ AND (subject_unit_id IS NULL OR NOT EXISTS(SELECT 1 FROM unnest(subject_entry_ids) e WHERE NOT app.reward_private_entry_visible(subject_unit_id,e))));
+--> statement-breakpoint
 
 -- 3. The projection. One open annual review of the case's reward year per company; effects are the OR of the person's
 --    active cases (a closed case leaves all three false).

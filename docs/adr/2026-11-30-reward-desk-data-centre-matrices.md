@@ -227,4 +227,5 @@ gate) and decision 7 (PIP and ER decided before release) are amended as follows;
 Read budgets: the IR / ER cases tab is one statement (`app.reward_er_case_list`) plus the viewer's latest upload job; a
 save or close is one statement after the writable check; the upload preview is one statement for up to 2,000 rows; the
 upload's Save admits a job (the writes run in the worker's chunk transactions). Recorded in
-`test/reward-data-centre-read-budget.test.ts`. Tests: `test/reward-er-cases-db.test.ts`, `test/reward-er-cases-model.test.ts`.
+`test/reward-data-centre-read-budget.test.ts`. The change-log read rule asks the case-list question for `er_case` rows once
+per statement (ADR 0181 per-statement form; `test/reward-er-cases-8310-policy-timing.test.ts`). Tests: `test/reward-er-cases-db.test.ts`, `test/reward-er-cases-model.test.ts`.

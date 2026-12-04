@@ -1,6 +1,8 @@
 /** Migration 8310 (boards 5932fc04 + 8144aa3b) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
  *
- * 8310 adds no policy. It redefines four functions the Rewards row-security rules call:
+ * 8310 restates one policy: the 5400 read rule on reward_config_change asks app.reward_er_case_allowed() once per statement
+ * (an InitPlan) for 'er_case' rows and keeps app.reward_config_change_visible() for every other area. It redefines four
+ * functions the Rewards row-security rules call:
  *  - app.reward_current_group_roles() (8120 body) skips the new 'er_contact' grant, so a Group ER contact reaches no review;
  *  - app.reward_actor_holds_role() (5400 body) answers 'er_contact' through app.reward_er_contact_current();
  *  - app.reward_config_change_visible() (5580 body) shows change-log rows of the new area 'er_case' only to
@@ -51,7 +53,7 @@ beforeAll(async()=>{
 },600_000);
 afterAll(closeAll);
 
-type Plan={'Node Type':string;'Relation Name'?:string;'Actual Loops'?:number;Plans?:Plan[]};
+type Plan={'Node Type':string;'Relation Name'?:string;'Actual Loops'?:number;'Parent Relationship'?:string;Plans?:Plan[]};
 async function explain(ctx:SessionContext,statement:string){
  return withTenant(ctx,async tx=>{
   const[profile]=await tx.execute<{role:string;bypass:boolean;rowSecurity:string;jit:string}>(sql`select current_user::text as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
@@ -68,6 +70,7 @@ describe('8310 IR / ER case access rules at group scale (71 companies, 1,000 emp
   expect(fixture.companyIds).toHaveLength(71);
   const statements=[
    ['reward_config_change','select count(*) from reward_config_change'],
+   ['reward_config_change er_case','select count(*) from reward_config_change where area=\'er_case\''],
    ['reward_setup_grant','select count(*) from reward_setup_grant'],
    ['reward_page_grant','select count(*) from reward_page_grant'],
    ['reward_library','select count(*) from reward_library'],
@@ -83,6 +86,8 @@ describe('8310 IR / ER case access rules at group scale (71 companies, 1,000 emp
     console.log('POLICY_TIMING_8310 '+JSON.stringify({persona,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,maxLoops:loops}));
     expect(explained.executionMs,`${persona} | ${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
     expect(explained.planningMs,`${persona} | ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
+    // The 'er_case' rows ask the case-list question once per statement: the rule's answer is an InitPlan.
+    if(label==='reward_config_change er_case')expect(nodes(explained.plan).some(n=>n['Parent Relationship']==='InitPlan'),`${persona} | ${label}: InitPlan`).toBe(true);
    }
   }
   // The visible populations: 'er_case' rows only for the case-list roles; the CTRO and a company administrator see none.
