@@ -1,22 +1,43 @@
+# Board 6c833a14: Payroll Exclusion, 4 December 2026
+
+Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256
+`28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5`. Slot assigned by the board-round coordinator
+(4 December 2026); built on main `5e5f479a6f`, whose journal ended at `8160` (index `11560`); merged with main `fabaa5f372`, whose journal
+ends at `8170` (index `11570`). `8190` stays reserved for c0d8f827 (not on main); 8210 sorts after both. A survey of main
+found no 8200-8219 migration or journal entry. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation (the same round reserves neighbouring slots for other board items).
+
+Adds one table, `public.payroll_exclusion` (employment + company keyed, effective-dated, inclusive `effective_to`, soft
+remove), a gist exclusion constraint refusing overlapping live rows of one employment and company, two partial/list
+indexes, ENABLE + FORCE row security, `SELECT, INSERT, UPDATE` to `ai_hr_app` (no DELETE), three policies in the ADR 0181
+per-statement form, and one SECURITY DEFINER helper `app.payroll_admin_company_ids()` (EXECUTE to `ai_hr_app` only). The
+table starts empty: no existing table, row, policy, function or grant changes, no Access-exclusive lock on an existing
+relation, no backfill. Timing evidence: `test/payroll-exclusion-8210-policy-timing.test.ts`. This entry carries no
+deployment authority.
+
 # Boards 182c7136 + 88e26a6f: the Rewards nightly employee-data sync and the reward year's data, 5 December 2026
 
 Reserve `8270_reward_year_data_sync`, journal index `11670`, timestamp `1795495008270`, SQL SHA-256
 `745690f56aabc939bdf20460022984d15722890bdaa168718c735c9f3e62ba5e`. Built on main `17175126a2`, whose journal ends at
-`8190` (index `11590`). The coordinator allocated 8270 on 4 December 2026 with `8230` (bdaae643), `8250` (another
-session) and `8290`/`8310` reserved; the timestamp sorts above 8250's slot. Depends on 6380 (the native system-kind
-kernel: `app.bulk_job_admit`, seals, held proofs), 7710 (the creator's OneHR, architecture and floor sources), 7970/8010
-(the Data check and readiness permission), 8170 (`reward_year_cycle`) and the reward tables it reads.
+`8190` (index `11590`); merged with main `1f07f55517`, whose journal ends at `8210` (index `11610`), so the order is
+8170 -> 8190 -> 8210 -> 8270 (8230 for bdaae643 sorts between 8210 and 8270 when it lands). The coordinator allocated 8270
+on 4 December 2026 with `8230` (bdaae643), `8250` (another session) and `8290`/`8310` reserved; the timestamp sorts above
+8250's slot. Depends on 6380 (the native system-kind kernel: `app.bulk_job_admit`, seals, held proofs), 7710 (the
+creator's OneHR, architecture and floor sources), 7960/8190 (`app.reward_cycle_setting_valid`), 7970/8010 (the Data check
+and readiness permission), 8170 (`reward_year_cycle`) and the reward tables it reads.
 
 New: four tables (`reward_year_data`, `reward_data_sync_run`, `reward_unit_data_update`, `reward_entry_source_prior`;
-RLS on, no policy, no application grant), the `reward_data_sync` bulk-job kind (the second native worker system kind,
-owner decision 4 December 2026), `app.bulk_job_admit()` restated from 6380 with one marked reward branch, owner-only
-functions (`app.reward_data_sync_job_held`, `_runner`, `_admit`, `_begin`, `_org_tags`, `_roster`, `_architecture`,
-`_record`, `_finish`), three runner-only owner SELECT policies on `reward_snapshot_comp_movement`,
-`job_architecture_position_revision` and `job_architecture_catalogue_revision`, and two application readers
-(`app.reward_data_sync_status(uuid)`, `app.reward_year_data_states()`). Backfill: one `legacy` row per tenant for each
-reward year before the current Kuala Lumpur year that has a year cycle; no review changes, no Access-exclusive lock.
-Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. This
-entry carries no deployment authority.
+RLS on, no application grant), the `reward_data_sync` bulk-job kind (the second native worker system kind, owner decision
+4 December 2026), `app.bulk_job_admit()` restated from 6380 with one marked reward branch, the sync's owner-only functions
+and the application's authorize-first readers and commands (status, year states, update flags / view / accept, What
+changed, the late correction's opening, notice audiences), eight owner-only policies (`TO ai_hr_owner`; timing evidence
+`test/reward-data-sync-8270-policy-timing.test.ts`), `app.reward_cycle_setting_valid` restated from 8190 (snapshot date a
+31 December) and one owner-only trigger on `reward_cycle_setting` (that 31 December is the cycle's year). Backfills:
+one `legacy` row per tenant for each reward year before the Kuala Lumpur install year minus one that has a year cycle,
+and one appended revision (with a system change-log row) for saved cycle settings with another snapshot date
+(`reward_config_change` FORCE row security lifted for that insert only, as 8120). No review changes, no Access-exclusive
+lock on a request path. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. This entry carries no deployment authority.
 
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 

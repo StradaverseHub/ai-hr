@@ -35,6 +35,7 @@ import {
   isPayPeriod,
   type IndividualTxnDetail,
 } from '@/core/payroll-individual-txn';
+import { PayrollExclusionCoversPeriodError } from '@/core/payroll-exclusion';
 
 /**
  * 44129979 — the server half of the redesigned Individual Transaction screen.
@@ -59,6 +60,8 @@ const leftOnOf = (e: unknown): string | null =>
 /** ICU values for the key `txnErrorKey` returns, when it takes any. The ISO date crosses raw; the screen formats it. */
 const txnErrorValues = (e: unknown): { errorValues?: Record<string, string> } => {
   const leftOn = leftOnOf(e);
+  // Board 6c833a14 — the month the employee is excluded from payroll in.
+  if (e instanceof PayrollExclusionCoversPeriodError) return { errorValues: { period: e.period } };
   return leftOn ? { errorValues: { leftOn } } : {};
 };
 
@@ -74,6 +77,8 @@ const txnErrorKey = (e: unknown): string =>
       // different things to be told, and only one of them is about authority.
       e instanceof EmploymentNotActiveInPeriodError
       ? 'addToRunNotEmployed'
+      : e instanceof PayrollExclusionCoversPeriodError
+      ? 'excludedFromPayroll'
       : e instanceof InvalidTxnDateError || e instanceof TxnEffectiveDateInvalidError
     ? 'invalidEffectiveDate'
     : // ad6ed930 — a date after the employee's last day, from the save's own guard or from the formula

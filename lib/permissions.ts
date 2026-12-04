@@ -1314,6 +1314,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       // guarded page, so it is not listed here (the reverse-completeness check walks page.tsx files).
       // Same scopedAdmin key as the rest of the hub: the screen shows per-employee salary differences.
       '/payroll/back-pay',
+      // Board 6c833a14: Payroll Exclusion — one route (Add, View, Edit and Remove are pop-ups on the list). Same
+      // scopedAdmin key as the hub: it shows employees' basic salary and which of them the company does not pay.
+      '/payroll/exclusion',
       '/payroll/history-import',
       '/payroll/history-import/logs',
       '/payroll/history-import/logs/[attemptId]',

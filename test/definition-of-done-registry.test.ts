@@ -47,7 +47,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // guidance names Approvals (/rewards/reviews only redirects) and the admin Rewards guide links Approvals › List, so
 // page:/rewards/approvals closed (semantic, guide, corpus) and rewards.cancel_review keeps its guide link: lowered to the
 // counts after it (ceilings 362/351/235/4/345 before, counts 361/350/232/4/344 after).
-const CEILING={entries:361,semantic:350,guide:232,readiness:4,corpus:344} as const;
+// Board 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): page:/payroll/exclusion, +1 entry,
+// semantic+corpus (its guide gap is closed by admin-payroll-statutory), beside CP38 Deduction.
+const CEILING={entries:362,semantic:351,guide:232,readiness:4,corpus:345} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

@@ -114,7 +114,7 @@ export type ReprocessAddCandidate = {
  * server lists each employee once, in its own order (`reprocessRequiredWithSkipPage`).
  */
 export type ReprocessRequiredRow =
-  | ({ kind: 'recalculated'; taxSkipped?: boolean } & ReprocessStaleRow)
+  | ({ kind: 'recalculated'; taxSkipped?: boolean; /** 6c833a14 — on Payroll Exclusion for the whole month. */ payrollExcluded?: boolean } & ReprocessStaleRow)
   | ({ kind: 'added' } & ReprocessAddCandidate);
 
 /** The gap codes the server sends → the payroll.batch key that names them. Exhaustive by construction:
@@ -470,7 +470,20 @@ export function ReprocessForm({
             {isNew ? t('reprocessLabelNew') : t('reprocessLabelChanged')}
           </span>
         </td>
-        <td className="px-3 py-2 text-xs text-muted-foreground">{isNew ? addReason(r) : requiredReason(r.employmentId)}</td>
+        <td className="px-3 py-2 text-xs text-muted-foreground">
+          {isNew ? addReason(r) : r.payrollExcluded ? (
+            // 6c833a14 — excluded from payroll for this month: the payslip is taken off the run, not recalculated.
+            <span className="flex flex-wrap items-center gap-2" data-reprocess-payroll-excluded="">
+              {t('reprocessReasonPayrollExcluded')}
+              <Link
+                href={withPayrollFrom(`/payroll/${batchId}/remove?${new URLSearchParams({ q: r.employeeCode ?? r.name })}`, from)}
+                className="rounded-md border border-border px-2 py-0.5 font-medium text-foreground hover:bg-muted"
+              >
+                {t('reprocessRemoveFromRun')}
+              </Link>
+            </span>
+          ) : requiredReason(r.employmentId)}
+        </td>
       </tr>
     );
   };

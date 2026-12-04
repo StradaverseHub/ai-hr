@@ -66,6 +66,7 @@ describe('ADR-0080 rung 7: payroll pack registration', () => {
       'payroll_batch',
       'payslip',
       'payroll_status_history',
+      'payroll_exclusion',
       'payroll_employee_result_history',
       'payroll_reprocess_job',
       // a1a80747 (migration 7450) — the Payroll Process list's stored outstanding answer per processed run.
