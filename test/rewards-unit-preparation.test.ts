@@ -241,7 +241,7 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
 
   const picked=await rewardDashboard(reviewer,[base.companyId],{version:2,period:'monthly',businessUnit:buId,year:2025});
   expect(picked).toMatchObject({year:2025,years:[2026,2025],choice:{year:2025,businessUnit:buId,companies:[]}});
-  expect(picked.context).toMatchObject({cycle:'Earlier year fixture',companies:1,cycleVaries:false});
+  expect(picked.context).toMatchObject({cycle:'Rewards 2025',companies:1,cycleVaries:false});
   expect(picked.figures!.bonus.standard).toMatchObject({used:earlier.budgets.standard.bonusUsedCents,pool:earlier.budgets.standard.bonusPoolCents});
   expect(picked.figures!.salary.standard.merit).toMatchObject({used:earlier.budgets.standard.used[0],pool:earlier.budgets.standard.pools[0]});
   expect(picked.figures!.bonus.standard.pool).not.toBe(byDefault.figures!.bonus.standard.pool);
