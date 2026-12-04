@@ -1,7 +1,7 @@
 import type {Tx} from '../db/client';
 /** Payroll eligibility is a payment fact, separate from continued employment.
  * These predicates never reactivate Personnel or widen database visibility. */
-import {and,or,sql,lte,isNull,eq,inArray,type SQL} from 'drizzle-orm';
+import {and,or,sql,lte,isNull,eq,inArray,type SQL,type AnyColumn} from 'drizzle-orm';
 import {employment,compensation,payrollCycle} from '../db/schema';
 import {employedByCompanyDuring} from './employment-company';
 export type PayrollEligibilityRun={companyId:string;payPeriod:string;id?:string;batchId?:string;runType?:string;payrollCycleId?:string|null};
@@ -33,9 +33,37 @@ export function outstandingPaymentPredicate(run:PayrollEligibilityRun,enabled:bo
    and ${cycle} and (${employment.companyId}=${run.companyId}::uuid or exists(select 1 from assignment a where a.employment_id=${employment.id} and a.tenant_id=t.tenant_id and a.company_id=t.company_id and a.superseded_at is null and a.valid_from<=t.txn_date and (a.valid_to is null or a.valid_to>t.txn_date)))
  ))`;
 }
-export function payrollEmploymentPredicate(run:PayrollEligibilityRun,enabled:boolean):SQL{
+/** The payroll population before Payroll Exclusion: employed by the company during the month, or a former employee
+ * with an outstanding payment. Only the run page's excluded count reads it directly (board 6c833a14). */
+export function payrollEmploymentBasePredicate(run:PayrollEligibilityRun,enabled:boolean):SQL{
  const{start,end}=payrollPeriodBounds(run.payPeriod);
  return or(and(employedByCompanyDuring(run.companyId,start,end),lte(employment.hiredOn,end),or(isNull(payrollEmploymentEnd),sql`${payrollEmploymentEnd}>=${start}::date`)),outstandingPaymentPredicate(run,enabled))!;
+}
+/** Board 6c833a14 — a live Payroll Exclusion of THIS company covers every day of the run's calendar month for the
+ * employment. One correlated EXISTS on payroll_exclusion_employment_live_idx; the service refuses touching rows, so one
+ * row is enough to cover a month. Read under the session's row security (payroll administrators of the company). */
+export function payrollExclusionCoversPeriod(run:Pick<PayrollEligibilityRun,'companyId'|'payPeriod'>):SQL{
+ const{start,end}=payrollPeriodBounds(run.payPeriod);
+ return sql`exists(select 1 from payroll_exclusion px where px.tenant_id=${employment.tenantId} and px.employment_id=${employment.id}
+  and px.company_id=${run.companyId}::uuid and px.removed_at is null and px.effective_from<=${start}::date
+  and (px.effective_to is null or px.effective_to>=${end}::date))`;
+}
+/** Board 6c833a14 — a live Payroll Exclusion of `companyId` covers this one DAY of this employment. The day-level twin of
+ * payrollExclusionCoversPeriod for the time-based pay reads (overtime, shift differential, worked hours): a day the
+ * company does not pay because of an exclusion contributes nothing, exactly as a day another company owns (3c88d593 /
+ * 1b0943d5 per-day ownership). One correlated EXISTS per row on payroll_exclusion_employment_live_idx, set-based. */
+export function payrollExclusionCoversDay(companyId:string|SQL,tenantId:AnyColumn|SQL,employmentId:AnyColumn|SQL,day:AnyColumn|SQL):SQL{
+ const company=typeof companyId==='string'?sql`${companyId}::uuid`:companyId;
+ return sql`exists(select 1 from payroll_exclusion pxd where pxd.tenant_id=${tenantId} and pxd.employment_id=${employmentId}
+  and pxd.company_id=${company} and pxd.removed_at is null and pxd.effective_from<=${day}
+  and (pxd.effective_to is null or pxd.effective_to>=${day}))`;
+}
+/** Who a run pays: the base population less anyone a Payroll Exclusion takes out for the whole month (6c833a14). Every
+ * consumer (generation, readiness, headcount, the reprocess lists, the run chooser, draft tax readiness, one-off
+ * transaction widening) reads this one predicate, so they agree with no per-employee step. A partly excluded month
+ * stays in the population and is paid for its remaining days (core/payroll.ts generatePayslipsTx). */
+export function payrollEmploymentPredicate(run:PayrollEligibilityRun,enabled:boolean):SQL{
+ return and(payrollEmploymentBasePredicate(run,enabled),sql`not ${payrollExclusionCoversPeriod(run)}`)!;
 }
 /** A departed employee's reference pay record is the one at departure, never a later salary. */
 export function payrollCompensationEffectiveOn(period:string):SQL{
