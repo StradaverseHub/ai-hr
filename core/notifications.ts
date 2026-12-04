@@ -299,6 +299,7 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
   rewardPlanCompanyAdded:async(tx,event)=>{if(!event.id)return[];return(await tx.execute<{id:string}>(sql`select app.reward_review_plan_company_recipients(${event.id}::uuid) as id`)).map(r=>r.id);},
   rewardConfigChanged:(tx,event)=>rewardConfigChangeRecipients(tx,event.aggregateId),
   rewardLimitsReapplied:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
+  rewardBranchInputsChanged:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
   rewardOffcycleOpened:(tx,event)=>rewardOffcycleOpenedRecipients(tx,event.id),
   leaveSubmitted:async (tx, ev) => {
       if (!ev.subjectEmploymentId) return [];

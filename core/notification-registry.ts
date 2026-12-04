@@ -35,6 +35,7 @@ export type NotificationRecipientReaders<Reader>={
  rewardPlanCompanyAdded:NotificationRecipientReader<Reader>;
  rewardPlanRebound:NotificationRecipientReader<Reader>;
  rewardLimitsReapplied:NotificationRecipientReader<Reader>;
+ rewardBranchInputsChanged:NotificationRecipientReader<Reader>;
  rewardOffcycleOpened:NotificationRecipientReader<Reader>;
  leaveSubmitted:NotificationRecipientReader<Reader>;
  leaveCancellationSubmitted:NotificationRecipientReader<Reader>;
@@ -174,6 +175,14 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     kind:'rewards.limits-reapplied',category:'rewards',
     render:(_payload,event)=>({severity:'action',title:'Rewards checks updated',body:'Group Rewards applied updated Limit Controls to this review. Its checks were run again; review them before you approve.',linkPath:`/rewards/${event.aggregateId}#checks`}),
     recipientPort:'rewardLimitsReapplied',recipients:readers.rewardLimitsReapplied,
+  },
+  // Boards 36a2e10b + a40dcebd: a Branch performance rating or a Data Centre YER Branch change reached a review already
+  // open to its Company CEO. One notice per review to its current approver (the pool notice's audience, its own port);
+  // no rating, branch, person or amount.
+  'reward-unit.branch-inputs-changed': {recipientAudience:'reader',
+    kind:'rewards.branch-inputs-changed',category:'rewards',
+    render:(_payload,event)=>({severity:'action',title:'Branch bonus inputs updated',body:'Group Rewards changed a branch rating or a YER Branch that this review uses. Its bonus figures were worked out again; review them before you approve.',linkPath:`/rewards/${event.aggregateId}#checks`}),
+    recipientPort:'rewardBranchInputsChanged',recipients:readers.rewardBranchInputsChanged,
   },
   // Board 60f1fdcd: one notice per Rewards configuration save to the other configuration holders. It names the item,
   // the editor, the count of changed values and the reason; never a value or anyone's pay.

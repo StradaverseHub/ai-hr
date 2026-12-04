@@ -2,10 +2,13 @@
  * "Database read cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3):
  *  - app/admin/rewards/data-centre/page.tsx — the Data check tab is one statement for the cycle (app.reward_data_check);
  *    the Data sets tab adds the refresh job read and the Matrices read;
- *  - app/admin/rewards/matrices/page.tsx and app/admin/rewards/matrices/branch-ratings/page.tsx;
+ *  - app/admin/rewards/matrices/page.tsx (the Merit tab, and the Branch factors tab with the Branch performance rating
+ *    table of boards 36a2e10b + a40dcebd) and app/admin/rewards/matrices/branch-ratings/page.tsx (now read only);
  *  - every server action of the three pages: previewCycleRefreshAction, applyCycleRefreshAction, certifyDataCheckAction,
  *    decideCaseAction, saveSalaryStructureAction, uploadSalaryStructureAction, cycleRefreshProgressAction,
- *    saveMeritMatrixAction, saveBonusMonthsAction, saveBranchFactorsAction and saveBranchRatingsAction.
+ *    saveMeritMatrixAction, saveBonusMonthsAction, saveBranchFactorsAction; the Branch performance rating table's
+ *    saveBranchRatingRowsAction, copyBranchRatingsAction, previewBranchRatingUploadAction and saveBranchRatingUploadAction;
+ *    and Data Centre's YER Branch saveYerRowAction, copyYerAction, previewYerUploadAction and saveYerUploadAction.
  * On the fictional 71-company / 1,000-employment group fixture (test/helpers/ai-centre-scale-fixture.ts) a 2026 cycle holds
  * one annual review for each staffed company with an entry for every employment, and a 2025 cycle one review of one
  * company. Pages are rendered once as server trees and actions called as the browser calls them (session and
@@ -46,7 +49,8 @@ import MatricesPage from '../app/admin/rewards/matrices/page';
 import BranchRatingsPage from '../app/admin/rewards/matrices/branch-ratings/page';
 import {applyCycleRefreshAction,certifyDataCheckAction,cycleRefreshProgressAction,decideCaseAction,previewCycleRefreshAction,saveSalaryStructureAction,uploadSalaryStructureAction} from '../app/admin/rewards/data-centre/actions';
 import {saveBonusMonthsAction,saveBranchFactorsAction,saveMeritMatrixAction} from '../app/admin/rewards/matrices/actions';
-import {saveBranchRatingsAction} from '../app/admin/rewards/matrices/branch-ratings/actions';
+import {copyBranchRatingsAction,previewBranchRatingUploadAction,saveBranchRatingRowsAction,saveBranchRatingUploadAction} from '../app/admin/rewards/matrices/branch-rating-actions';
+import {copyYerAction,previewYerUploadAction,saveYerRowAction,saveYerUploadAction} from '../app/admin/rewards/data-centre/yer-actions';
 import {rewardCycleDataCheck} from '../packs/rewards/data-check';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {hireEmployee} from '../core/org';
@@ -57,13 +61,16 @@ import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 type Key='checkPage'|'setsPage'|'matricesPage'|'branchRatingsPage'|'previewCycleRefreshAction'|'applyCycleRefreshAction'|'certifyDataCheckAction'|'decideCaseAction'
- |'saveSalaryStructureAction'|'uploadSalaryStructureAction'|'cycleRefreshProgressAction'|'saveMeritMatrixAction'|'saveBonusMonthsAction'|'saveBranchFactorsAction'|'saveBranchRatingsAction';
+ |'saveSalaryStructureAction'|'uploadSalaryStructureAction'|'cycleRefreshProgressAction'|'saveMeritMatrixAction'|'saveBonusMonthsAction'|'saveBranchFactorsAction'
+ |'matricesBranchTab'|'saveBranchRatingRowsAction'|'copyBranchRatingsAction'|'previewBranchRatingUploadAction'|'saveBranchRatingUploadAction'
+ |'saveYerRowAction'|'copyYerAction'|'previewYerUploadAction'|'saveYerUploadAction';
 /** Recorded budgets: ceilings this change was built to; the CI runner's measured values are printed (RD42DC_BUDGET).
  *  Budgets only go down. The Data check itself is one statement; the rest is the session and module gate. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // The pages read the scoped session first (the standard admin guard, lib/scope.ts): one more transaction each.
  checkPage:{transactions:2,statements:6},
- setsPage:{transactions:5,statements:16},
+ // 36a2e10b + a40dcebd: the Data sets tab also reads the YER Branch card (one keyset page; ADR note 2026-12-05).
+ setsPage:{transactions:6,statements:20},
  matricesPage:{transactions:2,statements:7},
  branchRatingsPage:{transactions:2,statements:42},
  previewCycleRefreshAction:{transactions:1,statements:16},
@@ -76,7 +83,17 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  saveMeritMatrixAction:{transactions:1,statements:16},
  saveBonusMonthsAction:{transactions:4,statements:60},
  saveBranchFactorsAction:{transactions:4,statements:60},
- saveBranchRatingsAction:{transactions:3,statements:80},
+ // 36a2e10b + a40dcebd (new): the rating table on the Branch factors tab is one more read; each save is one transaction
+ // of set-up statements and one definer call, plus the Activity record (and the job, when an open review is reached).
+ matricesBranchTab:{transactions:3,statements:10},
+ saveBranchRatingRowsAction:{transactions:1,statements:16},
+ copyBranchRatingsAction:{transactions:1,statements:16},
+ previewBranchRatingUploadAction:{transactions:1,statements:6},
+ saveBranchRatingUploadAction:{transactions:2,statements:22},
+ saveYerRowAction:{transactions:1,statements:16},
+ copyYerAction:{transactions:1,statements:16},
+ previewYerUploadAction:{transactions:1,statements:6},
+ saveYerUploadAction:{transactions:2,statements:22},
 };
 let b:Base,gr:SessionContext,bigCycle:string,smallCycle:string,people=0,blockedPeople=0,branchUnit:string,firstEntry:{id:string;unitId:string};
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -170,7 +187,34 @@ describe('e19d105a / 112d05a0 / 5cbc73b6 Data Centre and Matrices at group scale
   await measure('saveMeritMatrixAction','save',()=>saveMeritMatrixAction(form({year:'2026',reason:'Fictional agreed merit matrix',reset:'0',...merit})));
   await measure('saveBonusMonthsAction','reset',()=>saveBonusMonthsAction(form({year:'2026',reason:'Fictional reset of the bonus matrix',reset:'1'})));
   await measure('saveBranchFactorsAction','reset',()=>saveBranchFactorsAction(form({year:'2026',reason:'Fictional reset of the branch factors',reset:'1'})));
-  const [branchRev]=await owner.db.execute<{revision:number}>(sql`select revision from reward_unit where id=${branchUnit}::uuid`);
-  await measure('saveBranchRatingsAction','rate one branch',()=>saveBranchRatingsAction(form({unitId:branchUnit,revision:String(branchRev.revision),'branch.Fictional Ipoh':'ME',reason:'Fictional branch rating from the PBP'})));
+  // 36a2e10b + a40dcebd: the Branch performance rating table and Data Centre's YER Branch, at group scale.
+  const [{company_id:branchCompany}]=await owner.db.execute<{company_id:string}>(sql`select company_id from reward_unit where id=${branchUnit}::uuid`);
+  await measure('matricesBranchTab','empty table',()=>serverTreeSnapshot(createElement(MatricesPage,{searchParams:Promise.resolve({year:'2026',tab:'branch'})})));
+  const ok=<T,>(r:{ok:true;value:T}|{ok:false;error:string})=>{expect(r).toMatchObject({ok:true});return (r as {value:T}).value;};
+  ok((await measure('copyBranchRatingsAction','nothing to copy',()=>copyBranchRatingsAction(2026,'Fictional copy of last year\'s branches'))).result);
+  ok((await measure('saveBranchRatingRowsAction','add one branch',()=>saveBranchRatingRowsAction(2026,[{id:null,revision:null,code:'IPH',name:'Fictional Ipoh',companyId:branchCompany,
+   systemLabelId:null,rating:'ME',suppliedByPersonId:null,note:null,archive:false}],'Fictional branch rating from the PBP'))).result);
+  const ratingCsv=['YER Branch code,YER Branch name,Company,Rating,Note',`IPH,Fictional Ipoh,${branchCompany},AE,`,
+   ...Array.from({length:200},(_,i)=>`F${i},Fictional branch ${i},${branchCompany},${i%2?'ME':''},`)].join('\n');
+  const ratingPreview=ok((await measure('previewBranchRatingUploadAction','201 rows',()=>previewBranchRatingUploadAction(2026,ratingCsv))).result);
+  expect([ratingPreview.add.length,ratingPreview.update.length,ratingPreview.rejected.length]).toEqual([200,1,0]);
+  expect(ok((await measure('saveBranchRatingUploadAction','201 rows',()=>saveBranchRatingUploadAction(2026,ratingCsv,'Fictional branch list from the PBP'))).result)).toMatchObject({changed:201});
+  await measure('matricesBranchTab','201 branches',()=>serverTreeSnapshot(createElement(MatricesPage,{searchParams:Promise.resolve({year:'2026',tab:'branch'})})));
+  const [{id:ipoh}]=await owner.db.execute<{id:string}>(sql`select id from reward_branch_rating where tenant_id=${b.tenantId}::uuid and reward_year=2026 and code='IPH'`);
+  const staffRows=await owner.db.execute<{employment_id:string;employee_code:string;company_id:string}>(sql`select x.employment_id,m.employee_code,m.company_id from reward_entry x join employment m on m.id=x.employment_id
+   join reward_unit u on u.id=x.unit_id where u.cycle_id=${bigCycle}::uuid order by m.employee_code`);
+  const inBranch=staffRows.filter(r=>r.company_id===branchCompany);
+  expect(inBranch.length).toBeGreaterThan(1);
+  const saved=(await measure('saveYerRowAction','one person',()=>saveYerRowAction(form({back:'/admin/rewards/data-centre?tab=up',year:'2026',employmentId:inBranch[0].employment_id,branchId:ipoh,segment:'Sales'})))).result;
+  expect(JSON.stringify(saved)).toContain('toast=');expect(JSON.stringify(saved)).not.toContain('error=');
+  expect((await owner.db.execute(sql`select 1 from reward_yer_branch where employment_id=${inBranch[0].employment_id}::uuid and reward_year=2026 and branch_rating_id=${ipoh}::uuid`)).length).toBe(1);
+  // Every 2026 person in one file: the people outside the branch-factor company are rejected, all in one read.
+  const yerCsv=['Employee ID,Name,Company,HR branch,YER Branch,Bonus segment',...staffRows.map(r=>`${r.employee_code},Fictional,,,IPH · Fictional Ipoh,Non-sales`)].join('\n');
+  const yerPreview=ok((await measure('previewYerUploadAction',`${staffRows.length} rows`,()=>previewYerUploadAction(2026,yerCsv))).result);
+  expect(yerPreview.add.length+yerPreview.update.length).toBe(inBranch.length);
+  expect(yerPreview.rejected.length).toBe(staffRows.length-inBranch.length);
+  expect(ok((await measure('saveYerUploadAction',`${staffRows.length} rows`,()=>saveYerUploadAction(2026,yerCsv,''))).result)).toMatchObject({added:inBranch.length-1,updated:1});
+  await measure('copyYerAction','nothing to copy',()=>copyYerAction(form({back:'/admin/rewards/data-centre?tab=up',year:'2026',reason:''})));
+  await measure('setsPage','YER Branch assigned',()=>serverTreeSnapshot(createElement(DataCentrePage,{searchParams:Promise.resolve({tab:'up',cycle:bigCycle})})));
  },300_000);
 });

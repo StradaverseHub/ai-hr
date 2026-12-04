@@ -3,6 +3,10 @@ import { lockAccessConfigurationReadTx } from '../../core/access-configuration-l
 export {rewardPlanReviewsJobHandler} from './review-plans-job';
 export {rewardPersonHistoryJobHandler} from './person-history-worker';
 export {rewardCycleRefreshJobHandler} from './cycle-refresh-job';
+// 36a2e10b + a40dcebd: the Branch performance rating table and Data Centre YER Branch (migration 8290).
+export {rewardBranchRecalcJobHandler,rewardBranchRatingsView,saveRewardBranchRatings,copyRewardBranchRatings,previewRewardBranchRatingUpload,
+ rewardYerBranchView,rewardYerTemplate,previewRewardYerUpload,saveRewardYerBranches,copyRewardYerBranches,RewardBranchError,REWARD_YER_PAGE_SIZE} from './branch-ratings';
+export type {RewardBranchRatingsView,RewardBranchRatingRow,RewardYerView,RewardYerRow,RewardYerFilter,RewardBranchRatingInput} from './branch-ratings';
 export {runRewardPlanCompanyTick} from './review-plans-outbox';
 import { applyRewardCell, parseRewardCellValue, rewardCellSuggestion, type RewardCellField } from './review-cell';
 import { recordRewardPersonHistoryTx } from './person-history';
@@ -65,6 +69,7 @@ export { rewardCalendarStages, rewardOffcycleSlaStages, emptyRewardCalendar, rew
 export type { RewardCalendarValues, RewardCalendarStage, RewardOffcycleSlaStage, RewardRouteStep } from './calendar';
 import {changeRewardMember} from './maintenance';
 import {rewardCatchUpMode,rewardMeritBinding,withBoundMerit,type RewardMeritFacts} from './merit-binding';
+import {withBranchTable} from './branch-ratings-model';
 export {rewardAccessCompanies,rewardAccessSingleAdminCompanies,rewardAccessRequests,decideRewardAccessRequest,rewardAccessAdministration,previewRewardAccessChange,saveRewardAccessChange,rewardDeletionEligibility,deleteRewardReview,RewardMaintenanceError} from './maintenance';
 export type {RewardAccessRequest,RewardAccessChange,RewardAccessAdministration,RewardDeletionReason} from './maintenance';
 export {previewRewardAccessBatch,saveRewardAccessBatch,previewRewardAccessCopy} from './maintenance';
@@ -291,11 +296,15 @@ export function annualRewardCalculationInputs(unit:{policy:RewardPolicy},entries
     const calculationState=state?{...state,awards}: {...emptyGovernance(),awards};
     // e87723c4: a review bound to a Matrices merit version prices merit from that version (app.reward_unit_merit).
     const own=withBoundMerit(unit.policy,merit);
-    const policy=state?effectiveRewardPolicy(own,state):publicState?{...own,patActual:0,patTarget:100,targetMonthsBp:publicState.targetMonthsBp,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,exemptReason:''}:own;
+    const reviewPolicy=state?effectiveRewardPolicy(own,state):publicState?{...own,patActual:0,patTarget:100,targetMonthsBp:publicState.targetMonthsBp,multiplierBp:publicState.multiplierBp,branchRatings:publicState.branchRatings,exemptReason:''}:own;
+    // 36a2e10b + a40dcebd: a branch-factor review that uses the Branch performance rating table prices each person from
+    // the table's rating of their Data Centre YER Branch and segment (app.reward_unit_merit 'branch'; UA is nil). The
+    // stored entries and digest are untouched; a review approved or posted before the change keeps its own values.
+    const {policy,entries:priced}=withBranchTable(reviewPolicy,entries,merit?.branch);
     // Board fc804e8c: every annual calculation uses the review's confirmed Limit Controls (baseline when none).
     // e87723c4: catch-up candidates are flagged, except in reviews released before that change (rewardCatchUpMode).
     const controls:NonNullable<Parameters<typeof calculateRewards>[2]>={poolStatus:publicState?.status??'legacy',...(publicState?{bonusPools:publicState.pools}:{}),seniorAwards:confirmedSeniorAwards(calculationState,entries),limits,catchUp:rewardCatchUpMode(merit),...(grades?{grades}:{})};
-    return {policy,controls,publicState};
+    return {policy,controls,publicState,entries:priced};
 }
 type UploadedAward=import('./uploaded-awards-model').UploadedAward;
 type RewardLimitsValue=import('./limit-controls-model').RewardLimits;
@@ -337,8 +346,8 @@ function calculateUnitFrom(unit:typeof rewardUnit.$inferSelect,entries:RewardEnt
   const validation=facts.validation;if(validation?.valid)result.flags=result.flags.filter(f=>f.code!=='UPL-01'||!f.message.startsWith('Upload and independently'));else if(!result.flags.some(f=>f.severity==='block'))result.flags.push({severity:'block',code:'UPL-01',message:'An uploaded record needs correction by its authorized reviewer.'});if(validation?.warnings&&!result.flags.some(f=>f.code==='UPL-02'))result.flags.push({severity:'warning',code:'UPL-02',message:'restricted'});if(posting){const authorizedIds=new Set(awards.map(a=>a.employmentId));result.rows=result.rows.filter(row=>authorizedIds.has(row.source.employmentId));}return result;}
 
   if (facts.source === 'annual') {
-    const {policy,controls,publicState}=annualRewardCalculationInputs(unit,entries,facts.state,facts.publicState,facts.seniorAwards,facts.limits,facts.merit,rewardGradeCheck(unit,facts.grades));
-    const result=calculateRewards(entries,policy,controls);
+    const {policy,controls,publicState,entries:priced}=annualRewardCalculationInputs(unit,entries,facts.state,facts.publicState,facts.seniorAwards,facts.limits,facts.merit,rewardGradeCheck(unit,facts.grades));
+    const result=calculateRewards(priced,policy,controls);
     if(publicState&&publicState.basis!==governanceBasis(unit.policy,entries))result.flags.push({severity:'block',code:'PAT-STALE',message:'Eligibility or employee source facts changed. Group Rewards must review and refresh the unit budget inputs.'});
     return result;
   }
@@ -1226,6 +1235,8 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
     // 37f82412: forms that do not carry the person-panel note keep the one already saved.
     if (rec.note === undefined && entry.recommendation.note !== undefined) rec = { ...rec, note: entry.recommendation.note };
     if (rec.withhold === undefined && entry.recommendation.withhold !== undefined) rec = { ...rec, withhold: entry.recommendation.withhold };
+    // 36a2e10b + a40dcebd: Data Centre owns the YER Branch and bonus segment; the review keeps its stored values.
+    if (validatedFacts) validatedFacts = { ...validatedFacts, branch: entry.facts.branch, segment: entry.facts.segment };
     if (approvalStageEdit && validatedFacts && !isDeepStrictEqual(validatedFacts, entry.facts)) {
       throw new RewardError('Only the recommendation can change at this approval step.');
     }
@@ -1295,7 +1306,8 @@ export async function importRewardFacts(ctx: SessionContext, unitId: string, rev
       if(row.facts.seniorPlan!==e.facts.seniorPlan)throw new RewardError('Use the checked Senior membership workflow to change selection.');
       seen.add(row.employmentId);
       if (belowConfidentialityFloor(row.facts, e.source)) throw new RewardError(`${confidentialityFloorMessage} Nothing was imported.`);
-      await tx.update(rewardEntry).set({ facts: row.facts, updatedAt: new Date() }).where(eq(rewardEntry.id, e.id));
+      // 36a2e10b + a40dcebd: the facts file no longer carries the YER Branch or segment (Data Centre owns them).
+      await tx.update(rewardEntry).set({ facts: { ...row.facts, branch: e.facts.branch, segment: e.facts.segment }, updatedAt: new Date() }).where(eq(rewardEntry.id, e.id));
     }
     await touch(tx, unitId); await stamp(tx, ctx, unitId, 'facts-imported', { count: input.length, revision: unit.revision + 1 });
   });
@@ -1354,29 +1366,31 @@ export async function recordRewardCaseDecision(ctx: SessionContext, raw: { unitI
 }
 
 /** Board 5cbc73b6 — the Branch rating table (v42 `branchPop()`): each branch of a branch-factor review with its
- *  bonus-eligible staff, its performance rating and each segment's factor and staff count. No pay figure. Group Rewards
- *  of the review edits the ratings (the governance inputs, as Unit set-up); others with the review see it read only. */
+ *  bonus-eligible staff, its performance rating and each segment's factor and staff count. No pay figure.
+ *  36a2e10b + a40dcebd: read only. A review that uses the Branch performance rating table shows its company's rows of
+ *  that table (Matrices › Branch factors owns the ratings; Data Centre owns each person's YER Branch and segment); a
+ *  review approved or posted before the change shows its own earlier ratings. Nobody rates branches here any more. */
 export async function rewardBranchRatingTable(ctx: SessionContext, unitId: string) {
   return withRewardsTenant(ctx, async tx => {
     const { unit, roles, entries } = await load(tx, unitId);
-    const state = await governanceStateTx(tx, unitId).catch(() => null), publicState = await governancePublicTx(tx, unitId);
-    const ratings = state?.inputs?.branchRatings ?? publicState?.branchRatings ?? unit.policy.branchRatings;
+    const [binding] = await tx.execute<{ merit: RewardMeritFacts }>(sql`select app.reward_unit_merit(${unitId}::uuid) as merit`);
+    const table = binding?.merit?.branch ?? null;
     const visible = entries.filter(e => visibleEntry(e, roles, ctx.personId) && !e.source.leftOn);
     const calculated = await calculateUnit(tx, unit, visible);
     const eligible = calculated.rows.filter(r => r.bonusEligible && r.plan !== 'ec');
-    const branches = [...new Set(visible.map(e => e.facts.branch).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    let ratings: Record<string, string>, names: Record<string, string>;
+    if (table) { ratings = table.ratings; names = table.names ?? {}; }
+    else {
+      const state = await governanceStateTx(tx, unitId).catch(() => null), publicState = await governancePublicTx(tx, unitId);
+      ratings = state?.inputs?.branchRatings ?? publicState?.branchRatings ?? unit.policy.branchRatings; names = {};
+    }
+    const branches = [...new Set([...Object.keys(names), ...eligible.map(e => e.facts.branch)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const segments = Object.keys(unit.policy.branchFactors);
-    return { unitId, revision: unit.revision, branch: unit.policy.bonusStructure === 'branch', canEdit: roles.includes('gr') && unit.kind === 'annual' && unit.status === 'draft',
-      segments, factors: unit.policy.branchFactors,
-      rows: branches.map(name => ({ name, rating: ratings[name] ?? null, eligible: eligible.filter(r => r.facts.branch === name).length,
-        bySegment: Object.fromEntries(segments.map(seg => [seg, eligible.filter(r => r.facts.branch === name && r.facts.segment === seg).length])) })) };
+    const factors = table ? Object.fromEntries(Object.entries(unit.policy.branchFactors).map(([seg, row]) => [seg, [0, ...row.slice(1)]])) as typeof unit.policy.branchFactors : unit.policy.branchFactors;
+    return { unitId, year: unit.policy.year, branch: unit.policy.bonusStructure === 'branch', fromTable: !!table, segments, factors,
+      rows: branches.map(code => ({ name: code, title: names[code] ?? null, rating: ratings[code] ?? null, eligible: eligible.filter(r => r.facts.branch === code).length,
+        bySegment: Object.fromEntries(segments.map(seg => [seg, eligible.filter(r => r.facts.branch === code && r.facts.segment === seg).length])) })) };
   });
-}
-export async function saveRewardBranchRatings(ctx: SessionContext, unitId: string, revision: number, ratings: Record<string, string>, reason: string) {
-  const parsed = z.record(z.string().trim().min(1).max(100), z.enum(['UA', 'BE', 'ME', 'AE', 'OU'])).parse(Object.fromEntries(Object.entries(ratings).filter(([, v]) => v)));
-  const current = await withRewardsTenant(ctx, async tx => { const { unit, roles } = await load(tx, unitId); governanceAuthority(unit, roles, revision); return governanceStateTx(tx, unitId); });
-  if (!current?.inputs) throw new RewardError('Set the budget inputs in Unit set-up before rating branches.');
-  return saveRewardUnitInputs(ctx, unitId, revision, { ...current.inputs, branchRatings: parsed }, reason);
 }
 
 /** 40bf44f7 — what a source refresh changes, by category. `other` is a source change outside the six named
@@ -1525,8 +1539,8 @@ export async function previewRewardLump(ctx: SessionContext, unitId: string, rev
     const { unit, roles, entries } = await load(tx, unitId); assertRevision(unit, revision);
     if (unit.kind !== 'annual') throw new RewardError('Off-cycle reviews have no unit lump sum.');
     if((await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unit.id}::uuid`)).length)throw new RewardError('Uploaded awards have no planned lump sum pool.');
-    const {policy,controls}=await annualRewardCalculationTx(tx,unit,entries);
-    const result = calculateRewards(entries, { ...policy, lumpUnitCents: value }, controls);
+    const {policy,controls,entries:priced}=await annualRewardCalculationTx(tx,unit,entries);
+    const result = calculateRewards(priced, { ...policy, lumpUnitCents: value }, controls);
     const plans = (['standard', 'h'] as const).map(plan => {
       const group = result.rows.filter(x => x.plan === plan), b = result.budgets[plan];
       const hidden = group.some(x => !visibleEntry(x, roles, ctx.personId));
@@ -1625,7 +1639,6 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
         if(entries.some(entry=>isSeniorPlanMember(unit.policy,entry.facts,entry.source.grade)&&!seniorGrade(entry.source.grade)))throw new RewardError('Senior plan membership is limited to JG 21–23. Correct selection before submission.');
         if(!governance.selectionConfirmed)throw new RewardError('Group Rewards must save Senior plan membership before the BU review opens.');
         if(['ctro','ec','approved'].includes(next)&&governance.status!=='final')throw new RewardError('The unit bonus pool must be Final (Actual) before CTRO or EC approval.');
-        if(unit.policy.bonusStructure==='branch'&&entries.some(entry=>entry.facts.branch&&!governance.branchRatings[entry.facts.branch]))throw new RewardError('Every PPCH branch needs a rating before submission.');
       }
       if (calculated.flags.some(f => f.severity === 'block')) throw new RewardError('Resolve all blocking checks, including restricted records, before proceeding.');
       if (calculated.flags.some(f => ['exception', 'warning'].includes(f.severity)) && reason.length < 10) throw new RewardError('Record why the exceptions and warnings are acceptable.');

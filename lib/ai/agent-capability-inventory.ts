@@ -206,7 +206,12 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
   "previewLimitSaveAction":"internal:session_and_presentation","previewReapplyAction":"internal:session_and_presentation","reapplyAction":"backlog:approve","saveLimitAction":"backlog:approve",
  },
  "app/admin/rewards/matrices/actions.ts":{"saveBonusMonthsAction":"backlog:approve","saveBranchFactorsAction":"backlog:approve","saveMeritMatrixAction":"backlog:approve"},
- "app/admin/rewards/matrices/branch-ratings/actions.ts":{"saveBranchRatingsAction":"backlog:approve"},
+ "app/admin/rewards/matrices/branch-rating-actions.ts":{
+  "copyBranchRatingsAction":"backlog:approve","previewBranchRatingUploadAction":"internal:session_and_presentation","saveBranchRatingRowsAction":"backlog:approve","saveBranchRatingUploadAction":"backlog:approve",
+ },
+ "app/admin/rewards/data-centre/yer-actions.ts":{
+  "copyYerAction":"backlog:approve","previewYerUploadAction":"internal:session_and_presentation","saveYerRowAction":"backlog:approve","saveYerUploadAction":"backlog:approve",
+ },
  "app/admin/rewards/pat-inputs/actions.ts":{
   "previewPatBatchAction":"internal:session_and_presentation","previewPatImportAction":"internal:session_and_presentation","savePatBatchAction":"backlog:approve",
  },

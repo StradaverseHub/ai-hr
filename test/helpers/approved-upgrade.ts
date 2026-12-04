@@ -584,6 +584,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11570,when:1795495008170,tag:'8170_reward_org_structure_sync'},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper only).
  {idx:11590,when:1795495008190,tag:'8190_reward_cycle_readiness_year'},
+ // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
+ {idx:11690,when:1795495008290,tag:'8290_reward_branch_ratings'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -657,6 +659,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8160_movement_withdrawn_corrections':'278c286d6f4ef66b286ccca12ec1cb9e80ebf32bbde0e4692d38dc5d99dd5890',
  '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
  '8190_reward_cycle_readiness_year':'06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b',
+ '8290_reward_branch_ratings':'50dd98b05e5f95f7e8a1d1987e09c6f4c13486ade03d79859e0ed1a3708b18fc',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

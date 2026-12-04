@@ -158,6 +158,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper only).
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
+ // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
+ {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -551,6 +553,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_cycle':row=>row.name===`Rewards ${row.year}`?['id','created_at']:[],
     'public.reward_year_cycle':()=>['cycle_id','created_at'],
     'public.reward_org_seen':()=>['seen_at'],
+    // 8290 (36a2e10b + a40dcebd) backfills the open years' branch-factor reviews into the rating table (fresh ids, the
+    // time it ran and a dated note) and each person's YER Branch (that fresh id and the time it ran).
+    'public.reward_branch_rating':()=>['id','created_at','updated_at','note'],
+    'public.reward_yer_branch':()=>['branch_rating_id','updated_at'],
+    'public.reward_branch_legacy':()=>['recorded_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

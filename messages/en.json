@@ -26796,7 +26796,9 @@
         "awardProposed": "Senior amounts saved",
         "awardConfirmed": "Senior amounts confirmed"
       },
-      "confirmSenior": "Confirm Senior plan selection"
+      "confirmSenior": "Confirm Senior plan selection",
+      "branchRatingsOwner": "Branch ratings are set once for the reward year in the Branch performance rating table.",
+      "branchRatingsLink": "Open Matrices › Branch factors"
     },
     "policyGrids": {
       "validation": {
@@ -26939,7 +26941,8 @@
       "label": "Merit matrix:",
       "version": "From Matrices · {year} version {revision}",
       "readOnly": "(read-only)"
-    }
+    },
+    "branchOwner": "YER Branch and bonus segment are set in Data Centre › Data sets › YER Branch."
   },
   "identityEmail": {
     "title": "Email delivery",
@@ -43022,6 +43025,20 @@
           "title": "Cycle refresh stopped",
           "body": "The refresh stopped. Companies already refreshed keep their new data."
         }
+      },
+      "rewardBranchRecalc": {
+        "completed": {
+          "title": "Branch bonus inputs applied",
+          "body": "The open reviews reached by the branch change were marked changed and their approvers told."
+        },
+        "failed": {
+          "title": "Branch bonus update failed",
+          "body": "The update could not finish. Open Matrices › Branch factors to see what happened."
+        },
+        "cancelled": {
+          "title": "Branch bonus update stopped",
+          "body": "The update stopped. Reviews already updated keep the change."
+        }
       }
     },
     "panel": {
@@ -43130,7 +43147,9 @@
       "role_permission": "Role permissions",
       "group_role": "Whole-group roles",
       "limit": "Limit controls",
-      "offcycle": "Off-cycle"
+      "offcycle": "Off-cycle",
+      "branch_rating": "Branch performance ratings",
+      "yer_branch": "YER Branch"
     },
     "actions": {
       "returned-to-draft": "Returned to draft",
@@ -49059,7 +49078,8 @@
       "home": "Home",
       "activity": "Activity",
       "payroll": "With Payroll",
-      "briefing": "Email · briefing"
+      "briefing": "Email · briefing",
+      "yerBranch": "Data Centre · YER Branch"
     },
     "people": {
       "analyst": "P&R analyst",
@@ -49128,8 +49148,8 @@
         "doneWhen": "PIP, ER, working notice, BU CEO and Executive Chairman direct reports flagged."
       },
       "D05": {
-        "task": "Set the bonus segment for PPCH staff",
-        "doneWhen": "Every eligible PPCH employee is Sales, Non-sales or Non-exec."
+        "task": "Set the YER Branch and bonus segment for PPCH staff",
+        "doneWhen": "Every eligible PPCH employee has a YER Branch and is Sales, Non-sales or Non-exec in Data Centre."
       },
       "D06": {
         "task": "Load promotion nominations from talent calibration",
@@ -49157,7 +49177,7 @@
       },
       "M05": {
         "task": "Enter the PPCH branch ratings",
-        "doneWhen": "Every PPCH branch has a rating supplied by the PBP."
+        "doneWhen": "Every YER Branch with employees has a rating in the Branch performance rating table, supplied by the PBP."
       },
       "B01": {
         "task": "Confirm salary increase pools",
@@ -49249,9 +49269,9 @@
         "issueOf": "{count, number} of {total, plural, one {# eligible person is} other {# eligible people are}} without a {year} talent or performance rating"
       },
       "D05": {
-        "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a segment",
-        "okOf": "{total, number} of {total, plural, one {# PPCH bonus-eligible employee has} other {# PPCH bonus-eligible employees have}} a segment",
-        "issueOf": "{count, number} of {total, plural, one {# PPCH bonus-eligible employee is} other {# PPCH bonus-eligible employees are}} without a segment",
+        "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a YER Branch or segment",
+        "okOf": "{total, number} of {total, plural, one {# PPCH bonus-eligible employee has} other {# PPCH bonus-eligible employees have}} a YER Branch and a segment",
+        "issueOf": "{count, number} of {total, plural, one {# PPCH bonus-eligible employee is} other {# PPCH bonus-eligible employees are}} without a YER Branch or segment",
         "na": "Not applicable – no PPCH companies in this cycle"
       },
       "D06": {
@@ -49274,9 +49294,9 @@
         "issueOf": "{count, number} of {total, plural, one {# grade is} other {# grades are}} without a salary range"
       },
       "M05": {
-        "issue": "{count, plural, one {# PPCH branch} other {# PPCH branches}} without a rating",
-        "okOf": "{total, number} of {total, plural, one {# PPCH branch has} other {# PPCH branches have}} a rating",
-        "issueOf": "{count, number} of {total, plural, one {# PPCH branch is} other {# PPCH branches are}} without a rating",
+        "issue": "{count, plural, one {# YER Branch with employees} other {# YER Branches with employees}} without a rating",
+        "okOf": "{total, number} of {total, plural, one {# YER Branch with employees has} other {# YER Branches with employees have}} a rating",
+        "issueOf": "{count, number} of {total, plural, one {# YER Branch with employees is} other {# YER Branches with employees are}} without a rating",
         "na": "Not applicable – no PPCH companies in this cycle"
       },
       "B02": {
@@ -51057,7 +51077,8 @@
       "reset": "Reset branch factors to default",
       "ratingsSubtitle": "One table for each {year} review on the branch-factor bonus structure",
       "openRatings": "Open branch rating table",
-      "noBranchReviews": "No {year} review uses the branch-factor bonus structure yet."
+      "noBranchReviews": "No {year} review uses the branch-factor bonus structure yet.",
+      "reviewViews": "Branch ratings as each {year} review uses them"
     },
     "note": "Merit % is pre-filled from this matrix in Team Review. A different % for one person is an exception. STAR and SSTAR below CR 0.90 are flagged as catch-up candidates; no catch-up % is added automatically.",
     "viewOnly": "View only. Group Rewards maintains this page.",
@@ -51087,7 +51108,11 @@
       "ratingFor": "Performance rating for {branch}",
       "notRated": "Not rated",
       "note": "The branch rating picks the column of the branch factor grid for each segment. A branch with no rating blocks its staff from being priced.",
-      "matrices": "Matrices"
+      "matrices": "Matrices",
+      "nil": "nil",
+      "fromTable": "Read only. Ratings come from the Branch performance rating table for {year} (Matrices › Branch factors) and each person's YER Branch from Data Centre.",
+      "legacy": "Read only. This review was approved or posted before the Branch performance rating table, so it keeps the ratings it was approved with.",
+      "empty": "No branch in this review has employees yet."
     },
     "storageLibrary": "Stored as {name}. Reviews already released keep the version they were released with.",
     "tabs": {
@@ -51095,6 +51120,149 @@
       "merit": "Merit matrix",
       "bonus": "Bonus months",
       "branch": "Branch factors"
+    },
+    "ratingsOnly": "Branch performance ratings, read only."
+  },
+  "rewardBranchRatings": {
+    "title": "Branch performance rating · {year}",
+    "description": "Ratings are set after the 9+3 results, agreed with the Company CEO and approved by the CTRO. PBPs can view this table.",
+    "copy": "Copy branches from {year}",
+    "upload": "Upload",
+    "add": "Add branch",
+    "checks": {
+      "unrated": "Branches without a rating: {count, number}",
+      "missing": "YER Branches used in Data Centre but missing here: {count, number}",
+      "empty": "Branches with no employees assigned: {count, number}",
+      "ok": "Every branch has a rating."
+    },
+    "copyHelp": "Adds {count, plural, one {# branch} other {# branches}} from {year} with its code, name, company and System Label. Ratings and notes start empty; codes already in this year's table are skipped.",
+    "reason": "Reason for this change (at least 10 characters)",
+    "copyConfirm": "Copy",
+    "cancel": "Cancel",
+    "uploadHelp": "Columns: {columns}. A code already in this year's table updates that branch; a new code adds one. Nothing is saved until you confirm.",
+    "file": "Excel or CSV file",
+    "template": "Download template",
+    "previewTitle": "Upload preview · {file}",
+    "toAdd": "{count, number} to add",
+    "toUpdate": "{count, number} to update",
+    "unchanged": "{count, number} unchanged",
+    "rejected": "{count, number} rejected",
+    "row": "Row",
+    "code": "Code",
+    "why": "Why it was rejected",
+    "reasons": {
+      "code": "The YER Branch code is missing or longer than 40 characters",
+      "name": "The YER Branch name is missing or longer than 100 characters",
+      "company": "Company not found",
+      "rating": "The rating must be OU, AE, ME, BE or UA, or empty",
+      "note": "The note is longer than 500 characters",
+      "duplicate": "This code appears more than once in the file"
+    },
+    "saveRows": "Save {count, plural, one {# row} other {# rows}}",
+    "working": "Working…",
+    "saved": "{count, plural, one {# branch} other {# branches}} saved.",
+    "savedQueued": "{count, plural, one {# branch} other {# branches}} saved. Open reviews that use them are being recalculated and their approvers told.",
+    "copied": "{count, plural, one {# branch} other {# branches}} copied.",
+    "branch": "YER Branch",
+    "company": "Company",
+    "rating": "Rating",
+    "headcount": "Headcount",
+    "factor": "Factor · Sales / Non-sales / Non-exec",
+    "suppliedBy": "Supplied by",
+    "note": "Note",
+    "name": "Name",
+    "systemLabel": "System Label (Branch)",
+    "noSystemLabel": "No System Label",
+    "systemLabels": "System Labels",
+    "newBranch": "new branch",
+    "ratingFor": "Rating for {branch}",
+    "notRated": "Not rated",
+    "nil": "nil",
+    "suppliedByFor": "Supplied by, for {branch}",
+    "suppliedByMe": "Me",
+    "pbpName": "{name} (PBP)",
+    "noteFor": "Note for {branch}",
+    "restore": "Restore",
+    "undo": "Undo",
+    "edit": "Edit",
+    "archive": "Archive",
+    "remove": "Remove",
+    "empty": "No branches for {year} yet. Add a branch, copy last year's branches or upload a file.",
+    "archived": "{count, plural, one {# archived branch} other {# archived branches}}",
+    "pending": "{count, plural, one {# unsaved change} other {# unsaved changes}}",
+    "save": "Save changes",
+    "discard": "Discard changes",
+    "footer": "A branch with employees but no rating blocks submission for its company. Changing a rating after the company form opens recalculates the bonus for everyone in that branch and notifies the current approver.",
+    "errors": {
+      "forbidden": "This Rewards configuration is not available to you.",
+      "invalid": "Check the values and try again: a code (up to 40 characters), a name, a company and a valid rating or segment are needed.",
+      "changed": "This table changed since you opened it. Open the page again and repeat your change.",
+      "duplicate": "Another live branch of this reward year already uses that code.",
+      "locked": "This change would move a review that is already approved or posted. Its figures are final.",
+      "reason": "Give a reason of at least 10 characters: this change reaches a review already open to its Company CEO.",
+      "running": "The previous change is still being applied to open reviews. Try again in a minute.",
+      "installing": "The background worker that recalculates open reviews is being updated. Nothing was saved; try again in a few minutes.",
+      "file": "Use the template: an Excel or CSV file with its header row, within the row limit.",
+      "failed": "This could not be saved. Try again."
+    },
+    "yer": {
+      "title": "YER Branch",
+      "source": "Upload or edit",
+      "description": "Shown only for companies on a branch-factor bonus. The branch whose rating applies to each person's bonus, set for each reward year.",
+      "summary": "YER Branch for {year}: {assigned, number} of {total, plural, one {# bonus-eligible employee} other {# bonus-eligible employees}} assigned",
+      "missing": "{count, number} missing",
+      "blocks": "missing values block the company form from being submitted",
+      "company": "Company",
+      "allCompanies": "All companies",
+      "branch": "YER Branch",
+      "allBranches": "All YER Branches",
+      "segment": "Bonus segment",
+      "allSegments": "All segments",
+      "segments": {
+        "Sales": "Sales",
+        "Non-sales": "Non-sales",
+        "Non-exec": "Non-exec"
+      },
+      "missingOnly": "Missing only",
+      "search": "Search name or ID",
+      "apply": "Apply",
+      "copy": "Copy from {year}",
+      "template": "Download template",
+      "copyHelp": "Copies the {year} YER Branch and segment ({count, plural, one {# saved value} other {# saved values}}) to people with no value for this year yet. A branch is copied only when this year's table has the same code; values already set are kept.",
+      "uploadHelp": "Columns: Employee ID, Name, Company, HR branch, YER Branch, Bonus segment. Employee ID, YER Branch code and segment are read; the others are for reference. Nothing is saved until you confirm.",
+      "employee": "Employee",
+      "hrBranch": "HR branch",
+      "sourceCol": "Source",
+      "updated": "Updated",
+      "none": "None",
+      "reasonOpened": "Reason (needed once the company form has opened)",
+      "reasonOptional": "Reason (needed once the company form has opened; at least 10 characters)",
+      "archivedBranch": "{code} (archived)",
+      "missingValue": "Missing",
+      "sources": {
+        "upload": "Upload",
+        "edited": "Edited",
+        "backfill": "From the review",
+        "copied": "Copied from {year}"
+      },
+      "someone": "Someone",
+      "noRows": "No employees match these filters.",
+      "first": "First page",
+      "next": "Next page",
+      "file": "Excel or CSV file",
+      "employeeId": "Employee ID",
+      "reasons": {
+        "notFound": "Employee ID not found",
+        "notBranchCompany": "Employee not in a branch-factor company",
+        "branch": "YER Branch \"{value}\" is not in the Branch performance rating table for {year}",
+        "segment": "Bonus segment \"{value}\" must be Sales, Non-sales or Non-exec",
+        "duplicate": "This employee appears more than once in the file"
+      },
+      "uploaded": "{count, plural, one {# row} other {# rows}} saved.",
+      "uploadedQueued": "{count, plural, one {# row} other {# rows}} saved. Open reviews that use them are being recalculated and their approvers told.",
+      "saved": "YER Branch saved.",
+      "savedQueued": "YER Branch saved. Open reviews that use it are being recalculated and their approvers told.",
+      "copied": "{count, plural, one {# person} other {# people}} copied from last year."
     }
   }
 }

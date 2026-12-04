@@ -6,10 +6,20 @@ import {PageHeader,Card} from '@/components/ui';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {rewardCycleDataCheck,rewardCycleRefreshView} from '@/packs/rewards/data-check';
 import {rewardMatricesView} from '@/packs/rewards/libraries';
-import {rewardHistoryUploadCompanies,latestRewardPersonHistoryImport} from '@/packs/rewards/service';
+import {rewardHistoryUploadCompanies,latestRewardPersonHistoryImport,rewardYerBranchView,type RewardYerFilter} from '@/packs/rewards/service';
 import {DataCheckView} from './data-check-view';
 import {DataSetsView} from './data-sets-view';
+import {YerBranchCard} from './yer-branch-card';
 import {dataCentreHref,type DataCentreSearch} from './href';
+
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** a40dcebd: the YER Branch section's filters and keyset page from the address (anything malformed is ignored). */
+function yerFilter(sp:DataCentreSearch):RewardYerFilter{
+ let after:RewardYerFilter['after']=null;
+ try{const v=sp.ya?JSON.parse(sp.ya):null;if(Array.isArray(v)&&v.length===4&&v.every(x=>typeof x==='string'&&x.length<=400))after=v as [string,string,string,string];}catch{after=null;}
+ return{company:sp.yc&&UUID.test(sp.yc)?sp.yc:null,branch:sp.yb&&UUID.test(sp.yb)?sp.yb:null,segment:sp.ys==='Sales'||sp.ys==='Non-sales'||sp.ys==='Non-exec'?sp.ys:null,
+  missing:sp.ym==='1',q:(sp.yq??'').slice(0,100)||undefined,after};
+}
 
 /** Boards e19d105a, 112d05a0 and 5cbc73b6 — Reward Desk › Configuration › Data Centre, as v42 (`datacentre()` with the
  * Data sets and Data check tabs). Group Rewards (whole group) sees both tabs and is the only one who refreshes,
@@ -30,9 +40,12 @@ export default async function DataCentrePage({searchParams}:{searchParams:Promis
  if(tab==='check')body=<DataCheckView data={data} sp={sp} today={todayInKualaLumpur()} tag={tag}/>;
  else{
   const year=cycle?.year??Number(todayInKualaLumpur().slice(0,4));
-  const [refresh,structure,history]=await Promise.all([rewardCycleRefreshView(s,data.cycleId),rewardMatricesView(s,year).catch(()=>null),
-   sp.panel==='history'?Promise.all([rewardHistoryUploadCompanies(s),latestRewardPersonHistoryImport(s)]):Promise.resolve(null)]);
-  body=<DataSetsView data={data} sp={sp} year={year} refresh={refresh} structure={structure} history={history?{companies:history[0],progress:history[1]}:null} tag={tag}/>;
+  const [refresh,structure,history,yer]=await Promise.all([rewardCycleRefreshView(s,data.cycleId),rewardMatricesView(s,year).catch(()=>null),
+   sp.panel==='history'?Promise.all([rewardHistoryUploadCompanies(s),latestRewardPersonHistoryImport(s)]):Promise.resolve(null),
+   // a40dcebd: the YER Branch section (maintainers only; shown when the year has branch-factor reviews).
+   rewardYerBranchView(s,year,yerFilter(sp)).catch(()=>null)]);
+  body=<div className="space-y-4"><DataSetsView data={data} sp={sp} year={year} refresh={refresh} structure={structure} history={history?{companies:history[0],progress:history[1]}:null} tag={tag}/>
+   {yer&&(yer.total>0||yer.branches.length>0)&&<YerBranchCard view={yer} sp={sp} year={year} tag={tag}/>}</div>;
  }
  return<div className="space-y-5">
   <PageHeader title={t('title')} description={t('description')}/>

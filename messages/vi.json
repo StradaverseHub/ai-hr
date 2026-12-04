@@ -26796,7 +26796,9 @@
         "awardProposed": "Đã lưu số tiền cấp cao",
         "awardConfirmed": "Đã xác nhận số tiền cấp cao"
       },
-      "confirmSenior": "Xác nhận lựa chọn kế hoạch Senior"
+      "confirmSenior": "Xác nhận lựa chọn kế hoạch Senior",
+      "branchRatingsOwner": "Xếp hạng chi nhánh được đặt một lần cho năm thưởng trong bảng xếp hạng hiệu suất chi nhánh.",
+      "branchRatingsLink": "Mở Ma trận › Hệ số chi nhánh"
     },
     "policyGrids": {
       "validation": {
@@ -26939,7 +26941,8 @@
       "label": "Ma trận tăng lương:",
       "version": "Từ Ma trận · {year} phiên bản {revision}",
       "readOnly": "(chỉ đọc)"
-    }
+    },
+    "branchOwner": "YER Branch và nhóm thưởng được đặt trong Trung tâm dữ liệu › Bộ dữ liệu › YER Branch."
   },
   "identityEmail": {
     "title": "Gửi email",
@@ -43022,6 +43025,20 @@
           "title": "Đã dừng làm mới chu kỳ",
           "body": "Việc làm mới đã dừng. Các công ty đã được làm mới vẫn giữ dữ liệu mới."
         }
+      },
+      "rewardBranchRecalc": {
+        "completed": {
+          "title": "Đã áp dụng dữ liệu thưởng chi nhánh",
+          "body": "Các đợt xét đang mở chịu ảnh hưởng của thay đổi chi nhánh đã được đánh dấu là đã thay đổi và người phê duyệt đã được thông báo."
+        },
+        "failed": {
+          "title": "Cập nhật thưởng chi nhánh thất bại",
+          "body": "Việc cập nhật không thể hoàn tất. Mở Ma trận › Hệ số chi nhánh để xem chuyện gì đã xảy ra."
+        },
+        "cancelled": {
+          "title": "Đã dừng cập nhật thưởng chi nhánh",
+          "body": "Việc cập nhật đã dừng. Các đợt xét đã được cập nhật vẫn giữ thay đổi."
+        }
       }
     },
     "panel": {
@@ -43130,7 +43147,9 @@
       "role_permission": "Quyền theo vai trò",
       "group_role": "Vai trò toàn tập đoàn",
       "limit": "Kiểm soát hạn mức",
-      "offcycle": "Ngoài chu kỳ"
+      "offcycle": "Ngoài chu kỳ",
+      "branch_rating": "Xếp hạng hiệu suất chi nhánh",
+      "yer_branch": "YER Branch"
     },
     "actions": {
       "returned-to-draft": "Trả về bản nháp",
@@ -49059,7 +49078,8 @@
       "home": "Trang chủ",
       "activity": "Hoạt động",
       "payroll": "Cùng bộ phận Lương",
-      "briefing": "Email · buổi phổ biến"
+      "briefing": "Email · buổi phổ biến",
+      "yerBranch": "Trung tâm dữ liệu · YER Branch"
     },
     "people": {
       "analyst": "Chuyên viên phân tích P&R",
@@ -49128,8 +49148,8 @@
         "doneWhen": "Đã đánh dấu PIP, ER, thời gian báo trước nghỉ việc, cấp dưới trực tiếp của BU CEO và Chủ tịch điều hành."
       },
       "D05": {
-        "task": "Đặt nhóm thưởng cho nhân viên PPCH",
-        "doneWhen": "Mọi nhân viên PPCH đủ điều kiện thuộc Bán hàng, Không bán hàng hoặc Không phải điều hành."
+        "task": "Đặt YER Branch và nhóm thưởng cho nhân viên PPCH",
+        "doneWhen": "Mọi nhân viên PPCH đủ điều kiện đều có YER Branch và thuộc nhóm Bán hàng, Không bán hàng hoặc Không phải điều hành trong Trung tâm dữ liệu."
       },
       "D06": {
         "task": "Tải các đề cử thăng chức từ hiệu chỉnh nhân tài",
@@ -49157,7 +49177,7 @@
       },
       "M05": {
         "task": "Nhập xếp hạng chi nhánh PPCH",
-        "doneWhen": "Mọi chi nhánh PPCH đều có xếp hạng do PBP cung cấp."
+        "doneWhen": "Mọi YER Branch có nhân viên đều có xếp hạng trong bảng xếp hạng hiệu suất chi nhánh, do PBP cung cấp."
       },
       "B01": {
         "task": "Xác nhận quỹ tăng lương",
@@ -49249,9 +49269,9 @@
         "issueOf": "{count, number} trên {total, plural, other {# người đủ điều kiện}} chưa có xếp hạng năng lực hoặc hiệu suất năm {year}"
       },
       "D05": {
-        "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có nhóm",
-        "okOf": "{total, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} đã có nhóm",
-        "issueOf": "{count, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có nhóm",
+        "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có YER Branch hoặc nhóm",
+        "okOf": "{total, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} đã có YER Branch và nhóm",
+        "issueOf": "{count, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có YER Branch hoặc nhóm",
         "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này"
       },
       "D06": {
@@ -49274,9 +49294,9 @@
         "issueOf": "{count, number} trên {total, plural, other {# ngạch}} không có khung lương"
       },
       "M05": {
-        "issue": "{count, plural, other {# chi nhánh PPCH}} không có xếp hạng",
-        "okOf": "{total, number} trên {total, plural, other {# chi nhánh PPCH}} có xếp hạng",
-        "issueOf": "{count, number} trên {total, plural, other {# chi nhánh PPCH}} không có xếp hạng",
+        "issue": "{count, plural, other {# YER Branch có nhân viên}} không có xếp hạng",
+        "okOf": "{total, number} trên {total, plural, other {# YER Branch có nhân viên}} có xếp hạng",
+        "issueOf": "{count, number} trên {total, plural, other {# YER Branch có nhân viên}} không có xếp hạng",
         "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này"
       },
       "B02": {
@@ -51057,7 +51077,8 @@
       "reset": "Đặt lại hệ số chi nhánh về mặc định",
       "ratingsSubtitle": "Mỗi đợt xét duyệt {year} theo cơ cấu thưởng hệ số chi nhánh có một bảng",
       "openRatings": "Mở bảng xếp hạng chi nhánh",
-      "noBranchReviews": "Chưa có đợt xét duyệt {year} nào dùng cơ cấu thưởng hệ số chi nhánh."
+      "noBranchReviews": "Chưa có đợt xét duyệt {year} nào dùng cơ cấu thưởng hệ số chi nhánh.",
+      "reviewViews": "Xếp hạng chi nhánh theo cách từng đợt xét {year} sử dụng"
     },
     "note": "% tăng lương theo thành tích được điền sẵn từ ma trận này trong Team Review. % khác cho một người là ngoại lệ. STAR và SSTAR có CR dưới 0.90 được đánh dấu là ứng viên điều chỉnh bù (catch-up); không tự động cộng % điều chỉnh bù.",
     "viewOnly": "Chỉ xem. Group Rewards duy trì trang này.",
@@ -51087,7 +51108,11 @@
       "ratingFor": "Xếp hạng hiệu suất cho {branch}",
       "notRated": "Chưa xếp hạng",
       "note": "Xếp hạng chi nhánh quyết định cột nào của bảng hệ số chi nhánh được dùng cho từng nhóm. Chi nhánh chưa có xếp hạng sẽ khiến nhân viên của chi nhánh đó chưa thể được tính đãi ngộ.",
-      "matrices": "Ma trận"
+      "matrices": "Ma trận",
+      "nil": "không",
+      "fromTable": "Chỉ xem. Xếp hạng lấy từ bảng xếp hạng hiệu suất chi nhánh cho {year} (Ma trận › Hệ số chi nhánh) và YER Branch của mỗi người lấy từ Trung tâm dữ liệu.",
+      "legacy": "Chỉ xem. Đợt xét này đã được phê duyệt hoặc ghi sổ trước khi có bảng xếp hạng hiệu suất chi nhánh, nên giữ xếp hạng đã dùng khi phê duyệt.",
+      "empty": "Chưa có chi nhánh nào trong đợt xét này có nhân viên."
     },
     "storageLibrary": "Được lưu thành {name}. Các đợt xét duyệt đã phát hành giữ phiên bản tại thời điểm phát hành.",
     "tabs": {
@@ -51095,6 +51120,149 @@
       "merit": "Ma trận tăng lương",
       "bonus": "Số tháng thưởng",
       "branch": "Hệ số chi nhánh"
+    },
+    "ratingsOnly": "Xếp hạng hiệu suất chi nhánh, chỉ xem."
+  },
+  "rewardBranchRatings": {
+    "title": "Xếp hạng hiệu suất chi nhánh · {year}",
+    "description": "Xếp hạng được đặt sau kết quả 9+3, thống nhất với Company CEO và được CTRO phê duyệt. PBP có thể xem bảng này.",
+    "copy": "Sao chép chi nhánh từ {year}",
+    "upload": "Tải lên",
+    "add": "Thêm chi nhánh",
+    "checks": {
+      "unrated": "Chi nhánh chưa có xếp hạng: {count, number}",
+      "missing": "YER Branch được dùng trong Trung tâm dữ liệu nhưng thiếu ở đây: {count, number}",
+      "empty": "Chi nhánh chưa có nhân viên: {count, number}",
+      "ok": "Mọi chi nhánh đều có xếp hạng."
+    },
+    "copyHelp": "Thêm {count, plural, other {# chi nhánh}} từ {year} cùng mã, tên, công ty và System Label. Xếp hạng và ghi chú để trống; các mã đã có trong bảng năm nay sẽ được bỏ qua.",
+    "reason": "Lý do thay đổi (ít nhất 10 ký tự)",
+    "copyConfirm": "Sao chép",
+    "cancel": "Hủy",
+    "uploadHelp": "Các cột: {columns}. Mã đã có trong bảng năm nay sẽ cập nhật chi nhánh đó; mã mới sẽ thêm chi nhánh. Không có gì được lưu cho đến khi bạn xác nhận.",
+    "file": "Tệp Excel hoặc CSV",
+    "template": "Tải mẫu",
+    "previewTitle": "Xem trước tải lên · {file}",
+    "toAdd": "{count, number} để thêm",
+    "toUpdate": "{count, number} để cập nhật",
+    "unchanged": "{count, number} không đổi",
+    "rejected": "{count, number} bị từ chối",
+    "row": "Dòng",
+    "code": "Mã",
+    "why": "Lý do bị từ chối",
+    "reasons": {
+      "code": "Thiếu mã YER Branch hoặc dài quá 40 ký tự",
+      "name": "Thiếu tên YER Branch hoặc dài quá 100 ký tự",
+      "company": "Không tìm thấy công ty",
+      "rating": "Xếp hạng phải là OU, AE, ME, BE hoặc UA, hoặc để trống",
+      "note": "Ghi chú dài quá 500 ký tự",
+      "duplicate": "Mã này xuất hiện nhiều lần trong tệp"
+    },
+    "saveRows": "Lưu {count, plural, other {# dòng}}",
+    "working": "Đang xử lý…",
+    "saved": "Đã lưu {count, plural, other {# chi nhánh}}.",
+    "savedQueued": "Đã lưu {count, plural, other {# chi nhánh}}. Các đợt xét đang mở dùng chúng đang được tính lại và người phê duyệt đã được thông báo.",
+    "copied": "Đã sao chép {count, plural, other {# chi nhánh}}.",
+    "branch": "YER Branch",
+    "company": "Công ty",
+    "rating": "Xếp hạng",
+    "headcount": "Số nhân viên",
+    "factor": "Hệ số · Bán hàng / Không bán hàng / Không phải điều hành",
+    "suppliedBy": "Người cung cấp",
+    "note": "Ghi chú",
+    "name": "Tên",
+    "systemLabel": "System Label (Chi nhánh)",
+    "noSystemLabel": "Không có System Label",
+    "systemLabels": "System Labels",
+    "newBranch": "chi nhánh mới",
+    "ratingFor": "Xếp hạng cho {branch}",
+    "notRated": "Chưa xếp hạng",
+    "nil": "không",
+    "suppliedByFor": "Người cung cấp cho {branch}",
+    "suppliedByMe": "Tôi",
+    "pbpName": "{name} (PBP)",
+    "noteFor": "Ghi chú cho {branch}",
+    "restore": "Khôi phục",
+    "undo": "Hoàn tác",
+    "edit": "Sửa",
+    "archive": "Lưu trữ",
+    "remove": "Xóa",
+    "empty": "Chưa có chi nhánh cho {year}. Thêm chi nhánh, sao chép chi nhánh năm trước hoặc tải tệp lên.",
+    "archived": "{count, plural, other {# chi nhánh đã lưu trữ}}",
+    "pending": "{count, plural, other {# thay đổi chưa lưu}}",
+    "save": "Lưu thay đổi",
+    "discard": "Bỏ thay đổi",
+    "footer": "Chi nhánh có nhân viên nhưng chưa có xếp hạng sẽ chặn việc nộp của công ty đó. Thay đổi xếp hạng sau khi biểu mẫu công ty mở sẽ tính lại thưởng cho mọi người trong chi nhánh đó và thông báo cho người phê duyệt hiện tại.",
+    "errors": {
+      "forbidden": "Bạn không thể dùng cấu hình Rewards này.",
+      "invalid": "Kiểm tra các giá trị rồi thử lại: cần có mã (tối đa 40 ký tự), tên, công ty và xếp hạng hoặc nhóm hợp lệ.",
+      "changed": "Bảng này đã thay đổi kể từ khi bạn mở. Mở lại trang và thực hiện lại thay đổi.",
+      "duplicate": "Một chi nhánh đang hoạt động khác của năm thưởng này đã dùng mã đó.",
+      "locked": "Thay đổi này sẽ ảnh hưởng đến đợt xét đã được phê duyệt hoặc ghi sổ. Số liệu của đợt xét đó là cuối cùng.",
+      "reason": "Nhập lý do ít nhất 10 ký tự: thay đổi này ảnh hưởng đến đợt xét đã mở cho Company CEO.",
+      "running": "Thay đổi trước vẫn đang được áp dụng cho các đợt xét đang mở. Thử lại sau một phút.",
+      "installing": "Tiến trình nền tính lại các đợt xét đang mở đang được cập nhật. Chưa có gì được lưu; thử lại sau vài phút.",
+      "file": "Dùng mẫu: tệp Excel hoặc CSV có dòng tiêu đề và không vượt quá giới hạn số dòng.",
+      "failed": "Không thể lưu. Thử lại."
+    },
+    "yer": {
+      "title": "YER Branch",
+      "source": "Tải lên hoặc sửa",
+      "description": "Chỉ hiển thị cho các công ty dùng thưởng theo hệ số chi nhánh. Chi nhánh có xếp hạng được áp dụng cho thưởng của mỗi người, đặt theo từng năm thưởng.",
+      "summary": "YER Branch cho {year}: đã gán {assigned, number} trên {total, plural, other {# nhân viên đủ điều kiện nhận thưởng}}",
+      "missing": "thiếu {count, number}",
+      "blocks": "giá trị bị thiếu sẽ chặn việc nộp biểu mẫu công ty",
+      "company": "Công ty",
+      "allCompanies": "Tất cả công ty",
+      "branch": "YER Branch",
+      "allBranches": "Tất cả YER Branch",
+      "segment": "Nhóm thưởng",
+      "allSegments": "Tất cả nhóm",
+      "segments": {
+        "Sales": "Bán hàng",
+        "Non-sales": "Không bán hàng",
+        "Non-exec": "Không phải điều hành"
+      },
+      "missingOnly": "Chỉ mục bị thiếu",
+      "search": "Tìm tên hoặc ID",
+      "apply": "Áp dụng",
+      "copy": "Sao chép từ {year}",
+      "template": "Tải mẫu",
+      "copyHelp": "Sao chép YER Branch và nhóm của {year} ({count, plural, other {# giá trị đã lưu}}) cho những người chưa có giá trị năm nay. Chi nhánh chỉ được sao chép khi bảng năm nay có cùng mã; giá trị đã đặt được giữ nguyên.",
+      "uploadHelp": "Các cột: Employee ID, Tên, Công ty, Chi nhánh HR, YER Branch, Nhóm thưởng. Hệ thống đọc Employee ID, mã YER Branch và nhóm; các cột khác để tham khảo. Không có gì được lưu cho đến khi bạn xác nhận.",
+      "employee": "Nhân viên",
+      "hrBranch": "Chi nhánh HR",
+      "sourceCol": "Nguồn",
+      "updated": "Cập nhật",
+      "none": "Không có",
+      "reasonOpened": "Lý do (bắt buộc khi biểu mẫu công ty đã mở)",
+      "reasonOptional": "Lý do (bắt buộc khi biểu mẫu công ty đã mở; ít nhất 10 ký tự)",
+      "archivedBranch": "{code} (đã lưu trữ)",
+      "missingValue": "Thiếu",
+      "sources": {
+        "upload": "Tải lên",
+        "edited": "Đã sửa",
+        "backfill": "Từ đợt xét",
+        "copied": "Sao chép từ {year}"
+      },
+      "someone": "Ai đó",
+      "noRows": "Không có nhân viên nào khớp với bộ lọc này.",
+      "first": "Trang đầu",
+      "next": "Trang sau",
+      "file": "Tệp Excel hoặc CSV",
+      "employeeId": "Employee ID",
+      "reasons": {
+        "notFound": "Không tìm thấy Employee ID",
+        "notBranchCompany": "Nhân viên không thuộc công ty dùng hệ số chi nhánh",
+        "branch": "YER Branch \"{value}\" không có trong bảng xếp hạng hiệu suất chi nhánh cho {year}",
+        "segment": "Nhóm thưởng \"{value}\" phải là Bán hàng, Không bán hàng hoặc Không phải điều hành",
+        "duplicate": "Nhân viên này xuất hiện nhiều lần trong tệp"
+      },
+      "uploaded": "Đã lưu {count, plural, other {# dòng}}.",
+      "uploadedQueued": "Đã lưu {count, plural, other {# dòng}}. Các đợt xét đang mở dùng chúng đang được tính lại và người phê duyệt đã được thông báo.",
+      "saved": "Đã lưu YER Branch.",
+      "savedQueued": "Đã lưu YER Branch. Các đợt xét đang mở dùng giá trị này đang được tính lại và người phê duyệt đã được thông báo.",
+      "copied": "Đã sao chép {count, plural, other {# người}} từ năm trước."
     }
   }
 }

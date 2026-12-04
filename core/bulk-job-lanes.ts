@@ -30,6 +30,8 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   'reward_plan_reviews','reward_person_history',
   // e19d105a — Reward Desk Data Centre: the cycle refresh from Employee Core, one review per step (upkeep, not payroll).
   'reward_cycle_refresh',
+  // 36a2e10b + a40dcebd — a branch rating or YER Branch change reaching open reviews: one review per step.
+  'reward_branch_recalc',
   'leave_generation','leave_accrual','leave_recalc','leave_a2c','toil_expiry','toil_year_close',
   'roster_bulk','schedule_group_bulk','attendance_recompute_preview','attendance_recompute','system_label_import','section_import',
   'recruitment_candidate_import','contract_preview','contract_automation','contract_setup','contract_schedule','contract_scheduled_automation',

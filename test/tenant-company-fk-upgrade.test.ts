@@ -366,6 +366,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11570,version:'7',when:1795495008170,tag:'8170_reward_org_structure_sync',breakpoints:true},
  // Board c0d8f827 — Cycle readiness reads the whole reward year (function replacements and one internal helper, no key).
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
+ // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
+ {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1756,6 +1758,24 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
+   // 8290 (36a2e10b + a40dcebd): the rating table and YER Branch reads and saves, the recalculation mark and the company
+   // remover check are the application's; the viewer predicate, the reach, the row readers, the population and the
+   // calculation's branch facts are internal (no grant).
+   {fn:'app.reward_branch_rating_viewer()',app:false},
+   {fn:'app.reward_branch_reach(integer,uuid[])',app:false},
+   {fn:'app.reward_branch_ratings(integer)',app:true},
+   {fn:'app.reward_branch_rows(jsonb)',app:false},
+   {fn:'app.reward_yer_rows(jsonb)',app:false},
+   {fn:'app.reward_branch_rating_save(integer,jsonb,text,text)',app:true},
+   {fn:'app.reward_branch_rating_copy(integer)',app:true},
+   {fn:'app.reward_yer_population(integer)',app:false},
+   {fn:'app.reward_yer_branches(integer,uuid,uuid,text,boolean,text,text[],integer)',app:true},
+   {fn:'app.reward_yer_upload_facts(integer,text[])',app:true},
+   {fn:'app.reward_yer_branch_save(integer,jsonb,text,text)',app:true},
+   {fn:'app.reward_yer_copy(integer,text)',app:true},
+   {fn:'app.reward_unit_branch_facts(uuid)',app:false},
+   {fn:'app.reward_branch_recalc_mark(uuid,integer)',app:true},
+   {fn:'app.reward_branch_rating_company_in_use(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2973,6 +2993,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_year_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_seen':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_change':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8290 (36a2e10b + a40dcebd): the rating table, the YER Branch values and the legacy list; no application grant (8290 definers only).
+   'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_branch_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

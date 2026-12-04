@@ -8471,6 +8471,13 @@
       "when": 1795495008190,
       "tag": "8190_reward_cycle_readiness_year",
       "breakpoints": true
+    },
+    {
+      "idx": 11690,
+      "version": "7",
+      "when": 1795495008290,
+      "tag": "8290_reward_branch_ratings",
+      "breakpoints": true
     }
   ]
 }

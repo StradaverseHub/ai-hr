@@ -1,3 +1,21 @@
+# Boards 36a2e10b + a40dcebd: Branch performance rating table and YER Branch in Data Centre, 5 December 2026
+
+Reserve `8290_reward_branch_ratings`, journal index `11690`, timestamp `1795495008290`, SQL SHA-256
+`50dd98b05e5f95f7e8a1d1987e09c6f4c13486ade03d79859e0ed1a3708b18fc`. Slot assigned by the coordinator (8230, 8250, 8270 and 8310 belong to parallel builders). Built
+on main `17175126a2`, whose journal ends at `8190` (index `11590`). Depends on 7970 and 8130 (`app.reward_merit_matrix_manage`,
+the Matrices viewers, `app.reward_unit_merit`, whose 8130 body it restates adding `branch`), 8010 and 8050 (the
+Activity log and its area list), 8170 (the year cycle) and 8190 (`app.reward_cycle_readiness`, restated from its body
+with only D05 and M05 changed). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation.
+
+New: three tables (`reward_branch_rating`, `reward_yer_branch`, `reward_branch_legacy`; RLS on, no policy, no application
+grant), the `reward_config_change` area check widened with `branch_rating` and `yer_branch`, one `bulk_job_kind` row
+(`reward_branch_recalc`; the worker must be upgraded, ADR 0185), the rating-table and YER Branch definers (reads, saves,
+copy, upload facts, the recalculation mark), the company-deletion check `app.reward_branch_rating_company_in_use` and
+internal helpers. A one-off backfill (with `reward_governance` row security lifted for the statement, the 8020 pattern)
+copies the open years' branch-factor reviews into the two tables and records approved or posted ones as legacy; it
+raises a NOTICE with the counts. No Access-exclusive lock. This entry carries no deployment authority.
+
 # Board 3ce28eef: Organisation & route keeps companies and Business Units in sync, 4 December 2026
 
 Reserve `8170_reward_org_structure_sync`, journal index `11570`, timestamp `1795495008170`, SQL SHA-256

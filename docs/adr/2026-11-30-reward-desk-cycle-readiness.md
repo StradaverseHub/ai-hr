@@ -165,3 +165,16 @@ Migration 8190 (functions only) and the Cycle readiness page.
 
 **Read cost.** Still one statement for the Checklist and one for the Companies tab, the same for 72 companies (36 without
 a review) as for one review (`test/reward-cycle-readiness-year.test.ts`); no budget changes.
+
+## Amendment, 5 December 2026: D05 and M05 read the YER Branch and the rating table (boards 36a2e10b + a40dcebd)
+
+Migration 8290 restates 8190's `app.reward_cycle_readiness` starting from its body; only D05 and M05 change.
+
+- **D05** is now "Set the YER Branch and bonus segment for PPCH staff" (where: Data Centre · YER Branch). It counts the
+  eligible people of the year's branch-factor reviews without a Data Centre YER Branch on a live (not archived) row of
+  the rating table and a segment (`reward_yer_branch`). A review's own `facts.segment` no longer counts.
+- **M05** counts live rows of the year's Branch performance rating table with people assigned in Data Centre and no
+  rating; its total is the live rows with people. It links to Matrices › Branch factors.
+- Both stay Not applicable when no review of the year is on branch factors and nothing is counted.
+
+Read cost: still one statement for the Checklist.

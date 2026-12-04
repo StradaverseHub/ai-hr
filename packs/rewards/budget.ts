@@ -117,8 +117,8 @@ export async function rewardBudget(ctx:SessionContext,companyIds:readonly string
    const unitAwards=Object.fromEntries(awards.filter(a=>a.unitId===unit.id).map(a=>[a.entryId,a.award]));
    const limits=input.limit?.version?versionRewardLimits(input.limit.version):baselineRewardLimits(input.policy);
    const engineEntries:RewardEntry[]=list.map(e=>({id:e.id,source:e.source,facts:e.facts,recommendation:e.recommendation}));
-   const {policy,controls}=annualRewardCalculationInputs({policy:input.policy},engineEntries,input.state,input.publicState,unitAwards,limits,input.merit??null,rewardGradeCheck(input,input.grades));
-   const result=calculateRewards(engineEntries,policy,controls);
+   const {policy,controls,entries:priced}=annualRewardCalculationInputs({policy:input.policy},engineEntries,input.state,input.publicState,unitAwards,limits,input.merit??null,rewardGradeCheck(input,input.grades));
+   const result=calculateRewards(priced,policy,controls);
    const count=(plan:'standard'|'h')=>result.rows.filter(r=>r.plan===plan).length;
    rows.push({unitId:unit.id,companyId:unit.companyId,company:unit.company,businessUnitId:unit.businessUnitId,businessUnit:unit.businessUnit,exempt:input.exempt,
     underUseBp:limitNumber(limits,'bonus.underUse'),poolCapBp:limitNumber(limits,'bonus.poolCap'),
