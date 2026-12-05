@@ -157,12 +157,82 @@ CREATE OR REPLACE FUNCTION app.reward_config_change_visible(wanted_area text,wan
   OR wanted_area IN('salary','bonus') AND app.reward_config_library_viewer()) END;
 $$;
 --> statement-breakpoint
--- The companies whose Rewards configuration the principal edits (app.reward_config_editor, 8070 body, asked once for
--- each company of the tenant), for the read rule below to ask once per statement. Owner-defined; the policy's role only.
+-- The companies whose Rewards configuration the principal edits, for the read rule below to ask once per statement.
+-- Owner-defined; the policy's role only. The same company set as app.reward_config_editor(company) (8070 body) over the
+-- tenant's companies, asked as one set-based statement (scale rule 2: no function call per company): the principal's
+-- own questions once, then the grant, seat, role and company-tree tables joined once.
+--  - Principal: a live login of this tenant that is not viewing as someone else (8070). A whole-group authority admits
+--    every company: app.reward_full_config_admin() (8050), or a Group Rewards / CTRO group role (8070's CTRO branch
+--    and app.reward_setup_allowed(company,'manage')'s Group Rewards branch, 2250).
+--  - Setup grants: an active, dated-in Group Rewards ('manage', 2250) or CTRO (8070) reward_setup_grant, group-wide
+--    or on the company.
+--  - Review seats: app.reward_roles(unit) holding 'ctro' (8070) or 'gr' (2250) on a live review of the company. The
+--    group-role half of app.reward_roles is the whole-group branch above; the seat half is the principal's own CTRO /
+--    Group Rewards reward_member row, eligible as app.reward_member_state (2206) decides for those roles: a login not
+--    blocked on today's Kuala Lumpur date, inside the seat's window, and not under resignation notice unless the seat
+--    was restored with the current People fingerprint (asked only for a restored seat while under notice).
+--  - HR Admin: an hr_admin session grant (app.has_role_for, 0603) and an hr_admin role_assignment (8070), each
+--    group-wide or on the company or one of its ancestors. Ancestry is app.is_company_descendant (2126 / 2302) for every
+--    company at once: each company's parent from the latest published mapping in effect today, else its own parent,
+--    walked upwards over this tenant's companies until it leaves them or repeats.
 CREATE FUNCTION app.reward_config_editor_companies() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}'::uuid[]) FROM public.company c
- WHERE c.tenant_id=app.current_tenant_id() AND app.current_user_id() IS NOT NULL AND app.reward_config_editor(c.id);
+ WITH RECURSIVE principal AS MATERIALIZED(
+  SELECT u.tenant_id,u.id AS user_id,d.today,
+   coalesce(app.reward_full_config_admin(),false)
+    OR EXISTS(SELECT 1 FROM app.reward_current_group_roles() g(role) WHERE g.role IN('gr','ctro')) AS whole_group,
+   NOT app.login_blocked_on(u.id,d.today) AS seat_login,
+   EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=u.tenant_id AND e.person_id=u.person_id AND e.tender_resignation_date<=d.today
+    AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR d.today<=least(e.resignation_date,e.last_working_date,e.terminated_on))) AS on_notice
+  FROM public.app_user u CROSS JOIN (SELECT timezone('Asia/Kuala_Lumpur',now())::date AS today) d
+  WHERE app.current_user_id() IS NOT NULL AND u.id=app.current_user_id() AND u.tenant_id=app.current_tenant_id()
+   AND u.archived_at IS NULL AND NOT app.login_blocked(u.id) AND coalesce(app.reward_not_viewing_as(),false)
+ ),
+ tenant_company AS MATERIALIZED(SELECT c.id,c.parent_company_id FROM public.company c JOIN principal p ON c.tenant_id=p.tenant_id),
+ grant_company AS(
+  SELECT c.id FROM principal p
+  JOIN public.reward_setup_grant g ON g.tenant_id=p.tenant_id AND g.user_id=p.user_id AND g.active AND g.role IN('gr','ctro')
+   AND g.valid_from<=p.today AND (g.valid_to IS NULL OR g.valid_to>=p.today)
+  JOIN tenant_company c ON g.company_id IS NULL OR g.company_id=c.id
+ ),
+ seat_company AS(
+  SELECT u.company_id AS id FROM principal p
+  JOIN public.reward_member m ON m.tenant_id=p.tenant_id AND m.user_id=p.user_id AND m.role IN('gr','ctro')
+  JOIN public.reward_unit u ON u.id=m.unit_id AND u.tenant_id=m.tenant_id AND u.deleted_at IS NULL
+  WHERE p.seat_login AND (m.valid_from>p.today) IS NOT TRUE AND (m.valid_to<p.today) IS NOT TRUE
+   AND CASE WHEN NOT p.on_notice THEN true WHEN m.restored_fingerprint IS NULL THEN false
+    ELSE coalesce(m.restored_fingerprint=app.reward_member_people_fingerprint(m.user_id,m.unit_id),false) END
+ ),
+ hr_session AS MATERIALIZED(SELECT g.company_id FROM app.current_grants() g WHERE g.role='hr_admin'),
+ hr_assigned AS MATERIALIZED(
+  SELECT r.company_id FROM principal p JOIN public.role_assignment r ON r.tenant_id=p.tenant_id AND r.app_user_id=p.user_id
+  WHERE r.role::text='hr_admin'
+ ),
+ parent AS MATERIALIZED(
+  SELECT c.id,CASE WHEN latest.company_id IS NOT NULL THEN latest.parent_company_id ELSE c.parent_company_id END AS parent_id
+  FROM tenant_company c LEFT JOIN(
+   SELECT DISTINCT ON(m.company_id) m.company_id,m.parent_company_id
+   FROM principal p JOIN public.company_organisation_mapping m ON m.tenant_id=p.tenant_id
+   JOIN public.company_organisation_run r ON r.id=m.run_id AND r.tenant_id=m.tenant_id
+   WHERE r.state='published' AND r.effective_on<=p.today
+   ORDER BY m.company_id,r.effective_on DESC,r.published_at DESC,r.id DESC
+  ) latest ON latest.company_id=c.id
+  WHERE EXISTS(SELECT 1 FROM hr_session) AND EXISTS(SELECT 1 FROM hr_assigned)
+ ),
+ ancestry(company_id,ancestor_id,path) AS(
+  SELECT p.id,p.id,ARRAY[p.id] FROM parent p
+  UNION ALL
+  SELECT a.company_id,up.id,a.path||up.id FROM ancestry a JOIN parent child ON child.id=a.ancestor_id JOIN parent up ON up.id=child.parent_id
+  WHERE NOT(up.id=ANY(a.path))
+ ),
+ hr_company AS(
+  SELECT a.company_id AS id FROM ancestry a JOIN hr_session s ON s.company_id IS NULL OR s.company_id=a.ancestor_id
+  INTERSECT
+  SELECT a.company_id FROM ancestry a JOIN hr_assigned r ON r.company_id IS NULL OR r.company_id=a.ancestor_id
+ )
+ SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}'::uuid[]) FROM tenant_company c
+ WHERE (SELECT p.whole_group FROM principal p)
+  OR c.id IN(SELECT id FROM grant_company UNION ALL SELECT id FROM seat_company UNION ALL SELECT id FROM hr_company);
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_config_editor_companies() FROM PUBLIC;
