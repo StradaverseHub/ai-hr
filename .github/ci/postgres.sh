@@ -68,8 +68,16 @@ DOCKERFILE
   clock_args=(-e "AIHR_PG_CLOCK_OFFSET_SECONDS=$(( offset_days * 86400 ))")
 fi
 # Data lives on the disposable runner disk, not a RAM disk. Removal also removes its anonymous volume.
+# MALLOC_MMAP_THRESHOLD_: a fixed glibc threshold, so every malloc block of 128 KiB or more (PostgreSQL's large
+# memory-context blocks) is mmap'd and handed back to the kernel when the context is freed. With glibc's default
+# dynamic threshold, a backend that once planned a very large statement keeps that freed heap for life: the company
+# delete-guard statement (one EXISTS per company referrer, each with its RLS policy expanded) left every pooled app
+# connection that rendered a company page at 300-370 MB of anonymous memory while idle (pg_log_backend_memory_contexts:
+# 20-26 MB in contexts), and two of those plus concurrent TRUNCATE commits passed the 2 GiB cap. The kernel then killed
+# a backend (memory.events oom_kill 1, "terminated by signal 9") and the whole DB shard failed (gates 47484514395,
+# 47488031426, 47492768680). Query results and memory limits are unchanged; only freed memory is returned.
 docker run -d --name "$name" --label "aihr-owner=$name" --network host \
-  --memory="$memory_bytes" --memory-swap="$memory_bytes" --shm-size=128m \
+  --memory="$memory_bytes" --memory-swap="$memory_bytes" --shm-size=128m -e MALLOC_MMAP_THRESHOLD_=131072 \
   ${clock_args[@]+"${clock_args[@]}"} \
   -e POSTGRES_HOST_AUTH_METHOD=trust -e TZ=Asia/Kuala_Lumpur "$image" \
   -c listen_addresses=127.0.0.1 -c port=5433 -c fsync=off -c synchronous_commit=off \
