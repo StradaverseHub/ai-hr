@@ -9,10 +9,9 @@
  * Display and ordering only — nothing here writes a run, a period or a cycle through the product.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { diagInit, diagDone, diagStep, diagFunctions, diagResetFunctions, type DiagLog } from './helpers/diag-timing';
-import type { SessionContext } from '../db/client';
+import { bootstrapTenantTx, tenantSessionIdentity, type SessionContext } from '../db/client';
 
 const { scope } = vi.hoisted(() => ({ scope: { s: null as unknown as SessionContext, scopeIds: [] as string[] } }));
 
@@ -65,8 +64,6 @@ import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import {
   batchDetail,
-  batchHeader,
-  batchSummary,
   createBatch,
   generatePayslips,
   latestPayrollDashboardPeriod,
@@ -193,16 +190,11 @@ type Fixture = {
 };
 let fx: Fixture;
 
-let diagDb = '';
 beforeAll(async () => {
   await migrateTestDb();
-  diagDb = await diagInit(300);
-  const t = performance.now();
   fx = await buildFixture();
-  console.log('DIAG-FIXTURE ' + Math.round(performance.now() - t));
 }, 300_000);
 afterAll(async () => {
-  await diagDone(diagDb);
   await closeAll();
 });
 
@@ -501,9 +493,6 @@ describe('fd8156d4 — run View page search over the whole run', () => {
   });
 
   it('matches lib/employee-search exactly, with paging over the filtered population', async () => {
-    const L: DiagLog = [];
-    await diagResetFunctions();
-    const t0 = performance.now();
     for (const [q, raw] of [
       ['Fictional Payee 03', {}],
       ['Fictional Payee 03', { page: '3', size: '25' }],
@@ -512,22 +501,55 @@ describe('fd8156d4 — run View page search over the whole run', () => {
       ['  payee  ', { size: 'all' }],
       ['', {}],
     ] as const) {
-      const r = await diagStep(L, 'register ' + JSON.stringify([q, raw]), () => payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(raw), q));
-      const o = await diagStep(L, 'oracle ' + JSON.stringify([q, raw]), () => oracle(q, raw));
-      expect(r!.slipPage, JSON.stringify([q, raw])).toEqual(o);
+      const r = await payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(raw), q);
+      expect(r!.slipPage, JSON.stringify([q, raw])).toEqual(await oracle(q, raw));
     }
-    const payee03 = await diagStep(L, 'register payee03', () => payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(), 'Fictional Payee 03'));
+    const payee03 = await payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(), 'Fictional Payee 03');
     // 0300 … 0397: 0398 and 0399 are Yusuf (another run) and Zainab.
     expect(payee03!.slipPage.state.total).toBe(98);
     expect(payee03!.slipPage.rows).toHaveLength(25);
-    console.log('DIAG-SUMMARY payroll-register total=' + Math.round(performance.now() - t0) + ' ' + JSON.stringify(L.map((x) => [x.label, x.ms])));
-    await diagFunctions('payroll-register');
-    const h0 = performance.now();
-    await batchHeader(fx.root, fx.runBatchId);
-    const h1 = performance.now();
-    await batchSummary(fx.root, fx.runBatchId);
-    console.log('DIAG-HEADER header=' + Math.round(h1 - h0) + ' summary=' + Math.round(performance.now() - h1));
-  }, 120_000);
+  });
+
+  it('the register filters its payslips with the effective rule planned once per statement, not per payslip (8370)', async () => {
+    // Before 8370 the view's row filter called app.payroll_history_effective as a nested SQL function, which PostgreSQL
+    // re-planned for every payslip (about 3.4 ms each): every register page of this 399-payslip run paid about 1.5 s.
+    // Now the set owner is inlined into the filter's own statement, so neither effective function runs per payslip.
+    class Rollback extends Error {}
+    let observed = null as { visible: number; filter: number; effective: number; effectiveIds: number } | null;
+    try {
+      await owner.db.transaction(async (tx) => {
+        await tx.execute(sql`set local track_functions='all'`);
+        await tx.execute(sql`set local role ai_hr_app`);
+        const { grants, roleNames } = tenantSessionIdentity(fx.root);
+        await bootstrapTenantTx(tx, fx.root, grants, roleNames);
+        const [{ n }] = await tx.execute<{ n: number }>(
+          sql`select count(*)::int as n from payroll_history_native_payslip where batch_id=${fx.runBatchId}::uuid`,
+        );
+        await tx.execute(sql`reset role`);
+        const calls = await tx.execute<{ funcname: string; calls: number }>(sql`select funcname::text, calls::int
+          from pg_stat_xact_user_functions where schemaname='app' and funcname in
+          ('payroll_history_native_artifact_allowed','payroll_history_effective','payroll_history_effective_ids')`);
+        const of = (f: string) => calls.find((c) => c.funcname === f)?.calls ?? 0;
+        observed = {
+          visible: n,
+          filter: of('payroll_history_native_artifact_allowed'),
+          effective: of('payroll_history_effective'),
+          effectiveIds: of('payroll_history_effective_ids'),
+        };
+        throw new Rollback();
+      });
+    } catch (e) {
+      if (!(e instanceof Rollback)) throw e;
+    }
+    expect(observed).not.toBeNull();
+    const o = observed!;
+    expect(o.visible).toBe(399);
+    // The filter itself still runs for every payslip it admits (non-empty source slice) …
+    expect(o.filter).toBeGreaterThanOrEqual(399);
+    // … but the effective-snapshot owner is planned inside it, never called once per payslip.
+    expect(o.effective).toBe(0);
+    expect(o.effectiveIds).toBe(0);
+  });
 
   it('LIKE wildcards are literal, the search is confined to the run, and other tenants see nothing', async () => {
     for (const q of ['%', '_', 'Payee%03', '\\']) {
