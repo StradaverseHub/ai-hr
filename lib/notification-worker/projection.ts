@@ -39,6 +39,7 @@ const nativeReaders:NotificationRecipientReaders<Reader>={
  rewardPlanRebound:unsupported,
  rewardConfigChanged:unsupported,
  rewardLimitsReapplied:unsupported,
+ rewardBranchInputsChanged:unsupported,
  rewardOffcycleOpened:unsupported,
  // 182c7136 / 88e26a6f: no native fact owner yet (the sync's run and route readers are SQL definers).
  rewardDataUpdated:unsupported,
@@ -89,6 +90,7 @@ export const nativeNotificationReaderSupport:Readonly<Record<keyof NotificationR
  rewardPlanRebound:false,
  rewardConfigChanged:false,
  rewardLimitsReapplied:false,
+ rewardBranchInputsChanged:false,
  rewardOffcycleOpened:false,
  rewardDataUpdated:false,
  rewardDataFinal:false,

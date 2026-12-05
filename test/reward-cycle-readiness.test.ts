@@ -130,10 +130,28 @@ describe('343ae9cf Cycle readiness live checks',()=>{
    ()=>raw(tx=>tx.execute(sql`update assignment set cost_center_id=${b.costCenterId}::uuid where employment_id=${staff[3].actor.employmentId}::uuid`)));
   await gap('D02',1,()=>entrySet(unitB,'source.hiredOn',null),()=>entrySet(unitB,'source.hiredOn','2024-01-01'));
   await gap('D03',1,()=>entrySet(unitB,'facts.performance',null,1),()=>entrySet(unitB,'facts.performance','ME',1));
-  // Branch structure: both unit A entries are eligible PPCH staff without a segment (D05); then with one, a branch without a rating (M05).
+  // Branch structure: both unit A entries are eligible PPCH staff without a YER Branch or segment (D05). 36a2e10b + a40dcebd:
+  // the review's own branch and segment no longer count; Data Centre's YER Branch (reward_yer_branch) and the Matrices
+  // Branch performance rating table (reward_branch_rating) do. A rated YER Branch with people clears both; unrating it is M05.
   await gap('D05',2,()=>policySet(unitA,'bonusStructure','branch'),()=>policySet(unitA,'bonusStructure','standard'));
-  await policySet(unitA,'bonusStructure','branch');await entrySet(unitA,'facts.segment','Sales',0);await entrySet(unitA,'facts.segment','Sales',1);
-  await gap('M05',1,()=>entrySet(unitA,'facts.branch','Fictional Ipoh'),()=>stateSet(unitA,governance({inputs:{...inputs,branchRatings:{'Fictional Ipoh':'ME'}}})));
+  await policySet(unitA,'bonusStructure','branch');
+  await entrySet(unitA,'facts.segment','Sales',0);await entrySet(unitA,'facts.segment','Sales',1);
+  expect(await issues(),'a review segment alone no longer clears D05').toEqual([['D05',2]]);
+  const branchId=randomUUID();
+  await raw(async tx=>{
+   await tx.execute(sql`insert into reward_branch_rating(id,tenant_id,reward_year,code,name,company_id,rating) values(${branchId}::uuid,${b.tenantId}::uuid,${year},'IPH','Fictional Ipoh',${b.companyId}::uuid,'ME')`);
+   await tx.execute(sql`insert into reward_yer_branch(tenant_id,employment_id,reward_year,branch_rating_id,segment,source)
+    select ${b.tenantId}::uuid,e.employment_id,${year},${branchId}::uuid,'Sales','edited' from reward_entry e where e.unit_id=${unitA}::uuid`);
+  });
+  expect(await issues(),'YER Branch and a rating in place').toEqual([]);
+  await gap('M05',1,()=>raw(tx=>tx.execute(sql`update reward_branch_rating set rating=null where id=${branchId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_branch_rating set rating='ME' where id=${branchId}::uuid`)));
+  await gap('D05',1,()=>raw(tx=>tx.execute(sql`update reward_yer_branch set segment=null where employment_id=${staff[0].actor.employmentId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_yer_branch set segment='Sales' where employment_id=${staff[0].actor.employmentId}::uuid`)));
+  // An archived YER Branch is no YER Branch.
+  await gap('D05',2,()=>raw(tx=>tx.execute(sql`update reward_branch_rating set archived_at=now() where id=${branchId}::uuid`)),
+   ()=>raw(tx=>tx.execute(sql`update reward_branch_rating set archived_at=null where id=${branchId}::uuid`)));
+  await raw(async tx=>{await tx.execute(sql`delete from reward_yer_branch where tenant_id=${b.tenantId}::uuid`);await tx.execute(sql`delete from reward_branch_rating where tenant_id=${b.tenantId}::uuid`);});
   await policySet(unitA,'bonusStructure','standard');
   await gap('D06',1,()=>entrySet(unitB,'recommendation.promotionGrade','13'),()=>entrySet(unitB,'recommendation.reason','Fictional business case of more than thirty characters'));
   // e19d105a: an undecided PIP case is a Data check blocker, counted by D07.

@@ -4,7 +4,8 @@
  * test/helpers/reward-desk-v42-fixture.ts. Each persona signs in through the development identity cookie and the test
  * checks in the browser: Group Rewards sees Data sets (Ratings and reward history and Salary structure, with the sync
  * status line; 88e26a6f removed the Employee data and Company data boxes) and the Data check (tiles, filters, people, Certify) with no pay figure, and Matrices (merit, bonus months,
- * branch factors); the PBP sees only the Data check of their own companies; a Company CEO is refused both. Every screen is
+ * branch factors); the PBP sees only the Data check of their own companies and, on Matrices, the year's Branch performance
+ * rating table read only (36a2e10b); a Company CEO is refused both. Every screen is
  * saved as rd42-datacentre-<page>-<persona>.png in the focused evidence directory for comparison with the v42 captures. */
 import {afterAll,expect,it} from 'vitest';
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -15,6 +16,7 @@ import {migrateTestDb,owner,closeAll} from './harness';
 import * as s from '../db/schema';
 import {LOCALE_COOKIE} from '../i18n/config';
 import en from '../messages/en.json';
+import {todayInKualaLumpur} from '../lib/hr-date';
 import {OwnedVisualPreview} from './helpers/owned-visual-preview';
 import {buildRewardDeskV42Fixture,type RewardDeskPersona} from './helpers/reward-desk-v42-fixture';
 
@@ -26,6 +28,9 @@ afterAll(async()=>{
 },30000);
 
 const dc=en.rewardDataCentre,mx=en.rewardMatrices;
+// 36a2e10b (approved plan and mockup, 4 December 2026): the Branch factors tab carries the year's Branch performance rating
+// table below the factors, in place of the old list of per-review rating tables; a PBP sees that table alone, read only.
+const ratingTitle=en.rewardBranchRatings.title.replace('{year}',todayInKualaLumpur().slice(0,4));
 async function settle(page:Page){
  await page.waitForLoadState('load');
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));});
@@ -90,7 +95,7 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
    // e87723c4: three tabs; the merit matrix tab opens first with its version actions and the 2026 defaults.
    for(const label of ['SSTAR',mx.tabs.merit,mx.tabs.bonus,mx.tabs.branch,mx.merit.saveDraft,mx.merit.saveActive,mx.merit.history,mx.merit.checkTitle])expect(text).toContain(label);
    expect(await page.getByRole('textbox',{name:'SCORE In Range'}).inputValue()).toBe('4.5');
-   for(const [tab,labels] of [['bonus',['JG 22',mx.bonus.reset]],['branch',['Non-exec',mx.branch.reset,mx.ratings.title]]] as const){
+   for(const [tab,labels] of [['bonus',['JG 22',mx.bonus.reset]],['branch',['Non-exec',mx.branch.reset,ratingTitle]]] as const){
     await page.goto(origin+'/admin/rewards/matrices?tab='+tab,{waitUntil:'domcontentloaded',timeout:180000});
     await page.getByRole('heading',{name:mx.title}).first().waitFor();await settle(page);
     // Section headings render in capitals (text-transform), so compare case-insensitively.
@@ -98,6 +103,13 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
     await page.screenshot({path:join(evidence,`rd42-datacentre-matrices-${tab}-${persona}.png`),fullPage:true});
    }
    await page.goto(origin+'/admin/rewards/matrices',{waitUntil:'domcontentloaded',timeout:180000});await settle(page);
+  }else if(persona==='pbp'){
+   // 36a2e10b (approved plan, 4 December 2026: "PBPs can view"): a PBP without Matrices rights sees the year's Branch
+   // performance rating table alone, read only, and none of the matrices.
+   await page.getByText(mx.ratingsOnly,{exact:true}).first().waitFor();await settle(page);
+   const text=await clean(page);
+   expect(text.toLowerCase()).toContain(ratingTitle.toLowerCase());
+   for(const label of [mx.noAccess,mx.tabs.merit,mx.merit.saveActive,en.rewardBranchRatings.add])expect(text).not.toContain(label);
   }else{
    await page.getByText(mx.noAccess,{exact:true}).first().waitFor();await settle(page);
   }
