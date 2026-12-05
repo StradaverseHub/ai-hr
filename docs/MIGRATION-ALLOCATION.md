@@ -1,7 +1,7 @@
 # Board 02e2e6f6: Payroll Process Unlock, closed-run change log, By Import rows, scoped Revert, 5 December 2026
 
 Reserve `8250_payroll_closed_run_change`, journal index `11650`, timestamp `1795495008250`, SQL SHA-256
-`d169ae9b4dfff2626685607bc17c6cebcf2cc06bdb5bc1fdb947e557e811a976`. Built on main `4ab68541e1`, whose journal ends at
+`8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af`. Built on main `4ab68541e1`, whose journal ends at
 `8170` (index `11570`, `1795495008170`). The coordinator reported `8170` (applied), `8190`, `8210` and `8230` used or
 reserved by branches not yet on main; a scan of every origin branch on 5 December 2026 found `8190_reward_cycle_readiness_year`,
 `8210_payroll_exclusion` and `8230_company_business_unit_owner` and nothing above `8230`, so this takes the next slot
@@ -23,6 +23,12 @@ confirmed and not the removal itself, the record holding a revision of at least 
 one of them); and a new private overload `app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])`
 (SECURITY DEFINER, STABLE, pinned search path, no EXECUTE to PUBLIC or `ai_hr_app`). The 6690 single-import
 `legacy_proven(uuid,uuid,jsonb,uuid,uuid)` is unchanged. No table, row or policy changes.
+
+Amended again 5 December 2026, before 8250 was applied anywhere (staging ledger at 1,212 rows, max `8230`): the
+`payroll_closed_run_change_source` check widened from `^[a-z_]{1,40}$` to `^[a-z0-9_]{1,40}$`. The source of a
+change is a recalc change category, and `cp38` (a category since the CP38 build) has digits: full gate 47467998886
+refused a CP38 correction on a closed run (23514, test/cp38-corrections-bc6b5490.test.ts). The SQL SHA-256 above
+changed again (previously `d169ae9b4dfff2626685607bc17c6cebcf2cc06bdb5bc1fdb947e557e811a976`). No other statement changed.
 
 # Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
 

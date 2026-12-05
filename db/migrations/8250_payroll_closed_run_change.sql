@@ -23,7 +23,7 @@ CREATE TABLE app.payroll_closed_run_change(
  CONSTRAINT payroll_closed_run_change_tenant_fk FOREIGN KEY(tenant_id) REFERENCES public.tenant(id),
  CONSTRAINT payroll_closed_run_change_batch_fk FOREIGN KEY(batch_id) REFERENCES public.payroll_batch(id) ON DELETE CASCADE,
  CONSTRAINT payroll_closed_run_change_employment_fk FOREIGN KEY(employment_id) REFERENCES public.employment(id) ON DELETE CASCADE,
- CONSTRAINT payroll_closed_run_change_source CHECK(source ~ '^[a-z_]{1,40}$'),
+ CONSTRAINT payroll_closed_run_change_source CHECK(source ~ '^[a-z0-9_]{1,40}$'),
  CONSTRAINT payroll_closed_run_change_consumed CHECK((consumed_at IS NULL)=(consumed_by_history_id IS NULL))
 );
 --> statement-breakpoint

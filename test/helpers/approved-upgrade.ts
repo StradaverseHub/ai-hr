@@ -665,7 +665,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8190_reward_cycle_readiness_year':'06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b',
  '8210_payroll_exclusion':'28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5',
  '8230_company_business_unit_owner':'50c532f2b11a7d608af5a13f14bd27cec98532102ae3039ecaf4a8b55e2c00cb',
- '8250_payroll_closed_run_change':'d169ae9b4dfff2626685607bc17c6cebcf2cc06bdb5bc1fdb947e557e811a976',
+ '8250_payroll_closed_run_change':'8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
