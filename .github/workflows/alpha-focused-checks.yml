@@ -181,6 +181,8 @@ jobs:
           path: ${{ runner.temp }}/aihr-noto-debs
           key: aihr-noto-debs-v1-${{ hashFiles('automation/.github/ci/noto-debs.lock.json') }}
           enableCrossOsArchive: false
+      - name: DIAGNOSTIC ONLY start PostgreSQL memory sampler (PR 430 crash)
+        run: nohup bash ../automation/.github/ci/diag-pg-mem-sampler.sh "$RUNNER_TEMP/aihr-diag/pg-mem.log" db-1 >/dev/null 2>&1 &
       - name: Classify and execute only selected files
         id: focused
         run: node ../automation/.github/ci/focused-checks.mjs run "$RUNNER_TEMP/aihr-focused"
@@ -194,6 +196,14 @@ jobs:
         run: node ../automation/.github/ci/focused-inventory.mjs run "$RUNNER_TEMP/aihr-inventory"
         env:
           AIHR_EVAL_OPENROUTER_KEY: ''
+      - name: DIAGNOSTIC ONLY upload PostgreSQL memory samples (PR 430 crash)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diag-pg-mem
+          path: ${{ runner.temp }}/aihr-diag/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Summarize opt-in harness phase timings
         if: ${{ always() && inputs.profile_database }}
         run: node scripts/report-test-profile.mjs "$RUNNER_TEMP/aihr-focused/harness-profile" "$RUNNER_TEMP/aihr-focused/profile-summary.json"
