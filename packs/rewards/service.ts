@@ -955,7 +955,7 @@ const createdUnitSourceSchema=z.object({
  binding:z.object({planVersionId:idSchema,salaryVersionId:idSchema,bonusVersionId:idSchema,patVersionId:idSchema,inputs:z.custom<PatVersion['inputs']>(value=>!!value&&typeof value==='object')}),
  entries:z.array(z.object({id:idSchema,tenantId:idSchema,unitId:idSchema,employmentId:idSchema,source:z.custom<RewardEntryRow['source']>(value=>!!value&&typeof value==='object'),
   facts:z.custom<RewardEntryRow['facts']>(value=>!!value&&typeof value==='object'),recommendation:z.custom<RewardEntryRow['recommendation']>(value=>!!value&&typeof value==='object'),
-  // 5932fc04 (8310): the entry's IR / ER case projection, stamped on insert; absent from a pre-8310 reader means none.
+  // 5932fc04 (8410): the entry's IR / ER case projection, stamped on insert; absent from a pre-8410 reader means none.
   caseEffects:z.custom<RewardEntryRow['caseEffects']>(value=>value===null||!!value&&typeof value==='object').nullable().optional(),
   enactedCompensationId:idSchema.nullable(),createdAt:z.string(),updatedAt:z.string()})),
  floors:z.array(z.object({employmentId:idSchema,level:z.enum(['bg','ec']),managerEmploymentId:idSchema})),

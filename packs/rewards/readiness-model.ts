@@ -125,7 +125,7 @@ export type RewardReadinessFacts = {
   /** e19d105a — the Data check owner (migration 7970): the cycle's data blockers and whether its current data is
    *  certified. When present, D07 reads these instead of d07. */
   d07Blockers?: number; d07Certified?: boolean;
-  /** 5932fc04 (migration 8310): D04, the reward year's people with an active IR / ER case on the case list, those
+  /** 5932fc04 (migration 8410): D04, the reward year's people with an active IR / ER case on the case list, those
    *  recorded after the cycle's PIP / ER decision date, and that date. */
   d04?: number; d04Late?: number; d04Due?: string | null;
   /** c0d8f827: companies whose Company CEO due date is before the window opens (route otherwise in order). */

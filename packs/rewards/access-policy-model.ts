@@ -7,7 +7,7 @@ import type {RewardRole} from './model';
  * app.reward_role_permission_locked (migrations 5520 and 5600) and test/rewards-role-permission-grid-db.test.ts checks parity
  * for every role and row. */
 /** 5932fc04: `er_contact` is the Group ER contact, a whole-group grant (Access › Users) that holds only the IR / ER
- * cases row. It is not a review seat and never part of app.reward_current_group_roles (migration 8310). */
+ * cases row. It is not a review seat and never part of app.reward_current_group_roles (migration 8410). */
 export const rewardAccessRoles=['bu','bg','proxy_bg','gr','ctro','ec','pbp','hr_admin','payroll','er_contact'] as const;
 export type RewardAccessRole=typeof rewardAccessRoles[number];
 
@@ -32,7 +32,7 @@ const allRows=[
  {id:'readiness.manage',category:'pages',kind:'page'},{id:'eligibility.manage',category:'pages',kind:'page'},{id:'approvalmatrix.view',category:'pages',kind:'page'},
  {id:'override.annual',category:'annual',kind:'step'},{id:'override.midyear',category:'offcycle',kind:'step'},
  {id:'datacentre.view',category:'data',kind:'page'},
- // 5932fc04 (migration 8310): Data Centre › IR / ER cases. Fixed at Full for Group Rewards, HR Admin and the Group ER
+ // 5932fc04 (migration 8410): Data Centre › IR / ER cases. Fixed at Full for Group Rewards, HR Admin and the Group ER
  // contact and at — for everyone else (the case list never reaches the business).
  {id:'ercases.manage',category:'data',kind:'page'},
  {id:'figures.edit',category:'annual',kind:'step'},{id:'cases.decide',category:'annual',kind:'step'},{id:'notes.add',category:'annual',kind:'step'},

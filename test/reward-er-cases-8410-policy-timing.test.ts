@@ -1,9 +1,12 @@
-/** Migration 8310 (boards 5932fc04 + 8144aa3b) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
+/** Migration 8410 (boards 5932fc04 + 8144aa3b) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
  *
- * 8310 restates one policy: the 5400 read rule on reward_config_change asks app.reward_er_case_allowed() once per statement
+ * 8410 restates one policy: the 5400 read rule on reward_config_change asks app.reward_er_case_allowed() once per statement
  * (an InitPlan) for 'er_case' rows and, for every other area, asks app.reward_config_change_visible()'s questions once per
  * statement too (the group editor, the library viewer and app.reward_config_editor_companies(); gate fix after focused run
- * 47515754748, where the per-row function cost a Group ER contact 1,553 ms over 200 rows). It redefines four
+ * 47515754748, where the per-row function cost a Group ER contact 1,553 ms over 200 rows). The library viewer is asked
+ * through the owner-defined app.reward_config_change_library_reader(), so the rule never calls
+ * app.reward_config_library_viewer() (an application call only: 5620, test/rewards-config-grants-lock.test.ts; full gate
+ * 47560311541). The last case checks that helper's grants against every role the rule reaches. It redefines four
  * functions the Rewards row-security rules call:
  *  - app.reward_current_group_roles() (8120 body) skips the new 'er_contact' grant, so a Group ER contact reaches no review;
  *  - app.reward_actor_holds_role() (5400 body) answers 'er_contact' through app.reward_er_contact_current();
@@ -15,7 +18,7 @@
  * application's reads of the tables whose rules reach the redefined functions for the group administrator, a Group ER
  * contact, a whole-group CTRO and a single-company administrator. Each read stays within the recorded ceilings, and the
  * visible populations are right: the 'er_case' rows are seen by the group administrator and the ER contact only. The
- * measurements are printed as POLICY_TIMING_8310 lines. Fictional data only. */
+ * measurements are printed as POLICY_TIMING_8410 lines. Fictional data only. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
@@ -38,15 +41,15 @@ beforeAll(async()=>{
  await owner.db.transaction(async tx=>{
   await tx.execute(sql`set local session_replication_role=replica`);
   await tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,valid_to,reason,created_by) values
-   (${b.tenantId}::uuid,${ercUser}::uuid,'er_contact',true,1,'2026-01-01',null,'Fictional Group ER contact for the 8310 timing fixture',${group.userId!}::uuid),
-   (${b.tenantId}::uuid,${ctroUser}::uuid,'ctro',true,1,'2026-01-01',null,'Fictional whole-group CTRO for the 8310 timing fixture',${group.userId!}::uuid)`);
+   (${b.tenantId}::uuid,${ercUser}::uuid,'er_contact',true,1,'2026-01-01',null,'Fictional Group ER contact for the 8410 timing fixture',${group.userId!}::uuid),
+   (${b.tenantId}::uuid,${ctroUser}::uuid,'ctro',true,1,'2026-01-01',null,'Fictional whole-group CTRO for the 8410 timing fixture',${group.userId!}::uuid)`);
   await tx.execute(sql`insert into reward_er_case(tenant_id,employment_id,company_id,reward_year,case_ref,recorded_on,created_by,updated_by)
    select e.tenant_id,e.id,e.company_id,2026,'IR-TIMING-'||n,date '2026-06-01',${ercUser}::uuid,${ercUser}::uuid
    from (select e.*,row_number() over (order by e.id) as n from employment e where e.tenant_id=${b.tenantId}::uuid and e.id=any(${`{${fixture.activeEmploymentIds.join(',')}}`}::uuid[])) e where e.n<=200`);
   // reward_config_change is FORCE row security: the owner writes the fixture rows with it relaxed for this transaction.
   await tx.execute(sql`alter table reward_config_change no force row level security`);
   await tx.execute(sql`insert into reward_config_change(tenant_id,area,action,item_label,company_ids,actor_kind,actor_id,reason,high_impact,changed_count,summary,subject_entry_ids)
-   select ${b.tenantId}::uuid,a,'saved','Fictional timing row '||n,array[${fixture.companyIds[1]}::uuid],'user',${group.userId!}::uuid,'Fictional reason for the 8310 timing fixture',false,1,
+   select ${b.tenantId}::uuid,a,'saved','Fictional timing row '||n,array[${fixture.companyIds[1]}::uuid],'user',${group.userId!}::uuid,'Fictional reason for the 8410 timing fixture',false,1,
     jsonb_build_object('area',a,'itemLabel','Fictional timing row','changedCount',1,'affected','[]'::jsonb,'highImpact','[]'::jsonb,'lines','[]'::jsonb),'{}'
    from unnest(array['er_case','salary']) a cross join generate_series(1,200) n`);
   await tx.execute(sql`alter table reward_config_change force row level security`);
@@ -67,7 +70,7 @@ async function explain(ctx:SessionContext,statement:string){
 }
 const nodes=(n:Plan):Plan[]=>[n,...(n.Plans??[]).flatMap(nodes)];
 
-describe('8310 IR / ER case access rules at group scale (71 companies, 1,000 employments)',()=>{
+describe('8410 IR / ER case access rules at group scale (71 companies, 1,000 employments)',()=>{
  it('keeps the application reads of the tables whose rules reach the redefined functions bounded',async()=>{
   expect(fixture.companyIds).toHaveLength(71);
   const statements=[
@@ -85,7 +88,7 @@ describe('8310 IR / ER case access rules at group scale (71 companies, 1,000 emp
     const explained=await explain(ctx,statement);
     expect(explained.profile,`${persona} | ${label}`).toEqual({role:'ai_hr_app',bypass:false,rowSecurity:'on',jit:'off'});
     const loops=Math.max(0,...nodes(explained.plan).map(n=>n['Actual Loops']??0));
-    console.log('POLICY_TIMING_8310 '+JSON.stringify({persona,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,maxLoops:loops}));
+    console.log('POLICY_TIMING_8410 '+JSON.stringify({persona,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,maxLoops:loops}));
     expect(explained.executionMs,`${persona} | ${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
     expect(explained.planningMs,`${persona} | ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
     // The 'er_case' rows ask the case-list question once per statement: the rule's answer is an InitPlan.
@@ -107,4 +110,35 @@ describe('8310 IR / ER case access rules at group scale (71 companies, 1,000 emp
   const denied=await withTenant(erContact,tx=>tx.execute(sql`select count(*) from reward_er_case`)).then(()=>'read',(e:unknown)=>String((e as {cause?:{message?:string}}).cause?.message??(e as Error).message));
   expect(denied).toMatch(/permission denied/);
  },CASE_TIMEOUT);
+
+ it('asks the library viewer through its own helper, executable by every role the rule reaches and never by PUBLIC',async()=>{
+  const helper='app.reward_config_change_library_reader()';
+  const depends=async(fn:string)=>(await owner.client<{n:number}[]>`select count(*)::int as n from pg_policy p join pg_depend d on d.classid='pg_policy'::regclass and d.objid=p.oid
+   and d.refclassid='pg_proc'::regclass and d.refobjid=to_regprocedure(${fn}) where p.polname='reward_config_change_read' and p.polrelid='public.reward_config_change'::regclass`)[0].n;
+  expect(await depends(helper)).toBe(1);
+  expect(await depends('app.reward_config_library_viewer()')).toBe(0);
+  const [acl]=await owner.client<{definer:boolean;publicExecute:boolean;app:boolean;upload:boolean}[]>`select p.prosecdef as definer,
+   exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as "publicExecute",
+   has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,has_function_privilege('ai_hr_reward_upload_reader',p.oid,'EXECUTE') as upload
+   from pg_proc p where p.oid=to_regprocedure(${helper})`;
+  expect(acl).toEqual({definer:true,publicExecute:false,app:true,upload:false});
+  // Every role subject to row security that reaches the read rule (same derivation as test/policy-helper-function-grants).
+  const needs=await owner.client<{role:string;execute:boolean}[]>`select r.rolname::text as role,has_function_privilege(r.oid,to_regprocedure(${helper}),'EXECUTE') as execute
+   from pg_policy p join pg_class c on c.oid=p.polrelid cross join pg_roles r
+   where p.polname='reward_config_change_read' and c.oid='public.reward_config_change'::regclass
+    and not r.rolsuper and not r.rolbypassrls and r.rolname not like 'pg\\_%' and (not pg_has_role(r.oid,c.relowner,'USAGE') or c.relforcerowsecurity)
+    and (has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE') or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE'))
+    and (0=any(p.polroles) or exists(select 1 from unnest(p.polroles) x where pg_has_role(r.oid,x,'MEMBER'))) order by 1`;
+  expect(needs.map(n=>n.role)).toContain('ai_hr_app');
+  expect(needs.filter(n=>!n.execute)).toEqual([]);
+  // The helper answers exactly the library-viewer predicate, for a library viewer and for a principal who is not one.
+  for(const ctx of [fixture.personas.group,fixture.personas.single,erContact,ctro]){
+   const [answer]=await withTenant(ctx,tx=>tx.execute<{helper:boolean;viewer:boolean}>(sql`select app.reward_config_change_library_reader() as helper,coalesce(app.reward_config_library_viewer(),false) as viewer`));
+   expect(answer.helper).toBe(answer.viewer);
+  }
+  const [groupAnswer]=await withTenant(fixture.personas.group,tx=>tx.execute<{helper:boolean}>(sql`select app.reward_config_change_library_reader() as helper`));
+  expect(groupAnswer.helper).toBe(true);
+  const [erAnswer]=await withTenant(erContact,tx=>tx.execute<{helper:boolean}>(sql`select app.reward_config_change_library_reader() as helper`));
+  expect(erAnswer.helper).toBe(false);
+ });
 });

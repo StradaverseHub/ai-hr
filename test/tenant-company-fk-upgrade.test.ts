@@ -377,7 +377,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
  {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
- {idx:11710,version:'7',when:1795495008310,tag:'8310_reward_er_cases',breakpoints:true},
+ {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1847,14 +1847,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8300 (02e2e6f6, owner approval 5 December 2026): the legacy proof over every import one reviewed removal reverts,
    // beside 6690's single-import form (unchanged); private to the state binding, no application grant.
    {fn:'app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])',app:false},
-   // 8310 (5932fc04 + 8144aa3b): the case-list authority, the Group ER contact check, the list, the employee picker and
+   // 8410 (5932fc04 + 8144aa3b; first reserved as 8310): the case-list authority, the Group ER contact check, the list, the employee picker and
    // the four commands are the application's; the projection, its insert stamp, the effects, the change-log writer,
    // the effect text and the one-off backfill are owner only.
    {fn:'app.reward_er_contact_current()',app:true},
    {fn:'app.reward_er_case_allowed()',app:true},
-   // 8310 gate fix: the companies whose Rewards configuration the principal edits, asked once per statement by the
+   // 8410 gate fix: the companies whose Rewards configuration the principal edits, asked once per statement by the
    // change-log read rule (the rule's role is the application's).
    {fn:'app.reward_config_editor_companies()',app:true},
+   // 8410 gate fix: the library-viewer question of the same rule, so the rule never calls app.reward_config_library_viewer()
+   // (an application call only, 5620).
+   {fn:'app.reward_config_change_library_reader()',app:true},
    {fn:'app.reward_er_case_company_in_use(uuid)',app:true},
    {fn:'app.reward_er_case_effects(uuid,uuid,integer)',app:false},
    {fn:'app.reward_entry_case_effects_stamp()',app:false},
@@ -3100,7 +3103,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_branch_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8300 (02e2e6f6): the closed-run change log; append (SELECT, INSERT) and consume (UPDATE of the two consumed columns only).
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
-   // 8310 (5932fc04): the IR / ER case list; no application grant, reached only through the 8310 definers.
+   // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);

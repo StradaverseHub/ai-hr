@@ -1,4 +1,4 @@
-/** Migration 8310 (boards 5932fc04 + 8144aa3b) gate fix: app.reward_config_editor_companies() is one set-based statement.
+/** Migration 8410 (boards 5932fc04 + 8144aa3b) gate fix: app.reward_config_editor_companies() is one set-based statement.
  *
  * The change-log read rule asks app.reward_config_editor_companies() once per statement (an InitPlan). Its first body asked
  * app.reward_config_editor(company) (8070 body) once for every company of the tenant: a per-company function loop inside a
@@ -11,7 +11,7 @@
  * notice, restored), inactive and expired grants, an archived login, View as, a plain employee and another tenant's
  * principal. For each, as the application role, the new function equals the old body's
  * `array_agg(c.id ORDER BY c.id) WHERE app.reward_config_editor(c.id)` over the tenant's companies, and both equal an
- * independently written expected set. The 8310 policy-timing limits are in reward-er-cases-8310-policy-timing.test.ts,
+ * independently written expected set. The 8410 policy-timing limits are in reward-er-cases-8410-policy-timing.test.ts,
  * unchanged. Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -48,7 +48,7 @@ beforeAll(async()=>{
  const replica=(work:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<unknown>)=>owner.db.transaction(async tx=>{
   await tx.execute(sql`set local session_replication_role=replica`);await work(tx);});
  const groupRole=(userId:string,role:'gr'|'ctro',active:boolean,validTo:ReturnType<typeof sql>|null)=>replica(tx=>tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,valid_to,reason,created_by)
-  values(${b.tenantId}::uuid,${userId}::uuid,${role},${active},1,'2020-01-01',${validTo},'Fictional group role for the 8310 equivalence fixture',${group.userId!}::uuid)`));
+  values(${b.tenantId}::uuid,${userId}::uuid,${role},${active},1,'2020-01-01',${validTo},'Fictional group role for the 8410 equivalence fixture',${group.userId!}::uuid)`));
 
  // Published organisation mappings (app.company_org_parent_for_tenant): operating[1] moves from region B to region A
  // (in effect); operating[2] moved to region A in an older run and back to region C in a newer one (the newer wins);
@@ -56,7 +56,7 @@ beforeAll(async()=>{
  const run=async(effective:ReturnType<typeof sql>,state:'published'|'prepared',moves:readonly [string,string][])=>{
   const [r]=await owner.db.execute<{id:string}>(sql`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,published_at)
    values(${b.tenantId}::uuid,'restructure',${effective},${state},${`{${moves.map(m=>m[0]).join(',')}}`}::uuid[],${`{${moves.map(m=>m[0]).join(',')}}`}::uuid[],'{}'::jsonb,0,
-    ${'fictional-8310-equivalence-'+randomUUID().slice(0,8)},${b.adminUserId}::uuid,${state==='published'?sql`now()`:null}) returning id::text as id`);
+    ${'fictional-8410-equivalence-'+randomUUID().slice(0,8)},${b.adminUserId}::uuid,${state==='published'?sql`now()`:null}) returning id::text as id`);
   for(const [company,parent] of moves)
    await owner.db.execute(sql`insert into company_organisation_mapping(run_id,tenant_id,company_id,parent_company_id) values(${r.id}::uuid,${b.tenantId}::uuid,${company}::uuid,${parent}::uuid)`);
  };
@@ -82,7 +82,7 @@ beforeAll(async()=>{
  // Setup grants: CTRO on C[10] and C[20], Group Rewards on C[30]; inactive on C[40], expired on C[50], future on C[60].
  // A group-wide Group Rewards setup grant on another user.
  const setup=await user(),groupSetup=await user();
- const setupGrant=(userId:string,company:string|null,role:'gr'|'ctro',active:boolean,from:ReturnType<typeof sql>,to:ReturnType<typeof sql>|null)=>sql`(${b.tenantId}::uuid,${userId}::uuid,${company}::uuid,${role},${from},${to},${active},${group.userId!}::uuid,'Fictional setup grant for the 8310 equivalence fixture')`;
+ const setupGrant=(userId:string,company:string|null,role:'gr'|'ctro',active:boolean,from:ReturnType<typeof sql>,to:ReturnType<typeof sql>|null)=>sql`(${b.tenantId}::uuid,${userId}::uuid,${company}::uuid,${role},${from},${to},${active},${group.userId!}::uuid,'Fictional setup grant for the 8410 equivalence fixture')`;
  await replica(tx=>tx.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,valid_to,active,created_by,reason) values
   ${setupGrant(setup.userId,C[10],'ctro',true,sql`date '2020-01-01'`,null)},${setupGrant(setup.userId,C[20],'ctro',true,sql`date '2020-01-01'`,null)},
   ${setupGrant(setup.userId,C[30],'gr',true,sql`date '2020-01-01'`,null)},${setupGrant(setup.userId,C[40],'ctro',false,sql`date '2020-01-01'`,null)},
@@ -94,11 +94,11 @@ beforeAll(async()=>{
  // A seat holder under resignation notice: CTRO seats on C[12] (plain), C[22] (restored with the current People
  // fingerprint) and C[32] (restored with a stale fingerprint).
  const seats=await user(),notice=await user();
- const [bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'EQ-8310',name:'Fictional 8310 equivalence unit'}).returning({id:schema.businessUnit.id});
+ const [bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'EQ-8410',name:'Fictional 8410 equivalence unit'}).returning({id:schema.businessUnit.id});
  const unitCompanies=[C[11],C[21],C[31],C[41],C[51],C[61],C[12],C[22],C[32]];
  const units=new Map<string,string>();
  await replica(async tx=>{
-  const [cycle]=await tx.execute<{id:string}>(sql`insert into reward_cycle(tenant_id,name,year,created_by) values(${b.tenantId}::uuid,'Fictional 8310 equivalence cycle',2026,${group.userId!}::uuid) returning id::text as id`);
+  const [cycle]=await tx.execute<{id:string}>(sql`insert into reward_cycle(tenant_id,name,year,created_by) values(${b.tenantId}::uuid,'Fictional 8410 equivalence cycle',2026,${group.userId!}::uuid) returning id::text as id`);
   for(const company of unitCompanies){
    const deleted=company===C[41];
    const [u]=await tx.execute<{id:string}>(sql`insert into reward_unit(tenant_id,cycle_id,company_id,business_unit_id,policy,snapshot_date,created_by,deleted_at,deleted_by)
@@ -124,16 +124,16 @@ beforeAll(async()=>{
  // Another tenant with a whole-group CTRO of its own.
  const b2=await seedBase();await setModule(b2.tenantId,'rewards','active');
  const [p2]=await owner.db.insert(schema.person).values({tenantId:b2.tenantId,fullName:'Fictional Foreign CTRO',primaryEmail:`${randomUUID()}@fixture.test`}).returning({id:schema.person.id});
- await owner.db.insert(schema.employment).values({tenantId:b2.tenantId,personId:p2.id,companyId:b2.companyId,employeeCode:'FX-F8310',hiredOn:'2020-01-01'});
+ await owner.db.insert(schema.employment).values({tenantId:b2.tenantId,personId:p2.id,companyId:b2.companyId,employeeCode:'FX-F8410',hiredOn:'2020-01-01'});
  const foreignUser=await createAppUser(b2.tenantId,p2.id,'employee');
  await replica(tx=>tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,valid_to,reason,created_by)
-  values(${b2.tenantId}::uuid,${foreignUser}::uuid,'ctro',true,1,'2020-01-01',null,'Fictional foreign CTRO for the 8310 equivalence fixture',${b2.adminUserId}::uuid)`));
+  values(${b2.tenantId}::uuid,${foreignUser}::uuid,'ctro',true,1,'2020-01-01',null,'Fictional foreign CTRO for the 8410 equivalence fixture',${b2.adminUserId}::uuid)`));
  const foreign={...await entitledCtx(b2,['employee']),userId:foreignUser,personId:p2.id,roles:['employee'],grants:[{role:'employee',companyId:null}]} as SessionContext;
 
  // Last, after every other write: the restored seats' fingerprints (one current, one stale).
  await replica(async tx=>{
   await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);
-  await tx.execute(sql`update reward_member set restored_reason='Fictional restored seat for the 8310 equivalence fixture',
+  await tx.execute(sql`update reward_member set restored_reason='Fictional restored seat for the 8410 equivalence fixture',
    restored_fingerprint=case when unit_id=${units.get(C[22])!}::uuid then app.reward_member_people_fingerprint(user_id,unit_id) else repeat('0',64) end
    where tenant_id=${b.tenantId}::uuid and user_id=${notice.userId}::uuid and unit_id=any(${`{${units.get(C[22])},${units.get(C[32])}}`}::uuid[])`);
  });
@@ -165,7 +165,7 @@ beforeAll(async()=>{
 },900_000);
 afterAll(closeAll);
 
-describe('8310 app.reward_config_editor_companies(): one set-based statement, the same companies as app.reward_config_editor',()=>{
+describe('8410 app.reward_config_editor_companies(): one set-based statement, the same companies as app.reward_config_editor',()=>{
  it('returns exactly the old body\'s company set for every editor persona at group scale (71 companies)',async()=>{
   expect(personas.length).toBeGreaterThanOrEqual(19);
   const nonEmpty=personas.filter(p=>p.expected.length>0).length;
@@ -182,7 +182,7 @@ describe('8310 app.reward_config_editor_companies(): one set-based statement, th
      where app.current_user_id() is not null and app.reward_config_editor(c)`);
     return{profile,fast:fast.ids,slow:slow.ids,fastMs,slowMs:performance.now()-started};
    });
-   console.log('EDITOR_COMPANIES_8310 '+JSON.stringify({persona:persona.label,companies:companies.length,admitted:result.fast.length,
+   console.log('EDITOR_COMPANIES_8410 '+JSON.stringify({persona:persona.label,companies:companies.length,admitted:result.fast.length,
     fastMs:Math.round(result.fastMs*100)/100,perCompanyMs:Math.round(result.slowMs*100)/100}));
    expect(result.profile,persona.label).toEqual({role:'ai_hr_app',rowSecurity:'on'});
    expect(result.fast,`${persona.label}: same set and order as app.reward_config_editor per company`).toEqual(result.slow);

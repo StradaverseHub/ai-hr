@@ -99,8 +99,10 @@ describe('b47378d2 one user table', () => {
     show(false);
     fireEvent.click(screen.getByRole('button', { name: u.addUser }));
     const options = Array.from((within(screen.getByRole('group', { name: u.form.addTitle })).getByLabelText(u.form.role) as HTMLSelectElement).options);
-    expect(options.map(o => [o.value, o.disabled])).toEqual([['', false], ['gr', true], ['ctro', true], ['hr_admin', true], ['ec', true], ['pbp', false], ['payroll', false], ['proxy', false]]);
+    // 5932fc04: the Group ER contact is a whole-group role granted like Group Rewards, CTRO and HR Admin.
+    expect(options.map(o => [o.value, o.disabled])).toEqual([['', false], ['gr', true], ['ctro', true], ['hr_admin', true], ['ec', true], ['er_contact', true], ['pbp', false], ['payroll', false], ['proxy', false]]);
     expect(options.find(o => o.value === 'hr_admin')?.title).toBe(u.form.groupOnly);
+    expect(options.find(o => o.value === 'er_contact')?.title).toBe(u.form.groupOnly);
     expect(options.find(o => o.value === 'ec')?.title).toBe(u.form.ecOnly);
   });
   it('requires a covered BU CEO and an end date for a proxy', () => {

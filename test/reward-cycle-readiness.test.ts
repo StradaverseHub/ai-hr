@@ -175,10 +175,10 @@ describe('343ae9cf Cycle readiness live checks',()=>{
   expect(windowed.windowOpens).toBe('2026-11-02');expect(windowed.checks.C01.status).toBe('ok');
   await stateSet(unitB,governance());
  },180_000);
- // 8310 restates app.reward_cycle_readiness after 8290 restated it (release controller, 5 December 2026): one read must
- // carry 8290's D05 / M05 (YER Branch values and the rating table) and 8310's D04 (the IR / ER case list) together, and
- // the change-log area check must keep 8290's branch_rating and yer_branch beside 8310's er_case.
- it('keeps 8290 D05 / M05 and 8310 D04 in the one installed readiness read',async()=>{
+ // 8410 restates app.reward_cycle_readiness after 8290 restated it (release controller, 5 December 2026): one read must
+ // carry 8290's D05 / M05 (YER Branch values and the rating table) and 8410's D04 (the IR / ER case list) together, and
+ // the change-log area check must keep 8290's branch_rating and yer_branch beside 8410's er_case.
+ it('keeps 8290 D05 / M05 and 8410 D04 in the one installed readiness read',async()=>{
   expect(await issues(),'clean fixture').toEqual([]);
   expect((await read()).checks.D04).toMatchObject({status:'ok',count:0,total:0});
   const branchId=randomUUID();

@@ -1,6 +1,6 @@
 /** Boards 5932fc04 + 8144aa3b — Data Centre › IR / ER cases (docs/adr/2026-11-30-reward-desk-data-centre-matrices.md,
  * amended 5 December 2026). Pure and client-safe: the case shape the list returns, the upload template and the
- * parsing of its rows. The case list (public.reward_er_case, migration 8310) is the one owner; only Group Rewards,
+ * parsing of its rows. The case list (public.reward_er_case, migration 8410) is the one owner; only Group Rewards,
  * HR Admin and the Group ER contact read or change it. */
 import {z} from 'zod';
 import type {BulkJobProgress} from '../../lib/bulk-job';

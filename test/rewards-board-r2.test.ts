@@ -99,7 +99,8 @@ describe('Rewards board items 8ad87ae8, 4e3e1af7, c28db2f0', () => {
       expect(row.payChange).toEqual({ on: inWindow('12-01'), kind: null });
       expect(row.bonusBasicCents).toBe(600000);
       const v = await view();
-      expect(v.payWindow.standard).toEqual({ count: 1, payrollCents: row.source.basicCents });
+      // 5932fc04: the tile also counts IR / ER exclusions (none here).
+      expect(v.payWindow.standard).toEqual({ count: 1, payrollCents: row.source.basicCents, irErCount: 0, irErPayrollCents: 0 });
       expect(v.budgets.standard.payrollCents).toBe(0);
       expect(v.budgets.standard.bonusPayrollCents).toBe(600000);
     });
@@ -112,7 +113,7 @@ describe('Rewards board items 8ad87ae8, 4e3e1af7, c28db2f0', () => {
       const kept = await view();
       expect(kept.rows[0].incrementEligible).toBe(true);
       expect(kept.rows[0].payWindowKept).toBe(true);
-      expect(kept.payWindow.standard).toEqual({ count: 0, payrollCents: 0 });
+      expect(kept.payWindow.standard).toEqual({ count: 0, payrollCents: 0, irErCount: 0, irErPayrollCents: 0 });
       expect((await lastEvent('reward-unit.pay-window-updated'))?.payload).toMatchObject({ entryId, before: false, after: true, reason: 'Payroll correction entered twice' });
       await changeRewardFixtureInputs(admin,unitId,{patActual:110});
       expect((await view()).unit.policy.payWindowKeep).toEqual({ [employmentId]: 'Payroll correction entered twice' });

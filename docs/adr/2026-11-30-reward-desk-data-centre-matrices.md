@@ -322,7 +322,7 @@ Tests: `test/reward-branch-ratings-model.test.ts`, `test/reward-branch-ratings-d
 
 ## Amendment, 5 December 2026: IR / ER cases applied automatically (boards 5932fc04 and 8144aa3b)
 
-Owner-approved plans (board 5932fc04 rev 1, board 8144aa3b rev 1), migration `8310_reward_er_cases`. Decision 5 (release
+Owner-approved plans (board 5932fc04 rev 1, board 8144aa3b rev 1), migration `8410_reward_er_cases` (first reserved as 8310; renumbered 6 December 2026 to release after 8330 and 8370). Decision 5 (release
 gate) and decision 7 (PIP and ER decided before release) are amended as follows; everything else in them stands.
 
 1. **IR and ER are one case type, "IR / ER case", with one owner.** `public.reward_er_case` holds every case: the
@@ -350,7 +350,7 @@ gate) and decision 7 (PIP and ER decided before release) are amended as follows;
    trigger stamps it for entries of open annual reviews (Draft to Executive Chairman); `app.reward_er_case_project`
    rewrites it in one set-based UPDATE whenever a case changes. Posted and approved reviews keep the value they had.
    NULL means "no case on the list": the earlier `erCase` / `erDecision` facts then read exactly as before, so history
-   and reviews created before 8310 are unchanged.
+   and reviews created before 8410 are unchanged.
 5. **Notice in the same transaction.** When a case change touches a review whose form has opened (released, or in the
    route), the command appends `reward-unit.eligibility-changed` (payload: the count only) in the same transaction; the
    notification kind `rewards.eligibility-changed` goes to the review's current pool recipients and says only that
@@ -391,4 +391,4 @@ Read budgets: the IR / ER cases tab is one statement (`app.reward_er_case_list`)
 save or close is one statement after the writable check; the upload preview is one statement for up to 2,000 rows; the
 upload's Save admits a job (the writes run in the worker's chunk transactions). Recorded in
 `test/reward-data-centre-read-budget.test.ts`. The change-log read rule asks the case-list question for `er_case` rows once
-per statement (ADR 0181 per-statement form; `test/reward-er-cases-8310-policy-timing.test.ts`). Tests: `test/reward-er-cases-db.test.ts`, `test/reward-er-cases-model.test.ts`.
+per statement (ADR 0181 per-statement form; `test/reward-er-cases-8410-policy-timing.test.ts`); its library-viewer question goes through `app.reward_config_change_library_reader()`, so `app.reward_config_library_viewer()` stays an application call in no policy (5620). Tests: `test/reward-er-cases-db.test.ts`, `test/reward-er-cases-model.test.ts`.

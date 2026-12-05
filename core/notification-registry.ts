@@ -190,7 +190,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   },
   // Boards 5932fc04 + 8144aa3b: an IR / ER case was added, changed or closed after this review's form opened, so its
   // eligibility, figures and pools were recalculated. The current approver (the pool notice's audience) gets the count
-  // only: never the person, the case reference or the note (written by app.reward_er_case_project, migration 8310).
+  // only: never the person, the case reference or the note (written by app.reward_er_case_project, migration 8410).
   'reward-unit.eligibility-changed': {recipientAudience:'reader',
     kind:'rewards.eligibility-changed',category:'rewards',
     render:(payload,event)=>{const n=Math.max(1,Math.trunc(Number((payload as {count?:unknown})?.count)||1));

@@ -186,7 +186,7 @@ export type RewardSource = {
     pip: boolean; promotion: boolean; specialReward: boolean; policyDigest: string; confirmedGrade?:string; confirmedTitle?:string; pipReason?:string; promotionReason?:string; specialRewardReason?:string } | null;
 };
 /** 5932fc04: `caseEffects` is reward_entry.case_effects, the database's projection of the person's IR / ER cases for
- *  the review's reward year (public.reward_er_case, migration 8310), kept while the review is open and frozen after.
+ *  the review's reward year (public.reward_er_case, migration 8410), kept while the review is open and frozen after.
  *  Present (even all false), the case list governs and the earlier erCase / erDecision marks are ignored; absent (older
  *  and posted reviews, off-cycle requests), the earlier marks apply. The application never writes it. */
 export type RewardEntry = { id: string; source: RewardSource; facts: RewardFacts; recommendation: Recommendation; caseEffects?: RewardIrErEffects | null };

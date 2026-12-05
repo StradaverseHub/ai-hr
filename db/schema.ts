@@ -10883,7 +10883,7 @@ export const rewardEntry = pgTable('reward_entry', {
   recommendation: jsonb('recommendation').$type<import('../packs/rewards/model').Recommendation>().notNull(),
   enactedCompensationId: uuid('enacted_compensation_id').references(() => compensation.id),
   createdAt: createdAt(), updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-  // 5932fc04 (migration 8310): the IR / ER case projection, written only by the database (public.reward_er_case).
+  // 5932fc04 (migration 8410): the IR / ER case projection, written only by the database (public.reward_er_case).
   caseEffects: jsonb('case_effects').$type<import('../packs/rewards/model').RewardIrErEffects>(),
 });
 export const rewardDecision = pgTable('reward_decision', {

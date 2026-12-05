@@ -119,7 +119,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   const rows: CalculatedEntry[] = entries.map(e => {
     const f = factsSchema.parse(e.facts), stored = recommendationSchema.parse(e.recommendation), s = e.source;
     // 5932fc04: an active IR / ER case (public.reward_er_case, projected onto reward_entry.case_effects by migration
-    // 8310) applies automatically. With the projection present the case list governs and the older erCase / erDecision marks are ignored.
+    // 8410) applies automatically. With the projection present the case list governs and the older erCase / erDecision marks are ignored.
     const irEr = e.caseEffects ?? null, legacyEr = !irEr && f.erCase;
     const r = irEr?.promotion && stored.promotionGrade ? { ...stored, promotionGrade: null, promotionBp: null } : stored;
     // IRER-01 (not ELIG-02): the Company CEO and BU CEO see these lines (no case details); ELIG-02 lines are the PIP decision's.

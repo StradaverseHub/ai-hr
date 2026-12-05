@@ -48,7 +48,7 @@ describe('Role permissions catalogue',()=>{
   expect(rewardDefaultLevel('pbp','cases.decide')).toBe('none');
   expect(rewardDefaultLevel('proxy_bg','offcycle.decide')).toBe('step');
  });
- it('adds the Group ER contact with Data Centre › IR / ER cases only (boards 5932fc04 + 8144aa3b, migration 8310)',()=>{
+ it('adds the Group ER contact with Data Centre › IR / ER cases only (boards 5932fc04 + 8144aa3b, migration 8410)',()=>{
   expect(rewardAccessRoles).toContain('er_contact');
   const row=Object.fromEntries(rewardAccessRoles.map(role=>[role,rewardDefaultLevel(role,'ercases.manage')]));
   expect(row).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'none',ec:'none',pbp:'none',hr_admin:'full',payroll:'none',er_contact:'full'});

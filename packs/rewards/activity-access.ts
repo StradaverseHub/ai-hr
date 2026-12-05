@@ -6,7 +6,7 @@
  * Kept free of other pack imports (page-rows reads only the pure grid catalogue) so the menu read does not pull the
  * Team Review module.
  * Boards 5932fc04 + 8144aa3b: the Group ER contact (and whole-group Group Rewards / HR Admin) also opens Activity, where
- * it sees the IR / ER case change log only (app.reward_config_change_visible, migration 8310). */
+ * it sees the IR / ER case change log only (app.reward_config_change_visible, migration 8410). */
 import {sql} from 'drizzle-orm';
 import {rewardPageRowSql} from './page-rows';
 export const REWARD_ACTIVITY_ACCESS_SQL=sql`((exists(select 1 from app.reward_current_group_roles())
