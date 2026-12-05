@@ -377,7 +377,8 @@ describe('r298 — Organization: the Default Payroll Cycle form follows the Payr
     expect(html).not.toContain('defaultPayrollCycleNoActive');
     // The company form around it is core and stays.
     expect(html).toContain('name="legalName"');
-    expect(html).toContain('name="parentCompanyId"');
+    // bdaae643: the parent picker left this form; the Organization page owns the Business Unit.
+    expect(html).not.toContain('name="parentCompanyId"');
   });
 });
 

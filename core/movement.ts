@@ -3023,7 +3023,7 @@ async function assertMovementFieldRulesTx(
   // company/tag read, including the released fixed Probation date-only port.
   const managed=await organisationManagedTx(tx);
   const activeRules=managed?rules.filter(rule=>rule.field!=='businessUnitId'):rules;
-  if(managed&&documents.some(document=>document.field==='businessUnitId'))throw new Error('Business Unit is derived from Group structure and cannot take a manual change document.');
+  if(managed&&documents.some(document=>document.field==='businessUnitId'))throw new Error('Business Unit comes from the company\'s Business Unit on the Organization page and cannot take a manual change document.');
   const changed = new Set(movementDeltas(p,current).changes.map((c) => c.field));
   const supplied = new Set<string>([...documents.map((d) => d.field), ...carriedFields]);
   if(managed)supplied.delete('businessUnitId');

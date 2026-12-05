@@ -39,7 +39,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // a1a80747 — the Payroll Process list's stored outstanding answer: upkeep, never ahead of payroll processing.
   'payroll_run_outstanding_refresh',
   // 0735d1b7 — Security Center By Batch Send Invitation: one invitation and one email per step.
-  'account_invitation_batch']),
+  'account_invitation_batch',
+  // bdaae643 — Organization: the background re-tag of a confirmed Business Unit change, one employment per step.
+  'company_business_unit_retag']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

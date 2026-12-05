@@ -57,7 +57,7 @@ export function planRewardDataUpdate<E extends PlanEntry>(input:{entries:readonl
 
 /** The refusal of a per-review refresh whose roster has a data reason (fixed English, like the other RewardError texts). */
 export function rewardRosterBlockedMessage(blocked:Extract<RewardSourceRoster,{blocked:unknown}>):string{
- if(blocked.blocked==='structure_pending')return 'Group structure tagging is pending: '+(blocked.people??[]).map(p=>`${p.employeeCode} · ${p.name} (${p.reason})`).join('; ');
+ if(blocked.blocked==='structure_pending')return 'Business Unit tagging is pending (set the company\'s Business Unit on the Organization page): '+(blocked.people??[]).map(p=>`${p.employeeCode} · ${p.name} (${p.reason})`).join('; ');
  if(blocked.blocked==='overlapping_assignment')return 'An employee has overlapping assignments. Correct Personnel before importing.';
  return 'The review changed while its roster was read. Try again.';
 }

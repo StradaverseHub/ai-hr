@@ -49,7 +49,11 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // counts after it (ceilings 362/351/235/4/345 before, counts 361/350/232/4/344 after).
 // Board 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): page:/payroll/exclusion, +1 entry,
 // semantic+corpus (its guide gap is closed by admin-payroll-statutory), beside CP38 Deduction.
-const CEILING={entries:362,semantic:351,guide:232,readiness:4,corpus:345} as const;
+// Board bdaae643 (Business Unit owned by the Organization page, 4 December 2026): the Group structure page is removed (its
+// route is a forward stub) and its literal guidance, guide section and corpus turns now name the Organization page, so
+// page:/admin/organization closed (semantic, corpus): lowered to the counts after it (ceilings 361/350/232/4/344 before).
+// Both together (bdaae643 merged with main 1f07f55517): 362/351/232/4/345 less bdaae643's one closed entry.
+const CEILING={entries:361,semantic:350,guide:232,readiness:4,corpus:344} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
@@ -65,7 +69,9 @@ function compare(gaps:Readonly<Record<string,readonly string[]>>,list:ReadonlyMa
 
 describe('definition of done',()=>{
  const inputs=definitionOfDoneInputs(),gaps=definitionOfDoneGaps(inputs),list=allowed();
- it('covers organisation review with its literal semantic owner, guide and corpus without a new gap',()=>{expect(inputs.pages.some(page=>page.path==='/admin/organization/organisation-tagging')).toBe(true);expect(gaps['page:/admin/organization/organisation-tagging']).toBeUndefined();});
+ // bdaae643: the Group structure page is removed (its route only redirects); its guidance, guide and corpus now cover the
+ // Organization page, where a company's Business Unit is set.
+ it('covers the Organization page Business Unit guidance with its literal semantic owner, guide and corpus without a new gap',()=>{expect(inputs.pages.some(page=>page.path==='/admin/organization/organisation-tagging')).toBe(false);expect(inputs.pages.some(page=>page.path==='/admin/organization')).toBe(true);expect(gaps['page:/admin/organization']).toBeUndefined();});
  it('ships all three board pages with semantic, bundled guide, existing readiness and corpus coverage',()=>{
   for(const page of ['/lifecycle/requisitions/offboarding','/me/document-signing','/payroll/history-import/records']){expect(inputs.pages.some(row=>row.path===page),page).toBe(true);expect(gaps['page:'+page],page).toBeUndefined();}
   expect(inputs.moduleStages.get('payroll')).toBe('company_payroll_setup');expect(inputs.stagesWithoutOwner.has('company_payroll_setup')).toBe(false);

@@ -142,7 +142,6 @@ export type PanelCompany = {
   /** f00bd1eb — the reader administers this company's parent (or the company, at a group root): Delete is
    *  theirs to press. Anyone else is not shown it; the action and the database refuse them regardless. */
   canDelete: boolean;
-  parentId: string | null;
   hasLogo: boolean;
   // Organization Module (361e3b15) — the company's saved default payroll cycle (name). Pre-selected in the
   // General-tab picker; if it is no longer among the active cycles the picker flags it and lets the admin
@@ -617,7 +616,7 @@ function StatutoryBodyRow({
  */
 export function CompanyPanel({
   company,
-  companies,
+  businessUnit,
   displayGroup,
   displayGroupOptions,
   codesInUse = [],
@@ -632,7 +631,9 @@ export function CompanyPanel({
   actions,
 }: {
   company: PanelCompany;
-  companies: { id: string; name: string }[];
+  /** Board bdaae643 — the company's Business Unit card (current unit, waiting change, Change Business Unit). Drawn
+   *  by the page, OUTSIDE the General tab's Save: a Business Unit change goes through its own doer/checker flow. */
+  businessUnit?: React.ReactNode;
   displayGroup?: CompanyDisplayGroup;
   displayGroupOptions?: readonly CompanyDisplayGroupOption[];
   /**
@@ -673,7 +674,7 @@ export function CompanyPanel({
     updateCompany: Action;
     archiveCompany: Action;
     deleteCompany: Action;
-    setParent: Action;
+    setDisplayGroup: Action;
     setBankProfile: Action;
     removeBankProfile: Action;
     setStatutoryAuthority: Action;
@@ -878,7 +879,7 @@ export function CompanyPanel({
         </div>
 
         {/* 65b22c00 — ONE "Save Changes" for the General tab's field-edit cards. TabSaveScope wraps
-            bucket (a) only: company master data, registration details, the default payroll cycle and group parent —
+            bucket (a) only: company master data, registration details, the default payroll cycle and display group —
             field edits owned by the relevant company services, which is what a single Save, and therefore a single
             Discard, can honestly cover. The logo card ABOVE and the archive / delete row BELOW are
             bucket (b) and are rendered outside the scope, so the tab's Discard cannot reach them; see
@@ -897,7 +898,7 @@ export function CompanyPanel({
             t('sectionCompanyInfo'),
             t('sectionContactInfo'),
             ...(activeCycleNames !== null ? [t('defaultPayrollCycle')] : []),
-            t('groupParent'),
+            t('displayGrouping.card'),
           ]}
         >
         {/* Company master data — Company Information + Contact Information (bc5d4891). */}
@@ -1064,29 +1065,18 @@ export function CompanyPanel({
         </form>
         )}
 
-        {/* Group parent — the third and last bucket (a) card, so the scope encloses a CONTIGUOUS run.
-            r226 drew it in a two-column grid beside archive/delete; it is lifted out of that grid here
-            because the archive and delete controls are bucket (b) and have to sit outside the Save.
-            Nothing about the card itself changed — same form, same action, same audit trail. */}
-        <form action={actions.setParent} data-save-section="parent" className="space-y-2.5 rounded-lg border border-border bg-card p-3">
-          <SubHeader>{t('groupParent')}</SubHeader>
+        {/* Display group — the third and last bucket (a) card, so the scope encloses a CONTIGUOUS run.
+            Board bdaae643: this card used to be "Group parent" with a parent company picker. The picker is gone
+            (the parent is stored and read by access, never edited on screen; a Business Unit is set through the
+            card below, with its own check), so the card saves only the Organization list's display group. */}
+        <form action={actions.setDisplayGroup} data-save-section="grouping" className="space-y-2.5 rounded-lg border border-border bg-card p-3">
+          <SubHeader>{t('displayGrouping.card')}</SubHeader>
           <input type="hidden" name="companyId" value={c.id} />
-          <CompanyDisplayGroupFields options={displayGroupOptions ?? []} saved={displayGroup}>
-          <Field label={t('parentCompany')}>
-            <select name="parentCompanyId" defaultValue={c.parentId ?? ''} className={inputCls}>
-              <option value="">{t('noneGroupRoot')}</option>
-              {companies
-                .filter((o) => o.id !== c.id)
-                .map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-            </select>
-          </Field>
-          </CompanyDisplayGroupFields>
+          <CompanyDisplayGroupFields options={displayGroupOptions ?? []} saved={displayGroup} />
         </form>
         </TabSaveScope>
+
+        {businessUnit}
 
         {/* Archive / delete — bucket (b), BELOW and OUTSIDE the scope. A single Save implies a single
             Discard, and a Discard that appeared to undo a deleted company would be a control lying about

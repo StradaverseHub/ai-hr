@@ -207,8 +207,6 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
   const multi=(name:string,label:string,options:{value:string;label:string}[]):FilterField=>({kind:'multi',name,label,ariaLabel:label,options,removeAriaLabel:t('removeFilter',{label})});
   filterFields.push(
    multi('bu',to('businessUnit'),[...uniqueOptions([...organisationChoices.companies.map(c=>({value:c.businessUnitId,label:c.businessUnit})),...organisationChoices.rows.map(row=>({value:row.businessUnitId,label:row.businessUnit}))]),blankOption]),
-   multi('parent',to('parentCompany'),uniqueOptions(organisationChoices.companies.map(c=>({value:c.parentCompanyId,label:c.parentCompany})))),
-   multi('group',to('businessGroup'),uniqueOptions(organisationChoices.companies.map(c=>({value:c.businessGroupId,label:c.businessGroup})))),
    multi('grade',to('jobGrade'),[...['H',...Array.from({length:12},(_,i)=>String(i+12))].map(value=>({value,label:value})),blankOption]),
    multi('position',to('position'),[...uniqueOptions(organisationChoices.rows.map(row=>({value:row.positionId,label:row.position}))),blankOption]),
    {kind:'select',name:'confirmation',label:to('confirmation'),ariaLabel:to('confirmation'),allLabel:to('all'),options:[{value:'confirmed',label:to('confirmed')},{value:'unconfirmed',label:to('unconfirmed')}],removeAriaLabel:t('removeFilter',{label:to('confirmation')})},
@@ -216,7 +214,7 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
    multi('quality',to('quality'),(['missing_business_unit','missing_job_grade','missing_direct_superior','company_not_in_structure','suspected_duplicate'] as const).map(value=>({value,label:to(value)}))),
   );
   const params=personnelQueryParams(sp),filterValues:Record<string,string|string[]|undefined>={};
-  for(const [key,value] of params)filterValues[key]=['companies','bu','parent','group','grade','position','quality','dept','type','bucket'].includes(key)?value.split(','):value;
+  for(const [key,value] of params)filterValues[key]=['companies','bu','grade','position','quality','dept','type','bucket'].includes(key)?value.split(','):value;
   // aa045103 — the column header filters read the SAME applied values and option lists as this dialog.
   const choiceField=(name:string)=>filterFields.find(field=>field.name===name);
   const choiceFilters=Object.fromEntries(Object.entries(PERSONNEL_CHOICE_COLUMN_PARAMS).map(([column,param])=>{const field=choiceField(param);const options=field&&(field.kind==='multi'||field.kind==='select')?field.options:[];const blank=PERSONNEL_BLANKABLE_CHOICE_PARAMS.includes(param);return [column,{param,options:options.filter(option=>option.value!==PERSONNEL_BLANK_VALUE),selected:[...new Set(String(params.get(param)??'').split(',').filter(Boolean))],blankLabel:blank?blankOption.label:undefined}];}));

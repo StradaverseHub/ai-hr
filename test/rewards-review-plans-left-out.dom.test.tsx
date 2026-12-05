@@ -36,8 +36,8 @@ describe('Review Plans companies left out',()=>{
   expect(grid).not.toHaveBeenCalled();expect(screen.queryByRole('combobox',{name:'Business Unit'})).toBeNull();expect(screen.queryByText('No companies match these filters.')).toBeNull();
   expect(details().open).toBe(true);expect(within(details()).getByText('4 companies left out')).toBeTruthy();
   const rows=within(details()).getAllByRole('listitem');expect(rows).toHaveLength(4);
-  const expected=[['Alpha Glass Fictional Sdn Bhd','No Business Unit in the Group structure','Set up in People Management'],['Gamma Blocks Fictional Sdn Bhd','Parent company is not available in the Group structure','Check it in People Management'],['Delta Trading Fictional Sdn Bhd','Group structure not published yet','Publish it in People Management']] as const;
-  expected.forEach(([company,reason,fix],index)=>{const row=rows[index];expect(row).toHaveTextContent(company);expect(row).toHaveTextContent(reason);expect(within(row).getByRole('link',{name:fix})).toHaveAttribute('href','/admin/organization/organisation-tagging');});
+  const expected=[['Alpha Glass Fictional Sdn Bhd','No Business Unit set for this company','Set it on the Organization page'],['Gamma Blocks Fictional Sdn Bhd','Parent company is not available','Check it on the Organization page'],['Delta Trading Fictional Sdn Bhd','Business Units are not set up yet','Set them up on the Organization page']] as const;
+  expected.forEach(([company,reason,fix],index)=>{const row=rows[index];expect(row).toHaveTextContent(company);expect(row).toHaveTextContent(reason);expect(within(row).getByRole('link',{name:fix})).toHaveAttribute('href','/admin/organization?unmapped=1');});
   expect(rows[3]).toHaveTextContent('Archived company');expect(within(rows[3]).queryByRole('link')).toBeNull();
  });
  it('keeps the grid and a closed list when companies are ready, and the filter message when only filters empty it',async()=>{

@@ -547,6 +547,14 @@
       "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it."
     },
     {
+      "tag": "Combobox",
+      "context": "historySelect",
+      "nameExpression": "`history.${field}`",
+      "hidden": false,
+      "occurrences": 1,
+      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it. de4294b2: the long Department, Position, Business Unit and Location lists of the same field render as the searchable Combobox (same name, same posted id); Company and Employment Type stay on the select entry."
+    },
+    {
       "tag": "input",
       "context": "MovementNewEvent",
       "name": "historicalPageMode",
@@ -1035,6 +1043,14 @@
       "hidden": false,
       "occurrences": 1,
       "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment.",
+      "nameExpression": "`history.${field}`"
+    },
+    {
+      "tag": "Combobox",
+      "context": "HistoryMovementEditForm",
+      "hidden": false,
+      "occurrences": 1,
+      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment. de4294b2: the long Department, Position, Business Unit and Location lists of the same field render as the searchable Combobox (same name, same posted id); Company and Employment Type stay on the select entry.",
       "nameExpression": "`history.${field}`"
     }
   ],

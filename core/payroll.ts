@@ -223,6 +223,87 @@ export class BatchNotDraftError extends Error {
   }
 }
 
+/** 82a98bda — the draft the operator asked to delete is not there for them: already deleted (a second submit of
+ *  the same Delete), or outside their payroll scope. Typed so the list can say so instead of the general failure. */
+export class DraftBatchNotFoundError extends Error {
+  constructor() {
+    super('Draft payroll run not found');
+    this.name = 'DraftBatchNotFoundError';
+  }
+}
+
+/**
+ * 82a98bda — WHY A DRAFT CANNOT BE DELETED, BY THE RECORD THAT STILL NAMES IT.
+ *
+ * Every foreign key to payroll_batch(id) is either cleared by teardownDraftChildren, set aside by its own
+ * ON DELETE rule, or listed here. A listed link is a record another owner still relies on, and deleting the draft
+ * underneath it would lose money or history silently, so the delete is refused and the operator is told which
+ * record it is (the reporter's "display the actual reason instead of the generic error message"):
+ *   - rewards: a Reward review POSTED into this run. Posting wrote its bonus / increment amounts into this run's
+ *     inputs (packs/rewards/service.ts postRewardUnit); detaching the review would leave it Posted with those
+ *     amounts gone. The review owner, not payroll, decides what happens to a posting.
+ *   - leave: a leave-pay exception raised against this run (0572), open or resolved into it. The app role
+ *     cannot write those rows, and a resolved one records a pay correction.
+ *   - loan: a loan instalment APPLIED by this run (only processing sets it; Reset clears it). Never on a draft
+ *     in normal operation; listed so a stray row is named rather than reported as a general failure.
+ *   - attendance: the retired attendance-formula overtime binding and its result events (3704/3706, retired
+ *     by 4201). The result events are append-only, so they can never be removed to make way.
+ * test/payroll-draft-delete-links-db.test.ts reads every live foreign key to payroll_batch and fails when one is
+ * in neither this map nor DRAFT_DELETE_CLEARED_LINKS, so a new link cannot quietly bring this failure back.
+ */
+export const DRAFT_DELETE_BLOCKING_LINKS = {
+  reward_unit_posted_batch_id_fkey: 'rewards',
+  payroll_leave_exception_batch_id_fkey: 'leave',
+  payroll_leave_exception_adjustment_batch_id_fkey: 'leave',
+  loan_repayment_applied_batch_id_fkey: 'loan',
+  attendance_formula_ot_binding_batch_id_fkey: 'attendance',
+  attendance_formula_result_event_batch_id_fkey: 'attendance',
+} as const;
+export type DraftDeleteBlockReason = (typeof DRAFT_DELETE_BLOCKING_LINKS)[keyof typeof DRAFT_DELETE_BLOCKING_LINKS] | 'tax' | 'history' | 'linked';
+
+/** 82a98bda — the payslip-level links that can refuse teardownDraftChildren's payslip delete. Reset removes a run's
+ *  income-tax corrections before it returns the run to Draft (7765/7775), so these should never name a draft's
+ *  payslip; when one does, the operator is told which kind of record holds it. */
+const DRAFT_DELETE_PAYSLIP_LINKS: Readonly<Record<string, DraftDeleteBlockReason>> = {
+  payroll_tax_basis_revision: 'tax',
+  payroll_tax_basis_replacement: 'tax',
+  payroll_history_import_snapshot: 'history',
+};
+
+/** 82a98bda — the links teardownDraftChildren clears (deletes or detaches) before the run row goes. Links whose
+ *  ON DELETE rule is CASCADE or SET NULL need no entry: the database handles them. */
+export const DRAFT_DELETE_CLEARED_LINKS: ReadonlySet<string> = new Set([
+  'claim_request_payroll_batch_id_payroll_batch_id_fk',
+  'loan_repayment_reserved_batch_id_fkey',
+  'payroll_batch_component_batch_id_payroll_batch_id_fk',
+  'payroll_employee_result_history_batch_id_fk',
+  'payroll_individual_txn_batch_id_fkey',
+  'payroll_input_batch_id_payroll_batch_id_fk',
+  'payroll_reprocess_job_batch_id_fk',
+  'payroll_status_history_batch_id_fk',
+  'payroll_statutory_adjustment_batch_id_fkey',
+  'payroll_step_up_challenge_batch_id_fk',
+  'payslip_batch_id_payroll_batch_id_fk',
+]);
+
+/** 82a98bda — the draft is still named by a record listed in DRAFT_DELETE_BLOCKING_LINKS ('linked' = a link no map
+ *  knows yet). Nothing was changed: the whole delete ran in one transaction and was rolled back. */
+export class DraftDeleteBlockedError extends Error {
+  constructor(readonly reason: DraftDeleteBlockReason, options?: { cause?: unknown }) {
+    super(`Draft payroll run is still linked (${reason})`, options);
+    this.name = 'DraftDeleteBlockedError';
+  }
+}
+
+/** The blocking reason behind a refused draft delete, or undefined when `e` is not a foreign-key refusal. Names
+ *  only (constraint), never values (lib/db-error). */
+export function draftDeleteBlockReason(e: unknown): DraftDeleteBlockReason | undefined {
+  const detail = pgErrorDetail(e);
+  if (detail.sqlState !== '23503') return undefined;
+  const known = detail.constraint ? (DRAFT_DELETE_BLOCKING_LINKS as Record<string, DraftDeleteBlockReason>)[detail.constraint] : undefined;
+  return known ?? (detail.table ? DRAFT_DELETE_PAYSLIP_LINKS[detail.table] : undefined) ?? 'linked';
+}
+
 /**
  * 3a092cf0 — a MONTHLY election may only be stamped onto the month's REGULAR run.
  *
@@ -2908,6 +2989,15 @@ export async function teardownDraftChildren(tx: Tx, ctx: SessionContext, batchId
     .delete(payrollStepUpChallenge)
     .where(eq(payrollStepUpChallenge.batchId, batchId))
     .returning({ id: payrollStepUpChallenge.id });
+  // 82a98bda — statutory overrides keyed against this run (2961a7ae, 0430). They are stored as INPUTS of the run,
+  // one row per (batch, employment), exactly like payroll_input above, and only a processed run writes them; a
+  // run reset back to Draft keeps them so its next processing reapplies them. When that draft is deleted they
+  // belong to nothing, and their NOT NULL batch_id (no ON DELETE action) would refuse the delete (one candidate cause of the reported failure; the production constraint name was not
+  // available when this was written).
+  const statutoryAdjustments = await tx
+    .delete(payrollStatutoryAdjustment)
+    .where(eq(payrollStatutoryAdjustment.batchId, batchId))
+    .returning({ id: payrollStatutoryAdjustment.id });
   // Note: the child-row deletes above are covered by the batch-level teardown/deleted event the caller
   // appends (their per-row history lives on their own aggregates' earlier events); only the two rows with
   // cross-aggregate state (loan reservation, claim link) get per-row events here.
@@ -2945,6 +3035,7 @@ export async function teardownDraftChildren(tx: Tx, ctx: SessionContext, batchId
       resultHistory: resultHistory.length,
       reprocessJobs: reprocessJobs.length,
       stepUpChallenges: stepUpChallenges.length,
+      statutoryAdjustments: statutoryAdjustments.length,
     },
   };
 }
@@ -2981,12 +3072,20 @@ export async function deleteDraftBatch(ctx: SessionContext, p: { batchId: string
       .from(payrollBatch)
       .where(eq(payrollBatch.id, p.batchId))
       .limit(1).for('update');
-    const batch=withRunPayPeriod(batchRow,()=>new Error('batch not found'));
+    const batch=withRunPayPeriod(batchRow,()=>new DraftBatchNotFoundError());
     if (batch.status !== 'draft') throw new BatchNotDraftError();
 
-    const teardown = await teardownDraftChildren(tx, ctx, p.batchId);
-
-    await tx.delete(payrollBatch).where(eq(payrollBatch.id, p.batchId));
+    // 82a98bda — a foreign-key refusal anywhere in the teardown or the final delete names the record that still
+    // holds this draft. The transaction rolls back as before; only the error the caller sees is now specific.
+    let teardown: Awaited<ReturnType<typeof teardownDraftChildren>>;
+    try {
+      teardown = await teardownDraftChildren(tx, ctx, p.batchId);
+      await tx.delete(payrollBatch).where(eq(payrollBatch.id, p.batchId));
+    } catch (e) {
+      const reason = draftDeleteBlockReason(e);
+      if (reason) throw new DraftDeleteBlockedError(reason, { cause: e });
+      throw e;
+    }
 
     // Orphan-parent cleanup: delete the pay_period only when NO sibling run still references it and it
     // is still 'open' (guard: never delete a closed statutory month — the 0067 trigger also enforces it).
@@ -4536,7 +4635,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           isModuleEnabled(ctx, 'typed_pay_components'),settingEnabled(ctx,'payroll.individual_txn_pay_enabled'),ctx,
         );
         const blockedRows = [
-          ...(addChecks.organisationGrouping??[]).map(r=>({...r,gap:'pending Group structure tagging: '+r.reason})),
+          ...(addChecks.organisationGrouping??[]).map(r=>({...r,gap:'Business Unit tagging pending (set the company\'s Business Unit on the Organization page): '+r.reason})),
           ...addChecks.missingCompensation.map((r) => ({ ...r, gap: 'no current salary record' })),
           // r369 — `zeroBasic` is now the daily/hourly-no-rate leg only, so the gap names it. The
           // no-monthly-basic population is NOT a blocker here: whether they can be reprocessed depends on

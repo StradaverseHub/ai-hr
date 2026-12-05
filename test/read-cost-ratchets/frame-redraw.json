@@ -35,7 +35,6 @@
  "app/admin/lifecycle/actions.ts | page revalidatePath": 1,
  "app/admin/lifecycle/onboarding/settings.tsx | router refresh": 1,
  "app/admin/loans/actions.ts | page revalidatePath": 6,
- "app/admin/organization/organisation-tagging-actions.ts | page revalidatePath": 3,
  "app/admin/organization/statutory-tab-actions.ts | page revalidatePath": 3,
  "app/admin/pay-components/actions.ts | page revalidatePath": 5,
  "app/admin/pay-components/import-pay-items.tsx | router refresh": 1,

@@ -1,3 +1,30 @@
+# Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
+
+Reserve `8230_company_business_unit_owner`, journal index `11630`, timestamp `1795495008230`, SQL SHA-256
+`50c532f2b11a7d608af5a13f14bd27cec98532102ae3039ecaf4a8b55e2c00cb`. Built on main `fabaa5f372`, whose journal ends at
+`8170` (index `11570`). Allocated by the coordinator above the unapplied reservations `8190` (Cycle readiness, c0d8f827)
+and `8210` (6c833a14, other branches); its timestamp is above 8210's. Depends on 2126 (the organisation run, mapping,
+`company_org_mapping_at`, `company_org_resolve`, `company_org_hr`, `company_org_bu_usable`, `company_org_append_event`
+and its audit permit), 3701 (run access), 5121, the bulk-job kernel tables and 8170 (`company_business_unit_facts`,
+the Review Plans outbox on `organisation-tag-run.published`). Applies as the restricted owner. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Hash change before first application (5 December 2026, release controller, gate 47445168099): `app.company_bu_doer_authorised` copied 2126's `company_org_hr` body from before 5071, so it read the stored `access_capability` catalogue; it now reads `app.access_capability_effective(app.current_tenant_id())` as 5071 made `company_org_hr` do (test/workforce-capability-publication.test.ts). The earlier SHA-256 `3c9312e9…` was never applied on any installation (staging's ledger ended at 8210) and no other branch carried it.
+
+No new table. New columns on the existing RLS-forced, owner-only `company_organisation_run` (`batch_id`, `company_id`,
+`request_reason`, `closed_reason`, `closed_at`, `retag_job_id`) and `company_organisation_mapping`
+(`before_business_unit_id`); the kind and state CHECKs are dropped and re-added with `business_unit` and `closed` after
+a review of every writer (only the 2126 definers and the new 8230 definers write these tables). New bulk-job kind
+`company_business_unit_retag`. New definers: request / decide / withdraw a Business Unit change, the re-tag plan and
+start (refused while a job of the batch is queued or running), the Group Rewards confirmation's same-transaction
+admission under the doer (`company_business_unit_retag_admit`: the doer's real current grants, set only around the
+kernel enqueue and restored), the job's once-per-job authority re-check that releases the lines to owed
+(`company_business_unit_retag_authorised`), the list, choices, waiting-for-me, batch and history reads, and the owner-only data step
+`app.company_organisation_close_open_runs` (run separately by `scripts/company-organisation-close-open-runs.ts`, dry run
+first; deployment does not run it). Revokes the application EXECUTE on the old run workflow functions. Adds one typed
+branch to `app.guard_letter_notification` (the 6300 needle-replace pattern) for the checker notice of a Business Unit
+change (`app.company_bu_notice_valid`), and widens the `notification_audience_xor` CHECK by that one kind (NOT VALID, then VALIDATE).
+
 # Board 6c833a14: Payroll Exclusion, 4 December 2026
 
 Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256

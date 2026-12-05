@@ -14,7 +14,7 @@ import {changeCompanyRegistrationClassification} from '../core/company-registrat
 import {defaultPolicy} from '../packs/rewards/model';
 import {rewardReviewPlans,previewRewardYear,createRewardYear,previewRewardPlanGrid,refreshRewardPlanGridReview,saveRewardPlanGrid,rewardPlanBulkEdits,enqueueRewardPlanReviews,type RewardPlanGridEdit} from '../packs/rewards/review-plans';
 import {rewardPlanReviewsJobHandler} from '../packs/rewards/review-plans-job';
-import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
+import {publishBusinessUnits,publishLegacyGroupStructureMapping} from './helpers/company-business-unit-fixture';
 import {todayInKualaLumpur} from '../lib/hr-date';
 let b:Base,bu:string;
 const reason='Approved annual configuration for fictional companies';
@@ -197,13 +197,14 @@ it('completes a grid-created review exactly as createRewardUnitTx does, and both
 },240_000);
 
 /** Board 347ff415: every company in scope is in the grid or "Companies left out", never both and never neither. */
+/** A Business Unit change through the Organization page owner (board bdaae643). A company "losing" its Business Unit
+ * is a kept mapping the removed Group structure page published without one (owner fixture): the page cannot write it. */
 async function publishStructure(changes:{companyId:string;businessUnitId:string|null}[],effectiveOn:string){
  const ctx=adminCtx(b),checker=await setupChecker(ctx);
  const parents=await owner.db.execute<{id:string;parent:string|null}>(sql`select id,parent_company_id as parent from company where tenant_id=${b.tenantId}::uuid`);
- const id=await prepareCompanyOrganisationRun(ctx,{kind:'mapping',companyIds:changes.map(c=>c.companyId),effectiveOn,changes:changes.map(c=>({...c,parentCompanyId:parents.find(p=>p.id===c.companyId)?.parent??null}))});
- const {run}=await companyOrganisationRunReport(checker,id);await decideCompanyOrganisationRun(checker,{id,digest:run.digest,approve:true,reason:'Independent review of fictional company structure'});
- let result=await processCompanyOrganisationRun(ctx,id);for(let step=0;result.state==='staging'&&step<100;step++)result=await processCompanyOrganisationRun(ctx,id);
- expect(result.state).toBe('published');
+ for(const c of changes.filter(c=>c.businessUnitId===null))await publishLegacyGroupStructureMapping({tenantId:b.tenantId,requestedBy:ctx.userId!,checkedBy:checker.userId!,effectiveOn,companyId:c.companyId,businessUnitId:null,parentCompanyId:parents.find(p=>p.id===c.companyId)?.parent??null});
+ const units=changes.filter((c):c is {companyId:string;businessUnitId:string}=>c.businessUnitId!==null);
+ if(units.length)await publishBusinessUnits(ctx,checker,{effectiveOn,changes:units,reason:'Independent review of fictional company Business Units'});
 }
 const newCompany=async(legalName:string,values:{currency?:string;archivedAt?:Date}={})=>(await owner.db.insert(company).values({tenantId:b.tenantId,legalName,...values}).returning())[0].id;
 const newUnit=async(companyId:string,code:string)=>(await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId,code,name:'Fictional unit '+code,label:'Fictional unit '+code}).returning())[0].id;

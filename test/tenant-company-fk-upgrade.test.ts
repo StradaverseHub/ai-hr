@@ -368,6 +368,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11590,version:'7',when:1795495008190,tag:'8190_reward_cycle_readiness_year',breakpoints:true},
  // Board 6c833a14 — Payroll Exclusion: one new table with its company/tenant key, grants and row security.
  {idx:11610,version:'7',when:1795495008210,tag:'8210_payroll_exclusion',breakpoints:true},
+ // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
+ {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
  // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions, no key).
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
 ];
@@ -1762,6 +1764,32 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
+   // 8230 (bdaae643): the Business Unit change commands and reads, and the re-tag admission/plan/start, are the
+   // application's; the company_bu_* helpers and the owner-only close-open-runs data step have no grant.
+   {fn:'app.company_bu_at(uuid,date)',app:false},
+   {fn:'app.company_bu_doer_authorised(uuid,uuid[])',app:false},
+   {fn:'app.company_bu_independent(uuid,uuid)',app:false},
+   {fn:'app.company_bu_group_rewards()',app:false},
+   {fn:'app.company_bu_may_check(uuid,uuid)',app:false},
+   {fn:'app.company_bu_user_name(uuid)',app:false},
+   {fn:'app.company_bu_footprint()',app:false},
+   {fn:'app.company_bu_population(uuid,date)',app:false},
+   {fn:'app.company_bu_checker_recipients(uuid,uuid[])',app:false},
+   {fn:'app.company_bu_notice_valid(notification)',app:false},
+   {fn:'app.company_business_unit_preview(jsonb)',app:true},
+   {fn:'app.request_company_business_unit(jsonb)',app:true},
+   {fn:'app.decide_company_business_unit(uuid,boolean,text)',app:true},
+   {fn:'app.withdraw_company_business_unit(uuid,uuid)',app:true},
+   {fn:'app.company_business_unit_retag_plan(uuid)',app:true},
+   {fn:'app.company_business_unit_retag_started(uuid,uuid)',app:true},
+   {fn:'app.company_business_unit_retag_admit(uuid)',app:true},
+   {fn:'app.company_business_unit_retag_authorised(uuid,uuid)',app:true},
+   {fn:'app.company_business_unit_list(uuid[])',app:true},
+   {fn:'app.company_business_unit_choices(uuid[])',app:true},
+   {fn:'app.company_business_unit_waiting_for_me()',app:true},
+   {fn:'app.company_business_unit_batch(uuid)',app:true},
+   {fn:'app.company_business_unit_history(uuid)',app:true},
+   {fn:'app.company_organisation_close_open_runs(uuid,boolean)',app:false},
    // 8270 (182c7136 + 88e26a6f): the nightly sync's admission, held proofs, runner and writer checks, run steps and the
    // legacy-year rule are owner only (the worker's fixed system kind); the roster (authorize-first: Group Rewards for
    // the review, the held sync or the person's own correction), the recorder and finish (runner or correction held), the
@@ -3633,11 +3661,22 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(beforeSetupGrant).toBeTruthy();
   expect(await storage.client`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as ins,has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as upd,
    has_table_privilege('ai_hr_app','public.reward_setup_grant','SELECT') as sel`).toEqual([{ins:false,upd:false,sel:true}]);
+  // 8230 (bdaae643) removes the old Group structure run workflow from application execution: the Organization page's
+  // Business Unit definers replace it. Each keeps its owner EXECUTE only; everything else about it is unchanged.
+  const revokedBy8230=['app.prepare_company_organisation_run(jsonb)','app.decide_company_organisation_run(uuid,text,boolean,text)','app.process_company_organisation_run(uuid,integer)',
+   'app.begin_company_organisation_publication(uuid)','app.company_organisation_projection_rows(uuid)','app.finish_company_organisation_publication(uuid)','app.company_organisation_options()',
+   'app.company_organisation_run_view(uuid)','app.company_organisation_run_report(uuid,integer,integer)'];
+  const beforeAclOf=(fn:string)=>beforePerformancePrivileges.functions.find(row=>row.fn===fn)?.acl;
+  for(const fn of revokedBy8230){
+   expect(beforeAclOf(fn),fn).toBeTruthy();
+   const [revoked]=await storage.client`select has_function_privilege('ai_hr_app',to_regprocedure(${fn}),'EXECUTE') as app_execute`;
+   expect(revoked,fn).toEqual({app_execute:false});
+  }
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
    columns:afterPerformancePrivileges.columns.filter(row=>!isCustomPcbGrant(row)&&row.rel!==receiptTable&&row.rel!==clockTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
-   functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)),
+   functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)).map(row=>revokedBy8230.includes(row.fn)?{...row,acl:beforeAclOf(row.fn)}:row),
    policies:afterPerformancePrivileges.policies.filter(row=>!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)).map(row=>
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
