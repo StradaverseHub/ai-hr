@@ -175,6 +175,46 @@ describe('343ae9cf Cycle readiness live checks',()=>{
   expect(windowed.windowOpens).toBe('2026-11-02');expect(windowed.checks.C01.status).toBe('ok');
   await stateSet(unitB,governance());
  },180_000);
+ // 8310 restates app.reward_cycle_readiness after 8290 restated it (release controller, 5 December 2026): one read must
+ // carry 8290's D05 / M05 (YER Branch values and the rating table) and 8310's D04 (the IR / ER case list) together, and
+ // the change-log area check must keep 8290's branch_rating and yer_branch beside 8310's er_case.
+ it('keeps 8290 D05 / M05 and 8310 D04 in the one installed readiness read',async()=>{
+  expect(await issues(),'clean fixture').toEqual([]);
+  expect((await read()).checks.D04).toMatchObject({status:'ok',count:0,total:0});
+  const branchId=randomUUID();
+  await policySet(unitA,'bonusStructure','branch');
+  await raw(async tx=>{
+   await tx.execute(sql`insert into reward_branch_rating(id,tenant_id,reward_year,code,name,company_id,rating) values(${branchId}::uuid,${b.tenantId}::uuid,${year},'TPG','Fictional Taiping',${b.companyId}::uuid,null)`);
+   await tx.execute(sql`insert into reward_yer_branch(tenant_id,employment_id,reward_year,branch_rating_id,segment,source)
+    values(${b.tenantId}::uuid,${staff[0].actor.employmentId}::uuid,${year},${branchId}::uuid,'Sales','edited')`);
+   await tx.execute(sql`insert into reward_er_case(tenant_id,employment_id,company_id,reward_year,case_ref,recorded_on,source)
+    values(${b.tenantId}::uuid,${staff[2].actor.employmentId}::uuid,${companyB}::uuid,${year},'IR-RD-1','2026-11-02','manual'),
+     (${b.tenantId}::uuid,${staff[3].actor.employmentId}::uuid,${companyB}::uuid,${year},'IR-RD-2','2026-11-03','manual'),
+     (${b.tenantId}::uuid,${staff[3].actor.employmentId}::uuid,${companyB}::uuid,${year-1},'IR-RD-0','2025-11-03','manual')`);
+  });
+  try{
+   // staff[1] has no YER Branch (D05 1); the one YER Branch with people is unrated (M05 1 of 1); two people of 2026 have an
+   // active case and the 2025 case is another year (D04 total 2, both recorded before the cycle's 10 December decision date).
+   const r=await read();
+   expect(await issues()).toEqual([['D05',1],['M05',1]]);
+   expect(r.checks.D05).toMatchObject({status:'issue',count:1});
+   expect(r.checks.M05).toMatchObject({status:'issue',count:1,total:1});
+   expect(r.checks.D04).toMatchObject({status:'ok',count:0,total:2});
+   await raw(tx=>tx.execute(sql`update reward_er_case set status='closed',closed_at=now(),closed_reason='Fictional case closed after review' where case_ref='IR-RD-2'`));
+   expect((await read()).checks.D04).toMatchObject({total:1});
+   // One recorded after the decision date is D04's issue, beside 8290's two.
+   await raw(tx=>tx.execute(sql`update reward_er_case set recorded_on='2026-12-20' where case_ref='IR-RD-1'`));
+   expect(await issues()).toEqual([['D04',1],['D05',1],['M05',1]]);
+   const [area]=await owner.db.execute<{def:string}>(sql`select pg_get_constraintdef(oid) as def from pg_constraint where conname='reward_config_change_area_check'`);
+   for(const value of ['salary','bonus','pat','plan','shared','exemption','senior','upload','preparation','access','role_permission','group_role','limit','offcycle','branch_rating','yer_branch','er_case'])
+    expect(area.def,value).toContain(`'${value}'::text`);
+  }finally{
+   await raw(async tx=>{await tx.execute(sql`delete from reward_er_case where tenant_id=${b.tenantId}::uuid`);
+    await tx.execute(sql`delete from reward_yer_branch where tenant_id=${b.tenantId}::uuid`);await tx.execute(sql`delete from reward_branch_rating where tenant_id=${b.tenantId}::uuid`);});
+   await policySet(unitA,'bonusStructure','standard');
+  }
+  expect(await issues(),'restored').toEqual([]);
+ });
 });
 
 describe('343ae9cf sign-off, authority, opening and the release gate',()=>{

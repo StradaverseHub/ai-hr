@@ -34,8 +34,8 @@ export async function DataCheckView({data,sp,today,tag}:{data:RewardDataCheck;sp
  const incPill=(row:RewardDataCheckRow)=>{const state=rewardIncrementState(row);
   return<><HomePill tone={state==='eligible'?'ok':state==='nil'?'mute':state==='decide'?'warn':'block'}>{t(`pill.${state}`)}</HomePill>
    {state!=='eligible'&&<div className="mt-1 text-[12.5px] text-muted-foreground">{state==='decide'?t('reasons.waiting',{kind:row.case.pip&&row.case.pipDecision==='pending'?'PIP':'ER'}):reasonText(row,'increment')}</div>}</>;};
- const flags=(row:RewardDataCheckRow)=><div className="flex flex-wrap gap-1">{(['pip','er','notice','senior','bgDirect','ecDirect'] as const).filter(k=>row.flags[k]).map(k=>
-  <HomePill key={k} tone={k==='pip'||k==='er'||k==='notice'?'warn':'mute'}>{t(`flags.${k}`)}</HomePill>)}</div>;
+ const flags=(row:RewardDataCheckRow)=><div className="flex flex-wrap gap-1">{(['pip','er','irEr','notice','senior','bgDirect','ecDirect'] as const).filter(k=>row.flags[k]).map(k=>
+  <HomePill key={k} tone={k==='pip'||k==='er'||k==='irEr'||k==='notice'?'warn':'mute'}>{t(`flags.${k}`)}</HomePill>)}</div>;
  const decision=(row:RewardDataCheckRow)=>{
   if(!row.case.pip&&!row.case.er)return<span className="text-muted-foreground">—</span>;
   const parts=[row.case.pip?{k:'pip',v:row.case.pipDecision}:null,row.case.er?{k:'er',v:row.case.erDecision}:null].filter(Boolean) as {k:'pip'|'er';v:string}[];
@@ -44,13 +44,15 @@ export async function DataCheckView({data,sp,today,tag}:{data:RewardDataCheck;sp
    :<HomePill key={p.k} tone="ok">{t(`decide.outcomes.${p.k}.${p.v}`)}</HomePill>)}
    {row.case.decidedAt&&<div className="text-[12px] text-muted-foreground">{t('decide.by',{name:row.case.decidedByName??t('groupRewards'),pbp:row.case.agreedWith??t('pbp'),date:when(tag,row.case.decidedAt)})}</div>}
    {row.case.reason&&<div className="text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{row.case.reason}</div>}
-   {data.canAct&&!row.opened&&<Link href={dataCentreHref(sp,{tab:'check',decide:row.entryId},`#dc-${row.entryId}`)} className="text-[12.5px] font-semibold text-primary hover:underline">{t('decide.button')} ›</Link>}
+   {data.canAct&&!row.opened&&(row.case.pip||row.case.er)&&<Link href={dataCentreHref(sp,{tab:'check',decide:row.entryId},`#dc-${row.entryId}`)} className="text-[12.5px] font-semibold text-primary hover:underline">{t('decide.button')} ›</Link>}
    {data.canAct&&row.opened&&<div className="text-[12px] text-muted-foreground">{t('decide.reopen')}</div>}
   </div>;
  };
  const decidePanel=(row:RewardDataCheckRow)=>{
   const company=data.companies.find(c=>c.unitId===row.unitId);
-  const options=[...(row.case.pip?[['pip:confirm','pip.confirm'],['pip:lift','pip.lift']]:[]),...(row.case.er?[['er:in','er.in'],['er:out','er.out']]:[]),['erCase:'+(row.case.er?'unmark':'mark'),row.case.er?'unmarkEr':'markEr']];
+  // 5932fc04: IR / ER cases are recorded on the IR / ER cases tab and need no decision (no "mark as ER" here). The PIP
+  // decision stays; an Employee Core ER mark with no case in the list (row.case.er) keeps its older decision.
+  const options=[...(row.case.pip?[['pip:confirm','pip.confirm'],['pip:lift','pip.lift']]:[]),...(row.case.er?[['er:in','er.in'],['er:out','er.out']]:[])];
   return<tr><td colSpan={6} className="bg-muted/40 px-4 py-4">
    <ActionNavigateForm action={decideCaseAction} className="grid max-w-3xl gap-3">
     <input type="hidden" name="back" value={back}/><input type="hidden" name="unitId" value={row.unitId}/><input type="hidden" name="entryId" value={row.entryId}/><input type="hidden" name="revision" value={row.revision}/>
@@ -135,7 +137,7 @@ export async function DataCheckView({data,sp,today,tag}:{data:RewardDataCheck;sp
       <td className="px-3 py-3"><HomePill tone={row.bonusReason?'block':'ok'}>{row.bonusReason?t('pill.out'):t('pill.eligible')}</HomePill>{row.bonusReason&&<div className="mt-1 text-[12.5px] text-muted-foreground">{reasonText(row,'bonus')}</div>}</td>
       <td className="px-3 py-3">{flags(row)}</td>
       <td className="px-3 py-3">{decision(row)}</td></tr>,
-     ...(data.canAct&&sp.decide===row.entryId&&!row.opened?[<DecideRow key={'d'+row.entryId}>{decidePanel(row)}</DecideRow>]:[]),
+     ...(data.canAct&&sp.decide===row.entryId&&!row.opened&&(row.case.pip||row.case.er)?[<DecideRow key={'d'+row.entryId}>{decidePanel(row)}</DecideRow>]:[]),
     ])])}</tbody>
   </table>{!data.rows.length&&<p className="p-4 text-sm text-muted-foreground">{t('nobody')}</p>}</div>
   {pages>1&&<nav aria-label={t('pages')} className="flex items-center gap-3 text-sm">

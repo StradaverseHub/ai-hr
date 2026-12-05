@@ -8,7 +8,7 @@
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 
-export const rewardConfigAreas=['salary','bonus','pat','plan','shared','exemption','senior','upload','preparation','access','role_permission','group_role','limit','offcycle','branch_rating','yer_branch'] as const;
+export const rewardConfigAreas=['salary','bonus','pat','plan','shared','exemption','senior','upload','preparation','access','role_permission','group_role','limit','offcycle','branch_rating','yer_branch','er_case'] as const;
 export type RewardConfigArea=typeof rewardConfigAreas[number];
 
 /** One changed value: a cell, a field or a seat. Values are display text; money is formatted by the caller. */

@@ -18,5 +18,6 @@
  "8080_reward_config_item_removal.sql": "test/rewards-full-config-rights-8070-policy-timing.test.ts",
  "8120_reward_group_grant_store.sql": "test/reward-group-grant-8120-policy-timing.test.ts",
  "8210_payroll_exclusion.sql": "test/payroll-exclusion-8210-policy-timing.test.ts",
- "8270_reward_year_data_sync.sql": "test/reward-data-sync-8270-policy-timing.test.ts"
+ "8270_reward_year_data_sync.sql": "test/reward-data-sync-8270-policy-timing.test.ts",
+ "8310_reward_er_cases.sql": "test/reward-er-cases-8310-policy-timing.test.ts"
 }

@@ -18,7 +18,7 @@ import enMessages from '../messages/en.json';
 const root=join(__dirname,'..');
 const messages=(locale:string)=>JSON.parse(readFileSync(join(root,'messages',`${locale}.json`),'utf8')).rewardReadiness;
 const clean:RewardReadinessFacts={c01Bad:0,c01Payroll:'2027-01-25',c02Bad:0,c02CaseDue:'2026-12-10',c04Reviews:0,c04MissingRoles:[],c04Users:11,o02:0,o04Named:2,o04Inactive:0,
- d02:0,d03:0,d05:0,d06:0,d07:0,m01:0,m05:0,b02:0,b06:0,e01:0,e02:0,g01:0};
+ d02:0,d03:0,d04:3,d04Late:0,d04Due:'2026-11-30',d05:0,d06:0,d07:0,m01:0,m05:0,b02:0,b06:0,e01:0,e02:0,g01:0};
 
 describe('343ae9cf Cycle readiness catalogue',()=>{
  it('is the v42 catalogue: 34 items, seven sections in order, v42 codes and section sizes',()=>{
@@ -29,7 +29,7 @@ describe('343ae9cf Cycle readiness catalogue',()=>{
   expect(REWARD_READINESS_CODES.join(' ')).toBe('C01 C02 C03 C04 C05 O01 O02 O03 O04 O05 D01 D02 D03 D04 D05 D06 D07 M01 M02 M03 M04 M05 B01 B02 B03 B04 B05 B06 E01 E02 G01 G02 G03 G04');
   expect(REWARD_READINESS_SECTIONS.map(s=>REWARD_READINESS_ITEMS.filter(i=>i.section===s.key).length)).toEqual([5,5,7,5,6,2,4]);
   expect(new Set(REWARD_READINESS_CODES).size).toBe(34);
-  expect(REWARD_READINESS_LIVE.join(' ')).toBe('C01 C02 C04 O02 O04 D02 D03 D05 D06 D07 M01 M05 B02 B06 E01 E02 G01');
+  expect(REWARD_READINESS_LIVE.join(' ')).toBe('C01 C02 C04 O02 O04 D02 D03 D04 D05 D06 D07 M01 M05 B02 B06 E01 E02 G01');
   // Spot rows copied word for word from v42 RD_ITEMS.
   expect(REWARD_READINESS_ITEMS.find(i=>i.code==='B02')).toEqual({code:'B02',section:'bud',task:'Enter PAT target and achieved for every company',where:'route',
    doneWhen:'9+3 PAT entered; achievement % checked against Finance.',doer:'analyst',checker:'financeLead',timing:'T-3 wks'});
@@ -97,6 +97,12 @@ describe('343ae9cf live checks',()=>{
    expect(checks[code as keyof typeof checks].count,fact).toBe(4);
    expect(checks[code as keyof typeof checks].messages[0].key,fact).toBe(`${code}.issue`);
   }
+  // 5932fc04: D04 counts the year's IR / ER cases; one recorded after the PIP / ER decision date is the issue.
+  expect(rewardReadinessChecks(clean,2026).D04).toEqual({status:'ok',count:0,total:3,messages:[{key:'D04.ok',values:{count:3,year:2026}}]});
+  expect(rewardReadinessChecks({...clean,d04:0},2026).D04.status).toBe('ok');
+  const late=rewardReadinessChecks({...clean,d04Late:2},2026);
+  expect(Object.entries(late).filter(([,c])=>c.status==='issue').map(([k])=>k)).toEqual(['D04']);
+  expect(late.D04).toEqual({status:'issue',count:2,total:3,messages:[{key:'D04.late',values:{count:2,total:3,date:'2026-11-30'}}]});
   expect(rewardReadinessChecks({...clean,d03:2},2027).D03.messages).toEqual([{key:'D03.issue',values:{count:2,year:2027}}]);
   // C04 names the whole-group roles nobody active holds, beside the reviews without a CEO user.
   const roles=rewardReadinessChecks({...clean,c04Reviews:2,c04MissingRoles:['ctro','ec']},2026).C04;

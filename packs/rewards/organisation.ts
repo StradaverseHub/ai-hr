@@ -152,7 +152,7 @@ export async function searchRewardOrgEmployees(ctx:SessionContext,query:string){
 
 const DATE_LABELS:Record<string,string>={joinedBefore:'Joiner cut-off',confirmedBy:'Confirmation cut-off',confirmationPayChangeFrom:'Confirmation with pay change',
  blockedFrom:'Salary increase exclusion window from',blockedTo:'Salary increase exclusion window to',offcycleBlockedFrom:'Off-cycle blocked window from',offcycleBlockedTo:'Off-cycle blocked window to',
- performanceYearFrom:'Performance year from',performanceYearTo:'Performance year to',snapshotDate:'Review snapshot date',caseDecisionBy:'PIP and ER cases decided by',
+ performanceYearFrom:'Performance year from',performanceYearTo:'Performance year to',snapshotDate:'Review snapshot date',caseDecisionBy:'PIP and IR / ER cases decided by',
  'due.bu':'Company CEO submits','due.returned':'Company CEO resubmits after a return','due.bg':'BU CEO approves','due.gr':'Group Rewards sends on','due.ctro':'CTRO sends on',
  'due.ec':'Executive Chairman approves','due.payroll':'Payroll date',offcycleEcGrade:'Off-cycle: Executive Chairman approves from',windowOpens:'Window opens'};
 const flat=(s:RewardCycleSettings|null):Record<string,string|null>|null=>s?{...Object.fromEntries(REWARD_SETTING_DATE_KEYS.map(k=>[k,s[k]])),

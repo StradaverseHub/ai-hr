@@ -33,20 +33,30 @@ describe('Role permissions catalogue',()=>{
  it('sets the agreed defaults that match what the server already allows',()=>{
   const row=(capability:Parameters<typeof rewardDefaultLevel>[1])=>Object.fromEntries(rewardAccessRoles.map(role=>[role,rewardDefaultLevel(role,capability)]));
   // Board 60f1fdcd (migration 5600): Group Rewards, CTRO and HR Admin edit Salary Structures, Bonus Matrices and company PAT.
-  expect(row('salary.view')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'full',ec:'none',pbp:'none',hr_admin:'full',payroll:'none'});
+  expect(row('salary.view')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'full',ec:'none',pbp:'none',hr_admin:'full',payroll:'none',er_contact:'none'});
   expect(row('bonus.view')).toEqual(row('salary.view'));expect(row('pat.manage')).toEqual(row('salary.view'));
-  expect(row('senior.manage')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'full',ec:'view',pbp:'none',hr_admin:'full',payroll:'none'});
-  expect(row('restricted.view')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'step',ctro:'step',ec:'step',pbp:'none',hr_admin:'none',payroll:'none'});
+  expect(row('senior.manage')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'full',ec:'view',pbp:'none',hr_admin:'full',payroll:'none',er_contact:'none'});
+  expect(row('restricted.view')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'step',ctro:'step',ec:'step',pbp:'none',hr_admin:'none',payroll:'none',er_contact:'none'});
   // Board 44c00a5d (8070): Group Rewards, CTRO and HR Admin always hold Full on every configuration, data and access row;
   // nobody else gains anything.
   for(const capability of ['access.manage','readiness.manage','eligibility.manage','approvalmatrix.view','rules.view','datacentre.view','data.check','snapshot.refresh','limits.view'] as const){
    for(const role of ['gr','ctro','hr_admin'] as const)expect(rewardDefaultLevel(role,capability)).toBe('full');
   }
   expect(rewardDefaultLevel('ec','access.manage')).toBe('none');expect(rewardDefaultLevel('pbp','rules.view')).toBe('view');expect(rewardDefaultLevel('ec','limits.view')).toBe('view');
-  expect(row('plans.manage')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'full',ec:'view',pbp:'none',hr_admin:'full',payroll:'none'});
+  expect(row('plans.manage')).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'full',ec:'view',pbp:'none',hr_admin:'full',payroll:'none',er_contact:'none'});
   // PBP has no case decision in SQL (app.reward_role_native_capability), so the grid no longer claims View only.
   expect(rewardDefaultLevel('pbp','cases.decide')).toBe('none');
   expect(rewardDefaultLevel('proxy_bg','offcycle.decide')).toBe('step');
+ });
+ it('adds the Group ER contact with Data Centre › IR / ER cases only (boards 5932fc04 + 8144aa3b, migration 8310)',()=>{
+  expect(rewardAccessRoles).toContain('er_contact');
+  const row=Object.fromEntries(rewardAccessRoles.map(role=>[role,rewardDefaultLevel(role,'ercases.manage')]));
+  expect(row).toEqual({bu:'none',bg:'none',proxy_bg:'none',gr:'full',ctro:'none',ec:'none',pbp:'none',hr_admin:'full',payroll:'none',er_contact:'full'});
+  // Nothing else: the contact never sees pay, reviews, configuration or access.
+  for(const capability of rewardPermissionCatalogue.map(r=>r.id))if(capability!=='ercases.manage')expect(rewardDefaultLevel('er_contact',capability),capability).toBe('none');
+  expect(rewardCellLock('er_contact','ercases.manage')).toBe('alwaysFull');
+  expect(rewardLevelOptions('er_contact','ercases.manage')).toEqual(['full']);
+  expect(rewardLevelOptions('ctro','ercases.manage')).toEqual(['none']);
  });
  it('offers only the options that make sense for the row, never above the default',()=>{
   expect(rewardLevelOptions('gr','salary.view')).toEqual(['full']);
@@ -76,7 +86,7 @@ describe('Role permissions catalogue',()=>{
   expect(en.rewardAccessPolicy.grid.locks.alwaysFull).toBe('This role always has full rights');
  });
  it('names the scope type per role',()=>{
-  expect(Object.fromEntries(rewardAccessRoles.map(role=>[role,rewardScopeLabel(role)]))).toEqual({bu:'assignedCompanies',bg:'assignedBusinessUnits',proxy_bg:'assignedBusinessUnits',gr:'wholeGroup',ctro:'wholeGroup',ec:'wholeGroup',pbp:'assignedCompaniesView',hr_admin:'none',payroll:'assignedCompanies'});
+  expect(Object.fromEntries(rewardAccessRoles.map(role=>[role,rewardScopeLabel(role)]))).toEqual({bu:'assignedCompanies',bg:'assignedBusinessUnits',proxy_bg:'assignedBusinessUnits',gr:'wholeGroup',ctro:'wholeGroup',ec:'wholeGroup',pbp:'assignedCompaniesView',hr_admin:'none',payroll:'assignedCompanies',er_contact:'wholeGroup'});
  });
  it('refuses a whole batch with one bad cell: locked, wider than default, own role or duplicate',()=>{
   expect(rewardBatchProblems([{role:'bu',capability:'review.view',after:'none'},{role:'gr',capability:'access.manage',after:'none'}],[])).toEqual([{role:'gr',capability:'access.manage',code:'locked'}]);
