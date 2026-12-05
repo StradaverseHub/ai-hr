@@ -1208,8 +1208,9 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
     // 37f82412: forms that do not carry the person-panel note keep the one already saved.
     if (rec.note === undefined && entry.recommendation.note !== undefined) rec = { ...rec, note: entry.recommendation.note };
     if (rec.withhold === undefined && entry.recommendation.withhold !== undefined) rec = { ...rec, withhold: entry.recommendation.withhold };
-    // 36a2e10b + a40dcebd: Data Centre owns the YER Branch and bonus segment; the review keeps its stored values.
-    if (validatedFacts) validatedFacts = { ...validatedFacts, branch: entry.facts.branch, segment: entry.facts.segment };
+    // 36a2e10b + a40dcebd: while the review prices from the tables, Data Centre owns the YER Branch and bonus segment
+    // and the review keeps its stored values; any other review still owns its own (rewardUsesBranchTablesTx).
+    if (validatedFacts && await rewardUsesBranchTablesTx(tx, unit)) validatedFacts = { ...validatedFacts, branch: entry.facts.branch, segment: entry.facts.segment };
     if (approvalStageEdit && validatedFacts && !isDeepStrictEqual(validatedFacts, entry.facts)) {
       throw new RewardError('Only the recommendation can change at this approval step.');
     }
@@ -1272,15 +1273,16 @@ export async function importRewardFacts(ctx: SessionContext, unitId: string, rev
     await assertRewardPreparationMutableTx(tx,unitId);
     const { unit, roles, entries } = await load(tx, unitId, true);await assertRewardCapabilityTx(tx,unitId,'data.check'); assertRevision(unit, revision); assertUnlocked(unit);
     if (!roles.includes('gr')) throw new RewardError('Only Group Rewards may import ratings and classifications.');
-    const seen = new Set<string>();
+    const seen = new Set<string>(), tables = await rewardUsesBranchTablesTx(tx, unit);
     for (const row of input) {
       const e = entries.find(e => e.employmentId === row.employmentId);
       if (!e || !visibleEntry(e, roles, ctx.personId) || seen.has(row.employmentId)) throw new RewardError('The import contains a duplicate or unavailable employee. Nothing was imported.');
       if(row.facts.seniorPlan!==e.facts.seniorPlan)throw new RewardError('Use the checked Senior membership workflow to change selection.');
       seen.add(row.employmentId);
       if (belowConfidentialityFloor(row.facts, e.source)) throw new RewardError(`${confidentialityFloorMessage} Nothing was imported.`);
-      // 36a2e10b + a40dcebd: the facts file no longer carries the YER Branch or segment (Data Centre owns them).
-      await tx.update(rewardEntry).set({ facts: { ...row.facts, branch: e.facts.branch, segment: e.facts.segment }, updatedAt: new Date() }).where(eq(rewardEntry.id, e.id));
+      // 36a2e10b + a40dcebd: the facts file does not change the YER Branch or segment of a review that prices from the
+      // tables (Data Centre owns them); any other review keeps owning its own, as before.
+      await tx.update(rewardEntry).set({ facts: tables ? { ...row.facts, branch: e.facts.branch, segment: e.facts.segment } : row.facts, updatedAt: new Date() }).where(eq(rewardEntry.id, e.id));
     }
     await touch(tx, unitId); await stamp(tx, ctx, unitId, 'facts-imported', { count: input.length, revision: unit.revision + 1 });
   });
@@ -1337,6 +1339,16 @@ export async function recordRewardCaseDecision(ctx: SessionContext, raw: { unitI
     await stamp(tx, ctx, unitId, 'case-decided', { entryId, field: decision.field, before, after: decision.outcome, agreedWithUserId, revision: unit.revision + 1 });
     return { unitId, revision: unit.revision + 1 };
   });
+}
+
+/** 36a2e10b + a40dcebd: whether a review prices from the Branch performance rating table and Data Centre's YER Branch
+ *  (app.reward_unit_merit's 'branch' facts, migration 8290 §17). Only then does Data Centre own each person's YER Branch
+ *  and segment; a review that is not branch-factor (no statement), is legacy, or whose year has no table data keeps
+ *  owning its own values, so its facts file and person page still change them and a stale view of them is refused. */
+async function rewardUsesBranchTablesTx(tx: Tx, unit: { id: string; policy: { bonusStructure: string } }): Promise<boolean> {
+  if (unit.policy.bonusStructure !== 'branch') return false;
+  const [row] = await tx.execute<{ uses: boolean }>(sql`select coalesce(jsonb_typeof(app.reward_unit_merit(${unit.id}::uuid)->'branch')='object',false) as uses`);
+  return row?.uses === true;
 }
 
 /** Board 5cbc73b6 — the Branch rating table (v42 `branchPop()`): each branch of a branch-factor review with its

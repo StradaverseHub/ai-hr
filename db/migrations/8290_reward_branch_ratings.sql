@@ -46,7 +46,9 @@ CREATE TABLE public.reward_branch_rating(
  created_at timestamp with time zone NOT NULL DEFAULT now(),
  created_by uuid REFERENCES public.app_user(id),
  updated_at timestamp with time zone NOT NULL DEFAULT now(),
- updated_by uuid REFERENCES public.app_user(id)
+ updated_by uuid REFERENCES public.app_user(id),
+ -- ADR-0174: the company is one of the row's own tenant (validated, NO ACTION like the plain key).
+ CONSTRAINT reward_branch_rating_company_tenant_fk FOREIGN KEY(company_id,tenant_id) REFERENCES public.company(id,tenant_id)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX reward_branch_rating_tenant_id ON public.reward_branch_rating(tenant_id,id);

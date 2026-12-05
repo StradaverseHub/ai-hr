@@ -3755,6 +3755,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'reward_person_history', conname: 'reward_person_history_company_tenant_fk', convalidated: true, action: 'a' },
    // 8210 (board 6c833a14): Payroll Exclusion's validated NO ACTION company/tenant key.
    { rel: 'payroll_exclusion', conname: 'payroll_exclusion_company_tenant_fk', convalidated: true, action: 'a' },
+   // 8290 (boards 36a2e10b + a40dcebd): the Branch performance rating table's validated NO ACTION company/tenant key.
+   { rel: 'reward_branch_rating', conname: 'reward_branch_rating_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.

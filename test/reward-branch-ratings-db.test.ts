@@ -25,7 +25,7 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {defaultPolicy} from '../packs/rewards/model';
-import {copyRewardBranchRatings,copyRewardYerBranches,getRewardUnit,rewardBranchRatingsView,rewardYerTemplate,rewardBranchRecalcJobHandler,rewardYerBranchView,saveRewardBranchRatings,saveRewardYerBranches,
+import {copyRewardBranchRatings,copyRewardYerBranches,getRewardUnit,importRewardFacts,rewardBranchRatingsView,rewardYerTemplate,rewardBranchRecalcJobHandler,rewardYerBranchView,saveRewardBranchRatings,saveRewardYerBranches,
  RewardBranchError} from '../packs/rewards/service';
 import {adminCtx,closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -224,6 +224,13 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
   await saveRewardBranchRatings(admin,{year,source:'edited',reason,rows:[{...row('KLG','ME'),id:klg.id,revision:klg.revision,name:klg.name,archive:true}]});
   expect((await rewardBranchRatingsView(admin,year))!.checks.missing).toBe(1);
   expect((await priced())[people[0]].suggestedMultiplierBp).toBe(0);
+  // While the review prices from the tables, its facts file cannot change them either (a review that does not keeps
+  // owning its own: rewards-unit-preparation's stale-view refusal).
+  const [own]=await owner.db.execute<{facts:import('../packs/rewards/model').RewardFacts}>(sql`select facts from reward_entry where unit_id=${unitId}::uuid and employment_id=${people[0]}::uuid`);
+  await importRewardFacts(admin,unitId,await unitRevision(),[{employmentId:people[0],facts:{...own.facts,branch:'Imported branch',segment:'Sales',reviewed:false}}]);
+  const [imported]=await owner.db.execute<{branch:string;segment:string;reviewed:boolean}>(sql`select facts->>'branch' as branch,facts->>'segment' as segment,(facts->>'reviewed')::boolean as reviewed
+   from reward_entry where unit_id=${unitId}::uuid and employment_id=${people[0]}::uuid`);
+  expect(imported).toEqual({branch:'Old review branch',segment:'Non-exec',reviewed:false});
  },180_000);
 
  it('needs a reason once the review is open, recalculates and tells its approver, and refuses to move a final review',async()=>{
