@@ -189,7 +189,7 @@ describe('3783fd87 — one column, three screens: create, listing, detail', () =
     const companies = await listCompanies(ADMIN, { includeArchived: true, adminOnly: true });
     const created = companies.find((c) => c.name === 'Threeway Sdn Bhd')!;
     expect(created, 'the new company is in the administrable set').toBeTruthy();
-    const row = selectCompanyRows(companies, new Map()).find((r) => r.id === created.id)!;
+    const row = selectCompanyRows(companies).find((r) => r.id === created.id)!;
     expect(row.code, 'the listing Code column').toBe('TW-01');
 
     // (2) the DETAIL screen, through the real page: the panel prop and the rendered input both carry it.

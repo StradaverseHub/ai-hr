@@ -73,7 +73,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // hub moved here from 'semantic,guide,corpus'. The new Shared Leave Groups page ships with no gap: its guide link, its
  // semantic entry (core/semantic-model/entities-leave-settings.ts) and its corpus turn (test/explainer-corpus.ts).
  'page:/admin/leave-config/settings',
- 'page:/admin/leave-config/types','page:/admin/lifecycle','page:/admin/loans','page:/admin/notice-board','page:/admin/organization',
+ 'page:/admin/leave-config/types','page:/admin/lifecycle','page:/admin/loans','page:/admin/notice-board',
  'page:/admin/personnel','page:/admin/personnel/duplicates','page:/admin/personnel/import','page:/admin/privacy',
  'page:/admin/rewards/access','page:/admin/scheduled-actions','page:/admin/settings/email',
  'page:/admin/settings/email-templates','page:/admin/settings/employee-id','page:/admin/settings/hiring-defaults',

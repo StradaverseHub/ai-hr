@@ -6,10 +6,12 @@ const root = path.resolve(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'app/admin/organization/page.tsx'), 'utf8');
 
 describe('Organization company listing', () => {
-  it('leads with Companies and keeps hierarchy data available to company rows', () => {
+  it('leads with Companies; the group tree and the Parent column are gone (board bdaae643)', () => {
     expect(page.match(/<Card\b[^>]*>/)?.[0]).toContain('people-org-companies');
-    expect(page).toContain('companyTree(s)');
-    expect(page).toContain('selectCompanyRows(companies, parentBy');
+    expect(page).not.toContain('companyTree(s)');
+    expect(page).not.toContain('resolveGroupTree');
+    expect(page).toContain('selectCompanyRows(companies, {');
+    expect(fs.existsSync(path.join(root, 'app/admin/organization/group-tree.ts'))).toBe(false);
     expect(page).not.toContain('<CompanyTree');
     expect(page).not.toContain("t('showGroupStructure')");
   });

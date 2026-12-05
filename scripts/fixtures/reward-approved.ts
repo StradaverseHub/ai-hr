@@ -6,12 +6,15 @@ import type {Db,SessionContext} from '../../db/client';
 import {ARCHITECTURE_GRADES,architectureGrade} from '../../packs/job-architecture/model';
 import {saveRewardLibrary,submitRewardLibrary,confirmRewardLibrary} from '../../packs/rewards/libraries';
 import {proposeRewardPat,confirmRewardPat} from '../../packs/rewards/pat-inputs';
-import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun,processCompanyOrganisationRun} from '../../core/company-organisation';
+import type postgres from 'postgres';
+import {decideBusinessUnitChange,requestBusinessUnitChange,startBusinessUnitRetag} from '../../core/company-business-unit';
+import {companyBusinessUnitRetagJobHandler} from '../../core/company-business-unit-retag-job';
+import {runBulkJobTick} from '../../core/bulk-job-worker';
 import {withTenant} from '../../db/client';
 import {defaultPolicy,type RewardPolicy} from '../../packs/rewards/model';
 import {saveRewardSetupPlan,submitRewardSetupPlan,approveRewardSetupPlan,rewardSetupPlan,saveRewardPlanConfiguration} from '../../packs/rewards/plan-configuration';
 import type {PlannedRewardUnitInput} from '../../packs/rewards/service';
-export function approvedRewardFixtures(owner:{db:Db}) {
+export function approvedRewardFixtures(owner:{db:Db;client?:postgres.Sql}) {
 /** Board 5785648f (migration 8090): a review can only be created while an active, eligible whole-group Group Rewards
  * holder exists, and creating it seats nobody. Only where that creator is installed (an older prefix in an upgrade test
  * keeps its own behaviour), fixtures keep one fictional whole-group Group Rewards holder per tenant. Their employment is
@@ -66,12 +69,34 @@ async function setupCompanyStructureFixture(ctx:SessionContext,targets:{companyI
   changes.push({...target,parentCompanyId:c.parentCompanyId});
  }
  if(!changes.length)return;
- const id=await prepareCompanyOrganisationRun(ctx,{kind:'mapping',companyIds:changes.map(c=>c.companyId),effectiveOn,changes});
- const {run}=await companyOrganisationRunReport(reviewer,id);
- await decideCompanyOrganisationRun(reviewer,{id,digest:run.digest,approve:true,reason:'Independent review of fictional company structure'});
- let result=await processCompanyOrganisationRun(ctx,id);
- for(let step=0;result.state==='staging'&&step<100;step++)result=await processCompanyOrganisationRun(ctx,id);
- if(result.state!=='published')throw new Error('Fixture company structure did not publish: '+result.state+' '+(result.failure??''));
+ // Board bdaae643: a company's Business Unit is set on the Organization page (core/company-business-unit.ts). Before
+ // Business Units are switched on, a first change must name every active company; the removed Group structure page
+ // instead published the companies it was not given without a Business Unit. The fixture keeps that historical shape:
+ // the owner records the kept "no Business Unit" mapping for the other active companies (fictional history), then the
+ // targets go through the real doer/checker change and its background re-tag.
+ const [managed]=await owner.db.execute<{on:boolean}>(sql`select exists(select 1 from company_organisation_run where tenant_id=${ctx.tenantId}::uuid and state='published' and kind<>'retag') as on`);
+ if(!managed?.on){
+  const others=await owner.db.execute<{id:string;parent:string|null}>(sql`select c.id,c.parent_company_id as parent from company c where c.tenant_id=${ctx.tenantId}::uuid and c.archived_at is null
+   and not (c.id = any(${`{${changes.map(c=>c.companyId).join(',')}}`}::uuid[])) order by c.id`);
+  if(others.length){
+   const ids=others.map(o=>o.id),mapping=Object.fromEntries(others.map(o=>[o.id,{companyId:o.id,businessUnitId:null,parentCompanyId:o.parent}]));
+   const [run]=await owner.db.execute<{id:string}>(sql`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,checked_by,checked_at,published_at)
+    values(${ctx.tenantId}::uuid,'mapping',${effectiveOn}::date,'published',${`{${ids.join(',')}}`}::uuid[],${`{${ids.join(',')}}`}::uuid[],${JSON.stringify(mapping)}::jsonb,0,'fictional-kept-group-structure',${ctx.userId}::uuid,${reviewer.userId}::uuid,now(),now()) returning id`);
+   for(const o of others)await owner.db.execute(sql`insert into company_organisation_mapping(run_id,tenant_id,company_id,business_unit_id,parent_company_id,business_group_id) values(${run.id}::uuid,${ctx.tenantId}::uuid,${o.id}::uuid,null,${o.parent}::uuid,null)`);
+  }
+ }
+ const batchId=await requestBusinessUnitChange(ctx,{lines:changes.map(c=>({companyId:c.companyId,businessUnitId:c.businessUnitId,effectiveOn})),reason:'Fictional company Business Units for an approved Rewards plan',source:changes.length>1?'bulk':'single'});
+ const decision=await decideBusinessUnitChange(reviewer,{batchId,approve:true,reason:'Independent review of fictional company Business Units'});
+ if(decision.published.length!==changes.length)throw new Error('Fixture company Business Units did not publish: '+JSON.stringify(decision));
+ if(decision.retag==='owed')await startBusinessUnitRetag(ctx,batchId);
+ const client=owner.client??(owner.db as unknown as {$client:postgres.Sql}).$client;
+ for(let tick=0;;tick++){
+  if(tick>2000)throw new Error('Fixture Business Unit re-tag did not finish');
+  if(await runBulkJobTick(client,{handlers:[companyBusinessUnitRetagJobHandler]}))continue;
+  const [open]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from bulk_job where tenant_id=${ctx.tenantId}::uuid and kind='company_business_unit_retag' and state not in('completed','failed','cancelled')`);
+  if(!Number(open?.n))break;
+  await new Promise(resolve=>setTimeout(resolve,20));
+ }
 }
 /** Record fictional company PAT through independent doer/checker approval. */
 async function confirmFixturePat(ctx:SessionContext,companyId:string,year:number,inputs:{targetCents:number|null;forecastCents:number|null;actualCents:number|null;targetMonthsBp:number},checker?:SessionContext){

@@ -98,7 +98,6 @@ const baseCompany: PanelCompany = {
   archivedAt: null,
   deleteBlockedBy: 'employees',
   canDelete: true,
-  parentId: null,
   hasLogo: true,
   defaultPayrollCycle: 'Monthly',
 };
@@ -106,10 +105,6 @@ const baseCompany: PanelCompany = {
 /** A fully-populated MY company: every previously-folded area has content to show. */
 const richProps = {
   company: baseCompany,
-  companies: [
-    { id: 'c1', name: 'Demo Sdn Bhd' },
-    { id: 'c2', name: 'Demo Group Holdings Bhd' },
-  ],
   statutory: {
     epfEmployerNo: 'E123',
     socsoEmployerCode: 'S123',

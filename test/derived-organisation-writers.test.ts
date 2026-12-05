@@ -8,7 +8,8 @@ import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,
 import {hireEmployee,setEmploymentAssignment,projectEmploymentOrganisationAssignmentTx} from '../core/org';
 import {setCompanyParent} from '../core/admin';
 import {setCompensation} from '../core/comp';
-import {prepareCompanyOrganisationRun,companyOrganisationRuns,decideCompanyOrganisationRun,processCompanyOrganisationRun,employmentOrganisationTagsTx} from '../core/company-organisation';
+import {employmentOrganisationTagsTx} from '../core/company-organisation';
+import {publishBusinessUnits,publishLegacyGroupStructureMapping} from './helpers/company-business-unit-fixture';
 import {organisationImportWarningsTx} from '../core/derived-organisation-display';
 import {createMovementEvent,reverseMovementEvent,movementHistory} from '../core/movement';
 import {correctHireDetails} from '../core/hire-correction';
@@ -34,12 +35,12 @@ beforeEach(async()=>{
  const units=await owner.db.insert(schema.businessUnit).values([{tenantId:b.tenantId,companyId:b.companyId,code:'LEGACY',name:'Legacy chosen unit'},{tenantId:b.tenantId,companyId:b.companyId,code:'MAPPED',name:'Reviewed mapped unit',label:'Reviewed mapped unit'}]).returning();oldBu=units[0].id;newBu=units[1].id;
 });
 const hire=(key:string,extra:Partial<Parameters<typeof hireEmployee>[1]>={})=>hireEmployee(ctx,{person:{fullName:'Fictional '+key,primaryEmail:key+'@org.invalid'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:hireDate,businessUnitId:oldBu,...extra});
+/** A Business Unit change through the Organization page owner (returns its run id, the mapping version). A null Business
+ * Unit is a mapping published earlier by the removed Group structure page (kept history): the page can no longer write one. */
 async function publish(effectiveOn=today,businessUnitId:string|null=newBu){
- const id=await prepareCompanyOrganisationRun(ctx,{kind:'mapping',companyIds:[b.companyId],effectiveOn,changes:[{companyId:b.companyId,businessUnitId,parentCompanyId:null}]});
- const run=(await companyOrganisationRuns(ctx)).find(run=>run.id===id);expect(run).toBeTruthy();
- await decideCompanyOrganisationRun(checker,{id,digest:run!.digest,approve:true,reason:'Checked explicit company and independent BU identities'});
- let result=await processCompanyOrganisationRun(ctx,id);for(let n=0;n<5&&result.state==='staging';n++)result=await processCompanyOrganisationRun(ctx,id);
- expect(result.state,result.failure??'reviewed publication').toBe('published');return id;
+ if(businessUnitId===null)return publishLegacyGroupStructureMapping({tenantId:b.tenantId,requestedBy:ctx.userId!,checkedBy:checker.userId!,effectiveOn,companyId:b.companyId,businessUnitId:null});
+ const {decision}=await publishBusinessUnits(ctx,checker,{effectiveOn,changes:[{companyId:b.companyId,businessUnitId}],reason:'Checked explicit company and independent BU identities'});
+ expect(decision.published).toHaveLength(1);return decision.published[0];
 }
 const versions=(id:string)=>owner.db.select().from(schema.assignment).where(and(eq(schema.assignment.employmentId,id),isNull(schema.assignment.supersededAt))).orderBy(asc(schema.assignment.validFrom));
 it('preserves legacy choice and historical prefix, then ignores manual BU in native hire, assignment, movement and correction owners',async()=>{
@@ -59,9 +60,9 @@ it('preserves legacy choice and historical prefix, then ignores manual BU in nat
  await correctInformation(ctx,{employmentId:next.employmentId,changes:{employmentType:'part_time'},reason:review.reason,fingerprint:review.fingerprint,method:'manual'});expect((await versions(next.employmentId)).at(-1)).toMatchObject({employmentType:'part_time',businessUnitId:newBu});
  expect(await withTenant(ctx,tx=>employmentOrganisationTagsTx(tx,ctx,{employmentId:next.employmentId,asOf:today}))).toMatchObject({mappingVersionId:mapping,businessUnitId:newBu,status:'ready'});
  const warnings=await withTenant(ctx,tx=>organisationImportWarningsTx(tx,ctx,{companyId:b.companyId,asOf:today,businessUnit:'Untrusted BU',parentCompany:'Untrusted Parent'}));expect(warnings.warnings).toHaveLength(3);expect(warnings.warnings.join(' ')).toContain(mapping);expect(warnings.warnings.join(' ')).toContain('Reviewed mapped unit');
- await expect(setCompanyParent(ctx,{companyId:b.companyId,parentCompanyId:b.companyId})).rejects.toThrow('reviewed dated changes');
+ await expect(setCompanyParent(ctx,{companyId:b.companyId,parentCompanyId:b.companyId})).rejects.toThrow('Business Unit on the Organization page');
 });
-it('makes an explicit missing-BU mapping pending, saves Personnel and blocks payroll and Rewards by employee without creating financial outputs',async()=>{
+it('makes a kept Group structure mapping without a Business Unit pending, saves Personnel and blocks payroll and Rewards by employee without creating financial outputs',async()=>{
  const pendingOn=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
  await publish(pendingOn,null);const next=await hire('pending',{hiredOn:pendingOn,businessUnitId:oldBu});
  expect((await versions(next.employmentId)).at(-1)?.businessUnitId).toBeNull();
@@ -78,7 +79,7 @@ it('makes an explicit missing-BU mapping pending, saves Personnel and blocks pay
  expect(await withTenant(ctx,tx=>employmentOrganisationTagsTx(tx,ctx,{employmentId:next.employmentId,asOf:pendingOn}))).toMatchObject({status:'pending',businessUnitId:null});
  const grChecker=await setupChecker(ctx),{policy,salary,bonus}=await setupRewardLibrariesFixture(ctx,year,undefined,grChecker);
  const target={companyId:b.companyId,businessUnitId:newBu},source=await saveRewardPlanConfiguration(ctx,{groupId:null,expectedRevision:0,name:'Pending review',policy,targets:[target]});
- await expect(saveRewardSetupPlan(ctx,{versionId:source.versionId,expectedRevision:0,cycleName:'Pending review',snapshotDate:pendingOn,bindings:[{...target,salaryVersionId:salary,bonusVersionId:bonus,branchAcknowledged:false}],reason:'Check historical company structure'})).rejects.toThrow(/Group structure at the plan snapshot date/);
+ await expect(saveRewardSetupPlan(ctx,{versionId:source.versionId,expectedRevision:0,cycleName:'Pending review',snapshotDate:pendingOn,bindings:[{...target,salaryVersionId:salary,bonusVersionId:bonus,branchAcknowledged:false}],reason:'Check historical company structure'})).rejects.toThrow(/Business Unit on the Organization page for the plan snapshot date/);
  expect(await owner.db.select().from(schema.rewardUnit)).toEqual([]);
  expect(await owner.db.select().from(schema.rewardEntry)).toEqual([]);
  expect(await owner.db.select().from(schema.rewardCycle)).toEqual([]);
@@ -92,7 +93,7 @@ it('bounds a backdated projection by the next reviewed mapping, keeps future tag
  const before=JSON.stringify(rows);const projected=await withTenant(ctx,tx=>projectEmploymentOrganisationAssignmentTx(tx,ctx,{employmentId:id,effectiveOn:earlierDate,trigger:'restructure'}));expect(projected).toEqual({changed:0,assignmentIds:[]});expect(JSON.stringify(await versions(id))).toBe(before);
  const events=await owner.db.execute<{count:string}>(sql`select count(*)::text as count from domain_event where subject_employment_id=${id}::uuid and event_type='employment.organisation.projected'`);expect(Number(events[0].count)).toBeGreaterThan(0);
 });
-it('ccd3a65c refuses a Business Unit correction where the Group structure sets it, naming the column',async()=>{
+it('ccd3a65c refuses a Business Unit correction where the Organization page sets it, naming the column',async()=>{
  const {employmentId:id}=await hire('ico-bu');
  await owner.db.update(schema.employment).set({employeeCode:'BU-001'}).where(eq(schema.employment.id,id));
  await owner.db.update(schema.company).set({companyLabel:'DEMO'}).where(eq(schema.company.id,b.companyId));
@@ -100,6 +101,6 @@ it('ccd3a65c refuses a Business Unit correction where the Group structure sets i
  const headers=[...INFORMATION_HEADERS_V2],row=headers.map(h=>({'Company Code':'DEMO','Employee ID':'BU-001','Business Unit':'LEGACY','Correction Reason':'Keyed in wrong at hire'} as Record<string,string>)[h]??'');
  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,row]),'Corrections');
  const preview=await previewInformationUpload(ctx,{name:'bu.xlsx',content:XLSX.write(book,{type:'buffer',bookType:'xlsx'}) as Buffer,operationKey:randomUUID()});
- expect(preview.plan.rows[0].errors).toEqual(['Business Unit: the Group structure sets the Business Unit for this company. Leave this cell blank.']);
+ expect(preview.plan.rows[0].errors).toEqual(['Business Unit: this company\'s Business Unit is set on the Organization page. Leave this cell blank.']);
  expect((await versions(id)).at(-1)?.businessUnitId).toBe(newBu);
 });

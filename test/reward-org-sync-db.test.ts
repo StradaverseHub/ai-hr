@@ -19,7 +19,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {RewardOrgError,decideRewardOrgChange,markRewardOrgChangesReviewed,rewardOrganisation,searchRewardOrgEmployees,setRewardOrgSeat} from '../packs/rewards/organisation';
-import {companyOrganisationRunReport,decideCompanyOrganisationRun,prepareCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
+import {publishBusinessUnits} from './helpers/company-business-unit-fixture';
 import {approvedRewardFixtures} from '../scripts/fixtures/reward-approved';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,migrateTestDb,owner} from './harness';
@@ -40,13 +40,9 @@ async function drain(){
  throw new Error('The company outbox did not drain');
 }
 async function publish(changes:{companyId:string;businessUnitId:string}[],effectiveOn:string){
- // Every fixture company is a top-level legal entity (no parent company).
- const id=await prepareCompanyOrganisationRun(gr,{kind:'mapping',companyIds:changes.map(c=>c.companyId),effectiveOn,changes:changes.map(c=>({...c,parentCompanyId:null}))});
- const {run}=await companyOrganisationRunReport(checker,id);
- await decideCompanyOrganisationRun(checker,{id,digest:run.digest,approve:true,reason:'Independent review of fictional company structure'});
- let result=await processCompanyOrganisationRun(gr,id);
- for(let step=0;result.state==='staging'&&step<100;step++)result=await processCompanyOrganisationRun(gr,id);
- expect(result.state).toBe('published');
+ // A Business Unit change through the Organization page owner (board bdaae643): a doer and an independent checker.
+ const {decision}=await publishBusinessUnits(gr,checker,{effectiveOn,changes,reason:'Independent review of fictional company Business Units'});
+ expect(decision.published).toHaveLength(changes.length);
 }
 const changesOf=async(companyId:string)=>owner.db.execute<{id:string;kind:string;unit_follow:string|null;decision:string|null;reviewed_at:string|null;before:Record<string,string>|null;after:Record<string,string>;source:string}>(
  sql`select id,kind,unit_follow,decision,reviewed_at,before,after,source from reward_org_change where tenant_id=${tenant}::uuid and company_id=${companyId}::uuid order by detected_at,id`);

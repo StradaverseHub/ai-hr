@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
 import { cn } from '@/lib/utils';
-import { companyTree, listCompanies } from '@/core/read';
+import { listCompanies } from '@/core/read';
+import { businessUnitHistory } from '@/core/company-business-unit';
+import { formatDmy } from '@/lib/date-display';
 import { listProfileOptions } from '@/core/profile-options';
 import { packFor } from '@/localization/registry';
 import { listCompanyBankProfiles } from '@/core/bank-profile';
@@ -19,7 +21,6 @@ import { COUNTRY_CODE_OPTIONS, COUNTRY_NAME_OPTIONS } from '@/lib/countries';
 import { myBankLabel } from '@/lib/my-banks';
 import { STATUTORY_AUTHORITIES } from '@/lib/statutory-authorities';
 import { MY_FILING_FIELD } from '@/lib/statutory-authority-display';
-import { resolveGroupTree } from '../../group-tree';
 
 /**
  * Admin → Organization → ONE COMPANY, READ-ONLY (board item 7a595a02).
@@ -57,10 +58,7 @@ export default async function CompanyViewPage({
   const { error, tab: rawTab } = await searchParams;
   const t = await getTranslations('admin.organization');
 
-  const [companies, tree] = await Promise.all([
-    listCompanies(s, { includeArchived: true, adminOnly: true }),
-    companyTree(s),
-  ]);
+  const companies = await listCompanies(s, { includeArchived: true, adminOnly: true });
   // THE REFUSAL — identical to [companyId]/page.tsx, and before any per-company read.
   const c = companies.find((x) => x.id === companyId);
   if (!c) notFound();
@@ -70,18 +68,16 @@ export default async function CompanyViewPage({
   // sees it, exactly as on the editor.
   const payrollOn = isModuleEnabledOrFalse(s, 'payroll');
 
-  const [statutory, bankProfiles, authorities, stateOpts, cycles] = await Promise.all([
+  const [statutory, bankProfiles, authorities, stateOpts, cycles, unitHistory] = await Promise.all([
     packFor('MY')?.companyStatutory.get(s, companyId) ?? null,
     listCompanyBankProfiles(s, companyId),
     listCompanyStatutoryAuthorities(s, companyId),
     listProfileOptions(s, 'state', { activeOnly: false }),
     payrollOn ? listPayrollCycles(s, companyId, { activeOnly: true }) : null,
+    // Board bdaae643 — the Business Unit history (dated changes, who made and who confirmed each). General tab only.
+    tab === 'general' ? businessUnitHistory(s, companyId) : Promise.resolve([]),
   ]);
 
-  const { parentBy } = resolveGroupTree(companies, tree);
-  const parentId = parentBy.get(c.id) ?? null;
-  // resolveGroupTree re-roots a parent outside the administrable set to null, so this never names one.
-  const parentName = parentId ? (companies.find((x) => x.id === parentId)?.name ?? null) : null;
   const isMY = c.country === 'MY';
 
   const notSet = <span className="font-normal italic text-muted-foreground monolith:text-mid">{t('authorityValueNotSet')}</span>;
@@ -191,25 +187,58 @@ export default async function CompanyViewPage({
             />
           </Section>
 
-          <Section index={4} label={cycles !== null ? t('viewSectionPayrollGroup') : t('groupParent')}>
-            <Kv
-              items={[
-                ...(cycles !== null
-                  ? [
-                      {
-                        label: t('defaultPayrollCycle'),
-                        value: val(c.defaultPayrollCycle),
-                        // A saved default that is no longer an active cycle is said, not hidden.
-                        sub:
-                          c.defaultPayrollCycle && !cycles.some((r) => r.name === c.defaultPayrollCycle)
-                            ? t('viewCycleInactive', { name: c.defaultPayrollCycle })
-                            : undefined,
-                      } satisfies KvItem,
-                    ]
-                  : []),
-                { label: t('parentCompany'), value: parentName ?? t('viewNoParent') },
-              ]}
-            />
+          {/* Board bdaae643 — no parent line: the parent is stored and read by access, never shown or edited here. */}
+          {cycles !== null && (
+            <Section index={4} label={t('viewSectionPayroll')}>
+              <Kv
+                items={[
+                  {
+                    label: t('defaultPayrollCycle'),
+                    value: val(c.defaultPayrollCycle),
+                    // A saved default that is no longer an active cycle is said, not hidden.
+                    sub:
+                      c.defaultPayrollCycle && !cycles.some((r) => r.name === c.defaultPayrollCycle)
+                        ? t('viewCycleInactive', { name: c.defaultPayrollCycle })
+                        : undefined,
+                  } satisfies KvItem,
+                ]}
+              />
+            </Section>
+          )}
+
+          <Section index={cycles !== null ? 5 : 4} label={t('businessUnit.history.title')}>
+            {unitHistory.length === 0 ? (
+              <p className="text-sm text-muted-foreground monolith:text-mid">{t('businessUnit.history.empty')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" data-business-unit-history>
+                  <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">{t('businessUnit.history.from')}</th>
+                      <th className="px-3 py-2 font-medium">{t('businessUnit.history.unit')}</th>
+                      <th className="px-3 py-2 font-medium">{t('businessUnit.history.madeBy')}</th>
+                      <th className="px-3 py-2 font-medium">{t('businessUnit.history.confirmedBy')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {unitHistory.map((row) => (
+                      <tr key={row.runId}>
+                        <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDmy(row.effectiveOn)}</td>
+                        <td className="px-3 py-2">
+                          <span className="font-medium">{row.businessUnitName ?? t('businessUnit.notSet')}</span>{' '}
+                          {row.state === 'prepared' ? <Status word={t('businessUnit.history.waiting')} tone="mid" />
+                            : row.upcoming ? <Status word={t('businessUnit.history.upcoming')} tone="ink" /> : null}
+                        </td>
+                        <td className="px-3 py-2">{row.requestedBy}</td>
+                        <td className="px-3 py-2">
+                          {row.checkedBy ? (row.checkedAs === 'group_rewards' ? t('businessUnit.history.groupRewards', { name: row.checkedBy }) : row.checkedBy) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Section>
         </>
       )}
