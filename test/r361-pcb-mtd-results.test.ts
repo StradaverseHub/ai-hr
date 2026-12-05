@@ -266,11 +266,11 @@ describe('r361 — the accumulated block itemises what was paid and states what 
 
 describe('r361 — the official’s two numbered steps and its CALCULATION RESULTS band', () => {
   it('comes out in the agency’s order, and only for a month that HAS a monthly calculation', () => {
-    expect(pcbClosingSections(richRun()).map((s) => s.heading)).toEqual([
-      'slipStep1Heading',
-      'slipStep2Heading',
-      'slipResultHeading',
-    ]);
+    // 84c6bd0d (Release B) — the official's two numbered items are no longer bands of their own: their
+    // rows are Step 1 and Step 5 of the 9.2 LHDN Steps table (app/payroll/pcb-detail/lhdn-steps.ts), so
+    // the closing list is the CALCULATION RESULTS band alone. `pcbMtdStep1Section` / `pcbMtdStep2Section`
+    // are still built (and asserted below) as the reference the new table is checked against.
+    expect(pcbClosingSections(richRun()).map((s) => s.heading)).toEqual(['slipResultHeading']);
     // A flat-rate payee has no monthly MTD calculation whose steps could be numbered, and a payslip that
     // recorded no working has one only in the sense that nobody wrote it down. Three bands of "not
     // recorded" would assert that a computerised calculation exists and merely went unsaved.
@@ -419,10 +419,13 @@ describe('r361 — the screen and the downloaded document cannot disagree about 
       }),
       closing: pcbClosingSections(x),
     }).map((e) => e.heading);
-    expect(order.indexOf('slipStep1Heading'), 'the trio comes after the lettered steps, not before them')
-      .toBeGreaterThan(order.indexOf('stepsHeading'));
-    expect(order.indexOf('slipResultHeading'), 'and CALCULATION RESULTS is the last numbered section')
-      .toBeGreaterThan(order.indexOf('slipStep2Heading'));
+    // 84c6bd0d — the agency's two numbered items are rows of the 9.2 LHDN Steps table now, so what is
+    // pinned is that CALCULATION RESULTS follows that table, and that neither old band survives.
+    expect(order.indexOf('lhdnStepsHeading'), 'the LHDN steps are in the list').toBeGreaterThan(-1);
+    expect(order.indexOf('slipResultHeading'), 'and CALCULATION RESULTS comes after them')
+      .toBeGreaterThan(order.indexOf('lhdnStepsHeading'));
+    expect(order, 'the old step-1 band is now rows of 9.2').not.toContain('slipStep1Heading');
+    expect(order, 'and so is the old step-2 band').not.toContain('slipStep2Heading');
   });
 
   it('the document MODEL carries the trio, behaviourally and not merely by a source match', () => {
@@ -437,9 +440,8 @@ describe('r361 — the screen and the downloaded document cannot disagree about 
       previousEmployment: null,
       slipData: null,
     });
-    expect(model.closing.map((s) => s.heading)).toEqual([
-      'slipStep1Heading', 'slipStep2Heading', 'slipResultHeading',
-    ]);
+    // 84c6bd0d — the closing list is the results band alone; see the first case of the trio above.
+    expect(model.closing.map((s) => s.heading)).toEqual(['slipResultHeading']);
     expect(model.closing).toEqual(pcbClosingSections(model.explanation));
   });
 
@@ -470,7 +472,8 @@ describe('r361 — the screen and the downloaded document cannot disagree about 
     const manual = richRun({ pcb: 1234.56, adjustment: OVERRIDE });
     const keys = new Set<string>();
     for (const x of [richRun(), manual]) {
-      for (const sec of [...pcbClosingSections(x), pcbAccumulatedRemunerationSection(x, PAID), pcbAccumulatedRemunerationSection(x, null)]) {
+      // 84c6bd0d — the two step bands left the closing list; they are still built, so still swept.
+      for (const sec of [...pcbClosingSections(x), pcbMtdStep1Section(x), pcbMtdStep2Section(x), pcbAccumulatedRemunerationSection(x, PAID), pcbAccumulatedRemunerationSection(x, null)]) {
         keys.add(sec.heading);
         keys.add(sec.firstColumn);
         if (sec.secondColumn) keys.add(sec.secondColumn);
@@ -492,7 +495,7 @@ describe('r361 — the screen and the downloaded document cannot disagree about 
     // Helvetica is WinAnsi and pdf-lib folds an unmappable codepoint to '?'. The Σ in the accumulated
     // block's own line marker is exactly the class of character that shipped as "?(Y - K)" until r351.
     const fold = pcbPdfText;
-    for (const sec of [pcbAccumulatedRemunerationSection(richRun(), PAID), ...pcbClosingSections(richRun())]) {
+    for (const sec of [pcbAccumulatedRemunerationSection(richRun(), PAID), ...pcbClosingSections(richRun()), pcbMtdStep1Section(richRun()), pcbMtdStep2Section(richRun())]) {
       for (const r of sec.rows) {
         expect(fold(r.line), `the line marker ${r.line} folds to a '?'`).not.toContain('?');
       }

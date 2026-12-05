@@ -34,14 +34,53 @@ const object=(value:unknown):Record<string,unknown>=>value&&typeof value==='obje
 const tag=(event:Event)=>object(object(event.payload).movement);
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-function inheritedLength(plan:Plan,field:'companyId'|'employmentType'){
+/** The plan builder (core/hire-correction.ts loadPlanTx) rebuilds two origins as information corrections that set
+ * `fields`; this marks which one, so the lineage decision below can tell them from a saved correction. */
+export const HIRE_LINEAGE_SYNTHETIC={boundaryReapplied:'boundary-reapplied',withdrawal:'withdrawal'} as const;
+
+/**
+ * Board 7266d016 (owner decision at plan review, 4 Dec 2026; narrows board 4604dccc r4) — a value a later record
+ * DELIBERATELY set stops a hire correction; only an inherited value carries it. One decision for both walks (Company
+ * and Employment Type here, the five assignment fields in core/hire-correction.ts), for a version whose origin is an
+ * information correction that set `field`:
+ *  - 'carries'  — a prior Correct Hire Details (payload.source 'original-hire'): the new hire correction supersedes it;
+ *  - 'stops'    — a standalone dated correction, or a correction boundary put back after an earlier-dated movement
+ *                 (employment.information.boundary.reapplied): a deliberate later value, kept;
+ *  - 'restored' — a piece a correction withdrawal wrote: it put back an earlier value, so it is judged by that value
+ *                 (carries only while it equals the record before it).
+ * null: the origin did not set `field`; each walk applies its own inherited-value check.
+ */
+export function hireCorrectionLineage(origin:{eventType:string;payload:unknown}|null,field:string):'carries'|'stops'|'restored'|null{
+ if(origin?.eventType!=='employment.information.corrected')return null;
+ const payload=object(origin.payload);
+ if(!Array.isArray(payload.fields)||!payload.fields.includes(field))return null;
+ if(payload.synthetic===HIRE_LINEAGE_SYNTHETIC.withdrawal)return 'restored';
+ if(payload.synthetic===undefined&&payload.source==='original-hire')return 'carries';
+ return 'stops';
+}
+
+/**
+ * Board 7266d016 — the version was created by a movement recorded for `date` (an Entity Transfer, Transfer or
+ * Promotion leg carries its Effective Date in its movement tag). When such a movement is dated on the first day of
+ * the dated history it closes the hire's own version to zero length on that day; that zero-length version is still
+ * the hire, and the movement's version is a later, deliberately set record. The pre-transaction company re-home
+ * (changeEmploymentCompany) tags no Effective Date: the zero-length row it leaves stays dead history.
+ */
+export function recordedMovementOn(origin:{eventType:string;payload:unknown}|null,date:string){
+ if(!origin||!['employment.assignment.changed','assignment.transferred'].includes(origin.eventType))return false;
+ return object(object(origin.payload).movement).effectiveDate===date;
+}
+
+/** How many versions, from the hire, take a correction of Company / Employment Type (always ≥ 1). */
+export function inheritedLength(plan:Pick<Plan,'chain'>,field:'companyId'|'employmentType'){
  let count=1;
  while(count<plan.chain.length){
-  const version=plan.chain[count],previous=plan.chain[count-1],payload=object(version.origin?.payload);
+  const version=plan.chain[count],previous=plan.chain[count-1];
   const currentValue=field==='companyId'?version.companyId:version.row.employmentType,previousValue=field==='companyId'?previous.companyId:previous.row.employmentType;
-  const replacesCorrection=version.origin?.eventType==='employment.information.corrected'&&Array.isArray(payload.fields)&&payload.fields.includes(field);
+  const lineage=hireCorrectionLineage(version.origin,field);
+  if(lineage==='stops')break;
   const proven=!!version.origin&&['employment.assignment.changed','assignment.transferred','assignment.entity-backfilled','employment.information.corrected'].includes(version.origin.eventType);
-  if(!replacesCorrection&&(!proven||currentValue!==previousValue))break;
+  if(lineage!=='carries'&&(!proven||currentValue!==previousValue))break;
   count++;
  }
  return count;

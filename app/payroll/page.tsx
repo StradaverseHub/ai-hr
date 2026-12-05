@@ -460,11 +460,21 @@ export default async function PayrollPage({
             {b.status === 'draft' && (
               <form action={deleteDraftBatchAction}>
                 <input type="hidden" name="batchId" value={b.id} />
+                {/* 82a98bda — back to this same selection after the delete or its refusal (the action
+                    re-validates it by shape), and a confirmation that names the run being deleted. The
+                    trigger stays disabled while the delete is in flight, so a second click cannot post
+                    a second delete for a draft the first one already removed. */}
+                <input type="hidden" name="from" value={dashboardHref(filters)} />
                 <ConfirmSubmit
                   size="sm"
                   title={t('deleteDraftTitle')}
-                  description={t('deleteDraftBody')}
+                  description={t('deleteDraftBody', {
+                    company: b.company,
+                    period: b.payPeriod,
+                    cycle: dashboardCycleLabel(b, t(`runType.${b.runType}`)),
+                  })}
                   confirmLabel={t('deleteDraft')}
+                  disableWhilePending
                 >
                   {t('deleteDraft')}
                 </ConfirmSubmit>

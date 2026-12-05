@@ -127,10 +127,15 @@ describe('454d79a9 actual processed screen/PDF content',()=>{
    expect(html).toContain(captions.slipStep1CombinedHeading);expect(html).toContain(captions.slipStep1PMeaning);expect(html).toContain(block.substituted!);expect(html).toContain(captions.slipStep1CurrentRebate);
    if(locale==='en'||locale==='ms'){
     const response=await pcbDetailPdfResponse(new Request(`http://example.test/payroll/pcb-detail/pdf?payslipId=${slip.id}&lang=${locale}`),'attachment');expect(response.status).toBe(200);
-    const bytes=new Uint8Array(await response.arrayBuffer());const text=await extractedText(bytes);
+    // 84c6bd0d — the PDF now paints the LHDN Steps table, whose formula column WRAPS a long expression over
+    // several drawn lines; the wrap breaks at spaces, so the drawn lines are re-joined with a space before
+    // matching. Step 1 is the slice from the Step 1 band to the Step 2 band (the old slip Step 2 section is
+    // now Step 5 of the same table).
+    const bytes=new Uint8Array(await response.arrayBuffer());const text=(await extractedText(bytes)).replace(/\n/g,' ');
     expect(text).toContain(captions.slipStep1CombinedHeading);expect(text).toContain(captions.slipStep1PMeaning);expect(text).toContain(block.substituted!);expect(text).toContain(captions.slipStep1CurrentRebate);
-    const step1=text.slice(text.indexOf(captions.slipStep1CombinedHeading),text.indexOf(captions.slipStep2Heading));
-    expect(step1).toContain(f.b2(x.pcbNormal));expect(step1).not.toContain(f.b2(x.pcbSystem));
+    const from=text.indexOf(captions.lhdnStep1Heading),to=text.indexOf(captions.lhdnStep2Heading);expect(from).toBeGreaterThan(-1);expect(to).toBeGreaterThan(from);
+    const step1=text.slice(from,to);
+    expect(step1).toContain(block.substituted!);expect(step1).toContain(f.b2(x.pcbNormal));expect(step1).not.toContain(f.b2(x.pcbSystem));
    }
   }
   state.auth={s:ctx,scopeIds:[]};expect((await pcbDetailPdfResponse(new Request(`http://example.test/payroll/pcb-detail/pdf?payslipId=${slip.id}`),'inline')).status).toBe(404);

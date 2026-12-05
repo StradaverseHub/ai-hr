@@ -5,6 +5,7 @@ import {requestSelectiveReprocess} from '@/core/payroll-reprocess-job';
 import { revalidatePath } from 'next/cache';
 import { payrollNonCashErrorMessage } from '@/lib/payroll-noncash-error';
 import { payrollTaxSchemeErrorMessage } from '@/lib/payroll-tax-scheme-error';
+import { draftDeleteMessageKey } from '@/lib/payroll-draft-delete-error';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
@@ -16,7 +17,6 @@ import {
   BatchReprocessInProgressError,
   BatchNotCloseableError,
   BatchSwingTooLargeError,
-  BatchNotDraftError,
   BatchNotResettableError,
   BatchNotUnlockableError,
   BatchOverwrittenByImportError,
@@ -367,22 +367,25 @@ export async function deleteDraftBatchAction(formData: FormData) {
   const s = await getSession();
   const batchId = String(formData.get('batchId'));
   const t = await getTranslations('payroll.list');
+  // 82a98bda — back to the list as the operator left it (year, months, company, cycle, status). A bare /payroll
+  // reopened the latest month only, so after a refused delete the failed draft was out of sight ("Draft 0").
+  // Validated by shape in lib/return-to.ts; anything else falls back to /payroll exactly as before.
+  const back = payrollListReturnTo(formData.get('from'));
   try {
     await deleteDraftBatch(s, { batchId });
   } catch (e) {
     // (deleteDraftBatch never calls redirect(), so no Next redirect-signal can surface here.)
-    // BatchNotDraftError's raw message is generation-phrased — map it to the delete-specific copy. ANY
-    // other failure (e.g. a DB/foreign-key error like the reported "Failed query: delete from
-    // payroll_batch …" leak, feedback ec3873a6) must surface a friendly, localised message — NEVER the
-    // raw query text. Log the technical detail server-side for troubleshooting.
-    if (e instanceof BatchNotDraftError) {
-      redirect(`/payroll?error=${encodeURIComponent(t('deleteDraftNotDraft'))}`);
+    // Never the raw query text (feedback ec3873a6): each known refusal has its own localised message
+    // (lib/payroll-draft-delete-error.ts) and anything unclassified keeps the general one. Only the
+    // unclassified failures are logged with the technical detail; the named ones are expected outcomes.
+    const key = draftDeleteMessageKey(e);
+    if (key === 'deleteDraftFailed' || key === 'deleteDraftBlocked.linked') {
+      console.error('[deleteDraftBatchAction] delete failed', { batchId, error: e });
     }
-    console.error('[deleteDraftBatchAction] delete failed', { batchId, error: e });
-    redirect(`/payroll?error=${encodeURIComponent(t('deleteDraftFailed'))}`);
+    redirect(withQueryParam(back, 'error', t(key)));
   }
   revalidatePath('/payroll');
-  redirect(`/payroll?toast=${encodeURIComponent(t('toastDeleted'))}`);
+  redirect(withQueryParam(back, 'toast', t('toastDeleted')));
 }
 
 /**
