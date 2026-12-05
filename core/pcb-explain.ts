@@ -2017,7 +2017,10 @@ export function pcbCalculationResultsSection(x: Extract<PcbExplanation, { kind: 
  */
 export function pcbClosingSections(x: PcbExplanation): PcbSlipSection[] {
   if (x.kind !== 'mtd') return [];
-  return [pcbMtdStep1Section(x), pcbMtdStep2Section(x), pcbCalculationResultsSection(x)];
+  // 84c6bd0d — the official slip's two numbered items are now Steps 1 and 5 of the LHDN-sequence table
+  // (sequence 9.2, `pcbLhdnSteps`), so only CALCULATION RESULTS remains a band of its own. The two section
+  // builders above stay as the reference the guard tests compare the new table against.
+  return [pcbCalculationResultsSection(x)];
 }
 
 /**
@@ -2099,18 +2102,10 @@ export type PcbDetailBodySlot =
   | 'customCard'
   | 'mtdBand'
   | 'mtdCategory'
-  | 'mtdReliefs'
-  | 'mtdK2'
-  | 'mtdP'
-  | 'mtdFormula'
-  | 'mtdBracket'
-  | 'mtdPrior'
-  | 'mtdFloor'
-  | 'mtdNet'
-  | 'mtdSummary'
-  | 'mtdYear'
-  | 'mtdAdditional'
-  | 'mtdSteps'
+  // 84c6bd0d — sequence 9 from 9.2 on, as the LHDN slip's Steps 1 to 5 in one four-column table. It
+  // replaces the twelve cards mtdReliefs … mtdSteps, and every figure they showed is a row or an Other
+  // information entry of `pcbLhdnSteps` (app/payroll/pcb-detail/lhdn-steps.ts).
+  | 'mtdLhdnSteps'
   | 'lhdnWorksheet'
   | 'exemptions'
   | 'source';
@@ -2139,23 +2134,18 @@ const PCB_SEQUENCE_OF_SECTION: readonly (readonly [string, string])[] = [
 ];
 
 /**
- * SEQUENCE 9, IN THE ORDER THE SPECIFICATION SETS ITS OWN STEPS OUT, not in the order this screen grew.
+ * SEQUENCE 9, IN THE ORDER OF THE LHDN CALCULATION SLIP.
  *
- * The specification's worked examples (printed pp. 44-46) run: [A] category, then [B] chargeable income
- * for the year — inside which it says "Firstly determine value K2" and only then substitutes P — then [C]
- * the monthly deduction with M, R and B read off Table 1, then [D] the net deduction, then [E] the year's
- * total, then Steps 2 to 5 for additional remuneration. The reporter's own 9.1 to 9.9 is that sequence,
- * and this list is it.
+ * 9.1 is the employee's category, unchanged since r372 (the reporter asked for it to stay as it is). From
+ * 9.2 on, 84c6bd0d lays the working out as the slip's own Steps 1 to 5 — normal remuneration, the MTD to be
+ * deducted, the annual tax including additional remuneration, MTD (C) and the MTD that must be deducted —
+ * one row per figure in four columns, built once by `pcbLhdnSteps` for the screen and the PDF alike.
  *
- * ⚠️ NINE NUMBERS OVER MORE THAN NINE BOXES. The agency's [C] covers four of ours — the formula, the
- * Table 1 row it read M, R and B from, the accumulators Z and X it subtracts, and §E's floors — and its
- * [D] covers two. A continuation therefore carries `label: null` and keeps its own heading: repeating
- * "9.5" over four consecutive cards would defeat the one thing the numbering is for, which is being able
- * to point at a step.
- *
- * ⚠️ AND THE ORDER OF THE FOURTEEN CHANGED, WHICH IS THE REQUEST. Tax relief and the remuneration legs
- * used to sit BELOW the P formula that consumes them, and the calculation summary above everything. The
- * figures are untouched; only where they are read has moved.
+ * ⚠️ THE TWELVE CARDS IT REPLACES ARE NOT DROPPED, THEY ARE RE-SEATED. Relief, K₂, P, [C], the Table 1 row,
+ * the accumulators, the floors, [D], the summary, [E], the additional remuneration and the lettered steps
+ * each became rows of that table or entries in its Other information column, and the official slip's two
+ * numbered items (formerly the closing steps of this sequence) are its Steps 1 and 5.
+ * test/84c6bd0d-pcb-lhdn-steps.test.ts lists every figure the cards showed and finds each one in the table.
  */
 const PCB_MTD_STEPS: readonly {
   readonly label: string | null;
@@ -2163,28 +2153,15 @@ const PCB_MTD_STEPS: readonly {
   readonly heading: string;
 }[] = [
   { label: '9.1', slot: 'mtdCategory', heading: 'stepAHeading' },
-  { label: '9.2', slot: 'mtdReliefs', heading: 'reliefsHeading' },
-  { label: '9.3', slot: 'mtdK2', heading: 'k2Heading' },
-  { label: '9.4', slot: 'mtdP', heading: 'pHeading' },
-  { label: '9.5', slot: 'mtdFormula', heading: 'formulaHeading' },
-  { label: null, slot: 'mtdBracket', heading: 'bracketHeading' },
-  { label: null, slot: 'mtdPrior', heading: 'priorHeading' },
-  { label: null, slot: 'mtdFloor', heading: 'floorHeading' },
-  { label: '9.6', slot: 'mtdNet', heading: 'netHeading' },
-  { label: null, slot: 'mtdSummary', heading: 'summaryHeading' },
-  { label: '9.7', slot: 'mtdYear', heading: 'yearHeading' },
-  { label: '9.8', slot: 'mtdAdditional', heading: 'additionalHeading' },
-  { label: '9.9', slot: 'mtdSteps', heading: 'stepsHeading' },
+  { label: '9.2', slot: 'mtdLhdnSteps', heading: 'lhdnStepsHeading' },
 ];
 
 /**
- * The closing trio's place. The agency's own two numbered items are the LAST steps of sequence 9 — they
- * are printed under its "MTD CALCULATION" heading on the slip — and CALCULATION RESULTS is the reporter's
- * sequence 10, which is where the whole document lands.
+ * The closing band's place. CALCULATION RESULTS is the reporter's sequence 10, which is where the whole
+ * document lands. 84c6bd0d — the agency's two numbered items, which used to be placed here as the last steps
+ * of sequence 9, are Steps 1 and 5 of the LHDN-sequence table now and are no longer closing bands.
  */
 const PCB_CLOSING_PLACE: Readonly<Record<string, { readonly label: string | null; readonly band: PcbDetailBand }>> = {
-  slipStep1Heading: { label: null, band: 'step' },
-  slipStep2Heading: { label: null, band: 'step' },
   slipResultHeading: { label: '10', band: 'sequence' },
 };
 

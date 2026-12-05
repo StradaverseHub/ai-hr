@@ -7,6 +7,8 @@ import { Button, Field, inputCls } from '@/components/ui';
 import { personnelFormChoices, personnelFormLabel, personnelWorkflowControl, personnelWorkflowInput } from '@/lib/personnel-form-contract';
 import { MOVEMENT_FORM_IDS } from '@/lib/movement-form-contract';
 import { DateField } from '@/components/ui/date-field';
+import { Combobox } from '@/components/ui/combobox';
+import { sortChoicesByLabel } from '@/lib/organisation-choice-label';
 import type { HistoryDateFacts, HistoryValues } from '@/core/movement-history';
 import type { MovementOrgScope, MovementOption } from './movement-new-event';
 import type { MovementPageContext } from '@/lib/personnel-movement-navigation';
@@ -76,19 +78,36 @@ export function HistoryMovementEditForm({
             {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
           </select>
         </Field>
-        {fields.map(([field, label, options]) => (
-          <Field key={field} label={label}>
-            <select name={`history.${field}`} className={inputCls}
-              value={organisation[field] === null ? '__clear__' : organisation[field] ?? ''}
-              onChange={(event) => setOrganisation((current) => ({
-                ...current, [field]: event.target.value === '__clear__' ? null : event.target.value,
-              }))}>
-              <option value="">{t('form.historyUnchanged')}</option>
-              {field !== 'departmentId' && field !== 'employmentType' && <option value="__clear__">{t('form.none')}</option>}
-              {options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-            </select>
-          </Field>
-        ))}
+        {fields.map(([field, label, options]) => {
+          const value = organisation[field] === null ? '__clear__' : organisation[field] ?? '';
+          const change = (next: string) => setOrganisation((current) => ({ ...current, [field]: next === '__clear__' ? null : next }));
+          return (
+            <Field key={field} label={label}>
+              {field === 'employmentType' ? (
+                // de4294b2 — a short curated order, left native.
+                <select name={`history.${field}`} className={inputCls} value={value} onChange={(event) => change(event.target.value)}>
+                  <option value="">{t('form.historyUnchanged')}</option>
+                  {options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+                </select>
+              ) : (
+                // de4294b2 — searchable and A to Z. The empty row stays "Leave unchanged"; "None" (__clear__) is an
+                // ordinary row placed FIRST so it sits right under it rather than sorting into the alphabet.
+                // Department offers no None, so its null-before sentinel shows as unchanged, as the native select did.
+                <Combobox controlled name={`history.${field}`}
+                  value={field === 'departmentId' && value === '__clear__' ? '' : value}
+                  options={[
+                    ...(field === 'departmentId' ? [] : [{ value: '__clear__', label: t('form.none') }]),
+                    ...sortChoicesByLabel(options.map((option) => ({ value: option.id, label: option.name }))),
+                  ]}
+                  placeholder={t('form.historyUnchanged')}
+                  searchPlaceholder={t('form.searchPlaceholder')}
+                  noResultsLabel={t('form.noResults')}
+                  legacySuffix={root('people.detail.optionLegacySuffix')}
+                  onValueChange={change} />
+              )}
+            </Field>
+          );
+        })}
         <HistoryMovementDateFields behaviour="entityTransfer" dates={dates} />
         {historyPayAllowed && <HistoryMovementPayFields pay={pay} />}
         <label className="space-y-1 text-sm"><span>{t('columns.remarks')}</span>

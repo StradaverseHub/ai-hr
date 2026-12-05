@@ -1054,8 +1054,12 @@ function eisLookup(wage: number, cfg: StatutoryRuleset['eis']) {
  *  function was computing all three and returning only their product. The arithmetic is UNCHANGED — the
  *  `tax` member is byte-for-byte the number this used to return, including the P ≤ 5,000 short-circuit
  *  that deliberately runs BEFORE the empty-table check. For that short-circuit the band is Table 1's own
- *  first row (M = 0, R = 0, B = 0), which is what the spec says applies there — not "unknown". */
-function annualTaxFor(
+ *  first row (M = 0, R = 0, B = 0), which is what the spec says applies there — not "unknown".
+ *
+ *  84c6bd0d — EXPORTED, UNCHANGED, so the PCB detail page can name the Table 1 row for P₂ with the SAME
+ *  function and the SAME ruleset the run used (`pcbAnnualTaxBand` on the pack surface). The engine stores
+ *  M, R and B for P only; the reader verifies the looked-up row reproduces the recorded CS to the sen. */
+export function annualTaxFor(
   P: number,
   category: TaxCategory,
   bands: PcbBand[],

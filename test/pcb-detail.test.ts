@@ -833,8 +833,13 @@ describe('45df860a — the shared screen, and the two entry points that reach it
     for (let i = 1; i <= 13; i += 1) {
       expect(view, `the screen still renders the retired step${i}`).not.toContain(`'step${i}'`);
     }
+    // 84c6bd0d — the lettered steps are now named by the 9.2 LHDN Steps model the screen paints
+    // (app/payroll/pcb-detail/lhdn-steps.ts) rather than by a card in the view, so the screen's own source
+    // and the model it renders are read together.
+    const painted = view + code('app/payroll/pcb-detail/lhdn-steps.ts');
+    expect(view, 'the screen paints the LHDN Steps model').toContain('pcbLhdnSteps(');
     for (const k of ['stepA', 'stepB', 'stepC', 'stepD', 'stepE']) {
-      expect(view, `the screen must render ${k}`).toContain(`'${k}'`);
+      expect(painted, `the screen must render ${k}`).toContain(`'${k}'`);
     }
 
     // The Transaction Detail caption lives in ITS screen's namespace, not this one.
@@ -1097,8 +1102,11 @@ describe('45df860a — the shared screen, and the two entry points that reach it
     const view = code(VIEW);
     // Same update as above: the wording decision lives in `pcbBasisLabels` now, so each key is pinned to
     // the basis kind that must produce it instead of to its presence somewhere in this component.
+    // 84c6bd0d — `additionalMtdMonth` is the Step 5 additional-leg caption of the LHDN Steps model the
+    // screen paints, so it is looked for there; the two banner keys stay in the view.
+    const painted = view + code('app/payroll/pcb-detail/lhdn-steps.ts');
     for (const k of ['deltaPrior', 'deltaEngineRun', 'additionalMtdMonth']) {
-      expect(view, `the screen must render ${k}`).toContain(k);
+      expect(painted, `the screen must render ${k}`).toContain(k);
     }
     const b = (over: Partial<PcbBasis>): PcbBasis => ({
       kind: 'additionalRun', system: 900, applied: 300, prior: 600, engineRun: null, reason: '', ...over,
