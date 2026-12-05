@@ -43,8 +43,11 @@ describe('Audit Trail filter reads from the scope anchors: cost and comparison (
     console.info('AUDIT_FILTER_ANCHORS_COST_ROW',JSON.stringify({actor:label,read:name,...row,
      evidence:{legacy:[evidence(legacy.first),evidence(legacy.second)],precomputed:[evidence(s1),evidence(s2)]}}));
     expect(s1.rows,`${label} · ${name} rows`).toBe(l.rows);
-    // Deterministic: buffers and scan counts do not depend on the runner. Timing is logged only.
-    expect(s2.buffers,`${label} · ${name} buffers stable`).toBe(s1.buffers);
+    // Buffers and scan counts do not depend on the runner; timing is logged only. Two identical kept runs may differ by
+    // a few buffers (gate 47532842108: 19,461 vs 19,467 with the file alone in its unit, after VACUUM, warm-up and the
+    // catalog-refill retakes), so "stable" allows 0.1% (owner approval 6 December 2026). The budgets below are unchanged.
+    const drift=Math.abs(s2.buffers-s1.buffers),allowed=Math.max(1,Math.ceil(s1.buffers*0.001));
+    expect(drift,`${label} · ${name} buffers stable (${s1.buffers} then ${s2.buffers}; at most ${allowed} apart)`).toBeLessThanOrEqual(allowed);
     if(s1.kind==='admin'||s1.kind==='member'){
      expect(s1.seqScans,`${label} · ${name} no sequential scan of domain_event`).toBe(0);
      expect(s1.buffers,`${label} · ${name} buffers`).toBeLessThan(l.buffers);

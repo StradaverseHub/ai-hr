@@ -260,3 +260,62 @@ anywhere and was edited in place (its pins updated). Supersedes point 2 above wh
 
 Review creation stays on its 8170 creator (moving it would restate applied SQL and its lease-bound completion); the
 roster parity test keeps both readers equal.
+
+## Amendment, 5 December 2026: Branch performance rating table and YER Branch in Data Centre (boards 36a2e10b + a40dcebd)
+
+Owner plans (board items 36a2e10b and a40dcebd, built together as one release; migration 8290).
+
+1. **One owner per fact.** The Branch performance rating table (Matrices › Branch factors, `reward_branch_rating`) owns
+   each YER Branch of a reward year: code, name, company, optional System Labels › Branch link, rating (OU / AE / ME /
+   BE / UA or Not rated), who supplied it and when, note, archived. Data Centre › Data sets › YER Branch
+   (`reward_yer_branch`) owns each person's YER Branch and bonus segment per reward year (source upload, edited, copied
+   or backfill; revision; reason). A review's own branch names, ratings (`governance.inputs.branchRatings`,
+   `policy.branchRatings`) and its entries' `facts.branch` / `facts.segment` are no longer read for pricing: the
+   per-review rating form, the per-review save action and the "Every PPCH branch needs a rating" submit check are gone
+   (PPCH-01 still blocks a person without a rating, YER Branch or segment). The entry page shows the two fields read only
+   and points to Data Centre; the facts import keeps the stored values.
+2. **Calculation overlay.** `app.reward_unit_merit(unit)` gains `branch`: the year's live ratings by code and each
+   entry's `[code, segment]` (`app.reward_unit_branch_facts`). `annualRewardCalculationInputs` applies it with
+   `withBranchTable` (`packs/rewards/branch-ratings-model.ts`) to the policy and entries it prices, never to the stored
+   review or its digest, as the merit overlay does. **UA means nil** for a review that uses the table: the UA column of
+   every segment's factors is 0 (the plan; this amends 5cbc73b6's "UA takes the segment factor", which still applies to a
+   review that does not use the table). A review approved or posted when 8290 ran (`reward_branch_legacy`) and a year
+   with no table rows get NULL facts and keep their own values, so no released figure moves.
+3. **Rights.** Maintainers are `app.reward_merit_matrix_manage()` (8130 over 8050: an active whole-group Group
+   Rewards, CTRO or HR Admin grant, a group administrator, or Group Rewards with the Matrices Full right); that is the
+   plan's three roles, so no extra role check was added. A company-scoped CTRO, a Matrices viewer, a PBP and an employee
+   are refused every save, copy and template (DB test). The rating table is also read by the Matrices viewers and by
+   PBP seat holders (read only; a PBP who holds no Matrices right sees the table alone on Matrices). Data Centre's YER
+   Branch: the plan allowed PBP reading "if rules allow", and the Data check (7970 `app.reward_data_check`) already lets
+   a PBP read their released reviews' people, so a PBP sees a read-only YER Branch section on the Data check tab scoped
+   exactly as that check is: annual reviews of the year using branch factors where they hold the PBP seat with
+   `review.view` after preparation is released, standard-confidentiality reviewed people, never their own record or the
+   Group EC's direct reports, and only those reviews' companies; no previous-year counts, no template, at most 200 rows
+   a page. Company CEOs and employees see neither. The tables have row security on and no application grant; every read
+   and write goes through the 8290 definers.
+4. **Saves.** Every rating-table save (rows, upload, copy) needs a reason and writes Activity (`branch_rating`); a YER
+   Branch save writes Activity (`yer_branch`) and needs a reason (10+ characters) once a review it reaches is open to its
+   Company CEO (past Draft or Unit set-up released). A change that would move an approved or posted review is refused
+   (`locked`). Uploads are previewed first (to add / to update / rejected with the reason) and classified again on the
+   server when saved. Copy fills only what is missing: the previous year's live branches without ratings or notes, and
+   each person's previous-year YER Branch (by code in this year's table) and segment; for a year before 8290 it falls
+   back to that year's branch-factor reviews.
+5. **Recalculation and notice.** A save that reaches an open review queues one `reward_branch_recalc` job (default
+   lane, one review per step, `exclusive: creator`). Each step marks the review changed (`app.reward_branch_recalc_mark`:
+   revision + 1; the approval digest is not cleared, the figures come from the tables on every read) and appends
+   `reward-unit.branch-inputs-changed` (private history), whose notice `rewards.branch-inputs-changed` goes to the
+   review's current approver through the pool notice's audience; it carries no rating, branch, person or amount. Adding
+   a job kind needs the worker upgrade (ADR 0185): while the live worker runs an older release, a save that reaches an
+   open review is refused ("the background worker is being updated") and nothing is saved.
+6. **Backfill, once.** 8290 copies every open year's branch-factor reviews (not approved, posted, withdrawn or rejected)
+   into the two tables: branch names (matched to an active System Labels › Branch value for the code, else the name),
+   the review's saved ratings (else its policy's; the most recently changed review wins), and each person's branch and
+   segment. Reviews approved or posted at that moment are recorded in `reward_branch_legacy`.
+
+Read budgets: none is raised. The Data Centre Data sets tab reads the YER Branch card (one keyset page) within its
+existing budget (measured 5 transactions, 14 statements); the Branch factors tab of Matrices has its own budget (measured
+3 transactions, 8 statements with 201 branches). The eight new actions have their own budgets. `saveBranchRatingsAction` (per review) is removed.
+Tests: `test/reward-branch-ratings-model.test.ts`, `test/reward-branch-ratings-db.test.ts`,
+`test/reward-branch-rating-table.dom.test.tsx`, `test/reward-yer-branch-card.dom.test.tsx`,
+`test/reward-cycle-readiness.test.ts` (D05 / M05), `test/reward-data-centre-read-budget.test.ts`, and
+`test/reward-branch-ratings-backfill-upgrade.test.ts` (the backfill on a populated baseline: counts, codes, legacy).

@@ -8494,6 +8494,13 @@
       "breakpoints": true
     },
     {
+      "idx": 11690,
+      "version": "7",
+      "when": 1795495008290,
+      "tag": "8290_reward_branch_ratings",
+      "breakpoints": true
+    },
+    {
       "idx": 11700,
       "version": "7",
       "when": 1795495008300,

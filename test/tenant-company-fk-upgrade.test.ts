@@ -372,6 +372,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
  // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions, no key).
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
+ // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
+ {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
  {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
 ];
@@ -1822,6 +1824,24 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_data_sync_recipients(uuid,boolean)',app:true},
    // 8270 (182c7136): the fixed 31 December snapshot date of a cycle's settings, a trigger function, owner only.
    {fn:'app.reward_cycle_setting_year_fixed()',app:false},
+   // 8290 (36a2e10b + a40dcebd): the rating table and YER Branch reads and saves, the recalculation mark and the company
+   // remover check are the application's; the viewer predicate, the reach, the row readers, the population and the
+   // calculation's branch facts are internal (no grant).
+   {fn:'app.reward_branch_rating_viewer()',app:false},
+   {fn:'app.reward_branch_reach(integer,uuid[])',app:false},
+   {fn:'app.reward_branch_ratings(integer)',app:true},
+   {fn:'app.reward_branch_rows(jsonb)',app:false},
+   {fn:'app.reward_yer_rows(jsonb)',app:false},
+   {fn:'app.reward_branch_rating_save(integer,jsonb,text,text)',app:true},
+   {fn:'app.reward_branch_rating_copy(integer)',app:true},
+   {fn:'app.reward_yer_population(integer)',app:false},
+   {fn:'app.reward_yer_branches(integer,uuid,uuid,text,boolean,text,text[],integer)',app:true},
+   {fn:'app.reward_yer_upload_facts(integer,text[])',app:true},
+   {fn:'app.reward_yer_branch_save(integer,jsonb,text,text)',app:true},
+   {fn:'app.reward_yer_copy(integer,text)',app:true},
+   {fn:'app.reward_unit_branch_facts(uuid)',app:false},
+   {fn:'app.reward_branch_recalc_mark(uuid,integer)',app:true},
+   {fn:'app.reward_branch_rating_company_in_use(uuid)',app:true},
    // 8300 (02e2e6f6, owner approval 5 December 2026): the legacy proof over every import one reviewed removal reverts,
    // beside 6690's single-import form (unchanged); private to the state binding, no application grant.
    {fn:'app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])',app:false},
@@ -3050,6 +3070,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_data_sync_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_unit_data_update':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_entry_source_prior':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8290 (36a2e10b + a40dcebd): the rating table, the YER Branch values and the legacy list; no application grant (8290 definers only).
+   'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_branch_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8300 (02e2e6f6): the closed-run change log; append (SELECT, INSERT) and consume (UPDATE of the two consumed columns only).
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
@@ -3724,6 +3748,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'reward_person_history', conname: 'reward_person_history_company_tenant_fk', convalidated: true, action: 'a' },
    // 8210 (board 6c833a14): Payroll Exclusion's validated NO ACTION company/tenant key.
    { rel: 'payroll_exclusion', conname: 'payroll_exclusion_company_tenant_fk', convalidated: true, action: 'a' },
+   // 8290 (boards 36a2e10b + a40dcebd): the Branch performance rating table's validated NO ACTION company/tenant key.
+   { rel: 'reward_branch_rating', conname: 'reward_branch_rating_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.

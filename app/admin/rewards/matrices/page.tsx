@@ -7,9 +7,11 @@ import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {Button,Card,PageHeader,inputCls} from '@/components/ui';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {rewardMatricesView,type RewardMeritVersion} from '@/packs/rewards/libraries';
+import {rewardBranchRatingsView} from '@/packs/rewards/service';
 import {BRANCH_SEGMENTS,DEFAULT_BRANCH_FACTORS,DEFAULT_MERIT_MATRIX,MATRIX_GRADES,MERIT_POSITIONS,defaultBonusMonths,meritMatrixDifferences,meritRowWarnings,type MeritMatrix} from '@/packs/rewards/matrices-model';
 import {performances,talents} from '@/packs/rewards/model';
 import {saveBonusMonthsAction,saveBranchFactorsAction,saveMeritMatrixAction} from './actions';
+import {BranchRatingTable} from './branch-rating-table';
 
 type Tab='merit'|'bonus'|'branch';
 type Search={year?:string;tab?:string;confirm?:string;section?:string;fill?:string;import?:string;importName?:string;a?:string;b?:string};
@@ -34,6 +36,11 @@ export default async function MatricesPage({searchParams}:{searchParams:Promise<
  const year=Number(sp.year)>=2000&&Number(sp.year)<=2200?Number(sp.year):Number(todayInKualaLumpur().slice(0,4));
  const tab:Tab=sp.tab==='bonus'||sp.tab==='branch'?sp.tab:'merit';
  const view=await rewardMatricesView(s,year).catch(()=>null);
+ // 36a2e10b + a40dcebd: the Branch performance rating table is read on the Branch factors tab only (one statement), and
+ // by a PBP who holds no Matrices right (the table alone, read only).
+ const ratings=tab==='branch'||!view?.canView.merit?await rewardBranchRatingsView(s,year).catch(()=>null):null;
+ const ratingTable=(factors:Record<string,readonly number[]>)=>ratings?<BranchRatingTable key={ratings.rows.map(r=>`${r.id}:${r.revision}`).join(',')} year={year} view={ratings} factors={factors}/>:null;
+ if((!view||!view.canView.merit)&&ratings)return<div className="space-y-4"><PageHeader title={t('title')} description={t('ratingsOnly')}/>{ratingTable({})}</div>;
  if(!view||!view.canView.merit)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const href=(next:Partial<Record<'tab'|'year'|'fill',string>>)=>`/admin/rewards/matrices?${new URLSearchParams({year:String(year),tab,...next})}`;
  const tabs:{key:Tab;label:string}[]=[{key:'merit',label:t('tabs.merit')},{key:'bonus',label:t('tabs.bonus')},{key:'branch',label:t('tabs.branch')}];
@@ -152,13 +159,10 @@ export default async function MatricesPage({searchParams}:{searchParams:Promise<
     {performances.map((p,i)=><td key={p} className="px-3 py-2 text-right">{box(editLibraries,`${seg}.${i}`,fmt(view.branch.factors[seg][i],10000,true),view.branch.factors[seg][i]!==DEFAULT_BRANCH_FACTORS[seg][i],`${seg} ${t('branch.column',{rating:p})}`)}</td>)}</tr>))}
    {saveBar('branch',t('branch.reset'))}</>,{tab:'branch'})}
   <p className="px-1 text-xs text-muted-foreground">{t('storageLibrary',{name:view.branch.library?.name??t('defaultValues')})}</p>
-  <section className="space-y-2" data-branch-rating-tables>
-   {head(t('ratings.title'),t('branch.ratingsSubtitle',{year}))}
-   <p className="px-1 text-sm text-muted-foreground">{t('ratings.note')}</p>
-   {view.branchReviews.length?<ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm">{view.branchReviews.map(r=><li key={r.unitId} className="flex items-center justify-between gap-2 px-3 py-2">
-    <span>{r.company}</span><Link href={`/admin/rewards/matrices/branch-ratings?unit=${r.unitId}`} className="font-semibold text-primary hover:underline">{t('branch.openRatings')}</Link></li>)}</ul>
-    :<p className="px-1 text-sm text-muted-foreground">{t('branch.noBranchReviews',{year})}</p>}
-  </section></>;
+  {ratingTable(view.branch.factors)}
+  {view.branchReviews.length>0&&<details className="text-sm" data-branch-rating-tables><summary className="cursor-pointer px-1 font-semibold">{t('branch.reviewViews',{year})}</summary>
+   <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-card">{view.branchReviews.map(r=><li key={r.unitId} className="flex items-center justify-between gap-2 px-3 py-2">
+    <span>{r.company}</span><Link href={`/admin/rewards/matrices/branch-ratings?unit=${r.unitId}`} className="font-semibold text-primary hover:underline">{t('branch.openRatings')}</Link></li>)}</ul></details>}</>;
 
  return<div className="space-y-4">
   <PageHeader title={t('title')} description={t('description')} actions={<form action="/admin/rewards/matrices" className="flex items-center gap-2 text-sm">

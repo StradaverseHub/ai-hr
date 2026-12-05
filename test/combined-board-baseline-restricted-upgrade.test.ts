@@ -164,6 +164,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
  // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions).
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
+ // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
+ {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
  {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
 ];
@@ -559,6 +561,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_cycle':row=>row.name===`Rewards ${row.year}`?['id','created_at']:[],
     'public.reward_year_cycle':()=>['cycle_id','created_at'],
     'public.reward_org_seen':()=>['seen_at'],
+    // 8290 (36a2e10b + a40dcebd) backfills the open years' branch-factor reviews into the rating table (fresh ids, the
+    // time it ran and a dated note) and each person's YER Branch (that fresh id and the time it ran).
+    'public.reward_branch_rating':()=>['id','created_at','updated_at','note'],
+    'public.reward_yer_branch':()=>['branch_rating_id','updated_at'],
+    'public.reward_branch_legacy':()=>['recorded_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

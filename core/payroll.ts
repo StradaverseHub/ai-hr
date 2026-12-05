@@ -4,7 +4,7 @@ import {movementPayrollInvalidationDeferredTx} from './workforce-payroll-invalid
 import {employmentPaymentMethodOnSql} from './employment-payment-method';
 import {personnelGroupingReadinessTx} from './personnel-quality';
 import {pgErrorDetail} from '../lib/db-error';
-import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,payrollExclusionCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
+import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,payrollExclusionCoversDay,payrollTenureCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import type {ReprocessTaxEmployee,ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
 import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx} from './payroll-formula-inputs';
@@ -35,7 +35,7 @@ import {
   lockPayrollPeriodsTx, lockPayrollBatchPeriodTx, lockNativePayrollPeriodsTx,
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
-import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -4029,6 +4029,8 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
           excludeToilDays,
           // 6c833a14 — a day a Payroll Exclusion takes out of this company's pay pays no overtime (per day, like 3c88d593).
           sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
+          // 11feba6f — nor a day outside the employment's payroll tenure: after a leaver's pay end or before a joiner's hire date.
+          payrollTenureCoversDay(attendance.attendanceDate),
           // A narrowed call reads only its own employments' days (the per-employment filter below is unchanged).
           p.employmentIds ? inArray(attendance.employmentId, p.employmentIds.length ? [...p.employmentIds] : ['00000000-0000-0000-0000-000000000000']) : undefined,
         ),
@@ -4072,7 +4074,16 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
       if (r.attendanceDate >= w.start && r.attendanceDate <= w.end) otRows.push(r);
     }
     // A newly covered day can remove the LAST legacy day: zero its previous attendance aggregate too.
-    const empIds = [...new Set([...otRows.map(r => r.employmentId), ...coverage.employmentIds])].filter(wanted);
+    // 11feba6f — so can a day the read above now leaves out (after a leaver's pay end, before a joiner's hire date, an
+    // excluded day): an attendance-derived aggregate already on this run whose employment has no qualifying day left is
+    // stale, and is zeroed by the same branch below rather than kept paying the days it was built from. One read.
+    const staleAttendanceOt = (await tx
+      .select({ employmentId: payrollInput.employmentId })
+      .from(payrollInput)
+      .where(and(eq(payrollInput.batchId, p.batchId), eq(payrollInput.otSource, 'attendance'), sql`${payrollInput.overtimeAmount} <> 0`)))
+      .map((r) => r.employmentId);
+    const coveredEmpIds = new Set(coverage.employmentIds);
+    const empIds = [...new Set([...otRows.map(r => r.employmentId), ...coverage.employmentIds, ...staleAttendanceOt])].filter(wanted);
     if (empIds.length === 0) return { applied: 0, ineligible: 0 };
 
     // Period-effective s.2 wages (basic + fixed allowance) — the ORP basis.
@@ -4121,7 +4132,7 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
         await tx.update(payrollInput).set({ overtimeAmount: '0.00', otBreakdown: null, otDerivation: null, updatedAt: sql`now()` }).where(eq(payrollInput.id, prior.id));
         await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'payroll-batch', aggregateId: p.batchId,
           eventType: 'payroll-batch.input-set', actor: actorOf(ctx), payload: { employmentId, payrollInputId: prior.id,
-            source: 'attendance', reason: 'Formula-covered days excluded from legacy aggregate' } });
+            source: 'attendance', reason: coveredEmpIds.has(employmentId) ? 'Formula-covered days excluded from legacy aggregate' : 'No overtime day left inside the paid days' } });
         applied += 1; continue;
       }
       const wages = wagesBy.get(employmentId);
@@ -4272,6 +4283,8 @@ export async function prefillShiftDifferentialFromRoster(ctx: SessionContext, p:
           isNotNull(shift.differential),
           // 6c833a14 — no shift differential for a day a Payroll Exclusion takes out of this company's pay.
           sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
+          // 11feba6f — nor for a day outside the employment's payroll tenure (after the pay end, before the hire date).
+          payrollTenureCoversDay(attendance.attendanceDate),
         ),
       );
     // Resolved once per employment, over the SAME window the rows were fetched for — see the OT prefill's
@@ -5077,6 +5090,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // Read under the batch lock without employee/source locks (the inverse would deadlock Attendance writers).
     const formulaCash = await readPayrollOvertimePatternCashTx(tx, ctx, { batchId: p.batchId });
     await assertNoExcludedOvertimeCashTx(tx, { companyId: batch.companyId, lines: formulaCash.lines }); // 6c833a14
+    await assertOvertimeCashInsideTenureTx(tx, { lines: formulaCash.lines }); // 11feba6f — inside the payroll tenure only
     const formulaSchedule = await loadBatchCutOffSchedule(tx, batch.companyId);
     const formulaWindow = await unionTypeWindow(tx, formulaSchedule, batch.companyId, 'overtime', payPeriod);
     const formulaCoverage = await readPayrollOvertimeCoverageTx(tx, ctx, { companyId: batch.companyId,
@@ -5397,7 +5411,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         .from(attendance)
         .innerJoin(employment, eq(employment.id, attendance.employmentId))
         .where(and(employedByCompanyDuring(batch.companyId, wStart, wEnd), gte(attendance.attendanceDate, wStart), lte(attendance.attendanceDate, wEnd), gt(attendance.otMinutes, 0), EXCLUDE_TOIL_BANKED_DAYS,
-          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`)); // 6c833a14
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`, // 6c833a14
+          payrollTenureCoversDay(attendance.attendanceDate))); // 11feba6f — inside the payroll tenure only
       // Resolved over the CYCLE window, which can reach outside [periodStart, periodEnd] when a cut-off
       // shifts it — so `segmentByEmp` (clamped to the period) cannot answer for those days and is not used.
       const cycleEmpIds = [...new Set(otCycleRows.map((r) => r.employmentId))];

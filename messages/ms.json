@@ -27172,7 +27172,9 @@
         "awardProposed": "Amaun Senior disimpan",
         "awardConfirmed": "Amaun Senior disahkan"
       },
-      "confirmSenior": "Sahkan pilihan pelan Senior"
+      "confirmSenior": "Sahkan pilihan pelan Senior",
+      "branchRatingsOwner": "Penarafan cawangan ditetapkan sekali bagi tahun ganjaran dalam jadual penarafan prestasi cawangan.",
+      "branchRatingsLink": "Buka Matriks › Faktor cawangan"
     },
     "policyGrids": {
       "validation": {
@@ -27315,7 +27317,8 @@
       "label": "Matriks merit:",
       "version": "Daripada Matriks · {year} versi {revision}",
       "readOnly": "(baca sahaja)"
-    }
+    },
+    "branchOwner": "YER Branch dan segmen bonus ditetapkan dalam Pusat Data › Set data › YER Branch."
   },
   "identityEmail": {
     "title": "Penghantaran e-mel",
@@ -43390,6 +43393,20 @@
           "title": "Penandaan Unit Perniagaan dibatalkan",
           "body": "Buka Organisasi untuk memulakan penandaan sekali lagi."
         }
+      },
+      "rewardBranchRecalc": {
+        "completed": {
+          "title": "Input bonus cawangan digunakan",
+          "body": "Semakan terbuka yang terlibat dengan perubahan cawangan telah ditandakan berubah dan pelulusnya dimaklumkan."
+        },
+        "failed": {
+          "title": "Kemas kini bonus cawangan gagal",
+          "body": "Kemas kini tidak dapat diselesaikan. Buka Matriks › Faktor cawangan untuk melihat apa yang berlaku."
+        },
+        "cancelled": {
+          "title": "Kemas kini bonus cawangan dihentikan",
+          "body": "Kemas kini telah dihentikan. Semakan yang sudah dikemas kini mengekalkan perubahan itu."
+        }
       }
     },
     "panel": {
@@ -43498,7 +43515,9 @@
       "role_permission": "Kebenaran peranan",
       "group_role": "Peranan seluruh kumpulan",
       "limit": "Kawalan had",
-      "offcycle": "Luar kitaran"
+      "offcycle": "Luar kitaran",
+      "branch_rating": "Penarafan prestasi cawangan",
+      "yer_branch": "YER Branch"
     },
     "actions": {
       "returned-to-draft": "Dikembalikan ke draf",
@@ -49427,7 +49446,8 @@
       "home": "Laman Utama",
       "activity": "Aktiviti",
       "payroll": "Bersama Gaji",
-      "briefing": "E-mel · taklimat"
+      "briefing": "E-mel · taklimat",
+      "yerBranch": "Pusat Data · YER Branch"
     },
     "people": {
       "analyst": "Penganalisis P&R",
@@ -49496,8 +49516,8 @@
         "doneWhen": "PIP, ER, notis kerja, laporan langsung CEO BU dan Pengerusi Eksekutif ditandakan."
       },
       "D05": {
-        "task": "Tetapkan segmen bonus untuk kakitangan PPCH",
-        "doneWhen": "Setiap pekerja PPCH yang layak ialah Jualan, Bukan jualan atau Bukan eksekutif."
+        "task": "Tetapkan YER Branch dan segmen bonus untuk kakitangan PPCH",
+        "doneWhen": "Setiap pekerja PPCH yang layak mempunyai YER Branch dan ditetapkan sebagai Jualan, Bukan jualan atau Bukan eksekutif dalam Pusat Data."
       },
       "D06": {
         "task": "Muatkan pencalonan kenaikan pangkat daripada kalibrasi bakat",
@@ -49525,7 +49545,7 @@
       },
       "M05": {
         "task": "Masukkan penarafan cawangan PPCH",
-        "doneWhen": "Setiap cawangan PPCH mempunyai penarafan yang dibekalkan oleh PBP."
+        "doneWhen": "Setiap YER Branch yang mempunyai pekerja mempunyai penarafan dalam jadual penarafan prestasi cawangan, dibekalkan oleh PBP."
       },
       "B01": {
         "task": "Sahkan kumpulan wang kenaikan gaji",
@@ -49617,9 +49637,9 @@
         "issueOf": "{count, number} daripada {total, plural, other {# orang yang layak}} tanpa penarafan bakat atau prestasi {year}"
       },
       "D05": {
-        "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa segmen",
-        "okOf": "{total, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} mempunyai segmen",
-        "issueOf": "{count, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} tanpa segmen",
+        "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
+        "okOf": "{total, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} mempunyai YER Branch dan segmen",
+        "issueOf": "{count, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
         "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini"
       },
       "D06": {
@@ -49642,9 +49662,9 @@
         "issueOf": "{count, number} daripada {total, plural, other {# gred}} tanpa julat gaji"
       },
       "M05": {
-        "issue": "{count, plural, other {# cawangan PPCH}} tanpa penarafan",
-        "okOf": "{total, number} daripada {total, plural, other {# cawangan PPCH}} mempunyai penarafan",
-        "issueOf": "{count, number} daripada {total, plural, other {# cawangan PPCH}} tanpa penarafan",
+        "issue": "{count, plural, other {# YER Branch yang mempunyai pekerja}} tanpa penarafan",
+        "okOf": "{total, number} daripada {total, plural, other {# YER Branch yang mempunyai pekerja}} mempunyai penarafan",
+        "issueOf": "{count, number} daripada {total, plural, other {# YER Branch yang mempunyai pekerja}} tanpa penarafan",
         "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini"
       },
       "B02": {
@@ -51501,7 +51521,8 @@
       "reset": "Set semula faktor cawangan kepada lalai",
       "ratingsSubtitle": "Satu jadual bagi setiap semakan {year} dalam struktur bonus faktor cawangan",
       "openRatings": "Buka jadual penarafan cawangan",
-      "noBranchReviews": "Belum ada semakan {year} yang menggunakan struktur bonus faktor cawangan."
+      "noBranchReviews": "Belum ada semakan {year} yang menggunakan struktur bonus faktor cawangan.",
+      "reviewViews": "Penarafan cawangan seperti yang digunakan oleh setiap semakan {year}"
     },
     "note": "% merit diisi terlebih dahulu daripada matriks ini dalam Semakan Pasukan. % yang berbeza bagi seseorang ialah pengecualian. STAR dan SSTAR di bawah CR 0.90 ditanda sebagai calon penyesuaian (catch-up); tiada % penyesuaian ditambah secara automatik.",
     "viewOnly": "Lihat sahaja. Group Rewards menyelenggara halaman ini.",
@@ -51531,7 +51552,11 @@
       "ratingFor": "Penarafan prestasi untuk {branch}",
       "notRated": "Belum dinilai",
       "note": "Penarafan cawangan menentukan lajur grid faktor cawangan bagi setiap segmen. Cawangan tanpa penarafan menghalang ganjaran kakitangannya daripada dikira.",
-      "matrices": "Matriks"
+      "matrices": "Matriks",
+      "nil": "tiada",
+      "fromTable": "Baca sahaja. Penarafan datang daripada jadual penarafan prestasi cawangan untuk {year} (Matriks › Faktor cawangan) dan YER Branch setiap orang daripada Pusat Data.",
+      "legacy": "Baca sahaja. Semakan ini diluluskan atau diposkan sebelum jadual penarafan prestasi cawangan, jadi ia mengekalkan penarafan yang diluluskan bersamanya.",
+      "empty": "Belum ada cawangan dalam semakan ini yang mempunyai pekerja."
     },
     "storageLibrary": "Disimpan sebagai {name}. Semakan yang telah dikeluarkan mengekalkan versi semasa ia dikeluarkan.",
     "tabs": {
@@ -51539,6 +51564,150 @@
       "merit": "Matriks merit",
       "bonus": "Bulan bonus",
       "branch": "Faktor cawangan"
+    },
+    "ratingsOnly": "Penarafan prestasi cawangan, baca sahaja."
+  },
+  "rewardBranchRatings": {
+    "title": "Penarafan prestasi cawangan · {year}",
+    "description": "Penarafan ditetapkan selepas keputusan 9+3, dipersetujui dengan Company CEO dan diluluskan oleh CTRO. PBP boleh melihat jadual ini.",
+    "copy": "Salin cawangan dari {year}",
+    "upload": "Muat naik",
+    "add": "Tambah cawangan",
+    "checks": {
+      "unrated": "Cawangan tanpa penarafan: {count, number}",
+      "missing": "YER Branch yang digunakan dalam Pusat Data tetapi tiada di sini: {count, number}",
+      "empty": "Cawangan tanpa pekerja: {count, number}",
+      "ok": "Setiap cawangan mempunyai penarafan."
+    },
+    "copyHelp": "Menambah {count, plural, other {# cawangan}} dari {year} dengan kod, nama, syarikat dan System Label. Penarafan dan nota bermula kosong; kod yang sudah ada dalam jadual tahun ini dilangkau.",
+    "reason": "Sebab perubahan ini (sekurang-kurangnya 10 aksara)",
+    "copyConfirm": "Salin",
+    "cancel": "Batal",
+    "uploadHelp": "Lajur: {columns}. Kod yang sudah ada dalam jadual tahun ini mengemas kini cawangan itu; kod baharu menambah cawangan. Tiada apa disimpan sehingga anda mengesahkan.",
+    "file": "Fail Excel atau CSV",
+    "template": "Muat turun templat",
+    "previewTitle": "Pratonton muat naik · {file}",
+    "toAdd": "{count, number} untuk ditambah",
+    "toUpdate": "{count, number} untuk dikemas kini",
+    "unchanged": "{count, number} tidak berubah",
+    "rejected": "{count, number} ditolak",
+    "row": "Baris",
+    "code": "Kod",
+    "why": "Sebab ditolak",
+    "reasons": {
+      "code": "Kod YER Branch tiada atau melebihi 40 aksara",
+      "name": "Nama YER Branch tiada atau melebihi 100 aksara",
+      "company": "Syarikat tidak ditemui",
+      "rating": "Penarafan mesti OU, AE, ME, BE atau UA, atau kosong",
+      "note": "Nota melebihi 500 aksara",
+      "duplicate": "Kod ini muncul lebih daripada sekali dalam fail"
+    },
+    "saveRows": "Simpan {count, plural, other {# baris}}",
+    "working": "Sedang diproses…",
+    "saved": "{count, plural, other {# cawangan}} disimpan.",
+    "savedQueued": "{count, plural, other {# cawangan}} disimpan. Semakan terbuka yang menggunakannya sedang dikira semula dan pelulusnya dimaklumkan.",
+    "copied": "{count, plural, other {# cawangan}} disalin.",
+    "branch": "YER Branch",
+    "company": "Syarikat",
+    "rating": "Penarafan",
+    "headcount": "Bilangan pekerja",
+    "factor": "Faktor · Jualan / Bukan jualan / Bukan eksekutif",
+    "suppliedBy": "Dibekalkan oleh",
+    "note": "Nota",
+    "name": "Nama",
+    "systemLabel": "System Label (Cawangan)",
+    "noSystemLabel": "Tiada System Label",
+    "systemLabels": "System Labels",
+    "newBranch": "cawangan baharu",
+    "ratingFor": "Penarafan untuk {branch}",
+    "notRated": "Belum dinilai",
+    "nil": "tiada",
+    "suppliedByFor": "Dibekalkan oleh, untuk {branch}",
+    "suppliedByMe": "Saya",
+    "pbpName": "{name} (PBP)",
+    "noteFor": "Nota untuk {branch}",
+    "restore": "Pulihkan",
+    "undo": "Buat asal",
+    "edit": "Edit",
+    "archive": "Arkib",
+    "remove": "Buang",
+    "empty": "Belum ada cawangan untuk {year}. Tambah cawangan, salin cawangan tahun lepas atau muat naik fail.",
+    "archived": "{count, plural, other {# cawangan diarkibkan}}",
+    "pending": "{count, plural, other {# perubahan belum disimpan}}",
+    "save": "Simpan perubahan",
+    "discard": "Buang perubahan",
+    "footer": "Cawangan yang mempunyai pekerja tetapi tiada penarafan menghalang penghantaran bagi syarikatnya. Menukar penarafan selepas borang syarikat dibuka akan mengira semula bonus semua orang dalam cawangan itu dan memaklumkan pelulus semasa.",
+    "errors": {
+      "forbidden": "Konfigurasi Rewards ini tidak tersedia untuk anda.",
+      "invalid": "Semak nilai dan cuba lagi: kod (sehingga 40 aksara), nama, syarikat dan penarafan atau segmen yang sah diperlukan.",
+      "changed": "Jadual ini telah berubah sejak anda membukanya. Buka halaman sekali lagi dan ulang perubahan anda.",
+      "duplicate": "Cawangan aktif lain bagi tahun ganjaran ini sudah menggunakan kod itu.",
+      "locked": "Perubahan ini akan mengubah semakan yang sudah diluluskan atau diposkan. Angkanya adalah muktamad.",
+      "reason": "Berikan sebab sekurang-kurangnya 10 aksara: perubahan ini melibatkan semakan yang sudah dibuka kepada Company CEO.",
+      "running": "Perubahan sebelumnya masih sedang digunakan pada semakan terbuka. Cuba lagi dalam seminit.",
+      "installing": "Pekerja latar yang mengira semula semakan terbuka sedang dikemas kini. Tiada apa disimpan; cuba lagi dalam beberapa minit.",
+      "file": "Gunakan templat: fail Excel atau CSV dengan baris pengepala, dalam had baris.",
+      "failed": "Tidak dapat disimpan. Cuba lagi."
+    },
+    "yer": {
+      "title": "YER Branch",
+      "source": "Muat naik atau edit",
+      "description": "Dipaparkan hanya untuk syarikat dengan bonus faktor cawangan. Cawangan yang penarafannya digunakan untuk bonus setiap orang, ditetapkan bagi setiap tahun ganjaran.",
+      "readOnly": "Baca sahaja: kakitangan dalam semakan di mana anda ialah PBP. Group Rewards menyelenggara nilai ini.",
+      "summary": "YER Branch untuk {year}: {assigned, number} daripada {total, plural, other {# pekerja layak bonus}} telah ditetapkan",
+      "missing": "{count, number} tiada",
+      "blocks": "nilai yang tiada menghalang borang syarikat daripada dihantar",
+      "company": "Syarikat",
+      "allCompanies": "Semua syarikat",
+      "branch": "YER Branch",
+      "allBranches": "Semua YER Branch",
+      "segment": "Segmen bonus",
+      "allSegments": "Semua segmen",
+      "segments": {
+        "Sales": "Jualan",
+        "Non-sales": "Bukan jualan",
+        "Non-exec": "Bukan eksekutif"
+      },
+      "missingOnly": "Yang tiada sahaja",
+      "search": "Cari nama atau ID",
+      "apply": "Guna",
+      "copy": "Salin dari {year}",
+      "template": "Muat turun templat",
+      "copyHelp": "Menyalin YER Branch dan segmen {year} ({count, plural, other {# nilai disimpan}}) kepada orang yang belum mempunyai nilai untuk tahun ini. Cawangan disalin hanya jika jadual tahun ini mempunyai kod yang sama; nilai yang sudah ditetapkan dikekalkan.",
+      "uploadHelp": "Lajur: Employee ID, Nama, Syarikat, Cawangan HR, YER Branch, Segmen bonus. Employee ID, kod YER Branch dan segmen dibaca; yang lain untuk rujukan. Tiada apa disimpan sehingga anda mengesahkan.",
+      "employee": "Pekerja",
+      "hrBranch": "Cawangan HR",
+      "sourceCol": "Sumber",
+      "updated": "Dikemas kini",
+      "none": "Tiada",
+      "reasonOpened": "Sebab (diperlukan setelah borang syarikat dibuka)",
+      "reasonOptional": "Sebab (diperlukan setelah borang syarikat dibuka; sekurang-kurangnya 10 aksara)",
+      "archivedBranch": "{code} (diarkibkan)",
+      "missingValue": "Tiada",
+      "sources": {
+        "upload": "Muat naik",
+        "edited": "Diedit",
+        "backfill": "Daripada semakan",
+        "copied": "Disalin dari {year}"
+      },
+      "someone": "Seseorang",
+      "noRows": "Tiada pekerja yang sepadan dengan penapis ini.",
+      "first": "Halaman pertama",
+      "next": "Halaman seterusnya",
+      "file": "Fail Excel atau CSV",
+      "employeeId": "Employee ID",
+      "reasons": {
+        "notFound": "Employee ID tidak ditemui",
+        "notBranchCompany": "Pekerja bukan dalam syarikat faktor cawangan",
+        "branch": "YER Branch \"{value}\" tiada dalam jadual penarafan prestasi cawangan untuk {year}",
+        "segment": "Segmen bonus \"{value}\" mesti Jualan, Bukan jualan atau Bukan eksekutif",
+        "duplicate": "Pekerja ini muncul lebih daripada sekali dalam fail"
+      },
+      "uploaded": "{count, plural, other {# baris}} disimpan.",
+      "uploadedQueued": "{count, plural, other {# baris}} disimpan. Semakan terbuka yang menggunakannya sedang dikira semula dan pelulusnya dimaklumkan.",
+      "saved": "YER Branch disimpan.",
+      "savedQueued": "YER Branch disimpan. Semakan terbuka yang menggunakannya sedang dikira semula dan pelulusnya dimaklumkan.",
+      "copied": "{count, plural, other {# orang}} disalin dari tahun lepas."
     }
   }
 }

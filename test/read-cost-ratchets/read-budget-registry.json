@@ -121,10 +121,17 @@
  "app/admin/rewards/data-centre/actions.ts#saveSalaryStructureAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/data-centre/actions.ts#uploadSalaryStructureAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/data-centre/page.tsx": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/yer-actions.ts#copyYerAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/yer-actions.ts#previewYerUploadAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/yer-actions.ts#saveYerRowAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/data-centre/yer-actions.ts#saveYerUploadAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/actions.ts#saveBonusMonthsAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/actions.ts#saveBranchFactorsAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/actions.ts#saveMeritMatrixAction": "test/reward-data-centre-read-budget.test.ts",
- "app/admin/rewards/matrices/branch-ratings/actions.ts#saveBranchRatingsAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/branch-rating-actions.ts#copyBranchRatingsAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/branch-rating-actions.ts#previewBranchRatingUploadAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/branch-rating-actions.ts#saveBranchRatingRowsAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/branch-rating-actions.ts#saveBranchRatingUploadAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-ratings/page.tsx": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/page.tsx": "test/reward-data-centre-read-budget.test.ts"
 }
