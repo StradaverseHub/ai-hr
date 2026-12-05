@@ -1,7 +1,9 @@
 /** Migration 8310 (boards 5932fc04 + 8144aa3b) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
  *
  * 8310 restates one policy: the 5400 read rule on reward_config_change asks app.reward_er_case_allowed() once per statement
- * (an InitPlan) for 'er_case' rows and keeps app.reward_config_change_visible() for every other area. It redefines four
+ * (an InitPlan) for 'er_case' rows and, for every other area, asks app.reward_config_change_visible()'s questions once per
+ * statement too (the group editor, the library viewer and app.reward_config_editor_companies(); gate fix after focused run
+ * 47515754748, where the per-row function cost a Group ER contact 1,553 ms over 200 rows). It redefines four
  * functions the Rewards row-security rules call:
  *  - app.reward_current_group_roles() (8120 body) skips the new 'er_contact' grant, so a Group ER contact reaches no review;
  *  - app.reward_actor_holds_role() (5400 body) answers 'er_contact' through app.reward_er_contact_current();

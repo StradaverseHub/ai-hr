@@ -672,7 +672,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8230_company_business_unit_owner':'50c532f2b11a7d608af5a13f14bd27cec98532102ae3039ecaf4a8b55e2c00cb',
  '8270_reward_year_data_sync':'316e93ebad0ec8fb21dfe27b6d17e830a4834caa2bbb07bda555568cb56242a7',
  '8290_reward_branch_ratings':'46a894b759b8178e7b2fcd30900028e778e856d1df905ffe1a19d59dabfcff93',
- '8310_reward_er_cases':'cf07c9329d9374d348008b324508ff02a72da5c73c9c4adbbcfc99224bd66959',
+ '8310_reward_er_cases':'986d0e33d572da6f5c5d1b755fcf8c0a3b961abba146fb0cfa49b7a1a94d6651',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

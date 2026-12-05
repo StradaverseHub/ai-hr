@@ -1847,6 +1847,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // the effect text and the one-off backfill are owner only.
    {fn:'app.reward_er_contact_current()',app:true},
    {fn:'app.reward_er_case_allowed()',app:true},
+   // 8310 gate fix: the companies whose Rewards configuration the principal edits, asked once per statement by the
+   // change-log read rule (the rule's role is the application's).
+   {fn:'app.reward_config_editor_companies()',app:true},
    {fn:'app.reward_er_case_company_in_use(uuid)',app:true},
    {fn:'app.reward_er_case_effects(uuid,uuid,integer)',app:false},
    {fn:'app.reward_entry_case_effects_stamp()',app:false},
@@ -2380,7 +2383,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {schemaname:'public',tablename:'probation_settings_scope_version',policyname:'probation_settings_scope_version_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'782ac6da7f7880201b39db019eaaac01',with_check:null},
    {schemaname:'public',tablename:'probation_workflow_move',policyname:'probation_workflow_move_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'c380ea6ec96fb7e23eb0498d6d773a76',with_check:'c380ea6ec96fb7e23eb0498d6d773a76'},
    {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
-   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'1208a3a2d6559b0506de35c2e2556fc2',with_check:null},
+   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'a28a8d4d593315c07defd7d5ac3a1331',with_check:null},
    {schemaname:'public',tablename:'reward_governance',policyname:'reward_pat_draft_governance_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'042db60115c525438a1583b0609fcebb',with_check:'042db60115c525438a1583b0609fcebb'},
    {schemaname:'public',tablename:'reward_governance_history',policyname:'reward_pat_draft_history_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'INSERT',qual:null,with_check:'7c64acb97dde9a40d6fd64b947f0878f'},
    {schemaname:'public',tablename:'reward_governance_public',policyname:'reward_pat_draft_public_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'1692d9ff59891005626ffc283881c409',with_check:'1692d9ff59891005626ffc283881c409'},

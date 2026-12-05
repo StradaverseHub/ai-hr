@@ -157,11 +157,34 @@ CREATE OR REPLACE FUNCTION app.reward_config_change_visible(wanted_area text,wan
   OR wanted_area IN('salary','bonus') AND app.reward_config_library_viewer()) END;
 $$;
 --> statement-breakpoint
--- 5400 read rule in the ADR 0181 per-statement form for the new area: an 'er_case' row asks the case-list question once
--- per statement (an InitPlan), not once per row; every other area keeps the function above unchanged. Same population.
+-- The companies whose Rewards configuration the principal edits (app.reward_config_editor, 8070 body, asked once for
+-- each company of the tenant), for the read rule below to ask once per statement. Owner-defined; the policy's role only.
+CREATE FUNCTION app.reward_config_editor_companies() RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}'::uuid[]) FROM public.company c
+ WHERE c.tenant_id=app.current_tenant_id() AND app.current_user_id() IS NOT NULL AND app.reward_config_editor(c.id);
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_config_editor_companies() FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.reward_config_editor_companies() TO ai_hr_app;
+--> statement-breakpoint
+-- 5400 read rule in the ADR 0181 per-statement form. An 'er_case' row asks the case-list question once per statement.
+-- Every other area asks app.reward_config_change_visible()'s questions once per statement too, not once per row
+-- (gate-fix, focused run 47515754748: that function cost about 4 ms a row for a principal who edits nothing, a Group ER
+-- contact, an employee or a company administrator reading other companies' rows): app.reward_config_editor(NULL),
+-- app.reward_config_library_viewer() and the companies app.reward_config_editor admits are InitPlans, and each row only
+-- compares its company list with them. Same population as app.reward_config_change_visible(area,company_ids): an empty
+-- list needs the group editor; otherwise every listed company must be one the principal edits (a NULL entry, the group
+-- editor); or a 'salary' / 'bonus' row and a library viewer. That function itself is unchanged.
 ALTER POLICY reward_config_change_read ON public.reward_config_change USING(
  tenant_id=app.current_tenant_id()
- AND CASE WHEN area='er_case' THEN coalesce((SELECT app.reward_er_case_allowed()),false) ELSE app.reward_config_change_visible(area,company_ids) END
+ AND CASE WHEN area='er_case' THEN coalesce((SELECT app.reward_er_case_allowed()),false)
+  ELSE app.current_user_id() IS NOT NULL AND (
+   CASE WHEN cardinality(company_ids)=0 THEN coalesce((SELECT app.reward_config_editor(NULL)),false)
+    ELSE array_remove(company_ids,NULL)<@coalesce((SELECT app.reward_config_editor_companies()),'{}'::uuid[])
+     AND (array_position(company_ids,NULL) IS NULL OR coalesce((SELECT app.reward_config_editor(NULL)),false)) END
+   OR area IN('salary','bonus') AND coalesce((SELECT app.reward_config_library_viewer()),false)) END
  AND (subject_unit_id IS NULL OR NOT EXISTS(SELECT 1 FROM unnest(subject_entry_ids) e WHERE NOT app.reward_private_entry_visible(subject_unit_id,e))));
 --> statement-breakpoint
 
