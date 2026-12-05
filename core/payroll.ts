@@ -1109,7 +1109,7 @@ export async function markBatchesNeedRecalcTx(
 }
 
 /**
- * 02e2e6f6 — the closed-run change log (migration 8390, app.payroll_closed_run_change). The source of a change: its
+ * 02e2e6f6 — the closed-run change log (migration 8300, app.payroll_closed_run_change). The source of a change: its
  * recalculation category when the writer knows it, otherwise this word (a ledger or attendance writer).
  */
 export const CLOSED_RUN_CHANGE_UNCATEGORISED = 'unspecified';
@@ -11186,7 +11186,7 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
 
     const actor = actorOf(ctx);
     const history={id:randomUUID()};
-    // 02e2e6f6 — WHO CHANGED WHILE IT WAS CLOSED. The closed-run change log (migration 8390) is consumed in one statement
+    // 02e2e6f6 — WHO CHANGED WHILE IT WAS CLOSED. The closed-run change log (migration 8300) is consumed in one statement
     // and exactly those employees are marked Reprocess Required on the reopened run, through the normal mark (one lock
     // set, the usual recalc-required events, with each change's category where it has one). Everyone else keeps their
     // result; nobody is recalculated here. Changes made before the log existed cannot be detected (the plan says so).
@@ -11239,7 +11239,7 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
  * ... RETURNING, row security naming only a run this session administers) and return the marks to make on the run,
  * which the caller has just returned to processed in this transaction (grouped by category; employments sorted).
  */
-// Exported for its access-rule timing evidence (test/payroll-closed-run-change-8390-policy-timing.test.ts); Unlock is
+// Exported for its access-rule timing evidence (test/payroll-closed-run-change-8300-policy-timing.test.ts); Unlock is
 // its only caller.
 export async function consumeClosedRunChangesTx(tx: Tx, ctx: SessionContext, batchId: string, statusHistoryId: string): Promise<{
   employmentIds: string[];

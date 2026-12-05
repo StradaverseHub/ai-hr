@@ -1,6 +1,6 @@
 # Board 02e2e6f6: Payroll Process Unlock, closed-run change log, By Import rows, scoped Revert, 5 December 2026
 
-Reserve `8390_payroll_closed_run_change`, journal index `11790`, timestamp `1795495008390`, SQL SHA-256
+Reserve `8300_payroll_closed_run_change`, journal index `11700`, timestamp `1795495008300`, SQL SHA-256
 `8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af`. Built on main `4ab68541e1`, whose journal ends at
 `8170` (index `11570`, `1795495008170`). The coordinator reported `8170` (applied), `8190`, `8210` and `8230` used or
 reserved by branches not yet on main; a scan of every origin branch on 5 December 2026 found `8190_reward_cycle_readiness_year`,
@@ -47,6 +47,11 @@ Renumbered a third time 5 December 2026, `8280` (index `11680`, `1795495008280`)
 and never applied anywhere (staging at `15cab8837a`, ledger 1,213 rows, max `8270`): the 8280 release gates failed on
 measurement tests, so the coordinator's 8290, 8310, 8330 and 8370 (PR 438) release first. 8390 is the next free slot above
 8370 (scan of every origin branch). SQL bytes and SHA-256 unchanged. `8280` is released.
+
+Renumbered a fourth time 6 December 2026, `8390` (index `11790`, `1795495008390`) to `8300`, never applied anywhere, on
+the owner's instruction to release this item straight after the coordinator's 8290 ("Yes, do both") and with the
+coordinator's agreement: 8300 sits above 8290 and below 8310, 8330 and 8370; a scan of every origin branch found nothing
+at 8291-8309. SQL bytes and SHA-256 unchanged. `8390` is released.
 
 # Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
 
