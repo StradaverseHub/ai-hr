@@ -15,6 +15,7 @@ import {migrateTestDb,owner,closeAll} from './harness';
 import * as s from '../db/schema';
 import {LOCALE_COOKIE} from '../i18n/config';
 import en from '../messages/en.json';
+import {todayInKualaLumpur} from '../lib/hr-date';
 import {OwnedVisualPreview} from './helpers/owned-visual-preview';
 import {buildRewardDeskV42Fixture,type RewardDeskPersona} from './helpers/reward-desk-v42-fixture';
 
@@ -90,7 +91,10 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
    // e87723c4: three tabs; the merit matrix tab opens first with its version actions and the 2026 defaults.
    for(const label of ['SSTAR',mx.tabs.merit,mx.tabs.bonus,mx.tabs.branch,mx.merit.saveDraft,mx.merit.saveActive,mx.merit.history,mx.merit.checkTitle])expect(text).toContain(label);
    expect(await page.getByRole('textbox',{name:'SCORE In Range'}).inputValue()).toBe('4.5');
-   for(const [tab,labels] of [['bonus',['JG 22',mx.bonus.reset]],['branch',['Non-exec',mx.branch.reset,mx.ratings.title]]] as const){
+   // 36a2e10b (approved plan and mockup, 4 December 2026): the Branch factors tab carries the year's Branch performance
+   // rating table below the factors, in place of the old list of per-review rating tables.
+   const ratingTitle=en.rewardBranchRatings.title.replace('{year}',todayInKualaLumpur().slice(0,4));
+   for(const [tab,labels] of [['bonus',['JG 22',mx.bonus.reset]],['branch',['Non-exec',mx.branch.reset,ratingTitle]]] as const){
     await page.goto(origin+'/admin/rewards/matrices?tab='+tab,{waitUntil:'domcontentloaded',timeout:180000});
     await page.getByRole('heading',{name:mx.title}).first().waitFor();await settle(page);
     // Section headings render in capitals (text-transform), so compare case-insensitively.
