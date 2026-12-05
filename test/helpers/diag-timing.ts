@@ -11,8 +11,6 @@ export async function diagInit(minMs=400){
   await owner.client.unsafe(`alter database "${db}" set auto_explain.log_buffers=on`);
   await owner.client.unsafe(`alter database "${db}" set auto_explain.log_nested_statements=on`);
   await owner.client.unsafe(`select pg_reload_conf()`);
-  // Fresh application connections pick the per-database settings up.
-  await owner.client.unsafe(`select pg_terminate_backend(pid) from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() and usename='ai_hr_app'`);
   return db;
 }
 export async function diagDone(db:string){
@@ -27,6 +25,17 @@ export async function diagFunctions(label:string){
 }
 export async function diagStep<T>(log:DiagLog,label:string,fn:()=>Promise<T>):Promise<T>{
   const t0=performance.now(),samples:unknown[]=[];let done=false;
-  const sampler=(async()=>{await sleep(800);while(!done){try{const rows=await owner.client.unsafe(`select datname=current_database() as mine, pid, backend_type, state, wait_event_type, wait_event, round(extract(epoch from clock_timestamp()-query_start)::numeric,2) as age, pg_blocking_pids(pid) as blockers, left(regexp_replace(query,'\\s+',' ','g'),240) as q from pg_stat_activity where pid<>pg_backend_pid() and state is distinct from 'idle' and backend_type in ('client backend','autovacuum worker')`);samples.push({t:Math.round(performance.now()-t0),rows});}catch(e){samples.push({err:String(e)});}await sleep(1000);}})();
-  try{return await fn();}finally{done=true;await sampler.catch(()=>undefined);const ms=Math.round(performance.now()-t0);log.push({label,ms,samples:samples.slice(0,40)});console.log('DIAG-STEP '+JSON.stringify({label,ms,samples:samples.slice(0,40)}));}
+  const sampler=(async()=>{await sleep(700);while(!done){try{samples.push({t:Math.round(performance.now()-t0),rows:await activity()});}catch(e){samples.push({err:String(e)});}await sleep(1000);}})();
+  try{return await fn();}finally{done=true;const ms=Math.round(performance.now()-t0);log.push({label,ms,samples:samples.slice(0,40)});console.log('DIAG-STEP '+JSON.stringify({label,ms,samples:samples.slice(0,40)}));void sampler.catch(()=>undefined);}
+}
+async function activity(){return owner.client.unsafe(`select datname=current_database() as mine, pid, backend_type, state, wait_event_type, wait_event, round(extract(epoch from clock_timestamp()-query_start)::numeric,2) as age, round(extract(epoch from clock_timestamp()-xact_start)::numeric,2) as xage, pg_blocking_pids(pid) as blockers, left(regexp_replace(query,'\\s+',' ','g'),400) as q from pg_stat_activity where pid<>pg_backend_pid() and state is distinct from 'idle' and backend_type in ('client backend','autovacuum worker')`);}
+/** Whole-file watchdog: logs every non-idle backend whose statement has run over 2 s, once a second. */
+export function diagWatchdog(tag:string){
+  let stop=false;
+  void (async()=>{while(!stop){try{const rows=(await activity()) as unknown as {age:string}[];const slow=rows.filter(r=>Number(r.age)>2);if(slow.length)console.log('DIAG-WATCH '+tag+' '+new Date().toISOString()+' '+JSON.stringify(slow));}catch{/* closed */}await sleep(1000);}})();
+  return ()=>{stop=true;};
+}
+export async function diagTables(tag:string,names:string[]){
+  const rows=await owner.client.unsafe(`select relname,n_live_tup,n_mod_since_analyze,last_analyze,last_autoanalyze,autoanalyze_count from pg_stat_user_tables where relname = any($1) order by relname`,[names]);
+  console.log('DIAG-TABLES '+tag+' '+JSON.stringify(rows));
 }

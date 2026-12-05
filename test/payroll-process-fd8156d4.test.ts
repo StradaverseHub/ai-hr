@@ -196,10 +196,10 @@ let fx: Fixture;
 let diagDb = '';
 beforeAll(async () => {
   await migrateTestDb();
+  diagDb = await diagInit(300);
   const t = performance.now();
   fx = await buildFixture();
   console.log('DIAG-FIXTURE ' + Math.round(performance.now() - t));
-  diagDb = await diagInit(300);
 }, 300_000);
 afterAll(async () => {
   await diagDone(diagDb);

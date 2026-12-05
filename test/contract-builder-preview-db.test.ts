@@ -6,9 +6,9 @@ import {closeAll,migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppU
 import {v9Setup} from '../packs/lifecycle/service';
 import {saveContractSharedRole,saveContractSharedMember,contractSharedPage,contractTemplatePreviewCases,contractTemplatePreviewValues,contractRoutingPreviewCases,contractRoutingCheck} from '../packs/contracts/service';
 import type {Routing} from '../lib/automation/routing';
-import {diagInit,diagDone,diagStep,diagFunctions,diagResetFunctions,type DiagLog} from './helpers/diag-timing';
+import {diagInit,diagDone,diagStep,diagFunctions,diagResetFunctions,diagWatchdog,diagTables,type DiagLog} from './helpers/diag-timing';
 let b:Base,admin:SessionContext;
-let diagDb='';beforeAll(async()=>{await migrateTestDb();diagDb=await diagInit(400);});afterAll(async()=>{await diagDone(diagDb);await closeAll();});
+let diagDb='',stopWatch=()=>{};beforeAll(async()=>{await migrateTestDb();diagDb=await diagInit(400);stopWatch=diagWatchdog('contract');});afterAll(async()=>{stopWatch();await diagDone(diagDb);await closeAll();});
 beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'lifecycle','active');admin=await entitledCtx(b);const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract administrator',${randomUUID()+'@contracts.test'}) returning id`);await owner.db.execute(sql`update app_user set person_id=${person.id}::uuid where tenant_id=${b.tenantId}::uuid and id=${b.adminUserId}::uuid`);admin={...admin,personId:person.id};await v9Setup(admin);});
 async function ordinary(){
  const [p]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract operator',${randomUUID()+'@contracts.test'}) returning id`);
@@ -58,7 +58,7 @@ describe('Native Contract builder preview authority and source values',()=>{
   await expect(withTenant(editor,tx=>tx.execute(sql`select * from contract_shared_case`))).rejects.toThrow();
  },90000); // The 1,000-case fixture exceeded 30s in hosted gate 44585205934.
  it('checks only the selected matching routing row and real active named people, without simulating a fallback',async()=>{
-  const L:DiagLog=[];await diagResetFunctions();const t0=performance.now();
+  const L:DiagLog=[];await diagTables('contract-routing-start',['contract_case','contract_term','employment','person','app_user','company','contract_access_member','contract_access_role','role_assignment','lc_onboarding_config']);await diagResetFunctions();const t0=performance.now();
   admin=await diagStep(L,'entitledCtx',async()=>({...await entitledCtx(b),personId:admin.personId}));const cases=await diagStep(L,'sharedPage',()=>contractSharedPage(admin,{limit:1})),named=await diagStep(L,'ordinary1',()=>ordinary());
   const routing:Routing={id:randomUUID(),name:'Fictional matching row',rows:[{match:{company:[cases.rows[0].companyId]},assignTo:{kind:'people',userIds:[named.userId!]}},{match:{},assignTo:{kind:'people',userIds:[admin.userId!]}}]};
   const checker=await diagStep(L,'ordinary2',()=>ordinary()),roleId=randomUUID();await diagStep(L,'saveRole',()=>saveContractSharedRole(admin,{id:roleId,name:'Scoped routing checker',permissions:['view','groups'],expectedRevision:0}));await diagStep(L,'saveMember',()=>saveContractSharedMember(admin,{id:randomUUID(),roleId,userId:checker.userId,companyId:cases.rows[0].companyId,businessGroupId:null,validFrom:'2020-01-01',validTo:null,revoked:false}));
