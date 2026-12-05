@@ -15,8 +15,11 @@ export const NODB_BATCH_FILES=256;
  * - audit-filter-anchors-cost is a buffer measurement (EXPLAIN ANALYZE BUFFERS, legacy vs precomputed on one fixture): with
  *   neighbouring files loading the same PostgreSQL its shared-buffer counts drift between the paired reads, so it failed
  *   in busy units on unchanged main (focused 47476814866, 47478352538, 47478355550; twelve paired attempts in
- *   47480427871) and passed alone (47471060363). Its quiet unit keeps every assertion and budget unchanged. */
-export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts']);
+ *   47480427871) and passed alone (47471060363). Its quiet unit keeps every assertion and budget unchanged.
+ * - payroll-read-policy-timing compares old and new rule text by execution time. Beside one set of 23 neighbours it ran
+ *   9-22% over its limit in three of four full gates (47519061229, 47532842108, 47536169592) and passed alone on the same
+ *   SHA (focused 47521529533). Alone it keeps every ratio unchanged. */
+export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts']);
 export const BROWSER_ENGINES=['chromium','firefox','webkit'];
 export const hash=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
 function inventory(files,pattern){
