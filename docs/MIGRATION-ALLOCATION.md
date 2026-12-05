@@ -28,7 +28,7 @@ change (`app.company_bu_notice_valid`), and widens the `notification_audience_xo
 # Boards 36a2e10b + a40dcebd: Branch performance rating table and YER Branch in Data Centre, 5 December 2026
 
 Reserve `8290_reward_branch_ratings`, journal index `11690`, timestamp `1795495008290`, SQL SHA-256
-`ca20ea0bacf6702f6db3fe61a751fe5ca1c2bf72f7abddd621adfa1767a38dbb`. Slot assigned by the coordinator (8230, 8250, 8270 and 8310 belong to parallel builders). Built
+`46a894b759b8178e7b2fcd30900028e778e856d1df905ffe1a19d59dabfcff93`. Slot assigned by the coordinator (8230, 8250, 8270 and 8310 belong to parallel builders). Built
 on main `17175126a2`, whose journal ends at `8190` (index `11590`); main `1f07f55517` (8210 at index `11610`) merged in, so 8290 follows 8210. Depends on 7970 and 8130 (`app.reward_merit_matrix_manage`,
 the Matrices viewers, `app.reward_unit_merit`, whose 8130 body it restates adding `branch`), 8010 and 8050 (the
 Activity log and its area list), 8170 (the year cycle) and 8190 (`app.reward_cycle_readiness`, restated from its body
@@ -43,10 +43,12 @@ internal helpers. A one-off backfill (with `reward_governance` row security lift
 copies the open years' branch-factor reviews into the two tables and records approved or posted ones as legacy; it
 raises a NOTICE with the counts. No Access-exclusive lock. This entry carries no deployment authority.
 
+Hash change before first application (5 December 2026, gate-fix builder, full gate 47515606485): `reward_branch_rating` had only the plain `company_id` key, so ADR-0174's catalogue guard (test/tenant-company-fk.test.ts) refused it. The table now also carries the validated NO ACTION `reward_branch_rating_company_tenant_fk` (`company_id`, `tenant_id`) → `company(id, tenant_id)`, the 8210 pattern, named in test/tenant-company-fk-upgrade.test.ts's board release keys. `reward_yer_branch` and `reward_branch_legacy` have no company column. Nothing 8310 restates changed. The earlier SHA-256 `ca20ea0bacf6702f6db3fe61a751fe5ca1c2bf72f7abddd621adfa1767a38dbb` was applied nowhere (staging ledger max `8270`, no 8290 row); the new one is `46a894b759b8178e7b2fcd30900028e778e856d1df905ffe1a19d59dabfcff93`.
+
 # Boards 5932fc04 + 8144aa3b: IR / ER cases applied automatically in Team Review, 5 December 2026
 
 Reserve `8310_reward_er_cases`, journal index `11710`, timestamp `1795495008310`, SQL SHA-256
-`cf07c9329d9374d348008b324508ff02a72da5c73c9c4adbbcfc99224bd66959`. Built on main `17175126a2`, whose journal ends at `8190` (index `11590`); merged with main `1f07f55517`, whose journal
+`986d0e33d572da6f5c5d1b755fcf8c0a3b961abba146fb0cfa49b7a1a94d6651`. Built on main `17175126a2`, whose journal ends at `8190` (index `11590`); merged with main `1f07f55517`, whose journal
 ends at `8210` (index `11610`), with 8310 after it; the
 board batch of 4 December 2026 took `8230`, `8250`, `8270` and `8290`, and a scan of the pushed builder branches on
 5 December 2026 found `8210`, `8230`, `8250` and `8270` and nothing at `8310`. None of those restates a function 8310
@@ -54,6 +56,8 @@ restates. Depends on 5400, 5580, 7710, 7970, 8070, 8080, 8120 and 8190 (the inst
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
 
 Hash change before first application (5 December 2026, release controller, approved by the coordinator the same day): 8290 (boards 36a2e10b + a40dcebd), released to staging before 8310, also restates `app.reward_cycle_readiness` from the 8190 body (D05 and M05 read the YER Branch values and the rating table) and re-adds `reward_config_change_area_check` with `branch_rating` and `yer_branch`. Applied after it, the original 8310 bytes would have put the 8190 D05 / M05 back and dropped both areas. 8310 now restates the 8290 body with only its own marked D04 / D07 changes (a three-way merge whose diff against 8290 is exactly 8310's change and whose diff against the earlier 8310 body is exactly 8290's), and its area list is the 5540 list plus `branch_rating`, `yer_branch` and `er_case`. Nothing else in 8310 restates an object 8230, 8270 or 8290 changed (functions, constraints, policies, triggers and grants checked). The earlier SHA-256 `484271e7e6b585896ac422616874cf96c5c252cc7d4a6e1b4ea6c1a61d4dabb7` was applied nowhere (staging ledger max `8270`, no 8310 row); the new one is `cf07c9329d9374d348008b324508ff02a72da5c73c9c4adbbcfc99224bd66959`.
+
+Second hash change before first application (5 December 2026, gate-fix builder, focused run 47515754748): the Group ER contact's `select count(*) from reward_config_change` took 1,553 ms against the 1,500 ms ceiling. The cost was not the er_case rows (already one InitPlan) but `app.reward_config_change_visible` on every other row: about 4 ms a row for any principal who edits nothing there (a Group ER contact, a plain employee, a company administrator reading other companies' rows; measured alike on a diagnostic run), because each row re-asked `app.reward_config_editor` and `app.reward_config_library_viewer`. The 5400 read rule now asks those once per statement for every area: `app.reward_config_editor(NULL)`, `app.reward_config_library_viewer()` and the new owner-defined `app.reward_config_editor_companies()` (the tenant's companies `app.reward_config_editor` admits; EXECUTE to `ai_hr_app`, the rule's role) are InitPlans, and each row compares its `company_ids` with them. Same population as the unchanged function: an empty list needs the group editor, otherwise every listed company must be edited (a NULL entry needs the group editor), or a `salary` / `bonus` row and a library viewer. The restated `reward_cycle_readiness` body and the area list are unchanged. The earlier SHA-256 `cf07c9329d9374d348008b324508ff02a72da5c73c9c4adbbcfc99224bd66959` was applied nowhere (staging ledger max `8270`, no 8310 row); the new one is `986d0e33d572da6f5c5d1b755fcf8c0a3b961abba146fb0cfa49b7a1a94d6651`.
 
 New: table `reward_er_case` (RLS on, no policy, no application grant; keys `(company_id,tenant_id)` and
 `(employment_id,tenant_id)`), the nullable column `reward_entry.case_effects` (no default; NULL on every existing row
