@@ -6969,7 +6969,7 @@ export const payrollRecalcPending = pgTable('payroll_recalc_pending', {
 });
 
 /**
- * 02e2e6f6 (migration 8250) — the closed-run change log. A payroll input that moved while a run was CLOSED, per run,
+ * 02e2e6f6 (migration 8350) — the closed-run change log. A payroll input that moved while a run was CLOSED, per run,
  * employee and source (the change category, or the writer kind when it has none). Written by core/payroll.ts's marking
  * paths in the save's own transaction (never the closed batch row: the 0011 trigger freezes it); consumed once by
  * unlockClosedBatchTx, which marks exactly these employees Reprocess Required on the reopened run. Append and consume

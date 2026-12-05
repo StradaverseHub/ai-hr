@@ -371,7 +371,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
  {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
- {idx:11650,version:'7',when:1795495008250,tag:'8250_payroll_closed_run_change',breakpoints:true},
+ {idx:11750,version:'7',when:1795495008350,tag:'8350_payroll_closed_run_change',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1790,7 +1790,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.company_business_unit_batch(uuid)',app:true},
    {fn:'app.company_business_unit_history(uuid)',app:true},
    {fn:'app.company_organisation_close_open_runs(uuid,boolean)',app:false},
-   // 8250 (02e2e6f6, owner approval 5 December 2026): the legacy proof over every import one reviewed removal reverts,
+   // 8350 (02e2e6f6, owner approval 5 December 2026): the legacy proof over every import one reviewed removal reverts,
    // beside 6690's single-import form (unchanged); private to the state binding, no application grant.
    {fn:'app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])',app:false},
   ];
@@ -3013,14 +3013,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_year_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_seen':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_change':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
-   // 8250 (02e2e6f6): the closed-run change log; append (SELECT, INSERT) and consume (UPDATE of the two consumed columns only).
+   // 8350 (02e2e6f6): the closed-run change log; append (SELECT, INSERT) and consume (UPDATE of the two consumed columns only).
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
   expect(beforePerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
   const approvedColumns=[
-   // 8250 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
+   // 8350 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
   ];
@@ -3184,7 +3184,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'payroll_exclusion',name:'payroll_exclusion_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])',check:null},
    {table:'payroll_exclusion',name:'payroll_exclusion_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[]) AND removed_at IS NULL AND created_by IS NOT DISTINCT FROM app.current_user_id()'},
    {table:'payroll_exclusion',name:'payroll_exclusion_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])',check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])'},
-   // 8250 (02e2e6f6): the closed-run change log is visible where its run is; recorded for a closed native run and consumed once, by a payroll administrator of the run's company.
+   // 8350 (02e2e6f6): the closed-run change log is visible where its run is; recorded for a closed native run and consumed once, by a payroll administrator of the run's company.
    {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id)',check:null},
    {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:"tenant_id=app.current_tenant_id() AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND b.status='closed' AND b.history_import_attempt_id IS NULL AND app.can_admin_payroll_for(b.company_id))"},
    {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_consume',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND app.can_admin_payroll_for(b.company_id))',check:'tenant_id=app.current_tenant_id() AND consumed_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND app.can_admin_payroll_for(b.company_id))'},

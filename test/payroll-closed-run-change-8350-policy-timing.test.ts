@@ -1,9 +1,9 @@
-/** ADR 0181 access-rule timing evidence for migration 8250 (db/migrations/8250_payroll_closed_run_change.sql, board
+/** ADR 0181 access-rule timing evidence for migration 8350 (db/migrations/8350_payroll_closed_run_change.sql, board
  * 02e2e6f6 part 1): the three row-security policies of the new table app.payroll_closed_run_change, timed with explain
  * (analyze, buffers) on the fictional 71-company / 1,000-employment group fixture (buildScaleFixture,
  * test/helpers/ai-centre-scale-fixture.ts), with one CLOSED native run per company.
  *
- * OLD RULE TEXT: none. 8250 creates a new table with new policies and changes no existing table, policy or function, so
+ * OLD RULE TEXT: none. 8350 creates a new table with new policies and changes no existing table, policy or function, so
  * the new text is timed alone and held to absolute bounds.
  *
  * The rules: read where the run is visible (`EXISTS (payroll_batch b WHERE b.id = batch_id ...)` under the reader's own
@@ -17,7 +17,7 @@
  *  - Unlock's consume (consumeClosedRunChangesTx): one UPDATE ... RETURNING of one run's unconsumed rows.
  * For every plan it asserts the rows are the authorised ones (non-vacuous), no node over payroll_closed_run_change or
  * payroll_batch loops more often than there are stored rows, and execution, planning and shared buffers stay within
- * PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_8250 {json}` line. All names are invented. */
+ * PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_8350 {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq,inArray} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -101,7 +101,7 @@ function expectBounded(kind:Kind,label:string,explained:Explained,stored:number)
  const policyNodes=all.filter(n=>n['Relation Name']==='payroll_closed_run_change'||n['Relation Name']==='payroll_batch');
  const maxLoops=Math.max(0,...policyNodes.map(n=>n['Actual Loops']??0));
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
- console.log('POLICY_TIMING_8250 '+JSON.stringify({kind,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,maxPolicyNodeLoops:maxLoops,stored,
+ console.log('POLICY_TIMING_8350 '+JSON.stringify({kind,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,maxPolicyNodeLoops:maxLoops,stored,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,200):null}))}));
  expect(policyNodes.length,`${label}: the plan reads payroll_closed_run_change or payroll_batch`).toBeGreaterThan(0);
  expect(maxLoops,`${label}: a node over payroll_closed_run_change / payroll_batch loops at most once per stored row`).toBeLessThanOrEqual(Math.max(stored,1));
@@ -110,7 +110,7 @@ function expectBounded(kind:Kind,label:string,explained:Explained,stored:number)
  expect(buffers,`${label}: shared buffers`).toBeLessThanOrEqual(PLAN_LIMITS[kind].buffers);
 }
 
-describe('8250 payroll_closed_run_change rules at group scale (71 companies, 1,000 employments)',()=>{
+describe('8350 payroll_closed_run_change rules at group scale (71 companies, 1,000 employments)',()=>{
  it('records a closed run\'s changes with one bounded INSERT ... SELECT, and refuses a run the saver does not administer',async()=>{
   expect(staff.length).toBeGreaterThanOrEqual(1000);
   await owner.client.unsafe('delete from app.payroll_closed_run_change');

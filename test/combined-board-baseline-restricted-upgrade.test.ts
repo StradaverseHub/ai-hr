@@ -163,7 +163,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
  {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
- {idx:11650,version:'7',when:1795495008250,tag:'8250_payroll_closed_run_change',breakpoints:true},
+ {idx:11750,version:'7',when:1795495008350,tag:'8350_payroll_closed_run_change',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

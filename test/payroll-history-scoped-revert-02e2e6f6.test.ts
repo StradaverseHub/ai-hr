@@ -13,7 +13,7 @@
  *   E. A Closed run whose payslip an import replaced cannot be unlocked; the Unlock screen's read says so, and the refusal
  *      says reverting the import does not change this (the adopted payslip stays frozen after a revert, migration 0660).
  *   F. Several imports of one combined row reverted as ONE reviewed removal (owner approval 5 December 2026, migration
- *      8250's widened state binding): directly and through the screen's background job, all or nothing, and the
+ *      8350's widened state binding): directly and through the screen's background job, all or nothing, and the
  *      database still refuses a removal revision for a record no chosen import holds.
  * All names, codes and figures are invented.
  */
@@ -323,7 +323,7 @@ describe('02e2e6f6 — several imports reverted together: the screen\'s job and 
   // Named by the removal (the second import holds Ana's record): the ownership binding admits it; a later check refuses
   // the fabricated revision for its own reason.
   expect(await refusal(removal.id)).not.toMatch(/removal ownership unavailable/);
-  // Not named: refused by the ownership binding, exactly as before 8250.
+  // Not named: refused by the ownership binding, exactly as before 8350.
   expect(await refusal(lone.id)).toMatch(/Payroll history maintenance removal ownership unavailable/);
   expect(await owner.db.select().from(schema.payrollHistoryImportRevision).where(eq(schema.payrollHistoryImportRevision.previousRevisionId,current.id))).toEqual([]);
  });
