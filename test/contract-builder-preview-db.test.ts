@@ -6,8 +6,9 @@ import {closeAll,migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppU
 import {v9Setup} from '../packs/lifecycle/service';
 import {saveContractSharedRole,saveContractSharedMember,contractSharedPage,contractTemplatePreviewCases,contractTemplatePreviewValues,contractRoutingPreviewCases,contractRoutingCheck} from '../packs/contracts/service';
 import type {Routing} from '../lib/automation/routing';
+import {diagInit,diagDone,diagStep,diagFunctions,diagResetFunctions,type DiagLog} from './helpers/diag-timing';
 let b:Base,admin:SessionContext;
-beforeAll(migrateTestDb);afterAll(closeAll);
+let diagDb='';beforeAll(async()=>{await migrateTestDb();diagDb=await diagInit(400);});afterAll(async()=>{await diagDone(diagDb);await closeAll();});
 beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'lifecycle','active');admin=await entitledCtx(b);const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract administrator',${randomUUID()+'@contracts.test'}) returning id`);await owner.db.execute(sql`update app_user set person_id=${person.id}::uuid where tenant_id=${b.tenantId}::uuid and id=${b.adminUserId}::uuid`);admin={...admin,personId:person.id};await v9Setup(admin);});
 async function ordinary(){
  const [p]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional Contract operator',${randomUUID()+'@contracts.test'}) returning id`);
@@ -36,7 +37,7 @@ async function seedScale(){
     jsonb_build_object('revision',1,'state','upcoming','term',jsonb_build_object('startOn','2026-01-01','endOn','2027-12-31'),'decision',NULL,'decisionDraft',NULL) from fixture`);
 }
 describe('Native Contract builder preview authority and source values',()=>{
- beforeEach(seedScale,90_000);
+ beforeEach(async()=>{const t=performance.now();await seedScale();console.log('DIAG-SEED '+Math.round(performance.now()-t));},90_000);
  it('matches the real case-view page across70 companies/1000 employments and excludes current pay from template values',async()=>{
   admin={...await entitledCtx(b),personId:admin.personId};
   const native=await contractSharedPage(admin,{limit:20}),choices=await contractTemplatePreviewCases(admin);
@@ -57,11 +58,13 @@ describe('Native Contract builder preview authority and source values',()=>{
   await expect(withTenant(editor,tx=>tx.execute(sql`select * from contract_shared_case`))).rejects.toThrow();
  },90000); // The 1,000-case fixture exceeded 30s in hosted gate 44585205934.
  it('checks only the selected matching routing row and real active named people, without simulating a fallback',async()=>{
-  admin={...await entitledCtx(b),personId:admin.personId};const cases=await contractSharedPage(admin,{limit:1}),named=await ordinary();
+  const L:DiagLog=[];await diagResetFunctions();const t0=performance.now();
+  admin=await diagStep(L,'entitledCtx',async()=>({...await entitledCtx(b),personId:admin.personId}));const cases=await diagStep(L,'sharedPage',()=>contractSharedPage(admin,{limit:1})),named=await diagStep(L,'ordinary1',()=>ordinary());
   const routing:Routing={id:randomUUID(),name:'Fictional matching row',rows:[{match:{company:[cases.rows[0].companyId]},assignTo:{kind:'people',userIds:[named.userId!]}},{match:{},assignTo:{kind:'people',userIds:[admin.userId!]}}]};
-  const checker=await ordinary(),roleId=randomUUID();await saveContractSharedRole(admin,{id:roleId,name:'Scoped routing checker',permissions:['view','groups'],expectedRevision:0});await saveContractSharedMember(admin,{id:randomUUID(),roleId,userId:checker.userId,companyId:cases.rows[0].companyId,businessGroupId:null,validFrom:'2020-01-01',validTo:null,revoked:false});
-  expect(await contractRoutingCheck(checker,routing,cases.rows[0].id)).toEqual({employee:'Contract scale employee 0001',row:1,people:['Fictional Contract operator']});
-  await owner.db.execute(sql`update app_user set archived_at=now() where tenant_id=${b.tenantId}::uuid and id=${named.userId}::uuid`);
-  expect(await contractRoutingCheck(admin,routing,cases.rows[0].id)).toEqual({employee:'Contract scale employee 0001',row:1,people:[]});
- });
+  const checker=await diagStep(L,'ordinary2',()=>ordinary()),roleId=randomUUID();await diagStep(L,'saveRole',()=>saveContractSharedRole(admin,{id:roleId,name:'Scoped routing checker',permissions:['view','groups'],expectedRevision:0}));await diagStep(L,'saveMember',()=>saveContractSharedMember(admin,{id:randomUUID(),roleId,userId:checker.userId,companyId:cases.rows[0].companyId,businessGroupId:null,validFrom:'2020-01-01',validTo:null,revoked:false}));
+  expect(await diagStep(L,'routingCheckChecker',()=>contractRoutingCheck(checker,routing,cases.rows[0].id))).toEqual({employee:'Contract scale employee 0001',row:1,people:['Fictional Contract operator']});
+  await diagStep(L,'archiveUser',()=>owner.db.execute(sql`update app_user set archived_at=now() where tenant_id=${b.tenantId}::uuid and id=${named.userId}::uuid`));
+  expect(await diagStep(L,'routingCheckAdmin',()=>contractRoutingCheck(admin,routing,cases.rows[0].id))).toEqual({employee:'Contract scale employee 0001',row:1,people:[]});
+  console.log('DIAG-SUMMARY contract-routing total='+Math.round(performance.now()-t0)+' '+JSON.stringify(L.map(x=>[x.label,x.ms])));await diagFunctions('contract-routing');
+ },120_000);
 });

@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { diagInit, diagDone, diagStep, diagFunctions, diagResetFunctions, type DiagLog } from './helpers/diag-timing';
 import type { SessionContext } from '../db/client';
 
 const { scope } = vi.hoisted(() => ({ scope: { s: null as unknown as SessionContext, scopeIds: [] as string[] } }));
@@ -64,6 +65,8 @@ import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import {
   batchDetail,
+  batchHeader,
+  batchSummary,
   createBatch,
   generatePayslips,
   latestPayrollDashboardPeriod,
@@ -190,11 +193,16 @@ type Fixture = {
 };
 let fx: Fixture;
 
+let diagDb = '';
 beforeAll(async () => {
   await migrateTestDb();
+  const t = performance.now();
   fx = await buildFixture();
+  console.log('DIAG-FIXTURE ' + Math.round(performance.now() - t));
+  diagDb = await diagInit(300);
 }, 300_000);
 afterAll(async () => {
+  await diagDone(diagDb);
   await closeAll();
 });
 
@@ -493,6 +501,9 @@ describe('fd8156d4 — run View page search over the whole run', () => {
   });
 
   it('matches lib/employee-search exactly, with paging over the filtered population', async () => {
+    const L: DiagLog = [];
+    await diagResetFunctions();
+    const t0 = performance.now();
     for (const [q, raw] of [
       ['Fictional Payee 03', {}],
       ['Fictional Payee 03', { page: '3', size: '25' }],
@@ -501,14 +512,22 @@ describe('fd8156d4 — run View page search over the whole run', () => {
       ['  payee  ', { size: 'all' }],
       ['', {}],
     ] as const) {
-      const r = await payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(raw), q);
-      expect(r!.slipPage, JSON.stringify([q, raw])).toEqual(await oracle(q, raw));
+      const r = await diagStep(L, 'register ' + JSON.stringify([q, raw]), () => payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(raw), q));
+      const o = await diagStep(L, 'oracle ' + JSON.stringify([q, raw]), () => oracle(q, raw));
+      expect(r!.slipPage, JSON.stringify([q, raw])).toEqual(o);
     }
-    const payee03 = await payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(), 'Fictional Payee 03');
+    const payee03 = await diagStep(L, 'register payee03', () => payrollRunRegisterPage(fx.root, fx.runBatchId, parsePageQuery(), 'Fictional Payee 03'));
     // 0300 … 0397: 0398 and 0399 are Yusuf (another run) and Zainab.
     expect(payee03!.slipPage.state.total).toBe(98);
     expect(payee03!.slipPage.rows).toHaveLength(25);
-  });
+    console.log('DIAG-SUMMARY payroll-register total=' + Math.round(performance.now() - t0) + ' ' + JSON.stringify(L.map((x) => [x.label, x.ms])));
+    await diagFunctions('payroll-register');
+    const h0 = performance.now();
+    await batchHeader(fx.root, fx.runBatchId);
+    const h1 = performance.now();
+    await batchSummary(fx.root, fx.runBatchId);
+    console.log('DIAG-HEADER header=' + Math.round(h1 - h0) + ' summary=' + Math.round(performance.now() - h1));
+  }, 120_000);
 
   it('LIKE wildcards are literal, the search is confined to the run, and other tenants see nothing', async () => {
     for (const q of ['%', '_', 'Payee%03', '\\']) {
