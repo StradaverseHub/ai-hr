@@ -10369,8 +10369,13 @@ export type RunOutstanding = { processed: boolean; staleWithPayslip: string[]; p
 export async function runOutstandingTx(tx: Tx, ctx: SessionContext, batchId: string): Promise<RunOutstanding> {
   const [run] = await tx.select({ status: payrollBatch.status }).from(payrollBatch).where(eq(payrollBatch.id, batchId)).limit(1);
   if (run?.status !== 'processed') return { processed: false, staleWithPayslip: [], pending: [], employmentIds: [] };
-  const stale = await tx.execute<{ id: string }>(sql`select s.id from (${staleEmploymentIdsSql(batchId)}) s
-    where exists (select 1 from ${payslip} p where p.batch_id=${batchId}::uuid and p.employment_id::text=s.id) order by s.id`);
+  // The run's payslip employments are read ONCE (each payslip through its row security once), then matched to the mark.
+  // A correlated EXISTS here was planned as a nested-loop semi join with the mark outside (jsonb_array_elements is
+  // estimated at one row), re-reading every row-secured payslip of the run for each stale id: 200 stale ids on a
+  // 1,000-payslip run read 2.0 million buffers in 9.4 s, on every Reprocess Required page.
+  const stale = await tx.execute<{ id: string }>(sql`with marked as materialized (${staleEmploymentIdsSql(batchId)}),
+    on_run as materialized (select p.employment_id::text as id from ${payslip} p where p.batch_id=${batchId}::uuid)
+    select s.id from marked s where s.id in (select id from on_run) order by s.id`);
   const pending = await closePendingEmployeesTx(tx, ctx, batchId);
   const staleWithPayslip = stale.map((r) => r.id);
   const employmentIds = [...new Set([...staleWithPayslip, ...pending.map((r) => r.employmentId)])].sort();
