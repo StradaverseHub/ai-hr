@@ -164,6 +164,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
  // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions).
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
+ // Gate timeouts 5 Dec 2026 — the run register's native payslip filter plans the effective-snapshot owner once per statement (one function body).
+ {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
