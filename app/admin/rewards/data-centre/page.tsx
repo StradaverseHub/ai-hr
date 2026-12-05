@@ -50,7 +50,7 @@ export default async function DataCentrePage({searchParams}:{searchParams:Promis
   const caseTab=(key:'up'|'check'|'changes'|'cases',label:string)=><Link role="tab" aria-selected={key==='cases'} href={dataCentreHref({},{tab:key})}
    className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-[15px] font-semibold ${key==='cases'?'bg-primary text-primary-foreground':'text-foreground hover:bg-muted'}`}>{label}</Link>;
   return<div className="space-y-5">
-   <PageHeader title={t('title')} description={caseOnly?t('erCases.description'):t('description')}/>
+   <PageHeader title={t('title')} description={caseOnly?t('erCases.description'):undefined}/>
    <div role="tablist" aria-label={t('title')} className="inline-flex gap-1 rounded-lg border border-border bg-card p-1">
     {data?.canAct&&caseTab('up',t('tabs.sets'))}{data&&caseTab('check',t('tabs.check'))}{data?.canAct&&caseTab('changes',t('tabs.changes'))}{caseTab('cases',t('tabs.cases'))}</div>
    {list.value?<ErCasesView list={list.value} sp={sp} tag={tag} today={today}/>:<Card className="p-5 text-sm">{t('noAccess')}</Card>}

@@ -187,6 +187,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     kind:'rewards.branch-inputs-changed',category:'rewards',
     render:(_payload,event)=>({severity:'action',title:'Branch bonus inputs updated',body:'Group Rewards changed a branch rating or a YER Branch that this review uses. Its bonus figures were worked out again; review them before you approve.',linkPath:`/rewards/${event.aggregateId}#checks`}),
     recipientPort:'rewardBranchInputsChanged',recipients:readers.rewardBranchInputsChanged,
+  },
   // Boards 5932fc04 + 8144aa3b: an IR / ER case was added, changed or closed after this review's form opened, so its
   // eligibility, figures and pools were recalculated. The current approver (the pool notice's audience) gets the count
   // only: never the person, the case reference or the note (written by app.reward_er_case_project, migration 8310).
