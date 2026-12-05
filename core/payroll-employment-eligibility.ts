@@ -58,6 +58,33 @@ export function payrollExclusionCoversDay(companyId:string|SQL,tenantId:AnyColum
   and pxd.company_id=${company} and pxd.removed_at is null and pxd.effective_from<=${day}
   and (pxd.effective_to is null or pxd.effective_to>=${day}))`;
 }
+/** Board 11feba6f (owner approved 2026-12-04) — this DAY is inside the employment's payroll tenure: on or after the hire
+ * date and on or before the payroll end (payrollEmploymentEnd, the 7da649d3 owner; open when there is none). The
+ * day-level twin of the window generatePayslipsTx prorates basic over (segHiredOn / segTerminatedOn), for the time-based
+ * pay reads (overtime, shift differential, worked hours): a day after a leaver's pay end, or before a joiner's hire
+ * date, contributes nothing, exactly like a day a Payroll Exclusion covers (6c833a14) or a day another company owns
+ * (3c88d593). Written positively so an open end (NULL) keeps the day. Reads the employment row's own columns, so the
+ * statement must have `employment` in scope (joined to the attendance row). */
+export function payrollTenureCoversDay(day:AnyColumn|SQL):SQL{
+ return sql`(${day}>=${employment.hiredOn} and (${payrollEmploymentEnd} is null or ${day}<=${payrollEmploymentEnd}))`;
+}
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Board 11feba6f — which of these (employment, day) pairs fall OUTSIDE the employment's payroll tenure
+ * (payrollTenureCoversDay), named for the refusal: the employee's name and code, the day, and the tenure bounds. One
+ * statement for any number of pairs (unnest), for the formula overtime cash path, which pays settled days one by one. */
+export async function payrollDaysOutsideTenureTx(tx:Tx,days:readonly{employmentId:string;date:string}[]):Promise<{employmentId:string;date:string;name:string;employeeCode:string|null;hiredOn:string;payEnd:string|null}[]>{
+ const valid=days.filter(d=>UUID_RE.test(d.employmentId)&&/^\d{4}-\d{2}-\d{2}$/.test(d.date));
+ if(!valid.length)return [];
+ const rows=await tx.execute<{employmentId:string;date:string;name:string;employeeCode:string|null;hiredOn:string;payEnd:string|null}>(sql`
+  select d.employment_id::text as "employmentId", d.day::text as date, p.full_name as name, ${employment.employeeCode} as "employeeCode",
+   ${employment.hiredOn}::text as "hiredOn", ${payrollEmploymentEnd}::text as "payEnd"
+  from unnest(${`{${valid.map(d=>d.employmentId).join(',')}}`}::uuid[], ${`{${valid.map(d=>d.date).join(',')}}`}::date[]) as d(employment_id, day)
+  join ${employment} on ${employment.id}=d.employment_id
+  join person p on p.id=${employment.personId}
+  where not ${payrollTenureCoversDay(sql`d.day`)}
+  order by d.day, d.employment_id`);
+ return Array.from(rows);
+}
 /** Who a run pays: the base population less anyone a Payroll Exclusion takes out for the whole month (6c833a14). Every
  * consumer (generation, readiness, headcount, the reprocess lists, the run chooser, draft tax readiness, one-off
  * transaction widening) reads this one predicate, so they agree with no per-employee step. A partly excluded month
