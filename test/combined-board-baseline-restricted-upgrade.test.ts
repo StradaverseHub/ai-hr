@@ -165,7 +165,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions).
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
- {idx:11680,version:'7',when:1795495008280,tag:'8280_payroll_closed_run_change',breakpoints:true},
+ {idx:11790,version:'7',when:1795495008390,tag:'8390_payroll_closed_run_change',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
