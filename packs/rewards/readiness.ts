@@ -29,11 +29,11 @@ export * from './readiness-model';
  * | O04 senior plan list | reward_entry facts.seniorPlan (the saved named membership); inactive when left, serving notice or employment ended |
  * | D02 mandatory fields | reward_entry source grade, basic, hire and confirmation dates; the dated assignment on the snapshot date (department, cost centre) and the branch (employment org branch or assignment location) |
  * | D03 ratings | eligible entries (present, not serving notice, confirmed by the cut-off, not senior or EC plan) without talent or performance |
- * | D05 PPCH segment | eligible entries of branch-structure reviews without a bonus segment |
+ * | D05 YER Branch and segment | eligible entries of branch-structure reviews without a live YER Branch and a bonus segment in Data Centre (reward_yer_branch, 8290) |
  * | D06 nominations | entries with a promoted grade and a business case under 30 characters (engine PRO-02); AIHR has no successor field yet |
  * | D07 data blockers | the Data check owner (app.reward_data_certification_state, 7970): every data blocker of the cycle and the certification of its current data; without it, entries failing DATA-01, DATA-02 or ELIG-02 |
  * | M01 salary ranges | grades in use (outside the EC plan) missing from the review's salary ranges (engine DATA-03) |
- * | M05 branch ratings | branches of branch-structure reviews without a rating in the governance inputs (else the policy) |
+ * | M05 branch ratings | live rows of the year's Branch performance rating table (reward_branch_rating, 8290) with employees and no rating |
  * | B02 PAT | companies without a confirmed reward_pat_version for the cycle year with a target and an actual or 9+3 forecast |
  * | B06 exemptions | governance exemptions with no reason or not confirmed |
  * | E01 cut-offs | reviews whose joiner and confirmation cut-offs are missing or outside the review year |

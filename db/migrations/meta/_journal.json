@@ -8492,6 +8492,13 @@
       "when": 1795495008270,
       "tag": "8270_reward_year_data_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 11690,
+      "version": "7",
+      "when": 1795495008290,
+      "tag": "8290_reward_branch_ratings",
+      "breakpoints": true
     }
   ]
 }
