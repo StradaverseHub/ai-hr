@@ -62,6 +62,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  reward_cycle_refresh:{messages:'rewardCycleRefresh',linkPath:'/admin/rewards/data-centre'},
  // 36a2e10b + a40dcebd — the approvers are told per review (reward-unit.branch-inputs-changed); the editor's notice is quiet.
  reward_branch_recalc:{messages:'rewardBranchRecalc',linkPath:'/admin/rewards/matrices?tab=branch'},
+ // 5932fc04 — Data Centre › IR / ER cases upload.
+ reward_er_case_upload:{messages:'rewardErCaseUpload',linkPath:'/admin/rewards/data-centre?tab=cases'},
  contract_preview:{messages:'contractPreview',linkPath:'/lifecycle/contracts'},
  contract_automation:{messages:'contractAutomation',linkPath:'/lifecycle/contracts'},
  contract_setup:{messages:'contractSetup',linkPath:'/lifecycle/contracts/settings'},

@@ -374,6 +374,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
  // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
  {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
+ {idx:11710,version:'7',when:1795495008310,tag:'8310_reward_er_cases',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1840,6 +1842,25 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_unit_branch_facts(uuid)',app:false},
    {fn:'app.reward_branch_recalc_mark(uuid,integer)',app:true},
    {fn:'app.reward_branch_rating_company_in_use(uuid)',app:true},
+   // 8310 (5932fc04 + 8144aa3b): the case-list authority, the Group ER contact check, the list, the employee picker and
+   // the four commands are the application's; the projection, its insert stamp, the effects, the change-log writer,
+   // the effect text and the one-off backfill are owner only.
+   {fn:'app.reward_er_contact_current()',app:true},
+   {fn:'app.reward_er_case_allowed()',app:true},
+   {fn:'app.reward_er_case_company_in_use(uuid)',app:true},
+   {fn:'app.reward_er_case_effects(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_entry_case_effects_stamp()',app:false},
+   {fn:'app.reward_er_case_project(uuid,uuid,uuid[],integer)',app:false},
+   {fn:'app.reward_er_case_list(integer,text,uuid,uuid,text,integer,integer,date)',app:true},
+   {fn:'app.reward_er_case_employees(text,date)',app:true},
+   {fn:'app.reward_er_case_log(uuid,uuid,text,uuid,text,uuid[],text,jsonb,integer)',app:false},
+   {fn:'app.reward_er_case_effect_text(boolean,boolean,boolean)',app:false},
+   {fn:'app.reward_er_case_save(uuid,integer,uuid,integer,text,date,boolean,boolean,boolean,text,text,date)',app:true},
+   {fn:'app.reward_er_case_close(uuid,integer,text)',app:true},
+   {fn:'app.reward_er_case_upload_check(jsonb,date)',app:true},
+   {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
+   {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
+   {fn:'app.reward_er_case_backfill()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2359,7 +2380,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {schemaname:'public',tablename:'probation_settings_scope_version',policyname:'probation_settings_scope_version_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'782ac6da7f7880201b39db019eaaac01',with_check:null},
    {schemaname:'public',tablename:'probation_workflow_move',policyname:'probation_workflow_move_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'c380ea6ec96fb7e23eb0498d6d773a76',with_check:'c380ea6ec96fb7e23eb0498d6d773a76'},
    {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
-   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'b0652841b761793f00814566b72e654b',with_check:null},
+   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'1208a3a2d6559b0506de35c2e2556fc2',with_check:null},
    {schemaname:'public',tablename:'reward_governance',policyname:'reward_pat_draft_governance_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'042db60115c525438a1583b0609fcebb',with_check:'042db60115c525438a1583b0609fcebb'},
    {schemaname:'public',tablename:'reward_governance_history',policyname:'reward_pat_draft_history_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'INSERT',qual:null,with_check:'7c64acb97dde9a40d6fd64b947f0878f'},
    {schemaname:'public',tablename:'reward_governance_public',policyname:'reward_pat_draft_public_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'1692d9ff59891005626ffc283881c409',with_check:'1692d9ff59891005626ffc283881c409'},
@@ -3068,6 +3089,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_branch_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8310 (5932fc04): the IR / ER case list; no application grant, reached only through the 8310 definers.
+   'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
