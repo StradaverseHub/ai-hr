@@ -8506,6 +8506,13 @@
       "when": 1795495008300,
       "tag": "8300_payroll_closed_run_change",
       "breakpoints": true
+    },
+    {
+      "idx": 11730,
+      "version": "7",
+      "when": 1795495008330,
+      "tag": "8330_payroll_exclusion_revoke_delete",
+      "breakpoints": true
     }
   ]
 }

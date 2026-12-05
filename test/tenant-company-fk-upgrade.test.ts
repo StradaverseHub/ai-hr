@@ -376,6 +376,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
  {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
+ // Board 6c833a14 follow-up — payroll_exclusion keeps SELECT, INSERT, UPDATE only (default-privilege DELETE revoked; no key).
+ {idx:11730,version:'7',when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3080,6 +3082,21 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
   expect(beforePerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
+  // 8330 (6c833a14 follow-up): the application role never holds DELETE (or TRUNCATE, REFERENCES, TRIGGER) on
+  // payroll_exclusion; removal is soft. This cleanroom has no ALTER DEFAULT PRIVILEGES, so the installations' leak is
+  // reproduced here (the owner grants what deploy/bootstrap-db.sql's default privileges would have) and 8330's exact
+  // bytes must take it away again, leaving SELECT, INSERT and UPDATE.
+  const exclusionPrivileges=async()=>(await storage.client`select p.privilege,has_table_privilege('ai_hr_app','public.payroll_exclusion',p.privilege) as held
+   from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) with ordinality p(privilege,ord) order by p.ord`)
+   .map(row=>[row.privilege,row.held]);
+  const exclusionDesign=[['SELECT',true],['INSERT',true],['UPDATE',true],['DELETE',false],['TRUNCATE',false],['REFERENCES',false],['TRIGGER',false]];
+  expect(await exclusionPrivileges()).toEqual(exclusionDesign);
+  await storage.client`grant delete,truncate,references,trigger on public.payroll_exclusion to ai_hr_app`;
+  expect((await exclusionPrivileges()).filter(([,held])=>held)).toHaveLength(7);
+  await storage.client.unsafe(readFileSync('db/migrations/8330_payroll_exclusion_revoke_delete.sql','utf8'));
+  expect(await exclusionPrivileges()).toEqual(exclusionDesign);
+  const exclusionAcl=(snapshot:typeof afterPerformancePrivileges)=>snapshot.relations.find(row=>row.rel==='payroll_exclusion')?.acl;
+  expect(exclusionAcl(await privileges())).toBe(exclusionAcl(afterPerformancePrivileges));
   const approvedColumns=[
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),

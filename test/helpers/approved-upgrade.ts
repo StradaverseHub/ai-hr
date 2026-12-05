@@ -594,6 +594,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11690,when:1795495008290,tag:'8290_reward_branch_ratings'},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
  {idx:11700,when:1795495008300,tag:'8300_payroll_closed_run_change'},
+ // Board 6c833a14 follow-up — payroll_exclusion keeps SELECT, INSERT, UPDATE only (default-privilege DELETE revoked).
+ {idx:11730,when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -672,6 +674,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8270_reward_year_data_sync':'316e93ebad0ec8fb21dfe27b6d17e830a4834caa2bbb07bda555568cb56242a7',
  '8290_reward_branch_ratings':'46a894b759b8178e7b2fcd30900028e778e856d1df905ffe1a19d59dabfcff93',
  '8300_payroll_closed_run_change':'8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af',
+ '8330_payroll_exclusion_revoke_delete':'c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
