@@ -1,6 +1,6 @@
 # Board 02e2e6f6: Payroll Process Unlock, closed-run change log, By Import rows, scoped Revert, 5 December 2026
 
-Reserve `8350_payroll_closed_run_change`, journal index `11750`, timestamp `1795495008350`, SQL SHA-256
+Reserve `8280_payroll_closed_run_change`, journal index `11680`, timestamp `1795495008280`, SQL SHA-256
 `8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af`. Built on main `4ab68541e1`, whose journal ends at
 `8170` (index `11570`, `1795495008170`). The coordinator reported `8170` (applied), `8190`, `8210` and `8230` used or
 reserved by branches not yet on main; a scan of every origin branch on 5 December 2026 found `8190_reward_cycle_readiness_year`,
@@ -36,6 +36,12 @@ applied anywhere (staging ledger at 1,212 rows, max `8230`), at the coordinator'
 watermark. The SQL bytes and SHA-256 above are unchanged; only the file name, journal entry and pins moved. The
 amendment notes above that say `8250` describe this same migration. `8250` is released and must not be reused
 without a fresh allocation check.
+
+Renumbered again 5 December 2026, `8350` (index `11750`, `1795495008350`) to `8280`, agreed with the coordinator before
+it was applied anywhere: staging, main and alpha at `15cab8837a` (ledger 1,213 rows, max `8270`), and the 8290, 8310 and
+8330 chain held for fixes. 8280 sorts above every applied migration and below that chain, so this item can release first
+without any later migration sitting below an applied watermark. A scan of every origin branch found nothing at 8271-8289;
+8280 restates no object 8290, 8310 or 8330 touches. SQL bytes and SHA-256 unchanged. `8350` is released.
 
 # Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
 

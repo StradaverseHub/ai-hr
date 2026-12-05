@@ -1,5 +1,5 @@
 /**
- * 02e2e6f6 part 1 — Unlock from the Payroll Process list, backed by the closed-run change log (migration 8350).
+ * 02e2e6f6 part 1 — Unlock from the Payroll Process list, backed by the closed-run change log (migration 8280).
  *
  *   A. Every marking path that skips a CLOSED run (markBatchNeedsRecalc, markBatchesNeedRecalcTx,
  *      markRunsAffectedByEmploymentChangeTx and its windows variant) records the run's changed employees in
