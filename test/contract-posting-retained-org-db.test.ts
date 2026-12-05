@@ -12,11 +12,11 @@ import {setLabelGlobal} from '../core/system-labels';
 import {hireEmployee} from '../core/org';
 import {createMovementEvent} from '../core/movement';
 import {previewInformationCorrection,correctInformation} from '../core/information-correction';
-import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
 import {approveContractSharedPosting,readContractSharedPostingApprovalJob} from '../packs/contracts/service';
 import {todayInKualaLumpur,addCalendarMonths} from '../lib/hr-date';
 import {addDaysIso} from '../lib/roster-month';
 import {migrateTestDb,closeAll,owner,createAppUser} from './harness';
+import {publishBusinessUnits} from './helpers/company-business-unit-fixture';
 import {contractPostingFixture,releaseContractPosting,finishContractPostingJob} from './helpers/contract-posting-fixture';
 
 beforeAll(migrateTestDb);afterAll(closeAll);
@@ -33,12 +33,8 @@ it.each(['before','after','at-boundary'] as const)('reapplies a real retained co
   initialUnitId=unitId;
   await setLabelGlobal(admin,{kind:'business_unit',labelId:unitId,isGlobal:true});
   const publish=async(effectiveOn=start)=>{
-   const runId=await prepareCompanyOrganisationRun(admin,{kind:'mapping',companyIds:[b.companyId],effectiveOn,changes:[{companyId:b.companyId,businessUnitId:unitId,parentCompanyId:null}]});
-   const report=await companyOrganisationRunReport(checker,runId);
-   await decideCompanyOrganisationRun(checker,{id:runId,digest:report.run.digest,approve:true,reason:'Independent review of fictional retained managed mapping'});
-   let result=await processCompanyOrganisationRun(admin,runId);
-   for(let attempt=0;attempt<30&&result.state==='staging';attempt++)result=await processCompanyOrganisationRun(admin,runId);
-   expect(result.state).toBe('published');
+   const {decision}=await publishBusinessUnits(admin,checker,{effectiveOn,changes:[{companyId:b.companyId,businessUnitId:unitId}],reason:'Fictional retained managed Business Unit change'});
+   expect(decision.published).toHaveLength(1);
   };
   if(publicationOrder!=='after')await publish();
   const input={employmentId:employee.employmentId,changes:{departmentId:b.deptB},effectiveOn:addDaysIso(newStart,5),reason:'Fictional later independent placement correction'};

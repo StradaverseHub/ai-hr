@@ -19,7 +19,7 @@ import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,
 import {AssignmentBeforeCurrentStartError,hireEmployee,setEmploymentAssignment} from '../core/org';
 import {createMovementEvent,movementHistory,movementHistoryWithTypes,recordedMovementChangesTx} from '../core/movement';
 import {previewInformationCorrection,correctInformation} from '../core/information-correction';
-import {prepareCompanyOrganisationRun,companyOrganisationRuns,decideCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
+import {publishBusinessUnits} from './helpers/company-business-unit-fixture';
 import {WorkforceAccessError} from '../core/workforce-access';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {InformationChanges} from '../lib/information-correction';
@@ -132,11 +132,8 @@ describe('Employment History record lines',()=>{
   const units=await owner.db.insert(schema.businessUnit).values([{tenantId:b.tenantId,companyId:b.companyId,code:'LEG'+suffix,name:'Legacy chosen unit '+suffix},{tenantId:b.tenantId,companyId:b.companyId,code:'MAP'+suffix,name:'Reviewed mapped unit '+suffix,label:'Reviewed mapped unit '+suffix}]).returning();
   const today=todayInKualaLumpur(),hireDate=`${Number(today.slice(0,4))-2}-01-01`;
   const {employmentId:id}=await hireEmployee(doer,{person:{fullName:'Fictional mapped',primaryEmail:`mapped-${randomUUID().slice(0,6)}@org.invalid`},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:hireDate,businessUnitId:units[0].id});
-  const runId=await prepareCompanyOrganisationRun(doer,{kind:'mapping',companyIds:[b.companyId],effectiveOn:today,changes:[{companyId:b.companyId,businessUnitId:units[1].id,parentCompanyId:null}]});
-  const run=(await companyOrganisationRuns(doer)).find(r=>r.id===runId);
-  await decideCompanyOrganisationRun(checker,{id:runId,digest:run!.digest,approve:true,reason:'Checked explicit company and independent BU identities'});
-  let result=await processCompanyOrganisationRun(doer,runId);for(let n=0;n<5&&result.state==='staging';n++)result=await processCompanyOrganisationRun(doer,runId);
-  expect(result.state,result.failure??'reviewed publication').toBe('published');
+  const {decision}=await publishBusinessUnits(doer,checker,{effectiveOn:today,changes:[{companyId:b.companyId,businessUnitId:units[1].id}],reason:'Checked explicit company and independent BU identities'});
+  expect(decision.published).toHaveLength(1);
   expect((await versions(id)).map(v=>v.validFrom)).toEqual([hireDate,today]);
   const {movements,recordChanges}=await movementHistoryWithTypes(doer,id,{includeRecordChanges:true});
   expect(movements.some(r=>r.recordChange)).toBe(false);

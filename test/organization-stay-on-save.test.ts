@@ -92,7 +92,7 @@ import {
   removeCompanyStatutoryAuthorityAction,
   setCompanyBankProfileAction,
   setCompanyLogoAction,
-  setCompanyParentAction,
+  setCompanyDisplayGroupAction,
   setCompanyStatutoryAction,
   setCompanyStatutoryAuthorityAction,
   updateCompanyAction,
@@ -165,9 +165,10 @@ describe('§1 every save on a company lands back on THAT company', () => {
     expect(row.legalName, 'and it actually saved').toBe('Acme Renamed Sdn Bhd');
   });
 
-  it('setParent, setStatutory, setBankProfile, setStatutoryAuthority, logo set/remove', async () => {
+  it('setDisplayGroup, setStatutory, setBankProfile, setStatutoryAuthority, logo set/remove', async () => {
     const stays: [string, () => Promise<unknown>][] = [
-      ['setParent', () => setCompanyParentAction(fd({ companyId: b.companyId, parentCompanyId: secondCompany }))],
+      // Board bdaae643 — the display group card; a posted parent is ignored (see the parent check below).
+      ['setDisplayGroup', () => setCompanyDisplayGroupAction(fd({ companyId: b.companyId, displayGroupingMethod: 'none', parentCompanyId: secondCompany }))],
       [
         'setStatutory',
         () =>
@@ -198,6 +199,8 @@ describe('§1 every save on a company lands back on THAT company', () => {
       expect(q.get('toast'), name).toBe('Saved');
       expect(q.get('error'), name).toBeNull();
     }
+    const [row] = await owner.db.select().from(schema.company).where(eq(schema.company.id, b.companyId));
+    expect(row.parentCompanyId, 'the posted parent was ignored').toBeNull();
   });
 
   it('the two removes — which post the ROW id, so the panel has to carry the company too', async () => {
@@ -298,7 +301,7 @@ describe('§2 the tab survives the save, and it does not eat the toast (r287 →
   it('a tab key that is not in the closed list is dropped rather than echoed into the URL', async () => {
     const { q } = parse(
       await redirectOf(() =>
-        setCompanyParentAction(fd({ companyId: b.companyId, parentCompanyId: '', tab: 'general?toast=Pwned' })),
+        setCompanyDisplayGroupAction(fd({ companyId: b.companyId, displayGroupingMethod: 'none', tab: 'general?toast=Pwned' })),
       ),
     );
     expect(q.get('tab'), 'never the posted string').toBeNull();
@@ -628,7 +631,7 @@ describe('§5 the panel posts what the actions read, and says it in six language
     updateCompany: noop,
     archiveCompany: noop,
     deleteCompany: noop,
-    setParent: noop,
+    setDisplayGroup: noop,
     setBankProfile: noop,
     removeBankProfile: noop,
     setStatutoryAuthority: noop,
@@ -659,13 +662,11 @@ describe('§5 the panel posts what the actions read, and says it in six language
     archivedAt: null,
     deleteBlockedBy: 'employees',
     canDelete: true,
-    parentId: null,
     hasLogo: false,
     defaultPayrollCycle: 'Monthly',
   };
   const props = {
     company,
-    companies: [{ id: 'c1', name: 'Demo Sdn Bhd' }],
     statutory: null,
     bankProfiles: [
       {

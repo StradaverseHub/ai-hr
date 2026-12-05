@@ -6,6 +6,7 @@ vi.mock('next-intl/server',()=>({getTranslations:async()=> (key:string,values?:R
 vi.mock('next/navigation',()=>({usePathname:()=>'/admin/organization',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({push:vi.fn(),replace:vi.fn(),refresh:vi.fn()}),redirect:vi.fn(),notFound:()=>{throw Error('not found');}}));
 vi.mock('next/cache',()=>({revalidatePath:vi.fn(),revalidateTag:vi.fn()}));
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {eq} from 'drizzle-orm';
 import {company,profileOption} from '../db/schema';
 import {setCompanyParent} from '../core/admin';
 import {companyDisplayGroups} from '../core/company-display-group';
@@ -38,8 +39,10 @@ it('uses a configured Employment Field in the company listing and preserves the 
   ]);
   const tree = await OrganizationPage({searchParams:Promise.resolve({})});
   expect(elements(tree,CompanyRows)[0].props.rows).toContainEqual(expect.objectContaining({
-    id:b.companyId,parentId:parent.id,displayGroup:'displayGrouping.fields.division · OPS – Operations',
+    id:b.companyId,displayGroup:'displayGrouping.fields.division · OPS – Operations',
   }));
+  // Board bdaae643 — the row no longer carries the parent; the stored legal parent is unchanged.
+  expect((await owner.db.select({p:company.parentCompanyId}).from(company).where(eq(company.id,b.companyId)))[0].p).toBe(parent.id);
   await expect(setCompanyParent(ctx, {
     companyId:b.companyId,displayGroup:{field:'branch',id:group.id},
   })).rejects.toThrow('Choose an available Employment Field');

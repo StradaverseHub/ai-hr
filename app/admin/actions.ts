@@ -350,7 +350,8 @@ export async function createCompanyAction(formData: FormData) {
   try {
     await createCompany(s, {
       displayGroup: companyDisplayGroupFromForm(formData),
-      parentCompanyId: String(formData.get('parentCompanyId') ?? '') || undefined,
+      // Board bdaae643 — no parent company on the create form: the parent is stored and read by access, never set
+      // on screen. A Business Unit is set on the Organization page after the company exists.
       legalName: String(formData.get('legalName') ?? '').trim(),
       country: String(formData.get('country') ?? 'MY'),
       currency: String(formData.get('currency') ?? 'MYR'),
@@ -451,21 +452,22 @@ export async function removeCompanyLogoAction(formData: FormData) {
   okCompany(companyId, t('removedToast'), companyTab(formData));
 }
 
-/** 65b22c00 — see applyDefaultCycleSection. Empty ⇒ null, i.e. "this company is a group root". */
-async function applyParentSection(s: Session, formData: FormData): Promise<void> {
+/** 65b22c00 — see applyDefaultCycleSection. Board bdaae643: this card saves only the Organization list's display
+ *  group. It NEVER passes a parent (undefined = untouched), so a posted parentCompanyId is ignored and the stored
+ *  parent, which access still reads, cannot be changed or cleared from the screen. */
+async function applyDisplayGroupSection(s: Session, formData: FormData): Promise<void> {
   const grouping = companyDisplayGroupFromForm(formData);
   await setCompanyParent(s, {
     companyId: String(formData.get('companyId')),
-    parentCompanyId: grouping ? undefined : String(formData.get('parentCompanyId') ?? '') || null,
-    displayGroup: grouping ?? (formData.get('displayGroupingMethod') === 'parent' ? null : undefined),
+    displayGroup: grouping ?? (formData.get('displayGroupingMethod') === 'none' ? null : undefined),
   });
 }
 
-export async function setCompanyParentAction(formData: FormData) {
+export async function setCompanyDisplayGroupAction(formData: FormData) {
   const s = await getSession();
   const companyId = String(formData.get('companyId'));
   try {
-    await applyParentSection(s, formData);
+    await applyDisplayGroupSection(s, formData);
   } catch (e) {
     failCompany(e, companyId, companyTab(formData));
   }
@@ -1743,7 +1745,7 @@ export async function saveCompanyGeneralTabAction(formData: FormData): Promise<T
   const writers: Record<string, (s: Session, fd: FormData) => Promise<void>> = {
     company: applyCompanyDetailsSection,
     cycle: applyDefaultCycleSection,
-    parent: applyParentSection,
+    grouping: applyDisplayGroupSection,
   };
 
   const saved: string[] = [];

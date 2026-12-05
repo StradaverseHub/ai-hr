@@ -586,6 +586,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11590,when:1795495008190,tag:'8190_reward_cycle_readiness_year'},
  // Board 6c833a14 — Payroll Exclusion: one new table, its grants, row security and a per-statement policy helper.
  {idx:11610,when:1795495008210,tag:'8210_payroll_exclusion'},
+ // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
+ {idx:11630,when:1795495008230,tag:'8230_company_business_unit_owner'},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
  {idx:11650,when:1795495008250,tag:'8250_payroll_closed_run_change'},
 ] as const;
@@ -662,6 +664,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8170_reward_org_structure_sync':'e539f3a567bd560df0bb6f08f0c4befd0328674e81878f33c14a2b6955f1208a',
  '8190_reward_cycle_readiness_year':'06c813198707dab31873a665a69669928f8c15d082e913ab332ae9dc76a6ad0b',
  '8210_payroll_exclusion':'28725656e8a122a9b3e25acd90cd12bf112c00ff630bfcd39fe71497a99705d5',
+ '8230_company_business_unit_owner':'50c532f2b11a7d608af5a13f14bd27cec98532102ae3039ecaf4a8b55e2c00cb',
  '8250_payroll_closed_run_change':'d169ae9b4dfff2626685607bc17c6cebcf2cc06bdb5bc1fdb947e557e811a976',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',

@@ -3,7 +3,11 @@ import { companyDisplayGroupOptions, companyDisplayGroups } from '@/core/company
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
-import { companyDeleteStatus, companyTree, listCompanies } from '@/core/read';
+import { companyDeleteStatus, listCompanies } from '@/core/read';
+import { businessUnitChoices, businessUnitListFacts } from '@/core/company-business-unit';
+import { todayInKualaLumpur } from '@/lib/hr-date';
+import { formatDmy } from '@/lib/date-display';
+import Link from 'next/link';
 import { listProfileOptions } from '@/core/profile-options';
 import { packFor } from '@/localization/registry';
 import { listCompanyBankProfiles } from '@/core/bank-profile';
@@ -15,7 +19,7 @@ import { CompanyPanel } from '@/components/company-panel';
 import { isCompanyPanelTab } from '@/lib/company-panel-tabs';
 // 7d2df42a — the duplicate-code warning's data, from the administrable read already taken below.
 import { companyCodeHolders } from '@/lib/company-code';
-import { resolveGroupTree } from '../group-tree';
+import { BusinessUnitWorkspace, ChangeBusinessUnitButton } from '../business-unit-client';
 import {
   archiveCompanyAction,
   deleteCompanyAction,
@@ -25,7 +29,7 @@ import {
   setCompanyBankProfileAction,
   setCompanyStatutoryAuthorityAction,
   setCompanyLogoAction,
-  setCompanyParentAction,
+  setCompanyDisplayGroupAction,
   saveCompanyGeneralTabAction,
   updateCompanyAction,
   updateCompanyDefaultCycleAction,
@@ -64,10 +68,7 @@ export default async function CompanyMaintenancePage({
   const { error, tab } = await searchParams;
   const t = await getTranslations('admin.organization');
 
-  const [companies, tree] = await Promise.all([
-    listCompanies(s, { includeArchived: true, adminOnly: true }),
-    companyTree(s),
-  ]);
+  const companies = await listCompanies(s, { includeArchived: true, adminOnly: true });
   // THE REFUSAL. Out of the administrable set ⇒ this company does not exist as far as this screen is
   // concerned. Resolved before any per-company read runs, so an out-of-scope id never even hits them.
   const c = companies.find((x) => x.id === companyId);
@@ -90,7 +91,7 @@ export default async function CompanyMaintenancePage({
   const displayGroup = groupValues.find(value => value.companyId === companyId);
   const payrollOn = isModuleEnabledOrFalse(s, 'payroll');
 
-  const [statutory, bankProfiles, authorities, signatories, stateOpts, cycles, deleteStatus] = await Promise.all([
+  const [statutory, bankProfiles, authorities, signatories, stateOpts, cycles, deleteStatus, unitFacts, unitChoices] = await Promise.all([
     // Rung 5c — company statutory rows come through the pack registry (ADR-0080 D1), not a direct
     // import. A non-MY company simply has no row, exactly as the grouped listing resolved it before.
     packFor('MY')?.companyStatutory.get(s, companyId) ?? null,
@@ -112,11 +113,36 @@ export default async function CompanyMaintenancePage({
     // f00bd1eb — what Delete will do, from the delete guard's own SQL (core/company-refs.ts), so the panel
     // opens the confirmation only when the delete will succeed and the refusal, with its reason, otherwise.
     companyDeleteStatus(s, companyId),
+    // Board bdaae643 — the Business Unit card: this company's facts and choices, one statement each.
+    businessUnitListFacts(s, [companyId]),
+    businessUnitChoices(s, [companyId]),
   ]);
 
-  // The group hierarchy still comes from the separate companyTree read — listCompanies does not carry
-  // parentCompanyId, and the parent picker on this page is where the hierarchy is SET.
-  const { parentBy } = resolveGroupTree(companies, tree);
+  // Board bdaae643 — no parent picker: the parent is stored and read by access, never set on screen. The Business
+  // Unit is shown here and changed through the same dialog and check as on the Organization list.
+  const unit = unitFacts.get(companyId);
+  const businessUnitCard = (
+    <BusinessUnitWorkspace today={todayInKualaLumpur()} choices={unitChoices}>
+      <section className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm" data-business-unit-card>
+        <h3 className="font-semibold">{t('businessUnit.card.title')}</h3>
+        <p>{unit?.businessUnitName ?? t('businessUnit.notSet')}</p>
+        {unit?.nextBusinessUnitName && unit.nextEffectiveOn && (
+          <p className="text-xs text-muted-foreground">{t('businessUnit.movesTo', { unit: unit.nextBusinessUnitName, date: formatDmy(unit.nextEffectiveOn) })}</p>
+        )}
+        {unit?.waiting ? (
+          <p className="text-xs text-muted-foreground">
+            {t('businessUnit.waiting')} · {t('businessUnit.waitingLine', { unit: unit.waiting.businessUnitName ?? '—', date: formatDmy(unit.waiting.effectiveOn), name: unit.waiting.requestedBy })}{' '}
+            <Link href={`/admin/organization/business-unit-changes/${unit.waiting.batchId}`} className="text-primary underline underline-offset-2">
+              {unit.waiting.canCheck ? t('businessUnit.checkLink') : t('businessUnit.openLink')}
+            </Link>
+          </p>
+        ) : !c.archivedAt && (
+          <ChangeBusinessUnitButton company={{ id: c.id, name: c.name, code: c.companyLabel, businessUnitId: unit?.businessUnitId ?? null, businessUnitName: unit?.businessUnitName ?? null }} />
+        )}
+        <p className="text-xs text-muted-foreground">{t('businessUnit.card.help')}</p>
+      </section>
+    </BusinessUnitWorkspace>
+  );
 
   return (
     <div className={pageWideCls}>
@@ -157,14 +183,10 @@ export default async function CompanyMaintenancePage({
           archivedAt: c.archivedAt,
           deleteBlockedBy: deleteStatus?.blockedBy ?? null,
           canDelete: deleteStatus?.canDelete ?? false,
-          parentId: parentBy.get(c.id) ?? null,
           hasLogo: c.hasLogo,
           defaultPayrollCycle: c.defaultPayrollCycle,
         }}
-        // The parent picker offers only companies this admin can administer — the same set the listing
-        // shows. Re-parenting into a company you cannot administer is refused by the service anyway;
-        // not offering it keeps the screen from disclosing that the company exists.
-        companies={companies}
+        businessUnit={businessUnitCard}
         displayGroup={displayGroup}
         displayGroupOptions={groupOptions}
         // 7d2df42a — the codes already in use, for the warning under the Company Code field. Derived from
@@ -196,7 +218,7 @@ export default async function CompanyMaintenancePage({
           updateCompany: updateCompanyAction,
           archiveCompany: archiveCompanyAction,
           deleteCompany: deleteCompanyAction,
-          setParent: setCompanyParentAction,
+          setDisplayGroup: setCompanyDisplayGroupAction,
           setBankProfile: setCompanyBankProfileAction,
           removeBankProfile: removeCompanyBankProfileAction,
           setStatutoryAuthority: setCompanyStatutoryAuthorityAction,
