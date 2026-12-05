@@ -11,7 +11,9 @@ import type { RewardPolicy } from './model';
 import type { MeritMatrix } from './matrices-model';
 
 export type RewardMeritVersionRef = { id: string; year: number; revision: number; state: 'draft' | 'active' | 'superseded'; data: MeritMatrix };
-export type RewardMeritFacts = { catchUpLegacy: boolean; version: RewardMeritVersionRef | null } | null;
+/** 36a2e10b + a40dcebd (migration 8290): `branch`, a branch-factor review's Branch performance rating table and Data
+ *  Centre YER Branch facts (packs/rewards/branch-ratings-model.ts withBranchTable); NULL keeps the review's own. */
+export type RewardMeritFacts = { catchUpLegacy: boolean; version: RewardMeritVersionRef | null; branch?: import('./branch-ratings-model').RewardBranchFacts } | null;
 
 /** The policy with the bound version's merit matrix (unchanged when the review is not bound). */
 export function withBoundMerit<P extends Pick<RewardPolicy, 'meritMatrix'>>(policy: P, facts: RewardMeritFacts | undefined): P {

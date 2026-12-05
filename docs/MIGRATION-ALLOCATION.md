@@ -25,6 +25,24 @@ first; deployment does not run it). Revokes the application EXECUTE on the old r
 branch to `app.guard_letter_notification` (the 6300 needle-replace pattern) for the checker notice of a Business Unit
 change (`app.company_bu_notice_valid`), and widens the `notification_audience_xor` CHECK by that one kind (NOT VALID, then VALIDATE).
 
+# Boards 36a2e10b + a40dcebd: Branch performance rating table and YER Branch in Data Centre, 5 December 2026
+
+Reserve `8290_reward_branch_ratings`, journal index `11690`, timestamp `1795495008290`, SQL SHA-256
+`ca20ea0bacf6702f6db3fe61a751fe5ca1c2bf72f7abddd621adfa1767a38dbb`. Slot assigned by the coordinator (8230, 8250, 8270 and 8310 belong to parallel builders). Built
+on main `17175126a2`, whose journal ends at `8190` (index `11590`); main `1f07f55517` (8210 at index `11610`) merged in, so 8290 follows 8210. Depends on 7970 and 8130 (`app.reward_merit_matrix_manage`,
+the Matrices viewers, `app.reward_unit_merit`, whose 8130 body it restates adding `branch`), 8010 and 8050 (the
+Activity log and its area list), 8170 (the year cycle) and 8190 (`app.reward_cycle_readiness`, restated from its body
+with only D05 and M05 changed). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation.
+
+New: three tables (`reward_branch_rating`, `reward_yer_branch`, `reward_branch_legacy`; RLS on, no policy, no application
+grant), the `reward_config_change` area check widened with `branch_rating` and `yer_branch`, one `bulk_job_kind` row
+(`reward_branch_recalc`; the worker must be upgraded, ADR 0185), the rating-table and YER Branch definers (reads, saves,
+copy, upload facts, the recalculation mark), the company-deletion check `app.reward_branch_rating_company_in_use` and
+internal helpers. A one-off backfill (with `reward_governance` row security lifted for the statement, the 8020 pattern)
+copies the open years' branch-factor reviews into the two tables and records approved or posted ones as legacy; it
+raises a NOTICE with the counts. No Access-exclusive lock. This entry carries no deployment authority.
+
 # Board 6c833a14: Payroll Exclusion, 4 December 2026
 
 Reserve `8210_payroll_exclusion`, journal index `11610`, timestamp `1795495008210`, SQL SHA-256

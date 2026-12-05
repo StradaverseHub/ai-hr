@@ -27127,7 +27127,9 @@
         "awardProposed": "已保存高级人员金额",
         "awardConfirmed": "高管金额已确认"
       },
-      "confirmSenior": "确认高级计划人选"
+      "confirmSenior": "确认高级计划人选",
+      "branchRatingsOwner": "分行评级在分行绩效评级表中按奖励年度统一设定。",
+      "branchRatingsLink": "打开矩阵 › 分行系数"
     },
     "policyGrids": {
       "validation": {
@@ -27270,7 +27272,8 @@
       "label": "绩效加薪矩阵：",
       "version": "来自矩阵 · {year} 第 {revision} 版",
       "readOnly": "（只读）"
-    }
+    },
+    "branchOwner": "YER Branch 和奖金类别在数据中心 › 数据集 › YER Branch 中设定。"
   },
   "identityEmail": {
     "title": "邮件发送",
@@ -43345,6 +43348,20 @@
           "title": "业务单元标记已取消",
           "body": "打开组织页面以重新开始标记。"
         }
+      },
+      "rewardBranchRecalc": {
+        "completed": {
+          "title": "分行奖金输入已应用",
+          "body": "受分行更改影响的进行中评审已标记为已更改，并已通知其审批人。"
+        },
+        "failed": {
+          "title": "分行奖金更新失败",
+          "body": "更新未能完成。请打开矩阵 › 分行系数查看具体情况。"
+        },
+        "cancelled": {
+          "title": "分行奖金更新已停止",
+          "body": "更新已停止。已更新的评审保留该更改。"
+        }
       }
     },
     "panel": {
@@ -43453,7 +43470,9 @@
       "role_permission": "角色权限",
       "group_role": "全集团角色",
       "limit": "上限控制",
-      "offcycle": "周期外"
+      "offcycle": "周期外",
+      "branch_rating": "分行绩效评级",
+      "yer_branch": "YER Branch"
     },
     "actions": {
       "returned-to-draft": "已退回草稿",
@@ -49382,7 +49401,8 @@
       "home": "主页",
       "activity": "活动",
       "payroll": "与薪资部门",
-      "briefing": "电子邮件 · 简报"
+      "briefing": "电子邮件 · 简报",
+      "yerBranch": "数据中心 · YER Branch"
     },
     "people": {
       "analyst": "P&R 分析师",
@@ -49451,8 +49471,8 @@
         "doneWhen": "PIP、ER、离职通知期、BU CEO 和执行主席的直接下属均已标记。"
       },
       "D05": {
-        "task": "为 PPCH 员工设置奖金类别",
-        "doneWhen": "每位符合资格的 PPCH 员工均为销售、非销售或非管理人员。"
+        "task": "为 PPCH 员工设置 YER Branch 和奖金类别",
+        "doneWhen": "每名符合资格的 PPCH 员工在数据中心都有 YER Branch，并归为销售、非销售或非管理人员。"
       },
       "D06": {
         "task": "导入人才校准中的晋升提名",
@@ -49480,7 +49500,7 @@
       },
       "M05": {
         "task": "录入 PPCH 分行评级",
-        "doneWhen": "每个 PPCH 分行都有由 PBP 提供的评级。"
+        "doneWhen": "每个有员工的 YER Branch 在分行绩效评级表中都有由 PBP 提供的评级。"
       },
       "B01": {
         "task": "确认加薪资金池",
@@ -49572,9 +49592,9 @@
         "issueOf": "{total, plural, other {# 名符合资格的人员}}中有 {count, number} 名没有 {year} 年人才或绩效评级"
       },
       "D05": {
-        "issue": "{count, plural, other {# 名符合奖金资格的 PPCH 员工}}没有类别",
-        "okOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {total, number} 名已有类别",
-        "issueOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {count, number} 名没有类别",
+        "issue": "{count, plural, other {# 名符合奖金资格的 PPCH 员工}}没有 YER Branch 或类别",
+        "okOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {total, number} 名已有 YER Branch 和类别",
+        "issueOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {count, number} 名没有 YER Branch 或类别",
         "na": "不适用 – 本周期没有 PPCH 公司"
       },
       "D06": {
@@ -49597,9 +49617,9 @@
         "issueOf": "{total, plural, other {# 个职级}}中有 {count, number} 个没有薪资区间"
       },
       "M05": {
-        "issue": "{count, plural, other {# 个 PPCH 分行}}没有评级",
-        "okOf": "{total, plural, other {# 个 PPCH 分行}}中有 {total, number} 个已有评级",
-        "issueOf": "{total, plural, other {# 个 PPCH 分行}}中有 {count, number} 个没有评级",
+        "issue": "{count, plural, other {# 个有员工的 YER Branch}}没有评级",
+        "okOf": "{total, plural, other {# 个有员工的 YER Branch}}中有 {total, number} 个已有评级",
+        "issueOf": "{total, plural, other {# 个有员工的 YER Branch}}中有 {count, number} 个没有评级",
         "na": "不适用 – 本周期没有 PPCH 公司"
       },
       "B02": {
@@ -51456,7 +51476,8 @@
       "reset": "将分行系数重置为默认值",
       "ratingsSubtitle": "采用分行系数奖金结构的每个 {year} 审核各有一张表",
       "openRatings": "打开分行评级表",
-      "noBranchReviews": "尚无 {year} 审核采用分行系数奖金结构。"
+      "noBranchReviews": "尚无 {year} 审核采用分行系数奖金结构。",
+      "reviewViews": "各 {year} 评审所使用的分行评级"
     },
     "note": "团队审核中的绩效加薪 % 由此矩阵预先填入。个人的 % 不同即为例外。CR 低于 0.90 的 STAR 和 SSTAR 会被标记为追补候选人；不会自动加入追补 %。",
     "viewOnly": "仅供查看。此页面由 Group Rewards 维护。",
@@ -51486,7 +51507,11 @@
       "ratingFor": "{branch} 的绩效评级",
       "notRated": "未评级",
       "note": "分行评级决定每个类别在分行系数表中使用哪一列。没有评级的分行，其员工将无法计算薪酬。",
-      "matrices": "矩阵"
+      "matrices": "矩阵",
+      "nil": "无",
+      "fromTable": "只读。评级来自 {year} 的分行绩效评级表（矩阵 › 分行系数），每个人的 YER Branch 来自数据中心。",
+      "legacy": "只读。此评审在分行绩效评级表推出之前已批准或过账，因此保留其批准时的评级。",
+      "empty": "此评审中还没有分行有员工。"
     },
     "storageLibrary": "保存为 {name}。已发布的审核保留发布时的版本。",
     "tabs": {
@@ -51494,6 +51519,150 @@
       "merit": "绩效加薪矩阵",
       "bonus": "奖金月数",
       "branch": "分行系数"
+    },
+    "ratingsOnly": "分行绩效评级，只读。"
+  },
+  "rewardBranchRatings": {
+    "title": "分行绩效评级 · {year}",
+    "description": "评级在 9+3 结果出来后设定，经 Company CEO 同意并由 CTRO 批准。PBP 可以查看此表。",
+    "copy": "从 {year} 复制分行",
+    "upload": "上传",
+    "add": "添加分行",
+    "checks": {
+      "unrated": "没有评级的分行：{count, number}",
+      "missing": "在数据中心使用但此处缺少的 YER Branch：{count, number}",
+      "empty": "没有分配员工的分行：{count, number}",
+      "ok": "每个分行都有评级。"
+    },
+    "copyHelp": "从 {year} 添加 {count, plural, other {# 个分行}}，包括代码、名称、公司和 System Label。评级和备注为空；本年度表中已有的代码将被跳过。",
+    "reason": "此更改的原因（至少 10 个字符）",
+    "copyConfirm": "复制",
+    "cancel": "取消",
+    "uploadHelp": "列：{columns}。本年度表中已有的代码会更新该分行；新代码会添加分行。在您确认之前不会保存任何内容。",
+    "file": "Excel 或 CSV 文件",
+    "template": "下载模板",
+    "previewTitle": "上传预览 · {file}",
+    "toAdd": "{count, number} 个待添加",
+    "toUpdate": "{count, number} 个待更新",
+    "unchanged": "{count, number} 个未更改",
+    "rejected": "{count, number} 个被拒绝",
+    "row": "行",
+    "code": "代码",
+    "why": "拒绝原因",
+    "reasons": {
+      "code": "YER Branch 代码缺失或超过 40 个字符",
+      "name": "YER Branch 名称缺失或超过 100 个字符",
+      "company": "未找到公司",
+      "rating": "评级必须为 OU、AE、ME、BE 或 UA，或留空",
+      "note": "备注超过 500 个字符",
+      "duplicate": "此代码在文件中出现多次"
+    },
+    "saveRows": "保存 {count, plural, other {# 行}}",
+    "working": "处理中…",
+    "saved": "已保存 {count, plural, other {# 个分行}}。",
+    "savedQueued": "已保存 {count, plural, other {# 个分行}}。使用这些分行的进行中评审正在重新计算，并已通知其审批人。",
+    "copied": "已复制 {count, plural, other {# 个分行}}。",
+    "branch": "YER Branch",
+    "company": "公司",
+    "rating": "评级",
+    "headcount": "人数",
+    "factor": "系数 · 销售 / 非销售 / 非管理人员",
+    "suppliedBy": "提供人",
+    "note": "备注",
+    "name": "名称",
+    "systemLabel": "System Label（分行）",
+    "noSystemLabel": "无 System Label",
+    "systemLabels": "System Labels",
+    "newBranch": "新分行",
+    "ratingFor": "{branch} 的评级",
+    "notRated": "未评级",
+    "nil": "无",
+    "suppliedByFor": "{branch} 的提供人",
+    "suppliedByMe": "我",
+    "pbpName": "{name}（PBP）",
+    "noteFor": "{branch} 的备注",
+    "restore": "恢复",
+    "undo": "撤销",
+    "edit": "编辑",
+    "archive": "归档",
+    "remove": "移除",
+    "empty": "{year} 还没有分行。请添加分行、复制去年的分行或上传文件。",
+    "archived": "{count, plural, other {# 个已归档分行}}",
+    "pending": "{count, plural, other {# 项未保存的更改}}",
+    "save": "保存更改",
+    "discard": "放弃更改",
+    "footer": "有员工但没有评级的分行会阻止其公司提交。公司表单开放后更改评级，会重新计算该分行所有人的奖金并通知当前审批人。",
+    "errors": {
+      "forbidden": "您无法使用此 Rewards 配置。",
+      "invalid": "请检查数值后重试：需要代码（最多 40 个字符）、名称、公司以及有效的评级或类别。",
+      "changed": "此表在您打开后已被更改。请重新打开页面并重复您的更改。",
+      "duplicate": "本奖励年度的另一个有效分行已使用该代码。",
+      "locked": "此更改会影响已批准或已过账的评审。其数据已是最终数据。",
+      "reason": "请提供至少 10 个字符的原因：此更改涉及已向 Company CEO 开放的评审。",
+      "running": "上一次更改仍在应用到进行中的评审。请一分钟后重试。",
+      "installing": "重新计算进行中评审的后台程序正在更新。尚未保存任何内容；请几分钟后重试。",
+      "file": "请使用模板：带标题行的 Excel 或 CSV 文件，且不超过行数限制。",
+      "failed": "无法保存。请重试。"
+    },
+    "yer": {
+      "title": "YER Branch",
+      "source": "上传或编辑",
+      "description": "仅对采用分行系数奖金的公司显示。每个人的奖金所适用评级的分行，按奖励年度设定。",
+      "readOnly": "只读：您担任 PBP 的评审中的员工。这些值由 Group Rewards 维护。",
+      "summary": "{year} 的 YER Branch：{total, plural, other {# 名符合奖金资格的员工}}中已分配 {assigned, number} 名",
+      "missing": "缺少 {count, number} 名",
+      "blocks": "缺失的值会阻止公司表单提交",
+      "company": "公司",
+      "allCompanies": "所有公司",
+      "branch": "YER Branch",
+      "allBranches": "所有 YER Branch",
+      "segment": "奖金类别",
+      "allSegments": "所有类别",
+      "segments": {
+        "Sales": "销售",
+        "Non-sales": "非销售",
+        "Non-exec": "非管理人员"
+      },
+      "missingOnly": "仅显示缺失",
+      "search": "搜索姓名或 ID",
+      "apply": "应用",
+      "copy": "从 {year} 复制",
+      "template": "下载模板",
+      "copyHelp": "将 {year} 的 YER Branch 和类别（{count, plural, other {# 个已保存的值}}）复制给本年度尚无值的人员。仅当本年度表中有相同代码时才复制分行；已设定的值保持不变。",
+      "uploadHelp": "列：Employee ID、姓名、公司、HR 分行、YER Branch、奖金类别。系统读取 Employee ID、YER Branch 代码和类别；其他列仅供参考。在您确认之前不会保存任何内容。",
+      "employee": "员工",
+      "hrBranch": "HR 分行",
+      "sourceCol": "来源",
+      "updated": "更新",
+      "none": "无",
+      "reasonOpened": "原因（公司表单开放后必填）",
+      "reasonOptional": "原因（公司表单开放后必填；至少 10 个字符）",
+      "archivedBranch": "{code}（已归档）",
+      "missingValue": "缺失",
+      "sources": {
+        "upload": "上传",
+        "edited": "已编辑",
+        "backfill": "来自评审",
+        "copied": "复制自 {year}"
+      },
+      "someone": "某人",
+      "noRows": "没有符合这些筛选条件的员工。",
+      "first": "第一页",
+      "next": "下一页",
+      "file": "Excel 或 CSV 文件",
+      "employeeId": "Employee ID",
+      "reasons": {
+        "notFound": "未找到 Employee ID",
+        "notBranchCompany": "员工不属于分行系数公司",
+        "branch": "YER Branch \"{value}\" 不在 {year} 的分行绩效评级表中",
+        "segment": "奖金类别 \"{value}\" 必须为销售、非销售或非管理人员",
+        "duplicate": "此员工在文件中出现多次"
+      },
+      "uploaded": "已保存 {count, plural, other {# 行}}。",
+      "uploadedQueued": "已保存 {count, plural, other {# 行}}。使用这些值的进行中评审正在重新计算，并已通知其审批人。",
+      "saved": "YER Branch 已保存。",
+      "savedQueued": "YER Branch 已保存。使用它的进行中评审正在重新计算，并已通知其审批人。",
+      "copied": "已从去年复制 {count, plural, other {# 人}}。"
     }
   }
 }

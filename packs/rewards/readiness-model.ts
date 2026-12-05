@@ -29,7 +29,7 @@ export type RewardReadinessSection = typeof REWARD_READINESS_SECTIONS[number]['k
 /** v42 "Where" labels. The label stays the v42 text; the address is the interim map below. */
 export const REWARD_READINESS_WHERE_LABELS = {
   route: 'Organisation & route', dates: 'Eligibility & dates', matrix: 'Approval Matrix', access: 'Access', datacentre: 'Data Centre',
-  matrices: 'Matrices', branchRatings: 'Branch Rating Table', limits: 'Budgets & limits', exemptions: 'Exemptions', home: 'Home',
+  matrices: 'Matrices', branchRatings: 'Branch Rating Table', yerBranch: 'Data Centre · YER Branch', limits: 'Budgets & limits', exemptions: 'Exemptions', home: 'Home',
   activity: 'Activity', payroll: 'With Payroll', briefing: 'Email · briefing',
 } as const;
 export type RewardReadinessWhere = keyof typeof REWARD_READINESS_WHERE_LABELS;
@@ -63,14 +63,15 @@ export const REWARD_READINESS_ITEMS: readonly RewardReadinessItem[] = Object.fre
   item('D02', 'data', 'Check mandatory employee fields', 'datacentre', 'Grade, basic, hire and confirmation dates, department, branch and cost centre filled for everyone.', 'analyst', 'pbp', 'T-5 wks'),
   item('D03', 'data', 'Load {year} talent and performance ratings', 'datacentre', 'Every eligible person has both ratings; three-year history available.', 'analyst', 'pbp', 'T-4 wks'),
   item('D04', 'data', 'Flag special cases in the staff data', 'datacentre', 'PIP, ER, working notice, BU CEO and Executive Chairman direct reports flagged.', 'pbp', 'analyst', 'T-4 wks'),
-  item('D05', 'data', 'Set the bonus segment for PPCH staff', 'datacentre', 'Every eligible PPCH employee is Sales, Non-sales or Non-exec.', 'pbp', 'analyst', 'T-4 wks'),
+  // 36a2e10b + a40dcebd: the YER Branch and segment are kept in Data Centre (YER Branch section).
+  item('D05', 'data', 'Set the YER Branch and bonus segment for PPCH staff', 'yerBranch', 'Every eligible PPCH employee has a YER Branch and is Sales, Non-sales or Non-exec in Data Centre.', 'pbp', 'analyst', 'T-4 wks'),
   item('D06', 'data', 'Load promotion nominations from talent calibration', 'datacentre', 'Each nomination has a business case, and a successor from JG 16.', 'analyst', 'pbp', 'T-3 wks'),
   item('D07', 'data', 'Run and certify the data check', 'datacentre', 'Data check run for every company with no data blockers left.', 'analyst', 'lead', 'T-3 wks'),
   item('M01', 'mx', 'Upload and check the salary structure', 'datacentre', 'Min, mid and max for every grade, with agreed company or BU overrides.', 'analyst', 'lead', 'T-5 wks'),
   item('M02', 'mx', 'Approve the merit matrix', 'matrices', 'Talent × range position percentages agreed and keyed in.', 'lead', 'head', 'T-4 wks'),
   item('M03', 'mx', 'Approve the bonus months matrix', 'matrices', 'Months by grade × performance agreed and keyed in.', 'lead', 'head', 'T-4 wks'),
   item('M04', 'mx', 'Agree the PPCH branch factors', 'matrices', 'Set after the 9+3 results, agreed with the Company CEO, approved by the CTRO.', 'lead', 'ctro', 'T-3 wks'),
-  item('M05', 'mx', 'Enter the PPCH branch ratings', 'branchRatings', 'Every PPCH branch has a rating supplied by the PBP.', 'pbp', 'analyst', 'T-3 wks'),
+  item('M05', 'mx', 'Enter the PPCH branch ratings', 'branchRatings', 'Every YER Branch with employees has a rating in the Branch performance rating table, supplied by the PBP.', 'pbp', 'analyst', 'T-3 wks'),
   item('B01', 'bud', 'Confirm salary increase pools', 'limits', 'Standard and JG H pools set (merit, promotion, special adjustment).', 'lead', 'head', 'T-4 wks'),
   item('B02', 'bud', 'Enter PAT target and achieved for every company', 'route', '9+3 PAT entered; achievement % checked against Finance.', 'analyst', 'financeLead', 'T-3 wks'),
   item('B03', 'bud', 'Set target bonus months', 'limits', 'Group default confirmed; company differences added and approved.', 'lead', 'head', 'T-3 wks'),
@@ -101,7 +102,7 @@ export const rewardReadinessTask = (code: string, year: number) => (rewardReadin
 export const REWARD_READINESS_WHERE_PAGES: Readonly<Record<RewardReadinessWhere, string | null>> = Object.freeze({
   route: '/admin/rewards/organisation', dates: '/admin/rewards/eligibility', matrix: '/admin/rewards/approval-matrix',
   access: '/admin/rewards/access?tab=users', datacentre: '/admin/rewards/data-centre?tab=check', matrices: '/admin/rewards/matrices',
-  branchRatings: '/admin/rewards/matrices', limits: '/admin/rewards/budgets-limits', exemptions: '/admin/rewards/exemptions', home: '/rewards',
+  branchRatings: '/admin/rewards/matrices?tab=branch', yerBranch: '/admin/rewards/data-centre?tab=up#dc-yer', limits: '/admin/rewards/budgets-limits', exemptions: '/admin/rewards/exemptions', home: '/rewards',
   activity: '/rewards/activity?type=configuration', payroll: null, briefing: null,
 });
 export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze(
