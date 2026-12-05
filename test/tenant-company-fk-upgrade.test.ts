@@ -378,6 +378,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
  // Board 6c833a14 follow-up — payroll_exclusion keeps SELECT, INSERT, UPDATE only (default-privilege DELETE revoked; no key).
  {idx:11730,version:'7',when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete',breakpoints:true},
+ // Gate timeouts 5 Dec 2026 — the run register's native payslip filter plans the effective-snapshot owner once per statement (one function body).
+ {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

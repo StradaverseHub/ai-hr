@@ -1,3 +1,23 @@
+# Gate timeout reliability: the run register's native payslip filter, 5 December 2026
+
+Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256
+`e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a`. Built on main `15cab8837a`, whose journal ends at
+`8270` (index `11670`). The coordinator's brief for this work names `8280` (BOARD 1, branch `claude/period-unlock-02e2e6f6`)
+and `8290`/`8310`/`8330` (branches `claude/branch-ratings-36a2e10b`, `claude/ir-er-cases-5932fc04`,
+`claude/payroll-exclusion-revoke-delete`) as reserved and asks for a number above `8350`; a scan of every origin branch and
+the sibling builder worktrees on 5 December 2026 found nothing at or above `8340`. Depends on 6695
+(`app.payroll_history_effective_ids`), 7010 (`app.payroll_history_effective`) and 7870 (the restated body), each guarded by
+its exact source. Applies as the restricted owner. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation.
+
+One function body: `app.payroll_history_native_artifact_allowed` writes the effective term as the inlinable set owner
+instead of the nested scalar definer, so it is planned once per statement instead of once per payslip (measured
+19.7 s of 22.5 s in focused run 47530330981). No table, column, view, policy, grant, owner, signature or data change, and
+no lock beyond the catalogue lock of CREATE OR REPLACE. This entry carries no deployment authority.
+
+Releases 6 December 2026 on main after 8330 (staging ledger then 1,216 rows, max `8330`): 8370 sorts above every applied
+migration; 8310 (PR 428) renumbers above it (to 8410). SQL bytes and SHA-256 unchanged.
+
 # Board 6c833a14 follow-up: payroll_exclusion has no application DELETE, 5 December 2026
 
 Reserve `8330_payroll_exclusion_revoke_delete`, journal index `11730`, timestamp `1795495008330`, SQL SHA-256

@@ -9,9 +9,9 @@
  * Display and ordering only — nothing here writes a run, a period or a cycle through the product.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { SessionContext } from '../db/client';
+import { bootstrapTenantTx, tenantSessionIdentity, type SessionContext } from '../db/client';
 
 const { scope } = vi.hoisted(() => ({ scope: { s: null as unknown as SessionContext, scopeIds: [] as string[] } }));
 
@@ -508,6 +508,47 @@ describe('fd8156d4 — run View page search over the whole run', () => {
     // 0300 … 0397: 0398 and 0399 are Yusuf (another run) and Zainab.
     expect(payee03!.slipPage.state.total).toBe(98);
     expect(payee03!.slipPage.rows).toHaveLength(25);
+  });
+
+  it('the register filters its payslips with the effective rule planned once per statement, not per payslip (8370)', async () => {
+    // Before 8370 the view's row filter called app.payroll_history_effective as a nested SQL function, which PostgreSQL
+    // re-planned for every payslip (about 3.4 ms each): every register page of this 399-payslip run paid about 1.5 s.
+    // Now the set owner is inlined into the filter's own statement, so neither effective function runs per payslip.
+    class Rollback extends Error {}
+    let observed = null as { visible: number; filter: number; effective: number; effectiveIds: number } | null;
+    try {
+      await owner.db.transaction(async (tx) => {
+        await tx.execute(sql`set local track_functions='all'`);
+        await tx.execute(sql`set local role ai_hr_app`);
+        const { grants, roleNames } = tenantSessionIdentity(fx.root);
+        await bootstrapTenantTx(tx, fx.root, grants, roleNames);
+        const [{ n }] = await tx.execute<{ n: number }>(
+          sql`select count(*)::int as n from payroll_history_native_payslip where batch_id=${fx.runBatchId}::uuid`,
+        );
+        await tx.execute(sql`reset role`);
+        const calls = await tx.execute<{ funcname: string; calls: number }>(sql`select funcname::text, calls::int
+          from pg_stat_xact_user_functions where schemaname='app' and funcname in
+          ('payroll_history_native_artifact_allowed','payroll_history_effective','payroll_history_effective_ids')`);
+        const of = (f: string) => calls.find((c) => c.funcname === f)?.calls ?? 0;
+        observed = {
+          visible: n,
+          filter: of('payroll_history_native_artifact_allowed'),
+          effective: of('payroll_history_effective'),
+          effectiveIds: of('payroll_history_effective_ids'),
+        };
+        throw new Rollback();
+      });
+    } catch (e) {
+      if (!(e instanceof Rollback)) throw e;
+    }
+    expect(observed).not.toBeNull();
+    const o = observed!;
+    expect(o.visible).toBe(399);
+    // The filter itself still runs for every payslip it admits (non-empty source slice) …
+    expect(o.filter).toBeGreaterThanOrEqual(399);
+    // … but the effective-snapshot owner is planned inside it, never called once per payslip.
+    expect(o.effective).toBe(0);
+    expect(o.effectiveIds).toBe(0);
   });
 
   it('LIKE wildcards are literal, the search is confined to the run, and other tenants see nothing', async () => {
