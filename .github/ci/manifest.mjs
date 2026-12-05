@@ -11,8 +11,12 @@ export const NODB_BATCH_FILES=256;
  *   the 24-file unit holding them (44011466586, 44065545160).
  * - bank-import-job (its 100,001-employee import) and planning-cost-prepared-reads drive the unit's PostgreSQL to its
  *   2 GiB cap: the container was OOM-killed beside a second worker with each of them (gates 46039739810 and 45850704112),
- *   failing unrelated files on the dead server. Alone they keep the same cap, so the gate still proves they fit it. */
-export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts']);
+ *   failing unrelated files on the dead server. Alone they keep the same cap, so the gate still proves they fit it.
+ * - audit-filter-anchors-cost is a buffer measurement (EXPLAIN ANALYZE BUFFERS, legacy vs precomputed on one fixture): with
+ *   neighbouring files loading the same PostgreSQL its shared-buffer counts drift between the paired reads, so it failed
+ *   in busy units on unchanged main (focused 47476814866, 47478352538, 47478355550; twelve paired attempts in
+ *   47480427871) and passed alone (47471060363). Its quiet unit keeps every assertion and budget unchanged. */
+export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts']);
 export const BROWSER_ENGINES=['chromium','firefox','webkit'];
 export const hash=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
 function inventory(files,pattern){
