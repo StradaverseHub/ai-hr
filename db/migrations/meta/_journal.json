@@ -8492,6 +8492,13 @@
       "when": 1795495008270,
       "tag": "8270_reward_year_data_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 11770,
+      "version": "7",
+      "when": 1795495008370,
+      "tag": "8370_payroll_native_artifact_effective_inline",
+      "breakpoints": true
     }
   ]
 }
