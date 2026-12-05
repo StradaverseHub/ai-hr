@@ -71,6 +71,8 @@ test('Actual generated Docker arguments bind memory AND swap to exact byte caps;
   let result=run({});assert.equal(result.status,0,result.stderr);
   const args=readFileSync(trace,'utf8').split('\n').find(line=>line.startsWith('run ')).split(' ');
   assert(args.includes('--memory=2113929216'));assert(args.includes('--memory-swap=2113929216'));assert(args.includes('jit=on'));
+  // Freed large backend memory goes back to the kernel instead of staying charged to the 2 GiB cgroup (shard OOM kill, gates 47484514395/47492768680).
+  assert(args.includes('MALLOC_MMAP_THRESHOLD_=131072'));assert.equal(args[args.indexOf('MALLOC_MMAP_THRESHOLD_=131072')-1],'-e');
   for(const bad of badEnvironments){rmSync(trace,{force:true});const invalid={...env};for(const key of selectors)delete invalid[key];Object.assign(invalid,bad);
    result=spawnSync('/bin/bash',[script,'reset'],{env:invalid,encoding:'utf8'});assert.equal(result.status,2,result.stderr);assert.equal(existsSync(trace),false);
   }
