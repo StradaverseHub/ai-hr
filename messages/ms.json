@@ -6496,7 +6496,8 @@
       "rowView": "Lihat",
       "rowContinue": "Teruskan",
       "rowMoreActions": "Tindakan lain",
-      "reprocessHeld": "{n, plural, other {# ditahan untuk semakan cukai pendapatan}}"
+      "reprocessHeld": "{n, plural, other {# ditahan untuk semakan cukai pendapatan}}",
+      "importsCombined": "{n, plural, one {# import digabungkan} other {# import digabungkan}}"
     },
     "reports": {
       "pageTitle": "Gaji",
@@ -7705,7 +7706,7 @@
       "reprocessLegacyOutcomeUnavailable": "Tugas terdahulu ini tidak merekodkan hasil individu. Sejarah pengiraan yang disimpan masih tersedia di bawah.",
       "publishStateHistory": "Sejarah diimport",
       "historyNoPayment": "Import sejarah tidak merekodkan tarikh bayaran.",
-      "unlockOverwrittenByImport": "Slip gaji dalam larian ini telah ditulis ganti oleh Import Sejarah Gaji. Batalkan import itu daripada Log File sebelum membuka kunci larian.",
+      "unlockOverwrittenByImport": "Slip gaji larian ini telah digantikan oleh sejarah gaji yang diimport, jadi larian ini tidak boleh dibuka kunci. Mengembalikan import itu tidak mengubah perkara ini.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "Meletak jawatan sebelum bulan gaji ini.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "Meletak jawatan sebelum bulan gaji ini (hari terakhir {date}).",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "Menyertai selepas bulan gaji ini.",
@@ -7844,7 +7845,17 @@
       "reprocessReasonPayrollExcluded": "Dikecualikan daripada gaji untuk bulan ini",
       "reprocessRemoveFromRun": "Keluarkan daripada larian",
       "reprocessExclusion_PAYROLL_EXCLUDED": "Dikecualikan daripada gaji untuk bulan ini (Pengecualian Gaji).",
-      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "Dikecualikan daripada gaji untuk bulan ini (Pengecualian Gaji mulai {date})."
+      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "Dikecualikan daripada gaji untuk bulan ini (Pengecualian Gaji mulai {date}).",
+      "unlockAction": "Buka kunci",
+      "unlockDisabled": "Buka kunci gaji tidak didayakan untuk organisasi anda.",
+      "unlockDoneMarked": "Proses gaji dibuka kunci. {n, plural, one {# pekerja} other {# pekerja}} ditandakan Perlu Diproses Semula.",
+      "unlockDoneMarkedWarned": "Proses gaji dibuka kunci. {n, plural, one {# pekerja} other {# pekerja}} ditandakan Perlu Diproses Semula. Nota: pembayaran dan/atau penyerahan berkanun telah pun berlaku — semak sama ada pemfailan pindaan diperlukan.",
+      "unlockScreenQuestion": "Buka kunci gaji yang ditutup bagi {company} untuk {month} dan {cycle}?",
+      "unlockScreenBody": "Membuka kunci mengembalikan larian kepada Diproses tanpa mengira semula sesiapa. Slip gaji yang telah dikeluarkan kekal kelihatan. Betulkan dengan Proses Semula, kemudian tutup semula.",
+      "unlockScreenMarked": "{n, plural, one {# pekerja} other {# pekerja}} berubah semasa larian ini ditutup dan akan ditandakan Perlu Diproses Semula. Orang lain mengekalkan keputusan mereka.",
+      "unlockScreenNoneMarked": "Tiada perubahan direkodkan semasa larian ini ditutup, jadi tiada sesiapa akan ditandakan Perlu Diproses Semula. Perubahan sebelum keluaran ini tidak dapat dikesan: gunakan Proses Semula bagi pekerja yang anda tahu telah berubah.",
+      "unlockScreenNotUndone": "Membuka kunci tidak membatalkan perkara ini. Sebarang pindaan difailkan secara berasingan, seperti sekarang.",
+      "revertImportAction": "Kembalikan"
     },
     "transactions": {
       "title": "Kemasukan Transaksi",
@@ -11712,6 +11723,40 @@
         "notFound": "Pengecualian ini tidak lagi wujud atau sudah dikeluarkan.",
         "permission": "Anda tidak mempunyai kebenaran gaji untuk perubahan ini."
       }
+    },
+    "historyGroup": {
+      "back": "Kembali ke Proses Gaji",
+      "title": "Sejarah gaji yang diimport",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "Tiada kitaran gaji",
+      "importsHeading": "Import dalam baris ini",
+      "importsHelp": "Setiap import disimpan secara berasingan di sebalik baris ini, jadi satu import boleh dikembalikan tanpa menjejaskan yang lain.",
+      "colImportedAt": "Diimport pada",
+      "colImportedBy": "Diimport oleh",
+      "colFile": "Fail",
+      "statusCurrent": "Sedang digunakan",
+      "statusReverted": "Dikembalikan",
+      "statusRevertedHere": "Dikembalikan untuk bulan ini",
+      "openLog": "Fail Log",
+      "runsCapped": "Menunjukkan {n} import terbaharu.",
+      "employeesHeading": "Pekerja",
+      "employeesHelp": "Setiap pekerja daripada import ini, sekali sahaja, dengan keputusan yang sedang digunakan.",
+      "employeesEmpty": "Tiada keputusan pekerja yang tinggal dalam baris ini.",
+      "colEmployeeCode": "ID Pekerja",
+      "colEmployee": "Pekerja",
+      "employeesCapped": "Menunjukkan {n} pekerja pertama. Lihat selebihnya dalam <link>Rekod Sejarah Gaji</link>.",
+      "revertHeading": "Kembalikan import",
+      "revertNoCycle": "Baris ini tiada kitaran gaji, jadi importnya hanya boleh dikembalikan daripada Fail Log setiap import.",
+      "revertNoPermission": "Mengembalikan import untuk syarikat ini memerlukan kebenaran kembalikan Sejarah Gaji.",
+      "revertNothing": "Setiap import dalam baris ini telah dikembalikan.",
+      "importOption": "{date} · {user} · {count, plural, one {# pekerja} other {# pekerja}}",
+      "revertHelp": "Pilih semua import dalam baris ini, atau sebahagian sahaja, untuk dikembalikan bagi syarikat, bulan dan kitaran gaji ini. Semuanya dikembalikan bersama: jika apa-apa gagal, tiada apa yang dibuang. Setiap import hanya boleh dikembalikan sekali. Selepas itu anda boleh mengimport fail yang telah dibetulkan.",
+      "revertChoose": "Import untuk dikembalikan",
+      "revertReason": "Sebab",
+      "revertReasonHelp": "Direkodkan bersama pengembalian, dengan nama anda dan masanya.",
+      "revertReview": "Semak pengembalian",
+      "revertImpactHelp": "Bulan kemudian yang telah menggunakan sejarah ini: bulan yang telah diproses ditandakan Perlu Diproses Semula; bulan yang ditutup kekal seperti dikeluarkan dan menunjukkan notis. Fail bank dan penyata berkanun yang telah dihasilkan tidak dibuat semula.",
+      "revertChooseAll": "Semua import dalam baris ini ({n})"
     }
   },
   "admin": {

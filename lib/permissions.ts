@@ -1237,6 +1237,11 @@ export const SCREENS: readonly ScreenEntry[] = [
       // test/function-access.test.ts keeps it grantable. The per-action authority is still payroll.close,
       // asserted inside closeBatch.
       '/payroll/[batchId]/close',
+      // 02e2e6f6 — Unlock, reached from the Payroll Process list's row menu on Closed rows: a screen of its own for the
+      // same reason Close and Reset are (9f8cd608). Same requireAdmin guard as the run page, registered so
+      // test/function-access.test.ts keeps it grantable. The per-action authority is still payroll.unlock (and the
+      // tenant's payroll.unlock_enabled setting), asserted inside unlockClosedBatch.
+      '/payroll/[batchId]/unlock',
       // ADR-0076 — the payroll exceptions queue. Same requireAdmin guard as the run page it hangs off,
       // and registered here for the same reason the reprocess screen above is: a guarded page with no
       // matrix column fails the suite rather than silently becoming a screen nobody can grant or revoke.
@@ -1322,6 +1327,10 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/payroll/history-import/logs/[attemptId]',
       '/payroll/history-import/records',
       '/payroll/history-import/records/[recordId]',
+      // 02e2e6f6 — one company, period and pay cycle of imported history: every import combined on the Payroll Process
+      // list's "By Import" row, the employees they hold, and the scoped Revert. Same scopedAdmin key as the rest of the
+      // history screens; Revert itself is authorized by payroll.history.revert inside the history maintenance service.
+      '/payroll/history-import/group/[batchId]',
       // 169e3c24: the pre-release Individual Payslip viewer. Registered on the SAME scopedAdmin key as
       // the rest of the hub, because it is the admin's review of a payslip before it is released — it
       // reads through `payslipForReview`, never the ESS gate, so it must be admin-scoped exactly like

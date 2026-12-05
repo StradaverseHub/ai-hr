@@ -219,9 +219,13 @@ async function statementTime(measured:Measured){
  return row;
 }
 
+/** Relative times (lib/audit-format.ts relativeTime) are read from the clock at each render, so two renders seconds
+ * apart can round either side of a minute ("4m ago" then "5m ago", gate 47551929020). They are the same output. */
+const RELATIVE_TIME=/^(just now|\d+[mhd] ago)$/;
 /** The first place two snapshots differ, as a path and both values (vitest truncates deep trees in its diff). */
 function firstDifference(a:unknown,b:unknown,path='$'):string|null{
  if(Object.is(a,b))return null;
+ if(typeof a==='string'&&typeof b==='string'&&RELATIVE_TIME.test(a)&&RELATIVE_TIME.test(b))return null;
  if(typeof a!=='object'||typeof b!=='object'||a===null||b===null||Array.isArray(a)!==Array.isArray(b))
   return `${path}: ${JSON.stringify(a)?.slice(0,300)} !== ${JSON.stringify(b)?.slice(0,300)}`;
  const keys=[...new Set([...Object.keys(a as object),...Object.keys(b as object)])];

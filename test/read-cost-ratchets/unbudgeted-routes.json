@@ -1434,7 +1434,6 @@
  "app/payroll/income-tax-recalculation/page.tsx",
  "app/payroll/individual-payslip/page.tsx",
  "app/payroll/multi-cycle-worksheet/page.tsx",
- "app/payroll/page.tsx",
  "app/payroll/payment-submission/page.tsx",
  "app/payroll/payslip-information/actions.ts#copyPayslipInformation",
  "app/payroll/payslip-information/actions.ts#savePayslipInformation",

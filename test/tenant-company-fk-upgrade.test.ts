@@ -374,6 +374,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
  // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
  {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
+ // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
+ {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
  {idx:11710,version:'7',when:1795495008310,tag:'8310_reward_er_cases',breakpoints:true},
 ];
@@ -1842,6 +1844,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_unit_branch_facts(uuid)',app:false},
    {fn:'app.reward_branch_recalc_mark(uuid,integer)',app:true},
    {fn:'app.reward_branch_rating_company_in_use(uuid)',app:true},
+   // 8300 (02e2e6f6, owner approval 5 December 2026): the legacy proof over every import one reviewed removal reverts,
+   // beside 6690's single-import form (unchanged); private to the state binding, no application grant.
+   {fn:'app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])',app:false},
    // 8310 (5932fc04 + 8144aa3b): the case-list authority, the Group ER contact check, the list, the employee picker and
    // the four commands are the application's; the projection, its insert stamp, the effects, the change-log writer,
    // the effect text and the one-off backfill are owner only.
@@ -1958,6 +1963,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_history_maintenance_identity_page(uuid[],uuid[],text[],text[],integer,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_item_proven(uuid,uuid,jsonb)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
+   {"fn":"app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_new_destination(text)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_page(uuid,text,text,integer,integer,boolean,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_history_maintenance_payslip(uuid,text,uuid,uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, pg_temp"]},
@@ -3092,13 +3098,19 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_branch_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8300 (02e2e6f6): the closed-run change log; append (SELECT, INSERT) and consume (UPDATE of the two consumed columns only).
+   'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 8310 (5932fc04): the IR / ER case list; no application grant, reached only through the 8310 definers.
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
   expect(beforePerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
-  const approvedColumns=['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'}));
+  const approvedColumns=[
+   // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
+   ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
+  ];
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
   expect(beforePerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
   // PostgreSQL locale ordering treats punctuation differently from JavaScript; compare exact rows in one deterministic order.
@@ -3259,6 +3271,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'payroll_exclusion',name:'payroll_exclusion_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])',check:null},
    {table:'payroll_exclusion',name:'payroll_exclusion_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[]) AND removed_at IS NULL AND created_by IS NOT DISTINCT FROM app.current_user_id()'},
    {table:'payroll_exclusion',name:'payroll_exclusion_update',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])',check:'tenant_id=app.current_tenant_id() AND company_id=ANY((SELECT app.payroll_admin_company_ids())::uuid[])'},
+   // 8300 (02e2e6f6): the closed-run change log is visible where its run is; recorded for a closed native run and consumed once, by a payroll administrator of the run's company.
+   {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id)',check:null},
+   {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_insert',cmd:'INSERT',role:'ai_hr_app',using:null,check:"tenant_id=app.current_tenant_id() AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND b.status='closed' AND b.history_import_attempt_id IS NULL AND app.can_admin_payroll_for(b.company_id))"},
+   {table:'app.payroll_closed_run_change',name:'payroll_closed_run_change_consume',cmd:'UPDATE',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND app.can_admin_payroll_for(b.company_id))',check:'tenant_id=app.current_tenant_id() AND consumed_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.payroll_batch b WHERE b.id=payroll_closed_run_change.batch_id AND b.tenant_id=payroll_closed_run_change.tenant_id AND app.can_admin_payroll_for(b.company_id))'},
    // 7140 (0ec0ee00): an outcome is visible exactly when its import attempt is, and appended only while it is written.
    {table:'payroll_txn_import_outcome',name:'payroll_txn_import_outcome_read',cmd:'SELECT',role:'ai_hr_app',using:'tenant_id=app.current_tenant_id() AND EXISTS (SELECT 1 FROM public.payroll_txn_import_attempt a WHERE a.id=payroll_txn_import_outcome.attempt_id AND a.tenant_id=payroll_txn_import_outcome.tenant_id)',check:null},
    {table:'payroll_txn_import_outcome',name:'payroll_txn_import_outcome_append',cmd:'INSERT',role:'ai_hr_app',using:null,check:"tenant_id=app.current_tenant_id() AND EXISTS (SELECT 1 FROM public.payroll_txn_import_attempt a WHERE a.id=payroll_txn_import_outcome.attempt_id AND a.tenant_id=payroll_txn_import_outcome.tenant_id AND a.state IN ('validated','importing'))"},

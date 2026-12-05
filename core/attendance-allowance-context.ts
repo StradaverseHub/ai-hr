@@ -8,9 +8,9 @@ import { datesBetween } from '../lib/roster-month';
 import { absenceBreakdownByEmployment } from './absence-days';
 import { approvedLeaveMeasurementsTx } from '../packs/leave/service';
 import type { AllowanceDay, AllowanceEmployeeFacts } from '../lib/attendance-allowance-rules';
-import { payrollExclusionWindowCovers, payrollExclusionWindowsTx } from '../packs/payroll/service';
+import { payrollEmploymentEnd, payrollExclusionWindowCovers, payrollExclusionWindowsTx } from '../packs/payroll/service';
 export async function allowanceInputsTx(tx:Tx,companyId:string,from:string,to:string,today:string,version:2|3=2){
-  const employees=await tx.select({id:employment.id,name:person.fullName,companyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:employment.terminatedOn,gradeId:employment.gradeId,branch:employment.orgBranch,division:employment.orgDivision,region:employment.orgRegion,line:employment.orgLine,section:employment.orgSection,team:employment.orgTeam,base:employment.orgBase,employmentCategory:employment.employmentCategory,allowed:sql<boolean>`app.can_admin_employment(${employment.id})`})
+  const employees=await tx.select({id:employment.id,name:person.fullName,companyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:employment.terminatedOn,payEnd:payrollEmploymentEnd,gradeId:employment.gradeId,branch:employment.orgBranch,division:employment.orgDivision,region:employment.orgRegion,line:employment.orgLine,section:employment.orgSection,team:employment.orgTeam,base:employment.orgBase,employmentCategory:employment.employmentCategory,allowed:sql<boolean>`app.can_admin_employment(${employment.id})`})
     .from(employment).innerJoin(person,eq(person.id,employment.personId)).where(and(employedByCompanyDuring(companyId,from,to),lte(employment.hiredOn,to),or(isNull(employment.terminatedOn),gte(employment.terminatedOn,from)))).orderBy(asc(employment.id));
   // A payroll calculation must not silently turn a hidden subordinate into an eligible recipient.
   if(employees.some(e=>!e.allowed)) throw new Error('Allowance preview requires administrative access to every selected employee');
@@ -40,7 +40,9 @@ export async function allowanceInputsTx(tx:Tx,companyId:string,from:string,to:st
     const days:AllowanceDay[]=[];
     const factsByDate=new Map<string,AllowanceEmployeeFacts>();
     for(const date of datesBetween(from,to)){
-      if(date<employee.hiredOn||(employee.terminatedOn&&date>employee.terminatedOn))continue;
+      // 11feba6f — the paid days end at the payroll end (payrollEmploymentEnd: the earlier of termination and Resignation
+      // Date, owner 7da649d3), not the termination date alone. The day's 'terminated' status fact below is unchanged.
+      if(date<employee.hiredOn||(employee.payEnd&&date>employee.payEnd))continue;
       if(!(segments.get(employee.id)??[]).some(s=>s.companyId===companyId&&s.from<=date&&s.to>=date))continue;
       if(payrollExclusionWindowCovers(excluded.get(employee.id),date))continue;
       const placement=assignments.find(a=>a.employmentId===employee.id&&a.validFrom<=date&&(!a.validTo||a.validTo>date));

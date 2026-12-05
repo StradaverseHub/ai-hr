@@ -6496,7 +6496,8 @@
       "rowView": "查看",
       "rowContinue": "继续",
       "rowMoreActions": "更多操作",
-      "reprocessHeld": "{n, plural, other {# 名因所得税复核暂缓}}"
+      "reprocessHeld": "{n, plural, other {# 名因所得税复核暂缓}}",
+      "importsCombined": "{n, plural, other {已合并 # 次导入}}"
     },
     "reports": {
       "pageTitle": "薪资",
@@ -7705,7 +7706,7 @@
       "reprocessLegacyOutcomeUnavailable": "此较早的任务未记录个人处理结果。其已保存的计算历史仍可在下方查看。",
       "publishStateHistory": "导入历史",
       "historyNoPayment": "历史导入不记录付款日期。",
-      "unlockOverwrittenByImport": "此工资运行中的工资单已被导入工资历史覆盖。请先从其 Log File 撤销该导入，再解锁此运行。",
+      "unlockOverwrittenByImport": "此工资运行的工资单已被导入的工资历史替换，因此无法解锁此运行。撤销该导入也不会改变这一点。",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "已在本薪资月份之前离职。",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "已在本薪资月份之前离职（最后工作日 {date}）。",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "在本薪资月份之后入职。",
@@ -7844,7 +7845,17 @@
       "reprocessReasonPayrollExcluded": "本月已排除于薪资",
       "reprocessRemoveFromRun": "从本次薪资移除",
       "reprocessExclusion_PAYROLL_EXCLUDED": "本月已排除于薪资（薪资排除）。",
-      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "本月已排除于薪资（自 {date} 起薪资排除）。"
+      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "本月已排除于薪资（自 {date} 起薪资排除）。",
+      "unlockAction": "解锁",
+      "unlockDisabled": "您的组织未启用薪资解锁。",
+      "unlockDoneMarked": "薪资流程已解锁。{n, plural, other {# 名员工}}已标记为“需要重新处理”。",
+      "unlockDoneMarkedWarned": "薪资流程已解锁。{n, plural, other {# 名员工}}已标记为“需要重新处理”。注意：已发生付款和/或法定申报——请检查是否需要提交修订申报。",
+      "unlockScreenQuestion": "解锁 {company} 在 {month}、{cycle} 已关闭的薪资？",
+      "unlockScreenBody": "解锁会将该批次退回“已处理”，不会重新计算任何人。已发放的工资单仍然可见。请通过“重新处理”更正，然后再次关闭。",
+      "unlockScreenMarked": "本批次关闭期间有 {n, plural, other {# 名员工}}发生变更，将被标记为“需要重新处理”。其他人保留原结果。",
+      "unlockScreenNoneMarked": "本批次关闭期间没有记录到变更，因此不会有人被标记为“需要重新处理”。本版本之前的变更无法检测：请对您知道已变更的员工使用“重新处理”。",
+      "unlockScreenNotUndone": "解锁不会撤销这些操作。任何修订仍需按现行方式单独申报。",
+      "revertImportAction": "撤销"
     },
     "transactions": {
       "title": "交易录入",
@@ -11712,6 +11723,40 @@
         "notFound": "该排除记录已不存在或已被移除。",
         "permission": "您没有进行此更改的薪资权限。"
       }
+    },
+    "historyGroup": {
+      "back": "返回薪资处理",
+      "title": "已导入的薪资历史",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "无发薪周期",
+      "importsHeading": "此行中的导入",
+      "importsHelp": "每次导入都单独保存在此行之后，因此可以只撤销其中一次导入而不影响其他导入。",
+      "colImportedAt": "导入时间",
+      "colImportedBy": "导入人",
+      "colFile": "文件",
+      "statusCurrent": "使用中",
+      "statusReverted": "已撤销",
+      "statusRevertedHere": "已撤销本月",
+      "openLog": "日志文件",
+      "runsCapped": "显示最新的 {n} 次导入。",
+      "employeesHeading": "员工",
+      "employeesHelp": "这些导入中的每位员工只列出一次，显示当前使用的结果。",
+      "employeesEmpty": "此行中已没有员工结果。",
+      "colEmployeeCode": "员工编号",
+      "colEmployee": "员工",
+      "employeesCapped": "显示前 {n} 位员工。其余员工请在<link>薪资历史记录</link>中查看。",
+      "revertHeading": "撤销导入",
+      "revertNoCycle": "此行没有发薪周期，因此只能从每次导入的日志文件中撤销导入。",
+      "revertNoPermission": "撤销此公司的导入需要薪资历史撤销权限。",
+      "revertNothing": "此行中的所有导入均已撤销。",
+      "importOption": "{date} · {user} · {count, plural, other {# 位员工}}",
+      "revertHelp": "为此公司、月份和发薪周期选择撤销此行中的全部导入，或仅其中一部分。它们会一起撤销：任何一步失败，都不会删除任何内容。每次导入只能撤销一次。之后您可以导入更正后的文件。",
+      "revertChoose": "要撤销的导入",
+      "revertReason": "原因",
+      "revertReasonHelp": "将与撤销操作一起记录，包括您的姓名和时间。",
+      "revertReview": "检查撤销",
+      "revertImpactHelp": "已使用此历史的后续月份：已处理的月份会标记为需重新处理；已关闭的月份保持已发放的状态并显示通知。已生成的银行文件和法定申报不会重做。",
+      "revertChooseAll": "此行中的全部导入（{n}）"
     }
   },
   "admin": {

@@ -1,3 +1,58 @@
+# Board 02e2e6f6: Payroll Process Unlock, closed-run change log, By Import rows, scoped Revert, 5 December 2026
+
+Reserve `8300_payroll_closed_run_change`, journal index `11700`, timestamp `1795495008300`, SQL SHA-256
+`8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af`. Built on main `4ab68541e1`, whose journal ends at
+`8170` (index `11570`, `1795495008170`). The coordinator reported `8170` (applied), `8190`, `8210` and `8230` used or
+reserved by branches not yet on main; a scan of every origin branch on 5 December 2026 found `8190_reward_cycle_readiness_year`,
+`8210_payroll_exclusion` and `8230_company_business_unit_owner` and nothing above `8230`, so this takes the next slot
+above every reservation. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation.
+
+New: `app.payroll_closed_run_change` (append and consume only; RLS enabled and forced; `ai_hr_app` SELECT, INSERT and
+UPDATE of `consumed_at` and `consumed_by_history_id` only; read where the run is visible, insert only for a closed
+native run the caller administers payroll for, consume only an unconsumed row of such a run), its partial unique index
+on unconsumed (batch, employment, source) and an employment index. No existing table, row or policy changes; no
+backfill; no Access-exclusive lock. This entry carries no deployment authority.
+
+Amended 5 December 2026, owner approval ("Yes, widen it"), before 8250 was applied anywhere (staging was at main
+`17175126a2`, which does not contain it): the SQL bytes and SHA-256 above changed (previously
+`31448d745ef4b4c03d485b971c5b935d3090d868872ea132601d6ea78336263e`). Appended statements: `CREATE OR REPLACE` of the
+6690 trigger function `app.payroll_history_maintenance_state_bind()` (owner, SECURITY DEFINER, search path, ACL and
+trigger unchanged), which now accepts a `remove_batch` removal of `attemptId` plus `alsoAttemptIds` (every one
+confirmed and not the removal itself, the record holding a revision of at least one, the new state the old minus every
+one of them); and a new private overload `app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])`
+(SECURITY DEFINER, STABLE, pinned search path, no EXECUTE to PUBLIC or `ai_hr_app`). The 6690 single-import
+`legacy_proven(uuid,uuid,jsonb,uuid,uuid)` is unchanged. No table, row or policy changes.
+
+Amended again 5 December 2026, before 8250 was applied anywhere (staging ledger at 1,212 rows, max `8230`): the
+`payroll_closed_run_change_source` check widened from `^[a-z_]{1,40}$` to `^[a-z0-9_]{1,40}$`. The source of a
+change is a recalc change category, and `cp38` (a category since the CP38 build) has digits: full gate 47467998886
+refused a CP38 correction on a closed run (23514, test/cp38-corrections-bc6b5490.test.ts). The SQL SHA-256 above
+changed again (previously `d169ae9b4dfff2626685607bc17c6cebcf2cc06bdb5bc1fdb947e557e811a976`). No other statement changed.
+
+Renumbered 5 December 2026 from `8250` (journal index `11650`, timestamp `1795495008250`) to `8350`, before it was
+applied anywhere (staging ledger at 1,212 rows, max `8230`), at the coordinator's request: the ready chain
+`8270`, `8290`, `8310` and `8330` (PR 431) can then release ahead of this item without a timestamp below an applied
+watermark. The SQL bytes and SHA-256 above are unchanged; only the file name, journal entry and pins moved. The
+amendment notes above that say `8250` describe this same migration. `8250` is released and must not be reused
+without a fresh allocation check.
+
+Renumbered again 5 December 2026, `8350` (index `11750`, `1795495008350`) to `8280`, agreed with the coordinator before
+it was applied anywhere: staging, main and alpha at `15cab8837a` (ledger 1,213 rows, max `8270`), and the 8290, 8310 and
+8330 chain held for fixes. 8280 sorts above every applied migration and below that chain, so this item can release first
+without any later migration sitting below an applied watermark. A scan of every origin branch found nothing at 8271-8289;
+8280 restates no object 8290, 8310 or 8330 touches. SQL bytes and SHA-256 unchanged. `8350` is released.
+
+Renumbered a third time 5 December 2026, `8280` (index `11680`, `1795495008280`) to `8390`, at the coordinator's request
+and never applied anywhere (staging at `15cab8837a`, ledger 1,213 rows, max `8270`): the 8280 release gates failed on
+measurement tests, so the coordinator's 8290, 8310, 8330 and 8370 (PR 438) release first. 8390 is the next free slot above
+8370 (scan of every origin branch). SQL bytes and SHA-256 unchanged. `8280` is released.
+
+Renumbered a fourth time 6 December 2026, `8390` (index `11790`, `1795495008390`) to `8300`, never applied anywhere, on
+the owner's instruction to release this item straight after the coordinator's 8290 ("Yes, do both") and with the
+coordinator's agreement: 8300 sits above 8290 and below 8310, 8330 and 8370; a scan of every origin branch found nothing
+at 8291-8309. SQL bytes and SHA-256 unchanged. `8390` is released.
+
 # Board bdaae643: Business Unit owned by the Organization page, 4 December 2026
 
 Reserve `8230_company_business_unit_owner`, journal index `11630`, timestamp `1795495008230`, SQL SHA-256

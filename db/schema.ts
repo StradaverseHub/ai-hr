@@ -6969,6 +6969,26 @@ export const payrollRecalcPending = pgTable('payroll_recalc_pending', {
 });
 
 /**
+ * 02e2e6f6 (migration 8300) — the closed-run change log. A payroll input that moved while a run was CLOSED, per run,
+ * employee and source (the change category, or the writer kind when it has none). Written by core/payroll.ts's marking
+ * paths in the save's own transaction (never the closed batch row: the 0011 trigger freezes it); consumed once by
+ * unlockClosedBatchTx, which marks exactly these employees Reprocess Required on the reopened run. Append and consume
+ * only (SELECT, INSERT and UPDATE of the two consumed columns for the application; no DELETE).
+ */
+const payrollClosedRunChangePrivate = pgSchema('app');
+export const payrollClosedRunChange = payrollClosedRunChangePrivate.table('payroll_closed_run_change', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+  batchId: uuid('batch_id').notNull().references(() => payrollBatch.id, { onDelete: 'cascade' }),
+  employmentId: uuid('employment_id').notNull().references(() => employment.id, { onDelete: 'cascade' }),
+  source: text('source').notNull(),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  recordedBy: uuid('recorded_by'),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  consumedByHistoryId: uuid('consumed_by_history_id'),
+});
+
+/**
  * Board 6c833a14 (migration 8210) — Payroll Exclusion: an employment a company keeps in Personnel but does not pay
  * through payroll for an effective period. Keyed to the EMPLOYMENT and the company. `effectiveTo` is the INCLUSIVE last
  * excluded day (null = until further notice). Soft removal only (no DELETE grant); the gist rule refuses two live rows

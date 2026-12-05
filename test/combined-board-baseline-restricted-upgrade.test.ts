@@ -166,6 +166,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
  // Boards 36a2e10b + a40dcebd — the Branch performance rating table and Data Centre's YER Branch (three tables, a bulk-job kind, readiness restated).
  {idx:11690,version:'7',when:1795495008290,tag:'8290_reward_branch_ratings',breakpoints:true},
+ // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
+ {idx:11700,version:'7',when:1795495008300,tag:'8300_payroll_closed_run_change',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review.
  {idx:11710,version:'7',when:1795495008310,tag:'8310_reward_er_cases',breakpoints:true},
 ];

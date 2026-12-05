@@ -138,6 +138,8 @@ const SURFACES:Readonly<Record<string,Surface>>={
  'app/payroll/history-import/page.tsx':'payroll_history',
  'app/payroll/history-import/records/page.tsx':'payroll_history',
  'app/payroll/history-import/records/[recordId]/page.tsx':'payroll_history',
+ // 02e2e6f6 — one company, period and pay cycle of imported history (the Payroll Process "By Import" row's View and Revert).
+ 'app/payroll/history-import/group/[batchId]/page.tsx':'payroll_history',
  'app/payroll/history-import/upload/route.ts':'payroll_history',
  'app/payroll/transactions/import-components/page.tsx':'run_pay_components',
  'app/payroll/transactions/import-excel/actions.ts':'fixed_transactions',

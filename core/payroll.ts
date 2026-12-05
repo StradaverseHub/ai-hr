@@ -4,7 +4,7 @@ import {movementPayrollInvalidationDeferredTx} from './workforce-payroll-invalid
 import {employmentPaymentMethodOnSql} from './employment-payment-method';
 import {personnelGroupingReadinessTx} from './personnel-quality';
 import {pgErrorDetail} from '../lib/db-error';
-import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,payrollExclusionCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
+import {payrollEmploymentPredicate,payrollExclusionCoversPeriod,payrollExclusionCoversDay,payrollTenureCoversDay,outstandingPaymentPredicate,payrollCompensationEffectiveOn,payrollEmploymentEnd,payrollRunContextsTx,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import type {ReprocessTaxEmployee,ReprocessTaxReadiness} from '../lib/payroll-reprocess-readiness';
 import {readPayrollComponentInputsTx,readPayrollIndividualLedgerTx,readPayrollAttendanceHoursTx} from './payroll-formula-inputs';
@@ -35,7 +35,7 @@ import {
   lockPayrollPeriodsTx, lockPayrollBatchPeriodTx, lockNativePayrollPeriodsTx,
   lockNativePayrollBatchPeriodTx, tryLockNativePayrollClosePeriodTx, PayrollPeriodOwnershipUnavailable, withRunPayPeriod,
 } from './payroll-period-lock';
-import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
+import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -140,6 +140,7 @@ import {
   payrollReprocessJob,
   payrollRunOutstanding,
   payrollRecalcPending,
+  payrollClosedRunChange,
   payrollStatusHistory,
   payrollStepUpChallenge,
   payslip,
@@ -1013,6 +1014,12 @@ export async function markBatchNeedsRecalc(
     .limit(1);
   // A draft run recalculates by being generated; a closed run cannot be written at all (the ledger's own
   // guard refuses first, and 0011 is the DB backstop). Neither is a mark.
+  // 02e2e6f6 — but a CLOSED run remembers who changed while it was closed (app.payroll_closed_run_change), so Unlock
+  // can mark exactly them. Recorded under this same row lock, never on the batch row itself.
+  if (row?.status === 'closed') {
+    await recordClosedRunChangesTx(tx, ctx, adding.map((employmentId) => ({ batchId: p.batchId, employmentId, source: p.category ?? CLOSED_RUN_CHANGE_UNCATEGORISED })));
+    return;
+  }
   if (!row || (row.status !== 'processed' && row.status !== 'processing')) return;
   // A run the background job is still processing: an employee whose payslip is not written yet will be computed
   // from the changed inputs (their chunk reads them under this same batch-row lock), so only an employee it has
@@ -1075,8 +1082,14 @@ export async function markBatchesNeedRecalcTx(
     for (const r of rows) paid.add(`${r.batchId}:${r.employmentId}`);
   }
   const events: AppendEventArgs[] = [];
+  // 02e2e6f6 — a closed run's changes go to the change log, recorded under the same row locks (see markBatchNeedsRecalc).
+  const closedChanges: ClosedRunChange[] = [];
   for (const t of wanted) {
     const row = state.get(t.batchId);
+    if (row?.status === 'closed') {
+      for (const employmentId of t.adding) closedChanges.push({ batchId: t.batchId, employmentId, source: t.category ?? CLOSED_RUN_CHANGE_UNCATEGORISED });
+      continue;
+    }
     if (!row || (row.status !== 'processed' && row.status !== 'processing')) continue;
     const adding = row.status === 'processing' ? t.adding.filter((id) => paid.has(`${t.batchId}:${id}`)) : t.adding;
     if (adding.length === 0) continue;
@@ -1087,6 +1100,7 @@ export async function markBatchesNeedRecalcTx(
       payload: { employmentIds: next, addedEmploymentIds: adding, ...(t.category ? { changeCategory: t.category } : {}) },
     });
   }
+  await recordClosedRunChangesTx(tx, ctx, closedChanges);
   const updates = batchIds.flatMap((id) => { const row = state.get(id); return row?.dirty ? [{ id, at: row.at!.toISOString(), ids: row.ids }] : []; });
   if (updates.length === 0) return;
   await tx.execute(sql`update payroll_batch b set needs_recalc_at=u.at,recalc_employment_ids=u.ids
@@ -1094,15 +1108,63 @@ export async function markBatchesNeedRecalcTx(
   await appendEvents(tx, events);
 }
 
+/**
+ * 02e2e6f6 — the closed-run change log (migration 8300, app.payroll_closed_run_change). The source of a change: its
+ * recalculation category when the writer knows it, otherwise this word (a ledger or attendance writer).
+ */
+export const CLOSED_RUN_CHANGE_UNCATEGORISED = 'unspecified';
+type ClosedRunChange = { batchId: string; employmentId: string; source: string };
+
+/**
+ * 02e2e6f6 — remember that these employees' pay inputs changed while their run was CLOSED, in the caller's transaction.
+ *
+ * ONE INSERT ... SELECT for every run and employee (no per-run statement). Only what the table's insert rule admits is
+ * written: a closed native run (not imported history, which is never unlocked) that this session administers payroll
+ * for, so the save is never failed by the log. The closed batch row is not touched (the 0011 trigger freezes it), and an
+ * unconsumed (run, employee, source) already recorded is kept as it is. Callers hold the batch row lock
+ * (markBatchNeedsRecalc / markBatchesNeedRecalcTx), so Unlock either sees this row or the run was already reopened and
+ * the change was marked on it instead.
+ */
+async function recordClosedRunChangesTx(tx: Tx, ctx: SessionContext, changes: readonly ClosedRunChange[]): Promise<void> {
+  const rows = [...new Map(changes.filter((c) => c.batchId && c.employmentId).map((c) => [`${c.batchId}|${c.employmentId}|${c.source}`, c])).values()];
+  if (rows.length === 0) return;
+  await tx.execute(sql`insert into ${payrollClosedRunChange}(tenant_id,batch_id,employment_id,source,recorded_by)
+    select b.tenant_id, b.id, e.id, c.source, app.current_user_id()
+    from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) c("batchId" uuid, "employmentId" uuid, source text)
+    join ${payrollBatch} b on b.id = c."batchId" and b.tenant_id = ${ctx.tenantId}::uuid and b.status = 'closed' and b.history_import_attempt_id is null
+    join ${employment} e on e.id = c."employmentId" and e.tenant_id = b.tenant_id
+    where app.can_admin_payroll_for(b.company_id)
+    on conflict (batch_id, employment_id, source) where consumed_at is null do nothing`);
+}
+
 /** Historical-source invalidation under the existing history barrier, before effective source release.
  * One batch-lock set and one update; existing closed artifacts and processing/payment decisions stay owned. */
-export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targets:readonly {companyId:string;employmentId:string;period:string}[]){
- if(!targets.length)return;
+/** 02e2e6f6 — a CLOSED native run that a history correction or revert changed (its month, or a later month of the
+ * same year that paid the employee): recorded in the closed-run change log, and returned for the run's notice. */
+export type HistoryClosedRunHit={batchId:string;companyId:string;period:string;employmentIds:string[]};
+export async function markHistoryAffectedPayrollTx(tx:Tx,ctx:SessionContext,targets:readonly {companyId:string;employmentId:string;period:string}[]):Promise<HistoryClosedRunHit[]>{
+ if(!targets.length)return[];
  const selected=JSON.stringify([...new Map(targets.map(row=>[[row.companyId,row.employmentId,row.period].join(':'),row])).values()]);
+ // 02e2e6f6 — closed runs are never marked (the 0011 trigger freezes the row and Close is final until Unlock); the
+ // employees they paid are remembered in the closed-run change log instead, so Unlock marks exactly them Reprocess
+ // Required. ONE statement: the closed native runs of the same year from the corrected month on that paid the employee
+ // (the payslip relation shows effective payslips), share-locked against a concurrent Unlock, recorded, and returned.
+ const closed=await tx.execute<HistoryClosedRunHit>(sql`with source as(select distinct * from jsonb_to_recordset(${selected}::jsonb) s("companyId" uuid,"employmentId" uuid,period text)),
+   hit as(select b.id,b.company_id,b.pay_period,s."employmentId" as employment_id from source s
+    join ${payrollBatch} b on b.company_id=s."companyId" and b.tenant_id=${ctx.tenantId}::uuid and b.status='closed' and b.history_import_attempt_id is null
+     and b.pay_period>=s.period and left(b.pay_period,4)=left(s.period,4)
+    where app.can_admin_payroll_for(b.company_id) and exists(select 1 from ${payslip} p where p.batch_id=b.id and p.employment_id=s."employmentId")
+    for share of b),
+   recorded as(insert into ${payrollClosedRunChange}(tenant_id,batch_id,employment_id,source,recorded_by)
+    select distinct ${ctx.tenantId}::uuid,h.id,h.employment_id,'statutory',app.current_user_id() from hit h
+    on conflict (batch_id,employment_id,source) where consumed_at is null do nothing)
+  select h.id as "batchId",h.company_id as "companyId",h.pay_period as period,array_agg(distinct h.employment_id::text order by h.employment_id::text) as "employmentIds"
+  from hit h group by h.id,h.company_id,h.pay_period order by h.id`);
  const locked=await tx.execute<{id:string;ids:string[];existing:unknown;at:Date|null}>(sql`select * from app.payroll_history_native_affected(${selected}::jsonb)`);
- const rows=locked.filter(row=>row.ids.length).map(row=>({...row,next:[...new Set([...asIdArray(row.existing),...row.ids])].sort()}));if(!rows.length)return;
+ const rows=locked.filter(row=>row.ids.length).map(row=>({...row,next:[...new Set([...asIdArray(row.existing),...row.ids])].sort()}));if(!rows.length)return[...closed];
  await tx.execute(sql`update payroll_batch b set needs_recalc_at=coalesce(b.needs_recalc_at,now()),recalc_employment_ids=u.ids from jsonb_to_recordset(${JSON.stringify(rows.map(row=>({id:row.id,ids:row.next})))}::jsonb) u(id uuid,ids jsonb) where b.id=u.id and b.tenant_id=${ctx.tenantId}::uuid and b.status in ('processed','processing')`);
  await appendEvents(tx,rows.map(row=>({tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:row.id,eventType:'payroll-batch.recalc-required',actor:actorOf(ctx),payload:{employmentIds:row.next,addedEmploymentIds:row.ids,changeCategory:'statutory',source:'payroll_history_maintenance'}})));
+ return[...closed];
 }
 
 /**
@@ -1146,7 +1208,7 @@ export async function markRunsAffectedByEmploymentChangeTx(
   if (ids.length === 0) return [];
   const fromPeriod = p.from && /^\d{4}-\d{2}/.test(p.from) ? p.from.slice(0, 7) : null;
   const rows = await tx
-    .select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId })
+    .select({ batchId: nativePayrollPayslip.batchId, employmentId: nativePayrollPayslip.employmentId, status: payrollBatch.status })
     .from(nativePayrollPayslip)
     .innerJoin(payrollBatch, eq(payrollBatch.id, nativePayrollPayslip.batchId))
     .where(
@@ -1154,7 +1216,9 @@ export async function markRunsAffectedByEmploymentChangeTx(
         inArray(nativePayrollPayslip.employmentId, ids),
         // A run the background job is still processing holds payslips only for employees it has already paid:
         // those are stale exactly like a processed run's (the others will read the change when computed).
-        inArray(payrollBatch.status, ['processed', 'processing']),
+        // 02e2e6f6 — a CLOSED native run is read too: markBatchesNeedRecalcTx records its employees in the closed-run
+        // change log (under the run's row lock) for Unlock to mark, and never marks the closed run itself.
+        or(inArray(payrollBatch.status, ['processed', 'processing']), and(eq(payrollBatch.status, 'closed'), isNull(payrollBatch.historyImportAttemptId))),
         fromPeriod ? gte(payrollBatch.payPeriod, fromPeriod) : undefined,
         p.until?sql`${payrollBatch.payPeriod}<=to_char(${p.until}::date-1,'YYYY-MM')`:undefined,
         sql`app.can_admin_payroll_for(${payrollBatch.companyId})`,
@@ -1162,9 +1226,12 @@ export async function markRunsAffectedByEmploymentChangeTx(
     );
   const byBatch = new Map<string, Set<string>>();
   for (const r of rows) byBatch.set(r.batchId, (byBatch.get(r.batchId) ?? new Set<string>()).add(r.employmentId));
-  const marked = [...byBatch].sort(([a], [b]) => a.localeCompare(b)).map(([batchId, set]) => ({ batchId, employmentIds: [...set].sort() }));
+  const targets = [...byBatch].sort(([a], [b]) => a.localeCompare(b)).map(([batchId, set]) => ({ batchId, employmentIds: [...set].sort() }));
+  // What the caller is told was marked: the processed (and processing) runs, as before; a closed run is only remembered.
+  const closed = new Set(rows.filter((r) => r.status === 'closed').map((r) => r.batchId));
+  const marked = targets.filter((m) => !closed.has(m.batchId));
   const categories: readonly RecalcChangeCategory[] = typeof p.category === 'string' ? [p.category] : [...new Set(p.category)];
-  await markBatchesNeedRecalcTx(tx, ctx, marked.flatMap((m) => categories.map((category) => ({ ...m, category }))));
+  await markBatchesNeedRecalcTx(tx, ctx, targets.flatMap((m) => categories.map((category) => ({ ...m, category }))));
   const untilPeriod = lastPeriodBefore(p.until ?? null);
   await recordRecalcPendingTx(tx, ids.map((e) => ({ e, f: fromPeriod, u: untilPeriod, c: [...categories] })));
   return marked;
@@ -1206,12 +1273,13 @@ async function recordRecalcPendingTx(tx: Tx, windows: readonly RecalcWindow[]): 
 async function markRecalcWindowsTx(tx: Tx, ctx: SessionContext, windows: readonly RecalcWindow[]): Promise<{ batchId: string; employmentIds: string[] }[]> {
   const wanted = windows.filter((w) => typeof w.e === 'string' && w.e.length > 0 && w.c.length > 0 && !movementPayrollInvalidationDeferredTx(tx, w.e));
   if (wanted.length === 0) return [];
-  const rows = await tx.execute<{ i: number; batchId: string; employmentId: string }>(sql`
-    select distinct w.i, s.batch_id::text as "batchId", s.employment_id::text as "employmentId"
+  const rows = await tx.execute<{ i: number; batchId: string; employmentId: string; closed: boolean }>(sql`
+    select distinct w.i, s.batch_id::text as "batchId", s.employment_id::text as "employmentId", (b.status = 'closed') as closed
     from jsonb_to_recordset(${JSON.stringify(wanted.map((w, i) => ({ i, e: w.e, f: w.f, u: w.u })))}::jsonb) w(i int, e uuid, f text, u text)
     join ${nativePayrollPayslip} s on s.employment_id = w.e
     join ${payrollBatch} b on b.id = s.batch_id
-    where b.status in ('processed','processing')
+    -- 02e2e6f6 — closed native runs too: recorded in the closed-run change log, never marked (markBatchesNeedRecalcTx).
+    where (b.status in ('processed','processing') or (b.status = 'closed' and b.history_import_attempt_id is null))
       and (w.f is null or b.pay_period >= w.f)
       and (w.u is null or b.pay_period <= w.u)
       and app.can_admin_payroll_for(b.company_id)`);
@@ -1219,7 +1287,7 @@ async function markRecalcWindowsTx(tx: Tx, ctx: SessionContext, windows: readonl
   const byTarget = new Map<string, Set<string>>();
   const byBatch = new Map<string, Set<string>>();
   for (const r of rows) {
-    byBatch.set(r.batchId, (byBatch.get(r.batchId) ?? new Set<string>()).add(r.employmentId));
+    if (!r.closed) byBatch.set(r.batchId, (byBatch.get(r.batchId) ?? new Set<string>()).add(r.employmentId));
     for (const c of wanted[Number(r.i)].c) {
       const key = `${r.batchId}|${c}`;
       byTarget.set(key, (byTarget.get(key) ?? new Set<string>()).add(r.employmentId));
@@ -3961,6 +4029,8 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
           excludeToilDays,
           // 6c833a14 — a day a Payroll Exclusion takes out of this company's pay pays no overtime (per day, like 3c88d593).
           sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
+          // 11feba6f — nor a day outside the employment's payroll tenure: after a leaver's pay end or before a joiner's hire date.
+          payrollTenureCoversDay(attendance.attendanceDate),
           // A narrowed call reads only its own employments' days (the per-employment filter below is unchanged).
           p.employmentIds ? inArray(attendance.employmentId, p.employmentIds.length ? [...p.employmentIds] : ['00000000-0000-0000-0000-000000000000']) : undefined,
         ),
@@ -4004,7 +4074,16 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
       if (r.attendanceDate >= w.start && r.attendanceDate <= w.end) otRows.push(r);
     }
     // A newly covered day can remove the LAST legacy day: zero its previous attendance aggregate too.
-    const empIds = [...new Set([...otRows.map(r => r.employmentId), ...coverage.employmentIds])].filter(wanted);
+    // 11feba6f — so can a day the read above now leaves out (after a leaver's pay end, before a joiner's hire date, an
+    // excluded day): an attendance-derived aggregate already on this run whose employment has no qualifying day left is
+    // stale, and is zeroed by the same branch below rather than kept paying the days it was built from. One read.
+    const staleAttendanceOt = (await tx
+      .select({ employmentId: payrollInput.employmentId })
+      .from(payrollInput)
+      .where(and(eq(payrollInput.batchId, p.batchId), eq(payrollInput.otSource, 'attendance'), sql`${payrollInput.overtimeAmount} <> 0`)))
+      .map((r) => r.employmentId);
+    const coveredEmpIds = new Set(coverage.employmentIds);
+    const empIds = [...new Set([...otRows.map(r => r.employmentId), ...coverage.employmentIds, ...staleAttendanceOt])].filter(wanted);
     if (empIds.length === 0) return { applied: 0, ineligible: 0 };
 
     // Period-effective s.2 wages (basic + fixed allowance) — the ORP basis.
@@ -4053,7 +4132,7 @@ export async function prefillOvertimeFromAttendanceTx(tx: Tx, ctx: SessionContex
         await tx.update(payrollInput).set({ overtimeAmount: '0.00', otBreakdown: null, otDerivation: null, updatedAt: sql`now()` }).where(eq(payrollInput.id, prior.id));
         await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'payroll-batch', aggregateId: p.batchId,
           eventType: 'payroll-batch.input-set', actor: actorOf(ctx), payload: { employmentId, payrollInputId: prior.id,
-            source: 'attendance', reason: 'Formula-covered days excluded from legacy aggregate' } });
+            source: 'attendance', reason: coveredEmpIds.has(employmentId) ? 'Formula-covered days excluded from legacy aggregate' : 'No overtime day left inside the paid days' } });
         applied += 1; continue;
       }
       const wages = wagesBy.get(employmentId);
@@ -4204,6 +4283,8 @@ export async function prefillShiftDifferentialFromRoster(ctx: SessionContext, p:
           isNotNull(shift.differential),
           // 6c833a14 — no shift differential for a day a Payroll Exclusion takes out of this company's pay.
           sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`,
+          // 11feba6f — nor for a day outside the employment's payroll tenure (after the pay end, before the hire date).
+          payrollTenureCoversDay(attendance.attendanceDate),
         ),
       );
     // Resolved once per employment, over the SAME window the rows were fetched for — see the OT prefill's
@@ -5009,6 +5090,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // Read under the batch lock without employee/source locks (the inverse would deadlock Attendance writers).
     const formulaCash = await readPayrollOvertimePatternCashTx(tx, ctx, { batchId: p.batchId });
     await assertNoExcludedOvertimeCashTx(tx, { companyId: batch.companyId, lines: formulaCash.lines }); // 6c833a14
+    await assertOvertimeCashInsideTenureTx(tx, { lines: formulaCash.lines }); // 11feba6f — inside the payroll tenure only
     const formulaSchedule = await loadBatchCutOffSchedule(tx, batch.companyId);
     const formulaWindow = await unionTypeWindow(tx, formulaSchedule, batch.companyId, 'overtime', payPeriod);
     const formulaCoverage = await readPayrollOvertimeCoverageTx(tx, ctx, { companyId: batch.companyId,
@@ -5329,7 +5411,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         .from(attendance)
         .innerJoin(employment, eq(employment.id, attendance.employmentId))
         .where(and(employedByCompanyDuring(batch.companyId, wStart, wEnd), gte(attendance.attendanceDate, wStart), lte(attendance.attendanceDate, wEnd), gt(attendance.otMinutes, 0), EXCLUDE_TOIL_BANKED_DAYS,
-          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`)); // 6c833a14
+          sql`not ${payrollExclusionCoversDay(batch.companyId, attendance.tenantId, attendance.employmentId, attendance.attendanceDate)}`, // 6c833a14
+          payrollTenureCoversDay(attendance.attendanceDate))); // 11feba6f — inside the payroll tenure only
       // Resolved over the CYCLE window, which can reach outside [periodStart, periodEnd] when a cut-off
       // shifts it — so `segmentByEmp` (clamped to the period) cannot answer for those days and is not used.
       const cycleEmpIds = [...new Set(otCycleRows.map((r) => r.employmentId))];
@@ -10301,8 +10384,13 @@ export type RunOutstanding = { processed: boolean; staleWithPayslip: string[]; p
 export async function runOutstandingTx(tx: Tx, ctx: SessionContext, batchId: string): Promise<RunOutstanding> {
   const [run] = await tx.select({ status: payrollBatch.status }).from(payrollBatch).where(eq(payrollBatch.id, batchId)).limit(1);
   if (run?.status !== 'processed') return { processed: false, staleWithPayslip: [], pending: [], employmentIds: [] };
-  const stale = await tx.execute<{ id: string }>(sql`select s.id from (${staleEmploymentIdsSql(batchId)}) s
-    where exists (select 1 from ${payslip} p where p.batch_id=${batchId}::uuid and p.employment_id::text=s.id) order by s.id`);
+  // The run's payslip employments are read ONCE (each payslip through its row security once), then matched to the mark.
+  // A correlated EXISTS here was planned as a nested-loop semi join with the mark outside (jsonb_array_elements is
+  // estimated at one row), re-reading every row-secured payslip of the run for each stale id: 200 stale ids on a
+  // 1,000-payslip run read 2.0 million buffers in 9.4 s, on every Reprocess Required page.
+  const stale = await tx.execute<{ id: string }>(sql`with marked as materialized (${staleEmploymentIdsSql(batchId)}),
+    on_run as materialized (select p.employment_id::text as id from ${payslip} p where p.batch_id=${batchId}::uuid)
+    select s.id from marked s where s.id in (select id from on_run) order by s.id`);
   const pending = await closePendingEmployeesTx(tx, ctx, batchId);
   const staleWithPayslip = stale.map((r) => r.id);
   const employmentIds = [...new Set([...staleWithPayslip, ...pending.map((r) => r.employmentId)])].sort();
@@ -11037,14 +11125,17 @@ export async function unlockClosedBatch(ctx: SessionContext, p: { batchId: strin
   const reason = (p.reason ?? '').trim();
   if (!reason) throw new UnlockReasonRequiredError();
   return withTenant(ctx, async (tx) => {
-    const {warnings,reopenedPeriod}=await unlockClosedBatchTx(tx,ctx,p);
-    return {warnings,reopenedPeriod};
+    const {warnings,reopenedPeriod,reprocessRequired}=await unlockClosedBatchTx(tx,ctx,p);
+    return {warnings,reopenedPeriod,reprocessRequired};
   });
 }
 
 /** Same native unlock owner inside an existing top-level transaction. Exact references are
  * returned for atomic reviewed custody; callers must not infer a latest event after commit. */
-export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:string;reason?:string}) {
+export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:string;reason?:string},
+  /** 02e2e6f6 — the reviewed (assistant) reopen proves the run's stable source unchanged by the native effect first, then
+   * applies the returned `markReprocessRequired` itself; every other caller lets Unlock mark in place. */
+  opts:{deferReprocessMark?:boolean}={}) {
   p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};
   if (!settingEnabled(ctx, 'payroll.unlock_enabled')) {
     // See resetProcessedBatch — a risk switch being off is not "Payroll is not on your plan".
@@ -11110,6 +11201,14 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
 
     const actor = actorOf(ctx);
     const history={id:randomUUID()};
+    // 02e2e6f6 — WHO CHANGED WHILE IT WAS CLOSED. The closed-run change log (migration 8300) is consumed in one statement
+    // and exactly those employees are marked Reprocess Required on the reopened run, through the normal mark (one lock
+    // set, the usual recalc-required events, with each change's category where it has one). Everyone else keeps their
+    // result; nobody is recalculated here. Changes made before the log existed cannot be detected (the plan says so).
+    const changes = await consumeClosedRunChangesTx(tx, ctx, p.batchId, history.id);
+    const reprocessRequired = changes.employmentIds;
+    const markReprocessRequired = () => markBatchesNeedRecalcTx(tx, ctx, changes.targets);
+    if (!opts.deferReprocessMark) await markReprocessRequired();
     await tx.insert(payrollStatusHistory).values({
       id:history.id,
       tenantId: ctx.tenantId,
@@ -11121,7 +11220,7 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
       actorId: actor.id ?? null,
       reason,
       before: { status: 'closed', periodReopened: reopenedPeriod },
-      after: { status: 'processed', warnings },
+      after: { status: 'processed', warnings, reprocessRequired: reprocessRequired.length },
     });
     const periodReopenedEventId = reopenedPeriod ? randomUUID() : null;
     const unlockedEventId=randomUUID();
@@ -11132,7 +11231,9 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
       aggregateId: p.batchId,
       eventType: 'payroll-batch.unlocked',
       actor,
-      payload: { companyId: batch.companyId, payPeriod: batch.payPeriod, reason, warnings, reopenedPeriod, statusHistoryId:history.id, periodReopenedEventId },
+      payload: { companyId: batch.companyId, payPeriod: batch.payPeriod, reason, warnings, reopenedPeriod, statusHistoryId:history.id, periodReopenedEventId,
+        // 02e2e6f6 — the employees marked Reprocess Required from the closed-run change log (references only).
+        reprocessRequiredEmploymentIds: reprocessRequired },
     });
     if (reopenedPeriod) {
       await appendEvent(tx, {
@@ -11145,7 +11246,103 @@ export async function unlockClosedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:st
         payload: { batchId: p.batchId, reason, unlockedEventId, statusHistoryId:history.id },
       });
     }
-    return { warnings, reopenedPeriod, statusHistoryId:history.id, unlockedEventId, periodReopenedEventId };
+    return { warnings, reopenedPeriod, statusHistoryId:history.id, unlockedEventId, periodReopenedEventId, reprocessRequired: reprocessRequired.length, markReprocessRequired };
+}
+
+/**
+ * 02e2e6f6 — Unlock's half of the closed-run change log: stamp every unconsumed change of the run consumed (one UPDATE
+ * ... RETURNING, row security naming only a run this session administers) and return the marks to make on the run,
+ * which the caller has just returned to processed in this transaction (grouped by category; employments sorted).
+ */
+// Exported for its access-rule timing evidence (test/payroll-closed-run-change-8300-policy-timing.test.ts); Unlock is
+// its only caller.
+export async function consumeClosedRunChangesTx(tx: Tx, ctx: SessionContext, batchId: string, statusHistoryId: string): Promise<{
+  employmentIds: string[];
+  targets: { batchId: string; employmentIds: string[]; category?: RecalcChangeCategory }[];
+}> {
+  const consumed = await tx.execute<{ employmentId: string; source: string }>(sql`
+    update ${payrollClosedRunChange} c set consumed_at = clock_timestamp(), consumed_by_history_id = ${statusHistoryId}::uuid
+    where c.batch_id = ${batchId}::uuid and c.tenant_id = ${ctx.tenantId}::uuid and c.consumed_at is null
+    returning c.employment_id::text as "employmentId", c.source`);
+  if (consumed.length === 0) return { employmentIds: [], targets: [] };
+  const known = new Set<string>(RECALC_CHANGE_CATEGORIES);
+  const byCategory = new Map<string, Set<string>>();
+  for (const row of consumed) {
+    const key = known.has(row.source) ? row.source : '';
+    byCategory.set(key, (byCategory.get(key) ?? new Set<string>()).add(row.employmentId));
+  }
+  const targets = [...byCategory].sort(([a], [b]) => a.localeCompare(b)).map(([category, ids]) => ({
+    batchId, employmentIds: [...ids].sort(), ...(category ? { category: category as RecalcChangeCategory } : {}),
+  }));
+  return { employmentIds: [...new Set(consumed.map((row) => row.employmentId))].sort(), targets };
+}
+
+/** 02e2e6f6 — what the Unlock confirmation screen states before anything is pressed. Read only; one transaction. */
+export type UnlockPreview = {
+  status: 'draft' | 'processing' | 'processed' | 'closed';
+  companyId: string;
+  companyName: string;
+  payPeriod: string;
+  runType: (typeof payrollBatch.$inferSelect)['runType'];
+  payrollCycleName: string | null;
+  /** Payslips on the run (the run's own payslips; imported history is never unlocked). */
+  payslipCount: number;
+  historyImport: boolean;
+  /** The caller holds payroll.unlock for the run's company. */
+  permitted: boolean;
+  /** A payslip of the run was overwritten by Import Payroll History: Unlock refuses (BatchOverwrittenByImportError). */
+  adoptedByImport: boolean;
+  warnings: Awaited<ReturnType<typeof batchDownstreamWarnings>>;
+  /** Employees the closed-run change log will mark Reprocess Required on Unlock. */
+  reprocessRequired: number;
+};
+export function unlockClosedBatchPreview(ctx: SessionContext, batchId: string): Promise<UnlockPreview | null> {
+  return withTenant(ctx, async (tx) => {
+    const [batch] = await tx
+      .select({ status: payrollBatch.status, companyId: payrollBatch.companyId, companyName: company.legalName, payPeriod: payrollBatch.payPeriod,
+        runType: payrollBatch.runType, payrollCycleName: payrollCycle.name, historyImportAttemptId: payrollBatch.historyImportAttemptId })
+      .from(payrollBatch)
+      .innerJoin(company, eq(company.id, payrollBatch.companyId))
+      .leftJoin(payrollCycle, eq(payrollCycle.id, payrollBatch.payrollCycleId))
+      .where(eq(payrollBatch.id, batchId)).limit(1);
+    if (!batch) return null;
+    const permitted = (await personnelFormulaPermissionsTx(tx, ctx, [batch.companyId], ['payroll.unlock'])).get('payroll.unlock')?.has(batch.companyId) === true;
+    const [facts] = await tx.execute<{ adopted: boolean; pending: number; slips: number }>(sql`select app.payroll_history_batch_adopted(${batchId}::uuid) as adopted,
+      (select count(distinct c.employment_id)::int from ${payrollClosedRunChange} c where c.batch_id = ${batchId}::uuid and c.consumed_at is null) as pending,
+      (select count(*)::int from ${nativePayrollPayslip} p where p.batch_id = ${batchId}::uuid) as slips`);
+    const warnings = await batchDownstreamWarnings(tx, { batchId, companyId: batch.companyId, payPeriod: batch.payPeriod });
+    return {
+      status: batch.status, companyId: batch.companyId, companyName: batch.companyName, payPeriod: batch.payPeriod, runType: batch.runType,
+      payrollCycleName: batch.payrollCycleName ?? null, payslipCount: Number(facts?.slips ?? 0), historyImport: batch.historyImportAttemptId != null,
+      permitted, adoptedByImport: facts?.adopted === true, warnings, reprocessRequired: Number(facts?.pending ?? 0),
+    };
+  });
+}
+
+/**
+ * 02e2e6f6 — the companies whose Payroll Process rows may offer each row action, for every key the page asks about, in
+ * ONE company-scope read and ONE permission read (personnelFormulaPermissionsTx, the batch equivalent of
+ * resolvePayrollPermission), never per row or per company. A company the session cannot administer payroll for offers
+ * nothing. The services re-authorize each attempted action.
+ */
+export async function payrollRowActionCompaniesTx(
+  tx: Tx,
+  ctx: SessionContext,
+  requested: Partial<Record<PayrollPermissionKey, readonly string[]>>,
+): Promise<Map<PayrollPermissionKey, Set<string>>> {
+  const keys = (Object.keys(requested) as PayrollPermissionKey[]).filter((key) => (requested[key]?.length ?? 0) > 0);
+  const out = new Map<PayrollPermissionKey, Set<string>>((Object.keys(requested) as PayrollPermissionKey[]).map((key) => [key, new Set<string>()]));
+  const ids = [...new Set(keys.flatMap((key) => requested[key] ?? []))];
+  if (ids.length === 0) return out;
+  const scoped = await tx.select({ id: company.id }).from(company)
+    .where(and(inArray(company.id, ids), sql`app.can_admin_payroll_for(${company.id})`));
+  if (scoped.length === 0) return out;
+  const permitted = await personnelFormulaPermissionsTx(tx, ctx, scoped.map((row) => row.id), keys);
+  for (const key of keys) {
+    const asked = new Set(requested[key]);
+    for (const id of permitted.get(key) ?? []) if (asked.has(id)) out.get(key)!.add(id);
+  }
+  return out;
 }
 
 /**
@@ -14350,10 +14547,11 @@ export function batchScopeHeadcount(ctx: SessionContext, batchId: string): Promi
   });
 }
 
-/** d28501b8 r2 — the run holds a payslip that Import Payroll History overwrote; revert the import first. */
+/** d28501b8 r2 — the run holds a payslip that Import Payroll History overwrote; it stays closed (02e2e6f6: a revert does not release it). */
 export class BatchOverwrittenByImportError extends Error {
   constructor() {
-    super('A payslip in this run was overwritten by Import Payroll History. Revert that import from its Log File before unlocking the run.');
+    // 02e2e6f6 — a revert keeps the adopted payslip frozen (migration 0660), so reverting the import does not release it.
+    super("This run's payslips were replaced by imported payroll history, so the run cannot be unlocked. Reverting the import does not change this.");
     this.name = 'BatchOverwrittenByImportError';
   }
 }
@@ -15010,10 +15208,13 @@ export async function prepareReviewedPayrollReopenTx(tx:Tx,ctx:SessionContext,p:
 }
 export async function reopenReviewedPayrollBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:string;reason:string},digest:string){
  const prepared=await prepareReviewedPayrollReopenTx(tx,ctx,p);if(prepared.reviewedDigest!==digest)throw new Error('Payroll reopening review changed');
- const native=await unlockClosedBatchTx(tx,ctx,p);
+ const native=await unlockClosedBatchTx(tx,ctx,p,{deferReprocessMark:true});
  if(JSON.stringify(native.warnings)!==JSON.stringify(prepared.review.warnings)||native.reopenedPeriod!==prepared.review.parentWillReopen)throw new Error('Payroll reopening effects changed');
  const [afterSource]=await tx.execute<{source:{stableSourceDigest?:string}}>(sql`select app.payroll_reopen_review_context(${p.batchId}::uuid) as source`);
  if(afterSource?.source?.stableSourceDigest!==prepared.stableSourceDigest)throw new Error('Payroll reopening source changed during native effect');
+ // 02e2e6f6 — the closed-run change log's marks land after the stable-source proof (they change the batch's recalc
+ // columns, which that witness covers), in the same transaction, exactly as a native Unlock makes them.
+ await native.markReprocessRequired();
  const receipt=await readReviewedPayrollReopenReferenceTx(tx,ctx,{batchId:p.batchId,unlockedEventId:native.unlockedEventId});
  if(!receipt||receipt.statusHistoryId!==native.statusHistoryId||receipt.periodReopenedEventId!==native.periodReopenedEventId||receipt.currentStatus!=='processed')throw new Error('Payroll reopening proof unavailable');
  return{receipt,targetPeople:prepared.erasurePersonIds,targetEmployees:prepared.erasureEmploymentIds};

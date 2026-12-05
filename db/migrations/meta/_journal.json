@@ -8501,6 +8501,13 @@
       "breakpoints": true
     },
     {
+      "idx": 11700,
+      "version": "7",
+      "when": 1795495008300,
+      "tag": "8300_payroll_closed_run_change",
+      "breakpoints": true
+    },
+    {
       "idx": 11710,
       "version": "7",
       "when": 1795495008310,

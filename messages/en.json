@@ -6496,7 +6496,8 @@
       "rowView": "View",
       "rowContinue": "Continue",
       "rowMoreActions": "More actions",
-      "reprocessHeld": "{n, plural, one {# held for income tax review} other {# held for income tax review}}"
+      "reprocessHeld": "{n, plural, one {# held for income tax review} other {# held for income tax review}}",
+      "importsCombined": "{n, plural, one {# import combined} other {# imports combined}}"
     },
     "batch": {
       "retiredFormulaReview": "Retired Attendance Formula inputs need review.",
@@ -6957,7 +6958,7 @@
       "reprocessLegacyOutcomeUnavailable": "This earlier job did not record individual outcomes. Its saved calculation history remains available below.",
       "publishStateHistory": "Imported history",
       "historyNoPayment": "No payment date is recorded by a history import.",
-      "unlockOverwrittenByImport": "A payslip in this run was overwritten by Import Payroll History. Revert that import from its Log File before unlocking the run.",
+      "unlockOverwrittenByImport": "This run's payslips were replaced by imported payroll history, so the run cannot be unlocked. Reverting the import does not change this.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "Resigned before this payroll month.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "Resigned before this payroll month (last day {date}).",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "Joins after this payroll month.",
@@ -7096,7 +7097,17 @@
       "reprocessReasonPayrollExcluded": "Excluded from payroll for this month",
       "reprocessRemoveFromRun": "Remove from run",
       "reprocessExclusion_PAYROLL_EXCLUDED": "Excluded from payroll for this month (Payroll Exclusion).",
-      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "Excluded from payroll for this month (Payroll Exclusion from {date})."
+      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "Excluded from payroll for this month (Payroll Exclusion from {date}).",
+      "unlockAction": "Unlock",
+      "unlockDisabled": "Payroll unlock is not enabled for your organisation.",
+      "unlockDoneMarked": "Payroll process unlocked. {n, plural, one {# employee is} other {# employees are}} marked Reprocess Required.",
+      "unlockDoneMarkedWarned": "Payroll process unlocked. {n, plural, one {# employee is} other {# employees are}} marked Reprocess Required. Note: payment and/or statutory submissions had already occurred — review whether an amended filing is needed.",
+      "unlockScreenQuestion": "Unlock the closed payroll of {company} for {month} and {cycle}?",
+      "unlockScreenBody": "Unlocking returns the run to Processed without recalculating anyone. Payslips already issued stay visible. Correct it with Reprocess, then close it again.",
+      "unlockScreenMarked": "{n, plural, one {# employee} other {# employees}} changed while this run was closed and will be marked Reprocess Required. Everyone else keeps their result.",
+      "unlockScreenNoneMarked": "No recorded changes were made while this run was closed, so nobody will be marked Reprocess Required. Changes made before this release cannot be detected: use Reprocess for employees you know changed.",
+      "unlockScreenNotUndone": "Unlocking does not undo these. Any amendment is filed separately, as today.",
+      "revertImportAction": "Revert"
     },
     "reports": {
       "pageTitle": "Payroll",
@@ -11712,6 +11723,40 @@
         "notFound": "This exclusion no longer exists or was already removed.",
         "permission": "You do not have the payroll permission for this change."
       }
+    },
+    "historyGroup": {
+      "back": "Back to Payroll Process",
+      "title": "Imported payroll history",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "No pay cycle",
+      "importsHeading": "Imports in this row",
+      "importsHelp": "Each import is kept on its own behind this row, so one can be reverted without touching the others.",
+      "colImportedAt": "Imported on",
+      "colImportedBy": "Imported by",
+      "colFile": "File",
+      "statusCurrent": "In use",
+      "statusReverted": "Reverted",
+      "statusRevertedHere": "Reverted for this month",
+      "openLog": "Log File",
+      "runsCapped": "Showing the newest {n} imports.",
+      "employeesHeading": "Employees",
+      "employeesHelp": "Every employee from these imports, once each, with the result now in use.",
+      "employeesEmpty": "No employee results remain in this row.",
+      "colEmployeeCode": "Employee ID",
+      "colEmployee": "Employee",
+      "employeesCapped": "Showing the first {n} employees. See the rest in <link>Payroll History Records</link>.",
+      "revertHeading": "Revert imports",
+      "revertNoCycle": "This row has no pay cycle, so its imports can be reverted only from each import's Log File.",
+      "revertNoPermission": "Reverting imports for this company needs the Payroll History revert permission.",
+      "revertNothing": "Every import in this row has already been reverted.",
+      "importOption": "{date} · {user} · {count, plural, one {# employee} other {# employees}}",
+      "revertHelp": "Choose all of the imports in this row, or just some, to revert for this company, month and pay cycle. They are reverted together: if anything fails, nothing is removed. Each import can be reverted only once. You can then import the corrected file.",
+      "revertChoose": "Imports to revert",
+      "revertReason": "Reason",
+      "revertReasonHelp": "Recorded with the revert, with your name and the time.",
+      "revertReview": "Review revert",
+      "revertImpactHelp": "Later months that already used this history: processed months are marked Reprocess Required; closed months stay as issued and show a notice. Bank files and statutory returns already produced are not redone.",
+      "revertChooseAll": "All imports in this row ({n})"
     }
   },
   "admin": {

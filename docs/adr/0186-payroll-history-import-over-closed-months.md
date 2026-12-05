@@ -49,3 +49,40 @@ a month whose run was CLOSED in Payroll. HR needs to correct or migrate figures 
   reverted (existing frozen-payslip guard).
 - A record whose processed run was imported over while open (detached baseline) and closed later is not flagged as a
   closed month on a further import; its run already shows the issued payslip through its capture.
+
+## Addendum, 5 December 2026 (board 02e2e6f6): combined display, scoped Revert, closed-run change log
+
+1. **Combined display.** Payroll Process lists the imported runs of one company, payroll period, pay cycle and imported
+   cycle name as one "By Import" row ("N imports combined"), grouped in memory from the list's one read
+   (`groupImportRows`). Employees and net pay are added from `payroll_history_effective_batch`, which counts an employee
+   only in the run holding their effective revision, so overlapping imports are not double counted. Storage is
+   unchanged: every import remains its own attempt and run. View opens `/payroll/history-import/group/[batchId]`
+   (`payrollHistoryImportGroup`): each import, and every employee once from the import holding their effective result.
+2. **Scoped Revert.** `remove_batch` takes an optional scope `{companyId, period, cycleId}`. The review needs
+   `payroll.history.revert` for that company only and covers only the import's records in that scope; the confirmation
+   is the existing all-or-nothing job. Each scope is reverted once (`payroll-history-import.scope-reverted`, with the
+   reason and the changes); the import's `reverted` event is written when every scope it holds has been reverted and
+   every company in it is administered by the confirming session. A whole-import Revert (Log File) after a partial one
+   is refused. The row's view may choose all of its imports or any of them (`alsoAttemptIds`, scoped only): their
+   contributions are removed together as ONE reviewed removal (`removeHistoryAttempt` applied for each), confirmed by one
+   job in one transaction; each chosen import is recorded exactly as if reverted alone, in the chosen order, so any
+   once-only refusal rolls back the whole removal. An import already reverted for the scope is not offered and is
+   refused by the review.
+   Owner approval, 5 December 2026 ("Yes, widen it"): the database state binding
+   (`app.payroll_history_maintenance_state_bind`, migration 6690) accepted one removed import per `remove_batch`
+   removal; migration 8300 widens it to `attemptId` plus `alsoAttemptIds`. Every named import must be confirmed and none
+   may be the removal itself, the record must hold a revision of at least one of them, and the new state must be the old
+   state minus every named import's entries (or the retained native owner when no imported contribution remains). A
+   revision for a record none of them holds is still refused, and every other check is unchanged. The once-only rule is
+   checked for every chosen import with the confirmation's other checks, before anything is written.
+3. **Later months.** A history correction or revert marks later processed runs as before (§4). Closed native runs of the
+   corrected month or a later month of the year that paid the employee are now recorded in the closed-run change log
+   (migration 8300), so a later Unlock marks those employees Reprocess Required, and they receive the same read-only
+   closed-run notice (`payroll-batch.history-import-changed`, naming the maintenance attempt).
+4. **Unlock and adopted payslips.** The Consequences' unlock guard (`app.payroll_history_batch_adopted`) is unchanged and
+   shown on the Unlock screen. It reads the adopted snapshot, which a revert keeps. Releasing it after a revert, as the
+   approved plan describes, is NOT built: the adopted payslip stays frozen (`payroll_history_adopted_payslip_frozen`)
+   and is the history snapshot's own row (foreign key snapshot.id -> payslip.id), so a reopened run could not reprocess
+   or reset that employee. Releasing it needs a decision on how a fully reverted adoption leaves payroll history. Until
+   then the refusal says so: the run's payslips were replaced by imported payroll history, so the run cannot be unlocked,
+   and reverting the import does not change this (the Consequences' "until the import is reverted" was not true).

@@ -6496,7 +6496,8 @@
       "rowView": "Xem",
       "rowContinue": "Tiếp tục",
       "rowMoreActions": "Thao tác khác",
-      "reprocessHeld": "{n, plural, other {# tạm giữ để rà soát thuế thu nhập}}"
+      "reprocessHeld": "{n, plural, other {# tạm giữ để rà soát thuế thu nhập}}",
+      "importsCombined": "{n, plural, other {Gộp # lần nhập}}"
     },
     "reports": {
       "pageTitle": "Bảng lương",
@@ -7705,7 +7706,7 @@
       "reprocessLegacyOutcomeUnavailable": "Tác vụ trước đây không ghi nhận kết quả từng người. Lịch sử tính toán đã lưu vẫn có ở bên dưới.",
       "publishStateHistory": "Lịch sử đã nhập",
       "historyNoPayment": "Nhập lịch sử không ghi nhận ngày thanh toán.",
-      "unlockOverwrittenByImport": "Một phiếu lương trong đợt này đã bị ghi đè bởi Nhập lịch sử lương. Hãy hoàn tác lần nhập đó từ Log File trước khi mở khóa đợt.",
+      "unlockOverwrittenByImport": "Phiếu lương của đợt này đã được thay thế bằng lịch sử lương đã nhập, nên không thể mở khóa đợt này. Hoàn tác lần nhập không thay đổi điều này.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIOD": "Đã nghỉ việc trước tháng lương này.",
       "reprocessExclusion_RESIGNED_BEFORE_PERIODDated": "Đã nghỉ việc trước tháng lương này (ngày làm việc cuối {date}).",
       "reprocessExclusion_JOINED_AFTER_PERIOD": "Vào làm sau tháng lương này.",
@@ -7844,7 +7845,17 @@
       "reprocessReasonPayrollExcluded": "Bị loại trừ khỏi bảng lương trong tháng này",
       "reprocessRemoveFromRun": "Xóa khỏi kỳ lương",
       "reprocessExclusion_PAYROLL_EXCLUDED": "Bị loại trừ khỏi bảng lương trong tháng này (Loại trừ khỏi bảng lương).",
-      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "Bị loại trừ khỏi bảng lương trong tháng này (Loại trừ từ {date})."
+      "reprocessExclusion_PAYROLL_EXCLUDEDDated": "Bị loại trừ khỏi bảng lương trong tháng này (Loại trừ từ {date}).",
+      "unlockAction": "Mở khóa",
+      "unlockDisabled": "Tổ chức của bạn chưa bật tính năng mở khóa bảng lương.",
+      "unlockDoneMarked": "Đã mở khóa quy trình lương. {n, plural, other {# nhân viên}} được đánh dấu Cần xử lý lại.",
+      "unlockDoneMarkedWarned": "Đã mở khóa quy trình lương. {n, plural, other {# nhân viên}} được đánh dấu Cần xử lý lại. Lưu ý: việc thanh toán và/hoặc nộp hồ sơ theo luật định đã diễn ra — hãy xem xét có cần nộp bản sửa đổi hay không.",
+      "unlockScreenQuestion": "Mở khóa bảng lương đã đóng của {company} cho {month} và {cycle}?",
+      "unlockScreenBody": "Mở khóa đưa kỳ lương về Đã xử lý mà không tính lại cho ai. Phiếu lương đã phát hành vẫn hiển thị. Hãy sửa bằng Xử lý lại, rồi đóng lại.",
+      "unlockScreenMarked": "{n, plural, other {# nhân viên}} đã thay đổi khi kỳ lương này đóng và sẽ được đánh dấu Cần xử lý lại. Những người khác giữ nguyên kết quả.",
+      "unlockScreenNoneMarked": "Không có thay đổi nào được ghi nhận khi kỳ lương này đóng, nên không ai bị đánh dấu Cần xử lý lại. Không thể phát hiện các thay đổi trước bản phát hành này: hãy dùng Xử lý lại cho nhân viên mà bạn biết đã thay đổi.",
+      "unlockScreenNotUndone": "Mở khóa không hoàn tác những việc này. Mọi bản sửa đổi được nộp riêng như hiện nay.",
+      "revertImportAction": "Hoàn tác"
     },
     "transactions": {
       "title": "Nhập liệu giao dịch",
@@ -11712,6 +11723,40 @@
         "notFound": "Mục loại trừ này không còn tồn tại hoặc đã bị gỡ bỏ.",
         "permission": "Bạn không có quyền tiền lương cho thay đổi này."
       }
+    },
+    "historyGroup": {
+      "back": "Quay lại Xử lý lương",
+      "title": "Lịch sử lương đã nhập",
+      "description": "{month} · {company} · {cycle}",
+      "noCycle": "Không có chu kỳ lương",
+      "importsHeading": "Các lần nhập trong dòng này",
+      "importsHelp": "Mỗi lần nhập được lưu riêng phía sau dòng này, nên có thể hoàn tác một lần nhập mà không ảnh hưởng đến các lần khác.",
+      "colImportedAt": "Nhập lúc",
+      "colImportedBy": "Người nhập",
+      "colFile": "Tệp",
+      "statusCurrent": "Đang dùng",
+      "statusReverted": "Đã hoàn tác",
+      "statusRevertedHere": "Đã hoàn tác cho tháng này",
+      "openLog": "Tệp nhật ký",
+      "runsCapped": "Đang hiển thị {n} lần nhập mới nhất.",
+      "employeesHeading": "Nhân viên",
+      "employeesHelp": "Mọi nhân viên từ các lần nhập này, mỗi người một lần, với kết quả đang được dùng.",
+      "employeesEmpty": "Không còn kết quả nhân viên nào trong dòng này.",
+      "colEmployeeCode": "Mã nhân viên",
+      "colEmployee": "Nhân viên",
+      "employeesCapped": "Đang hiển thị {n} nhân viên đầu tiên. Xem phần còn lại trong <link>Hồ sơ lịch sử lương</link>.",
+      "revertHeading": "Hoàn tác các lần nhập",
+      "revertNoCycle": "Dòng này không có chu kỳ lương, nên chỉ có thể hoàn tác các lần nhập từ Tệp nhật ký của từng lần nhập.",
+      "revertNoPermission": "Cần quyền hoàn tác Lịch sử lương để hoàn tác các lần nhập của công ty này.",
+      "revertNothing": "Mọi lần nhập trong dòng này đều đã được hoàn tác.",
+      "importOption": "{date} · {user} · {count, plural, other {# nhân viên}}",
+      "revertHelp": "Chọn tất cả các lần nhập trong hàng này, hoặc chỉ một số, để hoàn tác cho công ty, tháng và chu kỳ lương này. Chúng được hoàn tác cùng nhau: nếu có bất kỳ lỗi nào, không có gì bị xóa. Mỗi lần nhập chỉ có thể hoàn tác một lần. Sau đó bạn có thể nhập tệp đã sửa.",
+      "revertChoose": "Các lần nhập cần hoàn tác",
+      "revertReason": "Lý do",
+      "revertReasonHelp": "Được ghi lại cùng lần hoàn tác, kèm tên bạn và thời gian.",
+      "revertReview": "Xem lại hoàn tác",
+      "revertImpactHelp": "Các tháng sau đã dùng lịch sử này: tháng đã xử lý được đánh dấu Cần xử lý lại; tháng đã đóng giữ nguyên như đã phát hành và hiển thị thông báo. Tệp ngân hàng và tờ khai theo luật định đã lập không được làm lại.",
+      "revertChooseAll": "Tất cả các lần nhập trong hàng này ({n})"
     }
   },
   "admin": {
