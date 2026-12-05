@@ -60,7 +60,7 @@ $$;
 CREATE FUNCTION app.company_bu_doer_authorised(p_actor uuid,p_companies uuid[]) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT p_actor IS NOT NULL AND cardinality(p_companies)>0 AND EXISTS(SELECT 1 FROM app_user u WHERE u.id=p_actor AND u.tenant_id=app.current_tenant_id() AND u.archived_at IS NULL AND NOT app.login_blocked(u.id))
  AND NOT EXISTS(SELECT 1 FROM unnest(p_companies) co WHERE NOT EXISTS(SELECT 1 FROM company c WHERE c.id=co AND c.tenant_id=app.current_tenant_id()) OR NOT EXISTS(
-  SELECT 1 FROM role_assignment r WHERE r.tenant_id=app.current_tenant_id() AND r.app_user_id=p_actor AND r.role IN('hr_admin','super_admin') AND (r.company_id IS NULL OR r.company_id=co OR app.is_company_descendant(co,r.company_id)) AND EXISTS(SELECT 1 FROM access_capability cap WHERE cap.id='workforce.maintain' AND (NOT cap.supported OR app.access_allowed_for_tenant(app.current_tenant_id(),p_actor,cap.id,co)))));
+  SELECT 1 FROM role_assignment r WHERE r.tenant_id=app.current_tenant_id() AND r.app_user_id=p_actor AND r.role IN('hr_admin','super_admin') AND (r.company_id IS NULL OR r.company_id=co OR app.is_company_descendant(co,r.company_id)) AND EXISTS(SELECT 1 FROM app.access_capability_effective(app.current_tenant_id()) cap WHERE cap.id='workforce.maintain' AND (NOT cap.supported OR app.access_allowed_for_tenant(app.current_tenant_id(),p_actor,cap.id,co)))));
 $$;
 --> statement-breakpoint
 -- A different login AND a different person (another login of the same person is the same doer). Internal.
