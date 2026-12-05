@@ -162,6 +162,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11610,version:'7',when:1795495008210,tag:'8210_payroll_exclusion',breakpoints:true},
  // Board bdaae643 — the Organization page owns each company's Business Unit (doer/checker change, Excel import, background re-tag).
  {idx:11630,version:'7',when:1795495008230,tag:'8230_company_business_unit_owner',breakpoints:true},
+ // Boards 182c7136 + 88e26a6f — the Rewards nightly employee-data sync and the reward year's data state (new tables and functions).
+ {idx:11670,version:'7',when:1795495008270,tag:'8270_reward_year_data_sync',breakpoints:true},
  // Board 02e2e6f6 — the closed-run change log Unlock applies (one new table, append and consume only).
  {idx:11750,version:'7',when:1795495008350,tag:'8350_payroll_closed_run_change',breakpoints:true},
 ];

@@ -7,12 +7,13 @@ import { previewSourceRefreshAction, saveSourceRefreshAction } from '../actions'
 import type { previewRewardSourceRefresh } from '@/packs/rewards/service';
 
 type Preview = Awaited<ReturnType<typeof previewRewardSourceRefresh>>;
-const categories = ['joined', 'left', 'confirmed', 'notice', 'grade', 'salary', 'other'] as const;
+// 182c7136: `exclusion` (a new salary change inside the review's exclusion window) shows only when someone has one.
+const categories = ['joined', 'left', 'confirmed', 'notice', 'grade', 'salary', 'exclusion', 'other'] as const;
 /** 40bf44f7 — Data centre refresh: preview what changed by category, then confirm or cancel. */
 export function SourceRefresh({ unitId, revision, snapshotDate, today }: { unitId: string; revision: number; snapshotDate: string; today: string }) {
   const t = useTranslations('rewards.sourceRefresh'), router = useRouter();
   const [asOf, setAsOf] = useState(today), [preview, setPreview] = useState<Preview | null>(null), [error, setError] = useState(''), [busy, start] = useTransition();
-  const rows = preview ? categories.filter(c => c !== 'other' || preview.people.other.length) : [];
+  const rows = preview ? categories.filter(c => (c !== 'other' && c !== 'exclusion') || preview.people[c].length) : [];
   return <section className="space-y-3 rounded-lg border border-border p-4" aria-label={t('title')}>
     <h3 className="font-medium">{t('title')}</h3>
     <p className="text-sm text-muted-foreground">{t('help', { date: snapshotDate })}</p>

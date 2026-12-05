@@ -1,6 +1,8 @@
 /** Boards e19d105a / 112d05a0 — the Data check's browser-safe vocabulary: filters, blocker and reason codes, where
  *  each problem is fixed, and the page shape returned by app.reward_data_check (migration 7970). No money anywhere. */
 
+import type { RewardDataSyncStatus } from './data-sync-model';
+
 export const REWARD_DATA_CHECK_PAGE_SIZE = 50;
 export const REWARD_DATA_CHECK_FILTERS = ['all', 'out', 'tag', 'blockers', 'cases'] as const;
 export type RewardDataCheckFilter = typeof REWARD_DATA_CHECK_FILTERS[number];
@@ -57,6 +59,8 @@ export type RewardDataCheck = {
   blockers: { entryId: string; unitId: string; company: string; employeeCode: string; name: string; code: RewardDataBlocker; employmentId: string }[];
   sets: { people: number; companies: number; businessUnits: number; rated: number; snapshot: string | null };
   digest: string | null; certification: RewardDataCertificationState | null; page: number; pageSize: number;
+  /** Board 88e26a6f: the reward year's employee-data sync status line (null before the first read of a cycle). */
+  sync?: RewardDataSyncStatus | null;
 };
 
 /** The increment pill: Eligible, Nil (IMPRO / PIP or PIP stands), Decide (an undecided case) or Not eligible. */

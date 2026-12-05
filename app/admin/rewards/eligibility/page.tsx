@@ -70,7 +70,10 @@ export default async function EligibilityPage({searchParams}:{searchParams:Promi
     {row('windowOpens',t('labels.windowOpens'),t('help.windowOpens'),ed&&set.windowOpens?<ActionNavigateForm action={saveEligibilityDateAction} className="ml-2 inline">
      {Object.entries(fields).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}<input type="hidden" name="field" value="windowOpens"/><input type="hidden" name="value" value=""/>
      <button type="submit" className="text-xs font-semibold text-primary hover:underline">{t('clear')}</button></ActionNavigateForm>:null)}
-    {row('snapshotDate',t('labels.snapshotDate'),t('help.snapshotDate'))}
+    {/* 182c7136: fixed at 31 December of the reward year; read-only for everyone. */}
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border py-3" data-testid="eligibility-snapshot-fixed">
+     <div className="min-w-0 max-w-md"><div className="text-sm">{t('labels.snapshotDate')}</div><div className="text-[12.5px] text-muted-foreground">{t('help.snapshotDateFixed')}</div></div>
+     <span className="font-mono text-[13px]">{t('fixed',{date:day(`${data.cycle.year}-12-31`)})}</span></div>
     {row('caseDecisionBy',t('labels.caseDecisionBy'),t('help.caseDecisionBy'))}
     {REWARD_DATES_ROUTE_ROWS.map(k=><div key={k}>{row(`due.${k}`,t(`labels.due_${k}`),t(`help.due_${k}`))}</div>)}
     <p className="py-3 text-[12.5px] text-muted-foreground">{t('routeNote')} <Link href={`/admin/rewards/organisation?cycle=${data.cycle.id}#org-route`} className="text-primary hover:underline">{t('routeLink')} ›</Link></p>

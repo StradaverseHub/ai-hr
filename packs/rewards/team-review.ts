@@ -20,7 +20,7 @@ import {lockAccessConfigurationReadTx} from '../../core/access-configuration-loc
 import {LIST_COUNT_CAP,cappedTotal,type ListTotal} from '../../lib/pagination';
 import {reviewListSummariesTx} from './service';
 import {rewardHome} from './home';
-import type {RewardHomeRow} from './home-model';
+import type {RewardHome,RewardHomeRow} from './home-model';
 import {REWARD_ACTIVITY_KINDS,type RewardActivityFilter,type RewardActivityKind,type RewardActivityRow} from './team-review-model';
 export * from './team-review-model';
 
@@ -64,12 +64,14 @@ export async function rewardTeamTabs(ctx:SessionContext,companyIds:readonly stri
 
 export type RewardApprovalsFigures={people:number;increaseCents:number;poolCents:number;poolShareBp:number|null;salaryOver:boolean;
  bonusCents:number;bonusBudgetCents:number;bonusShareBp:number|null;bonusOver:boolean;exceptions:number;blocking:number;firstBlock:string|null};
-export type RewardApprovalsRow=Pick<RewardHomeRow,'id'|'companyId'|'company'|'businessUnitId'|'businessUnit'|'stage'|'due'|'payrollDue'|'headcount'|'waiting'|'roles'>&{
+export type RewardApprovalsRow=Pick<RewardHomeRow,'id'|'companyId'|'company'|'businessUnitId'|'businessUnit'|'stage'|'due'|'payrollDue'|'headcount'|'waiting'|'roles'|'dataDate'|'dataUpdate'>&{
  /** When each step of the route was done (the latest submit/approve from that step), keyed by stage. */
  done:Partial<Record<'draft'|'bg'|'gr'|'ctro'|'ec',string>>;
  figures:RewardApprovalsFigures|null;
 };
 export type RewardApprovals={today:string;cycle:{year:number;names:string[]}|null;snapshot:string|null;roles:string[];rows:RewardApprovalsRow[];
+ /** 182c7136: the reward year's data state (the Home read's), for the Reward year and Data as at columns. */
+ yearData?:RewardHome['yearData'];
  /** Board ab2ec873: the Promotions view of Approvals is open to this viewer (rewardHome's promotions fact). */
  promotions:boolean};
 const ROUTE_STAGES=['draft','returned','bg','gr','ctro','ec','approved'] as const;
@@ -77,7 +79,7 @@ const ROUTE_STAGES=['draft','returned','bg','gr','ctro','ec','approved'] as cons
 export async function rewardApprovalsV42(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null}={}):Promise<RewardApprovals>{
  const home=await rewardHome(ctx,companyIds,options);
  const listed=home.rows.filter(row=>(ROUTE_STAGES as readonly string[]).includes(row.stage));
- if(!listed.length)return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows:[],promotions:home.promotions};
+ if(!listed.length)return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows:[],yearData:home.yearData,promotions:home.promotions};
  return withRewardsTenant(ctx,async tx=>{
   await lockAccessConfigurationReadTx(tx,ctx.tenantId);
   const ids=listed.map(row=>row.id);
@@ -98,9 +100,9 @@ export async function rewardApprovalsV42(ctx:SessionContext,companyIds:readonly 
    const done=Object.fromEntries(decided.filter(d=>d.unitId===row.id).map(d=>[d.stage,d.at])) as RewardApprovalsRow['done'];
    const summary=summaries.get(row.id);
    return {id:row.id,companyId:row.companyId,company:row.company,businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,stage:row.stage,
-    due:row.due,payrollDue:row.payrollDue,headcount:row.headcount,waiting:row.waiting,roles:row.roles,done,figures:summary?approvalsFigures(summary):null};
+    due:row.due,payrollDue:row.payrollDue,headcount:row.headcount,waiting:row.waiting,roles:row.roles,dataDate:row.dataDate??null,dataUpdate:row.dataUpdate??null,done,figures:summary?approvalsFigures(summary):null};
   });
-  return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows,promotions:home.promotions};
+  return {today:home.today,cycle:home.cycle,snapshot:home.snapshot,roles:home.roles,rows,yearData:home.yearData,promotions:home.promotions};
  });
 }
 /** Board ab2ec873: a review in Approvals › List that is not on the year-end route board (posted, rejected, cancelled, a draft

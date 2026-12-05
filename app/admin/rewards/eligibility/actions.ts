@@ -12,7 +12,7 @@ import {RewardOrgError,rewardCycleSettingsDefaults,rewardCycleSettingsSchema,sav
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
-const FIELD=/^(joinedBefore|confirmedBy|confirmationPayChangeFrom|blockedFrom|blockedTo|offcycleBlockedFrom|offcycleBlockedTo|performanceYearFrom|performanceYearTo|snapshotDate|caseDecisionBy|windowOpens|due\.(bu|returned|bg|gr|ctro|ec|payroll))$/;
+const FIELD=/^(joinedBefore|confirmedBy|confirmationPayChangeFrom|blockedFrom|blockedTo|offcycleBlockedFrom|offcycleBlockedTo|performanceYearFrom|performanceYearTo|caseDecisionBy|windowOpens|due\.(bu|returned|bg|gr|ctro|ec|payroll))$/;
 /** Dates that may be cleared: the resubmission date and (c0d8f827) the window opening date. */
 const CLEARABLE=new Set(['due.returned','windowOpens']);
 const str=(data:FormData,key:string)=>String(data.get(key)??'');

@@ -4,42 +4,60 @@ import {requireModule} from '@/lib/authz';
 import {scopedSession} from '@/lib/scope';
 import {PageHeader,Card} from '@/components/ui';
 import {todayInKualaLumpur} from '@/lib/hr-date';
-import {rewardCycleDataCheck,rewardCycleRefreshView} from '@/packs/rewards/data-check';
+import {rewardCycleDataCheck,rewardDataChanges} from '@/packs/rewards/data-check';
 import {rewardMatricesView} from '@/packs/rewards/libraries';
-import {rewardHistoryUploadCompanies,latestRewardPersonHistoryImport} from '@/packs/rewards/service';
+import {rewardHistoryUploadCompanies,latestRewardPersonHistoryImport,previewRewardDataCorrection,RewardError} from '@/packs/rewards/service';
+import {DataChangesView} from './data-changes-view';
 import {DataCheckView} from './data-check-view';
 import {DataSetsView} from './data-sets-view';
+import {DataSyncStatus} from './data-sync-status';
 import {dataCentreHref,type DataCentreSearch} from './href';
 
 /** Boards e19d105a, 112d05a0 and 5cbc73b6 — Reward Desk › Configuration › Data Centre, as v42 (`datacentre()` with the
  * Data sets and Data check tabs). Group Rewards (whole group) sees both tabs and is the only one who refreshes,
  * certifies, decides PIP / ER cases and maintains the salary structure; a PBP sees the Data check of their own
  * companies without the confidential rows. Nobody sees a pay figure on the Data check. The Data check is one statement
- * for the whole cycle (app.reward_data_check, migration 7970). */
+ * for the whole cycle (app.reward_data_check, migration 7970).
+ * Board 88e26a6f: the Employee and Company data boxes and the manual cycle refresh are gone from Data sets (employee data
+ * syncs nightly, packs/rewards/data-sync-job.ts; company data is read live); one status line under the title, read in the
+ * Data check's own statement, says how fresh the reward year's data is.
+ * Board 182c7136: a What changed tab for Group Rewards (whole group) lists what the nightly sync, the 31 December final
+ * data and each late "Refresh 31 Dec data" changed, by company or by person; after the final data the same tab previews
+ * and applies one review's late refresh with a reason. */
 export default async function DataCentrePage({searchParams}:{searchParams:Promise<DataCentreSearch>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardDataCentre');
  const data=await rewardCycleDataCheck(s,{cycleId:sp.cycle,businessUnitId:sp.bu,companyId:sp.company,filter:sp.filter,q:sp.q,page:Number(sp.page??0)});
  if(!data)return<div className="space-y-3"><PageHeader title={t('title')}/><Card className="space-y-2 p-5"><h2 className="font-semibold">{t('noAccess')}</h2><p className="text-sm text-muted-foreground">{t('noAccessHelp')}</p></Card></div>;
  const locale=await getLocale(),tag=locale==='en'?'en-GB':locale;
  const cycle=data.cycles.find(c=>c.id===data.cycleId)??null;
- const tab=data.canAct&&sp.tab!=='check'?'up':'check';
+ const tab=data.canAct&&sp.tab==='changes'?'changes':data.canAct&&sp.tab!=='check'?'up':'check';
  const blockers=data.certification?.blockers??data.tiles.blockers;
- const tabLink=(key:'up'|'check',label:string,extra?:string)=><Link role="tab" aria-selected={tab===key} href={dataCentreHref(sp,{tab:key,page:null,decide:null,panel:null})}
+ const tabLink=(key:'up'|'check'|'changes',label:string,extra?:string)=><Link role="tab" aria-selected={tab===key} href={dataCentreHref(sp,{tab:key,page:null,decide:null,panel:null})}
   className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-[15px] font-semibold ${tab===key?'bg-primary text-primary-foreground':'text-foreground hover:bg-muted'}`}>{label}{extra&&<span className={`text-sm ${tab===key?'':'text-muted-foreground'}`}>{extra}</span>}</Link>;
+ const year=cycle?.year??Number(todayInKualaLumpur().slice(0,4));
  let body;
  if(tab==='check')body=<DataCheckView data={data} sp={sp} today={todayInKualaLumpur()} tag={tag}/>;
+ else if(tab==='changes'){
+  const canCorrect=!!data.sync?.canCorrect,unit=sp.panel==='correct'&&canCorrect&&data.companies.some(c=>c.unitId===sp.unit)?sp.unit!:null;
+  const [changes,correction]=await Promise.all([data.cycleId?rewardDataChanges(s,{cycleId:data.cycleId,by:sp.by,outcome:sp.outcome,run:sp.run,after:sp.after}):null,
+   unit?previewRewardDataCorrection(s,unit).then(preview=>({preview,error:null}),(error:unknown)=>{
+    if(!(error instanceof RewardError))console.error('Data Centre correction preview failed',error);
+    return {preview:null,error:error instanceof RewardError?error.message:t('errors.failed')};}):null]);
+  body=<DataChangesView changes={changes} sp={sp} tag={tag} companies={data.companies} canCorrect={canCorrect} correction={correction}/>;
+ }
  else{
-  const year=cycle?.year??Number(todayInKualaLumpur().slice(0,4));
-  const [refresh,structure,history]=await Promise.all([rewardCycleRefreshView(s,data.cycleId),rewardMatricesView(s,year).catch(()=>null),
+  const [structure,history]=await Promise.all([rewardMatricesView(s,year).catch(()=>null),
    sp.panel==='history'?Promise.all([rewardHistoryUploadCompanies(s),latestRewardPersonHistoryImport(s)]):Promise.resolve(null)]);
-  body=<DataSetsView data={data} sp={sp} year={year} refresh={refresh} structure={structure} history={history?{companies:history[0],progress:history[1]}:null} tag={tag}/>;
+  body=<DataSetsView data={data} sp={sp} year={year} structure={structure} history={history?{companies:history[0],progress:history[1]}:null}/>;
  }
  return<div className="space-y-5">
-  <PageHeader title={t('title')} description={t('description')}/>
+  <div className="space-y-1"><PageHeader title={t('title')}/>
+   <DataSyncStatus sync={data.sync??null} year={year} tag={tag} sp={sp} showCompanies={tab==='check'}/></div>
   <div className="flex flex-wrap items-center justify-between gap-3">
    <div role="tablist" aria-label={t('title')} className="inline-flex gap-1 rounded-lg border border-border bg-card p-1">
     {data.canAct&&tabLink('up',t('tabs.sets'))}
     {tabLink('check',t('tabs.check'),blockers?t('tabs.blockers',{count:blockers}):undefined)}
+    {data.canAct&&tabLink('changes',t('tabs.changes'))}
    </div>
    {data.cycles.length>1&&<form action="/admin/rewards/data-centre" className="flex items-center gap-2 text-sm">
     <input type="hidden" name="tab" value={tab}/>

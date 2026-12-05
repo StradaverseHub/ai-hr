@@ -1,10 +1,11 @@
 /** ADR 0181 read budgets for boards e19d105a, 112d05a0 and 5cbc73b6 (docs/architecture/FUTURE-BUILD-CONTRACT.md
  * "Database read cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3):
  *  - app/admin/rewards/data-centre/page.tsx — the Data check tab is one statement for the cycle (app.reward_data_check);
- *    the Data sets tab adds the refresh job read and the Matrices read;
+ *    the Data sets tab adds the Matrices read; (182c7136) the What changed tab adds one statement for its keyset page
+ *    (app.reward_data_changes) and, after the final data, the "Refresh 31 Dec data" preview of the review picked;
  *  - app/admin/rewards/matrices/page.tsx and app/admin/rewards/matrices/branch-ratings/page.tsx;
- *  - every server action of the three pages: previewCycleRefreshAction, applyCycleRefreshAction, certifyDataCheckAction,
- *    decideCaseAction, saveSalaryStructureAction, uploadSalaryStructureAction, cycleRefreshProgressAction,
+ *  - every server action of the three pages: certifyDataCheckAction, decideCaseAction, saveSalaryStructureAction,
+ *    uploadSalaryStructureAction, applyDataCorrectionAction (182c7136; board 88e26a6f removed the cycle refresh actions),
  *    saveMeritMatrixAction, saveBonusMonthsAction, saveBranchFactorsAction and saveBranchRatingsAction.
  * On the fictional 71-company / 1,000-employment group fixture (test/helpers/ai-centre-scale-fixture.ts) a 2026 cycle holds
  * one annual review for each staffed company with an entry for every employment, and a 2025 cycle one review of one
@@ -44,7 +45,7 @@ import * as schema from '../db/schema';
 import DataCentrePage from '../app/admin/rewards/data-centre/page';
 import MatricesPage from '../app/admin/rewards/matrices/page';
 import BranchRatingsPage from '../app/admin/rewards/matrices/branch-ratings/page';
-import {applyCycleRefreshAction,certifyDataCheckAction,cycleRefreshProgressAction,decideCaseAction,previewCycleRefreshAction,saveSalaryStructureAction,uploadSalaryStructureAction} from '../app/admin/rewards/data-centre/actions';
+import {applyDataCorrectionAction,certifyDataCheckAction,decideCaseAction,saveSalaryStructureAction,uploadSalaryStructureAction} from '../app/admin/rewards/data-centre/actions';
 import {saveBonusMonthsAction,saveBranchFactorsAction,saveMeritMatrixAction} from '../app/admin/rewards/matrices/actions';
 import {saveBranchRatingsAction} from '../app/admin/rewards/matrices/branch-ratings/actions';
 import {rewardCycleDataCheck} from '../packs/rewards/data-check';
@@ -56,23 +57,24 @@ import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='checkPage'|'setsPage'|'matricesPage'|'branchRatingsPage'|'previewCycleRefreshAction'|'applyCycleRefreshAction'|'certifyDataCheckAction'|'decideCaseAction'
- |'saveSalaryStructureAction'|'uploadSalaryStructureAction'|'cycleRefreshProgressAction'|'saveMeritMatrixAction'|'saveBonusMonthsAction'|'saveBranchFactorsAction'|'saveBranchRatingsAction';
+type Key='checkPage'|'setsPage'|'changesPage'|'matricesPage'|'branchRatingsPage'|'applyDataCorrectionAction'|'certifyDataCheckAction'|'decideCaseAction'
+ |'saveSalaryStructureAction'|'uploadSalaryStructureAction'|'saveMeritMatrixAction'|'saveBonusMonthsAction'|'saveBranchFactorsAction'|'saveBranchRatingsAction';
 /** Recorded budgets: ceilings this change was built to; the CI runner's measured values are printed (RD42DC_BUDGET).
  *  Budgets only go down. The Data check itself is one statement; the rest is the session and module gate. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // The pages read the scoped session first (the standard admin guard, lib/scope.ts): one more transaction each.
  checkPage:{transactions:2,statements:6},
  setsPage:{transactions:5,statements:16},
+ // 182c7136: the check tab's reads plus one What changed statement; with a correction preview, that review's read.
+ changesPage:{transactions:4,statements:40},
  matricesPage:{transactions:2,statements:7},
  branchRatingsPage:{transactions:2,statements:42},
- previewCycleRefreshAction:{transactions:1,statements:16},
- applyCycleRefreshAction:{transactions:1,statements:16},
+ // 182c7136: one transaction (authorize, plan, record and finish one review).
+ applyDataCorrectionAction:{transactions:1,statements:40},
  certifyDataCheckAction:{transactions:1,statements:8},
  decideCaseAction:{transactions:1,statements:40},
  saveSalaryStructureAction:{transactions:1,statements:16},
  uploadSalaryStructureAction:{transactions:2,statements:20},
- cycleRefreshProgressAction:{transactions:1,statements:4},
  saveMeritMatrixAction:{transactions:1,statements:16},
  saveBonusMonthsAction:{transactions:4,statements:60},
  saveBranchFactorsAction:{transactions:4,statements:60},
@@ -149,14 +151,16 @@ describe('e19d105a / 112d05a0 / 5cbc73b6 Data Centre and Matrices at group scale
   expect(data.cases.total).toBe(Math.ceil(people/7));expect(data.rows).toHaveLength(data.pageSize);
   expect(JSON.stringify(data)).not.toContain('450000');
   await measure('setsPage','data sets',()=>render({tab:'up',cycle:bigCycle}));
+  // 182c7136: What changed, the same for 60 companies as for one (one keyset statement).
+  const changes=await measure('changesPage','60 companies',()=>render({tab:'changes',cycle:bigCycle,by:'person'}));
+  const one=await measure('changesPage','1 company',()=>render({tab:'changes',cycle:smallCycle,by:'person'}));
+  expect(changes.row.statements).toBe(one.row.statements);
+  expect(JSON.stringify(changes.result)).toContain('rewardDataCentre.tabs.changes');
  },300_000);
  it('measures the Matrices, the Branch rating table and every save',async()=>{
   await measure('matricesPage','2026',()=>serverTreeSnapshot(createElement(MatricesPage,{searchParams:Promise.resolve({year:'2026'})})));
   await measure('branchRatingsPage','branch review',()=>serverTreeSnapshot(createElement(BranchRatingsPage,{searchParams:Promise.resolve({unit:branchUnit})})));
   const back='/admin/rewards/data-centre?tab=check';
-  await measure('previewCycleRefreshAction','preview',()=>previewCycleRefreshAction(form({back,cycleId:bigCycle})));
-  await measure('cycleRefreshProgressAction','progress',async()=>{const [job]=await owner.db.execute<{id:string}>(sql`select id from bulk_job where kind='reward_cycle_refresh' order by created_at desc limit 1`);return cycleRefreshProgressAction(job?.id??randomUUID());});
-  await measure('applyCycleRefreshAction','apply refused while one runs',()=>applyCycleRefreshAction(form({back,cycleId:bigCycle,previewJobId:randomUUID()})));
   const digest=(await rewardCycleDataCheck(gr,{cycleId:bigCycle}))!.digest!;
   await measure('certifyDataCheckAction','refused with blockers',()=>certifyDataCheckAction(form({back,cycleId:bigCycle,digest})));
   const [rev]=await owner.db.execute<{revision:number}>(sql`select revision from reward_unit where id=${firstEntry.unitId}::uuid`);
@@ -171,6 +175,14 @@ describe('e19d105a / 112d05a0 / 5cbc73b6 Data Centre and Matrices at group scale
   await measure('saveBonusMonthsAction','reset',()=>saveBonusMonthsAction(form({year:'2026',reason:'Fictional reset of the bonus matrix',reset:'1'})));
   await measure('saveBranchFactorsAction','reset',()=>saveBranchFactorsAction(form({year:'2026',reason:'Fictional reset of the branch factors',reset:'1'})));
   const [branchRev]=await owner.db.execute<{revision:number}>(sql`select revision from reward_unit where id=${branchUnit}::uuid`);
+  // 182c7136: once the 2026 data is final, What changed with the correction preview of one review, and its apply (a
+  // stale preview token is refused after the same reads).
+  await owner.db.execute(sql`insert into reward_year_data(tenant_id,year,state,final_as_of,final_at) values(${b.tenantId}::uuid,2026,'final','2026-12-31',now())
+   on conflict(tenant_id,year) do update set state='final',final_as_of='2026-12-31',final_at=now()`);
+  await measure('changesPage','with a correction preview',()=>serverTreeSnapshot(createElement(DataCentrePage,{searchParams:Promise.resolve({tab:'changes',cycle:bigCycle,panel:'correct',unit:firstEntry.unitId})})));
+  const [unitRev]=await owner.db.execute<{revision:number}>(sql`select revision from reward_unit where id=${firstEntry.unitId}::uuid`);
+  await measure('applyDataCorrectionAction','stale preview',()=>applyDataCorrectionAction(form({back:'/admin/rewards/data-centre?tab=changes',unitId:firstEntry.unitId,revision:String(unitRev.revision),
+   digest:'0'.repeat(64),reason:'Fictional late correction of a record'})));
   await measure('saveBranchRatingsAction','rate one branch',()=>saveBranchRatingsAction(form({unitId:branchUnit,revision:String(branchRev.revision),'branch.Fictional Ipoh':'ME',reason:'Fictional branch rating from the PBP'})));
  },300_000);
 });

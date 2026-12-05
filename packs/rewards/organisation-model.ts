@@ -37,6 +37,10 @@ export type RewardSettingDateKey = typeof REWARD_SETTING_DATE_KEYS[number];
 /** The off-cycle Executive Chairman threshold grades offered (v42 grade thresholds card). */
 export const REWARD_EC_GRADES = [19, 20, 21, 22, 23] as const;
 
+/** 182c7136 — every annual review is measured on 31 December of its reward year: the date the 31 December final data
+ *  is taken as at (packs/rewards/data-sync-job.ts). Eligibility & dates shows it read-only. */
+export const rewardYearSnapshotDate = (year: number) => `${year}-12-31`;
+
 /** v42 SYS0 dates for a cycle year: the cut-offs, windows and route of the prototype, in the cycle's year. Equal to the
  *  engine's defaults (defaultPolicy) for the four dates that already existed, so resetting reproduces today's outputs. */
 export function rewardCycleSettingsDefaults(year: number): RewardCycleSettings {
@@ -46,7 +50,8 @@ export function rewardCycleSettingsDefaults(year: number): RewardCycleSettings {
     blockedFrom: `${y}-10-01`, blockedTo: `${y}-12-31`,
     offcycleBlockedFrom: `${y}-10-01`, offcycleBlockedTo: `${n}-01-31`,
     performanceYearFrom: `${y}-01-01`, performanceYearTo: `${y}-12-31`,
-    snapshotDate: `${y}-12-10`, caseDecisionBy: `${y}-12-10`,
+    // 182c7136: the snapshot date is fixed at 31 December of the reward year (the nightly sync's final data date).
+    snapshotDate: rewardYearSnapshotDate(year), caseDecisionBy: `${y}-12-10`,
     due: { bu: `${y}-12-11`, returned: `${y}-12-14`, bg: `${y}-12-15`, gr: `${y}-12-17`, ctro: `${n}-01-05`, ec: `${n}-01-11`, payroll: `${n}-01-25` },
     offcycleEcGrade: 22,
   };
@@ -58,7 +63,8 @@ export type RewardDerivedSettings = Partial<Record<RewardSettingDateKey, string 
  *  `fromDefaults` lists the values that are only defaults (nothing is saved until Group Rewards saves). */
 export function rewardEffectiveSettings(year: number, saved: unknown, derived: RewardDerivedSettings | null | undefined): { settings: RewardCycleSettings; saved: boolean; fromDefaults: string[] } {
   const parsed = rewardCycleSettingsSchema.safeParse(saved);
-  if (parsed.success) return { settings: parsed.data, saved: true, fromDefaults: [] };
+  // 182c7136: a saved or derived snapshot date other than 31 December is shown as the fixed date.
+  if (parsed.success) return { settings: { ...parsed.data, snapshotDate: rewardYearSnapshotDate(year) }, saved: true, fromDefaults: [] };
   const base = rewardCycleSettingsDefaults(year), fromDefaults: string[] = [];
   const pick = (key: string, value: string | null | undefined, fallback: string) => {
     const ok = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value);
@@ -66,7 +72,7 @@ export function rewardEffectiveSettings(year: number, saved: unknown, derived: R
     return ok ? value!.slice(0, 10) : fallback;
   };
   const d = derived ?? {};
-  const dates = Object.fromEntries(REWARD_SETTING_DATE_KEYS.map(k => [k, pick(k, d[k] ?? null, base[k])])) as Record<RewardSettingDateKey, string>;
+  const dates = Object.fromEntries(REWARD_SETTING_DATE_KEYS.map(k => [k, k === 'snapshotDate' ? base.snapshotDate : pick(k, d[k] ?? null, base[k])])) as Record<RewardSettingDateKey, string>;
   const due = Object.fromEntries(REWARD_DATES_ROUTE_ROWS.map(k => [k, k === 'returned' && !d.due?.returned ? base.due.returned : pick(`due.${k}`, d.due?.[k] ?? null, base.due[k] as string)])) as RewardCycleSettings['due'];
   return { settings: { ...dates, due, offcycleEcGrade: base.offcycleEcGrade }, saved: false, fromDefaults };
 }
@@ -84,7 +90,8 @@ export function rewardSettingsIssues(input: Omit<Partial<RewardCycleSettings>, '
     else if (!has(input[to])) issues.push({ field: to, key: 'missing' });
     else if (input[to]! < input[from]!) issues.push({ field: from, key: 'reversed', values: { from: input[from]!, to: input[to]! } });
   }
-  if (!has(input.snapshotDate)) issues.push({ field: 'snapshotDate', key: 'missing' });
+  // 182c7136: the review snapshot date is fixed at 31 December (of the cycle's year: app.reward_cycle_setting_year_fixed).
+  if (!has(input.snapshotDate) || !input.snapshotDate.endsWith('-12-31')) issues.push({ field: 'snapshotDate', key: 'missing' });
   const due: Partial<RewardCycleSettings['due']> = input.due ?? {};
   for (const key of REWARD_ROUTE_STEPS) if (!has(due[key])) issues.push({ field: `due.${key}`, key: 'missing' });
   REWARD_ROUTE_STEPS.forEach((key, i) => { const prev = i ? due[REWARD_ROUTE_STEPS[i - 1]] : null; if (i && has(prev) && has(due[key]) && due[key]! <= prev!) issues.push({ field: `due.${key}`, key: 'routeOrder', values: { date: prev! } }); });

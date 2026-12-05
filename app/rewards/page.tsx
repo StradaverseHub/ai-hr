@@ -12,16 +12,17 @@ import {getRewardDashboardPreference,rewardOffcycleDashboard} from '@/packs/rewa
 import {decodeRewardDashboardPreference} from '@/packs/rewards/dashboard-model';
 import {rewardHome} from '@/packs/rewards/home';
 import {rewardCycleReadinessCard} from '@/packs/rewards/readiness';
-import {rewardHomeCompanies,rewardHomePayrollOnly} from '@/packs/rewards/home-model';
+import {rewardHomeCompanies,rewardHomePayrollOnly,rewardHomeSort} from '@/packs/rewards/home-model';
 import type {RewardRole} from '@/packs/rewards/model';
 import {rewardReviewsRedirect,type RewardReviewFilters} from '@/packs/rewards/review-list-model';
 import {RewardHomeKindSwitch} from './home/kind-switch';
 import {RewardHomeBusinessUnitPicker} from './home/business-unit-picker';
+import {RewardHomeYearPicker} from './home/year-picker';
 import {RewardHomeCompaniesCard} from './home/companies-card';
 import {RewardHomeReadinessCard} from './home/readiness-card';
 import {RewardHomeOffcycle} from './home/offcycle-home';
 
-type Search=RewardReviewFilters&{error?:string;bu?:string;co?:string;basis?:string};
+type Search=RewardReviewFilters&{error?:string;bu?:string;co?:string;basis?:string;year?:string;sort?:string;dir?:string};
 const one=(value:unknown)=>typeof value==='string'?value:undefined;
 
 /** Reward Desk › Home (board 2a0572ae): the v42 Home for each role. docs/adr/2026-11-30-reward-desk-home.md. */
@@ -30,12 +31,12 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
  // Keep saved and incoming review-list links useful: All reviews is gone (board ab2ec873), so they open Approvals › List.
  if(['plan','cycle','company','unit','businessGroup','stage','waiting'].some(key=>sp[key as keyof RewardReviewFilters]))redirect(rewardReviewsRedirect(sp));
  const companies=await rewardVisibleCompanies(s),allowedIds=companies.map(c=>c.id),scopeIds=companies.some(c=>c.wholeGroup)?allowedIds:await getScopeIds(allowedIds);
- const [home,preference,viewer,t,locale]=await Promise.all([rewardHome(s,scopeIds,{businessUnit:one(sp.bu)??null}),getRewardDashboardPreference(s),
+ const [home,preference,viewer,t,locale]=await Promise.all([rewardHome(s,scopeIds,{businessUnit:one(sp.bu)??null,year:/^\d{4}$/.test(one(sp.year)??'')?Number(sp.year):null}),getRewardDashboardPreference(s),
   viewerIdentity(s).catch(()=>null),getTranslations('rewardHome'),getLocale()]);
  const payrollOnly=rewardHomePayrollOnly(home.roles);
  // Payroll has no off-cycle side (v42); everyone else keeps the saved Year-end cycle / Off-cycle choice.
  const kind=payrollOnly?'annual':decodeRewardDashboardPreference(preference).kind;
- const query=Object.fromEntries(['bu','co','basis'].flatMap(key=>{const v=one(sp[key as keyof Search]);return v?[[key,v]]:[];}));
+ const query=Object.fromEntries(['bu','co','basis','year'].flatMap(key=>{const v=one(sp[key as keyof Search]);return v?[[key,v]]:[];}));
 
  const tag=locale==='en'?'en-GB':locale,longDate=(iso:string)=>dateTimeFormatter(tag,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso}T00:00:00Z`));
  const hour=Number(dateTimeFormatter('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:HR_LOCAL_TZ}).format(new Date()));
@@ -52,13 +53,18 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
   if(role==='bu')return names(companyNames('bu'));
   return `${names(companyNames(role))} · ${t(role==='payroll'?'scope.payroll':'scope.viewOnly')}`;
  };
- const eyebrow=[t('eyebrow'),cycleName&&t('eyebrowCycle',{cycle:cycleName}),home.snapshot&&t('dataAsAt',{date:longDate(home.snapshot)})].filter(Boolean).join(' · ');
+ // 182c7136: the reward year's data is as at 31 December, provisional until the final data is taken; a year that ended
+ // before the nightly sync keeps its reviews' own data date.
+ const yearEnd=home.cycle?longDate(`${home.cycle.year}-12-31`):null,yearState=home.yearData?.state??'provisional';
+ const dataAsAt=!home.cycle?null:yearState==='legacy'?(home.snapshot?t('dataAsAt',{date:longDate(home.snapshot)}):null)
+  :yearState==='final'?t('dataAsAtFinal',{date:yearEnd!}):t('dataAsAtProvisional',{date:yearEnd!});
+ const eyebrow=[t('eyebrow'),cycleName&&t('eyebrowCycle',{cycle:cycleName}),dataAsAt].filter(Boolean).join(' · ');
  const flat=primary==='bu'||primary==='bg';
  const shownCompanies=new Set(home.rows.map(row=>row.companyId)).size;
  const picked=home.businessUnit?home.businessUnits.find(bu=>bu.id===home.businessUnit)?.label??null:null;
  // v42: Company CEO and BU CEO name their own scope; wider views name the picked business unit or all of them.
  const showing=[t('showing',{scope:primary==='bu'?companyNames('bu').join(' · '):primary==='bg'?unitNames('bg'):picked??(home.businessUnits.length===1?home.businessUnits[0].label:t('allBusinessUnits'))}),
-  t('companyCount',{count:shownCompanies}),cycleName&&t('yearEndReview',{cycle:cycleName}),home.snapshot&&t('dataAsAt',{date:longDate(home.snapshot)})].filter(Boolean).join(' · ');
+  t('companyCount',{count:shownCompanies}),cycleName&&t('yearEndReview',{cycle:cycleName}),dataAsAt].filter(Boolean).join(' · ');
 
  // Off-cycle side: the company picked from the pills, else the companies of the business unit in view.
  const pills=rewardHomeCompanies(home.rows).map(c=>({...c,waiting:home.offcycleWaiting.some(w=>w.companyId===c.id)}));
@@ -78,7 +84,9 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
   </header>
   <ErrorBanner message={sp.error}/>
   {!payrollOnly&&home.roles.length>0&&<RewardHomeKindSwitch kind={kind} offcycleWaiting={home.offcycleWaiting.length>0}/>}
-  {home.businessUnits.length>1&&!flat&&<RewardHomeBusinessUnitPicker units={home.businessUnits} value={home.businessUnit} query={query}/>}
+  {(home.cycle&&(home.years?.length??0)>0||home.businessUnits.length>1&&!flat)&&<div className="flex flex-wrap items-end gap-4">
+   {home.cycle&&home.years&&home.years.length>0&&<RewardHomeYearPicker years={home.years} value={home.cycle.year} query={query}/>}
+   {home.businessUnits.length>1&&!flat&&<RewardHomeBusinessUnitPicker units={home.businessUnits} value={home.businessUnit} query={query}/>}</div>}
   {!scopeIds.length?<p role="status" className="text-sm text-muted-foreground">{t('empty.noScope')}</p>
    :!home.cycle?<p role="status" className="text-sm text-muted-foreground">{t('empty.noCycle')}</p>
    :<>
@@ -87,7 +95,8 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
     {offcycle?<RewardHomeOffcycle value={offcycle} today={home.today} companies={pills} company={company} period={offcyclePeriod} waitingIds={home.offcycleWaiting.map(w=>w.id)} query={query}/>
      :<>
       <RewardHomeReadinessCard value={readiness}/>
-      <RewardHomeCompaniesCard home={home} flat={flat}/>
+      <RewardHomeCompaniesCard home={home} flat={flat} sort={rewardHomeSort(sp.sort)} dir={sp.dir==='desc'?'desc':'asc'}
+       query={Object.fromEntries(['bu','year','sort','dir'].flatMap(key=>{const v=one(sp[key as keyof Search]);return v?[[key,v]]:[];}))}/>
      </>}
    </>}
  </div>;

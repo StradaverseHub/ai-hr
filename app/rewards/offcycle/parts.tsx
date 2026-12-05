@@ -53,7 +53,7 @@ export function RouteStrip({route,status}:{route:readonly RewardRole[];status:Of
 export function Due({date,today}:{date:string|null;today:string}){const due=rewardHomeDue(date,today);return due?<DuePill due={due}/>:null;}
 
 /** v42 ocRow, with the mockup's route line and the hold / over-balance note. */
-export function RequestRow({request,today,href,showCompany}:{request:OffcycleDeskRequest;today:string;href:string;showCompany:boolean}){
+export function RequestRow({request,today,href,showCompany,budgetYear=null}:{request:OffcycleDeskRequest;today:string;href:string;showCompany:boolean;budgetYear?:number|null}){
  const t=useTranslations('rewardDeskOffcycle'),f=useOffcycleFormat();
  const person=request.people[0];
  const name=request.kind==='midyear'?t('setTitle',{company:request.company}):person?.name??request.company;
@@ -64,6 +64,9 @@ export function RequestRow({request,today,href,showCompany}:{request:OffcycleDes
   <span className="min-w-0 space-y-1">
    <span className="flex flex-wrap items-center gap-2"><b className="font-semibold">{name}</b>{person&&request.kind==='adhoc'&&<TypePills person={person} exception={request.exception} midyear={false} bgOrigin={request.bgOrigin}/>}</span>
    <span className="block text-xs text-muted-foreground">{[showCompany?request.company:null,person&&request.kind==='adhoc'?t('gradeLine',{grade:person.grade}):t('setLine',{count:request.people.length})].filter(Boolean).join(' · ')}</span>
+   {/* 182c7136: the budget year and the date the request's data is as at (the day it was raised). */}
+   {(budgetYear!==null||request.dataDate)&&<span className="block text-xs text-muted-foreground" data-testid="offcycle-row-data">{[budgetYear!==null?t('budgetYearLine',{year:budgetYear}):null,
+    request.dataDate?t('dataAsAtLine',{date:f.long(request.dataDate)}):null].filter(Boolean).join(' · ')}</span>}
    {request.returnReason?<span className="block text-xs text-muted-foreground">{t('returnedQuote',{reason:request.returnReason})}</span>
     :request.kind==='adhoc'&&<span className="block"><RouteStrip route={request.route} status={request.status}/></span>}
   </span>

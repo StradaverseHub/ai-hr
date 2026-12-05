@@ -6,7 +6,7 @@ import {currentFollowupTargetsTx} from './automatic-followups';
 import type { Tx as AiReadTx } from '../db/client';
 import { withCanonicalAiReadTx } from './ai-read-transaction';
 import { assessmentReviewTaskRecipientsTx,assessmentReminderRecipientsTx } from '../packs/performance/service';
-import { rewardConfigChangeRecipients,rewardOffcycleOpenedRecipients,rewardUploadCheckerRecipients,rewardAccessSuspensionEventRecipients,rewardNotificationRecipients,rewardPoolNotificationRecipients,rewardPreparationNotificationRecipients } from '../packs/rewards/notification-recipients';
+import { rewardConfigChangeRecipients,rewardDataSyncRecipients,rewardOffcycleOpenedRecipients,rewardUploadCheckerRecipients,rewardAccessSuspensionEventRecipients,rewardNotificationRecipients,rewardPoolNotificationRecipients,rewardPreparationNotificationRecipients } from '../packs/rewards/notification-recipients';
 /**
  * Notification engine (ADR-0034) — 34-2 registry + dispatch + reads. A sweep reads new domain events after a
  * per-tenant cursor and turns the mapped ones into recipient-scoped notifications. Gated by the per-tenant
@@ -300,6 +300,9 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
   rewardConfigChanged:(tx,event)=>rewardConfigChangeRecipients(tx,event.aggregateId),
   rewardLimitsReapplied:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
   rewardOffcycleOpened:(tx,event)=>rewardOffcycleOpenedRecipients(tx,event.id),
+  rewardDataUpdated:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
+  rewardDataFinal:(tx,event)=>rewardDataSyncRecipients(tx,event.aggregateId,false),
+  rewardDataSyncFailed:(tx,event)=>rewardDataSyncRecipients(tx,event.aggregateId,true),
   leaveSubmitted:async (tx, ev) => {
       if (!ev.subjectEmploymentId) return [];
       const hr = await hrAdminsForCompany(tx, ev.subjectEmploymentId);

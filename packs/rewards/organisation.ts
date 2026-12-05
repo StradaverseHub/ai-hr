@@ -112,7 +112,8 @@ function mapError(error:unknown):never{
  // b47378d2: clearing or changing a Company CEO / BU CEO would leave an open review without one (8120).
  if(code==='23514'&&/last-holder: (bu|bg)/.test(message))throw new RewardOrgError('replacement','Add a replacement first.');
  if(code==='23514'){
-  const issue:RewardSettingsIssue=message.includes('company-case-after-bu')?{field:'caseDecisionBy',key:'caseAfterBu'}:message.includes('company-route-order')||message.includes('route-order')?{field:'due.bu',key:'routeOrder'}:{field:'settings',key:'missing'};
+  const issue:RewardSettingsIssue=message.includes('company-case-after-bu')?{field:'caseDecisionBy',key:'caseAfterBu'}:message.includes('company-route-order')||message.includes('route-order')?{field:'due.bu',key:'routeOrder'}
+   :message.includes('snapshotDate')?{field:'snapshotDate',key:'missing'}:{field:'settings',key:'missing'};
   throw new RewardOrgError('invalid','A date check failed; nothing was saved.',[{...issue,values:{scope:message.includes('company-')?'company':'cycle'}}]);
  }
  // b47378d2: a named Company CEO / BU CEO becomes their Reward Desk access, so nobody names themselves.

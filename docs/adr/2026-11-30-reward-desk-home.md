@@ -73,3 +73,22 @@ other roles see the tag only for a legacy unit-policy exemption, as on the revie
 - The old dashboard components (`app/rewards/dashboard*.tsx`, `offcycle-dashboard.tsx`) are no longer used by Home and
   remain for the interim Budget and Off-Cycle pages.
 - Raising a recorded Home budget needs a note here.
+
+## Amendment, 5 December 2026: reward year and "Data as at" (board 182c7136)
+
+- Home opens on the current reward year (the HR date owner's year when it has reviews in view, else the latest) and
+  offers a Reward year filter (`year` URL parameter; picking a year clears the business-unit and company picks).
+- The Companies table gains Reward year and Data as at: "31 Dec 2026 · Provisional" with the hover note "Using data as
+  at [the review's data date]; final data will be taken as at 31 Dec 2026", and "31 Dec 2026 · Final" once the 31
+  December data is taken (`packs/rewards/data-sync-model.ts`, nightly sync in the Data Centre ADR). A year that ended
+  before the sync shows the review's own data date. The header reads "Data as at 31 Dec 2026 (provisional until then)".
+- The year's state rides on the existing second statement (`app.reward_year_data_states()`), so Home is still two
+  statements (`test/rewards-home-read-budget.test.ts` unchanged).
+- Every column of the Companies table sorts (`sort` and `dir` in the URL, as Approvals; a sorted table is one flat
+  list, empty values last). Export downloads the table in view to Excel (`app/rewards/home/export/route.ts`: the same
+  Home read, scope, business unit, year and sort, through `makeWorkbook` as the sibling Rewards exports; no pay figure).
+- A review the final data or a late "Refresh 31 Dec data" changed is flagged "Updated to 31 Dec data – N people
+  changed" (with "approver to accept" while its approver must accept it), read by `app.reward_data_update_flags` in the
+  same second statement. Approvals (List) shows Reward year and Data as at as sortable columns and the same flag (it
+  rides the Home read); the Matrix shows the flag under the company. Off-Cycle requests show "Budget year 2027 · Data
+  as at 12 Mar 2027" (the request's own data date, read in the existing request statement).

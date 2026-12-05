@@ -8,7 +8,7 @@ const event={id:'00000000-0000-4000-8000-000000000003',aggregateId:'00000000-000
 const port=(name:string)=>(state:Probe)=>{state.calls.push({port:name});return Promise.resolve([resolved]);};
 const readers:NotificationRecipientReaders<Probe>={
  probation:port('probation'),contract:port('contract'),onboardingDigest:port('onboardingDigest'),assessmentReminder:port('assessmentReminder'),
- rewardSuspension:port('rewardSuspension'),rewardUploadChecker:port('rewardUploadChecker'),rewardUploadReady:port('rewardUploadReady'),rewardRouted:port('rewardRouted'),rewardPreparationReleased:port('rewardPreparationReleased'),rewardPreparationChanged:port('rewardPreparationChanged'),rewardPreparationInvalidated:port('rewardPreparationInvalidated'),rewardPoolChanged:port('rewardPoolChanged'),rewardApproved:port('rewardApproved'),rewardPlanRebound:port('rewardPlanRebound'),rewardPlanCompanyAdded:port('rewardPlanCompanyAdded'),rewardConfigChanged:port('rewardConfigChanged'),rewardLimitsReapplied:port('rewardLimitsReapplied'),rewardOffcycleOpened:port('rewardOffcycleOpened'),
+ rewardSuspension:port('rewardSuspension'),rewardUploadChecker:port('rewardUploadChecker'),rewardUploadReady:port('rewardUploadReady'),rewardRouted:port('rewardRouted'),rewardPreparationReleased:port('rewardPreparationReleased'),rewardPreparationChanged:port('rewardPreparationChanged'),rewardPreparationInvalidated:port('rewardPreparationInvalidated'),rewardPoolChanged:port('rewardPoolChanged'),rewardApproved:port('rewardApproved'),rewardPlanRebound:port('rewardPlanRebound'),rewardPlanCompanyAdded:port('rewardPlanCompanyAdded'),rewardConfigChanged:port('rewardConfigChanged'),rewardLimitsReapplied:port('rewardLimitsReapplied'),rewardOffcycleOpened:port('rewardOffcycleOpened'),rewardDataUpdated:port('rewardDataUpdated'),rewardDataFinal:port('rewardDataFinal'),rewardDataSyncFailed:port('rewardDataSyncFailed'),
  leaveSubmitted:port('leaveSubmitted'),leaveCancellationSubmitted:port('leaveCancellationSubmitted'),overtimeSubmitted:port('overtimeSubmitted'),readinessNudge:port('readinessNudge'),peerFeedback:port('peerFeedback'),
  assessmentReviewTask:(state,_event,phase)=>{state.calls.push({port:'assessmentReviewTask',selector:phase});return Promise.resolve([resolved]);},
  assessmentKpiApproval:port('assessmentKpiApproval'),legacyReviewStarted:port('legacyReviewStarted'),legacyReviewEvaluated:port('legacyReviewEvaluated'),legacyReviewDecidedLetter:port('legacyReviewDecidedLetter'),legacyReviewReminder:port('legacyReviewReminder'),
@@ -18,7 +18,7 @@ const readers:NotificationRecipientReaders<Probe>={
 };
 const registry=createNotificationRegistry(readers),recipes=Object.entries(registry).flatMap(([eventType,value])=>(Array.isArray(value)?value:[value]).map(spec=>({eventType,spec})));
 const eligible=(spec:NotificationSpec<Probe>):NotificationPayload=>spec.recipientGuard?{[spec.recipientGuard.field]:spec.recipientGuard.not?false:true}:{};
-const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','rewardPlanCompanyAdded','rewardPlanRebound','rewardConfigChanged','rewardLimitsReapplied','rewardOffcycleOpened','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase']);
+const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','rewardPlanCompanyAdded','rewardPlanRebound','rewardConfigChanged','rewardLimitsReapplied','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase']);
 
 // Reviewed domain identities, independent of the registry's runtime count/factory expansion.
 const expectedRecipeKeys=[
@@ -78,6 +78,9 @@ const expectedRecipeKeys=[
  'resignation.accepted|resignation.accepted',
  'resignation.rejected|resignation.rejected',
  'reward-access.suspended|rewards.access-suspended',
+ 'reward-data.final-taken|rewards.data-final',
+ 'reward-data.sync-failed|rewards.data-sync-failed',
+ 'reward-unit.data-updated|rewards.data-updated',
  'reward-offcycle.opened|rewards.offcycle-opened',
  'reward-plan.company-added|rewards.plan-company-added',
  'reward-unit.plan-rebound|rewards.plan-rebound',
@@ -137,6 +140,15 @@ it('refuses missing/unknown/inconsistent metadata rather than guessing subject o
  for(const value of [{},null,[],{recipientAudience:'other'},{recipientAudience:'reader'},{recipientAudience:'reader',recipientPort:'caller',recipients:port('caller')},{recipientAudience:'reader',recipientPort:'probation'},
   {recipientAudience:'subject',recipientPort:'probation'},{recipientAudience:'subject',recipients:port('caller')},{recipientAudience:'none',recipients:async()=>[]}])expect(()=>assertNotificationRecipeAudience(value,readers)).toThrow();
  expect(()=>assertNotificationRecipeAudience({recipientAudience:'subject'},readers)).not.toThrow();
+});
+
+it('says the Rewards data sync is still failing when the night before failed too (88e26a6f, one notice a night)',()=>{
+ const selected=createNotificationRegistry(readers)['reward-data.sync-failed'];
+ if(!selected||Array.isArray(selected))throw Error('One explicit sync-failed recipe required');
+ expect(selected.render({year:2026,klDay:'2026-12-04',attempt:1,stillFailing:false},event)).toMatchObject({severity:'action',title:'Rewards data sync failed',linkPath:'/admin/rewards/data-centre'});
+ const again=selected.render({year:2026,klDay:'2026-12-05',attempt:1,stillFailing:true},event);
+ expect(again).toMatchObject({severity:'action',title:'Rewards data sync still failing',linkPath:'/admin/rewards/data-centre'});
+ expect(again.body).toContain('2026-12-05');
 });
 
 const preparationRecipes=[

@@ -9,7 +9,7 @@ import {ZodError} from 'zod';
 import {getBrowserCommandSession,getSession} from '@/lib/session';
 import {publicErrorMessage} from '@/lib/public-error';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {decideRewardUnit,saveRewardEntryCell} from '@/packs/rewards/service';
+import {acceptRewardDataUpdate,decideRewardUnit,saveRewardEntryCell} from '@/packs/rewards/service';
 import {rewardSuccessorCandidates,type RewardSuccessorCandidate} from '@/packs/rewards/team-review';
 import {isSalaryReductionAttempt} from '@/packs/rewards/model';
 import {parseRewardCellValue,RewardCellInputError,type RewardCellField} from '@/packs/rewards/review-cell';
@@ -36,6 +36,17 @@ export async function decideTeamAction(data:FormData):Promise<ActionNavigation>{
   return go(data,`${page}?error=${encodeURIComponent(await errorText(error))}`);
  }
  return go(data,`${page}?toast=${encodeURIComponent(t(`toast.${action==='return'?(returnTo==='bg'?'returnedBg':'returnedBu'):action}`))}`);
+}
+
+/** 182c7136 — the approver at the review's current step accepts the 31 Dec data update (recorded on the review's
+ *  Activity) before approving; the owner (acceptRewardDataUpdate) authorizes first and pins the updated inputs. */
+export async function acceptDataUpdateAction(data:FormData):Promise<ActionNavigation>{
+ const unitId=String(data.get('unitId')??''),page=`/rewards/${encodeURIComponent(unitId)}`;
+ const t=await getTranslations('rewardTeamReview');
+ if(!UUID.test(unitId))return go(data,`/rewards?error=${encodeURIComponent(t('errors.invalid'))}`);
+ try{await acceptRewardDataUpdate(await getBrowserCommandSession(),unitId,Number(data.get('revision')));}
+ catch(error){return go(data,`${page}?error=${encodeURIComponent(await errorText(error))}`);}
+ return go(data,`${page}?toast=${encodeURIComponent(t('dataUpdate.acceptedToast'))}`);
 }
 
 /** A cell save at the CTRO step: the same owner as saveRewardCell, carrying the override reason. */

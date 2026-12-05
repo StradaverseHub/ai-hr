@@ -8487,6 +8487,13 @@
       "breakpoints": true
     },
     {
+      "idx": 11670,
+      "version": "7",
+      "when": 1795495008270,
+      "tag": "8270_reward_year_data_sync",
+      "breakpoints": true
+    },
+    {
       "idx": 11750,
       "version": "7",
       "when": 1795495008350,

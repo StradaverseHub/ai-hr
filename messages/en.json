@@ -26397,6 +26397,7 @@
         "notice": "Resignation tendered (now serving notice)",
         "grade": "Job grade changed",
         "salary": "Salary record changed",
+        "exclusion": "New salary change dated inside the salary-increase exclusion window",
         "other": "Other record details changed"
       },
       "confirmHelp": "Open a row to see the names. Confirming moves the snapshot date to this date and clears data verification for the people who changed.",
@@ -41696,6 +41697,13 @@
     "eyebrow": "Compensation review",
     "eyebrowCycle": "Cycle {cycle}",
     "dataAsAt": "Data as at {date}",
+    "dataAsAtProvisional": "Data as at {date} (provisional until then)",
+    "dataAsAtFinal": "Data as at {date} · Final",
+    "dataAsAtHint": "Using data as at {date}; final data will be taken as at {final}",
+    "dataAsAtHintNone": "Final data will be taken as at {final}",
+    "provisional": "Provisional",
+    "final": "Final",
+    "rewardYear": "Reward year",
     "greeting": {
       "greetingMorning": "Good morning, {name}",
       "greetingAfternoon": "Good afternoon, {name}",
@@ -41739,6 +41747,8 @@
     "caption": "Companies in view with their status, due date, headcount and company form",
     "columns": {
       "company": "Company",
+      "year": "Reward year",
+      "dataAsAt": "Data as at",
       "status": "Status",
       "due": "Due",
       "headcount": "HC",
@@ -41839,6 +41849,15 @@
       },
       "open": "Open Off-Cycle Reviews ›",
       "notOpen": "Off-cycle requests open once the year-end cycle closes and Group Rewards opens the new budget year."
+    },
+    "export": "Export",
+    "dataUpdated": "Updated to 31 Dec data – {count, plural, one {# person} other {# people}} changed",
+    "dataUpdatedAccept": "approver to accept",
+    "exportColumns": {
+      "businessUnit": "Business unit",
+      "dataState": "Data state",
+      "dataUsing": "Using data as at",
+      "dataUpdated": "People changed by the 31 Dec data"
     }
   },
   "rewardDeskBudgets": {
@@ -50047,6 +50066,7 @@
       "offcycle": "An off-cycle change effective in the window blocks the year-end increment",
       "performanceYear": "Joiners after the start get a prorated bonus",
       "snapshotDate": "The date the review is measured against (due dates count from here)",
+      "snapshotDateFixed": "Every review is measured on 31 December of its reward year. Until then, companies still being prepared are updated every night; the final data is taken as at 31 December in the first night after it.",
       "caseDecisionBy": "Must be before the Company CEO due date",
       "due_bu": "With Company CEO",
       "due_returned": "Returned to Company CEO",
@@ -50084,7 +50104,8 @@
       "locked": "That change was not saved. Try again.",
       "failed": "That change was not saved. Try again."
     },
-    "clear": "Clear"
+    "clear": "Clear",
+    "fixed": "Fixed: {date}"
   },
   "rewardTeamReview": {
     "title": "Team Review",
@@ -50329,7 +50350,34 @@
       "flags": "Flags on this person · {count}",
       "notes": "Notes"
     },
-    "rewardYear": "Reward year {year}"
+    "rewardYear": "Reward year {year}",
+    "dataUpdate": {
+      "title": "Updated to 31 Dec data – {count, plural, one {# person} other {# people}} changed",
+      "line": "The final data as at {date} was taken {at}. The earlier data is kept.",
+      "lineCorrection": "Group Rewards refreshed the data as at {date} on {at}, with a reason (see Activity). The earlier data is kept.",
+      "acceptFirst": "Accept the update before approving, or return the review as usual.",
+      "awaitingAccept": "The approver at this step accepts the update before approving.",
+      "accepted": "Accepted {at}.",
+      "accept": "Accept the update",
+      "acceptedToast": "Update accepted. You can now approve.",
+      "show": "See each changed person before and after",
+      "caption": "Changed people, before and after the 31 Dec data",
+      "columns": {
+        "person": "Person",
+        "what": "What changed",
+        "grade": "Grade",
+        "basic": "Basic",
+        "merit": "Merit",
+        "newBasic": "New basic",
+        "bonus": "Bonus"
+      },
+      "noBonus": "Not eligible",
+      "joined": "joined",
+      "left": "left",
+      "hidden": "{count, plural, one {# more person} other {# more people}} changed whom you cannot see on this review.",
+      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Changed in 31 Dec data\".",
+      "personTag": "Changed in 31 Dec data"
+    }
   },
   "rewardApprovals": {
     "title": "Approvals",
@@ -50437,7 +50485,9 @@
       "help": "Everyone nominated for promotion in your companies’ year-end reviews, with current and proposed grade and the reason. A name opens that person’s card.",
       "noAccess": "Promotions is not available to you.",
       "noAccessHelp": "Promotions is open to Group Rewards with the Promotion nominations row in Access."
-    }
+    },
+    "yearColumn": "Reward year",
+    "dataAsAtColumn": "Data as at"
   },
   "rewardActivity": {
     "title": "Activity",
@@ -50971,17 +51021,19 @@
       "system": "The request could not be saved. Try again."
     },
     "noAccess": "You don’t have access to Off-Cycle",
-    "noAccessHelp": "Off-Cycle follows your role’s row in Reward Desk › Access. Ask Group Rewards if you need it."
+    "noAccessHelp": "Off-Cycle follows your role’s row in Reward Desk › Access. Ask Group Rewards if you need it.",
+    "budgetYearLine": "Budget year {year}",
+    "dataAsAtLine": "Data as at {date}"
   },
   "rewardDataCentre": {
     "title": "Data Centre",
-    "description": "The data this review runs on. Employee data flows in from Employee Core and company data from Organisation & route; only the salary structure is uploaded here.",
     "noAccess": "You don't have access to the Data Centre",
     "noAccessHelp": "Group Rewards and the PBPs of a company in an annual review can open it. Ask Group Rewards if you need access.",
     "tabs": {
       "sets": "Data sets",
       "check": "Data check",
-      "blockers": "{count, plural, one {# blocker} other {# blockers}}"
+      "blockers": "{count, plural, one {# blocker} other {# blockers}}",
+      "changes": "What changed"
     },
     "cycle": "Cycle",
     "show": "Show",
@@ -51203,39 +51255,12 @@
         "notice": "Started notice",
         "grade": "Grade changed",
         "salary": "Salary changed",
+        "exclusion": "Salary changed inside the exclusion window",
         "other": "Other record change"
       }
     },
     "sets": {
-      "note": "Employee data and company data are read from the system, so neither needs an upload. Promotion nominations are made on each person’s card in Team Review. The salary structure is uploaded or edited below and kept in AIHR as a dated, logged version.",
-      "fieldsReceived": "Fields received",
-      "fieldsUsed": "Fields used",
-      "employee": {
-        "title": "Employee data",
-        "source": "From Employee Core",
-        "description": "Staff details, PIP / ER / working notice / senior plan flags, grade, hire and confirmation dates, department, branch and cost centre, read from Employee Core as at the review snapshot date. No upload is needed.",
-        "read": "Read from Employee Core",
-        "readLine": "{people} people in {companies, plural, one {# company} other {# companies}} · as at the snapshot {date}",
-        "corrections": "Corrections are made in Employee Core, not here."
-      },
-      "employeeFields": {
-        "name": "Name",
-        "code": "Employee ID",
-        "company": "Company",
-        "businessUnit": "Business unit",
-        "grade": "Job grade",
-        "hire": "Hire date",
-        "confirmation": "Confirmation date",
-        "department": "Department",
-        "branch": "Branch",
-        "costCentre": "Cost centre",
-        "notice": "Working notice",
-        "pip": "PIP",
-        "er": "ER",
-        "senior": "Senior plan",
-        "directReports": "BU CEO / EC direct report",
-        "ratings": "Ratings"
-      },
+      "note": "Employee and company data sync automatically from Employee Core and Organisation & route. Only the salary structure is maintained here.",
       "ratings": {
         "title": "Ratings and reward history",
         "source": "From calibration and past reviews",
@@ -51245,23 +51270,31 @@
         "history": "Reward history · last three years",
         "historyLine": "From past reviews in AIHR, and the earlier history upload for years before AIHR",
         "upload": "Upload history for years before AIHR"
-      },
-      "company": {
-        "title": "Company data",
-        "source": "From Organisation structure",
-        "description": "PAT target and achieved, the PBP and the bonus structure are read from Organisation & route. No upload is needed.",
-        "read": "Read from Organisation & route",
-        "readLine": "{companies, plural, one {# company} other {# companies}} in {units, plural, one {# business unit} other {# business units}}",
-        "open": "Open Organisation & route"
-      },
-      "companyFields": {
-        "company": "Company",
-        "businessUnit": "Business unit",
-        "pat": "PAT target and achieved",
-        "pbp": "PBP",
-        "bonusStructure": "Bonus structure",
-        "route": "Approval route"
       }
+    },
+    "sync": {
+      "asAt": "Data as at 31 Dec {year}",
+      "provisional": "Provisional",
+      "final": "Final",
+      "taken": "taken {at}",
+      "lastSynced": "last synced {at}",
+      "running": "syncing now",
+      "none": "first sync tonight at 02:00",
+      "partial": "{count, plural, one {# company} other {# companies}} not updated – see Data check",
+      "failed": "Sync failed {at} – retrying at {retry}",
+      "stillFailing": "Still failing – we’ll try again tonight. Contact support if this continues.",
+      "using": "Using data as at {date}",
+      "legacy": "{year} ended before the automatic sync. Each review keeps the data it was prepared with.",
+      "provisionalHelp": "Employee data syncs every night at 02:00 (Kuala Lumpur time) for companies still being prepared. The final data is taken as at 31 Dec {year} in the first night after it.",
+      "notSyncedTitle": "Not updated by the last sync",
+      "fixAtSource": "These companies keep their previous data. Fix the record in Employee Core or Organization; the next nightly sync picks it up.",
+      "reasons": {
+        "structure_pending": "An employee’s Group structure tag is not confirmed",
+        "overlapping_assignment": "An employee has overlapping assignments",
+        "review_changed": "The review was being changed during the sync; it is tried again tonight",
+        "other": "Another record problem"
+      },
+      "correct": "Refresh 31 Dec data"
     },
     "structure": {
       "title": "Salary structure",
@@ -51321,6 +51354,68 @@
         "order": "minimum must be below midpoint and midpoint below maximum",
         "group": "the group structure needs every grade from JG H to JG 22"
       }
+    },
+    "changes": {
+      "note": "What the nightly sync, the 31 December final data and each late refresh changed. Reviews approved for payroll are never changed: their differences are listed here for you to decide.",
+      "none": "No data update has changed a review of this year yet.",
+      "empty": "Nothing matches these filters.",
+      "filters": "What changed filters",
+      "by": "Show",
+      "byCompany": "By company",
+      "byPerson": "By person",
+      "outcome": "Outcome",
+      "outcomes": {
+        "all": "All",
+        "applied": "Updated",
+        "pending": "Not applied – approved for payroll",
+        "failed": "Not updated"
+      },
+      "run": "Run",
+      "allRuns": "All runs",
+      "mode": {
+        "nightly": "Nightly sync",
+        "final": "31 Dec final data",
+        "correction": "Late refresh"
+      },
+      "asOf": "as at {date}",
+      "total": "{count, plural, one {# row} other {# rows}}",
+      "totalCapped": "1,000+ rows",
+      "captionCompany": "What changed, by company",
+      "captionPerson": "What changed, by person",
+      "columns": {
+        "company": "Company",
+        "person": "Person",
+        "run": "Run",
+        "outcome": "Outcome",
+        "people": "People changed",
+        "what": "What changed",
+        "open": "Open the review"
+      },
+      "open": "Open",
+      "accepted": "Accepted by the approver {at}",
+      "awaitingAccept": "Waiting for the approver to accept",
+      "first": "First page"
+    },
+    "correct": {
+      "title": "Refresh 31 Dec data",
+      "help": "After the final data, correct one company's 31 Dec data when a record was fixed late. Preview the changes, then apply them with a reason. They are applied the same way as the final data, and Activity records your name and reason.",
+      "review": "Company review",
+      "pick": "Choose a company",
+      "preview": "Preview changes",
+      "previewTitle": "{company}: changes to the data as at {date}",
+      "stage": {
+        "open": "This review is still being prepared: the changed people are updated and need verifying again.",
+        "route": "This review is released or with an approver: it stays at its step, the changed people are marked \"Changed in 31 Dec data\" and the approver accepts the update before approving.",
+        "settled": "This review is approved for payroll: nothing on it changes. The differences are listed in What changed for you to decide."
+      },
+      "nothing": "No changes: the review already matches the 31 Dec data.",
+      "hidden": "{count, plural, one {# more person} other {# more people}} changed whom you cannot see on this review.",
+      "reason": "Reason (at least 10 characters)",
+      "applyHelp": "Applied in one step for this company only. Approvers on its route are told.",
+      "apply": "Apply the refresh",
+      "link": "Refresh 31 Dec data",
+      "applied": "31 Dec data refreshed: {count, plural, one {# person} other {# people}} changed.",
+      "listed": "Approved for payroll, so nothing was changed: {count, plural, one {# difference} other {# differences}} listed in What changed."
     }
   },
   "rewardMatrices": {

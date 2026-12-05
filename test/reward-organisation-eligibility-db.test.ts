@@ -114,6 +114,13 @@ describe('cycle settings',()=>{
   const e=await refused(saveRewardCycleSettings(gr,{cycleId,expectedRevision:0,settings:{...first,caseDecisionBy:first.due.bu},source:'dates'}),'invalid');
   expect(e.issues).toEqual([{field:'caseDecisionBy',key:'caseAfterBu',values:{date:first.due.bu}}]);
   await refused(saveRewardCycleSettings(gr,{cycleId,expectedRevision:0,settings:{...first,blockedTo:`${year}-09-01`},source:'dates'}),'invalid');
+  // 182c7136: the review snapshot date is fixed at 31 December of the cycle's year: another date, or another year's
+  // 31 December, is refused by the service and again by the database (8270: the CHECK and the year trigger).
+  expect(first.snapshotDate).toBe(`${year}-12-31`);
+  expect((await refused(saveRewardCycleSettings(gr,{cycleId,expectedRevision:0,settings:{...first,snapshotDate:`${year}-11-30`},source:'dates'}),'invalid')).issues)
+   .toEqual([{field:'snapshotDate',key:'missing'}]);
+  expect((await refused(saveRewardCycleSettings(gr,{cycleId,expectedRevision:0,settings:{...first,snapshotDate:`${year-1}-12-31`},source:'dates'}),'invalid')).issues)
+   .toEqual([{field:'snapshotDate',key:'missing',values:{scope:'cycle'}}]);
   await refused(saveRewardCycleSettings(f.who.ctro,{cycleId,expectedRevision:0,settings:first,source:'dates'}),'forbidden');
   expect((await value()).revision).toBe(0);expect(await logCount()).toBe(logs);
  });

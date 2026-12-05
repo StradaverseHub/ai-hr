@@ -11,6 +11,7 @@ import {rewardHomeDue,REWARD_HOME_STAGE_TONE,type RewardHomeTone} from '@/packs/
 import type {RewardRole} from '@/packs/rewards/model';
 import {rewardPromotionNominations} from '@/packs/rewards/service';
 import {RewardReviewActions} from '@/app/admin/rewards/review-actions';
+import {rewardDataAsAt} from '@/packs/rewards/data-sync-model';
 import {DuePill,HomePill} from '../home/pills';
 
 /** List view (board ab2ec873, what All reviews offered): cycle, others ("Show finished, cancelled and unreleased
@@ -29,10 +30,10 @@ const ORDER=['draft','returned','bg','gr','ctro','ec','approved'];
 const STEP_NUMBER:Record<string,number>={draft:1,returned:1,bg:2,gr:3,ctro:4,ec:5,approved:6};
 /** v42: every column of the Approvals table sorts (sort=<column>&dir=asc|desc); without a choice, business unit, route
  *  order, then company. Figures absent ("—": before release or on an unchecked upload) and missing dates sort last. */
-const SORTS=['company','stage','due','people','salary','bonus','exceptions','blocking'] as const;
+const SORTS=['company','year','dataAsAt','stage','due','people','salary','bonus','exceptions','blocking'] as const;
 type SortKey=typeof SORTS[number];
 const SORT_VALUE:Record<SortKey,(row:RewardApprovalsRow)=>string|number|null>={
- company:row=>row.company,stage:row=>ORDER.indexOf(row.stage),due:row=>row.stage==='approved'?row.payrollDue:row.due,people:row=>row.headcount,
+ company:row=>row.company,year:()=>0,dataAsAt:row=>row.dataDate??null,stage:row=>ORDER.indexOf(row.stage),due:row=>row.stage==='approved'?row.payrollDue:row.due,people:row=>row.headcount,
  salary:row=>row.figures?.increaseCents??null,bonus:row=>row.figures?.bonusCents??null,exceptions:row=>row.figures?.exceptions??null,blocking:row=>row.figures?.blocking??null};
 const defaultOrder=(a:RewardApprovalsRow,b:RewardApprovalsRow)=>a.businessUnit.localeCompare(b.businessUnit)||ORDER.indexOf(a.stage)-ORDER.indexOf(b.stage)||a.company.localeCompare(b.company)||a.id.localeCompare(b.id);
 function sortRows(rows:RewardApprovalsRow[],sort:SortKey|null,dir:'asc'|'desc'){
@@ -115,6 +116,16 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
   }
   return <div className="text-center text-muted-foreground" aria-label={t('pending')}>○</div>;
  };
+ // 182c7136: the reward year and its data date (31 December, provisional until the final data is taken), with the
+ // "Updated to 31 Dec data" flag of a review the final data or a late correction changed (the Home read's values).
+ const year=board.cycle?.year??null,yearState=board.yearData?.state??'provisional';
+ const longDate=(iso:string)=>dateTimeFormatter(tag,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso}T00:00:00Z`));
+ const updated=(row:RewardApprovalsRow)=>row.dataUpdate?<span className="mt-1 block" data-testid="reward-approvals-data-updated"><HomePill tone={row.dataUpdate.pendingAccept?'warn':'info'} className="text-[10.5px]">
+  {h('dataUpdated',{count:row.dataUpdate.changed})}{row.dataUpdate.pendingAccept?` · ${h('dataUpdatedAccept')}`:''}</HomePill></span>:null;
+ const dataCell=(row:RewardApprovalsRow)=>{if(year===null)return <td className="px-2 py-2 text-muted-foreground">—</td>;const asAt=rewardDataAsAt(year,row.dataDate??null,yearState);
+  return <td className="px-2 py-2 whitespace-nowrap" data-testid="reward-approvals-data-as-at" data-state={asAt.state}
+   title={asAt.state==='provisional'?(asAt.using?h('dataAsAtHint',{date:longDate(asAt.using),final:longDate(`${year}-12-31`)}):h('dataAsAtHintNone',{final:longDate(`${year}-12-31`)})):undefined}>
+   {longDate(asAt.date)}{asAt.state!=='legacy'&&<span className="block text-xs text-muted-foreground">{h(asAt.state==='final'?'final':'provisional')}</span>}{updated(row)}</td>;};
  const th='whitespace-normal break-words px-2 py-2 align-bottom text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted-foreground';
  // A sortable column heading: a link that sorts by it (ascending first, then descending), with aria-sort on the heading.
  const sortable=(key:SortKey,label:string,className:string,extra:{rowSpan?:number}={})=><th key={key} scope="col" {...extra} className={`${th} ${className}`}
@@ -126,13 +137,14 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
    <tr>{STEPS.map(([stage,seat],i)=><th key={stage} scope="col" className={`${th} text-center`}><span className="mx-auto mb-0.5 block w-fit rounded-full bg-muted px-1.5 text-[10px]">{i+1}</span><span className="block">{t(`steps.${seat}.name`)}</span><span className="block font-normal normal-case tracking-normal">{t(`steps.${seat}.does`)}</span></th>)}</tr></thead>
   <tbody>{groups.flatMap(group=>[<tr key={`g-${group}`} className="bg-primary/5"><th colSpan={11} scope="colgroup" className="px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-primary">{group}</th></tr>,
    ...list.filter(row=>row.businessUnit===group).map(row=><tr key={row.id} className={`border-t border-border align-top ${row.waiting&&(row.figures?.blocking??0)>0?'bg-red-50/60 dark:bg-red-950/20':''}`}>
-    <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.headcount==null?'—':t('people',{count:row.headcount})}</span></th>
+    <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.headcount==null?'—':t('people',{count:row.headcount})}</span>{updated(row)}</th>
     <td className="px-2 py-2 text-right tabular-nums">{salary(row)}</td><td className="px-2 py-2 text-right tabular-nums">{bonus(row)}</td><td className="px-2 py-2 text-right">{flags(row)}</td>
     {STEPS.map((_,i)=><td key={i} className="px-1 py-2">{stepCell(row,i)}</td>)}<td className="px-2 py-2 text-right">{actions(row)}</td></tr>)])}</tbody></table></div>;};
- const list=(items:RewardApprovalsRow[])=><div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[52rem] text-sm">
-  <thead><tr>{([['company','company'],['stage','stage'],['due','dueColumn'],['people','peopleColumn'],['salary','salary'],['bonus','bonus'],['exceptions','exceptions'],['blocking','blocking']] as const).map(([key,label])=>sortable(key,t(label),['people','salary','bonus','exceptions','blocking'].includes(key)?'text-right':'text-left'))}<th scope="col" className={`${th} text-right`}>{t('action')}</th>{manage.size>0&&<th scope="col" className={`${th} text-left`}>{t('others.manage')}</th>}</tr></thead>
+ const list=(items:RewardApprovalsRow[])=><div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[62rem] text-sm">
+  <thead><tr>{([['company','company'],['year','yearColumn'],['dataAsAt','dataAsAtColumn'],['stage','stage'],['due','dueColumn'],['people','peopleColumn'],['salary','salary'],['bonus','bonus'],['exceptions','exceptions'],['blocking','blocking']] as const).map(([key,label])=>sortable(key,t(label),['people','salary','bonus','exceptions','blocking'].includes(key)?'text-right':'text-left'))}<th scope="col" className={`${th} text-right`}>{t('action')}</th>{manage.size>0&&<th scope="col" className={`${th} text-left`}>{t('others.manage')}</th>}</tr></thead>
   <tbody className="divide-y divide-border">{items.map(row=>{const due=row.due&&row.stage!=='approved'?rewardHomeDue(row.due,board.today):null;return <tr key={row.id} className="align-top">
    <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.businessUnit}</span></th>
+   <td className="px-2 py-2 tabular-nums">{year??'—'}</td>{dataCell(row)}
    <td className="px-2 py-2"><HomePill tone={REWARD_HOME_STAGE_TONE[row.stage]}>{h(`stage.${row.stage}`)}</HomePill><span className="block text-xs text-muted-foreground">{t('stepOf',{step:STEP_NUMBER[row.stage]??1,steps:6})}</span></td>
    <td className="px-2 py-2">{due?<DuePill due={due} prefix={false}/>:<span className="text-muted-foreground">—</span>}</td>
    <td className="px-2 py-2 text-right tabular-nums">{row.headcount??'—'}</td><td className="px-2 py-2 text-right tabular-nums">{salary(row)}</td><td className="px-2 py-2 text-right tabular-nums">{bonus(row)}</td>

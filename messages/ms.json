@@ -26397,6 +26397,7 @@
         "notice": "Meletak jawatan (sedang dalam tempoh notis)",
         "grade": "Gred jawatan berubah",
         "salary": "Rekod gaji berubah",
+        "exclusion": "Perubahan gaji baharu bertarikh dalam tempoh pengecualian kenaikan gaji",
         "other": "Butiran rekod lain berubah"
       },
       "confirmHelp": "Buka baris untuk melihat nama. Pengesahan memindahkan tarikh petikan ke tarikh ini dan mengosongkan pengesahan data bagi mereka yang berubah.",
@@ -41696,6 +41697,13 @@
     "eyebrow": "Semakan pampasan",
     "eyebrowCycle": "Kitaran {cycle}",
     "dataAsAt": "Data pada {date}",
+    "dataAsAtProvisional": "Data setakat {date} (sementara sehingga itu)",
+    "dataAsAtFinal": "Data setakat {date} · Muktamad",
+    "dataAsAtHint": "Menggunakan data setakat {date}; data muktamad akan diambil setakat {final}",
+    "dataAsAtHintNone": "Data muktamad akan diambil setakat {final}",
+    "provisional": "Sementara",
+    "final": "Muktamad",
+    "rewardYear": "Tahun ganjaran",
     "greeting": {
       "greetingMorning": "Selamat pagi, {name}",
       "greetingAfternoon": "Selamat petang, {name}",
@@ -41739,6 +41747,8 @@
     "caption": "Syarikat yang dipaparkan dengan status, tarikh akhir, bilangan pekerja dan borang syarikat",
     "columns": {
       "company": "Syarikat",
+      "year": "Tahun ganjaran",
+      "dataAsAt": "Data setakat",
       "status": "Status",
       "due": "Tarikh akhir",
       "headcount": "Bil.",
@@ -41839,6 +41849,15 @@
       },
       "open": "Buka Semakan Luar Kitaran ›",
       "notOpen": "Permohonan luar kitaran dibuka setelah kitaran akhir tahun ditutup dan Group Rewards membuka tahun bajet baharu."
+    },
+    "export": "Eksport",
+    "dataUpdated": "Dikemas kini kepada data 31 Dis – {count, plural, other {# orang}} berubah",
+    "dataUpdatedAccept": "menunggu penerimaan pelulus",
+    "exportColumns": {
+      "businessUnit": "Unit perniagaan",
+      "dataState": "Status data",
+      "dataUsing": "Menggunakan data setakat",
+      "dataUpdated": "Orang yang berubah oleh data 31 Dis"
     }
   },
   "rewardDeskBudgets": {
@@ -50047,6 +50066,7 @@
       "offcycle": "Perubahan luar kitaran yang berkuat kuasa dalam tetingkap ini menyekat kenaikan akhir tahun",
       "performanceYear": "Pekerja yang menyertai selepas tarikh mula mendapat bonus pro rata",
       "snapshotDate": "Tarikh semakan diukur (tarikh akhir dikira dari sini)",
+      "snapshotDateFixed": "Setiap semakan diukur pada 31 Disember tahun ganjarannya. Sehingga itu, syarikat yang masih disediakan dikemas kini setiap malam; data muktamad diambil setakat 31 Disember pada malam pertama selepasnya.",
       "caseDecisionBy": "Mesti sebelum tarikh akhir CEO Syarikat",
       "due_bu": "Dengan CEO Syarikat",
       "due_returned": "Dipulangkan kepada CEO Syarikat",
@@ -50084,7 +50104,8 @@
       "locked": "Perubahan itu tidak disimpan. Cuba lagi.",
       "failed": "Perubahan itu tidak disimpan. Cuba lagi."
     },
-    "clear": "Kosongkan"
+    "clear": "Kosongkan",
+    "fixed": "Tetap: {date}"
   },
   "rewardTeamReview": {
     "title": "Semakan Pasukan",
@@ -50329,7 +50350,34 @@
       "flags": "Bendera pada individu ini · {count}",
       "notes": "Nota"
     },
-    "rewardYear": "Tahun ganjaran {year}"
+    "rewardYear": "Tahun ganjaran {year}",
+    "dataUpdate": {
+      "title": "Dikemas kini kepada data 31 Dis – {count, plural, other {# orang}} berubah",
+      "line": "Data akhir setakat {date} diambil {at}. Data terdahulu disimpan.",
+      "lineCorrection": "Group Rewards memuat semula data setakat {date} pada {at}, dengan sebab (lihat Aktiviti). Data terdahulu disimpan.",
+      "acceptFirst": "Terima kemas kini sebelum meluluskan, atau pulangkan semakan seperti biasa.",
+      "awaitingAccept": "Pelulus pada langkah ini menerima kemas kini sebelum meluluskan.",
+      "accepted": "Diterima {at}.",
+      "accept": "Terima kemas kini",
+      "acceptedToast": "Kemas kini diterima. Anda kini boleh meluluskan.",
+      "show": "Lihat setiap orang yang berubah sebelum dan selepas",
+      "caption": "Orang yang berubah, sebelum dan selepas data 31 Dis",
+      "columns": {
+        "person": "Orang",
+        "what": "Apa yang berubah",
+        "grade": "Gred",
+        "basic": "Gaji pokok",
+        "merit": "Merit",
+        "newBasic": "Gaji pokok baharu",
+        "bonus": "Bonus"
+      },
+      "noBonus": "Tidak layak",
+      "joined": "menyertai",
+      "left": "keluar",
+      "hidden": "{count, plural, other {# lagi orang}} yang anda tidak boleh lihat pada semakan ini turut berubah.",
+      "help": "Angka dikira dengan pengiraan yang sama seperti semakan. Orang yang berubah kekal ditanda \"Berubah dalam data 31 Dis\".",
+      "personTag": "Berubah dalam data 31 Dis"
+    }
   },
   "rewardApprovals": {
     "title": "Kelulusan",
@@ -50437,7 +50485,9 @@
       "help": "Semua yang dicalonkan untuk kenaikan pangkat dalam semakan akhir tahun syarikat anda, dengan gred semasa, gred dicadangkan dan sebabnya. Nama membuka kad orang itu.",
       "noAccess": "Kenaikan pangkat tidak tersedia untuk anda.",
       "noAccessHelp": "Kenaikan pangkat dibuka kepada Group Rewards dengan baris Pencalonan kenaikan pangkat dalam Akses."
-    }
+    },
+    "yearColumn": "Tahun ganjaran",
+    "dataAsAtColumn": "Data setakat"
   },
   "rewardActivity": {
     "title": "Aktiviti",
@@ -50971,17 +51021,19 @@
       "system": "Permohonan tidak dapat disimpan. Cuba lagi."
     },
     "noAccess": "Anda tiada akses ke Off-Cycle",
-    "noAccessHelp": "Off-Cycle mengikut baris peranan anda dalam Reward Desk › Akses. Minta Group Rewards jika anda memerlukannya."
+    "noAccessHelp": "Off-Cycle mengikut baris peranan anda dalam Reward Desk › Akses. Minta Group Rewards jika anda memerlukannya.",
+    "budgetYearLine": "Tahun bajet {year}",
+    "dataAsAtLine": "Data setakat {date}"
   },
   "rewardDataCentre": {
     "title": "Pusat Data",
-    "description": "Data yang digunakan oleh semakan ini. Data pekerja dialirkan dari Employee Core dan data syarikat dari Organisasi & laluan; hanya struktur gaji dimuat naik di sini.",
     "noAccess": "Anda tiada akses ke Pusat Data",
     "noAccessHelp": "Group Rewards dan PBP bagi syarikat dalam semakan tahunan boleh membukanya. Minta Group Rewards jika anda memerlukan akses.",
     "tabs": {
       "sets": "Set data",
       "check": "Semakan data",
-      "blockers": "{count, plural, one {# penghalang} other {# penghalang}}"
+      "blockers": "{count, plural, one {# penghalang} other {# penghalang}}",
+      "changes": "Apa yang berubah"
     },
     "cycle": "Kitaran",
     "show": "Tunjukkan",
@@ -51203,39 +51255,12 @@
         "notice": "Mula notis",
         "grade": "Gred berubah",
         "salary": "Gaji berubah",
+        "exclusion": "Gaji berubah dalam tempoh pengecualian",
         "other": "Perubahan rekod lain"
       }
     },
     "sets": {
-      "note": "Data pekerja dan data syarikat dibaca daripada sistem, jadi kedua-duanya tidak perlu dimuat naik. Pencalonan kenaikan pangkat dibuat pada kad setiap individu dalam Semakan Pasukan. Struktur gaji dimuat naik atau disunting di bawah dan disimpan dalam AIHR sebagai versi yang bertarikh dan direkodkan.",
-      "fieldsReceived": "Medan diterima",
-      "fieldsUsed": "Medan digunakan",
-      "employee": {
-        "title": "Data pekerja",
-        "source": "Dari Employee Core",
-        "description": "Butiran kakitangan, penanda PIP / ER / notis kerja / pelan senior, gred, tarikh lantikan dan pengesahan, jabatan, cawangan dan pusat kos, dibaca dari Employee Core setakat tarikh petikan semakan. Tiada muat naik diperlukan.",
-        "read": "Dibaca dari Employee Core",
-        "readLine": "{people} orang dalam {companies, plural, one {# syarikat} other {# syarikat}} · setakat petikan {date}",
-        "corrections": "Pembetulan dibuat dalam Employee Core, bukan di sini."
-      },
-      "employeeFields": {
-        "name": "Nama",
-        "code": "ID pekerja",
-        "company": "Syarikat",
-        "businessUnit": "Unit perniagaan",
-        "grade": "Gred jawatan",
-        "hire": "Tarikh lantikan",
-        "confirmation": "Tarikh pengesahan",
-        "department": "Jabatan",
-        "branch": "Cawangan",
-        "costCentre": "Pusat kos",
-        "notice": "Notis kerja",
-        "pip": "PIP",
-        "er": "ER",
-        "senior": "Pelan senior",
-        "directReports": "Laporan langsung BU CEO / EC",
-        "ratings": "Penarafan"
-      },
+      "note": "Data pekerja dan syarikat diselaraskan secara automatik daripada Employee Core dan Organisation & route. Hanya struktur gaji diselenggara di sini.",
       "ratings": {
         "title": "Penarafan dan sejarah ganjaran",
         "source": "Dari kalibrasi dan semakan lalu",
@@ -51245,23 +51270,31 @@
         "history": "Sejarah ganjaran · tiga tahun terakhir",
         "historyLine": "Daripada semakan lalu dalam AIHR, dan muat naik sejarah terdahulu bagi tahun sebelum AIHR",
         "upload": "Muat naik sejarah bagi tahun sebelum AIHR"
-      },
-      "company": {
-        "title": "Data syarikat",
-        "source": "Dari Struktur organisasi",
-        "description": "Sasaran dan pencapaian PAT, PBP dan struktur bonus dibaca dari Organisasi & laluan. Tiada muat naik diperlukan.",
-        "read": "Dibaca dari Organisasi & laluan",
-        "readLine": "{companies, plural, one {# syarikat} other {# syarikat}} dalam {units, plural, one {# unit perniagaan} other {# unit perniagaan}}",
-        "open": "Buka Organisasi & laluan"
-      },
-      "companyFields": {
-        "company": "Syarikat",
-        "businessUnit": "Unit perniagaan",
-        "pat": "Sasaran dan pencapaian PAT",
-        "pbp": "PBP",
-        "bonusStructure": "Struktur bonus",
-        "route": "Laluan kelulusan"
       }
+    },
+    "sync": {
+      "asAt": "Data setakat 31 Dis {year}",
+      "provisional": "Sementara",
+      "final": "Muktamad",
+      "taken": "diambil {at}",
+      "lastSynced": "kali terakhir diselaraskan {at}",
+      "running": "sedang diselaraskan",
+      "none": "penyelarasan pertama malam ini pada 02:00",
+      "partial": "{count, plural, other {# syarikat}} tidak dikemas kini – lihat Semakan data",
+      "failed": "Penyelarasan gagal {at} – mencuba semula pada {retry}",
+      "stillFailing": "Masih gagal – kami akan mencuba lagi malam ini. Hubungi sokongan jika ini berterusan.",
+      "using": "Menggunakan data setakat {date}",
+      "legacy": "{year} berakhir sebelum penyelarasan automatik. Setiap semakan mengekalkan data yang digunakan semasa disediakan.",
+      "provisionalHelp": "Data pekerja diselaraskan setiap malam pada 02:00 (waktu Kuala Lumpur) bagi syarikat yang masih disediakan. Data muktamad diambil setakat 31 Dis {year} pada malam pertama selepasnya.",
+      "notSyncedTitle": "Tidak dikemas kini oleh penyelarasan terakhir",
+      "fixAtSource": "Syarikat ini mengekalkan data sebelumnya. Betulkan rekod dalam Employee Core atau Organisasi; penyelarasan malam berikutnya akan mengambilnya.",
+      "reasons": {
+        "structure_pending": "Tag Struktur Kumpulan seorang pekerja belum disahkan",
+        "overlapping_assignment": "Seorang pekerja mempunyai tugasan yang bertindih",
+        "review_changed": "Semakan sedang diubah semasa penyelarasan; ia akan dicuba lagi malam ini",
+        "other": "Masalah rekod lain"
+      },
+      "correct": "Muat semula data 31 Dis"
     },
     "structure": {
       "title": "Struktur gaji",
@@ -51321,6 +51354,68 @@
         "order": "minimum mestilah di bawah titik tengah dan titik tengah di bawah maksimum",
         "group": "struktur kumpulan memerlukan setiap gred dari JG H hingga JG 22"
       }
+    },
+    "changes": {
+      "note": "Apa yang diubah oleh penyegerakan malam, data akhir 31 Disember dan setiap muat semula lewat. Semakan yang diluluskan untuk gaji tidak pernah diubah: perbezaannya disenaraikan di sini untuk anda putuskan.",
+      "none": "Belum ada kemas kini data yang mengubah semakan tahun ini.",
+      "empty": "Tiada yang sepadan dengan penapis ini.",
+      "filters": "Penapis apa yang berubah",
+      "by": "Tunjuk",
+      "byCompany": "Mengikut syarikat",
+      "byPerson": "Mengikut orang",
+      "outcome": "Hasil",
+      "outcomes": {
+        "all": "Semua",
+        "applied": "Dikemas kini",
+        "pending": "Tidak digunakan – diluluskan untuk gaji",
+        "failed": "Tidak dikemas kini"
+      },
+      "run": "Larian",
+      "allRuns": "Semua larian",
+      "mode": {
+        "nightly": "Penyegerakan malam",
+        "final": "Data akhir 31 Dis",
+        "correction": "Muat semula lewat"
+      },
+      "asOf": "setakat {date}",
+      "total": "{count, plural, other {# baris}}",
+      "totalCapped": "1,000+ baris",
+      "captionCompany": "Apa yang berubah, mengikut syarikat",
+      "captionPerson": "Apa yang berubah, mengikut orang",
+      "columns": {
+        "company": "Syarikat",
+        "person": "Orang",
+        "run": "Larian",
+        "outcome": "Hasil",
+        "people": "Orang berubah",
+        "what": "Apa yang berubah",
+        "open": "Buka semakan"
+      },
+      "open": "Buka",
+      "accepted": "Diterima oleh pelulus {at}",
+      "awaitingAccept": "Menunggu pelulus menerima",
+      "first": "Halaman pertama"
+    },
+    "correct": {
+      "title": "Muat semula data 31 Dis",
+      "help": "Selepas data akhir, betulkan data 31 Dis sesebuah syarikat apabila rekod dibetulkan lewat. Pratonton perubahan, kemudian gunakannya dengan sebab. Ia digunakan dengan cara yang sama seperti data akhir, dan Aktiviti merekodkan nama dan sebab anda.",
+      "review": "Semakan syarikat",
+      "pick": "Pilih syarikat",
+      "preview": "Pratonton perubahan",
+      "previewTitle": "{company}: perubahan pada data setakat {date}",
+      "stage": {
+        "open": "Semakan ini masih disediakan: orang yang berubah dikemas kini dan perlu disahkan semula.",
+        "route": "Semakan ini telah dikeluarkan atau berada pada pelulus: ia kekal pada langkahnya, orang yang berubah ditanda \"Berubah dalam data 31 Dis\" dan pelulus menerima kemas kini sebelum meluluskan.",
+        "settled": "Semakan ini diluluskan untuk gaji: tiada apa yang berubah padanya. Perbezaan disenaraikan dalam Apa yang berubah untuk anda putuskan."
+      },
+      "nothing": "Tiada perubahan: semakan sudah sepadan dengan data 31 Dis.",
+      "hidden": "{count, plural, other {# lagi orang}} yang anda tidak boleh lihat pada semakan ini turut berubah.",
+      "reason": "Sebab (sekurang-kurangnya 10 aksara)",
+      "applyHelp": "Digunakan dalam satu langkah untuk syarikat ini sahaja. Pelulus pada laluannya dimaklumkan.",
+      "apply": "Gunakan muat semula",
+      "link": "Muat semula data 31 Dis",
+      "applied": "Data 31 Dis dimuat semula: {count, plural, other {# orang}} berubah.",
+      "listed": "Diluluskan untuk gaji, jadi tiada apa yang diubah: {count, plural, other {# perbezaan}} disenaraikan dalam Apa yang berubah."
     }
   },
   "rewardMatrices": {

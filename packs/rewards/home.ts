@@ -16,16 +16,18 @@ import {withRewardsTenant} from '../../core/module-gate';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {rewardStageDue} from './calendar';
 import type {RewardRole} from './model';
-import {compareRewardHomeRows,rewardHomePayrollOnly,rewardHomeRoles,rewardHomeStage,rewardHomeStepSeat,type RewardHome,type RewardHomeRow} from './home-model';
+import {compareRewardHomeRows,rewardHomeDataUpdate,rewardHomePayrollOnly,rewardHomeRoles,rewardHomeStage,rewardHomeStepSeat,rewardHomeYear,type RewardHome,type RewardHomeRow} from './home-model';
+import {rewardYearState,type RewardYearStates} from './data-sync-model';
 
 const uuid=z.uuid();
 type UnitRow={id:string;companyId:string;company:string;businessUnitId:string;businessUnit:string;status:string;cycle:string;year:number;
  snapshot:string;roles:string[];returned:boolean;released:boolean;uploadPending:boolean;exempt:boolean;decide:boolean;people:number|null;
  buDue:string|null;returnedDue:string|null;bgDue:string|null;grDue:string|null;ctroDue:string|null;ecDue:string|null;payrollDue:string|null};
 type Notice={unitId:string;companyId:string;company:string;businessUnitId:string;unit:string;cycle:string;year:number;expectedRelease:string|null};
-type Extra={notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;companyId:string}[]|null;promotions:boolean};
+type Extra={notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;companyId:string}[]|null;promotions:boolean;yearStates:RewardYearStates|null;
+ dataUpdates:Record<string,{changed:number;pendingAccept:boolean;at:string;mode:string}>|null};
 
-export async function rewardHome(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null}={}):Promise<RewardHome>{
+export async function rewardHome(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null;year?:number|null}={}):Promise<RewardHome>{
  const today=todayInKualaLumpur();
  const ids=[...new Set(companyIds)].filter(id=>uuid.safeParse(id).success);
  const empty:RewardHome={today,cycle:null,snapshot:null,roles:[],wholeGroup:false,businessUnits:[],businessUnit:null,rows:[],scope:[],waiting:0,approved:0,offcycleWaiting:[],promotions:false};
@@ -66,7 +68,12 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
    where u.tenant_id=app.current_tenant_id() and u.deleted_at is null and u.kind='annual' and u.company_id=any(${scope})
     and u.status in ('draft','bg','gr','ctro','ec','approved','posted')
     and cardinality(r.roles)>0 and app.reward_capability(u.id,'review.view')`);
+  const unitIds=units.map(u=>u.id).filter(id=>uuid.safeParse(id).success);
   const [extra]=await tx.execute<Extra>(sql`select
+   -- 182c7136: each reward year's data state (provisional / final / legacy), and the "Updated to 31 Dec data" flag of
+   -- the reviews read above (app.reward_data_update_flags), in this same statement.
+   app.reward_year_data_states() as "yearStates",
+   app.reward_data_update_flags(string_to_array(${unitIds.join(',')},',')::uuid[]) as "dataUpdates",
    (select jsonb_agg(to_jsonb(n)) from app.reward_preparation_notices_v2() n where n."companyId"=any(${scope})) as notices,
    exists(select 1 from app.reward_current_group_roles()) as "wholeGroup",
    -- Board ab2ec873: Approvals › Promotions (rewardPromotionNominations' company predicate); one call for anyone else.
@@ -82,7 +89,7 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
      -- The subject of a request never sees it.
      and not exists(select 1 from reward_entry e join employment m on m.id=e.employment_id and m.tenant_id=e.tenant_id
       where e.unit_id=u.id and e.tenant_id=u.tenant_id and m.person_id=${person}::uuid)) as offcycle`);
-  const rows:(RewardHomeRow&{year:number;cycle:string;snapshot:string|null})[]=[];
+  const rows:(RewardHomeRow&{year:number;cycle:string;snapshot:string|null;dataDate:string|null})[]=[];
   for(const u of units){
    const stage=rewardHomeStage(u.status,u.returned,u.released);if(!stage)continue;
    const roles=rewardHomeRoles(u.roles);
@@ -96,19 +103,23 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
    const headcount=stage==='preparing'||u.uploadPending&&!roles.includes('gr')?null:u.people;
    rows.push({id:u.id,companyId:u.companyId,company:u.company,businessUnitId:u.businessUnitId,businessUnit:u.businessUnit,stage,exempt:u.exempt,
     due,payrollDue:u.payrollDue,expectedRelease:null,headcount,waiting:!!seat&&roles.includes(seat)&&u.decide,roles,
-    year:Number(u.year),cycle:u.cycle,snapshot:stage==='preparing'?null:u.snapshot});
+    year:Number(u.year),cycle:u.cycle,snapshot:stage==='preparing'?null:u.snapshot,dataDate:u.snapshot,
+    dataUpdate:stage==='preparing'?null:rewardHomeDataUpdate(extra?.dataUpdates?.[u.id])});
   }
   const seen=new Set(rows.map(row=>row.id));
   for(const n of extra?.notices??[]){
    if(seen.has(n.unitId))continue;
    rows.push({id:n.unitId,companyId:n.companyId,company:n.company,businessUnitId:n.businessUnitId,businessUnit:n.unit,stage:'preparing',exempt:false,
-    due:null,payrollDue:null,expectedRelease:n.expectedRelease,headcount:null,waiting:false,roles:[],year:Number(n.year),cycle:n.cycle,snapshot:null});
+    due:null,payrollDue:null,expectedRelease:n.expectedRelease,headcount:null,waiting:false,roles:[],year:Number(n.year),cycle:n.cycle,snapshot:null,dataDate:null});
   }
   const offcycleWaiting=(extra?.offcycle??[]).map(o=>({id:String(o.id),companyId:String(o.companyId)}));
   const promotions=!!extra?.promotions;
   if(!rows.length)return {...empty,wholeGroup:!!extra?.wholeGroup,offcycleWaiting,promotions};
-  // The current year-end cycle: the latest review year in view. Older years stay on All reviews.
-  const year=Math.max(...rows.map(row=>row.year)),current=rows.filter(row=>row.year===year);
+  // 182c7136: the reward year in view — the one picked (URL), else the current year, else the latest; the others are
+  // offered in the Reward year filter.
+  const years=[...new Set(rows.map(row=>row.year))].sort((a,b)=>b-a);
+  const year=rewardHomeYear(years,today,options.year),current=rows.filter(row=>row.year===year);
+  const yearData={state:rewardYearState(extra?.yearStates,year),finalAt:extra?.yearStates?.[String(year)]?.finalAt??null};
   const businessUnits=[...current.reduce((map,row)=>{const bu=map.get(row.businessUnitId)??{id:row.businessUnitId,label:row.businessUnit,companies:new Set<string>()};
    bu.companies.add(row.companyId);return map.set(row.businessUnitId,bu);},new Map<string,{id:string;label:string;companies:Set<string>}>()).values()]
    .map(bu=>({id:bu.id,label:bu.label,companies:bu.companies.size})).sort((a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id));
@@ -116,9 +127,9 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
   const shown=current.filter(row=>!businessUnit||row.businessUnitId===businessUnit).sort(compareRewardHomeRows);
   const snapshots=current.map(row=>row.snapshot).filter((s):s is string=>!!s).sort();
   const roles=rewardHomeRoles(new Set(current.flatMap(row=>row.roles))) as RewardRole[];
-  return {today,cycle:{year,names:[...new Set(current.map(row=>row.cycle))].sort()},snapshot:snapshots.at(-1)??null,roles,wholeGroup:!!extra?.wholeGroup,
+  return {today,cycle:{year,names:[...new Set(current.map(row=>row.cycle))].sort()},snapshot:snapshots.at(-1)??null,years,yearData,roles,wholeGroup:!!extra?.wholeGroup,
    businessUnits,businessUnit,rows:shown.map(row=>({id:row.id,companyId:row.companyId,company:row.company,businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,stage:row.stage,exempt:row.exempt,
-    due:row.due,payrollDue:row.payrollDue,expectedRelease:row.expectedRelease,headcount:row.headcount,waiting:row.waiting,roles:row.roles})),
+    due:row.due,payrollDue:row.payrollDue,expectedRelease:row.expectedRelease,headcount:row.headcount,waiting:row.waiting,roles:row.roles,dataDate:row.dataDate,dataUpdate:row.dataUpdate??null})),
    // Ordered as the table (business unit, then company), never in the database's row order.
    scope:[...current].sort(compareRewardHomeRows).map(row=>({company:row.company,businessUnit:row.businessUnit,roles:row.roles})),
    waiting:shown.filter(row=>row.waiting).length,approved:shown.filter(row=>row.stage==='approved'||row.stage==='posted').length,offcycleWaiting,promotions};

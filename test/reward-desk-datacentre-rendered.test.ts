@@ -2,8 +2,8 @@
  *
  * A Linux loopback preview (test/helpers/owned-visual-preview.ts) serves the actual application on the fictional group of
  * test/helpers/reward-desk-v42-fixture.ts. Each persona signs in through the development identity cookie and the test
- * checks in the browser: Group Rewards sees Data sets (Employee data, Ratings and reward history, Company data, Salary
- * structure) and the Data check (tiles, filters, people, Certify) with no pay figure, and Matrices (merit, bonus months,
+ * checks in the browser: Group Rewards sees Data sets (Ratings and reward history and Salary structure, with the sync
+ * status line; 88e26a6f removed the Employee data and Company data boxes) and the Data check (tiles, filters, people, Certify) with no pay figure, and Matrices (merit, bonus months,
  * branch factors); the PBP sees only the Data check of their own companies; a Company CEO is refused both. Every screen is
  * saved as rd42-datacentre-<page>-<persona>.png in the focused evidence directory for comparison with the v42 captures. */
 import {afterAll,expect,it} from 'vitest';
@@ -62,6 +62,8 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
    for(const label of [dc.tiles.notIncrement,dc.tiles.bonus,dc.tiles.flagged,dc.tiles.blockers,dc.filters.all,dc.columns.decision])expect(text,`${persona} ${label}`).toContain(label);
    // No pay figure: the fixture's basic salary (RM 5,000) never appears.
    expect(text).not.toMatch(/5,000|5000\.00|RM\s?5/);
+   // 88e26a6f: Group Rewards and the PBP both see the one read-only sync status line (no refresh link before the final data).
+   expect(await page.locator('main [role="status"][data-sync-state]').count(),`${persona} status line`).toBe(1);
    if(persona==='pbp'){for(const k of ['C','D'] as const)expect(text).not.toContain(f.units[k].company);expect(text).not.toContain(dc.certify.title);}
    else expect(text).toContain(dc.certify.title);
   }
@@ -69,9 +71,14 @@ it('renders the Data Centre and Matrices for Group Rewards, the PBP and a Compan
   // Data sets: Group Rewards only (others see the Data check).
   if(persona==='gr'){
    await page.goto(origin+'/admin/rewards/data-centre?tab=up',{waitUntil:'domcontentloaded',timeout:180000});
-   await page.getByRole('heading',{name:dc.sets.employee.title}).first().waitFor();await settle(page);
+   await page.getByRole('heading',{name:dc.sets.ratings.title}).first().waitFor();await settle(page);
    const text=await clean(page);
-   for(const label of [dc.sets.ratings.title,dc.sets.company.title,dc.structure.title,dc.refresh.button])expect(text).toContain(label);
+   for(const label of [dc.sets.ratings.title,dc.structure.title,dc.sets.note])expect(text).toContain(label);
+   // 88e26a6f: no Employee data or Company data box and no manual refresh; one status line under the title.
+   for(const name of ['Employee data','Company data'])expect(await page.getByRole('heading',{name,exact:true}).count()).toBe(0);
+   for(const label of ['Fields received','Fields used',dc.refresh.button])expect(text).not.toContain(label);
+   const line=page.locator('main [role="status"][data-sync-state]');expect(await line.count()).toBe(1);
+   expect(await line.innerText()).toContain(dc.sync.asAt.replace('{year}',''));
    await page.screenshot({path:join(evidence,`rd42-datacentre-sets-${persona}.png`),fullPage:true});
   }
   // Matrices.

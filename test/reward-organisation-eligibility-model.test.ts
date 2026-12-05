@@ -34,7 +34,7 @@ describe('settings defaults and checks',()=>{
   expect(rewardCycleSettingsSchema.parse(d)).toEqual(d);
   expect([d.joinedBefore,d.confirmedBy,d.blockedFrom,d.blockedTo]).toEqual([p.joinedBefore,p.confirmedBy,p.blockedFrom,p.blockedTo]);
   expect(d).toMatchObject({confirmationPayChangeFrom:'2026-10-01',offcycleBlockedFrom:'2026-10-01',offcycleBlockedTo:'2027-01-31',performanceYearFrom:'2026-01-01',performanceYearTo:'2026-12-31',
-   snapshotDate:'2026-12-10',caseDecisionBy:'2026-12-10',offcycleEcGrade:22,
+   snapshotDate:'2026-12-31',caseDecisionBy:'2026-12-10',offcycleEcGrade:22,
    due:{bu:'2026-12-11',returned:'2026-12-14',bg:'2026-12-15',gr:'2026-12-17',ctro:'2027-01-05',ec:'2027-01-11',payroll:'2027-01-25'}});
   expect(rewardSettingsIssues(d)).toEqual([]);
   expect(rewardSettingsBanner([])).toEqual({cutoffs:true,ranges:true,caseDate:true});
@@ -42,6 +42,8 @@ describe('settings defaults and checks',()=>{
  it('refuses a missing cut-off, a reversed window, a PIP / ER date on or after the Company CEO date and an unordered route',()=>{
   const d=rewardCycleSettingsDefaults(2026);
   expect(rewardSettingsIssues({...d,confirmedBy:''})).toEqual([{field:'confirmedBy',key:'missing'}]);
+  // 182c7136: the review snapshot date is fixed at 31 December.
+  expect(rewardSettingsIssues({...d,snapshotDate:'2026-11-30'})).toEqual([{field:'snapshotDate',key:'missing'}]);
   expect(rewardSettingsIssues({...d,offcycleBlockedFrom:'2027-01-31',offcycleBlockedTo:'2026-10-01'})).toEqual([{field:'offcycleBlockedFrom',key:'reversed',values:{from:'2027-01-31',to:'2026-10-01'}}]);
   expect(rewardSettingsIssues({...d,caseDecisionBy:'2026-12-12'})).toEqual([{field:'caseDecisionBy',key:'caseAfterBu',values:{date:'2026-12-11'}}]);
   expect(rewardSettingsIssues({...d,caseDecisionBy:'2026-12-11'})).toEqual([{field:'caseDecisionBy',key:'caseAfterBu',values:{date:'2026-12-11'}}]);
@@ -70,7 +72,9 @@ describe('settings defaults and checks',()=>{
   const e=rewardEffectiveSettings(2026,null,{joinedBefore:'2026-09-01',confirmedBy:'2026-11-30',blockedFrom:'2026-10-01',blockedTo:'2026-12-31',confirmationPayChangeFrom:'2026-10-01',
    performanceYearFrom:'2026-01-01',performanceYearTo:'2026-12-31',snapshotDate:'2026-10-31',caseDecisionBy:null,due:{bu:'2026-12-01',bg:null}});
   expect(e.saved).toBe(false);
-  expect(e.settings).toMatchObject({joinedBefore:'2026-09-01',confirmedBy:'2026-11-30',snapshotDate:'2026-10-31',caseDecisionBy:'2026-12-10',due:{bu:'2026-12-01',bg:'2026-12-15'}});
+  // 182c7136: the snapshot date is fixed at 31 December of the reward year, whatever the reviews were created with.
+  expect(e.settings).toMatchObject({joinedBefore:'2026-09-01',confirmedBy:'2026-11-30',snapshotDate:'2026-12-31',caseDecisionBy:'2026-12-10',due:{bu:'2026-12-01',bg:'2026-12-15'}});
+  expect(rewardEffectiveSettings(2026,{...d,snapshotDate:'2026-12-10'},null).settings.snapshotDate).toBe('2026-12-31');
   expect(e.fromDefaults).toEqual(expect.arrayContaining(['caseDecisionBy','due.bg','offcycleBlockedFrom','offcycleBlockedTo']));
  });
 });

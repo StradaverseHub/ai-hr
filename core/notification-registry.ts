@@ -36,6 +36,9 @@ export type NotificationRecipientReaders<Reader>={
  rewardPlanRebound:NotificationRecipientReader<Reader>;
  rewardLimitsReapplied:NotificationRecipientReader<Reader>;
  rewardOffcycleOpened:NotificationRecipientReader<Reader>;
+ rewardDataUpdated:NotificationRecipientReader<Reader>;
+ rewardDataFinal:NotificationRecipientReader<Reader>;
+ rewardDataSyncFailed:NotificationRecipientReader<Reader>;
  leaveSubmitted:NotificationRecipientReader<Reader>;
  leaveCancellationSubmitted:NotificationRecipientReader<Reader>;
  overtimeSubmitted:NotificationRecipientReader<Reader>;
@@ -188,6 +191,37 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
       return {severity:'action',title:year?`Off-cycle ${year} is open`:'Off-cycle is open',
         body:`${company} starts the off-cycle year with its year-end remainder. Open Off-Cycle to see the starting balance and raise mid-year or ad hoc recommendations.`.slice(0,500),
         linkPath:companyId?`/rewards/offcycle?co=${companyId}`:'/rewards/offcycle'};
+    }},
+  // Board 182c7136: the final data (or a late "Refresh 31 Dec data") changed a review with an approver or released to its
+  // route. Everyone on the route is told (the pool notice's audience); counts only, no names or pay.
+  'reward-unit.data-updated':{recipientAudience:'reader',kind:'rewards.data-updated',category:'rewards',recipientPort:'rewardDataUpdated',recipients:readers.rewardDataUpdated,
+    render:(p,event)=>{
+      const changed=typeof p?.changed==='number'&&Number.isSafeInteger(p.changed)&&p.changed>0?p.changed:null;
+      const people=changed===null?'People':`${changed} ${changed===1?'person':'people'}`;
+      return {severity:'action',title:'Updated to 31 Dec data',
+        body:`${people} changed on this review with the 31 December data. The earlier data is kept.${p?.acceptRequired===true?' The approver at the current step accepts the update before approving.':''}`.slice(0,500),
+        linkPath:`/rewards/${event.aggregateId}`};
+    }},
+  // Board 182c7136: one summary to whole-group Group Rewards when the 31 December data is taken (the system's run).
+  'reward-data.final-taken':{recipientAudience:'reader',kind:'rewards.data-final',category:'rewards',recipientPort:'rewardDataFinal',recipients:readers.rewardDataFinal,
+    render:(p)=>{
+      const year=typeof p?.year==='number'&&Number.isSafeInteger(p.year)?p.year:null;
+      const n=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:0;
+      return {severity:'info',title:year?`${year} data final as at 31 Dec ${year}`:'Rewards data final as at 31 Dec',
+        body:`Reviews updated: ${n(p?.changedReviews)} (${n(p?.changedRecords)} people). Approved for payroll, differences listed: ${n(p?.pendingReviews)}. Not updated: ${n(p?.failedReviews)}. See What changed in Data Centre.`.slice(0,500),
+        linkPath:'/admin/rewards/data-centre?tab=changes'};
+    }},
+  // Board 88e26a6f: a night's first failed sync attempt tells Group Rewards and HR Admin once (retries do not repeat it);
+  // when the previous night failed too, the same one notice says the sync is still failing.
+  'reward-data.sync-failed':{recipientAudience:'reader',kind:'rewards.data-sync-failed',category:'rewards',recipientPort:'rewardDataSyncFailed',recipients:readers.rewardDataSyncFailed,
+    render:(p)=>{
+      const day=typeof p?.klDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.klDay)?p.klDay:null;
+      if(p?.stillFailing===true)return {severity:'action',title:'Rewards data sync still failing',
+        body:`The nightly employee-data sync for Rewards failed again${day?` on ${day}`:''}, after failing the night before. Reviews keep their previous data. Contact support if this continues.`.slice(0,500),
+        linkPath:'/admin/rewards/data-centre'};
+      return {severity:'action',title:'Rewards data sync failed',
+        body:`The nightly employee-data sync for Rewards failed${day?` on ${day}`:''}. It retries every hour; until it succeeds, reviews keep their previous data. Contact support if it keeps failing.`.slice(0,500),
+        linkPath:'/admin/rewards/data-centre'};
     }},
   'reward-unit.plan-rebound':{recipientAudience:'reader',kind:'rewards.plan-rebound',category:'rewards',recipientPort:'rewardPlanRebound',recipients:readers.rewardPlanRebound,render:(_payload,event)=>({severity:'action',title:'rewardsReviewPlans.rebindNotificationTitle',body:'rewardsReviewPlans.rebindNotificationBody',linkPath:`/rewards/${event.aggregateId}`})},
   'reward-plan.company-added':{recipientAudience:'reader',kind:'rewards.plan-company-added',category:'rewards',recipientPort:'rewardPlanCompanyAdded',recipients:readers.rewardPlanCompanyAdded,render:(p)=>({severity:'action',title:'rewardsReviewPlans.newCompanyTitle',body:`${typeof p?.company==='string'?p.company:'Company'} · ${typeof p?.year==='number'?p.year:''}`,linkPath:`/admin/rewards/review-plans?year=${typeof p?.year==='number'?p.year:''}`})},

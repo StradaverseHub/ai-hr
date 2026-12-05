@@ -29,7 +29,9 @@ export type OffcycleDeskPerson={entryId:string;employmentId:string;name:string;e
  type:'increment'|'promotion';reasonCategory:string|null;increaseBp:number;basicCents:number;newBasicCents:number;deltaCents:number;effectiveFrom:string};
 export type OffcycleDeskRequest={id:string;kind:'adhoc'|'midyear';status:OffcycleDeskStatus;exception:boolean;bgOrigin:boolean;
  companyId:string;company:string;businessUnitId:string;businessUnit:string;revision:number;people:OffcycleDeskPerson[];amountCents:number;
- holdsCents:number|null;overCents:number|null;route:RewardRole[];due:string|null;waiting:boolean;returnReason:string|null;roles:RewardRole[]};
+ holdsCents:number|null;overCents:number|null;route:RewardRole[];due:string|null;waiting:boolean;returnReason:string|null;roles:RewardRole[];
+ /** 182c7136: the date the request's employee data is as at (reward_unit.snapshot_date: the day it was raised). */
+ dataDate:string|null};
 export type OffcycleDeskBalance={companyId:string;company:string;frozenCents:number;heldCents:number;consumedCents:number;availableCents:number};
 export type OffcycleDesk={/** Board ab2ec873: false when the offcycle.view row in Access closes the page for this viewer. */
  allowed:boolean;today:string;cycle:{id:string;name:string;year:number;budgetYear:number;effectiveMonths:string[]}|null;window:{from:string|null;to:string|null}|null;
@@ -40,7 +42,7 @@ export type OffcycleDesk={/** Board ab2ec873: false when the offcycle.view row i
 type CycleRow={id:string;name:string;year:number;midyearFrom:string|null;midyearTo:string|null;annualFrom:string|null};
 type MetaRow={allowed:boolean;cycle:CycleRow|null;configure:boolean;raiseCompanies:string[];ownCompanies:string[];raiseRoles:RewardRole[];rules:RewardOffcycleRules|null};
 type RequestRow={id:string;kind:'adhoc'|'midyear';status:string;companyId:string;company:string;businessUnitId:string;businessUnit:string;
- policy:RewardPolicy;offcycle:OffcycleDetails|null;reserved:{standard:number;h:number}|null;revision:number;mine:boolean;roles:RewardRole[];
+ policy:RewardPolicy;offcycle:OffcycleDetails|null;reserved:{standard:number;h:number}|null;revision:number;dataDate:string|null;mine:boolean;roles:RewardRole[];
  ecReports:string[];restricted:boolean;decide:boolean;raise:boolean;lastAction:string|null;lastReason:string|null;lastOn:string|null;
  sla:{bg:number|null;gr:number|null;ctro:number|null;ec:number|null;returned:number|null}|null;
  entries:{id:string;employmentId:string;source:RewardSource;facts:RewardFacts;recommendation:unknown}[]|null};
@@ -82,7 +84,7 @@ export async function rewardOffcycleDesk(ctx:SessionContext,companyIds:readonly 
    where b.company_id=any(${scope}) order by c.legal_name,b.company_id`)).map(b=>({...b,frozenCents:Number(b.frozenCents),heldCents:Number(b.heldCents),consumedCents:Number(b.consumedCents),availableCents:Number(b.availableCents)}));
   const rows=await tx.execute<RequestRow>(sql`
    select u.id::text as id,u.kind,u.status,u.company_id::text as "companyId",c.legal_name as company,u.business_unit_id::text as "businessUnitId",
-    b.code as "businessUnit",u.policy,u.offcycle,u.reserved_cents as reserved,u.revision,
+    b.code as "businessUnit",u.policy,u.offcycle,u.reserved_cents as reserved,u.revision,u.snapshot_date::text as "dataDate",
     u.created_by=app.current_user_id() as mine,r.roles,v.ec_reports as "ecReports",v.restricted,
     app.reward_capability(u.id,'offcycle.decide') as decide,app.reward_capability(u.id,'offcycle.raise') as raise,
     d.action as "lastAction",d.reason as "lastReason",(d.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "lastOn",
@@ -133,7 +135,7 @@ export async function rewardOffcycleDesk(ctx:SessionContext,companyIds:readonly 
    const amountCents=calc.offcycleBalance.requestCents;
    const days=offcycleDueDays(status,offcycleSla(row.sla));
    requests.push({id:row.id,kind:row.kind,status,exception:!!details.exceptionReason,bgOrigin:!!details.bgOrigin,companyId:row.companyId,company:row.company,
-    businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,revision:row.revision,people,amountCents,
+    businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,revision:row.revision,dataDate:row.dataDate,people,amountCents,
     holdsCents:offcycleHolds(status)&&row.reserved?Number(row.reserved.standard)+Number(row.reserved.h):null,
     // Drafts hold nothing, so the company's available balance is all a draft could use (the engine's remainingCents).
     overCents:(status==='draft'||status==='returned')&&calc.offcycleBalance.remainingCents<0?-calc.offcycleBalance.remainingCents:null,
