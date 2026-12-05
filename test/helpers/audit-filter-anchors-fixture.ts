@@ -208,7 +208,13 @@ const XACT_BLOCKS=sql`select c.oid::regclass::text as rel,c.relnamespace='pg_cat
 const MEASURED_TABLES=['domain_event','employment','person','company','app_user','role_assignment','department','assignment','reporting_line',
  'employee_statutory_my','compensation','notice','notice_acknowledgement','attendance_clock_policy_revision','payroll_read_access_control',
  'payroll_read_access_tenant'].map(t=>`public.${t}`).join(',');
-const MAX_ATTEMPTS=5;
+/** Attempts per measured read, and the pause after an attempt whose catalog refills differ from the one before. The
+ * keep rule is unchanged (two consecutive attempts fetching the same catalog blocks). Twelve, not five: in a busy gate
+ * shard every worker database empties its tables between tests, the server-wide invalidation queue overflows, and each
+ * backend resets its caches; gates 47467998886, 47471071607 and 47474178469 (and the same 24 files on main, focused run
+ * 47476814866) refilled on all five attempts while the read alone keeps its second attempt. The pause lets a burst pass. */
+const MAX_ATTEMPTS=12;
+const REFILL_PAUSE_MS=1_500;
 /** One read measured as the reader with PR 408's hygiene (the 7450 timing test; as 7910's test, dc7d42a5e):
  *  - VACUUM the measured tables first, so no count includes row versions this file (or a neighbour) left behind;
  *  - in one transaction (one backend), under plan_cache_mode = auto as production runs, a plain EXPLAIN first
@@ -251,6 +257,7 @@ export async function cost(ctx:SessionContext,q:ReturnType<typeof sql>):Promise<
     const previous=attempts.at(-2);
     if(Object.keys(catalog).length===0||(previous!==undefined&&JSON.stringify(previous.catalog)===JSON.stringify(catalog)))
      return{buffers,ms:p['Execution Time'],rows:p.Plan['Actual Rows'],seqScans:(await scans())-scansBefore,kind,attempts};
+    if(attempt<MAX_ATTEMPTS)await new Promise(resolve=>setTimeout(resolve,REFILL_PAUSE_MS));
    }
    throw new Error(`the caches were refilled during every one of ${MAX_ATTEMPTS} measurements: ${JSON.stringify(attempts.map(a=>({buffers:a.buffers,catalog:a.catalog})))}`);
   };
