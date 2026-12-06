@@ -172,6 +172,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11730,version:'7',when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete',breakpoints:true},
  // Gate timeouts 5 Dec 2026 — the run register's native payslip filter plans the effective-snapshot owner once per statement (one function body).
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review.
+ {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

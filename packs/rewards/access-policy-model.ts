@@ -6,7 +6,9 @@ import type {RewardRole} from './model';
  * same catalogue is mirrored in SQL by app.reward_role_default_level / app.reward_role_level_options /
  * app.reward_role_permission_locked (migrations 5520 and 5600) and test/rewards-role-permission-grid-db.test.ts checks parity
  * for every role and row. */
-export const rewardAccessRoles=['bu','bg','proxy_bg','gr','ctro','ec','pbp','hr_admin','payroll'] as const;
+/** 5932fc04: `er_contact` is the Group ER contact, a whole-group grant (Access › Users) that holds only the IR / ER
+ * cases row. It is not a review seat and never part of app.reward_current_group_roles (migration 8410). */
+export const rewardAccessRoles=['bu','bg','proxy_bg','gr','ctro','ec','pbp','hr_admin','payroll','er_contact'] as const;
 export type RewardAccessRole=typeof rewardAccessRoles[number];
 
 /** Limit Controls (board fc804e8c). Switched on at the board release integration: app.reward_limit_controls_access()
@@ -30,6 +32,9 @@ const allRows=[
  {id:'readiness.manage',category:'pages',kind:'page'},{id:'eligibility.manage',category:'pages',kind:'page'},{id:'approvalmatrix.view',category:'pages',kind:'page'},
  {id:'override.annual',category:'annual',kind:'step'},{id:'override.midyear',category:'offcycle',kind:'step'},
  {id:'datacentre.view',category:'data',kind:'page'},
+ // 5932fc04 (migration 8410): Data Centre › IR / ER cases. Fixed at Full for Group Rewards, HR Admin and the Group ER
+ // contact and at — for everyone else (the case list never reaches the business).
+ {id:'ercases.manage',category:'data',kind:'page'},
  {id:'figures.edit',category:'annual',kind:'step'},{id:'cases.decide',category:'annual',kind:'step'},{id:'notes.add',category:'annual',kind:'step'},
  {id:'review.decide',category:'annual',kind:'step'},{id:'review.batch',category:'annual',kind:'step'},{id:'senior.manage',category:'annual',kind:'data'},
  {id:'restricted.view',category:'annual',kind:'data'},
@@ -65,6 +70,9 @@ export function rewardAlwaysFull(role:RewardAccessRole,capability:RewardCapabili
 /** The agreed default (and ceiling) for an editable row. Mirrors app.reward_role_default_level. */
 export function rewardDefaultLevel(role:RewardAccessRole,capability:RewardCapability):RewardLevel{
  const r=role==='proxy_bg'?'bg':role;
+ // 5932fc04: the Group ER contact holds the IR / ER cases row and nothing else.
+ if(capability==='ercases.manage')return r==='gr'||r==='hr_admin'||r==='er_contact'?'full':'none';
+ if(r==='er_contact')return'none';
  if(rewardAlwaysFull(role,capability))return'full';
  switch(capability){
   case'access.manage':case'data.check':case'snapshot.refresh':return r==='gr'?'full':'none';
@@ -103,6 +111,7 @@ export function rewardDefaultLevel(role:RewardAccessRole,capability:RewardCapabi
 export function rewardLevelOptions(role:RewardAccessRole,capability:RewardCapability):RewardLevel[]{
  const d=rewardDefaultLevel(role,capability);
  if(d==='none')return['none'];
+ if(capability==='ercases.manage')return[d];
  if(rewardAlwaysFull(role,capability))return['full'];
  if(capability==='restricted.view')return['step','view'];
  if(d==='full'&&(capability==='plans.manage'||capability==='salary.view'||capability==='bonus.view'||capability==='senior.manage'||capability==='limits.view'
@@ -121,6 +130,7 @@ export function rewardCellLock(role:RewardAccessRole,capability:RewardCapability
  if(capability==='review.decide'&&(role==='bu'||role==='bg'||role==='gr'||role==='ctro'||role==='ec'))return'approvalOrder';
  // Board 44c00a5d: Group Rewards, CTRO and HR Admin always hold Full on configuration, data and access rows.
  if(rewardAlwaysFull(role,capability))return'alwaysFull';
+ if(capability==='ercases.manage'&&rewardDefaultLevel(role,capability)==='full')return'alwaysFull';
  if(rewardLevelOptions(role,capability).length<2)return'notApplicable';
  return null;
 }
@@ -136,7 +146,7 @@ export function editableRewardPermission(role:RewardAccessRole,capability:Reward
 /** The scope type a role reviews, shown in the "Units in scope" row. */
 export type RewardScopeLabel='assignedCompanies'|'assignedBusinessUnits'|'wholeGroup'|'assignedCompaniesView'|'none';
 export function rewardScopeLabel(role:RewardAccessRole):RewardScopeLabel{
- switch(role){case'bu':case'payroll':return'assignedCompanies';case'bg':case'proxy_bg':return'assignedBusinessUnits';case'gr':case'ctro':case'ec':return'wholeGroup';case'pbp':return'assignedCompaniesView';default:return'none';}
+ switch(role){case'bu':case'payroll':return'assignedCompanies';case'bg':case'proxy_bg':return'assignedBusinessUnits';case'gr':case'ctro':case'ec':case'er_contact':return'wholeGroup';case'pbp':return'assignedCompaniesView';default:return'none';}
 }
 
 /** The effective level of a saved cell: the saved level, never above the default. */
@@ -205,6 +215,9 @@ export type RewardPageFacts={
  /** Board ab2ec873: Off-Cycle, Budget and Eligibility & dates, each also narrowed by its own Role permissions row
   *  (packs/rewards/page-rows.ts), as Activity and Data Centre are. */
  offcycle:boolean;budget:boolean;eligibility:boolean;
+ /** Boards 5932fc04 + 8144aa3b: Data Centre › IR / ER cases (app.reward_er_case_allowed: whole-group Group Rewards or
+  *  HR Admin, or the Group ER contact). The Group ER contact opens Data Centre for that tab only. */
+ erCases?:boolean;
  /** Board 44c00a5d: whole-group Group Rewards, CTRO or HR Admin, or a group administrator
   *  (app.reward_full_config_admin()): every Configuration line the viewer may open is in the menu. */
  fullConfig?:boolean;
@@ -237,7 +250,7 @@ export function rewardPageDestinations(pages:RewardPageFacts|null){
     ...(pages.organisation ? ['/admin/rewards/organisation'] : []),
     // Board ab2ec873: Eligibility & dates follows its own row (eligibility.manage), split from Organisation & route.
     ...(pages.eligibility ? ['/admin/rewards/eligibility'] : []),
-    ...(pages.dataCentre ? ['/admin/rewards/data-centre'] : []),
+    ...(pages.dataCentre || pages.erCases ? ['/admin/rewards/data-centre'] : []),
     ...(pages.bonus || pages.salary ? ['/admin/rewards/matrices'] : []),
     ...(pages.limits ? ['/admin/rewards/budgets-limits', '/admin/rewards/exemptions'] : []),
     ...(pages.approvalMatrix ? ['/admin/rewards/approval-matrix'] : []),
@@ -270,11 +283,11 @@ export function rewardMenuFromFacts(pages:RewardPageFacts|null){
     ['/rewards/approvals',route||pages.seatPbp||pages.seatPayroll],
     ['/rewards/offcycle',reviewer],
     ['/rewards/analytics',reviewer],
-    ['/rewards/activity',route||pages.seatPbp||pages.seatPayroll],
+    ['/rewards/activity',route||pages.seatPbp||pages.seatPayroll||!!pages.erCases],
     // Boards 3d3b46d4 + 7662ab33: CTRO and HR Admin open companies they configure from Cycle readiness › Companies.
     ['/admin/rewards/cycle-readiness',pages.seatGr||!!pages.fullConfig||(!!pages.companies&&(pages.seatCtro||pages.hrAdmin))],
     ['/admin/rewards/organisation',configuration],
-    ['/admin/rewards/data-centre',configuration],
+    ['/admin/rewards/data-centre',configuration||!!pages.erCases],
     ['/rewards/rules',route||pages.seatPbp],
     ['/admin/rewards/matrices',configuration],
     ['/admin/rewards/budgets-limits',configuration],

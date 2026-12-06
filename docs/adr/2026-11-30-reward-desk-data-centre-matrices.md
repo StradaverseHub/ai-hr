@@ -319,3 +319,76 @@ Tests: `test/reward-branch-ratings-model.test.ts`, `test/reward-branch-ratings-d
 `test/reward-branch-rating-table.dom.test.tsx`, `test/reward-yer-branch-card.dom.test.tsx`,
 `test/reward-cycle-readiness.test.ts` (D05 / M05), `test/reward-data-centre-read-budget.test.ts`, and
 `test/reward-branch-ratings-backfill-upgrade.test.ts` (the backfill on a populated baseline: counts, codes, legacy).
+
+## Amendment, 5 December 2026: IR / ER cases applied automatically (boards 5932fc04 and 8144aa3b)
+
+Owner-approved plans (board 5932fc04 rev 1, board 8144aa3b rev 1), migration `8410_reward_er_cases` (first reserved as 8310; renumbered 6 December 2026 to release after 8330 and 8370). Decision 5 (release
+gate) and decision 7 (PIP and ER decided before release) are amended as follows; everything else in them stands.
+
+1. **IR and ER are one case type, "IR / ER case", with one owner.** `public.reward_er_case` holds every case: the
+   employment, the reward year, the case reference, the date recorded, the three effects (no promotion, no year-end
+   bonus, no salary increment; all three by default), Active or Closed (a reason and who closed it), an optional note
+   and its source (`manual`, `upload`, `data_check` for the backfill). RLS is enabled without a policy and the
+   application role has no table grant: every read and write goes through definer functions
+   (`app.reward_er_case_list`, `_employees`, `_save`, `_close`, `_upload_check`, `_upload_apply`, `_upload_logged`).
+2. **Who.** Whole-group Group Rewards, whole-group HR Admin (or a platform HR Admin without a company) and the new
+   **Group ER contact** (`reward_group_role_grant` role `er_contact`, assigned at group scope on Access › Users), through
+   `app.reward_er_case_allowed()`; a viewer who is viewing as another person is refused. The Group ER contact is never
+   one of `app.reward_current_group_roles()`, so it reaches no review, pay figure or configuration; its only Role
+   permissions row is `ercases.manage` (fixed Full for the three roles, `—` for everyone else). Its menu shows Data Centre
+   (the IR / ER cases tab only) and Activity (the IR / ER case change log only).
+3. **Applied automatically; nobody decides an IR / ER case.** The engine reads `reward_entry.case_effects`
+   (`{promotion, bonus, increment}`), the database's projection of the person's cases for the review's year. With an
+   active case: no merit, promotion or special adjustment and the salary is out of the salary-increase pool base (the
+   increment effect); no bonus, no lump sum and the salary is out of the eligible bonus payroll (the bonus effect); no
+   promotion options and any calibration nomination removed, flagged `IRER-01` "Nomination removed – IR / ER case" (the
+   promotion effect). Every affected person carries `IRER-01` "Not eligible – IR / ER case": the only words the Company
+   CEO and BU CEO see (never the reference, date or note). Review details show "Excluded from pool base: n people,
+   amount (IR / ER)" per plan. Closing a case restores eligibility from that point; nothing approved reopens.
+4. **Projection, not facts.** `case_effects` is its own nullable column, so the review digest, the approval digest and
+   the preparation reset trigger (3701, owned by its purpose role and not replaced) are untouched. A BEFORE INSERT
+   trigger stamps it for entries of open annual reviews (Draft to Executive Chairman); `app.reward_er_case_project`
+   rewrites it in one set-based UPDATE whenever a case changes. Posted and approved reviews keep the value they had.
+   NULL means "no case on the list": the earlier `erCase` / `erDecision` facts then read exactly as before, so history
+   and reviews created before 8410 are unchanged.
+5. **Notice in the same transaction.** When a case change touches a review whose form has opened (released, or in the
+   route), the command appends `reward-unit.eligibility-changed` (payload: the count only) in the same transaction; the
+   notification kind `rewards.eligibility-changed` goes to the review's current pool recipients and says only that
+   eligibility changed for n people and the figures were recalculated.
+6. **PIP stays a decision (amends decision 7).** Group Rewards decides each PIP with the PBP before the cycle opens; an
+   undecided PIP still blocks the company form from opening (`rewardCaseUndecided`, the 7630 gate of decision 5). The
+   Data check no longer offers "Mark as an ER case"; its ER decision remains only for an Employee Core ER mark with no
+   case on the list (`case_effects` NULL), so such a review never stalls, and the Data check flags that mark as
+   "ER mark (not on the case list)".
+7. **Backfill.** Every `erCase` mark on an annual review became one case per employment and year (reference
+   `DATA-CHECK-<year>`, source `data_check`): held out or undecided marks revoke promotion and increment, plus bonus
+   unless the review's policy kept ER cases in the bonus run; a mark that "goes ahead" revokes the bonus only (active)
+   or, where ER cases stayed in the bonus run, is recorded Closed. Counts are reported by NOTICE and one system
+   change-log row per tenant (area `er_case`). The NOTICE also counts the reviews already in the approval route (past
+   draft) whose figures the backfill recalculates, so the operator sees them at install; the backfill sends no notice.
+8. **Audit and readiness.** Every add, edit, close and upload writes one Rewards change-log row (area `er_case`) that only
+   the three roles see on Activity. Cycle readiness D04 is live: the year's active cases and those recorded after the
+   PIP / IR / ER decision date. The Rules page (8144aa3b) states the rules the system applies: ELIG-02 IR / ER cases (rule,
+   applied automatically), ELIG-06 PIP cases (hard), ELIG-07 Bonus eligibility (ELIG-05 stays the off-cycle Year-end
+   review row), and the IR / ER sentences on the pool, bonus budget, lump sum and promotion rows.
+9. **AI.** No case detail reaches an AI provider: the Advisor sends only its closed reason references (an active case is
+   `ineligible`, as an ER mark already was); no new outbound field or purpose.
+10. **"New".** The list marks a case **New** when it was added or changed in the last 7 days. The plan's "since your
+   last visit" needs a per-user visit marker, which does not exist; a fixed 7-day window is used instead, and the
+   summary says "in the last 7 days". A visit marker can replace it later without changing the case list.
+11. **Upload through the bulk-job kernel.** The preview stays in the request (one set-based statement, at most 2,000
+   rows). Save admits one `reward_er_case_upload` job (default lane, one per tenant at a time) with the file as its
+   source and the preview token and reason as its input. The worker repeats the preview as the uploader and refuses if
+   the token no longer matches; each step applies up to 50 accepted rows in its own short transaction
+   (`app.reward_er_case_upload_apply`: the cases, their projection and the approver notices), rechecking the uploader's
+   case-list authority; rows that changed since the preview are rejected again and counted. Finalize writes the
+   upload's one change-log row, keyed by the job so it is written once. The tab shows the uploader's latest job and the
+   bell says when it has finished.
+12. **Wording (8144aa3b).** Every screen says "IR / ER case"; the date by which PIP and IR / ER cases are settled is the
+   "PIP / IR / ER decision date". The earlier Employee Core mark keeps its own name, "ER mark", on the Data check.
+
+Read budgets: the IR / ER cases tab is one statement (`app.reward_er_case_list`) plus the viewer's latest upload job; a
+save or close is one statement after the writable check; the upload preview is one statement for up to 2,000 rows; the
+upload's Save admits a job (the writes run in the worker's chunk transactions). Recorded in
+`test/reward-data-centre-read-budget.test.ts`. The change-log read rule asks the case-list question for `er_case` rows once
+per statement (ADR 0181 per-statement form; `test/reward-er-cases-8410-policy-timing.test.ts`); its library-viewer question goes through `app.reward_config_change_library_reader()`, so `app.reward_config_library_viewer()` stays an application call in no policy (5620). Tests: `test/reward-er-cases-db.test.ts`, `test/reward-er-cases-model.test.ts`.

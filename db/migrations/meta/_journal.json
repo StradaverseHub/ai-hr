@@ -8520,6 +8520,13 @@
       "when": 1795495008370,
       "tag": "8370_payroll_native_artifact_effective_inline",
       "breakpoints": true
+    },
+    {
+      "idx": 11810,
+      "version": "7",
+      "when": 1795495008410,
+      "tag": "8410_reward_er_cases",
+      "breakpoints": true
     }
   ]
 }

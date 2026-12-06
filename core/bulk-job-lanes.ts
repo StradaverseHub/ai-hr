@@ -34,6 +34,8 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   'reward_data_sync',
   // 36a2e10b + a40dcebd — a branch rating or YER Branch change reaching open reviews: one review per step.
   'reward_branch_recalc',
+  // 5932fc04 — Data Centre › IR / ER cases: the upload's save, one chunk of accepted rows per step.
+  'reward_er_case_upload',
   'leave_generation','leave_accrual','leave_recalc','leave_a2c','toil_expiry','toil_year_close',
   'roster_bulk','schedule_group_bulk','attendance_recompute_preview','attendance_recompute','system_label_import','section_import',
   'recruitment_candidate_import','contract_preview','contract_automation','contract_setup','contract_schedule','contract_scheduled_automation',

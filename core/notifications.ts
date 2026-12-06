@@ -300,6 +300,7 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
   rewardConfigChanged:(tx,event)=>rewardConfigChangeRecipients(tx,event.aggregateId),
   rewardLimitsReapplied:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
   rewardBranchInputsChanged:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
+  rewardEligibilityChanged:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
   rewardOffcycleOpened:(tx,event)=>rewardOffcycleOpenedRecipients(tx,event.id),
   rewardDataUpdated:(tx,event)=>rewardPoolNotificationRecipients(tx,event.aggregateId),
   rewardDataFinal:(tx,event)=>rewardDataSyncRecipients(tx,event.aggregateId,false),

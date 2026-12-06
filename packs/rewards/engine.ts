@@ -1,5 +1,5 @@
 import {rewardArchitectureFlags} from './architecture-parity';
-import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading } from './model';
+import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading, rewardIrErActive } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, limitValue, type RewardLimits } from './limit-controls-model';
 
 /** BigInt intermediates prevent precision loss while keeping JSON outputs as safe integers. */
@@ -48,8 +48,8 @@ export type CalculatedEntry = RewardEntry & {
 };
 /** 8ad87ae8 — the increment reasons that mean "salary adjusted inside the exclusion window". */
 export const payWindowReasons = ['Confirmation included a pay change', 'Pay change in the exclusion window'];
-export type PlanBudget = { excludedCount: number; excludedPayrollCents: number; payrollCents: number; pools: number[]; used: number[]; bonusPayrollCents: number; bonusPoolCents: number; bonusUsedCents: number; standardBonusCents: number; increasesCents: number; reductionsCents: number; lumpCents: number; lumpCount: number; balanceCents: number };
-export const blankBudget = (): PlanBudget => ({ excludedCount: 0, excludedPayrollCents: 0, payrollCents: 0, pools: [0, 0, 0], used: [0, 0, 0], bonusPayrollCents: 0, bonusPoolCents: 0, bonusUsedCents: 0, standardBonusCents: 0, increasesCents: 0, reductionsCents: 0, lumpCents: 0, lumpCount: 0, balanceCents: 0 });
+export type PlanBudget = { excludedCount: number; excludedPayrollCents: number; irErCount: number; irErPayrollCents: number; payrollCents: number; pools: number[]; used: number[]; bonusPayrollCents: number; bonusPoolCents: number; bonusUsedCents: number; standardBonusCents: number; increasesCents: number; reductionsCents: number; lumpCents: number; lumpCount: number; balanceCents: number };
+export const blankBudget = (): PlanBudget => ({ excludedCount: 0, excludedPayrollCents: 0, irErCount: 0, irErPayrollCents: 0, payrollCents: 0, pools: [0, 0, 0], used: [0, 0, 0], bonusPayrollCents: 0, bonusPoolCents: 0, bonusUsedCents: 0, standardBonusCents: 0, increasesCents: 0, reductionsCents: 0, lumpCents: 0, lumpCount: 0, balanceCents: 0 });
 
 /** 328ebe84 — defensive invariant: a salary review never lowers basic salary. Every component is >= 0
  *  today, so this only fires on a forged or corrupted row; any block flag refuses submit, approval and posting. */
@@ -117,7 +117,13 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
       .map(({ g, code }) => ({ grade: code, label: g.label, upgrading: rewardUpgrading(grade, code), hasRange: !!policy.ranges[code] }));
   };
   const rows: CalculatedEntry[] = entries.map(e => {
-    const f = factsSchema.parse(e.facts), r = recommendationSchema.parse(e.recommendation), s = e.source;
+    const f = factsSchema.parse(e.facts), stored = recommendationSchema.parse(e.recommendation), s = e.source;
+    // 5932fc04: an active IR / ER case (public.reward_er_case, projected onto reward_entry.case_effects by migration
+    // 8410) applies automatically. With the projection present the case list governs and the older erCase / erDecision marks are ignored.
+    const irEr = e.caseEffects ?? null, legacyEr = !irEr && f.erCase;
+    const r = irEr?.promotion && stored.promotionGrade ? { ...stored, promotionGrade: null, promotionBp: null } : stored;
+    // IRER-01 (not ELIG-02): the Company CEO and BU CEO see these lines (no case details); ELIG-02 lines are the PIP decision's.
+    if (irEr?.promotion && stored.promotionGrade) add('review', 'IRER-01', 'Nomination removed – IR / ER case', e.id);
     flags.push(...rewardArchitectureFlags(e.id,s));
     if (!Number.isSafeInteger(s.basicCents) || s.basicCents < 0) throw new Error('Invalid salary snapshot.');
     const plan: Plan = f.confidentiality === 'ec' ? 'ec' : s.grade === 'H' ? 'h' : 'standard';
@@ -125,6 +131,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     if (!s.compensationId || s.basicCents <= 0 || s.currency !== 'MYR' || !['monthly', 'custom_period'].includes(s.payMode)) add('block', 'DATA-02', 'A positive MYR monthly salary record is required for this reward policy.', e.id);
     // 40bf44f7: a leaver keeps the entry and recommendation, but nothing is awarded or pooled.
     const left = !!s.leftOn && (!policy.activeAsOf||s.leftOn<=policy.activeAsOf);
+    if (!left && rewardIrErActive(irEr)) add('review', 'IRER-01', 'Not eligible – IR / ER case', e.id);
     // 8ad87ae8: every in-window change when the snapshot carries the history; older snapshots only know the
     // salary record in effect on the snapshot date.
     const kept = !!policy.payWindowKeep?.[s.employmentId];
@@ -141,14 +148,15 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     else if (!kept && s.confirmationPayChange && s.confirmedOn >= confirmationPayChangeFrom) incrementReason = 'Confirmation included a pay change';
     else if (payChange) incrementReason = 'Pay change in the exclusion window';
     else if (!f.talent) incrementReason = 'No talent rating';
-    else if (f.erCase && f.erDecision !== 'in') incrementReason = 'ER case held or awaiting decision';
+    else if (irEr?.increment) incrementReason = 'IR / ER case';
+    else if (legacyEr && f.erDecision !== 'in') incrementReason = 'IR / ER case held or awaiting decision';
     else if (f.pipCase && f.pipDecision !== 'lift') incrementReason = 'PIP confirmed or awaiting decision';
     else if (f.talent === 'IMPRO' || f.talent === 'PIP') incrementReason = 'Nil increment rating';
-    if ((f.erCase && f.erDecision === 'pending') || (f.pipCase && f.pipDecision === 'pending')) add('block', 'ELIG-02', 'Record the BU CEO and PBP case decision.', e.id);
-    if ((f.erCase && f.erDecision !== 'pending' || f.pipCase && f.pipDecision !== 'pending') && f.caseReason.length < 10) add('block', 'ELIG-02', 'Record the reason for the case decision.', e.id);
+    if ((legacyEr && f.erDecision === 'pending') || (f.pipCase && f.pipDecision === 'pending')) add('block', 'ELIG-02', 'Record the BU CEO and PBP case decision.', e.id);
+    if ((legacyEr && f.erDecision !== 'pending' || f.pipCase && f.pipDecision !== 'pending') && f.caseReason.length < 10) add('block', 'ELIG-02', 'Record the reason for the case decision.', e.id);
     const incrementEligible = !incrementReason;
     const senior = isSeniorPlanMember(policy, f, s.grade);
-    const bonusReason = left ? 'Left or moved out' : senior ? 'Senior leadership plan' : s.notice && policy.excludeNotice !== false ? 'Serving notice' : f.erCase && policy.excludeErCase !== false ? 'ER case' : !s.confirmedOn || s.confirmedOn > policy.confirmedBy ? 'Not confirmed by the cutoff' : !f.performance ? 'No performance rating' : policy.minimumBonusRating!==undefined&&performances.indexOf(f.performance) < performances.indexOf(policy.minimumBonusRating) ? 'Below the minimum bonus rating' : '';
+    const bonusReason = left ? 'Left or moved out' : senior ? 'Senior leadership plan' : s.notice && policy.excludeNotice !== false ? 'Serving notice' : irEr?.bonus ? 'IR / ER case' : legacyEr && policy.excludeErCase !== false ? 'IR / ER case (Data check mark)' : !s.confirmedOn || s.confirmedOn > policy.confirmedBy ? 'Not confirmed by the cutoff' : !f.performance ? 'No performance rating' : policy.minimumBonusRating!==undefined&&performances.indexOf(f.performance) < performances.indexOf(policy.minimumBonusRating) ? 'Below the minimum bonus rating' : '';
     const bonusEligible = !bonusReason;
     const range = policy.ranges[r.promotionGrade ?? s.grade];
     // 045cfc16: the current grade must be an active System Labels grade available to the company.
@@ -162,11 +170,11 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     if (bonusEligible && !gradeInvalid && !policy.bonusMatrix[s.grade] && plan !== 'ec') add('block', 'DATA-04', 'Configure the bonus matrix for this grade.', e.id);
     const pos = range ? s.basicCents < range[0] ? 0 : s.basicCents > range[2] ? 2 : 1 : 1;
     const meritDefault = incrementEligible && f.talent && !noIncrease ? policy.meritMatrix[f.talent][pos] : 0;
-    const meritBp = left || noIncrease ? 0 : plan === 'ec' ? r.meritBp ?? meritDefault : incrementEligible ? r.meritBp ?? meritDefault : 0;
-    const promotionBp = !left && !noIncrease && (incrementEligible || plan === 'ec') && r.promotionGrade ? r.promotionBp ?? promotionIncrementBp : 0;
+    const meritBp = left || noIncrease || irEr?.increment ? 0 : plan === 'ec' ? r.meritBp ?? meritDefault : incrementEligible ? r.meritBp ?? meritDefault : 0;
+    const promotionBp = !left && !noIncrease && !irEr?.increment && (incrementEligible || plan === 'ec') && r.promotionGrade ? r.promotionBp ?? promotionIncrementBp : 0;
     const successorRequired = rewardSuccessorRequired(s.grade, successorFrom);
     if (r.promotionGrade && !left) {
-      if (!incrementEligible && plan !== 'ec') add('block', 'PRO-03', 'This employee is not eligible for an annual promotion award.', e.id);
+      if (!incrementEligible && plan !== 'ec' && !irEr?.increment) add('block', 'PRO-03', 'This employee is not eligible for an annual promotion award.', e.id);
       const jump = Number(r.promotionGrade) - Number(s.grade);
       // The highest-grade check belongs to Limit Controls versions; the baseline keeps the earlier grade-step check only.
       if (!Number.isInteger(jump) || jump < 1 || jump > maxGrades || versioned && Number(r.promotionGrade) > maxGrade) { const severity = limitSeverity(limits, jump > maxGrades || !Number.isInteger(jump) || jump < 1 ? 'promotion.maxGrades' : 'promotion.maxGrade'); add(severity, 'PRO-01', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id); }
@@ -180,7 +188,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     const options = promotionOptions(s.grade);
     if (!left && !noIncrease && r.meritBp != null && r.meritBp !== meritDefault && plan !== 'ec') add('exception', 'POOL-05', 'Individual merit differs from the matrix.', e.id);
     if (!left && !noIncrease && r.promotionBp != null && r.promotionBp !== promotionIncrementBp && r.promotionGrade) { const severity = limitSeverity(limits, 'promotion.increment'); add(severity, 'POOL-05', limitFlagText('Promotion increment differs from the standard', severity, 'use the standard promotion increment'), e.id); }
-    return { ...e, facts: f, recommendation: r, suggestedMeritBp: meritDefault, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: (['below', 'in', 'above'] as const)[pos], rangeMissing, gradeLabel: gradeRow?.label ?? null, gradeInvalid, promotionOptions: options, successorRequired, allowedPromotionGrades: options.filter(o => o.hasRange).map(o => o.grade), paidBonusMonthsBp: 0, activeInReview:!left, plan, incrementEligible, bonusEligible, lumpEligible: !left && !bonusEligible && !senior && plan !== 'ec' && !f.erCase && !zeroed.has(e.id), incrementReason, bonusReason, meritBp, promotionBp, specialBp: 0, payChange: windowChange && { on: windowChange.on, kind: windowChange.kind }, payWindowKept: kept && !!windowChange, bonusBasicCents: payChange ? payChange.basicCents : s.basicCents, meritCents: increase(s.basicCents, meritBp), promotionCents: increase(s.basicCents, promotionBp), specialCents: 0, newBasicCents: s.basicCents, bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0 };
+    return { ...e, facts: f, recommendation: r, suggestedMeritBp: meritDefault, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: (['below', 'in', 'above'] as const)[pos], rangeMissing, gradeLabel: gradeRow?.label ?? null, gradeInvalid, promotionOptions: irEr?.promotion ? [] : options, successorRequired, allowedPromotionGrades: irEr?.promotion ? [] : options.filter(o => o.hasRange).map(o => o.grade), paidBonusMonthsBp: 0, activeInReview:!left, plan, incrementEligible, bonusEligible, lumpEligible: !left && !bonusEligible && !senior && plan !== 'ec' && !legacyEr && !irEr?.bonus && !zeroed.has(e.id), incrementReason, bonusReason, meritBp, promotionBp, specialBp: 0, payChange: windowChange && { on: windowChange.on, kind: windowChange.kind }, payWindowKept: kept && !!windowChange, bonusBasicCents: payChange ? payChange.basicCents : s.basicCents, meritCents: increase(s.basicCents, meritBp), promotionCents: increase(s.basicCents, promotionBp), specialCents: 0, newBasicCents: s.basicCents, bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0 };
   });
   const budgets = { standard: blankBudget(), h: blankBudget(), ec: blankBudget() };
   const inPool = (x: CalculatedEntry) => x.incrementEligible || ['Nil increment rating', 'PIP confirmed or awaiting decision'].includes(x.incrementReason) && !(x.facts.pipCase && x.facts.pipDecision === 'pending');
@@ -192,6 +200,9 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     b.bonusPayrollCents = sum(group.filter(x => x.bonusEligible).map(x => x.bonusBasicCents));
     const excluded = group.filter(x => payWindowReasons.includes(x.incrementReason));
     b.excludedCount = excluded.length; b.excludedPayrollCents = sum(excluded.map(x => x.source.basicCents));
+    // 5932fc04: people an active IR / ER case takes out of the salary-increase pool base or the eligible bonus payroll.
+    const irErOut = group.filter(x => x.activeInReview && (x.caseEffects?.increment || x.caseEffects?.bonus));
+    b.irErCount = irErOut.length; b.irErPayrollCents = sum(irErOut.map(x => x.source.basicCents));
     b.bonusPoolCents = plan!=='ec'&&controls.bonusPools ? controls.bonusPools[plan] : ratio(ratio(b.bonusPayrollCents, policy.patActual, policy.patTarget), policy.targetMonthsBp, 10000);
     // STAR / SSTAR below the CR floor. Cohort mode (reviews released before e87723c4 only): the special pool funds the
     // same half-percent catch-up cohort as the reference, within each plan. Flag mode: candidates only.
@@ -245,7 +256,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     x.suggestedMultiplierBp = multiplier;
     x.standardBonusCents = Math.floor(ratio(bonusBase(x), multiplier, 10000) / 100) * 100;
     x.bonusMultiplierBp = r.multiplierBp ?? multiplier;
-    x.bonusCents = !x.activeInReview ? 0 : x.plan === 'ec' && r.bonusCents != null ? r.bonusCents : Math.floor(ratio(bonusBase(x), x.bonusMultiplierBp, 10000) / 100) * 100;
+    x.bonusCents = !x.activeInReview || x.caseEffects?.bonus ? 0 : x.plan === 'ec' && r.bonusCents != null ? r.bonusCents : Math.floor(ratio(bonusBase(x), x.bonusMultiplierBp, 10000) / 100) * 100;
     x.bonusMonthsBp = x.activeInReview && x.bonusEligible && x.facts.performance ? ratio(policy.bonusMatrix[x.source.grade]?.[performances.indexOf(x.facts.performance)] ?? 0, x.bonusMultiplierBp, 10000, 'nearest') : 0;
     if (r.withhold?.bonus && x.activeInReview && !isSeniorPlanMember(policy,x.facts,x.source.grade)) { x.bonusCents = 0; x.bonusMonthsBp = 0; add('exception', 'WITHHOLD-02', `Withheld: ${r.withhold.bonus}`, x.id); }
     x.paidBonusMonthsBp = x.bonusBasicCents ? ratio(x.bonusCents, 10000, x.bonusBasicCents, 'nearest') : 0;
@@ -266,7 +277,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   if (lumpUnitCents === 0 && rows.some(x => x.lumpEligible)) add('review', 'BUD-05', `The unit lump-sum provision is withheld (RM 0)${policy.lumpReason ? `: ${policy.lumpReason}` : '.'}`);
   for (const x of rows) {
     x.suggestedLumpCents = lumpUnitCents;
-    x.lumpCents = !x.activeInReview ? 0 : x.plan === 'ec' ? x.recommendation.lumpCents ?? 0 : x.lumpEligible ? x.recommendation.lumpCents ?? lumpUnitCents : 0;
+    x.lumpCents = !x.activeInReview || x.caseEffects?.bonus ? 0 : x.plan === 'ec' ? x.recommendation.lumpCents ?? 0 : x.lumpEligible ? x.recommendation.lumpCents ?? lumpUnitCents : 0;
     if (x.recommendation.withhold?.lump && x.activeInReview && !isSeniorPlanMember(policy,x.facts,x.source.grade)) { x.lumpCents = 0; add('exception', 'WITHHOLD-03', `Withheld: ${x.recommendation.withhold.lump}`, x.id); }
     if (x.lumpEligible && x.recommendation.lumpCents != null && x.lumpCents !== lumpUnitCents) { const severity = limitSeverity(limits, 'lump.individualAmendment'); add(severity, 'BUD-05', limitFlagText('Individual lump sum differs from the unit amount (RM 0 means withheld)', severity, 'use the unit amount'), x.id); }
   }

@@ -34,7 +34,8 @@ describe('Role permissions grid',()=>{
   expect(ctroLimits.getAttribute('title')).toBe('This role always has full rights');expect([...cell(/^Executive Chairman · Budgets & limits and Exemptions$/).options].map(o=>o.value)).toEqual(['view','none']);
   expect(screen.getAllByText('HR Admin').length).toBeGreaterThan(0);expect(screen.getAllByText('Payroll').length).toBeGreaterThan(0);
   const scope=screen.getByText('Companies in scope').closest('tr')!;
-  expect([...scope.querySelectorAll('td')].map(td=>td.textContent)).toEqual(['Assigned companies','Assigned Business Units','Whole group','Whole group','Whole group','Assigned companies (view only)','Assigned companies','Assigned Business Units','—']);
+  // 5932fc04: the Group ER contact (last column) is a whole-group grant.
+  expect([...scope.querySelectorAll('td')].map(td=>td.textContent)).toEqual(['Assigned companies','Assigned Business Units','Whole group','Whole group','Whole group','Assigned companies (view only)','Assigned companies','Assigned Business Units','—','Whole group']);
   // Migration 5600 + board 44c00a5d: CTRO and HR Admin hold Full on Salary structures, Matrices and PAT, locked.
   expect(screen.getByLabelText(/^CTRO · Salary structures: Full\. This role always has full rights$/)).toBeTruthy();
   expect(screen.getByLabelText(/^HR Admin · PAT inputs: Full\. This role always has full rights$/)).toBeTruthy();

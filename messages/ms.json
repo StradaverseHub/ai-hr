@@ -24232,7 +24232,7 @@
         "calendar": {
           "annual": "Tarikh akhir tahunan",
           "offcycle": "Tempoh perkhidmatan luar kitaran",
-          "caseDue": "Keputusan kes ER/PIP",
+          "caseDue": "Keputusan PIP dan kes IR / ER",
           "notSet": "Tidak ditetapkan",
           "days": "{days} hari",
           "stage": {
@@ -26417,7 +26417,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26461,10 +26461,10 @@
     "branch": "Branch",
     "segment": "Bonus segment",
     "seniorPlan": "Senior leadership bonus plan",
-    "erCase": "ER case",
+    "erCase": "Kes IR / ER",
     "pipCase": "PIP case",
     "reviewed": "Inputs verified",
-    "erDecision": "ER decision",
+    "erDecision": "Keputusan tanda ER",
     "pipDecision": "PIP decision",
     "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Simpan cadangan",
@@ -26738,7 +26738,7 @@
         "ec": "Executive Chairman approves",
         "payroll": "Posted to payroll"
       },
-      "caseDue": "ER and PIP case decisions due",
+      "caseDue": "Keputusan PIP dan kes IR / ER perlu siap",
       "offcycle": "Off-cycle requests: days allowed at each step",
       "offcycleHelp": "An off-cycle request is due this many days after it reaches the step (1 to 90).",
       "save": "Save calendar",
@@ -26779,7 +26779,8 @@
         "salaryAdjustment": "Pelarasan gaji",
         "other": "Perubahan gaji",
         "unrecorded": "Perubahan gaji (jenis tidak direkodkan)"
-      }
+      },
+      "irErExcluded": "Dikecualikan daripada asas kumpulan wang: {count, plural, one {# orang} other {# orang}}, {amount} (IR / ER)"
     },
     "lumpChoice": {
       "auto": "Guna jumlah dicadangkan ({amount})",
@@ -27009,7 +27010,7 @@
         "withholdReasonRequired": "Masukkan sebab sekurang-kurangnya 10 aksara.",
         "withheldReason": "Ditahan: {reason}",
         "viewOnly": "Dengan {role} – lihat sahaja",
-        "caseDecision": "Keputusan PIP / ER",
+        "caseDecision": "Keputusan PIP / tanda ER",
         "history": "Sejarah ganjaran",
         "notFinal": "Semakan ini – belum muktamad",
         "offcycle": "Luar kitaran",
@@ -27222,7 +27223,7 @@
       "salaryWindow": "Pengecualian kenaikan gaji: gaji asas berubah {from}–{to}. Bonus tertakluk kepada peraturan kelayakannya sendiri.",
       "bonus": "Bonus: penarafan minimum {rating}.",
       "notice": "Kecualikan pekerja dalam tempoh notis.",
-      "er": "Kecualikan pekerja dengan kes ER.",
+      "er": "Kecualikan pekerja dengan kes IR / ER.",
       "senior": "Pelan Senior (JG 21–23): dipilih dalam semakan; ganjaran akhir diurus berasingan.",
       "seniorLegacy": "Keahlian pelan Senior mengikut peraturan gred terdahulu yang disimpan.",
       "legacyDefaults": "Versi ini mendahului tetapan kelayakan yang jelas. Peraturan petikan sedia ada kekal; semak input yang dipaparkan sebelum menyimpan versi baharu.",
@@ -27265,8 +27266,8 @@
       "salaryRecord": "Orang ini memerlukan rekod gaji bulanan semasa dalam MYR.",
       "noRange": "Tiada julat gaji ditetapkan untuk gred jawatan ini.",
       "noBonusMonths": "Tiada bulan bonus ditetapkan untuk gred jawatan ini.",
-      "caseDecision": "Rekodkan keputusan CEO BU dan PBP tentang kes ER atau PIP orang ini.",
-      "caseReason": "Berikan sebab bagi keputusan kes ER atau PIP.",
+      "caseDecision": "Rekodkan keputusan Group Rewards dan PBP tentang PIP atau tanda ER orang ini.",
+      "caseReason": "Berikan sebab bagi keputusan PIP atau tanda ER.",
       "promotionSteps": "Kenaikan pangkat mesti naik satu hingga tiga gred jawatan.",
       "promotionCase": "Tulis kes perniagaan sekurang-kurangnya 30 aksara untuk kenaikan pangkat ini.",
       "promotionIneligible": "Orang ini tidak layak untuk kenaikan pangkat dalam semakan tahunan.",
@@ -27294,7 +27295,9 @@
       "withheldAward": "Ditahan: {reason}",
       "catchUpCandidate": "Calon penyesuaian: STAR atau SSTAR di bawah lantai CR. Tiada penyesuaian ditambah secara automatik; masukkan sebarang penyesuaian sebagai pelarasan khas.",
       "invalidGrade": "Gred kerja orang ini bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Betulkan di sana; tiada apa-apa dikira untuk orang ini sehingga itu.",
-      "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian."
+      "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian.",
+      "irErNotEligible": "Tidak layak – kes IR / ER",
+      "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER"
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -40669,8 +40672,8 @@
       "MTX-04": "Gunakan matriks Standard atau Faktor cawangan yang digunakan. Faktor cawangan menggantikan pengganda unit.",
       "ELIG-03": "Kenaikan memerlukan tarikh masuk sebelum {joinedBefore}, pengesahan pada {confirmedBy} dan aktif pada {activeAsOf}. IMPRO/PIP dikecualikan.",
       "ELIG-04": "Perubahan gaji {from} hingga {to} menggugurkan kelayakan kenaikan dan asas dana; bonus menggunakan gaji terlaras.",
-      "ELIG-05": "Penilaian bonus minimum: {rating}. Dalam notis dikecualikan: {excludeNotice}; kes ER dikecualikan: {excludeEr}.",
-      "ELIG-02": "Kes PIP/ER belum diputuskan menghalang penghantaran. Company CEO dan PBP merekod keputusan dan alasan.",
+      "ELIG-05": "Penilaian bonus minimum: {rating}. Dalam notis dikecualikan: {excludeNotice}; kes IR / ER dikecualikan: {excludeEr}.",
+      "ELIG-02": "Kes IR / ER aktif menghapuskan kenaikan pangkat, bonus akhir tahun dan kenaikan gaji secara automatik. PIP yang belum diputuskan menghalang borang syarikat dibuka; Group Rewards memutuskannya bersama PBP.",
       "ACC-02": "Laluan kelulusan: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Tiada siapa melihat baris sendiri. Skop dan kerahsiaan mengehadkan setiap peranan.",
       "ACC-03": "Company CEO tidak boleh melihat laporan langsung BU CEO. Laporan langsung EC dan anugerah Senior adalah terhad.",
@@ -40740,7 +40743,8 @@
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
       "proxy_bg": "Proksi BU CEO",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "permissions": {
       "review": {
@@ -40776,7 +40780,7 @@
         "edit": "Ubah angka pada langkah sendiri"
       },
       "cases": {
-        "decide": "Putuskan kes PIP / ER"
+        "decide": "Putuskan kes PIP"
       },
       "notes": {
         "add": "Nota untuk pelulus seterusnya"
@@ -40833,6 +40837,9 @@
       "override": {
         "annual": "Mengatasi (akhir tahun)",
         "midyear": "Mengatasi (pertengahan tahun dan ad hoc)"
+      },
+      "ercases": {
+        "manage": "Rekodkan kes IR / ER"
       }
     },
     "restrictedName": "Nama terhad",
@@ -41199,7 +41206,7 @@
     "label": "Dimuat naik",
     "warnings": {
       "notice": "Dalam tempoh notis: amaran kelayakan pelan am.",
-      "er": "Kes ER: amaran kelayakan pelan am.",
+      "er": "Kes IR / ER: amaran kelayakan pelan am.",
       "joined": "Menyertai pada atau selepas 1 Oktober.",
       "pay_change": "Gaji dilaras antara 1 Oktober hingga 31 Disember.",
       "increase": "Kenaikan melebihi ambang amaran biasa.",
@@ -41535,7 +41542,7 @@
     },
     "help": {
       "snapshot": "Tarikh petikan, segar semula sumber dan pratonton perubahan.",
-      "data": "Klasifikasi, kelayakan, tanda PIP / ER dan kemungkinan pendua.",
+      "data": "Klasifikasi, kelayakan, tanda PIP / IR / ER dan kemungkinan pendua.",
       "excluded": "Perubahan gaji dalam tempoh pengecualian yang ditetapkan, dengan eksport.",
       "senior": "Pilih ahli dan simpan keahlian pelan Senior.",
       "budget": "PAT dan bulan sasaran daripada Input PAT. Penggantian dan pengecualian memerlukan kelulusan direkodkan.",
@@ -42009,7 +42016,7 @@
     "categories": {
       "pools": {
         "title": "Kumpulan wang kenaikan gaji",
-        "sub": "milik setiap syarikat, {pool}% daripada gaji layak termasuk yang disyorkan tanpa kenaikan"
+        "sub": "milik setiap syarikat, {pool}% daripada gaji layak termasuk yang disyorkan tanpa kenaikan, tidak termasuk kes IR / ER aktif"
       },
       "limits": {
         "title": "Had kenaikan gaji",
@@ -42038,17 +42045,17 @@
     "rows": {
       "merit": {
         "title": "Kumpulan wang merit · {merit}%",
-        "what": "% merit datang daripada matriks: penarafan bakat {year} × kedudukan dalam julat. Matriks diselenggara oleh Group Rewards dalam Konfigurasi · Matriks. % merit yang dicadangkan diisi terlebih dahulu daripadanya; perubahan bagi seseorang ialah pengecualian.",
+        "what": "% merit datang daripada matriks: penarafan bakat {year} × kedudukan dalam julat. Matriks diselenggara oleh Group Rewards dalam Konfigurasi · Matriks. % merit yang dicadangkan diisi terlebih dahulu daripadanya; perubahan bagi seseorang ialah pengecualian. Kumpulan wang ialah % daripada gaji layak dan yang disyorkan tanpa kenaikan, tidak termasuk pekerja dengan kes IR / ER aktif: gaji mereka tidak dikira dalam asas kumpulan wang merit, kenaikan pangkat atau pelarasan khas (pelan Standard atau JG H).",
         "limit": "Tidak boleh melebihi {merit}% daripada gaji"
       },
       "promotion": {
         "title": "Kumpulan wang kenaikan pangkat · {promotion}%",
-        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Naik 1 hingga {maxGrades} gred; JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik.",
+        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Naik 1 hingga {maxGrades} gred; JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan; sebarang pencalonan kalibrasi dibuang dan ditandakan.",
         "limit": "Tidak boleh melebihi {promotion}% daripada gaji"
       },
       "adhoc": {
         "title": "Pencalonan ad hoc",
-        "what": "Pilih Gred baharu dalam jadual Semakan Pasukan (atau pada kad individu) untuk mencalonkan. Pencalonan di luar kalibrasi bakat memerlukan kes perniagaan sebelum syarikat boleh dihantar, dan dibawa bersama pek sebagai pengecualian.",
+        "what": "Pilih Gred baharu dalam jadual Semakan Pasukan (atau pada kad individu) untuk mencalonkan. Pencalonan di luar kalibrasi bakat memerlukan kes perniagaan sebelum syarikat boleh dihantar, dan dibawa bersama pek sebagai pengecualian. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan.",
         "limit": "Pengecualian"
       },
       "successor": {
@@ -42058,7 +42065,7 @@
       },
       "special": {
         "title": "Kumpulan wang pelarasan khas · {special}%",
-        "what": "Semua selain merit dan kenaikan pangkat: tambahan hingga minimum julat, serta sebarang kejar yang dimasukkan oleh Company CEO. STAR dan SSTAR di bawah CR {crFloor} ditandakan sebagai calon kejar sebagai peringatan; tiada % kejar diisi terlebih dahulu. Mengubah tambahan yang dikira ialah pengecualian.",
+        "what": "Semua selain merit dan kenaikan pangkat: tambahan hingga minimum julat, serta sebarang kejar yang dimasukkan oleh Company CEO. STAR dan SSTAR di bawah CR {crFloor} ditandakan sebagai calon kejar sebagai peringatan; tiada % kejar diisi terlebih dahulu. Mengubah tambahan yang dikira ialah pengecualian. Asasnya tidak termasuk pekerja dengan kes IR / ER aktif, seperti merit.",
         "limit": "Tidak boleh melebihi {special}% daripada gaji"
       },
       "separate": {
@@ -42068,7 +42075,7 @@
       },
       "jgh": {
         "title": "Pelan JG H",
-        "what": "Kakitangan bukan eksekutif JG H berada dalam pelan berasingan: kumpulan wang merit, kenaikan pangkat dan pelarasan khas mereka sendiri ({hMerit}% / {hPromotion}% / {hSpecial}% daripada gaji JG H, ditetapkan dalam Bajet & had) serta kumpulan wang bonus berasaskan PAT mereka sendiri. Tiada apa-apa dipindahkan antara pelan JG H dan pelan standard.",
+        "what": "Kakitangan bukan eksekutif JG H berada dalam pelan berasingan: kumpulan wang merit, kenaikan pangkat dan pelarasan khas mereka sendiri ({hMerit}% / {hPromotion}% / {hSpecial}% daripada gaji JG H, ditetapkan dalam Bajet & had) serta kumpulan wang bonus berasaskan PAT mereka sendiri. Tiada apa-apa dipindahkan antara pelan JG H dan pelan standard. Pekerja dengan kes IR / ER aktif juga dikecualikan daripada asas kumpulan wang JG H.",
         "limit": "Kumpulan wang sendiri · tidak boleh melebihi"
       },
       "ecReports": {
@@ -42093,12 +42100,12 @@
       },
       "budget": {
         "title": "Bajet bonus",
-        "what": "Pencapaian PAT (PAT dicapai ÷ sasaran PAT) × bulan bonus sasaran ({months}) × gaji layak bonus. Pelan standard dan pelan JG H masing-masing mempunyai kumpulan wang sendiri.",
+        "what": "Pencapaian PAT (PAT dicapai ÷ sasaran PAT) × bulan bonus sasaran ({months}) × gaji layak bonus. Pelan standard dan pelan JG H masing-masing mempunyai kumpulan wang sendiri. Gaji layak bonus tidak termasuk pekerja dengan kes IR / ER aktif.",
         "limit": "Had {cap}% · melebihi menyekat · di bawah {floor}% memberi amaran"
       },
       "lump": {
         "title": "Bayaran sekali gus",
-        "what": "Tanda penghargaan bagi mereka yang tidak layak menerima bonus standard (contohnya menyertai lewat, belum disahkan menjelang {confirmedBy}, atau tiada penarafan). Satu amaun bagi setiap syarikat, dicadangkan daripada baki bonus syarikat (kumpulan wang tolak bonus standard, dibahagi sama rata antara orang yang layak, dibundarkan ke bawah; yang lebih rendah antara pelan standard dan JG H). Company CEO boleh mengubah amaun syarikat dan meminda angka individu. Sebarang amaun melebihi MYR 0.00 diberikan secara automatik; MYR 0.00 menahan peruntukan. Ia dibayar daripada kumpulan wang bonus pelan individu itu dan dikira dalam had {cap}%.",
+        "what": "Tanda penghargaan bagi mereka yang tidak layak menerima bonus standard (contohnya menyertai lewat, belum disahkan menjelang {confirmedBy}, atau tiada penarafan). Satu amaun bagi setiap syarikat, dicadangkan daripada baki bonus syarikat (kumpulan wang tolak bonus standard, dibahagi sama rata antara orang yang layak, dibundarkan ke bawah; yang lebih rendah antara pelan standard dan JG H). Company CEO boleh mengubah amaun syarikat dan meminda angka individu. Sebarang amaun melebihi MYR 0.00 diberikan secara automatik; MYR 0.00 menahan peruntukan. Ia dibayar daripada kumpulan wang bonus pelan individu itu dan dikira dalam had {cap}%. Pekerja dengan kes IR / ER aktif tidak menerima tanda penghargaan sekaligus.",
         "limit": "Amaun individu yang dipinda ialah pengecualian"
       },
       "perPerson": {
@@ -42118,13 +42125,13 @@
       },
       "notEligible": {
         "title": "Tidak layak",
-        "what": "Sedang menjalani notis, menyertai pada atau selepas {joinedBefore}, disahkan selepas {confirmedBy}, perubahan luar kitaran {blockedFrom} – {blockedTo}, atau tiada penarafan {year}. IMPRO tidak menerima kenaikan gaji.",
+        "what": "Sedang menjalani notis, menyertai pada atau selepas {joinedBefore}, belum disahkan menjelang {confirmedBy}, berhenti sebelum tarikh semakan, perubahan luar kitaran {blockedFrom} – {blockedTo} (kenaikan gaji sahaja), tiada penarafan {year}, atau kes IR / ER aktif. IMPRO dan PIP tidak menerima kenaikan gaji.",
         "limit": "Di luar larian kenaikan gaji"
       },
       "cases": {
-        "title": "Kes PIP dan ER",
-        "what": "Ditandakan dalam induk kakitangan. Company CEO memutuskan setiap kes bersama PBP syarikat pada kad individu: PIP dikekalkan (tiada kenaikan gaji) atau ditarik balik; kes ER diteruskan atau dikecualikan. Kes ER kekal di luar larian bonus.",
-        "limit": "Kes yang belum diputuskan menyekat penyerahan"
+        "title": "Kes IR / ER",
+        "what": "Pekerja dengan kes IR / ER aktif bagi tahun ganjaran tidak layak menerima kenaikan pangkat, bonus akhir tahun atau kenaikan gaji. Kes direkod oleh Group Rewards, HR Admin atau Group ER contact dalam Pusat Data sebelum tarikh keputusan PIP / ER. Company CEO hanya melihat “Tidak layak – kes IR / ER”.",
+        "limit": "Digunakan secara automatik"
       },
       "ocBudget": {
         "title": "Bajet luar kitaran",
@@ -42205,6 +42212,16 @@
         "title": "Konfigurasi akses",
         "what": "Group Rewards menetapkan apa yang boleh dilihat dan dilakukan oleh setiap peranan, dan memberikan pengguna yang dinamakan peranan, skop dan sebarang aplikasi tambahan, dalam halaman Akses. Setiap perubahan direkodkan.",
         "limit": "Group Rewards sahaja"
+      },
+      "pipCases": {
+        "title": "Kes PIP",
+        "what": "Kes PIP dikenal pasti dan diputuskan oleh Group Rewards bersama PBP sebelum kitaran dibuka. PIP yang dikekalkan bermakna tiada kenaikan gaji. Company CEO tidak memutuskan kes PIP.",
+        "limit": "PIP yang belum diputuskan menghalang borang syarikat dibuka"
+      },
+      "bonusEligibility": {
+        "title": "Kelayakan bonus",
+        "what": "Penarafan prestasi minimum BE. Tiada bonus bagi sesiapa yang sedang menjalani notis atau mempunyai kes IR / ER aktif.",
+        "limit": "Di luar larian bonus"
       }
     }
   },
@@ -42320,7 +42337,8 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "Proksi BU CEO",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "groups": {
       "scopeRoute": {
@@ -42360,7 +42378,7 @@
       "figures_edit": "Ubah angka pada langkah mereka (kenaikan gaji, bonus, matriks, pencalonan)",
       "review_decide": "Hantar atau luluskan syarikat",
       "review_batch": "Luluskan beberapa syarikat sekali gus",
-      "cases_decide": "Putuskan kes PIP / ER bersama PBP",
+      "cases_decide": "Putuskan kes PIP bersama PBP",
       "notes_add": "Tambah nota untuk peringkat seterusnya",
       "senior_manage": "Amaun pelan bonus kepimpinan kanan",
       "restricted_view": "Laporan langsung EC",
@@ -42384,7 +42402,8 @@
       "eligibility_manage": "Kelayakan & tarikh",
       "approvalmatrix_view": "Matriks Kelulusan",
       "override_annual": "Mengatasi sebarang input merentas BU, sehingga gaji",
-      "override_midyear": "Mengatasi permohonan pertengahan tahun dan ad hoc"
+      "override_midyear": "Mengatasi permohonan pertengahan tahun dan ad hoc",
+      "ercases_manage": "Rekodkan kes IR / ER (Pusat Data)"
     },
     "routeSteps": {
       "bu": "Hantar kepada BU CEO",
@@ -42395,7 +42414,8 @@
       "pbp": "Tiada",
       "payroll": "Tiada",
       "proxy_bg": "Luluskan bagi pihak BU CEO",
-      "hr_admin": "Tiada"
+      "hr_admin": "Tiada",
+      "er_contact": "Tiada"
     },
     "coverageDetail": "Liputan mengikut semakan",
     "seatsHeading": "Kerusi pada setiap semakan",
@@ -43407,6 +43427,20 @@
           "title": "Kemas kini bonus cawangan dihentikan",
           "body": "Kemas kini telah dihentikan. Semakan yang sudah dikemas kini mengekalkan perubahan itu."
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "Muat naik kes IR / ER disimpan",
+          "body": "Muat naik kes IR / ER anda telah selesai. Buka Pusat Data › Kes IR / ER untuk melihat hasilnya."
+        },
+        "failed": {
+          "title": "Muat naik kes IR / ER gagal",
+          "body": "Muat naik kes IR / ER anda tidak dapat diselesaikan. Buka Pusat Data › Kes IR / ER untuk melihat apa yang berlaku."
+        },
+        "cancelled": {
+          "title": "Muat naik kes IR / ER dihentikan",
+          "body": "Muat naik kes IR / ER anda telah dihentikan. Baris yang telah disimpan dikekalkan."
+        }
       }
     },
     "panel": {
@@ -43517,7 +43551,8 @@
       "limit": "Kawalan had",
       "offcycle": "Luar kitaran",
       "branch_rating": "Penarafan prestasi cawangan",
-      "yer_branch": "YER Branch"
+      "yer_branch": "YER Branch",
+      "er_case": "Kes IR / ER"
     },
     "actions": {
       "returned-to-draft": "Dikembalikan ke draf",
@@ -49464,8 +49499,8 @@
         "doneWhen": "Setiap langkah mempunyai tarikh akhir mengikut urutan, berakhir pada tarikh gaji."
       },
       "C02": {
-        "task": "Tetapkan tarikh petikan semakan dan tarikh keputusan PIP / ER",
-        "doneWhen": "Petikan dipersetujui; kes PIP dan ER diputuskan sebelum tarikh akhir CEO Syarikat."
+        "task": "Tetapkan tarikh petikan semakan dan tarikh keputusan PIP / IR / ER",
+        "doneWhen": "Petikan dipersetujui; kes PIP diputuskan dan kes IR / ER direkod sebelum tarikh akhir CEO Syarikat."
       },
       "C03": {
         "task": "Sahkan jenis akses bagi setiap peranan dan proses",
@@ -49513,7 +49548,7 @@
       },
       "D04": {
         "task": "Tandakan kes khas dalam data kakitangan",
-        "doneWhen": "PIP, ER, notis kerja, laporan langsung CEO BU dan Pengerusi Eksekutif ditandakan."
+        "doneWhen": "Kes IR / ER direkod dalam Pusat Data sebelum tarikh keputusan PIP / IR / ER; PIP, notis kerja, laporan langsung CEO BU dan Pengerusi Eksekutif ditandakan."
       },
       "D05": {
         "task": "Tetapkan YER Branch dan segmen bonus untuk kakitangan PPCH",
@@ -49606,10 +49641,10 @@
         "early": "{count, plural, other {# syarikat}} mempunyai tarikh akhir CEO Syarikat pada atau sebelum tetingkap dibuka ({date})"
       },
       "C02": {
-        "ok": "PIP / ER diputuskan menjelang {date}, sebelum tarikh akhir CEO Syarikat",
-        "issue": "Tarikh PIP / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}",
-        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} memutuskan PIP / ER menjelang {date}, sebelum tarikh akhir CEO Syarikat",
-        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} mempunyai tarikh PIP / ER yang bukan sebelum tarikh akhir CEO Syarikat"
+        "ok": "PIP / IR / ER diputuskan menjelang {date}, sebelum tarikh akhir CEO Syarikat",
+        "issue": "Tarikh PIP / IR / ER bukan sebelum tarikh akhir CEO Syarikat bagi {count, plural, other {# syarikat}}",
+        "okOf": "{total, number} daripada {total, plural, other {# syarikat}} memutuskan PIP / IR / ER menjelang {date}, sebelum tarikh akhir CEO Syarikat",
+        "issueOf": "{count, number} daripada {total, plural, other {# syarikat}} mempunyai tarikh PIP / IR / ER yang bukan sebelum tarikh akhir CEO Syarikat"
       },
       "C04": {
         "ok": "{count, plural, other {# pengguna aktif}} meliputi setiap syarikat dan peranan",
@@ -49697,7 +49732,11 @@
         "na": "Tidak berkenaan – belum ada bajet syarikat untuk dikira"
       },
       "na": "Tidak berkenaan – belum ada apa-apa untuk disemak",
-      "coverage": "disemak dalam {reviewed, number} daripada {companies, number} syarikat – selebihnya setelah semakan mereka dicipta"
+      "coverage": "disemak dalam {reviewed, number} daripada {companies, number} syarikat – selebihnya setelah semakan mereka dicipta",
+      "D04": {
+        "ok": "{count, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod untuk {year}, semuanya sebelum tarikh keputusan PIP / IR / ER",
+        "late": "{count, number} daripada {total, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod selepas tarikh keputusan PIP / IR / ER ({date})"
+      }
     },
     "roles": {
       "gr": "Ganjaran Kumpulan",
@@ -49927,7 +49966,7 @@
     "issues": {
       "missing": "Tetapkan setiap tarikh.",
       "reversed": "Tarikh akhir sebelum tarikh mula.",
-      "caseAfterBu": "Tarikh PIP dan ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
+      "caseAfterBu": "Tarikh PIP dan IR / ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
       "routeOrder": "Satu langkah tidak boleh tamat sebelum langkah di hadapannya{date}.",
       "returnedOrder": "Tarikh hantar semula mesti selepas tarikh akhir CEO Syarikat.",
       "grade": "Pilih gred kerja."
@@ -50046,7 +50085,7 @@
     "checks": {
       "cutoffs": "Ketiga-tiga tarikh tutup ditetapkan",
       "ranges": "Julat tarikh ditetapkan dan teratur",
-      "caseDate": "Kes PIP dan ER diputuskan sebelum tarikh akhir CEO Syarikat ({date})"
+      "caseDate": "Kes PIP diputuskan dan kes IR / ER direkod sebelum tarikh akhir CEO Syarikat ({date})"
     },
     "eligibility": "Kelayakan",
     "cycleDates": "Tarikh kitaran",
@@ -50068,7 +50107,7 @@
       "performanceYearFrom": "Tahun prestasi (dari)",
       "performanceYearTo": "Tahun prestasi (hingga)",
       "snapshotDate": "Tarikh petikan semakan",
-      "caseDecisionBy": "Kes PIP dan ER diputuskan sebelum",
+      "caseDecisionBy": "Kes PIP dan IR / ER diputuskan sebelum",
       "due_bu": "CEO Syarikat menghantar",
       "due_returned": "CEO Syarikat menghantar semula selepas dipulangkan",
       "due_bg": "CEO BU meluluskan",
@@ -50205,8 +50244,8 @@
         "people": "Orang",
         "person": "Individu"
       },
-      "caseWaiting": "Group Rewards masih merekod keputusan PIP atau ER bersama PBP untuk syarikat ini. Borang boleh bergerak selepas ia direkod.",
-      "caseDecision": "Kes PIP atau ER: Group Rewards merekod keputusan bersama PBP pada Semakan Data."
+      "caseWaiting": "Group Rewards masih merekod keputusan PIP bersama PBP untuk syarikat ini. Borang boleh bergerak selepas ia direkod.",
+      "caseDecision": "Kes PIP: Group Rewards merekod keputusan bersama PBP pada Semakan Data."
     },
     "salary": {
       "title": "Butiran kenaikan gaji",
@@ -50355,12 +50394,12 @@
       "caseOptional": "Nota pilihan untuk penyemak di atas anda",
       "caseLabel": "Justifikasi perniagaan",
       "caseMin": "Sekurang-kurangnya 30 aksara. Hantar kekal dinyahdayakan sehingga ia diisi.",
-      "cases": "Kes PIP / ER",
+      "cases": "PIP / tanda ER",
       "casesDecidedBy": "Diputuskan oleh Group Rewards bersama PBP sebelum kitaran dibuka.",
       "er": {
-        "pending": "Kes ER · keputusan belum direkod",
-        "in": "ER diteruskan · kekal dalam kenaikan gaji",
-        "out": "ER ditahan daripada kenaikan gaji"
+        "pending": "Tanda ER · keputusan belum direkod",
+        "in": "Tanda ER · kekal dalam kenaikan gaji",
+        "out": "Tanda ER · ditahan daripada kenaikan gaji"
       },
       "pip": {
         "pending": "PIP · keputusan belum direkod",
@@ -50579,7 +50618,7 @@
       "withhold": "Anugerah ditahan",
       "reason": "Justifikasi perniagaan",
       "note": "Nota",
-      "erDecision": "Kes ER",
+      "erDecision": "Keputusan tanda ER",
       "pipDecision": "Kes PIP"
     },
     "case": {
@@ -50686,7 +50725,7 @@
     "poolHelp": "Bayaran sebagai % daripada peruntukan standard setiap syarikat. Melebihi 100% tidak boleh dihantar kecuali syarikat dikecualikan.",
     "bonusByGradeBand": "Bulan bonus mengikut kumpulan gred",
     "breakdown": "Pecahan",
-    "bonusFootnote": "Bulan bonus ialah jumlah dibayar dibahagi gaji pokok bulanan, jadi ia termasuk pengganda (atau faktor cawangan PPCH) dan prorata. Tidak layak: dalam tempoh notis, ER, penarafan UA, pelan kanan dan pengecualian lain.",
+    "bonusFootnote": "Bulan bonus ialah jumlah dibayar dibahagi gaji pokok bulanan, jadi ia termasuk pengganda (atau faktor cawangan PPCH) dan prorata. Tidak layak: dalam tempoh notis, kes IR / ER, penarafan UA, pelan kanan dan pengecualian lain.",
     "salaryFootnote": "Angka {basis}. Semua dalam skop dikira dalam gaji; pekerja di luar pusingan kenaikan kekal dengan gaji yang sama sebelum dan selepas.",
     "eligible": "Layak",
     "paid": "Dibayar",
@@ -51053,7 +51092,8 @@
       "sets": "Set data",
       "check": "Semakan data",
       "blockers": "{count, plural, one {# penghalang} other {# penghalang}}",
-      "changes": "Apa yang berubah"
+      "changes": "Apa yang berubah",
+      "cases": "Kes IR / ER"
     },
     "cycle": "Kitaran",
     "show": "Tunjukkan",
@@ -51069,9 +51109,9 @@
     "hasBlocker": "mempunyai penghalang data",
     "blockerLegend": "mempunyai penghalang data: borangnya tidak boleh dibuka kepada Company CEO sehingga ia dibetulkan",
     "showing": "Paparan: {unit} · {count, plural, one {# syarikat} other {# syarikat}} · {cycle} · dibaca dari Employee Core setakat {date}",
-    "note": "Kelayakan ditandakan mengikut peraturan dalam Kelayakan & tarikh. Penanda PIP, ER, notis kerja dan pelan senior datang dari Employee Core. Kod disemak dengan Label Sistem. Tiada angka gaji dipaparkan di sini.",
+    "note": "Kelayakan ditandakan mengikut peraturan dalam Kelayakan & tarikh. Penanda PIP, notis kerja dan pelan senior datang dari Employee Core; kes IR / ER datang daripada tab Kes IR / ER. Kod disemak dengan Label Sistem. Tiada angka gaji dipaparkan di sini.",
     "strip": {
-      "title": "Keputusan PIP / ER",
+      "title": "Keputusan PIP",
       "decided": "{decided} daripada {total} telah diputuskan",
       "due": "Putuskan sebelum {date}",
       "daysLeft": "{days, plural, one {# hari lagi} other {# hari lagi}}",
@@ -51087,7 +51127,7 @@
       "bonus": "Larian bonus",
       "out": "{count} dikecualikan",
       "flagged": "Ditandakan",
-      "flaggedSub": "{pip} PIP · {er} ER · {senior} pelan senior",
+      "flaggedSub": "{pip} PIP · {er} IR / ER · {senior} pelan senior",
       "blockers": "Penghalang data",
       "blockersSub": "{count, plural, one {dalam # syarikat} other {dalam # syarikat}}"
     },
@@ -51111,7 +51151,7 @@
         "branchCode": "Cawangan bukan Label Sistem › Cawangan yang aktif untuk syarikat ini",
         "costCentreCode": "Pusat kos bukan Label Sistem yang aktif untuk syarikat ini",
         "duplicate": "Disyaki pendua: orang yang sama, atau dua rekod dengan nama dan tarikh lahir yang sama",
-        "case": "Kes PIP / ER belum diputuskan, atau diputuskan tanpa sebab"
+        "case": "Kes PIP atau tanda ER belum diputuskan, atau diputuskan tanpa sebab"
       },
       "short": {
         "grade": "Tiada gred",
@@ -51141,7 +51181,7 @@
       "out": "Tidak layak untuk salah satu atau kedua-duanya",
       "tag": "Ditandakan",
       "blockers": "Penghalang data",
-      "cases": "Kes PIP / ER"
+      "cases": "PIP dan IR / ER"
     },
     "columns": {
       "person": "Individu",
@@ -51149,7 +51189,7 @@
       "increment": "Kenaikan gaji",
       "bonus": "Bonus",
       "flags": "Penanda",
-      "decision": "Keputusan PIP / ER"
+      "decision": "Keputusan PIP"
     },
     "pill": {
       "eligible": "Layak",
@@ -51159,11 +51199,12 @@
     },
     "flags": {
       "pip": "PIP",
-      "er": "ER",
+      "er": "Tanda ER (tiada dalam senarai kes)",
       "notice": "Notis kerja",
       "senior": "Pelan senior",
       "bgDirect": "Laporan langsung BU CEO",
-      "ecDirect": "Laporan langsung EC"
+      "ecDirect": "Laporan langsung EC",
+      "irEr": "Kes IR / ER"
     },
     "reasons": {
       "waiting": "Menunggu keputusan {kind}",
@@ -51176,18 +51217,20 @@
         "confirmationPay": "Pengesahan termasuk perubahan gaji",
         "payWindow": "Gaji pokok berubah dalam tempoh pengecualian",
         "noTalent": "Tiada penarafan bakat",
-        "erCase": "Kes ER dikecualikan daripada kenaikan gaji",
+        "erCase": "Tanda ER ditahan daripada kenaikan gaji atau menunggu keputusan",
         "pipCase": "PIP kekal · kenaikan gaji sifar",
-        "nil": "Penarafan kenaikan gaji sifar (IMPRO / PIP)"
+        "nil": "Penarafan kenaikan gaji sifar (IMPRO / PIP)",
+        "irErCase": "Kes IR / ER"
       },
       "bonus": {
         "left": "Telah berhenti atau berpindah keluar",
         "senior": "Pelan kepimpinan senior",
         "notice": "Dalam tempoh notis",
-        "erCase": "Kes ER",
+        "erCase": "Tanda ER (tiada dalam senarai kes)",
         "confirmed": "Tidak disahkan menjelang {date}",
         "noPerformance": "Tiada penarafan prestasi",
-        "belowMinimum": "Di bawah penarafan bonus minimum"
+        "belowMinimum": "Di bawah penarafan bonus minimum",
+        "irErCase": "Kes IR / ER"
       }
     },
     "decide": {
@@ -51195,7 +51238,7 @@
       "notDecided": "{kind} belum diputuskan",
       "by": "Diputuskan oleh {name} bersama {pbp}, {date}",
       "reopen": "Syarikat ini telah dibuka. Buka semula dalam Persediaan unit untuk mengubah keputusan.",
-      "title": "Keputusan PIP / ER untuk {name}",
+      "title": "Keputusan PIP untuk {name}",
       "outcome": "Hasil",
       "pbp": "Dipersetujui bersama PBP",
       "pbpTyped": "Nama PBP",
@@ -51209,11 +51252,9 @@
           "lift": "PIP ditarik balik"
         },
         "er": {
-          "in": "ER diteruskan (kekal dalam kenaikan gaji)",
-          "out": "ER dikecualikan daripada kenaikan gaji"
-        },
-        "markEr": "Tandakan sebagai kes ER",
-        "unmarkEr": "Bukan kes ER"
+          "in": "Tanda ER: kekal dalam kenaikan gaji",
+          "out": "Tanda ER: ditahan daripada kenaikan gaji"
+        }
       },
       "outcomes": {
         "pip": {
@@ -51436,6 +51477,142 @@
       "link": "Muat semula data 31 Dis",
       "applied": "Data 31 Dis dimuat semula: {count, plural, other {# orang}} berubah.",
       "listed": "Diluluskan untuk gaji, jadi tiada apa yang diubah: {count, plural, other {# perbezaan}} disenaraikan dalam Apa yang berubah."
+    },
+    "erCases": {
+      "description": "Rekodkan kes IR / ER bagi tahun ganjaran. Kes aktif menghapuskan kenaikan pangkat, bonus akhir tahun dan kenaikan gaji secara automatik.",
+      "title": "Kes IR / ER",
+      "summary": "{year}: {count, plural, one {# kes aktif} other {# kes aktif}} · {recent, plural, one {# ditambah} other {# ditambah}} dalam 7 hari lalu",
+      "due": "Rekodkan kes sebelum tarikh keputusan PIP / IR / ER: {date}",
+      "noDue": "Tarikh keputusan PIP / IR / ER belum ditetapkan untuk tahun ini.",
+      "add": "Tambah kes",
+      "edit": "Edit",
+      "closeAction": "Tutup",
+      "cancel": "Batal",
+      "system": "Sistem",
+      "fromDataCheck": "Daripada tanda ER terdahulu",
+      "new": "Baharu",
+      "empty": "Tiada kes IR / ER untuk {year}.",
+      "pages": "Halaman",
+      "previous": "Sebelumnya",
+      "next": "Seterusnya",
+      "pageOf": "Halaman {page} daripada {pages}",
+      "status": {
+        "all": "Semua",
+        "active": "Aktif",
+        "closed": "Ditutup"
+      },
+      "effects": {
+        "promotion": "Tiada kenaikan pangkat",
+        "bonus": "Tiada bonus",
+        "increment": "Tiada kenaikan gaji"
+      },
+      "columns": {
+        "employee": "Pekerja",
+        "company": "Syarikat",
+        "businessUnit": "Unit perniagaan",
+        "caseRef": "Rujukan kes",
+        "recordedOn": "Tarikh direkod",
+        "rewardYear": "Tahun ganjaran",
+        "effect": "Kesan",
+        "status": "Status",
+        "addedBy": "Ditambah oleh",
+        "actions": "Tindakan"
+      },
+      "filters": {
+        "year": "Tahun ganjaran",
+        "businessUnit": "Unit perniagaan",
+        "company": "Syarikat",
+        "status": "Status",
+        "search": "Cari",
+        "searchPlaceholder": "Nama, ID pekerja atau rujukan kes",
+        "all": "Semua",
+        "show": "Papar"
+      },
+      "form": {
+        "addTitle": "Tambah kes IR / ER",
+        "editTitle": "Edit kes untuk {name}",
+        "employee": "Pekerja",
+        "employeeSearch": "Nama atau ID pekerja",
+        "find": "Cari",
+        "employeeHelp": "Tiada pekerja semasa yang sepadan. Semak nama atau ID pekerja.",
+        "caseRef": "Rujukan kes",
+        "recordedOn": "Tarikh direkod",
+        "rewardYear": "Tahun ganjaran",
+        "effects": "Kesan bagi tahun ganjaran",
+        "no": {
+          "promotion": "Tiada kenaikan pangkat",
+          "bonus": "Tiada bonus akhir tahun",
+          "increment": "Tiada kenaikan gaji"
+        },
+        "note": "Nota (pilihan, hanya dilihat oleh Group Rewards, HR Admin dan Group ER contact)",
+        "reason": "Sebab perubahan",
+        "help": "Semakan Pasukan hanya menunjukkan “Tidak layak – kes IR / ER”. Rujukan dan nota tidak pernah keluar dari halaman ini.",
+        "save": "Simpan perubahan",
+        "add": "Tambah kes"
+      },
+      "close": {
+        "title": "Tutup kes {ref} untuk {name}",
+        "reason": "Sebab penutupan",
+        "help": "Kelayakan dan asas kumpulan wang kembali mulai sekarang. Tiada apa yang telah diluluskan dibuka semula.",
+        "save": "Tutup kes"
+      },
+      "upload": {
+        "open": "Muat naik",
+        "title": "Muat naik kes IR / ER",
+        "template": "Muat turun templat",
+        "help": "Excel atau CSV, sehingga 2,000 baris. Pratonton dahulu: tiada apa disimpan sehingga anda memilih Simpan.",
+        "file": "Fail",
+        "preview": "Pratonton",
+        "counts": "{add, number} untuk ditambah · {update, number} untuk dikemas kini · {unchanged, number} tidak berubah · {rejected, number} ditolak",
+        "line": "Baris",
+        "outcome": "Keputusan",
+        "outcomes": {
+          "add": "Untuk ditambah",
+          "update": "Untuk dikemas kini",
+          "unchanged": "Tidak berubah",
+          "rejected": "Ditolak"
+        },
+        "reasons": {
+          "employee": "Tiada pekerja semasa dengan ID pekerja ini",
+          "ambiguous": "Lebih daripada seorang pekerja mempunyai ID pekerja ini",
+          "year": "Tahun ganjaran tidak sah",
+          "reference": "Rujukan kes tiada atau terlalu panjang",
+          "date": "Tarikh direkod tiada, bukan tarikh atau pada masa hadapan",
+          "effects": "Pilih sekurang-kurangnya satu kesan (Y)",
+          "status": "Status mestilah Active atau Closed",
+          "note": "Nota melebihi 2,000 aksara",
+          "duplicate": "Kes yang sama muncul lebih daripada sekali dalam fail",
+          "closeUnknown": "Tiada kes aktif untuk ditutup",
+          "reopen": "Kes yang ditutup tidak boleh dibuka semula melalui muat naik",
+          "header": "Lajur tidak sepadan dengan templat",
+          "empty": "Fail tidak mempunyai baris",
+          "tooMany": "Fail mempunyai lebih daripada 2,000 baris"
+        },
+        "reason": "Sebab muat naik",
+        "save": "Simpan {count, plural, one {# baris} other {# baris}}",
+        "job": {
+         "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
+         "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
+         "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
+         "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
+        }
+      },
+      "errors": {
+        "forbidden": "Hanya Group Rewards, HR Admin dan Group ER contact boleh mengubah kes IR / ER.",
+        "invalid": "Lengkapkan kes: pekerja, rujukan, tarikh direkod, sekurang-kurangnya satu kesan dan, bagi perubahan, sebab sekurang-kurangnya 10 aksara.",
+        "duplicate": "Pekerja ini sudah mempunyai kes dengan rujukan itu bagi tahun tersebut.",
+        "stale": "Kes ini telah berubah. Muat semula sebelum menyimpan.",
+        "file": "Pilih fail Excel atau CSV sehingga 2 MB.",
+        "token": "Fail berubah selepas pratonton. Pratonton semula.",
+        "failed": "Kes tidak dapat disimpan. Cuba lagi.",
+        "running": "Satu lagi muat naik kes IR / ER masih sedang disimpan. Cuba lagi selepas ia selesai."
+      },
+      "toast": {
+        "added": "Kes ditambah",
+        "saved": "Kes disimpan",
+        "closed": "Kes ditutup",
+        "uploadStarted": "Muat naik dimulakan: {count, plural, other {# baris}} sedang disimpan. Senarai dikemas kini apabila baris disimpan."
+      }
     }
   },
   "rewardMatrices": {

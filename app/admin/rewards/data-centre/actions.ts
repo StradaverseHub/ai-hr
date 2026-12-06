@@ -14,6 +14,8 @@ import {saveRewardGroupSalaryStructure,saveRewardSalaryOverride,uploadRewardSala
 import {RewardSetupError} from '@/packs/rewards/setup-model';
 import {BulkJobError,BULK_JOB_ALREADY_RUNNING} from '@/core/bulk-job';
 import {MATRIX_GRADES,type SalaryRange} from '@/packs/rewards/matrices-model';
+import {RewardErCaseError,applyRewardErCaseUpload,closeRewardErCase,previewRewardErCaseUpload,rewardErCaseEmployees,saveRewardErCase,type RewardErCaseUploadPreview} from '@/packs/rewards/er-cases';
+import {REWARD_ER_CASE_UPLOAD_MAX_BYTES} from '@/packs/rewards/er-case-model';
 
 const PAGE='/admin/rewards/data-centre';
 function back(data:FormData,extra:Record<string,string>={},drop:string[]=[]){
@@ -98,4 +100,57 @@ export async function uploadSalaryStructureAction(data:FormData):Promise<ActionN
   }
   return go(data,back(data,{toast:t('structure.uploaded',{count:result.overrides+result.groups})},['confirm']));
  }catch(error){return fail(data,error);}
+}
+
+/* Boards 5932fc04 + 8144aa3b — Data Centre › IR / ER cases: add, edit, close, the employee picker and the upload
+ * (preview, then save). Group Rewards, HR Admin and the Group ER contact only (packs/rewards/er-cases.ts re-checks). */
+async function erCaseFail(data:FormData,error:unknown):Promise<ActionNavigation>{
+ const t=await getTranslations('rewardDataCentre.erCases');
+ const key=error instanceof RewardErCaseError?error.code:'failed';
+ if(key==='failed')console.error('IR / ER case save failed',error);
+ return go(data,back(data,{error:t(`errors.${key}`)}));
+}
+const flag=(data:FormData,name:string)=>data.get(name)==='on'||data.get(name)==='true';
+export async function saveErCaseAction(data:FormData):Promise<ActionNavigation>{
+ const id=String(data.get('id')??'')||null;
+ try{
+  await saveRewardErCase(await getBrowserCommandSession(),{id,revision:Number(data.get('revision')??0),employmentId:String(data.get('employmentId')??'')||null,
+   rewardYear:Number(data.get('rewardYear')),caseRef:String(data.get('caseRef')??''),recordedOn:String(data.get('recordedOn')??''),
+   promotion:flag(data,'promotion'),bonus:flag(data,'bonus'),increment:flag(data,'increment'),note:String(data.get('note')??''),reason:String(data.get('reason')??'')});
+ }catch(error){return erCaseFail(data,error);}
+ const t=await getTranslations('rewardDataCentre.erCases');return go(data,back(data,{toast:id?t('toast.saved'):t('toast.added')},['panel']));
+}
+export async function closeErCaseAction(data:FormData):Promise<ActionNavigation>{
+ try{await closeRewardErCase(await getBrowserCommandSession(),{id:String(data.get('id')??''),revision:Number(data.get('revision')??0),reason:String(data.get('reason')??'')});}
+ catch(error){return erCaseFail(data,error);}
+ const t=await getTranslations('rewardDataCentre.erCases');return go(data,back(data,{toast:t('toast.closed')},['panel']));
+}
+/** The Add form's picker (a read, not a save): current employees by name or ID. */
+export async function searchErCaseEmployeesAction(query:string){
+ return rewardErCaseEmployees(await getBrowserCommandSession(),String(query??'').slice(0,80));
+}
+async function uploadCsv(file:FormDataEntryValue|null):Promise<string|null>{
+ if(!(file instanceof File)||!file.size||!/\.(csv|xlsx)$/i.test(file.name)||file.size>REWARD_ER_CASE_UPLOAD_MAX_BYTES)return null;
+ return /\.xlsx$/i.test(file.name)?(await import('@/lib/spreadsheet')).workbookToCsvText(await file.arrayBuffer()):file.text();
+}
+/** Preview an upload (nothing is written): rows to add, update, unchanged and rejected with their reason. */
+export async function previewErCaseUploadAction(data:FormData):Promise<{ok:true;preview:RewardErCaseUploadPreview}|{ok:false;error:string}>{
+ const t=await getTranslations('rewardDataCentre.erCases');
+ const csv=await uploadCsv(data.get('file'));if(csv===null)return{ok:false,error:t('errors.file')};
+ try{return{ok:true,preview:await previewRewardErCaseUpload(await getBrowserCommandSession(),csv)};}
+ catch(error){if(!(error instanceof RewardErCaseError))console.error('IR / ER case preview failed',error);return{ok:false,error:t(`errors.${error instanceof RewardErCaseError?error.code:'failed'}`)};}
+}
+/** Save an upload: the previewed file again, bound to its token, admitted as a background job (bulk-job kernel) that
+ *  applies only the accepted rows in short chunk transactions. The tab shows the job's progress; the bell its end. */
+export async function applyErCaseUploadAction(data:FormData):Promise<ActionNavigation>{
+ const t=await getTranslations('rewardDataCentre.erCases'),file=data.get('file');
+ const csv=await uploadCsv(file);if(csv===null)return go(data,back(data,{error:t('errors.file')}));
+ const count=Math.max(0,Math.trunc(Number(data.get('accepted'))||0));
+ try{await applyRewardErCaseUpload(await getBrowserCommandSession(),{token:String(data.get('token')??''),reason:String(data.get('reason')??''),
+  fileName:file instanceof File?file.name.slice(0,200):''},csv);}
+ catch(error){
+  if(error instanceof BulkJobError&&error.message===BULK_JOB_ALREADY_RUNNING)return go(data,back(data,{error:t('errors.running')}));
+  return erCaseFail(data,error);
+ }
+ return go(data,back(data,{toast:t('toast.uploadStarted',{count})},['panel']));
 }

@@ -57,6 +57,18 @@ first activates the login and withdraws the other. Not the same as the Reset Pas
 login.
 _Avoid_: Default password, initial password, one-time password (OTP)
 
+**IR / ER case**:
+An industrial relations or employee relations case recorded for one employment and one reward year in Data Centre ›
+IR / ER cases. While active it removes, as recorded, promotion, year-end bonus and salary increment for that year,
+automatically and without a decision; the business sees only "Not eligible – IR / ER case". Closed cases stay on the
+list with their reason. Not a PIP, which Group Rewards decides with the PBP.
+_Avoid_: ER case (alone), IR case, disciplinary flag, ER mark
+
+**Group ER contact**:
+A Rewards role assigned at group scope on Access › Users that records IR / ER cases and sees their change log. It
+reaches no review, pay figure or configuration.
+_Avoid_: ER officer, IR admin, case manager
+
 ## Employee submissions
 
 **Reported clock attempt**:

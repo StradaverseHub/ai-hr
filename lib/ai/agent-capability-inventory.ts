@@ -198,6 +198,10 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/rewards/data-centre/actions.ts":{
   "applyDataCorrectionAction":"backlog:approve","certifyDataCheckAction":"backlog:approve","decideCaseAction":"backlog:approve",
   "saveSalaryStructureAction":"backlog:approve","uploadSalaryStructureAction":"backlog:approve",
+  // 5932fc04: IR / ER cases are discipline records; the AI never reads, prepares or changes them (a link to the screen only).
+  "saveErCaseAction":"handoff:employment_exit_or_discipline","closeErCaseAction":"handoff:employment_exit_or_discipline",
+  "previewErCaseUploadAction":"handoff:employment_exit_or_discipline","applyErCaseUploadAction":"handoff:employment_exit_or_discipline",
+  "searchErCaseEmployeesAction":"internal:session_and_presentation",
  },
  "app/admin/rewards/libraries/actions.ts":{
   "decideLibraryAction":"backlog:approve","importLibraryAction":"internal:session_and_presentation","restoreLibraryAction":"backlog:approve","saveLibraryAction":"backlog:approve",

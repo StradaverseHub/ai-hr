@@ -43,7 +43,8 @@ const reason=z.string().trim().min(10).max(2000);
 export const rewardExtraPages=['review.view','analytics.view','approvals.view','rules.view'] as const;
 /** df0567ea: the whole-group roles of the Users form (scope fixed to Whole group). legacySetupId: an old company-scoped
  *  set-up grant of the same person and role that this save replaces (Edit to Whole group). */
-export const rewardWholeGroupFormRoles=['gr','ctro','hr_admin','ec'] as const;
+/** 5932fc04: the Group ER contact (er_contact) is a whole-group grant too, saved by a full set-up holder. */
+export const rewardWholeGroupFormRoles=['gr','ctro','hr_admin','ec','er_contact'] as const;
 const groupSchema=z.object({kind:z.literal('group'),userId:uuid,role:z.enum(rewardWholeGroupFormRoles),status:z.enum(['active','revoked']),revision:z.number().int().nonnegative(),
  validFrom:z.iso.date(),validTo:z.iso.date().nullable(),legacySetupId:uuid.nullable().optional(),reason}).strict()
  .refine(v=>!v.validTo||v.validTo>=v.validFrom,'dates').refine(v=>!v.legacySetupId||v.status==='active','scope');

@@ -380,6 +380,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11730,version:'7',when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete',breakpoints:true},
  // Gate timeouts 5 Dec 2026 — the run register's native payslip filter plans the effective-snapshot owner once per statement (one function body).
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
+ {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1849,6 +1851,31 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8300 (02e2e6f6, owner approval 5 December 2026): the legacy proof over every import one reviewed removal reverts,
    // beside 6690's single-import form (unchanged); private to the state binding, no application grant.
    {fn:'app.payroll_history_maintenance_legacy_proven(uuid,uuid,jsonb,uuid,uuid[])',app:false},
+   // 8410 (5932fc04 + 8144aa3b; first reserved as 8310): the case-list authority, the Group ER contact check, the list, the employee picker and
+   // the four commands are the application's; the projection, its insert stamp, the effects, the change-log writer,
+   // the effect text and the one-off backfill are owner only.
+   {fn:'app.reward_er_contact_current()',app:true},
+   {fn:'app.reward_er_case_allowed()',app:true},
+   // 8410 gate fix: the companies whose Rewards configuration the principal edits, asked once per statement by the
+   // change-log read rule (the rule's role is the application's).
+   {fn:'app.reward_config_editor_companies()',app:true},
+   // 8410 gate fix: the library-viewer question of the same rule, so the rule never calls app.reward_config_library_viewer()
+   // (an application call only, 5620).
+   {fn:'app.reward_config_change_library_reader()',app:true},
+   {fn:'app.reward_er_case_company_in_use(uuid)',app:true},
+   {fn:'app.reward_er_case_effects(uuid,uuid,integer)',app:false},
+   {fn:'app.reward_entry_case_effects_stamp()',app:false},
+   {fn:'app.reward_er_case_project(uuid,uuid,uuid[],integer)',app:false},
+   {fn:'app.reward_er_case_list(integer,text,uuid,uuid,text,integer,integer,date)',app:true},
+   {fn:'app.reward_er_case_employees(text,date)',app:true},
+   {fn:'app.reward_er_case_log(uuid,uuid,text,uuid,text,uuid[],text,jsonb,integer)',app:false},
+   {fn:'app.reward_er_case_effect_text(boolean,boolean,boolean)',app:false},
+   {fn:'app.reward_er_case_save(uuid,integer,uuid,integer,text,date,boolean,boolean,boolean,text,text,date)',app:true},
+   {fn:'app.reward_er_case_close(uuid,integer,text)',app:true},
+   {fn:'app.reward_er_case_upload_check(jsonb,date)',app:true},
+   {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
+   {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
+   {fn:'app.reward_er_case_backfill()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2369,7 +2396,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {schemaname:'public',tablename:'probation_settings_scope_version',policyname:'probation_settings_scope_version_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'782ac6da7f7880201b39db019eaaac01',with_check:null},
    {schemaname:'public',tablename:'probation_workflow_move',policyname:'probation_workflow_move_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'c380ea6ec96fb7e23eb0498d6d773a76',with_check:'c380ea6ec96fb7e23eb0498d6d773a76'},
    {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'59492f3697ba1af7263dfebcdb7c1b78',with_check:'59492f3697ba1af7263dfebcdb7c1b78'},
-   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'b0652841b761793f00814566b72e654b',with_check:null},
+   {schemaname:'public',tablename:'reward_config_change',policyname:'reward_config_change_read',permissive:'PERMISSIVE',roles:'{ai_hr_app}',cmd:'SELECT',qual:'af03ab3775653991adf37d0a61984a02',with_check:null},
    {schemaname:'public',tablename:'reward_governance',policyname:'reward_pat_draft_governance_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'042db60115c525438a1583b0609fcebb',with_check:'042db60115c525438a1583b0609fcebb'},
    {schemaname:'public',tablename:'reward_governance_history',policyname:'reward_pat_draft_history_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'INSERT',qual:null,with_check:'7c64acb97dde9a40d6fd64b947f0878f'},
    {schemaname:'public',tablename:'reward_governance_public',policyname:'reward_pat_draft_public_config_owner',permissive:'PERMISSIVE',roles:'{ai_hr_owner}',cmd:'ALL',qual:'1692d9ff59891005626ffc283881c409',with_check:'1692d9ff59891005626ffc283881c409'},
@@ -3080,6 +3107,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_branch_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8300 (02e2e6f6): the closed-run change log; append (SELECT, INSERT) and consume (UPDATE of the two consumed columns only).
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
+   'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

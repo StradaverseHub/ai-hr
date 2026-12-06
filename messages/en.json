@@ -24232,7 +24232,7 @@
         "calendar": {
           "annual": "Annual deadlines",
           "offcycle": "Off-cycle service levels",
-          "caseDue": "ER/PIP case decisions",
+          "caseDue": "PIP decisions and IR / ER cases",
           "notSet": "Not set",
           "days": "{days} days",
           "stage": {
@@ -26417,7 +26417,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26461,10 +26461,10 @@
     "branch": "Branch",
     "segment": "Bonus segment",
     "seniorPlan": "Senior leadership bonus plan",
-    "erCase": "ER case",
+    "erCase": "IR / ER case",
     "pipCase": "PIP case",
     "reviewed": "Inputs verified",
-    "erDecision": "ER decision",
+    "erDecision": "ER mark decision",
     "pipDecision": "PIP decision",
     "caseReason": "Company CEO / PBP case decision and reason",
     "saveRecommendation": "Save recommendation",
@@ -26738,7 +26738,7 @@
         "ec": "Executive Chairman approves",
         "payroll": "Posted to payroll"
       },
-      "caseDue": "ER and PIP case decisions due",
+      "caseDue": "PIP decisions and IR / ER cases due",
       "offcycle": "Off-cycle requests: days allowed at each step",
       "offcycleHelp": "An off-cycle request is due this many days after it reaches the step (1 to 90).",
       "save": "Save calendar",
@@ -26779,7 +26779,8 @@
         "salaryAdjustment": "Salary adjustment",
         "other": "Salary change",
         "unrecorded": "Salary change (type not recorded)"
-      }
+      },
+      "irErExcluded": "Excluded from pool base: {count, plural, one {# person} other {# people}}, {amount} (IR / ER)"
     },
     "lumpChoice": {
       "auto": "Use suggested amount ({amount})",
@@ -27009,7 +27010,7 @@
         "withholdReasonRequired": "Enter a reason of at least 10 characters.",
         "withheldReason": "Withheld: {reason}",
         "viewOnly": "With {role} – view only",
-        "caseDecision": "PIP / ER decision",
+        "caseDecision": "PIP / ER mark decision",
         "history": "Reward history",
         "notFinal": "This review – not final",
         "offcycle": "Off-cycle",
@@ -27222,7 +27223,7 @@
       "salaryWindow": "Salary increase exclusion: basic salary changed {from}–{to}. Bonus remains subject to its own eligibility rules.",
       "bonus": "Bonus: minimum rating {rating}.",
       "notice": "Exclude employees serving notice.",
-      "er": "Exclude employees with an ER case.",
+      "er": "Exclude employees with an IR / ER case.",
       "senior": "Senior plan (JG 21–23): handpicked in the review; final awards are handled separately.",
       "seniorLegacy": "Senior plan membership follows the saved legacy grade rule.",
       "legacyDefaults": "This version predates explicit eligibility settings. Its existing snapshot rules remain in force; review the displayed inputs before saving a new version.",
@@ -27265,8 +27266,8 @@
       "salaryRecord": "This person needs a current monthly salary record in MYR.",
       "noRange": "No salary range is set up for this job grade.",
       "noBonusMonths": "No bonus months are set up for this job grade.",
-      "caseDecision": "Record the Company CEO and PBP decision on this person's ER or PIP case.",
-      "caseReason": "Give a reason for the ER or PIP case decision.",
+      "caseDecision": "Record the Group Rewards and PBP decision on this person’s PIP or ER mark.",
+      "caseReason": "Give a reason for the PIP or ER mark decision.",
       "promotionSteps": "A promotion must move up one to three job grades.",
       "promotionCase": "Write a business case of at least 30 characters for this promotion.",
       "promotionIneligible": "This person is not eligible for a promotion in the annual review.",
@@ -27294,7 +27295,9 @@
       "withheldAward": "Withheld: {reason}",
       "catchUpCandidate": "Catch-up candidate: STAR or SSTAR below the CR floor. No catch-up is added automatically; enter any catch-up as a special adjustment.",
       "invalidGrade": "This person's job grade is not an active System Labels › Job Grade for this company. Fix it there; nothing is worked out for the person until then.",
-      "outsideCalibration": "This promotion was nominated outside talent calibration. It travels with the pack as an exception."
+      "outsideCalibration": "This promotion was nominated outside talent calibration. It travels with the pack as an exception.",
+      "irErNotEligible": "Not eligible – IR / ER case",
+      "irErNominationRemoved": "Nomination removed – IR / ER case"
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -40669,8 +40672,8 @@
       "MTX-04": "Use the applied Standard or Branch factor matrix. Branch factors replace the unit multiplier.",
       "ELIG-03": "Increment requires join date before {joinedBefore}, confirmation by {confirmedBy} and active status at {activeAsOf}. IMPRO/PIP are excluded.",
       "ELIG-04": "Salary changes from {from} to {to} remove increment eligibility and its pool base; bonus uses adjusted basic.",
-      "ELIG-05": "Minimum bonus rating: {rating}. Serving notice excluded: {excludeNotice}; ER cases excluded: {excludeEr}.",
-      "ELIG-02": "Undecided PIP/ER cases block submission. Company CEO and PBP record the decision and reason.",
+      "ELIG-05": "Minimum bonus rating: {rating}. Serving notice excluded: {excludeNotice}; IR / ER cases excluded: {excludeEr}.",
+      "ELIG-02": "An active IR / ER case removes promotion, year-end bonus and salary increment automatically. An undecided PIP blocks the company form from opening; Group Rewards decides it with the PBP.",
       "ACC-02": "Approval route: Company CEO → BU CEO → Group Rewards → CTRO → Executive Chairman → Payroll.",
       "ACC-01": "Nobody sees their own line. Scope and confidentiality still limit every role.",
       "ACC-03": "Company CEOs cannot see BU CEO direct reports. EC direct reports and Senior awards are restricted.",
@@ -40740,7 +40743,8 @@
       "pbp": "PBP (read only)",
       "payroll": "Payroll",
       "proxy_bg": "Proxy BU CEO",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "permissions": {
       "review": {
@@ -40776,7 +40780,7 @@
         "edit": "Change figures at their step"
       },
       "cases": {
-        "decide": "Decide PIP / ER cases"
+        "decide": "Decide PIP cases"
       },
       "notes": {
         "add": "Notes for next approver"
@@ -40833,6 +40837,9 @@
       "override": {
         "annual": "Override (year-end)",
         "midyear": "Override (mid-year and ad hoc)"
+      },
+      "ercases": {
+        "manage": "Record IR / ER cases"
       }
     },
     "restrictedName": "Restricted name",
@@ -41199,7 +41206,7 @@
     "label": "Uploaded",
     "warnings": {
       "notice": "Serving notice: general-plan eligibility warning.",
-      "er": "ER case: general-plan eligibility warning.",
+      "er": "IR / ER case: general-plan eligibility warning.",
       "joined": "Joined on or after 1 October.",
       "pay_change": "Salary adjusted between 1 October and 31 December.",
       "increase": "Increase exceeds the normal warning threshold.",
@@ -41535,7 +41542,7 @@
     },
     "help": {
       "snapshot": "Snapshot date, source refresh and preview of changes.",
-      "data": "Classification, eligibility, PIP / ER flags and suspected duplicates.",
+      "data": "Classification, eligibility, PIP / IR / ER flags and suspected duplicates.",
       "excluded": "Salary changes in the configured exclusion window, with export.",
       "senior": "Select members and save the Senior plan membership.",
       "budget": "PAT and target months come from PAT Inputs. Overrides and exemptions need their recorded approvals.",
@@ -42009,7 +42016,7 @@
     "categories": {
       "pools": {
         "title": "Salary increase pools",
-        "sub": "each company’s own, {pool}% of eligible and nil-recommended payroll"
+        "sub": "each company’s own, {pool}% of eligible and nil-recommended payroll, excluding active IR / ER cases"
       },
       "limits": {
         "title": "Salary increase limits",
@@ -42038,17 +42045,17 @@
     "rows": {
       "merit": {
         "title": "Merit pool · {merit}%",
-        "what": "Merit % comes from the matrix: {year} talent rating × position in range. The matrix is maintained by Group Rewards in Configuration · Matrices. Proposed merit % is pre-populated from it; a change for one person is an exception.",
+        "what": "Merit % comes from the matrix: {year} talent rating × position in range. The matrix is maintained by Group Rewards in Configuration · Matrices. Proposed merit % is pre-populated from it; a change for one person is an exception. Pools are a % of eligible and nil-recommended payroll excluding employees with an active IR / ER case: their salary isn’t counted in the merit, promotion or special adjustment pool base (Standard or JG H plan).",
         "limit": "Cannot exceed {merit}% of payroll"
       },
       "promotion": {
         "title": "Promotion pool · {promotion}%",
-        "what": "Standard {increment}% of own salary on top of merit. Moves 1 to {maxGrades} grades up; JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded.",
+        "what": "Standard {increment}% of own salary on top of merit. Moves 1 to {maxGrades} grades up; JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded. An employee with an active IR / ER case can’t be nominated; any calibration nomination is removed and flagged.",
         "limit": "Cannot exceed {promotion}% of payroll"
       },
       "adhoc": {
         "title": "Ad-hoc nomination",
-        "what": "Pick a New grade in the Team Review table (or on the person’s card) to nominate. A nomination outside talent calibration needs a business case before the company can be submitted, and travels with the pack as an exception.",
+        "what": "Pick a New grade in the Team Review table (or on the person’s card) to nominate. A nomination outside talent calibration needs a business case before the company can be submitted, and travels with the pack as an exception. An employee with an active IR / ER case can’t be nominated.",
         "limit": "Exception"
       },
       "successor": {
@@ -42058,7 +42065,7 @@
       },
       "special": {
         "title": "Special adjustment pool · {special}%",
-        "what": "Everything other than merit and promotion: top-up to the range minimum, plus any catch-up the Company CEO keys in. STAR and SSTAR below CR {crFloor} are flagged as catch-up candidates as a reminder; no catch-up % is pre-filled. Changing the calculated top-up is an exception.",
+        "what": "Everything other than merit and promotion: top-up to the range minimum, plus any catch-up the Company CEO keys in. STAR and SSTAR below CR {crFloor} are flagged as catch-up candidates as a reminder; no catch-up % is pre-filled. Changing the calculated top-up is an exception. Its base excludes employees with an active IR / ER case, as for merit.",
         "limit": "Cannot exceed {special}% of payroll"
       },
       "separate": {
@@ -42068,7 +42075,7 @@
       },
       "jgh": {
         "title": "JG H plan",
-        "what": "Non-executive JG H staff sit in a separate plan: their own merit, promotion and special adjustment pools ({hMerit}% / {hPromotion}% / {hSpecial}% of JG H payroll, set in Budgets & limits) and their own PAT-based bonus pool. Nothing moves between the JG H plan and the standard plan.",
+        "what": "Non-executive JG H staff sit in a separate plan: their own merit, promotion and special adjustment pools ({hMerit}% / {hPromotion}% / {hSpecial}% of JG H payroll, set in Budgets & limits) and their own PAT-based bonus pool. Nothing moves between the JG H plan and the standard plan. Employees with an active IR / ER case are left out of the JG H pool base too.",
         "limit": "Own pools · cannot exceed"
       },
       "ecReports": {
@@ -42093,12 +42100,12 @@
       },
       "budget": {
         "title": "Bonus budget",
-        "what": "PAT achievement (PAT achieved ÷ PAT target) × target bonus months ({months}) × eligible bonus payroll. The standard plan and the JG H plan each have their own pool.",
+        "what": "PAT achievement (PAT achieved ÷ PAT target) × target bonus months ({months}) × eligible bonus payroll. The standard plan and the JG H plan each have their own pool. Eligible bonus payroll excludes employees with an active IR / ER case.",
         "limit": "Capped at {cap}% · over blocks · under {floor}% warns"
       },
       "lump": {
         "title": "Lump sum",
-        "what": "A token of appreciation for people not eligible for the standard bonus (for example joined late, not confirmed by {confirmedBy}, or no rating). One amount per company, suggested from the company’s remaining bonus balance (pool less standard bonus, shared equally among eligible people, rounded down; the lower of the standard and JG H plans). The Company CEO can change the company amount and amend individual figures. Any amount above MYR 0.00 is given automatically; MYR 0.00 withholds the provision. It is paid from the bonus pool of the person’s plan and counts toward the {cap}% cap.",
+        "what": "A token of appreciation for people not eligible for the standard bonus (for example joined late, not confirmed by {confirmedBy}, or no rating). One amount per company, suggested from the company’s remaining bonus balance (pool less standard bonus, shared equally among eligible people, rounded down; the lower of the standard and JG H plans). The Company CEO can change the company amount and amend individual figures. Any amount above MYR 0.00 is given automatically; MYR 0.00 withholds the provision. It is paid from the bonus pool of the person’s plan and counts toward the {cap}% cap. Employees with an active IR / ER case don’t receive the lump-sum token.",
         "limit": "Amended individual amounts are exceptions"
       },
       "perPerson": {
@@ -42118,13 +42125,13 @@
       },
       "notEligible": {
         "title": "Not eligible",
-        "what": "Serving notice, joined on or after {joinedBefore}, confirmed after {confirmedBy}, off-cycle change {blockedFrom} – {blockedTo}, or no {year} rating. IMPRO gets no increment.",
+        "what": "Serving notice, joined on or after {joinedBefore}, not confirmed by {confirmedBy}, left before the review date, off-cycle change {blockedFrom} – {blockedTo} (increment only), no {year} rating, or an active IR / ER case. IMPRO and PIP get no increment.",
         "limit": "Out of the increment run"
       },
       "cases": {
-        "title": "PIP and ER cases",
-        "what": "Flagged in the staff master. The Company CEO decides each case with the company’s PBP on the person’s card: a PIP stands (no increment) or is lifted; an ER case goes ahead or is held out. ER cases stay out of the bonus run.",
-        "limit": "Undecided cases block submission"
+        "title": "IR / ER cases",
+        "what": "An employee with an active IR / ER case for the reward year isn’t eligible for a promotion, a year-end bonus or a salary increment. Cases are recorded by Group Rewards, HR Admin or the Group ER contact in Data Centre before the PIP / ER decision date. Company CEOs see “Not eligible – IR / ER case” only.",
+        "limit": "Applied automatically"
       },
       "ocBudget": {
         "title": "Off-cycle budget",
@@ -42205,6 +42212,16 @@
         "title": "Access configuration",
         "what": "Group Rewards sets what each role can see and do, and assigns named users a role, a scope and any extra apps, in the Access page. Every change is logged.",
         "limit": "Group Rewards only"
+      },
+      "pipCases": {
+        "title": "PIP cases",
+        "what": "PIP cases are identified and decided by Group Rewards with the PBP before the cycle opens. A PIP that stands means no increment. Company CEOs don’t decide PIP cases.",
+        "limit": "An undecided PIP blocks the company form from opening"
+      },
+      "bonusEligibility": {
+        "title": "Bonus eligibility",
+        "what": "Minimum performance rating BE. No bonus for anyone serving notice or with an active IR / ER case.",
+        "limit": "Out of the bonus run"
       }
     }
   },
@@ -42320,7 +42337,8 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "BU CEO’s proxy",
-      "hr_admin": "HR Admin"
+      "hr_admin": "HR Admin",
+      "er_contact": "Group ER contact"
     },
     "groups": {
       "scopeRoute": {
@@ -42360,7 +42378,7 @@
       "figures_edit": "Change figures at their step (increments, bonus, matrix, nominations)",
       "review_decide": "Submit or approve a company",
       "review_batch": "Approve several companies at once",
-      "cases_decide": "Decide PIP / ER cases with the PBP",
+      "cases_decide": "Decide PIP cases with the PBP",
       "notes_add": "Add notes for the next level",
       "senior_manage": "Senior leadership bonus plan amounts",
       "restricted_view": "EC direct reports",
@@ -42384,7 +42402,8 @@
       "eligibility_manage": "Eligibility & dates",
       "approvalmatrix_view": "Approval Matrix",
       "override_annual": "Override any input across BUs, until payroll",
-      "override_midyear": "Override mid-year and ad hoc requests"
+      "override_midyear": "Override mid-year and ad hoc requests",
+      "ercases_manage": "Record IR / ER cases (Data Centre)"
     },
     "routeSteps": {
       "bu": "Submit to BU CEO",
@@ -42395,7 +42414,8 @@
       "pbp": "None",
       "payroll": "None",
       "proxy_bg": "Approve for the BU CEO",
-      "hr_admin": "None"
+      "hr_admin": "None",
+      "er_contact": "None"
     },
     "coverageDetail": "Coverage by review",
     "seatsHeading": "Seats on each review",
@@ -43407,6 +43427,20 @@
           "title": "Branch bonus update stopped",
           "body": "The update stopped. Reviews already updated keep the change."
         }
+      },
+      "rewardErCaseUpload": {
+        "completed": {
+          "title": "IR / ER cases upload saved",
+          "body": "Your IR / ER cases upload finished. Open Data Centre › IR / ER cases to see the result."
+        },
+        "failed": {
+          "title": "IR / ER cases upload failed",
+          "body": "Your IR / ER cases upload could not finish. Open Data Centre › IR / ER cases to see what happened."
+        },
+        "cancelled": {
+          "title": "IR / ER cases upload stopped",
+          "body": "Your IR / ER cases upload stopped. Rows already saved are kept."
+        }
       }
     },
     "panel": {
@@ -43517,7 +43551,8 @@
       "limit": "Limit controls",
       "offcycle": "Off-cycle",
       "branch_rating": "Branch performance ratings",
-      "yer_branch": "YER Branch"
+      "yer_branch": "YER Branch",
+      "er_case": "IR / ER cases"
     },
     "actions": {
       "returned-to-draft": "Returned to draft",
@@ -49464,8 +49499,8 @@
         "doneWhen": "Every step has a due date in order, ending on the payroll date."
       },
       "C02": {
-        "task": "Set the review snapshot date and the PIP / ER decision date",
-        "doneWhen": "Snapshot agreed; PIP and ER cases decided before the Company CEO due date."
+        "task": "Set the review snapshot date and the PIP / IR / ER decision date",
+        "doneWhen": "Snapshot agreed; PIP cases decided and IR / ER cases recorded before the Company CEO due date."
       },
       "C03": {
         "task": "Confirm access types for every role and process",
@@ -49513,7 +49548,7 @@
       },
       "D04": {
         "task": "Flag special cases in the staff data",
-        "doneWhen": "PIP, ER, working notice, BU CEO and Executive Chairman direct reports flagged."
+        "doneWhen": "IR / ER cases recorded in Data Centre before the PIP / IR / ER decision date; PIP, working notice, BU CEO and Executive Chairman direct reports flagged."
       },
       "D05": {
         "task": "Set the YER Branch and bonus segment for PPCH staff",
@@ -49606,10 +49641,10 @@
         "early": "{count, plural, one {# company has its} other {# companies have their}} Company CEO due date on or before the window opens ({date})"
       },
       "C02": {
-        "ok": "PIP / ER decided by {date}, before the Company CEO due date",
-        "issue": "PIP / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}",
-        "okOf": "{total, number} of {total, plural, one {# company decides} other {# companies decide}} PIP / ER by {date}, before the Company CEO due date",
-        "issueOf": "{count, number} of {total, plural, one {# company has} other {# companies have}} a PIP / ER date that is not before the Company CEO due date"
+        "ok": "PIP / IR / ER decided by {date}, before the Company CEO due date",
+        "issue": "PIP / IR / ER date is not before the Company CEO due date for {count, plural, one {# company} other {# companies}}",
+        "okOf": "{total, number} of {total, plural, one {# company decides} other {# companies decide}} PIP / IR / ER by {date}, before the Company CEO due date",
+        "issueOf": "{count, number} of {total, plural, one {# company has} other {# companies have}} a PIP / IR / ER date that is not before the Company CEO due date"
       },
       "C04": {
         "ok": "{count, plural, one {# active user covers} other {# active users cover}} every company and role",
@@ -49697,7 +49732,11 @@
         "na": "Not applicable – no company budget to compute yet"
       },
       "na": "Not applicable – nothing to check yet",
-      "coverage": "checked in {reviewed, number} of {companies, number} companies – the rest once their reviews are created"
+      "coverage": "checked in {reviewed, number} of {companies, number} companies – the rest once their reviews are created",
+      "D04": {
+        "ok": "{count, plural, one {# IR / ER case} other {# IR / ER cases}} recorded for {year}, all before the PIP / IR / ER decision date",
+        "late": "{count, number} of {total, plural, one {# IR / ER case was} other {# IR / ER cases were}} recorded after the PIP / IR / ER decision date ({date})"
+      }
     },
     "roles": {
       "gr": "Group Rewards",
@@ -49927,7 +49966,7 @@
     "issues": {
       "missing": "Set every date.",
       "reversed": "The end is before the start.",
-      "caseAfterBu": "The PIP and ER date must be before the Company CEO due date{date}.",
+      "caseAfterBu": "The PIP and IR / ER date must be before the Company CEO due date{date}.",
       "routeOrder": "A step cannot end before the one ahead of it{date}.",
       "returnedOrder": "The resubmission date must be after the Company CEO due date.",
       "grade": "Choose a job grade."
@@ -50046,7 +50085,7 @@
     "checks": {
       "cutoffs": "All three cut-offs set",
       "ranges": "Date ranges set and in order",
-      "caseDate": "PIP and ER cases decided before the Company CEO due date ({date})"
+      "caseDate": "PIP cases decided and IR / ER cases recorded before the Company CEO due date ({date})"
     },
     "eligibility": "Eligibility",
     "cycleDates": "Cycle dates",
@@ -50068,7 +50107,7 @@
       "performanceYearFrom": "Performance year (from)",
       "performanceYearTo": "Performance year (to)",
       "snapshotDate": "Review snapshot date",
-      "caseDecisionBy": "PIP and ER cases decided by",
+      "caseDecisionBy": "PIP and IR / ER cases decided by",
       "due_bu": "Company CEO submits",
       "due_returned": "Company CEO resubmits after a return",
       "due_bg": "BU CEO approves",
@@ -50205,8 +50244,8 @@
         "people": "People",
         "person": "Person"
       },
-      "caseWaiting": "Group Rewards is still recording a PIP or ER decision with the PBP for this company. The form can move on once it is recorded.",
-      "caseDecision": "PIP or ER case: Group Rewards records the decision with the PBP on the Data check."
+      "caseWaiting": "Group Rewards is still recording a PIP decision with the PBP for this company. The form can move on once it is recorded.",
+      "caseDecision": "PIP case: Group Rewards records the decision with the PBP on the Data check."
     },
     "salary": {
       "title": "Salary increase detail",
@@ -50355,12 +50394,12 @@
       "caseOptional": "Optional note for the reviewers above you",
       "caseLabel": "Business case",
       "caseMin": "At least 30 characters. Submit stays disabled until it is filled.",
-      "cases": "PIP / ER case",
+      "cases": "PIP / ER mark",
       "casesDecidedBy": "Decided by Group Rewards with the PBP before the cycle opened.",
       "er": {
-        "pending": "ER case · decision not yet recorded",
-        "in": "ER go ahead · stays in the salary increase",
-        "out": "ER held out of the salary increase"
+        "pending": "ER mark · decision not yet recorded",
+        "in": "ER mark · stays in the salary increase",
+        "out": "ER mark · held out of the salary increase"
       },
       "pip": {
         "pending": "PIP · decision not yet recorded",
@@ -50579,7 +50618,7 @@
       "withhold": "Withheld award",
       "reason": "Business case",
       "note": "Note",
-      "erDecision": "ER case",
+      "erDecision": "ER mark decision",
       "pipDecision": "PIP case"
     },
     "case": {
@@ -50686,7 +50725,7 @@
     "poolHelp": "Payout as % of each company’s own standard pool. Over 100% cannot be submitted unless the company is exempt.",
     "bonusByGradeBand": "Bonus months by grade band",
     "breakdown": "Breakdown",
-    "bonusFootnote": "Bonus months are the amount paid divided by monthly basic, so they include the multiplier (or PPCH branch factor) and proration. Not eligible: serving notice, ER, UA rating, senior plan and other exclusions.",
+    "bonusFootnote": "Bonus months are the amount paid divided by monthly basic, so they include the multiplier (or PPCH branch factor) and proration. Not eligible: serving notice, IR / ER case, UA rating, senior plan and other exclusions.",
     "salaryFootnote": "{basis} figures. Everyone in scope is counted in payroll; people outside the increment run carry the same pay before and after.",
     "eligible": "Eligible",
     "paid": "Paid",
@@ -51053,7 +51092,8 @@
       "sets": "Data sets",
       "check": "Data check",
       "blockers": "{count, plural, one {# blocker} other {# blockers}}",
-      "changes": "What changed"
+      "changes": "What changed",
+      "cases": "IR / ER cases"
     },
     "cycle": "Cycle",
     "show": "Show",
@@ -51069,9 +51109,9 @@
     "hasBlocker": "has a data blocker",
     "blockerLegend": "has a data blocker: its form cannot open to the Company CEO until it is fixed",
     "showing": "Showing: {unit} · {count, plural, one {# company} other {# companies}} · {cycle} · read from Employee Core as at {date}",
-    "note": "Eligibility is tagged by the rules on Eligibility & dates. PIP, ER, working notice and senior plan flags come from Employee Core. Codes are checked against System Labels. No pay figures appear here.",
+    "note": "Eligibility is tagged by the rules on Eligibility & dates. PIP, working notice and senior plan flags come from Employee Core; IR / ER cases come from the IR / ER cases tab. Codes are checked against System Labels. No pay figures appear here.",
     "strip": {
-      "title": "PIP / ER decisions",
+      "title": "PIP decisions",
       "decided": "{decided} of {total} decided",
       "due": "Decide by {date}",
       "daysLeft": "{days, plural, one {# day left} other {# days left}}",
@@ -51087,7 +51127,7 @@
       "bonus": "Bonus run",
       "out": "{count} out",
       "flagged": "Flagged",
-      "flaggedSub": "{pip} PIP · {er} ER · {senior} senior plan",
+      "flaggedSub": "{pip} PIP · {er} IR / ER · {senior} senior plan",
       "blockers": "Data blockers",
       "blockersSub": "{count, plural, one {in # company} other {in # companies}}"
     },
@@ -51111,7 +51151,7 @@
         "branchCode": "Branch is not an active System Label › Branch for this company",
         "costCentreCode": "Cost centre is not an active System Label for this company",
         "duplicate": "Suspected duplicate: the same person, or two records with the same name and date of birth",
-        "case": "PIP / ER case not yet decided, or decided without a reason"
+        "case": "PIP case or ER mark not yet decided, or decided without a reason"
       },
       "short": {
         "grade": "No grade",
@@ -51141,7 +51181,7 @@
       "out": "Not eligible for one or both",
       "tag": "Flagged",
       "blockers": "Data blockers",
-      "cases": "PIP / ER cases"
+      "cases": "PIP and IR / ER"
     },
     "columns": {
       "person": "Person",
@@ -51149,7 +51189,7 @@
       "increment": "Salary increment",
       "bonus": "Bonus",
       "flags": "Flags",
-      "decision": "PIP / ER decision"
+      "decision": "PIP decision"
     },
     "pill": {
       "eligible": "Eligible",
@@ -51159,11 +51199,12 @@
     },
     "flags": {
       "pip": "PIP",
-      "er": "ER",
+      "er": "ER mark (not on the case list)",
       "notice": "Working notice",
       "senior": "Senior plan",
       "bgDirect": "BU CEO direct report",
-      "ecDirect": "EC direct report"
+      "ecDirect": "EC direct report",
+      "irEr": "IR / ER case"
     },
     "reasons": {
       "waiting": "Waiting for the {kind} decision",
@@ -51176,18 +51217,20 @@
         "confirmationPay": "Confirmation included a pay change",
         "payWindow": "Basic changed inside the exclusion window",
         "noTalent": "No talent rating",
-        "erCase": "ER case held out of the increment",
+        "erCase": "ER mark held out of the increment or awaiting a decision",
         "pipCase": "PIP stands · nil increment",
-        "nil": "Nil increment rating (IMPRO / PIP)"
+        "nil": "Nil increment rating (IMPRO / PIP)",
+        "irErCase": "IR / ER case"
       },
       "bonus": {
         "left": "Left or moved out",
         "senior": "Senior leadership plan",
         "notice": "Serving notice",
-        "erCase": "ER case",
+        "erCase": "ER mark (not on the case list)",
         "confirmed": "Not confirmed by {date}",
         "noPerformance": "No performance rating",
-        "belowMinimum": "Below the minimum bonus rating"
+        "belowMinimum": "Below the minimum bonus rating",
+        "irErCase": "IR / ER case"
       }
     },
     "decide": {
@@ -51195,7 +51238,7 @@
       "notDecided": "{kind} not decided",
       "by": "Decided by {name} with {pbp}, {date}",
       "reopen": "The company is open. Reopen it in Unit set-up to change the decision.",
-      "title": "PIP / ER decision for {name}",
+      "title": "PIP decision for {name}",
       "outcome": "Outcome",
       "pbp": "Agreed with the PBP",
       "pbpTyped": "Name of the PBP",
@@ -51209,11 +51252,9 @@
           "lift": "PIP lifted"
         },
         "er": {
-          "in": "ER go ahead (stays in the salary increase)",
-          "out": "ER held out of the salary increase"
-        },
-        "markEr": "Mark as an ER case",
-        "unmarkEr": "Not an ER case"
+          "in": "ER mark: stays in the salary increase",
+          "out": "ER mark: held out of the salary increase"
+        }
       },
       "outcomes": {
         "pip": {
@@ -51436,6 +51477,142 @@
       "link": "Refresh 31 Dec data",
       "applied": "31 Dec data refreshed: {count, plural, one {# person} other {# people}} changed.",
       "listed": "Approved for payroll, so nothing was changed: {count, plural, one {# difference} other {# differences}} listed in What changed."
+    },
+    "erCases": {
+      "description": "Record IR / ER cases for the reward year. An active case removes promotion, year-end bonus and salary increment automatically.",
+      "title": "IR / ER cases",
+      "summary": "{year}: {count, plural, one {# active case} other {# active cases}} · {recent, plural, one {# added} other {# added}} in the last 7 days",
+      "due": "Record cases before the PIP / IR / ER decision date: {date}",
+      "noDue": "No PIP / IR / ER decision date is set for this year yet.",
+      "add": "Add case",
+      "edit": "Edit",
+      "closeAction": "Close",
+      "cancel": "Cancel",
+      "system": "System",
+      "fromDataCheck": "From the earlier ER mark",
+      "new": "New",
+      "empty": "No IR / ER cases for {year}.",
+      "pages": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}",
+      "status": {
+        "all": "All",
+        "active": "Active",
+        "closed": "Closed"
+      },
+      "effects": {
+        "promotion": "No promotion",
+        "bonus": "No bonus",
+        "increment": "No increment"
+      },
+      "columns": {
+        "employee": "Employee",
+        "company": "Company",
+        "businessUnit": "Business unit",
+        "caseRef": "Case reference",
+        "recordedOn": "Date recorded",
+        "rewardYear": "Reward year",
+        "effect": "Effect",
+        "status": "Status",
+        "addedBy": "Added by",
+        "actions": "Actions"
+      },
+      "filters": {
+        "year": "Reward year",
+        "businessUnit": "Business unit",
+        "company": "Company",
+        "status": "Status",
+        "search": "Search",
+        "searchPlaceholder": "Name, employee ID or case reference",
+        "all": "All",
+        "show": "Show"
+      },
+      "form": {
+        "addTitle": "Add an IR / ER case",
+        "editTitle": "Edit the case for {name}",
+        "employee": "Employee",
+        "employeeSearch": "Name or employee ID",
+        "find": "Find",
+        "employeeHelp": "No current employee matches. Check the name or employee ID.",
+        "caseRef": "Case reference",
+        "recordedOn": "Date recorded",
+        "rewardYear": "Reward year",
+        "effects": "Effect for the reward year",
+        "no": {
+          "promotion": "No promotion",
+          "bonus": "No year-end bonus",
+          "increment": "No salary increment"
+        },
+        "note": "Note (optional, seen by Group Rewards, HR Admin and the Group ER contact only)",
+        "reason": "Reason for the change",
+        "help": "Team Review shows “Not eligible – IR / ER case” only. The reference and note never leave this page.",
+        "save": "Save changes",
+        "add": "Add case"
+      },
+      "close": {
+        "title": "Close case {ref} for {name}",
+        "reason": "Reason for closing",
+        "help": "Eligibility and the pool base return from now on. Nothing already approved reopens.",
+        "save": "Close case"
+      },
+      "upload": {
+        "open": "Upload",
+        "title": "Upload IR / ER cases",
+        "template": "Download template",
+        "help": "Excel or CSV, up to 2,000 rows. Preview first: nothing is saved until you choose Save.",
+        "file": "File",
+        "preview": "Preview",
+        "counts": "{add, number} to add · {update, number} to update · {unchanged, number} unchanged · {rejected, number} rejected",
+        "line": "Line",
+        "outcome": "Result",
+        "outcomes": {
+          "add": "To add",
+          "update": "To update",
+          "unchanged": "Unchanged",
+          "rejected": "Rejected"
+        },
+        "reasons": {
+          "employee": "No current employee has this employee ID",
+          "ambiguous": "More than one employee has this employee ID",
+          "year": "The reward year is not a valid year",
+          "reference": "The case reference is missing or too long",
+          "date": "The date recorded is missing, not a date or in the future",
+          "effects": "Choose at least one effect (Y)",
+          "status": "Status must be Active or Closed",
+          "note": "The note is longer than 2,000 characters",
+          "duplicate": "The same case appears more than once in the file",
+          "closeUnknown": "There is no active case to close",
+          "reopen": "A closed case cannot be reopened by upload",
+          "header": "The columns do not match the template",
+          "empty": "The file has no rows",
+          "tooMany": "The file has more than 2,000 rows"
+        },
+        "reason": "Reason for the upload",
+        "save": "Save {count, plural, one {# row} other {# rows}}",
+        "job": {
+         "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
+         "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
+         "failed": "Your last upload ({file}) could not finish: {error}",
+         "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
+        }
+      },
+      "errors": {
+        "forbidden": "Only Group Rewards, HR Admin and the Group ER contact can change IR / ER cases.",
+        "invalid": "Complete the case: an employee, a reference, a date recorded, at least one effect and, for a change, a reason of 10 or more characters.",
+        "duplicate": "This employee already has a case with that reference for the year.",
+        "stale": "This case changed. Reload before saving.",
+        "file": "Choose an Excel or CSV file up to 2 MB.",
+        "token": "The file changed after the preview. Preview it again.",
+        "failed": "The case could not be saved. Try again.",
+        "running": "Another IR / ER cases upload is still being saved. Try again when it has finished."
+      },
+      "toast": {
+        "added": "Case added",
+        "saved": "Case saved",
+        "closed": "Case closed",
+        "uploadStarted": "Upload started: {count, plural, one {# row is} other {# rows are}} being saved. The list updates as they are saved."
+      }
     }
   },
   "rewardMatrices": {

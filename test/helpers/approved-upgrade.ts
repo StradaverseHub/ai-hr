@@ -598,6 +598,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11730,when:1795495008330,tag:'8330_payroll_exclusion_revoke_delete'},
  // Gate timeouts 5 Dec 2026 — the run register's native payslip filter plans the effective-snapshot owner once per statement (one function body).
  {idx:11770,when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline'},
+ // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review (one new table, one
+ // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
+ {idx:11810,when:1795495008410,tag:'8410_reward_er_cases'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -678,6 +681,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8300_payroll_closed_run_change':'8ca55e1c589111f865bd3c40f660d02678a3dbd02112cda8239b775a930c67af',
  '8330_payroll_exclusion_revoke_delete':'c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34',
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
+ '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
@@ -1128,6 +1132,9 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
+ // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
+ {tag:'8410_reward_er_cases',table:'reward_entry',columns:['case_effects']},
  // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
  {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},
  // b47378d2: the scope grant a projected Reward Desk seat came from; NULL on every seat that predates it (old access).
