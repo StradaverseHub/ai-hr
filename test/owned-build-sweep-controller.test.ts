@@ -17,8 +17,9 @@ it('plans, binds and records the owned old-build sweep and keeps the running and
 },120000);
 it('removes only intent-bound children through directory descriptors and refuses every uncertain state',()=>{
  const {status,output}=run('python3',['.github/ci/sweep-install.test.py','-v']);
- expect(output).toContain('test_validates_every_child_before_removing_any ... ok');
- expect(output).toContain('test_refuses_when_the_previous_retained_build_changed_or_vanished ... ok');
+ // Python 3.12+ prints `name (module.Class.name) ... ok`; older versions print `name ... ok`.
+ expect(output).toMatch(/test_validates_every_child_before_removing_any\b[^\n]*\.\.\. ok/);
+ expect(output).toMatch(/test_refuses_when_the_previous_retained_build_changed_or_vanished\b[^\n]*\.\.\. ok/);
  expect(output).toMatch(/Ran 12 tests[\s\S]*\nOK\n?$/);
  expect(status).toBe(0);
 },120000);
