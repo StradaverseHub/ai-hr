@@ -73,7 +73,8 @@ class SweepTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):self.run_sweep()
         self.assertTrue((self.directory/"next").exists() and (self.directory/"packet").exists())
     def test_validates_every_child_before_removing_any(self):
-        shutil.rmtree(self.directory/"packet");(self.directory/"packet").mkdir(mode=0o700)
+        # Create the replacement first: Linux reuses a just-freed inode, so delete-then-recreate could keep the identity.
+        (self.directory/"packet.new").mkdir(mode=0o700);shutil.rmtree(self.directory/"packet");(self.directory/"packet.new").rename(self.directory/"packet")
         with self.assertRaisesRegex(ValueError,"planned child type/owner/identity changed: packet"):self.run_sweep()
         self.assertEqual((self.directory/"next/BUILD_ID").read_text(),"B1\n")
     def test_refuses_a_relabelled_old_build(self):

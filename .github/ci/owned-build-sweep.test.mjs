@@ -116,7 +116,8 @@ test('plan refuses to protect nothing: anchor, running and previous identities a
 
 test('a replaced or relabelled old build is kept, never removed',t=>{
  const w=world(t);
- rmSync(join(w.old.directory,'next'),{recursive:true});mkdirSync(join(w.old.directory,'next'));writeFileSync(join(w.old.directory,'next/BUILD_ID'),'B1\n');
+ // Build the replacement first: Linux reuses a just-freed inode, which would make a delete-then-recreate look identical.
+ mkdirSync(join(w.old.directory,'next.new'));writeFileSync(join(w.old.directory,'next.new/BUILD_ID'),'B1\n');rmSync(join(w.old.directory,'next'),{recursive:true});renameSync(join(w.old.directory,'next.new'),join(w.old.directory,'next'));
  writeFileSync(join(w.previous.directory,'next/BUILD_ID'),'B4\n');
  const plan=w.plan();
  assert.match(keptReason(plan,w.old.installId,'next'),/Directory identity differs/);
