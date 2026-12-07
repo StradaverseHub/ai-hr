@@ -45,9 +45,11 @@ it('board 87757bca: the doer sees Publish, or why it must wait while another cha
   expect(view.getByRole('button',{name:messages.organisationTagging.publish})).toBeVisible();
   expect(view.getByText(messages.organisationTagging.publishHint)).toBeVisible();
   view.unmount();
-  const blocked=render(<NextIntlClientProvider locale={locale} messages={messages}><OrganisationTaggingReview report={{...approved,run:{...approved.run,publishBlocked:true}}} decideAction={vi.fn()} publishAction={vi.fn()} retryAction={vi.fn()}/></NextIntlClientProvider>);
+  const blocked=render(<NextIntlClientProvider locale={locale} messages={messages}><OrganisationTaggingReview report={{...approved,run:{...approved.run,publishBlocked:true}}} error={messages.organisationTagging.publication.refused.busy} decideAction={vi.fn()} publishAction={vi.fn()} retryAction={vi.fn()}/></NextIntlClientProvider>);
   expect(blocked.queryByRole('button',{name:messages.organisationTagging.publish})).toBeNull();
   expect(blocked.getByText(messages.organisationTagging.publishBlocked)).toBeVisible();
+  // A refused Publish returns to the run with its message.
+  expect(blocked.getByText(messages.organisationTagging.publication.refused.busy)).toBeVisible();
   blocked.unmount();
  }
 });
