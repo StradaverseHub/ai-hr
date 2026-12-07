@@ -47,6 +47,7 @@ const company: PanelCompany = {
   archivedAt: null,
   deleteBlockedBy: null,
   canDelete: true,
+  parentId: null,
   hasLogo: false,
   defaultPayrollCycle: 'Monthly',
 };
@@ -85,6 +86,7 @@ function panel(
     >
       <CompanyPanel
         company={company}
+        companies={[{ id: 'c1', name: 'Demo Sdn Bhd' }]}
         statutory={null}
         bankProfiles={bankProfiles}
         salaryFileCapabilities={[{bankKey:'ocbc_bank',available:true},{bankKey:'maybank',available:true}]}

@@ -44,7 +44,7 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   'payroll_run_outstanding_refresh',
   // 0735d1b7 — Security Center By Batch Send Invitation: one invitation and one email per step.
   'account_invitation_batch',
-  // bdaae643 — Organization: the background re-tag of a confirmed Business Unit change, one employment per step.
+  // bdaae643 (8230; retired by 8450, board bdaae643 revision 2) — the installed re-tag kind; its handler finishes with nothing to do.
   'company_business_unit_retag']),
 });
 
