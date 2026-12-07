@@ -1,0 +1,125 @@
+{
+  "provenance": {
+    "onehrCommit": "cc994df2",
+    "file": "app.py",
+    "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
+    "extractorVersion": "1.0.0",
+    "extractedAtMYT": "2026-12-07T15:21:57+08:00",
+    "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run."
+  },
+  "entries": [
+    {
+      "name": "TALENT_PIP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40860,
+      "endLine": 40860,
+      "signature": null,
+      "astSha256": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+      "sourceSha256": "f1b97cefc860385ea3ce105f7090edef98ae13c74c351c64ded1fdd27461c4af",
+      "reads": [],
+      "source": "TALENT_PIP = \"PIP/Improvement\""
+    },
+    {
+      "name": "TALENT_BOX_CATEGORIES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40861,
+      "endLine": 40872,
+      "signature": null,
+      "astSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
+      "sourceSha256": "71df2d475421b5a16667639af6b68702293458781bc1a40c6f2b4641dbb9f59b",
+      "reads": [
+        "TALENT_PIP"
+      ],
+      "source": "TALENT_BOX_CATEGORIES = {\n    # (performance band, potential band): category\n    (\"UA\", \"High\"): TALENT_PIP,     (\"BE\", \"High\"): \"Solid Core\",\n    (\"ME\", \"High\"): \"Star\",         (\"AE\", \"High\"): \"Super Star\",\n    (\"OU\", \"High\"): \"Super Star\",\n    (\"UA\", \"Mid\"):  TALENT_PIP,     (\"BE\", \"Mid\"):  TALENT_PIP,\n    (\"ME\", \"Mid\"):  \"Solid Core\",   (\"AE\", \"Mid\"):  \"Star\",\n    (\"OU\", \"Mid\"):  \"Star\",\n    (\"UA\", \"Low\"):  TALENT_PIP,     (\"BE\", \"Low\"):  TALENT_PIP,\n    (\"ME\", \"Low\"):  \"Solid Core\",   (\"AE\", \"Low\"):  \"Solid Core\",\n    (\"OU\", \"Low\"):  \"Solid Core\",\n}"
+    },
+    {
+      "name": "pm_rating_mechanism_a",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39874,
+      "endLine": 39892,
+      "signature": "pm_rating_mechanism_a(actual, method, rate1, rate2, rate3, rate4, rate5)",
+      "astSha256": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
+      "sourceSha256": "ea74fc56b39ccc6d00f86a71b80d50eb858b962d9ec07b6eb090e3c6292e31c3",
+      "reads": [],
+      "source": "def pm_rating_mechanism_a(actual, method, rate1, rate2, rate3, rate4, rate5):\n    \"\"\"Floor-band `actual` against this KPI's own Rate1-5 thresholds. Strict\n    floor, no interpolation: for 'more', the highest rating whose threshold\n    `actual` meets or exceeds; for 'less' (thresholds descend as rating\n    increases), the highest rating whose threshold `actual` meets or is\n    under. A qualitative/rubric KPI (Rate1-5 literally 1,2,3,4,5) needs no\n    special case -- this same formula trivially resolves to identity.\n    Always returns 1-5, never None: a result that doesn't clear even Rate1\n    floors to a real Rating 1 (counts in the weighted average, the Final\n    Self-Rating, and every export) rather than being excluded -- confirmed\n    reversal of an earlier decision, see [[project_perf_mgmt_requirements]]\n    decision A5.\"\"\"\n    rates = [rate1, rate2, rate3, rate4, rate5]\n    rating = 1\n    for i, threshold in enumerate(rates, start=1):\n        met = actual >= threshold if method == \"more\" else actual <= threshold\n        if met:\n            rating = i\n    return rating"
+    },
+    {
+      "name": "pm_pct_b_transform",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 39895,
+      "endLine": 39906,
+      "signature": "pm_pct_b_transform(value, method, target)",
+      "astSha256": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
+      "sourceSha256": "f236dbe12955a9402eb1373ea70300ce87b10f84dbcce96ddf87229c2507dfc8",
+      "reads": [],
+      "source": "def pm_pct_b_transform(value, method, target):\n    \"\"\"THE ratio behind every Mechanism-B achievement %: `value` (the result, or the Excellence cap) against the\n    target, as a raw %. Higher is better reads value / target; lower is better is its mirror, (2 - value / target).\n    A NEGATIVE target (a loss, e.g. Signature Manufacturing PAT: target -343) reads the other way round, because\n    dividing by a negative inverts the order: the mirror is then used for higher-is-better and the plain ratio for\n    lower-is-better -- flip = (method is not 'more') XOR (target < 0). So -343 scores 100%, break-even 200%, -686 0%.\n    Positive-target lines keep today's exact expressions. The two scorers, pm_scale_error's excellence check and (as\n    ports, with tests holding them equal) the three JS previews all follow this one rule. A zero target is refused\n    where a scale is set (pm_scale_error), so it is never divided by here.\"\"\"\n    if (method != \"more\") != (target < 0):\n        return (1 + (1 - value / target)) * 100\n    return value / target * 100"
+    },
+    {
+      "name": "pm_pct_mechanism_b_base",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39909,
+      "endLine": 39927,
+      "signature": "pm_pct_mechanism_b_base(actual, method, threshold, target, multiple)",
+      "astSha256": "3fe3c0aea0f36e8057d30d1bc2e8165771143e1a2e8c87681eec61f36a6afff7",
+      "sourceSha256": "61a8fea6d6a1a582a2ac1e076b937ececd239e19442a4b1050792d33b3492299",
+      "reads": [
+        "pm_apply_multiple",
+        "pm_pct_b_transform"
+      ],
+      "source": "def pm_pct_mechanism_b_base(actual, method, threshold, target, multiple):\n    \"\"\"Achievement % for a Mechanism-B 'base' (Fiamma-style) KPI line.\n    Zero-gate first, inclusive both directions -- hitting the threshold\n    exactly still scores zero: more-is-better `actual <= threshold`, less-\n    is-better `actual >= threshold`. Then the more/less mirror-transform to\n    a raw % (pm_pct_b_transform: a negative target reads the other way), then\n    `multiple` scales only the portion above 100 (multiple=0 hard-caps at\n    100, multiple=100 credits the excess 1:1, multiple=200 doubles it).\n    Never below 0%: lower-is-better goes negative once the actual passes\n    twice the target (a threshold set above that), and a score is 0 at worst\n    (Chris, 2026-11-01, the Signature audit).\"\"\"\n    if method == \"more\":\n        if actual <= threshold:\n            return 0.0\n    else:\n        if actual >= threshold:\n            return 0.0\n    raw = pm_pct_b_transform(actual, method, target)\n    return pm_apply_multiple(raw, multiple)"
+    },
+    {
+      "name": "pm_apply_multiple",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 39930,
+      "endLine": 39939,
+      "signature": "pm_apply_multiple(raw, multiple)",
+      "astSha256": "3912b4b79201e77a1dfa5ee60a189bf9aa57f62e77243f753f54223a953d438f",
+      "sourceSha256": "17f16cc7c9ca7d714207c45cfb4af5f3acc08a3988ba7c3682ba949c51d270cb",
+      "reads": [],
+      "source": "def pm_apply_multiple(raw, multiple):\n    \"\"\"THE multiplier step (24 Nov 2026, extracted from pm_pct_mechanism_b_base so Grade H's typed % lines count it the same way):\n    `raw` is the achievement % before the multiplier. Never below 0; up to 100 it counts as it is; `multiple` scales only the portion\n    above 100 (0 hard-caps at 100, 100 credits the excess 1:1, 200 doubles it). `multiple` is a number: the caller decides what a\n    blank means (a Fiamma line: 0, set by its caller; a Grade H line: counted as typed, gradeh_counted_pct).\"\"\"\n    if raw <= 0:\n        return 0.0\n    if raw <= 100:\n        return raw\n    return 100 + (raw - 100) * (multiple / 100)"
+    },
+    {
+      "name": "pm_pct_mechanism_b_excellence",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39963,
+      "endLine": 39980,
+      "signature": "pm_pct_mechanism_b_excellence(actual, method, threshold, target, excellence)",
+      "astSha256": "ac5d7be19f3e98258a5b2ed0058d2872abf084af18454049d1bee1c71925a8eb",
+      "sourceSha256": "6f40d1a615180b05d645c4b1df8223ec17bd06d1aa6f66af1212885c20e0d0bf",
+      "reads": [
+        "pm_pct_b_transform"
+      ],
+      "source": "def pm_pct_mechanism_b_excellence(actual, method, threshold, target, excellence):\n    \"\"\"Achievement % for a Mechanism-B 'excellence' (Signature-style) KPI\n    line. Same zero-gate + base transform as pm_pct_mechanism_b_base(), but\n    the stretch mechanism is a hard cap at Excellence's own %-of-target\n    instead of a multiplier: final% = min(raw%, excellence-as-%). The cap\n    runs the same transform on `excellence` that the raw % runs on `actual`\n    (pm_pct_b_transform, so a negative target is handled in one place), and\n    the result is never below 0%.\"\"\"\n    if method == \"more\":\n        if actual <= threshold:\n            return 0.0\n    else:\n        if actual >= threshold:\n            return 0.0\n    raw = pm_pct_b_transform(actual, method, target)\n    cap = pm_pct_b_transform(excellence, method, target)\n    out = min(raw, cap)\n    return out if out > 0 else 0.0"
+    },
+    {
+      "name": "talent_category",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 41022,
+      "endLine": 41031,
+      "signature": "talent_category(performance_band, potential_band)",
+      "astSha256": "67c822834e7f12fd9401e556c044c94c15d272c290031fe37d316dcc516f91d5",
+      "sourceSha256": "215de3bbf2bdb71c623de43b7c2de30591ff9c3c5d7a0461efdbabf3f3692865",
+      "reads": [
+        "TALENT_BOX_CATEGORIES"
+      ],
+      "source": "def talent_category(performance_band, potential_band):\n    \"\"\"The talent category for one cell, or None if either axis is missing.\n\n    Derived, never stored: the category is a pure function of the two\n    calibrated bands, so moving someone in the box IS the way to change it.\n    Storing it would create a second source of truth that could contradict the\n    bands it came from.\"\"\"\n    if not performance_band or not potential_band:\n        return None\n    return TALENT_BOX_CATEGORIES.get((performance_band, potential_band))"
+    }
+  ]
+}

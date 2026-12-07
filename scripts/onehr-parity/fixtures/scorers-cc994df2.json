@@ -1,0 +1,550 @@
+{
+ "provenance": {
+  "onehrCommit": "cc994df2",
+  "file": "app.py",
+  "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
+  "extractorVersion": "1.0.0",
+  "extractedAtMYT": "2026-12-07T15:21:57+08:00",
+  "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run.",
+  "functions": {
+   "TALENT_PIP": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+   "TALENT_BOX_CATEGORIES": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
+   "pm_rating_mechanism_a": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
+   "pm_pct_b_transform": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
+   "pm_pct_mechanism_b_base": "3fe3c0aea0f36e8057d30d1bc2e8165771143e1a2e8c87681eec61f36a6afff7",
+   "pm_apply_multiple": "3912b4b79201e77a1dfa5ee60a189bf9aa57f62e77243f753f54223a953d438f",
+   "pm_pct_mechanism_b_excellence": "ac5d7be19f3e98258a5b2ed0058d2872abf084af18454049d1bee1c71925a8eb",
+   "talent_category": "67c822834e7f12fd9401e556c044c94c15d272c290031fe37d316dcc516f91d5"
+  },
+  "casesFile": "scripts/onehr-parity/cases.json"
+ },
+ "caseCounts": {
+  "pm_rating_mechanism_a": 36,
+  "pm_pct_mechanism_b_base": 28,
+  "pm_pct_mechanism_b_excellence": 20,
+  "talent_category": 19
+ },
+ "results": [
+  {
+   "id": "pm_rating_mechanism_a-001",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-002",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-003",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-004",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-005",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-006",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-007",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-008",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-009",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-010",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-011",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-012",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-013",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-014",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-015",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-016",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-017",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-018",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-019",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-020",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-021",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-022",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-023",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-024",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-025",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-026",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-027",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-028",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-029",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-030",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_rating_mechanism_a-031",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-032",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 1
+  },
+  {
+   "id": "pm_rating_mechanism_a-033",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 2
+  },
+  {
+   "id": "pm_rating_mechanism_a-034",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 3
+  },
+  {
+   "id": "pm_rating_mechanism_a-035",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 4
+  },
+  {
+   "id": "pm_rating_mechanism_a-036",
+   "fn": "pm_rating_mechanism_a",
+   "expected": 5
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-001",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-002",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-003",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 21.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-004",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 50.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-005",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-006",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-007",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 150.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-008",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-009",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-010",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-011",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 80.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-012",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-013",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-014",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 150.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-015",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-016",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-017",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-018",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-019",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-020",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-021",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 54.22740524781342
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-022",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-023",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-024",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-025",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-026",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-027",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 29.154518950437318
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-028",
+   "fn": "pm_pct_mechanism_b_base",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-001",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-002",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 50.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-003",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-004",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 110.00000000000001
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-005",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-006",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-007",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-008",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 80.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-009",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-010",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 110.00000000000001
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-011",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-012",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 120.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-013",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-014",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-015",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 100.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-016",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-017",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 200.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-018",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 0.0
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-019",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 145.7725947521866
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-020",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "expected": 29.154518950437318
+  },
+  {
+   "id": "talent_category-001",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-002",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-003",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-004",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-005",
+   "fn": "talent_category",
+   "expected": "PIP/Improvement"
+  },
+  {
+   "id": "talent_category-006",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-007",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-008",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-009",
+   "fn": "talent_category",
+   "expected": "Star"
+  },
+  {
+   "id": "talent_category-010",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-011",
+   "fn": "talent_category",
+   "expected": "Star"
+  },
+  {
+   "id": "talent_category-012",
+   "fn": "talent_category",
+   "expected": "Super Star"
+  },
+  {
+   "id": "talent_category-013",
+   "fn": "talent_category",
+   "expected": "Solid Core"
+  },
+  {
+   "id": "talent_category-014",
+   "fn": "talent_category",
+   "expected": "Star"
+  },
+  {
+   "id": "talent_category-015",
+   "fn": "talent_category",
+   "expected": "Super Star"
+  },
+  {
+   "id": "talent_category-016",
+   "fn": "talent_category",
+   "expected": null
+  },
+  {
+   "id": "talent_category-017",
+   "fn": "talent_category",
+   "expected": null
+  },
+  {
+   "id": "talent_category-018",
+   "fn": "talent_category",
+   "expected": null
+  },
+  {
+   "id": "talent_category-019",
+   "fn": "talent_category",
+   "expected": null
+  }
+ ],
+ "regressionA644fd6": {
+  "source": "test/fixtures/onehr/source-golden.json (a644fd6)",
+  "cases": 171,
+  "unchanged": 171,
+  "changed": []
+ }
+}

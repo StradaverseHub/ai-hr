@@ -1,0 +1,18 @@
+{
+  "comment": "What P1 slice 1 extracts from OneHR. Scorers are the four the a644fd6 fixture covered; helpers are the pure functions they call at the baseline; constants are the literal tables they read. Every free name a target uses must be in this file, a builtin in ALLOWED_BUILTINS, or the extractor refuses.",
+  "file": "app.py",
+  "scorers": [
+    "pm_rating_mechanism_a",
+    "pm_pct_mechanism_b_base",
+    "pm_pct_mechanism_b_excellence",
+    "talent_category"
+  ],
+  "helpers": [
+    "pm_pct_b_transform",
+    "pm_apply_multiple"
+  ],
+  "constants": [
+    "TALENT_PIP",
+    "TALENT_BOX_CATEGORIES"
+  ]
+}

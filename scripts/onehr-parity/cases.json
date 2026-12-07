@@ -1,0 +1,1524 @@
+{
+ "comment": "Case INPUTS only, written by hand from OneHR's documented rules. Expected values are never written here: derive.py computes them by running the extracted functions. guards names the rule each case pins; the falsification tests mutate that rule and require these cases to fail.",
+ "cases": [
+  {
+   "id": "pm_rating_mechanism_a-001",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -20,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [
+    "floor-at-1"
+   ],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-002",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    0,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-003",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    49.99,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-004",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    50,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-005",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    99,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-006",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    100,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-007",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    150,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-008",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    199.99,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-009",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    200,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-010",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    250,
+    "more",
+    0,
+    50,
+    100,
+    150,
+    200
+   ],
+   "guards": [],
+   "note": "more, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-011",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    120,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [
+    "floor-at-1"
+   ],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-012",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    100,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-013",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    81,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-014",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    80,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-015",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    60,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-016",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    40,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-017",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    20,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [
+    "inclusive-threshold"
+   ],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-018",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    0,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-019",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -5,
+    "less",
+    100,
+    80,
+    60,
+    40,
+    20
+   ],
+   "guards": [],
+   "note": "less, positive thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-020",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -800,
+    "more",
+    -686,
+    -500,
+    -343,
+    -200,
+    0
+   ],
+   "guards": [
+    "negative-target",
+    "floor-at-1"
+   ],
+   "note": "more, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-021",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -686,
+    "more",
+    -686,
+    -500,
+    -343,
+    -200,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-022",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -500,
+    "more",
+    -686,
+    -500,
+    -343,
+    -200,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-023",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -343,
+    "more",
+    -686,
+    -500,
+    -343,
+    -200,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-024",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -100,
+    "more",
+    -686,
+    -500,
+    -343,
+    -200,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-025",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    0,
+    "more",
+    -686,
+    -500,
+    -343,
+    -200,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-026",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    10,
+    "more",
+    -686,
+    -500,
+    -343,
+    -200,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-027",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    5,
+    "less",
+    0,
+    -100,
+    -343,
+    -500,
+    -686
+   ],
+   "guards": [
+    "negative-target",
+    "floor-at-1"
+   ],
+   "note": "less, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-028",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    0,
+    "less",
+    0,
+    -100,
+    -343,
+    -500,
+    -686
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "less, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-029",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -343,
+    "less",
+    0,
+    -100,
+    -343,
+    -500,
+    -686
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "less, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-030",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    -700,
+    "less",
+    0,
+    -100,
+    -343,
+    -500,
+    -686
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "less, loss KPI thresholds"
+  },
+  {
+   "id": "pm_rating_mechanism_a-031",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    0.5,
+    "more",
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "guards": [
+    "floor-at-1"
+   ],
+   "note": "rubric 1-5"
+  },
+  {
+   "id": "pm_rating_mechanism_a-032",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    1,
+    "more",
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "guards": [],
+   "note": "rubric 1-5"
+  },
+  {
+   "id": "pm_rating_mechanism_a-033",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    2,
+    "more",
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "guards": [],
+   "note": "rubric 1-5"
+  },
+  {
+   "id": "pm_rating_mechanism_a-034",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    3,
+    "more",
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "guards": [],
+   "note": "rubric 1-5"
+  },
+  {
+   "id": "pm_rating_mechanism_a-035",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    4,
+    "more",
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "guards": [],
+   "note": "rubric 1-5"
+  },
+  {
+   "id": "pm_rating_mechanism_a-036",
+   "fn": "pm_rating_mechanism_a",
+   "args": [
+    5,
+    "more",
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "guards": [],
+   "note": "rubric 1-5"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-001",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    0,
+    "more",
+    20,
+    100,
+    100
+   ],
+   "guards": [
+    "zero-gate"
+   ],
+   "note": "more, target 100, threshold 20"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-002",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    20,
+    "more",
+    20,
+    100,
+    100
+   ],
+   "guards": [
+    "zero-gate"
+   ],
+   "note": "more, target 100, threshold 20"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-003",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    21,
+    "more",
+    20,
+    100,
+    100
+   ],
+   "guards": [],
+   "note": "more, target 100, threshold 20"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-004",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    50,
+    "more",
+    20,
+    100,
+    100
+   ],
+   "guards": [],
+   "note": "more, target 100, threshold 20"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-005",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    100,
+    "more",
+    20,
+    100,
+    100
+   ],
+   "guards": [],
+   "note": "more, target 100, threshold 20"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-006",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    150,
+    "more",
+    20,
+    100,
+    0
+   ],
+   "guards": [
+    "multiple"
+   ],
+   "note": "more, 150 of 100, multiple 0"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-007",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    150,
+    "more",
+    20,
+    100,
+    100
+   ],
+   "guards": [
+    "multiple"
+   ],
+   "note": "more, 150 of 100, multiple 100"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-008",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    150,
+    "more",
+    20,
+    100,
+    200
+   ],
+   "guards": [
+    "multiple"
+   ],
+   "note": "more, 150 of 100, multiple 200"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-009",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    200,
+    "less",
+    180,
+    100,
+    100
+   ],
+   "guards": [
+    "zero-gate"
+   ],
+   "note": "less, target 100, threshold 180"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-010",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    180,
+    "less",
+    180,
+    100,
+    100
+   ],
+   "guards": [
+    "zero-gate"
+   ],
+   "note": "less, target 100, threshold 180"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-011",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    120,
+    "less",
+    180,
+    100,
+    100
+   ],
+   "guards": [],
+   "note": "less, target 100, threshold 180"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-012",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    100,
+    "less",
+    180,
+    100,
+    100
+   ],
+   "guards": [],
+   "note": "less, target 100, threshold 180"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-013",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    50,
+    "less",
+    180,
+    100,
+    0
+   ],
+   "guards": [
+    "multiple"
+   ],
+   "note": "less, 50 of 100, multiple 0"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-014",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    50,
+    "less",
+    180,
+    100,
+    100
+   ],
+   "guards": [
+    "multiple"
+   ],
+   "note": "less, 50 of 100, multiple 100"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-015",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    50,
+    "less",
+    180,
+    100,
+    200
+   ],
+   "guards": [
+    "multiple"
+   ],
+   "note": "less, 50 of 100, multiple 200"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-016",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    200,
+    "less",
+    300,
+    100,
+    100
+   ],
+   "guards": [
+    "clamp-at-0"
+   ],
+   "note": "less, past twice the target with threshold above it"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-017",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    250,
+    "less",
+    300,
+    100,
+    100
+   ],
+   "guards": [
+    "clamp-at-0"
+   ],
+   "note": "less, past twice the target with threshold above it"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-018",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -343,
+    "more",
+    -1000,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, negative target -343 (Signature PAT)"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-019",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    0,
+    "more",
+    -1000,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, negative target -343 (Signature PAT)"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-020",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    0,
+    "more",
+    -1000,
+    -343,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, negative target -343 (Signature PAT)"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-021",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -500,
+    "more",
+    -1000,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, negative target -343 (Signature PAT)"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-022",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -686,
+    "more",
+    -1000,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, negative target -343 (Signature PAT)"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-023",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -800,
+    "more",
+    -1000,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target",
+    "clamp-at-0"
+   ],
+   "note": "more, negative target -343 (Signature PAT)"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-024",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -1000,
+    "more",
+    -1000,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target",
+    "zero-gate"
+   ],
+   "note": "more, negative target -343 (Signature PAT)"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-025",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -686,
+    "less",
+    0,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "less, negative target -343"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-026",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -343,
+    "less",
+    0,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "less, negative target -343"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-027",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    -100,
+    "less",
+    0,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "less, negative target -343"
+  },
+  {
+   "id": "pm_pct_mechanism_b_base-028",
+   "fn": "pm_pct_mechanism_b_base",
+   "args": [
+    0,
+    "less",
+    0,
+    -343,
+    100
+   ],
+   "guards": [
+    "negative-target",
+    "zero-gate"
+   ],
+   "note": "less, negative target -343"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-001",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    20,
+    "more",
+    20,
+    100,
+    120
+   ],
+   "guards": [
+    "zero-gate"
+   ],
+   "note": "more, target 100, excellence 120"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-002",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    50,
+    "more",
+    20,
+    100,
+    120
+   ],
+   "guards": [],
+   "note": "more, target 100, excellence 120"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-003",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    100,
+    "more",
+    20,
+    100,
+    120
+   ],
+   "guards": [],
+   "note": "more, target 100, excellence 120"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-004",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    110,
+    "more",
+    20,
+    100,
+    120
+   ],
+   "guards": [],
+   "note": "more, target 100, excellence 120"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-005",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    120,
+    "more",
+    20,
+    100,
+    120
+   ],
+   "guards": [],
+   "note": "more, target 100, excellence 120"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-006",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    200,
+    "more",
+    20,
+    100,
+    120
+   ],
+   "guards": [
+    "excellence-cap"
+   ],
+   "note": "more, target 100, excellence 120"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-007",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    180,
+    "less",
+    180,
+    100,
+    80
+   ],
+   "guards": [
+    "zero-gate"
+   ],
+   "note": "less, target 100, excellence 80"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-008",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    120,
+    "less",
+    180,
+    100,
+    80
+   ],
+   "guards": [],
+   "note": "less, target 100, excellence 80"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-009",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    100,
+    "less",
+    180,
+    100,
+    80
+   ],
+   "guards": [],
+   "note": "less, target 100, excellence 80"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-010",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    90,
+    "less",
+    180,
+    100,
+    80
+   ],
+   "guards": [],
+   "note": "less, target 100, excellence 80"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-011",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    80,
+    "less",
+    180,
+    100,
+    80
+   ],
+   "guards": [],
+   "note": "less, target 100, excellence 80"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-012",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    40,
+    "less",
+    180,
+    100,
+    80
+   ],
+   "guards": [
+    "excellence-cap"
+   ],
+   "note": "less, target 100, excellence 80"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-013",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    250,
+    "less",
+    300,
+    100,
+    50
+   ],
+   "guards": [
+    "clamp-at-0"
+   ],
+   "note": "less, past twice the target"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-014",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    50,
+    "more",
+    20,
+    100,
+    -10
+   ],
+   "guards": [
+    "clamp-at-0",
+    "excellence-cap"
+   ],
+   "note": "more, excellence set below zero"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-015",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    -343,
+    "more",
+    -1000,
+    -343,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, negative target -343, excellence break-even"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-016",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    0,
+    "more",
+    -1000,
+    -343,
+    0
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "more, negative target -343, excellence break-even"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-017",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    100,
+    "more",
+    -1000,
+    -343,
+    0
+   ],
+   "guards": [
+    "negative-target",
+    "excellence-cap"
+   ],
+   "note": "more, negative target -343, excellence break-even"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-018",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    -800,
+    "more",
+    -1000,
+    -343,
+    0
+   ],
+   "guards": [
+    "negative-target",
+    "clamp-at-0"
+   ],
+   "note": "more, negative target -343, excellence break-even"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-019",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    -686,
+    "less",
+    0,
+    -343,
+    -500
+   ],
+   "guards": [
+    "negative-target",
+    "excellence-cap"
+   ],
+   "note": "less, negative target -343, excellence -500"
+  },
+  {
+   "id": "pm_pct_mechanism_b_excellence-020",
+   "fn": "pm_pct_mechanism_b_excellence",
+   "args": [
+    -100,
+    "less",
+    0,
+    -343,
+    -500
+   ],
+   "guards": [
+    "negative-target"
+   ],
+   "note": "less, negative target -343, excellence -500"
+  },
+  {
+   "id": "talent_category-001",
+   "fn": "talent_category",
+   "args": [
+    "UA",
+    "Low"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-002",
+   "fn": "talent_category",
+   "args": [
+    "UA",
+    "Mid"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-003",
+   "fn": "talent_category",
+   "args": [
+    "UA",
+    "High"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-004",
+   "fn": "talent_category",
+   "args": [
+    "BE",
+    "Low"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-005",
+   "fn": "talent_category",
+   "args": [
+    "BE",
+    "Mid"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-006",
+   "fn": "talent_category",
+   "args": [
+    "BE",
+    "High"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-007",
+   "fn": "talent_category",
+   "args": [
+    "ME",
+    "Low"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-008",
+   "fn": "talent_category",
+   "args": [
+    "ME",
+    "Mid"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-009",
+   "fn": "talent_category",
+   "args": [
+    "ME",
+    "High"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-010",
+   "fn": "talent_category",
+   "args": [
+    "AE",
+    "Low"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-011",
+   "fn": "talent_category",
+   "args": [
+    "AE",
+    "Mid"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-012",
+   "fn": "talent_category",
+   "args": [
+    "AE",
+    "High"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-013",
+   "fn": "talent_category",
+   "args": [
+    "OU",
+    "Low"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-014",
+   "fn": "talent_category",
+   "args": [
+    "OU",
+    "Mid"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-015",
+   "fn": "talent_category",
+   "args": [
+    "OU",
+    "High"
+   ],
+   "guards": [
+    "table"
+   ],
+   "note": "9-box cell"
+  },
+  {
+   "id": "talent_category-016",
+   "fn": "talent_category",
+   "args": [
+    null,
+    "High"
+   ],
+   "guards": [
+    "missing-axis"
+   ],
+   "note": "missing or unknown axis"
+  },
+  {
+   "id": "talent_category-017",
+   "fn": "talent_category",
+   "args": [
+    "ME",
+    null
+   ],
+   "guards": [
+    "missing-axis"
+   ],
+   "note": "missing or unknown axis"
+  },
+  {
+   "id": "talent_category-018",
+   "fn": "talent_category",
+   "args": [
+    "",
+    ""
+   ],
+   "guards": [
+    "missing-axis"
+   ],
+   "note": "missing or unknown axis"
+  },
+  {
+   "id": "talent_category-019",
+   "fn": "talent_category",
+   "args": [
+    "XX",
+    "High"
+   ],
+   "guards": [
+    "missing-axis"
+   ],
+   "note": "missing or unknown axis"
+  }
+ ]
+}
