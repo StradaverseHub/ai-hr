@@ -52,6 +52,11 @@ revokes it.
 8. **Data.** New tables have row security on, no policy and no application grant; only the owner definers read and write
    them (as 8410). `reward_scope_grant.cycle_id` is NULL only for HR Admin (Rewards) rows; one live HR Admin (Rewards)
    company grant per person.
+9. **Stage restrictions.** The 2250 restrictive policies on `reward_entry` updates and `reward_decision` inserts confine
+   holders of GR, CTRO and EC group roles to their stage. HR Admin (Rewards) is an administrator role, not a review stage,
+   so holding it alone no longer triggers that confinement. A kept carry-over therefore acts on figures and decisions
+   (for example cancelling a started review) as the platform HR Admin did before. A person who also holds GR, CTRO or EC
+   stays confined exactly as before.
 
 ## Not changed
 
