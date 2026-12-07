@@ -2071,6 +2071,12 @@
         "informationNeedsReview": "Pembetulan perlu disemak",
         "historyBadge": "Sejarah",
         "recordChange": {
+          "conflictEdit": "Sunting pembetulan itu",
+          "conflictDelete": "Padam pembetulan itu",
+          "unavailableLink": {
+            "hire": "Buka Betulkan butiran pengambilan",
+            "directSuperior": "Buka Penyelia Langsung"
+          },
           "kind": {
             "correction": "Maklumat dibetulkan",
             "mapping": "Struktur organisasi dikemas kini",
@@ -2091,6 +2097,21 @@
           "deletedBy": "Dipadam oleh {name} pada {date} · {reason}",
           "deletedOn": "Dipadam pada {date} · {reason}",
           "deleteReview": {
+            "historyStart": "Sejarah bermula",
+            "dependent": {
+              "lead": "Memadam pembetulan ini mengembalikan Tarikh Menyertai Kumpulan {groupJoinDate} dan memulakan sejarah pekerja pada {start}.",
+              "movement": "{event} pada {date} adalah sebelum tarikh itu. Batalkan atau tukar tarikh peristiwa itu dahulu.",
+              "correction": "Peristiwa Maklumat dibetulkan{fields} bertarikh {date} bergantung pada pembetulan ini. Padam atau sunting pembetulan itu dahulu.",
+              "salary": "Satu rekod gaji bermula pada {date}, sebelum tarikh itu. Ubah rekod gaji itu dahulu.",
+              "payroll": "Gaji untuk {periods} telah ditutup bagi bulan sebelum tarikh itu dan kekal seperti yang dikeluarkan, jadi pembetulan ini tidak boleh dipadam. Sebaliknya, betulkan Tarikh Menyertai Kumpulan dengan pembetulan baharu.",
+              "date": "{field} {date} adalah sebelum Tarikh Menyertai Kumpulan itu. Betulkan tarikh itu dahulu.",
+              "groupJoinDateChanged": "Tarikh Menyertai Kumpulan telah diubah kepada {date} selepas pembetulan ini. Betulkan Tarikh Menyertai Kumpulan sekali lagi dan bukannya memadam pembetulan ini.",
+              "probationEndDate": "Tarikh Tamat Percubaan",
+              "openMovement": "Buka peristiwa itu",
+              "openCorrection": "Buka pembetulan itu",
+              "openSalary": "Buka Gaji Pokok",
+              "openDate": "Buka butiran Pekerjaan"
+            },
             "title": "Padam peristiwa Maklumat dibetulkan ini?",
             "intro": "Pembetulan bertarikh {date} tidak akan terpakai lagi. Mulai tarikh itu rekod pekerja kembali kepada apa yang dinyatakan oleh sejarah yang tinggal.",
             "savedBy": "Disimpan oleh {name} pada {date}",
@@ -2118,7 +2139,6 @@
             "otherOwner": "Pembetulan ini direkodkan oleh skrin lain atau oleh versi sistem yang terdahulu, jadi ia tidak diubah di sini. Sebaliknya, rekodkan Pembetulan Maklumat Sahaja yang baharu.",
             "otherOwnerHire": "Pembetulan ini direkodkan melalui Betulkan butiran pengambilan. Ubahnya di sana, pada baris Diambil Bekerja.",
             "otherOwnerDirectSuperior": "Pembetulan ini direkodkan pada skrin Penyelia Langsung. Ubahnya di sana, dalam bahagian Penyelia Langsung pada tab Pekerjaan.",
-            "groupJoinDate": "Ini ialah pembetulan Tarikh Menyertai Kumpulan, yang mengalihkan permulaan setiap rekod bertarikh. Untuk mengubahnya, betulkan Tarikh Menyertai Kumpulan sekali lagi.",
             "edited": "Suntingan yang kemudian telah menggantikan versi ini. Sunting atau padam versi terkini sebaliknya.",
             "left": "Pekerja ini telah berhenti, jadi pembetulannya tidak lagi disunting atau dipadam di sini.",
             "fields": "Sunting tidak ditawarkan kerana pembetulan ini mengubah butiran yang dibetulkan melalui import Excel Pembetulan Maklumat Sahaja. Betulkannya dengan import tersebut.",

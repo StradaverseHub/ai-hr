@@ -14,3 +14,9 @@ export function movementPageHref(employmentId:string,mode:MovementPageMode,event
  if(context.from==='org')query.set('from','org');
  return path+(query.size?`?${query}`:'');
 }
+/** Board 87938611 — Employment History with an Information corrected event's Edit opened (`editCorrection`): a
+ *  refusal that names the correction links straight to its Edit. `hash` keeps the line in view when it has one. */
+export function correctionEditHref(employmentId:string,eventId:string,context:MovementPageContext={},hash?:string){
+ const base=movementPageHref(employmentId,'history',undefined,context);
+ return `${base}${base.includes('?')?'&':'?'}editCorrection=${encodeURIComponent(eventId)}${hash?`#${hash}`:''}`;
+}

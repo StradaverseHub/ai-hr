@@ -53,10 +53,19 @@ export type MovementRefusalLink =
   | { kind: 'record'; id: string }
   | { kind: 'row'; id: string }
   | { kind: 'employee'; id: string }
-  | { kind: 'superior' };
+  | { kind: 'superior' }
+  /** Board 87938611 — an Information corrected event the refusal names: its latest version (`id`, which Edit and
+   *  Delete act on), that version's Effective Date, whether the correction allows each action, and its Employment
+   *  History line when it has one. The page adds the viewer's own permission. */
+  | { kind: 'correction'; id: string; effectiveOn: string; edit: boolean; delete: boolean; versionId: string | null };
 const MARKER_NAME = { record: 'movement-record', row: 'movement-row', employee: 'employee-history', superior: 'direct-superior' } as const;
 const MARKER = /\s*\[\[(movement-record|movement-row|employee-history|direct-superior)(?::([0-9a-fA-F-]{36}))?\]\]\s*$/;
+const CORRECTION_MARKER = /\s*\[\[information-correction:([0-9a-fA-F-]{36}):(\d{4}-\d{2}-\d{2}):(ed|e|d|-)(?::([0-9a-fA-F-]{36}))?\]\]\s*$/;
 export function withMovementRefusalLink(message: string, link: MovementRefusalLink): string {
+  if (link.kind === 'correction') {
+    const flags = `${link.edit ? 'e' : ''}${link.delete ? 'd' : ''}` || '-';
+    return `${message} [[information-correction:${link.id}:${link.effectiveOn}:${flags}${link.versionId ? `:${link.versionId}` : ''}]]`;
+  }
   return `${message} [[${MARKER_NAME[link.kind]}${'id' in link ? `:${link.id}` : ''}]]`;
 }
 export function withMovementRecordMarker(message: string, versionId: string): string {
@@ -64,6 +73,11 @@ export function withMovementRecordMarker(message: string, versionId: string): st
 }
 /** The link a refusal carries, and its text without the marker. A malformed marker stays in the text. */
 export function splitMovementRefusalLink(message: string): { text: string; link: MovementRefusalLink | null } {
+  const correction = CORRECTION_MARKER.exec(message);
+  if (correction) {
+    const [, id, effectiveOn, flags, versionId] = correction;
+    return { text: message.slice(0, correction.index), link: { kind: 'correction', id, effectiveOn, edit: flags.includes('e'), delete: flags.includes('d'), versionId: versionId ?? null } };
+  }
   const match = MARKER.exec(message);
   if (!match) return { text: message, link: null };
   const kind = (Object.keys(MARKER_NAME) as (keyof typeof MARKER_NAME)[]).find((k) => MARKER_NAME[k] === match[1])!;

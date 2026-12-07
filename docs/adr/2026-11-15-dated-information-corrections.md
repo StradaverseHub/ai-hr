@@ -224,3 +224,35 @@ of a correction deleted on 2 December (dated 12 November). Revision 5 item 3 is 
    correction of the same fact is not deleted) stays: that later correction's before-image still carries the value.
 
 New translations need translation review.
+
+## Revision 7 — withdrawing a Group Join Date correction (board 87938611, plan approved by the reporter, December 2026)
+
+Status: implementation candidate; not merged, installed or accepted.
+
+Revision 5 is extended to corrections that changed the Group Join Date (ADR-0163 amendment 87938611):
+
+1. **Classification.** Only `hiredOn` in a correction's fields makes it a Group Join Date correction. A correction that
+   merely lined the dated history up (`alignedStart` with an unchanged Group Join Date) is withdrawn under revision 5
+   and keeps the alignment.
+2. **Restore.** The Group Join Date before the withdrawn chain (followed back through corrections withdrawn earlier)
+   is written back while the employee still has the value the chain set; the Join Date follows the revision 5 rule for
+   undated facts. The dated history start returns to where it was before the chain: `alignedStart.from` of the oldest
+   Group Join Date change in the chain, or that change's own date when it did not move the history. It is moved by
+   `alignHistoryStartTx` (first assignment version, salary record unless a closed payroll was paid under it, first
+   reporting lines), after the dated spans are restored and before the employment row is written, as a correction
+   does.
+3. **Dependants are named.** When the restored start is later than today's, a recorded movement, another live
+   correction or a later salary record dated before it, or closed payroll for a month ending before it, refuses the
+   delete, named and linked in the Delete review. So does an employment date before the restored Group Join Date, and
+   a correction saved or dated later that changed the Group Join Date again (its before-image carries this
+   correction's value). A remaining alignment refusal of `alignHistoryStartTx` (for example a reporting line or an
+   organisation update before the restored start) is shown in the same words.
+4. **Readers.** No reader changes: the before-image readers already leave withdrawn corrections out (revision 6,
+   migration 8160, including `app.information_report_records`' Group Join Date and Join Date reads), and the movement
+   date checks read the restored Group Join Date and history start, so a movement dated between the two dates is
+   accepted once the correction is deleted.
+5. **Conflict links.** `CorrectionCompanyConflictError` also carries the correction's latest version, its Effective
+   Date and whether it allows Edit and Delete (`correctionRecordTargetTx`, the refusal path only); New Event and Edit
+   link to that Edit (Employment History with the correction's Edit opened) and Delete review.
+
+New translations need translation review.

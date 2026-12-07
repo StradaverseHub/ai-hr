@@ -79,3 +79,32 @@ Status: implementation candidate; not merged, installed or accepted.
   it; the employee has left; for Edit only, it changed details corrected through the Excel import; or the viewer's role
   lacks recording/changing events or the movement delete permission. The correction history on a movement line shows
   the same note. View shows the reason HR gave, for the line and each earlier version. Permissions are unchanged.
+
+## Amendment — every Information corrected event is edited and deleted (board 87938611, December 2026)
+
+Status: implementation candidate; not merged, installed or accepted.
+
+The exclusion of Group Join Date corrections from Edit and Delete (amendment f3d30999) and the "Group Join Date
+correction (correct the date again)" note (amendment 63a82cd0) are withdrawn:
+
+- A correction is a Group Join Date correction only when it changed the Group Join Date (`hiredOn` in its fields).
+  Lining the dated history up to an unchanged Group Join Date (`alignedStart` alone) does not make one; such a
+  correction is edited and deleted like any other, and its delete reverses only its own fields and keeps the
+  alignment, which matches the Group Join Date it leaves in place.
+- A Group Join Date correction is edited (the edit's own review lines the history up to the new date) and deleted.
+  Delete puts back, in one transaction with the withdrawal event, the Group Join Date before the correction chain, the
+  Join Date while it still holds the corrected value, and the start of the dated history where it was before the chain
+  (`alignedStart.from` of the oldest Group Join Date change in the chain), through the same owners a correction uses
+  (`alignHistoryStartTx`, which keeps a salary record a closed payroll was paid under, and the employment row). The
+  Delete review shows Group Join Date, Join Date and "History starts" now and after. The withdrawal event records
+  `groupJoinDate`, `historyStart` and the alignment's replacements.
+- A record that would fall before the restored start, or that builds on the correction, is never overwritten: the
+  delete is refused with that record named and linked (`InformationWithdrawalDependentError`): a recorded movement, a
+  correction dated before the restored start or one that changed the Group Join Date again, a later salary record,
+  closed payroll for a month ending before the restored start (it stays as issued), or an employment date before the
+  restored Group Join Date. If the Group Join Date was changed by another route after the correction, the delete is
+  refused and the date is corrected again instead.
+- A movement refused because of an active correction (`CorrectionCompanyConflictError`) links straight to that
+  correction's Edit and Delete (its latest version), each only when the correction allows it and the viewer holds the
+  permission. A correction recorded through Correct hire details or the Direct Superior screen stays changed there; its
+  note now links to that screen. Corrections of a former employee are unchanged. Permissions are unchanged.

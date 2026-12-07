@@ -153,7 +153,9 @@ describe('a deleted correction no longer blocks an Entity Transfer (board 43b22d
   const error=await transfer(id).then(()=>null,(e:unknown)=>e);
   expect(error).toBeInstanceOf(CorrectionCompanyConflictError);
   expect(error).toMatchObject({message:`movement_correction_company_record:${CORRECTED}`,movementDate:TRANSFER,movementType:{code:'entityTransfer'},
-   correction:{eventId:c.id,effectiveOn:CORRECTED,fields:['departmentId'],companyId:b.companyId,companyName:'SAMPLE DEVELOPMENT SDN BHD',versionId:line.recordChange.versionId}});
+   correction:{eventId:c.id,effectiveOn:CORRECTED,fields:['departmentId'],companyId:b.companyId,companyName:'SAMPLE DEVELOPMENT SDN BHD',versionId:line.recordChange.versionId,
+    // Board 87938611 — and the correction's own Edit and Delete.
+    actions:{eventId:c.id,effectiveOn:CORRECTED,edit:true,delete:true}}});
   // Nothing was written: the lifted boundary is back and the company is unchanged.
   expect((await versions(id)).map(v=>[v.validFrom,v.companyId])).toEqual([[HIRED,b.companyId],[CORRECTED,b.companyId]]);
  });
@@ -170,7 +172,8 @@ describe('a deleted correction no longer blocks an Entity Transfer (board 43b22d
   const {text,link}=splitMovementRefusalLink(thrown!.message);
   const t=createTranslator({locale:'en',messages:en as unknown as AbstractIntlMessages,namespace:'people.detail'} as Parameters<typeof createTranslator>[0]) as unknown as (key:string,values?:Record<string,string>)=>string;
   expect(text).toBe(t('correctionCompanyConflict.named',{event:en.people.detail.movement.eventType.entityTransfer,date:dmy(TRANSFER),fields:` (${en.people.informationCorrection.fields.departmentId})`,recordDate:dmy(CORRECTED),company:'SAMPLE DEVELOPMENT SDN BHD'}));
-  expect(link).toEqual({kind:'record',id:versionId});
+  // Board 87938611 — the refusal links straight to the correction's Edit and Delete (and still to its line).
+  expect(link).toEqual({kind:'correction',id:c.id,effectiveOn:CORRECTED,edit:true,delete:true,versionId});
   expect(thrown!.message).not.toContain('movement_correction_');
  });
 

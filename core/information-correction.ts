@@ -8,7 +8,7 @@ import {alias} from 'drizzle-orm/pg-core';
 import {and,asc,desc,eq,inArray,isNull,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {appendEvent,actorOf} from '../db/events';
-import {employment,assignment,company,jobGrade,person,appUser,domainEvent,department,position,businessUnit,reportingLine,profileOption} from '../db/schema';
+import {employment,assignment,company,jobGrade,person,appUser,domainEvent,department,position,businessUnit,reportingLine,profileOption,compensation} from '../db/schema';
 import {setEmploymentInfo as writeEmploymentInfo,setReportingLine as writeReportingLine} from './workforce-commands';
 import {assertProfileValueAllowed} from './profile-options';
 import {deriveEmploymentStatus} from './employment-status';
@@ -28,7 +28,7 @@ import {closedPeriodsTx,overlapsClosedPeriod} from './comp';
 import {assertMovementDeleteTx} from './movement-delete-access';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
 import {withClosedPayrollCorrectionAuthorityTx} from './closed-payroll-correction-authority';
-import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,withdrawnCorrections,isWithdrawnCorrection,editedCorrectionSequences,correctionChain,correctionWithdrawalBlock,type CorrectionWithdrawalBlock,type InformationWithdrawalPreview,type InformationWithdrawalRow} from '../lib/information-correction-withdrawal';
+import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,HISTORY_START_ROW,withdrawnCorrections,isWithdrawnCorrection,editedCorrectionSequences,correctionChain,correctionWithdrawalBlock,alignedStartOf,type CorrectionWithdrawalBlock,type InformationWithdrawalPreview,type InformationWithdrawalRow,type WithdrawalDependent,type WithdrawalDependentRecord} from '../lib/information-correction-withdrawal';
 import {contractPeriodIssues} from '../lib/contract-period';
 import {isCalendarDate} from '../lib/calendar-date';
 import {PERSONNEL_EMPLOYMENT_TYPES} from '../lib/personnel-choice-vocabulary';
@@ -43,6 +43,14 @@ function alignMessage(code:string){
  if(kind==='movement_history_earlier_change')return `A change recorded on ${detail} is before the new Group Join Date. Correct or roll back that change first, or use an earlier join date.`;
  if(kind==='movement_history_payroll_company')return `Payroll for ${detail} was closed before the new Group Join Date. Reopen that payroll, or use an earlier join date.`;
  return 'The employee\'s dated records could not be aligned to the Group Join Date.';
+}
+/** Board 87938611 — the history start a Group Join Date correction's delete puts back cannot be reached (a record the
+ * review did not name, e.g. a reporting line or an organisation update dated before it). */
+function withdrawalAlignMessage(code:string,start:string){
+ const [kind,...rest]=code.split(':'),detail=rest.join(':');
+ if(kind==='movement_history_earlier_change')return `A change recorded on ${detail} is before ${start}, where deleting this correction starts the employee's history. Correct or roll back that change first, or correct the Group Join Date again instead.`;
+ if(kind==='movement_history_payroll_company')return `Payroll for ${detail} was closed before ${start}, where deleting this correction starts the employee's history. Closed payroll stays as issued, so correct the Group Join Date again instead.`;
+ return 'The employee\'s dated records could not be returned to the earlier Group Join Date.';
 }
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export async function administratorTx(tx:Tx,ctx:SessionContext,companyId:string){
@@ -626,8 +634,25 @@ const WITHDRAWAL_BLOCK_MESSAGES:Record<CorrectionWithdrawalBlock,string>={
  withdrawn:'This information correction has already been deleted.',
  edited:'This information correction was edited. Delete or edit its latest version.',
  otherOwner:'This information correction is changed on the screen that recorded it.',
- groupJoinDate:'A Group Join Date correction cannot be deleted. Correct the Group Join Date again instead.',
 };
+/** Board 87938611 — a delete of a Group Join Date correction refused because a named record depends on it. The
+ * message is the plain English fallback; the Delete review shows `dependent` in the viewer's language with a link. */
+export class InformationWithdrawalDependentError extends InformationCorrectionError{
+ readonly dependent:WithdrawalDependent;
+ constructor(dependent:WithdrawalDependent){super(dependentMessage(dependent));this.name='InformationWithdrawalDependentError';this.dependent=dependent;}
+}
+const DEPENDENT_DATE_FIELDS={joinDate:'Join Date',confirmationDate:'Confirmation Date',contractStartDate:'Contract Start Date',contractEndDate:'Contract End Date',internshipEndDate:'Internship End Date',probationEndDate:'Probation End Date',resignationDate:'Resignation Date',lastWorkingDate:'Last Working Date'} as const;
+function dependentMessage({start,groupJoinDate,record:r}:WithdrawalDependent){
+ const lead=`Deleting this correction puts back the Group Join Date ${groupJoinDate} and starts the employee's history on ${start}.`;
+ switch(r.kind){
+  case 'movement':return `${lead} The ${r.label??r.code} on ${r.date} is before that date. Roll back or re-date that event first.`;
+  case 'correction':return `${lead} The Information corrected event dated ${r.date} depends on this correction. Delete or edit that correction first.`;
+  case 'salary':return `${lead} A salary record starts on ${r.date}, before that date. Change that salary record first.`;
+  case 'payroll':return `${lead} Payroll for ${r.periods.join(', ')} is closed for a month before that date and stays as issued, so this correction cannot be deleted. Correct the Group Join Date with a new correction instead.`;
+  case 'date':return `${lead} The ${DEPENDENT_DATE_FIELDS[r.field as keyof typeof DEPENDENT_DATE_FIELDS]??r.field} ${r.date} is before the Group Join Date. Correct that date first.`;
+  case 'groupJoinDateChanged':return `The Group Join Date was changed to ${r.date} after this correction. Correct the Group Join Date again instead of deleting this correction.`;
+ }
+}
 /** Board f3d30999 — an Edit names the correction it edits; it keeps that correction's Effective Date. */
 async function editedCorrectionTx(tx:Tx,ctx:SessionContext,employmentId:string,eventId:string,effectiveOn:string){
  const {all,withdrawn}=await correctionLedgerTx(tx,ctx,employmentId);
@@ -635,7 +660,8 @@ async function editedCorrectionTx(tx:Tx,ctx:SessionContext,employmentId:string,e
  const target=corrections.find(c=>c.id===eventId);
  if(!target)fail('The information correction you are editing is unavailable.');
  const block=correctionWithdrawalBlock(target,withdrawn,editedCorrectionSequences(corrections,withdrawn));
- if(block)fail(block==='groupJoinDate'?'A Group Join Date correction is corrected again, not edited.':WITHDRAWAL_BLOCK_MESSAGES[block]);
+ // Board 87938611 — a Group Join Date correction is edited too: the edit's own review lines the history up again.
+ if(block)fail(WITHDRAWAL_BLOCK_MESSAGES[block]);
  if(target.payload.effectiveOn!==effectiveOn)fail(`An edit keeps the Effective Date ${target.payload.effectiveOn}. To use another date, delete this correction and record a new one.`);
  return target.sequence;
 }
@@ -735,6 +761,12 @@ async function withdrawalPlanTx(tx:Tx,ctx:SessionContext,employmentId:string,eve
    if(restored.value!==own.managerEmploymentId||reinstate.length)superior={lineId:own.id,value:restored.value,to:own.validTo,reinstate};
   }
  }
+ // Board 87938611 — a Group Join Date correction: the earlier Group Join Date comes back (Join Date with it, above,
+ // while it still holds the corrected value), and so does the start of the dated history the correction lined up.
+ // Only a correction that changed the Group Join Date: one that merely lined the history up to an unchanged Group
+ // Join Date keeps that alignment. A record that would fall before the restored start is named, never overwritten.
+ const groupJoinDate=fields.includes('hiredOn')?await groupJoinDateRestoreTx(tx,ctx,state,{chain,remaining,target,recorded,versions,restoredValues,now,base:()=>base('hiredOn',false)}):null;
+ if(groupJoinDate?.restores!=null)restoredFrom.add(groupJoinDate.restores);
  // HR administration of every company whose records the withdrawal rewrites.
  const companies=new Set<string>();
  for(const s of segments){if(s.field==='companyId'&&s.value)companies.add(s.value);for(const v of versions)if(v.companyId&&v.validFrom<(s.to??'9999-12-31')&&(v.validTo===null||v.validTo>s.from))companies.add(v.companyId);}
@@ -744,21 +776,75 @@ async function withdrawalPlanTx(tx:Tx,ctx:SessionContext,employmentId:string,eve
   const contradicted=[...new Set((await closedPayrollInSpanTx(tx,state.emp.id,s.from,s.to??'9999-12-31')).filter(r=>r.companyId!==null&&r.companyId!==s.value).map(r=>r.period))];
   if(contradicted.length)fail(`Payroll for ${contradicted.join(', ')} was closed under a different company. Closed payroll stays as issued, so this correction cannot be deleted. Correct it with a new correction instead.`);
  }
- const changesSomething=segments.length>0||Object.keys(restoredValues).length>0||!!superior;
- const closedPayrollPeriods=changesSomething&&effectiveOn<today?(await closedPeriodsTx(tx,state.emp.id)).filter(period=>overlapsClosedPeriod([period],effectiveOn,null)).sort():[];
+ const restoresGroupJoinDate=!!groupJoinDate&&(groupJoinDate.after!==groupJoinDate.now||groupJoinDate.startAfter!==groupJoinDate.startNow);
+ const changesSomething=segments.length>0||Object.keys(restoredValues).length>0||!!superior||restoresGroupJoinDate;
+ // The changed period starts at the Effective Date, or at the earlier of the two Group Join Dates when it comes back.
+ const changedFrom=restoresGroupJoinDate?[effectiveOn,groupJoinDate!.now,groupJoinDate!.after,...(groupJoinDate!.startNow?[groupJoinDate!.startNow]:[]),...(groupJoinDate!.startAfter?[groupJoinDate!.startAfter]:[])].sort()[0]:effectiveOn;
+ const closedPayrollPeriods=changesSomething&&changedFrom<today?(await closedPeriodsTx(tx,state.emp.id)).filter(period=>overlapsClosedPeriod([period],changedFrom,null)).sort():[];
  // The review: each field at the Effective Date now and after the delete.
  const afterAt:InformationValues={...at};
  for(const s of segments)if(s.from===effectiveOn)afterAt[s.field]=s.value;
  for(const [f,v] of Object.entries(restoredValues))afterAt[f as InformationField]=v;
  if(superior)afterAt.managerEmploymentId=superior.value;
- const shown=[...fields.filter(f=>f!=='hiredOn'),...(derivedUnit?['businessUnitId' as const]:[])];
+ if(groupJoinDate)afterAt.hiredOn=groupJoinDate.after;
+ const shown=[...fields,...(derivedUnit?['businessUnitId' as const]:[])];
  const nowLabels=await labelsTx(tx,at),afterLabels=await labelsTx(tx,afterAt);
- const changing=new Set<string>([...segments.map(x=>x.field),...Object.keys(restoredValues),...(superior?['managerEmploymentId']:[])]);
- const rows:InformationWithdrawalRow[]=shown.map(f=>({field:f,now:nowLabels[f],after:afterLabels[f],kept:!changing.has(f)}));
+ const changing=new Set<string>([...segments.map(x=>x.field),...Object.keys(restoredValues),...(superior?['managerEmploymentId']:[]),...(groupJoinDate&&groupJoinDate.after!==groupJoinDate.now?['hiredOn']:[])]);
+ const rows:InformationWithdrawalRow[]=shown.map(f=>({field:f,now:nowLabels[f],after:afterLabels[f],kept:!changing.has(f),...(WITHDRAWAL_DATE_FIELDS.has(f)?{date:true as const}:{})}));
+ // Board 87938611 — the review also shows the start of the dated history now and after the delete.
+ if(groupJoinDate)rows.push({field:HISTORY_START_ROW,now:groupJoinDate.startNow,after:groupJoinDate.startAfter,kept:false,date:true});
  const restoredCorrections=corrections.filter(c=>restoredFrom.has(c.sequence)).map(c=>({sequence:c.sequence,effectiveOn:c.payload.effectiveOn??'',savedAt:c.occurredAt.toISOString(),fields:fieldsOf(c),actor:c.actorName??null}));
  const preview:InformationWithdrawalPreview={eventId:target.id,sequence:target.sequence,employmentId:state.emp.id,employeeCode:state.emp.employeeCode??'',name:state.name,effectiveOn,reason:target.payload.reason??'',savedAt:target.occurredAt.toISOString(),actor:target.actorName??null,
   rows,restoredCorrections,closedPayrollPeriods,chain:chain.map(c=>c.sequence)};
- return {state,preview,chain,segments,restoredValues,superior,before:at,after:afterAt,beforeLabels:nowLabels,afterLabels};
+ return {state,preview,chain,segments,restoredValues,superior,groupJoinDate,before:at,after:afterAt,beforeLabels:nowLabels,afterLabels};
+}
+const WITHDRAWAL_DATE_FIELDS=new Set<string>(['hiredOn','joinDate','contractEndDate','internshipEndDate','confirmationDate']);
+const monthEndOf=(period:string)=>{const [y,m]=period.split('-').map(Number);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);};
+type GroupJoinDateRestore={now:string;after:string;startNow:string|null;startAfter:string|null;restores:number|null};
+/** Board 87938611 — what deleting a Group Join Date correction (or the chain of its edits) puts back, or the record
+ * that keeps it from being deleted (InformationWithdrawalDependentError). Pure reads: the caller holds the locks.
+ *  - Group Join Date: the value before the chain (followed back through corrections deleted earlier), only while the
+ *    employee still has the value the chain set and no correction saved later changed it again;
+ *  - history start: where the dated history started before the chain moved it (the oldest Group Join Date change in
+ *    the chain: its `alignedStart.from`, or its own Group Join Date when the history already started there);
+ *  - when that start is later than today's, nothing recorded may fall before it: a recorded movement, another live
+ *    correction, a later salary record, closed payroll for a month ending before it, or an employment date before
+ *    the Group Join Date put back. Each is named (one statement per kind, no per-record query). */
+async function groupJoinDateRestoreTx(tx:Tx,ctx:SessionContext,state:Awaited<ReturnType<typeof stateTx>>,p:{
+ chain:EarlierCorrection[];remaining:EarlierCorrection[];target:LedgerEvent;recorded:RecordedMovementChange[];versions:{validFrom:string;validTo:string|null}[];
+ restoredValues:Partial<Record<InformationField,string|null>>;now:InformationValues;base:()=>{value:string|null;restores:number|null};
+}):Promise<GroupJoinDateRestore>{
+ const touchesHired=(c:EarlierCorrection)=>fieldsOf(c).includes('hiredOn');
+ const setters=p.chain.filter(touchesHired),newest=setters[0],oldest=setters.at(-1)!;
+ const current=p.now.hiredOn!;
+ const restored=p.base(),after=restored.value;
+ if(!after||!isCalendarDate(after))fail('The Group Join Date before this correction cannot be verified. Correct the Group Join Date again instead.');
+ const startNow=p.versions[0]?.validFrom??null;
+ const startAfter=alignedStartOf(oldest.payload)?.from??valueOf(oldest.payload.after,'hiredOn')??startNow;
+ const refuse=(record:WithdrawalDependentRecord):never=>{throw new InformationWithdrawalDependentError({start:startAfter??after,groupJoinDate:after,record});};
+ // A correction saved later, or dated later, that changed the Group Join Date again builds on this one (its
+ // before-image carries this one's value for the dated readers, revision 5 item 3); another route changed it.
+ const effectiveOn=p.target.payload.effectiveOn??'';
+ const later=p.remaining.filter(c=>touchesHired(c)&&(c.sequence>p.target.sequence||(c.payload.effectiveOn??'')>effectiveOn)).at(-1);
+ if(later)refuse({kind:'correction',id:later.id!,date:later.payload.effectiveOn??'',fields:fieldsOf(later)});
+ if(current!==valueOf(newest.payload.after,'hiredOn'))refuse({kind:'groupJoinDateChanged',date:current});
+ // Employment dates that cannot precede the Group Join Date put back (validateTx's rule), with the restored values.
+ const e=state.emp,value=(f:string,stored:string|null)=>f in p.restoredValues?p.restoredValues[f as InformationField]??null:stored;
+ const dates:[string,string|null][]=[['joinDate',value('joinDate',e.joinDate)],['confirmationDate',value('confirmationDate',e.confirmationDate)],['contractStartDate',e.contractStartDate],['contractEndDate',value('contractEndDate',e.contractEndDate)],
+  ['internshipEndDate',value('internshipEndDate',e.internshipEndDate)],['probationEndDate',e.probationEndDate],['resignationDate',e.resignationDate],['lastWorkingDate',e.lastWorkingDate]];
+ const early=dates.find(([,d])=>!!d&&d<after);
+ if(early)refuse({kind:'date',field:early[0],date:early[1]!});
+ if(startNow&&startAfter&&startAfter>startNow){
+  const movement=p.recorded.filter(r=>r.kind!=='hired'&&r.effectiveDate<startAfter).sort((a,b)=>a.effectiveDate.localeCompare(b.effectiveDate))[0];
+  if(movement)refuse({kind:'movement',id:movement.id,code:movement.kind,label:movement.label,date:movement.effectiveDate});
+  const correction=p.remaining.filter(c=>typeof c.payload.effectiveOn==='string'&&c.payload.effectiveOn<startAfter).sort((a,b)=>a.payload.effectiveOn!.localeCompare(b.payload.effectiveOn!))[0];
+  if(correction)refuse({kind:'correction',id:correction.id!,date:correction.payload.effectiveOn!,fields:fieldsOf(correction)});
+  const pay=await tx.select({validFrom:compensation.validFrom,validTo:compensation.validTo}).from(compensation).where(and(eq(compensation.tenantId,ctx.tenantId),eq(compensation.employmentId,e.id),isNull(compensation.supersededAt))).orderBy(asc(compensation.validFrom),asc(compensation.id));
+  if(pay[0]?.validTo&&pay[0].validTo<=startAfter)refuse({kind:'salary',date:pay[0].validTo});
+  const closed=[...new Set((await closedPayrollInSpanTx(tx,e.id,startNow,startAfter)).filter(r=>monthEndOf(r.period)<startAfter).map(r=>r.period))].sort();
+  if(closed.length)refuse({kind:'payroll',periods:closed});
+ }
+ return {now:current,after,startNow,startAfter,restores:restored.restores};
 }
 /** Read-only review of a Delete: shared Access lock, no row locks (withAccessDisplayRead, SCALE rule 1). */
 export function previewInformationCorrectionWithdrawal(ctx:SessionContext,input:{employmentId:string;eventId:string}){
@@ -815,11 +901,23 @@ async function applyWithdrawalTx(tx:Tx,ctx:SessionContext,plan:Awaited<ReturnTyp
    }
   }
  }
+ // Board 87938611 — the start of the dated history goes back to where it was before the Group Join Date correction
+ // (first assignment version, salary record unless a closed payroll was paid under it, and reporting lines), through
+ // the same owner that lined it up (alignHistoryStartTx), before the Group Join Date itself, as a correction does.
+ const gjd=plan.groupJoinDate;
+ let aligned:Awaited<ReturnType<typeof alignHistoryStartTx>>|null=null;
+ const startNow=gjd?(await datedVersionsTx(tx,s.emp.id))[0]?.validFrom??null:null;
+ const startAfter=gjd?.startAfter??null;
+ if(startAfter&&startNow&&startAfter!==startNow){
+  try{aligned=await alignHistoryStartTx(tx,s.emp.id,startAfter);}
+  catch(error){if(error instanceof MovementHistoryError)fail(withdrawalAlignMessage(error.message,startAfter));throw error;}
+ }
  // employment.company_id is the company of the current record.
  const open=(await datedVersionsTx(tx,s.emp.id)).find(v=>v.validTo===null);
  const currentCompany=open?.companyId??s.emp.companyId;
  const rowPatch:Partial<typeof employment.$inferInsert>={};
  if(currentCompany!==s.emp.companyId)rowPatch.companyId=currentCompany;
+ if(gjd&&gjd.after!==s.emp.hiredOn)rowPatch.hiredOn=gjd.after;
  for(const [f,v] of Object.entries(plan.restoredValues))if(UNDATED_ROW_FIELDS.has(f))Object.assign(rowPatch,{[f]:v});
  if('internshipEndDate' in plan.restoredValues&&s.emp.provisionalEndOn!=null&&s.emp.provisionalEndOn===s.emp.internshipEndDate)rowPatch.provisionalEndOn=plan.restoredValues.internshipEndDate??null;
  if(Object.keys(rowPatch).length)await tx.update(employment).set(rowPatch).where(eq(employment.id,s.emp.id));
@@ -846,16 +944,21 @@ async function applyWithdrawalTx(tx:Tx,ctx:SessionContext,plan:Awaited<ReturnTyp
   for(const l of sup.reinstate){const [row]=await tx.insert(reportingLine).values({tenantId:ctx.tenantId,subordinateEmploymentId:s.emp.id,managerEmploymentId:l.managerEmploymentId,lineType:'administrative',validFrom:l.validFrom,validTo:l.validTo}).returning({id:reportingLine.id});reinstated.push(row.id);}
   reportingLineChange={supersededId:own.id,...(extendedId?{extendedId}:{}),...(insertedId?{insertedId}:{}),...(reinstated.length?{reinstatedIds:reinstated}:{}),validFrom:effectiveOn,validTo:end};
  }
- const changed=p.rows.filter(r=>!r.kept).map(r=>r.field);
- const pick=(v:InformationValues)=>Object.fromEntries(p.rows.map(r=>[r.field,v[r.field as InformationField]??null]));
+ const fieldRows=p.rows.filter(r=>r.field!==HISTORY_START_ROW);
+ const changed=fieldRows.filter(r=>!r.kept).map(r=>r.field);
+ const pick=(v:InformationValues)=>Object.fromEntries(fieldRows.map(r=>[r.field,v[r.field as InformationField]??null]));
+ const allReplaced=[...replaced,...aligned?.replaced??[]];
  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employment',aggregateId:s.emp.id,eventType:INFORMATION_CORRECTION_WITHDRAWN_EVENT,actor:actorOf(ctx),subjectEmploymentId:s.emp.id,payload:{
   withdrawnEventId:p.eventId,withdrawnSequence:p.sequence,withdrawnSequences:p.chain,withdrawnEventIds:plan.chain.map(c=>c.id),
-  employeeCode:p.employeeCode,employeeName:p.name,reason,effectiveOn,fields:changed,kept:p.rows.filter(r=>r.kept).map(r=>r.field),
+  employeeCode:p.employeeCode,employeeName:p.name,reason,effectiveOn,fields:changed,kept:fieldRows.filter(r=>r.kept).map(r=>r.field),
   before:pick(plan.before),after:pick(plan.after),beforeLabels:pick(plan.beforeLabels),afterLabels:pick(plan.afterLabels),
   spans:segments.map(x=>({field:x.field,from:x.from,to:x.to,value:x.value})),
   ...(p.restoredCorrections.length?{restoredCorrectionSequences:p.restoredCorrections.map(c=>c.sequence)}:{}),
   ...(p.closedPayrollPeriods.length?{closedPayrollPeriods:p.closedPayrollPeriods}:{}),
-  ...(replaced.length?{assignment:replaced}:{}),...(inserted.length?{inserted}:{}),...(merged?{merged}:{}),...(reportingLineChange?{reportingLine:reportingLineChange}:{}),
+  ...(allReplaced.length?{assignment:allReplaced}:{}),...(inserted.length?{inserted}:{}),...(merged?{merged}:{}),...(reportingLineChange?{reportingLine:reportingLineChange}:{}),
+  // Board 87938611 — the Group Join Date and history start put back, in the shape a correction records its alignment.
+  ...(gjd?{groupJoinDate:{before:gjd.now,after:gjd.after},historyStart:{before:startNow,after:aligned?startAfter:startNow}}:{}),
+  ...(aligned&&startNow&&startAfter?{alignedStart:{from:startNow,to:startAfter},aligned:aligned.aligned,...(aligned.salaryKept?{salaryKept:aligned.salaryKept}:{})}:{}),
   snapshotCount:preserved.count}});
  // Organisation tags as at the Effective Date, as a correction records them, where the owner agrees on the company.
  if(segments.some(x=>x.field==='companyId'||x.field==='businessUnitId')){

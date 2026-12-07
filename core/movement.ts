@@ -97,7 +97,7 @@ import {
 import { assertTerminationReasonOfferedTx, resolveTerminationReasonTx } from './termination-reason-catalog';
 // Board eb01800b — the named refusal and the Movement tab's record-change rows.
 import { AssignmentBeforeCurrentStartError } from './org';
-import { ASSIGNMENT_RECORD_FIELDS, assignmentRecordSourcesTx, blockingAssignmentSourceTx, correctionRecordLineTx, nameActorsTx, type AssignmentRecordSource } from './assignment-record-source';
+import { ASSIGNMENT_RECORD_FIELDS, assignmentRecordSourcesTx, blockingAssignmentSourceTx, correctionRecordTargetTx, nameActorsTx, type AssignmentRecordSource } from './assignment-record-source';
 import { INFORMATION_CORRECTION_WITHDRAWN_EVENT, correctionActionsUnavailable, correctionWithdrawalBlock, editedCorrectionSequences, markWithdrawnCorrections, withdrawnCorrections } from '../lib/information-correction-withdrawal';
 import { INFORMATION_SCREEN_FIELDS } from '../lib/information-correction';
 import {
@@ -3128,10 +3128,12 @@ async function assertCompanyRecordAgreesTx(tx: Tx, ctx: SessionContext, p: Creat
   const type = p.typeCode ?? p.kind;
   const [configured] = await tx.select({ label: movementEventType.label }).from(movementEventType)
     .where(and(eq(movementEventType.tenantId, ctx.tenantId), eq(movementEventType.code, type))).limit(1);
-  const versionId = await correctionRecordLineTx(tx, ctx.tenantId, p.employmentId, owner.eventId, liftedVersionIds);
+  // Board 87938611 — and the correction's Edit and Delete, so HR can fix it in one step.
+  const target = await correctionRecordTargetTx(tx, ctx.tenantId, p.employmentId, owner.eventId, liftedVersionIds);
   throw new CorrectionCompanyConflictError(p.effectiveDate, { code: type, label: configured?.label ?? null }, {
     eventId: owner.eventId, effectiveOn: owner.effectiveOn, fields: owner.fields, companyId: owner.companyId,
-    companyName: named?.name ?? null, versionId,
+    companyName: named?.name ?? null, versionId: target?.versionId ?? null,
+    actions: target ? { eventId: target.eventId, effectiveOn: target.effectiveOn, edit: target.edit, delete: target.delete } : null,
   });
 }
 

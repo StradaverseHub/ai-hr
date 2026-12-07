@@ -213,7 +213,11 @@ export function MovementNewEvent({
   rehire,
   historyOnly = false,
   historyPayAllowed = false,
+  correctionAccess,
 }: {
+  /** Board 87938611 — the viewer's Edit (record/maintain) and Delete permission for an Information corrected event a
+   *  refusal names; absent: the refusal offers only the link to its line. */
+  correctionAccess?: { canCorrect: boolean; canDelete: boolean };
   employmentId: string;
   today: string;
   isBlacklisted: boolean;
@@ -824,7 +828,7 @@ export function MovementNewEvent({
         }
       }}>
       {pageContext&&<><input type="hidden" name="movementPage" value={edit?'edit':'new'}/><input type="hidden" name="showCorrected" value={pageContext.showCorrected??''}/><input type="hidden" name="from" value={pageContext.from??''}/></>}
-      {pageError&&<p role="alert" className="border-b border-border bg-destructive/10 px-4 py-3 text-sm text-destructive"><MovementRefusalText message={pageError} employmentId={employmentId} context={pageContext}/></p>}
+      {pageError&&<p role="alert" className="border-b border-border bg-destructive/10 px-4 py-3 text-sm text-destructive"><MovementRefusalText message={pageError} employmentId={employmentId} context={pageContext} correctionAccess={correctionAccess}/></p>}
       {postingError&&<p role="alert" className="border-b border-border bg-destructive/10 px-4 py-3 text-sm text-destructive"><DatabaseErrorText message={postingError}/></p>}
       {posting&&<>
         <input type="hidden" name="postingId" value={posting.id}/>

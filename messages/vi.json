@@ -2071,6 +2071,12 @@
         "informationNeedsReview": "Cần xem xét bản sửa đổi",
         "historyBadge": "Lịch sử",
         "recordChange": {
+          "conflictEdit": "Sửa lần hiệu chỉnh đó",
+          "conflictDelete": "Xóa lần hiệu chỉnh đó",
+          "unavailableLink": {
+            "hire": "Mở Điều chỉnh thông tin tuyển dụng",
+            "directSuperior": "Mở Cấp trên trực tiếp"
+          },
           "kind": {
             "correction": "Thông tin đã được sửa",
             "mapping": "Cơ cấu tổ chức đã được cập nhật",
@@ -2091,6 +2097,21 @@
           "deletedBy": "Đã xóa bởi {name} vào {date} · {reason}",
           "deletedOn": "Đã xóa vào {date} · {reason}",
           "deleteReview": {
+            "historyStart": "Lịch sử bắt đầu",
+            "dependent": {
+              "lead": "Xóa lần hiệu chỉnh này sẽ khôi phục Ngày vào tập đoàn {groupJoinDate} và lịch sử của nhân viên bắt đầu từ {start}.",
+              "movement": "{event} vào ngày {date} nằm trước ngày đó. Hãy hoàn tác hoặc đổi ngày sự kiện đó trước.",
+              "correction": "Sự kiện Thông tin đã được sửa{fields} ngày {date} phụ thuộc vào lần hiệu chỉnh này. Hãy xóa hoặc sửa lần hiệu chỉnh đó trước.",
+              "salary": "Một bản ghi lương bắt đầu vào {date}, trước ngày đó. Hãy thay đổi bản ghi lương đó trước.",
+              "payroll": "Bảng lương {periods} đã được đóng cho một tháng trước ngày đó và giữ nguyên như đã phát hành, nên không thể xóa lần hiệu chỉnh này. Thay vào đó, hãy hiệu chỉnh Ngày vào tập đoàn bằng một lần hiệu chỉnh mới.",
+              "date": "{field} {date} nằm trước Ngày vào tập đoàn đó. Hãy sửa ngày đó trước.",
+              "groupJoinDateChanged": "Ngày vào tập đoàn đã được đổi thành {date} sau lần hiệu chỉnh này. Hãy hiệu chỉnh lại Ngày vào tập đoàn thay vì xóa lần hiệu chỉnh này.",
+              "probationEndDate": "Ngày kết thúc thử việc",
+              "openMovement": "Mở sự kiện đó",
+              "openCorrection": "Mở lần hiệu chỉnh đó",
+              "openSalary": "Mở Lương cơ bản",
+              "openDate": "Mở thông tin Việc làm"
+            },
             "title": "Xóa sự kiện \"Đã hiệu chỉnh thông tin\" này?",
             "intro": "Lần hiệu chỉnh ngày {date} sẽ không còn áp dụng. Từ ngày đó, hồ sơ nhân viên trở về theo lịch sử còn lại.",
             "savedBy": "Lưu bởi {name} vào {date}",
@@ -2118,7 +2139,6 @@
             "otherOwner": "Lần sửa này được ghi nhận bởi một màn hình khác hoặc bởi phiên bản trước của hệ thống, nên không được thay đổi tại đây. Thay vào đó, hãy ghi nhận một lần Chỉ chỉnh sửa thông tin mới.",
             "otherOwnerHire": "Lần sửa này được ghi nhận qua Điều chỉnh thông tin tuyển dụng. Hãy thay đổi tại đó, trên dòng Tuyển dụng.",
             "otherOwnerDirectSuperior": "Lần sửa này được ghi nhận trên màn hình Cấp trên trực tiếp. Hãy thay đổi tại đó, trong phần Cấp trên trực tiếp của thẻ Việc làm.",
-            "groupJoinDate": "Đây là lần điều chỉnh Ngày vào tập đoàn, đã dời ngày bắt đầu của mọi bản ghi có ngày. Để thay đổi, hãy điều chỉnh lại Ngày vào tập đoàn.",
             "edited": "Một lần sửa sau đã thay thế phiên bản này. Thay vào đó, hãy sửa hoặc xóa phiên bản mới nhất.",
             "left": "Nhân viên đã nghỉ việc, nên các lần sửa của họ không còn được sửa hoặc xóa tại đây.",
             "fields": "Không có Sửa vì lần sửa này đã thay đổi những thông tin được sửa qua tệp Excel nhập Chỉ chỉnh sửa thông tin. Hãy sửa chúng bằng tệp nhập đó.",
