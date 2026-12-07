@@ -39,7 +39,8 @@ beforeAll(async()=>{
  const rows=await entries('A');
  const standard=rows.find(r=>(r.facts as {confidentiality:string}).confidentiality==='standard'&&(r.source as {personId:string}).personId!==f.who.pbp.personId)!;
  const pbpOwn=rows.find(r=>(r.source as {personId:string}).personId===f.who.pbp.personId)!;
- await patchSource(standard.id,{grade:'16'});await patchSource(pbpOwn.id,{grade:'15'});
+ // gradeId goes with the code: System Labels names a grade by its id first (045cfc16), and the fixture hired them at JG 12.
+ await patchSource(standard.id,{grade:'16',gradeId:null});await patchSource(pbpOwn.id,{grade:'15',gradeId:null});
  // 045cfc16 rev 2: the New grade ladder is the ranked System Labels grades above the current one, so JG 15 to 18 are
  // active, ranked grades of the group (added, or ranked and kept active where the fixture already has them).
  for(const code of ['15','16','17','18']){
