@@ -32,8 +32,17 @@ export async function grantRewardsWholeGroup(b:Tenant,roles:readonly RewardsWhol
   // list or headcount includes the administrator.
   const [office]=await owner.db.execute<{id:string}>(sql`insert into company(tenant_id,legal_name,archived_at)
    values(${b.tenantId}::uuid,${'Fictional Rewards administration office '+randomUUID().slice(0,8)},now()) returning id::text as id`);
-  await owner.db.execute(sql`insert into employment(tenant_id,person_id,company_id,hired_on,employee_code)
-   values(${b.tenantId}::uuid,${personId}::uuid,${office.id}::uuid,'2000-01-01',${'RWO-'+randomUUID().slice(0,8)})`);
+  const [job]=await owner.db.execute<{id:string}>(sql`insert into employment(tenant_id,person_id,company_id,hired_on,employee_code)
+   values(${b.tenantId}::uuid,${personId}::uuid,${office.id}::uuid,'2000-01-01',${'RWO-'+randomUUID().slice(0,8)}) returning id::text as id`);
+  // A complete People record (an assignment from the hire date), so no Group structure or People check sees a gap.
+  const [dept]=await owner.db.execute<{id:string}>(sql`insert into department(tenant_id,company_id,name)
+   values(${b.tenantId}::uuid,${office.id}::uuid,'Fictional Rewards administration office') returning id::text as id`);
+  await owner.db.transaction(async tx=>{
+   // The assignment guard admits a tenant-bound write only.
+   await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true)`);
+   await tx.execute(sql`insert into assignment(tenant_id,employment_id,company_id,department_id,employment_type,valid_from)
+    values(${b.tenantId}::uuid,${job.id}::uuid,${office.id}::uuid,${dept.id}::uuid,'full_time','2000-01-01')`);
+  });
  }
  for(const role of roles)await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision)
   values(${b.tenantId}::uuid,${userId}::uuid,${role},true,1)
@@ -50,7 +59,7 @@ export async function grantRewardsToContext(ctx:{tenantId:string;userId?:string|
 /** The Security Center administrator a fixture acts as, as Access › Users would record it after the 8610 carry-over was
  *  kept: a group-wide HR Admin or system administrator becomes HR Admin (Rewards) for the whole group; a company HR Admin
  *  becomes HR Admin (Rewards) for those companies. Anyone else is left alone. Idempotent. */
-export async function keepCarriedRewardsAdmin(ctx:{tenantId:string;userId?:string|null;roles?:readonly string[];grants?:readonly {role:string;companyId:string|null}[]}){
+export async function keepCarriedRewardsAdmin(ctx:{tenantId:string;userId?:string|null;personId?:string|null;roles?:readonly string[];grants?:readonly {role:string;companyId:string|null}[]}){
  if(!ctx.userId)return;
  // Only where 8610 is installed: an upgrade test's older prefix keeps its own Security Center behaviour.
  const [installed]=await owner.db.execute<{on:boolean}>(sql`select to_regclass('public.reward_access_carryover') is not null as on`);

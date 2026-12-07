@@ -75,7 +75,7 @@ it('keeps every Rewards role holder\'s access, removes Security Center access wi
    await tx`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,reason,created_by) values(${t2},${u.foreignGr},'gr',true,1,'2020-01-01','Fictional 8610 foreign grant',${u.foreignGr})`;
    await tx`insert into business_unit(id,tenant_id,company_id,code,name) values(${bu},${t1},${c1},'R86','Fictional 8610 unit')`;
    await tx`insert into reward_cycle(id,tenant_id,name,year,created_by) values(${cycle},${t1},'Fictional 8610 cycle',2026,${by})`;
-   await tx`insert into reward_unit(id,tenant_id,cycle_id,company_id,business_unit_id,policy,snapshot_date,created_by) values(${unit},${t1},${cycle},${c1},${bu},'{}'::jsonb,'2026-10-31',${by})`;
+   await tx`insert into reward_unit(id,tenant_id,cycle_id,company_id,business_unit_id,policy,snapshot_date,created_by,preparation_required) values(${unit},${t1},${cycle},${c1},${bu},'{}'::jsonb,'2026-10-31',${by},false)`;
    for(const k of ['seat','seatAndSc'] as const)
     await tx`insert into reward_member(tenant_id,unit_id,user_id,role,valid_from) values(${t1},${unit},${u[k]},'bu','2020-01-01')`;
    await tx`insert into reward_scope_grant(tenant_id,cycle_id,user_id,role,whole_group,company_ids,valid_from,status,reason,updated_by) values(${t1},${cycle},${u.payroll},'payroll',true,'{}','2020-01-01','active','Fictional 8610 Payroll grant',${by})`;
@@ -134,7 +134,7 @@ it('keeps every Rewards role holder\'s access, removes Security Center access wi
    {tenant_id:t1,user_id:u.scCompany,source_role:'hr_admin_company',source_company_ids:[c1],proposed_whole_group:false,proposed_company_ids:[c1,c2].sort(),state:'pending'},
    {tenant_id:t2,user_id:u.foreignSc,source_role:'hr_admin_group',source_company_ids:[],proposed_whole_group:true,proposed_company_ids:[],state:'pending'},
   ];
-  const order=(rows:typeof carry)=>[...rows].sort((a,b)=>(a.tenant_id+a.user_id).localeCompare(b.tenant_id+b.user_id));
+  const order=<T extends {tenant_id:string;user_id:string}>(rows:readonly T[])=>[...rows].sort((a,b)=>(a.tenant_id+a.user_id).localeCompare(b.tenant_id+b.user_id));
   expect(order(carry.map(r=>({...r,proposed_company_ids:[...r.proposed_company_ids].sort()})))).toEqual(order(expected));
   // One system Activity row per tenant.
   const logged=await target.client<{tenant_id:string;actor_kind:string;changed_count:number;keys:string[]}[]>`

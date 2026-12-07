@@ -29,6 +29,7 @@ type Receipt={source:string;actor:{userId:string;personId:string};businessUnitId
  expected:{incrementCents:string;bonusCents:string;incrementBp:number;bonusMonthsBp:number}};
 type Input={sourceRoot:string;mode:'seed'|'read';ctx:Context;companyId:string;departmentId:string;employmentId:string;employeeCode:'F8-924';year:number;receipt?:Receipt};
 type ReadTx={execute(query:unknown):Promise<Record<string,unknown>[]>};
+type OwnerSql=(strings:TemplateStringsArray,...values:unknown[])=>Promise<Record<string,string>[]>;
 const uuid=(value:unknown)=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 function sqlState(error:unknown):string|undefined{
  for(let cause=error,n=0;cause&&typeof cause==='object'&&n<8;cause=(cause as {cause?:unknown}).cause,n++){
@@ -72,6 +73,23 @@ async function main(){
   const {resolveEntitlementsTx}=await load('core/entitlements.ts');
   const entitlements=await client.withTenant(input.ctx,(tx:ReadTx)=>resolveEntitlementsTx(tx,input.ctx.tenantId));
   let ctx={...input.ctx,personId:maker.person_id,entitlements};
+  // 8610 (6b85f06a): Security Center roles give no Rewards access. Where 8610 is installed the maker acts as a kept
+  // whole-group HR Admin (Rewards), employed in an archived fictional office (assignment from the hire date) so no
+  // roster, company list or Group structure run sees it. Idempotent across the seed and read children.
+  const [single]=await storage.client`select to_regclass('public.reward_access_carryover') is not null as on`;
+  if(single?.on){
+   await storage.client.begin(async(tx:OwnerSql)=>{
+    await tx`select set_config('app.tenant_id',${input.ctx.tenantId},true)`;
+    const [held]=await tx`select 1 from public.reward_group_role_grant where tenant_id=${input.ctx.tenantId}::uuid and user_id=${input.ctx.userId}::uuid and role='hr_admin' and active`;
+    if(held)return;
+    const [office]=await tx`insert into public.company(tenant_id,legal_name,archived_at) values(${input.ctx.tenantId}::uuid,'Fictional exact924 Rewards administration office',now()) returning id::text as id`;
+    const [dept]=await tx`insert into public.department(tenant_id,company_id,name) values(${input.ctx.tenantId}::uuid,${office.id}::uuid,'Fictional exact924 Rewards administration office') returning id::text as id`;
+    const [job]=await tx`insert into public.employment(tenant_id,person_id,company_id,hired_on,employee_code) values(${input.ctx.tenantId}::uuid,${maker.person_id}::uuid,${office.id}::uuid,'2000-01-01','F8-924-RWO') returning id::text as id`;
+    await tx`insert into public.assignment(tenant_id,employment_id,company_id,department_id,employment_type,valid_from) values(${input.ctx.tenantId}::uuid,${job.id}::uuid,${office.id}::uuid,${dept.id}::uuid,'full_time','2000-01-01')`;
+    await tx`insert into public.reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${input.ctx.tenantId}::uuid,${input.ctx.userId}::uuid,'hr_admin',true,1)
+     on conflict(tenant_id,user_id,role) do update set active=true,valid_from=null,valid_to=null`;
+   });
+  }
   const [subject]=await client.withTenant(ctx,(tx:ReadTx)=>tx.execute(sql`select e.company_id::text as company_id,e.employee_code,
    exists(select 1 from public.assignment a where a.tenant_id=e.tenant_id and a.employment_id=e.id and a.department_id=${input.departmentId}::uuid and a.superseded_at is null and a.valid_to is null) as assigned
    from public.employment e where e.tenant_id=app.current_tenant_id() and e.id=${input.employmentId}::uuid`));

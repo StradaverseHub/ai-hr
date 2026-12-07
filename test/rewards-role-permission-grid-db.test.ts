@@ -217,6 +217,7 @@ describe('Role permissions grid (database)',()=>{
   expect((await rewardRolePermissionGrid(hr)).matrix).toEqual({'bg:notes.add':'none'});
   const other=await seedBase();await setModule(other.tenantId,'rewards','active');
   const otherHr=adminCtx(other);
+  await keepCarriedRewardsAdmin(otherHr);
   expect((await rewardRolePermissionGrid(otherHr)).matrix).toEqual({});
   await save(otherHr,[{role:'bu',capability:'review.view',after:'none'}]);
   expect((await rewardRolePermissionGrid(hr)).matrix).toEqual({'bg:notes.add':'none'});
