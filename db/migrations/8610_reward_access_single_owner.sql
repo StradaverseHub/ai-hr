@@ -865,3 +865,18 @@ $$;
 REVOKE ALL ON FUNCTION app.reward_access_owner_state() FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.reward_access_owner_state() TO ai_hr_app;
+--> statement-breakpoint
+-- HR Admin (Rewards) is the administrator role the platform HR Admin used to supply, not a review stage: holding it alone
+-- does not confine its holder to a stage's figures and decisions (the 2250 restrictions keep confining GR, CTRO and EC).
+-- A kept carry-over therefore acts exactly as the platform HR Admin did before (no group role, no stage restriction).
+DROP POLICY reward_entry_group_stage_update ON public.reward_entry;
+--> statement-breakpoint
+CREATE POLICY reward_entry_group_stage_update ON public.reward_entry AS RESTRICTIVE FOR UPDATE TO ai_hr_app
+USING (NOT EXISTS (SELECT 1 FROM app.reward_current_group_roles() g(role) WHERE g.role<>'hr_admin') OR app.reward_group_figures_stage_allowed(unit_id))
+WITH CHECK (NOT EXISTS (SELECT 1 FROM app.reward_current_group_roles() g(role) WHERE g.role<>'hr_admin') OR app.reward_group_figures_stage_allowed(unit_id));
+--> statement-breakpoint
+DROP POLICY reward_decision_group_stage_insert ON public.reward_decision;
+--> statement-breakpoint
+CREATE POLICY reward_decision_group_stage_insert ON public.reward_decision AS RESTRICTIVE FOR INSERT TO ai_hr_app
+WITH CHECK (NOT EXISTS (SELECT 1 FROM app.reward_current_group_roles() g(role) WHERE g.role<>'hr_admin')
+  OR app.reward_group_decision_stage_allowed(unit_id, from_stage));

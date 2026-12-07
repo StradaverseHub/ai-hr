@@ -10,11 +10,12 @@ import {client as applicationClient,withTenant,type SessionContext} from '../db/
 import {migrateTestDb,resetDb,seedBase,setModule,entitledCtx,owner,closeAll,type Base} from './harness';
 import {createOffcycleReview,changeRewardCompanyExclusion,rewardCompanyExclusions,rewardPolicyHistory,rewardPolicyHiddenCount,saveRewardPolicyGroup,defaultPolicy,createRewardUnit,rewardSetupChoices} from '../packs/rewards/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,admin:SessionContext,companyB:string,buA:string,buB:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 beforeAll(migrateRewardMembershipFixture);
 beforeEach(async()=>{
- await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);await keepCarriedRewardsAdmin(admin);
  const [company]=await owner.db.insert(s.company).values({tenantId:b.tenantId,legalName:'Fictional company B'}).returning();companyB=company.id;
  const units=await owner.withTenant(admin,tx=>tx.insert(s.businessUnit).values([{tenantId:b.tenantId,companyId:b.companyId,code:'GOV-A',name:'Unit A',label:'Unit A'},{tenantId:b.tenantId,companyId:companyB,code:'GOV-B',name:'Unit B',label:'Unit B'}]).returning());
  buA=units.find(row=>row.code==='GOV-A')!.id;buB=units.find(row=>row.code==='GOV-B')!.id;

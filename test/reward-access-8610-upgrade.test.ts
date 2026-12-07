@@ -64,7 +64,7 @@ it('keeps every Rewards role holder\'s access, removes Security Center access wi
    for(const k of who){
     const person=id(),tenant=tenantOf(k);
     await tx`insert into person(id,tenant_id,full_name,primary_email) values(${person},${tenant},${'Fictional 8610 '+k},${randomUUID()+'@reward-access-8610.test'})`;
-    await tx`insert into app_user(id,tenant_id,person_id,workos_user_id,archived_at) values(${u[k]},${tenant},${person},${'user_'+randomUUID()},${k==='scArchived'?new Date():null})`;
+    await tx`insert into app_user(id,tenant_id,person_id,workos_user_id,archived_at) values(${u[k]},${tenant},${person},${'user_'+randomUUID()},${k==='scArchived'?new Date().toISOString():null})`;
     await tx`insert into employment(tenant_id,person_id,company_id,hired_on,employee_code) values(${tenant},${person},${tenant===t1?c3:d1},'2020-01-01',${'R86-'+randomUUID().slice(0,8)})`;
     await tx`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${tenant},${u[k]},'employee',null)`;
     for(const r of roles[k])await tx.unsafe('insert into role_assignment(tenant_id,app_user_id,role,company_id) values($1,$2,$3,$4)',[tenant,u[k],r.role,r.company]);

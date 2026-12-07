@@ -1,7 +1,7 @@
 # Board 6b85f06a: Rewards access has one owner, 8 December 2026
 
 Reserve `8610_reward_access_single_owner`, journal index `12010`, timestamp `1795495008610`, SQL SHA-256
-`9fd09ccf3825b4d7ba3a04cf84f0d14a4faf9f7ebed17d41a358de713924b1c8`. Slot assigned by the board-round coordinator (8 December 2026; `8620` also held for this lane,
+`5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5`. Slot assigned by the board-round coordinator (8 December 2026; `8620` also held for this lane,
 unused). Built on main `9cb44fe8be`, whose journal ends at `8410` (index `11810`). Admission must recheck both
 installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8610 is
 applied would be silently skipped.

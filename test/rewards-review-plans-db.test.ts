@@ -16,11 +16,12 @@ import {rewardReviewPlans,previewRewardYear,createRewardYear,previewRewardPlanGr
 import {rewardPlanReviewsJobHandler} from '../packs/rewards/review-plans-job';
 import {publishBusinessUnits,publishLegacyGroupStructureMapping} from './helpers/company-business-unit-fixture';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,bu:string;
 const reason='Approved annual configuration for fictional companies';
 const settings={effectiveFrom:'2027-01-01',joinedBefore:'2026-10-01',confirmedBy:'2026-12-31',activeAsOf:'2026-12-31',blockedFrom:'2026-10-01',blockedTo:'2026-12-31',snapshotDate:'2026-01-01'};
 beforeAll(migrateTestDb);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await setupChecker(adminCtx(b));
+beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await setupChecker(adminCtx(b));await keepCarriedRewardsAdmin(adminCtx(b));
  // 5785648f: a review can only be created while an eligible whole-group Group Rewards exists.
  await ensureFixtureWholeGroupGroupRewards(b.tenantId);const[u]=await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'PLAN',name:'Plan Business Unit',label:'Plan Business Unit'}).returning();bu=u.id;await setupCompanyStructureFixture(adminCtx(b),[{companyId:b.companyId,businessUnitId:bu}],settings.snapshotDate);});
 async function createYear(){const input={year:2026,settings};const preview=await previewRewardYear(adminCtx(b),input);return createRewardYear(adminCtx(b),input,preview.digest,reason);}
@@ -55,7 +56,7 @@ it('activates reviewed choices only with PAT, queues company work, and the worke
  expect(await rewardPlanBulkEdits(adminCtx(b),{year:2026,operation:'accept-suggestions'})).toEqual([]);
 },90_000);
 it('admits scoped HR only to their rows, refuses a new year and raw cross-company writes, and keeps EC view only',async()=>{
- await createYear();const[p]=await owner.db.insert(person).values({tenantId:b.tenantId,fullName:'Fictional scoped HR',primaryEmail:randomUUID()+'@review-plans.test'}).returning();const userId=await createAppUser(b.tenantId,p.id,'employee');await owner.db.insert(roleAssignment).values({tenantId:b.tenantId,appUserId:userId,companyId:b.companyId,role:'hr_admin'});const scoped:SessionContext={...adminCtx(b),userId,personId:p.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]};
+ await createYear();const[p]=await owner.db.insert(person).values({tenantId:b.tenantId,fullName:'Fictional scoped HR',primaryEmail:randomUUID()+'@review-plans.test'}).returning();const userId=await createAppUser(b.tenantId,p.id,'employee');await owner.db.insert(roleAssignment).values({tenantId:b.tenantId,appUserId:userId,companyId:b.companyId,role:'hr_admin'});const scoped:SessionContext={...adminCtx(b),userId,personId:p.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]};await keepCarriedRewardsAdmin(scoped);
  const view=await rewardReviewPlans(scoped,{year:2026});expect(view.rows.map(r=>r.companyId)).toEqual([b.companyId]);expect(view.canCreateYear).toBe(false);expect(view.rows[0].canEdit).toBe(true);
  await expect(previewRewardYear(scoped,{year:2027,settings})).rejects.toThrow(/Whole-group/);
  const [other]=await owner.db.insert(company).values({tenantId:b.tenantId,legalName:'Outside scoped HR'}).returning();
@@ -283,7 +284,7 @@ it('keeps a company with reviews at its review-time Business Unit after it loses
 it('shows a scoped administrator only their own companies in both lists, never another tenant\'s',async()=>{
  await createYear();const unplaced=await newCompany('Fictional unplaced sister employer');const foreign=await seedBase();
  const[p]=await owner.db.insert(person).values({tenantId:b.tenantId,fullName:'Fictional scoped HR',primaryEmail:randomUUID()+'@review-plans.test'}).returning();const userId=await createAppUser(b.tenantId,p.id,'employee');await owner.db.insert(roleAssignment).values({tenantId:b.tenantId,appUserId:userId,companyId:b.companyId,role:'hr_admin'});
- const scoped:SessionContext={...adminCtx(b),userId,personId:p.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]};
+ const scoped:SessionContext={...adminCtx(b),userId,personId:p.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]};await keepCarriedRewardsAdmin(scoped);
  const view=await rewardReviewPlans(scoped,{year:2026});expect(view.rows.map(r=>r.companyId)).toEqual([b.companyId]);expect(view.excludedCompanies).toEqual([]);
  const admin=await rewardReviewPlans(adminCtx(b),{year:2026});expect(admin.excludedCompanies.find(c=>c.id===unplaced)?.reason).toBe('no_business_unit');
  expect([...admin.rows.map(r=>r.companyId),...admin.excludedCompanies.map(c=>c.id)]).not.toContain(foreign.companyId);

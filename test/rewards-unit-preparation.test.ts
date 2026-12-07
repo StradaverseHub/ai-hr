@@ -14,6 +14,7 @@ import {rewardAccessPageCompanies,rewardAccessPageEntry,rewardNavigation} from '
 import {dispatchNotificationsFromSweep} from '../core/notifications';
 import { REWARD_PREPARATION_STEPS } from '../packs/rewards/preparation-model';
 import { openRewardCompanies } from '../packs/rewards/readiness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 let base:Base,gr:SessionContext,checker:SessionContext,reviewer:SessionContext,unitId:string,employmentId:string,buId:string;
 const snapshotDate='2026-01-01';
@@ -339,6 +340,7 @@ describe('native checked preparation of new annual Rewards reviews',()=>{
   const userId=await createAppUser(base.tenantId,person.id,'hr_admin');
   await owner.db.update(schema.roleAssignment).set({companyId:base.companyId}).where(eq(schema.roleAssignment.appUserId,userId));
   const admin:SessionContext={...gr,userId,personId:person.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:base.companyId}]};
+  await keepCarriedRewardsAdmin(admin);
   const [subject]=await owner.db.select({personId:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,employmentId));
   const checkerLogin=await createAppUser(base.tenantId,subject.personId,'employee');
   await expect(getRewardUnit(admin,unitId)).rejects.toThrow();

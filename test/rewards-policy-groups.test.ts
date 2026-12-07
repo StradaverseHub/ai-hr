@@ -12,11 +12,12 @@ import {rewardPolicyTaken,defaultPolicy,createRewardUnit,listRewardUnits,saveRew
 import type {RewardPolicy} from '../packs/rewards/model';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {pgSqlState} from '../lib/db-error';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,admin:SessionContext,companyB:string,buA:string,buB:string,globalBu:string,policy:RewardPolicy;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 beforeAll(migrateRewardMembershipFixture);
 beforeEach(async()=>{
- await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);policy=completeSharedRewardPolicy(year);
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);await keepCarriedRewardsAdmin(admin);policy=completeSharedRewardPolicy(year);
  const [c]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional reward company B'}).returning({id:schema.company.id});companyB=c.id;
  const units=await owner.withTenant({...admin,grants:[{role:'hr_admin',companyId:null}]},tx=>tx.insert(schema.businessUnit).values([
   {tenantId:b.tenantId,companyId:b.companyId,code:'B25-REWARD-A',label:'Fictional Unit A',name:'Different legacy A'},

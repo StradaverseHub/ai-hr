@@ -17,6 +17,7 @@ import {emptyFacts} from '../packs/rewards/model';
 import {owner,resetDb,seedBase,setModule,entitledCtx,createAppUser,closeAll,type Base} from './harness';
 import {setRewardMember} from './rewards-access-fixture';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 describe('unit inputs SQL custody, independent checks and stale snapshots',()=>{
  let b:Base,gr:SessionContext,checker:SessionContext,bu:SessionContext,ctro:SessionContext,payroll:SessionContext,unitId:string,businessUnitId:string,employeeId:string,entryId:string;
@@ -189,6 +190,7 @@ describe('unit inputs SQL custody, independent checks and stale snapshots',()=>{
   const [postingPerson]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional Payroll administrator without GR',primaryEmail:'payroll-admin@fixture.test'}).returning();
   const postingUser=await createAppUser(b.tenantId,postingPerson.id,'hr_admin');
   const postingActor:SessionContext={...gr,userId:postingUser,personId:postingPerson.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
+  await keepCarriedRewardsAdmin(postingActor);
   await setRewardMember(gr,unitId,(await view()).unit.revision,postingUser,'payroll');
   expect((await getRewardUnit(postingActor,unitId)).roles).toEqual(['payroll']);
   let v=await view();await configureRewardFixture(gr,unitId,v.unit.revision,{...v.unit.policy,effectiveFrom:today,patActual:1000000,patTarget:1000000});

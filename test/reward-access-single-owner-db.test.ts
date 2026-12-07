@@ -108,7 +108,7 @@ describe('HR Admin (Rewards) for named companies',()=>{
   expect(grant.cycle_id).toBeNull();
   // The affected person is told (the notice recipients of the Activity row include their employment).
   const [change]=await owner.db.execute<{id:string}>(sql`select id::text from reward_config_change where tenant_id=${b.tenantId}::uuid and area='access' and item_id=${grant.id}::uuid order by at desc limit 1`);
-  const recipients=await withTenant(gr,tx=>tx.execute<{id:string}>(sql`select r::text as id from app.reward_config_change_recipients(${change.id}::uuid) r`));
+  const recipients=await withTenant(adminCtx(b),tx=>tx.execute<{id:string}>(sql`select r::text as id from app.reward_config_change_recipients(${change.id}::uuid) r`));
   const [job]=await owner.db.execute<{id:string}>(sql`select id::text from employment where person_id=${hr.personId}::uuid`);
   expect(recipients.map(r=>r.id)).toContain(job.id);
   // Never oneself.
