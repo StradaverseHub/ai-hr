@@ -106,8 +106,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  copyYerAction:{transactions:1,statements:16},
  previewYerUploadAction:{transactions:1,statements:6},
  saveYerUploadAction:{transactions:2,statements:22},
- // 6035dd7a (new): the headcount side panel's page is one read transaction (set-up statements and one definer call).
- branchHeadcountPeopleAction:{transactions:1,statements:6},
+ // 6035dd7a (new): the headcount side panel's page is one read transaction (set-up statements and one definer call), at
+ // the value measured on CI (run 47896798939).
+ branchHeadcountPeopleAction:{transactions:1,statements:3},
  // 5932fc04: the IR / ER cases tab for a Group ER contact (session, Data check refusal, access, one list statement and
  // the viewer's latest upload job) and its actions, tightened to the values measured on CI (run 47413898343). The
  // upload's Save only admits a background job (writable check, authority, worker readiness, admission, job read).
