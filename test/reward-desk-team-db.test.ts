@@ -59,6 +59,9 @@ describe('6cf6ad1c: promotion rules on the company form',()=>{
   const nominee=await standardEntry();
   await saveRewardEntryCell(f.who.ceoA,f.units.A.id,await revision('A'),nominee.id,'promotionGrade','17');
   expect(await flagsFor(nominee.id)).toEqual(expect.arrayContaining(['PRO-04','PRO-02']));
+  // 045cfc16 rev 2: Activity shows the person's current grade beside the nomination (a fact, no before value).
+  const nomination=(await rewardActivity(f.who.gr,{kind:'figures'})).rows.find(row=>row.changes.some(c=>c.field==='promotionGrade'&&c.after==='17'));
+  expect(nomination?.changes).toContainEqual({field:'currentGrade',before:null,after:'16'});
   await expect(decideRewardUnit(f.who.ceoA,f.units.A.id,await revision('A'),'submit',reason)).rejects.toThrow(/blocking checks/);
   const candidates=await rewardSuccessorCandidates(f.who.ceoA,f.units.A.id,nominee.id,'');
   const aStaff=(await entries('A')).map(r=>r.employmentId).filter(id=>id!==nominee.employmentId);
