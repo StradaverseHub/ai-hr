@@ -1,3 +1,19 @@
+# Board a9cfdca9: Security Center Role / User Groups delete guard, 8 December 2026
+
+Reserve `8530_access_role_group_delete_guard`, journal index `11930`, timestamp `1795495008530`, SQL SHA-256
+`144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565`. Slot assigned by the board-round coordinator
+(8 December 2026; 8540 also held by this lane, unused). Built on main `9cb44fe8be`, whose journal ends at `8410`
+(index `11810`); a scan of the origin branches on 8 December 2026 found 8430, 8450, 8470, 8490 and 8510 held by other
+branches and nothing at `8530`. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation: a lower number arriving after 8530 is applied would be silently skipped.
+
+Two `CREATE OR REPLACE` bodies of functions whose only definition is 0579, otherwise byte-identical:
+`app.access_configuration_editor_metadata` adds `groups` (`id`, `roleKey` = `access_group.legacy_key`) to the
+configure-gated editor metadata, and `app.access_configuration_commit` refuses `retireGroup` for a default role group
+(`access built in`) or a group with any current member, direct or derived from `role_assignment` (`access assigned`).
+No table, column, view, policy, grant, owner or data change; no Access-exclusive lock beyond the catalogue lock of
+CREATE OR REPLACE. Applies as the restricted owner. This entry carries no deployment authority.
+
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
 Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256

@@ -581,6 +581,7 @@
     "inviteUser": "Mời người dùng",
     "users": "Người dùng",
     "securityPermissions": "Bảo mật và quyền",
+    "rolesUserGroups": "Vai trò / Nhóm người dùng",
     "functionAccess": "Truy cập chức năng",
     "securityCenter": "Trung tâm bảo mật",
     "aiManagementInventory": "Danh mục AI",
@@ -33507,6 +33508,102 @@
       "failed": "Không lưu được lịch. Kiểm tra ngày và thử lại."
     }
   },
+  "accessRoles": {
+    "title": "Vai trò / Nhóm người dùng",
+    "description": "Mỗi vai trò kiểm soát những gì người dùng của vai trò đó có thể làm. Thay đổi được xem trước khi áp dụng và bạn chỉ có thể cấp quyền mà bạn đang có.",
+    "viewTitle": "Xem vai trò",
+    "editTitle": "Sửa vai trò",
+    "backToRoles": "Quay lại Vai trò / Nhóm người dùng",
+    "search": "Tìm vai trò",
+    "statusFilter": "Trạng thái",
+    "status": {
+      "active": "Đang hoạt động",
+      "retired": "Đã xóa",
+      "all": "Tất cả"
+    },
+    "newRole": "Tên vai trò mới",
+    "createRole": "Tạo vai trò",
+    "tableLabel": "Bảng Vai trò / Nhóm người dùng",
+    "columns": {
+      "name": "Tên vai trò",
+      "type": "Loại",
+      "permissions": "Quyền",
+      "assigned": "Người dùng được phân công",
+      "status": "Trạng thái",
+      "actions": "Thao tác"
+    },
+    "kind": {
+      "protected": "Được bảo vệ",
+      "builtIn": "Vai trò mặc định",
+      "custom": "Vai trò tùy chỉnh",
+      "unknown": "Vai trò"
+    },
+    "view": "Xem",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "done": "Hoàn tất chỉnh sửa",
+    "deleteAssigned": "Gỡ mọi người dùng được phân công trước khi xóa vai trò này.",
+    "deleteBuiltIn": "Không thể xóa vai trò mặc định và vai trò được bảo vệ.",
+    "noRoles": "Không có vai trò nào khớp với tìm kiếm.",
+    "unavailable": "Không khả dụng",
+    "saved": "Đã lưu thay đổi.",
+    "errors": {
+      "assigned": "Vai trò này vẫn được phân công cho người dùng. Hãy gỡ họ trước khi xóa vai trò.",
+      "builtIn": "Không thể xóa vai trò mặc định.",
+      "requiresView": "Thêm, Sửa và Xóa cần quyền Xem cho cùng khu vực và phạm vi công ty. Hãy chọn cả Xem."
+    },
+    "builtInHelp": "Vai trò mặc định này giữ thành viên từ Người dùng & vai trò. Bạn có thể thay đổi quyền và thêm người dùng khác tại đây.",
+    "details": "Chi tiết vai trò",
+    "matrix": {
+      "title": "Quyền",
+      "area": "Mô-đun / menu con",
+      "allActions": "Mọi thao tác",
+      "notAvailable": "Không khả dụng",
+      "notYetAvailable": "Chưa khả dụng",
+      "selectAll": "Chọn tất cả",
+      "clearAll": "Bỏ chọn tất cả",
+      "hierarchy": "Sửa và Xóa cần quyền Xem cho cùng khu vực. Chọn quyền ghi cũng chọn Xem; bỏ Xem sẽ bỏ các quyền ghi phụ thuộc vào nó.",
+      "otherModules": "Các khu vực không có ô chọn giữ quy tắc vai trò hiện có. Xem",
+      "functionAccess": "Quyền truy cập chức năng",
+      "otherScopes": "{count, plural, other {# quyền áp dụng cho phạm vi công ty khác. Chọn công ty để xem lại.}}",
+      "actions": {
+        "view": "Xem",
+        "add": "Thêm",
+        "edit": "Sửa",
+        "delete": "Xóa"
+      },
+      "modules": {
+        "securityCenter": "Trung tâm bảo mật",
+        "people": "Nhân sự",
+        "lifecycle": "Vòng đời nhân viên"
+      },
+      "rows": {
+        "securityPermissions": "Bảo mật & Quyền",
+        "employeeRecords": "Quản lý nhân sự (hồ sơ nhân viên)",
+        "movementHistory": "Lịch sử biến động",
+        "profileReview": "Duyệt yêu cầu thay đổi của nhân viên",
+        "probation": "Thử việc"
+      },
+      "help": {
+        "intro": "Chỉ những thao tác hệ thống đã thực thi mới có thể chọn. Phạm vi công ty áp dụng cho quyền cấp công ty.",
+        "securityPermissions": "Quản lý vai trò, quyền và phân công người dùng. Toàn khách hàng.",
+        "employeeRecords": "Xem và duy trì hồ sơ nhân viên trong các công ty đã chọn.",
+        "movementHistory": "Xóa các sự kiện biến động đã ghi. Cần quyền Sửa hồ sơ nhân viên.",
+        "profileReview": "Quyết định các yêu cầu thay đổi hồ sơ đủ điều kiện.",
+        "probation": "Cấu hình Thử việc cho mọi công ty được hưởng. Toàn khách hàng."
+      }
+    },
+    "members": {
+      "title": "Người dùng được phân công",
+      "help": "Người dùng từ phân công vai trò được quản lý trong Người dùng & vai trò. Người dùng thêm tại đây giữ vai trò này cho phạm vi công ty đã chọn.",
+      "source": "Nguồn",
+      "direct": "Phân công tại đây",
+      "none": "Chưa có người dùng nào được phân công vai trò này.",
+      "choose": "Chọn người dùng",
+      "add": "Xem trước việc thêm người dùng",
+      "remove": "Xem trước việc gỡ người dùng"
+    }
+  },
   "accessConfiguration": {
     "title": "Bảo mật và quyền",
     "description": "Quản lý quyền nhóm và cá nhân, xem trước mỗi thay đổi.",
@@ -33573,7 +33670,10 @@
       "unsupported": "Không thể cấu hình quyền này tại đây.",
       "ceiling": "Bạn không thể thực hiện thay đổi này trong phạm vi quyền hiện tại.",
       "lastAdministrator": "Phải giữ một Quản trị viên hệ thống đang hoạt động có thể quản lý quyền. Thêm người thay thế trước khi xóa quyền này.",
-      "system": "Không thể hoàn tất thay đổi. Tải lại quyền trước khi thử lại."
+      "system": "Không thể hoàn tất thay đổi. Tải lại quyền trước khi thử lại.",
+      "assigned": "Vai trò này vẫn được phân công cho người dùng. Hãy gỡ họ trước khi xóa vai trò.",
+      "builtIn": "Không thể xóa vai trò mặc định.",
+      "requiresView": "Thêm, Sửa và Xóa cần quyền Xem cho cùng khu vực và phạm vi công ty. Hãy chọn cả Xem."
     },
     "inactive": "Không hoạt động",
     "capabilities": {
@@ -36906,6 +37006,10 @@
     "permissions": {
       "title": "Bảo mật và quyền",
       "description": "Cấu hình quy tắc truy cập, nhóm được bảo vệ và quyền."
+    },
+    "roles": {
+      "title": "Vai trò / Nhóm người dùng",
+      "description": "Liệt kê vai trò, cấu hình quyền Xem, Thêm, Sửa và Xóa và phân công người dùng."
     },
     "functions": {
       "title": "Truy cập chức năng",

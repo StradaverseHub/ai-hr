@@ -581,6 +581,7 @@
     "inviteUser": "邀请用户",
     "users": "用户",
     "securityPermissions": "安全与权限",
+    "rolesUserGroups": "角色 / 用户组",
     "functionAccess": "功能访问",
     "securityCenter": "安全中心",
     "aiManagementInventory": "AI 清单",
@@ -33507,6 +33508,102 @@
       "failed": "无法保存日历，请检查日期后重试。"
     }
   },
+  "accessRoles": {
+    "title": "角色 / 用户组",
+    "description": "每个角色控制其用户可以执行的操作。更改在生效前会先预览，且您只能授予自己拥有的权限。",
+    "viewTitle": "查看角色",
+    "editTitle": "编辑角色",
+    "backToRoles": "返回角色 / 用户组",
+    "search": "搜索角色",
+    "statusFilter": "状态",
+    "status": {
+      "active": "启用",
+      "retired": "已删除",
+      "all": "全部"
+    },
+    "newRole": "新角色名称",
+    "createRole": "创建角色",
+    "tableLabel": "角色 / 用户组表",
+    "columns": {
+      "name": "角色名称",
+      "type": "类型",
+      "permissions": "权限",
+      "assigned": "已分配用户",
+      "status": "状态",
+      "actions": "操作"
+    },
+    "kind": {
+      "protected": "受保护",
+      "builtIn": "默认角色",
+      "custom": "自定义角色",
+      "unknown": "角色"
+    },
+    "view": "查看",
+    "edit": "编辑",
+    "delete": "删除",
+    "done": "完成编辑",
+    "deleteAssigned": "删除此角色前，请先移除所有已分配的用户。",
+    "deleteBuiltIn": "默认角色和受保护角色不能删除。",
+    "noRoles": "没有符合搜索条件的角色。",
+    "unavailable": "不可用",
+    "saved": "更改已保存。",
+    "errors": {
+      "assigned": "此角色仍分配给用户。请先移除这些用户再删除角色。",
+      "builtIn": "默认角色不能删除。",
+      "requiresView": "新增、编辑和删除需要同一区域和公司范围的查看权限。请同时勾选查看。"
+    },
+    "builtInHelp": "此默认角色的成员来自“用户与角色”。您可以在此更改其权限并添加更多用户。",
+    "details": "角色详情",
+    "matrix": {
+      "title": "权限",
+      "area": "模块 / 子菜单",
+      "allActions": "全部操作",
+      "notAvailable": "不可用",
+      "notYetAvailable": "暂不可用",
+      "selectAll": "全选",
+      "clearAll": "取消全选",
+      "hierarchy": "编辑和删除需要同一区域的查看权限。勾选写入权限时会同时勾选查看；取消查看会取消依赖它的写入权限。",
+      "otherModules": "没有勾选框的区域沿用现有角色规则。请参阅",
+      "functionAccess": "功能访问",
+      "otherScopes": "{count, plural, other {# 项权限适用于其他公司范围。请选择公司进行查看。}}",
+      "actions": {
+        "view": "查看",
+        "add": "新增",
+        "edit": "编辑",
+        "delete": "删除"
+      },
+      "modules": {
+        "securityCenter": "安全中心",
+        "people": "人员",
+        "lifecycle": "员工生命周期"
+      },
+      "rows": {
+        "securityPermissions": "安全与权限",
+        "employeeRecords": "人事管理（员工记录）",
+        "movementHistory": "异动历史",
+        "profileReview": "员工变更申请审核",
+        "probation": "试用期"
+      },
+      "help": {
+        "intro": "只有系统已强制执行的操作才能勾选。公司范围适用于公司级权限。",
+        "securityPermissions": "管理角色、权限和用户分配。适用于整个客户。",
+        "employeeRecords": "查看和维护所选公司的员工记录。",
+        "movementHistory": "删除已记录的异动事件。需要员工记录的编辑权限。",
+        "profileReview": "决定符合条件的资料变更申请。",
+        "probation": "为所有有权公司配置试用期。适用于整个客户。"
+      }
+    },
+    "members": {
+      "title": "已分配用户",
+      "help": "来自角色分配的用户在“用户与角色”中管理。在此添加的用户在所选公司范围内拥有此角色。",
+      "source": "来源",
+      "direct": "在此分配",
+      "none": "此角色尚未分配任何用户。",
+      "choose": "选择用户",
+      "add": "预览添加用户",
+      "remove": "预览移除用户"
+    }
+  },
   "accessConfiguration": {
     "title": "安全与权限",
     "description": "管理群组和个人权限，每次更改前先预览。",
@@ -33573,7 +33670,10 @@
       "unsupported": "此权限无法在此配置。",
       "ceiling": "当前权限范围不允许您进行此更改。",
       "lastAdministrator": "必须保留一位能够管理访问权限的有效系统管理员。请先添加接替管理员，再移除此权限。",
-      "system": "无法完成更改。请重新加载权限后再试。"
+      "system": "无法完成更改。请重新加载权限后再试。",
+      "assigned": "此角色仍分配给用户。请先移除这些用户再删除角色。",
+      "builtIn": "默认角色不能删除。",
+      "requiresView": "新增、编辑和删除需要同一区域和公司范围的查看权限。请同时勾选查看。"
     },
     "inactive": "未启用",
     "capabilities": {
@@ -36906,6 +37006,10 @@
     "permissions": {
       "title": "安全与权限",
       "description": "配置访问规则、受保护群组和权限。"
+    },
+    "roles": {
+      "title": "角色 / 用户组",
+      "description": "列出角色，配置其查看、新增、编辑和删除权限，并分配用户。"
     },
     "functions": {
       "title": "功能访问",

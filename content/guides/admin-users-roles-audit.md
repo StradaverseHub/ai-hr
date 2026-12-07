@@ -25,6 +25,16 @@ For a locked account, first verify the person's identity and the reason for the 
 
 Assistant guidance only explains these controls and their location. It does not read passwords, change policy, reset credentials or unlock an account for you. Use the existing recovery process when a password needs resetting; do not create a replacement login.
 
+## Manage Role / User Groups
+
+Administrators who can manage security and permissions open **System Configuration → Security Center → [Role / User Groups](/admin/security-center/roles)**. Each role is one row with its type, permission count, assigned users and status, and **View**, **Edit** and **Delete** actions.
+
+1. Use **Edit** to rename a role, change its View, Add, Edit and Delete permissions for a company scope, or assign and remove users. Only actions the system already enforces have tickboxes; the others show as not available and keep their existing role rules.
+2. An Edit or Delete permission needs View for the same area and company scope. Ticking a write permission also ticks its View; clearing View clears the writes that depend on it.
+3. Every change is previewed first. The preview shows which users gain or lose access and any access they keep through another role. Confirm only the change shown.
+4. **Delete** is available only for a custom role that no user holds. Default roles and the protected System Administrators role cannot be deleted. Remove a role's users first; role-derived members change in Users.
+5. You cannot grant authority you do not hold yourself, and the final System Administrator who can manage access always remains.
+
 ## Create a user without an employee record
 
 Group administrators can choose **New user without an employee record** in either account setup form. Enter the person's full name and email, then explicitly select their role and company scope. Use an email invitation or, when supported by the installation, a username and temporary password.

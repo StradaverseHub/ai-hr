@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import {getTranslations} from 'next-intl/server';
-import {ArrowRight,BookOpen,Mail,ShieldCheck,UserRoundPlus,Users} from 'lucide-react';
+import {ArrowRight,BookOpen,Mail,ShieldCheck,UserRoundPlus,Users,UsersRound} from 'lucide-react';
 import {Card,PageHeader} from '@/components/ui';
 import {requireSecurityCenter} from '@/lib/security-center-authz';
 import {SECURITY_PAGES,securityDestinationAllowed} from '@/lib/security-center-navigation';
-const icons={permissions:ShieldCheck,functions:BookOpen,create:UserRoundPlus,invite:Mail,users:Users,passwordPolicy:ShieldCheck};
+const icons={permissions:ShieldCheck,roles:UsersRound,functions:BookOpen,create:UserRoundPlus,invite:Mail,users:Users,passwordPolicy:ShieldCheck};
 export default async function SecurityCenterPage(){
  const {access}=await requireSecurityCenter(),t=await getTranslations('securityCenter');
  return <div className="mx-auto max-w-5xl space-y-6"><PageHeader title={t('title')}/><p className="text-sm text-muted-foreground">{t('description')}</p>

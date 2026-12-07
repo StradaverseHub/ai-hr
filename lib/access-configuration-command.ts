@@ -4,6 +4,7 @@ import {
   resolveAccessCapability, type AccessCapability, type AccessSnapshot, type CapabilityGrant,
   type CompanyScopeEvidence,
 } from './access-permission-model';
+import {assertRoleGrantHierarchy} from './access-role-matrix';
 
 export type AccessConfigurationCommand =
   | {kind:'createGroup';groupId:string;name:string}
@@ -98,9 +99,13 @@ export function applyAccessConfigurationCommand(
       if(command.kind==='replaceGroupGrants'){
         if(!group.systemAdministrator&&command.grants.some(grant=>grant.capabilityId==='access.system_admin'))throw new AccessPermissionError('invalid');
         ceiling(command.grants);
+        assertRoleGrantHierarchy(command.grants,catalog,evidence);
         after.groups=after.groups.map(g=>g.id===group.id?{...g,grants:command.grants.map(grant=>({...grant}))}:g);
       }else if(command.kind==='retireGroup'){
         if(group.systemAdministrator)throw new AccessPermissionError('lastAdministrator');
+        // Board a9cfdca9: a role is deleted only when no user holds it, directly or through a role assignment.
+        // The SQL owner also refuses default role groups, whose future role assignments would derive members.
+        if(before.memberships.some(row=>row.groupId===group.id))throw new AccessPermissionError('assigned');
         after.groups=after.groups.map(g=>g.id===group.id?{...g,retired:true}:g);
       }else{
         if(before.groups.some(g=>g.id!==group.id&&g.name.toLocaleLowerCase('en')===command.name.toLocaleLowerCase('en')))throw new AccessPermissionError('invalid');

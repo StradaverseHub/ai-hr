@@ -49,7 +49,7 @@ describe('shared shell policy preserves the pre-extraction visibility contract',
     // Board 8fa0a31d: the overview is no menu row; rows follow the Security Center menu order (revision 2: Users before
     // Function Access). The overview is the module's landing exactly when the former row's predicate admitted it.
     expect(security({isAdmin:true})).toEqual([]);expect(landing({isAdmin:true})).toBeNull();
-    expect(security({canConfigureAccess:true})).toEqual(['/admin/users/access']);
+    expect(security({canConfigureAccess:true})).toEqual(['/admin/users/access','/admin/security-center/roles']);
     expect(landing({canConfigureAccess:true})).toBe('/admin/security-center');
     expect(security({isAdmin:true,canAdministerSecurity:true})).toEqual(['/admin/users','/admin/users/function-access']);
     expect(landing({isAdmin:true,canAdministerSecurity:true})).toBe('/admin/security-center');
@@ -62,10 +62,10 @@ describe('shared shell policy preserves the pre-extraction visibility contract',
     // Security administration without the outer administration boundary shows no page, so no landing either.
     expect(security({canAdministerSecurity:true})).toEqual([]);expect(landing({canAdministerSecurity:true})).toBeNull();
     expect(security({canConfigureAccess:true,canProvisionUsers:true,canConfigurePasswordPolicy:true})).toEqual([
-      '/admin/users/access','/admin/security-center/password-policy','/admin/users/create','/admin/users/invite',
+      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users/create','/admin/users/invite',
     ]);
     expect(security({isAdmin:true,canAdministerSecurity:true,canConfigureAccess:true,canProvisionUsers:true,canConfigurePasswordPolicy:true})).toEqual([
-      '/admin/users/access','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite',
+      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite',
     ]);
   });
 

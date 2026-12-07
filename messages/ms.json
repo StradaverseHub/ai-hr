@@ -581,6 +581,7 @@
     "inviteUser": "Jemput Pengguna",
     "users": "Pengguna",
     "securityPermissions": "Keselamatan & Kebenaran",
+    "rolesUserGroups": "Peranan / Kumpulan Pengguna",
     "functionAccess": "Akses Fungsi",
     "securityCenter": "Pusat Keselamatan",
     "aiManagementInventory": "Inventori AI",
@@ -33507,6 +33508,102 @@
       "failed": "Kalendar tidak dapat disimpan. Semak tarikh dan cuba lagi."
     }
   },
+  "accessRoles": {
+    "title": "Peranan / Kumpulan Pengguna",
+    "description": "Setiap peranan mengawal perkara yang boleh dilakukan oleh penggunanya. Perubahan dipratonton sebelum digunakan, dan anda hanya boleh memberi kuasa yang anda miliki.",
+    "viewTitle": "Lihat peranan",
+    "editTitle": "Edit peranan",
+    "backToRoles": "Kembali ke Peranan / Kumpulan Pengguna",
+    "search": "Cari peranan",
+    "statusFilter": "Status",
+    "status": {
+      "active": "Aktif",
+      "retired": "Dipadam",
+      "all": "Semua"
+    },
+    "newRole": "Nama peranan baharu",
+    "createRole": "Cipta peranan",
+    "tableLabel": "Jadual Peranan / Kumpulan Pengguna",
+    "columns": {
+      "name": "Nama peranan",
+      "type": "Jenis",
+      "permissions": "Kebenaran",
+      "assigned": "Pengguna ditugaskan",
+      "status": "Status",
+      "actions": "Tindakan"
+    },
+    "kind": {
+      "protected": "Dilindungi",
+      "builtIn": "Peranan lalai",
+      "custom": "Peranan tersuai",
+      "unknown": "Peranan"
+    },
+    "view": "Lihat",
+    "edit": "Edit",
+    "delete": "Padam",
+    "done": "Selesai mengedit",
+    "deleteAssigned": "Keluarkan semua pengguna yang ditugaskan sebelum memadam peranan ini.",
+    "deleteBuiltIn": "Peranan lalai dan dilindungi tidak boleh dipadam.",
+    "noRoles": "Tiada peranan sepadan dengan carian anda.",
+    "unavailable": "Tidak tersedia",
+    "saved": "Perubahan disimpan.",
+    "errors": {
+      "assigned": "Peranan ini masih ditugaskan kepada pengguna. Keluarkan mereka sebelum memadam peranan.",
+      "builtIn": "Peranan lalai tidak boleh dipadam.",
+      "requiresView": "Tambah, Edit dan Padam memerlukan Lihat untuk bahagian dan skop syarikat yang sama. Tandakan Lihat juga."
+    },
+    "builtInHelp": "Peranan lalai ini mengekalkan ahlinya daripada Pengguna & peranan. Anda boleh menukar kebenarannya dan menambah pengguna lain di sini.",
+    "details": "Butiran peranan",
+    "matrix": {
+      "title": "Kebenaran",
+      "area": "Modul / sub-menu",
+      "allActions": "Semua tindakan",
+      "notAvailable": "Tidak tersedia",
+      "notYetAvailable": "Belum tersedia",
+      "selectAll": "Pilih semua",
+      "clearAll": "Nyahpilih semua",
+      "hierarchy": "Edit dan Padam memerlukan Lihat untuk bahagian yang sama. Menandakan kebenaran tulis turut menandakan Lihat; mengosongkan Lihat mengosongkan kebenaran tulis yang bergantung padanya.",
+      "otherModules": "Bahagian tanpa kotak tanda mengekalkan peraturan peranan sedia ada. Lihat",
+      "functionAccess": "Akses Fungsi",
+      "otherScopes": "{count, plural, other {# kebenaran digunakan pada skop syarikat lain. Pilih syarikat untuk menyemaknya.}}",
+      "actions": {
+        "view": "Lihat",
+        "add": "Tambah",
+        "edit": "Edit",
+        "delete": "Padam"
+      },
+      "modules": {
+        "securityCenter": "Pusat Keselamatan",
+        "people": "Kakitangan",
+        "lifecycle": "Kitaran Hayat Pekerja"
+      },
+      "rows": {
+        "securityPermissions": "Keselamatan & Kebenaran",
+        "employeeRecords": "Pengurusan Personel (rekod pekerja)",
+        "movementHistory": "Sejarah pergerakan",
+        "profileReview": "Semakan Permintaan Perubahan Pekerja",
+        "probation": "Percubaan"
+      },
+      "help": {
+        "intro": "Hanya tindakan yang dikuatkuasakan oleh sistem boleh ditandakan. Skop syarikat digunakan pada kebenaran peringkat syarikat.",
+        "securityPermissions": "Urus peranan, kebenaran dan penugasan pengguna. Seluruh pelanggan.",
+        "employeeRecords": "Lihat dan selenggara rekod pekerja dalam syarikat yang dipilih.",
+        "movementHistory": "Padam peristiwa pergerakan yang direkodkan. Memerlukan Edit pada rekod pekerja.",
+        "profileReview": "Putuskan permintaan perubahan profil yang layak.",
+        "probation": "Tetapkan Percubaan untuk semua syarikat yang layak. Seluruh pelanggan."
+      }
+    },
+    "members": {
+      "title": "Pengguna ditugaskan",
+      "help": "Pengguna daripada penugasan peranan diurus dalam Pengguna & peranan. Pengguna yang ditambah di sini memegang peranan ini untuk skop syarikat yang dipilih.",
+      "source": "Sumber",
+      "direct": "Ditugaskan di sini",
+      "none": "Tiada pengguna ditugaskan kepada peranan ini.",
+      "choose": "Pilih pengguna",
+      "add": "Pratonton menambah pengguna",
+      "remove": "Pratonton mengeluarkan pengguna"
+    }
+  },
   "accessConfiguration": {
     "title": "Keselamatan & kebenaran",
     "description": "Urus kebenaran kumpulan dan individu dengan pratonton sebelum setiap perubahan.",
@@ -33573,7 +33670,10 @@
       "unsupported": "Kebenaran ini tidak boleh dikonfigurasi di sini.",
       "ceiling": "Anda tidak boleh membuat perubahan ini dalam skop kebenaran semasa.",
       "lastAdministrator": "Kekalkan Pentadbir Sistem aktif yang boleh mengurus akses. Tambah pengganti sebelum membuang akses ini.",
-      "system": "Perubahan tidak dapat diselesaikan. Muat semula akses sebelum mencuba lagi."
+      "system": "Perubahan tidak dapat diselesaikan. Muat semula akses sebelum mencuba lagi.",
+      "assigned": "Peranan ini masih ditugaskan kepada pengguna. Keluarkan mereka sebelum memadam peranan.",
+      "builtIn": "Peranan lalai tidak boleh dipadam.",
+      "requiresView": "Tambah, Edit dan Padam memerlukan Lihat untuk bahagian dan skop syarikat yang sama. Tandakan Lihat juga."
     },
     "inactive": "Tidak aktif",
     "capabilities": {
@@ -36906,6 +37006,10 @@
     "permissions": {
       "title": "Keselamatan & Kebenaran",
       "description": "Konfigurasi peraturan akses, kumpulan dilindungi dan kebenaran."
+    },
+    "roles": {
+      "title": "Peranan / Kumpulan Pengguna",
+      "description": "Senaraikan peranan, tetapkan kebenaran Lihat, Tambah, Edit dan Padam, dan tugaskan pengguna."
     },
     "functions": {
       "title": "Akses Fungsi",

@@ -581,6 +581,7 @@
     "inviteUser": "Invite a User",
     "users": "Users",
     "securityPermissions": "Security & Permissions",
+    "rolesUserGroups": "Role / User Groups",
     "functionAccess": "Function Access",
     "securityCenter": "Security Center",
     "aiManagementInventory": "AI inventory",
@@ -33507,6 +33508,102 @@
       "failed": "The calendar could not be saved. Review the dates and try again."
     }
   },
+  "accessRoles": {
+    "title": "Role / User Groups",
+    "description": "Each role controls what its users can do. Changes are previewed before they apply, and you can only grant authority you hold.",
+    "viewTitle": "View role",
+    "editTitle": "Edit role",
+    "backToRoles": "Back to Role / User Groups",
+    "search": "Search roles",
+    "statusFilter": "Status",
+    "status": {
+      "active": "Active",
+      "retired": "Deleted",
+      "all": "All"
+    },
+    "newRole": "New role name",
+    "createRole": "Create role",
+    "tableLabel": "Role / User Groups table",
+    "columns": {
+      "name": "Role name",
+      "type": "Type",
+      "permissions": "Permissions",
+      "assigned": "Assigned users",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "kind": {
+      "protected": "Protected",
+      "builtIn": "Default role",
+      "custom": "Custom role",
+      "unknown": "Role"
+    },
+    "view": "View",
+    "edit": "Edit",
+    "delete": "Delete",
+    "done": "Done editing",
+    "deleteAssigned": "Remove every assigned user before deleting this role.",
+    "deleteBuiltIn": "Default and protected roles cannot be deleted.",
+    "noRoles": "No roles match your search.",
+    "unavailable": "Unavailable",
+    "saved": "Change saved.",
+    "errors": {
+      "assigned": "This role is still assigned to users. Remove them before deleting the role.",
+      "builtIn": "Default roles cannot be deleted.",
+      "requiresView": "Add, Edit and Delete need View for the same area and company scope. Tick View as well."
+    },
+    "builtInHelp": "This default role keeps its members from Users & roles. You can change its permissions and add more users here.",
+    "details": "Role details",
+    "matrix": {
+      "title": "Permissions",
+      "area": "Module / sub-menu",
+      "allActions": "All actions",
+      "notAvailable": "Not available",
+      "notYetAvailable": "Not available yet",
+      "selectAll": "Select all",
+      "clearAll": "Deselect all",
+      "hierarchy": "Edit and Delete need View for the same area. Ticking a write permission also ticks View; clearing View clears the writes that depend on it.",
+      "otherModules": "Areas without tickboxes keep their existing role rules. See",
+      "functionAccess": "Function Access",
+      "otherScopes": "{count, plural, one {# permission applies to another company scope. Choose that company to review it.} other {# permissions apply to other company scopes. Choose a company to review them.}}",
+      "actions": {
+        "view": "View",
+        "add": "Add",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "modules": {
+        "securityCenter": "Security Center",
+        "people": "People",
+        "lifecycle": "Employee Lifecycle"
+      },
+      "rows": {
+        "securityPermissions": "Security & Permissions",
+        "employeeRecords": "Personnel Management (employee records)",
+        "movementHistory": "Movement history",
+        "profileReview": "Employee Change Request review",
+        "probation": "Probation"
+      },
+      "help": {
+        "intro": "Only actions the system enforces can be ticked. The company scope applies to company-level permissions.",
+        "securityPermissions": "Manage roles, permissions and user assignment. Customer-wide.",
+        "employeeRecords": "View and maintain employee records in the chosen companies.",
+        "movementHistory": "Delete recorded movement events. Needs Edit on employee records.",
+        "profileReview": "Decide eligible profile change requests.",
+        "probation": "Configure Probation for all entitled companies. Customer-wide."
+      }
+    },
+    "members": {
+      "title": "Assigned users",
+      "help": "Users from a role assignment are managed in Users & roles. Users added here hold this role for the chosen company scope.",
+      "source": "Source",
+      "direct": "Assigned here",
+      "none": "No users are assigned to this role.",
+      "choose": "Choose a user",
+      "add": "Preview adding user",
+      "remove": "Preview removing user"
+    }
+  },
   "accessConfiguration": {
     "title": "Security & permissions",
     "description": "Manage supported group and individual permissions, with a preview before each change.",
@@ -33573,7 +33670,10 @@
       "unsupported": "This permission is not available for configuration here.",
       "ceiling": "You cannot make this change within your current permission scope.",
       "lastAdministrator": "Keep an active System Administrator who can manage access. Add a replacement before removing this access.",
-      "system": "The change could not be completed. Reload access before trying again."
+      "system": "The change could not be completed. Reload access before trying again.",
+      "assigned": "This role is still assigned to users. Remove them before deleting the role.",
+      "builtIn": "Default roles cannot be deleted.",
+      "requiresView": "Add, Edit and Delete need View for the same area and company scope. Tick View as well."
     },
     "inactive": "Inactive",
     "capabilities": {
@@ -36906,6 +37006,10 @@
     "permissions": {
       "title": "Security & Permissions",
       "description": "Configure access rules, protected groups and permissions."
+    },
+    "roles": {
+      "title": "Role / User Groups",
+      "description": "List roles, configure their View, Add, Edit and Delete permissions and assign users."
     },
     "functions": {
       "title": "Function Access",
