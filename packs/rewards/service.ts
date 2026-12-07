@@ -1601,7 +1601,10 @@ export async function confirmRewardDataChange(ctx: SessionContext, unitId: strin
     await assertRewardCapabilityTx(tx, unitId, draftSeat ? 'figures.edit' : 'review.decide');
     if (bgSeat && unit.approvedDigest !== digest(unit, entries)) throw new RewardError('The inputs changed after submission. Return this review to draft.');
     const facts: RewardFacts = { ...entry.facts, dataUpdate: { ...entry.facts.dataUpdate!, checkedAt: new Date().toISOString(), ...(ctx.userId ? { checkedBy: ctx.userId } : {}), checkedHow: 'kept' } };
-    await tx.update(rewardEntry).set({ facts: factsSchema.parse(facts), updatedAt: new Date() }).where(eq(rewardEntry.id, entryId));
+    // The entry's write policies decide too (a whole-group Group Rewards role edits figures only at its own step): a
+    // refused write is a refusal, never a silent success.
+    const written = await tx.update(rewardEntry).set({ facts: factsSchema.parse(facts), updatedAt: new Date() }).where(eq(rewardEntry.id, entryId)).returning({ id: rewardEntry.id });
+    if (!written.length) throw new RewardError('Only the reviewer at this step can check this change.');
     if (draftSeat) await touch(tx, unitId);
     else {
       const revised = await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id));

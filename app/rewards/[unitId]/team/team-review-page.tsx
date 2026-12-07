@@ -122,6 +122,9 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
  const correction:{preview:RewardDataCorrectionPreview|null;error:string|null}|null=sp.refresh==='correct'&&syncLine?.refresh==='correct'
   ?await previewRewardDataCorrection(s,unitId).then(preview=>({preview,error:null}),(error:unknown)=>{if(!(error instanceof RewardError))console.error('Team Review correction preview failed',error);
    return {preview:null,error:error instanceof RewardError?error.message:t('errors.invalid')};}):null;
+ // The two server panels are rendered here (awaited), so the page's tree holds plain elements.
+ const correctionPanel=correction?await TeamCorrectionPanel({correction,unitId,cancelHref:href({refresh:null}),action:applyTeamDataCorrectionAction}):null;
+ const leftList=leftRows.length>0?await TeamLeftList({rows:leftRows.map(row=>({id:row.id,name:row.source.name,employeeCode:row.source.employeeCode,leftOn:row.source.leftOn!,reason:row.source.leftReason??'moved'}))}):null;
  const caseLinesHidden=!roles.some(role=>role==='gr'||role==='pbp'||role==='ctro'||role==='ec');
  const editable=unit.status==='draft'&&v.canEdit;
  // a96e7457: the company lump sum is changed from the Lump sum tile, by the people the lump-sum owner lets change it.
@@ -208,7 +211,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
       <span className="ml-auto text-xs text-muted-foreground">{t('filters.showing',{shown:rows.length,total:base.length})}</span>
       <TeamSyncLine unitId={unitId} line={syncLine} correctHref={href({refresh:'correct',page:null,person:null})} request={requestDataRefreshAction} status={dataRefreshStatusAction}/>
      </div>
-     {correction&&<TeamCorrectionPanel correction={correction} unitId={unitId} cancelHref={href({refresh:null})} action={applyTeamDataCorrectionAction}/>}
+     {correctionPanel}
      {/* 045cfc16 rev 2: without any salary range no New grade can be picked; say where ranges are set up (to the
          reviewer who could pick one: a view-only viewer has no New grade to choose). */}
      {v.canEdit&&Object.keys(policy.ranges??{}).length===0&&<p role="note" data-no-ranges className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{t('people.noRanges')}</p>}
@@ -219,7 +222,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
       <span className="tabular-nums">{t('people.pageOf',{page:page+1,pages:pageCount,total:rows.length})}</span>
       {page<pageCount-1?<Link href={href({page:String(page+1),person:null})} className="text-primary hover:underline">{t('people.next')} →</Link>:<span className="text-muted-foreground">{t('people.next')} →</span>}
      </nav>}
-     {leftRows.length>0&&<TeamLeftList rows={leftRows.map(row=>({id:row.id,name:row.source.name,employeeCode:row.source.employeeCode,leftOn:row.source.leftOn!,reason:row.source.leftReason??'moved'}))}/>}
+     {leftList}
     </section>
     {/* Payroll loads the approved pack (H1: Post appears only when postRewardUnit's own predicate says it would succeed). */}
     {unit.status==='approved'&&<RewardPostPanel posting={v.posting} batches={await rewardPayrollChoices(s,unitId)} fields={fields} action={postAction}/>}

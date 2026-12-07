@@ -101,10 +101,13 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // update itself runs in the worker); the status poll is one statement; "Checked – keep recommendation" is one review's
  // read and one entry write; the correction is one review's plan (its roster in one statement) and the record, whatever
  // the number of companies.
- syncRequest:{transactions:1,statements:6},
- syncStatus:{transactions:1,statements:6},
- dataCheck:{transactions:1,statements:30},
- dataCorrect:{transactions:1,statements:40},
+ // Measured on the CI runner (alpha-focused-checks run 47923110346, 71 companies / 1,000 employments): the request 1 and
+ // 2, the poll 1 and 2, the Group Rewards correction of a review approved for payroll 1 and 16 (38 differences listed);
+ // "keep" 1 and 14 there for a draft seat (now measured for the BU CEO at their step, which also re-pins the inputs).
+ syncRequest:{transactions:1,statements:2},
+ syncStatus:{transactions:1,statements:2},
+ dataCheck:{transactions:1,statements:20},
+ dataCorrect:{transactions:1,statements:16},
 };
 type Persona='group'|'multi'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;
@@ -270,11 +273,14 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   expect(requested.result).toMatchObject({ok:true,request:{state:'pending'}});
   const polled=await measure('syncStatus','poll','group','all',()=>dataRefreshStatusAction(bg.id));
   expect(polled.result).toMatchObject({ok:true,line:{busy:true,refresh:'request'}});
-  // A draft review's person marked "Data changed since recommendation" (written as the owner): Group Rewards keeps it.
-  const [draft]=await owner.db.select({id:schema.rewardUnit.id,revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitAt('draft').id));
-  const [marked]=await owner.db.select({id:schema.rewardEntry.id}).from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,draft.id)).orderBy(asc(schema.rewardEntry.id)).limit(1);
+  // A person on a review with its BU CEO marked "Data changed since recommendation" (written as the owner, with the
+  // submitted inputs pinned as a submission would): the BU CEO of every company keeps the recommendation.
+  const [marked]=await owner.db.select({id:schema.rewardEntry.id}).from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,bg.id)).orderBy(asc(schema.rewardEntry.id)).limit(1);
   await owner.db.execute(sql`update reward_entry set facts=facts||jsonb_build_object('dataUpdate',jsonb_build_object('runId',${randomUUID()}::text,'asOf',${today}::text,'categories',jsonb_build_array('grade'),'recommended',true)) where id=${marked.id}::uuid`);
-  const checked=await measure('dataCheck','keep','group','all',()=>confirmDataChangeAction(draft.id,draft.revision,marked.id));
+  const [bgUnit]=await owner.db.select().from(schema.rewardUnit).where(eq(schema.rewardUnit.id,bg.id));
+  const bgEntries=await owner.db.select().from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,bg.id)).orderBy(asc(schema.rewardEntry.id));
+  await owner.db.update(schema.rewardUnit).set({approvedDigest:rewardReviewDigest(bgUnit,bgEntries as unknown as RewardEntry[])}).where(eq(schema.rewardUnit.id,bg.id));
+  const checked=await measure('dataCheck','keep','multi','all',()=>confirmDataChangeAction(bg.id,bgUnit.revision,marked.id));
   console.log('RD42_TEAM_DATA_CHECK_RESULT '+JSON.stringify(checked.result));
   expect(checked.result.ok).toBe(true);
   // The correction of a review approved for payroll (nothing applied, the differences listed), as previewed.

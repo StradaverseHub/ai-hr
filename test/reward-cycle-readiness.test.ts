@@ -226,7 +226,7 @@ describe('343ae9cf sign-off, authority, opening and the release gate',()=>{
   expect(await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:true})).toEqual({changed:false});
   const signed=await read();
   expect(signed.signoffs.C01.byName).toBe('Fictional Group Rewards lead');expect(signed.summary).toMatchObject({signedOff:1,open:33});
-  expect(await rewardCycleReadinessCard(gr.ctx)).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:1,total:34,liveIssues:1,open:33}); // D07: not certified (e19d105a)
+  expect(await rewardCycleReadinessCard(gr.ctx)).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:1,total:34,liveIssues:2,open:33}); // D07: not certified (e19d105a); D01: no review checked against Employee Core yet (fc1ce5ce)
   expect(await signRewardReadinessItem(gr.ctx,{cycleId,code:'C01',signed:false})).toEqual({changed:true});
   expect((await read()).signoffs).toEqual({});
   expect((await history()).map(h=>[h.item_code,h.action,h.actor_id])).toEqual([['C01','signed-off',gr.userId],['C01','sign-off-removed',gr.userId]]);
