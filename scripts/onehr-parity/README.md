@@ -55,6 +55,18 @@ that guard.
 Not falsifiable by behaviour: `talent_category`'s missing-axis early return. The table lookup already returns None for
 a missing or empty axis, so removing the guard changes nothing observable.
 
+## TypeScript port
+
+`packs/performance/onehr/source-scorers.ts` ports the four scorers (and the transform, multiplier and talent table)
+argument for argument. `test/onehr-parity-cc994df2.test.ts` (vitest, no database) holds it to every fixture case
+exactly, checks provenance, runs the same 10 mutants as TypeScript and requires each to be caught on a case tagged
+with its guard, and records the native `scoreKPI` gap: it still follows a644fd6 and differs only on negative-target
+and clamp-at-0 cases. Moving `scoreKPI` onto these rules is P2 step 5.
+
+```bash
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-parity-cc994df2.test.ts
+```
+
 ## Next (slices 2-3)
 
 Slice 2 widens `targets.json` to the ~36 further pure functions in the plan's ranked list; several read app globals
