@@ -3,7 +3,7 @@
 Reserve `8530_access_role_group_delete_guard`, journal index `11930`, timestamp `1795495008530`, SQL SHA-256
 `144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565`. Slot assigned by the board-round coordinator
 (8 December 2026; 8540 also held by this lane, unused). Built on main `9cb44fe8be`, whose journal ends at `8410`
-(index `11810`; main later added 8430 at `11830`); a scan of the origin branches on 8 December 2026 found 8430, 8450, 8470, 8490 and 8510 held by other
+(index `11810`; main later added 8430 at `11830` and 8450 at `11850`); a scan of the origin branches on 8 December 2026 found 8430, 8450, 8470, 8490 and 8510 held by other
 branches and nothing at `8530`. Admission must recheck both installations' watermarks, ordered applied hashes and every
 competing reservation: a lower number arriving after 8530 is applied would be silently skipped.
 
@@ -32,6 +32,26 @@ Adds one owner-only UPDATE policy on `reward_company_year_review` (`reward_confi
 `reward_config_item_remove_reviews`, `reward_review_archive`, `reward_review_cancel_recipients`. Restates 3701's
 preparation decision guard, the 8170 planned-review creator and `reward_preparation_notices_v2`, each from its exact
 current source. No table, column or data change. This entry carries no deployment authority.
+# Board bdaae643 revision 2: the Group structure page returns (reversal of 8230), 7 December 2026
+
+Reserve `8450_group_structure_restore`, journal index `11850`, timestamp `1795495008450`, SQL SHA-256
+`083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8450
+is applied would be silently skipped.
+
+The owner approved reversing board bdaae643 (plan revision 2). 8230 stays applied and unchanged; this forward migration
+only moves grants, behind a cutover fence. A `DO` block refuses (SQLSTATE 55000, nothing applied) while any tenant has a
+`business_unit` run waiting for its check, a confirmed `business_unit` run whose employee re-tag is owed, failed or
+stopped, or a `company_business_unit_retag` job queued or running. Then it gives `ai_hr_app` EXECUTE back on the nine
+2126 run functions 8230 revoked (prepare, decide, process, begin/finish publication, projection rows, options, run view,
+run report), with their installed bodies and authorization checks, and revokes it from the thirteen application-granted
+8230 functions (preview, request, decide, withdraw, the four re-tag entry points, list, choices, waiting-for-me, batch,
+history). No table, column, constraint, index, policy, function body, owner or row changes; no Access-exclusive lock.
+Runs closed by 8230's data step stay closed (the legacy decide and process refuse a `closed` run). Published
+`business_unit` runs and their mapping rows stay, ordered with the reviewed runs by effective date, publication time and
+id. The `company_business_unit_retag` job kind stays installed (its handler finishes with nothing to do) so the worker
+readiness check still finds it served. This entry carries no deployment authority.
 
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 

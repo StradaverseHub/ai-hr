@@ -89,3 +89,39 @@ whole-group Group Rewards checkers, a company-scoped Group Rewards member refuse
 out of date, competing changes and archived Business Units, future and backdated changes with history kept, the bulk
 job's bounded chunks and idempotent retry, the legacy full footprint, the outbox event, the old route redirect, the
 close step's dry run and events, unchanged ancestry, tenant isolation and the import preview.
+
+## Reversed, 7 December 2026 (board bdaae643, plan revision 2)
+
+The owner reversed this decision. The Group structure and organisation tags page (Configure mappings) is again where a
+company's Business Unit and parent company are prepared, checked by a different person and published:
+[ADR-0179](0179-reviewed-company-organisation-tagging.md) governs again. Built on branch
+`claude/group-structure-restore-bdaae643`, migration 8450 (`8450_group_structure_restore`), not installed. This
+reversal grants no deployment authority.
+
+- **Code.** The Organization page's Business Unit column, change, check, bulk and import screens, its review page and
+  its owner `core/company-business-unit.ts` are removed; the previous Organization company list and settings (including
+  the Parent company field), People labels and filters, the Group structure page and its export, and the Rewards links
+  to it are restored. Later work is kept (Rewards organisation sync and membership, cycle readiness, everything after
+  8230).
+- **Database (8450).** Grants only. The 2126 run functions get back their application grant with their installed bodies
+  and authorization checks; the 8230 commands, readers and re-tag entry points lose theirs. Nothing is dropped: the
+  columns, the `business_unit` and `closed` run kinds and states, the confirmed changes (published runs and their dated
+  mapping rows), the proposals 8230's data step closed, their events and notices stay as history. Every organisation
+  reader still orders all published runs by effective date, publication time and id, so a confirmed change keeps its
+  place and a later reviewed proposal on the same date takes precedence.
+- **Cutover fence.** 8450 refuses to install while any 8230 change waits for its check, any confirmed change still owes
+  or failed its employee re-tag, or any re-tag job is queued or running. These are reconciled on the 8230 release first.
+- **Retired re-tag kind.** `company_business_unit_retag` stays installed (bulk_job_kind row, lane, notices) because the
+  worker readiness check requires every installed kind to be served; its handler now finishes with nothing to do. Its
+  SQL entry points have no application grant, so nothing can queue one.
+- **Closed proposals** stay closed: the legacy decide requires a prepared run and process an approved or staging one.
+  The page shows them as "Closed — not published" with a plain explanation.
+- **Owner exception, 7 December 2026 ("Restore as-is").** Restoring the page restores three allowlist entries the
+  4 December change had removed, and the owner accepted them as they were before rather than rebuilding the page first:
+  the Group structure export's request loop (`test/read-cost-ratchets/request-loops.json`,
+  `app/admin/organization/organisation-tagging/export/route.ts`: 1), the unbudgeted mapping action
+  (`test/read-cost-ratchets/unbudgeted-routes.json`,
+  `organisation-tagging-actions.ts#processOrganisationAction`), and the definition-of-done gap
+  `page:/admin/organization` (semantic, corpus), with the registry ceiling back to 362/351/232/4/345. These are the
+  pre-8230 values, not new debt; the allowlists still only shrink from here. Follow-up raised to the board: move mapping
+  publication into a background job so the action no longer needs the unbudgeted entry.

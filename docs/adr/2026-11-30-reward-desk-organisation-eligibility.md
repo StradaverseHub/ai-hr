@@ -134,3 +134,9 @@ The company-to-Business-Unit record Organisation & route reads is now written on
 ([Business Unit owned by the Organization page](2026-12-04-business-unit-owned-by-organization-page.md), migration
 8230); the Group structure page is removed. The page's "Not in the Group structure" marker reads "No Business Unit set"
 and its link opens the Organization page with Unmapped only. Nothing else in this record changes.
+
+## Amendment reversed, 7 December 2026 (board bdaae643, plan revision 2)
+
+The company-to-Business-Unit record is again written by the reviewed Group structure page (migration 8450). Organisation
+& route's "Not in the Group structure" marker and its link to Configure mappings (`/admin/organization/organisation-tagging`)
+are restored. The constraint on reading the structure only through `app.company_business_unit_facts` stays.

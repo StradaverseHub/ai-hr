@@ -111,15 +111,14 @@ export async function correctionControlsGuidance(ctx:SessionContext,scope:TerasC
   humanBoundary:'Administrators can review this page; only a group administrator may save the tenant-wide setting. An authorized human separately chooses any payroll correction action on the affected batch after reviewing its consequences and the native action requirements.',
   provenance:provenance('core/explainers/capabilities.ts#correctionControlsGuidance','Not applicable: literal public page guidance, not a payroll setting read.',page,'Page purpose and human authority only. No setting, batch, person, pay value or payroll action is read or changed.')};
 }
-/** Literal public navigation only. Never reads or enumerates a Business Unit change, a company or an employee.
- * bdaae643: the Group structure page is removed; a company's Business Unit is set on the Organization page. */
+/** Literal public navigation only. Never reads or enumerates a reviewed organisation run. */
 export async function organisationTaggingGuidance(ctx:SessionContext):Promise<ExplainerOutcome>{
- if(!isAdmin(ctx))return refuse('not_permitted','Business Unit guidance is available to administrators only.');
- const page='/admin/organization';
- return {ok:true,page,purpose:"Set or change a company's dated Business Unit, or check a Business Unit change that is waiting for you.",
-  navigation:'Open Organization. Use Change Business Unit on a company row or its Edit page, Bulk assign for several ticked companies, or Import from Excel; Unmapped only lists companies with no Business Unit yet. A checker opens the change from the notification or from "Business Unit changes waiting for your check" at the top of the page.',
-  humanBoundary:'An HR Admin with authority over every company in the change makes it with an effective date and a reason. A different person, a second HR Admin or a whole-group Group Rewards user, confirms it or sends it back with a reason; the person who made it may withdraw it while it waits. Guidance cannot choose Business Units, read a change, confirm, send back, withdraw or start employee tagging. Employees are re-tagged in the background only after a human confirms; deployment never re-tags employees.',
-  provenance:provenance('core/explainers/capabilities.ts#organisationTaggingGuidance','Not applicable: literal public page guidance, not a Business Unit or workflow read.',page,'Public navigation and human decision boundaries only. No Company identities, change handles, employees, Business Units, counts, decisions or account state are read or changed.')};
+ if(!isAdmin(ctx))return refuse('not_permitted','Organisation tagging guidance is available to administrators only.');
+ const page='/admin/organization/organisation-tagging';
+ return {ok:true,page,purpose:'Review an exact dated Company-to-Business-Unit and parent proposal, or an all-record organisation re-tag preview.',
+  navigation:'Open Organization, then Group structure and organisation tags. Prepare a preview there; an authorised checker opens the exact review link supplied by that native preview. The review page requires that exact run link.',
+  humanBoundary:'The native owner verifies current HR doer authority over the full affected scope and independent HR or eligible Group Rewards checker authority. A different login and Person must approve the exact frozen preview; the original HR doer separately continues staging and publication. A changed source requires a new preview. Guidance cannot choose mappings, read a run, approve, publish, resume, export or re-tag employees. Deployment never executes a re-tag.',
+  provenance:provenance('core/explainers/capabilities.ts#organisationTaggingGuidance','Not applicable: literal public page guidance, not a mapping or workflow read.',page,'Public navigation and human decision boundaries only. No Company identities, run handles, employees, mappings, counts, decisions, account state or source fingerprints are read or changed.')};
 }
 export async function rewardReviewsGuidance(ctx:SessionContext,scope:TerasCapabilityScope):Promise<ExplainerOutcome>{
  if(!isAdmin(ctx)||!isModuleEnabled(ctx,'rewards',scope.companyId))return refuse('not_permitted','This guidance requires an administrator with the module enabled.');

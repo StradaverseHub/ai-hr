@@ -592,7 +592,7 @@ export async function setCompanyParent(
     if(!current)throw new Error('Company is unavailable.');
     const [managed]=await tx.execute<{managed:boolean}>(sql`select app.company_organisation_managed() as managed`);
     const canonicalParent=managed?.managed?(await deriveCompanyOrganisationTx(tx,ctx,{companyId:p.companyId,asOf:todayInKualaLumpur()})).parentCompanyId:current.parentCompanyId;
-    if(managed?.managed&&canonicalParent!==p.parentCompanyId)throw new Error('The company structure is kept as it is. Change the company\'s Business Unit on the Organization page instead.');
+    if(managed?.managed&&canonicalParent!==p.parentCompanyId)throw new Error('Group structure is managed through reviewed dated changes. Create a reviewed Group structure proposal instead.');
     if(managed?.managed||canonicalParent===p.parentCompanyId)return {id:p.companyId};
     await tx
       .update(company)
