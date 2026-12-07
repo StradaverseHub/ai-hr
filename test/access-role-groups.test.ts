@@ -52,10 +52,11 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 
 type Key='listing'|'role';
-/** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note. */
+/** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
+ * Measured on the CI runner (focused run 47895617592, RG_BUDGET lines): 1 transaction, 2 statements for both pages. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- listing:{transactions:1,statements:12},
- role:{transactions:1,statements:12},
+ listing:{transactions:1,statements:2},
+ role:{transactions:1,statements:2},
 };
 let b:Base,fixture:ScaleFixture;
 const measured:Record<string,{transactions:number;statements:number}>={};
