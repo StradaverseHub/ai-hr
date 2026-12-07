@@ -2,7 +2,7 @@ import {overtimeAssignmentBinding,overtimePolicyBinding,type OvertimeBinding,typ
 /** Structural reader for immutable evidence, never a replay using today's configuration or facts.
  * Passing this parser proves shape/arithmetic consistency only. The server must bind all source,
  * calculation/version/assignment/digest and persisted line identities under its real read authority. */
-import { OVERTIME_ISSUE_CODES, OVERTIME_LIMITS as L, type OvertimeEvaluation, type OvertimeDurationEvaluation, type OvertimeDurationAllocation, type OvertimeClockSpan, type OvertimeFact, type OvertimeExact, type OvertimeIssue, type OvertimeLine, type OvertimeSource, type OvertimeTrace, type OvertimeValue } from './overtime-pattern-model';
+import { OVERTIME_ISSUE_CODES, OVERTIME_LIMITS as L, type OvertimeEvaluation, type OvertimeDurationEvaluation, type OvertimeDurationAllocation, type OvertimeClockSpan, type OvertimeFact, type OvertimeExact, type OvertimeIssue, type OvertimeLine, type OvertimeSource, type OvertimeTrace, type OvertimeValue, type OvertimeQuantity, type OvertimeQuantityUnit, OVERTIME_QUANTITY_UNITS } from './overtime-pattern-model';
 import { overtimeCurrency, overtimeDate, overtimeId, overtimeInteger, overtimeKeys, overtimeList, overtimeObject, overtimeRefuse as fail, overtimeSourceId, overtimeUuid } from './overtime-pattern-schema';
 type Fraction = {
     n: bigint;
@@ -124,6 +124,14 @@ function jsonClone(raw: unknown): unknown {
         fail('limit', 'record', 'Recorded evidence exceeds its serialized size limit.');
     return parsed;
 }
+/** Board 948d1662: a quantity-priced line carries an exact nonnegative converted quantity and no money. */
+function quantity(raw: unknown, path: string, amount: unknown): OvertimeQuantity {
+    const r = overtimeObject(raw, path);
+    overtimeKeys(r, ['unit', 'numerator', 'denominator'], path);
+    if (!OVERTIME_QUANTITY_UNITS.includes(r.unit as OvertimeQuantityUnit) || typeof r.numerator !== 'string' || !/^\d{1,78}$/.test(r.numerator) || typeof r.denominator !== 'string' || !/^[1-9]\d{0,77}$/.test(r.denominator) || amount !== '0')
+        fail('invalid', path, 'Recorded quantity line is malformed.');
+    return { unit: r.unit as OvertimeQuantityUnit, numerator: r.numerator as string, denominator: r.denominator as string };
+}
 function trace(raw: unknown): OvertimeTrace[] {
     return overtimeList(raw, L.operations, 'trace').map((raw, i) => {
         const p = `trace.${i}`, t = overtimeObject(raw, p);
@@ -165,7 +173,7 @@ function recordedEvaluation<B extends OvertimeBinding>(raw:unknown,adapter:Overt
         let previousSegment: string | null = null;
         const lines: OvertimeLine[] = overtimeList(r.lines, L.operations, 'lines').map((raw, i) => {
             const p = `lines.${i}`, l = overtimeObject(raw, p);
-            overtimeKeys(l, ['id', 'source', 'sessionId', 'segmentId', 'rateId', 'tierId', 'mapping', 'rawMinutes', 'eligibleMinutes', 'approvedMinutes', 'payableMinutes', 'gross', 'adjusted', 'amountMinorUnits'], p);
+            overtimeKeys(l, ['id', 'source', 'sessionId', 'segmentId', 'rateId', 'tierId', 'mapping', 'rawMinutes', 'eligibleMinutes', 'approvedMinutes', 'payableMinutes', 'gross', 'adjusted', 'amountMinorUnits', 'quantity'], p);
             const id = text(l.id, p), lineSource = source(l.source);
             if (!sameSource(src, lineSource) || ids.has(id))
                 fail('source', p, 'Duplicate or foreign recorded line.');
@@ -193,7 +201,7 @@ function recordedEvaluation<B extends OvertimeBinding>(raw:unknown,adapter:Overt
             const mapping = { earningItemId: overtimeUuid(m.earningItemId, p), currency: currency.code }, lineApproved = value(l.approvedMinutes, p + '.approvedMinutes'), linePayable = exact(l.payableMinutes, p + '.payableMinutes', 'minutes');
             if (lineApproved.state !== 'known' || compare(fraction(linePayable), fraction(lineApproved.value)) > 0)
                 fail('approval', p, 'Recorded line exceeds its approval attribution.');
-            return { id, source: lineSource, sessionId, segmentId, rateId, tierId, mapping, rawMinutes: value(l.rawMinutes, p + '.rawMinutes'), eligibleMinutes: value(l.eligibleMinutes, p + '.eligibleMinutes'), approvedMinutes: lineApproved, payableMinutes: linePayable, gross: exact(l.gross, p + '.gross', 'money'), adjusted: exact(l.adjusted, p + '.adjusted', 'money'), amountMinorUnits: integer(l.amountMinorUnits, p + '.amountMinorUnits').toString() };
+            return { id, source: lineSource, sessionId, segmentId, rateId, tierId, mapping, rawMinutes: value(l.rawMinutes, p + '.rawMinutes'), eligibleMinutes: value(l.eligibleMinutes, p + '.eligibleMinutes'), approvedMinutes: lineApproved, payableMinutes: linePayable, gross: exact(l.gross, p + '.gross', 'money'), adjusted: exact(l.adjusted, p + '.adjusted', 'money'), amountMinorUnits: integer(l.amountMinorUnits, p + '.amountMinorUnits').toString(), ...(l.quantity === undefined ? {} : { quantity: quantity(l.quantity, p + '.quantity', l.amountMinorUnits) }) };
         });
         if (lines.reduce((n, l) => n + BigInt(l.amountMinorUnits), BigInt('0')) !== amount || compare(total(lines.map(l => l.payableMinutes)), fraction(payableMinutes)) !== 0)
             fail('invalid', 'totals', 'Recorded line totals disagree.');

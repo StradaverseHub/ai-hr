@@ -174,6 +174,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review.
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ // Board 948d1662 — a quantity-priced overtime line (three nullable columns and a CHECK).
+ {idx:12050,version:'7',when:1795495008650,tag:'8650_overtime_line_quantity',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

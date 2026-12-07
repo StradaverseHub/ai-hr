@@ -18,6 +18,11 @@ import { compensationEffectiveOn } from './comp';
 import { packFor } from '../localization/registry';
 import { assertStatutory } from './company-tier';
 import { resolveAssignedPolicy } from './payroll-policy';
+import { deriveIndividualTxnAmountTx } from './pay-components';
+import { isDatabaseError } from '../lib/db-error';
+import { overtimePayItemQuantityUnit } from './overtime-pattern-pay-item';
+import { payComponentAppliesToCompany } from '../lib/pay-component-company';
+import type { PayRule } from './pay-rule';
 import { applyOvertimeCapsDetailed } from './payroll-policy-config';
 import { employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
 import { payrollExcludedDaysTx } from './payroll-exclusion';
@@ -92,6 +97,61 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
 
 export type PayrollOvertimePatternLine={sourceId:string;calculationId:string;formulaBindingId?:string;sourceRevision:number;settlementId:string;employmentId:string;date:string;dayType:'workday'|'rest_day'|'holiday';lineId:string;earningItemId:string;earningItemCode:string;earningItemName:string;treatment:{epf:boolean;socso:boolean;pcb:boolean;hrdf:boolean};floorEvidence:{countryMinimumApplicable:boolean;minimumMinorUnits:string;periodEnd:string};amountMinorUnits:string;payableMinutes:OvertimeExact;evidence:OvertimeLine|{bindingKind:'attendanceFormula';formulaBindingId:string;resultId:string;revisionId:string;mapping:{earningItemId:string;currency:string};quantity:string;unit:string;rate:string|null;sourceHash:string;allocation:{date:string;physicalMinutes:number;countedMinutes:number;amountMinorUnits:string}}};
 export type PayrollOvertimePatternCash={lines:PayrollOvertimePatternLine[];byEmployment:Map<string,PayrollOvertimePatternLine[]>};
+
+/** Board 948d1662 — lines of one calculation before quantity pricing, with the per-date floor checks that run on the
+ * priced amount. A quantity line's amountMinorUnits is '0' until priceQuantityLinesTx fills it. */
+type PreparedOvertimeLines={lines:PayrollOvertimePatternLine[];floors:{keys:string[];minimumMinor:number}[]};
+type Rational={n:bigint;d:bigint};
+const rgcd=(a:bigint,b:bigint):bigint=>{while(b){const c=a%b;a=b;b=c;}return a<BigInt(0)?-a:a;};
+const rat=(n:bigint,d:bigint):Rational=>{const g=rgcd(n,d)||BigInt(1);return {n:n/g,d:d/g};};
+const radd=(a:Rational,b:Rational)=>rat(a.n*b.d+b.n*a.d,a.d*b.d);
+/** The exact quantity a line posts, in the unit its Pay Item prices: hours for Minutes and Hours, days for Days. */
+function pricingQuantity(line:OvertimeLine):{unit:'hours'|'days';value:Rational}|null{
+ const q=line.quantity;if(!q)return null;
+ if(!/^\d{1,78}$/.test(q.numerator)||!/^[1-9]\d{0,77}$/.test(q.denominator))fail('unavailable');
+ const value=rat(BigInt(q.numerator),BigInt(q.denominator));
+ return q.unit==='minutes'?{unit:'hours',value:rat(value.n,value.d*BigInt(60))}:{unit:q.unit,value};
+}
+const lineKey=(l:PayrollOvertimePatternLine)=>l.settlementId+':'+l.lineId;
+/** Price every quantity line once per employee, Pay Item and run: sum the exact quantities, price that sum with the Pay
+ * Item's own quantity pricing (deriveIndividualTxnAmountTx, the one-off transaction's owner: per_hour, per_day or a
+ * formula reading hours/days, Pay Item rounding once to cents), then allocate the cents back to the dated lines by
+ * largest remainder in stable line order, so small differences never build up day by day. Floors then run per date on
+ * the priced amounts, exactly as for money lines. Money lines are untouched. */
+async function priceQuantityLinesTx(tx:Tx,ctx:SessionContext,batch:typeof payrollBatch.$inferSelect,prepared:PreparedOvertimeLines[]):Promise<PayrollOvertimePatternLine[]>{
+ const lines=prepared.flatMap(row=>row.lines);
+ const groups=new Map<string,{employmentId:string;earningItemId:string;unit:'hours'|'days';total:Rational;members:{line:PayrollOvertimePatternLine;value:Rational}[]}>();
+ for(const line of lines){
+  if(!('rateId' in line.evidence))continue;
+  const priced=pricingQuantity(line.evidence);if(!priced)continue;
+  const key=[line.employmentId,line.earningItemId,priced.unit].join('|');
+  const group=groups.get(key)??{employmentId:line.employmentId,earningItemId:line.earningItemId,unit:priced.unit,total:{n:BigInt(0),d:BigInt(1)},members:[]};
+  group.total=radd(group.total,priced.value);group.members.push({line,value:priced.value});groups.set(key,group);
+ }
+ for(const group of [...groups.values()].sort((a,b)=>a.employmentId.localeCompare(b.employmentId)||a.earningItemId.localeCompare(b.earningItemId))){
+  if(group.total.n<=BigInt(0))continue;
+  let priced;
+  try{priced=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:group.earningItemId,employmentId:group.employmentId,companyId:batch.companyId,payPeriod:batch.payPeriod,quantity:Number(group.total.n)/Number(group.total.d),unit:group.unit});}
+  catch(error){if(isDatabaseError(error))throw error;fail('mapping');}
+  if(!priced.derived||priced.zeroDivisor||priced.inputUnit!==group.unit||!Number.isFinite(priced.amount)||priced.amount<0)fail('mapping');
+  const cents=BigInt(Math.round(priced.amount*100));
+  // Largest remainder over exact shares: floor(cents x share / total), the residual to the largest fractions, ties in
+  // stable line order (settlement, then line identity).
+  const members=[...group.members].sort((a,b)=>lineKey(a.line)<lineKey(b.line)?-1:lineKey(a.line)>lineKey(b.line)?1:0);
+  const shares=members.map(m=>{const num=cents*m.value.n*group.total.d,den=m.value.d*group.total.n;return {m,floor:num/den,rest:rat(num%den,den)};});
+  let residual=cents-shares.reduce((sum,row)=>sum+row.floor,BigInt(0));
+  const order=[...shares].sort((a,b)=>{const c=b.rest.n*a.rest.d-a.rest.n*b.rest.d;return c>BigInt(0)?1:c<BigInt(0)?-1:0;});
+  for(const row of order){if(residual<=BigInt(0))break;row.floor+=BigInt(1);residual-=BigInt(1);}
+  if(residual!==BigInt(0))fail('unavailable');
+  for(const row of shares)row.m.line.amountMinorUnits=row.floor.toString();
+ }
+ const byKey=new Map(lines.map(line=>[lineKey(line),line]));
+ for(const {floors}of prepared)for(const floor of floors){
+  const amount=floor.keys.reduce((sum,key)=>{const line=byKey.get(key);if(!line)fail('unavailable');return sum+minorNumber(line.amountMinorUnits);},0);
+  if(amount<floor.minimumMinor)fail('statutoryFloor');
+ }
+ return lines;
+}
 
 type CalculationRead=NonNullable<Awaited<ReturnType<typeof readOvertimeCalculationTx>>>;
 /** Verify the original immutable definition against matched canonical inputs; never reprice with today's policy. */
@@ -181,6 +241,9 @@ async function targetTx(tx:Tx,ctx:SessionContext,p:{batchId:string;employmentId:
  return batch;
 }
 async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:typeof payrollBatch.$inferSelect,settlementId:string):Promise<PayrollOvertimePatternLine[]>{
+ return priceQuantityLinesTx(tx,ctx,batch,[await preparedLinesTx(tx,ctx,r,batch,settlementId)]);
+}
+async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:typeof payrollBatch.$inferSelect,settlementId:string):Promise<PreparedOvertimeLines>{
  const bound=await boundCalculationTx(tx,ctx,r),calculationId=bound.calculationId;
  type Allocation={sequence:number;date:string;dayType:'workday'|'rest_day'|'holiday';minutes:OvertimeExact;amountMinorUnits:string;lines:OvertimeLine[]};
  const allocations:Allocation[]=[];
@@ -217,12 +280,15 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
    ||item.includedInEpf!==seed.includedInEpf||item.includedInSocsoEis!==seed.includedInSocsoEis
    ||item.includedInPcb!==seed.includedInPcb||item.includedInHrdfBase!==seed.includedInHrdfBase||item.epfBonus2012
    ||item.pcbExemptionCode||item.pcbRemunerationType==='optional_deduction'||item.pcbRemunerationType==='normal')fail('mapping');
+  // 948d1662 — a quantity line needs a Pay Item that prices its unit (hours or days) for the run's company.
+  const quantity=pricingQuantity(line);
+  if(quantity&&(overtimePayItemQuantityUnit({...item,rule:item.rule as PayRule|null})!==quantity.unit||!payComponentAppliesToCompany(item,batch.companyId)))fail('mapping');
  }
  const end=periodEnd(batch.payPeriod),comps=await tx.select().from(compensation)
   .where(and(eq(compensation.employmentId,r.source.employmentId),compensationEffectiveOn(end))).limit(2);
  if(comps.length!==1||comps[0].currency!==entity.currency)fail('unavailable');
  const rules=await pack.payroll.loadRuleset(tx,{asOf:end}),cfg=(await resolveAssignedPolicy(tx,r.source.employmentId))?.config??null;
- const result:PayrollOvertimePatternLine[]=[];
+ const result:PayrollOvertimePatternLine[]=[],floors:PreparedOvertimeLines['floors']=[];
  for(const allocation of allocations){
   const minimum=pack.payroll.overtimePay({monthlyWages:round2(Number(comps[0].basicSalary)+Number(comps[0].monthlyAllowance??0)),
    days:[{dayType:allocation.dayType,minutes:exactNumber(allocation.minutes)}],wageCeiling:rules.ot.wageCeiling,
@@ -231,7 +297,8 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
   // actual dated part. Above-ceiling contractual money is not replaced by a fabricated floor.
   const floor=minimum.eligible?applyOvertimeCapsDetailed({overtime:{multiplier:cfg?.overtime?.multiplier}},
    {workday:minimum.workday,restDay:minimum.restDay,holiday:minimum.holiday,workedOtHours:0}).capped:0;
-  if(minorNumber(allocation.amountMinorUnits)<Math.round(floor*100))fail('statutoryFloor');
+  // 948d1662 — checked on the priced amount (after quantity pricing) in priceQuantityLinesTx; a money line's amount is final.
+  floors.push({keys:allocation.lines.map(line=>settlementId+':'+line.id),minimumMinor:Math.round(floor*100)});
   for(const line of allocation.lines)result.push({sourceId:r.source.id,calculationId,sourceRevision:r.source.revision,settlementId,
    employmentId:r.source.employmentId,date:allocation.date,dayType:allocation.dayType,lineId:line.id,
    earningItemId:line.mapping.earningItemId,earningItemCode:byId.get(line.mapping.earningItemId)!.code,
@@ -240,12 +307,12 @@ async function pricedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:ty
    floorEvidence:{countryMinimumApplicable:minimum.eligible,minimumMinorUnits:String(Math.round(floor*100)),periodEnd:end},
    amountMinorUnits:line.amountMinorUnits,payableMinutes:line.payableMinutes,evidence:line});
  }
- return result;
+ return {lines:result,floors};
 }
 
 /** Retained obligations remain readable after Attendance module removal. No employee/source locks here. */
 export async function readPayrollOvertimePatternCashTx(tx:Tx,ctx:SessionContext,p:{batchId:string}):Promise<PayrollOvertimePatternCash>{
- const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const lines:PayrollOvertimePatternLine[]=[];const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
+ const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const lines:PayrollOvertimePatternLine[]=[];const pending:PreparedOvertimeLines[]=[];let batchRow:typeof payrollBatch.$inferSelect|undefined;const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
  for(const claim of claims){
   if(claim.settlement.formulaBindingId){const bindingId=claim.settlement.formulaBindingId;let proof=formulaBindings.get(bindingId);if(!proof){const [batch]=await tx.select().from(payrollBatch).where(eq(payrollBatch.id,p.batchId));if(!batch)fail('unavailable');proof=await readAttendanceFormulaOvertimeBindingTx(tx,ctx,bindingId,batch);formulaBindings.set(bindingId,proof);}
    const day=proof.days.find(day=>day.sourceId===claim.source.id);if(!day)fail('coverage');
@@ -262,8 +329,9 @@ export async function readPayrollOvertimePatternCashTx(tx:Tx,ctx:SessionContext,
   if(contribution.calculation?.id!==calculation.id)fail('stale');
   await targetTx(tx,ctx,{batchId:p.batchId,employmentId:claim.source.employmentId,date:claim.source.attendanceDate,
    dates:calculationDates(contribution),companyId:claim.source.companyId,status:b.status==='draft'||b.status==='processing'?b.status:'processed'});
-  lines.push(...await pricedLinesTx(tx,ctx,contribution,b,claim.settlement.id));
+  pending.push(await preparedLinesTx(tx,ctx,contribution,b,claim.settlement.id));batchRow=b;
  }
+ if(pending.length)lines.push(...await priceQuantityLinesTx(tx,ctx,batchRow!,pending));
  const byEmployment=new Map<string,PayrollOvertimePatternLine[]>();for(const line of lines){const list=byEmployment.get(line.employmentId)??[];list.push(line);byEmployment.set(line.employmentId,list);}return {lines,byEmployment};
 }
 

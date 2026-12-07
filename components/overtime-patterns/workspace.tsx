@@ -23,7 +23,7 @@ import {overtimeDayTypes,withOvertimeDayTypes} from '@/lib/overtime-pattern-guid
 import {useOvertimeChoiceText} from './choice-label';
 import {OvertimeSetupSummary} from './setup-summary';
 import {OvertimeIssues} from './calculation-result';
-import {OvertimeSettingsTable} from './overtime-settings';
+import {OvertimeSettingsPostingPreview,OvertimeSettingsTable} from './overtime-settings';
 import {OvertimeEligibilityStep,useEligibilitySummary,type OvertimeEmployeeOption} from './eligibility-step';
 import {OvertimeEligibilityPreviewPanel} from './eligibility-preview';
 import {todayInKualaLumpur} from '@/lib/hr-date';
@@ -73,7 +73,8 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const choiceText=useOvertimeChoiceText();
   const summary=useEligibilitySummary();
   const [pattern,setPattern]=useState<OvertimePattern>(()=>initialDefinition);
-  const [settings,setSettings]=useState<OvertimeSettings|null>(()=>definitionToOvertimeSettings(initialDefinition));
+  // 948d1662: a saved Pay Item is kept on a projected older draft only when it pays by hours (the table's Minutes/Hours units).
+  const [settings,setSettings]=useState<OvertimeSettings|null>(()=>definitionToOvertimeSettings(initialDefinition,id=>setup.payItems.some(item=>item.id===id&&item.unit==='hours')));
   const [code,setCode]=useState(detail?.pattern.code??'');
   const [name,setName]=useState(version?.name??overtimeStarter(starterKey)?.name??'');
   const [description,setDescription]=useState(version?.description??'');
@@ -152,9 +153,9 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   function moveTab(next:Section) {setSection(next);}
   const settingsSummary=useMemo(()=>{
     if(!settings)return t('previewStep.customSettings');
-    const rows=settings.rows.map(row=>t('previewStep.settingsRow',{from:row.from||'0:00',to:row.to||t('settingsTable.noLimit'),rate:row.rate||'—',rest:row.restRate||row.rate||'—',ph:row.phRate||row.rate||'—'}));
-    return [...rows,settings.monthlyHours?t('previewStep.hourlyBasis',{hours:settings.monthlyHours}):null].filter(Boolean).join('; ');
-  },[settings,t]);
+    const rows=settings.rows.map(row=>t('previewStep.settingsRow',{from:row.from||'0',to:row.to||t('settingsTable.noLimit'),unit:row.unit?t(`settingsTable.units.${row.unit}`):'—',item:setup.payItems.find(item=>item.id===row.earningItemId)?.label??'—'}));
+    return [...rows,settings.dayHours?t('previewStep.dayBasis',{hours:settings.dayHours}):null].filter(Boolean).join('; ');
+  },[settings,setup.payItems,t]);
   const localIssues=[
     ...(dirty&&editable?[t('previewStep.unsaved')]:[]),
     ...(!companyIds.length?[t('previewStep.noCompanies')]:[]),
@@ -190,8 +191,8 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
         <div role="tabpanel" id="ot-panel-basic" aria-labelledby="ot-tab-basic" hidden={section!=='basic'} className="space-y-4 rounded-xl border border-border bg-card p-5">
           <div className="grid gap-4 sm:grid-cols-2"><div><Field label={t('guided.patternLabel')}><input required className={inputCls} maxLength={64} value={code} readOnly={Boolean(detail)} onChange={event=>setCode(event.target.value)}/></Field><p className="mt-1 text-xs text-muted-foreground">{t('editor.codeHelp')}</p></div><Field label={t('guided.patternName')}><input required className={inputCls} maxLength={160} value={name} onChange={event=>setName(event.target.value)}/></Field></div>
           <Field label={t('description')}><textarea className={inputCls} rows={3} maxLength={2000} value={description} onChange={event=>setDescription(event.target.value)}/></Field>
-          <fieldset className="space-y-2"><legend className="text-sm font-medium">{t('guided.dayTypes')}</legend><div className="flex flex-wrap gap-4">{(setup.choices.dayType??[]).map(option=><label key={option.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={overtimeDayTypes(pattern.eligibility)?.includes(option.id)??false} onChange={event=>{const selected=overtimeDayTypes(pattern.eligibility)??[];setPattern(withOvertimeDayTypes(pattern,event.target.checked?[...selected,option.id]:selected.filter(id=>id!==option.id)));}}/>{choiceText('dayType',option)}</label>)}</div>{overtimeDayTypes(pattern.eligibility)===null?<p className="text-xs text-muted-foreground">{t('guided.dayTypesAdvanced')}</p>:null}</fieldset>
-          {settings?<OvertimeSettingsTable value={settings} onChange={setSettings} earningItems={setup.earningItems} disabled={!editable}/>:<div className="space-y-2 rounded-xl border border-border p-4"><h3 className="font-semibold">{t('settingsTable.title')}</h3><p className="text-sm text-muted-foreground">{t('settingsTable.custom')}</p><OvertimeSetupSummary name={name} code={code} description={description} pattern={pattern} choices={choices} assignments={[]} earningItems={setup.earningItems} onEdit={()=>{}}/></div>}
+          <fieldset className="space-y-2"><legend className="text-sm font-medium">{t('guided.dayTypes')}</legend><div className="flex flex-wrap gap-4">{(setup.choices.dayType??[]).map(option=><label key={option.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={overtimeDayTypes(pattern.eligibility)?.includes(option.id)??false} onChange={event=>{const selected=overtimeDayTypes(pattern.eligibility)??[];setPattern(withOvertimeDayTypes(pattern,event.target.checked?[...selected,option.id]:selected.filter(id=>id!==option.id)));}}/>{choiceText('dayType',option)}</label>)}</div>{overtimeDayTypes(pattern.eligibility)===null?<p className="text-xs text-muted-foreground">{t('guided.dayTypesAdvanced')}</p>:<p className="text-xs text-muted-foreground">{t('guided.dayTypesNotPaid')}</p>}</fieldset>
+          {settings?<OvertimeSettingsTable value={settings} onChange={setSettings} payItems={setup.payItems} companyIds={companyIds} disabled={!editable}/>:<div className="space-y-2 rounded-xl border border-border p-4"><h3 className="font-semibold">{t('settingsTable.title')}</h3><p className="text-sm text-muted-foreground">{t('settingsTable.custom')}</p><OvertimeSetupSummary name={name} code={code} description={description} pattern={pattern} choices={choices} assignments={[]} earningItems={setup.earningItems} onEdit={()=>{}}/></div>}
           {hasAdvancedEligibility(pattern)?<details className="rounded-xl border border-border p-4"><summary className="cursor-pointer text-sm font-medium">{t('editor.advancedConditions')}</summary><p className="mt-2 text-xs text-muted-foreground">{t('editor.advancedConditionsHelp')}</p><fieldset disabled className="mt-3"><OvertimeEligibilitySection pattern={pattern} onChange={()=>{}} choices={choices}/></fieldset></details>:null}
         </div>
         <div role="tabpanel" id="ot-panel-eligibility" aria-labelledby="ot-tab-eligibility" hidden={section!=='eligibility'} className="space-y-4 rounded-xl border border-border bg-card p-5">
@@ -212,6 +213,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
       </div></details>;})}
     </section>:null}
     <div role="tabpanel" id="ot-panel-preview" aria-labelledby="ot-tab-preview" hidden={section!=='preview'} className="space-y-5 rounded-xl border border-border bg-card p-5">
+      {section==='preview'&&settings?<OvertimeSettingsPostingPreview value={settings} payItems={setup.payItems} dayTypes={(setup.choices.dayType??[]).map(option=>({id:option.id,label:choiceText('dayType',option)}))} includedDayTypes={overtimeDayTypes(pattern.eligibility)}/>:null}
       {section==='preview'?<OvertimeEligibilityPreviewPanel preview={preview} loading={previewLoading} failed={previewFailed} onRefresh={()=>loadPreview()} search={previewSearch} onSearch={setPreviewSearch} onNextPage={()=>preview?.nextCursor&&loadPreview(preview.nextCursor)} settingsSummary={settingsSummary} localIssues={localIssues} details={details}/>:null}
       <p className="text-sm text-muted-foreground">{summary({code,companyNames:companyIds.map(companyName),planned,label:(field,id)=>criterionLabel(field,id),employees:planned.employmentIds.length})}</p>
       {editable?<div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{t('editor.activateHelp')}</span><div className="flex flex-wrap gap-2"><ActionButton guardNavigation aria-busy={pending} type="button" className={button} disabled={pending} onClick={save}>{t('saveDraft')}</ActionButton><ActionButton guardNavigation aria-busy={pending} type="button" className={btnPrimary} disabled={pending||!canActivate} onClick={activate}>{planned.from?t('editor.activateFrom',{date:planned.from}):t('activate')}</ActionButton></div></div>:null}

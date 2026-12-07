@@ -382,6 +382,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ // Board 948d1662 — a quantity-priced overtime line (no company or tenant key).
+ {idx:12050,version:'7',when:1795495008650,tag:'8650_overtime_line_quantity',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

@@ -31310,12 +31310,15 @@
     "reasonHistoricalSchedule": "Không có chính sách lịch làm việc trong quá khứ cho công ty/ngày này. Nhân sự phải xác nhận lịch; không được thay bằng ngày làm việc của công ty hiện tại."
   },
   "overtimePatterns": {
+    "quantityPricedInPayroll": "Được Bảng lương tính tiền theo Khoản lương",
     "noActiveAdminScope": "Chọn một công ty đang hoạt động mà bạn có quyền quản trị trong bộ chọn công ty để xem và quản lý Mẫu làm thêm giờ.",
     "loadFailureTitle": "Không tải được Mẫu làm thêm giờ",
     "loadFailureHelp": "Hãy thử lại. Nếu sự cố tiếp diễn, cung cấp mã bên dưới cho bộ phận hỗ trợ.",
     "retryLoad": "Thử lại",
     "supportReference": "Mã hỗ trợ: {reference}",
     "guided": {
+      "dayTypesNotPaid": "Tăng ca vào loại ngày không được đánh dấu sẽ không được mẫu này chi trả.",
+      "quantityPayment": "Trả theo số lượng: cài đặt riêng của Khoản lương trong Bảng lương quyết định số tiền.",
       "comparisonAmount": "Số tiền so sánh",
       "eligibilityConditions": "Điều kiện đủ tiêu chuẩn",
       "advancedCondition": "Công thức điều kiện nâng cao",
@@ -31599,6 +31602,7 @@
       "moneyPerHour": "Tiền mỗi giờ"
     },
     "methods": {
+      "quantity": "Số lượng vào Khoản lương",
       "hourly": "Mức trả mỗi giờ",
       "flat": "Số tiền cố định",
       "formula": "Công thức cấu hình"
@@ -31914,52 +31918,81 @@
     "legacyMovedHelp": "Các mức, đơn giá, cách làm tròn và cài đặt tăng ca sớm này được chuyển từ Nhóm lịch sang đây. Giao diện và cách hoạt động giữ nguyên; mỗi lần lưu được giữ thành một phiên bản mới của mẫu này.",
     "legacyGroupGone": "Nhóm lịch của mẫu này không còn tồn tại, nên không thể sửa các mức tăng ca. Các phiên bản trước vẫn được giữ.",
     "settingsTable": {
-      "title": "Cài đặt làm thêm giờ",
-      "help": "Cùng bảng khoảng giờ như Nhóm lịch làm việc > Làm thêm giờ. Các hàng bắt đầu từ 0:00 và nối tiếp nhau; để trống \"Đến\" nghĩa là không giới hạn. Để trống hệ số ngày nghỉ hằng tuần/ngày không làm việc hoặc ngày lễ thì dùng Hệ số OT.",
+      "title": "Cài đặt tăng ca",
+      "help": "Các khoảng số phút tăng ca trong một ngày. Khoảng đầu tiên bắt đầu từ 0, mỗi khoảng bắt đầu một phút sau khi khoảng trước kết thúc, và ô \"Đến\" để trống ở khoảng cuối nghĩa là không giới hạn. Tăng ca của mỗi ngày chỉ rơi vào đúng một khoảng, và khoảng đó quyết định cách làm tròn, đơn vị ghi nhận và Khoản lương. Cùng các khoảng này áp dụng cho mọi loại ngày được đánh dấu ở trên.",
       "columns": {
-        "from": "Từ",
-        "to": "Đến",
-        "rate": "Hệ số OT",
-        "restRate": "Hệ số ngày nghỉ / ngày không làm việc",
-        "phRate": "Hệ số ngày lễ",
+        "from": "Từ (phút)",
+        "to": "Đến (phút)",
         "rounding": "Làm tròn",
-        "roundTo": "Làm tròn đến",
-        "remove": "Xóa hàng"
+        "roundTo": "Làm tròn đến (phút)",
+        "unit": "Đơn vị quy đổi",
+        "payItem": "Khoản lương",
+        "remark": "Ghi chú",
+        "remove": "Xóa dòng"
       },
       "aria": {
-        "from": "Hàng {row} từ",
-        "to": "Hàng {row} đến",
-        "rate": "Hàng {row} hệ số OT",
-        "restRate": "Hàng {row} hệ số ngày nghỉ hoặc ngày không làm việc",
-        "phRate": "Hàng {row} hệ số ngày lễ",
-        "rounding": "Hàng {row} làm tròn",
-        "roundTo": "Hàng {row} làm tròn đến"
+        "from": "Dòng {row} từ phút",
+        "to": "Dòng {row} đến phút",
+        "rounding": "Dòng {row} làm tròn",
+        "roundTo": "Dòng {row} làm tròn đến phút",
+        "unit": "Dòng {row} đơn vị quy đổi",
+        "payItem": "Dòng {row} Khoản lương",
+        "remark": "Dòng {row} ghi chú"
       },
       "noLimit": "Không giới hạn",
-      "sameAsRate": "Giống Hệ số OT",
       "roundingModes": {
         "none": "Không làm tròn",
         "down": "Làm tròn xuống",
         "up": "Làm tròn lên"
       },
-      "remove": "Xóa",
-      "addRow": "+ Thêm hàng",
-      "monthlyHours": "Lương theo giờ",
-      "hourlyBasis": "(Lương cơ bản + phụ cấp cố định hằng tháng) ÷",
-      "hoursAMonth": "giờ mỗi tháng",
-      "earningItem": "Được trả trong Bảng lương dưới dạng",
-      "chooseEarningItem": "Chọn khoản mục lương",
-      "problems": {
-        "rowsRequired": "Hãy thêm ít nhất một hàng.",
-        "firstFrom": "Hàng đầu tiên bắt đầu từ 0:00.",
-        "gap": "Mỗi hàng bắt đầu từ nơi hàng trước kết thúc, và kết thúc sau thời điểm bắt đầu (h:mm).",
-        "openEnded": "Hàng cuối có giờ \"Đến\"; phần làm thêm vượt quá mốc đó sẽ được giữ lại để xem xét. Để trống \"Đến\" ở hàng cuối nếu không giới hạn.",
-        "rate": "Hệ số là số từ 0 đến 99.99, tối đa hai chữ số thập phân.",
-        "roundTo": "Nhập giờ Làm tròn đến (h:mm) cho các hàng có làm tròn.",
-        "monthlyHours": "Nhập số giờ mỗi tháng dùng để chia lương theo giờ (ví dụ 208). Hệ thống không tự chọn thay bạn.",
-        "earningItem": "Chọn khoản mục lương dùng để trả tiền làm thêm giờ."
+      "units": {
+        "minutes": "Phút",
+        "hours": "Giờ",
+        "days": "Ngày"
       },
-      "custom": "Các cài đặt đã lưu này dùng những tùy chọn mà bảng không hiển thị được (ví dụ công thức, số tiền cố định, khung giờ hoặc mức trần). Chúng được giữ nguyên như đã lưu và chỉ hiển thị để xem."
+      "chooseUnit": "Chọn đơn vị",
+      "choosePayItem": "Chọn Khoản lương",
+      "unavailablePayItem": "Khoản lương đã lưu (không còn được cung cấp)",
+      "optional": "Không bắt buộc",
+      "remove": "Xóa",
+      "addRow": "+ Thêm dòng",
+      "dayHours": "Số giờ trong một ngày (chỉ khi một khoảng dùng Ngày)",
+      "hoursInADay": "giờ",
+      "dayHoursHelp": "Ngày = số phút đã làm tròn ÷ (số giờ này × 60). Hệ thống không bao giờ tự chọn con số này thay bạn.",
+      "moneyFromPayItem": "Số tiền lấy từ cài đặt riêng của từng Khoản lương trong Bảng lương (ví dụ mức theo giờ hoặc theo ngày). Bảng này chỉ quyết định ghi nhận bao nhiêu thời gian và theo đơn vị nào.",
+      "noPayItems": "Chưa có Khoản lương tăng ca đang hoạt động nào trả theo giờ hoặc theo ngày áp dụng cho các công ty này. Hãy thiết lập trước trong Bảng lương > Khoản lương.",
+      "problems": {
+        "rowsRequired": "Thêm ít nhất một khoảng.",
+        "whole": "Từ, Đến và Làm tròn đến là số phút nguyên.",
+        "firstFrom": "Khoảng đầu tiên bắt đầu từ 0.",
+        "gap": "Mỗi khoảng bắt đầu một phút sau khi khoảng trước kết thúc, không có khoảng trống hay chồng lấn.",
+        "order": "Giá trị Đến của một khoảng không nhỏ hơn Từ.",
+        "openEnded": "Khoảng cuối có giá trị \"Đến\"; phần tăng ca vượt quá sẽ được giữ lại để xem xét. Để trống \"Đến\" cuối cùng để không giới hạn.",
+        "roundTo": "Nhập Làm tròn đến lớn hơn 0 phút cho các khoảng có làm tròn.",
+        "unit": "Chọn Đơn vị quy đổi cho mọi khoảng.",
+        "earningItem": "Chọn Khoản lương cho mọi khoảng.",
+        "dayHours": "Nhập số giờ trong một ngày (lớn hơn 0 và tối đa 24) khi một khoảng dùng Ngày.",
+        "remark": "Ghi chú tối đa 500 ký tự."
+      },
+      "custom": "Các cài đặt đã lưu này dùng những tùy chọn mà bảng không thể hiển thị (ví dụ công thức, số tiền cố định, khung giờ hoặc mức trần). Chúng được giữ nguyên như đã lưu và chỉ hiển thị để xem.",
+      "posting": {
+        "title": "Tăng ca của một ngày được ghi nhận như thế nào",
+        "help": "Thử số phút tăng ca và loại ngày để xem khoảng áp dụng, số phút sau khi làm tròn, số lượng ghi nhận và Khoản lương. Bảng lương tính tiền cho số lượng chính xác theo cài đặt riêng của Khoản lương.",
+        "minutes": "Số phút tăng ca",
+        "dayType": "Loại ngày",
+        "notIncluded": "Loại ngày này không được đánh dấu, nên mẫu này không trả tăng ca cho ngày đó.",
+        "incomplete": "Hoàn thành bảng Cài đặt tăng ca để xem kết quả.",
+        "range": "Khoảng",
+        "rangeValue": "{from} đến {to}",
+        "noLimit": "không giới hạn",
+        "rounded": "Số phút sau khi làm tròn",
+        "roundedValue": "{minutes} phút",
+        "quantity": "Số lượng ghi nhận",
+        "payItem": "Khoản lương",
+        "nothingPosted": "Không ghi nhận",
+        "unavailablePayItem": "Khoản lương đã lưu (không còn được cung cấp)",
+        "noPayItem": "Chưa chọn Khoản lương"
+      }
     },
     "eligibilityStep": {
       "companies": "Công ty *",
@@ -32023,8 +32056,8 @@
       "noEmployees": "Chưa có nhân viên nào khớp.",
       "nextPage": "Trang sau",
       "customSettings": "Cài đặt đã lưu (chỉ xem)",
-      "settingsRow": "{from}-{to} ở mức {rate} (nghỉ/không làm việc {rest}, ngày lễ {ph})",
-      "hourlyBasis": "lương theo giờ ÷ {hours} giờ mỗi tháng",
+      "settingsRow": "{from}-{to} phút: {unit} vào {item}",
+      "dayBasis": "một ngày = {hours} giờ",
       "unsaved": "Có thay đổi chưa lưu. Hãy lưu bản nháp trước khi bật.",
       "noCompanies": "Hãy chọn ít nhất một công ty trong Điều kiện áp dụng.",
       "noFrom": "Hãy chọn ngày Áp dụng từ trong Điều kiện áp dụng.",

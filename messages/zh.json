@@ -31310,12 +31310,15 @@
     "reasonHistoricalSchedule": "该公司和日期的历史工作排班政策不可用。人力资源部门须确认当时的排班，不能套用现雇主的工作日。"
   },
   "overtimePatterns": {
+    "quantityPricedInPayroll": "由薪资项目在薪资模块中计价",
     "noActiveAdminScope": "请在公司选择器中选择您有管理权限的有效公司，以查看和维护加班模式。",
     "loadFailureTitle": "无法加载加班模式",
     "loadFailureHelp": "请重试。如果问题持续，请向支持人员提供以下编号。",
     "retryLoad": "重试",
     "supportReference": "支持编号：{reference}",
     "guided": {
+      "dayTypesNotPaid": "未勾选的日期类型上的加班不由本方案支付。",
+      "quantityPayment": "按数量支付：金额由薪资项目在薪资模块中的自身设置决定。",
       "comparisonAmount": "比较金额",
       "eligibilityConditions": "资格条件",
       "advancedCondition": "高级条件公式",
@@ -31599,6 +31602,7 @@
       "moneyPerHour": "每小时金额"
     },
     "methods": {
+      "quantity": "按数量记入薪资项目",
       "hourly": "按小时费率",
       "flat": "固定金额",
       "formula": "配置公式"
@@ -31915,51 +31919,80 @@
     "legacyGroupGone": "此模式对应的排班组已不存在，因此无法编辑其加班区间。之前的版本仍会保留。",
     "settingsTable": {
       "title": "加班设置",
-      "help": "与排班组 > 加班相同的时数区间表。各行从 0:00 开始并首尾相接；“至”留空表示无上限。休息日/非工作日或公共假日费率留空时，使用加班费率。",
+      "help": "按一天加班分钟数划分的区间。第一个区间从 0 开始，每个区间在上一个区间结束后的下一分钟开始，最后一个区间的“至”留空表示无上限。每天的加班只会落入一个区间，由该区间决定取整方式、记入的单位和薪资项目。同一组区间适用于上方勾选的所有日期类型。",
       "columns": {
-        "from": "从",
-        "to": "至",
-        "rate": "加班费率",
-        "restRate": "休息日/非工作日费率",
-        "phRate": "公共假日费率",
-        "rounding": "舍入",
-        "roundTo": "舍入到",
+        "from": "从（分钟）",
+        "to": "至（分钟）",
+        "rounding": "取整",
+        "roundTo": "取整到（分钟）",
+        "unit": "换算单位",
+        "payItem": "薪资项目",
+        "remark": "备注",
         "remove": "删除行"
       },
       "aria": {
-        "from": "第 {row} 行起始",
-        "to": "第 {row} 行结束",
-        "rate": "第 {row} 行加班费率",
-        "restRate": "第 {row} 行休息日或非工作日费率",
-        "phRate": "第 {row} 行公共假日费率",
-        "rounding": "第 {row} 行舍入",
-        "roundTo": "第 {row} 行舍入到"
+        "from": "第 {row} 行起始分钟",
+        "to": "第 {row} 行结束分钟",
+        "rounding": "第 {row} 行取整",
+        "roundTo": "第 {row} 行取整到分钟",
+        "unit": "第 {row} 行换算单位",
+        "payItem": "第 {row} 行薪资项目",
+        "remark": "第 {row} 行备注"
       },
       "noLimit": "无上限",
-      "sameAsRate": "与加班费率相同",
       "roundingModes": {
-        "none": "不舍入",
-        "down": "向下舍入",
-        "up": "向上舍入"
+        "none": "不取整",
+        "down": "向下取整",
+        "up": "向上取整"
       },
+      "units": {
+        "minutes": "分钟",
+        "hours": "小时",
+        "days": "天"
+      },
+      "chooseUnit": "选择单位",
+      "choosePayItem": "选择薪资项目",
+      "unavailablePayItem": "已保存的薪资项目（已不再提供）",
+      "optional": "可选",
       "remove": "删除",
       "addRow": "+ 添加行",
-      "monthlyHours": "时薪",
-      "hourlyBasis": "（基本工资 + 固定月度津贴）÷",
-      "hoursAMonth": "小时/月",
-      "earningItem": "在薪资中以此项目发放",
-      "chooseEarningItem": "选择薪资项目",
+      "dayHours": "一天的小时数（仅当区间使用“天”时）",
+      "hoursInADay": "小时",
+      "dayHoursHelp": "天数 = 取整后分钟数 ÷（此小时数 × 60）。系统绝不会替您选择这个数字。",
+      "moneyFromPayItem": "金额来自每个薪资项目在薪资模块中的自身设置（例如每小时或每天的费率）。本表只决定记入多少时间以及使用哪个单位。",
+      "noPayItems": "这些公司尚无按小时或按天计薪的有效加班薪资项目。请先在 薪资 > 薪资项目 中设置。",
       "problems": {
-        "rowsRequired": "请至少添加一行。",
-        "firstFrom": "第一行从 0:00 开始。",
-        "gap": "每一行都从上一行结束的位置开始，并在开始之后结束 (h:mm)。",
-        "openEnded": "最后一行设有“至”时间；超出该时间的加班将留待审核。如无上限，请将最后一行的“至”留空。",
-        "rate": "费率为 0 至 99.99 的数字，最多两位小数。",
-        "roundTo": "请为需要舍入的行填写“舍入到”时间 (h:mm)。",
-        "monthlyHours": "请填写时薪所除以的每月小时数（例如 208）。系统不会替您选择。",
-        "earningItem": "请选择发放加班费所用的薪资项目。"
+        "rowsRequired": "请至少添加一个区间。",
+        "whole": "从、至和取整到必须是整数分钟。",
+        "firstFrom": "第一个区间从 0 开始。",
+        "gap": "每个区间在上一个区间结束后的下一分钟开始，不能有间隔或重叠。",
+        "order": "区间的“至”不能小于“从”。",
+        "openEnded": "最后一个区间有“至”值；超出部分的加班会被暂留待审核。将最后的“至”留空表示无上限。",
+        "roundTo": "对需要取整的区间，请输入大于 0 分钟的取整值。",
+        "unit": "请为每个区间选择换算单位。",
+        "earningItem": "请为每个区间选择薪资项目。",
+        "dayHours": "当区间使用“天”时，请输入一天的小时数（大于 0 且不超过 24）。",
+        "remark": "备注最多 500 个字符。"
       },
-      "custom": "这些已保存的设置使用了表格无法显示的选项（例如公式、固定金额、时间段或上限）。它们会按原样保留，并以只读方式显示。"
+      "custom": "这些已保存的设置使用了表格无法显示的选项（例如公式、固定金额、时段或上限）。它们按保存时原样保留，并以只读方式显示。",
+      "posting": {
+        "title": "一天的加班如何记入",
+        "help": "输入一天的加班分钟数和日期类型，查看适用的区间、取整后的分钟数、记入的数量和薪资项目。薪资模块按薪资项目自身的设置为精确数量计价。",
+        "minutes": "加班分钟数",
+        "dayType": "日期类型",
+        "notIncluded": "此日期类型未勾选，因此本方案不支付其加班。",
+        "incomplete": "请完成加班设置表格以查看结果。",
+        "range": "区间",
+        "rangeValue": "{from} 至 {to}",
+        "noLimit": "无上限",
+        "rounded": "取整后分钟数",
+        "roundedValue": "{minutes} 分钟",
+        "quantity": "记入数量",
+        "payItem": "薪资项目",
+        "nothingPosted": "不记入",
+        "unavailablePayItem": "已保存的薪资项目（已不再提供）",
+        "noPayItem": "未选择薪资项目"
+      }
     },
     "eligibilityStep": {
       "companies": "公司 *",
@@ -32023,8 +32056,8 @@
       "noEmployees": "暂无匹配的员工。",
       "nextPage": "下一页",
       "customSettings": "已保存的设置（只读）",
-      "settingsRow": "{from}-{to}，费率 {rate}（休息日/非工作日 {rest}，公共假日 {ph}）",
-      "hourlyBasis": "时薪 ÷ 每月 {hours} 小时",
+      "settingsRow": "{from}-{to} 分钟：以{unit}记入 {item}",
+      "dayBasis": "一天 = {hours} 小时",
       "unsaved": "有尚未保存的更改。启用前请先保存草稿。",
       "noCompanies": "请在适用条件中至少选择一家公司。",
       "noFrom": "请在适用条件中选择适用起始日期。",
