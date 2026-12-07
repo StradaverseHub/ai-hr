@@ -36386,7 +36386,19 @@
       "reason": "Reason (required, at least 10 characters)",
       "cancelledBy": "Cancelled {date} by {name}: {reason}",
       "cancelledOn": "Cancelled {date}: {reason}",
-      "cancelledSaved": "Review cancelled. Its recommendations and approvals are kept read-only."
+      "cancelledSaved": "Review cancelled. Its recommendations and approvals are kept read-only.",
+      "restore": "Restore review",
+      "restoreTitle": "Restore this review?",
+      "restoreHelp": "The review goes back to the step it was at when it was cancelled. It can’t be restored if its review plan was removed or another review now exists for this company and year.",
+      "keepCancelled": "Keep cancelled",
+      "restoredSaved": "Review restored to the step it was at when it was cancelled.",
+      "cancelNotificationTitle": "{company} {year} review cancelled by {by}",
+      "cancelNotificationBody": "It no longer needs your action. Its recommendations and approvals are kept read-only.",
+      "cancelledByRole": {
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "hr_admin": "HR Admin"
+      }
     }
   },
   "rewardsAdminTabs": {
@@ -40233,7 +40245,15 @@
       "errorForbidden": "Only Group Rewards, CTRO or HR Admin for the whole group can delete, archive or restore set-up items.",
       "errorMissing": "This item no longer exists. Reload the page.",
       "errorReason": "Give a reason of at least 10 characters.",
-      "errorChanged": "Someone changed this item. Reload the page and try again."
+      "errorChanged": "Someone changed this item. Reload the page and try again.",
+      "errorReviews": "This plan still has active reviews. Choose Remove the plan and cancel these reviews, or keep the plan.",
+      "reviewsCancelled": "Reviews cancelled: {count}.",
+      "reviewsHelp": "Active reviews created from this plan: {count}. Removing the plan cancels them with the reason below. Each is marked Cancelled and stays in Approvals › Archived.",
+      "reviewsCancelTitle": "Reviews to cancel",
+      "reviewsMore": "And {count} more.",
+      "reviewsStayTitle": "These reviews stay as they are (Approved · to payroll or Posted):",
+      "removeAndCancel": "Remove the plan and cancel these reviews ({count})",
+      "keepPlan": "Keep the plan"
     },
     "patHelp": "Enter company PAT figures in the grid and save them together with a reason. Saved figures are active straight away; reviews already released are recalculated and their approver is told.",
     "noAccess": "This Rewards configuration is not available to you.",
@@ -43571,7 +43591,9 @@
       "moved": "Moved",
       "scope-granted": "Access granted",
       "scope-changed": "Access changed",
-      "scope-revoked": "Access revoked"
+      "scope-revoked": "Access revoked",
+      "review-cancelled": "Review cancelled",
+      "review-restored": "Review restored"
     },
     "empty": "No changes match these filters.",
     "pages": "Pages",
@@ -50446,7 +50468,8 @@
     "views": {
       "matrix": "Matrix",
       "list": "List",
-      "promotions": "Promotions"
+      "promotions": "Promotions",
+      "archived": "Archived"
     },
     "businessUnit": "Business unit",
     "allBusinessUnits": "All business units",
@@ -50546,7 +50569,21 @@
       "noAccessHelp": "Promotions is open to Group Rewards with the Promotion nominations row in Access."
     },
     "yearColumn": "Reward year",
-    "dataAsAtColumn": "Data as at"
+    "dataAsAtColumn": "Data as at",
+    "archived": {
+      "help": "Cancelled reviews, read-only, with who cancelled them, when and why. A review cancelled by mistake can be restored with a reason.",
+      "noAccess": "Archived reviews are for Group Rewards, CTRO and the Executive Chairman.",
+      "title": "Cancelled reviews ({count})",
+      "atStep": "Status",
+      "cancelled": "Cancelled",
+      "reason": "Reason",
+      "fromStep": "Was: {step}",
+      "someone": "Someone",
+      "empty": "No cancelled reviews.",
+      "orphansTitle": "Data check: active reviews whose plan was removed ({count})",
+      "orphansHelp": "These reviews are still active although their review plan was removed. Cancel each one with a reason.",
+      "orphansEmpty": "No active review is left from a removed plan."
+    }
   },
   "rewardActivity": {
     "title": "Activity",
@@ -50604,7 +50641,9 @@
       "figures": "changed a recommendation · {person}",
       "config": "changed {item}",
       "system": "recorded {item}",
-      "decision": "recorded a decision"
+      "decision": "recorded a decision",
+      "reviewCancelled": "cancelled the review {item}",
+      "reviewRestored": "restored the review {item}"
     },
     "field": {
       "meritBp": "Merit",

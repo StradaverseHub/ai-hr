@@ -137,13 +137,18 @@ export function NotificationCenter({
       ?{title:tBulk(`${title.group}.${title.outcome}.title`),body:tBulk(`${body.group}.${body.outcome}.body`)}:null;
   },[tBulk]);
   const tReviewPlans=useTranslations('rewardsReviewPlans');
+  const tRewardsConfig=useTranslations('rewardsConfig.actions');
   // Review Plans recipes store fixed message keys. Translate only the exact kind/key contract; company/year
   // identity text on the new-company notice remains the stored body, never a translation expression.
   const reviewPlanText=useCallback((item:NotificationRow)=>{
     if(item.kind==='rewards.plan-company-added'&&item.title==='rewardsReviewPlans.newCompanyTitle')return{title:tReviewPlans('newCompanyTitle'),body:item.body};
     if(item.kind==='rewards.plan-rebound'&&item.title==='rewardsReviewPlans.rebindNotificationTitle'&&item.body==='rewardsReviewPlans.rebindNotificationBody')return{title:tReviewPlans('rebindNotificationTitle'),body:tReviewPlans('rebindNotificationBody')};
+    // 6ea6a6fc: "[Company] [year] review cancelled by Group Rewards". The body stores company · year · role code; the
+    // company and year are passed as plain values, the role as its own label.
+    const cancelled=item.kind==='rewards.review-cancelled'&&item.title==='rewardsConfig.actions.cancelNotificationTitle'?/^(.*) · (\d{4}) · (gr|ctro|hr_admin)$/s.exec(item.body):null;
+    if(cancelled)return{title:tRewardsConfig('cancelNotificationTitle',{company:cancelled[1],year:cancelled[2],by:tRewardsConfig(`cancelledByRole.${cancelled[3] as 'gr'|'ctro'|'hr_admin'}`)}),body:tRewardsConfig('cancelNotificationBody')};
     return null;
-  },[tReviewPlans]);
+  },[tReviewPlans,tRewardsConfig]);
   const notificationText=useCallback((item:NotificationRow)=>reminderText(item)??bulkJobText(item)??reviewPlanText(item)??(item.kind==='employee-home.greeting'
     &&item.title==='employeeHome.greetingNotification.title'&&item.body==='employeeHome.greetingNotification.body'
     ?{title:tGreeting('title'),body:tGreeting('body')}:typeof item.kind==='string'&&item.body==='letters.notifications.body'&&item.title==='letters.notifications.'+item.kind.slice(7)&&['letter.approval','letter.approvalReminder','letter.escalation','letter.issued','letter.acknowledgementReminder','letter.returned','letter.rejected','letter.approved','letter.acknowledged','letter.signed','letter.created'].includes(item.kind)

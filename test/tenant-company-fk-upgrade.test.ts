@@ -382,6 +382,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1876,6 +1877,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
    {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
    {fn:'app.reward_er_case_backfill()',app:false},
+   // 8430 (6ea6a6fc): Cancel review, Restore, the plan removal preview and command, Archived reviews and the
+   // cancelled-review recipients are the application's; the set-based cancel itself is owner only.
+   {fn:'app.reward_review_cancel_allowed(uuid)',app:true},
+   {fn:'app.reward_review_cancel_rows(uuid[],text,text,text,boolean)',app:false},
+   {fn:'app.reward_review_cancel_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_review_restore_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_config_item_reviews(text,uuid)',app:true},
+   {fn:'app.reward_config_item_remove_reviews(text,uuid,text,boolean)',app:true},
+   {fn:'app.reward_review_archive(uuid[])',app:true},
+   {fn:'app.reward_review_cancel_recipients(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
