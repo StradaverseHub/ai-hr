@@ -190,3 +190,30 @@ a generator-built constant, four helpers) and `tb_limit_full_msg` (not in `app.p
 phase, Foundations (`OneHR/ai-hr rewrite plan 2026-11-16.md`, about 5 weeks, 7.5 at x1.5): participation,
 line-change and profile-change handlers, the scale check, per-cycle bands, remark and file limits, notification waves
 and templates, and the interim admin-access mapping, built on these fixtures.
+
+## Performance Core slice A (participation and seats)
+
+Participation and the seat rules read OneHR's tables, so the sandboxed extractor does not fit them. `slice_a.py`
+instead runs OneHR's REAL definitions at `cc994df2` (read with `git show`, never imported) on synthetic rows in an
+in-memory SQLite, with named request-cache shims (listed in its docstring). For participation it runs both OneHR
+answers, the SQL predicate `participant_sql` and its Python mirror `participation`, and refuses a case where they
+disagree. Case dates are relative (`T` = the derive day, MYT), so the fixture holds on any day.
+
+| File | What it is |
+|---|---|
+| `cases-slice-a.json` | 33 participation and 12 seat cases, hand-written inputs, each tagged with the guard it pins. |
+| `fixtures/slice-a-cc994df2.json` | Derived results, provenance (line and source SHA256 of each of the 34 definitions + `build_assignments.is_grade_h`), and OneHR's Full / Basic / BG CEO user-role modules. |
+| `tests/test_slice_a.py` | Exact re-derivation, the Python mirror on two other days, 15 source mutants each caught on its guard, and the oracle's own SQL-vs-Python refusal. |
+
+```bash
+python3 scripts/onehr-parity/slice_a.py [--check]
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-core-slice-a.test.ts
+```
+
+TypeScript: `packs/performance/onehr/core-participation.ts`, `core-seats.ts`, `core-permissions.ts` (the pack-local
+table; its ADR-0135 mapping is `CORE-ACCESS.md`). Not in app.py, so hand-written with its rule cited: leaving only on a
+Terminate Reason (`hrMasterLeaving`, OneHR CLAUDE.md, Chris 2026-10-29).
+
+Findings: OneHR's "confirmed" compares the confirmation date with TODAY (MYT), not `starts_on`; the cycle's
+`confirm_cutoff` only steers the admin's add question. The TS takes an explicit `asOf`, so the tenant policy can pass
+the cut-off or today.

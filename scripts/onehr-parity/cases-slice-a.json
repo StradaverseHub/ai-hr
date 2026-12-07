@@ -1,0 +1,1262 @@
+{
+ "comment": "Slice A case inputs (hand-written, synthetic). Dates: T = the derive day in MYT. Expected values come only from slice_a.py running OneHR's code.",
+ "cases": [
+  {
+   "id": "p01-jg12-in",
+   "kind": "participation",
+   "guards": [
+    "jg-floor"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 12,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p02-jg11-out",
+   "kind": "participation",
+   "guards": [
+    "jg-floor"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 11,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p03-gradeh-before-floor",
+   "kind": "participation",
+   "guards": [
+    "grade-h-first"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": "H",
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p04-gradeh-no-floor",
+   "kind": "participation",
+   "guards": [
+    "grade-h"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": null
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": "h ",
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p05-gm-below-floor",
+   "kind": "participation",
+   "guards": [
+    "letter-grade"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": "GM",
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p06-gm-no-floor",
+   "kind": "participation",
+   "guards": [
+    "no-floor"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": null
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": "GM",
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p07-text-grade",
+   "kind": "participation",
+   "guards": [
+    "jg-floor"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": "12",
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p08-confirmed-today",
+   "kind": "participation",
+   "guards": [
+    "confirm-by-day"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p09-confirmed-tomorrow",
+   "kind": "participation",
+   "guards": [
+    "confirm-by-day"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T+1",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p10-service-switch-off",
+   "kind": "participation",
+   "guards": [
+    "service-switch"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": null,
+      "years_of_service": 3
+     }
+    ]
+   }
+  },
+  {
+   "id": "p11-service-switch-on",
+   "kind": "participation",
+   "guards": [
+    "service-switch"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": null,
+      "years_of_service": 3
+     }
+    ],
+    "service_counts": true
+   }
+  },
+  {
+   "id": "p12-service-one-year",
+   "kind": "participation",
+   "guards": [
+    "service-switch"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": null,
+      "years_of_service": 1
+     }
+    ],
+    "service_counts": true
+   }
+  },
+  {
+   "id": "p13-left",
+   "kind": "participation",
+   "guards": [
+    "left"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5,
+      "left_at": "2026-10-01"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p14-left-beats-add",
+   "kind": "participation",
+   "guards": [
+    "left"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5,
+      "left_at": "2026-10-01"
+     }
+    ],
+    "overrides": [
+     {
+      "subject_id": 1,
+      "mode": "add"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p15-added",
+   "kind": "participation",
+   "guards": [
+    "override"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": null,
+      "years_of_service": 0.5
+     }
+    ],
+    "overrides": [
+     {
+      "subject_id": 1,
+      "mode": "add"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p16-removed",
+   "kind": "participation",
+   "guards": [
+    "override"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "overrides": [
+     {
+      "subject_id": 1,
+      "mode": "remove"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p17-floor-beats-add",
+   "kind": "participation",
+   "guards": [
+    "floor-before-override"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 11,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "overrides": [
+     {
+      "subject_id": 1,
+      "mode": "add"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p18-unit-out",
+   "kind": "participation",
+   "guards": [
+    "unit-out"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "exclusions": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "p19-dept-out",
+   "kind": "participation",
+   "guards": [
+    "unit-out"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": " Sales ",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "exclusions": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p20-other-dept-in",
+   "kind": "participation",
+   "guards": [
+    "unit-out"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "exclusions": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Finance"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p21-unit-out-beats-add",
+   "kind": "participation",
+   "guards": [
+    "unit-before-override"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "exclusions": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": ""
+     }
+    ],
+    "overrides": [
+     {
+      "subject_id": 1,
+      "mode": "add"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p22-offline",
+   "kind": "participation",
+   "guards": [
+    "offline"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "offline": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "p23-offline-before-unit",
+   "kind": "participation",
+   "guards": [
+    "offline-before-unit"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "offline": [
+     1
+    ],
+    "exclusions": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "p24-bgceo-no-competency",
+   "kind": "participation",
+   "guards": [
+    "bgceo-role"
+   ],
+   "uid": 1,
+   "module": "competency",
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5,
+      "hand_role": "bgceo"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p25-bgceo-kpi",
+   "kind": "participation",
+   "guards": [
+    "bgceo-role"
+   ],
+   "uid": 1,
+   "module": "pm",
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5,
+      "hand_role": "bgceo"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p26-bgceo-any-part",
+   "kind": "participation",
+   "guards": [
+    "bgceo-role"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5,
+      "hand_role": "bgceo"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p27-hand-full-unconfirmed",
+   "kind": "participation",
+   "guards": [
+    "hand-role"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": null,
+      "years_of_service": 0.5,
+      "hand_role": "full"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p28-hand-none",
+   "kind": "participation",
+   "guards": [
+    "hand-role"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5,
+      "hand_role": "none"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p29-basic-no-360-rated",
+   "kind": "participation",
+   "guards": [
+    "basic"
+   ],
+   "uid": 1,
+   "module": "tm_rated",
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": null,
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p30-removed-plan-excluded",
+   "kind": "participation",
+   "guards": [
+    "career-excluded"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "overrides": [
+     {
+      "subject_id": 1,
+      "mode": "remove",
+      "idp_out": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "p31-gradeh-plan-no-floor",
+   "kind": "participation",
+   "guards": [
+    "career-grade-h"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": null
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": "H",
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p32-no-active-cycle",
+   "kind": "participation",
+   "guards": [
+    "no-cycle"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": null,
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "p33-removed-keeps-plan",
+   "kind": "participation",
+   "guards": [
+    "career-removed"
+   ],
+   "uid": 1,
+   "module": null,
+   "world": {
+    "cycle": {
+     "min_job_grade": 12
+    },
+    "users": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CO1",
+      "department": "Sales",
+      "job_grade": 14,
+      "confirmation_date": "T-30",
+      "years_of_service": 0.5
+     }
+    ],
+    "overrides": [
+     {
+      "subject_id": 1,
+      "mode": "remove"
+     }
+    ]
+   }
+  },
+  {
+   "id": "s01-plain-hod",
+   "kind": "seats",
+   "guards": [
+    "hod"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s02-buceo-not-hod",
+   "kind": "seats",
+   "guards": [
+    "hod-calibrator",
+    "gradeh-ceo"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "user_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s03-cg-not-hod-but-gradeh-hod",
+   "kind": "seats",
+   "guards": [
+    "hod-calibrator",
+    "gradeh-calibrator-keeps"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ],
+    "bu_groups": [
+     {
+      "id": 7,
+      "name": "G7",
+      "business_group": "BG1",
+      "company": "CO1",
+      "calibrator_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s04-group-chief",
+   "kind": "seats",
+   "guards": [
+    "hod-calibrator",
+    "gradeh-calibrator-keeps",
+    "bg-leader"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ],
+    "gc_groups": [
+     {
+      "id": 3,
+      "calibrator_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s05-bgceo",
+   "kind": "seats",
+   "guards": [
+    "hod-calibrator",
+    "gradeh-ceo",
+    "bg-leader"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15,
+      "bgceo_bg": "BG1"
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s06-bgceo-and-buceo",
+   "kind": "seats",
+   "guards": [
+    "both-seats"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15,
+      "bgceo_bg": "BG1"
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "user_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s07-buceo-columns",
+   "kind": "seats",
+   "guards": [
+    "gradeh-ceo"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15,
+      "buceo_bg": "BG1",
+      "buceo_company": "CO1"
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s08-inactive-group",
+   "kind": "seats",
+   "guards": [
+    "active-groups"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ],
+    "bu_groups": [
+     {
+      "id": 7,
+      "name": "G7",
+      "business_group": "BG1",
+      "company": "CO1",
+      "calibrator_id": 1,
+      "active": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "s09-hod-of-nobody",
+   "kind": "seats",
+   "guards": [
+    "hod-tier-needs-report"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     }
+    ]
+   }
+  },
+  {
+   "id": "s10-hod-of-admin-only",
+   "kind": "seats",
+   "guards": [
+    "hod-tier-needs-report"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s11-admin-login",
+   "kind": "seats",
+   "guards": [
+    "admin-no-tier"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "job_grade": 15,
+      "bgceo_bg": "BG1"
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "s12-two-units-and-group",
+   "kind": "seats",
+   "guards": [
+    "both-seats"
+   ],
+   "uid": 1,
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "employee",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "role": "employee",
+      "job_grade": 15,
+      "hod_id": 1
+     }
+    ],
+    "buceo_seats": [
+     {
+      "business_group": "BG1",
+      "company": "CO1",
+      "user_id": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "CO2",
+      "user_id": 1
+     }
+    ],
+    "bu_groups": [
+     {
+      "id": 7,
+      "name": "G7",
+      "business_group": "BG1",
+      "company": "CO3",
+      "calibrator_id": 1
+     }
+    ]
+   }
+  }
+ ]
+}
