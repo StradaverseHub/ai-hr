@@ -1,18 +1,43 @@
 {
-  "comment": "What P1 slice 1 extracts from OneHR. Scorers are the four the a644fd6 fixture covered; helpers are the pure functions they call at the baseline; constants are the literal tables they read. Every free name a target uses must be in this file, a builtin in ALLOWED_BUILTINS, or the extractor refuses.",
+  "comment": "What P1 extracts from OneHR. Slice 1: the four scorers the a644fd6 fixture covered, the helpers they call and the tables they read. Slice 2a: scoring and scale, bands and curves, talent and career pure functions. Every free name a target uses must be a target here, a declared module attribute, a declared stub, or a builtin in ALLOWED_BUILTINS, or the extractor refuses. Deferred from 2a: _tb_limits_parse (reads re, Decimal, a computed constant and four helpers: its own slice) and tb_limit_full_msg (not in app.py at cc994df2).",
   "file": "app.py",
   "scorers": [
     "pm_rating_mechanism_a",
     "pm_pct_mechanism_b_base",
     "pm_pct_mechanism_b_excellence",
-    "talent_category"
+    "talent_category",
+    "pm_score_kpi_line",
+    "pm_ladder_monotonic",
+    "pm_effective_value",
+    "pm_scale_error",
+    "pm_band_distance",
+    "pm_curve_key_for_pct",
+    "calib_suggest",
+    "bu_blend_n",
+    "_band_five_from_form",
+    "potential_band",
+    "_career_cap_grades",
+    "_jg_rank",
+    "tc_ladder_top",
+    "_pm_parse_idp_goals"
   ],
   "helpers": [
     "pm_pct_b_transform",
-    "pm_apply_multiple"
+    "pm_apply_multiple",
+    "_row_get"
   ],
   "constants": [
     "TALENT_PIP",
-    "TALENT_BOX_CATEGORIES"
+    "TALENT_BOX_CATEGORIES",
+    "PM_BAND_ORDER",
+    "PM_BAND_LABELS",
+    "TC_LADDER_TOP"
+  ],
+  "modules": {
+    "math": ["floor", "isfinite"],
+    "json": ["loads"]
+  },
+  "stubs": [
+    "get_thresholds"
   ]
 }

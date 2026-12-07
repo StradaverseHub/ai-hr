@@ -24,6 +24,7 @@ SHA = MANIFEST["provenance"]["onehrCommit"]
 FIXTURE = derive.load_json(os.path.join(PKG, "fixtures", "scorers-%s.json" % SHA))
 EXPECTED = {r["id"]: r["expected"] for r in FIXTURE["results"]}
 SCORERS = parity_extract.load_targets()["scorers"]
+SLICE1 = ["pm_rating_mechanism_a", "pm_pct_mechanism_b_base", "pm_pct_mechanism_b_excellence", "talent_category"]
 ONEHR_REPO = os.environ.get(
     "ONEHR_REPO",
     os.path.abspath(os.path.join(PKG, "..", "..", "..", "..", "leadership-360-staging")))
@@ -39,6 +40,7 @@ def mismatches(ns, fn=None):
             got = parity_sandbox.call(ns, c["fn"], c["args"])
         except Exception as exc:  # a mutation that crashes also counts as caught
             got = "raised %s" % type(exc).__name__
+        got = json.loads(json.dumps(got))  # tuples read back as lists, as in the fixture
         if got != EXPECTED[c["id"]]:
             bad.append(c)
     return bad
@@ -88,6 +90,37 @@ class ManifestTest(unittest.TestCase):
 
 class ExtractorRefusesTest(unittest.TestCase):
     TARGETS = {"file": "x.py", "scorers": ["score"], "helpers": [], "constants": []}
+
+    def test_declared_module_attributes_only(self):
+        t = dict(self.TARGETS, modules={"math": ["floor"]})
+        ok = parity_extract.extract(b"def score(x):\n    return math.floor(x)\n", "t", "x.py", t)
+        self.assertEqual(ok["entries"][0]["reads"], ["math"])
+        with self.assertRaisesRegex(parity_extract.ExtractError, "declared attributes"):
+            parity_extract.extract(b"def score(x):\n    return math.sqrt(x)\n", "t", "x.py", t)
+        with self.assertRaisesRegex(parity_extract.ExtractError, "declared attributes"):
+            parity_extract.extract(b"def score(x):\n    m = math\n    return m.floor(x)\n", "t", "x.py", t)
+        with self.assertRaisesRegex(parity_extract.ExtractError, "math"):
+            parity_extract.extract(b"def score(x):\n    return math.floor(x)\n", "t", "x.py", self.TARGETS)
+
+    def test_declared_stub_is_named_and_raises(self):
+        t = dict(self.TARGETS, stubs=["get_thresholds"])
+        src = b"def score(x, th=None):\n    lo, hi = th or get_thresholds()\n    return x <= lo\n"
+        m = parity_extract.extract(src, "t", "x.py", t)
+        self.assertEqual(m["declared"]["stubs"], ["get_thresholds"])
+        ns = parity_sandbox.load(m)
+        self.assertTrue(parity_sandbox.call(ns, "score", [1, [2, 3]]))
+        with self.assertRaises(parity_sandbox.OutsideWorldRefused):
+            parity_sandbox.call(ns, "score", [1])
+        with self.assertRaisesRegex(parity_extract.ExtractError, "get_thresholds"):
+            parity_extract.extract(src, "t", "x.py", self.TARGETS)
+
+    def test_nested_def_and_tuple_constant(self):
+        t = {"file": "x.py", "scorers": ["score"], "helpers": [], "constants": ["TOP"]}
+        src = b"LOW, TOP = 12, 20\n\ndef score(x):\n    def clean(v):\n        return v or TOP\n    return clean(x)\n"
+        m = parity_extract.extract(src, "t", "x.py", t)
+        ns = parity_sandbox.load(m)
+        self.assertEqual(parity_sandbox.call(ns, "score", [None]), 20)
+        self.assertEqual(parity_sandbox.call(ns, "score", [7]), 7)
 
     def test_refuses_an_app_global(self):
         src = b"def score(x):\n    return get_db().execute('select 1')\n"
@@ -157,7 +190,12 @@ class FixtureTest(unittest.TestCase):
         counts = FIXTURE["caseCounts"]
         self.assertEqual(set(counts), set(SCORERS))
         for fn in SCORERS:
-            self.assertGreaterEqual(counts[fn], 15, fn)
+            self.assertGreaterEqual(counts[fn], 15 if fn in SLICE1 else 6, fn)
+
+    def test_every_case_pins_a_guard(self):
+        for c in CASES:
+            if c["fn"] not in SLICE1:
+                self.assertTrue(c["guards"], c["id"])
 
     def test_every_scorer_has_negative_and_clamp_cases(self):
         tags = {}
@@ -205,7 +243,25 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(c("talent_category", "ME", "High"), "Star")
         self.assertEqual(c("talent_category", "BE", "Mid"), "PIP/Improvement")
         self.assertIsNone(c("talent_category", None, "High"))
+        # Slice 2a, from the docstrings' own words.
+        self.assertTrue(c("pm_ladder_monotonic", {"rate%d" % i: i for i in range(1, 6)}, "more"))
+        self.assertFalse(c("pm_ladder_monotonic", {"rate1": 10, "rate2": 50, "rate3": 30, "rate4": 40, "rate5": 20},
+                           "more"))
+        self.assertEqual(c("pm_band_distance", "UA", "OU"), 4)
+        self.assertEqual(c("pm_curve_key_for_pct", 70), "normal")
+        self.assertEqual(c("pm_curve_key_for_pct", 130), "normal")
+        self.assertEqual(c("pm_curve_key_for_pct", 69.9), "negative")
+        self.assertEqual(c("bu_blend_n", [["ME", 50], ["AE", 50]], PM_ORDER), "ME")   # halfway takes the LOWER
+        self.assertEqual(c("calib_suggest", "ME", "AE", {"mode": "blend", "bg": 50, "chief": 50}),
+                         (None, "ME or AE", "halfway between the two calls"))
+        self.assertEqual(c("potential_band", 14, [14, 26]), "Low")
+        self.assertEqual(c("_jg_rank", "H"), 0)
+        self.assertEqual(c("tc_ladder_top", {}, "Any"), 20)
+        self.assertIn("target can't be 0", c("pm_scale_error", {"mechanism": "B", "variant": "base"}, "more",
+                                             {"threshold": None, "target": 0}))
 
+
+PM_ORDER = ["UA", "BE", "ME", "AE", "OU"]
 
 # Each mutation breaks one guard. (entry to mutate, text, replacement, scorer whose fixture must catch it, guard tag)
 MUTATIONS = [
@@ -226,6 +282,37 @@ MUTATIONS = [
     ("talent_category", ".get((performance_band, potential_band))", ".get((potential_band, performance_band))",
      "talent_category", "table"),
     ("TALENT_BOX_CATEGORIES", '("ME", "High"): "Star"', '("ME", "High"): "Super Star"', "talent_category", "table"),
+    # Slice 2a
+    ("pm_score_kpi_line", 'if _row_get(target, "rating_line") or cfg', "if cfg", "pm_score_kpi_line", "rating-line"),
+    ("pm_score_kpi_line", 'target["multiple"] or 0', 'target["multiple"]', "pm_score_kpi_line", "multiple-none"),
+    ("pm_score_kpi_line", "if actual_value is None:\n        return None", "if False:\n        return None",
+     "pm_score_kpi_line", "not-submitted"),
+    ("pm_ladder_monotonic", "all(a < b for", "all(a <= b for", "pm_ladder_monotonic", "strict"),
+    ("pm_effective_value", "last = approvals[-1]", "last = approvals[0]", "pm_effective_value", "last-step"),
+    ("pm_scale_error", "if tgt == 0:", "if tgt == -1:", "pm_scale_error", "zero-target"),
+    ("pm_scale_error", "more and thr >= tgt", "more and thr > tgt", "pm_scale_error", "threshold-side"),
+    ("pm_scale_error", "< 100 - 1e-9", "< 0", "pm_scale_error", "excellence"),
+    ("pm_band_distance", "return abs(", "return (", "pm_band_distance", "absolute"),
+    ("pm_curve_key_for_pct", "if pct < 70:", "if pct <= 70:", "pm_curve_key_for_pct", "boundary"),
+    ("calib_suggest", "if abs(x - lo - 0.5) < 1e-9:", "if False:", "calib_suggest", "halfway-tie"),
+    ("calib_suggest", 'm["mode"] in ("replace", "after")', 'm["mode"] in ("replace",)', "calib_suggest", "chief"),
+    ("bu_blend_n", "x - lo <= 0.5 + 1e-9", "x - lo < 0.5 - 1e-9", "bu_blend_n", "halfway-lower"),
+    ("bu_blend_n", "(w or 0) > 0", "(w or 0) >= 0", "bu_blend_n", "zero-weight"),
+    ("_band_five_from_form", "if not out[lab] > out[prev]:", "if not out[lab] >= out[prev]:", "_band_five_from_form",
+     "strictly-rising"),
+    ("_band_five_from_form", "> 1e-6:", "> 1:", "_band_five_from_form", "decimals"),
+    ("potential_band", "if score <= low_max:", "if score < low_max:", "potential_band", "inclusive"),
+    ("_jg_rank", "return 0", "return -1", "_jg_rank", "letter-grade"),
+    ("_career_cap_grades", "\n            or (r.get(\"next_step\") and _jg_rank(r.get(\"grade\")) > cur)", "",
+     "_career_cap_grades", "next-step"),
+    ("_career_cap_grades", "0 <= (", "-99 <= (", "_career_cap_grades", "span"),
+    ("TC_LADDER_TOP", "12, 20", "12, 21", "tc_ladder_top", "default-top"),
+    ("_pm_parse_idp_goals", "if isinstance(i, str) and i in valid_ids]", "if isinstance(i, str)]",
+     "_pm_parse_idp_goals", "whitelist-ids"),
+    ("_pm_parse_idp_goals", "if len(goals) >= max_goals:", "if len(goals) > max_goals:", "_pm_parse_idp_goals",
+     "max-goals"),
+    ("_pm_parse_idp_goals", 'clean(item.get("title"), 120)', 'clean(item.get("title"), 200)', "_pm_parse_idp_goals",
+     "caps"),
 ]
 
 

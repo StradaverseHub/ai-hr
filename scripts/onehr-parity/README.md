@@ -32,6 +32,7 @@ python3 -m unittest discover -s scripts/onehr-parity/tests -v
 | `pm_pct_mechanism_b_base` | 28 | zero gate, multiples 0 / 100 / 200, clamp at 0, negative target -343 both directions |
 | `pm_pct_mechanism_b_excellence` | 20 | zero gate, excellence cap, clamp at 0, negative target -343 both directions |
 | `talent_category` | 19 | all 15 cells, missing or unknown axis |
+| slice 2a (14 functions) | 171 | see "Slice 2a" below |
 
 The 171 a644fd6 golden cases (156 scoring, 15 talent) all give the same result at `cc994df2`.
 
@@ -92,8 +93,35 @@ Committed records:
 Wiring `drift.py` into OneHR's ship queue and starting `ai-hr parity change list.md` wait on the parity change-list
 rule (B5), which is Chris's.
 
-## Next (slice 2)
+## Slice 2a: scoring, bands, talent, career (7 Dec 2026)
 
-Slice 2 widens `targets.json` to the ~36 further pure functions in the plan's ranked list; several read app globals
-(settings, curve tables), so it needs declared stubs or literal-table targets per function, and `ai_draft.py` as a
-second source file (targets.json holds one `file` today). Each new scorer gets cases, a TS port and vitest, as here.
+14 more scorers at `cc994df2`, one helper (`_row_get`) and three constants (`PM_BAND_ORDER`, `PM_BAND_LABELS`,
+`TC_LADDER_TOP`): `pm_score_kpi_line`, `pm_ladder_monotonic`, `pm_effective_value`, `pm_scale_error`,
+`pm_band_distance`, `pm_curve_key_for_pct`, `calib_suggest`, `bu_blend_n`, `_band_five_from_form`, `potential_band`,
+`_career_cap_grades`, `_jg_rank`, `tc_ladder_top`, `_pm_parse_idp_goals`. 171 new cases (274 in all), every one
+guard-tagged; 25 Python mutations and 17 TypeScript mutants, each caught on its tagged case.
+
+Extractor 1.1.0 adds, in `targets.json`:
+- `modules`: `{module: [attributes]}`. A target may read only `module.<declared attribute>` (today `math.floor`,
+  `math.isfinite`, `json.loads`); passing the module itself is refused. The sandbox binds a namespace holding exactly
+  those attributes.
+- `stubs`: app functions a target may name but never run (today `get_thresholds`, which reads the settings table). The
+  sandbox binds a stub that raises; cases always pass `potential_band` its thresholds.
+- nested `def`s bind their own name; `A, B = 1, 2` constants are recorded whole under each name.
+- `IndexError` joins ALLOWED_BUILTINS (an exception class, reaches nothing).
+
+The manifest records both under `declared`. TS port: `packs/performance/onehr/source-rules.ts`, held by
+`test/onehr-parity-rules-cc994df2.test.ts`. Python semantics it reproduces: truthiness, `float()` (underscores, inf,
+nan), `int()`, `round(v, 2)` (exact value, ties to even: `3.005` -> 3.00), slicing by code point. Known gap: a JSON
+whole-number float (`10.0`) reads back in JS as `10`, so `clean()` would print `10` where Python prints `10.0`; no case
+uses one.
+
+Deferred out of 2a: `_tb_limits_parse` (reads `re`, `Decimal`, a computed constant `TB_RATIO_STATUS_KEYS` and four
+helpers: its own piece) and `tb_limit_full_msg` (no such function in `app.py` at `cc994df2`). Both drift records were
+re-run over all 26 targets: none of the 2a functions changed 209efb7f -> cc994df2 -> c18c8cec.
+
+## Next (slice 2b)
+
+Grounding, limits, email, export and guards from the plan's ranked list, plus `ai_draft.py` as a second source file
+(`file` per target, `fileSha256` per file). `_ASK_LEAK_RE` needs `re`: declare it as a module with only `fullmatch` /
+`search`, or compile the literal pattern.

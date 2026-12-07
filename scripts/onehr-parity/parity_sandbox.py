@@ -13,7 +13,9 @@ import builtins
 import contextlib
 import sys
 
-from parity_extract import ALLOWED_BUILTINS
+import types
+
+from parity_extract import ALLOWED_BUILTINS, declared_modules, load_targets
 
 _GUARD = {"on": False}
 _REFUSED_EVENTS = ("sqlite3.connect", "open", "socket.connect", "socket.__new__", "subprocess.Popen", "os.system",
@@ -63,6 +65,11 @@ def load(manifest, overrides=None):
     safe_builtins = {n: getattr(builtins, n) for n in ALLOWED_BUILTINS if hasattr(builtins, n)}
     ns = {"__builtins__": safe_builtins, "__name__": "onehr_extracted"}
     names = {e["name"] for e in manifest["entries"]}
+    # Declared modules: a namespace holding ONLY the declared attributes of an already-imported pure module.
+    modules = (manifest.get("declared") or {}).get("modules") or declared_modules(load_targets())
+    for mod, attrs in modules.items():
+        real = sys.modules[mod] if mod in sys.modules else __import__(mod)
+        ns[mod] = types.SimpleNamespace(**{a: getattr(real, a) for a in attrs})
     with no_outside_world():
         for e in manifest["entries"]:
             src = overrides.get(e["name"], e["source"])

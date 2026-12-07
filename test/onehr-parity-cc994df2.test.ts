@@ -24,7 +24,7 @@ const scorers = Object.keys(port);
 
 /** Cases (of one scorer, or all) where `impl` disagrees with the OneHR fixture. Python's None is JSON null. */
 function mismatches(impl: Impl, fn?: string): Case[] {
-  return cases.filter((c) => (!fn || c.fn === fn) && (impl[c.fn] as (...a: unknown[]) => unknown)(...c.args) !== expected.get(c.id));
+  return cases.filter((c) => (fn ? c.fn === fn : c.fn in impl) && (impl[c.fn] as (...a: unknown[]) => unknown)(...c.args) !== expected.get(c.id));
 }
 
 describe('OneHR parity baseline cc994df2: provenance', () => {
@@ -37,10 +37,12 @@ describe('OneHR parity baseline cc994df2: provenance', () => {
 
   it('has an expected value for every case and covers every scorer', () => {
     expect(cases.length).toBe(fixture.results.length);
+    expect(cases.filter((c) => c.fn in port).length).toBe(103);
     expect(cases.length).toBeGreaterThan(100);
     for (const c of cases) expect(expected.has(c.id), c.id).toBe(true);
-    expect(Object.keys(fixture.caseCounts).sort()).toEqual([...scorers].sort());
-    expect(manifest.entries.filter((e) => e.role === 'scorer').map((e) => e.name).sort()).toEqual([...scorers].sort());
+    // Slice 2a adds its own scorers; test/onehr-parity-rules-cc994df2.test.ts checks the full set.
+    expect(Object.keys(fixture.caseCounts)).toEqual(expect.arrayContaining(scorers));
+    expect(manifest.entries.filter((e) => e.role === 'scorer').map((e) => e.name)).toEqual(expect.arrayContaining(scorers));
   });
 
   it('carries negative-target and clamp cases for the scorers that need them', () => {
@@ -132,7 +134,7 @@ describe('OneHR parity baseline cc994df2: the native scorer gap (input to P2 ste
   const close = (a: unknown, b: unknown) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b;
 
   it('differs from cc994df2 only on negative-target and clamp-at-0 cases', () => {
-    const differ = cases.filter((c) => c.fn !== 'talent_category'
+    const differ = cases.filter((c) => c.fn in nativeImpl && c.fn !== 'talent_category'
       && !close((nativeImpl[c.fn] as (...a: unknown[]) => unknown)(...c.args), expected.get(c.id)));
     expect(differ.length).toBeGreaterThan(0);
     for (const c of differ) expect(c.guards.some((g) => g === 'negative-target' || g === 'clamp-at-0'), c.id).toBe(true);

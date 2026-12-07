@@ -1,7 +1,7 @@
 {
  "provenance": {
   "driftVersion": "1.0.0",
-  "extractorVersion": "1.0.0",
+  "extractorVersion": "1.1.0",
   "base": {
    "onehrCommit": "209efb7f",
    "fileSha256": "b3c76e924001ea7fd18935daf668007368ba60c3a8b4a9b477a4f84dae5d2f0a"
@@ -10,7 +10,7 @@
    "onehrCommit": "cc994df2",
    "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e"
   },
-  "extractedAtMYT": "2026-12-07T16:55:58+08:00"
+  "extractedAtMYT": "2026-12-07T17:10:01+08:00"
  },
  "problems": {
   "base": {
@@ -56,6 +56,132 @@
    "headLine": 41022
   },
   {
+   "name": "pm_score_kpi_line",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "ff307472ec3098bd953ff4ac29e3075943eba3310d24854826a004fe82046795",
+   "headAstSha256": "ff307472ec3098bd953ff4ac29e3075943eba3310d24854826a004fe82046795",
+   "headLine": 40229
+  },
+  {
+   "name": "pm_ladder_monotonic",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "eff96b9d66311689143c0397c5c08db1dd23425879a740e9f38fb1be700412ea",
+   "headAstSha256": "eff96b9d66311689143c0397c5c08db1dd23425879a740e9f38fb1be700412ea",
+   "headLine": 61862
+  },
+  {
+   "name": "pm_effective_value",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "8ef3157d5ba14120f36006256aa7ac951efe865b50b222a712a2afe393291e6c",
+   "headAstSha256": "8ef3157d5ba14120f36006256aa7ac951efe865b50b222a712a2afe393291e6c",
+   "headLine": 40386
+  },
+  {
+   "name": "pm_scale_error",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "7a9288b2a02bfb823827a3cc05c10249c1705dfb387f7ae5e883a6717e29babc",
+   "headAstSha256": "7a9288b2a02bfb823827a3cc05c10249c1705dfb387f7ae5e883a6717e29babc",
+   "headLine": 61806
+  },
+  {
+   "name": "pm_band_distance",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "199154ecdd6818a8089eec8ec0425b205b6b22d4fad8e9bf73f2ec89f428c7e7",
+   "headAstSha256": "199154ecdd6818a8089eec8ec0425b205b6b22d4fad8e9bf73f2ec89f428c7e7",
+   "headLine": 42137
+  },
+  {
+   "name": "pm_curve_key_for_pct",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "5ca5b25f55e3b54f79d1392d4419584233bfd17c5c037985a3345b1e91ab45a8",
+   "headAstSha256": "5ca5b25f55e3b54f79d1392d4419584233bfd17c5c037985a3345b1e91ab45a8",
+   "headLine": 42151
+  },
+  {
+   "name": "calib_suggest",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "0836dd7c011a53a532b154f8985c4dea1445dfb82226bf4d71bb6e7e9244fb57",
+   "headAstSha256": "0836dd7c011a53a532b154f8985c4dea1445dfb82226bf4d71bb6e7e9244fb57",
+   "headLine": 105469
+  },
+  {
+   "name": "bu_blend_n",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "9a6fc19e4d8755f03648876578a0e4507b5a2c4ff42757d3b82fe51ef632ca7d",
+   "headAstSha256": "9a6fc19e4d8755f03648876578a0e4507b5a2c4ff42757d3b82fe51ef632ca7d",
+   "headLine": 12447
+  },
+  {
+   "name": "_band_five_from_form",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "c875413385b310f43b4e26a087a461321b3f9e7e8b49e96bd11b535d39b9c84e",
+   "headAstSha256": "c875413385b310f43b4e26a087a461321b3f9e7e8b49e96bd11b535d39b9c84e",
+   "headLine": 45813
+  },
+  {
+   "name": "potential_band",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "eb534cdc775de7bc36e7c1ea45a9ef52413fcd877db9f8011ca0f0e0701563da",
+   "headAstSha256": "eb534cdc775de7bc36e7c1ea45a9ef52413fcd877db9f8011ca0f0e0701563da",
+   "headLine": 21639
+  },
+  {
+   "name": "_career_cap_grades",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "ee752385ff575b6a0b23e7be508316c5f2147e2bab2bffb28dcc4108b4777272",
+   "headAstSha256": "ee752385ff575b6a0b23e7be508316c5f2147e2bab2bffb28dcc4108b4777272",
+   "headLine": 75485
+  },
+  {
+   "name": "_jg_rank",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "61c7b70c151b469dde4718e6548ace65a5933519cfbdee51e2ed9e55e65eda49",
+   "headAstSha256": "61c7b70c151b469dde4718e6548ace65a5933519cfbdee51e2ed9e55e65eda49",
+   "headLine": 21661
+  },
+  {
+   "name": "tc_ladder_top",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "1819bcc50f01681efc4ce83b8caf7bb96be7d9a8b27c52a82eb41c60281fbcda",
+   "headAstSha256": "1819bcc50f01681efc4ce83b8caf7bb96be7d9a8b27c52a82eb41c60281fbcda",
+   "headLine": 60131
+  },
+  {
+   "name": "_pm_parse_idp_goals",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "169bb8b73092c01e42d02122ce6a1f752e44390326e3001f4c50881bcfa13c9f",
+   "headAstSha256": "169bb8b73092c01e42d02122ce6a1f752e44390326e3001f4c50881bcfa13c9f",
+   "headLine": 97893
+  },
+  {
    "name": "pm_pct_b_transform",
    "kind": "function",
    "role": "helper",
@@ -74,6 +200,15 @@
    "headLine": 39930
   },
   {
+   "name": "_row_get",
+   "kind": "function",
+   "role": "helper",
+   "status": "unchanged",
+   "baseAstSha256": "fc6f5e3793beeb13073c1ad73a3127091b65584fa7a3cc57823d1d2449e43c88",
+   "headAstSha256": "fc6f5e3793beeb13073c1ad73a3127091b65584fa7a3cc57823d1d2449e43c88",
+   "headLine": 19065
+  },
+  {
    "name": "TALENT_PIP",
    "kind": "constant",
    "role": "constant",
@@ -90,9 +225,36 @@
    "baseAstSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
    "headAstSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
    "headLine": 40861
+  },
+  {
+   "name": "PM_BAND_ORDER",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "a3fd87b248de5577729f9972b33ff96da6a1cf1981152c058b453a412845124b",
+   "headAstSha256": "a3fd87b248de5577729f9972b33ff96da6a1cf1981152c058b453a412845124b",
+   "headLine": 40585
+  },
+  {
+   "name": "PM_BAND_LABELS",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "a641daca3b3b3b212b8d29841414f02784294de73829f74398dcf3ad2a82ff58",
+   "headAstSha256": "a641daca3b3b3b212b8d29841414f02784294de73829f74398dcf3ad2a82ff58",
+   "headLine": 40019
+  },
+  {
+   "name": "TC_LADDER_TOP",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "9a00a45a837af088f5c15b076b2a6b447a40f9b838096e2a2d431da88a83466b",
+   "headAstSha256": "9a00a45a837af088f5c15b076b2a6b447a40f9b838096e2a2d431da88a83466b",
+   "headLine": 60083
   }
  ],
- "casesCompared": 103,
+ "casesCompared": 274,
  "casesSkipped": [],
  "caseChanges": [],
  "decisions": {

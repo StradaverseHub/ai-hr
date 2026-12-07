@@ -3,11 +3,51 @@
     "onehrCommit": "cc994df2",
     "file": "app.py",
     "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
-    "extractorVersion": "1.0.0",
-    "extractedAtMYT": "2026-12-07T15:21:57+08:00",
+    "extractorVersion": "1.1.0",
+    "extractedAtMYT": "2026-12-07T17:04:00+08:00",
     "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run."
   },
+  "declared": {
+    "modules": {
+      "math": [
+        "floor",
+        "isfinite"
+      ],
+      "json": [
+        "loads"
+      ]
+    },
+    "stubs": [
+      "get_thresholds"
+    ]
+  },
   "entries": [
+    {
+      "name": "PM_BAND_LABELS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40019,
+      "endLine": 40019,
+      "signature": null,
+      "astSha256": "a641daca3b3b3b212b8d29841414f02784294de73829f74398dcf3ad2a82ff58",
+      "sourceSha256": "329b5f4ae609c35ec472af0c0ba466bb2aa9024c8720e3e4db3fa5fdf485a298",
+      "reads": [],
+      "source": "PM_BAND_LABELS = (\"UA\", \"BE\", \"ME\", \"AE\", \"OU\")"
+    },
+    {
+      "name": "PM_BAND_ORDER",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40585,
+      "endLine": 40585,
+      "signature": null,
+      "astSha256": "a3fd87b248de5577729f9972b33ff96da6a1cf1981152c058b453a412845124b",
+      "sourceSha256": "e8dcbf587aa9f9684f101ad1832bdf157284a43952d2e649e3999b585cab08e8",
+      "reads": [],
+      "source": "PM_BAND_ORDER = [\"UA\", \"BE\", \"ME\", \"AE\", \"OU\"]"
+    },
     {
       "name": "TALENT_PIP",
       "kind": "constant",
@@ -35,6 +75,75 @@
         "TALENT_PIP"
       ],
       "source": "TALENT_BOX_CATEGORIES = {\n    # (performance band, potential band): category\n    (\"UA\", \"High\"): TALENT_PIP,     (\"BE\", \"High\"): \"Solid Core\",\n    (\"ME\", \"High\"): \"Star\",         (\"AE\", \"High\"): \"Super Star\",\n    (\"OU\", \"High\"): \"Super Star\",\n    (\"UA\", \"Mid\"):  TALENT_PIP,     (\"BE\", \"Mid\"):  TALENT_PIP,\n    (\"ME\", \"Mid\"):  \"Solid Core\",   (\"AE\", \"Mid\"):  \"Star\",\n    (\"OU\", \"Mid\"):  \"Star\",\n    (\"UA\", \"Low\"):  TALENT_PIP,     (\"BE\", \"Low\"):  TALENT_PIP,\n    (\"ME\", \"Low\"):  \"Solid Core\",   (\"AE\", \"Low\"):  \"Solid Core\",\n    (\"OU\", \"Low\"):  \"Solid Core\",\n}"
+    },
+    {
+      "name": "TC_LADDER_TOP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 60083,
+      "endLine": 60083,
+      "signature": null,
+      "astSha256": "9a00a45a837af088f5c15b076b2a6b447a40f9b838096e2a2d431da88a83466b",
+      "sourceSha256": "a475248a83d967725c671c985abf199d88b73d4e4acacc7f1f3a0a24decd3905",
+      "reads": [],
+      "source": "TC_LADDER_BOTTOM, TC_LADDER_TOP = 12, 20"
+    },
+    {
+      "name": "bu_blend_n",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 12447,
+      "endLine": 12458,
+      "signature": "bu_blend_n(parts, order)",
+      "astSha256": "9a6fc19e4d8755f03648876578a0e4507b5a2c4ff42757d3b82fe51ef632ca7d",
+      "sourceSha256": "564df82bca42e5628613b26dcb550fe87b1dd51c8ce5f94a94d35cfec2d6f563",
+      "reads": [
+        "math"
+      ],
+      "source": "def bu_blend_n(parts, order):\n    \"\"\"The BU-level band from several calibrators' bands (Chris, 2026-10-26): each band as its place in `order` (UA 1 ...\n    OU 5; Low 1, Mid 2, High 3), weighted, averaged and rounded; exactly halfway takes the LOWER band (\"ME (average of\n    Calibrator A (50%) - ME, and Calibrator B (50%) - AE\"). `parts`: (band, weight); one with no band is left out and\n    the others share its weight. None when no part has a band.\"\"\"\n    o = list(order)\n    ps = [(o.index(b), w) for b, w in parts if b in o and (w or 0) > 0]\n    if not ps:\n        return None\n    x = sum(i * w for i, w in ps) / float(sum(w for _i, w in ps))\n    lo = int(math.floor(x + 1e-9))\n    return o[lo] if x - lo <= 0.5 + 1e-9 else o[min(lo + 1, len(o) - 1)]"
+    },
+    {
+      "name": "_row_get",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 19065,
+      "endLine": 19070,
+      "signature": "_row_get(row, key, default=None)",
+      "astSha256": "fc6f5e3793beeb13073c1ad73a3127091b65584fa7a3cc57823d1d2449e43c88",
+      "sourceSha256": "4098a20f6b5adf7576b4e30b115a483559a24be9c799a10c462f45b7a5345bf6",
+      "reads": [],
+      "source": "def _row_get(row, key, default=None):\n    \"\"\"Safe column read from a sqlite3.Row (missing column -> default).\"\"\"\n    try:\n        return row[key]\n    except (IndexError, KeyError):\n        return default"
+    },
+    {
+      "name": "potential_band",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 21639,
+      "endLine": 21647,
+      "signature": "potential_band(score, thresholds=None)",
+      "astSha256": "eb534cdc775de7bc36e7c1ea45a9ef52413fcd877db9f8011ca0f0e0701563da",
+      "sourceSha256": "9a90ecf5d59de4cd28d574624479300ba647ce9482e8d5cb190e233260051dc5",
+      "reads": [
+        "get_thresholds"
+      ],
+      "source": "def potential_band(score, thresholds=None):\n    if score is None:\n        return None\n    low_max, mid_max = thresholds or get_thresholds()\n    if score <= low_max:\n        return \"Low\"\n    if score <= mid_max:\n        return \"Mid\"\n    return \"High\""
+    },
+    {
+      "name": "_jg_rank",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 21661,
+      "endLine": 21672,
+      "signature": "_jg_rank(jg)",
+      "astSha256": "61c7b70c151b469dde4718e6548ace65a5933519cfbdee51e2ed9e55e65eda49",
+      "sourceSha256": "749fe61400d2b27c13fc99260f2c99bcac6779b4cd71e7b6a0e5221d2f2a882a",
+      "reads": [],
+      "source": "def _jg_rank(jg):\n    \"\"\"Real, same-storage-class numeric rank for straightforward job-grade\n    seniority comparisons (admin_assessor_search's line-manager/\n    direct-report candidate filter) -- NOT the same as _jg_level(), which\n    folds a letter grade into tier 12 for panel-sizing/statement purposes.\n    Here 'H' must be STRICTLY below every real numeric grade (12-23), so it\n    maps to 0, safely under the real range; a real numeric grade maps to\n    itself.\"\"\"\n    try:\n        return int(jg)\n    except (TypeError, ValueError):\n        return 0"
     },
     {
       "name": "pm_rating_mechanism_a",
@@ -107,6 +216,37 @@
       "source": "def pm_pct_mechanism_b_excellence(actual, method, threshold, target, excellence):\n    \"\"\"Achievement % for a Mechanism-B 'excellence' (Signature-style) KPI\n    line. Same zero-gate + base transform as pm_pct_mechanism_b_base(), but\n    the stretch mechanism is a hard cap at Excellence's own %-of-target\n    instead of a multiplier: final% = min(raw%, excellence-as-%). The cap\n    runs the same transform on `excellence` that the raw % runs on `actual`\n    (pm_pct_b_transform, so a negative target is handled in one place), and\n    the result is never below 0%.\"\"\"\n    if method == \"more\":\n        if actual <= threshold:\n            return 0.0\n    else:\n        if actual >= threshold:\n            return 0.0\n    raw = pm_pct_b_transform(actual, method, target)\n    cap = pm_pct_b_transform(excellence, method, target)\n    out = min(raw, cap)\n    return out if out > 0 else 0.0"
     },
     {
+      "name": "pm_score_kpi_line",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 40229,
+      "endLine": 40251,
+      "signature": "pm_score_kpi_line(cfg, target, actual_value)",
+      "astSha256": "ff307472ec3098bd953ff4ac29e3075943eba3310d24854826a004fe82046795",
+      "sourceSha256": "22f014806f0089247f8ff9111e0fd9a2beae1706aa07da1d3337f27445bb0512",
+      "reads": [
+        "_row_get",
+        "pm_pct_mechanism_b_base",
+        "pm_pct_mechanism_b_excellence",
+        "pm_rating_mechanism_a"
+      ],
+      "source": "def pm_score_kpi_line(cfg, target, actual_value):\n    \"\"\"Dispatch one KPI line's actual_value to the right mechanism function\n    for its BG's pm_bg_config row. Returns {'mechanism': 'A'|'B',\n    'value': <1-5 rating, or an achievement % that can exceed 100>}, or None\n    if actual_value is None (not yet submitted). A rating line (rating_line,\n    the Confirmation rating, 2026-10-22) is the 5-point rating whatever the\n    group's mechanism, and needs no cfg.\"\"\"\n    if actual_value is None:\n        return None\n    if _row_get(target, \"rating_line\") or cfg[\"mechanism\"] == \"A\":\n        value = pm_rating_mechanism_a(\n            actual_value, target[\"method\"], target[\"rate1\"], target[\"rate2\"],\n            target[\"rate3\"], target[\"rate4\"], target[\"rate5\"])\n        return {\"mechanism\": \"A\", \"value\": value}\n    if cfg[\"variant\"] == \"excellence\":\n        value = pm_pct_mechanism_b_excellence(\n            actual_value, target[\"method\"], target[\"threshold\"], target[\"target\"],\n            target[\"excellence\"])\n    else:\n        value = pm_pct_mechanism_b_base(\n            actual_value, target[\"method\"], target[\"threshold\"], target[\"target\"],\n            target[\"multiple\"] or 0)\n    return {\"mechanism\": cfg[\"mechanism\"], \"value\": value}"
+    },
+    {
+      "name": "pm_effective_value",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 40386,
+      "endLine": 40398,
+      "signature": "pm_effective_value(t)",
+      "astSha256": "8ef3157d5ba14120f36006256aa7ac951efe865b50b222a712a2afe393291e6c",
+      "sourceSha256": "52cfc7afdc17d7293bb67f1bbb432579cdf4f644486f918eff8353a74ef35507",
+      "reads": [],
+      "source": "def pm_effective_value(t):\n    \"\"\"The value 'live' right now for a KPI line: the outcome of the last\n    completed approval step (its adjusted_value if it changed the number,\n    else the value that step received unchanged), falling back to the raw\n    self-submitted value, else None if nothing's been submitted yet. This is\n    what scoring and display should read -- NOT pm_kpi_results.actual_value\n    directly -- so a manager's adjustment is reflected in the rating.\"\"\"\n    approvals = t.get(\"approvals\") or []\n    if approvals:\n        last = approvals[-1]\n        return last[\"adjusted_value\"] if last[\"action\"] == \"adjust\" else last[\"original_value\"]\n    result = t.get(\"result\")\n    return result[\"actual_value\"] if result else None"
+    },
+    {
       "name": "talent_category",
       "kind": "function",
       "role": "scorer",
@@ -120,6 +260,139 @@
         "TALENT_BOX_CATEGORIES"
       ],
       "source": "def talent_category(performance_band, potential_band):\n    \"\"\"The talent category for one cell, or None if either axis is missing.\n\n    Derived, never stored: the category is a pure function of the two\n    calibrated bands, so moving someone in the box IS the way to change it.\n    Storing it would create a second source of truth that could contradict the\n    bands it came from.\"\"\"\n    if not performance_band or not potential_band:\n        return None\n    return TALENT_BOX_CATEGORIES.get((performance_band, potential_band))"
+    },
+    {
+      "name": "pm_band_distance",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 42137,
+      "endLine": 42148,
+      "signature": "pm_band_distance(from_band, to_band)",
+      "astSha256": "199154ecdd6818a8089eec8ec0425b205b6b22d4fad8e9bf73f2ec89f428c7e7",
+      "sourceSha256": "3040c7ddba52b9bef9a2ddc0b01417047b58ad5e04c95ec9fdf0ff7391cd6b52",
+      "reads": [
+        "PM_BAND_ORDER"
+      ],
+      "source": "def pm_band_distance(from_band, to_band):\n    \"\"\"How many bands apart two ratings are (0 = unchanged, 4 = UA<->OU).\n    Returns 0 for an unrecognised band, so callers must validate the band\n    against PM_BAND_ORDER before relying on this; the adjust routes reject\n    an unknown band outright, so no unvalidated value reaches here.\n\n    Currently unused -- kept as a small pure helper now that the 2+ band\n    justification rule it was written for has been retired. Its only caller\n    was that check.\"\"\"\n    if from_band not in PM_BAND_ORDER or to_band not in PM_BAND_ORDER:\n        return 0\n    return abs(PM_BAND_ORDER.index(to_band) - PM_BAND_ORDER.index(from_band))"
+    },
+    {
+      "name": "pm_curve_key_for_pct",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 42151,
+      "endLine": 42162,
+      "signature": "pm_curve_key_for_pct(pct)",
+      "astSha256": "5ca5b25f55e3b54f79d1392d4419584233bfd17c5c037985a3345b1e91ab45a8",
+      "sourceSha256": "877b347ecc15fcddd2ff65efef82f5e24281917560fd311209c26d8352f8a93d",
+      "reads": [],
+      "source": "def pm_curve_key_for_pct(pct):\n    \"\"\"Which reference curve a PAT achievement % selects. Boundaries follow\n    the guideline's own labels literally -- '<70' is negative, '70-130' is\n    normal (so 70 and 130 are both normal), '>130' is positive. An unset\n    figure falls back to the normal curve rather than hiding the chart.\"\"\"\n    if pct is None:\n        return \"normal\"\n    if pct < 70:\n        return \"negative\"\n    if pct > 130:\n        return \"positive\"\n    return \"normal\""
+    },
+    {
+      "name": "_band_five_from_form",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 45813,
+      "endLine": 45833,
+      "signature": "_band_five_from_form(form)",
+      "astSha256": "c875413385b310f43b4e26a087a461321b3f9e7e8b49e96bd11b535d39b9c84e",
+      "sourceSha256": "6d95c987ebf678e5d4430d75afae662d35cac872f919e78fbdfd90ac02296782",
+      "reads": [
+        "PM_BAND_LABELS",
+        "math"
+      ],
+      "source": "def _band_five_from_form(form):\n    \"\"\"({label: start}, error): the 5-point table from min_BE..min_OU (UA is always 1.00). Each start is a number from 1.00\n    to 5.00 with at most two decimals, each strictly above the one before. Shared by the save and its preview.\"\"\"\n    out = {\"UA\": 1.0}\n    for lab in PM_BAND_LABELS[1:]:\n        raw = (form.get(\"min_\" + lab) or \"\").strip().replace(\",\", \"\")\n        if not raw:\n            return None, \"Enter where %s starts.\" % lab\n        try:\n            v = float(raw)\n        except ValueError:\n            return None, \"%s must start at a number.\" % lab\n        if not math.isfinite(v) or v < 1 or v > 5:\n            return None, \"%s must start between 1.00 and 5.00.\" % lab\n        if abs(v * 100 - round(v * 100)) > 1e-6:\n            return None, \"%s must use at most two decimals (e.g. %.2f).\" % (lab, round(v, 2))\n        out[lab] = round(v, 2)\n    for prev, lab in zip(PM_BAND_LABELS, PM_BAND_LABELS[1:]):\n        if not out[lab] > out[prev]:\n            return None, \"%s must start higher than %s (%.2f).\" % (lab, prev, out[prev])\n    return out, None"
+    },
+    {
+      "name": "tc_ladder_top",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 60131,
+      "endLine": 60133,
+      "signature": "tc_ladder_top(tops, base)",
+      "astSha256": "1819bcc50f01681efc4ce83b8caf7bb96be7d9a8b27c52a82eb41c60281fbcda",
+      "sourceSha256": "0a03036e4f5f916a6ab432d539a76ec1f3ce110add40b12a2993bc78375fc617",
+      "reads": [
+        "TC_LADDER_TOP"
+      ],
+      "source": "def tc_ladder_top(tops, base):\n    \"\"\"The grade a job's own ladder stops at (TC_LADDER_TOP unless tc_ladder_tops lists it).\"\"\"\n    return (tops.get(base) or {}).get(\"top\", TC_LADDER_TOP)"
+    },
+    {
+      "name": "pm_scale_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 61806,
+      "endLine": 61859,
+      "signature": "pm_scale_error(cfg, method, vals, kpi_name=None)",
+      "astSha256": "7a9288b2a02bfb823827a3cc05c10249c1705dfb387f7ae5e883a6717e29babc",
+      "sourceSha256": "904ed5bd26e4417c1ecbe9729e1234597d3124aa063ae3f090fbeb50ff516ff8",
+      "reads": [
+        "pm_pct_b_transform"
+      ],
+      "source": "def pm_scale_error(cfg, method, vals, kpi_name=None):\n    \"\"\"None when a KPI line's scale can be scored, else why not, in words. THE check on every place a scale is set\n    (Chris, 2026-10-18: \"if the kpi is higher is better, the setting should be in increment order and no 2 rating should\n    share the same value, second for the threshold/target mechanism, the target should never be 0 as it won't be able\n    to calculate the achievement\"): the KPI import and the person page (_pm_kpi_values), the KPI-setting chat\n    (pm_ladder_monotonic, _pm_setting_validate) and the KPI library (its form and its import).\n      * 5-point rating: higher is better -> Rate 1 to 5 strictly rise; lower is better -> strictly fall. No two equal.\n      * Achievement %: the target is never 0 (achievement is worked out against it), and the threshold sits below the\n        target when higher is better, above it when lower is better. With the Excellence variant, the excellence sits\n        at or beyond the target (its cap scores 100% or more).\n    A missing value is the caller's own completeness check, so it passes here. `vals` is a dict or a row.\"\"\"\n    get = (lambda k: vals.get(k)) if isinstance(vals, dict) else (lambda k: vals[k])\n    name = (\"'%s': \" % kpi_name) if kpi_name else \"\"\n    more = (method or \"more\") != \"less\"\n    if not cfg:\n        return None\n    if cfg[\"mechanism\"] == \"A\":\n        rates = [get(\"rate%d\" % i) for i in range(1, 6)]\n        if any(r is None for r in rates):\n            return None\n        for i in range(1, 5):\n            a, b = rates[i - 1], rates[i]\n            if a == b:\n                return \"%sRate %d can't be the same as Rate %d: each rating needs its own figure.\" % (name, i + 1, i)\n            if more and b < a:\n                return (\"%sRate %d must be higher than Rate %d: higher is better, so the figures rise from Rate 1 to \"\n                        \"Rate 5.\" % (name, i + 1, i))\n            if not more and b > a:\n                return (\"%sRate %d must be lower than Rate %d: lower is better, so the figures fall from Rate 1 to \"\n                        \"Rate 5.\" % (name, i + 1, i))\n        return None\n    thr, tgt = get(\"threshold\"), get(\"target\")\n    if tgt is None:\n        return None\n    if tgt == 0:\n        return \"%sThe target can't be 0: achievement is worked out against the target.\" % name\n    if thr is not None and more and thr >= tgt:\n        return \"%sThe threshold must be below the target: higher is better.\" % name\n    if thr is not None and not more and thr <= tgt:\n        return \"%sThe threshold must be above the target: lower is better.\" % name\n    if cfg[\"variant\"] == \"excellence\":\n        try:\n            exc = get(\"excellence\")\n        except (KeyError, IndexError):\n            exc = None\n        # The cap is the excellence scored against the target (pm_pct_b_transform): under 100% it could never\n        # reach full credit, so it must sit at or beyond the target (the audit's B_EXC, 2026-11-01).\n        if exc is not None and pm_pct_b_transform(exc, method or \"more\", tgt) < 100 - 1e-9:\n            if more:\n                return (\"%sThe excellence must be at or beyond the target: higher is better, so it sits at or above \"\n                        \"the target.\" % name)\n            return (\"%sThe excellence must be at or beyond the target: lower is better, so it sits at or below \"\n                    \"the target.\" % name)\n    return None"
+    },
+    {
+      "name": "pm_ladder_monotonic",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 61862,
+      "endLine": 61877,
+      "signature": "pm_ladder_monotonic(t, method)",
+      "astSha256": "eff96b9d66311689143c0397c5c08db1dd23425879a740e9f38fb1be700412ea",
+      "sourceSha256": "05d8c19038943c3ea461bca3579a713c104a894d8c011c722d203ecdb934fd24",
+      "reads": [],
+      "source": "def pm_ladder_monotonic(t, method):\n    \"\"\"True if a Mechanism-A ladder rises (method 'more') or falls ('less')\n    across Rate 1-5, strictly: no two rungs equal (pm_scale_error, 2026-10-18). Load-bearing, not cosmetic: pm_rating_mechanism_a() keeps\n    the HIGHEST rung met while scanning all five, so an out-of-order ladder\n    scores wrongly and silently. Measured, not theorised: rates\n    10/50/30/40/20 with an actual of 35 returns **Rating 5** -- the top band --\n    because rate5=20 is the last rung it clears, even though the value never\n    reaches Rate 2's threshold of 50. Harmless while only admins typed these\n    numbers; a real hazard now employees do.\"\"\"\n    rates = [t.get(f\"rate{i}\") if isinstance(t, dict) else t[f\"rate{i}\"]\n             for i in range(1, 6)]\n    if any(r is None for r in rates):\n        return False\n    pairs = zip(rates, rates[1:])\n    return all(a < b for a, b in pairs) if method == \"more\" \\\n        else all(a > b for a, b in pairs)"
+    },
+    {
+      "name": "_career_cap_grades",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 75485,
+      "endLine": 75496,
+      "signature": "_career_cap_grades(roles, current, span=2)",
+      "astSha256": "ee752385ff575b6a0b23e7be508316c5f2147e2bab2bffb28dcc4108b4777272",
+      "sourceSha256": "57951d0178928fc442105160baeda1129924587c9dba1374fc975adc47264b81",
+      "reads": [
+        "_jg_rank"
+      ],
+      "source": "def _career_cap_grades(roles, current, span=2):\n    \"\"\"Keep only roles within `span` grades of the person's current grade (never below) --\n    realistic next moves, not the whole ladder. No-op when the current grade is unknown.\n    Uses _jg_rank so letter grades don't misfire. Applied to both candidate branches, so\n    set_direction (which re-derives this list) refuses an out-of-band role for free.\"\"\"\n    if current is None:\n        return roles\n    cur = _jg_rank(current)\n    # ...except the next grade of the person's own job, which is kept wherever it sits: a ladder that skips grades\n    # (JG 12, then JG 15) would otherwise offer no step up in the job at all (2026-10-17)\n    return [r for r in roles if 0 <= (_jg_rank(r.get(\"grade\")) - cur) <= span\n            or (r.get(\"next_step\") and _jg_rank(r.get(\"grade\")) > cur)]"
+    },
+    {
+      "name": "_pm_parse_idp_goals",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 97893,
+      "endLine": 97944,
+      "signature": "_pm_parse_idp_goals(raw, valid_ids, max_goals)",
+      "astSha256": "169bb8b73092c01e42d02122ce6a1f752e44390326e3001f4c50881bcfa13c9f",
+      "sourceSha256": "ab930305b7745a90497af83cc9293f45774c40493ce9f8dffcdcff8e8b5d7d91",
+      "reads": [
+        "json"
+      ],
+      "source": "def _pm_parse_idp_goals(raw, valid_ids, max_goals):\n    \"\"\"Parse the model's JSON array of goals, keeping only what it was\n    entitled to say.\n\n    Every cited item id is whitelisted against the set this person's own\n    assessments produced -- an id the model invented is dropped, so a goal can\n    never claim to come from a result the reader doesn't have. A goal that\n    ends up citing nothing real is dropped whole: an unanchored goal is\n    exactly the generic filler this feature exists to avoid.\n\n    Any date the model slipped in is ignored rather than corrected -- the\n    prompt forbids one and the person sets their own. Returns [] on anything\n    unparseable, which the caller turns into a clean error.\"\"\"\n    text = (raw or \"\").strip()\n    if text.startswith(\"```\"):                      # tolerate a ```json fence\n        text = text.strip(\"`\").strip()\n        if text[:4].lower() == \"json\":\n            text = text[4:].strip()\n    i, j = text.find(\"[\"), text.rfind(\"]\")          # ignore any stray prose\n    if i == -1 or j == -1 or j < i:\n        return []\n    try:\n        data = json.loads(text[i:j + 1])\n    except (ValueError, TypeError):\n        return []\n    if not isinstance(data, list):\n        return []\n\n    def clean(v, cap):\n        return (str(v).strip()[:cap] if isinstance(v, (str, int, float)) else \"\")\n\n    goals = []\n    for item in data:\n        if not isinstance(item, dict):\n            continue\n        ids = [i for i in (item.get(\"item_ids\") or [])\n               if isinstance(i, str) and i in valid_ids]\n        area = clean(item.get(\"area\"), 200)\n        title = clean(item.get(\"title\"), 120)\n        if not ids or not (area or title):\n            continue\n        goals.append({\n            \"title\": title or area,\n            \"area\": area or title,\n            \"item_ids\": ids,\n            \"action_experience\": clean(item.get(\"experience\"), 1000),\n            \"action_exposure\": clean(item.get(\"exposure\"), 1000),\n            \"action_education\": clean(item.get(\"education\"), 1000),\n        })\n        if len(goals) >= max_goals:\n            break\n    return goals"
+    },
+    {
+      "name": "calib_suggest",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 105469,
+      "endLine": 105485,
+      "signature": "calib_suggest(bg_band, chief_band, m, order=None)",
+      "astSha256": "0836dd7c011a53a532b154f8985c4dea1445dfb82226bf4d71bb6e7e9244fb57",
+      "sourceSha256": "4b4e2f1b4cdff13ba2e6390b44f8461cbf7bf780853592c9605cb60e191fdf4c",
+      "reads": [
+        "PM_BAND_ORDER",
+        "math"
+      ],
+      "source": "def calib_suggest(bg_band, chief_band, m, order=None):\n    \"\"\"(suggested band or None, the two-band tie as 'ME or AE', why). Replace / after: the Group Chief's call, else the\n    BG CEO's. Blend: each band counts as its place (UA 1 .. OU 5), weighted, rounded to the nearest band; exactly halfway\n    is a tie the super admin picks.\"\"\"\n    if not chief_band:\n        return bg_band, None, \"only the BG CEO's call is in\"\n    if not bg_band or m[\"mode\"] in (\"replace\", \"after\"):\n        return chief_band, None, \"the Group Chief's call\" + (\"\" if bg_band else \" (no BG CEO call)\")\n    if bg_band == chief_band:\n        return bg_band, None, \"both calls agree\"\n    order = list(order or PM_BAND_ORDER)   # potential: Low, Mid, High (row 7)\n    a, b = order.index(bg_band), order.index(chief_band)\n    x = (a * m[\"bg\"] + b * m[\"chief\"]) / 100.0\n    lo = int(math.floor(x))\n    if abs(x - lo - 0.5) < 1e-9:\n        return None, \"%s or %s\" % (order[lo], order[lo + 1]), \"halfway between the two calls\"\n    return order[int(round(x))], None, \"the blend of the two calls\""
     }
   ]
 }

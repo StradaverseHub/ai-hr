@@ -22,7 +22,7 @@ import os
 import subprocess
 import sys
 
-EXTRACTOR_VERSION = "1.0.0"
+EXTRACTOR_VERSION = "1.1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 TARGETS_PATH = os.path.join(HERE, "targets.json")
 
@@ -31,8 +31,20 @@ TARGETS_PATH = os.path.join(HERE, "targets.json")
 ALLOWED_BUILTINS = frozenset({
     "abs", "all", "any", "bool", "dict", "enumerate", "float", "frozenset", "int", "isinstance", "len", "list",
     "max", "min", "range", "reversed", "round", "set", "sorted", "str", "sum", "tuple", "zip",
-    "ValueError", "TypeError", "KeyError", "ZeroDivisionError", "None", "True", "False",
+    "ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError", "None", "True", "False",
 })
+
+
+def declared_modules(targets):
+    """targets.json "modules": {module: [attribute, ...]}. A target may read only those attributes of those modules
+    (math.floor, json.loads: pure, no I/O); the sandbox binds a namespace holding exactly them."""
+    return {m: list(a) for m, a in (targets.get("modules") or {}).items()}
+
+
+def declared_stubs(targets):
+    """targets.json "stubs": app functions a target may NAME but never run (e.g. get_thresholds, which reads the
+    database). The sandbox binds each to a stub that raises, so a case reaching one fails loudly."""
+    return list(targets.get("stubs") or [])
 
 
 class ExtractError(Exception):
@@ -79,6 +91,10 @@ def free_names(node):
             raise ExtractError("global / nonlocal statement: not pure")
         if isinstance(sub, (ast.Import, ast.ImportFrom)):
             raise ExtractError("import inside a target: not pure")
+        if isinstance(sub, (ast.FunctionDef, ast.Lambda)) and sub is not node:
+            # A nested def (e.g. a local clean() helper) binds its own name; its body is walked like the rest.
+            if isinstance(sub, ast.FunctionDef):
+                bound.add(sub.name)
         if isinstance(sub, ast.Name):
             (bound if isinstance(sub.ctx, (ast.Store, ast.Del)) else read).add(sub.id)
         elif isinstance(sub, ast.arg):
@@ -114,9 +130,15 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
             funcs.setdefault(node.name, []).append(node)
         elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             consts.setdefault(node.targets[0].id, []).append(node)
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple) \
+                and all(isinstance(e, ast.Name) for e in node.targets[0].elts):
+            # `TC_LADDER_BOTTOM, TC_LADDER_TOP = 12, 20`: each name maps to the whole statement.
+            for e in node.targets[0].elts:
+                consts.setdefault(e.id, []).append(node)
 
     fn_names = targets["scorers"] + targets["helpers"]
-    known = set(fn_names) | set(targets["constants"])
+    modules, stubs = declared_modules(targets), declared_stubs(targets)
+    known = set(fn_names) | set(targets["constants"]) | set(modules) | set(stubs)
     entries = []
 
     def record(kind, name, node, role):
@@ -124,6 +146,14 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
         unknown = [n for n in names if n not in known and n not in ALLOWED_BUILTINS]
         if unknown:
             raise ExtractError("%s reads %s, which is neither a target nor an allowed builtin" % (name, unknown))
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Name) and sub.id in modules:
+                # A module may only be read as module.<declared attribute>; never passed around whole.
+                parent_ok = any(isinstance(p, ast.Attribute) and p.value is sub and p.attr in modules[sub.id]
+                                for p in ast.walk(node))
+                if not parent_ok:
+                    raise ExtractError("%s reads %s other than through its declared attributes %s"
+                                       % (name, sub.id, modules[sub.id]))
         entries.append({
             "name": name, "kind": kind, "role": role, "file": file,
             "line": node.lineno, "endLine": node.end_lineno,
@@ -168,6 +198,7 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
             "extractedAtMYT": now_myt.replace(microsecond=0).isoformat(),
             "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run.",
         },
+        "declared": {"modules": modules, "stubs": stubs},
         "entries": entries,
     }
 

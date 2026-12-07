@@ -1519,6 +1519,3467 @@
     "missing-axis"
    ],
    "note": "missing or unknown axis"
+  },
+  {
+   "id": "pm_score_kpi_line-001",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    null
+   ],
+   "guards": [
+    "not-submitted"
+   ],
+   "note": "nothing submitted yet"
+  },
+  {
+   "id": "pm_score_kpi_line-002",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    null
+   ],
+   "guards": [
+    "not-submitted"
+   ],
+   "note": "nothing submitted yet, B"
+  },
+  {
+   "id": "pm_score_kpi_line-003",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    120
+   ],
+   "guards": [
+    "mechanism-a"
+   ],
+   "note": "A rating"
+  },
+  {
+   "id": "pm_score_kpi_line-004",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    {
+     "method": "less",
+     "rate1": 200,
+     "rate2": 150,
+     "rate3": 100,
+     "rate4": 50,
+     "rate5": 0,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    40
+   ],
+   "guards": [
+    "mechanism-a"
+   ],
+   "note": "A less"
+  },
+  {
+   "id": "pm_score_kpi_line-005",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    150
+   ],
+   "guards": [
+    "mechanism-b"
+   ],
+   "note": "B base, multiple 100"
+  },
+  {
+   "id": "pm_score_kpi_line-006",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": null
+    },
+    150
+   ],
+   "guards": [
+    "multiple-none"
+   ],
+   "note": "B base, multiple None reads as 0 (cap at 100)"
+  },
+  {
+   "id": "pm_score_kpi_line-007",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 0
+    },
+    150
+   ],
+   "guards": [
+    "multiple-none"
+   ],
+   "note": "B base, multiple 0"
+  },
+  {
+   "id": "pm_score_kpi_line-008",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    200
+   ],
+   "guards": [
+    "variant"
+   ],
+   "note": "B excellence caps at 120"
+  },
+  {
+   "id": "pm_score_kpi_line-009",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    15
+   ],
+   "guards": [
+    "variant"
+   ],
+   "note": "B excellence under threshold"
+  },
+  {
+   "id": "pm_score_kpi_line-010",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100,
+     "rating_line": 1
+    },
+    120
+   ],
+   "guards": [
+    "rating-line"
+   ],
+   "note": "rating line on a B group scores as A"
+  },
+  {
+   "id": "pm_score_kpi_line-011",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100,
+     "rating_line": true
+    },
+    40
+   ],
+   "guards": [
+    "rating-line"
+   ],
+   "note": "rating line on an excellence group"
+  },
+  {
+   "id": "pm_score_kpi_line-012",
+   "fn": "pm_score_kpi_line",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100,
+     "rating_line": 0
+    },
+    120
+   ],
+   "guards": [
+    "rating-line"
+   ],
+   "note": "rating_line 0 is not a rating line"
+  },
+  {
+   "id": "pm_ladder_monotonic-001",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "more"
+   ],
+   "guards": [
+    "direction"
+   ],
+   "note": "rising, more"
+  },
+  {
+   "id": "pm_ladder_monotonic-002",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "less"
+   ],
+   "guards": [
+    "direction"
+   ],
+   "note": "rising, less -> False"
+  },
+  {
+   "id": "pm_ladder_monotonic-003",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 200,
+     "rate2": 150,
+     "rate3": 100,
+     "rate4": 50,
+     "rate5": 0,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "less"
+   ],
+   "guards": [
+    "direction"
+   ],
+   "note": "falling, less"
+  },
+  {
+   "id": "pm_ladder_monotonic-004",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 200,
+     "rate2": 150,
+     "rate3": 100,
+     "rate4": 50,
+     "rate5": 0,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "more"
+   ],
+   "guards": [
+    "direction"
+   ],
+   "note": "falling, more -> False"
+  },
+  {
+   "id": "pm_ladder_monotonic-005",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 0,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "more"
+   ],
+   "guards": [
+    "strict"
+   ],
+   "note": "two rungs equal, more"
+  },
+  {
+   "id": "pm_ladder_monotonic-006",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 200,
+     "rate2": 150,
+     "rate3": 150,
+     "rate4": 50,
+     "rate5": 0,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "less"
+   ],
+   "guards": [
+    "strict"
+   ],
+   "note": "two rungs equal, less"
+  },
+  {
+   "id": "pm_ladder_monotonic-007",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": null,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "more"
+   ],
+   "guards": [
+    "missing-rung"
+   ],
+   "note": "a missing rung"
+  },
+  {
+   "id": "pm_ladder_monotonic-008",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": 10,
+     "rate2": 50,
+     "rate3": 30,
+     "rate4": 40,
+     "rate5": 20,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "more"
+   ],
+   "guards": [
+    "direction"
+   ],
+   "note": "the documented out-of-order ladder"
+  },
+  {
+   "id": "pm_ladder_monotonic-009",
+   "fn": "pm_ladder_monotonic",
+   "args": [
+    {
+     "method": "more",
+     "rate1": -500,
+     "rate2": -400,
+     "rate3": -343,
+     "rate4": -100,
+     "rate5": 0,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "more"
+   ],
+   "guards": [
+    "direction"
+   ],
+   "note": "negative figures rising"
+  },
+  {
+   "id": "pm_effective_value-001",
+   "fn": "pm_effective_value",
+   "args": [
+    {
+     "approvals": [],
+     "result": null
+    }
+   ],
+   "guards": [
+    "no-result"
+   ],
+   "note": "nothing submitted"
+  },
+  {
+   "id": "pm_effective_value-002",
+   "fn": "pm_effective_value",
+   "args": [
+    {}
+   ],
+   "guards": [
+    "no-result"
+   ],
+   "note": "no keys"
+  },
+  {
+   "id": "pm_effective_value-003",
+   "fn": "pm_effective_value",
+   "args": [
+    {
+     "approvals": null,
+     "result": {
+      "actual_value": 80
+     }
+    }
+   ],
+   "guards": [
+    "self-value"
+   ],
+   "note": "raw self value"
+  },
+  {
+   "id": "pm_effective_value-004",
+   "fn": "pm_effective_value",
+   "args": [
+    {
+     "approvals": [
+      {
+       "action": "adjust",
+       "adjusted_value": 90,
+       "original_value": 80
+      }
+     ],
+     "result": {
+      "actual_value": 80
+     }
+    }
+   ],
+   "guards": [
+    "adjust"
+   ],
+   "note": "one adjust"
+  },
+  {
+   "id": "pm_effective_value-005",
+   "fn": "pm_effective_value",
+   "args": [
+    {
+     "approvals": [
+      {
+       "action": "approve",
+       "adjusted_value": null,
+       "original_value": 80
+      }
+     ],
+     "result": {
+      "actual_value": 80
+     }
+    }
+   ],
+   "guards": [
+    "adjust"
+   ],
+   "note": "one approve"
+  },
+  {
+   "id": "pm_effective_value-006",
+   "fn": "pm_effective_value",
+   "args": [
+    {
+     "approvals": [
+      {
+       "action": "adjust",
+       "adjusted_value": 90,
+       "original_value": 80
+      },
+      {
+       "action": "approve",
+       "adjusted_value": null,
+       "original_value": 90
+      }
+     ],
+     "result": {
+      "actual_value": 80
+     }
+    }
+   ],
+   "guards": [
+    "last-step"
+   ],
+   "note": "adjust then approve"
+  },
+  {
+   "id": "pm_effective_value-007",
+   "fn": "pm_effective_value",
+   "args": [
+    {
+     "approvals": [
+      {
+       "action": "approve",
+       "adjusted_value": null,
+       "original_value": 80
+      },
+      {
+       "action": "adjust",
+       "adjusted_value": 70,
+       "original_value": 80
+      }
+     ],
+     "result": {
+      "actual_value": 80
+     }
+    }
+   ],
+   "guards": [
+    "last-step"
+   ],
+   "note": "approve then adjust"
+  },
+  {
+   "id": "pm_scale_error-001",
+   "fn": "pm_scale_error",
+   "args": [
+    null,
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "no-cfg"
+   ],
+   "note": "no config"
+  },
+  {
+   "id": "pm_scale_error-002",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "ladder"
+   ],
+   "note": "A rising ok"
+  },
+  {
+   "id": "pm_scale_error-003",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 50,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "ladder"
+   ],
+   "note": "A two equal"
+  },
+  {
+   "id": "pm_scale_error-004",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 90,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "ladder"
+   ],
+   "note": "A falls under more"
+  },
+  {
+   "id": "pm_scale_error-005",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "ladder"
+   ],
+   "note": "A rises under less"
+  },
+  {
+   "id": "pm_scale_error-006",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 200,
+     "rate2": 150,
+     "rate3": 100,
+     "rate4": 50,
+     "rate5": 0,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "ladder"
+   ],
+   "note": "A less ok"
+  },
+  {
+   "id": "pm_scale_error-007",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    null,
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 150,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "method-default"
+   ],
+   "note": "method None reads as more"
+  },
+  {
+   "id": "pm_scale_error-008",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": null,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "missing"
+   ],
+   "note": "A missing rate passes"
+  },
+  {
+   "id": "pm_scale_error-009",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "A",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 0,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    },
+    "Sales"
+   ],
+   "guards": [
+    "name"
+   ],
+   "note": "named KPI"
+  },
+  {
+   "id": "pm_scale_error-010",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 0,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "zero-target"
+   ],
+   "note": "zero target"
+  },
+  {
+   "id": "pm_scale_error-011",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": null,
+     "target": 0,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "zero-target"
+   ],
+   "note": "zero target, less"
+  },
+  {
+   "id": "pm_scale_error-012",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": null,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "missing"
+   ],
+   "note": "no target"
+  },
+  {
+   "id": "pm_scale_error-013",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 100,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "threshold-side"
+   ],
+   "note": "threshold equal target, more"
+  },
+  {
+   "id": "pm_scale_error-014",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 99.99,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "threshold-side"
+   ],
+   "note": "threshold just below, more"
+  },
+  {
+   "id": "pm_scale_error-015",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 100,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "threshold-side"
+   ],
+   "note": "threshold equal target, less"
+  },
+  {
+   "id": "pm_scale_error-016",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 150,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "threshold-side"
+   ],
+   "note": "threshold above, less"
+  },
+  {
+   "id": "pm_scale_error-017",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 50,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "threshold-side"
+   ],
+   "note": "threshold below, less"
+  },
+  {
+   "id": "pm_scale_error-018",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": null,
+     "target": 100,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "threshold-side"
+   ],
+   "note": "no threshold"
+  },
+  {
+   "id": "pm_scale_error-019",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": -1000,
+     "target": -343,
+     "excellence": 120,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "threshold-side"
+   ],
+   "note": "loss target"
+  },
+  {
+   "id": "pm_scale_error-020",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 99,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "excellence under target, more"
+  },
+  {
+   "id": "pm_scale_error-021",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 100,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "excellence at target"
+  },
+  {
+   "id": "pm_scale_error-022",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 150,
+     "target": 100,
+     "excellence": 101,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "excellence above target, less"
+  },
+  {
+   "id": "pm_scale_error-023",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    "less",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 150,
+     "target": 100,
+     "excellence": 80,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "excellence below target, less"
+  },
+  {
+   "id": "pm_scale_error-024",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": -1000,
+     "target": -343,
+     "excellence": -400,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "loss target, excellence worse"
+  },
+  {
+   "id": "pm_scale_error-025",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": -1000,
+     "target": -343,
+     "excellence": 0,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "loss target, excellence break-even"
+  },
+  {
+   "id": "pm_scale_error-026",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "excellence"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": null,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "no excellence"
+  },
+  {
+   "id": "pm_scale_error-027",
+   "fn": "pm_scale_error",
+   "args": [
+    {
+     "mechanism": "B",
+     "variant": "base"
+    },
+    "more",
+    {
+     "method": "more",
+     "rate1": 0,
+     "rate2": 50,
+     "rate3": 100,
+     "rate4": 150,
+     "rate5": 200,
+     "threshold": 20,
+     "target": 100,
+     "excellence": 50,
+     "multiple": 100
+    }
+   ],
+   "guards": [
+    "excellence"
+   ],
+   "note": "base variant ignores excellence"
+  },
+  {
+   "id": "pm_band_distance-001",
+   "fn": "pm_band_distance",
+   "args": [
+    "UA",
+    "OU"
+   ],
+   "guards": [
+    "absolute"
+   ],
+   "note": "UA -> OU"
+  },
+  {
+   "id": "pm_band_distance-002",
+   "fn": "pm_band_distance",
+   "args": [
+    "OU",
+    "UA"
+   ],
+   "guards": [
+    "absolute"
+   ],
+   "note": "OU -> UA"
+  },
+  {
+   "id": "pm_band_distance-003",
+   "fn": "pm_band_distance",
+   "args": [
+    "ME",
+    "ME"
+   ],
+   "guards": [
+    "order"
+   ],
+   "note": "ME -> ME"
+  },
+  {
+   "id": "pm_band_distance-004",
+   "fn": "pm_band_distance",
+   "args": [
+    "BE",
+    "AE"
+   ],
+   "guards": [
+    "order"
+   ],
+   "note": "BE -> AE"
+  },
+  {
+   "id": "pm_band_distance-005",
+   "fn": "pm_band_distance",
+   "args": [
+    "AE",
+    "BE"
+   ],
+   "guards": [
+    "absolute"
+   ],
+   "note": "AE -> BE"
+  },
+  {
+   "id": "pm_band_distance-006",
+   "fn": "pm_band_distance",
+   "args": [
+    "XX",
+    "ME"
+   ],
+   "guards": [
+    "unknown"
+   ],
+   "note": "XX -> ME"
+  },
+  {
+   "id": "pm_band_distance-007",
+   "fn": "pm_band_distance",
+   "args": [
+    "ME",
+    null
+   ],
+   "guards": [
+    "unknown"
+   ],
+   "note": "ME -> None"
+  },
+  {
+   "id": "pm_band_distance-008",
+   "fn": "pm_band_distance",
+   "args": [
+    "ME",
+    "OU"
+   ],
+   "guards": [
+    "order"
+   ],
+   "note": "ME -> OU"
+  },
+  {
+   "id": "pm_curve_key_for_pct-001",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    null
+   ],
+   "guards": [
+    "unset"
+   ],
+   "note": "pct None"
+  },
+  {
+   "id": "pm_curve_key_for_pct-002",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    0
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct 0"
+  },
+  {
+   "id": "pm_curve_key_for_pct-003",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    69.99
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct 69.99"
+  },
+  {
+   "id": "pm_curve_key_for_pct-004",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    70
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct 70"
+  },
+  {
+   "id": "pm_curve_key_for_pct-005",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    100
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct 100"
+  },
+  {
+   "id": "pm_curve_key_for_pct-006",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    130
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct 130"
+  },
+  {
+   "id": "pm_curve_key_for_pct-007",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    130.01
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct 130.01"
+  },
+  {
+   "id": "pm_curve_key_for_pct-008",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    -50
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct -50"
+  },
+  {
+   "id": "pm_curve_key_for_pct-009",
+   "fn": "pm_curve_key_for_pct",
+   "args": [
+    500
+   ],
+   "guards": [
+    "boundary"
+   ],
+   "note": "pct 500"
+  },
+  {
+   "id": "calib_suggest-001",
+   "fn": "calib_suggest",
+   "args": [
+    "ME",
+    null,
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "no-chief"
+   ],
+   "note": "only BG CEO"
+  },
+  {
+   "id": "calib_suggest-002",
+   "fn": "calib_suggest",
+   "args": [
+    null,
+    null,
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "no-chief"
+   ],
+   "note": "no calls"
+  },
+  {
+   "id": "calib_suggest-003",
+   "fn": "calib_suggest",
+   "args": [
+    null,
+    "AE",
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "chief"
+   ],
+   "note": "no BG CEO call"
+  },
+  {
+   "id": "calib_suggest-004",
+   "fn": "calib_suggest",
+   "args": [
+    "ME",
+    "AE",
+    {
+     "mode": "replace",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "chief"
+   ],
+   "note": "replace"
+  },
+  {
+   "id": "calib_suggest-005",
+   "fn": "calib_suggest",
+   "args": [
+    "ME",
+    "AE",
+    {
+     "mode": "after",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "chief"
+   ],
+   "note": "after"
+  },
+  {
+   "id": "calib_suggest-006",
+   "fn": "calib_suggest",
+   "args": [
+    "AE",
+    "AE",
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "agree"
+   ],
+   "note": "agree"
+  },
+  {
+   "id": "calib_suggest-007",
+   "fn": "calib_suggest",
+   "args": [
+    "ME",
+    "AE",
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "halfway-tie"
+   ],
+   "note": "halfway tie"
+  },
+  {
+   "id": "calib_suggest-008",
+   "fn": "calib_suggest",
+   "args": [
+    "UA",
+    "BE",
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "halfway-tie"
+   ],
+   "note": "halfway tie low end"
+  },
+  {
+   "id": "calib_suggest-009",
+   "fn": "calib_suggest",
+   "args": [
+    "BE",
+    "AE",
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    }
+   ],
+   "guards": [
+    "halfway-tie"
+   ],
+   "note": "two apart, 50/50 lands on ME"
+  },
+  {
+   "id": "calib_suggest-010",
+   "fn": "calib_suggest",
+   "args": [
+    "ME",
+    "OU",
+    {
+     "mode": "blend",
+     "bg": 70,
+     "chief": 30
+    }
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "70/30"
+  },
+  {
+   "id": "calib_suggest-011",
+   "fn": "calib_suggest",
+   "args": [
+    "ME",
+    "OU",
+    {
+     "mode": "blend",
+     "bg": 30,
+     "chief": 70
+    }
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "30/70"
+  },
+  {
+   "id": "calib_suggest-012",
+   "fn": "calib_suggest",
+   "args": [
+    "UA",
+    "OU",
+    {
+     "mode": "blend",
+     "bg": 60,
+     "chief": 40
+    }
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "60/40 far apart"
+  },
+  {
+   "id": "calib_suggest-013",
+   "fn": "calib_suggest",
+   "args": [
+    "Low",
+    "High",
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    },
+    [
+     "Low",
+     "Mid",
+     "High"
+    ]
+   ],
+   "guards": [
+    "order"
+   ],
+   "note": "potential order"
+  },
+  {
+   "id": "calib_suggest-014",
+   "fn": "calib_suggest",
+   "args": [
+    "Low",
+    "Mid",
+    {
+     "mode": "blend",
+     "bg": 50,
+     "chief": 50
+    },
+    [
+     "Low",
+     "Mid",
+     "High"
+    ]
+   ],
+   "guards": [
+    "halfway-tie",
+    "order"
+   ],
+   "note": "potential tie"
+  },
+  {
+   "id": "calib_suggest-015",
+   "fn": "calib_suggest",
+   "args": [
+    "Low",
+    "High",
+    {
+     "mode": "blend",
+     "bg": 80,
+     "chief": 20
+    },
+    [
+     "Low",
+     "Mid",
+     "High"
+    ]
+   ],
+   "guards": [
+    "order"
+   ],
+   "note": "potential 80/20"
+  },
+  {
+   "id": "bu_blend_n-001",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "ME",
+      50
+     ],
+     [
+      "AE",
+      50
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "halfway-lower"
+   ],
+   "note": "exactly halfway takes the lower"
+  },
+  {
+   "id": "bu_blend_n-002",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "UA",
+      50
+     ],
+     [
+      "BE",
+      50
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "halfway-lower"
+   ],
+   "note": "halfway at the bottom"
+  },
+  {
+   "id": "bu_blend_n-003",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "ME",
+      40
+     ],
+     [
+      "AE",
+      60
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "40/60"
+  },
+  {
+   "id": "bu_blend_n-004",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "ME",
+      60
+     ],
+     [
+      "AE",
+      40
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "60/40"
+  },
+  {
+   "id": "bu_blend_n-005",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "ME",
+      50
+     ],
+     [
+      null,
+      50
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "skip-missing"
+   ],
+   "note": "a part with no band"
+  },
+  {
+   "id": "bu_blend_n-006",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "ME",
+      50
+     ],
+     [
+      "XX",
+      50
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "skip-missing"
+   ],
+   "note": "unknown band left out"
+  },
+  {
+   "id": "bu_blend_n-007",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "ME",
+      0
+     ],
+     [
+      "OU",
+      50
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "zero-weight"
+   ],
+   "note": "zero weight left out"
+  },
+  {
+   "id": "bu_blend_n-008",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "ME",
+      null
+     ],
+     [
+      "OU",
+      50
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "zero-weight"
+   ],
+   "note": "None weight left out"
+  },
+  {
+   "id": "bu_blend_n-009",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      null,
+      50
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "none"
+   ],
+   "note": "no band"
+  },
+  {
+   "id": "bu_blend_n-010",
+   "fn": "bu_blend_n",
+   "args": [
+    [],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "none"
+   ],
+   "note": "no parts"
+  },
+  {
+   "id": "bu_blend_n-011",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "UA",
+      1
+     ],
+     [
+      "BE",
+      1
+     ],
+     [
+      "OU",
+      1
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "three parts, avg 1.67"
+  },
+  {
+   "id": "bu_blend_n-012",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "OU",
+      100
+     ]
+    ],
+    [
+     "UA",
+     "BE",
+     "ME",
+     "AE",
+     "OU"
+    ]
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "one part, top"
+  },
+  {
+   "id": "bu_blend_n-013",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "Mid",
+      50
+     ],
+     [
+      "High",
+      50
+     ]
+    ],
+    [
+     "Low",
+     "Mid",
+     "High"
+    ]
+   ],
+   "guards": [
+    "halfway-lower"
+   ],
+   "note": "potential halfway"
+  },
+  {
+   "id": "bu_blend_n-014",
+   "fn": "bu_blend_n",
+   "args": [
+    [
+     [
+      "Low",
+      1
+     ],
+     [
+      "High",
+      2
+     ]
+    ],
+    [
+     "Low",
+     "Mid",
+     "High"
+    ]
+   ],
+   "guards": [
+    "blend"
+   ],
+   "note": "potential 1:2"
+  },
+  {
+   "id": "_band_five_from_form-001",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "3",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "valid"
+   ],
+   "note": "valid"
+  },
+  {
+   "id": "_band_five_from_form-002",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "1.5",
+     "min_ME": "2.75",
+     "min_AE": "3.25",
+     "min_OU": "5"
+    }
+   ],
+   "guards": [
+    "valid"
+   ],
+   "note": "valid, decimals, top 5"
+  },
+  {
+   "id": "_band_five_from_form-003",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": " 3.00 ",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "valid"
+   ],
+   "note": "spaces"
+  },
+  {
+   "id": "_band_five_from_form-004",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "3,0",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "range"
+   ],
+   "note": "commas are removed, so 3,0 reads as 30: out of range"
+  },
+  {
+   "id": "_band_five_from_form-005",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "",
+     "min_ME": "3",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "missing"
+   ],
+   "note": "missing BE"
+  },
+  {
+   "id": "_band_five_from_form-006",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2"
+    }
+   ],
+   "guards": [
+    "missing"
+   ],
+   "note": "missing ME key"
+  },
+  {
+   "id": "_band_five_from_form-007",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "3",
+     "min_AE": null,
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "missing"
+   ],
+   "note": "None AE"
+  },
+  {
+   "id": "_band_five_from_form-008",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "abc",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "number"
+   ],
+   "note": "not a number"
+  },
+  {
+   "id": "_band_five_from_form-009",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "0.5",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "range"
+   ],
+   "note": "below 1"
+  },
+  {
+   "id": "_band_five_from_form-010",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "3",
+     "min_AE": "4",
+     "min_OU": "5.01"
+    }
+   ],
+   "guards": [
+    "range"
+   ],
+   "note": "above 5"
+  },
+  {
+   "id": "_band_five_from_form-011",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "inf",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "range"
+   ],
+   "note": "inf"
+  },
+  {
+   "id": "_band_five_from_form-012",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "3.005",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "decimals"
+   ],
+   "note": "three decimals"
+  },
+  {
+   "id": "_band_five_from_form-013",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "2",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "strictly-rising"
+   ],
+   "note": "ME equals BE"
+  },
+  {
+   "id": "_band_five_from_form-014",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "3",
+     "min_AE": "2.5",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "strictly-rising"
+   ],
+   "note": "AE below ME"
+  },
+  {
+   "id": "_band_five_from_form-015",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "1",
+     "min_ME": "3",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "strictly-rising"
+   ],
+   "note": "BE equals UA's 1.00"
+  },
+  {
+   "id": "_band_five_from_form-016",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "3",
+     "min_AE": "4",
+     "min_OU": "4"
+    }
+   ],
+   "guards": [
+    "strictly-rising"
+   ],
+   "note": "OU equals AE"
+  },
+  {
+   "id": "potential_band-001",
+   "fn": "potential_band",
+   "args": [
+    null,
+    [
+     14.0,
+     26.0
+    ]
+   ],
+   "guards": [
+    "unset"
+   ],
+   "note": "score None"
+  },
+  {
+   "id": "potential_band-002",
+   "fn": "potential_band",
+   "args": [
+    0,
+    [
+     14.0,
+     26.0
+    ]
+   ],
+   "guards": [
+    "inclusive"
+   ],
+   "note": "score 0"
+  },
+  {
+   "id": "potential_band-003",
+   "fn": "potential_band",
+   "args": [
+    14,
+    [
+     14.0,
+     26.0
+    ]
+   ],
+   "guards": [
+    "inclusive"
+   ],
+   "note": "score 14"
+  },
+  {
+   "id": "potential_band-004",
+   "fn": "potential_band",
+   "args": [
+    14.01,
+    [
+     14.0,
+     26.0
+    ]
+   ],
+   "guards": [
+    "inclusive"
+   ],
+   "note": "score 14.01"
+  },
+  {
+   "id": "potential_band-005",
+   "fn": "potential_band",
+   "args": [
+    26,
+    [
+     14.0,
+     26.0
+    ]
+   ],
+   "guards": [
+    "inclusive"
+   ],
+   "note": "score 26"
+  },
+  {
+   "id": "potential_band-006",
+   "fn": "potential_band",
+   "args": [
+    26.01,
+    [
+     14.0,
+     26.0
+    ]
+   ],
+   "guards": [
+    "inclusive"
+   ],
+   "note": "score 26.01"
+  },
+  {
+   "id": "potential_band-007",
+   "fn": "potential_band",
+   "args": [
+    40,
+    [
+     14.0,
+     26.0
+    ]
+   ],
+   "guards": [
+    "inclusive"
+   ],
+   "note": "score 40"
+  },
+  {
+   "id": "potential_band-008",
+   "fn": "potential_band",
+   "args": [
+    20,
+    [
+     20,
+     30
+    ]
+   ],
+   "guards": [
+    "thresholds"
+   ],
+   "note": "own thresholds, at low_max"
+  },
+  {
+   "id": "potential_band-009",
+   "fn": "potential_band",
+   "args": [
+    null
+   ],
+   "guards": [
+    "unset"
+   ],
+   "note": "no score: thresholds never read"
+  },
+  {
+   "id": "_jg_rank-001",
+   "fn": "_jg_rank",
+   "args": [
+    "12"
+   ],
+   "guards": [
+    "numeric"
+   ],
+   "note": "grade '12'"
+  },
+  {
+   "id": "_jg_rank-002",
+   "fn": "_jg_rank",
+   "args": [
+    15
+   ],
+   "guards": [
+    "numeric"
+   ],
+   "note": "grade 15"
+  },
+  {
+   "id": "_jg_rank-003",
+   "fn": "_jg_rank",
+   "args": [
+    "H"
+   ],
+   "guards": [
+    "letter-grade"
+   ],
+   "note": "grade 'H'"
+  },
+  {
+   "id": "_jg_rank-004",
+   "fn": "_jg_rank",
+   "args": [
+    "GM"
+   ],
+   "guards": [
+    "letter-grade"
+   ],
+   "note": "grade 'GM'"
+  },
+  {
+   "id": "_jg_rank-005",
+   "fn": "_jg_rank",
+   "args": [
+    null
+   ],
+   "guards": [
+    "letter-grade"
+   ],
+   "note": "grade None"
+  },
+  {
+   "id": "_jg_rank-006",
+   "fn": "_jg_rank",
+   "args": [
+    ""
+   ],
+   "guards": [
+    "letter-grade"
+   ],
+   "note": "grade ''"
+  },
+  {
+   "id": "_jg_rank-007",
+   "fn": "_jg_rank",
+   "args": [
+    " 14 "
+   ],
+   "guards": [
+    "numeric"
+   ],
+   "note": "grade ' 14 '"
+  },
+  {
+   "id": "_jg_rank-008",
+   "fn": "_jg_rank",
+   "args": [
+    "12.5"
+   ],
+   "guards": [
+    "letter-grade"
+   ],
+   "note": "grade '12.5'"
+  },
+  {
+   "id": "_jg_rank-009",
+   "fn": "_jg_rank",
+   "args": [
+    23
+   ],
+   "guards": [
+    "numeric"
+   ],
+   "note": "grade 23"
+  },
+  {
+   "id": "_career_cap_grades-001",
+   "fn": "_career_cap_grades",
+   "args": [
+    [
+     {
+      "title": "a",
+      "grade": "12"
+     },
+     {
+      "title": "b",
+      "grade": "13"
+     },
+     {
+      "title": "c",
+      "grade": "14"
+     },
+     {
+      "title": "d",
+      "grade": "15"
+     },
+     {
+      "title": "e",
+      "grade": "11"
+     },
+     {
+      "title": "f",
+      "grade": "H"
+     }
+    ],
+    null
+   ],
+   "guards": [
+    "no-current"
+   ],
+   "note": "current unknown: no-op"
+  },
+  {
+   "id": "_career_cap_grades-002",
+   "fn": "_career_cap_grades",
+   "args": [
+    [
+     {
+      "title": "a",
+      "grade": "12"
+     },
+     {
+      "title": "b",
+      "grade": "13"
+     },
+     {
+      "title": "c",
+      "grade": "14"
+     },
+     {
+      "title": "d",
+      "grade": "15"
+     },
+     {
+      "title": "e",
+      "grade": "11"
+     },
+     {
+      "title": "f",
+      "grade": "H"
+     }
+    ],
+    "12"
+   ],
+   "guards": [
+    "span"
+   ],
+   "note": "span 2 from 12"
+  },
+  {
+   "id": "_career_cap_grades-003",
+   "fn": "_career_cap_grades",
+   "args": [
+    [
+     {
+      "title": "a",
+      "grade": "12"
+     },
+     {
+      "title": "b",
+      "grade": "13"
+     },
+     {
+      "title": "c",
+      "grade": "14"
+     },
+     {
+      "title": "d",
+      "grade": "15"
+     },
+     {
+      "title": "e",
+      "grade": "11"
+     },
+     {
+      "title": "f",
+      "grade": "H"
+     }
+    ],
+    "13",
+    1
+   ],
+   "guards": [
+    "span"
+   ],
+   "note": "span 1 from 13"
+  },
+  {
+   "id": "_career_cap_grades-004",
+   "fn": "_career_cap_grades",
+   "args": [
+    [
+     {
+      "title": "a",
+      "grade": "12"
+     },
+     {
+      "title": "b",
+      "grade": "13"
+     },
+     {
+      "title": "c",
+      "grade": "14"
+     },
+     {
+      "title": "d",
+      "grade": "15"
+     },
+     {
+      "title": "e",
+      "grade": "11"
+     },
+     {
+      "title": "f",
+      "grade": "H"
+     }
+    ],
+    "H"
+   ],
+   "guards": [
+    "span"
+   ],
+   "note": "letter grade current ranks 0"
+  },
+  {
+   "id": "_career_cap_grades-005",
+   "fn": "_career_cap_grades",
+   "args": [
+    [
+     {
+      "title": "a",
+      "grade": "12"
+     },
+     {
+      "title": "b",
+      "grade": "13"
+     },
+     {
+      "title": "c",
+      "grade": "14"
+     },
+     {
+      "title": "d",
+      "grade": "15"
+     },
+     {
+      "title": "e",
+      "grade": "11"
+     },
+     {
+      "title": "f",
+      "grade": "H"
+     },
+     {
+      "title": "g",
+      "grade": "17",
+      "next_step": true
+     }
+    ],
+    "12"
+   ],
+   "guards": [
+    "next-step"
+   ],
+   "note": "next step beyond span kept"
+  },
+  {
+   "id": "_career_cap_grades-006",
+   "fn": "_career_cap_grades",
+   "args": [
+    [
+     {
+      "title": "a",
+      "grade": "12"
+     },
+     {
+      "title": "b",
+      "grade": "13"
+     },
+     {
+      "title": "c",
+      "grade": "14"
+     },
+     {
+      "title": "d",
+      "grade": "15"
+     },
+     {
+      "title": "e",
+      "grade": "11"
+     },
+     {
+      "title": "f",
+      "grade": "H"
+     },
+     {
+      "title": "g",
+      "grade": "10",
+      "next_step": true
+     }
+    ],
+    "12"
+   ],
+   "guards": [
+    "next-step"
+   ],
+   "note": "next step below current dropped"
+  },
+  {
+   "id": "_career_cap_grades-007",
+   "fn": "_career_cap_grades",
+   "args": [
+    [
+     {
+      "title": "a",
+      "grade": "12"
+     },
+     {
+      "title": "b",
+      "grade": "13"
+     },
+     {
+      "title": "c",
+      "grade": "14"
+     },
+     {
+      "title": "d",
+      "grade": "15"
+     },
+     {
+      "title": "e",
+      "grade": "11"
+     },
+     {
+      "title": "f",
+      "grade": "H"
+     },
+     {
+      "title": "g",
+      "grade": "17",
+      "next_step": false
+     }
+    ],
+    "12"
+   ],
+   "guards": [
+    "next-step"
+   ],
+   "note": "not a next step, beyond span dropped"
+  },
+  {
+   "id": "_career_cap_grades-008",
+   "fn": "_career_cap_grades",
+   "args": [
+    [],
+    "12"
+   ],
+   "guards": [
+    "span"
+   ],
+   "note": "no roles"
+  },
+  {
+   "id": "tc_ladder_top-001",
+   "fn": "tc_ladder_top",
+   "args": [
+    {},
+    "Sales"
+   ],
+   "guards": [
+    "default-top"
+   ],
+   "note": "no tops"
+  },
+  {
+   "id": "tc_ladder_top-002",
+   "fn": "tc_ladder_top",
+   "args": [
+    {
+     "Sales": {
+      "top": 17,
+      "kind": "x"
+     }
+    },
+    "Sales"
+   ],
+   "guards": [
+    "listed"
+   ],
+   "note": "listed"
+  },
+  {
+   "id": "tc_ladder_top-003",
+   "fn": "tc_ladder_top",
+   "args": [
+    {
+     "Sales": {
+      "top": 17
+     }
+    },
+    "Finance"
+   ],
+   "guards": [
+    "default-top"
+   ],
+   "note": "other job"
+  },
+  {
+   "id": "tc_ladder_top-004",
+   "fn": "tc_ladder_top",
+   "args": [
+    {
+     "Sales": {
+      "kind": "x"
+     }
+    },
+    "Sales"
+   ],
+   "guards": [
+    "default-top"
+   ],
+   "note": "listed without top"
+  },
+  {
+   "id": "tc_ladder_top-005",
+   "fn": "tc_ladder_top",
+   "args": [
+    {
+     "Sales": null
+    },
+    "Sales"
+   ],
+   "guards": [
+    "default-top"
+   ],
+   "note": "listed as None"
+  },
+  {
+   "id": "tc_ladder_top-006",
+   "fn": "tc_ladder_top",
+   "args": [
+    {
+     "Sales": {
+      "top": 21
+     }
+    },
+    "Sales"
+   ],
+   "guards": [
+    "listed"
+   ],
+   "note": "listed above the default"
+  },
+  {
+   "id": "_pm_parse_idp_goals-001",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "plain array"
+  },
+  {
+   "id": "_pm_parse_idp_goals-002",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "```json\n[{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]\n```",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "fence"
+   ],
+   "note": "json fence"
+  },
+  {
+   "id": "_pm_parse_idp_goals-003",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "Here you go: [{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}] hope it helps",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "prose"
+   ],
+   "note": "stray prose"
+  },
+  {
+   "id": "_pm_parse_idp_goals-004",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "not json",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "no array"
+  },
+  {
+   "id": "_pm_parse_idp_goals-005",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[1, 2",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "no closing bracket"
+  },
+  {
+   "id": "_pm_parse_idp_goals-006",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{bad json}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "invalid JSON"
+  },
+  {
+   "id": "_pm_parse_idp_goals-007",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    null,
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "None"
+  },
+  {
+   "id": "_pm_parse_idp_goals-008",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "] [",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "brackets reversed"
+  },
+  {
+   "id": "_pm_parse_idp_goals-009",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [\"k1\", \"zz\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "whitelist-ids"
+   ],
+   "note": "invented id dropped"
+  },
+  {
+   "id": "_pm_parse_idp_goals-010",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [\"zz\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "whitelist-ids"
+   ],
+   "note": "only invented ids: goal dropped"
+  },
+  {
+   "id": "_pm_parse_idp_goals-011",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [1, \"k2\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "whitelist-ids"
+   ],
+   "note": "non-string id dropped"
+  },
+  {
+   "id": "_pm_parse_idp_goals-012",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"\", \"area\": \"\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "needs-words"
+   ],
+   "note": "no title or area"
+  },
+  {
+   "id": "_pm_parse_idp_goals-013",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "fallback"
+   ],
+   "note": "title falls back to area"
+  },
+  {
+   "id": "_pm_parse_idp_goals-014",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"Lead reviews\", \"area\": null, \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "fallback"
+   ],
+   "note": "area falls back to title"
+  },
+  {
+   "id": "_pm_parse_idp_goals-015",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\", \"area\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"item_ids\": [\"k1\"], \"experience\": \"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "caps"
+   ],
+   "note": "caps 120 / 200 / 1000"
+  },
+  {
+   "id": "_pm_parse_idp_goals-016",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}, {\"title\": \"Two\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}, {\"title\": \"Three\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    2
+   ],
+   "guards": [
+    "max-goals"
+   ],
+   "note": "max goals"
+  },
+  {
+   "id": "_pm_parse_idp_goals-017",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[\"x\", 3, {\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "non-dict items skipped"
+  },
+  {
+   "id": "_pm_parse_idp_goals-018",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": 12, \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": [\"x\"], \"exposure\": {\"a\": 1}, \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "caps"
+   ],
+   "note": "number cleaned to text, list and dict to empty"
+  },
+  {
+   "id": "_pm_parse_idp_goals-019",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "{\"item_ids\": [\"k1\"]}",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "parse"
+   ],
+   "note": "object, not array: the inner brackets are not a goal list"
+  },
+  {
+   "id": "_pm_parse_idp_goals-020",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"Lead reviews\", \"area\": \"Coaching\", \"item_ids\": null, \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "whitelist-ids"
+   ],
+   "note": "item_ids None"
+  },
+  {
+   "id": "_pm_parse_idp_goals-021",
+   "fn": "_pm_parse_idp_goals",
+   "args": [
+    "[{\"title\": \"  spaced  \", \"area\": \"Coaching\", \"item_ids\": [\"k1\"], \"experience\": \"Run two\", \"exposure\": \"Shadow\", \"education\": \"Course\"}]",
+    [
+     "k1",
+     "k2",
+     "c1"
+    ],
+    3
+   ],
+   "guards": [
+    "caps"
+   ],
+   "note": "strip"
+  },
+  {
+   "id": "_band_five_from_form-017",
+   "fn": "_band_five_from_form",
+   "args": [
+    {
+     "min_BE": "2",
+     "min_ME": "2.125",
+     "min_AE": "4",
+     "min_OU": "4.5"
+    }
+   ],
+   "guards": [
+    "decimals"
+   ],
+   "note": "exact tie 2.125: Python's round gives 2.12 (half to even)"
   }
  ]
 }
