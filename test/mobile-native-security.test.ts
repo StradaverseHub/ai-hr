@@ -171,17 +171,41 @@ describe('native device gate', () => {
     }
     expect(f.state.getSnapshot().employmentId).toBe('employment-one');
   });
-  it.each(['background', 'blur', 'logout', 'dispose'] as const)('ignores a late successful unlock after %s', async (change) => {
+  it.each(['background', 'blur then background', 'logout', 'dispose'] as const)('ignores a late successful unlock after %s', async (change) => {
     const f = sessionFixture(); const prompt = deferred<boolean>();
     f.ports.authenticate.mockReturnValueOnce(prompt.promise);
     const pending = f.state.initialize(); await drain();
     expect(f.ports.authenticate).toHaveBeenCalledTimes(1);
     if (change === 'background') f.state.setVisibility('background');
-    else if (change === 'blur') f.state.blur();
+    else if (change === 'blur then background') { f.state.blur(); f.state.setVisibility('background'); }
     else if (change === 'logout') await f.state.signOut();
     else f.state.dispose();
     prompt.resolve(true); await pending;
     expect(f.state.getSnapshot().status).not.toBe('signedIn');
+  });
+  // Android: BiometricPrompt takes window focus, so AppState 'blur' fires while the unlock it belongs to is pending
+  // (reproduced on an API 36 emulator: blur, then authenticateAsync → success, app stayed locked). Like iOS's
+  // transient 'inactive' above, the prompt's own focus loss must not discard the person's successful unlock.
+  it('Android: the OS prompt taking focus (blur) does not discard its own successful unlock', async () => {
+    const f = sessionFixture(); await f.state.initialize();
+    f.state.setVisibility('background'); f.state.setVisibility('active'); // return from Home: locked
+    expect(f.state.getSnapshot().status).toBe('locked');
+    const prompt = deferred<boolean>(); f.ports.authenticate.mockReturnValueOnce(prompt.promise);
+    const pending = f.state.unlock(); await drain();
+    expect(f.state.getSnapshot().unlocking).toBe(true);
+    f.state.blur(); // the fingerprint dialog appears over the app
+    expect(f.state.getSnapshot().status).toBe('locked');
+    prompt.resolve(true); await pending;
+    expect(f.state.getSnapshot()).toMatchObject({ status: 'signedIn', unlocking: false });
+  });
+  it('Android: a failed or cancelled prompt after its blur stays locked and can be retried', async () => {
+    const f = sessionFixture(); await f.state.initialize();
+    f.state.blur(); f.state.setVisibility('active');
+    f.ports.authenticate.mockResolvedValueOnce(false);
+    const pending = f.state.unlock(); await drain(); f.state.blur(); await pending;
+    expect(f.state.getSnapshot()).toMatchObject({ status: 'locked', unlocking: false });
+    await f.state.unlock();
+    expect(f.state.getSnapshot().status).toBe('signedIn');
   });
   it('allows the OS prompt transient inactive state without showing private content there', async () => {
     const f = sessionFixture(); const prompt = deferred<boolean>();
