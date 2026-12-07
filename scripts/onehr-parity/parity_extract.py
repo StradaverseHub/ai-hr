@@ -90,11 +90,24 @@ def signature(node):
     return "%s(%s)" % (node.name, ast.unparse(node.args))
 
 
-def extract(src_bytes, sha, file="app.py", targets=None):
-    """Pure: source bytes in, manifest dict out. Raises ExtractError on a missing, duplicate or impure target."""
+_PARSED = {}
+
+
+def _parse(text, file):
+    """ast.parse is the slow step on a 12 MB app.py; extract() never mutates the tree, so one parse per source."""
+    key = (hashlib.sha256(text.encode("utf-8")).hexdigest(), file)
+    if key not in _PARSED:
+        _PARSED.clear()  # hold one source only
+        _PARSED[key] = ast.parse(text, filename=file)
+    return _PARSED[key]
+
+
+def extract(src_bytes, sha, file="app.py", targets=None, only=None):
+    """Pure: source bytes in, manifest dict out. Raises ExtractError on a missing, duplicate or impure target.
+    `only` limits which targets are recorded (all targets stay known names); drift.py uses it per target."""
     targets = targets or load_targets()
     text = src_bytes.decode("utf-8")
-    tree = ast.parse(text, filename=file)
+    tree = _parse(text, file)
     funcs, consts = {}, {}
     for node in tree.body:
         if isinstance(node, ast.FunctionDef):
@@ -122,12 +135,16 @@ def extract(src_bytes, sha, file="app.py", targets=None):
         })
 
     for name in fn_names:
+        if only is not None and name not in only:
+            continue
         found = funcs.get(name, [])
         if len(found) != 1:
             # A later `def` silently wins in Python, so two definitions is an error, not a choice.
             raise ExtractError("%s: expected exactly one top-level def, found %d" % (name, len(found)))
         record("function", name, found[0], "scorer" if name in targets["scorers"] else "helper")
     for name in targets["constants"]:
+        if only is not None and name not in only:
+            continue
         found = consts.get(name, [])
         if len(found) != 1:
             raise ExtractError("%s: expected exactly one top-level assignment, found %d" % (name, len(found)))

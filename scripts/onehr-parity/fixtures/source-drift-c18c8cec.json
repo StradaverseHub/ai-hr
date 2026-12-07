@@ -1,0 +1,97 @@
+{
+ "provenance": {
+  "driftVersion": "1.0.0",
+  "extractorVersion": "1.0.0",
+  "base": {
+   "onehrCommit": "cc994df2",
+   "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e"
+  },
+  "head": {
+   "onehrCommit": "c18c8cec",
+   "fileSha256": "f2c7697f9cd0b6969f3ea20c61884f750869da7abd9186fc011860d9d3752268"
+  },
+  "extractedAtMYT": "2026-12-07T16:54:08+08:00"
+ },
+ "problems": {
+  "base": {},
+  "head": {}
+ },
+ "functions": [
+  {
+   "name": "pm_rating_mechanism_a",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
+   "headAstSha256": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
+   "headLine": 39966
+  },
+  {
+   "name": "pm_pct_mechanism_b_base",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "3fe3c0aea0f36e8057d30d1bc2e8165771143e1a2e8c87681eec61f36a6afff7",
+   "headAstSha256": "3fe3c0aea0f36e8057d30d1bc2e8165771143e1a2e8c87681eec61f36a6afff7",
+   "headLine": 40001
+  },
+  {
+   "name": "pm_pct_mechanism_b_excellence",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "ac5d7be19f3e98258a5b2ed0058d2872abf084af18454049d1bee1c71925a8eb",
+   "headAstSha256": "ac5d7be19f3e98258a5b2ed0058d2872abf084af18454049d1bee1c71925a8eb",
+   "headLine": 40055
+  },
+  {
+   "name": "talent_category",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "67c822834e7f12fd9401e556c044c94c15d272c290031fe37d316dcc516f91d5",
+   "headAstSha256": "67c822834e7f12fd9401e556c044c94c15d272c290031fe37d316dcc516f91d5",
+   "headLine": 41114
+  },
+  {
+   "name": "pm_pct_b_transform",
+   "kind": "function",
+   "role": "helper",
+   "status": "unchanged",
+   "baseAstSha256": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
+   "headAstSha256": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
+   "headLine": 39987
+  },
+  {
+   "name": "pm_apply_multiple",
+   "kind": "function",
+   "role": "helper",
+   "status": "unchanged",
+   "baseAstSha256": "3912b4b79201e77a1dfa5ee60a189bf9aa57f62e77243f753f54223a953d438f",
+   "headAstSha256": "3912b4b79201e77a1dfa5ee60a189bf9aa57f62e77243f753f54223a953d438f",
+   "headLine": 40022
+  },
+  {
+   "name": "TALENT_PIP",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+   "headAstSha256": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+   "headLine": 40952
+  },
+  {
+   "name": "TALENT_BOX_CATEGORIES",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
+   "headAstSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
+   "headLine": 40953
+  }
+ ],
+ "casesCompared": 103,
+ "casesSkipped": [],
+ "caseChanges": [],
+ "decisions": {}
+}

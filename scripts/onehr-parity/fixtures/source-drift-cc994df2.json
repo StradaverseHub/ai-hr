@@ -1,0 +1,108 @@
+{
+ "provenance": {
+  "driftVersion": "1.0.0",
+  "extractorVersion": "1.0.0",
+  "base": {
+   "onehrCommit": "209efb7f",
+   "fileSha256": "b3c76e924001ea7fd18935daf668007368ba60c3a8b4a9b477a4f84dae5d2f0a"
+  },
+  "head": {
+   "onehrCommit": "cc994df2",
+   "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e"
+  },
+  "extractedAtMYT": "2026-12-07T16:55:58+08:00"
+ },
+ "problems": {
+  "base": {
+   "pm_apply_multiple": "pm_apply_multiple: expected exactly one top-level def, found 0"
+  },
+  "head": {}
+ },
+ "functions": [
+  {
+   "name": "pm_rating_mechanism_a",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
+   "headAstSha256": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
+   "headLine": 39874
+  },
+  {
+   "name": "pm_pct_mechanism_b_base",
+   "kind": "function",
+   "role": "scorer",
+   "status": "changed",
+   "baseAstSha256": "c6946594bb0738f2a647cf9ed1ce9e2c2f0b968973593dbdf48df66f19efcc0f",
+   "headAstSha256": "3fe3c0aea0f36e8057d30d1bc2e8165771143e1a2e8c87681eec61f36a6afff7",
+   "headLine": 39909
+  },
+  {
+   "name": "pm_pct_mechanism_b_excellence",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "ac5d7be19f3e98258a5b2ed0058d2872abf084af18454049d1bee1c71925a8eb",
+   "headAstSha256": "ac5d7be19f3e98258a5b2ed0058d2872abf084af18454049d1bee1c71925a8eb",
+   "headLine": 39963
+  },
+  {
+   "name": "talent_category",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "67c822834e7f12fd9401e556c044c94c15d272c290031fe37d316dcc516f91d5",
+   "headAstSha256": "67c822834e7f12fd9401e556c044c94c15d272c290031fe37d316dcc516f91d5",
+   "headLine": 41022
+  },
+  {
+   "name": "pm_pct_b_transform",
+   "kind": "function",
+   "role": "helper",
+   "status": "unchanged",
+   "baseAstSha256": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
+   "headAstSha256": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
+   "headLine": 39895
+  },
+  {
+   "name": "pm_apply_multiple",
+   "kind": "function",
+   "role": "helper",
+   "status": "added",
+   "baseAstSha256": null,
+   "headAstSha256": "3912b4b79201e77a1dfa5ee60a189bf9aa57f62e77243f753f54223a953d438f",
+   "headLine": 39930
+  },
+  {
+   "name": "TALENT_PIP",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+   "headAstSha256": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+   "headLine": 40860
+  },
+  {
+   "name": "TALENT_BOX_CATEGORIES",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
+   "headAstSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
+   "headLine": 40861
+  }
+ ],
+ "casesCompared": 103,
+ "casesSkipped": [],
+ "caseChanges": [],
+ "decisions": {
+  "pm_pct_mechanism_b_base": {
+   "decision": "port",
+   "reason": "Refactor only: the multiplier step moved into pm_apply_multiple (OneHR 24 Nov 2026); all 103 cases give the same result at 209efb7f and cc994df2. Baseline is cc994df2 by D1 (Chris 7 Dec 2026: \"Yes, re-baseline\")."
+  },
+  "pm_apply_multiple": {
+   "decision": "port",
+   "reason": "New helper split out of pm_pct_mechanism_b_base at the same change; ported with it in packs/performance/onehr/source-scorers.ts (applyMultiple). Baseline cc994df2 by D1."
+  }
+ }
+}

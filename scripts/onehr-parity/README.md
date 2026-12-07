@@ -67,9 +67,33 @@ and clamp-at-0 cases. Moving `scoreKPI` onto these rules is P2 step 5.
 npx vitest run --config vitest.nodb.config.ts --project node test/onehr-parity-cc994df2.test.ts
 ```
 
-## Next (slices 2-3)
+## Drift (slice 3)
+
+`drift.py` compares two OneHR commits for the targets, read-only (`git show`, never checkout) and non-blocking:
+
+```bash
+python3 scripts/onehr-parity/drift.py --repo <leadership-360-staging> --head <ship sha>            # base = manifest
+python3 scripts/onehr-parity/drift.py --repo <...> --base <sha> --head <sha> --check               # exit 1 if undecided
+```
+
+It extracts each target on both sides (one at a time, so a target missing on one side is reported on its own), marks
+it unchanged / changed / missing / added by normalised-AST hash, re-runs every case on both sides in the sandbox
+(a helper gone on one side raises, never passes silently), and writes `fixtures/source-drift-<head>.json`. Every
+target that is not unchanged needs a decision (`port`, `defer` or `reject`) with a reason; a re-run keeps the
+decisions already filled. `tests/test_drift.py` and `test/onehr-parity-drift.test.ts` fail while any committed record
+is undecided, and both falsify that guard.
+
+Committed records:
+- `source-drift-cc994df2.json`: 209efb7f -> cc994df2 (the D1 re-baseline). `pm_pct_mechanism_b_base` changed and
+  `pm_apply_multiple` was added: a refactor (multiplier split out on 24 Nov) with all 103 cases equal on both sides.
+  Both `port` under D1 (Chris 7 Dec: "Yes, re-baseline").
+- `source-drift-c18c8cec.json`: cc994df2 -> c18c8cec (OneHR `main` on 7 Dec 16:12 MYT): no target changed.
+
+Wiring `drift.py` into OneHR's ship queue and starting `ai-hr parity change list.md` wait on the parity change-list
+rule (B5), which is Chris's.
+
+## Next (slice 2)
 
 Slice 2 widens `targets.json` to the ~36 further pure functions in the plan's ranked list; several read app globals
 (settings, curve tables), so it needs declared stubs or literal-table targets per function, and `ai_draft.py` as a
-second source file. Slice 3 is `drift.py --base --head` writing `source-drift-<sha>.json` with a port / defer /
-reject decision per changed function, and its guard test.
+second source file (targets.json holds one `file` today). Each new scorer gets cases, a TS port and vitest, as here.
