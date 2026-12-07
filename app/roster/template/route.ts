@@ -1,5 +1,6 @@
 import { scopedAdmin } from '@/lib/scope';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { rosterWindowView } from '@/core/roster';
 import { buildRosterTemplate, resolveRosterWindow, shiftCodeOf } from '@/lib/roster-month';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -11,7 +12,7 @@ export async function GET(req: Request) {
   const {s,scopeIds}=await scopedAdmin();
   const url=new URL(req.url);
   let team:Awaited<ReturnType<typeof rosterTeamContext>>;try{team=await rosterTeamContext(s,scopeIds,Object.fromEntries(url.searchParams));}catch(error){return myTeamErrorResponse(error);}
-  const companies=(await allowedCompanies(s)).filter(c=>(!scopeIds.length||scopeIds.includes(c.id))&&(!team||team.scope.companyIds.includes(c.id)));
+  const companies=(await allowedCompanies(s)).filter(c=>isRoleCovered(c)&&(!scopeIds.length||scopeIds.includes(c.id))&&(!team||team.scope.companyIds.includes(c.id)));
   const asked=url.searchParams.get('companyId');
   if(!companies.length||asked&&!companies.some(c=>c.id===asked))return new Response('Forbidden',{status:403,headers:{'Cache-Control':'private, no-store'}});
   const resolved=resolveRosterWindow({view:url.searchParams.get('view'),month:url.searchParams.get('month'),from:url.searchParams.get('from'),to:url.searchParams.get('to'),today:todayInKualaLumpur()});

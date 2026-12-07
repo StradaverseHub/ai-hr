@@ -20,5 +20,6 @@
  "8210_payroll_exclusion.sql": "test/payroll-exclusion-8210-policy-timing.test.ts",
  "8270_reward_year_data_sync.sql": "test/reward-data-sync-8270-policy-timing.test.ts",
  "8300_payroll_closed_run_change.sql": "test/payroll-closed-run-change-8300-policy-timing.test.ts",
- "8410_reward_er_cases.sql": "test/reward-er-cases-8410-policy-timing.test.ts"
+ "8410_reward_er_cases.sql": "test/reward-er-cases-8410-policy-timing.test.ts",
+ "8470_payroll_cycle_admin_read.sql": "test/payroll-cycle-admin-read-8470-policy-timing.test.ts"
 }
