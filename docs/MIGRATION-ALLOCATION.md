@@ -13,6 +13,7 @@ configure-gated editor metadata, and `app.access_configuration_commit` refuses `
 (`access built in`) or a group with any current member, direct or derived from `role_assignment` (`access assigned`).
 No table, column, view, policy, grant, owner or data change; no Access-exclusive lock beyond the catalogue lock of
 CREATE OR REPLACE. Applies as the restricted owner. This entry carries no deployment authority.
+
 # Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
 
 Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256
