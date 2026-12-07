@@ -145,7 +145,7 @@ export function NotificationCenter({
     if(item.kind==='rewards.plan-rebound'&&item.title==='rewardsReviewPlans.rebindNotificationTitle'&&item.body==='rewardsReviewPlans.rebindNotificationBody')return{title:tReviewPlans('rebindNotificationTitle'),body:tReviewPlans('rebindNotificationBody')};
     // 6ea6a6fc: "[Company] [year] review cancelled by Group Rewards". The body stores company · year · role code; the
     // company and year are passed as plain values, the role as its own label.
-    const cancelled=item.kind==='rewards.review-cancelled'&&item.title==='rewardsConfig.actions.cancelNotificationTitle'?/^(.*) · (\d{4}) · (gr|ctro|hr_admin)$/s.exec(item.body):null;
+    const cancelled=item.kind==='rewards.review-cancelled'&&item.title==='rewardsConfig.actions.cancelNotificationTitle'?/^([^\n]*) · (\d{4}) · (gr|ctro|hr_admin)$/.exec(item.body):null;
     if(cancelled)return{title:tRewardsConfig('cancelNotificationTitle',{company:cancelled[1],year:cancelled[2],by:tRewardsConfig(`cancelledByRole.${cancelled[3] as 'gr'|'ctro'|'hr_admin'}`)}),body:tRewardsConfig('cancelNotificationBody')};
     return null;
   },[tReviewPlans,tRewardsConfig]);
