@@ -1,3 +1,19 @@
+# Board 948d1662: Overtime Settings post a quantity to a Pay Item, 8 December 2026
+
+Reserve `8650_overtime_line_quantity`, journal index `12050`, timestamp `1795495008650`, SQL SHA-256
+`2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5`. Slot assigned by the board-round coordinator
+(8 December 2026; `8660` also reserved to this lane and unused). Built on main `9cb44fe8be` and merged with main
+`b4a4b40702`, whose journal ends at `8430` (index `11830`); a scan of the origin branches on 8 December 2026 found nothing
+at `8650`. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation:
+a lower number arriving after 8650 is applied would be silently skipped.
+
+Three nullable columns on `public.attendance_overtime_line` (`quantity_unit`, `quantity_numerator`,
+`quantity_denominator`) and one CHECK, `attendance_overtime_line_money_or_quantity`, added NOT VALID and then validated:
+either all three are null (every existing and every money line), or the unit is minutes, hours or days, the numerator and
+denominator are canonical non-negative/positive integers and the line amount is `0` (the Payroll Pay Item prices the
+quantity at transfer, ADR-0123 addendum). No new table, grant, policy, function or data change; every existing writer
+leaves the columns null. Applies as the restricted owner. This entry carries no deployment authority.
+
 # Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
 
 Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256
