@@ -27324,7 +27324,9 @@
       "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian.",
       "irErNotEligible": "Tidak layak – kes IR / ER",
       "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER",
-      "crossPlan": "Kenaikan pangkat merentas pelan: individu JG H dicalonkan ke gred bernombor. Tahun ini kenaikan mereka datang daripada bajet JG H."
+      "crossPlan": "Kenaikan pangkat merentas pelan: individu JG H dicalonkan ke gred bernombor. Tahun ini kenaikan mereka datang daripada bajet JG H.",
+      "dataChanged": "Data berubah sejak cadangan: semak (kekalkan atau sunting) sebelum menghantar.",
+      "leftReview": "Keluar daripada semakan pada {reason}"
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -49785,6 +49787,11 @@
       "D04": {
         "ok": "{count, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod untuk {year}, semuanya sebelum tarikh keputusan PIP / IR / ER",
         "late": "{count, number} daripada {total, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod selepas tarikh keputusan PIP / IR / ER ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} daripada {total, plural, other {# semakan}} berbeza daripada Employee Core pada semakan terakhir, atau belum disemak",
+        "okOf": "{total, number} daripada {total, plural, other {# semakan}} sepadan dengan bilangan pekerja Employee Core pada semakan terakhir",
+        "issue": "{count, plural, other {# semakan}} berbeza daripada bilangan pekerja Employee Core pada semakan terakhir, atau belum disemak"
       }
     },
     "roles": {
@@ -50500,8 +50507,45 @@
       "joined": "menyertai",
       "left": "keluar",
       "hidden": "{count, plural, other {# lagi orang}} yang anda tidak boleh lihat pada semakan ini turut berubah.",
-      "help": "Angka dikira dengan pengiraan yang sama seperti semakan. Orang yang berubah kekal ditanda \"Berubah dalam data 31 Dis\".",
-      "personTag": "Berubah dalam data 31 Dis"
+      "help": "Angka dikira dengan pengiraan yang sama seperti semakan. Orang yang berubah kekal ditanda \"Dikemas kini daripada Employee Core\".",
+      "personTag": "Dikemas kini daripada Employee Core",
+      "titleSync": "Data pekerja dikemas kini – {added} ditambah · {updated} dikemas kini · {left} keluar daripada semakan",
+      "lineNightly": "Kemas kini malam daripada Employee Core, data setakat {date}, pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineRequest": "Muat semula data membawa masuk data setakat {date} pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineCatchup": "Pembetulan terdahulu sehingga {date} dibawa masuk pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineCorrectionToday": "Pembetulan dengan sebab membawa masuk data setakat {date} pada {at} (lihat Aktiviti). Data terdahulu disimpan.",
+      "uncheckedTag": "Data berubah sejak cadangan",
+      "uncheckedHelp": "Gred, gaji atau syarikat berubah selepas cadangan dimasukkan. Semak dan kekalkan, atau sunting, sebelum semakan dihantar.",
+      "keep": "Disemak – kekalkan cadangan",
+      "newTag": "Baharu"
+    },
+    "sync": {
+      "lastSynced": "Disegerak terakhir: {at} (waktu Malaysia)",
+      "notSynced": "Belum disegerak daripada Employee Core",
+      "provisional": "Sementara (setakat {date})",
+      "final": "Petikan muktamad – {date}",
+      "legacy": "Data seperti yang disemak",
+      "refresh": "Muat semula data",
+      "updating": "Sedang dikemas kini…",
+      "busyHelp": "Mengemas kini syarikat ini daripada Employee Core. Biasanya mengambil masa kira-kira seminit.",
+      "fresh": "Sudah terkini (disemak {at}).",
+      "failed": "Muat semula terakhir tidak dapat diselesaikan. Cuba lagi.",
+      "correctTitle": "Betulkan data semakan ini",
+      "correctAsOf": "Perubahan daripada Employee Core, data setakat {date}:",
+      "correctNothing": "Tiada perubahan: semakan sudah sepadan dengan Employee Core.",
+      "correctApply": "Guna pakai perubahan",
+      "cancel": "Batal",
+      "correctedToast": "{count, plural, other {# orang}} dikemas kini daripada Employee Core.",
+      "listedToast": "Diluluskan untuk gaji, jadi tiada yang diubah: {count, plural, other {# perbezaan}} disenaraikan dalam Data Centre."
+    },
+    "left": {
+      "title": "Keluar daripada semakan ({count})",
+      "help": "Tiada apa yang dibayar atau dikira dalam bajet untuk mereka. Cadangan terdahulu mereka kekal dalam rekod.",
+      "reason": {
+        "terminated": "Meninggalkan syarikat pada {date}",
+        "moved": "Berpindah keluar pada {date}",
+        "deleted": "Rekod dipadam dalam Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {

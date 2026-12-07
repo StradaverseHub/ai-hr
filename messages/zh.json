@@ -27324,7 +27324,9 @@
       "outsideCalibration": "此晋升提名不在人才校准范围内，将作为例外随审批包一同提交。",
       "irErNotEligible": "不符合资格 – IR / ER 案例",
       "irErNominationRemoved": "已撤销提名 – IR / ER 案例",
-      "crossPlan": "跨计划晋升：一名 JG H 员工被提名至数字职级。今年其加薪来自 JG H 预算。"
+      "crossPlan": "跨计划晋升：一名 JG H 员工被提名至数字职级。今年其加薪来自 JG H 预算。",
+      "dataChanged": "建议后数据已变更：提交前请核对（保留或修改）。",
+      "leftReview": "于 {reason} 离开本次审核"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -49785,6 +49787,11 @@
       "D04": {
         "ok": "{year} 年已记录 {count, plural, other {# 个 IR / ER 案例}}，均在 PIP / IR / ER 决定日期之前",
         "late": "{total, plural, other {# 个 IR / ER 案例}}中有 {count, number} 个在 PIP / IR / ER 决定日期（{date}）之后记录"
+      },
+      "D01": {
+        "issueOf": "{total, plural, other {# 项审核}}中有 {count, number} 项在上次检查时与 Employee Core 不一致，或尚未检查",
+        "okOf": "{total, plural, other {# 项审核}}中有 {total, number} 项在上次检查时与 Employee Core 人数一致",
+        "issue": "{count, plural, other {# 项审核}}在上次检查时与 Employee Core 人数不一致，或尚未检查"
       }
     },
     "roles": {
@@ -50500,8 +50507,45 @@
       "joined": "新加入",
       "left": "已离开",
       "hidden": "另有 {count, plural, other {# 人}}（您在此评审中无权查看）发生变动。",
-      "help": "数字采用与评审相同的计算方式。变动人员保持“在 12 月 31 日数据中变动”标记。",
-      "personTag": "在 12 月 31 日数据中变动"
+      "help": "数字采用与评审相同的计算方式。变动人员保持“已从 Employee Core 更新”标记。",
+      "personTag": "已从 Employee Core 更新",
+      "titleSync": "员工数据已更新 – 新增 {added} · 更新 {updated} · 离开 {left}",
+      "lineNightly": "Employee Core 夜间更新，数据截至 {date}，于 {at}。已录入的建议保持不变。",
+      "lineRequest": "刷新数据已于 {at} 导入截至 {date} 的数据。已录入的建议保持不变。",
+      "lineCatchup": "截至 {date} 的追溯更正已于 {at} 导入。已录入的建议保持不变。",
+      "lineCorrectionToday": "一项附理由的更正已于 {at} 导入截至 {date} 的数据（见活动记录）。先前数据保留。",
+      "uncheckedTag": "建议后数据已变更",
+      "uncheckedHelp": "录入建议后，职级、薪资或公司已变更。提交审核前请核对并保留，或进行修改。",
+      "keep": "已核对 – 保留建议",
+      "newTag": "新"
+    },
+    "sync": {
+      "lastSynced": "上次同步：{at}（马来西亚时间）",
+      "notSynced": "尚未从 Employee Core 同步",
+      "provisional": "暂定（截至 {date}）",
+      "final": "最终快照 – {date}",
+      "legacy": "按审核时的数据",
+      "refresh": "刷新数据",
+      "updating": "正在更新…",
+      "busyHelp": "正在从 Employee Core 更新本公司，通常约需一分钟。",
+      "fresh": "已是最新（{at} 已检查）。",
+      "failed": "上次刷新未能完成，请重试。",
+      "correctTitle": "更正本次审核的数据",
+      "correctAsOf": "来自 Employee Core 的变更，数据截至 {date}：",
+      "correctNothing": "无变更：本次审核已与 Employee Core 一致。",
+      "correctApply": "应用变更",
+      "cancel": "取消",
+      "correctedToast": "已从 Employee Core 更新 {count, plural, other {# 人}}。",
+      "listedToast": "已批准发薪，因此未作更改：{count, plural, other {# 项差异}}已列于 Data Centre。"
+    },
+    "left": {
+      "title": "已离开本次审核（{count}）",
+      "help": "这些人员不获发放，也不计入预算；其先前建议仍保留在记录中。",
+      "reason": {
+        "terminated": "于 {date} 离职",
+        "moved": "于 {date} 调出",
+        "deleted": "记录已在 Employee Core 中删除（{date}）"
+      }
     }
   },
   "rewardApprovals": {

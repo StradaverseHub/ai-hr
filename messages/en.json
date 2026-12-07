@@ -27324,7 +27324,9 @@
       "outsideCalibration": "This promotion was nominated outside talent calibration. It travels with the pack as an exception.",
       "irErNotEligible": "Not eligible – IR / ER case",
       "irErNominationRemoved": "Nomination removed – IR / ER case",
-      "crossPlan": "Cross-plan promotion: a JG H person is nominated into a numbered grade. This year their increase comes from the JG H budget."
+      "crossPlan": "Cross-plan promotion: a JG H person is nominated into a numbered grade. This year their increase comes from the JG H budget.",
+      "dataChanged": "Data changed since recommendation: check it (keep or edit) before submitting.",
+      "leftReview": "Left the review on {reason}"
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -49785,6 +49787,11 @@
       "D04": {
         "ok": "{count, plural, one {# IR / ER case} other {# IR / ER cases}} recorded for {year}, all before the PIP / IR / ER decision date",
         "late": "{count, number} of {total, plural, one {# IR / ER case was} other {# IR / ER cases were}} recorded after the PIP / IR / ER decision date ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} of {total, plural, one {# review differs} other {# reviews differ}} from Employee Core at the last check, or not checked yet",
+        "okOf": "{total, number} of {total, plural, one {# review matches} other {# reviews match}} Employee Core headcount at the last check",
+        "issue": "{count, plural, one {# review differs} other {# reviews differ}} from Employee Core headcount at the last check, or not checked yet"
       }
     },
     "roles": {
@@ -50500,8 +50507,45 @@
       "joined": "joined",
       "left": "left",
       "hidden": "{count, plural, one {# more person} other {# more people}} changed whom you cannot see on this review.",
-      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Changed in 31 Dec data\".",
-      "personTag": "Changed in 31 Dec data"
+      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Updated from Employee Core\".",
+      "personTag": "Updated from Employee Core",
+      "titleSync": "Employee data updated – {added} added · {updated} updated · {left} left the review",
+      "lineNightly": "Nightly update from Employee Core, data as at {date}, on {at}. Recommendations already entered are kept.",
+      "lineRequest": "Refresh data brought in the data as at {date} on {at}. Recommendations already entered are kept.",
+      "lineCatchup": "Back-dated corrections up to {date} came in on {at}. Recommendations already entered are kept.",
+      "lineCorrectionToday": "A correction with a reason brought in the data as at {date} on {at} (see Activity). The earlier data is kept.",
+      "uncheckedTag": "Data changed since recommendation",
+      "uncheckedHelp": "The grade, salary or company changed after the recommendation was entered. Check it and keep it, or edit it, before the review is submitted.",
+      "keep": "Checked – keep recommendation",
+      "newTag": "New"
+    },
+    "sync": {
+      "lastSynced": "Last synced: {at} (Malaysia time)",
+      "notSynced": "Not synced from Employee Core yet",
+      "provisional": "Provisional (as at {date})",
+      "final": "Final snapshot – {date}",
+      "legacy": "Data as reviewed",
+      "refresh": "Refresh data",
+      "updating": "Updating…",
+      "busyHelp": "Bringing this company up to date from Employee Core. This usually takes about a minute.",
+      "fresh": "Already up to date (checked {at}).",
+      "failed": "The last refresh could not finish. Try again.",
+      "correctTitle": "Correct this review's data",
+      "correctAsOf": "Changes from Employee Core, data as at {date}:",
+      "correctNothing": "No changes: the review already matches Employee Core.",
+      "correctApply": "Apply the changes",
+      "cancel": "Cancel",
+      "correctedToast": "{count, plural, one {# person} other {# people}} updated from Employee Core.",
+      "listedToast": "Approved for payroll, so nothing was changed: {count, plural, one {# difference} other {# differences}} listed in Data Centre."
+    },
+    "left": {
+      "title": "Left the review ({count})",
+      "help": "Nothing is paid or counted in the budget for these people. Their earlier recommendation stays on record.",
+      "reason": {
+        "terminated": "Left the company on {date}",
+        "moved": "Moved out on {date}",
+        "deleted": "Record deleted in Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {

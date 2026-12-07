@@ -85,7 +85,10 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
        <Link scroll={false} href={personHrefs[row.id]??'#'} className="font-semibold text-foreground hover:text-primary hover:underline">{row.name}</Link>
        {/* 251eb59b: the flag dot sits beside the name (red: blocking; amber: other flags), so no extra column is needed. */}
        {row.flag&&<span role="img" aria-label={t('people.flags',{count:row.flagCount})} className={`ml-1 inline-block size-2 rounded-full align-middle ${row.flag==='block'?'bg-destructive':'bg-amber-500'}`}/>}
-       {row.dataUpdated&&<span className="ml-1 rounded-full bg-sky-100 px-1.5 py-px text-[10px] font-semibold text-sky-900 dark:bg-sky-500/15 dark:text-sky-200" data-testid="reward-person-data-updated">{t('dataUpdate.personTag')}</span>}
+       {/* fc1ce5ce: "Data changed since recommendation" (DATA-06) first, else "New" (joined in an update), else "Updated". */}
+       {row.dataUnchecked?<span className="ml-1 rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-950 dark:bg-amber-500/15 dark:text-amber-100" data-testid="reward-person-data-unchecked">{t('dataUpdate.uncheckedTag')}</span>
+        :row.dataNew?<span className="ml-1 rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" data-testid="reward-person-data-new">{t('dataUpdate.newTag')}</span>
+        :row.dataUpdated&&<span className="ml-1 rounded-full bg-sky-100 px-1.5 py-px text-[10px] font-semibold text-sky-900 dark:bg-sky-500/15 dark:text-sky-200" data-testid="reward-person-data-updated">{t('dataUpdate.personTag')}</span>}
        {row.tags.map(tag=><span key={tag} className="ml-1 rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t(`tags.${tag}`)}</span>)}
        <span className="block max-w-48 truncate text-[11px] text-muted-foreground">{[f?.title,f?.department].filter(Boolean).join(' · ')||row.employeeCode}</span>
        <span className="block max-w-48 truncate text-[11px] text-muted-foreground">{[f?.location,f?.costCentre].filter(Boolean).join(' · ')}</span>

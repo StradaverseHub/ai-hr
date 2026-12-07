@@ -1,5 +1,5 @@
 import type { getRewardUnit } from '@/packs/rewards/service';
-import { isSeniorPlanMember, rewardCalibrationNominated, rewardLumpPlanOn, rewardSuccessorRequired, rewardUpgrading, type RewardFlag, type RewardPromotionOption, type Recommendation } from '@/packs/rewards/model';
+import { isSeniorPlanMember, rewardCalibrationNominated, rewardDataChangeUnchecked, rewardLumpPlanOn, rewardSuccessorRequired, rewardUpgrading, type RewardFlag, type RewardPromotionOption, type Recommendation } from '@/packs/rewards/model';
 import { rewardHistoryValues } from '@/packs/rewards/person-history-model';
 import { payWindowReasons, sum } from '@/packs/rewards/engine';
 
@@ -47,6 +47,8 @@ export type DeskRow = {
   id: string; name: string; employeeCode: string; grade: string; promotionGrade: string | null;
   /** 182c7136: marked "Changed in 31 Dec data" (the final data or a late refresh changed this person on a released review). */
   dataUpdated?: boolean;
+  /** fc1ce5ce: joined in a sync update ("New"), and flagged "Data changed since recommendation" (DATA-06, unchecked). */
+  dataNew?: boolean; dataUnchecked?: boolean;
   talent: string | null; performance: string | null; plan: 'standard' | 'h' | 'ec';
   basicCents: number; crBeforeBp: number | null;
   meritBp: number | null; promotionBp: number | null; specialBp: number | null; totalIncreaseBp: number | null;
@@ -107,6 +109,7 @@ export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[])
   return {
     id: r.id, name: r.source.name, employeeCode: r.source.employeeCode, grade: r.source.grade, promotionGrade: rec.promotionGrade,
     dataUpdated: !!r.facts.dataUpdate,
+    dataNew: !!r.facts.dataUpdate?.categories.includes('joined'), dataUnchecked: rewardDataChangeUnchecked(r.facts),
     talent: r.facts.talent, performance: r.facts.performance, plan: r.plan,
     basicCents: r.source.basicCents, crBeforeBp: r.crBeforeBp ?? null,
     meritBp: hidden ? null : r.meritBp, promotionBp: hidden ? null : r.promotionBp, specialBp: hidden ? null : r.specialBp,

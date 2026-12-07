@@ -146,3 +146,28 @@ top-up to the range minimum is unchanged. Reviews released before this change ke
   review read gains no statement (the HR Admin and configuration-editor answers ride in its existing statement).
 - People: Lump sum is its own optional column (Columns menu) while a plan pays one and someone qualifies; the Bonus
   column shows the bonus only.
+
+## Amendment, 8 December 2026 (board fc1ce5ce, Employee Core sync on Team Review)
+
+Owner decisions (a)-(c) of the plan are still open; the build follows the recommended defaults (see the Data Centre ADR's
+fc1ce5ce amendment for the sync itself).
+
+- **Sync line** in the People toolbar: "Last synced: … (Malaysia time)", "Provisional (as at …)" before the final data or
+  "Final snapshot – 31 Dec", and one Refresh action: "Refresh data" (`requestDataRefreshAction`, queues the worker run;
+  never runs it in the request) at draft or with the BU CEO, or, past the BU CEO, a correction with a reason for Group
+  Rewards, the CTRO and HR Admin (Rewards) (`?refresh=correct` opens the preview on the page;
+  `applyTeamDataCorrectionAction`). While a request is open the line polls `dataRefreshStatusAction` every 5 seconds
+  (one statement) and redraws the page below the frame when it ends.
+- **Left the review**: people who left, moved to another company or whose record was deleted are listed below the table
+  (date and reason) and are out of the table, its chips and filters; nothing is paid or pooled for them (DATA-07 is a
+  review note). Their released amount is not shown.
+- **Tags**: "Data changed since recommendation" (DATA-06), else "New" (joined in an update), else "Updated from Employee
+  Core". The person card shows the before and after grade, basic and new basic with "Checked – keep recommendation" for
+  the reviewer at draft or the BU CEO at their step (`confirmDataChangeAction`; at the BU CEO the approval pin follows).
+- **Banner**: nightly, requested and catch-up updates use their own lines; the 31 December wording is kept for the final
+  data and corrections as at 31 December.
+- **Read budgets** (decision (c)): the review read gains no statement; `requestDataRefreshAction`,
+  `dataRefreshStatusAction`, `confirmDataChangeAction` and `applyTeamDataCorrectionAction` have their own budgets in
+  `test/reward-desk-team-read-budget.test.ts`.
+- **Not built**: per-person Activity lines for each sync change (plan item 9). The before and after source is stored
+  (`after_source`) and shown in the Team Review banner and Data Centre › What changed.

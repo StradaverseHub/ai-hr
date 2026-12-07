@@ -604,6 +604,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11830,when:1795495008430,tag:'8430_reward_review_cancel_restore'},
  // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
  {idx:11950,when:1795495008550,tag:'8550_reward_activity_current_grade'},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:11960,when:1795495008560,tag:'8560_reward_data_sync_route_requests'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -685,6 +687,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8330_payroll_exclusion_revoke_delete':'c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34',
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
+ '8560_reward_data_sync_route_requests':'320f924b7cb545a71d2eee4cafa183fa7441a33fb0cd5a63fe971fe23e3c56bb',
  '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
  '8550_reward_activity_current_grade':'1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
@@ -1139,6 +1142,10 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
  // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
+ // fc1ce5ce: the source a sync wrote for each changed person, and who asked for a requested run; NULL on every row that
+ // predates 8560 (earlier rows keep only the source they replaced; nightly, final and correction runs name no requester).
+ {tag:'8560_reward_data_sync_route_requests',table:'reward_entry_source_prior',columns:['after_source']},
+ {tag:'8560_reward_data_sync_route_requests',table:'reward_data_sync_run',columns:['requested_by']},
  {tag:'8410_reward_er_cases',table:'reward_entry',columns:['case_effects']},
  // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
  {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},

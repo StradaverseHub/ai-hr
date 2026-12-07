@@ -385,6 +385,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
  // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
  {idx:11950,version:'7',when:1795495008550,tag:'8550_reward_activity_current_grade',breakpoints:true},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:11960,version:'7',when:1795495008560,tag:'8560_reward_data_sync_route_requests',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1889,6 +1891,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_config_item_remove_reviews(text,uuid,text,boolean)',app:true},
    {fn:'app.reward_review_archive(uuid[])',app:true},
    {fn:'app.reward_review_cancel_recipients(uuid)',app:true},
+   // 8560 (fc1ce5ce): the correction authority, the Team Review sync state, the Refresh data request and the D01
+   // headcount check are the application's; the last-check writer is owner only (the recorder calls it).
+   {fn:'app.reward_data_correction_allowed(uuid)',app:true},
+   {fn:'app.reward_unit_data_check_put(reward_data_sync_run,uuid,uuid,text,integer,integer)',app:false},
+   {fn:'app.reward_unit_sync_state(uuid)',app:true},
+   {fn:'app.reward_data_sync_request(uuid)',app:true},
+   {fn:'app.reward_cycle_headcount_check(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3114,6 +3123,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_data_sync_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_unit_data_update':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_entry_source_prior':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8560 (fc1ce5ce): Refresh data requests and each review's last check; no application grant (8560 definers only).
+   'reward_data_sync_request':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_unit_data_check':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8290 (36a2e10b + a40dcebd): the rating table, the YER Branch values and the legacy list; no application grant (8290 definers only).
    'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},

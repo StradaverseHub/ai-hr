@@ -1,5 +1,5 @@
 import {rewardArchitectureFlags} from './architecture-parity';
-import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading, rewardIrErActive, rewardNormalisedGrade, rewardLumpPlanOn, type RewardGradeLabel } from './model';
+import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, rewardDataChangeUnchecked, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading, rewardIrErActive, rewardNormalisedGrade, rewardLumpPlanOn, type RewardGradeLabel } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, limitValue, type RewardLimits } from './limit-controls-model';
 
 /** BigInt intermediates prevent precision loss while keeping JSON outputs as safe integers. */
@@ -144,6 +144,10 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     // 40bf44f7: a leaver keeps the entry and recommendation, but nothing is awarded or pooled.
     const left = !!s.leftOn && (!policy.activeAsOf||s.leftOn<=policy.activeAsOf);
     if (!left && rewardIrErActive(irEr)) add('review', 'IRER-01', 'Not eligible – IR / ER case', e.id);
+    // fc1ce5ce: the sync changed the grade, salary, company or an exclusion after a recommendation was entered (DATA-06,
+    // until "Checked – keep recommendation" or an edit); a person who left the review is listed (DATA-07).
+    if (!left && rewardDataChangeUnchecked(f)) add('block', 'DATA-06', 'Data changed since recommendation: check it or edit it.', e.id);
+    if (left) add('review', 'DATA-07', `Left on ${s.leftOn}`, e.id);
     // 8ad87ae8: every in-window change when the snapshot carries the history; older snapshots only know the
     // salary record in effect on the snapshot date.
     const kept = !!policy.payWindowKeep?.[s.employmentId];

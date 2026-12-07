@@ -1,3 +1,27 @@
+# Board fc1ce5ce: Team Review Employee Core sync, Refresh data and the 31 December cut-off, 8 December 2026
+
+Reserve `8560_reward_data_sync_route_requests`, journal index `11960`, timestamp `1795495008560`, SQL SHA-256
+`320f924b7cb545a71d2eee4cafa183fa7441a33fb0cd5a63fe971fe23e3c56bb`. Slot assigned by the board-round coordinator
+(8 December 2026, lane Team Review fc1ce5ce / 251eb59b / 045cfc16, with `8550`). Built on main `9cb44fe8be` plus the
+merged `8430`; it follows `8550` in the journal. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation: a lower number arriving after 8560 is applied would be silently skipped. Applies
+as the restricted owner. Decision records: [Data Centre ADR](adr/2026-11-30-reward-desk-data-centre-matrices.md) and
+[Team Review ADR](adr/2026-11-30-reward-desk-team-review.md) (fc1ce5ce sections; owner decisions (a)-(c) still open).
+
+`reward_data_sync_run` (8270): nullable `requested_by`; its mode CHECKs are replaced by named ones (modes `nightly`,
+`final`, `correction`, `catchup`, `request`; `as_of` never after 31 December of the year) and the one-system-run-a-night
+unique index is rebuilt to leave requested runs out. The CHECKs validate the existing rows and the index build holds a
+SHARE lock on the run table (small: one row per tenant and night), each under a brief Access-exclusive lock; no other
+table is rewritten. `reward_entry_source_prior` gains nullable `after_source` (catalogue-only). New owner-only tables
+`reward_data_sync_request` (one open request per review) and `reward_unit_data_check` (one latest check per review),
+RLS on with no policy and no application grant. New definers granted to the application: `reward_data_correction_allowed`,
+`reward_unit_sync_state`, `reward_data_sync_request`, `reward_cycle_headcount_check`; owner-only
+`reward_unit_data_check_put`. Restates `reward_source_roster_allowed`, `reward_data_sync_admit`,
+`reward_data_sync_begin`, `reward_source_roster`, `reward_data_sync_record`, `reward_data_sync_finish`,
+`reward_data_sync_status`, `reward_data_update_view` and `reward_data_correction_begin`. No data step: the first nightly
+run after install also updates reviews released to the Company CEO or with the BU CEO (decision (a)). This entry carries no
+deployment authority.
+
 # Board 045cfc16 rev 2: Activity names the current grade beside a nomination, 8 December 2026
 
 Reserve `8550_reward_activity_current_grade`, journal index `11950`, timestamp `1795495008550`, SQL SHA-256

@@ -27324,7 +27324,9 @@
       "outsideCalibration": "Việc thăng chức này được đề cử ngoài hiệu chỉnh nhân tài. Nó đi kèm hồ sơ như một ngoại lệ.",
       "irErNotEligible": "Không đủ điều kiện – vụ việc IR / ER",
       "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER",
-      "crossPlan": "Thăng chức khác chương trình: một người JG H được đề cử vào bậc có số. Năm nay mức tăng của họ lấy từ ngân sách JG H."
+      "crossPlan": "Thăng chức khác chương trình: một người JG H được đề cử vào bậc có số. Năm nay mức tăng của họ lấy từ ngân sách JG H.",
+      "dataChanged": "Dữ liệu đã đổi sau đề xuất: kiểm tra (giữ hoặc sửa) trước khi gửi.",
+      "leftReview": "Rời đợt xét duyệt ngày {reason}"
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -49785,6 +49787,11 @@
       "D04": {
         "ok": "Đã ghi nhận {count, plural, other {# vụ việc IR / ER}} cho năm {year}, tất cả trước ngày quyết định PIP / IR / ER",
         "late": "{count, number} trong {total, plural, other {# vụ việc IR / ER}} được ghi nhận sau ngày quyết định PIP / IR / ER ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} trong {total, plural, other {# đợt xét duyệt}} khác Employee Core ở lần kiểm tra gần nhất, hoặc chưa được kiểm tra",
+        "okOf": "{total, number} trong {total, plural, other {# đợt xét duyệt}} khớp số nhân sự Employee Core ở lần kiểm tra gần nhất",
+        "issue": "{count, plural, other {# đợt xét duyệt}} khác số nhân sự Employee Core ở lần kiểm tra gần nhất, hoặc chưa được kiểm tra"
       }
     },
     "roles": {
@@ -50500,8 +50507,45 @@
       "joined": "mới vào",
       "left": "đã nghỉ",
       "hidden": "Thêm {count, plural, other {# người}} mà bạn không xem được trong đợt xét này cũng thay đổi.",
-      "help": "Số liệu được tính bằng cùng phép tính như đợt xét. Những người thay đổi vẫn được đánh dấu \"Thay đổi theo dữ liệu 31/12\".",
-      "personTag": "Thay đổi theo dữ liệu 31/12"
+      "help": "Số liệu được tính bằng cùng phép tính như đợt xét. Những người thay đổi vẫn được đánh dấu \"Đã cập nhật từ Employee Core\".",
+      "personTag": "Đã cập nhật từ Employee Core",
+      "titleSync": "Đã cập nhật dữ liệu nhân viên – thêm {added} · cập nhật {updated} · rời {left}",
+      "lineNightly": "Cập nhật hằng đêm từ Employee Core, dữ liệu tính đến {date}, lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineRequest": "Làm mới dữ liệu đã đưa dữ liệu tính đến {date} vào lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineCatchup": "Các chỉnh sửa hồi tố đến {date} được đưa vào lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineCorrectionToday": "Một chỉnh sửa có lý do đã đưa dữ liệu tính đến {date} vào lúc {at} (xem Hoạt động). Dữ liệu trước đó được giữ lại.",
+      "uncheckedTag": "Dữ liệu đã đổi sau đề xuất",
+      "uncheckedHelp": "Ngạch, lương hoặc công ty đã thay đổi sau khi nhập đề xuất. Hãy kiểm tra và giữ nguyên, hoặc chỉnh sửa, trước khi gửi đợt xét duyệt.",
+      "keep": "Đã kiểm tra – giữ đề xuất",
+      "newTag": "Mới"
+    },
+    "sync": {
+      "lastSynced": "Đồng bộ lần cuối: {at} (giờ Malaysia)",
+      "notSynced": "Chưa đồng bộ từ Employee Core",
+      "provisional": "Tạm thời (tính đến {date})",
+      "final": "Ảnh chụp cuối cùng – {date}",
+      "legacy": "Dữ liệu như khi xét duyệt",
+      "refresh": "Làm mới dữ liệu",
+      "updating": "Đang cập nhật…",
+      "busyHelp": "Đang cập nhật công ty này từ Employee Core. Thường mất khoảng một phút.",
+      "fresh": "Đã cập nhật (kiểm tra lúc {at}).",
+      "failed": "Lần làm mới gần nhất không hoàn tất. Hãy thử lại.",
+      "correctTitle": "Sửa dữ liệu của đợt xét duyệt này",
+      "correctAsOf": "Thay đổi từ Employee Core, dữ liệu tính đến {date}:",
+      "correctNothing": "Không có thay đổi: đợt xét duyệt đã khớp với Employee Core.",
+      "correctApply": "Áp dụng thay đổi",
+      "cancel": "Hủy",
+      "correctedToast": "Đã cập nhật {count, plural, other {# người}} từ Employee Core.",
+      "listedToast": "Đã duyệt cho bảng lương nên không thay đổi gì: {count, plural, other {# khác biệt}} được liệt kê trong Data Centre."
+    },
+    "left": {
+      "title": "Đã rời đợt xét duyệt ({count})",
+      "help": "Không chi trả hay tính vào ngân sách cho những người này. Đề xuất trước đó vẫn được lưu.",
+      "reason": {
+        "terminated": "Nghỉ việc tại công ty ngày {date}",
+        "moved": "Chuyển đi ngày {date}",
+        "deleted": "Hồ sơ đã bị xóa trong Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {

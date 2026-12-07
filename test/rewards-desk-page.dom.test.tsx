@@ -19,7 +19,7 @@ vi.mock('../packs/rewards/service',async()=>({getRewardUnit:ports.read,getReward
 vi.mock('../packs/rewards/access-policy',()=>({rewardVisibleCompanies:async()=>[{id:'company',wholeGroup:false}]}));
 vi.mock('../packs/rewards/team-review',async()=>({...await vi.importActual<typeof import('../packs/rewards/team-review-model')>('../packs/rewards/team-review-model'),rewardTeamPeople:async()=>({}),rewardTeamTabs:ports.tabs}));
 vi.mock('../app/rewards/actions',()=>({importOnehrAction:vi.fn(),decideAction:vi.fn(),importFactsAction:vi.fn(),offcycleAction:vi.fn(),postAction:vi.fn(),saveRewardCell:vi.fn()}));
-vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({lumpPlanAction:vi.fn(),decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn()}));
+vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({requestDataRefreshAction:vi.fn(async()=>({ok:true,request:{state:'pending'}})),dataRefreshStatusAction:vi.fn(async()=>({ok:true,line:null})),confirmDataChangeAction:vi.fn(async()=>({ok:true,revision:2})),applyTeamDataCorrectionAction:vi.fn(),lumpPlanAction:vi.fn(),decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn()}));
 vi.mock('../components/shell-approval-facts',()=>({useShellApprovalFacts:()=>null}));
 vi.mock('../components/ui/toast-trigger',()=>({useActionFeedbackToast:()=>()=>undefined}));
 vi.mock('../app/rewards/[unitId]/lump-sum',()=>({UnitLumpSum:()=> <div>Existing lump-sum owner</div>}));

@@ -26,7 +26,7 @@ export function appliedRewardRules(p:RewardPolicy,uploaded=false,limits:RewardLi
 }
 /** Native legacy flags link to their exact explanatory row without changing persisted audit codes. */
 export function rewardRuleReference(flag:Pick<RewardFlag,'code'|'message'>,promotion=false):string{
- const aliases:Record<string,string>={'INC-01':'SAL-02','RANGE-01':'SAL-04','POOL-05':'POOL-01','DATA-03':'POOL-04','DATA-04':'MTX-04','PPCH-01':'MTX-04','BUD-07':'BUD-01','PAT-01':'BUD-01','PAT-STALE':'BUD-01','ACCESS-01':'ACC-01','PRO-03':'PRO-01','PRO-05':'PRO-02','PRO-06':'PRO-01','GRADE-01':'DATA-01','IRER-01':'ELIG-02'};
+ const aliases:Record<string,string>={'INC-01':'SAL-02','RANGE-01':'SAL-04','POOL-05':'POOL-01','DATA-03':'POOL-04','DATA-04':'MTX-04','PPCH-01':'MTX-04','BUD-07':'BUD-01','PAT-01':'BUD-01','PAT-STALE':'BUD-01','ACCESS-01':'ACC-01','PRO-03':'PRO-01','PRO-05':'PRO-02','PRO-06':'PRO-01','GRADE-01':'DATA-01','DATA-06':'DATA-01','DATA-07':'ELIG-03','IRER-01':'ELIG-02'};
  if(flag.code==='INC-01')return promotion?'SAL-03':'SAL-02';
  if(flag.code==='CFG-01')return /bonus/i.test(flag.message)?'BUD-01':'POOL-03';return aliases[flag.code]??flag.code;
 }

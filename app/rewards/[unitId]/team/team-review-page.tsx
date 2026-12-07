@@ -7,7 +7,8 @@ import {ScopedCommandIndex} from '@/components/scoped-command-index';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {defaultPolicy,meritMatrixRows,performances,REWARD_NOTE_MAX,rewardGradeLabelShown,rewardLumpPlanOn,talents,type RewardRole} from '@/packs/rewards/model';
 import {rewardHomeDue,rewardHomeStage,REWARD_HOME_STAGE_TONE} from '@/packs/rewards/home-model';
-import {rewardPayrollChoices,rewardPersonHistory} from '@/packs/rewards/service';
+import {previewRewardDataCorrection,rewardPayrollChoices,rewardPersonHistory,RewardError,type RewardDataCorrectionPreview} from '@/packs/rewards/service';
+import {rewardReviewSyncLine} from '@/packs/rewards/data-sync-model';
 import {RewardSubmit} from '../../submit-button';
 import {RewardPostPanel} from '../../post-panel';
 import {offcycleAction,postAction} from '../../actions';
@@ -22,7 +23,9 @@ import {PersonDrawer} from '../desk/person-drawer';
 import {OpenDetailsOnHash} from '../desk/person-note';
 import {deskRow,deskSummary,deskTotals,filterDeskRows,parseDeskFilters,DESK_FILTER_KEYS,type RewardView} from '../desk/desk-model';
 import {OverrideReason,TeamDecisionActions} from './decision-actions';
-import {lumpPlanAction} from './team-actions';
+import {applyTeamDataCorrectionAction,dataRefreshStatusAction,lumpPlanAction,requestDataRefreshAction} from './team-actions';
+import {TeamSyncLine} from './sync-line';
+import {TeamLeftList,TeamCorrectionPanel} from './sync-panels';
 import {TeamFlagsButton,TeamFlagsPanel} from './flags-panel';
 import {TeamFilterSelects} from './filters';
 import {SummaryTiles} from '../desk/summary-tiles';
@@ -35,7 +38,7 @@ import {RewardCancelReview} from '@/app/admin/rewards/review-actions';
 
 /** 37f82412 kept: large reviews show 50 people per page; filters and search look across the whole review. */
 const PAGE_SIZE=50;
-export type TeamSearch={q?:string;error?:string;toast?:string;check?:string;flag?:string;person?:string;page?:string;f?:string;talent?:string;perf?:string;jg?:string;plan?:string;dept?:string;loc?:string;cc?:string;sort?:string;dir?:string;decide?:string;open?:string};
+export type TeamSearch={q?:string;error?:string;toast?:string;check?:string;flag?:string;person?:string;page?:string;f?:string;talent?:string;perf?:string;jg?:string;plan?:string;dept?:string;loc?:string;cc?:string;sort?:string;dir?:string;decide?:string;open?:string;refresh?:string};
 const SORTS:readonly TeamSortKey[]=['name','grade','basic','merit','total','newBasic','bonus'];
 
 /**
@@ -67,7 +70,9 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
  const filters=parseDeskFilters(sp);
  const flagCode=sp.check??sp.flag;
  const flagged=flagCode?new Set(v.flags.filter(f=>f.code===flagCode&&(!sp.check||f.severity==='exception')).map(f=>f.entryId)):null;
- const base=v.rows;
+ // fc1ce5ce: people who left the review (left, moved to another company or their record was deleted) move to the
+ // "Left the review" list below the table; the table, its chips and filters cover the people still on it.
+ const base=v.rows.filter(row=>!row.source.leftOn),leftRows=v.rows.filter(row=>!!row.source.leftOn);
  let filtered=filterDeskRows(base,v.flags,filters,people).filter(row=>!flagged||flagged.has(row.id));
  // 251eb59b rev 2: Lump sum has its own column while a plan pays one and someone in the review qualifies (or holds an amount).
  const lumpColumn=(rewardLumpPlanOn(unit.policy,'standard')||rewardLumpPlanOn(unit.policy,'h'))&&base.some(row=>row.lumpEligible||row.lumpCents>0);
@@ -112,6 +117,11 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
  const today=todayInKualaLumpur();
  const stage=rewardHomeStage(unit.status,!!v.returned,true);
  const due=v.due&&unit.status!=='approved'&&unit.status!=='posted'?rewardHomeDue(v.due,today):null;
+ // fc1ce5ce: the sync line (in the review read) and, when asked for, the correction preview (Group Rewards, CTRO, HR Admin).
+ const syncLine=rewardReviewSyncLine(v.sync??null);
+ const correction:{preview:RewardDataCorrectionPreview|null;error:string|null}|null=sp.refresh==='correct'&&syncLine?.refresh==='correct'
+  ?await previewRewardDataCorrection(s,unitId).then(preview=>({preview,error:null}),(error:unknown)=>{if(!(error instanceof RewardError))console.error('Team Review correction preview failed',error);
+   return {preview:null,error:error instanceof RewardError?error.message:t('errors.invalid')};}):null;
  const caseLinesHidden=!roles.some(role=>role==='gr'||role==='pbp'||role==='ctro'||role==='ec');
  const editable=unit.status==='draft'&&v.canEdit;
  // a96e7457: the company lump sum is changed from the Lump sum tile, by the people the lump-sum owner lets change it.
@@ -196,7 +206,9 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
        selects={selects.map(([key,label,values])=>({key,label,value:String(filters[key]??''),options:values.map(x=>({value:x,text:key==='jg'?gradeText(x):x}))}))}/>
       {anyFilter&&<Link href={href({talent:null,perf:null,jg:null,dept:null,loc:null,cc:null,page:null,person:null})} className="text-sm text-primary hover:underline">{t('filters.clear')}</Link>}
       <span className="ml-auto text-xs text-muted-foreground">{t('filters.showing',{shown:rows.length,total:base.length})}</span>
+      <TeamSyncLine unitId={unitId} line={syncLine} correctHref={href({refresh:'correct',page:null,person:null})} request={requestDataRefreshAction} status={dataRefreshStatusAction}/>
      </div>
+     {correction&&<TeamCorrectionPanel correction={correction} unitId={unitId} cancelHref={href({refresh:null})} action={applyTeamDataCorrectionAction}/>}
      {/* 045cfc16 rev 2: without any salary range no New grade can be picked; say where ranges are set up (to the
          reviewer who could pick one: a view-only viewer has no New grade to choose). */}
      {v.canEdit&&Object.keys(policy.ranges??{}).length===0&&<p role="note" data-no-ranges className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{t('people.noRanges')}</p>}
@@ -207,6 +219,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
       <span className="tabular-nums">{t('people.pageOf',{page:page+1,pages:pageCount,total:rows.length})}</span>
       {page<pageCount-1?<Link href={href({page:String(page+1),person:null})} className="text-primary hover:underline">{t('people.next')} →</Link>:<span className="text-muted-foreground">{t('people.next')} →</span>}
      </nav>}
+     {leftRows.length>0&&<TeamLeftList rows={leftRows.map(row=>({id:row.id,name:row.source.name,employeeCode:row.source.employeeCode,leftOn:row.source.leftOn!,reason:row.source.leftReason??'moved'}))}/>}
     </section>
     {/* Payroll loads the approved pack (H1: Post appears only when postRewardUnit's own predicate says it would succeed). */}
     {unit.status==='approved'&&<RewardPostPanel posting={v.posting} batches={await rewardPayrollChoices(s,unitId)} fields={fields} action={postAction}/>}
@@ -217,7 +230,8 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
   </div>
   <TeamFlagsPanel personLinks={personLinks} caseLinesHidden={caseLinesHidden}/>
   {open&&<PersonDrawer title={open.source.name} description={`${open.source.employeeCode} · ${gradeText(open.source.grade)} · ${r(open.plan==='ec'?'ecPlan':open.plan)}`} prevId={filtered[openIndex-1]?.id??null} nextId={filtered[openIndex+1]?.id??null} position={{index:openIndex+1,total:filtered.length}} editHref={v.fullView?`/rewards/${unitId}/people/${open.id}`:undefined}>
-   <TeamPersonCard key={open.id} entryId={open.id} year={policy.year} snapshot={unit.snapshotDate} effectiveFrom={policy.effectiveFrom} history={history} noteMax={REWARD_NOTE_MAX} facts={people[open.id]??null} companyName={v.companyName} businessUnit={v.name} caseReadOnly={caseLinesHidden}/>
+   <TeamPersonCard key={open.id} entryId={open.id} year={policy.year} snapshot={unit.snapshotDate} effectiveFrom={policy.effectiveFrom} history={history} noteMax={REWARD_NOTE_MAX} facts={people[open.id]??null} companyName={v.companyName} businessUnit={v.name} caseReadOnly={caseLinesHidden}
+    dataChange={v.dataUpdate?.people.find(person=>person.entryId===open.id)??null} canCheckDataChange={unit.status==='draft'&&v.canEdit||unit.status==='bg'&&roles.includes('bg')}/>
   </PersonDrawer>}
  </div>
  </ReviewDeskProvider>;

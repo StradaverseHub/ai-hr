@@ -52,7 +52,10 @@ export type RewardFacts = {
   caseDecidedBy?: string; caseDecidedAt?: string; caseAgreedWithUserId?: string | null; caseAgreedWithName?: string;
   /** 182c7136 — set when the 31 December data (or a late "Refresh 31 Dec data") changed this person on a review already
    *  released or with an approver: "Changed in 31 Dec data". Verification is kept; absent elsewhere. */
-  dataUpdate?: { runId: string; asOf: string; categories: string[] };
+  dataUpdate?: { runId: string; asOf: string; categories: string[];
+    /** fc1ce5ce — whether the person already had a recommendation when the update changed them, and when (and by whom)
+     *  the reviewer checked it ("Checked – keep recommendation", or an edit of the recommendation). */
+    recommended?: boolean; checkedAt?: string; checkedBy?: string; checkedHow?: 'kept' | 'edited' };
 };
 /** 5932fc04 — what an active IR / ER case removes: a promotion, the year-end bonus (and lump sum), the salary increment. */
 export type RewardIrErEffects = { promotion: boolean; bonus: boolean; increment: boolean };
@@ -133,7 +136,8 @@ export const factsSchema: z.ZodType<RewardFacts> = z.object({
   reviewed: z.boolean(),
   caseDecidedBy: z.uuid().optional(), caseDecidedAt: z.iso.datetime({ offset: true }).optional(),
   caseAgreedWithUserId: z.uuid().nullable().optional(), caseAgreedWithName: z.string().trim().min(1).max(200).optional(),
-  dataUpdate: z.object({ runId: z.uuid(), asOf: z.iso.date(), categories: z.array(z.string().max(40)).max(20) }).strict().optional(),
+  dataUpdate: z.object({ runId: z.uuid(), asOf: z.iso.date(), categories: z.array(z.string().max(40)).max(20),
+    recommended: z.boolean().optional(), checkedAt: z.iso.datetime({ offset: true }).optional(), checkedBy: z.uuid().optional(), checkedHow: z.enum(['kept', 'edited']).optional() }).strict().optional(),
 }).strict();
 /** 37f82412 — the person-panel note length cap. */
 export const REWARD_NOTE_MAX = 2000;
@@ -157,6 +161,18 @@ const reductionFields = ['meritBp', 'promotionBp', 'specialBp', 'bonusCents', 'l
 export const isSalaryReductionAttempt = (e: unknown) => e instanceof ZodError && e.issues.some(i => i.code === 'too_small' && reductionFields.includes(String(i.path[0])));
 export const emptyFacts = (): RewardFacts => ({ talent: null, performance: null, confidentiality: 'standard', seniorPlan: false, erCase: false, pipCase: false, erDecision: 'pending', pipDecision: 'pending', caseReason: '', segment: '', branch: '', reviewed: false });
 export const emptyRecommendation = (): Recommendation => ({ meritBp: null, promotionGrade: null, promotionBp: null, specialBp: null, multiplierBp: null, bonusCents: null, lumpCents: null, reason: '', currentRoleSummary: '', proposedRoleSummary: '' });
+/** fc1ce5ce — a recommendation someone has entered (any figure, nomination or reason), as opposed to an empty one. */
+export const rewardRecommendationEntered = (r: Partial<Recommendation> | null | undefined): boolean => !!r && (
+  [r.meritBp, r.promotionGrade, r.promotionBp, r.specialBp, r.multiplierBp, r.bonusCents, r.lumpCents].some(v => v !== null && v !== undefined)
+  || [r.reason, r.currentRoleSummary, r.proposedRoleSummary].some(v => typeof v === 'string' && v.trim() !== ''));
+/** fc1ce5ce — the recommendation figures whose edit counts as checking a data change (DATA-06). */
+export const REWARD_DATA_CHECK_FIGURES = ['meritBp', 'promotionGrade', 'promotionBp', 'specialBp', 'multiplierBp', 'bonusCents', 'lumpCents'] as const;
+/** fc1ce5ce — the data changes that can make an earlier recommendation no longer fit (DATA-06). */
+export const REWARD_DATA_CHANGE_CHECKED = ['grade', 'salary', 'joined', 'exclusion'] as const;
+/** fc1ce5ce — DATA-06: the sync changed this person's grade, salary, company or exclusion after a recommendation was
+ *  entered, and nobody has checked it yet. */
+export const rewardDataChangeUnchecked = (f: Pick<RewardFacts, 'dataUpdate'>): boolean => !!f.dataUpdate?.recommended && !f.dataUpdate.checkedAt
+  && f.dataUpdate.categories.some(c => (REWARD_DATA_CHANGE_CHECKED as readonly string[]).includes(c));
 
 /** Approved position metadata frozen with the review; it never substitutes an employee grade. */
 export type RewardArchitectureSource = {
@@ -180,7 +196,7 @@ export type RewardSource = {
   performanceReviewId: string | null; performanceRating: number | null;
   /** 40bf44f7 — set by a confirmed source refresh when the person left the company or moved out of the unit.
    *  The entry and its recommendation are retained for the record; the engine awards nothing. */
-  leftOn?: string; leftReason?: 'terminated' | 'moved';
+  leftOn?: string; leftReason?: 'terminated' | 'moved' | 'deleted';
   /** 6fd08f37 — derived from an administrative reporting line to the BG CEO or EC seat holder (see confidentiality.ts). */
   confidentialityFloor?: 'bg' | 'ec'; confidentialityReason?: { seat: 'bg' | 'ec'; managerEmploymentId: string };
   onehrFactImport?: { resultId: string; digest: string; importedAt: string };

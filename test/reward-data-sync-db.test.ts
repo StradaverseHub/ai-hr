@@ -120,6 +120,10 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
  });
 
  it('updates the review being prepared as the system, keeps the opened one, and admits once per Kuala Lumpur day',async()=>{
+  // fc1ce5ce (8560): the nightly run now also updates reviews with the Company CEO or the BU CEO (covered in
+  // reward-data-sync-route-db.test.ts); B is put with Group Rewards here, which no nightly run touches (the final run
+  // below moves it to the BU CEO).
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(sql`update reward_unit set status='gr' where id=${units.B}::uuid`);});
   const before={A:await unitRow(units.A),B:await unitRow(units.B)},priorA=await entries(units.A),priorB=await entries(units.B);
   expect(priorA.map(e=>e.employment_id).sort()).toEqual(staff.A.slice(0,2).sort());
   const job=await admit(kl(today));expect(job).toBeTruthy();
@@ -150,7 +154,7 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
   const [activity]=await owner.client<{action:string;actor_kind:string;changed_count:number;summary:{lines:{label:string;after:string}[]}}[]>`select action,actor_kind,changed_count,summary from reward_config_change where tenant_id=${b.tenantId}::uuid and area='preparation' and action='data-sync'`;
   expect(activity).toMatchObject({action:'data-sync',actor_kind:'system',changed_count:2});
   expect(activity.summary.lines).toEqual([{key:units.A,label:'Fictional Sync Company A',before:'',after:'2 changed'}]);
-  // B is open to its Company CEO: a nightly run never touches it.
+  // B is with Group Rewards: a nightly run never touches it.
   expect(await unitRow(units.B)).toEqual(before.B);expect(await entries(units.B)).toEqual(priorB);
   // The application reads the status line (through the Data check's statement) and the year's state.
   const [s]=await withTenant(admin,tx=>tx.execute<{v:{state:string;latest:{state:string;attempt:number};lastSynced:{asOf:string;changedRecords:number;failedReviews:number;mode:string}}}>(sql`select app.reward_data_sync_status(${cycleId}::uuid) as v`));
@@ -208,8 +212,12 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
   const [data]=await owner.client<{state:string;final_as_of:string;final_run_id:string}[]>`select state,final_as_of::text,final_run_id from reward_year_data where tenant_id=${b.tenantId}::uuid and year=${year}`;
   expect(data).toEqual({state:'final',final_as_of:`${year}-12-31`,final_run_id:r.id});
   expect(await owner.client`select 1 from reward_config_change where tenant_id=${b.tenantId}::uuid and action='data-final' and actor_kind='system'`).toHaveLength(1);
-  // A final year is never admitted again.
-  expect(await admit(kl(`${year+1}-01-02`))).toBeNull();
+  // fc1ce5ce (8560): a final year is admitted again only as the nightly catch-up (as at 31 December) while a review is
+  // still at draft or with the BU CEO (A, B); it changes nothing here.
+  const catchup=await admit(kl(`${year+1}-01-02`));expect(catchup).toBeTruthy();
+  expect(await admit(kl(`${year+1}-01-02`,'03:00'))).toBeNull();
+  await finish(catchup!);
+  expect(await run(catchup!)).toMatchObject({mode:'catchup',as_of:`${year}-12-31`,state:'done',changed_reviews:0});
   const [s]=await withTenant(admin,tx=>tx.execute<{v:{state:string;finalAt:string|null}}>(sql`select app.reward_data_sync_status(${cycleId}::uuid) as v`));
   expect(s.v.state).toBe('final');expect(s.v.finalAt).toBeTruthy();
   const [states]=await withTenant(admin,tx=>tx.execute<{v:Record<string,{state:string}>}>(sql`select app.reward_year_data_states() as v`));
