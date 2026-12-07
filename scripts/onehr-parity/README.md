@@ -217,3 +217,31 @@ Terminate Reason (`hrMasterLeaving`, OneHR CLAUDE.md, Chris 2026-10-29).
 Findings: OneHR's "confirmed" compares the confirmation date with TODAY (MYT), not `starts_on`; the cycle's
 `confirm_cutoff` only steers the admin's add question. The TS takes an explicit `asOf`, so the tenant policy can pass
 the cut-off or today.
+
+## Performance Core slice B (the band reader, the KPI record, the history)
+
+`slice_b.py` follows slice A's pattern: OneHR's REAL `released_final_band`, `final_result`, `pm_effective_band`,
+`_rr_tier_bands`, `_late_pin_raw`, `talent_chain_pick`, `pot_default_band` and `_pm_bu_names_map` at `cc994df2` (18
+definitions, 9 constants) run on synthetic rows in an in-memory SQLite, with named shims (listed in its docstring: the
+LM's overall comes from P1's scorers, the Chairman tier is dark on production, `_late_pin_holds` is a case flag).
+
+| File | What it is |
+|---|---|
+| `cases-slice-b.json` | 33 band, 7 chain, 3 potential-default and 7 BU-level-name cases, each tagged with the guard it pins. |
+| `fixtures/slice-b-cc994df2.json` | Derived results and provenance (line and source SHA256 of every definition). |
+| `tests/test_slice_b.py` | Exact re-derivation and 30 source mutants, each caught on its guard. |
+
+```bash
+python3 scripts/onehr-parity/slice_b.py [--check]
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-core-slice-b.test.ts
+```
+
+TypeScript: `packs/performance/onehr/core-bands.ts` (the reader), `core-kpi-record.ts` (BU-level names by KPI NAME,
+access through slice A's table, the super admin's correction with a reason and an audit row, the three formula-safe
+downloads). The vitest transpiles the real source with one rule changed (33 mutants, plus the own-entry step on `performanceChain`) and requires a tagged case to fail.
+Tables: `db/onehr-core-schema.ts`; their SQL with RLS and grants is the unapplied, unjournaled draft
+`packs/performance/onehr/core-record.draft.sql`, allocated at the merge with Zen's modules.
+
+Findings: a released result reads its PIN, not the live tiers (a move after release never changes it; `b-pin-first`);
+a tier that LOCKED with no row for the person still counts as done for the stage words ("BU CEO locked — ...") while the
+band falls through (`b-locked-no-row`); a late pin with an empty band is filled by the LM's band.

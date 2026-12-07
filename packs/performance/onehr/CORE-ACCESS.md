@@ -39,3 +39,11 @@ Where the roles come from:
 
 Decided (Chris, 7 Dec 2026, "Yes, everything follows our setting in OneHR"): a line manager reads their reports'
 released results as in OneHR; Group Chiefs and calibrators get no 2027-KPI view.
+
+## Slice B: the record and the history (core-kpi-record.ts)
+
+- 2027 KPI record: read by the person (own_kpis, self), their line manager (team_kpis, reports), HOD / BU CEO / BG CEO
+  (people_kpis) and admins in scope (admin_kpis). Written only by `performance.kpi_record.correct` (super admin), with a
+  required reason of at most 300 words, screened by `storedTextRefusal`, and one `onehr_kpi_correction` row.
+- 2026 history (`historyBandFor`): the person through `releasedFinalBand` only; a leader through `leaderSeesFinal`; an
+  admin in scope as OneHR's 'admin' (at once, `_LEADER_SEES_AT_ONCE`). Never talent.
