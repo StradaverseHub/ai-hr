@@ -8527,6 +8527,13 @@
       "when": 1795495008410,
       "tag": "8410_reward_er_cases",
       "breakpoints": true
+    },
+    {
+      "idx": 11850,
+      "version": "7",
+      "when": 1795495008450,
+      "tag": "8450_group_structure_restore",
+      "breakpoints": true
     }
   ]
 }

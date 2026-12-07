@@ -10,8 +10,7 @@ import {setLabelGlobal} from '../core/system-labels';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createMovementEvent} from '../core/movement';
-import {deriveCompanyOrganisationTx} from '../core/company-organisation';
-import {publishBusinessUnits} from './helpers/company-business-unit-fixture';
+import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun,processCompanyOrganisationRun,deriveCompanyOrganisationTx} from '../core/company-organisation';
 import {createBatch,generatePayslips,closeBatch} from '../packs/payroll/service';
 import {approveContractSharedPosting,readContractSharedPostingApprovalJob} from '../packs/contracts/service';
 import {requirePackFor} from '../localization/registry';
@@ -45,9 +44,12 @@ it('uses managed Org classification and the exact emitted snapshot rows inside a
    where tenant_id=${b.tenantId}::uuid and employment_id=${employee.employmentId}::uuid and superseded_at is null
    and (valid_to is null or valid_to>${start}::date) order by day`);
   publishedAssignmentDays=sourceRows.map(row=>row.day);expect(publishedAssignmentDays.length).toBeGreaterThan(0);
-  // Before Business Units are switched on, the first change covers every active company (the wrong-scope company too).
-  const {decision}=await publishBusinessUnits(admin,checker,{effectiveOn:start,changes:[{companyId:b.companyId,businessUnitId:unitId},{companyId:otherCompanyId,businessUnitId:unitId}],reason:'Fictional first Business Unit change'});
-  expect(decision.published).toHaveLength(2);
+  const runId=await prepareCompanyOrganisationRun(admin,{kind:'mapping',companyIds:[b.companyId],effectiveOn:start,changes:[{companyId:b.companyId,businessUnitId:unitId,parentCompanyId:null}]});
+  const report=await companyOrganisationRunReport(checker,runId);
+  await decideCompanyOrganisationRun(checker,{id:runId,digest:report.run.digest,approve:true,reason:'Independent review of actual fictional mapping and population'});
+  let published=await processCompanyOrganisationRun(admin,runId);
+  for(let attempt=0;attempt<30&&published.state==='staging';attempt++)published=await processCompanyOrganisationRun(admin,runId);
+  expect(published.state).toBe('published');
  }});
  expect(unitId&&otherCompanyId&&checkerEmploymentId&&checkerUserId).toBeTruthy();
  const dates=[addDaysIso(f.newStart,5),addDaysIso(f.newStart,10)];

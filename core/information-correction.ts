@@ -230,7 +230,7 @@ async function validateExtendedTx(tx:Tx,ctx:SessionContext,s:Awaited<ReturnType<
  }
  if(changed('businessUnitId')){
   const tags=await deriveCompanyOrganisationTx(tx,ctx,{companyId:companyAt,asOf:effectiveOn});
-  if(tags.status!=='legacy')fail('Business Unit: this company\'s Business Unit is set on the Organization page. Leave this cell blank.');
+  if(tags.status!=='legacy')fail('Business Unit: the Group structure sets the Business Unit for this company. Leave this cell blank.');
  }
  for(const field of INFORMATION_LABEL_FIELDS){
   if(!changed(field))continue;

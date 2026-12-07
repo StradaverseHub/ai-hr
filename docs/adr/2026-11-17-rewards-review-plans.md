@@ -47,3 +47,9 @@ The Group structure page is removed. A company's dated Business Unit is now chan
 migration 8230). It writes the same mapping record the grid reads and emits the same `organisation-tag-run.published`
 event, so membership and the outbox are unchanged. "Companies left out" links its structure reasons to
 `/admin/organization?unmapped=1` (`REWARD_GROUP_STRUCTURE_HREF`).
+
+## Amendment reversed, 7 December 2026 (board bdaae643, plan revision 2)
+
+The Group structure page is restored (migration 8450). "Companies left out" links its structure reasons to
+`/admin/organization/organisation-tagging` again (`REWARD_GROUP_STRUCTURE_HREF`); the grid reads the same mapping record,
+including Business Unit changes confirmed while 8230 was installed.

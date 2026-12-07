@@ -158,9 +158,7 @@ const under=(route:string,area:string)=>route===area||route.startsWith(area+'/')
  * its guard and forwards to the page that owns the fact now, so it is not a link target; a reply links the owner. */
 export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/control-tower/actions','/control-tower/opportunities','/payroll/reports',
  '/control-tower/agents/inventory','/control-tower/agents/orchestrator','/admin/rewards',
- '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new',
- // bdaae643: the Group structure page is removed; its route only forwards to the Organization page (Unmapped only).
- '/admin/organization/organisation-tagging']);
+ '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
 export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // Resignation postings use configured/current-or-pending group membership plus company/workforce authority.
@@ -288,7 +286,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/lifecycle/onboarding/access','admin','lifecycle'],['/admin/lifecycle/onboarding/groups','admin','lifecycle'],['/admin/loans','admin',null],
  ['/admin/loans/new','admin',null],['/admin/locations/clocking/new','admin',null],
  ['/admin/notice-board','admin',null],['/admin/notice-board/new','admin',null],['/admin/organization','admin',null],['/admin/organization/new','admin',null],
- ['/admin/pay-components','admin',null],['/admin/pay-components/new','admin',null],
+ ['/admin/organization/organisation-tagging','admin',null],['/admin/pay-components','admin',null],['/admin/pay-components/new','admin',null],
  ['/admin/payroll-config','admin',null],['/admin/payroll-cycle','admin',null],['/admin/payroll-permissions','admin',null],
  ['/admin/payroll-policy','admin',null],['/admin/personnel','admin',null],['/admin/personnel/child-relief','admin',null],
  ['/admin/personnel/duplicates','admin',null],['/admin/personnel/import','admin',null],['/admin/personnel/import/history','admin',null],

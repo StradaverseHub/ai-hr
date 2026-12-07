@@ -21,3 +21,11 @@ Already-entered future hire intervals appear in the frozen report with their pro
 The prepare / approve / stage / publish workflow and its page are replaced by
 [Business Unit owned by the Organization page](2026-12-04-business-unit-owned-by-organization-page.md) (migration 8230).
 The stored mapping, its dated readers, the assignment guards, the parent guard and the audit owner described here stay.
+
+## Restored, 7 December 2026 (board bdaae643, plan revision 2)
+
+The owner reversed the 4 December change. This workflow and its page are current again (migration 8450 gives the run
+functions back their application grant). Business Unit changes confirmed on the Organization page while 8230 was
+installed stay as published runs of kind `business_unit` in the same dated record; proposals closed by 8230's data step
+(state `closed`, reason `page-removed`) stay closed and readable. See the reversal section of
+[Business Unit owned by the Organization page](2026-12-04-business-unit-owned-by-organization-page.md).

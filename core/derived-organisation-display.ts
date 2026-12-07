@@ -47,11 +47,11 @@ export function derivedOrganisationForForm(ctx:SessionContext,p:{companyId?:stri
  });
 }
 export async function organisationImportWarningsTx(tx:Tx,ctx:SessionContext,p:{companyId:string;asOf:string;businessUnit?:string;parentCompany?:string}){
- const tags=await deriveCompanyOrganisationTx(tx,ctx,p),managed=await organisationManagedTx(tx),warnings:string[]=[];if(tags.status==='legacy'){if(managed)warnings.push('No reviewed mapping applies on '+p.asOf+'; manual organisation values are ignored and no historical Business Unit is invented.');if(p.parentCompany?.trim())warnings.push('parent_company: imported value ignored; a parent company cannot be imported or changed (legacy configuration, '+p.asOf+').');return {tags,managed,warnings};}
+ const tags=await deriveCompanyOrganisationTx(tx,ctx,p),managed=await organisationManagedTx(tx),warnings:string[]=[];if(tags.status==='legacy'){if(managed)warnings.push('No reviewed mapping applies on '+p.asOf+'; manual organisation values are ignored and no historical Business Unit is invented.');if(p.parentCompany?.trim())warnings.push('parent_company: imported value ignored; parent company changes require the Group structure owner (legacy configuration, '+p.asOf+').');return {tags,managed,warnings};}
  const display=await organisationDisplayTx(tx,ctx,tags,p.asOf),version=tags.mappingVersionId??'pending';
- warnings.push(`Company Business Unit reference: version ${version}; effective date ${p.asOf}; Business Unit ${display.businessUnitName??'unassigned'}.`);
- if(p.businessUnit?.trim())warnings.push(`business_unit: imported value ignored; set from the company's Business Unit to ${display.businessUnitName??(tags.businessUnitId?'Assigned Business Unit':'Company has no Business Unit yet')} (version ${version}, ${p.asOf}).`);
- if(p.parentCompany?.trim())warnings.push(`parent_company: imported value ignored; a parent company cannot be imported or changed (version ${version}, ${p.asOf}).`);
- if(tags.status==='pending')warnings.push(`Company has no Business Unit yet (set it on the Organization page); organisation tagging is pending and Rewards/payroll grouping is blocked (version ${version}, ${p.asOf}).`);
+ warnings.push(`Group structure reference: version ${version}; effective date ${p.asOf}; Business Unit ${display.businessUnitName??'unassigned'}; parent ${display.parentCompanyName??(tags.parentCompanyId?'restricted company':'top-level company')}; group ${display.businessGroupName??'unavailable'}.`);
+ if(p.businessUnit?.trim())warnings.push(`business_unit: imported value ignored; set from Group structure to ${display.businessUnitName??(tags.businessUnitId?'Assigned Business Unit':'Company not in Group structure')} (version ${version}, ${p.asOf}).`);
+ if(p.parentCompany?.trim())warnings.push(`parent_company: imported value ignored; set from Group structure to ${display.parentCompanyName??tags.parentCompanyId??(tags.status==='ready'?'Top-level company — no parent':'Company not in Group structure')} (version ${version}, ${p.asOf}).`);
+ if(tags.status==='pending')warnings.push(`Company not in Group structure; organisation tagging is pending and Rewards/payroll grouping is blocked (version ${version}, ${p.asOf}).`);
  return {tags,managed,warnings};
 }
