@@ -268,7 +268,7 @@ describe('an opened company has nothing left to unfold (3c2f55d7)', () => {
     expect(endGeneral).toBeGreaterThan(general);
     expect(paneOf('bank'), 'Bank Account is a pane of its own again').toBeGreaterThan(endGeneral);
     const generalPane = panel.slice(general, endGeneral);
-    for (const k of ['defaultPayrollCycle', 'displayGrouping.card', 'deleteCompanyTitle']) {
+    for (const k of ['defaultPayrollCycle', 'groupParent', 'deleteCompanyTitle']) {
       expect(generalPane, `${k} moved to General`).toContain(`t('${k}')`);
     }
   });
