@@ -33,6 +33,8 @@ export class RewardConfigItemError extends Error{
 const CODES:Record<string,RewardConfigItemErrorCode>={
  'reward-config-item-forbidden':'forbidden','reward-config-item-missing':'missing','reward-config-item-reason':'reason',
  'reward-config-item-already-removed':'changed','reward-config-item-not-removed':'changed',
+ // 6ea6a6fc: a review plan with live reviews is removed only together with cancelling them.
+ 'reward-config-item-reviews':'reviews',
 };
 function itemError(error:unknown):never{
  if(error instanceof RewardConfigItemError)throw error;
@@ -40,15 +42,17 @@ function itemError(error:unknown):never{
  throw error;
 }
 
-const itemInput=z.object({kind:z.enum(REWARD_CONFIG_ITEM_KINDS),itemId:z.uuid(),reason:z.string().trim().min(10).max(2000)}).strict();
-/** Delete (unused) or archive (used by a review past Draft) one set-up item, with a reason. */
+const itemInput=z.object({kind:z.enum(REWARD_CONFIG_ITEM_KINDS),itemId:z.uuid(),reason:z.string().trim().min(10).max(2000),cancelReviews:z.boolean().optional()}).strict();
+/** Delete (unused) or archive (used by a review past Draft) one set-up item, with a reason. A review plan whose reviews
+ * are still live (Draft to EC) is refused ('reviews') unless cancelReviews is set: then they are cancelled with the same
+ * reason in the same transaction (6ea6a6fc, app.reward_config_item_remove_reviews); Approved and Posted reviews stay. */
 export async function removeRewardConfigItem(ctx:SessionContext,raw:unknown){
  const parsed=itemInput.safeParse(raw);if(!parsed.success)throw new RewardConfigItemError(reasonOrMissing(raw));
  const p=parsed.data;
  return withRewardsTenant(ctx,async tx=>{
   await assertRewardWritableTx(tx);
   try{
-   const [row]=await tx.execute<{value:{state:'deleted'|'archived';usedBy:number;label:string}}>(sql`select app.reward_config_item_remove(${p.kind},${p.itemId}::uuid,${p.reason}) as value`);
+   const [row]=await tx.execute<{value:{state:'deleted'|'archived';usedBy:number;label:string;cancelled?:number}}>(sql`select app.reward_config_item_remove_reviews(${p.kind},${p.itemId}::uuid,${p.reason},${p.cancelReviews===true}) as value`);
    return row.value;
   }catch(error){itemError(error);}
  });
@@ -90,6 +94,18 @@ export function rewardConfigItemRemoval(ctx:SessionContext,kind:RewardConfigItem
 }
 
 /** The number of live reviews past Draft bound to one item (null: not the full set-up authority, or no such item). */
+/** Board 6ea6a6fc: the reviews a review plan's removal affects. cancel: the live ones (Draft to EC, Drafts included),
+ * cancelled with the plan when the remover confirms; stay: Approved and Posted ones, which keep the plan's version. One
+ * statement (app.reward_config_item_reviews: whole-group full set-up authority only; at most 200 of each). */
+export type RewardConfigItemReview={id:string;company:string;businessUnit:string;year:number;cycle:string;status:string};
+export function rewardConfigItemReviews(ctx:SessionContext,kind:RewardConfigItemKind,itemId:string){
+ z.uuid().parse(itemId);
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{value:{cancel:RewardConfigItemReview[];stay:RewardConfigItemReview[];cancelCount?:number}}>(sql`select app.reward_config_item_reviews(${kind},${itemId}::uuid) as value`);
+  const value=row?.value??{cancel:[],stay:[]};
+  return {cancel:value.cancel??[],stay:value.stay??[],cancelCount:Number(value.cancelCount??value.cancel?.length??0)};
+ });
+}
 export function rewardConfigItemUsage(ctx:SessionContext,kind:RewardConfigItemKind,itemId:string){
  return withRewardsTenant(ctx,async tx=>{
   const [row]=await tx.execute<{used:number|null}>(sql`select app.reward_config_item_usage(${kind},${itemId}::uuid) as used`);

@@ -396,7 +396,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     AND g.valid_from<=p_today AND (g.valid_to IS NULL OR g.valid_to>=p_today)),
  seat AS (SELECT DISTINCT m.role,c.year,u.company_id,u.business_unit_id FROM me JOIN public.reward_member m ON m.tenant_id=me.t AND m.user_id=me.u
    AND m.valid_from<=p_today AND (m.valid_to IS NULL OR m.valid_to>=p_today)
-   JOIN public.reward_unit u ON u.id=m.unit_id AND u.tenant_id=me.t AND u.deleted_at IS NULL AND u.kind='annual'
+   JOIN public.reward_unit u ON u.id=m.unit_id AND u.tenant_id=me.t AND u.deleted_at IS NULL AND u.kind='annual' AND u.status NOT IN('withdrawn','rejected')
    JOIN public.reward_cycle c ON c.id=u.cycle_id AND c.tenant_id=me.t),
  it AS (SELECT x.*,c.year FROM me JOIN public.reward_cycle_timeline_item x ON x.tenant_id=me.t JOIN public.reward_cycle c ON c.id=x.cycle_id AND c.tenant_id=me.t
    WHERE me.u IS NOT NULL AND x.deleted_at IS NULL AND x.kind IN('activity','milestone') AND x.owner_role IS NOT NULL AND x.done_at IS NULL

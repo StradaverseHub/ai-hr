@@ -3,7 +3,7 @@
 -- New: one table (RLS on, no policy, no application grant: definers only, the 7630 pattern), two functions. Restated with
 -- CREATE OR REPLACE, each with only its marked changes (signatures, SECURITY, search paths and grants kept):
 -- app.reward_org_employee_search (7960), app.reward_org_route, app.reward_org_seat_set, app.reward_org_readiness_facts,
--- app.reward_config_create_planned_unit and app.reward_org_delete_company (8170), app.reward_cycle_company_facts (8190),
+-- app.reward_org_delete_company (8170), app.reward_config_create_planned_unit (8430), app.reward_cycle_company_facts (8190),
 -- app.reward_branch_ratings (8290) and app.reward_cycle_readiness (8410). Purpose-owned functions are not replaced.
 -- No existing row changes and no backfill: a company without a bonus structure row is on the Standard matrix (or, with a
 -- review, its review's own structure, which the grid refuses to contradict).
@@ -537,7 +537,7 @@ BEGIN
       AND btrim(coalesce(e.facts->>'branch',''))<>''))));
 END $$;
 --> statement-breakpoint
--- 10. Creating a planned review: 8170 body with one marked 27025296 check.
+-- 10. Creating a planned review: 8430 body (8170 with the 6ea6a6fc cancelled-review takeover) with one marked 27025296 check.
 CREATE OR REPLACE FUNCTION app.reward_config_create_planned_unit(wanted_version uuid,wanted_company uuid,wanted_business_unit uuid) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,app AS $$
 DECLARE t uuid:=app.current_tenant_id();actor uuid:=app.current_user_id();p reward_plan_setup%ROWTYPE;b jsonb;s jsonb;v jsonb;pat reward_pat_version%ROWTYPE;policy jsonb;cycle uuid;existing_cycle_name text;unit uuid:=gen_random_uuid();source jsonb;row record;overlap boolean;pending_names text;company_tags jsonb;plan_year integer;seated boolean;
 BEGIN
@@ -569,7 +569,8 @@ BEGIN
  company_tags:=app.reward_config_company_structure(wanted_company,p.snapshot_date);IF company_tags->>'status' IS DISTINCT FROM 'ready' OR nullif(company_tags->>'businessUnitId','')::uuid IS DISTINCT FROM wanted_business_unit THEN RAISE EXCEPTION 'Confirmed dated company Business unit required at the approved plan snapshot' USING ERRCODE='22023';END IF;
  SELECT value INTO b FROM jsonb_array_elements(p.bindings) WHERE value->>'companyId'=wanted_company::text AND value->>'businessUnitId'=wanted_business_unit::text;
  IF b IS NULL OR NOT EXISTS(SELECT 1 FROM reward_plan_company c WHERE c.tenant_id=t AND c.company_id=wanted_company AND c.year=p.year AND c.plan_version_id=wanted_version) THEN RAISE EXCEPTION 'Company is not assigned to this approved plan';END IF;
- IF EXISTS(SELECT 1 FROM reward_unit u JOIN reward_cycle c ON c.id=u.cycle_id AND c.tenant_id=u.tenant_id WHERE u.tenant_id=t AND u.company_id=wanted_company AND c.year=p.year AND u.kind='annual' AND u.deleted_at IS NULL) OR EXISTS(SELECT 1 FROM reward_company_year_review WHERE tenant_id=t AND company_id=wanted_company AND year=p.year) THEN RAISE EXCEPTION 'Company already has a review for this reward year';END IF;
+ -- 6ea6a6fc: a cancelled review (status withdrawn) no longer holds the company's year; every other status still does.
+ IF EXISTS(SELECT 1 FROM reward_unit u JOIN reward_cycle c ON c.id=u.cycle_id AND c.tenant_id=u.tenant_id WHERE u.tenant_id=t AND u.company_id=wanted_company AND c.year=p.year AND u.kind='annual' AND u.deleted_at IS NULL AND u.status<>'withdrawn') OR EXISTS(SELECT 1 FROM reward_company_year_review r WHERE r.tenant_id=t AND r.company_id=wanted_company AND r.year=p.year AND NOT EXISTS(SELECT 1 FROM reward_unit x WHERE x.id=r.unit_id AND x.tenant_id=r.tenant_id AND x.status='withdrawn' AND x.deleted_at IS NULL)) THEN RAISE EXCEPTION 'Company already has a review for this reward year';END IF;
  SELECT rv.data INTO s FROM reward_library_version rv JOIN reward_library l ON l.id=rv.library_id AND l.tenant_id=rv.tenant_id WHERE rv.id=(b->>'salaryVersionId')::uuid AND rv.tenant_id=t AND rv.state='confirmed' AND l.kind='salary' AND l.year=p.year;
  SELECT rv.data INTO v FROM reward_library_version rv JOIN reward_library l ON l.id=rv.library_id AND l.tenant_id=rv.tenant_id WHERE rv.id=(b->>'bonusVersionId')::uuid AND rv.tenant_id=t AND rv.state='confirmed' AND l.kind='bonus' AND l.year=p.year;
  SELECT * INTO pat FROM reward_pat_version WHERE tenant_id=t AND company_id=wanted_company AND year=p.year AND state='confirmed' ORDER BY revision DESC LIMIT 1;
@@ -585,7 +586,10 @@ BEGIN
  cycle:=app.reward_year_cycle_ensure(p.year,actor,p.cycle_name);
  IF NOT EXISTS(SELECT 1 FROM reward_setup_cycle link WHERE link.tenant_id=t AND link.group_id=p.group_id AND link.year=p.year) THEN INSERT INTO reward_setup_cycle VALUES(t,p.group_id,p.year,wanted_version,cycle);END IF;
  INSERT INTO reward_unit(id,tenant_id,created_by,cycle_id,company_id,business_unit_id,policy,policy_group_version_id,snapshot_date) VALUES(unit,t,actor,cycle,wanted_company,wanted_business_unit,policy,wanted_version,p.snapshot_date);
- INSERT INTO reward_company_year_review VALUES(t,wanted_company,p.year,unit,'planned');
+ -- 6ea6a6fc: the year row of a cancelled review is taken over by this review (the creation lease's company only,
+ -- reward_config_creation_year_repoint); otherwise the row is new.
+ UPDATE reward_company_year_review SET unit_id=unit,kind='planned' WHERE tenant_id=t AND company_id=wanted_company AND year=p.year;
+ IF NOT FOUND THEN INSERT INTO reward_company_year_review VALUES(t,wanted_company,p.year,unit,'planned');END IF;
  INSERT INTO reward_unit_setup(unit_id,tenant_id,plan_version_id,salary_version_id,bonus_version_id,pat_version_id) VALUES(unit,t,wanted_version,(b->>'salaryVersionId')::uuid,(b->>'bonusVersionId')::uuid,pat.id);
  -- 5785648f: no per-review Group Rewards seat for the creator (Group Rewards cannot be per-review). The creation lease
  -- admits the completion in this transaction; afterwards the creator reaches the review through their own grants.
