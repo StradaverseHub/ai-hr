@@ -61,11 +61,11 @@ import {observeStatements} from './helpers/statement-observer';
 
 type Key='publishOrganisationAction'|'publishOrganisationActionRefused'|'retryOrganisationPublicationAction'|'exportRoute';
 /** Budgets (transactions, statements): measured by alpha-focused-checks run 47896957069 (GS_PUBLISH_BUDGET lines;
- * publish reads the same 4 / 13 for 3 and for 105 employees); Retry is provisional until measured. Budgets only go down. */
+ * publish reads the same 4 / 13 for 3 and for 105 employees; Retry 4 / 13 measured by run 47942349443). Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  publishOrganisationAction:{transactions:4,statements:13},
  publishOrganisationActionRefused:{transactions:4,statements:8},
- retryOrganisationPublicationAction:{transactions:4,statements:16},
+ retryOrganisationPublicationAction:{transactions:4,statements:13},
  exportRoute:{transactions:4,statements:9},
 };
 const EFFECTIVE='2024-06-01';
@@ -280,7 +280,9 @@ describe('87757bca: Publish in the background',()=>{
   const lines=csv.split('\n').filter(line=>line.startsWith('employment,'+id));
   expect(lines.map(line=>line.split(',')[5])).toEqual(paged);
   expect(csv).toContain('Fictional Export Employee 001');expect(csv).toContain('Fictional Export Employee 105');
-  expect(csv.split('\n').filter(line=>line.startsWith('company,'+id))).toHaveLength(1);
+  // One company line per company in the frozen structure (the companies the dated mapping covers).
+  expect(csv.split('\n').filter(line=>line.startsWith('company,'+id))).toHaveLength((await view(admin,id)).structure?.length??0);
+  expect(await mappingRows(id)).toBe((await view(admin,id)).structure?.length);
   // An HR Admin of an unrelated company cannot download it.
   state.session=outsideHr;
   await expect(exportRun(new Request(`http://localhost/admin/organization/organisation-tagging/export?runId=${id}`))).rejects.toThrow();
