@@ -3400,6 +3400,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_unit_setup',name:'reward_data_sync_setup_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
    {table:'reward_governance_public',name:'reward_data_sync_public_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
    {table:'reward_pat_basis',name:'reward_data_sync_pat_basis_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
+   // 8430 (6ea6a6fc): a new review takes over the company-year row of a cancelled one, owner only, bounded by the
+   // creation lease's company (7710's INSERT form).
+   {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
