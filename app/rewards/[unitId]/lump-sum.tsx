@@ -3,7 +3,7 @@ import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button, Field, inputCls } from '@/components/ui';
-import { formatMoney } from '@/lib/money';
+import { deskMoney } from './desk/salary-increase-table';
 import { lumpAction, previewRewardLumpAction } from '../actions';
 import type { previewRewardLump } from '@/packs/rewards/service';
 
@@ -25,7 +25,8 @@ export function UnitLumpSum({ value: v }: { value: UnitLumpValue }) {
   const [amount, setAmount] = useState(v.lumpUnitCents ? String(v.lumpUnitCents / 100) : '');
   const [reason, setReason] = useState(v.reason ?? ''), [confirming, setConfirming] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null), [error, setError] = useState(''), [previewPending, start] = useTransition();
-  const money = (cents: number) => formatMoney(cents / 100, 'MYR');
+  // a96e7457: in the viewer's language, and never "MYR -0.00".
+  const money = (cents: number) => deskMoney(cents, locale);
   const percent = (bp: number | null) => bp == null ? '—' : `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bp / 100)}%`;
   const typed = amount.trim() === '' ? null : Math.round(Number(amount) * 100);
   const validAmount = typed != null && Number.isFinite(typed) && typed >= 1;

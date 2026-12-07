@@ -2,7 +2,9 @@ import {useLocale,useTranslations} from 'next-intl';
 import {Card,theadCls,thCls,tbodyCls} from '@/components/ui';
 import {formatMoney} from '@/lib/money';
 import type {PlanBudget} from '@/packs/rewards/engine';
-export const deskMoney=(cents:number,locale:string)=>formatMoney(cents===0?0:cents/100,'MYR',locale);
+/** MYR at display precision (whole sen). a96e7457: an amount that rounds to zero sen (including negative zero) reads
+ *  "MYR 0.00", never "MYR -0.00". */
+export const deskMoney=(cents:number,locale:string)=>{const sen=Math.round(cents);return formatMoney(sen===0?0:sen/100,'MYR',locale);};
 export function DeskMeter({used,pool,label}:{used:number;pool:number;label:string}){
  const value=pool>0?Math.max(0,Math.min(100,used/pool*100)):used>0?100:0;
  return <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} className="h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full ${used>pool?'bg-destructive':'bg-emerald-700 dark:bg-emerald-500'}`} style={{width:`${value}%`}}/></div>;

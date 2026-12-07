@@ -50249,28 +50249,40 @@
     },
     "salary": {
       "title": "ஊதிய உயர்வு விவரம்",
-      "planPeople": "ஓட்டத்தில் {count, plural, one {# நபர்} other {# நபர்கள்}} · சம்பளம் {payroll}/மாதம்",
-      "ofBudgetUsed": "பட்ஜெட் பயன்படுத்தப்பட்டது",
-      "usedOf": "{pool} இல் {used}",
-      "left": "{amount} மீதம்",
-      "over": "{amount} அதிகம்",
-      "overCategory": "ஒரு வகையில் மீறியது",
       "category": "பட்ஜெட் வகை",
-      "amount": "தொகை",
-      "hc": "எண்ணிக்கை",
       "used": "% பயன்பாடு",
       "merit": "தகுதி",
       "promotion": "பதவி உயர்வு",
       "special": "சிறப்பு சரிசெய்தல்",
       "total": "மொத்தம்",
-      "ofPool": "{pool} இல்",
-      "matrix": "தகுதி அணி · மதிப்பீடு மற்றும் ஊதிய நிலை வாரியாக"
+      "matrix": "தகுதி அணி · மதிப்பீடு மற்றும் ஊதிய நிலை வாரியாக",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "பயன்படுத்தியது / நிதி",
+      "headcount": "நபர் எண்ணிக்கை"
     },
     "bonus": {
       "title": "போனஸ் விவரம்",
       "branch": "கிளைக் காரணி அமைப்பு",
-      "lump": "மொத்தத் தொகை · பாராட்டுச் சின்னம்",
-      "lumpSummary": "{people, plural, one {# நபர்} other {# நபர்கள்}} நிறுவன மொத்தத் தொகையைப் பெறுகின்றனர்."
+      "byType": "வகைப்படி பயன்பாடு",
+      "type": "வகை",
+      "amount": "தொகை",
+      "share": "நிதியில் %",
+      "total": "மொத்தம்",
+      "changeLump": "மொத்தத் தொகையை மாற்று",
+      "pool": {
+        "title": "நிதி உருவாகும் விதம்",
+        "column": "நிதிக் கணக்கீடு",
+        "targetPat": "இலக்கு PAT (MYR)",
+        "actualPat": "உண்மையான PAT (MYR)",
+        "achievement": "PAT அடைவு",
+        "targetMonths": "இலக்கு போனஸ் மாதங்கள்",
+        "multiplier": "நிதிப் பெருக்கி",
+        "eligiblePayroll": "போனஸ் தகுதியுள்ள ஊதிய அடிப்படை",
+        "bonusPool": "போனஸ் நிதி",
+        "used": "பயன்படுத்தியது",
+        "balance": "மீதம்",
+        "patHidden": "PAT எண்கள் Group Rewards-க்கு மட்டுமே காட்டப்படும்."
+      }
     },
     "people": {
       "title": "நபர்கள்",

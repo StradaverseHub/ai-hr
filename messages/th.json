@@ -50249,28 +50249,40 @@
     },
     "salary": {
       "title": "รายละเอียดการขึ้นเงินเดือน",
-      "planPeople": "{count, plural, other {# คน}}ในรอบ · เงินเดือน {payroll}/เดือน",
-      "ofBudgetUsed": "ของงบประมาณที่ใช้",
-      "usedOf": "{used} จาก {pool}",
-      "left": "เหลือ {amount}",
-      "over": "เกิน {amount}",
-      "overCategory": "เกินในบางหมวด",
       "category": "หมวดงบประมาณ",
-      "amount": "จำนวน",
-      "hc": "คน",
       "used": "% ที่ใช้",
       "merit": "ตามผลงาน",
       "promotion": "เลื่อนตำแหน่ง",
       "special": "ปรับพิเศษ",
       "total": "รวม",
-      "ofPool": "จาก {pool}",
-      "matrix": "เมทริกซ์ขึ้นตามผลงาน · ตามระดับประเมินและตำแหน่งค่าจ้าง"
+      "matrix": "เมทริกซ์ขึ้นตามผลงาน · ตามระดับประเมินและตำแหน่งค่าจ้าง",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "ใช้ไป / วงเงิน",
+      "headcount": "จำนวนคน"
     },
     "bonus": {
       "title": "รายละเอียดโบนัส",
       "branch": "โครงสร้างปัจจัยสาขา",
-      "lump": "เงินก้อน · ของขวัญแสดงความขอบคุณ",
-      "lumpSummary": "{people, plural, other {# คนได้รับ}}เงินก้อนของบริษัท"
+      "byType": "การใช้วงเงินตามประเภท",
+      "type": "ประเภท",
+      "amount": "จำนวนเงิน",
+      "share": "% ของวงเงิน",
+      "total": "รวม",
+      "changeLump": "เปลี่ยนเงินก้อน",
+      "pool": {
+        "title": "ที่มาของวงเงิน",
+        "column": "การคำนวณวงเงิน",
+        "targetPat": "PAT เป้าหมาย (MYR)",
+        "actualPat": "PAT จริง (MYR)",
+        "achievement": "ผลสำเร็จ PAT",
+        "targetMonths": "เดือนโบนัสเป้าหมาย",
+        "multiplier": "ตัวคูณวงเงิน",
+        "eligiblePayroll": "ฐานเงินเดือนที่มีสิทธิ์โบนัส",
+        "bonusPool": "วงเงินโบนัส",
+        "used": "ใช้ไป",
+        "balance": "คงเหลือ",
+        "patHidden": "ตัวเลข PAT แสดงเฉพาะ Group Rewards"
+      }
     },
     "people": {
       "title": "บุคคล",

@@ -50249,28 +50249,40 @@
     },
     "salary": {
       "title": "加薪明细",
-      "planPeople": "{count, plural, other {# 人}}参与 · 薪资 {payroll}/月",
-      "ofBudgetUsed": "预算已使用",
-      "usedOf": "{used} / {pool}",
-      "left": "剩余 {amount}",
-      "over": "超出 {amount}",
-      "overCategory": "某类别超支",
       "category": "预算类别",
-      "amount": "金额",
-      "hc": "人数",
       "used": "使用率",
       "merit": "绩效加薪",
       "promotion": "晋升",
       "special": "特别调整",
       "total": "合计",
-      "ofPool": "共 {pool}",
-      "matrix": "绩效加薪矩阵 · 按评级和薪酬位置"
+      "matrix": "绩效加薪矩阵 · 按评级和薪酬位置",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "已用 / 资金池",
+      "headcount": "人数"
     },
     "bonus": {
       "title": "奖金明细",
       "branch": "分行系数结构",
-      "lump": "一次性奖励 · 感谢心意",
-      "lumpSummary": "{people, plural, other {# 人获得}}公司一次性奖励。"
+      "byType": "按类型划分使用情况",
+      "type": "类型",
+      "amount": "金额",
+      "share": "占资金池 %",
+      "total": "合计",
+      "changeLump": "更改一次性奖励",
+      "pool": {
+        "title": "资金池计算依据",
+        "column": "资金池计算",
+        "targetPat": "目标 PAT (MYR)",
+        "actualPat": "实际 PAT (MYR)",
+        "achievement": "PAT达成率",
+        "targetMonths": "目标奖金月数",
+        "multiplier": "资金池系数",
+        "eligiblePayroll": "符合资格的奖金工资基数",
+        "bonusPool": "奖金池",
+        "used": "已用",
+        "balance": "余额",
+        "patHidden": "PAT 数字仅向 Group Rewards 显示。"
+      }
     },
     "people": {
       "title": "人员",

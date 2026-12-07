@@ -50249,28 +50249,40 @@
     },
     "salary": {
       "title": "Salary increase detail",
-      "planPeople": "{count, plural, one {# person} other {# people}} in the run · payroll {payroll}/mo",
-      "ofBudgetUsed": "of budget used",
-      "usedOf": "{used} of {pool}",
-      "left": "{amount} left",
-      "over": "{amount} over",
-      "overCategory": "Over a category",
       "category": "Budget category",
-      "amount": "Amount",
-      "hc": "HC",
       "used": "% used",
       "merit": "Merit",
       "promotion": "Promotion",
       "special": "Special adjustment",
       "total": "Total",
-      "ofPool": "of {pool}",
-      "matrix": "Merit matrix · by rating and pay position"
+      "matrix": "Merit matrix · by rating and pay position",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "Used / pool",
+      "headcount": "Headcount"
     },
     "bonus": {
       "title": "Bonus detail",
       "branch": "Branch-factor structure",
-      "lump": "Lump sum · token of appreciation",
-      "lumpSummary": "{people, plural, one {# person receives} other {# people receive}} the company lump sum."
+      "byType": "Utilisation by type",
+      "type": "Type",
+      "amount": "Amount",
+      "share": "% of pool",
+      "total": "Total",
+      "changeLump": "Change lump sum",
+      "pool": {
+        "title": "How the pool is built",
+        "column": "Pool calculation",
+        "targetPat": "Target PAT (MYR)",
+        "actualPat": "Actual PAT (MYR)",
+        "achievement": "PAT achievement",
+        "targetMonths": "Target bonus months",
+        "multiplier": "Pool multiplier",
+        "eligiblePayroll": "Eligible bonus payroll",
+        "bonusPool": "Bonus pool",
+        "used": "Used",
+        "balance": "Balance",
+        "patHidden": "PAT figures are shown to Group Rewards only."
+      }
     },
     "people": {
       "title": "People",

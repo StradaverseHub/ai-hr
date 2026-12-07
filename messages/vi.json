@@ -50249,28 +50249,40 @@
     },
     "salary": {
       "title": "Chi tiết tăng lương",
-      "planPeople": "{count, plural, other {# người}} trong đợt · quỹ lương {payroll}/tháng",
-      "ofBudgetUsed": "ngân sách đã dùng",
-      "usedOf": "{used} trên {pool}",
-      "left": "còn {amount}",
-      "over": "vượt {amount}",
-      "overCategory": "Vượt một hạng mục",
       "category": "Hạng mục ngân sách",
-      "amount": "Số tiền",
-      "hc": "Số người",
       "used": "% đã dùng",
       "merit": "Theo thành tích",
       "promotion": "Thăng chức",
       "special": "Điều chỉnh đặc biệt",
       "total": "Tổng",
-      "ofPool": "trên {pool}",
-      "matrix": "Ma trận tăng lương · theo xếp hạng và vị trí lương"
+      "matrix": "Ma trận tăng lương · theo xếp hạng và vị trí lương",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "Đã dùng / quỹ",
+      "headcount": "Số người"
     },
     "bonus": {
       "title": "Chi tiết thưởng",
       "branch": "Cấu trúc hệ số chi nhánh",
-      "lump": "Khoản tiền một lần · quà tri ân",
-      "lumpSummary": "{people, plural, other {# người nhận}} khoản tiền một lần của công ty."
+      "byType": "Sử dụng theo loại",
+      "type": "Loại",
+      "amount": "Số tiền",
+      "share": "% quỹ",
+      "total": "Tổng",
+      "changeLump": "Thay đổi khoản tiền một lần",
+      "pool": {
+        "title": "Cách hình thành quỹ",
+        "column": "Tính quỹ",
+        "targetPat": "PAT mục tiêu (MYR)",
+        "actualPat": "PAT thực tế (MYR)",
+        "achievement": "Mức hoàn thành PAT",
+        "targetMonths": "Số tháng thưởng mục tiêu",
+        "multiplier": "Hệ số quỹ",
+        "eligiblePayroll": "Quỹ lương đủ điều kiện thưởng",
+        "bonusPool": "Quỹ thưởng",
+        "used": "Đã dùng",
+        "balance": "Còn lại",
+        "patHidden": "Số liệu PAT chỉ hiển thị cho Group Rewards."
+      }
     },
     "people": {
       "title": "Nhân sự",

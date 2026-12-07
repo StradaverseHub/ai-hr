@@ -148,7 +148,14 @@ export function deskTotals(rows: readonly DeskRow[]): DeskTotals {
 
 export type DeskPlanBudget = { salaryUsedCents: number; salaryPoolCents: number; bonusUsedCents: number; bonusPoolCents: number;
   /** 6cf6ad1c Section 1: merit, promotion and special adjustment use and pools, and the eligible payroll they are measured on. */
-  used?: number[]; pools?: number[]; payrollCents?: number; people?: number; categoryPeople?: number[] };
+  used?: number[]; pools?: number[]; payrollCents?: number; people?: number; categoryPeople?: number[];
+  /** a96e7457: distinct people with any salary increase in the plan, from the same rows as categoryPeople. */
+  totalPeople?: number;
+  /** a96e7457: the bonus pool's use by type, eligible payroll and balance, copied from the calculated budget, and the
+   *  projection's bonus counts (null where the plan holds a record this viewer may not see). */
+  bonusPayrollCents?: number; balanceCents?: number;
+  bonusByType?: { standardBonusCents: number; increasesCents: number; reductionsCents: number; lumpCents: number };
+  bonusCounts?: { eligible: number; increases: number; reductions: number; lump: number } | null };
 /** The three summary tiles. Pools and use come straight from the calculated budgets. */
 export type DeskSummary = {
   plans: Record<'standard' | 'h', DeskPlanBudget>;
@@ -162,7 +169,11 @@ export function deskSummary(v: RewardView): DeskSummary {
   const inPlan = (p: 'standard' | 'h') => v.rows.filter(r => r.plan === p);
   const plan = (p: 'standard' | 'h'): DeskPlanBudget => ({ salaryUsedCents: sum(v.budgets[p].used), salaryPoolCents: sum(v.budgets[p].pools), bonusUsedCents: v.budgets[p].bonusUsedCents, bonusPoolCents: v.budgets[p].bonusPoolCents,
     used: [...v.budgets[p].used], pools: [...v.budgets[p].pools], payrollCents: v.budgets[p].payrollCents, people: inPlan(p).filter(r => r.incrementEligible).length,
-    categoryPeople: [inPlan(p).filter(r => r.meritCents > 0).length, inPlan(p).filter(r => r.promotionCents > 0).length, inPlan(p).filter(r => r.specialCents > 0).length] });
+    categoryPeople: [inPlan(p).filter(r => r.meritCents > 0).length, inPlan(p).filter(r => r.promotionCents > 0).length, inPlan(p).filter(r => r.specialCents > 0).length],
+    totalPeople: inPlan(p).filter(r => r.meritCents > 0 || r.promotionCents > 0 || r.specialCents > 0).length,
+    bonusPayrollCents: v.budgets[p].bonusPayrollCents, balanceCents: v.budgets[p].balanceCents,
+    bonusByType: { standardBonusCents: v.budgets[p].standardBonusCents, increasesCents: v.budgets[p].increasesCents, reductionsCents: v.budgets[p].reductionsCents, lumpCents: v.budgets[p].lumpCents },
+    bonusCounts: v.bonusCounts?.[p] ?? null });
   const policy = v.unit.policy;
   return {
     plans: { standard: plan('standard'), h: plan('h') },
