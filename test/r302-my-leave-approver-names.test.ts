@@ -34,7 +34,7 @@ let b: Base;
 // A Monday at least 14 days out; nothing below books past MON + 7. APPLY_ON is the day the employee applies and
 // asks to cancel on — TODAY (the real HR day), or 1 January when those dates would fall in next year, so the flat
 // future-leave-year gate never refuses them (test/helpers/leave-booking-frame.ts).
-const { today: APPLY_ON, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 14, lastOffset: 7 });
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 14, lastOffset: 7 });
 const WED = addDays(MON, 2);
 const FRI = addDays(MON, 4);
 

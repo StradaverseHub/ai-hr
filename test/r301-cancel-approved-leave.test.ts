@@ -71,7 +71,7 @@ let mgrCtx: SessionContext;
  * 1 January when the week would fall in next year, so the flat future-leave-year gate never refuses it
  * (test/helpers/leave-booking-frame.ts).
  */
-const { today: APPLY_ON, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 21, lastOffset: 4 });
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 21, lastOffset: 4 });
 const TUE = addDays(MON, 1);
 const WED = addDays(MON, 2);
 const THU = addDays(MON, 3);
