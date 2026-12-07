@@ -13,9 +13,10 @@
  *     company's bank accounts and statutory identifiers. The happy path is asserted too, but the
  *     refusal is the assertion that matters — see AGENTS.md on scope guards not being decoration.
  *
- *  2. THE HIERARCHY. Board bdaae643 removed the parent company from the screens: no Parent column, no
- *     parent picker. The parent is still STORED and still read by access (companyTree and
- *     is_company_descendant resolve the same links), and no screen may change or clear it.
+ *  2. THE HIERARCHY. `listCompanies` does not select parentCompanyId; `companyTree` does. A flat
+ *     redesign built from `listCompanies` alone looks complete and silently drops the group structure
+ *     other screens use to decide who can see whose employees. Parent must be READABLE on the listing
+ *     row and SETTABLE on the maintenance screen, and companyTree must still resolve the same links.
  *
  *  3. SEARCH / FILTER / SORT. Pure arithmetic over the already-scoped array (`selectCompanyRows`), so
  *     it is unit-tested here directly rather than through a rendered page. It can only ever NARROW —
@@ -116,8 +117,14 @@ describe('selectCompanyRows — the browse controls narrow the scoped set and ne
     { id: 'c', name: 'Beta East Sdn Bhd', companyLabel: 'BTE', registrationNo: '333-C', archivedAt: null },
     { id: 'd', name: 'Zeta Sdn Bhd', companyLabel: null, registrationNo: null, archivedAt: new Date() },
   ];
-  const ids = (o: Parameters<typeof selectCompanyRows>[1]) =>
-    selectCompanyRows(rows, o).map((r) => r.id);
+  const parentBy = new Map<string, string | null>([
+    ['a', null],
+    ['b', null],
+    ['c', 'b'],
+    ['d', null],
+  ]);
+  const ids = (o: Parameters<typeof selectCompanyRows>[2]) =>
+    selectCompanyRows(rows, parentBy, o).map((r) => r.id);
 
   it('searches on CODE — the column the reporter asked for, which no previous search covered', () => {
     expect(ids({ q: 'BTE' })).toEqual(['c']);
@@ -147,16 +154,20 @@ describe('selectCompanyRows — the browse controls narrow the scoped set and ne
     expect(ids({ sort: 'code' })).toEqual(['d', 'a', 'b', 'c']); // null code sorts first
     expect(ids({ sort: 'regNo' })).toEqual(['d', 'a', 'b', 'c']);
     expect(ids({ sort: 'status' })).toEqual(['a', 'c', 'b', 'd']); // active before archived
-    // Board bdaae643 — the Parent column and its sort are gone; ?sort=parent is an unknown key now.
-    expect(parseCompanySort('parent')).toBe('name');
-    expect(ids({ sort: 'parent' })).toEqual(ids({ sort: 'name' }));
+    // Blank sorts first on every text column (code, regNo, parent alike), so the group ROOTS lead and
+    // the subsidiaries follow their parent's name — consistent, not a special case for hierarchy.
+    expect(ids({ sort: 'parent' })).toEqual(['a', 'b', 'd', 'c']);
   });
 
-  it('a row carries no parent company (board bdaae643: the parent is stored, never shown)', () => {
-    for (const row of selectCompanyRows(rows)) {
-      expect(row).not.toHaveProperty('parentId');
-      expect(row).not.toHaveProperty('parentName');
-    }
+  it('names the parent company on the row, and NEVER names one outside the passed-in set', () => {
+    const all = selectCompanyRows(rows, parentBy);
+    expect(all.find((r) => r.id === 'c')!.parentName).toBe('Beta Holdings Bhd');
+    expect(all.find((r) => r.id === 'b')!.parentName).toBeNull();
+
+    // A parent id that is not among the scoped companies resolves to no parent rather than to a name
+    // the viewer is not allowed to know exists.
+    const danglings = selectCompanyRows(rows, new Map([['c', 'not-in-scope']]));
+    expect(danglings.find((r) => r.id === 'c')!.parentName).toBeNull();
   });
 
   it('combines filters — search AND status, applied to the same array', () => {
@@ -167,7 +178,7 @@ describe('selectCompanyRows — the browse controls narrow the scoped set and ne
 // ───────────────────────────────────────────────────────────────────────────────────────────────────
 // 1 + 2. The maintenance screen: the refusal, and the hierarchy.
 // ───────────────────────────────────────────────────────────────────────────────────────────────────
-describe('/admin/organization/[companyId] — the scope refusal, and no parent picker', () => {
+describe('/admin/organization/[companyId] — the scope refusal and the parent picker', () => {
   let base: Base;
   const ids: Record<string, string> = {};
 
@@ -342,10 +353,10 @@ describe('/admin/organization/[companyId] — the scope refusal, and no parent p
       expect(html, `${tab}: never names a company outside the grant`).not.toContain('Gamma Sdn Bhd');
       expect(html).not.toContain('5140-GAMMA-009');
     }
-    // General: the editor's fields, as text — code and city. Board bdaae643: no parent line any more.
+    // General: the editor's fields, as text — code, city, and the parent the tree resolves.
     expect(pages.general).toContain('BTE');
     expect(pages.general).toContain('Ipoh');
-    expect(pages.general).not.toContain('Beta Sdn Bhd');
+    expect(pages.general).toContain('Beta Sdn Bhd');
     // An unrecognised ?tab= opens General, exactly as the editor treats it.
     expect(pages.bogus).toBe(pages.general);
     // Bank: this company's account, and only on the bank tab.
@@ -428,7 +439,7 @@ describe('/admin/organization/[companyId] — the scope refusal, and no parent p
       'updateCompany',
       'archiveCompany',
       'deleteCompany',
-      'setDisplayGroup',
+      'setParent',
       'setBankProfile',
       'removeBankProfile',
       'setStatutoryAuthority',
@@ -441,7 +452,7 @@ describe('/admin/organization/[companyId] — the scope refusal, and no parent p
     }
   });
 
-  it('offers NO parent picker, and the stored parent still resolves through companyTree', async () => {
+  it('carries the PARENT through, and companyTree still resolves the same hierarchy', async () => {
     const s = await scopedAdminCtx(null);
     scope.s = s;
     scope.scopeIds = [];
@@ -449,20 +460,26 @@ describe('/admin/organization/[companyId] — the scope refusal, and no parent p
     const tree = await render(ids['Beta East Sdn Bhd']);
     const props = findByType(tree, CompanyPanel)[0].props;
 
-    // Board bdaae643 — the parent is stored and read by access, never shown or set on this screen.
-    expect(props.company).not.toHaveProperty('parentId');
-    expect(props).not.toHaveProperty('companies');
-    const html = renderToStaticMarkup(createElement(CompanyPanel, props));
-    expect(html).not.toContain('name="parentCompanyId"');
-    expect(html, 'the Business Unit card replaces it').toContain('data-business-unit-card');
+    // Readable: the panel is pre-set to the saved parent, so an unrelated save cannot silently
+    // re-root the company by posting a blank picker.
+    expect(props.company.parentId).toBe(ids['Beta Sdn Bhd']);
 
-    // The link itself is untouched: companyTree (what access reads) still reports it.
+    // …and it is the SAME link companyTree reports. listCompanies does not carry parentCompanyId, so
+    // this is the assertion that fails if the separate tree read is ever dropped for a flat listing.
     const treeRows = await companyTree(s);
     const east = treeRows.find((n) => n.id === ids['Beta East Sdn Bhd'])!;
     expect(east.parentId).toBe(ids['Beta Sdn Bhd']);
+    expect(props.company.parentId).toBe(east.parentId);
+
+    // Settable: the rendered panel carries the Set-parent form with a real picker.
+    const html = renderToStaticMarkup(createElement(CompanyPanel, props));
+    expect(html).toContain('name="parentCompanyId"');
+    expect(html).toContain(`value="${ids['Beta Sdn Bhd']}"`);
+    // A company cannot be offered itself as its own parent.
+    expect(html).not.toContain(`<option value="${ids['Beta East Sdn Bhd']}"`);
   });
 
-  it('never discloses a company the listing hides', async () => {
+  it('the parent picker offers ONLY administrable companies — it never discloses one the listing hides', async () => {
     scope.s = await scopedAdminCtx(ids['Beta Sdn Bhd']);
     scope.scopeIds = [];
 
@@ -470,6 +487,7 @@ describe('/admin/organization/[companyId] — the scope refusal, and no parent p
     const props = findByType(tree, CompanyPanel)[0].props;
     const html = renderToStaticMarkup(createElement(CompanyPanel, props));
 
+    expect(html).toContain('Beta Sdn Bhd');
     expect(html).not.toContain('Gamma Sdn Bhd');
     expect(html).not.toContain('Acme Sdn Bhd');
   });
@@ -527,7 +545,7 @@ describe('/admin/organization/new — the create form has its own screen', () =>
     // The initial form includes the grouping method. The employment field and option are
     // mounted only when the administrator selects grouping by Employment Field.
     const EXPECTED = ['legalName', 'companyLabel', 'registrationNo', 'country', 'currency',
-      'defaultPayrollCycle', 'displayGroupingMethod'];
+      'defaultPayrollCycle', 'parentCompanyId', 'displayGroupingMethod'];
     for (const name of EXPECTED) {
       expect(html, name).toContain(`name="${name}"`);
     }
@@ -602,7 +620,7 @@ describe('i18n — every new Organization string in all six locales', () => {
   // future cleanup of the retired inline create form does not take them with it.
   it('keeps the reused keys the new screens depend on', () => {
     for (const l of LOCALES) {
-      for (const k of ['legalName', 'regNo', 'addNewCompany', 'addCompany', 'noMatches']) {
+      for (const k of ['legalName', 'regNo', 'parentCompany', 'addNewCompany', 'addCompany', 'noMatches']) {
         expect(org[l][k], `messages/${l}.json admin.organization.${k}`).toBeTruthy();
       }
     }

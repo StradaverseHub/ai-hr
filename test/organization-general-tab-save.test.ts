@@ -107,17 +107,16 @@ describe('§1 the one Save reaches each card’s own writer', () => {
       payload(b.companyId, {
         company: { legalName: 'Renamed Sdn Bhd', city: 'Ipoh', country: 'MY', currency: 'MYR' },
         cycle: { defaultPayrollCycle: 'Fortnightly' },
-        // Board bdaae643 — the third card saves only the display group; a posted parent is ignored.
-        grouping: { displayGroupingMethod: 'none', parentCompanyId: other },
+        parent: { parentCompanyId: other },
       }),
     );
     expect(result.ok).toBe(true);
-    expect([...result.saved].sort()).toEqual(['company', 'cycle', 'grouping']);
+    expect([...result.saved].sort()).toEqual(['company', 'cycle', 'parent']);
     const row = await companyRow(b.companyId);
     expect(row.legalName).toBe('Renamed Sdn Bhd');
     expect(row.city).toBe('Ipoh');
     expect(row.defaultPayrollCycle).toBe('Fortnightly');
-    expect(row.parentCompanyId, 'the parent is stored, never set from the screen').toBeNull();
+    expect(row.parentCompanyId).toBe(other);
   });
 
   it('refuses stale registration forms and retains existing filing values', async () => {
@@ -138,7 +137,7 @@ describe('§1 the one Save reaches each card’s own writer', () => {
 
   it('an UNTOUCHED card is never written — its service is not called at all', async () => {
     await saveCompanyGeneralTabAction(
-      payload(b.companyId, { grouping: { displayGroupingMethod: 'none', parentCompanyId: other } }),
+      payload(b.companyId, { parent: { parentCompanyId: other } }),
     );
     const before = await companyRow(b.companyId);
     const result = await saveCompanyGeneralTabAction(
@@ -148,7 +147,7 @@ describe('§1 the one Save reaches each card’s own writer', () => {
     const after = await companyRow(b.companyId);
     expect(after.legalName).toBe('Only The Name');
     expect(after.defaultPayrollCycle, 'the cycle card was not in `sections`').toBe(before.defaultPayrollCycle);
-    expect(after.parentCompanyId, 'nor was the display group card').toBe(before.parentCompanyId);
+    expect(after.parentCompanyId, 'nor was the parent card').toBe(before.parentCompanyId);
   });
 
   /**
@@ -201,7 +200,7 @@ describe('§2 the fence on the server', () => {
   });
 
   it('every id in the declared order has a writer, and the order is the reading order', () => {
-    expect([...COMPANY_GENERAL_TAB_SECTION_ORDER]).toEqual(['company', 'cycle', 'grouping']);
+    expect([...COMPANY_GENERAL_TAB_SECTION_ORDER]).toEqual(['company', 'cycle', 'parent']);
     const src = read('app/admin/actions.ts');
     const map = src.slice(src.indexOf('const writers: Record<string'), src.indexOf('const saved: string[] = [];'));
     for (const id of COMPANY_GENERAL_TAB_SECTION_ORDER) expect(map, id).toMatch(new RegExp(`\\b${id}:`));
@@ -212,7 +211,7 @@ describe('§2 the fence on the server', () => {
     for (const [action, helper] of [
       ['updateCompanyAction', 'applyCompanyDetailsSection'],
       ['updateCompanyDefaultCycleAction', 'applyDefaultCycleSection'],
-      ['setCompanyDisplayGroupAction', 'applyDisplayGroupSection'],
+      ['setCompanyParentAction', 'applyParentSection'],
     ]) {
       const body = src.slice(src.indexOf(`export async function ${action}(`));
       expect(body.slice(0, body.indexOf('\n}\n')), action).toContain(`${helper}(s,`);
@@ -228,7 +227,7 @@ describe('§3 the bucket, pinned from the RENDERED panel and not from the audit'
     updateCompany: noop,
     archiveCompany: noop,
     deleteCompany: noop,
-    setDisplayGroup: noop,
+    setParent: noop,
     setBankProfile: noop,
     removeBankProfile: noop,
     setStatutoryAuthority: noop,
@@ -259,11 +258,13 @@ describe('§3 the bucket, pinned from the RENDERED panel and not from the audit'
     archivedAt: null,
     deleteBlockedBy: 'employees',
     canDelete: true,
+    parentId: null,
     hasLogo: true,
     defaultPayrollCycle: 'Monthly',
   };
   const props = (over: Record<string, unknown> = {}) => ({
     company,
+    companies: [{ id: 'c1', name: 'Demo Sdn Bhd' }],
     statutory: null,
     bankProfiles: [],
     statutoryAuthorities: [],
@@ -438,14 +439,13 @@ describe('§3 the bucket, pinned from the RENDERED panel and not from the audit'
   });
 
   it('the bar names the cards it owns — and drops the one a tenant without Payroll cannot see', () => {
-    const org = JSON.parse(read('messages/en.json')).admin.organization;
-    const en = { ...org, displayGroupCard: org.displayGrouping.card } as Record<string, string>;
+    const en = JSON.parse(read('messages/en.json')).admin.organization as Record<string, string>;
     const coversOf = (html: string) => {
       const i = html.indexOf('data-tab-save-covers');
       return html.slice(i, html.indexOf('</p>', i));
     };
     const withPayroll = coversOf(markup());
-    for (const k of ['sectionCompanyInfo', 'sectionContactInfo', 'defaultPayrollCycle', 'displayGroupCard']) {
+    for (const k of ['sectionCompanyInfo', 'sectionContactInfo', 'defaultPayrollCycle', 'groupParent']) {
       expect(withPayroll, k).toContain(en[k]);
     }
     // r298: `activeCycleNames === null` means the tenant does not hold Payroll and the card is not drawn.
