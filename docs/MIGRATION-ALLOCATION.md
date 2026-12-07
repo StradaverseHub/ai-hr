@@ -17,6 +17,23 @@ Adds one owner-only UPDATE policy on `reward_company_year_review` (`reward_confi
 preparation decision guard, the 8170 planned-review creator and `reward_preparation_notices_v2`, each from its exact
 current source. No table, column or data change. This entry carries no deployment authority.
 
+# Voided employments kept out of the other Rewards readers, 8 December 2026
+
+Reserve `8510_reward_voided_employment_reads`, journal index `11910`, timestamp `1795495008510`, SQL SHA-256
+`506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f`. Built on `8490_reward_voided_employment` (branch `claude/reward-voided-employment-8490`, PR 450), whose journal
+ends at `8490` on top of main `b4a4b40702` (with `8430`). Same reservation scan as 8490 (8430, 8450 and 8470 held; nothing at or above `8480` besides 8490).
+Applies as the restricted owner. **Release order: after 8430 and 8490 on every installation.**
+
+Function bodies and one policy predicate; no table, column, view, grant, owner, signature or data change, no backfill.
+42 Rewards functions (lists, pickers, seats, grants, access projection, notification recipients, readiness and upload
+checks) get `voided_at IS NULL` at 47 exact anchors inserted into their installed definitions, each guarded by the
+exact installed body (SHA-256 of prosrc, read from staging on 8 December 2026) and an exact anchor count, and checked
+after. `app.reward_review_cancel_recipients` is 8430's: patched where 8430 is installed, skipped where it is not. The
+`reward_upload_notice_employment` policy (2208) adds `voided_at IS NULL` for the upload reader's two definers; guarded
+by the exact 2208 expression. 16 functions that start from a stored row by id, or are fingerprints, are left unchanged
+with the reason recorded in the migration and in `test/reward-voided-employment-inventory-db.test.ts`, which fails any
+future Rewards function that reads employment without deciding. This entry carries no deployment authority.
+
 # Voided employments kept out of Rewards reviews and IR / ER cases, 8 December 2026
 
 Reserve `8490_reward_voided_employment`, journal index `11890`, timestamp `1795495008490`, SQL SHA-256
