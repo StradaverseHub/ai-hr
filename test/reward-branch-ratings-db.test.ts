@@ -122,7 +122,9 @@ describe('36a2e10b + a40dcebd Branch performance rating table and YER Branch',()
    expect(view.canManage,role).toBe(true);
    const mine=view.rows.find(r=>r.code===code)!;
    const yer=(await rewardYerBranchView(ctx,year))!;
-   expect(yer.canManage,role).toBe(true);expect(yer.total,role).toBe(3);
+   // 6035dd7a (8590): the list covers every active employee of a company with a live branch row, so the three
+   // editors (hired into the same company) are in it beside the review's three people.
+   expect(yer.canManage,role).toBe(true);expect(yer.total,role).toBe(6);
    expect(await saveRewardYerBranches(ctx,{year,source:'edited',reason,rows:[{employmentId:people[0],branchId:mine.id,segment:'Sales',revision:yer.rows.find(r=>r.employmentId===people[0])!.revision}]}),role)
     .toMatchObject({updated:expect.any(Number)});
   }

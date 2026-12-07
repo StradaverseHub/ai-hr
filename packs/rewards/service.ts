@@ -6,8 +6,11 @@ export {rewardCycleRefreshJobHandler} from './cycle-refresh-job';
 export {rewardDataSyncJobHandler} from './data-sync-job';
 // 36a2e10b + a40dcebd: the Branch performance rating table and Data Centre YER Branch (migration 8290).
 export {rewardBranchRecalcJobHandler,rewardBranchRatingsView,saveRewardBranchRatings,copyRewardBranchRatings,previewRewardBranchRatingUpload,
- rewardYerBranchView,rewardYerTemplate,previewRewardYerUpload,saveRewardYerBranches,copyRewardYerBranches,RewardBranchError,REWARD_YER_PAGE_SIZE} from './branch-ratings';
-export type {RewardBranchRatingsView,RewardBranchRatingRow,RewardYerView,RewardYerRow,RewardYerFilter,RewardBranchRatingInput} from './branch-ratings';
+ rewardYerBranchView,rewardYerTemplate,previewRewardYerUpload,saveRewardYerBranches,copyRewardYerBranches,RewardBranchError,REWARD_YER_PAGE_SIZE,
+ // 6035dd7a: the headcount side panel.
+ rewardBranchHeadcountPeople,REWARD_BRANCH_HEADCOUNT_PAGE_SIZE} from './branch-ratings';
+export type {RewardBranchRatingsView,RewardBranchRatingRow,RewardYerView,RewardYerRow,RewardYerFilter,RewardBranchRatingInput,
+ RewardBranchCount,RewardBranchHeadcountKind,RewardBranchHeadcountPage,RewardBranchHeadcountPerson,RewardBranchIneligibleReason} from './branch-ratings';
 export {rewardErCaseUploadJobHandler} from './er-case-upload-job';
 export {runRewardPlanCompanyTick} from './review-plans-outbox';
 import { applyRewardCell, parseRewardCellValue, rewardCellSuggestion, type RewardCellField } from './review-cell';

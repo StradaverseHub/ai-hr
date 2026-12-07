@@ -133,6 +133,7 @@
  "app/admin/rewards/matrices/actions.ts#saveBonusMonthsAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/actions.ts#saveBranchFactorsAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/actions.ts#saveMeritMatrixAction": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/matrices/branch-rating-actions.ts#branchHeadcountPeopleAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-rating-actions.ts#copyBranchRatingsAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-rating-actions.ts#previewBranchRatingUploadAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-rating-actions.ts#saveBranchRatingRowsAction": "test/reward-data-centre-read-budget.test.ts",

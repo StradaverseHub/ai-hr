@@ -601,6 +601,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review (one new table, one
  // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
  {idx:11810,when:1795495008410,tag:'8410_reward_er_cases'},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,when:1795495008590,tag:'8590_reward_branch_headcount'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -682,6 +684,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8330_payroll_exclusion_revoke_delete':'c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34',
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
+ '8590_reward_branch_headcount':'3ad5cb07e9d8e0f561c812116a999636d2f7d36227dbade3e2446724a4c43a27',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

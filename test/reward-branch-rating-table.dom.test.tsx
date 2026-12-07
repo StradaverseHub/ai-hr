@@ -12,7 +12,8 @@ import {NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import ta from '../messages/ta.json';import th from '../messages/th.json';import viCopy from '../messages/vi.json';
 import type {RewardBranchRatingsView} from '../packs/rewards/branch-ratings';
 
-const calls=vi.hoisted(()=>({saved:[] as unknown[],copied:[] as unknown[],previewed:[] as unknown[],uploaded:[] as unknown[],replace:[] as string[]}));
+const calls=vi.hoisted(()=>({saved:[] as unknown[],copied:[] as unknown[],previewed:[] as unknown[],uploaded:[] as unknown[],replace:[] as string[],
+ people:[] as unknown[][],numbersOnly:false,failed:false}));
 vi.mock('next/navigation',()=>({useRouter:()=>({replace:(href:string)=>calls.replace.push(href),push:vi.fn(),refresh:vi.fn()})}));
 vi.mock('../app/admin/rewards/matrices/branch-rating-actions',()=>({
  saveBranchRatingRowsAction:async(year:number,rows:unknown,reason:string)=>{calls.saved.push({year,rows,reason});return{ok:true,value:{changed:1,queued:true}};},
@@ -21,11 +22,19 @@ vi.mock('../app/admin/rewards/matrices/branch-rating-actions',()=>({
   add:[{line:2,id:null,revision:null,code:'PNG',name:'Fictional Penang',companyId:'c1',rating:'ME',note:null,systemLabelId:null,suppliedByPersonId:null}],update:[],
   rejected:[{line:3,code:'XX',reason:'company'}]}};},
  saveBranchRatingUploadAction:async(year:number,csv:string,reason:string)=>{calls.uploaded.push({year,csv,reason});return{ok:true,value:{changed:1,queued:false}};},
+ // 6035dd7a: the headcount side panel's keyset page.
+ branchHeadcountPeopleAction:async(year:number,kind:string,branchId:string|null,after:string[]|null)=>{calls.people.push([year,kind,branchId,after]);
+  if(calls.failed)return{ok:false,error:'Fictional read failure'};
+  if(calls.numbersOnly)return{ok:true,value:null};
+  const person=(n:number,extra:Record<string,unknown>={})=>({employmentId:`e${n}`,name:`Fictional Person ${n}`,employeeCode:`HC-${n}`,company:'Fictional Hardware Sdn Bhd',grade:'12',
+   segment:'Sales',eligible:true,reason:null,source:'datacentre',branchCode:'KLG',key:[`Fictional Person ${n}`,`HC-${n}`,`e${n}`],...extra});
+  return{ok:true,value:{year,kind,branchId,refDate:'2026-12-08',provisional:true,canManage:true,branch:null,total:3,more:!after,
+   rows:after?[person(3,{source:'employee_record'})]:[person(1),person(2,{eligible:false,reason:'er_case',segment:'Non-sales',source:'employee_record'})]}};},
 }));
 import {BranchRatingTable} from '../app/admin/rewards/matrices/branch-rating-table';
 
 const copies={en,ms,zh,ta,th,vi:viCopy};
-afterEach(()=>{cleanup();calls.saved=[];calls.copied=[];calls.previewed=[];calls.uploaded=[];calls.replace=[];});
+afterEach(()=>{cleanup();calls.saved=[];calls.copied=[];calls.previewed=[];calls.uploaded=[];calls.replace=[];calls.people=[];calls.numbersOnly=false;calls.failed=false;});
 const factors={Sales:[0,8000,10000,12000,14000],'Non-sales':[0,9000,10000,11000,12000],'Non-exec':[0,9000,10000,11000,12000]};
 const common={companyId:'c1',company:'Fictional Hardware Sdn Bhd',systemLabelId:null,systemLabel:null,suppliedByPersonId:null,suppliedByName:null,suppliedOn:null,note:null,archived:false,revision:1};
 const view=(canManage:boolean):RewardBranchRatingsView=>({year:2026,canManage,
@@ -36,10 +45,15 @@ const view=(canManage:boolean):RewardBranchRatingsView=>({year:2026,canManage,
   {...common,id:'r5',code:'OLD',name:'Fictional Old',rating:'BE',headcount:0,archived:true}],
  checks:{unrated:1,unratedWithStaff:1,missing:1,empty:1},labels:[{id:'l1',value:'KLG',label:'Fictional Klang'}],
  companies:[{id:'c1',name:'Fictional Hardware Sdn Bhd',branchFactor:true}],pbps:[{personId:'p1',name:'Fictional Siti'}],previous:{year:2025,branches:4,reviewBranches:0}});
-function table(locale:keyof typeof copies='en',canManage=true){
+function table(locale:keyof typeof copies='en',canManage=true,shape:(v:RewardBranchRatingsView)=>RewardBranchRatingsView=v=>v){
  return render(<NextIntlClientProvider locale={locale} messages={copies[locale]} onError={error=>{throw error;}}>
-  <BranchRatingTable year={2026} view={view(canManage)} factors={factors}/></NextIntlClientProvider>);
+  <BranchRatingTable year={2026} view={shape(view(canManage))} factors={factors}/></NextIntlClientProvider>);
 }
+// 6035dd7a: the count from employee records (Provisional before 31 December), Bonus-eligible per row and the
+// reconciliation; `differs` adds a person whose Data Centre value names another company's branch.
+const counted=(differs=false)=>(v:RewardBranchRatingsView):RewardBranchRatingsView=>({...v,
+ rows:v.rows.map(r=>({...r,bonusEligible:r.archived?null:{KLG:130,SAL:118,IPH:null,BTW:0}[r.code]??null})),
+ count:{refDate:'2026-12-08',finalOn:'2026-12-31',provisional:true,total:differs?371:370,untagged:14,crossCompany:differs?1:0,tagged:356,fromRecord:300,companies:1}});
 const row=(code:string)=>document.querySelector(`[data-branch-row="${code}"]`) as HTMLElement;
 
 describe('36a2e10b Branch performance rating table',()=>{
@@ -113,5 +127,85 @@ describe('36a2e10b Branch performance rating table',()=>{
   fireEvent.click(within(preview).getByRole('button',{name:'Save 1 row'}));
   await waitFor(()=>expect(calls.uploaded).toHaveLength(1));
   expect(calls.uploaded[0]).toMatchObject({year:2026,reason:'Fictional branch list from the PBP'});
+ });
+});
+
+describe('6035dd7a headcount from employee records',()=>{
+ it('shows Provisional, Bonus-eligible, the untagged alert, the archive hint and a matching check line',()=>{
+  table('en',true,counted());
+  expect(document.querySelector('[data-count-chip]')!.textContent).toBe('Provisional · counted as at 8 Dec 2026, final on 31 Dec 2026');
+  expect(screen.getByRole('columnheader',{name:'Bonus-eligible'})).toBeTruthy();
+  expect([...document.querySelectorAll('[data-bonus-eligible]')].slice(0,4).map(c=>c.textContent)).toEqual(['130','118','—','0']);
+  const alert=document.querySelector('[data-branch-untagged]') as HTMLElement;
+  expect(within(alert).getByText(/Employees in branch-factor companies with no YER Branch: 14/)).toBeTruthy();
+  expect(within(alert).getByRole('link',{name:'Tag them in Data Centre'}).getAttribute('href')).toBe('/admin/rewards/data-centre?tab=up&ym=1#dc-yer');
+  // Only a live row with nobody counted says it can be archived.
+  expect(within(row('BTW')).getByText('No employees: can be archived')).toBeTruthy();
+  expect(within(row('KLG')).queryByText('No employees: can be archived')).toBeNull();
+  const check=document.querySelector('[data-branch-reconciliation]') as HTMLElement;
+  expect(check.getAttribute('data-matches')).toBe('true');
+  expect(within(check).getByText(/branch headcount 356 \+ untagged 14 = 370 active employees/)).toBeTruthy();
+  expect(within(check).getByText('Matches')).toBeTruthy();
+ });
+
+ it('says Final once the year is over',()=>{
+  table('en',false,v=>({...counted()(v),count:{...counted()(v).count!,refDate:'2026-12-31',provisional:false}}));
+  expect(document.querySelector('[data-count-chip]')!.textContent).toBe('Final · counted as at 31 Dec 2026');
+ });
+
+ it('opens the people a headcount counts, reads more on request and closes on Escape',async()=>{
+  table('en',false,counted());
+  fireEvent.click(screen.getByRole('button',{name:'See the 142 people counted for KLG'}));
+  const panel=await waitFor(()=>{const p=document.querySelector('[data-branch-headcount-panel]') as HTMLElement;expect(p).toBeTruthy();expect(p.querySelectorAll('[data-panel-person]')).toHaveLength(2);return p;});
+  expect(calls.people).toEqual([[2026,'branch','r1',null]]);
+  expect(within(panel).getByRole('dialog',{name:'KLG · Fictional Klang · 142 people'})).toBeTruthy();
+  expect(within(panel).getByText('Fictional Hardware Sdn Bhd · as at 8 Dec 2026 (provisional)')).toBeTruthy();
+  const second=panel.querySelector('[data-panel-person="HC-2"]') as HTMLElement;
+  expect(within(second).getByText('No')).toBeTruthy();expect(within(second).getByText('IR / ER case')).toBeTruthy();
+  expect(within(second).getByText('Non-sales')).toBeTruthy();expect(within(second).getByText('YER Branch from the employee record')).toBeTruthy();
+  fireEvent.click(within(panel).getByRole('button',{name:'Show more'}));
+  await waitFor(()=>expect(panel.querySelectorAll('[data-panel-person]')).toHaveLength(3));
+  expect(calls.people[1]).toEqual([2026,'branch','r1',['Fictional Person 2','HC-2','e2']]);
+  fireEvent.keyDown(window,{key:'Escape'});
+  expect(document.querySelector('[data-branch-headcount-panel]')).toBeNull();
+ });
+
+ it('lists the untagged people, and those of another company\'s branch when the check line differs',async()=>{
+  table('en',true,counted(true));
+  const check=document.querySelector('[data-branch-reconciliation]') as HTMLElement;
+  expect(check.getAttribute('data-matches')).toBe('false');
+  expect(within(check).getByText('Does not match')).toBeTruthy();
+  expect(within(check).getByText(/1 person has a Data Centre YER Branch of another company's branch/)).toBeTruthy();
+  fireEvent.click(within(check).getByRole('button',{name:'See who'}));
+  await waitFor(()=>expect(calls.people).toEqual([[2026,'cross',null,null]]));
+  expect(await screen.findByRole('dialog',{name:"Another company's branch · 1 person"})).toBeTruthy();
+  expect(screen.getAllByText('Data Centre YER Branch KLG belongs to another company').length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button',{name:'Close'}));
+  fireEvent.click(within(document.querySelector('[data-branch-untagged]') as HTMLElement).getByRole('button',{name:'See who'}));
+  await waitFor(()=>expect(calls.people[1]).toEqual([2026,'untagged',null,null]));
+  expect(await screen.findByRole('dialog',{name:'No YER Branch · 14 people'})).toBeTruthy();
+ });
+
+ it('shows the numbers only to someone who may not see names, and the error when the read fails',async()=>{
+  calls.numbersOnly=true;
+  table('en',false,counted());
+  fireEvent.click(screen.getByRole('button',{name:'See the 118 people counted for SAL'}));
+  await waitFor(()=>expect(document.querySelector('[data-branch-panel-numbers]')).toBeTruthy());
+  expect(document.querySelectorAll('[data-panel-person]')).toHaveLength(0);
+  cleanup();calls.numbersOnly=false;calls.failed=true;
+  table('en',false,counted());
+  fireEvent.click(screen.getByRole('button',{name:'See the 118 people counted for SAL'}));
+  expect((await screen.findByRole('alert')).textContent).toBe('Fictional read failure');
+ });
+
+ it.each(Object.keys(copies) as (keyof typeof copies)[])('renders the count, the check line and the panel in %s',async locale=>{
+  table(locale,true,counted(true));
+  expect(document.querySelector('[data-count-chip]')!.textContent).toBeTruthy();
+  expect(screen.getByText(copies[locale].rewardBranchRatings.count.how)).toBeTruthy();
+  expect(screen.getByText(copies[locale].rewardBranchRatings.check.help)).toBeTruthy();
+  fireEvent.click(within(row('KLG')).getByRole('button',{name:/KLG/}));
+  await waitFor(()=>expect(document.querySelectorAll('[data-panel-person]')).toHaveLength(2));
+  expect(screen.getByText(copies[locale].rewardBranchRatings.panel.namesOnly)).toBeTruthy();
+  expect(screen.getByText(copies[locale].rewardBranchRatings.panel.reasons.er_case)).toBeTruthy();
  });
 });

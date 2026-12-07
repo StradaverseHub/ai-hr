@@ -1,3 +1,24 @@
+# Board 6035dd7a: Branch performance rating headcount from employee records, 8 December 2026
+
+Reserve `8590_reward_branch_headcount`, journal index `11990`, timestamp `1795495008590`, SQL SHA-256
+`3ad5cb07e9d8e0f561c812116a999636d2f7d36227dbade3e2446724a4c43a27`. Slot assigned by the board-round coordinator (8 December 2026; 8600 also reserved
+for this lane, unused). Built on main `9cb44fe8be`, whose journal ends at `8410` (index `11810`). A scan of the origin
+branches on 8 December 2026 found 8430, 8450, 8470, 8490 and 8510 held by open branches and nothing at `8590`. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Function bodies only, each owned by the migration owner: new internal definers `app.reward_branch_people`,
+`app.reward_branch_eligibility`, `app.reward_yer_scope`, `app.reward_branch_headcounts`,
+`app.reward_branch_headcount_moves`; new application reads `app.reward_branch_ratings(integer,date)` and
+`app.reward_branch_headcount_people`; `CREATE OR REPLACE` of the 8290 `app.reward_branch_ratings(integer)`,
+`app.reward_yer_population`, `app.reward_yer_branches`, `app.reward_yer_branch_save`, `app.reward_yer_copy`,
+`app.reward_unit_branch_facts` and the 8410 `app.reward_cycle_readiness`. No table, column, index, policy, existing
+grant or data change; no backfill; no Access-exclusive lock.
+
+Ordering with 8510 (branch `claude/reward-voided-employment-reads-8510`): 8510 patches the installed
+`app.reward_cycle_readiness` behind a SHA-256 guard of its 8410 body. 8590 restates that function with 8510's one
+`voided_at IS NULL` anchor already in it, so 8510 must apply before 8590 (journal order does this); if 8510 were
+renumbered above 8590 its guard would refuse. This entry carries no deployment authority.
+
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
 Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256

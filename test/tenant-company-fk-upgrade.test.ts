@@ -382,6 +382,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,version:'7',when:1795495008590,tag:'8590_reward_branch_headcount',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1876,6 +1878,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
    {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
    {fn:'app.reward_er_case_backfill()',app:false},
+   {fn:'app.reward_branch_people(integer,date)',app:false},
+   {fn:'app.reward_branch_eligibility(integer,date)',app:false},
+   {fn:'app.reward_branch_ratings(integer,date)',app:true},
+   {fn:'app.reward_yer_scope(integer)',app:false},
+   {fn:'app.reward_branch_headcount_people(integer,date,text,uuid,text[],integer)',app:true},
+   {fn:'app.reward_branch_headcounts(integer)',app:false},
+   {fn:'app.reward_branch_headcount_moves(integer,jsonb,jsonb)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

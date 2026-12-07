@@ -211,7 +211,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  },
  "app/admin/rewards/matrices/actions.ts":{"saveBonusMonthsAction":"backlog:approve","saveBranchFactorsAction":"backlog:approve","saveMeritMatrixAction":"backlog:approve"},
  "app/admin/rewards/matrices/branch-rating-actions.ts":{
-  "copyBranchRatingsAction":"backlog:approve","previewBranchRatingUploadAction":"internal:session_and_presentation","saveBranchRatingRowsAction":"backlog:approve","saveBranchRatingUploadAction":"backlog:approve",
+  "branchHeadcountPeopleAction":"internal:session_and_presentation","copyBranchRatingsAction":"backlog:approve","previewBranchRatingUploadAction":"internal:session_and_presentation","saveBranchRatingRowsAction":"backlog:approve","saveBranchRatingUploadAction":"backlog:approve",
  },
  "app/admin/rewards/data-centre/yer-actions.ts":{
   "copyYerAction":"backlog:approve","previewYerUploadAction":"internal:session_and_presentation","saveYerRowAction":"backlog:approve","saveYerUploadAction":"backlog:approve",

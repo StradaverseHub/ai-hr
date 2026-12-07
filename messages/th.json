@@ -51778,6 +51778,60 @@
     "ratingsOnly": "คะแนนผลการปฏิบัติงานของสาขา ดูได้อย่างเดียว"
   },
   "rewardBranchRatings": {
+    "bonusEligible": "มีสิทธิ์รับโบนัส",
+    "headcountFor": "ดู {count, number} คนที่นับให้ {branch}",
+    "emptyHint": "ไม่มีพนักงาน: เก็บถาวรได้",
+    "count": {
+      "provisional": "ชั่วคราว · นับ ณ {date} สรุปผลวันที่ {final}",
+      "final": "สรุปผล · นับ ณ {date}",
+      "how": "จำนวนพนักงานนับจากประวัติพนักงาน: พนักงานที่ยังทำงานอยู่ของบริษัทในแถวนี้ที่มี YER Branch เป็นสาขานี้ YER Branch ของแต่ละคนคือค่าใน Data Centre หรือสาขาในประวัติพนักงานหากไม่มี"
+    },
+    "untagged": {
+      "title": "พนักงานในบริษัทที่ใช้ปัจจัยสาขาที่ไม่มี YER Branch: {count, number}",
+      "seeWho": "ดูรายชื่อ",
+      "tag": "กำหนดใน Data Centre",
+      "help": "พวกเขาจะไม่ได้รับปัจจัยสาขา ดังนั้นการทบทวนของบริษัทจะส่งไม่ได้จนกว่าจะกำหนดให้"
+    },
+    "check": {
+      "matches": "ตรวจสอบ: จำนวนตามสาขา {tagged, number} + ไม่มี YER Branch {untagged, number} = พนักงานที่ยังทำงานอยู่ในบริษัทที่ใช้ปัจจัยสาขา {total, number} คน",
+      "differs": "ตรวจสอบ: จำนวนตามสาขา {tagged, number} + ไม่มี YER Branch {untagged, number} = {sum, number} แต่มีพนักงานที่ยังทำงานอยู่ในบริษัทที่ใช้ปัจจัยสาขา {total, number} คน",
+      "ok": "ตรงกัน",
+      "bad": "ไม่ตรงกัน",
+      "cross": "{count, number} คนมี YER Branch ใน Data Centre เป็นสาขาของบริษัทอื่น จึงไม่ถูกนับในฝั่งใดเลย",
+      "help": "หากสองฝั่งไม่ตรงกัน บรรทัดนี้จะเป็นสีแดงและแสดงรายชื่อคนที่ถูกนับเพียงฝั่งเดียว (เช่น กำหนดเป็นสาขาของบริษัทอื่น)"
+    },
+    "panel": {
+      "title": "{branch} · {count, number} คน",
+      "untaggedTitle": "ไม่มี YER Branch · {count, number} คน",
+      "crossTitle": "สาขาของบริษัทอื่น · {count, number} คน",
+      "asAt": "ณ {date}",
+      "asAtProvisional": "ณ {date} (ชั่วคราว)",
+      "close": "ปิด",
+      "numbersOnly": "คุณดูได้เฉพาะตัวเลข ชื่อจะแสดงต่อผู้ที่ดูรายการ YER Branch ใน Data Centre ได้เท่านั้น",
+      "name": "ชื่อ",
+      "grade": "ระดับ",
+      "segment": "กลุ่ม",
+      "eligible": "มีสิทธิ์",
+      "yes": "ใช่",
+      "no": "ไม่",
+      "reasons": {
+        "not_in_review": "ไม่อยู่ในการทบทวนของบริษัท",
+        "left": "ลาออกแล้ว",
+        "notice": "อยู่ระหว่างแจ้งลาออก",
+        "not_confirmed": "ยังไม่ผ่านการบรรจุภายในวันตัดยอด",
+        "senior": "แผนผู้บริหารระดับสูง",
+        "ec": "แผนลับ",
+        "er_case": "กรณี IR / ER",
+        "no_review": "ยังไม่มีการทบทวนสำหรับปีนี้"
+      },
+      "fromRecord": "YER Branch จากประวัติพนักงาน",
+      "crossBranch": "YER Branch {code} ใน Data Centre เป็นของบริษัทอื่น",
+      "none": "ไม่มีรายชื่อ",
+      "more": "แสดงเพิ่มเติม",
+      "moreCount": "… อีก {count, number} คน",
+      "scoped": "แสดง {shown, number} จาก {count, number} คนที่คุณดูได้ใน Data Centre",
+      "namesOnly": "เฉพาะผู้ที่ได้รับอนุญาตให้ดูรายการ YER Branch ใน Data Centre จึงเห็นชื่อที่นี่ ผู้อื่นเห็นเฉพาะตัวเลข"
+    },
     "title": "คะแนนผลการปฏิบัติงานของสาขา · {year}",
     "description": "กำหนดคะแนนหลังได้ผล 9+3 โดยตกลงกับ Company CEO และได้รับอนุมัติจาก CTRO PBP ดูตารางนี้ได้",
     "copy": "คัดลอกสาขาจาก {year}",
@@ -51860,6 +51914,7 @@
       "failed": "บันทึกไม่ได้ โปรดลองอีกครั้ง"
     },
     "yer": {
+      "fromRecord": "จากประวัติพนักงาน",
       "title": "YER Branch",
       "source": "อัปโหลดหรือแก้ไข",
       "description": "แสดงเฉพาะบริษัทที่ใช้โบนัสแบบปัจจัยสาขา สาขาที่ใช้คะแนนกับโบนัสของแต่ละคน กำหนดสำหรับแต่ละปีรางวัล",

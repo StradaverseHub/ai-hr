@@ -10,7 +10,8 @@
  *    uploadSalaryStructureAction, applyDataCorrectionAction (182c7136; board 88e26a6f removed the cycle refresh actions),
  *    saveMeritMatrixAction, saveBonusMonthsAction, saveBranchFactorsAction; the Branch performance rating table's
  *    saveBranchRatingRowsAction, copyBranchRatingsAction, previewBranchRatingUploadAction and saveBranchRatingUploadAction;
- *    and Data Centre's YER Branch saveYerRowAction, copyYerAction, previewYerUploadAction and saveYerUploadAction.
+ *    and Data Centre's YER Branch saveYerRowAction, copyYerAction, previewYerUploadAction and saveYerUploadAction;
+ *    6035dd7a: the headcount side panel's branchHeadcountPeopleAction.
  * On the fictional 71-company / 1,000-employment group fixture (test/helpers/ai-centre-scale-fixture.ts) a 2026 cycle holds
  * one annual review for each staffed company with an entry for every employment, and a 2025 cycle one review of one
  * company. Pages are rendered once as server trees and actions called as the browser calls them (session and
@@ -58,7 +59,7 @@ import {REWARD_ER_CASE_TEMPLATE_HEADERS} from '../packs/rewards/er-case-model';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {rewardErCaseUploadJobHandler} from '../packs/rewards/er-case-upload-job';
 import {saveBonusMonthsAction,saveBranchFactorsAction,saveMeritMatrixAction} from '../app/admin/rewards/matrices/actions';
-import {copyBranchRatingsAction,previewBranchRatingUploadAction,saveBranchRatingRowsAction,saveBranchRatingUploadAction} from '../app/admin/rewards/matrices/branch-rating-actions';
+import {branchHeadcountPeopleAction,copyBranchRatingsAction,previewBranchRatingUploadAction,saveBranchRatingRowsAction,saveBranchRatingUploadAction} from '../app/admin/rewards/matrices/branch-rating-actions';
 import {copyYerAction,previewYerUploadAction,saveYerRowAction,saveYerUploadAction} from '../app/admin/rewards/data-centre/yer-actions';
 import {rewardCycleDataCheck} from '../packs/rewards/data-check';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
@@ -72,7 +73,7 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 type Key='checkPage'|'setsPage'|'changesPage'|'matricesPage'|'branchRatingsPage'|'applyDataCorrectionAction'|'certifyDataCheckAction'|'decideCaseAction'
  |'saveSalaryStructureAction'|'uploadSalaryStructureAction'|'saveMeritMatrixAction'|'saveBonusMonthsAction'|'saveBranchFactorsAction'
  |'matricesBranchTab'|'saveBranchRatingRowsAction'|'copyBranchRatingsAction'|'previewBranchRatingUploadAction'|'saveBranchRatingUploadAction'
- |'saveYerRowAction'|'copyYerAction'|'previewYerUploadAction'|'saveYerUploadAction'
+ |'saveYerRowAction'|'copyYerAction'|'previewYerUploadAction'|'saveYerUploadAction'|'branchHeadcountPeopleAction'
  |'casesPage'|'saveErCaseAction'|'closeErCaseAction'|'searchErCaseEmployeesAction'|'previewErCaseUploadAction'|'applyErCaseUploadAction';
 /** Recorded budgets: ceilings this change was built to; the CI runner's measured values are printed (RD42DC_BUDGET).
  *  Budgets only go down. The Data check itself is one statement; the rest is the session and module gate. */
@@ -105,6 +106,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  copyYerAction:{transactions:1,statements:16},
  previewYerUploadAction:{transactions:1,statements:6},
  saveYerUploadAction:{transactions:2,statements:22},
+ // 6035dd7a (new): the headcount side panel's page is one read transaction (set-up statements and one definer call).
+ branchHeadcountPeopleAction:{transactions:1,statements:6},
  // 5932fc04: the IR / ER cases tab for a Group ER contact (session, Data check refusal, access, one list statement and
  // the viewer's latest upload job) and its actions, tightened to the values measured on CI (run 47413898343). The
  // upload's Save only admits a background job (writable check, authority, worker readiness, admission, job read).
@@ -253,6 +256,15 @@ describe('e19d105a / 112d05a0 / 5cbc73b6 Data Centre and Matrices at group scale
   expect(yerPreview.add.length+yerPreview.update.length).toBe(inBranch.length);
   expect(yerPreview.rejected.length).toBe(staffRows.length-inBranch.length);
   expect(ok((await measure('saveYerUploadAction',`${staffRows.length} rows`,()=>saveYerUploadAction(2026,yerCsv,''))).result)).toMatchObject({added:inBranch.length-1,updated:1});
+  // 6035dd7a: the side panel of the people a headcount counts, one keyset page in one statement for a branch of many
+  // people and for the untagged people of the branch-factor company.
+  const branchPage=ok((await measure('branchHeadcountPeopleAction','IPH branch',()=>branchHeadcountPeopleAction(2026,'branch',ipoh,null))).result)!;
+  // Everyone counted holds the IPH value just uploaded (only active employees are counted on the count date).
+  expect(branchPage.total).toBeGreaterThan(0);expect(branchPage.total).toBeLessThanOrEqual(inBranch.length);
+  expect(branchPage.rows.length).toBe(Math.min(branchPage.total,50));expect(branchPage.rows.every(r=>r.source==='datacentre')).toBe(true);
+  const after=branchPage.rows.at(-1)!.key;
+  await measure('branchHeadcountPeopleAction','IPH branch, next page',()=>branchHeadcountPeopleAction(2026,'branch',ipoh,after));
+  await measure('branchHeadcountPeopleAction','untagged',()=>branchHeadcountPeopleAction(2026,'untagged',null,null));
   await measure('copyYerAction','nothing to copy',()=>copyYerAction(form({back:'/admin/rewards/data-centre?tab=up',year:'2026',reason:''})));
   await measure('setsPage','YER Branch assigned',()=>serverTreeSnapshot(createElement(DataCentrePage,{searchParams:Promise.resolve({tab:'up',cycle:bigCycle})})));
   // 182c7136: once the 2026 data is final, What changed with the correction preview of one review, and its apply (a
