@@ -73,3 +73,17 @@ no-salary-reduction rule cannot be switched off.
 Matrices saves (`app.reward_matrix_save`, board e87723c4), off-cycle settings (board c0085e6b), review creation and the
 Access › Users screens (boards 5785648f, b47378d2, df0567ea) and Review Plans population (board 347ff415) adopt the
 predicate in their own lanes.
+
+## Amendment, 8 December 2026: Security Center roles give no Rewards access (board 6b85f06a)
+
+Migration 8610; see [2026-12-08-rewards-access-single-owner.md](2026-12-08-rewards-access-single-owner.md).
+
+- **Decision 1** now reads: `app.reward_full_config_admin()` is a live, not-viewing-as, currently employed user with an
+  active whole-group Group Rewards, CTRO or HR Admin (Rewards) grant. The group administrator branch (`super_admin`,
+  `hr_admin` with no company scope) is removed; "HR Admin" in this ADR means HR Admin (Rewards), granted on Access ›
+  Users. Group administrators who had these rights only through Security Center are listed once as Pending confirmation
+  for Group Rewards to keep or revoke.
+- **Decision 4** now reads: the last-holder guard counts only Rewards grants; a group administrator is never counted as a
+  holder.
+- **Decisions 5 and 6:** "group HR Admins" as change-log recipients and as data-operation actors means whole-group HR
+  Admin (Rewards) holders.
