@@ -94,8 +94,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  cell:{transactions:1,statements:59},
  successors:{transactions:1,statements:3},
  // 251eb59b rev 2: switching a plan's lump sum is one transaction (authority, the change, its change-log row and event),
- // whatever the number of companies or people.
- lumpPlan:{transactions:1,statements:40},
+ // whatever the number of companies or people. Measured on the CI runner (alpha-focused-checks run 47897475466): 1 and 18.
+ lumpPlan:{transactions:1,statements:18},
 };
 type Persona='group'|'multi'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;
