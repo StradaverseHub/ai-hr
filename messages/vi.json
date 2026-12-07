@@ -36407,7 +36407,19 @@
       "reason": "Lý do (bắt buộc, ít nhất 10 ký tự)",
       "cancelledBy": "Đã hủy ngày {date} bởi {name}: {reason}",
       "cancelledOn": "Đã hủy ngày {date}: {reason}",
-      "cancelledSaved": "Đã hủy đợt xét duyệt. Đề xuất và phê duyệt được giữ ở chế độ chỉ xem."
+      "cancelledSaved": "Đã hủy đợt xét duyệt. Đề xuất và phê duyệt được giữ ở chế độ chỉ xem.",
+      "restore": "Khôi phục đợt xét duyệt",
+      "restoreTitle": "Khôi phục đợt xét duyệt này?",
+      "restoreHelp": "Đợt xét duyệt quay lại bước đang ở khi bị hủy. Không thể khôi phục nếu kế hoạch xét duyệt đã bị gỡ bỏ hoặc hiện đã có đợt xét duyệt khác cho công ty và năm này.",
+      "keepCancelled": "Giữ trạng thái đã hủy",
+      "restoredSaved": "Đã khôi phục đợt xét duyệt về bước đang ở khi bị hủy.",
+      "cancelNotificationTitle": "Đợt xét duyệt {company} {year} đã bị {by} hủy",
+      "cancelNotificationBody": "Bạn không cần thao tác gì nữa. Các đề xuất và phê duyệt được giữ ở chế độ chỉ đọc.",
+      "cancelledByRole": {
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "hr_admin": "Quản trị HR"
+      }
     }
   },
   "rewardsAdminTabs": {
@@ -40254,7 +40266,15 @@
       "errorForbidden": "Chỉ Group Rewards, CTRO hoặc HR Admin của toàn tập đoàn mới có thể xóa, lưu trữ hoặc khôi phục mục thiết lập.",
       "errorMissing": "Mục này không còn tồn tại. Hãy tải lại trang.",
       "errorReason": "Hãy nêu lý do ít nhất 10 ký tự.",
-      "errorChanged": "Có người đã thay đổi mục này. Hãy tải lại trang và thử lại."
+      "errorChanged": "Có người đã thay đổi mục này. Hãy tải lại trang và thử lại.",
+      "errorReviews": "Kế hoạch này vẫn còn đợt xét duyệt đang hoạt động. Chọn Gỡ kế hoạch và hủy các đợt xét duyệt này, hoặc giữ kế hoạch.",
+      "reviewsCancelled": "Số đợt xét duyệt đã hủy: {count}.",
+      "reviewsHelp": "Số đợt xét duyệt đang hoạt động được tạo từ kế hoạch này: {count}. Gỡ kế hoạch sẽ hủy các đợt này với lý do bên dưới. Mỗi đợt được đánh dấu Đã hủy và vẫn nằm trong Phê duyệt › Lưu trữ.",
+      "reviewsCancelTitle": "Đợt xét duyệt sẽ bị hủy",
+      "reviewsMore": "Và {count} đợt khác.",
+      "reviewsStayTitle": "Các đợt xét duyệt này giữ nguyên (Đã phê duyệt · chuyển lương hoặc Đã ghi nhận):",
+      "removeAndCancel": "Gỡ kế hoạch và hủy các đợt xét duyệt này ({count})",
+      "keepPlan": "Giữ kế hoạch"
     },
     "patHelp": "Nhập số liệu PAT của công ty vào bảng và lưu cùng lúc kèm lý do. Số liệu đã lưu có hiệu lực ngay; các đợt đánh giá đã phát hành được tính lại và người phê duyệt được thông báo.",
     "noAccess": "Bạn không có quyền truy cập cấu hình đãi ngộ này.",
@@ -43592,7 +43612,9 @@
       "moved": "Đã chuyển",
       "scope-granted": "Đã cấp quyền truy cập",
       "scope-changed": "Đã đổi quyền truy cập",
-      "scope-revoked": "Đã thu hồi quyền truy cập"
+      "scope-revoked": "Đã thu hồi quyền truy cập",
+      "review-cancelled": "Đã hủy đợt xét duyệt",
+      "review-restored": "Đã khôi phục đợt xét duyệt"
     },
     "empty": "Không có thay đổi nào khớp bộ lọc.",
     "pages": "Trang",
@@ -50479,7 +50501,8 @@
     "views": {
       "matrix": "Ma trận",
       "list": "Danh sách",
-      "promotions": "Thăng chức"
+      "promotions": "Thăng chức",
+      "archived": "Lưu trữ"
     },
     "businessUnit": "Đơn vị kinh doanh",
     "allBusinessUnits": "Tất cả đơn vị kinh doanh",
@@ -50579,7 +50602,21 @@
       "noAccessHelp": "Mục Thăng chức dành cho Group Rewards có dòng Đề cử thăng chức trong Quyền truy cập."
     },
     "yearColumn": "Năm thưởng",
-    "dataAsAtColumn": "Dữ liệu tính đến"
+    "dataAsAtColumn": "Dữ liệu tính đến",
+    "archived": {
+      "help": "Các đợt xét duyệt đã hủy, chỉ đọc, kèm người hủy, thời điểm và lý do. Đợt xét duyệt bị hủy nhầm có thể được khôi phục kèm lý do.",
+      "noAccess": "Danh sách lưu trữ dành cho Group Rewards, CTRO và Chủ tịch điều hành.",
+      "title": "Đợt xét duyệt đã hủy ({count})",
+      "atStep": "Trạng thái",
+      "cancelled": "Đã hủy",
+      "reason": "Lý do",
+      "fromStep": "Trước đó: {step}",
+      "someone": "Một người dùng",
+      "empty": "Không có đợt xét duyệt nào đã hủy.",
+      "orphansTitle": "Kiểm tra dữ liệu: đợt xét duyệt đang hoạt động có kế hoạch đã bị gỡ bỏ ({count})",
+      "orphansHelp": "Các đợt xét duyệt này vẫn đang hoạt động dù kế hoạch xét duyệt đã bị gỡ bỏ. Hãy hủy từng đợt kèm lý do.",
+      "orphansEmpty": "Không còn đợt xét duyệt đang hoạt động nào từ kế hoạch đã gỡ bỏ."
+    }
   },
   "rewardActivity": {
     "title": "Hoạt động",
@@ -50637,7 +50674,9 @@
       "figures": "đã thay đổi một đề xuất · {person}",
       "config": "đã thay đổi {item}",
       "system": "đã ghi nhận {item}",
-      "decision": "đã ghi nhận một quyết định"
+      "decision": "đã ghi nhận một quyết định",
+      "reviewCancelled": "đã hủy đợt xét duyệt {item}",
+      "reviewRestored": "đã khôi phục đợt xét duyệt {item}"
     },
     "field": {
       "meritBp": "Theo thành tích",

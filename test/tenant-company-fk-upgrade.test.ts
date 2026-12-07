@@ -382,6 +382,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
  // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
  {idx:11990,version:'7',when:1795495008590,tag:'8590_reward_branch_headcount',breakpoints:true},
 ];
@@ -1878,6 +1879,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
    {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
    {fn:'app.reward_er_case_backfill()',app:false},
+   // 8430 (6ea6a6fc): Cancel review, Restore, the plan removal preview and command, Archived reviews and the
+   // cancelled-review recipients are the application's; the set-based cancel itself is owner only.
+   {fn:'app.reward_review_cancel_allowed(uuid)',app:true},
+   {fn:'app.reward_review_cancel_rows(uuid[],text,text,text,boolean)',app:false},
+   {fn:'app.reward_review_cancel_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_review_restore_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_config_item_reviews(text,uuid)',app:true},
+   {fn:'app.reward_config_item_remove_reviews(text,uuid,text,boolean)',app:true},
+   {fn:'app.reward_review_archive(uuid[])',app:true},
+   {fn:'app.reward_review_cancel_recipients(uuid)',app:true},
    {fn:'app.reward_branch_people(integer,date)',app:false},
    {fn:'app.reward_branch_eligibility(integer,date)',app:false},
    {fn:'app.reward_branch_ratings(integer,date)',app:true},
@@ -3398,6 +3409,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_unit_setup',name:'reward_data_sync_setup_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
    {table:'reward_governance_public',name:'reward_data_sync_public_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
    {table:'reward_pat_basis',name:'reward_data_sync_pat_basis_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
+   // 8430 (6ea6a6fc): a new review takes over the company-year row of a cancelled one, owner only, bounded by the
+   // creation lease's company (7710's INSERT form).
+   {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

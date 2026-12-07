@@ -45,8 +45,8 @@ it('binds both complete qualified source contracts while refusing operational ov
  // and Review Plans' reward-unit.plan-rebound and reward-plan.company-added readers, and the off-cycle-opened
  // Company CEO notice (c0085e6b), the Rewards 31 Dec data notices (182c7136 data-updated and final-taken, 88e26a6f
  // sync-failed), the branch-inputs-changed approver notice (36a2e10b + a40dcebd) and the IR / ER eligibility-changed
- // approver notice (5932fc04).
- expect(projection.recipeCount).toBe(82);expect(assessment.recipeCount).toBe(82);expect(projection.sha256).not.toBe(assessment.sha256);
+ // approver notice (5932fc04), and the cancelled-review approver notice (6ea6a6fc).
+ expect(projection.recipeCount).toBe(83);expect(assessment.recipeCount).toBe(83);expect(projection.sha256).not.toBe(assessment.sha256);
  expect(projection.byteLength).toBe(projection.bytes.length);expect(assessment.byteLength).toBe(assessment.bytes.length);expect(assessment.byteLength).toBeLessThan(notificationRecipeSealFormat.maximumBytes);
  expect(()=>notificationRecipeSealBytes([],2)).toThrow();
  expect(()=>notificationRecipeSealBytes([{...row,eventType:'x'.repeat(notificationRecipeSealFormat.maximumBytes)}],2)).toThrow('byte bound');

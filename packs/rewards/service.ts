@@ -704,13 +704,15 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
       .leftJoin(appUser, eq(appUser.id, domainEvent.actorId)).leftJoin(person, and(eq(person.id, appUser.personId), visibleSeatHolder))
       .where(and(eq(domainEvent.aggregateType, 'reward-unit'), eq(domainEvent.aggregateId, unitId), eq(domainEvent.eventType, 'reward-unit.lump-updated'))).orderBy(desc(domainEvent.occurredAt)).limit(1) : [];
     // 182c7136: the review's latest 31 Dec data update rides in this statement (app.reward_data_update_view, migration 8270).
-    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate"`);
+    // 6ea6a6fc: canCancel is cancelRewardReview's one decider, projected for the header's Cancel review (the service decides).
+    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null;canCancel:boolean}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate",
+      (${unit.status} not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(${unitId}::uuid)) as "canCancel"`);
     const dataUpdate = rewardDataUpdateFrom(libraryBinding?.dataUpdate ?? null, { unit, entries, facts, visible, seniorAmounts });
     const fullView = rewardFullView(roles);
     const analytics = includeAnalytics ? await analyticsRowsTx(tx, ctx, {
       unit, roles, rows: calculated.rows, flags, state, effectivePolicy, publicState, uploaded: !!uploadedReview?.present, seniorAmounts,
     }) : null;
-    return { ...(analytics ? { analytics } : {}), dataUpdate, libraryBound:libraryBinding?.bound??false,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectivePolicy,libraryBinding?.merit),roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
+    return { ...(analytics ? { analytics } : {}), dataUpdate, libraryBound:libraryBinding?.bound??false,canCancel:libraryBinding?.canCancel===true,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectivePolicy,libraryBinding?.merit),roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
       // 37f82412: pay position before and after (basis points of the approved midpoint), worked out here so
       // the screen never does pay arithmetic. Null where the figures are hidden or no midpoint is configured.
       rows: visible.map(e=>{const {uploadedAward:_award,groupEcDirectReport:_groupEc,restrictedHidden:_hidden,restrictedReadOnly:_readOnly,...safe}=e as typeof e&{uploadedAward?:unknown;groupEcDirectReport?:boolean;restrictedHidden?:boolean;restrictedReadOnly?:boolean};
@@ -829,8 +831,8 @@ async function listRewardUnitsTx(tx:Tx,companyIds:string[]){
       verified: sql<number | null>`case when ${seated} then (select count(*)::int from reward_entry e where e.unit_id=${rewardUnit.id} and e.facts->>'reviewed'='true') end`,
       // 56595838: the shared configuration version the review started from, and whether its own settings changed since.
       policyOrigin: sql<{ versionId: string; revision: number; name: string; changed: boolean } | null>`app.reward_policy_unit_origin(${rewardUnit.id})`,
-      // 62e743ed: cancelRewardReview's guard, projected for the row actions (the service still decides).
-      canCancel: sql<boolean>`${rewardUnit.status} not in ('posted','withdrawn','rejected') and (app.reward_admin(${rewardUnit.companyId}) or 'gr' in (select app.reward_roles(${rewardUnit.id})))` })
+      // 62e743ed, 6ea6a6fc: cancelRewardReview's decider, projected for the row actions (the service still decides).
+      canCancel: sql<boolean>`${rewardUnit.status} not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(${rewardUnit.id})` })
       .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(company, eq(company.id, rewardUnit.companyId)).innerJoin(businessUnit, eq(businessUnit.id, rewardUnit.businessUnitId))
       .where(and(inArray(rewardUnit.companyId, companyIds),isNull(rewardUnit.deletedAt))).orderBy(desc(rewardCycle.year), asc(rewardCycle.name), asc(businessUnitDisplayName), asc(rewardUnit.id));
     if (!rows.length) return [];
@@ -1748,11 +1750,12 @@ export async function returnAnnualRewardReview(ctx: SessionContext, unitId: stri
 }
 
 /**
- * Cancel a review that has started (62e743ed). Authority: the company's Rewards administrator or the review's
- * Group Rewards seat. A posted review cannot be cancelled (salaries already changed; corrections go through an
- * off-cycle review). The review keeps every entry and decision read-only; status 'withdrawn' (shown as Cancelled
- * for an annual review) leaves the approval route, the task list, the board and posting. For an off-cycle request,
- * reward_funding stops counting a withdrawn request's reservation, exactly as the off-cycle withdraw path does.
+ * Cancel a review that has not reached Approved (62e743ed, 6ea6a6fc). Authority (app.reward_review_cancel_allowed, the
+ * one decider): the whole-group full set-up authority (Group Rewards, CTRO, HR Admin, a group administrator), the
+ * company's HR Admin, or a Group Rewards / CTRO seat on the review. An Approved or Posted review cannot be cancelled
+ * (it is on its way to payroll; corrections go through an off-cycle review). The review keeps every entry and decision
+ * read-only; status 'withdrawn' (shown as Cancelled) leaves the approval route, the task list, the board, the notices
+ * and posting, frees the company's year, and stops reward_funding counting an off-cycle request's reservation.
  */
 export async function cancelRewardReview(ctx: SessionContext, unitId: string, revision: number, reason: string) {
   idSchema.parse(unitId); reason = z.string().trim().max(4000).parse(reason);
@@ -1760,32 +1763,71 @@ export async function cancelRewardReview(ctx: SessionContext, unitId: string, re
   return withRewardsTenant(ctx, tx => cancelRewardReviewTx(tx, ctx, unitId, revision, reason));
 }
 
-/** Native transaction seam for reviewed cancellation. Caller owns rollback of the entire transaction.
- * Authority and state remain here, including GR users without an administrator role. */
+const REVIEW_LIFECYCLE_ERRORS: Record<string, string> = {
+  scope: 'Only Group Rewards, CTRO or the company HR Admin may cancel or restore this review.',
+  reason: 'Explain why (at least 10 characters).',
+  missing: 'Reward unit not found or access has been removed.',
+  changed: 'This review changed in another session. Reload before saving.',
+  approved: 'An approved review is on its way to payroll and cannot be cancelled. Correct it through an off-cycle change.',
+  closed: 'This review can no longer be cancelled.',
+  uploaded: 'An uploaded review can be cancelled only by Group Rewards or the company HR Admin, and cannot be restored.',
+  state: 'Only a cancelled review can be restored.',
+  unknown: 'The step this review was cancelled at is not recorded, so it cannot be restored.',
+  plan: 'The review plan of this review has been removed, so it cannot be restored.',
+  taken: 'Another review now exists for this company and year, so this one cannot be restored.',
+  funding: 'The company off-cycle balance no longer covers this request, so it cannot be restored.',
+  duplicate: 'Another open request now covers one of these people, so this one cannot be restored.',
+};
+const ReviewLifecycleResult = z.object({ error: z.string() }).passthrough();
+function reviewLifecycleOutcome<T extends z.ZodTypeAny>(value: unknown, shape: T): z.infer<T> {
+  const failed = ReviewLifecycleResult.safeParse(value);
+  if (failed.success) throw new RewardError(REVIEW_LIFECYCLE_ERRORS[failed.data.error] ?? 'This review can no longer be changed.');
+  return shape.parse(value);
+}
+const CancelledReview = z.object({ unitId: z.guid(), fromStage: z.enum(['draft', 'bg', 'gr', 'ctro', 'ec']), revision: z.number().int(), hash: z.string().regex(/^[0-9a-f]{64}$/),
+  priorDigest: z.string().nullable(), companyId: z.guid(), company: z.string(), year: z.number().int(), by: z.enum(['gr', 'ctro', 'hr_admin']) }).passthrough();
+const RestoredReview = z.object({ unitId: z.guid(), toStage: z.enum(['draft', 'bg', 'gr', 'ctro', 'ec', 'approved']), revision: z.number().int(), currentRevision: z.number().int(),
+  companyId: z.guid(), company: z.string(), year: z.number().int() }).passthrough();
+
+/** Native transaction seam for reviewed cancellation. Caller owns rollback of the entire transaction. The owner
+ * definer proves the authority, the revision and the state, locks the review then its annual parent (the off-cycle
+ * funding order), cancels it and writes Activity's change-log row; this stamps the audit event in the same
+ * transaction (the notification source and the Assistant custody proof). */
 export async function cancelRewardReviewTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, reason: string) {
   assertModuleGate(ctx, 'rewards');
   idSchema.parse(unitId); reason = z.string().trim().min(10).max(4000).parse(reason);
-  const [unit] = await tx.select().from(rewardUnit).where(eq(rewardUnit.id, unitId)).for('update');
-  if (!unit || unit.deletedAt) throw new RewardError('Reward unit not found or access has been removed.');
-  const roles = await rolesFor(tx, unitId);
-  const [admin] = await tx.execute<{ ok: boolean }>(sql`select app.reward_admin(${unit.companyId}::uuid) as ok`);
-  if (!admin?.ok && !roles.includes('gr')) throw new RewardError('Only the company Rewards administrator or Group Rewards may cancel this review.');
-  assertRevision(unit, revision);
-  if (['posted', 'withdrawn', 'rejected'].includes(unit.status)) throw new RewardError('This review can no longer be cancelled.');
-  // Serialize with sibling off-cycle submissions against the same annual funding.
-  if (unit.parentUnitId) await tx.select({ id: rewardUnit.id }).from(rewardUnit).where(eq(rewardUnit.id, unit.parentUnitId)).for('update');
-  await tx.update(rewardUnit).set({ status: 'withdrawn', approvedDigest: null, revision: revision + 1, updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
-  // reward_decision RLS admits only a seat holder; an administrator without a seat is recorded by the audit event.
-  if (roles.some(r => r !== 'pbp')) {
-    const entries = await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id));
-    await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision, action: 'withdraw', fromStage: unit.status, toStage: 'withdrawn', reason, digest: digest(unit, entries) });
-  }
-  const [proof] = await tx.execute<{hash:string}>(sql`select encode(sha256(convert_to(to_jsonb(q)::text,'UTF8')),'hex') as hash from reward_unit q where q.id=${unitId}::uuid and q.tenant_id=${ctx.tenantId}::uuid`);
-  // Preallocation preserves the native insert-only audit path for GR users who cannot read
-  // unscoped audit rows. The enclosing custody verifier still requires the actual top-TX event.
+  if (!Number.isInteger(revision)) throw new RewardError('This review changed in another session. Reload before saving.');
+  const [row] = await tx.execute<{ result: unknown }>(sql`select app.reward_review_cancel_apply(${unitId}::uuid,${revision}::integer,${reason}) as result`);
+  const done = reviewLifecycleOutcome(row?.result, CancelledReview);
+  // Preallocation preserves the native insert-only audit path for users who cannot read unscoped audit rows. The
+  // enclosing custody verifier still requires the actual top-TX event.
   const eventId = randomUUID();
-  await stamp(tx, ctx, unitId, 'cancelled', { cancelRowHash: proof.hash, fromStage: unit.status, reason, revision, before: { status: unit.status, revision }, after: { status: 'withdrawn', revision: revision + 1 } }, false, eventId);
+  await stamp(tx, ctx, unitId, 'cancelled', { cancelRowHash: done.hash, fromStage: done.fromStage, reason, revision, before: { status: done.fromStage, revision },
+    after: { status: 'withdrawn', revision: revision + 1 }, priorDigest: done.priorDigest, companyId: done.companyId, company: done.company, year: done.year, by: done.by, source: 'review' }, false, eventId);
   return { unitId, eventId, cancelledRevision: revision, currentRevision: revision + 1, status: 'withdrawn' as const };
+}
+
+/**
+ * Restore a cancelled review (6ea6a6fc) with a reason, to the step its latest cancellation recorded. Same authority
+ * as cancel. Refused when its review plan was removed, another review now holds the company's year, or (an off-cycle
+ * request past Draft) the company's off-cycle balance no longer covers it; an uploaded review is not restored.
+ */
+export async function restoreRewardReview(ctx: SessionContext, unitId: string, revision: number, reason: string) {
+  idSchema.parse(unitId); reason = z.string().trim().max(4000).parse(reason);
+  if (reason.length < 10) throw new RewardError('Explain why the review is being restored (at least 10 characters).');
+  return withRewardsTenant(ctx, tx => restoreRewardReviewTx(tx, ctx, unitId, revision, reason));
+}
+
+export async function restoreRewardReviewTx(tx: Tx, ctx: SessionContext, unitId: string, revision: number, reason: string) {
+  assertModuleGate(ctx, 'rewards');
+  idSchema.parse(unitId); reason = z.string().trim().min(10).max(4000).parse(reason);
+  if (!Number.isInteger(revision)) throw new RewardError('This review changed in another session. Reload before saving.');
+  const [row] = await tx.execute<{ result: unknown }>(sql`select app.reward_review_restore_apply(${unitId}::uuid,${revision}::integer,${reason}) as result`);
+  const done = reviewLifecycleOutcome(row?.result, RestoredReview);
+  const eventId = randomUUID();
+  await stamp(tx, ctx, unitId, 'restored', { toStage: done.toStage, reason, revision, before: { status: 'withdrawn', revision }, after: { status: done.toStage, revision: done.currentRevision },
+    companyId: done.companyId, company: done.company, year: done.year }, false, eventId);
+  return { unitId, eventId, restoredRevision: revision, currentRevision: done.currentRevision, status: done.toStage };
 }
 
 export async function rewardPayrollChoices(ctx: SessionContext, unitId: string) {
@@ -2678,7 +2720,8 @@ export async function rewardsAnalysisSourceTx(tx:Tx,ctx:SessionContext,companyId
  const available=await listRewardUnits(ctx,[...companyIds],tx);
  const scoped=[];
  for(const unit of available){
-  if(unitId&&unit.id!==unitId||unit.uploadPending)continue;
+  // 6ea6a6fc: a cancelled (or rejected) review is not analysed.
+  if(unitId&&unit.id!==unitId||unit.uploadPending||unit.status==='withdrawn'||unit.status==='rejected')continue;
   const [cap]=await tx.execute<{allowed:boolean}>(sql`select app.reward_capability(${unit.id}::uuid,'analytics.view') as allowed`);
   if(cap?.allowed)scoped.push(unit);
  }
@@ -3090,7 +3133,8 @@ export async function rewardDashboard(ctx:SessionContext,companyIds:string[],pre
  const model=await import('./dashboard-model');
  const kind:import('./dashboard-model').RewardDashboardKind='annual';
  const list=await listRewardReviewStatus(ctx,companyIds);
- const visible=list.rows.filter(row=>row.kind===kind&&row.roles.length);
+ // 6ea6a6fc: a cancelled (or rejected) review leaves Cycle readiness.
+ const visible=list.rows.filter(row=>row.kind===kind&&row.roles.length&&row.status!=='withdrawn'&&row.status!=='rejected');
  const privileged=(row:{roles:readonly string[]})=>row.roles.some(role=>DASHBOARD_PRIVILEGED.includes(role as RewardRole));
  return withRewardsTenant(ctx,async tx=>{
   // Group Rewards, CTRO and EC hold their seats before release; one statement reads every such release state.

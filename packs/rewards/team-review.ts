@@ -156,7 +156,8 @@ export async function rewardApprovalsOther(ctx:SessionContext,companyIds:readonl
     then (select count(*)::int from reward_entry e where e.unit_id=u.id and e.tenant_id=u.tenant_id) end as headcount,
    (u.status='draft' and 'gr'=any(r.roles)) as "canConfigure",
    case when app.reward_admin(u.company_id) or coalesce(app.reward_full_config_admin(),false) then app.reward_deletion_reason(u.id) else 'locked' end as "deletionReason",
-   (u.status not in ('posted','withdrawn','rejected') and (coalesce(app.reward_admin(u.company_id),false) or 'gr'=any(r.roles))) as "canCancel",
+   -- 6ea6a6fc: cancelRewardReview's one decider (Group Rewards, CTRO, HR Admin), before Approved.
+   (u.status not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(u.id)) as "canCancel",
    (coalesce(app.reward_admin(u.company_id),false) and c.archived_at is null) as maintain,
    case when u.status='withdrawn' then (select jsonb_build_object('on',to_char(ev.occurred_at at time zone 'Asia/Kuala_Lumpur','YYYY-MM-DD'),
      'reason',coalesce(ev.payload->>'reason',''),'by',(select pr.full_name from app_user au join person pr on pr.id=au.person_id and pr.tenant_id=au.tenant_id
@@ -168,7 +169,8 @@ export async function rewardApprovalsOther(ctx:SessionContext,companyIds:readonl
    cross join lateral (select array(select app.reward_roles(u.id))::text[] as roles) r
    left join lateral (select (z.current_version=0 or z.checked_version is distinct from z.current_version) as pending from reward_uploaded_review z
     where z.unit_id=u.id and z.tenant_id=u.tenant_id) x on true`;
-  const filters=sql`${cycleFilter}
+  // 6ea6a6fc: a cancelled review leaves Approvals; it is listed in Approvals › Archived reviews (rewardReviewArchive).
+  const filters=sql`${cycleFilter} and u.status<>'withdrawn'
    ${current?sql`and not (u.id=any(${live}))`:sql``}
    ${p.company?sql`and u.company_id=${p.company}::uuid`:sql``}
    ${p.businessUnit?sql`and u.business_unit_id=${p.businessUnit}::uuid`:sql``}
@@ -182,11 +184,32 @@ export async function rewardApprovalsOther(ctx:SessionContext,companyIds:readonl
   const read=await tx.execute<RewardApprovalsOtherRow&{part:'list'|'action'}>(sql`
    ${listing?sql`(select 'list' as part,${columns} ${from} where ${visible} and ${filters} order by c.legal_name,${label},u.id limit ${REWARD_APPROVALS_OTHER_PAGE+1})`:sql``}
    ${listing&&wantActions?sql`union all`:sql``}
-   ${wantActions?sql`(select 'action' as part,${columns} ${from} where ${visible} and u.id=any(${live}) and coalesce(app.reward_admin(u.company_id),false))`:sql``}`);
+   ${wantActions?sql`(select 'action' as part,${columns} ${from} where ${visible} and u.id=any(${live}) and (coalesce(app.reward_admin(u.company_id),false)
+    or u.status not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(u.id)))`:sql``}`);
   const rows=read.filter(r=>r.part==='list').map(({part:_part,...r})=>({...r,year:Number(r.year)}));
   const page=rows.slice(0,REWARD_APPROVALS_OTHER_PAGE);
   return {cycles,cycleId:chosen?.id??null,current,rows:page,next:rows.length>REWARD_APPROVALS_OTHER_PAGE?page.at(-1)!.id:null,
    actions:read.filter(r=>r.part==='action').map(({part:_part,...r})=>({...r,year:Number(r.year)}))};
+ });
+}
+
+const ArchivedReview=z.object({id:z.uuid(),revision:z.number().int(),kind:z.string(),companyId:z.uuid(),company:z.string(),businessUnit:z.string(),cycle:z.string(),year:z.number().int(),
+ cancelledAt:z.string().nullable(),cancelledBy:z.string().nullable(),reason:z.string().nullable(),fromStage:z.string().nullable(),canRestore:z.boolean()});
+const OrphanReview=z.object({id:z.uuid(),revision:z.number().int(),companyId:z.uuid(),company:z.string(),businessUnit:z.string(),cycle:z.string(),year:z.number().int(),
+ status:z.enum(['draft','bg','gr','ctro','ec']),canCancel:z.boolean()});
+const ReviewArchive=z.object({allowed:z.boolean(),archived:z.array(ArchivedReview).max(200),orphans:z.array(OrphanReview).max(200)});
+export type RewardReviewArchive=z.infer<typeof ReviewArchive>;
+/** Board 6ea6a6fc: Approvals › Archived reviews. The cancelled reviews in the companies in scope, read-only, for Group
+ *  Rewards, CTRO and the Executive Chairman (a whole-group grant or that seat on the review), with who cancelled, when, why
+ *  and the step it was at; and the data check of live reviews whose review plan was removed. One statement
+ *  (app.reward_review_archive: at most 200 of each, newest cancellation first); Restore and Cancel are offered where
+ *  cancelRewardReview's decider holds, and their services still decide. */
+export async function rewardReviewArchive(ctx:SessionContext,companyIds:readonly string[]):Promise<RewardReviewArchive>{
+ const ids=[...new Set(companyIds)].filter(id=>z.uuid().safeParse(id).success);
+ if(!ids.length)return {allowed:false,archived:[],orphans:[]};
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{archive:unknown}>(sql`select app.reward_review_archive(string_to_array(${ids.join(',')},',')::uuid[]) as archive`);
+  return ReviewArchive.parse(row?.archive??{allowed:false,archived:[],orphans:[]});
  });
 }
 

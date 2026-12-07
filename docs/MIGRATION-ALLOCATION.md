@@ -2,8 +2,9 @@
 
 Reserve `8590_reward_branch_headcount`, journal index `11990`, timestamp `1795495008590`, SQL SHA-256
 `3ad5cb07e9d8e0f561c812116a999636d2f7d36227dbade3e2446724a4c43a27`. Slot assigned by the board-round coordinator (8 December 2026; 8600 also reserved
-for this lane, unused). Built on main `9cb44fe8be`, whose journal ends at `8410` (index `11810`). A scan of the origin
-branches on 8 December 2026 found 8430, 8450, 8470, 8490 and 8510 held by open branches and nothing at `8590`. Admission
+for this lane, unused). Built on main `9cb44fe8be` and merged with main `b4a4b40702`, whose journal ends at `8430`
+(index `11830`). A scan of the origin branches on 8 December 2026 found 8450, 8470, 8490 and 8510 held by open branches
+and nothing at `8590`. Admission
 must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
 
 Function bodies only, each owned by the migration owner: new internal definers `app.reward_branch_people`,
@@ -18,6 +19,25 @@ Ordering with 8510 (branch `claude/reward-voided-employment-reads-8510`): 8510 p
 `app.reward_cycle_readiness` behind a SHA-256 guard of its 8410 body. 8590 restates that function with 8510's one
 `voided_at IS NULL` anchor already in it, so 8510 must apply before 8590 (journal order does this); if 8510 were
 renumbered above 8590 its guard would refuse. This entry carries no deployment authority.
+
+# Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
+
+Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256
+`abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8430 is
+applied would be silently skipped. Applies as the restricted owner. Decision record:
+[ADR 2026-12-07](adr/2026-12-07-reward-review-cancel-restore.md).
+
+Swaps the annual one-review unique index for `reward_annual_unit_live_unique` (excludes `withdrawn`; built before the
+old index is dropped, so the rule never lapses; the build holds a SHARE lock on `reward_unit` for the build and the
+drop a brief Access-exclusive lock, so install it in a release window, not under load).
+Adds one owner-only UPDATE policy on `reward_company_year_review` (`reward_config_creation_year_repoint`, timing evidence
+`test/reward-review-cancel-8430-policy-timing.test.ts`). New owner definers: `reward_review_cancel_allowed`,
+`reward_review_cancel_rows`, `reward_review_cancel_apply`, `reward_review_restore_apply`, `reward_config_item_reviews`,
+`reward_config_item_remove_reviews`, `reward_review_archive`, `reward_review_cancel_recipients`. Restates 3701's
+preparation decision guard, the 8170 planned-review creator and `reward_preparation_notices_v2`, each from its exact
+current source. No table, column or data change. This entry carries no deployment authority.
 
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
