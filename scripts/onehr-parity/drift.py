@@ -45,6 +45,11 @@ def _entries(src, sha, targets):
     return by, problems
 
 
+def _side(sha, src, targets):
+    return {"onehrCommit": sha, "fileSha256": hashlib.sha256(src.get(targets["file"], b"")).hexdigest(),
+            "files": {f: hashlib.sha256(b).hexdigest() for f, b in src.items()}}
+
+
 def _ordered(by):
     return sorted(by.values(), key=lambda e: (e["kind"] != "constant", e["line"]))
 
@@ -58,6 +63,9 @@ def _run(ns, c):
 
 def drift(base_src, base_sha, head_src, head_sha, cases, targets=None, previous=None):
     targets = targets or parity_extract.load_targets()
+    # A source is {file: bytes} (targets in several files), or one file's bytes holding every target (a local file).
+    base_src, head_src = (s if isinstance(s, dict) else {f: s for f in parity_extract.source_files(targets)}
+                          for s in (base_src, head_src))
     base_by, base_problems = _entries(base_src, base_sha, targets)
     head_by, head_problems = _entries(head_src, head_sha, targets)
 
@@ -98,8 +106,7 @@ def drift(base_src, base_sha, head_src, head_sha, cases, targets=None, previous=
     return {
         "provenance": {
             "driftVersion": DRIFT_VERSION, "extractorVersion": parity_extract.EXTRACTOR_VERSION,
-            "base": {"onehrCommit": base_sha, "fileSha256": hashlib.sha256(base_src).hexdigest()},
-            "head": {"onehrCommit": head_sha, "fileSha256": hashlib.sha256(head_src).hexdigest()},
+            "base": _side(base_sha, base_src, targets), "head": _side(head_sha, head_src, targets),
             "extractedAtMYT": now.replace(microsecond=0).isoformat(),
         },
         "problems": {"base": base_problems, "head": head_problems},
@@ -138,8 +145,14 @@ def main(argv=None):
     targets = parity_extract.load_targets()
     if not args.repo and not (args.base_source and args.head_source):
         ap.error("--repo, or both --base-source and --head-source")
-    base_src = parity_extract.read_source(args.repo, base_sha, args.base_source, targets["file"])
-    head_src = parity_extract.read_source(args.repo, args.head, args.head_source, targets["file"])
+    if args.repo:
+        base_src = parity_extract.read_sources(args.repo, base_sha, targets,
+                                               {targets["file"]: args.base_source} if args.base_source else None)
+        head_src = parity_extract.read_sources(args.repo, args.head, targets,
+                                               {targets["file"]: args.head_source} if args.head_source else None)
+    else:  # one local file per side, holding every target (tests, a hand-made source)
+        base_src = parity_extract.read_source(source=args.base_source)
+        head_src = parity_extract.read_source(source=args.head_source)
     with open(os.path.join(HERE, "cases.json")) as fh:
         cases = json.load(fh)["cases"]
     out = args.out or os.path.join(HERE, "fixtures", "source-drift-%s.json" % args.head)

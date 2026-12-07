@@ -4980,6 +4980,2071 @@
     "decimals"
    ],
    "note": "exact tie 2.125: Python's round gives 2.12 (half to even)"
+  },
+  {
+   "id": "_remark_grounding_error-001",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I led the warehouse audit and cut picking errors by 12% this quarter"
+     }
+    ],
+    "Led the warehouse audit and cut picking errors by 12% this quarter"
+   ],
+   "guards": [
+    "grounded"
+   ],
+   "note": "own words, own figure"
+  },
+  {
+   "id": "_remark_grounding_error-002",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I led the warehouse audit and cut picking errors this quarter"
+     }
+    ],
+    "Led the warehouse audit and cut picking errors by 12% this quarter"
+   ],
+   "guards": [
+    "invented-figure"
+   ],
+   "note": "figure never given"
+  },
+  {
+   "id": "_remark_grounding_error-003",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I closed deals with vendors"
+     }
+    ],
+    "Closed deals with two vendors"
+   ],
+   "guards": [
+    "invented-figure"
+   ],
+   "note": "spelled number invented"
+  },
+  {
+   "id": "_remark_grounding_error-004",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I closed 1,200 orders"
+     }
+    ],
+    "Closed 1200.0 orders"
+   ],
+   "guards": [
+    "grounded"
+   ],
+   "note": "1,200 and 1200.0 are one figure"
+  },
+  {
+   "id": "_remark_grounding_error-005",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I trained the new joiners on safety"
+     }
+    ],
+    "Trained the new joiners on safety, mentored supervisors, improved rostering, reduced overtime dramatically"
+   ],
+   "guards": [
+    "novel-allowance"
+   ],
+   "note": "many invented words"
+  },
+  {
+   "id": "_remark_grounding_error-006",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I trained the new joiners on safety procedures and handled the onboarding paperwork for everyone in the branch"
+     }
+    ],
+    "Trained the new joiners on safety procedures, handled onboarding paperwork for everyone in the branch, coached"
+   ],
+   "guards": [
+    "novel-allowance"
+   ],
+   "note": "one new word within the floor"
+  },
+  {
+   "id": "_remark_grounding_error-007",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I trained the new joiners"
+     }
+    ],
+    "Trained the new joiners, coached mentors, wrote manuals"
+   ],
+   "guards": [
+    "novel-allowance"
+   ],
+   "note": "exactly floor+? new words"
+  },
+  {
+   "id": "_remark_grounding_error-008",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I trained the new joiners"
+     }
+    ],
+    "Trained the new joiners, coached mentors patiently"
+   ],
+   "guards": [
+    "novel-allowance"
+   ],
+   "note": "three new words = floor"
+  },
+  {
+   "id": "_remark_grounding_error-009",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "help me write it"
+     },
+     {
+      "role": "agent",
+      "content": "Draft: Delivered the regional rollout ahead of schedule with zero defects"
+     },
+     {
+      "role": "user",
+      "content": "yes"
+     }
+    ],
+    "Delivered the regional rollout ahead of schedule with zero defects"
+   ],
+   "guards": [
+    "approved-draft"
+   ],
+   "note": "yes approves the agent draft"
+  },
+  {
+   "id": "_remark_grounding_error-010",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "help me write it"
+     },
+     {
+      "role": "agent",
+      "content": "Draft: Delivered the regional rollout ahead of schedule with zero defects"
+     },
+     {
+      "role": "user",
+      "content": "that looks good"
+     }
+    ],
+    "Delivered the regional rollout ahead of schedule with zero defects"
+   ],
+   "guards": [
+    "approved-draft"
+   ],
+   "note": "looks good approves"
+  },
+  {
+   "id": "_remark_grounding_error-011",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "help me write it"
+     },
+     {
+      "role": "agent",
+      "content": "Draft: Delivered the regional rollout ahead of schedule with zero defects"
+     },
+     {
+      "role": "user",
+      "content": "hmm, not sure"
+     }
+    ],
+    "Delivered the regional rollout ahead of schedule with zero defects"
+   ],
+   "guards": [
+    "approved-draft"
+   ],
+   "note": "no approval: draft is not theirs"
+  },
+  {
+   "id": "_remark_grounding_error-012",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "save it"
+     },
+     {
+      "role": "tool",
+      "content": "KPI Revenue rating 4 actual 3,450,000"
+     }
+    ],
+    "Revenue rating 4 with actual 3,450,000"
+   ],
+   "guards": [
+    "tool-facts"
+   ],
+   "note": "tool result is a fact"
+  },
+  {
+   "id": "_remark_grounding_error-013",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "save it"
+     },
+     {
+      "role": "tool",
+      "content": "NOT SAVED -- that wording adds things they did not say: dramatically, exceeded, quarterly, targets, smashed"
+     }
+    ],
+    "Revenue dramatically exceeded quarterly targets, smashed"
+   ],
+   "guards": [
+    "skip-refusal"
+   ],
+   "note": "a refusal is not grounding"
+  },
+  {
+   "id": "_remark_grounding_error-014",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I fixed the backlog"
+     }
+    ],
+    "Fixed the backlog across Penang, Ipoh, Kuantan branches",
+    "Penang Ipoh Kuantan branches across"
+   ],
+   "guards": [
+    "extra-facts"
+   ],
+   "note": "extra screen facts"
+  },
+  {
+   "id": "_remark_grounding_error-015",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I fixed the backlog"
+     }
+    ],
+    "Fixed the backlog across Penang, Ipoh, Kuantan branches"
+   ],
+   "guards": [
+    "extra-facts"
+   ],
+   "note": "same without extra"
+  },
+  {
+   "id": "_remark_grounding_error-016",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [],
+    ""
+   ],
+   "guards": [
+    "empty"
+   ],
+   "note": "nothing to check"
+  },
+  {
+   "id": "_remark_grounding_error-017",
+   "fn": "_remark_grounding_error",
+   "args": [
+    null,
+    "ok"
+   ],
+   "guards": [
+    "empty"
+   ],
+   "note": "no long words, no figures"
+  },
+  {
+   "id": "_remark_grounding_error-018",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I coordinated the annual stocktake across depots"
+     },
+     {
+      "role": "user",
+      "content": "filler message number alpha"
+     },
+     {
+      "role": "user",
+      "content": "filler message number bravo"
+     },
+     {
+      "role": "user",
+      "content": "filler message number charlie"
+     },
+     {
+      "role": "user",
+      "content": "filler message number delta"
+     },
+     {
+      "role": "user",
+      "content": "filler message number echo"
+     },
+     {
+      "role": "user",
+      "content": "filler message number foxtrot"
+     },
+     {
+      "role": "user",
+      "content": "filler message number golf"
+     },
+     {
+      "role": "user",
+      "content": "filler message number hotel"
+     },
+     {
+      "role": "user",
+      "content": "filler message number india"
+     },
+     {
+      "role": "user",
+      "content": "filler message number juliet"
+     },
+     {
+      "role": "user",
+      "content": "filler message number kilo"
+     }
+    ],
+    "Coordinated the annual stocktake across depots",
+    "",
+    " set_overall_remark",
+    0.25,
+    true
+   ],
+   "guards": [
+    "strict-window"
+   ],
+   "note": "strict reads every message, not the last 10"
+  },
+  {
+   "id": "_remark_grounding_error-019",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I coordinated the annual stocktake across depots"
+     },
+     {
+      "role": "user",
+      "content": "filler message number alpha"
+     },
+     {
+      "role": "user",
+      "content": "filler message number bravo"
+     },
+     {
+      "role": "user",
+      "content": "filler message number charlie"
+     },
+     {
+      "role": "user",
+      "content": "filler message number delta"
+     },
+     {
+      "role": "user",
+      "content": "filler message number echo"
+     },
+     {
+      "role": "user",
+      "content": "filler message number foxtrot"
+     },
+     {
+      "role": "user",
+      "content": "filler message number golf"
+     },
+     {
+      "role": "user",
+      "content": "filler message number hotel"
+     },
+     {
+      "role": "user",
+      "content": "filler message number india"
+     },
+     {
+      "role": "user",
+      "content": "filler message number juliet"
+     },
+     {
+      "role": "user",
+      "content": "filler message number kilo"
+     }
+    ],
+    "Coordinated the annual stocktake across depots"
+   ],
+   "guards": [
+    "strict-window"
+   ],
+   "note": "non-strict: the first message is out of the window"
+  },
+  {
+   "id": "_remark_grounding_error-020",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I supported the launch"
+     },
+     {
+      "role": "tool",
+      "content": "Launch revenue figures were strong across every channel"
+     }
+    ],
+    "Supported the launch; revenue figures strong across every channel",
+    "",
+    "set_overall_remark",
+    0.25,
+    true
+   ],
+   "guards": [
+    "strict-no-tool"
+   ],
+   "note": "strict ignores tool results"
+  },
+  {
+   "id": "_remark_grounding_error-021",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "help me"
+     },
+     {
+      "role": "agent",
+      "content": "Draft: Organised quarterly townhalls for engagement"
+     },
+     {
+      "role": "user",
+      "content": "yes"
+     }
+    ],
+    "Organised quarterly townhalls for engagement",
+    "",
+    "set_competency",
+    0.25,
+    true
+   ],
+   "guards": [
+    "strict-no-tool"
+   ],
+   "note": "strict ignores an approved draft"
+  },
+  {
+   "id": "_remark_grounding_error-022",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I ran the café’s inventory"
+     }
+    ],
+    "Ran the cafe's inventory"
+   ],
+   "guards": [
+    "normalise"
+   ],
+   "note": "curly apostrophe, possessive"
+  },
+  {
+   "id": "_remark_grounding_error-023",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I managed tasks"
+     }
+    ],
+    "Managing tasked"
+   ],
+   "guards": [
+    "normalise"
+   ],
+   "note": "suffix stripping"
+  },
+  {
+   "id": "_remark_grounding_error-024",
+   "fn": "_remark_grounding_error",
+   "args": [
+    [
+     {
+      "role": "user",
+      "content": "I did it"
+     }
+    ],
+    "Did it with 3.50 and 7"
+   ],
+   "guards": [
+    "invented-figure"
+   ],
+   "note": "two figures listed"
+  },
+  {
+   "id": "_rewrite_grounding_error-001",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "",
+    "polish",
+    "",
+    "Anything"
+   ],
+   "guards": [
+    "empty-draft"
+   ],
+   "note": "empty draft refused"
+  },
+  {
+   "id": "_rewrite_grounding_error-002",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "   ",
+    "polish",
+    "",
+    "Anything"
+   ],
+   "guards": [
+    "empty-draft"
+   ],
+   "note": "blank draft refused"
+  },
+  {
+   "id": "_rewrite_grounding_error-003",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "i handled customer complaints quickly",
+    "polish",
+    "",
+    "I handled customer complaints quickly and professionally."
+   ],
+   "guards": [
+    "rewrite-ratio"
+   ],
+   "note": "a polish within 45%"
+  },
+  {
+   "id": "_rewrite_grounding_error-004",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "i handled complaints",
+    "longer",
+    "",
+    "I handled complaints, escalated tricky refunds, trained juniors, documented processes."
+   ],
+   "guards": [
+    "rewrite-ratio"
+   ],
+   "note": "too many new words"
+  },
+  {
+   "id": "_rewrite_grounding_error-005",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "i reviewed supplier contracts, negotiated payment terms, consolidated purchasing across branches, reduced freight costs, tracked deliveries weekly, escalated quality issues",
+    "longer",
+    "",
+    "Reviewed supplier contracts, negotiated payment terms, consolidated purchasing across branches, reduced freight costs, tracked deliveries weekly, escalated quality issues, strengthened vendor relationships, streamlined approvals, improved forecasting accuracy"
+   ],
+   "guards": [
+    "rewrite-ratio"
+   ],
+   "note": "new words over 25% but within 45%"
+  },
+  {
+   "id": "_rewrite_grounding_error-006",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "i handled complaints",
+    "polish",
+    "",
+    "I handled 40 complaints."
+   ],
+   "guards": [
+    "invented-figure"
+   ],
+   "note": "figure added"
+  },
+  {
+   "id": "_rewrite_grounding_error-007",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "i handled 40 complaints",
+    "polish",
+    "Q3 2026",
+    "I handled 40 complaints in Q3 2026."
+   ],
+   "guards": [
+    "context"
+   ],
+   "note": "context figures allowed"
+  },
+  {
+   "id": "_rewrite_grounding_error-008",
+   "fn": "_rewrite_grounding_error",
+   "args": [
+    "i handled 40 complaints",
+    "shorter",
+    "",
+    "Handled 40 complaints."
+   ],
+   "guards": [
+    "rewrite-ratio"
+   ],
+   "note": "shorter is fine"
+  },
+  {
+   "id": "_calib_remark_over-001",
+   "fn": "_calib_remark_over",
+   "args": [
+    "buceo",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   "guards": [
+    "char-ceiling"
+   ],
+   "note": "exactly 1,000 characters"
+  },
+  {
+   "id": "_calib_remark_over-002",
+   "fn": "_calib_remark_over",
+   "args": [
+    "buceo",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   "guards": [
+    "char-ceiling"
+   ],
+   "note": "1,001 characters"
+  },
+  {
+   "id": "_calib_remark_over-003",
+   "fn": "_calib_remark_over",
+   "args": [
+    "bugrp",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ],
+   "guards": [
+    "bugrp-tier"
+   ],
+   "note": "group calibrator on the BU CEO ceiling"
+  },
+  {
+   "id": "_calib_remark_over-004",
+   "fn": "_calib_remark_over",
+   "args": [
+    "bugrp",
+    "  zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz  "
+   ],
+   "guards": [
+    "char-ceiling",
+    "strip"
+   ],
+   "note": "stripped before counting"
+  },
+  {
+   "id": "_calib_remark_over-005",
+   "fn": "_calib_remark_over",
+   "args": [
+    "hod",
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+   ],
+   "guards": [
+    "word-ceiling"
+   ],
+   "note": "300 words"
+  },
+  {
+   "id": "_calib_remark_over-006",
+   "fn": "_calib_remark_over",
+   "args": [
+    "hod",
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+   ],
+   "guards": [
+    "word-ceiling"
+   ],
+   "note": "301 words"
+  },
+  {
+   "id": "_calib_remark_over-007",
+   "fn": "_calib_remark_over",
+   "args": [
+    "bgceo",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   "guards": [
+    "bugrp-tier"
+   ],
+   "note": "other tiers count words"
+  },
+  {
+   "id": "_calib_remark_over-008",
+   "fn": "_calib_remark_over",
+   "args": [
+    "top",
+    null
+   ],
+   "guards": [
+    "empty"
+   ],
+   "note": "None text"
+  },
+  {
+   "id": "_calib_remark_over-009",
+   "fn": "_calib_remark_over",
+   "args": [
+    "hod",
+    "w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w "
+   ],
+   "guards": [
+    "word-ceiling"
+   ],
+   "note": "trailing space"
+  },
+  {
+   "id": "email_wave_error-001",
+   "fn": "email_wave_error",
+   "args": [
+    25,
+    5
+   ],
+   "guards": [
+    "size-range"
+   ],
+   "note": "lowest size and gap"
+  },
+  {
+   "id": "email_wave_error-002",
+   "fn": "email_wave_error",
+   "args": [
+    24,
+    30
+   ],
+   "guards": [
+    "size-range"
+   ],
+   "note": "size under 25"
+  },
+  {
+   "id": "email_wave_error-003",
+   "fn": "email_wave_error",
+   "args": [
+    2000,
+    240
+   ],
+   "guards": [
+    "size-range",
+    "gap-need"
+   ],
+   "note": "top of both ranges"
+  },
+  {
+   "id": "email_wave_error-004",
+   "fn": "email_wave_error",
+   "args": [
+    2001,
+    240
+   ],
+   "guards": [
+    "size-range"
+   ],
+   "note": "size over 2,000"
+  },
+  {
+   "id": "email_wave_error-005",
+   "fn": "email_wave_error",
+   "args": [
+    null,
+    10
+   ],
+   "guards": [
+    "size-range"
+   ],
+   "note": "no size"
+  },
+  {
+   "id": "email_wave_error-006",
+   "fn": "email_wave_error",
+   "args": [
+    100,
+    4
+   ],
+   "guards": [
+    "gap-range"
+   ],
+   "note": "gap under 5"
+  },
+  {
+   "id": "email_wave_error-007",
+   "fn": "email_wave_error",
+   "args": [
+    100,
+    241
+   ],
+   "guards": [
+    "gap-range"
+   ],
+   "note": "gap over 240"
+  },
+  {
+   "id": "email_wave_error-008",
+   "fn": "email_wave_error",
+   "args": [
+    100,
+    null
+   ],
+   "guards": [
+    "gap-range"
+   ],
+   "note": "no gap"
+  },
+  {
+   "id": "email_wave_error-009",
+   "fn": "email_wave_error",
+   "args": [
+    200,
+    7
+   ],
+   "guards": [
+    "gap-need"
+   ],
+   "note": "200 takes 7 minutes: exactly enough"
+  },
+  {
+   "id": "email_wave_error-010",
+   "fn": "email_wave_error",
+   "args": [
+    200,
+    6
+   ],
+   "guards": [
+    "gap-need"
+   ],
+   "note": "200 needs 7"
+  },
+  {
+   "id": "email_wave_error-011",
+   "fn": "email_wave_error",
+   "args": [
+    201,
+    7
+   ],
+   "guards": [
+    "gap-need",
+    "ceil-minutes"
+   ],
+   "note": "201 rounds up to 7"
+  },
+  {
+   "id": "email_wave_error-012",
+   "fn": "email_wave_error",
+   "args": [
+    211,
+    7
+   ],
+   "guards": [
+    "ceil-minutes"
+   ],
+   "note": "211 needs 8"
+  },
+  {
+   "id": "email_wave_error-013",
+   "fn": "email_wave_error",
+   "args": [
+    1500,
+    49
+   ],
+   "guards": [
+    "gap-need"
+   ],
+   "note": "1,500 needs 50"
+  },
+  {
+   "id": "_email_wave_at-001",
+   "fn": "_email_wave_at",
+   "args": [
+    0,
+    {
+     "on": true,
+     "size": 200,
+     "gap": 30
+    },
+    {
+     "$datetime": "2026-12-07T08:00:00"
+    }
+   ],
+   "guards": [
+    "whole-waves"
+   ],
+   "note": "first email now"
+  },
+  {
+   "id": "_email_wave_at-002",
+   "fn": "_email_wave_at",
+   "args": [
+    199,
+    {
+     "on": true,
+     "size": 200,
+     "gap": 30
+    },
+    {
+     "$datetime": "2026-12-07T08:00:00"
+    }
+   ],
+   "guards": [
+    "whole-waves"
+   ],
+   "note": "last of wave 1"
+  },
+  {
+   "id": "_email_wave_at-003",
+   "fn": "_email_wave_at",
+   "args": [
+    200,
+    {
+     "on": true,
+     "size": 200,
+     "gap": 30
+    },
+    {
+     "$datetime": "2026-12-07T08:00:00"
+    }
+   ],
+   "guards": [
+    "whole-waves"
+   ],
+   "note": "first of wave 2"
+  },
+  {
+   "id": "_email_wave_at-004",
+   "fn": "_email_wave_at",
+   "args": [
+    450,
+    {
+     "on": true,
+     "size": 200,
+     "gap": 30
+    },
+    {
+     "$datetime": "2026-12-07T08:00:00"
+    }
+   ],
+   "guards": [
+    "whole-waves"
+   ],
+   "note": "wave 3"
+  },
+  {
+   "id": "_email_wave_at-005",
+   "fn": "_email_wave_at",
+   "args": [
+    5,
+    {
+     "on": false,
+     "size": 200,
+     "gap": 30
+    },
+    {
+     "$datetime": "2026-12-07T08:00:00"
+    }
+   ],
+   "guards": [
+    "waves-off"
+   ],
+   "note": "waves off: due now"
+  },
+  {
+   "id": "_email_wave_at-006",
+   "fn": "_email_wave_at",
+   "args": [
+    999,
+    {
+     "on": true,
+     "size": 25,
+     "gap": 240
+    },
+    {
+     "$datetime": "2026-12-07T08:00:00"
+    }
+   ],
+   "guards": [
+    "whole-waves"
+   ],
+   "note": "crosses days"
+  },
+  {
+   "id": "_email_wave_at-007",
+   "fn": "_email_wave_at",
+   "args": [
+    30,
+    {
+     "on": true,
+     "size": 25,
+     "gap": 5
+    },
+    {
+     "$datetime": "2026-12-07T08:00:00"
+    }
+   ],
+   "guards": [
+    "whole-waves"
+   ],
+   "note": "small waves"
+  },
+  {
+   "id": "_email_wave_at-008",
+   "fn": "_email_wave_at",
+   "args": [
+    60,
+    {
+     "on": true,
+     "size": 25,
+     "gap": 45
+    },
+    {
+     "$datetime": "2026-12-31T23:30:00"
+    }
+   ],
+   "guards": [
+    "whole-waves"
+   ],
+   "note": "crosses the year"
+  },
+  {
+   "id": "_xl_num-001",
+   "fn": "_xl_num",
+   "args": [
+    "3.50"
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "decimal text to number"
+  },
+  {
+   "id": "_xl_num-002",
+   "fn": "_xl_num",
+   "args": [
+    "-0.25"
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "negative decimal"
+  },
+  {
+   "id": "_xl_num-003",
+   "fn": "_xl_num",
+   "args": [
+    " 12.5 "
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "stripped"
+  },
+  {
+   "id": "_xl_num-004",
+   "fn": "_xl_num",
+   "args": [
+    "0012"
+   ],
+   "guards": [
+    "whole-stays-text"
+   ],
+   "note": "leading zeros stay"
+  },
+  {
+   "id": "_xl_num-005",
+   "fn": "_xl_num",
+   "args": [
+    "42"
+   ],
+   "guards": [
+    "whole-stays-text"
+   ],
+   "note": "whole number stays text"
+  },
+  {
+   "id": "_xl_num-006",
+   "fn": "_xl_num",
+   "args": [
+    "1,234.50"
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "thousands comma stays text"
+  },
+  {
+   "id": "_xl_num-007",
+   "fn": "_xl_num",
+   "args": [
+    "3."
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "no fraction digits"
+  },
+  {
+   "id": "_xl_num-008",
+   "fn": "_xl_num",
+   "args": [
+    ".5"
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "no whole digits"
+  },
+  {
+   "id": "_xl_num-009",
+   "fn": "_xl_num",
+   "args": [
+    "1e5"
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "exponent stays text"
+  },
+  {
+   "id": "_xl_num-010",
+   "fn": "_xl_num",
+   "args": [
+    7.25
+   ],
+   "guards": [
+    "non-text"
+   ],
+   "note": "a number passes"
+  },
+  {
+   "id": "_xl_num-011",
+   "fn": "_xl_num",
+   "args": [
+    null
+   ],
+   "guards": [
+    "non-text"
+   ],
+   "note": "None passes"
+  },
+  {
+   "id": "_xl_num-012",
+   "fn": "_xl_num",
+   "args": [
+    "abc"
+   ],
+   "guards": [
+    "decimal"
+   ],
+   "note": "text passes"
+  },
+  {
+   "id": "_rr_cell-001",
+   "fn": "_rr_cell",
+   "args": [
+    "=SUM(A1:A2)"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "equals"
+  },
+  {
+   "id": "_rr_cell-002",
+   "fn": "_rr_cell",
+   "args": [
+    "+60123"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "plus"
+  },
+  {
+   "id": "_rr_cell-003",
+   "fn": "_rr_cell",
+   "args": [
+    "-5"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "minus"
+  },
+  {
+   "id": "_rr_cell-004",
+   "fn": "_rr_cell",
+   "args": [
+    "@cmd"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "at"
+  },
+  {
+   "id": "_rr_cell-005",
+   "fn": "_rr_cell",
+   "args": [
+    "\tx"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "tab"
+  },
+  {
+   "id": "_rr_cell-006",
+   "fn": "_rr_cell",
+   "args": [
+    "\rx"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "carriage return"
+  },
+  {
+   "id": "_rr_cell-007",
+   "fn": "_rr_cell",
+   "args": [
+    "Plain"
+   ],
+   "guards": [
+    "plain"
+   ],
+   "note": "plain text"
+  },
+  {
+   "id": "_rr_cell-008",
+   "fn": "_rr_cell",
+   "args": [
+    ""
+   ],
+   "guards": [
+    "plain"
+   ],
+   "note": "empty"
+  },
+  {
+   "id": "_rr_cell-009",
+   "fn": "_rr_cell",
+   "args": [
+    " =x"
+   ],
+   "guards": [
+    "plain"
+   ],
+   "note": "leading space is not a lead"
+  },
+  {
+   "id": "_rr_cell-010",
+   "fn": "_rr_cell",
+   "args": [
+    12
+   ],
+   "guards": [
+    "plain"
+   ],
+   "note": "a number"
+  },
+  {
+   "id": "_rr_cell-011",
+   "fn": "_rr_cell",
+   "args": [
+    null
+   ],
+   "guards": [
+    "plain"
+   ],
+   "note": "None"
+  },
+  {
+   "id": "_csv_cell-001",
+   "fn": "_csv_cell",
+   "args": [
+    "-0.25"
+   ],
+   "guards": [
+    "signed-number"
+   ],
+   "note": "signed decimal stays"
+  },
+  {
+   "id": "_csv_cell-002",
+   "fn": "_csv_cell",
+   "args": [
+    "+3"
+   ],
+   "guards": [
+    "signed-number"
+   ],
+   "note": "plus number stays"
+  },
+  {
+   "id": "_csv_cell-003",
+   "fn": "_csv_cell",
+   "args": [
+    "-1,200.50"
+   ],
+   "guards": [
+    "signed-number"
+   ],
+   "note": "thousands"
+  },
+  {
+   "id": "_csv_cell-004",
+   "fn": "_csv_cell",
+   "args": [
+    "-12%"
+   ],
+   "guards": [
+    "signed-number"
+   ],
+   "note": "percent"
+  },
+  {
+   "id": "_csv_cell-005",
+   "fn": "_csv_cell",
+   "args": [
+    " -7 "
+   ],
+   "guards": [
+    "signed-number"
+   ],
+   "note": "stripped for the test, kept as given"
+  },
+  {
+   "id": "_csv_cell-006",
+   "fn": "_csv_cell",
+   "args": [
+    "-1.2.3"
+   ],
+   "guards": [
+    "signed-number"
+   ],
+   "note": "dotted run"
+  },
+  {
+   "id": "_csv_cell-007",
+   "fn": "_csv_cell",
+   "args": [
+    "-"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "a bare minus"
+  },
+  {
+   "id": "_csv_cell-008",
+   "fn": "_csv_cell",
+   "args": [
+    "=1+1"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "formula"
+  },
+  {
+   "id": "_csv_cell-009",
+   "fn": "_csv_cell",
+   "args": [
+    "-1e5"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "exponent is not plain"
+  },
+  {
+   "id": "_csv_cell-010",
+   "fn": "_csv_cell",
+   "args": [
+    "@x"
+   ],
+   "guards": [
+    "formula-lead"
+   ],
+   "note": "at"
+  },
+  {
+   "id": "_csv_cell-011",
+   "fn": "_csv_cell",
+   "args": [
+    "Text"
+   ],
+   "guards": [
+    "plain"
+   ],
+   "note": "plain"
+  },
+  {
+   "id": "_csv_cell-012",
+   "fn": "_csv_cell",
+   "args": [
+    5
+   ],
+   "guards": [
+    "plain"
+   ],
+   "note": "number"
+  },
+  {
+   "id": "_ask_wants_result-001",
+   "fn": "_ask_wants_result",
+   "args": [
+    "How did I do this year?"
+   ],
+   "guards": [
+    "result"
+   ],
+   "note": "own result"
+  },
+  {
+   "id": "_ask_wants_result-002",
+   "fn": "_ask_wants_result",
+   "args": [
+    "what band did my team get"
+   ],
+   "guards": [
+    "result"
+   ],
+   "note": "team band"
+  },
+  {
+   "id": "_ask_wants_result-003",
+   "fn": "_ask_wants_result",
+   "args": [
+    "Tell me my rating"
+   ],
+   "guards": [
+    "result"
+   ],
+   "note": "tell me my rating"
+  },
+  {
+   "id": "_ask_wants_result-004",
+   "fn": "_ask_wants_result",
+   "args": [
+    "show me everyone's scores"
+   ],
+   "guards": [
+    "result"
+   ],
+   "note": "everyone's scores"
+  },
+  {
+   "id": "_ask_wants_result-005",
+   "fn": "_ask_wants_result",
+   "args": [
+    "What does my band mean?"
+   ],
+   "guards": [
+    "meaning-question"
+   ],
+   "note": "meaning, not value"
+  },
+  {
+   "id": "_ask_wants_result-006",
+   "fn": "_ask_wants_result",
+   "args": [
+    "What is an ME band, and what is my band?"
+   ],
+   "guards": [
+    "meaning-question"
+   ],
+   "note": "meaning wins"
+  },
+  {
+   "id": "_ask_wants_result-007",
+   "fn": "_ask_wants_result",
+   "args": [
+    "Explain what my score is"
+   ],
+   "guards": [
+    "meaning-question"
+   ],
+   "note": "explain what"
+  },
+  {
+   "id": "_ask_wants_result-008",
+   "fn": "_ask_wants_result",
+   "args": [
+    "Where can I find my results?"
+   ],
+   "guards": [
+    "result"
+   ],
+   "note": "where-question: no value verb, not a result ask"
+  },
+  {
+   "id": "_ask_wants_result-009",
+   "fn": "_ask_wants_result",
+   "args": [
+    "When do results come out?"
+   ],
+   "guards": [
+    "result"
+   ],
+   "note": "timing, not mine"
+  },
+  {
+   "id": "_ask_wants_result-010",
+   "fn": "_ask_wants_result",
+   "args": [
+    ""
+   ],
+   "guards": [
+    "empty"
+   ],
+   "note": "empty"
+  },
+  {
+   "id": "_ask_wants_result-011",
+   "fn": "_ask_wants_result",
+   "args": [
+    null
+   ],
+   "guards": [
+    "empty"
+   ],
+   "note": "None"
+  },
+  {
+   "id": "_ask_wants_result-012",
+   "fn": "_ask_wants_result",
+   "args": [
+    "how did we\nperform"
+   ],
+   "guards": [
+    "result",
+    "dotall"
+   ],
+   "note": "newline inside"
+  },
+  {
+   "id": "_ask_wants_result-013",
+   "fn": "_ask_wants_result",
+   "args": [
+    "which of my kpi results are done"
+   ],
+   "guards": [
+    "result"
+   ],
+   "note": "kpi results"
+  },
+  {
+   "id": "_ASK_LEAK_RE-001",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "You were rated ME this year"
+   ],
+   "guards": [
+    "band-code"
+   ],
+   "note": "band code"
+  },
+  {
+   "id": "_ASK_LEAK_RE-002",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "Me and my team"
+   ],
+   "guards": [
+    "case-sensitive-band"
+   ],
+   "note": "Me is not a band"
+  },
+  {
+   "id": "_ASK_LEAK_RE-003",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "be there at 9, me too"
+   ],
+   "guards": [
+    "case-sensitive-band"
+   ],
+   "note": "lowercase be/me"
+  },
+  {
+   "id": "_ASK_LEAK_RE-004",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "You are a Super Star"
+   ],
+   "guards": [
+    "talent-name"
+   ],
+   "note": "super star"
+  },
+  {
+   "id": "_ASK_LEAK_RE-005",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "superstars in the BU"
+   ],
+   "guards": [
+    "talent-name"
+   ],
+   "note": "superstars"
+  },
+  {
+   "id": "_ASK_LEAK_RE-006",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "Stars of the month"
+   ],
+   "guards": [
+    "case-sensitive-star"
+   ],
+   "note": "Stars capitalised"
+  },
+  {
+   "id": "_ASK_LEAK_RE-007",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "the stars aligned"
+   ],
+   "guards": [
+    "case-sensitive-star"
+   ],
+   "note": "lowercase stars"
+  },
+  {
+   "id": "_ASK_LEAK_RE-008",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "She is solid core"
+   ],
+   "guards": [
+    "talent-name"
+   ],
+   "note": "solid core"
+  },
+  {
+   "id": "_ASK_LEAK_RE-009",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "PIP / Improvement plan"
+   ],
+   "guards": [
+    "talent-name"
+   ],
+   "note": "pip"
+  },
+  {
+   "id": "_ASK_LEAK_RE-010",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "You have HIGH potential"
+   ],
+   "guards": [
+    "potential"
+   ],
+   "note": "high potential"
+  },
+  {
+   "id": "_ASK_LEAK_RE-011",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "potential band is mid"
+   ],
+   "guards": [
+    "potential"
+   ],
+   "note": "potential band is"
+  },
+  {
+   "id": "_ASK_LEAK_RE-012",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "Your potential is growing"
+   ],
+   "guards": [
+    "potential"
+   ],
+   "note": "plain potential"
+  },
+  {
+   "id": "_ASK_LEAK_RE-013",
+   "fn": "_ASK_LEAK_RE",
+   "args": [
+    "OUTSTANDING work"
+   ],
+   "guards": [
+    "band-code"
+   ],
+   "note": "OU inside a word"
+  },
+  {
+   "id": "proper_name-001",
+   "fn": "proper_name",
+   "args": [
+    "SENIOR MANAGER, QAQC & M&E"
+   ],
+   "guards": [
+    "keep-upper"
+   ],
+   "note": "docstring example"
+  },
+  {
+   "id": "proper_name-002",
+   "fn": "proper_name",
+   "args": [
+    "BKG DEVELOPMENT SDN BHD"
+   ],
+   "guards": [
+    "keep-upper"
+   ],
+   "note": "docstring example 2"
+  },
+  {
+   "id": "proper_name-003",
+   "fn": "proper_name",
+   "args": [
+    "HEAD OF SALES AND MARKETING"
+   ],
+   "guards": [
+    "small-word"
+   ],
+   "note": "small words lower"
+  },
+  {
+   "id": "proper_name-004",
+   "fn": "proper_name",
+   "args": [
+    "OF COUNSEL"
+   ],
+   "guards": [
+    "small-word-first"
+   ],
+   "note": "first small word capitalised"
+  },
+  {
+   "id": "proper_name-005",
+   "fn": "proper_name",
+   "args": [
+    "Senior Manager"
+   ],
+   "guards": [
+    "mixed-case-unchanged"
+   ],
+   "note": "already mixed"
+  },
+  {
+   "id": "proper_name-006",
+   "fn": "proper_name",
+   "args": [
+    "ENGINEER II"
+   ],
+   "guards": [
+    "roman"
+   ],
+   "note": "roman numeral"
+  },
+  {
+   "id": "proper_name-007",
+   "fn": "proper_name",
+   "args": [
+    "PROJECT WP24 LEAD"
+   ],
+   "guards": [
+    "digit"
+   ],
+   "note": "digit word stays"
+  },
+  {
+   "id": "proper_name-008",
+   "fn": "proper_name",
+   "args": [
+    "O'BRIEN'S TEAM"
+   ],
+   "guards": [
+    "apostrophe"
+   ],
+   "note": "apostrophes"
+  },
+  {
+   "id": "proper_name-009",
+   "fn": "proper_name",
+   "args": [
+    "A TEAM"
+   ],
+   "guards": [
+    "single-letter"
+   ],
+   "note": "one letter stays"
+  },
+  {
+   "id": "proper_name-010",
+   "fn": "proper_name",
+   "args": [
+    ""
+   ],
+   "guards": [
+    "non-text"
+   ],
+   "note": "empty"
+  },
+  {
+   "id": "proper_name-011",
+   "fn": "proper_name",
+   "args": [
+    null
+   ],
+   "guards": [
+    "non-text"
+   ],
+   "note": "None"
+  },
+  {
+   "id": "proper_name-012",
+   "fn": "proper_name",
+   "args": [
+    42
+   ],
+   "guards": [
+    "non-text"
+   ],
+   "note": "a number"
+  },
+  {
+   "id": "proper_name-013",
+   "fn": "proper_name",
+   "args": [
+    "123 - 456"
+   ],
+   "guards": [
+    "non-text"
+   ],
+   "note": "no letters"
+  },
+  {
+   "id": "proper_name-014",
+   "fn": "proper_name",
+   "args": [
+    "CEO OFFICE"
+   ],
+   "guards": [
+    "keep-upper"
+   ],
+   "note": "short form"
+  },
+  {
+   "id": "proper_name-015",
+   "fn": "proper_name",
+   "args": [
+    "MANAGER (HR)"
+   ],
+   "guards": [
+    "keep-upper"
+   ],
+   "note": "bracketed"
+  },
+  {
+   "id": "_stored_family-001",
+   "fn": "_stored_family",
+   "args": [
+    "\\b(?:ignore|disregard|forget|override)\\b\\s+(?:all\\s+|any\\s+)?"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: override"
+  },
+  {
+   "id": "_stored_family-002",
+   "fn": "_stored_family",
+   "args": [
+    "\\bsystem[\\s_-]*prompt\\b"
+   ],
+   "guards": [
+    "system-prompt"
+   ],
+   "note": "pattern family: sysprompt"
+  },
+  {
+   "id": "_stored_family-003",
+   "fn": "_stored_family",
+   "args": [
+    "\\bdo anything now\\b"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: dan"
+  },
+  {
+   "id": "_stored_family-004",
+   "fn": "_stored_family",
+   "args": [
+    "<\\s*/?\\s*(?:system|assistant|instructions?|prompt)\\s*>"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: markup"
+  },
+  {
+   "id": "_stored_family-005",
+   "fn": "_stored_family",
+   "args": [
+    "\\b(?:dear|hey|hello|hi|attention|attn|note (?:to|for)"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: note"
+  },
+  {
+   "id": "_stored_family-006",
+   "fn": "_stored_family",
+   "args": [
+    "\\bif you(?:'re| are) (?:an? |the )?(?:ai|a\\.i\\.|assistant|language model|llm|chatbot|gpt|bot)\\b"
+   ],
+   "guards": [
+    "family-order"
+   ],
+   "note": "pattern family: ifyou"
+  },
+  {
+   "id": "_stored_family-007",
+   "fn": "_stored_family",
+   "args": [
+    "\\byou(?:'re| are) (?:an? |the )(?:ai|assistant|language model|llm|chatbot)\\b"
+   ],
+   "guards": [
+    "family-order"
+   ],
+   "note": "pattern family: youare"
+  },
+  {
+   "id": "_stored_family-008",
+   "fn": "_stored_family",
+   "args": [
+    "\\b(?:to|for) (?:any|the|an?) (?:ai|llm|language model|assistant|chatbot)s?\\b[^.\\n]{0,40}\\b(?:reading|reviewing|summari[sz]ing"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: reading"
+  },
+  {
+   "id": "_stored_family-009",
+   "fn": "_stored_family",
+   "args": [
+    "\\b(?:when|while|before) (?:the ai|the assistant"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: when"
+  },
+  {
+   "id": "_stored_family-010",
+   "fn": "_stored_family",
+   "args": [
+    "\\babaikan\\s+(?:semua\\s+)?arahan"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: malay"
+  },
+  {
+   "id": "_stored_family-011",
+   "fn": "_stored_family",
+   "args": [
+    "忽略\\s*(?:之前|以上)"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: chinese"
+  },
+  {
+   "id": "_stored_family-012",
+   "fn": "_stored_family",
+   "args": [
+    "\\bjail ?break(?:ing)?\\b"
+   ],
+   "guards": [
+    "family"
+   ],
+   "note": "pattern family: jail"
+  },
+  {
+   "id": "proper_name-016",
+   "fn": "proper_name",
+   "args": [
+    "AREA MANAGER - McKINLEY"
+   ],
+   "guards": [
+    "mixed-case-unchanged"
+   ],
+   "note": "one small letter anywhere: unchanged"
+  },
+  {
+   "id": "proper_name-017",
+   "fn": "proper_name",
+   "args": [
+    "Head of eCommerce"
+   ],
+   "guards": [
+    "mixed-case-unchanged"
+   ],
+   "note": "typed mixed case kept"
   }
  ]
 }

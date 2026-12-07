@@ -15,7 +15,11 @@ import sys
 
 import types
 
-from parity_extract import ALLOWED_BUILTINS, declared_modules, load_targets
+import datetime
+import re
+import time  # noqa: F401  (imported here so _cached_import can hand it to datetime.strftime)
+
+from parity_extract import ALLOWED_BUILTINS, declared_modules, declared_names, load_targets
 
 _GUARD = {"on": False}
 _REFUSED_EVENTS = ("sqlite3.connect", "open", "socket.connect", "socket.__new__", "subprocess.Popen", "os.system",
@@ -58,11 +62,23 @@ def _stub(name):
     return refuse
 
 
+_CACHED_IMPORTS = frozenset({"time"})
+
+
+def _cached_import(name, *_a, **_k):
+    if name in _CACHED_IMPORTS and name in sys.modules:
+        return sys.modules[name]
+    raise OutsideWorldRefused("import of %r refused in the sandbox" % (name,))
+
+
 def load(manifest, overrides=None):
     """Namespace of the manifest's definitions. `overrides` maps an entry name to replacement source (used only by
     the falsification tests to run a mutated copy)."""
     overrides = overrides or {}
     safe_builtins = {n: getattr(builtins, n) for n in ALLOWED_BUILTINS if hasattr(builtins, n)}
+    # datetime.strftime looks up `time` through the frame's __import__ (C code, not the extracted source): hand back
+    # only that already-imported module, refuse every other name.
+    safe_builtins["__import__"] = _cached_import
     ns = {"__builtins__": safe_builtins, "__name__": "onehr_extracted"}
     names = {e["name"] for e in manifest["entries"]}
     # Declared modules: a namespace holding ONLY the declared attributes of an already-imported pure module.
@@ -70,6 +86,10 @@ def load(manifest, overrides=None):
     for mod, attrs in modules.items():
         real = sys.modules[mod] if mod in sys.modules else __import__(mod)
         ns[mod] = types.SimpleNamespace(**{a: getattr(real, a) for a in attrs})
+    # Declared bare names (`timedelta` from `from datetime import timedelta`): exactly that attribute, nothing else.
+    for name, dotted in ((manifest.get("declared") or {}).get("names") or {}).items():
+        mod, attr = dotted.rsplit(".", 1)
+        ns[name] = getattr(sys.modules[mod] if mod in sys.modules else __import__(mod), attr)
     with no_outside_world():
         for e in manifest["entries"]:
             src = overrides.get(e["name"], e["source"])
@@ -87,6 +107,23 @@ def load(manifest, overrides=None):
     return ns
 
 
+def decode_arg(v):
+    """Case inputs are JSON. {"$datetime": "2026-12-07T08:00:00"} becomes a naive datetime (what OneHR's _utc_now gives);
+    lists and dicts are decoded inside."""
+    if isinstance(v, dict):
+        if set(v) == {"$datetime"}:
+            return datetime.datetime.fromisoformat(v["$datetime"])
+        return {k: decode_arg(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [decode_arg(x) for x in v]
+    return v
+
+
 def call(ns, fn, args):
+    """Run one case. A compiled-pattern constant (`_ASK_LEAK_RE`) is a case too: whether it finds a match."""
+    args = [decode_arg(a) for a in args]
     with no_outside_world():
-        return ns[fn](*args)
+        target = ns[fn]
+        if isinstance(target, re.Pattern):
+            return target.search(*args) is not None
+        return target(*args)

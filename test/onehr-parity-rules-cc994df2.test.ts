@@ -55,13 +55,15 @@ const mismatches = (impl: Impl, fn: string) => cases.filter((c) => c.fn === fn &
 
 describe('OneHR parity cc994df2, slice 2a: coverage', () => {
   it('ports every scorer target that slice 1 did not', () => {
-    expect([...targets.scorers].sort()).toEqual([...slice1, ...rules].sort());
+    // Slice 2b's scorers are held by onehr-parity-guards-cc994df2.test.ts.
+    expect([...slice1, ...rules].every((r) => targets.scorers.includes(r))).toBe(true);
     expect(manifest.entries.filter((e) => e.role === 'scorer').map((e) => e.name).sort()).toEqual([...targets.scorers].sort());
-    expect(Object.keys(fixture.caseCounts).sort()).toEqual([...targets.scorers].sort());
+    expect(Object.keys(fixture.caseCounts)).toEqual(expect.arrayContaining([...targets.scorers]));
   });
 
   it('records the declared modules and stubs the extracted code may reach', () => {
-    expect(manifest.declared).toEqual({ modules: { math: ['floor', 'isfinite'], json: ['loads'] }, stubs: ['get_thresholds'] });
+    expect(manifest.declared.modules).toMatchObject({ math: ['floor', 'isfinite'], json: ['loads'] });
+    expect(manifest.declared.stubs).toEqual(['get_thresholds']);
   });
 
   it('has guard-tagged cases for every rule', () => {

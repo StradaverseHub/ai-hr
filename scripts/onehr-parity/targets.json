@@ -1,5 +1,5 @@
 {
-  "comment": "What P1 extracts from OneHR. Slice 1: the four scorers the a644fd6 fixture covered, the helpers they call and the tables they read. Slice 2a: scoring and scale, bands and curves, talent and career pure functions. Every free name a target uses must be a target here, a declared module attribute, a declared stub, or a builtin in ALLOWED_BUILTINS, or the extractor refuses. Deferred from 2a: _tb_limits_parse (reads re, Decimal, a computed constant and four helpers: its own slice) and tb_limit_full_msg (not in app.py at cc994df2).",
+  "comment": "What P1 extracts from OneHR. Slice 1: the four scorers the a644fd6 fixture covered, the helpers they call and the tables they read. Slice 2a: scoring and scale, bands and curves, talent and career pure functions. Every free name a target uses must be a target here, a declared module attribute, a declared stub, or a builtin in ALLOWED_BUILTINS, or the extractor refuses. Deferred from 2a: _tb_limits_parse (reads re, Decimal, a computed constant and four helpers: its own slice) and tb_limit_full_msg (not in app.py at cc994df2). Slice 2b: grounding, limits, email, export and guards, plus ai_draft.py as a second file (fileOf). Deferred to 2c: screen_message, screen_file_text, stored_text_refusal (their _screen_variants imports codecs inside the function and reads unicodedata, base64 and computed pattern lists).",
   "file": "app.py",
   "scorers": [
     "pm_rating_mechanism_a",
@@ -19,25 +19,78 @@
     "_career_cap_grades",
     "_jg_rank",
     "tc_ladder_top",
-    "_pm_parse_idp_goals"
+    "_pm_parse_idp_goals",
+    "_remark_grounding_error",
+    "_rewrite_grounding_error",
+    "_calib_remark_over",
+    "email_wave_error",
+    "_email_wave_at",
+    "_xl_num",
+    "_rr_cell",
+    "_csv_cell",
+    "_ask_wants_result",
+    "proper_name",
+    "_stored_family"
   ],
   "helpers": [
     "pm_pct_b_transform",
     "pm_apply_multiple",
-    "_row_get"
+    "_row_get",
+    "_rg_norm",
+    "_rg_words",
+    "_rg_numbers",
+    "email_wave_minutes"
   ],
   "constants": [
     "TALENT_PIP",
     "TALENT_BOX_CATEGORIES",
     "PM_BAND_ORDER",
     "PM_BAND_LABELS",
-    "TC_LADDER_TOP"
+    "TC_LADDER_TOP",
+    "_RG_STOP",
+    "_RG_APPROVE_RE",
+    "_RG_NUMWORDS",
+    "CALIB_REMARK_MAX_CHARS",
+    "_REVIEW_REMARK_MAX_WORDS",
+    "OUTBOX_PER_MIN",
+    "EMAIL_WAVE_SIZE_RANGE",
+    "EMAIL_WAVE_GAP_RANGE",
+    "_XL_DECIMAL_RE",
+    "_CSV_PLAIN_NUMBER_RE",
+    "_RR_EXPORT_HEADER",
+    "_ASK_RESULT_RE",
+    "_ASK_MEANING_RE",
+    "_ASK_LEAK_RE",
+    "PROPER_KEEP_UPPER",
+    "PROPER_SMALL",
+    "PROPER_ROMAN",
+    "_PROPER_SPLIT",
+    "STORE_BLOCK"
   ],
   "modules": {
-    "math": ["floor", "isfinite"],
-    "json": ["loads"]
+    "math": [
+      "floor",
+      "isfinite"
+    ],
+    "json": [
+      "loads"
+    ],
+    "re": [
+      "compile",
+      "search",
+      "findall",
+      "I",
+      "S"
+    ]
   },
   "stubs": [
     "get_thresholds"
-  ]
+  ],
+  "names": {
+    "timedelta": "datetime.timedelta"
+  },
+  "fileOf": {
+    "_stored_family": "ai_draft.py",
+    "STORE_BLOCK": "ai_draft.py"
+  }
 }

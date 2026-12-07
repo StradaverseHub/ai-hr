@@ -81,7 +81,7 @@ class ManifestTest(unittest.TestCase):
                          os.path.isfile(os.path.join(ONEHR_REPO, ".git")),
                          "OneHR checkout not present (set ONEHR_REPO)")
     def test_manifest_matches_baseline_source(self):
-        src = parity_extract.read_source(repo=ONEHR_REPO, sha=SHA)
+        src = parity_extract.read_sources(repo=ONEHR_REPO, sha=SHA)
         fresh = parity_extract.extract(src, SHA)
         self.assertEqual(fresh["provenance"]["fileSha256"], MANIFEST["provenance"]["fileSha256"])
         strip = lambda m: [{k: v for k, v in e.items()} for e in m["entries"]]
@@ -172,7 +172,14 @@ class DatabaseGuardTest(unittest.TestCase):
         ns = parity_sandbox.load(MANIFEST)
         for name in ("DB_PATH", "get_db", "open", "__import__", "exec", "eval"):
             self.assertNotIn(name, ns)
-            self.assertNotIn(name, ns["__builtins__"])
+            if name != "__import__":
+                self.assertNotIn(name, ns["__builtins__"])
+        # __import__ is the cached one datetime.strftime needs: `time` only, already imported; nothing else.
+        imp = ns["__builtins__"]["__import__"]
+        self.assertIs(imp("time"), sys.modules["time"])
+        for name in ("os", "sqlite3", "subprocess", "socket", "app"):
+            with self.assertRaises(parity_sandbox.OutsideWorldRefused):
+                imp(name)
         for mod in ("flask", "app"):
             self.assertNotIn(mod, sys.modules)
 
@@ -188,7 +195,7 @@ class DatabaseGuardTest(unittest.TestCase):
 class FixtureTest(unittest.TestCase):
     def test_case_counts(self):
         counts = FIXTURE["caseCounts"]
-        self.assertEqual(set(counts), set(SCORERS))
+        self.assertEqual(set(counts), set(SCORERS) | PATTERN_CASES)
         for fn in SCORERS:
             self.assertGreaterEqual(counts[fn], 15 if fn in SLICE1 else 6, fn)
 
@@ -313,7 +320,47 @@ MUTATIONS = [
      "max-goals"),
     ("_pm_parse_idp_goals", 'clean(item.get("title"), 120)', 'clean(item.get("title"), 200)', "_pm_parse_idp_goals",
      "caps"),
+    # slice 2b
+    ("_remark_grounding_error", "bad_nums = sorted(nums - _rg_numbers(src))", "bad_nums = []", "_remark_grounding_error",
+     "invented-figure"),
+    ("_remark_grounding_error", "allowed = max(floor, int(len(words) * ratio))",
+     "allowed = max(floor, int(len(words) * ratio)) + 1", "_remark_grounding_error", "novel-allowance"),
+    ("_remark_grounding_error", 'src += " " + prev', 'src += ""', "_remark_grounding_error", "approved-draft"),
+    ("_remark_grounding_error", "users = users if strict else users[-10:]", "users = users[-10:]",
+     "_remark_grounding_error", "strict-window"),
+    ("_remark_grounding_error", "if not strict:\n        src +=", "if True:\n        src +=", "_remark_grounding_error",
+     "strict-no-tool"),
+    ("_remark_grounding_error", '"NOT SAVED --" not in', 'True or "NOT SAVED --" not in', "_remark_grounding_error",
+     "skip-refusal"),
+    ("_rg_numbers", 'out.add(("%.4f" % f).rstrip("0").rstrip("."))', "out.add(t)", "_remark_grounding_error",
+     "grounded"),
+    ("_rewrite_grounding_error", 'if not (draft_text or "").strip():', "if False:", "_rewrite_grounding_error",
+     "empty-draft"),
+    ("_rewrite_grounding_error", "ratio=0.45", "ratio=0.25", "_rewrite_grounding_error", "rewrite-ratio"),
+    ("_calib_remark_over", '("buceo", "bugrp")', '("buceo",)', "_calib_remark_over", "bugrp-tier"),
+    ("_calib_remark_over", "len(t) > CALIB_REMARK_MAX_CHARS", "len(t) >= CALIB_REMARK_MAX_CHARS", "_calib_remark_over",
+     "char-ceiling"),
+    ("_calib_remark_over", "n > _REVIEW_REMARK_MAX_WORDS", "n >= _REVIEW_REMARK_MAX_WORDS", "_calib_remark_over",
+     "word-ceiling"),
+    ("email_wave_error", "not lo <= size <= hi", "not lo < size <= hi", "email_wave_error", "size-range"),
+    ("email_wave_error", "if gap < need:", "if gap <= need:", "email_wave_error", "gap-need"),
+    ("email_wave_minutes", "-(-int(size) // OUTBOX_PER_MIN)", "int(size) // OUTBOX_PER_MIN", "email_wave_error",
+     "ceil-minutes"),
+    ("_email_wave_at", '(i // rules["size"])', '(i / rules["size"])', "_email_wave_at", "whole-waves"),
+    ("_email_wave_at", 'if not rules["on"]:', "if False:", "_email_wave_at", "waves-off"),
+    ("_XL_DECIMAL_RE", r'r"^-?\d+\.\d+$"', r'r"^-?\d+(\.\d+)?$"', "_xl_num", "whole-stays-text"),
+    ("_rr_cell", '"@", ', "", "_rr_cell", "formula-lead"),
+    ("_csv_cell", "_CSV_PLAIN_NUMBER_RE.match(v.strip())", "False", "_csv_cell", "signed-number"),
+    ("_ask_wants_result", ' and not _ASK_MEANING_RE.search(msg or "")', "", "_ask_wants_result", "meaning-question"),
+    ("_ASK_LEAK_RE", r"(?-i:\b(UA|BE|ME|AE|OU)\b)", r"\b(UA|BE|ME|AE|OU)\b", "_ASK_LEAK_RE", "case-sensitive-band"),
+    ("proper_name", "or w in PROPER_KEEP_UPPER", "", "proper_name", "keep-upper"),
+    ("proper_name", "not first and ", "", "proper_name", "small-word-first"),
+    ("proper_name", "any(c.islower() for c in s) or ", "", "proper_name", "mixed-case-unchanged"),
+    ("_stored_family", 'if "if you" in t:', 'if "if you" in t and False:', "_stored_family", "family-order"),
+    ("_stored_family", r't.startswith(r"\bsystem[\s_-]*prompt")', "False", "_stored_family", "system-prompt"),
 ]
+# Pattern constants checked as cases of their own (a case asks whether the pattern finds a match).
+PATTERN_CASES = {"_ASK_LEAK_RE"}
 
 
 class FalsificationTest(unittest.TestCase):
@@ -335,7 +382,7 @@ class FalsificationTest(unittest.TestCase):
                                 "caught, but not by a case tagged %s" % guard)
 
     def test_every_scorer_is_falsified(self):
-        self.assertEqual({m[3] for m in MUTATIONS}, set(SCORERS))
+        self.assertEqual({m[3] for m in MUTATIONS}, set(SCORERS) | PATTERN_CASES)
 
 
 if __name__ == "__main__":

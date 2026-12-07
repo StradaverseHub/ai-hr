@@ -120,8 +120,39 @@ Deferred out of 2a: `_tb_limits_parse` (reads `re`, `Decimal`, a computed consta
 helpers: its own piece) and `tb_limit_full_msg` (no such function in `app.py` at `cc994df2`). Both drift records were
 re-run over all 26 targets: none of the 2a functions changed 209efb7f -> cc994df2 -> c18c8cec.
 
-## Next (slice 2b)
+## Slice 2b: grounding, limits, email, export, guards (7 Dec 2026)
 
-Grounding, limits, email, export and guards from the plan's ranked list, plus `ai_draft.py` as a second source file
-(`file` per target, `fileSha256` per file). `_ASK_LEAK_RE` needs `re`: declare it as a module with only `fullmatch` /
-`search`, or compile the literal pattern.
+11 scorers at `cc994df2` (`_remark_grounding_error`, `_rewrite_grounding_error`, `_calib_remark_over`,
+`email_wave_error`, `_email_wave_at`, `_xl_num`, `_rr_cell`, `_csv_cell`, `_ask_wants_result`, `proper_name`, and
+`_stored_family` from `ai_draft.py`), 4 helpers (`_rg_norm`, `_rg_words`, `_rg_numbers`, `email_wave_minutes`) and 19
+constants, among them `_RR_EXPORT_HEADER` (44 columns) and the pattern `_ASK_LEAK_RE`, which has cases of its own (a
+case asks whether it finds a match). 152 new cases (426 in all); 27 Python mutations and 15 TypeScript mutants, each
+caught on its tagged case.
+
+Extractor 1.2.0:
+- `fileOf` in `targets.json` puts a target in another file (`ai_draft.py`); the manifest records `file` per entry and
+  `provenance.files` {file: SHA256} (`fileSha256` stays the default file's). `read_sources` reads each file with
+  `git show`; drift takes {file: bytes}, or one local file holding every target.
+- A constant may be `re.compile(<literal pattern>, <declared re flags>)`, `frozenset(...)` / `set` / `tuple` of
+  literals, or `"words".split()`; nothing else is called. `re` is declared with `compile`, `search`, `findall`, `I`, `S`.
+- `names`: a bare name imported from a pure module (`timedelta` -> `datetime.timedelta`). Case inputs may hold
+  `{"$datetime": "..."}` (a naive UTC datetime).
+- `format` and `next` join ALLOWED_BUILTINS. The sandbox's `__import__` hands back only the already-imported `time`
+  (C `datetime.strftime` looks it up) and refuses every other name.
+
+TS port: `packs/performance/onehr/source-guards.ts`, held by `test/onehr-parity-guards-cc994df2.test.ts`.
+`_ASK_LEAK_RE`'s case-sensitive `(?-i:...)` groups are a second, case-sensitive regex. Known Python/JS differences
+no case covers: Python's `\d`, `\b`, `\s` and `str.split()` are Unicode-aware (Arabic-Indic digits, `\x1c`-`\x1f`);
+`re.I` folds the long s and Kelvin sign; `%.4f` rounds an exact tie to even where `toFixed` rounds up, and `toFixed`
+turns 1e21 and over into an exponent.
+
+Drift: both records cover all 60 targets. 209efb7f -> cc994df2: `PROPER_KEEP_UPPER` changed (SDSB, SMSB added), no case
+changed, decided `port` under D1. cc994df2 -> c18c8cec: nothing changed, 426 cases equal.
+
+## Next (slice 2c)
+
+`screen_message`, `screen_file_text`, `stored_text_refusal` (`ai_draft.py`). Their `_screen_variants` runs
+`import codecs` inside the function and reads `unicodedata`, `base64`, the `_LEET` translate table and pattern lists
+built by comprehension (`_INJECTION_C`, `_FILE_INJECTION_C`): each needs a declared module or a literal-table form
+first. Also still open from 2a: `_tb_limits_parse` (re, Decimal, a generator-built constant, four helpers) and
+`tb_limit_full_msg` (not in `app.py` at `cc994df2`).

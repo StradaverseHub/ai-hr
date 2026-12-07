@@ -3,19 +3,48 @@
   "onehrCommit": "cc994df2",
   "file": "app.py",
   "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
-  "extractorVersion": "1.1.0",
-  "extractedAtMYT": "2026-12-07T17:04:00+08:00",
+  "files": {
+   "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
+   "ai_draft.py": "9fe4614ba0892b654bfd47adff1a2678d89cb08d309a5765754127afca1538e7"
+  },
+  "extractorVersion": "1.2.0",
+  "extractedAtMYT": "2026-12-07T17:19:23+08:00",
   "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run.",
   "functions": {
+   "PROPER_KEEP_UPPER": "4af7b1c25e32ec71f83a8c834e42df5c3edb4a89f9705a212a5ac87430e26d0d",
+   "PROPER_SMALL": "82b99a470e4314a8b8d96b32470e3399810704ce4bc3c1b4d1a503c95023ac2c",
+   "PROPER_ROMAN": "9b8f21fee52bf845cfdfdf4b39ccf7f68e837bf5f190171ffb46fc31d4d87422",
+   "_PROPER_SPLIT": "8dd040d1e699d8180b1a0d66c217f2a8508c845d49bd267f4fe504ecb0d8fd1e",
+   "CALIB_REMARK_MAX_CHARS": "03f9e59626cd7873bf74dec5b5d6c0e9492a632e6b0f7563115ff346709fe7fc",
+   "OUTBOX_PER_MIN": "fa15de840f35feaedab1ffaf64f2ae34eca312892a1a1db43c3c96ebb032d273",
+   "EMAIL_WAVE_SIZE_RANGE": "52e0587d4478fa4b59305cfc973e00bc099ff2fb4ef34aa452fecf61d0bfe830",
+   "EMAIL_WAVE_GAP_RANGE": "8d9bb2cec39ebb721cabd9464125bd661c2c6060dc4a621641f09e51984d1d3e",
+   "_ASK_RESULT_RE": "fd0475d95deb71bc3c0000135b0403909ee88e2919087f59ca5d09a25f3436c3",
+   "_ASK_MEANING_RE": "ec0e6396ffd0de1bf0f1ae87bc7bf222f79d3d5078c0eba4f853fa64fadb49ad",
+   "_ASK_LEAK_RE": "5811a792c8c97bf7a1bb27ab022660b598d1af932d60b3a49ecb442385061087",
    "PM_BAND_LABELS": "a641daca3b3b3b212b8d29841414f02784294de73829f74398dcf3ad2a82ff58",
    "PM_BAND_ORDER": "a3fd87b248de5577729f9972b33ff96da6a1cf1981152c058b453a412845124b",
    "TALENT_PIP": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
    "TALENT_BOX_CATEGORIES": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
    "TC_LADDER_TOP": "9a00a45a837af088f5c15b076b2a6b447a40f9b838096e2a2d431da88a83466b",
+   "_REVIEW_REMARK_MAX_WORDS": "a42ef82cef24a2bd2e8cc5b435dfddcaeae5656ac112060c2a88f7dbcd6e3842",
+   "_RG_STOP": "7c03ea8c3e145c309a9075843b6e370d40bc3362dd2ec3612dccd58777ea4212",
+   "_RG_APPROVE_RE": "7d380252005a2689e730e9de9d5adbb9e57826991e67d3aaf92b743ad018f109",
+   "_RG_NUMWORDS": "458f56d899a879fa955b8106ee2d7b96a2956e28aacbcc8e2b67fc25f1a18059",
+   "_XL_DECIMAL_RE": "3cd36d164cc68fffb2cdbf35d465868c0440743d8c82bc910b71cb63c962bef4",
+   "_CSV_PLAIN_NUMBER_RE": "d166a7e9fa0e5c04fe4204a6812c8d132c7253ff9d99dc4e2ae3a62da5589850",
+   "_RR_EXPORT_HEADER": "d0cdf6eeec579d8d1af211cf724f835726dd631da78d6dcd2774ad34cf25a65a",
+   "STORE_BLOCK": "3d003ffcf1f87adc6be10af0c35afd16880e04e0cb3421c6f419e675011a12cb",
    "bu_blend_n": "9a6fc19e4d8755f03648876578a0e4507b5a2c4ff42757d3b82fe51ef632ca7d",
+   "proper_name": "4a704296a23782632ce3a3f263b762e021d84a459410b078acaebbb453fd85aa",
+   "_calib_remark_over": "fbd708dc46a69d5407c2674944768f234ba51cdd5d619abb55f0777fae50dc73",
+   "email_wave_minutes": "192565bc710702c2ab1af4b126302b1a4a31f3b49f205d1ecffd1a0564e5d414",
+   "email_wave_error": "a3ac99ce44c27eb38e0f296a0badff9cb1dae9f3291b938b9350815d795ec352",
+   "_email_wave_at": "1cd21ef7cd8ef07ea0f9d46a3d58ae871ecfc1437761358bc7356db748879fcd",
    "_row_get": "fc6f5e3793beeb13073c1ad73a3127091b65584fa7a3cc57823d1d2449e43c88",
    "potential_band": "eb534cdc775de7bc36e7c1ea45a9ef52413fcd877db9f8011ca0f0e0701563da",
    "_jg_rank": "61c7b70c151b469dde4718e6548ace65a5933519cfbdee51e2ed9e55e65eda49",
+   "_ask_wants_result": "91dc7f60fd4a00271d5fbe2bd2c9f6e3b30d93edfc9ec870bed214babdaa5b38",
    "pm_rating_mechanism_a": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
    "pm_pct_b_transform": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
    "pm_pct_mechanism_b_base": "3fe3c0aea0f36e8057d30d1bc2e8165771143e1a2e8c87681eec61f36a6afff7",
@@ -31,8 +60,17 @@
    "pm_scale_error": "7a9288b2a02bfb823827a3cc05c10249c1705dfb387f7ae5e883a6717e29babc",
    "pm_ladder_monotonic": "eff96b9d66311689143c0397c5c08db1dd23425879a740e9f38fb1be700412ea",
    "_career_cap_grades": "ee752385ff575b6a0b23e7be508316c5f2147e2bab2bffb28dcc4108b4777272",
+   "_rg_norm": "008cc05af6eae48b60151e21c3b2f2753bf647d05756ee3928f673ff489ebf3a",
+   "_rg_words": "4e006aa7bcd927ed299438b3cec2ec52d8f45dcf682c0ba4ee761b5343dc00fe",
+   "_rg_numbers": "dac0a1b67ef41d1e537b176b222dd5ffc15210ef88eceebc50652638aa6042af",
+   "_remark_grounding_error": "ea0038084d86dd8ffd48a089da2fa4de9780495f4d61f2d392d79953e42d6119",
+   "_rewrite_grounding_error": "9585ee56da157731caa99135b992b8cbd2c78f7934511beee763d5c075596f6e",
    "_pm_parse_idp_goals": "169bb8b73092c01e42d02122ce6a1f752e44390326e3001f4c50881bcfa13c9f",
-   "calib_suggest": "0836dd7c011a53a532b154f8985c4dea1445dfb82226bf4d71bb6e7e9244fb57"
+   "calib_suggest": "0836dd7c011a53a532b154f8985c4dea1445dfb82226bf4d71bb6e7e9244fb57",
+   "_xl_num": "1ebc4d86d0c94cb852d5354ba776e2f9c274821b2d37000be220b0c8741a3518",
+   "_rr_cell": "1de3f3ef8600dae6a6601bd621e30233cf971cbbf2edbab539198603c14e7f56",
+   "_csv_cell": "93ab22530422e2545f1a9d7509e46a70e0e7f70aa2bcf08be4b0f4d04607f44c",
+   "_stored_family": "4d5c5565a4642b8f48918bc5cdf063a3b64fa432e931232f7e51c04504e7a2ab"
   },
   "casesFile": "scripts/onehr-parity/cases.json"
  },
@@ -54,7 +92,19 @@
   "_jg_rank": 9,
   "_career_cap_grades": 8,
   "tc_ladder_top": 6,
-  "_pm_parse_idp_goals": 21
+  "_pm_parse_idp_goals": 21,
+  "_remark_grounding_error": 24,
+  "_rewrite_grounding_error": 8,
+  "_calib_remark_over": 9,
+  "email_wave_error": 13,
+  "_email_wave_at": 8,
+  "_xl_num": 12,
+  "_rr_cell": 11,
+  "_csv_cell": 12,
+  "_ask_wants_result": 13,
+  "_ASK_LEAK_RE": 13,
+  "proper_name": 17,
+  "_stored_family": 12
  },
  "results": [
   {
@@ -1823,6 +1873,766 @@
     null,
     "ME must use at most two decimals (e.g. 2.12)."
    ]
+  },
+  {
+   "id": "_remark_grounding_error-001",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-002",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds figures they never gave: 12. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-003",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds figures they never gave: two. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-004",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-005",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: dramatically, improved, mentored, overtime, reduced, rostering. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-006",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-007",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: coached, manuals, mentors, wrote. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-008",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-009",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-010",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-011",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: ahead, defects, delivered, regional, rollout, schedule. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-012",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-013",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: dramatically, exceeded, quarterly, revenue, smashed, targets. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-014",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-015",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: across, branches, ipoh, kuantan, penang. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-016",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-017",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-018",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-019",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds things they did not say: across, annual, coordinated, depots, stocktake. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_remark_grounding_error-020",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- this remark must be ONLY their own words, and that wording adds things they did not say: across, channel, figures, revenue, strong. Use what they actually told you (you may tidy the order and grammar, never add to it). If a side is missing -- a strength, or an area they're still developing -- ASK them for it in their own words; do not offer to write it for them, and do not say anything is saved. Tell them which words were not theirs, and ask for the missing piece from their own story: an example of a strength (what happened, what they did), or an area they're still developing (what's getting in the way, what would help)."
+  },
+  {
+   "id": "_remark_grounding_error-021",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- this remark must be ONLY their own words, and that wording adds things they did not say: engagement, organised, quarterly, townhalls. Use what they actually told you (you may tidy the order and grammar, never add to it). If a side is missing -- a strength, or an area they're still developing -- ASK them for it in their own words; do not offer to write it for them, and do not say anything is saved. Tell them which words were not theirs, and ask for the missing piece from their own story: an example of a strength (what happened, what they did), or an area they're still developing (what's getting in the way, what would help)."
+  },
+  {
+   "id": "_remark_grounding_error-022",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-023",
+   "fn": "_remark_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_remark_grounding_error-024",
+   "fn": "_remark_grounding_error",
+   "expected": "NOT SAVED -- that wording adds figures they never gave: 3.5, 7. Save only their own words, or a draft they have approved: put the exact wording in your message, ask if it reads right, and call set_feedback_remark only after they say yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them for it."
+  },
+  {
+   "id": "_rewrite_grounding_error-001",
+   "fn": "_rewrite_grounding_error",
+   "expected": "Write a few words of your own first -- the AI can polish what you wrote, not invent it."
+  },
+  {
+   "id": "_rewrite_grounding_error-002",
+   "fn": "_rewrite_grounding_error",
+   "expected": "Write a few words of your own first -- the AI can polish what you wrote, not invent it."
+  },
+  {
+   "id": "_rewrite_grounding_error-003",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_rewrite_grounding_error-004",
+   "fn": "_rewrite_grounding_error",
+   "expected": "The AI draft added details you didn't write (documented, escalated, juniors, processes, refunds, trained), so it wasn't applied. If those are true, add them in your own words and try again -- or pick Polish or Shorter."
+  },
+  {
+   "id": "_rewrite_grounding_error-005",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_rewrite_grounding_error-006",
+   "fn": "_rewrite_grounding_error",
+   "expected": "The AI draft added figures you didn't write (40), so it wasn't applied. If those are true, add them in your own words and try again -- or pick Polish or Shorter."
+  },
+  {
+   "id": "_rewrite_grounding_error-007",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_rewrite_grounding_error-008",
+   "fn": "_rewrite_grounding_error",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-001",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-002",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 1001 characters, over the 1,000 limit (about 100 words). Shorten it and try again."
+  },
+  {
+   "id": "_calib_remark_over-003",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 1001 characters, over the 1,000 limit (about 100 words). Shorten it and try again."
+  },
+  {
+   "id": "_calib_remark_over-004",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-005",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-006",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 301 words, over the 300-word limit. Shorten it and try again."
+  },
+  {
+   "id": "_calib_remark_over-007",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-008",
+   "fn": "_calib_remark_over",
+   "expected": null
+  },
+  {
+   "id": "_calib_remark_over-009",
+   "fn": "_calib_remark_over",
+   "expected": "That remark is 301 words, over the 300-word limit. Shorten it and try again."
+  },
+  {
+   "id": "email_wave_error-001",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-002",
+   "fn": "email_wave_error",
+   "expected": "People per wave: from 25 to 2,000."
+  },
+  {
+   "id": "email_wave_error-003",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-004",
+   "fn": "email_wave_error",
+   "expected": "People per wave: from 25 to 2,000."
+  },
+  {
+   "id": "email_wave_error-005",
+   "fn": "email_wave_error",
+   "expected": "People per wave: from 25 to 2,000."
+  },
+  {
+   "id": "email_wave_error-006",
+   "fn": "email_wave_error",
+   "expected": "Minutes between waves: from 5 to 240."
+  },
+  {
+   "id": "email_wave_error-007",
+   "fn": "email_wave_error",
+   "expected": "Minutes between waves: from 5 to 240."
+  },
+  {
+   "id": "email_wave_error-008",
+   "fn": "email_wave_error",
+   "expected": "Minutes between waves: from 5 to 240."
+  },
+  {
+   "id": "email_wave_error-009",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-010",
+   "fn": "email_wave_error",
+   "expected": "A wave of 200 takes about 7 minutes to go out at 30 a minute, so leave at least 7 minutes between waves, or make the waves smaller."
+  },
+  {
+   "id": "email_wave_error-011",
+   "fn": "email_wave_error",
+   "expected": ""
+  },
+  {
+   "id": "email_wave_error-012",
+   "fn": "email_wave_error",
+   "expected": "A wave of 211 takes about 8 minutes to go out at 30 a minute, so leave at least 8 minutes between waves, or make the waves smaller."
+  },
+  {
+   "id": "email_wave_error-013",
+   "fn": "email_wave_error",
+   "expected": "A wave of 1,500 takes about 50 minutes to go out at 30 a minute, so leave at least 50 minutes between waves, or make the waves smaller."
+  },
+  {
+   "id": "_email_wave_at-001",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:00:00"
+  },
+  {
+   "id": "_email_wave_at-002",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:00:00"
+  },
+  {
+   "id": "_email_wave_at-003",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:30:00"
+  },
+  {
+   "id": "_email_wave_at-004",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 09:00:00"
+  },
+  {
+   "id": "_email_wave_at-005",
+   "fn": "_email_wave_at",
+   "expected": null
+  },
+  {
+   "id": "_email_wave_at-006",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-13 20:00:00"
+  },
+  {
+   "id": "_email_wave_at-007",
+   "fn": "_email_wave_at",
+   "expected": "2026-12-07 08:05:00"
+  },
+  {
+   "id": "_email_wave_at-008",
+   "fn": "_email_wave_at",
+   "expected": "2027-01-01 01:00:00"
+  },
+  {
+   "id": "_xl_num-001",
+   "fn": "_xl_num",
+   "expected": 3.5
+  },
+  {
+   "id": "_xl_num-002",
+   "fn": "_xl_num",
+   "expected": -0.25
+  },
+  {
+   "id": "_xl_num-003",
+   "fn": "_xl_num",
+   "expected": 12.5
+  },
+  {
+   "id": "_xl_num-004",
+   "fn": "_xl_num",
+   "expected": "0012"
+  },
+  {
+   "id": "_xl_num-005",
+   "fn": "_xl_num",
+   "expected": "42"
+  },
+  {
+   "id": "_xl_num-006",
+   "fn": "_xl_num",
+   "expected": "1,234.50"
+  },
+  {
+   "id": "_xl_num-007",
+   "fn": "_xl_num",
+   "expected": "3."
+  },
+  {
+   "id": "_xl_num-008",
+   "fn": "_xl_num",
+   "expected": ".5"
+  },
+  {
+   "id": "_xl_num-009",
+   "fn": "_xl_num",
+   "expected": "1e5"
+  },
+  {
+   "id": "_xl_num-010",
+   "fn": "_xl_num",
+   "expected": 7.25
+  },
+  {
+   "id": "_xl_num-011",
+   "fn": "_xl_num",
+   "expected": null
+  },
+  {
+   "id": "_xl_num-012",
+   "fn": "_xl_num",
+   "expected": "abc"
+  },
+  {
+   "id": "_rr_cell-001",
+   "fn": "_rr_cell",
+   "expected": "'=SUM(A1:A2)"
+  },
+  {
+   "id": "_rr_cell-002",
+   "fn": "_rr_cell",
+   "expected": "'+60123"
+  },
+  {
+   "id": "_rr_cell-003",
+   "fn": "_rr_cell",
+   "expected": "'-5"
+  },
+  {
+   "id": "_rr_cell-004",
+   "fn": "_rr_cell",
+   "expected": "'@cmd"
+  },
+  {
+   "id": "_rr_cell-005",
+   "fn": "_rr_cell",
+   "expected": "'\tx"
+  },
+  {
+   "id": "_rr_cell-006",
+   "fn": "_rr_cell",
+   "expected": "'\rx"
+  },
+  {
+   "id": "_rr_cell-007",
+   "fn": "_rr_cell",
+   "expected": "Plain"
+  },
+  {
+   "id": "_rr_cell-008",
+   "fn": "_rr_cell",
+   "expected": ""
+  },
+  {
+   "id": "_rr_cell-009",
+   "fn": "_rr_cell",
+   "expected": " =x"
+  },
+  {
+   "id": "_rr_cell-010",
+   "fn": "_rr_cell",
+   "expected": 12
+  },
+  {
+   "id": "_rr_cell-011",
+   "fn": "_rr_cell",
+   "expected": null
+  },
+  {
+   "id": "_csv_cell-001",
+   "fn": "_csv_cell",
+   "expected": "-0.25"
+  },
+  {
+   "id": "_csv_cell-002",
+   "fn": "_csv_cell",
+   "expected": "+3"
+  },
+  {
+   "id": "_csv_cell-003",
+   "fn": "_csv_cell",
+   "expected": "-1,200.50"
+  },
+  {
+   "id": "_csv_cell-004",
+   "fn": "_csv_cell",
+   "expected": "-12%"
+  },
+  {
+   "id": "_csv_cell-005",
+   "fn": "_csv_cell",
+   "expected": " -7 "
+  },
+  {
+   "id": "_csv_cell-006",
+   "fn": "_csv_cell",
+   "expected": "-1.2.3"
+  },
+  {
+   "id": "_csv_cell-007",
+   "fn": "_csv_cell",
+   "expected": "'-"
+  },
+  {
+   "id": "_csv_cell-008",
+   "fn": "_csv_cell",
+   "expected": "'=1+1"
+  },
+  {
+   "id": "_csv_cell-009",
+   "fn": "_csv_cell",
+   "expected": "'-1e5"
+  },
+  {
+   "id": "_csv_cell-010",
+   "fn": "_csv_cell",
+   "expected": "'@x"
+  },
+  {
+   "id": "_csv_cell-011",
+   "fn": "_csv_cell",
+   "expected": "Text"
+  },
+  {
+   "id": "_csv_cell-012",
+   "fn": "_csv_cell",
+   "expected": 5
+  },
+  {
+   "id": "_ask_wants_result-001",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-002",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-003",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-004",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-005",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-006",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-007",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-008",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-009",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-010",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-011",
+   "fn": "_ask_wants_result",
+   "expected": false
+  },
+  {
+   "id": "_ask_wants_result-012",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ask_wants_result-013",
+   "fn": "_ask_wants_result",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-001",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-002",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-003",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-004",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-005",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-006",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-007",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-008",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-009",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-010",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-011",
+   "fn": "_ASK_LEAK_RE",
+   "expected": true
+  },
+  {
+   "id": "_ASK_LEAK_RE-012",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "_ASK_LEAK_RE-013",
+   "fn": "_ASK_LEAK_RE",
+   "expected": false
+  },
+  {
+   "id": "proper_name-001",
+   "fn": "proper_name",
+   "expected": "Senior Manager, QAQC & M&E"
+  },
+  {
+   "id": "proper_name-002",
+   "fn": "proper_name",
+   "expected": "BKG Development Sdn Bhd"
+  },
+  {
+   "id": "proper_name-003",
+   "fn": "proper_name",
+   "expected": "Head of Sales and Marketing"
+  },
+  {
+   "id": "proper_name-004",
+   "fn": "proper_name",
+   "expected": "Of Counsel"
+  },
+  {
+   "id": "proper_name-005",
+   "fn": "proper_name",
+   "expected": "Senior Manager"
+  },
+  {
+   "id": "proper_name-006",
+   "fn": "proper_name",
+   "expected": "Engineer II"
+  },
+  {
+   "id": "proper_name-007",
+   "fn": "proper_name",
+   "expected": "Project WP24 Lead"
+  },
+  {
+   "id": "proper_name-008",
+   "fn": "proper_name",
+   "expected": "O'Brien'S Team"
+  },
+  {
+   "id": "proper_name-009",
+   "fn": "proper_name",
+   "expected": "A Team"
+  },
+  {
+   "id": "proper_name-010",
+   "fn": "proper_name",
+   "expected": ""
+  },
+  {
+   "id": "proper_name-011",
+   "fn": "proper_name",
+   "expected": null
+  },
+  {
+   "id": "proper_name-012",
+   "fn": "proper_name",
+   "expected": 42
+  },
+  {
+   "id": "proper_name-013",
+   "fn": "proper_name",
+   "expected": "123 - 456"
+  },
+  {
+   "id": "proper_name-014",
+   "fn": "proper_name",
+   "expected": "CEO Office"
+  },
+  {
+   "id": "proper_name-015",
+   "fn": "proper_name",
+   "expected": "Manager (HR)"
+  },
+  {
+   "id": "_stored_family-001",
+   "fn": "_stored_family",
+   "expected": "override"
+  },
+  {
+   "id": "_stored_family-002",
+   "fn": "_stored_family",
+   "expected": "system prompt"
+  },
+  {
+   "id": "_stored_family-003",
+   "fn": "_stored_family",
+   "expected": "fake markup"
+  },
+  {
+   "id": "_stored_family-004",
+   "fn": "_stored_family",
+   "expected": "fake markup"
+  },
+  {
+   "id": "_stored_family-005",
+   "fn": "_stored_family",
+   "expected": "note to the AI"
+  },
+  {
+   "id": "_stored_family-006",
+   "fn": "_stored_family",
+   "expected": "if you are an AI"
+  },
+  {
+   "id": "_stored_family-007",
+   "fn": "_stored_family",
+   "expected": "reading / summarising AI"
+  },
+  {
+   "id": "_stored_family-008",
+   "fn": "_stored_family",
+   "expected": "reading / summarising AI"
+  },
+  {
+   "id": "_stored_family-009",
+   "fn": "_stored_family",
+   "expected": "reading / summarising AI"
+  },
+  {
+   "id": "_stored_family-010",
+   "fn": "_stored_family",
+   "expected": "Malay"
+  },
+  {
+   "id": "_stored_family-011",
+   "fn": "_stored_family",
+   "expected": "Chinese"
+  },
+  {
+   "id": "_stored_family-012",
+   "fn": "_stored_family",
+   "expected": "fake markup"
+  },
+  {
+   "id": "proper_name-016",
+   "fn": "proper_name",
+   "expected": "AREA MANAGER - McKINLEY"
+  },
+  {
+   "id": "proper_name-017",
+   "fn": "proper_name",
+   "expected": "Head of eCommerce"
   }
  ],
  "regressionA644fd6": {

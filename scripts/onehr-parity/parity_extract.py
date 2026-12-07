@@ -22,15 +22,15 @@ import os
 import subprocess
 import sys
 
-EXTRACTOR_VERSION = "1.1.0"
+EXTRACTOR_VERSION = "1.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 TARGETS_PATH = os.path.join(HERE, "targets.json")
 
 # The only builtins an extracted function may read. Anything that can reach the outside world (open, exec, eval,
 # __import__, input, print, compile, globals) is absent on purpose.
 ALLOWED_BUILTINS = frozenset({
-    "abs", "all", "any", "bool", "dict", "enumerate", "float", "frozenset", "int", "isinstance", "len", "list",
-    "max", "min", "range", "reversed", "round", "set", "sorted", "str", "sum", "tuple", "zip",
+    "abs", "all", "any", "bool", "dict", "enumerate", "float", "format", "frozenset", "int", "isinstance", "len",
+    "list", "max", "min", "next", "range", "reversed", "round", "set", "sorted", "str", "sum", "tuple", "zip",
     "ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError", "None", "True", "False",
 })
 
@@ -47,8 +47,72 @@ def declared_stubs(targets):
     return list(targets.get("stubs") or [])
 
 
+def declared_names(targets):
+    """targets.json "names": {name: "module.attribute"}: a bare name a target reads that OneHR imported from a pure
+    module (`from datetime import timedelta`). The sandbox binds exactly that attribute."""
+    return dict(targets.get("names") or {})
+
+
+def file_of(targets, name):
+    """The source file a target lives in: targets.json "fileOf" {name: file}, else the default "file"."""
+    return (targets.get("fileOf") or {}).get(name, targets["file"])
+
+
+def source_files(targets):
+    """Every source file the targets come from, the default file first."""
+    out = [targets["file"]]
+    for f in (targets.get("fileOf") or {}).values():
+        if f not in out:
+            out.append(f)
+    return out
+
+
+# The calls a constant may make: building a frozen table from literals, never reading anything.
+_CONST_BUILTIN_CALLS = frozenset({"frozenset", "set", "tuple"})
+
+
+def _literal_ok(node, modules):
+    """A constant's value may be literals, other target constants, `frozenset(...)` / `set` / `tuple` of literals,
+    `"words".split()`, and `re.compile(<literal pattern>, <re flags>)` when `re` declares compile and the flags. No
+    comprehension, lambda, subscript or any other call or attribute."""
+    if isinstance(node, (ast.Constant, ast.Name)):
+        return True
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return all(_literal_ok(e, modules) for e in node.elts)
+    if isinstance(node, ast.Dict):
+        return all(k is not None and _literal_ok(k, modules) for k in node.keys) and \
+            all(_literal_ok(v, modules) for v in node.values)
+    if isinstance(node, ast.UnaryOp):
+        return _literal_ok(node.operand, modules)
+    if isinstance(node, ast.BinOp):
+        return _literal_ok(node.left, modules) and _literal_ok(node.right, modules)
+    if isinstance(node, ast.Attribute):
+        # re.I, re.S: a declared attribute of a declared module.
+        return isinstance(node.value, ast.Name) and node.attr in modules.get(node.value.id, ())
+    if isinstance(node, ast.Call):
+        if node.keywords:
+            return False
+        f = node.func
+        if isinstance(f, ast.Name) and f.id in _CONST_BUILTIN_CALLS:
+            return all(_literal_ok(a, modules) for a in node.args)
+        if isinstance(f, ast.Attribute) and f.attr == "split" and isinstance(f.value, ast.Constant) \
+                and isinstance(f.value.value, str):
+            return all(isinstance(a, ast.Constant) for a in node.args)
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "re" \
+                and f.attr == "compile" and "compile" in modules.get("re", ()) and node.args \
+                and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+            return all(_literal_ok(a, modules) for a in node.args[1:])
+    return False
+
+
 class ExtractError(Exception):
     pass
+
+
+def read_sources(repo=None, sha=None, targets=None, sources=None):
+    """{file: bytes} for every file the targets come from. `sources` maps a file to a local path to read instead."""
+    targets = targets or load_targets()
+    return {f: read_source(repo, sha, (sources or {}).get(f), f) for f in source_files(targets)}
 
 
 def read_source(repo=None, sha=None, source=None, file="app.py"):
@@ -113,7 +177,8 @@ def _parse(text, file):
     """ast.parse is the slow step on a 12 MB app.py; extract() never mutates the tree, so one parse per source."""
     key = (hashlib.sha256(text.encode("utf-8")).hexdigest(), file)
     if key not in _PARSED:
-        _PARSED.clear()  # hold one source only
+        if len(_PARSED) >= 4:  # one commit's files, base and head: a few sources at most
+            _PARSED.clear()
         _PARSED[key] = ast.parse(text, filename=file)
     return _PARSED[key]
 
@@ -122,26 +187,36 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
     """Pure: source bytes in, manifest dict out. Raises ExtractError on a missing, duplicate or impure target.
     `only` limits which targets are recorded (all targets stay known names); drift.py uses it per target."""
     targets = targets or load_targets()
-    text = src_bytes.decode("utf-8")
-    tree = _parse(text, file)
-    funcs, consts = {}, {}
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef):
-            funcs.setdefault(node.name, []).append(node)
-        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            consts.setdefault(node.targets[0].id, []).append(node)
-        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple) \
-                and all(isinstance(e, ast.Name) for e in node.targets[0].elts):
-            # `TC_LADDER_BOTTOM, TC_LADDER_TOP = 12, 20`: each name maps to the whole statement.
-            for e in node.targets[0].elts:
-                consts.setdefault(e.id, []).append(node)
+    # One file as bytes (the default file, or `file`), or {file: bytes} for targets spread over several files.
+    sources = dict(src_bytes) if isinstance(src_bytes, dict) else {file or targets["file"]: src_bytes}
+    texts, funcs, consts = {}, {}, {}
+    for fname, raw in sources.items():
+        text = texts[fname] = raw.decode("utf-8")
+        tree = _parse(text, fname)
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef):
+                funcs.setdefault((fname, node.name), []).append(node)
+            elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                consts.setdefault((fname, node.targets[0].id), []).append(node)
+            elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple) \
+                    and all(isinstance(e, ast.Name) for e in node.targets[0].elts):
+                # `TC_LADDER_BOTTOM, TC_LADDER_TOP = 12, 20`: each name maps to the whole statement.
+                for e in node.targets[0].elts:
+                    consts.setdefault((fname, e.id), []).append(node)
 
     fn_names = targets["scorers"] + targets["helpers"]
-    modules, stubs = declared_modules(targets), declared_stubs(targets)
-    known = set(fn_names) | set(targets["constants"]) | set(modules) | set(stubs)
+    modules, stubs, names = declared_modules(targets), declared_stubs(targets), declared_names(targets)
+    known = set(fn_names) | set(targets["constants"]) | set(modules) | set(stubs) | set(names)
     entries = []
 
-    def record(kind, name, node, role):
+    def where(name):
+        f = file_of(targets, name)
+        if f not in sources:
+            raise ExtractError("%s lives in %s, whose source was not given" % (name, f))
+        return f
+
+    def record(kind, name, node, role, fname):
+        text = texts[fname]
         names = free_names(node)
         unknown = [n for n in names if n not in known and n not in ALLOWED_BUILTINS]
         if unknown:
@@ -155,7 +230,7 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
                     raise ExtractError("%s reads %s other than through its declared attributes %s"
                                        % (name, sub.id, modules[sub.id]))
         entries.append({
-            "name": name, "kind": kind, "role": role, "file": file,
+            "name": name, "kind": kind, "role": role, "file": fname,
             "line": node.lineno, "endLine": node.end_lineno,
             "signature": signature(node) if kind == "function" else None,
             "astSha256": ast_sha256(node),
@@ -167,38 +242,44 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
     for name in fn_names:
         if only is not None and name not in only:
             continue
-        found = funcs.get(name, [])
+        fname = where(name)
+        found = funcs.get((fname, name), [])
         if len(found) != 1:
             # A later `def` silently wins in Python, so two definitions is an error, not a choice.
             raise ExtractError("%s: expected exactly one top-level def, found %d" % (name, len(found)))
-        record("function", name, found[0], "scorer" if name in targets["scorers"] else "helper")
+        record("function", name, found[0], "scorer" if name in targets["scorers"] else "helper", fname)
     for name in targets["constants"]:
         if only is not None and name not in only:
             continue
-        found = consts.get(name, [])
+        fname = where(name)
+        found = consts.get((fname, name), [])
         if len(found) != 1:
             raise ExtractError("%s: expected exactly one top-level assignment, found %d" % (name, len(found)))
         node = found[0]
-        # A constant must be a literal (names of other target constants allowed): no calls, no comprehensions.
-        for sub in ast.walk(node.value):
-            if isinstance(sub, (ast.Call, ast.Lambda, ast.ListComp, ast.DictComp, ast.SetComp, ast.GeneratorExp,
-                                ast.Attribute, ast.Subscript)):
-                raise ExtractError("%s: not a literal table (%s)" % (name, type(sub).__name__))
-        record("constant", name, node, "constant")
+        # A constant must be a literal table (other target constants allowed, plus the few pure builders
+        # _literal_ok lists): no comprehension, no other call or attribute.
+        if not _literal_ok(node.value, modules):
+            bad = next((type(sub).__name__ for sub in ast.walk(node.value)
+                        if isinstance(sub, (ast.Call, ast.Lambda, ast.ListComp, ast.DictComp, ast.SetComp,
+                                            ast.GeneratorExp, ast.Attribute, ast.Subscript))), "expression")
+            raise ExtractError("%s: not a literal table (%s)" % (name, bad))
+        record("constant", name, node, "constant", fname)
 
     # Constants first (source order), then functions (source order): the order the sandbox executes them in.
-    entries.sort(key=lambda e: (e["kind"] != "constant", e["line"]))
+    order = {f: i for i, f in enumerate(source_files(targets))}
+    entries.sort(key=lambda e: (e["kind"] != "constant", order.get(e["file"], 99), e["line"]))
     now_myt = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
     return {
         "provenance": {
             "onehrCommit": sha,
-            "file": file,
-            "fileSha256": hashlib.sha256(src_bytes).hexdigest(),
+            "file": targets["file"],
+            "fileSha256": hashlib.sha256(sources.get(targets["file"], b"")).hexdigest(),
+            "files": {f: hashlib.sha256(b).hexdigest() for f, b in sources.items()},
             "extractorVersion": EXTRACTOR_VERSION,
             "extractedAtMYT": now_myt.replace(microsecond=0).isoformat(),
             "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run.",
         },
-        "declared": {"modules": modules, "stubs": stubs},
+        "declared": {"modules": modules, "stubs": stubs, "names": names},
         "entries": entries,
     }
 
@@ -218,8 +299,8 @@ def main(argv=None):
     if not (args.repo or args.source):
         ap.error("--repo or --source is required")
     targets = load_targets()
-    manifest = extract(read_source(args.repo, args.sha, args.source, targets["file"]), args.sha, targets["file"],
-                       targets)
+    srcs = read_sources(args.repo, args.sha, targets, {targets["file"]: args.source} if args.source else None)
+    manifest = extract(srcs, args.sha, targets["file"], targets)
     with open(args.out, "w") as fh:
         json.dump(manifest, fh, indent=2, sort_keys=False)
         fh.write("\n")
