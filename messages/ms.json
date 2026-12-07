@@ -27289,7 +27289,7 @@
       "noBonusMonths": "Tiada bulan bonus ditetapkan untuk gred jawatan ini.",
       "caseDecision": "Rekodkan keputusan Group Rewards dan PBP tentang PIP atau tanda ER orang ini.",
       "caseReason": "Berikan sebab bagi keputusan PIP atau tanda ER.",
-      "promotionSteps": "Kenaikan pangkat mesti naik satu hingga tiga gred jawatan.",
+      "promotionSteps": "Kenaikan pangkat ini naik lebih banyak gred daripada yang dibenarkan oleh Bajet & had, atau melebihi gred tertingginya. Group Rewards menyemaknya.",
       "promotionCase": "Tulis kes perniagaan sekurang-kurangnya 30 aksara untuk kenaikan pangkat ini.",
       "promotionIneligible": "Orang ini tidak layak untuk kenaikan pangkat dalam semakan tahunan.",
       "meritChanged": "Merit berbeza daripada matriks merit.",
@@ -27318,7 +27318,8 @@
       "invalidGrade": "Gred kerja orang ini bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Betulkan di sana; tiada apa-apa dikira untuk orang ini sehingga itu.",
       "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian.",
       "irErNotEligible": "Tidak layak – kes IR / ER",
-      "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER"
+      "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER",
+      "crossPlan": "Kenaikan pangkat merentas pelan: individu JG H dicalonkan ke gred bernombor. Tahun ini kenaikan mereka datang daripada bajet JG H."
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -42071,7 +42072,7 @@
       },
       "promotion": {
         "title": "Kumpulan wang kenaikan pangkat · {promotion}%",
-        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Naik 1 hingga {maxGrades} gred; JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan; sebarang pencalonan kalibrasi dibuang dan ditandakan.",
+        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Mana-mana gred aktif yang lebih tinggi dalam System Labels › Job Grade boleh dipilih, mengikut susunan kedudukan; kakitangan JG H boleh dicalonkan ke gred eksekutif (pengecualian merentas pelan, dibayar daripada bajet JG H tahun ini). Naik lebih daripada {maxGrades} gred ialah pengecualian untuk Group Rewards. JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan; sebarang pencalonan kalibrasi dibuang dan ditandakan.",
         "limit": "Tidak boleh melebihi {promotion}% daripada gaji"
       },
       "adhoc": {
@@ -50353,7 +50354,11 @@
         "special": "Pelarasan khas",
         "bonus": "Bonus"
       },
-      "howToRead": "Cara membaca jadual ini"
+      "howToRead": "Cara membaca jadual ini",
+      "invalidGradeArchived": "JG {grade} telah diarkibkan dalam System Labels › Job Grade. Tiada apa-apa dikira untuk orang ini sehingga semakan mengambil gred semasa mereka (Muat semula rekod sumber) atau gred itu dipulihkan di sana.",
+      "invalidGradeScope": "JG {grade} tidak tersedia untuk syarikat ini dalam System Labels › Job Grade. Tiada apa-apa dikira untuk orang ini sehingga ia disediakan di sana atau semakan mengambil gred lain.",
+      "invalidGradeRefresh": "Muat semula rekod sumber",
+      "noRanges": "Semakan ini tiada julat gaji, jadi tiada Gred baharu boleh dipilih lagi. Group Rewards menyediakannya dalam Data Centre › Salary structure."
     },
     "chips": {
       "all": "Semua",
@@ -50652,7 +50657,8 @@
       "reason": "Justifikasi perniagaan",
       "note": "Nota",
       "erDecision": "Keputusan tanda ER",
-      "pipDecision": "Kes PIP"
+      "pipDecision": "Kes PIP",
+      "currentGrade": "Gred semasa"
     },
     "case": {
       "erDecision": {

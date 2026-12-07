@@ -34,7 +34,7 @@ export default async function RewardActivityPage({searchParams}:{searchParams:Pr
    if(field==='multiplierBp')return new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(raw/10000);
    if(field.endsWith('Bp'))return `${new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(raw/100)}%`;
   }
-  if(field==='promotionGrade'&&typeof raw==='string')return t('grade',{grade:raw});
+  if((field==='promotionGrade'||field==='currentGrade')&&typeof raw==='string')return t('grade',{grade:raw});
   if((field==='erDecision'||field==='pipDecision')&&typeof raw==='string')return t(`case.${field}.${raw}`);
   return typeof raw==='string'?raw:'';
  };
@@ -52,9 +52,11 @@ export default async function RewardActivityPage({searchParams}:{searchParams:Pr
  };
  const changeList=(row:RewardActivityRow)=>{
   const items=row.kind==='configuration'||row.kind==='access'?(row.config?.lines??[]).map(line=>({label:line.label,before:line.before??'—',after:line.after??'—'}))
-   :row.changes.map(change=>({label:t.has(`field.${change.field}`)?t(`field.${change.field}`):change.field,before:value(change.field,change.before),after:value(change.field,change.after)}));
+   :row.changes.map(change=>({label:t.has(`field.${change.field}`)?t(`field.${change.field}`):change.field,before:value(change.field,change.before),after:value(change.field,change.after),
+    // 045cfc16 rev 2: the person's current grade beside a nomination is a fact, not a change.
+    fact:change.field==='currentGrade'}));
   if(!items.length)return null;
-  return <ul className="mt-1 flex flex-wrap gap-1.5">{items.map((item,i)=><li key={i} className="rounded bg-muted px-2 py-0.5 text-xs">{item.label} {item.before||item.after?<><s className="text-destructive">{item.before}</s> → <b className="text-emerald-700 dark:text-emerald-300">{item.after}</b></>:t('changed')}</li>)}</ul>;
+  return <ul className="mt-1 flex flex-wrap gap-1.5">{items.map((item,i)=><li key={i} className="rounded bg-muted px-2 py-0.5 text-xs" data-activity-field={'fact' in item&&item.fact?'currentGrade':undefined}>{item.label} {'fact' in item&&item.fact?<b>{item.after}</b>:item.before||item.after?<><s className="text-destructive">{item.before}</s> → <b className="text-emerald-700 dark:text-emerald-300">{item.after}</b></>:t('changed')}</li>)}</ul>;
  };
  const params:RewardActivityParams={type:sp.type,company:sp.company,bu:sp.bu,person:sp.person,user:sp.user,from:sp.from,to:sp.to};
  const kept=Object.fromEntries(Object.entries(params).filter(([key,v])=>v&&key!=='type')) as Record<string,string>;

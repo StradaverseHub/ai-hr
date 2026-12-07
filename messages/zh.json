@@ -27289,7 +27289,7 @@
       "noBonusMonths": "此职级尚未设置奖金月数。",
       "caseDecision": "记录 Group Rewards 与 PBP 对此人 PIP 或 ER 标记的决定。",
       "caseReason": "请填写 PIP 或 ER 标记决定的原因。",
-      "promotionSteps": "晋升必须提升一至三个职级。",
+      "promotionSteps": "此次晋升提升的职级数超过“预算与限额”允许的范围，或高于其最高职级。由 Group Rewards 检查。",
       "promotionCase": "请为此晋升填写至少 30 个字符的业务理由。",
       "promotionIneligible": "此人不符合年度审核的晋升资格。",
       "meritChanged": "绩效加薪与绩效矩阵不同。",
@@ -27318,7 +27318,8 @@
       "invalidGrade": "此人的职级不是本公司 System Labels › Job Grade 中的有效职级。请在那里更正；更正前不会为此人计算任何金额。",
       "outsideCalibration": "此晋升提名不在人才校准范围内，将作为例外随审批包一同提交。",
       "irErNotEligible": "不符合资格 – IR / ER 案例",
-      "irErNominationRemoved": "已撤销提名 – IR / ER 案例"
+      "irErNominationRemoved": "已撤销提名 – IR / ER 案例",
+      "crossPlan": "跨计划晋升：一名 JG H 员工被提名至数字职级。今年其加薪来自 JG H 预算。"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -42071,7 +42072,7 @@
       },
       "promotion": {
         "title": "晋升资金池 · {promotion}%",
-        "what": "在绩效加薪之外，标准为本人薪资的 {increment}%。上调 1 至 {maxGrades} 个职级；JG 12→13 和 16→17 属于升级。{increment}% 以外的任何 % 均为例外。提名在团队审核中的个人卡片上进行，而不是上传。有生效 IR / ER 案例的员工不能被提名；任何校准提名都会被撤销并标记。",
+        "what": "在绩效加薪之外，标准为本人薪资的 {increment}%。可按排名顺序选择 System Labels › Job Grade 中任何更高的有效职级；JG H 员工可被提名至管理职级（跨计划例外，今年由 JG H 预算支付）。上调超过 {maxGrades} 个职级为 Group Rewards 的例外。JG 12→13 和 16→17 属于升级。{increment}% 以外的任何 % 均为例外。提名在团队审核中的个人卡片上进行，而不是上传。有生效 IR / ER 案例的员工不能被提名；任何校准提名都会被撤销并标记。",
         "limit": "不得超过薪资的 {promotion}%"
       },
       "adhoc": {
@@ -50353,7 +50354,11 @@
         "special": "特别调整",
         "bonus": "奖金"
       },
-      "howToRead": "如何阅读此表"
+      "howToRead": "如何阅读此表",
+      "invalidGradeArchived": "JG {grade} 已在 System Labels › Job Grade 中归档。在审核采用此人的当前职级（刷新来源记录）或在那里恢复该职级之前，不会为此人计算任何金额。",
+      "invalidGradeScope": "JG {grade} 在 System Labels › Job Grade 中不适用于本公司。在那里开放该职级或审核采用其他职级之前，不会为此人计算任何金额。",
+      "invalidGradeRefresh": "刷新来源记录",
+      "noRanges": "此审核没有薪资范围，因此暂时无法选择新职级。由 Group Rewards 在 Data Centre › Salary structure 中设置。"
     },
     "chips": {
       "all": "全部",
@@ -50652,7 +50657,8 @@
       "reason": "业务理由",
       "note": "备注",
       "erDecision": "ER 标记决定",
-      "pipDecision": "PIP 个案"
+      "pipDecision": "PIP 个案",
+      "currentGrade": "当前职级"
     },
     "case": {
       "erDecision": {

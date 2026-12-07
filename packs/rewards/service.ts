@@ -57,7 +57,7 @@ import {pinRewardLimitsOnSubmitTx,pinRewardOffcycleLimitsOnSubmitTx,rewardLimits
 import { emptyGovernance, effectiveRewardPolicy, poolStatus, unitInputSchema, confirmedSeniorAwards, seniorGrade, maySeeSeniorAmounts, redactPatPolicy, seniorAwardSchema, governanceBasis,governanceHistoryProjection,seniorSourceFingerprint,type RewardPublicGovernance,type RewardGovernance, type SeniorAward } from './governance-model';
 import { assertRewardPolicyGrids } from './policy-grid-validation';
 import { onehrRewardResultTx, onehrRewardResultsTx } from '../performance/service';
-import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, rewardCalibrationPreselect, rewardCaseUndecided, type RewardReturnTarget, type RewardGradeLabel, type RewardGradeCheck } from './model';
+import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, rewardCalibrationPreselect, rewardCaseUndecided, rewardNormalisedGrade, type RewardReturnTarget, type RewardGradeLabel, type RewardGradeCheck } from './model';
 import {rewardPolicyForReviewTx} from './policy-groups';
 import { deriveConfidentialityTx, sourceWithFloor } from './confidentiality';
 import {governanceProjection} from './governance-projection';
@@ -1254,7 +1254,9 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
       const [override] = await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision: unit.revision, action: 'override', fromStage: 'ctro', toStage: 'ctro', reason: overrideReason, digest: approvalStageEdit ? digest(unit, await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id))) : '' }).returning({ id: rewardDecision.id });
       await tx.execute(sql`select app.reward_override_record(${override.id}::uuid,${entryId}::uuid,${JSON.stringify(overrideChanges)}::jsonb)`);
     }
-    await stamp(tx, ctx, unitId, 'recommendation-updated', { entryId, revision: unit.revision + 1, stage: unit.status, changes, reason: Object.values(rec.withhold ?? {}).join('; ') || rec.reason || null });
+    // 045cfc16 rev 2: every nomination, change and removal also records the person's current grade.
+    const currentGrade = changes.some(change => change.field === 'promotionGrade') ? rewardNormalisedGrade(entry.source.grade ?? '') || null : undefined;
+    await stamp(tx, ctx, unitId, 'recommendation-updated', { entryId, revision: unit.revision + 1, stage: unit.status, changes, ...(currentGrade !== undefined ? { currentGrade } : {}), reason: Object.values(rec.withhold ?? {}).join('; ') || rec.reason || null });
     if (returnProjection) return reviewProjectionTx(tx, ctx, unitId);
   });
 }
@@ -2214,7 +2216,7 @@ export async function importOnehrRewardResults(ctx: SessionContext, unitId: stri
     // 045cfc16: the allowed New grades come from the calculation (System Labels, Limit Controls, salary ranges).
     const allowed = new Map((await calculateUnit(tx, unit, entries)).rows.map(row => [row.id, row.allowedPromotionGrades]));
     let imported = 0;
-    const preselected: { entryId: string; grade: string }[] = [];
+    const preselected: { entryId: string; grade: string; currentGrade: string | null }[] = [];
     for (const entry of visible) {
       const onehr = results.get(entry.source.employmentId);
       if (!onehr) continue;
@@ -2222,7 +2224,7 @@ export async function importOnehrRewardResults(ctx: SessionContext, unitId: stri
       // when it is allowed and no reviewer has chosen a grade or "No promotion". Written in the same update.
       const confirmed = rewardCalibrationPreselect(entry.recommendation, onehr, allowed.get(entry.id) ?? []);
       const recommendation = confirmed ? { ...entry.recommendation, promotionGrade: confirmed, promotionBp: null, promotionSource: 'calibration' as const } : entry.recommendation;
-      if (confirmed) preselected.push({ entryId: entry.id, grade: confirmed });
+      if (confirmed) preselected.push({ entryId: entry.id, grade: confirmed, currentGrade: rewardNormalisedGrade(entry.source.grade ?? '') || null });
       await tx.update(rewardEntry).set({ source: {...entry.source, onehr, onehrFactImport:{resultId:onehr.id,digest:onehr.digest,importedAt:new Date().toISOString()}, performanceReviewId:onehr.reviewId, performanceRating:null}, facts:factsFromOnehr(onehr,entry.facts), recommendation, updatedAt:new Date() }).where(eq(rewardEntry.id,entry.id));
       imported++;
     }
@@ -2230,7 +2232,7 @@ export async function importOnehrRewardResults(ctx: SessionContext, unitId: stri
     await touch(tx,unitId); await stamp(tx,ctx,unitId,'onehr-results-imported',{count:imported,preselected:preselected.length});
     // Every calibration pre-selection is in Activity as a recommendation change, all in one statement.
     if (preselected.length) await appendEvents(tx, preselected.map(p => ({ tenantId: ctx.tenantId, aggregateType: 'reward-unit', aggregateId: unitId, eventType: 'reward-unit.recommendation-updated', actor: actorOf(ctx),
-      payload: { entryId: p.entryId, revision: unit.revision + 1, stage: unit.status, changes: [{ field: 'promotionGrade', before: null, after: p.grade }], reason: 'From talent calibration' } })));
+      payload: { entryId: p.entryId, revision: unit.revision + 1, stage: unit.status, changes: [{ field: 'promotionGrade', before: null, after: p.grade }], currentGrade: p.currentGrade, reason: 'From talent calibration' } })));
     return { imported };
   });
 }

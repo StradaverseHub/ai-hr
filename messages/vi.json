@@ -27289,7 +27289,7 @@
       "noBonusMonths": "Chưa thiết lập số tháng thưởng cho bậc công việc này.",
       "caseDecision": "Ghi nhận quyết định của Group Rewards và PBP về PIP hoặc dấu ER của người này.",
       "caseReason": "Nêu lý do cho quyết định PIP hoặc dấu ER.",
-      "promotionSteps": "Thăng chức phải tăng từ một đến ba bậc công việc.",
+      "promotionSteps": "Lần thăng chức này tăng nhiều bậc hơn mức Ngân sách & giới hạn cho phép, hoặc vượt bậc cao nhất. Group Rewards sẽ kiểm tra.",
       "promotionCase": "Viết lý do kinh doanh ít nhất 30 ký tự cho lần thăng chức này.",
       "promotionIneligible": "Người này không đủ điều kiện thăng chức trong đánh giá thường niên.",
       "meritChanged": "Mức tăng theo thành tích khác với ma trận thành tích.",
@@ -27318,7 +27318,8 @@
       "invalidGrade": "Bậc công việc của người này không phải là bậc đang hoạt động trong System Labels › Job Grade của công ty này. Hãy sửa ở đó; cho đến lúc đó không có khoản nào được tính cho người này.",
       "outsideCalibration": "Việc thăng chức này được đề cử ngoài hiệu chỉnh nhân tài. Nó đi kèm hồ sơ như một ngoại lệ.",
       "irErNotEligible": "Không đủ điều kiện – vụ việc IR / ER",
-      "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER"
+      "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER",
+      "crossPlan": "Thăng chức khác chương trình: một người JG H được đề cử vào bậc có số. Năm nay mức tăng của họ lấy từ ngân sách JG H."
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -42071,7 +42072,7 @@
       },
       "promotion": {
         "title": "Quỹ thăng chức · {promotion}%",
-        "what": "Tiêu chuẩn {increment}% lương của chính người đó, cộng thêm vào mức thành tích. Lên 1 đến {maxGrades} ngạch; JG 12→13 và 16→17 là Nâng ngạch. Mọi % khác {increment}% là ngoại lệ. Đề cử được thực hiện trên thẻ của người đó trong Xét duyệt nhóm, không tải lên. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử; mọi đề cử từ hiệu chuẩn sẽ bị gỡ và gắn cờ.",
+        "what": "Tiêu chuẩn {increment}% lương của chính mình, cộng thêm vào tăng theo thành tích. Có thể chọn bất kỳ bậc cao hơn đang hoạt động trong System Labels › Job Grade, theo thứ tự xếp hạng; nhân viên JG H có thể được đề cử vào bậc điều hành (ngoại lệ khác chương trình, trả từ ngân sách JG H năm nay). Tăng hơn {maxGrades} bậc là ngoại lệ cho Group Rewards. JG 12→13 và 16→17 là Nâng cấp. Bất kỳ % nào khác {increment}% đều là ngoại lệ. Đề cử được thực hiện trên thẻ của từng người trong Team Review, không tải lên. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử; mọi đề cử từ hiệu chỉnh sẽ bị gỡ và đánh dấu.",
         "limit": "Không được vượt {promotion}% tổng lương"
       },
       "adhoc": {
@@ -50353,7 +50354,11 @@
         "special": "Điều chỉnh đặc biệt",
         "bonus": "Thưởng"
       },
-      "howToRead": "Cách đọc bảng này"
+      "howToRead": "Cách đọc bảng này",
+      "invalidGradeArchived": "JG {grade} đã được lưu trữ trong System Labels › Job Grade. Không có khoản nào được tính cho người này cho đến khi bản xét lấy bậc hiện tại của họ (Làm mới hồ sơ nguồn) hoặc bậc được khôi phục ở đó.",
+      "invalidGradeScope": "JG {grade} không khả dụng cho công ty này trong System Labels › Job Grade. Không có khoản nào được tính cho người này cho đến khi bậc được mở ở đó hoặc bản xét lấy bậc khác.",
+      "invalidGradeRefresh": "Làm mới hồ sơ nguồn",
+      "noRanges": "Bản xét này chưa có khung lương, nên chưa thể chọn Bậc mới. Group Rewards thiết lập khung lương trong Data Centre › Salary structure."
     },
     "chips": {
       "all": "Tất cả",
@@ -50652,7 +50657,8 @@
       "reason": "Lý do kinh doanh",
       "note": "Ghi chú",
       "erDecision": "Quyết định dấu ER",
-      "pipDecision": "Trường hợp PIP"
+      "pipDecision": "Trường hợp PIP",
+      "currentGrade": "Bậc hiện tại"
     },
     "case": {
       "erDecision": {

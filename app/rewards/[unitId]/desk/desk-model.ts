@@ -64,6 +64,8 @@ export type DeskRow = {
   promotionOptions: RewardPromotionOption[];
   /** 045cfc16 — System Labels › Job Grade name of the current grade, and whether the grade is invalid there. */
   gradeLabel: string | null; gradeInvalid: boolean;
+  /** 045cfc16 rev 2 — why the grade is invalid (archived, limited to other companies, or unknown), for the hint. */
+  gradeInvalidReason: 'unknown' | 'archived' | 'scope' | null;
   /** 045cfc16 — the New grade was pre-selected from talent calibration. */
   fromCalibration: boolean;
   suggested: { meritBp: number | null; promotionBp: number | null; specialBp: number | null; multiplierBp: number | null; lumpCents: number | null };
@@ -120,7 +122,7 @@ export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[])
     },
     promotionGrades: grades,
     promotionOptions: r.promotionOptions ?? grades.map(grade => ({ grade, label: null, upgrading: rewardUpgrading(r.source.grade, grade), hasRange: true })),
-    gradeLabel: r.gradeLabel ?? null, gradeInvalid, fromCalibration: rec.promotionSource === 'calibration' && !!rec.promotionGrade,
+    gradeLabel: r.gradeLabel ?? null, gradeInvalid, gradeInvalidReason: gradeInvalid ? r.gradeInvalidReason ?? 'unknown' : null, fromCalibration: rec.promotionSource === 'calibration' && !!rec.promotionGrade,
     suggested: { meritBp: hidden ? null : r.suggestedMeritBp, promotionBp: hidden ? null : r.suggestedPromotionBp, specialBp: hidden ? null : r.suggestedSpecialBp, multiplierBp: hidden ? null : r.suggestedMultiplierBp, lumpCents: hidden ? null : r.suggestedLumpCents },
     differences: { meritBp: hidden ? null : r.meritBp - r.suggestedMeritBp, promotionBp: hidden ? null : r.promotionBp - r.suggestedPromotionBp, specialBp: hidden ? null : r.specialBp - r.suggestedSpecialBp, multiplierBp: hidden ? null : r.bonusMultiplierBp - r.suggestedMultiplierBp, lumpCents: hidden ? null : r.lumpCents - r.suggestedLumpCents },
     rangePosition: r.rangePosition ?? 'in', rangeMissing: !!r.rangeMissing, bonusBasicCents: hidden ? null : r.bonusBasicCents, paidBonusMonthsBp: history?.bonusMonthsBp ?? null, historyIncreaseBp: history?.totalIncreaseBp ?? null,
@@ -163,6 +165,10 @@ export type DeskSummary = {
   multiplierBp: number | null;
   lump: { perPersonCents: number; people: number; totalCents: number; mode: 'auto' | 'set' | 'withhold' };
   blocks: number; warnings: number; flags: number;
+  /** 045cfc16 rev 2 — the review has salary ranges (Data Centre › Salary structure); without any, no New grade can be picked. */
+  rangesConfigured?: boolean;
+  /** 045cfc16 rev 2 — Group Rewards only: where "Refresh source records" is (the review set-up's Data step). */
+  sourceRefreshHref?: string | null;
 };
 export function deskSummary(v: RewardView): DeskSummary {
   // Counting people per category is display only; every amount is the calculated budget's.
@@ -183,5 +189,7 @@ export function deskSummary(v: RewardView): DeskSummary {
     blocks: v.flags.filter(f => f.severity === 'block').length,
     warnings: v.flags.filter(f => f.severity === 'exception' || f.severity === 'warning').length,
     flags: v.flags.length,
+    rangesConfigured: Object.keys(policy.ranges ?? {}).length > 0,
+    sourceRefreshHref: v.roles.includes('gr') ? `/admin/rewards/review-setup/${encodeURIComponent(v.unit.id)}?step=data` : null,
   };
 }

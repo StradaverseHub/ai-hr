@@ -218,3 +218,38 @@ describe('251eb59b Team Review layout',()=>{
   expect(screen.queryAllByRole('link',{name:t.activityLink})).toHaveLength(1);
  });
 });
+
+describe('045cfc16 rev 2: why the grade columns look empty, and plain grade names',()=>{
+ const people=t.people;
+ it('shows "JG 15", not "JG 15 · 15", when System Labels only repeats the code, in the table and the New grade list',async()=>{
+  const numbered=[{grade:'15',label:'15',upgrading:false,hasRange:true,steps:1,crossPlan:false}];
+  await show({},2026,{rows:[row('a','Fictional Alpha',{gradeLabel:'14',gradeInvalid:false,promotionOptions:numbered,allowedPromotionGrades:['15']})],flags:[]});
+  const alpha=personRow('Fictional Alpha');
+  expect(alpha.getByText('JG 14')).toBeTruthy();
+  expect(alpha.queryByText('JG 14 · 14')).toBeNull();
+  const select=alpha.getByRole('combobox',{name:`${en.rewards.promotion} · Fictional Alpha`}) as HTMLSelectElement;
+  expect([...select.options].map(o=>o.textContent)).toEqual([cell.noPromotion,'To JG 15']);
+ });
+ it('notes above the table when the review has no salary ranges, naming Data Centre › Salary structure',async()=>{
+  await show();
+  expect(screen.queryByText(people.noRanges)).toBeNull();
+  cleanup();
+  const base=view();
+  await show({},2026,{unit:{...base.unit,policy:{...base.unit.policy,ranges:{}}}});
+  const note=screen.getByText(people.noRanges);
+  expect(note.textContent).toMatch(/Data Centre › Salary structure/);
+  expect(note.closest('[data-no-ranges]')).toBeTruthy();
+ });
+ it('says why a grade is invalid and gives Group Rewards, only, the link to Refresh source records',async()=>{
+  const invalid=()=>[row('x','Fictional Invalid',{source:{name:'Fictional Invalid',employeeCode:'E-x',grade:'AM',basicCents:731300,leftOn:null},gradeLabel:null,gradeInvalid:true,gradeInvalidReason:'archived',promotionOptions:[],allowedPromotionGrades:[],meritBp:0,specialBp:0,meritCents:0,specialCents:0,bonusCents:0,newBasicCents:731300,totalIncreaseBp:0})];
+  const flags=[{code:'GRADE-01',severity:'block',message:'The job grade is not an active System Labels job grade for this company.',entryId:'x'}];
+  await show({},2026,{rows:invalid(),flags});
+  const bu=personRow('Fictional Invalid');
+  expect(bu.getByText(people.invalidGradeArchived.replace('{grade}','AM'))).toBeTruthy();
+  expect(bu.queryByRole('link',{name:people.invalidGradeRefresh})).toBeNull();
+  cleanup();
+  await show({},2026,{rows:invalid(),flags,roles:['gr'],fullView:true});
+  const gr=personRow('Fictional Invalid');
+  expect(gr.getByRole('link',{name:people.invalidGradeRefresh}).getAttribute('href')).toBe('/admin/rewards/review-setup/unit?step=data');
+ });
+});

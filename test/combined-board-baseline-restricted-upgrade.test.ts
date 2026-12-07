@@ -174,6 +174,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review.
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
+ {idx:11950,version:'7',when:1795495008550,tag:'8550_reward_activity_current_grade',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

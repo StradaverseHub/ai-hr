@@ -1,3 +1,16 @@
+# Board 045cfc16 rev 2: Activity names the current grade beside a nomination, 8 December 2026
+
+Reserve `8550_reward_activity_current_grade`, journal index `11950`, timestamp `1795495008550`, SQL SHA-256
+`1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45`. Slot assigned by the board-round coordinator
+(8 December 2026, lane Team Review fc1ce5ce / 251eb59b / 045cfc16, with `8560`). Built on main `9cb44fe8be`, whose journal
+ends at `8410` (index `11810`). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation: a lower number arriving after 8550 is applied would be silently skipped.
+
+One function body: `app.reward_activity_page` (7950) appends a `currentGrade` detail element to a figures row when the
+`reward-unit.recommendation-updated` payload carries one (stamped by the service for New grade changes from this release).
+Visibility, signature, grants and owner unchanged; no table, column, policy or data change; no lock beyond the catalogue
+lock of CREATE OR REPLACE. This entry carries no deployment authority.
+
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
 Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256

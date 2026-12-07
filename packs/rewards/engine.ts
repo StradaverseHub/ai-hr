@@ -1,5 +1,5 @@
 import {rewardArchitectureFlags} from './architecture-parity';
-import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading, rewardIrErActive } from './model';
+import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading, rewardIrErActive, rewardNormalisedGrade, type RewardGradeLabel } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, limitValue, type RewardLimits } from './limit-controls-model';
 
 /** BigInt intermediates prevent precision loss while keeping JSON outputs as safe integers. */
@@ -35,6 +35,9 @@ export type CalculatedEntry = RewardEntry & {
   /** 045cfc16 — the current grade is not an active System Labels grade for the company (GRADE-01). In a review in
    *  preparation nothing is worked out for the person (no increase, bonus or lump sum, nothing drawn from any pool). */
   gradeInvalid: boolean;
+  /** 045cfc16 rev 2 — why the grade is invalid: no System Labels row with that code ('unknown'), the row is archived
+   *  ('archived'), or it is limited to other companies ('scope'). Null when valid or unchecked. */
+  gradeInvalidReason: 'unknown' | 'archived' | 'scope' | null;
   /** 045cfc16 — the New grade choices (all shown; only those with a salary range can be picked: allowedPromotionGrades). */
   promotionOptions: RewardPromotionOption[];
   /** 045cfc16 — a successor is required: the current grade is at or above Limit Controls' promotion.successorFrom. */
@@ -101,20 +104,29 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
   const confirmationPayChangeFrom = policy.confirmationPayChangeFrom ?? policy.blockedFrom;
   const branchStructure = rewardBonusStructure(policy, controls.bonusStructure) === 'branch';
   const cohortCatchUp = controls.catchUp === 'cohort';
-  /** 045cfc16 — the New grade ladder. With System Labels: active grades available to the company, numbered 1 to
-   *  promotion.maxGrades above the current grade and at most promotion.maxGrade, in rank order (numbered order breaks ties
-   *  and orders grades whose rank was never set); JG H and other unnumbered grades have none. Without the list: the numbered
-   *  grades that have a salary range (the earlier rule). */
-  const promotionOptions = (grade: string): RewardPromotionOption[] => {
-    const allowedStep = (to: string) => { const jump = Number(to) - Number(grade); return /^\d+$/.test(to) && Number.isInteger(jump) && jump >= 1 && jump <= maxGrades && (!versioned || Number(to) <= maxGrade); };
-    if (!/^\d+$/.test(grade.trim())) return [];
-    if (!gradeCheck) return Object.keys(policy.ranges).filter(allowedStep).sort((a, b) => Number(a) - Number(b)).map(to => ({ grade: to, label: null, upgrading: rewardUpgrading(grade, to), hasRange: true }));
+  /** 045cfc16 rev 2 — the ranked ladder: active System Labels grades available to the company with a rank above 0, in rank
+   *  order (code breaks ties), one row per code. Built once per calculation. */
+  const ladder: { g: RewardGradeLabel; code: string }[] = [];
+  if (gradeCheck) {
     const seen = new Set<string>();
-    return gradeCheck.list.filter(g => rewardGradeValid(g, gradeCheck.companyId))
-      .map(g => ({ g, code: g.code.trim().replace(/^JG\s*/i, '').toUpperCase() }))
-      .filter(({ code }) => allowedStep(code) && Number(code) <= maxGrade && !seen.has(code) && !!seen.add(code))
-      .sort((a, b) => Number(a.code) - Number(b.code) || a.g.rank - b.g.rank)
-      .map(({ g, code }) => ({ grade: code, label: g.label, upgrading: rewardUpgrading(grade, code), hasRange: !!policy.ranges[code] }));
+    for (const item of gradeCheck.list.filter(g => g.rank > 0 && rewardGradeValid(g, gradeCheck.companyId)).map(g => ({ g, code: rewardNormalisedGrade(g.code) }))
+      .sort((a, b) => a.g.rank - b.g.rank || a.code.localeCompare(b.code))) if (!seen.has(item.code)) { seen.add(item.code); ladder.push(item); }
+  }
+  /** The New grade choices. With System Labels: every ladder grade ranked above the current grade, whatever the plan, with its
+   *  distance in ranked grades (`steps`) and whether it moves a JG H person into a numbered grade (`crossPlan`). Jumps over
+   *  promotion.maxGrades and grades above promotion.maxGrade are flagged (PRO-01), never hidden. An invalid or unranked
+   *  current grade has none. Without the list: the numbered grades that have a salary range (the earlier rule, off-cycle too). */
+  const promotionOptions = (grade: string, gradeRow: RewardGradeLabel | null): RewardPromotionOption[] => {
+    if (!gradeCheck) {
+      if (!/^\d+$/.test(grade.trim())) return [];
+      const allowedStep = (to: string) => { const jump = Number(to) - Number(grade); return /^\d+$/.test(to) && Number.isInteger(jump) && jump >= 1 && jump <= maxGrades && (!versioned || Number(to) <= maxGrade); };
+      return Object.keys(policy.ranges).filter(allowedStep).sort((a, b) => Number(a) - Number(b)).map(to => ({ grade: to, label: null, upgrading: rewardUpgrading(grade, to), hasRange: true }));
+    }
+    if (!gradeRow || !rewardGradeValid(gradeRow, gradeCheck.companyId) || !(gradeRow.rank > 0)) return [];
+    const current = rewardNormalisedGrade(gradeRow.code), at = ladder.findIndex(x => x.code === current);
+    if (at < 0) return [];
+    return ladder.slice(at + 1).filter(x => x.g.rank > gradeRow.rank).map(({ g, code }) => ({ grade: code, label: g.label, upgrading: rewardUpgrading(current, code), hasRange: !!policy.ranges[code],
+      steps: ladder.findIndex(x => x.code === code) - at, crossPlan: current === 'H' && code !== 'H' }));
   };
   const rows: CalculatedEntry[] = entries.map(e => {
     const f = factsSchema.parse(e.facts), stored = recommendationSchema.parse(e.recommendation), s = e.source;
@@ -173,11 +185,23 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     const meritBp = left || noIncrease || irEr?.increment ? 0 : plan === 'ec' ? r.meritBp ?? meritDefault : incrementEligible ? r.meritBp ?? meritDefault : 0;
     const promotionBp = !left && !noIncrease && !irEr?.increment && (incrementEligible || plan === 'ec') && r.promotionGrade ? r.promotionBp ?? promotionIncrementBp : 0;
     const successorRequired = rewardSuccessorRequired(s.grade, successorFrom);
+    const options = promotionOptions(s.grade, gradeRow);
     if (r.promotionGrade && !left) {
       if (!incrementEligible && plan !== 'ec' && !irEr?.increment) add('block', 'PRO-03', 'This employee is not eligible for an annual promotion award.', e.id);
-      const jump = Number(r.promotionGrade) - Number(s.grade);
-      // The highest-grade check belongs to Limit Controls versions; the baseline keeps the earlier grade-step check only.
-      if (!Number.isInteger(jump) || jump < 1 || jump > maxGrades || versioned && Number(r.promotionGrade) > maxGrade) { const severity = limitSeverity(limits, jump > maxGrades || !Number.isInteger(jump) || jump < 1 ? 'promotion.maxGrades' : 'promotion.maxGrade'); add(severity, 'PRO-01', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id); }
+      if (gradeCheck) {
+        // 045cfc16 rev 2: the jump is measured in ranked System Labels grades, not by the code's number. Over
+        // promotion.maxGrades, or a numbered grade above promotion.maxGrade, is PRO-01 at its Limit Controls type.
+        const target = rewardNormalisedGrade(r.promotionGrade), chosen = options.find(o => o.grade === target);
+        const overSteps = !chosen || (chosen.steps ?? 0) > maxGrades, overTop = /^\d+$/.test(target) && Number(target) > maxGrade;
+        if (overSteps || overTop) { const severity = limitSeverity(limits, overSteps ? 'promotion.maxGrades' : 'promotion.maxGrade'); add(severity, 'PRO-01', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id); }
+      } else {
+        const jump = Number(r.promotionGrade) - Number(s.grade);
+        // The highest-grade check belongs to Limit Controls versions; the baseline keeps the earlier grade-step check only.
+        if (!Number.isInteger(jump) || jump < 1 || jump > maxGrades || versioned && Number(r.promotionGrade) > maxGrade) { const severity = limitSeverity(limits, jump > maxGrades || !Number.isInteger(jump) || jump < 1 ? 'promotion.maxGrades' : 'promotion.maxGrade'); add(severity, 'PRO-01', limitFlagText('This promotion is outside the allowed grade range', severity, 'change the promoted grade'), e.id); }
+      }
+      // 045cfc16 rev 2: a JG H person nominated into a numbered grade. The plan stays JG H for this year, so the JG H
+      // promotion pool funds it; Group Rewards sees it as an exception.
+      if (rewardNormalisedGrade(s.grade) === 'H' && rewardNormalisedGrade(r.promotionGrade) !== 'H') add('exception', 'PRO-06', 'Cross-plan promotion: a JG H person nominated into a numbered grade.', e.id);
       // 6cf6ad1c (v42 PRO-02 / successor rule): the business case is needed only outside talent calibration, and a role at
       // JG 16 or above needs a successor (PRO-04). Both read only the entry; amounts are unchanged.
       if (r.reason.length < REWARD_BUSINESS_CASE_MIN && !rewardCalibrationNominated(s)) add('block', 'PRO-02', 'A promotion needs a business case of at least 30 characters.', e.id);
@@ -185,10 +209,9 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
       // 045cfc16: a nomination outside talent calibration is an exception that travels with the pack.
       if (!rewardCalibrationNominated(s) && r.promotionSource !== 'calibration') add('exception', 'PRO-05', 'Promotion nominated outside talent calibration.', e.id);
     }
-    const options = promotionOptions(s.grade);
     if (!left && !noIncrease && r.meritBp != null && r.meritBp !== meritDefault && plan !== 'ec') add('exception', 'POOL-05', 'Individual merit differs from the matrix.', e.id);
     if (!left && !noIncrease && r.promotionBp != null && r.promotionBp !== promotionIncrementBp && r.promotionGrade) { const severity = limitSeverity(limits, 'promotion.increment'); add(severity, 'POOL-05', limitFlagText('Promotion increment differs from the standard', severity, 'use the standard promotion increment'), e.id); }
-    return { ...e, facts: f, recommendation: r, suggestedMeritBp: meritDefault, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: (['below', 'in', 'above'] as const)[pos], rangeMissing, gradeLabel: gradeRow?.label ?? null, gradeInvalid, promotionOptions: irEr?.promotion ? [] : options, successorRequired, allowedPromotionGrades: irEr?.promotion ? [] : options.filter(o => o.hasRange).map(o => o.grade), paidBonusMonthsBp: 0, activeInReview:!left, plan, incrementEligible, bonusEligible, lumpEligible: !left && !bonusEligible && !senior && plan !== 'ec' && !legacyEr && !irEr?.bonus && !zeroed.has(e.id), incrementReason, bonusReason, meritBp, promotionBp, specialBp: 0, payChange: windowChange && { on: windowChange.on, kind: windowChange.kind }, payWindowKept: kept && !!windowChange, bonusBasicCents: payChange ? payChange.basicCents : s.basicCents, meritCents: increase(s.basicCents, meritBp), promotionCents: increase(s.basicCents, promotionBp), specialCents: 0, newBasicCents: s.basicCents, bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0 };
+    return { ...e, facts: f, recommendation: r, suggestedMeritBp: meritDefault, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: (['below', 'in', 'above'] as const)[pos], rangeMissing, gradeLabel: gradeRow?.label ?? null, gradeInvalid, gradeInvalidReason: !gradeInvalid ? null : !gradeRow ? 'unknown' : !gradeRow.active ? 'archived' : 'scope', promotionOptions: irEr?.promotion ? [] : options, successorRequired, allowedPromotionGrades: irEr?.promotion ? [] : options.filter(o => o.hasRange).map(o => o.grade), paidBonusMonthsBp: 0, activeInReview:!left, plan, incrementEligible, bonusEligible, lumpEligible: !left && !bonusEligible && !senior && plan !== 'ec' && !legacyEr && !irEr?.bonus && !zeroed.has(e.id), incrementReason, bonusReason, meritBp, promotionBp, specialBp: 0, payChange: windowChange && { on: windowChange.on, kind: windowChange.kind }, payWindowKept: kept && !!windowChange, bonusBasicCents: payChange ? payChange.basicCents : s.basicCents, meritCents: increase(s.basicCents, meritBp), promotionCents: increase(s.basicCents, promotionBp), specialCents: 0, newBasicCents: s.basicCents, bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0 };
   });
   const budgets = { standard: blankBudget(), h: blankBudget(), ec: blankBudget() };
   const inPool = (x: CalculatedEntry) => x.incrementEligible || ['Nil increment rating', 'PIP confirmed or awaiting decision'].includes(x.incrementReason) && !(x.facts.pipCase && x.facts.pipDecision === 'pending');

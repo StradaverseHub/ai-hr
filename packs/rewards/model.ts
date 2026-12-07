@@ -327,14 +327,18 @@ export type RewardGradeLabel = { id: string; code: string; label: string; rank: 
 /** The review's grade facts: the System Labels list, the review's company and whether amounts are frozen (after Submit a
  *  grade that turns invalid only blocks the next approval; it does not change submitted figures). */
 export type RewardGradeCheck = { list: readonly RewardGradeLabel[]; companyId: string; frozen: boolean };
-/** One New grade choice: an active System Labels grade 1 to `promotion.maxGrades` above the current one, up to
- *  `promotion.maxGrade`, in rank order. `hasRange` false: shown, but cannot be picked until the review has its salary range. */
-export type RewardPromotionOption = { grade: string; label: string | null; upgrading: boolean; hasRange: boolean };
+/** One New grade choice. 045cfc16 rev 2: every active, ranked System Labels grade available to the company ranked above the
+ *  current one, in rank order, whatever the plan (JG H into executive grades included). `hasRange` false: shown, but cannot be
+ *  picked until the review has its salary range. `steps`: how many ranked grades up (more than promotion.maxGrades is PRO-01,
+ *  an exception by default, never a hidden choice). `crossPlan`: a JG H person into a numbered grade (PRO-06). */
+export type RewardPromotionOption = { grade: string; label: string | null; upgrading: boolean; hasRange: boolean; steps?: number; crossPlan?: boolean };
 /** 045cfc16 — the agreed design's "Upgrading" steps (fixed): a move across JG 12 → 13 or JG 16 → 17. */
 export const REWARD_UPGRADING_STEPS: readonly (readonly [number, number])[] = [[12, 13], [16, 17]];
 export const rewardUpgrading = (from: string, to: string) => /^\d+$/.test(from) && /^\d+$/.test(to)
   && REWARD_UPGRADING_STEPS.some(([low, high]) => Number(from) <= low && Number(to) >= high);
-const normalisedGrade = (code: string) => code.trim().replace(/^JG\s*/i, '').toUpperCase();
+/** A grade code as review snapshots store it: without "JG ", upper case. */
+export const rewardNormalisedGrade = (code: string) => code.trim().replace(/^JG\s*/i, '').toUpperCase();
+const normalisedGrade = rewardNormalisedGrade;
 /** The System Labels row of a snapshot grade: by the snapshot's grade id when it has one, otherwise the active row with
  *  the same code (the Data check's rule, migration 7970 gradeCode). */
 export function rewardGradeLabelFor(list: readonly RewardGradeLabel[], source: Pick<RewardSource, 'grade' | 'gradeId'>): RewardGradeLabel | null {
@@ -343,6 +347,12 @@ export function rewardGradeLabelFor(list: readonly RewardGradeLabel[], source: P
   return code ? list.find(g => g.active && normalisedGrade(g.code) === code) ?? null : null;
 }
 /** A grade is valid when it is an active System Labels grade available to the review's company. */
+/** 045cfc16 rev 2 — the System Labels name worth showing beside "JG {grade}": none when the name only repeats the code
+ *  (System Labels names grades "15", "16"…), so the screen reads "JG 15", not "JG 15 · 15". */
+export const rewardGradeLabelShown = (grade: string, label: string | null | undefined): string | null => {
+  const text = label?.trim() ?? '';
+  return text && rewardNormalisedGrade(text) !== rewardNormalisedGrade(grade) ? text : null;
+};
 export const rewardGradeValid = (row: RewardGradeLabel | null, companyId: string) => !!row && row.active && (!row.scope.length || row.scope.includes(companyId));
 /** 045cfc16 — the New grade Group Rewards' calibration import pre-selects: the calibration's confirmed grade, when the person
  *  was nominated, the grade is allowed for them, and no reviewer has chosen a grade or "No promotion". Otherwise null. */

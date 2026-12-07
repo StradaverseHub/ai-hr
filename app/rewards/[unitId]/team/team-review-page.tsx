@@ -5,7 +5,7 @@ import type {SessionContext} from '@/db/client';
 import {ErrorBanner,Field,inputCls} from '@/components/ui';
 import {ScopedCommandIndex} from '@/components/scoped-command-index';
 import {todayInKualaLumpur} from '@/lib/hr-date';
-import {defaultPolicy,meritMatrixRows,performances,REWARD_NOTE_MAX,talents,type RewardRole} from '@/packs/rewards/model';
+import {defaultPolicy,meritMatrixRows,performances,REWARD_NOTE_MAX,rewardGradeLabelShown,talents,type RewardRole} from '@/packs/rewards/model';
 import {rewardHomeDue,rewardHomeStage,REWARD_HOME_STAGE_TONE} from '@/packs/rewards/home-model';
 import {rewardPayrollChoices,rewardPersonHistory} from '@/packs/rewards/service';
 import {RewardSubmit} from '../../submit-button';
@@ -97,7 +97,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
  ];
  // 045cfc16: grades as System Labels › Job Grade names them ("JG 14 · Senior Executive"); an invalid one says so.
  const gradeNames=new Map(v.rows.map(row=>[row.source.grade,{label:row.gradeLabel??null,invalid:!!row.gradeInvalid}]));
- const gradeText=(grade:string)=>{const g=gradeNames.get(grade);return g?.invalid?`${t('people.jg',{grade})} · ${t('people.invalidGrade')}`:g?.label?t('people.jgLabel',{grade,label:g.label}):t('people.jg',{grade});};
+ const gradeText=(grade:string)=>{const g=gradeNames.get(grade),label=rewardGradeLabelShown(grade,g?.label);return g?.invalid?`${t('people.jg',{grade})} · ${t('people.invalidGrade')}`:label?t('people.jgLabel',{grade,label}):t('people.jg',{grade});};
  const options=(pick:(row:typeof base[number])=>string|null|undefined,order?:readonly string[])=>{const set=[...new Set(base.map(pick).filter((x):x is string=>!!x))];return order?order.filter(x=>set.includes(x)):set.sort((a,b)=>a.localeCompare(b));};
  const selects:[keyof typeof filters,string,string[]][]=[
   ['talent',t('filters.talent'),options(row=>row.facts.talent,talents)],['perf',t('filters.performance'),options(row=>row.facts.performance,[...performances].reverse())],
@@ -177,6 +177,8 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
       {anyFilter&&<Link href={href({talent:null,perf:null,jg:null,dept:null,loc:null,cc:null,page:null,person:null})} className="text-sm text-primary hover:underline">{t('filters.clear')}</Link>}
       <span className="ml-auto text-xs text-muted-foreground">{t('filters.showing',{shown:rows.length,total:base.length})}</span>
      </div>
+     {/* 045cfc16 rev 2: without any salary range no New grade can be picked; say where ranges are set up. */}
+     {Object.keys(policy.ranges??{}).length===0&&<p role="note" data-no-ranges className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{t('people.noRanges')}</p>}
      {flagCode&&<p className="text-sm">{r('desk.filters.flagCode',{code:flagCode})} <Link href={href({check:null,flag:null,page:null})} className="text-primary hover:underline">{r('showAllChecks')}</Link></p>}
      <TeamPeopleTable order={pageRows.map(row=>row.id)} personHrefs={Object.fromEntries(pageRows.map(row=>[row.id,personHref(row.id)]))} facts={people} year={policy.year} sortHrefs={sortHrefs} sort={sort} emptyText={r('noPeople')}/>
      {pageCount>1&&<nav aria-label={t('people.pages')} className="flex flex-wrap items-center gap-3 text-sm">

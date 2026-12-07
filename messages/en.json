@@ -27289,7 +27289,7 @@
       "noBonusMonths": "No bonus months are set up for this job grade.",
       "caseDecision": "Record the Group Rewards and PBP decision on this person’s PIP or ER mark.",
       "caseReason": "Give a reason for the PIP or ER mark decision.",
-      "promotionSteps": "A promotion must move up one to three job grades.",
+      "promotionSteps": "This promotion moves more grades up than Budgets & limits allows, or above its highest grade. Group Rewards checks it.",
       "promotionCase": "Write a business case of at least 30 characters for this promotion.",
       "promotionIneligible": "This person is not eligible for a promotion in the annual review.",
       "meritChanged": "Merit differs from the merit matrix.",
@@ -27318,7 +27318,8 @@
       "invalidGrade": "This person's job grade is not an active System Labels › Job Grade for this company. Fix it there; nothing is worked out for the person until then.",
       "outsideCalibration": "This promotion was nominated outside talent calibration. It travels with the pack as an exception.",
       "irErNotEligible": "Not eligible – IR / ER case",
-      "irErNominationRemoved": "Nomination removed – IR / ER case"
+      "irErNominationRemoved": "Nomination removed – IR / ER case",
+      "crossPlan": "Cross-plan promotion: a JG H person is nominated into a numbered grade. This year their increase comes from the JG H budget."
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -42071,7 +42072,7 @@
       },
       "promotion": {
         "title": "Promotion pool · {promotion}%",
-        "what": "Standard {increment}% of own salary on top of merit. Moves 1 to {maxGrades} grades up; JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded. An employee with an active IR / ER case can’t be nominated; any calibration nomination is removed and flagged.",
+        "what": "Standard {increment}% of own salary on top of merit. Any higher active grade in System Labels › Job Grade can be chosen, in rank order; JG H staff can be nominated into executive grades (a cross-plan exception, paid from the JG H budget this year). More than {maxGrades} grades up is an exception for Group Rewards. JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded. An employee with an active IR / ER case can’t be nominated; any calibration nomination is removed and flagged.",
         "limit": "Cannot exceed {promotion}% of payroll"
       },
       "adhoc": {
@@ -50353,7 +50354,11 @@
         "special": "Special adjustment",
         "bonus": "Bonus"
       },
-      "howToRead": "How to read this table"
+      "howToRead": "How to read this table",
+      "invalidGradeArchived": "JG {grade} is archived in System Labels › Job Grade. Nothing is worked out for this person until the review takes their current grade (Refresh source records) or the grade is restored there.",
+      "invalidGradeScope": "JG {grade} is not available for this company in System Labels › Job Grade. Nothing is worked out for this person until it is made available there or the review takes another grade.",
+      "invalidGradeRefresh": "Refresh source records",
+      "noRanges": "This review has no salary ranges, so no New grade can be picked yet. Group Rewards sets them up in Data Centre › Salary structure."
     },
     "chips": {
       "all": "All",
@@ -50652,7 +50657,8 @@
       "reason": "Business case",
       "note": "Note",
       "erDecision": "ER mark decision",
-      "pipDecision": "PIP case"
+      "pipDecision": "PIP case",
+      "currentGrade": "Current grade"
     },
     "case": {
       "erDecision": {
