@@ -3,13 +3,15 @@ import {getLocale,getTranslations} from 'next-intl/server';
 import {requireModule} from '@/lib/authz';
 import {scopedSession} from '@/lib/scope';
 import {todayInKualaLumpur} from '@/lib/hr-date';
-import {Button,Card,ErrorBanner,Field,PageHeader,inputCls} from '@/components/ui';
-import {REWARD_EC_GRADES,REWARD_ROUTE_STEPS,rewardOrgSeatAttention,rewardOrganisation,type RewardOrgCompany,type RewardOrgSeat,type RewardRouteStepKey} from '@/packs/rewards/organisation';
-import {AutoSelect,RouteTimeline,SubmitOnChange} from './controls';
+import {Card,ErrorBanner,Field,PageHeader,inputCls} from '@/components/ui';
+import {REWARD_EC_GRADES,rewardOrgSeatAttention,rewardOrganisation,type RewardOrgCompany,type RewardOrgSeat} from '@/packs/rewards/organisation';
+import {AutoSelect,SubmitOnChange} from './controls';
+import {CycleTimeline} from './timeline';
+import {rewardTimelineScope} from '@/packs/rewards/timeline';
 import {OrgChangesNotice,OrgRowFlags} from './changes';
 import {OrgCompaniesGrid,type GridCompany,type GridSeat} from './grid';
 
-type Search={cycle?:string;route?:string;error?:string};
+type Search={cycle?:string;route?:string;dates?:string;error?:string};
 
 /** Board ae15b9d4 — Reward Desk › Configuration › Organisation & route, as v42 cfgOrg: the companies table grouped by
  * business unit (business unit, company, Company CEO and BU CEO picked from active employees with the Access names under
@@ -25,7 +27,11 @@ type Search={cycle?:string;route?:string;error?:string};
  * Board 27025296: the companies table is one editable grid (./grid.tsx) of every active company on the Organization
  * page, with or without a Business Unit; no PBP column (PBPs get their companies in Access › Users); PAT in ringgit and
  * sen with the % to 2 decimals; the bonus structure dropdown; one "Save changes (n)". The Reward cycle picker applies
- * straight away. */
+ * straight away.
+ *
+ * Board 0015f666: the approval route timeline becomes the editable cycle timeline (./timeline.tsx): steps with a start
+ * and an end, activities and milestones, the fixed 31 December snapshot, warnings instead of the order block, Copy from
+ * last year and PDF / Excel downloads. "Dates for" (All companies, a Business Unit or a company) applies straight away. */
 export default async function OrganisationPage({searchParams}:{searchParams:Promise<Search>}){
  await requireModule('rewards');const {s}=await scopedSession(),sp=await searchParams,t=await getTranslations('rewardOrganisation'),plansT=await getTranslations('rewardSetup'),reasonT=await getTranslations('rewardsReviewPlans.leftOutReasons');
  const read=await rewardOrganisation(s,sp.cycle??null);
@@ -37,12 +43,9 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
  const shortDay=(iso:string)=>new Intl.DateTimeFormat(locale==='en'?'en-GB':locale,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(`${iso}T00:00:00Z`));
  const cycleFields={cycleId:data.cycle.id,...(sp.route?{routeCompany:sp.route}:{})};
  const settingsJson=JSON.stringify(data.settings);
- const routeCompany=data.companies.find(c=>c.companyId===sp.route)??null;
- const due:Record<RewardRouteStepKey,string>=routeCompany?.calendar&&REWARD_ROUTE_STEPS.every(k=>routeCompany.calendar![k])
-  ?Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>[k,routeCompany.calendar![k]!])) as Record<RewardRouteStepKey,string>
-  :Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>[k,data.settings.due[k]])) as Record<RewardRouteStepKey,string>;
- // c0d8f827: the timeline starts on the window opening date set in Eligibility & dates, when it is set.
- const windowStart=data.settings.windowOpens&&data.settings.windowOpens<=due.bu?data.settings.windowOpens:data.settings.offcycleBlockedFrom<=due.bu?data.settings.offcycleBlockedFrom:due.bu;
+ // 0015f666: Dates for — '' (all companies), 'u:<Business Unit>' or 'c:<company>' (the old ?route=<company> still works).
+ const scope=rewardTimelineScope(data,sp.dates??(sp.route?`c:${sp.route}`:''));
+ const routeCompany=scope.company,routeUnit=scope.unit,units=scope.units,datesValue=scope.datesValue,windowStart=scope.windowStart;
  // 3ce28eef: the Organization page's Business Unit differs, or is not set yet, plus the row's organisation flags.
  const coreNote=(c:RewardOrgCompany)=>c.coreStatus==='ready'&&c.coreBusinessUnitId&&c.coreBusinessUnitId!==c.businessUnitId
   ?<div className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">{t('coreMismatch',{unit:c.coreBusinessUnit??''})}</div>:null;
@@ -53,9 +56,7 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
   targetMonthsBp:c.pat?.inputs.targetMonthsBp??20000,patRevision:c.patRevision,
   structure:c.bonusStructure==='branch'?'branch':'standard',structureRevision:c.structureRevision??0,reviewStructure:c.reviewStructure??null}));
  const extras=Object.fromEntries(data.companies.map(c=>[c.companyId,<div key={c.companyId}>{coreNote(c)}<OrgRowFlags cycleId={data.cycle.id} companyId={c.companyId} flags={c.flags??[]} next={c.next??null} hasReview={!!c.unitId} canEdit={ed} locale={locale}/></div>]));
- const stepText=Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>{const name=t(`route.steps.${k}.name`);return[k,{name,what:t(`route.steps.${k}.what`),earlier:t('route.earlier',{step:name}),later:t('route.later',{step:name}),
-  dateLabel:k==='payroll'?t('route.payrollDate',{step:name}):t('route.dueDate',{step:name}),fixed:k==='payroll'?t('route.pay',{date:day(due[k])}):t('route.due',{date:day(due[k])})}];}));
- const routeRevision=routeCompany?String(routeCompany.calendar?.revision??0):String(data.revision);
+ const timeline=data.timeline;
  return<div className="w-full space-y-4">
   <PageHeader title={t('title')} description={t('description')}/>
   {/* 27025296: the Reward cycle picker applies straight away (no Show button). */}
@@ -83,12 +84,16 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
    <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{t('route.title')}</h2>
     <span className="text-xs text-muted-foreground">{t('route.windowOpens',{date:shortDay(windowStart)})}</span></div>
    <form className="mt-2 flex flex-wrap items-end gap-2"><input type="hidden" name="cycle" value={data.cycle.id}/>
-    <Field label={t('route.scope')}><select name="route" defaultValue={routeCompany?.companyId??''} className={`${inputCls} h-8`}><option value="">{t('route.scopeCycle')}</option>{data.companies.map(c=><option key={c.companyId} value={c.companyId}>{c.company}</option>)}</select></Field>
-    <Button variant="outline" size="sm">{t('show')}</Button></form>
+    <Field label={t('route.scope')}><SubmitOnChange name="dates" defaultValue={datesValue} className={`${inputCls} h-8`} options={[{value:'',label:t('route.scopeCycle')},
+     ...units.map(u=>({value:`u:${u.id}`,label:t('route.scopeUnit',{unit:u.name})})),...data.companies.map(c=>({value:`c:${c.companyId}`,label:c.company}))]}/></Field></form>
    {routeCompany&&<p className="mt-2 text-xs text-muted-foreground">{t('route.companyNote',{company:routeCompany.company})}</p>}
+   {routeUnit&&<p className="mt-2 text-xs text-muted-foreground">{t('route.unitNote',{unit:routeUnit.name})}</p>}
    {!routeCompany&&!data.saved&&<p className="mt-2 text-xs text-muted-foreground">{t('route.notSaved')}</p>}
-   <RouteTimeline fields={{...cycleFields,revision:routeRevision,settings:settingsJson,due:JSON.stringify(due),windowStart}} due={due} windowStart={windowStart} today={today} canEdit={ed}
-    steps={stepText as never} locale={locale} drag={t('route.drag')} todayLabel={t('route.today',{date:day(today)})} bar={t.raw('route.barTitle') as string}/>
+   <CycleTimeline cycleId={data.cycle.id} year={data.cycle.year} canEdit={ed} today={today} locale={locale}
+    scope={{companyId:routeCompany?.companyId??null,businessUnitId:routeUnit?.id??routeCompany?.businessUnitId??null}}
+    revision={scope.revision} settings={data.settings} due={scope.due} starts={scope.starts} ownStarts={scope.ownStarts} items={timeline?.items??[]} previous={!!timeline?.previous} atStep={scope.atStep}
+    units={units} companies={data.companies.map(c=>({id:c.companyId,name:c.company}))}
+    exportHref={`/admin/rewards/organisation/timeline/export?cycle=${encodeURIComponent(data.cycle.id)}&dates=${encodeURIComponent(datesValue)}`}/>
    <p className="mt-2 text-[12.5px] text-muted-foreground">{ed?t('route.helpEdit')+' ':''}{t('route.help')} <Link href={`/admin/rewards/eligibility?cycle=${data.cycle.id}`} className="text-primary hover:underline">{t('route.datesLink')}</Link></p>
   </Card>
   <div className="grid gap-3.5 lg:grid-cols-2">

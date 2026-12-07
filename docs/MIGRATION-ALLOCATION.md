@@ -1,3 +1,20 @@
+# Board 0015f666: Organisation & route editable cycle timeline, 8 December 2026
+
+Reserve `8580_reward_cycle_timeline`, journal index `11980`, timestamp `1795495008580`, SQL SHA-256
+`c4934207b2458bed6dfb95df954c58d7f72347f582f81ba94bcdc97045c90b9d`. Slot assigned by the board-round coordinator (8 December 2026), on the same branch
+after `8570_reward_org_companies_grid` (board 27025296). Built on main `9cb44fe8be`, whose journal ends at `8410` (index
+`11810`). Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation:
+a lower number arriving after 8580 is applied would be silently skipped.
+
+One new table, `public.reward_cycle_timeline_item` (RLS on, no policy, no application grant; definers only), six
+nullable `reward_calendar` columns (`bu_start` .. `payroll_start`, no backfill), two revoked helpers
+(`app.reward_timeline_item_json`, `app.reward_timeline_applies`) and seven new definers with EXECUTE to ai_hr_app
+(`reward_timeline_item_save`, `_delete`, `_done`, `_reorder`, `reward_timeline_copy_previous_year`,
+`reward_timeline_items`, `reward_timeline_reminders`). CREATE OR REPLACE restates of `app.reward_cycle_setting_valid`
+(8270; the reward_cycle_setting CHECK, relaxed: existing rows stay valid), `app.reward_cycle_setting_save` and
+`app.reward_route_company_due_save` (7960), each from its latest body. No data change; applies as the restricted owner.
+ADR `docs/adr/2026-12-08-reward-cycle-timeline.md`. This entry carries no deployment authority.
+
 # Board 27025296: Organisation & route Companies grid and company bonus structure, 8 December 2026
 
 Reserve `8570_reward_org_companies_grid`, journal index `11970`, timestamp `1795495008570`, SQL SHA-256

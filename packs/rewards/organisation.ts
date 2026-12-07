@@ -9,6 +9,7 @@ import {previewRewardPatBatch,saveRewardPatBatch,saveRewardPatBatchTx} from './p
 import {lockAccessConfigurationWriteTx} from '../../core/access-configuration-lock';
 import {rewardPageRowSql} from './page-rows';
 import {rewardOffcycleSectionFrom,type RewardOffcycleSection,type RewardOffcycleSectionRaw} from './offcycle-section';
+import {rewardTimelineFrom,rewardTimelineSql,type RewardTimelineRead} from './timeline';
 import {REWARD_DATES_ROUTE_ROWS,REWARD_ROUTE_STEPS,REWARD_SETTING_DATE_KEYS,rewardCycleSettingsSchema,rewardEffectiveSettings,rewardSettingsIssues,
  type RewardCycleSettings,type RewardDerivedSettings,type RewardOrgChange,type RewardOrgChanges,type RewardOrgReadinessFacts,type RewardSettingsIssue} from './organisation-model';
 export * from './organisation-model';
@@ -57,6 +58,8 @@ export type RewardOrganisation={
  year:number;changes:RewardOrgChanges;notListed:RewardOrgNotListed[];
  /** Board c0085e6b: Eligibility & dates › Off-cycle (null on Organisation & route). */
  offcycle:RewardOffcycleSection|null;
+ /** Board 0015f666: the cycle timeline (items, step names and places, company starts); null on Eligibility & dates. */
+ timeline:RewardTimelineRead|null;
 };
 export type RewardOrgNotListed={companyId:string;company:string;reason:string;since:string|null};
 export type RewardWholeGroupPlanSummary={id:string;cycle:string;year:number;snapshot:string;state:'draft'|'pending'|'approved';companies:string[]};
@@ -71,7 +74,7 @@ export class RewardOrgError extends Error{
 const uuid=z.uuid();
 const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
 
-function shape(raw:Raw|null,plans:RewardWholeGroupPlanSummary[]=[],offcycle:RewardOffcycleSectionRaw|null=null):{allowed:boolean;value:RewardOrganisation|null}{
+function shape(raw:Raw|null,plans:RewardWholeGroupPlanSummary[]=[],offcycle:RewardOffcycleSectionRaw|null=null,timeline:unknown=null):{allowed:boolean;value:RewardOrganisation|null}{
  if(!raw)return{allowed:false,value:null};
  if(!raw.cycle)return{allowed:true,value:null};
  const eff=rewardEffectiveSettings(raw.cycle.year,raw.setting?.settings,raw.derived);
@@ -82,7 +85,7 @@ function shape(raw:Raw|null,plans:RewardWholeGroupPlanSummary[]=[],offcycle:Rewa
  return{allowed:true,value:{cycles:raw.cycles??[],cycle:raw.cycle,canEdit:!!raw.canEdit,patVisible:!!raw.patVisible,
   settings:eff.settings,saved:eff.saved,revision:raw.setting?.revision??0,fromDefaults:eff.fromDefaults,updatedAt:raw.setting?.updatedAt??null,updatedByName:raw.setting?.updatedByName??null,
   issues:rewardSettingsIssues(eff.settings),companies,businessUnits:new Set(companies.map(c=>c.businessUnitId).filter(Boolean)).size,senior:raw.senior??[],
-  facts:{o01:num(f.o01),o02:num(f.o02),e02:num(f.e02)},plans,offcycle:rewardOffcycleSectionFrom(offcycle,eff.settings),
+  facts:{o01:num(f.o01),o02:num(f.o02),e02:num(f.e02)},plans,offcycle:rewardOffcycleSectionFrom(offcycle,eff.settings),timeline:rewardTimelineFrom(timeline),
   year:raw.year??raw.cycle.year,changes:{since:ch.since?String(ch.since):null,total:num(ch.total)??0,counts:ch.counts??{},pending:num(ch.pending)??0,items:ch.items??[]},
   notListed:(raw.notListed??[]).map(n=>({...n,since:n.since?String(n.since).slice(0,10):null}))}};
 }
@@ -96,17 +99,19 @@ async function readTx(tx:Tx,cycleId:string|null,page:'organisation'|'eligibility
  // Board c0085e6b: Eligibility & dates also carries its Off-cycle section (app.reward_offcycle_section) for the cycle the
  // page shows, in the same statement (the page read is materialized once, so the route read is not repeated).
  const offcycle=page==='eligibility'?sql`case when v.value->'cycle'->>'id' is not null then app.reward_offcycle_section((v.value->'cycle'->>'id')::uuid) end`:sql`null::jsonb`;
- const [row]=await tx.execute<{value:Raw|null;plans:RewardWholeGroupPlanSummary[]|null;offcycle:RewardOffcycleSectionRaw|null}>(sql`with v as materialized (
+ // Board 0015f666: Organisation & route also carries the cycle timeline (app.reward_timeline_items), same statement.
+ const timeline=page==='organisation'?sql`case when v.value->'cycle'->>'id' is not null then ${rewardTimelineSql(sql`(v.value->'cycle'->>'id')`)} end`:sql`null::jsonb`;
+ const [row]=await tx.execute<{value:Raw|null;plans:RewardWholeGroupPlanSummary[]|null;offcycle:RewardOffcycleSectionRaw|null;timeline:unknown}>(sql`with v as materialized (
   select case when ${gate} then app.reward_org_route(${cycleId}::uuid,${todayInKualaLumpur()}::date) end as value)
-  select v.value,${offcycle} as offcycle,${plans} as plans from v`);
- return {raw:row?.value??null,plans:row?.plans??[],offcycle:row?.offcycle??null};
+  select v.value,${offcycle} as offcycle,${plans} as plans,${timeline} as timeline from v`);
+ return {raw:row?.value??null,plans:row?.plans??[],offcycle:row?.offcycle??null,timeline:row?.timeline??null};
 }
 /** Both pages' read. `allowed` false without the view authority (and, for Eligibility & dates, its Access row); `value`
  *  null when there is no annual cycle yet. `cycleId` picks a cycle with an annual review; anything else falls back to the
  *  latest year's cycle. */
 export async function rewardOrganisation(ctx:SessionContext,cycleId?:string|null,page:'organisation'|'eligibility'='organisation'){
  const id=cycleId&&uuid.safeParse(cycleId).success?cycleId:null;
- return withRewardsTenant(ctx,async tx=>{const read=await readTx(tx,id,page);return shape(read.raw,read.plans,read.offcycle);});
+ return withRewardsTenant(ctx,async tx=>{const read=await readTx(tx,id,page);return shape(read.raw,read.plans,read.offcycle,read.timeline);});
 }
 
 function pgCode(error:unknown){return String((error as {code?:unknown})?.code??(error as {cause?:{code?:unknown}})?.cause?.code??'');}
@@ -118,7 +123,7 @@ function mapError(error:unknown):never{
  // b47378d2: clearing or changing a Company CEO / BU CEO would leave an open review without one (8120).
  if(code==='23514'&&/last-holder: (bu|bg)/.test(message))throw new RewardOrgError('replacement','Add a replacement first.');
  if(code==='23514'){
-  const issue:RewardSettingsIssue=message.includes('company-case-after-bu')?{field:'caseDecisionBy',key:'caseAfterBu'}:message.includes('company-route-order')||message.includes('route-order')?{field:'due.bu',key:'routeOrder'}
+  const issue:RewardSettingsIssue=message.includes('company-case-after-bu')?{field:'caseDecisionBy',key:'caseAfterBu'}:message.includes('start-after-end')?{field:'start',key:'startAfterEnd'}:message.includes('company-route-order')||message.includes('route-order')?{field:'due.bu',key:'routeOrder'}
    :message.includes('snapshotDate')?{field:'snapshotDate',key:'missing'}:{field:'settings',key:'missing'};
   throw new RewardOrgError('invalid','A date check failed; nothing was saved.',[{...issue,values:{scope:message.includes('company-')?'company':'cycle'}}]);
  }
@@ -162,9 +167,12 @@ const DATE_LABELS:Record<string,string>={joinedBefore:'Joiner cut-off',confirmed
  blockedFrom:'Salary increase exclusion window from',blockedTo:'Salary increase exclusion window to',offcycleBlockedFrom:'Off-cycle blocked window from',offcycleBlockedTo:'Off-cycle blocked window to',
  performanceYearFrom:'Performance year from',performanceYearTo:'Performance year to',snapshotDate:'Review snapshot date',caseDecisionBy:'PIP and IR / ER cases decided by',
  'due.bu':'Company CEO submits','due.returned':'Company CEO resubmits after a return','due.bg':'BU CEO approves','due.gr':'Group Rewards sends on','due.ctro':'CTRO sends on',
- 'due.ec':'Executive Chairman approves','due.payroll':'Payroll date',offcycleEcGrade:'Off-cycle: Executive Chairman approves from',windowOpens:'Window opens'};
+ 'due.ec':'Executive Chairman approves','due.payroll':'Payroll date',
+ 'start.bu':'Company CEO starts','start.bg':'BU CEO starts','start.gr':'Group Rewards starts','start.ctro':'CTRO starts','start.ec':'Executive Chairman starts','start.payroll':'Payroll starts',offcycleEcGrade:'Off-cycle: Executive Chairman approves from',windowOpens:'Window opens'};
 const flat=(s:RewardCycleSettings|null):Record<string,string|null>|null=>s?{...Object.fromEntries(REWARD_SETTING_DATE_KEYS.map(k=>[k,s[k]])),
- ...Object.fromEntries(REWARD_DATES_ROUTE_ROWS.map(k=>[`due.${k}`,s.due[k]??null])),offcycleEcGrade:`JG ${s.offcycleEcGrade}`,windowOpens:s.windowOpens??null}:null;
+ ...Object.fromEntries(REWARD_DATES_ROUTE_ROWS.map(k=>[`due.${k}`,s.due[k]??null])),offcycleEcGrade:`JG ${s.offcycleEcGrade}`,windowOpens:s.windowOpens??null,
+ // 0015f666: each step's planned start (the timeline bar's left end).
+ ...Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>[`start.${k}`,s.start?.[k]??null]))}:null;
 
 const settingsSchema=z.object({cycleId:uuid,expectedRevision:z.number().int().nonnegative(),settings:z.unknown(),source:z.enum(['dates','route','grade'])}).strict();
 /** Save the cycle's settings (Eligibility & dates, the route timeline's cycle dates, the EC threshold). Checked here
@@ -192,19 +200,21 @@ export async function saveRewardCycleSettings(ctx:SessionContext,raw:unknown){
  });
 }
 
+const stepStart=z.object({bu:z.iso.date().nullable(),bg:z.iso.date().nullable(),gr:z.iso.date().nullable(),ctro:z.iso.date().nullable(),ec:z.iso.date().nullable(),payroll:z.iso.date().nullable()}).partial().strict();
 const companyDueSchema=z.object({cycleId:uuid,companyId:uuid,expectedRevision:z.number().int().nonnegative(),
- due:z.object({bu:z.iso.date(),bg:z.iso.date(),gr:z.iso.date(),ctro:z.iso.date(),ec:z.iso.date(),payroll:z.iso.date()}).strict()}).strict();
-/** One company's route dates (the timeline with a company picked). Ordered, ending on the payroll date, after the
- *  company's PIP / ER date; the cycle default is unchanged. One change-log row. */
+ due:z.object({bu:z.iso.date(),bg:z.iso.date(),gr:z.iso.date(),ctro:z.iso.date(),ec:z.iso.date(),payroll:z.iso.date(),start:stepStart.optional()}).strict()}).strict();
+/** One company's route dates (the timeline with a company picked), after the company's PIP / ER date; the cycle default
+ *  is unchanged. 0015f666: steps may overlap or run out of order (a warning on the timeline, not a block); a planned
+ *  start sent (a date or null = back to the cycle's) is on or before its step's due date. One change-log row. */
 export async function saveRewardCompanyRoute(ctx:SessionContext,raw:unknown){
  const p=companyDueSchema.safeParse(raw);if(!p.success)throw new RewardOrgError('invalid','Unknown route dates.');
- const order=REWARD_ROUTE_STEPS.findIndex((k,i)=>i>0&&p.data.due[k]<=p.data.due[REWARD_ROUTE_STEPS[i-1]]);
- if(order>0)throw new RewardOrgError('invalid','A step cannot end before the one ahead of it.',[{field:`due.${REWARD_ROUTE_STEPS[order]}`,key:'routeOrder',values:{date:p.data.due[REWARD_ROUTE_STEPS[order-1]]}}]);
+ const late=REWARD_ROUTE_STEPS.find(k=>{const st=p.data.due.start?.[k];return st!=null&&st>p.data.due[k];});
+ if(late)throw new RewardOrgError('invalid','A step cannot start after it ends.',[{field:`start.${late}`,key:'startAfterEnd',values:{date:p.data.due[late]}}]);
  return withRewardsTenant(ctx,async tx=>{
   const [row]=await tx.execute<{r:{label:string;revision:number;before:Record<string,string|null>|null;after:Record<string,string|null>};name:string|null}>(sql`select app.reward_route_company_due_save(${p.data.cycleId}::uuid,${p.data.companyId}::uuid,${p.data.expectedRevision},${JSON.stringify(p.data.due)}::jsonb) as r,
    c.name from (select 1) one left join reward_cycle c on c.id=${p.data.cycleId}::uuid and c.tenant_id=app.current_tenant_id()`).catch(mapError);
   const r=row!.r,itemLabel=`Organisation & route · ${row?.name??''} · ${r.label}`;
-  const lines=rewardConfigLines(r.before,r.after,key=>`${DATE_LABELS[`due.${key}`]??key} · ${r.label}`);
+  const lines=rewardConfigLines(r.before,r.after,key=>`${DATE_LABELS[key.endsWith('_start')?`start.${key.slice(0,-6)}`:`due.${key}`]??key} · ${r.label}`);
   await recordRewardConfigChangeTx(tx,ctx,{area:'preparation',action:'changed',itemId:p.data.cycleId,itemLabel,companyIds:[p.data.companyId],versionRef:String(r.revision),
    reason:AUTO_REASON.route,summary:rewardConfigSummary({area:'preparation',itemLabel,lines})});
   return{revision:r.revision};

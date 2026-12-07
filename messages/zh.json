@@ -41889,6 +41889,15 @@
       "dataState": "数据状态",
       "dataUsing": "当前使用数据截至",
       "dataUpdated": "因 12 月 31 日数据变动的人数"
+    },
+    "reminders": {
+      "title": "周期时间线提醒",
+      "range": "{from} – {to}",
+      "overdue": "已逾期",
+      "kinds": {
+        "activity": "活动",
+        "milestone": "里程碑"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -49873,7 +49882,34 @@
     "titleYear": "周期就绪 · 奖励年度 {year}",
     "rewardYear": "奖励年度",
     "yearOption": "奖励年度 {year}",
-    "overdue": "已逾期"
+    "overdue": "已逾期",
+    "timeline": {
+      "title": "时间线事项",
+      "link": "在组织与路线中编辑",
+      "columns": {
+        "item": "事项",
+        "kind": "类型",
+        "owner": "负责角色",
+        "dates": "日期",
+        "status": "状态"
+      },
+      "kinds": {
+        "activity": "活动",
+        "milestone": "里程碑"
+      },
+      "done": "已完成",
+      "planned": "已计划",
+      "none": "尚无活动或里程碑。请在组织与路线的时间线中添加。",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "组织与审批路线",
@@ -49952,18 +49988,91 @@
           "what": "于发薪日发放"
         }
       },
-      "earlier": "{step}截止日提前一天",
-      "later": "{step}截止日推迟一天",
-      "dueDate": "{step}截止日",
-      "payrollDate": "{step}发薪日",
-      "drag": "拖动以更改截止日",
       "today": "今天 · {date}",
       "barTitle": "{from} → {to} · {days} 天",
-      "due": "截止 {date}",
-      "pay": "发放 {date}",
-      "helpEdit": "拖动条形末端、使用 ◀ ▶ 或选择日期来调整截止日。任一步骤不能早于前一步骤结束。",
-      "help": "公司 CEO 之后的任何步骤都可以附理由退回。相同日期也显示在资格与日期页。",
-      "datesLink": "打开资格与日期"
+      "helpEdit": "拖动条形任一端，或输入日期。事项可以重叠；早于前一步骤结束或晚于发薪日期结束的步骤会显示警告。",
+      "help": "审批步骤仍逐一传递每份资料包。Company CEO 之后的任何步骤都可以附理由退回资料包。相同日期也显示在资格与日期页签。",
+      "datesLink": "打开资格与日期",
+      "scopeUnit": "业务单元：{unit}",
+      "unitNote": "周期日期，以及适用于 {unit} 和全部公司的事项。",
+      "snapshot": "数据快照（12 月 31 日）",
+      "snapshotHelp": "固定 · 审核数据以 12 月 31 日为准",
+      "add": "+ 添加事项",
+      "addSave": "添加事项",
+      "copy": "复制去年",
+      "copyConfirm": "将去年（{year}）的事项和步骤日期复制到本周期，并各顺延一年？",
+      "copyName": "{name}（副本）",
+      "downloadPdf": "下载 PDF",
+      "downloadXlsx": "下载 Excel",
+      "renameStep": "{step} 的名称",
+      "renameHelp": "留空则使用常用名称。首页、审批和通知仍使用常用步骤名称。",
+      "save": "保存",
+      "cancel": "取消",
+      "columns": {
+        "item": "事项",
+        "start": "开始",
+        "end": "结束",
+        "days": "天数"
+      },
+      "moveUp": "上移 {item}",
+      "moveDown": "下移 {item}",
+      "kinds": {
+        "step": "审批步骤",
+        "activity": "活动",
+        "milestone": "里程碑"
+      },
+      "appliesAll": "全部公司",
+      "appliesUnits": "业务单元",
+      "appliesCompanies": "公司",
+      "warnings": {
+        "beforePrevious": "早于前一步骤结束",
+        "afterPayroll": "晚于发薪日期结束"
+      },
+      "overdue": "已逾期",
+      "days": "{days} 天",
+      "dragStart": "拖动以更改开始日期",
+      "dragEnd": "拖动以更改结束日期",
+      "startFor": "{item} 的开始日期",
+      "endFor": "{item} 的结束日期",
+      "rename": "重命名",
+      "markDone": "标记为完成",
+      "markNotDone": "标记为未完成",
+      "edit": "编辑",
+      "duplicate": "复制",
+      "delete": "删除",
+      "deleteConfirm": "删除 {item}？此更改会保留在活动记录中。",
+      "done": "已完成",
+      "noOwner": "无负责角色（不提醒任何人）",
+      "fields": {
+        "name": "名称",
+        "kind": "类型",
+        "owner": "负责角色",
+        "start": "开始",
+        "end": "结束",
+        "date": "日期",
+        "applies": "适用于",
+        "note": "备注"
+      },
+      "ownerHelp": "持有负责角色的人员会在事项开始前 7 天起于首页看到该事项，直到标记为完成。",
+      "errors": {
+        "failed": "更改未保存，请重试。",
+        "startAfterEnd": "开始日期必须早于或等于结束日期。",
+        "stepOrder": "审批步骤保持其路线顺序。",
+        "name": "请为事项命名。",
+        "stepFixed": "审批步骤不能删除。",
+        "hasItems": "本周期已有自己的事项，因此未复制去年。",
+        "noPrevious": "没有可复制的上一个奖励年度。",
+        "tooMany": "一个周期最多可有 200 个事项。"
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "职级门槛",
@@ -49991,7 +50100,8 @@
       "caseAfterBu": "PIP 和 IR / ER 日期必须早于公司 CEO 截止日{date}。",
       "routeOrder": "任一步骤不能早于前一步骤结束{date}。",
       "returnedOrder": "重新提交日期必须晚于公司 CEO 截止日。",
-      "grade": "请选择职级。"
+      "grade": "请选择职级。",
+      "startAfterEnd": "步骤的开始日期不能晚于结束日期{date}。"
     },
     "errors": {
       "forbidden": "只有集团薪酬可以更改组织与审批路线。",
@@ -50210,7 +50320,8 @@
       "routeOrder": "必须晚于前一步骤{date}。",
       "returnedOrder": "必须晚于公司 CEO 截止日。",
       "grade": "请选择职级。",
-      "windowAfterBu": "必须早于公司 CEO 截止日{date}。"
+      "windowAfterBu": "必须早于公司 CEO 截止日{date}。",
+      "startAfterEnd": "必须早于或等于该步骤的结束日期{date}。"
     },
     "errors": {
       "forbidden": "只有集团薪酬可以更改资格与日期。",

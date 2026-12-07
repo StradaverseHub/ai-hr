@@ -28,6 +28,8 @@ export const rewardCycleSettingsSchema = z.object({
   /** c0d8f827: the day the window opens to Company CEOs (Cycle readiness counts its weeks back from it). Optional: a
    *  cycle saved before it existed, or never set, has none. When set, before the Company CEO due date. */
   windowOpens: iso.optional(),
+  /** 0015f666: each approval step's planned start (the timeline bar's left end); absent = the previous step's due date. */
+  start: z.object({ bu: iso.nullable(), bg: iso.nullable(), gr: iso.nullable(), ctro: iso.nullable(), ec: iso.nullable(), payroll: iso.nullable() }).partial().strict().optional(),
 }).strict();
 export type RewardCycleSettings = z.infer<typeof rewardCycleSettingsSchema>;
 /** Keys of the single dates on Eligibility & dates (ranges are pairs of these). */
@@ -78,9 +80,11 @@ export function rewardEffectiveSettings(year: number, saved: unknown, derived: R
 }
 
 /** One failed check, a key under the page namespace's `issues` with the field it belongs to. */
-export type RewardSettingsIssue = { field: string; key: 'missing' | 'reversed' | 'caseAfterBu' | 'routeOrder' | 'returnedOrder' | 'grade' | 'windowAfterBu'; values?: Record<string, string> };
+export type RewardSettingsIssue = { field: string; key: 'missing' | 'reversed' | 'caseAfterBu' | 'routeOrder' | 'returnedOrder' | 'grade' | 'windowAfterBu' | 'startAfterEnd'; values?: Record<string, string> };
 /** v42's three checks (all three cut-offs set; every window set and not reversed; PIP / ER date before the Company CEO
- *  due date) plus the route order the timeline enforces. Returns every failing check; an empty list saves. */
+ *  due date), the resubmission after the Company CEO date and (0015f666) each step's start on or before its end.
+ *  Returns every failing check; an empty list saves. The step-to-step order is a warning on the timeline
+ *  (timeline-model.ts rewardRouteWarnings), never a failing check. */
 export function rewardSettingsIssues(input: Omit<Partial<RewardCycleSettings>, 'due'> & { due?: Partial<RewardCycleSettings['due']> | null }): RewardSettingsIssue[] {
   const issues: RewardSettingsIssue[] = [];
   const has = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -94,7 +98,7 @@ export function rewardSettingsIssues(input: Omit<Partial<RewardCycleSettings>, '
   if (!has(input.snapshotDate) || !input.snapshotDate.endsWith('-12-31')) issues.push({ field: 'snapshotDate', key: 'missing' });
   const due: Partial<RewardCycleSettings['due']> = input.due ?? {};
   for (const key of REWARD_ROUTE_STEPS) if (!has(due[key])) issues.push({ field: `due.${key}`, key: 'missing' });
-  REWARD_ROUTE_STEPS.forEach((key, i) => { const prev = i ? due[REWARD_ROUTE_STEPS[i - 1]] : null; if (i && has(prev) && has(due[key]) && due[key]! <= prev!) issues.push({ field: `due.${key}`, key: 'routeOrder', values: { date: prev! } }); });
+  for (const key of REWARD_ROUTE_STEPS) { const st = input.start?.[key]; if (st != null && (!has(st) || (has(due[key]) && st > due[key]!))) issues.push({ field: `start.${key}`, key: 'startAfterEnd', values: { date: due[key] ?? '' } }); }
   if (due.returned != null && (!has(due.returned) || (has(due.bu) && due.returned <= due.bu))) issues.push({ field: 'due.returned', key: 'returnedOrder', values: { date: due.bu ?? '' } });
   if (!has(input.caseDecisionBy)) issues.push({ field: 'caseDecisionBy', key: 'missing' });
   else if (has(due.bu) && input.caseDecisionBy >= due.bu) issues.push({ field: 'caseDecisionBy', key: 'caseAfterBu', values: { date: due.bu } });
@@ -115,15 +119,10 @@ export function rewardSettingsBanner(issues: readonly RewardSettingsIssue[]) {
 export const rewardDayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 export const rewardAddDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** v42 gShift: move one step's due date by `days`, kept after the step ahead of it (the window start for the first) and
- *  before the step after it. Returns the new date or null when nothing moves. */
-export function rewardShiftRouteDue(due: Pick<RewardCycleSettings['due'], RewardRouteStepKey>, windowStart: string, key: RewardRouteStepKey, target: string): string | null {
-  const i = REWARD_ROUTE_STEPS.indexOf(key);
-  const prev = i ? due[REWARD_ROUTE_STEPS[i - 1]] : windowStart, next = i < REWARD_ROUTE_STEPS.length - 1 ? due[REWARD_ROUTE_STEPS[i + 1]] : null;
-  let v = target;
-  if (v <= prev) v = rewardAddDays(prev, 1);
-  if (next && v >= next) v = rewardAddDays(next, -1);
-  return v === due[key] ? null : v;
+/** Move one step's due date. 0015f666: steps may overlap or run out of order (a warning, not a block), so the date is
+ *  not clamped to its neighbours any more. Returns the new date or null when nothing moves. */
+export function rewardShiftRouteDue(due: Pick<RewardCycleSettings['due'], RewardRouteStepKey>, _windowStart: string, key: RewardRouteStepKey, target: string): string | null {
+  return target === due[key] ? null : target;
 }
 
 /** v42 routeGantt geometry: each step runs from the previous due date (the window start for the first) to its own;

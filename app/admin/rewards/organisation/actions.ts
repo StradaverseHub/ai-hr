@@ -7,7 +7,9 @@ import {redirect} from 'next/navigation';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {RewardOrgError,decideRewardOrgChange,markRewardOrgChangesReviewed,rewardCycleSettingsSchema,rewardShiftRouteDue,saveRewardCompanyRoute,saveRewardCycleSettings,saveRewardOrgGrid,saveRewardOrgPat,searchRewardOrgEmployees,setRewardOrgSeat,
+import {z} from 'zod';
+import {RewardTimelineError,copyRewardTimelineFromLastYear,deleteRewardTimelineItem,markRewardTimelineItemDone,reorderRewardTimeline,saveRewardTimelineItem} from '@/packs/rewards/timeline';
+import {RewardOrgError,decideRewardOrgChange,markRewardOrgChangesReviewed,rewardAddDays,rewardCycleSettingsSchema,saveRewardCompanyRoute,saveRewardCycleSettings,saveRewardOrgGrid,saveRewardOrgPat,searchRewardOrgEmployees,setRewardOrgSeat,
  type RewardOrgGridReview,
  REWARD_ROUTE_STEPS,type RewardRouteStepKey} from '@/packs/rewards/organisation';
 
@@ -50,28 +52,59 @@ export async function searchOrgEmployeesAction(query:string){
 function settingsFrom(data:FormData){
  try{return rewardCycleSettingsSchema.parse(JSON.parse(str(data,'settings')));}catch{throw new RewardOrgError('invalid','Unknown settings.');}
 }
-/** Move one route due date: the cycle's dates, or one company's when a company is picked on the timeline. The date is
- *  kept after the step ahead of it and before the step after it (v42 gShift); the owner checks the order again. */
-export async function moveRouteDueAction(data:FormData):Promise<ActionNavigation>{
+type IslandResult={ok:true}|{error:string};
+async function islandError(error:unknown):Promise<{error:string}>{
+ if(!(error instanceof RewardOrgError)&&!(error instanceof RewardTimelineError))console.error('Organisation & route timeline save failed',error);
+ const t=await getTranslations('rewardOrganisation');
+ if(error instanceof RewardTimelineError)return{error:['forbidden','invalid','changed'].includes(error.code)?t(`errors.${error.code}`):t(`route.errors.${error.code}`)};
+ const issue=error instanceof RewardOrgError?error.issues[0]:undefined;
+ if(issue&&issue.key!=='missing')return{error:t(`issues.${issue.key}`,{date:''})};
+ return{error:t(`errors.${error instanceof RewardOrgError?error.code:'failed'}`)};
+}
+const stepDatesSchema=z.object({cycleId:z.string(),companyId:z.string().nullable(),expectedRevision:z.number().int().nonnegative(),step:z.enum(REWARD_ROUTE_STEPS),
+ start:z.string().regex(DATE).nullable(),end:z.string().regex(DATE),settings:z.unknown().optional(),due:z.record(z.string(),z.string()).optional()}).strict();
+/** 0015f666: one approval step's start and end (a dragged bar end or typed dates): the cycle's dates, or one company's
+ *  own when a company is picked under Dates for. Steps may overlap (a warning, not a block); the start is on or before
+ *  the end. The owner (saveRewardCycleSettings / saveRewardCompanyRoute) checks everything again. An island action:
+ *  it answers with a value and the timeline redraws the page keeping the frame. */
+export async function moveRouteDueAction(payload:unknown):Promise<IslandResult>{
  try{
-  const step=str(data,'step') as RewardRouteStepKey,target=str(data,'date'),company=str(data,'routeCompany');
-  if(!REWARD_ROUTE_STEPS.includes(step)||!DATE.test(target))throw new RewardOrgError('invalid','Pick a date.');
-  const windowStart=str(data,'windowStart'),session=await getBrowserCommandSession();
-  if(UUID.test(company)){
-   const due=JSON.parse(str(data,'due')) as Record<RewardRouteStepKey,string>;
-   const next=rewardShiftRouteDue(due,DATE.test(windowStart)?windowStart:due.bu,step,target);
-   if(next)await saveRewardCompanyRoute(session,{cycleId:str(data,'cycleId'),companyId:company,expectedRevision:Number(str(data,'revision'))||0,due:{...due,[step]:next} as Record<RewardRouteStepKey,string>});
+  const p=stepDatesSchema.safeParse(payload);if(!p.success)throw new RewardOrgError('invalid','Pick a date.');
+  const {cycleId,companyId,expectedRevision,step,start,end}=p.data,session=await getBrowserCommandSession();
+  if(start&&start>end)throw new RewardOrgError('invalid','A step cannot start after it ends.',[{field:`start.${step}`,key:'startAfterEnd',values:{date:end}}]);
+  if(companyId){
+   const due=Object.fromEntries(REWARD_ROUTE_STEPS.map(k=>[k,String(p.data.due?.[k]??'')])) as Record<RewardRouteStepKey,string>;
+   await saveRewardCompanyRoute(session,{cycleId,companyId,expectedRevision,due:{...due,[step]:end,start:{[step]:start}}});
   }else{
-   const settings=settingsFrom(data),next=rewardShiftRouteDue(settings.due,settings.offcycleBlockedFrom,step,target);
-   if(next){
-    const due={...settings.due,[step]:next} as typeof settings.due;
-    // v42 gShift: moving the Company CEO date past the resubmission date moves that one day after it.
-    if(step==='bu'&&due.returned&&due.returned<=next)due.returned=new Date(Date.parse(`${next}T00:00:00Z`)+86_400_000).toISOString().slice(0,10);
-    await saveRewardCycleSettings(session,{cycleId:str(data,'cycleId'),expectedRevision:Number(str(data,'revision'))||0,settings:{...settings,due},source:'route'});
-   }
+   const settings=rewardCycleSettingsSchema.safeParse(p.data.settings);if(!settings.success)throw new RewardOrgError('invalid','Unknown settings.');
+   const s=settings.data,due={...s.due,[step]:end} as typeof s.due;
+   // v42 gShift: moving the Company CEO date past the resubmission date moves that one day after it.
+   if(step==='bu'&&due.returned&&due.returned<=end)due.returned=rewardAddDays(end,1);
+   await saveRewardCycleSettings(session,{cycleId,expectedRevision,settings:{...s,due,start:{...s.start,[step]:start}},source:'route'});
   }
- }catch(error){return failed(data,error,'#org-route');}
- return go(data,page(data,{},'#org-route'));
+  return{ok:true};
+ }catch(error){return islandError(error);}
+}
+
+/** 0015f666: add, change or rename a timeline item (an activity, a milestone or an approval step's name). */
+export async function saveTimelineItemAction(payload:unknown):Promise<IslandResult>{
+ try{await saveRewardTimelineItem(await getBrowserCommandSession(),payload);return{ok:true};}catch(error){return islandError(error);}
+}
+/** 0015f666: delete an added activity or milestone (an approval step cannot be deleted). */
+export async function deleteTimelineItemAction(payload:unknown):Promise<IslandResult>{
+ try{await deleteRewardTimelineItem(await getBrowserCommandSession(),payload);return{ok:true};}catch(error){return islandError(error);}
+}
+/** 0015f666: Mark done (or not done again). */
+export async function markTimelineItemDoneAction(payload:unknown):Promise<IslandResult>{
+ try{await markRewardTimelineItemDone(await getBrowserCommandSession(),payload);return{ok:true};}catch(error){return islandError(error);}
+}
+/** 0015f666: the order of the whole timeline after a drag or ↑ ↓ (the steps keep their route order). */
+export async function reorderTimelineAction(payload:unknown):Promise<IslandResult>{
+ try{await reorderRewardTimeline(await getBrowserCommandSession(),payload);return{ok:true};}catch(error){return islandError(error);}
+}
+/** 0015f666: Copy from last year (items, step names and places, step dates; one year on). */
+export async function copyTimelineAction(payload:unknown):Promise<IslandResult>{
+ try{await copyRewardTimelineFromLastYear(await getBrowserCommandSession(),payload);return{ok:true};}catch(error){return islandError(error);}
 }
 
 /** Off-cycle: Executive Chairman approves from JG n (cycle setting). */

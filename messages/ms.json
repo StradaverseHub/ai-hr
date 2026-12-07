@@ -41889,6 +41889,15 @@
       "dataState": "Status data",
       "dataUsing": "Menggunakan data setakat",
       "dataUpdated": "Orang yang berubah oleh data 31 Dis"
+    },
+    "reminders": {
+      "title": "Peringatan garis masa kitaran",
+      "range": "{from} – {to}",
+      "overdue": "Lewat",
+      "kinds": {
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -49873,7 +49882,34 @@
     "titleYear": "Kesediaan kitaran · Tahun ganjaran {year}",
     "rewardYear": "Tahun ganjaran",
     "yearOption": "Tahun ganjaran {year}",
-    "overdue": "Lewat"
+    "overdue": "Lewat",
+    "timeline": {
+      "title": "Item garis masa",
+      "link": "Edit di Organisasi & laluan",
+      "columns": {
+        "item": "Item",
+        "kind": "Jenis",
+        "owner": "Peranan pemilik",
+        "dates": "Tarikh",
+        "status": "Status"
+      },
+      "kinds": {
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      },
+      "done": "Selesai",
+      "planned": "Dirancang",
+      "none": "Belum ada aktiviti atau pencapaian penting. Tambahkannya pada garis masa Organisasi & laluan.",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "Organisasi & laluan",
@@ -49952,18 +49988,91 @@
           "what": "Bayar pada tarikh gaji"
         }
       },
-      "earlier": "Tarikh akhir {step} satu hari lebih awal",
-      "later": "Tarikh akhir {step} satu hari lebih lewat",
-      "dueDate": "Tarikh akhir {step}",
-      "payrollDate": "Tarikh gaji {step}",
-      "drag": "Seret untuk menukar tarikh akhir",
       "today": "Hari ini · {date}",
       "barTitle": "{from} → {to} · {days} hari",
-      "due": "Tamat {date}",
-      "pay": "Bayar {date}",
-      "helpEdit": "Seret hujung bar, guna ◀ ▶, atau pilih tarikh untuk mengalihkan tarikh akhir. Satu langkah tidak boleh tamat sebelum langkah di hadapannya.",
-      "help": "Mana-mana langkah selepas CEO Syarikat boleh memulangkan pek dengan sebab. Tarikh yang sama dipaparkan di tab Kelayakan & tarikh.",
-      "datesLink": "Buka Kelayakan & tarikh"
+      "helpEdit": "Seret mana-mana hujung bar, atau taip tarikh. Item boleh bertindih; langkah yang tamat sebelum langkah di hadapannya, atau selepas tarikh gaji, menunjukkan amaran.",
+      "help": "Langkah kelulusan masih menghantar setiap pek satu demi satu. Mana-mana langkah selepas Company CEO boleh memulangkan pek dengan sebab. Tarikh yang sama ditunjukkan pada tab Kelayakan & tarikh.",
+      "datesLink": "Buka Kelayakan & tarikh",
+      "scopeUnit": "Unit Perniagaan: {unit}",
+      "unitNote": "Tarikh kitaran, dengan item untuk {unit} dan untuk semua syarikat.",
+      "snapshot": "Petikan data (31 Dis)",
+      "snapshotHelp": "Tetap · data semakan diambil pada 31 Disember",
+      "add": "+ Tambah item",
+      "addSave": "Tambah item",
+      "copy": "Salin dari tahun lepas",
+      "copyConfirm": "Salin item dan tarikh langkah tahun lepas ({year}) ke kitaran ini, setiap satu dianjak satu tahun?",
+      "copyName": "{name} (salinan)",
+      "downloadPdf": "Muat turun PDF",
+      "downloadXlsx": "Muat turun Excel",
+      "renameStep": "Nama untuk {step}",
+      "renameHelp": "Biarkan kosong untuk nama biasa. Laman Utama, Kelulusan dan pemberitahuan mengekalkan nama langkah biasa.",
+      "save": "Simpan",
+      "cancel": "Batal",
+      "columns": {
+        "item": "Item",
+        "start": "Mula",
+        "end": "Tamat",
+        "days": "Hari"
+      },
+      "moveUp": "Alih {item} ke atas",
+      "moveDown": "Alih {item} ke bawah",
+      "kinds": {
+        "step": "Langkah kelulusan",
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      },
+      "appliesAll": "Semua syarikat",
+      "appliesUnits": "Unit Perniagaan",
+      "appliesCompanies": "Syarikat",
+      "warnings": {
+        "beforePrevious": "Tamat sebelum langkah di hadapannya",
+        "afterPayroll": "Tamat selepas tarikh gaji"
+      },
+      "overdue": "Lewat",
+      "days": "{days}h",
+      "dragStart": "Seret untuk menukar tarikh mula",
+      "dragEnd": "Seret untuk menukar tarikh tamat",
+      "startFor": "Tarikh mula {item}",
+      "endFor": "Tarikh tamat {item}",
+      "rename": "Namakan semula",
+      "markDone": "Tanda selesai",
+      "markNotDone": "Tanda belum selesai",
+      "edit": "Edit",
+      "duplicate": "Pendua",
+      "delete": "Padam",
+      "deleteConfirm": "Padam {item}? Perubahan ini kekal dalam Aktiviti.",
+      "done": "Selesai",
+      "noOwner": "Tiada peranan pemilik (tiada peringatan)",
+      "fields": {
+        "name": "Nama",
+        "kind": "Jenis",
+        "owner": "Peranan pemilik",
+        "start": "Mula",
+        "end": "Tamat",
+        "date": "Tarikh",
+        "applies": "Terpakai kepada",
+        "note": "Nota"
+      },
+      "ownerHelp": "Pemegang peranan pemilik melihat item ini di Laman Utama dari 7 hari sebelum ia bermula sehingga ditanda selesai.",
+      "errors": {
+        "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
+        "startAfterEnd": "Tarikh mula mestilah pada atau sebelum tarikh tamat.",
+        "stepOrder": "Langkah kelulusan mengekalkan susunan laluannya.",
+        "name": "Beri item ini nama.",
+        "stepFixed": "Langkah kelulusan tidak boleh dipadam.",
+        "hasItems": "Kitaran ini sudah mempunyai item sendiri, jadi tahun lepas tidak disalin.",
+        "noPrevious": "Tiada tahun ganjaran sebelumnya untuk disalin.",
+        "tooMany": "Satu kitaran boleh mempunyai paling banyak 200 item."
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "Ambang gred",
@@ -49991,7 +50100,8 @@
       "caseAfterBu": "Tarikh PIP dan IR / ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
       "routeOrder": "Satu langkah tidak boleh tamat sebelum langkah di hadapannya{date}.",
       "returnedOrder": "Tarikh hantar semula mesti selepas tarikh akhir CEO Syarikat.",
-      "grade": "Pilih gred kerja."
+      "grade": "Pilih gred kerja.",
+      "startAfterEnd": "Satu langkah tidak boleh bermula selepas ia tamat{date}."
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Organisasi & laluan.",
@@ -50210,7 +50320,8 @@
       "routeOrder": "Mesti selepas langkah di hadapannya{date}.",
       "returnedOrder": "Mesti selepas tarikh akhir CEO Syarikat.",
       "grade": "Pilih gred kerja.",
-      "windowAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}."
+      "windowAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}.",
+      "startAfterEnd": "Mestilah pada atau sebelum tarikh tamat langkah{date}."
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Kelayakan & tarikh.",

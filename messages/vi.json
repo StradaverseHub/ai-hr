@@ -41889,6 +41889,15 @@
       "dataState": "Trạng thái dữ liệu",
       "dataUsing": "Đang dùng dữ liệu tính đến",
       "dataUpdated": "Số người thay đổi theo dữ liệu 31/12"
+    },
+    "reminders": {
+      "title": "Nhắc việc theo dòng thời gian chu kỳ",
+      "range": "{from} – {to}",
+      "overdue": "Quá hạn",
+      "kinds": {
+        "activity": "Hoạt động",
+        "milestone": "Mốc"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -49873,7 +49882,34 @@
     "titleYear": "Sẵn sàng chu kỳ · Năm thưởng {year}",
     "rewardYear": "Năm thưởng",
     "yearOption": "Năm thưởng {year}",
-    "overdue": "Quá hạn"
+    "overdue": "Quá hạn",
+    "timeline": {
+      "title": "Các mục trên dòng thời gian",
+      "link": "Sửa tại Tổ chức & quy trình",
+      "columns": {
+        "item": "Mục",
+        "kind": "Loại",
+        "owner": "Vai trò phụ trách",
+        "dates": "Ngày",
+        "status": "Trạng thái"
+      },
+      "kinds": {
+        "activity": "Hoạt động",
+        "milestone": "Mốc"
+      },
+      "done": "Hoàn tất",
+      "planned": "Đã lên kế hoạch",
+      "none": "Chưa có hoạt động hoặc mốc nào. Hãy thêm trên dòng thời gian Tổ chức & quy trình.",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "Tổ chức & quy trình",
@@ -49952,18 +49988,91 @@
           "what": "Chi trả vào ngày lương"
         }
       },
-      "earlier": "Hạn của {step} sớm hơn một ngày",
-      "later": "Hạn của {step} muộn hơn một ngày",
-      "dueDate": "Hạn của {step}",
-      "payrollDate": "Ngày lương của {step}",
-      "drag": "Kéo để đổi hạn",
       "today": "Hôm nay · {date}",
       "barTitle": "{from} → {to} · {days} ngày",
-      "due": "Hạn {date}",
-      "pay": "Chi trả {date}",
-      "helpEdit": "Kéo đầu thanh, dùng ◀ ▶ hoặc chọn ngày để dời hạn. Một bước không thể kết thúc trước bước đứng trước nó.",
-      "help": "Mọi bước sau CEO công ty đều có thể trả lại hồ sơ kèm lý do. Các ngày này cũng hiển thị ở thẻ Điều kiện & ngày.",
-      "datesLink": "Mở Điều kiện & ngày"
+      "helpEdit": "Kéo một trong hai đầu thanh, hoặc nhập ngày. Các mục có thể chồng lên nhau; bước kết thúc trước bước đứng trước nó, hoặc sau ngày trả lương, sẽ hiện cảnh báo.",
+      "help": "Các bước phê duyệt vẫn chuyển từng hồ sơ lần lượt. Bất kỳ bước nào sau Company CEO đều có thể trả hồ sơ kèm lý do. Các ngày này cũng hiện ở thẻ Điều kiện & ngày.",
+      "datesLink": "Mở Điều kiện & ngày",
+      "scopeUnit": "Đơn vị kinh doanh: {unit}",
+      "unitNote": "Ngày của chu kỳ, cùng các mục áp dụng cho {unit} và cho tất cả công ty.",
+      "snapshot": "Ảnh chụp dữ liệu (31/12)",
+      "snapshotHelp": "Cố định · dữ liệu xét duyệt được lấy tại ngày 31 tháng 12",
+      "add": "+ Thêm mục",
+      "addSave": "Thêm mục",
+      "copy": "Sao chép từ năm trước",
+      "copyConfirm": "Sao chép các mục và ngày của các bước năm trước ({year}) sang chu kỳ này, mỗi mục lùi thêm một năm?",
+      "copyName": "{name} (bản sao)",
+      "downloadPdf": "Tải PDF",
+      "downloadXlsx": "Tải Excel",
+      "renameStep": "Tên cho {step}",
+      "renameHelp": "Để trống để dùng tên thông thường. Trang chủ, Phê duyệt và thông báo vẫn dùng tên bước thông thường.",
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "columns": {
+        "item": "Mục",
+        "start": "Bắt đầu",
+        "end": "Kết thúc",
+        "days": "Số ngày"
+      },
+      "moveUp": "Chuyển {item} lên",
+      "moveDown": "Chuyển {item} xuống",
+      "kinds": {
+        "step": "Bước phê duyệt",
+        "activity": "Hoạt động",
+        "milestone": "Mốc"
+      },
+      "appliesAll": "Tất cả công ty",
+      "appliesUnits": "Đơn vị kinh doanh",
+      "appliesCompanies": "Công ty",
+      "warnings": {
+        "beforePrevious": "Kết thúc trước bước đứng trước nó",
+        "afterPayroll": "Kết thúc sau ngày trả lương"
+      },
+      "overdue": "Quá hạn",
+      "days": "{days} ngày",
+      "dragStart": "Kéo để đổi ngày bắt đầu",
+      "dragEnd": "Kéo để đổi ngày kết thúc",
+      "startFor": "Ngày bắt đầu của {item}",
+      "endFor": "Ngày kết thúc của {item}",
+      "rename": "Đổi tên",
+      "markDone": "Đánh dấu hoàn tất",
+      "markNotDone": "Đánh dấu chưa hoàn tất",
+      "edit": "Sửa",
+      "duplicate": "Nhân bản",
+      "delete": "Xóa",
+      "deleteConfirm": "Xóa {item}? Thay đổi này vẫn được lưu trong Hoạt động.",
+      "done": "Hoàn tất",
+      "noOwner": "Không có vai trò phụ trách (không nhắc ai)",
+      "fields": {
+        "name": "Tên",
+        "kind": "Loại",
+        "owner": "Vai trò phụ trách",
+        "start": "Bắt đầu",
+        "end": "Kết thúc",
+        "date": "Ngày",
+        "applies": "Áp dụng cho",
+        "note": "Ghi chú"
+      },
+      "ownerHelp": "Người giữ vai trò phụ trách thấy mục này trên Trang chủ từ 7 ngày trước khi bắt đầu cho đến khi được đánh dấu hoàn tất.",
+      "errors": {
+        "failed": "Thay đổi chưa được lưu. Hãy thử lại.",
+        "startAfterEnd": "Ngày bắt đầu phải trùng hoặc trước ngày kết thúc.",
+        "stepOrder": "Các bước phê duyệt giữ nguyên thứ tự quy trình.",
+        "name": "Hãy đặt tên cho mục.",
+        "stepFixed": "Không thể xóa bước phê duyệt.",
+        "hasItems": "Chu kỳ này đã có các mục riêng nên năm trước không được sao chép.",
+        "noPrevious": "Không có năm thưởng trước đó để sao chép.",
+        "tooMany": "Một chu kỳ có tối đa 200 mục."
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "Ngưỡng bậc",
@@ -49991,7 +50100,8 @@
       "caseAfterBu": "Ngày PIP và IR / ER phải trước hạn của CEO công ty{date}.",
       "routeOrder": "Một bước không thể kết thúc trước bước đứng trước nó{date}.",
       "returnedOrder": "Ngày gửi lại phải sau hạn của CEO công ty.",
-      "grade": "Hãy chọn bậc công việc."
+      "grade": "Hãy chọn bậc công việc.",
+      "startAfterEnd": "Một bước không thể bắt đầu sau khi kết thúc{date}."
     },
     "errors": {
       "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể thay đổi Tổ chức & quy trình.",
@@ -50210,7 +50320,8 @@
       "routeOrder": "Phải sau bước đứng trước{date}.",
       "returnedOrder": "Phải sau hạn của CEO công ty.",
       "grade": "Hãy chọn bậc công việc.",
-      "windowAfterBu": "Phải trước hạn của CEO công ty{date}."
+      "windowAfterBu": "Phải trước hạn của CEO công ty{date}.",
+      "startAfterEnd": "Phải trùng hoặc trước ngày kết thúc của bước{date}."
     },
     "errors": {
       "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể thay đổi Điều kiện & ngày.",

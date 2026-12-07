@@ -176,6 +176,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
  // Board 27025296 — the Organisation & route Companies grid (one new table, the grid save, readers restated).
  {idx:11970,version:'7',when:1795495008570,tag:'8570_reward_org_companies_grid',breakpoints:true},
+ // Board 0015f666 — the editable cycle timeline (one new table, nullable calendar starts, the timeline definers).
+ {idx:11980,version:'7',when:1795495008580,tag:'8580_reward_cycle_timeline',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

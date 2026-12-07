@@ -384,6 +384,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
  // Board 27025296 — the Companies grid (one table keyed (company_id,tenant_id) to its company).
  {idx:11970,version:'7',when:1795495008570,tag:'8570_reward_org_companies_grid',breakpoints:true},
+ // Board 0015f666 — the cycle timeline (one table keyed (tenant_id,cycle_id) to its cycle; no company key).
+ {idx:11980,version:'7',when:1795495008580,tag:'8580_reward_cycle_timeline',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

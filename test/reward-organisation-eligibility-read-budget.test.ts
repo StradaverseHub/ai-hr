@@ -49,7 +49,8 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import OrganisationPage from '../app/admin/rewards/organisation/page';
 import EligibilityPage from '../app/admin/rewards/eligibility/page';
-import {decideOrgChangeAction,markOrgChangesReviewedAction,moveRouteDueAction,saveOrgGridAction,savePatAction,searchOrgEmployeesAction,setEcGradeAction,setOrgSeatAction} from '../app/admin/rewards/organisation/actions';
+import {copyTimelineAction,decideOrgChangeAction,deleteTimelineItemAction,markOrgChangesReviewedAction,markTimelineItemDoneAction,moveRouteDueAction,reorderTimelineAction,saveOrgGridAction,savePatAction,saveTimelineItemAction,searchOrgEmployeesAction,setEcGradeAction,setOrgSeatAction} from '../app/admin/rewards/organisation/actions';
+import {GET as timelineExport} from '../app/admin/rewards/organisation/timeline/export/route';
 import {resetEligibilityAction,saveEligibilityDateAction} from '../app/admin/rewards/eligibility/actions';
 import {rewardCycleSettingsDefaults,rewardOrganisation} from '../packs/rewards/organisation';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
@@ -60,7 +61,8 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='organisationPage'|'eligibilityPage'|'setOrgSeatAction'|'markOrgChangesReviewedAction'|'decideOrgChangeAction'|'searchOrgEmployeesAction'|'moveRouteDueAction'|'setEcGradeAction'|'savePatAction'|'saveEligibilityDateAction'|'resetEligibilityAction'|'saveOrgGridAction';
+type Key='organisationPage'|'eligibilityPage'|'setOrgSeatAction'|'markOrgChangesReviewedAction'|'decideOrgChangeAction'|'searchOrgEmployeesAction'|'moveRouteDueAction'|'setEcGradeAction'|'savePatAction'|'saveEligibilityDateAction'|'resetEligibilityAction'|'saveOrgGridAction'
+ |'saveTimelineItemAction'|'markTimelineItemDoneAction'|'reorderTimelineAction'|'deleteTimelineItemAction'|'copyTimelineAction'|'timelineExport';
 /** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
  * Set to the values measured on the CI runner (run 46376582531, RDORG_BUDGET lines). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -80,6 +82,10 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  decideOrgChangeAction:{transactions:1,statements:5},
  // 27025296: the grid save without PAT: one definer call (set-wise over every cell), then the change-log row.
  saveOrgGridAction:{transactions:1,statements:5},
+ // Board 0015f666: the cycle timeline (one definer call with the cycle name, one change-log row; copy also saves the
+ // step dates through the settings owner); the download is the page read.
+ saveTimelineItemAction:{transactions:1,statements:5},markTimelineItemDoneAction:{transactions:1,statements:5},reorderTimelineAction:{transactions:1,statements:5},
+ deleteTimelineItemAction:{transactions:1,statements:5},copyTimelineAction:{transactions:1,statements:6},timelineExport:{transactions:2,statements:4},
 };
 let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,companies:string[]=[],employment='';
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -169,8 +175,9 @@ describe('ae15b9d4 / 08405a0f at group scale',()=>{
   const refused=await saveEligibilityDateAction(form({cycleId:bigCycle,revision:'2',settings:JSON.stringify({...rewardCycleSettingsDefaults(2026),confirmationPayChangeFrom:'2026-11-01'}),field:'caseDecisionBy',value:'2026-12-20'}));
   expect(navigate(refused)).toContain('issue=caseAfterBu');
   const current=(await rewardOrganisation(gr,bigCycle)).value!;
-  const move=await measure('moveRouteDueAction','cycle payroll date',()=>moveRouteDueAction(form({cycleId:bigCycle,revision:String(current.revision),settings:JSON.stringify(current.settings),step:'payroll',date:'2027-01-27',windowStart:'2026-10-01'})));
-  expect(navigate(move.result)).not.toContain('error=');
+  // 0015f666: a step's start and end from the timeline island (it answers with a value).
+  const move=await measure('moveRouteDueAction','cycle payroll date',()=>moveRouteDueAction({cycleId:bigCycle,companyId:null,expectedRevision:current.revision,step:'payroll',start:null,end:'2027-01-27',settings:current.settings}));
+  expect(move.result).toEqual({ok:true});
   const grade=await measure('setEcGradeAction','JG 21',()=>setEcGradeAction(form({cycleId:bigCycle,revision:String(current.revision+1),settings:JSON.stringify({...current.settings,due:{...current.settings.due,payroll:'2027-01-27'}}),grade:'21'})));
   expect(navigate(grade.result)).not.toContain('error=');
   expect((await rewardOrganisation(gr,bigCycle)).value!.settings.offcycleEcGrade).toBe(21);
@@ -206,5 +213,29 @@ describe('ae15b9d4 / 08405a0f at group scale',()=>{
   // A stale revision refuses, at no more cost.
   const stale=await measure('saveOrgGridAction','stale refused',()=>save(free.slice(0,1)));
   expect(stale.result).toHaveProperty('error');
+ },120_000);
+ it('0015f666: copies, adds, marks done, reorders and deletes timeline items, and downloads the timeline, in a bounded number of statements',async()=>{
+  // Copy from last year first (the 2025 cycle is the previous reward year; the 2026 cycle has no items yet).
+  const copy=await measure('copyTimelineAction','previous year onto 60 companies',()=>copyTimelineAction({cycleId:bigCycle}));
+  expect(copy.result).toEqual({ok:true});
+  const add=(name:string)=>saveTimelineItemAction({cycleId:bigCycle,id:null,expectedRevision:0,item:{kind:'activity',name,ownerRole:'gr',start:'2026-12-01',end:'2026-12-09',applies:{all:true},note:null}});
+  const added=await measure('saveTimelineItemAction','add an activity',()=>add('Fictional calibration close'));
+  expect(added.result).toEqual({ok:true});
+  await add('Fictional PAT sign-off');
+  const items=(await rewardOrganisation(gr,bigCycle)).value!.timeline!.items.filter(i=>i.kind!=='step');
+  expect(items.map(i=>i.name)).toEqual(['Fictional calibration close','Fictional PAT sign-off']);
+  const done=await measure('markTimelineItemDoneAction','mark done',()=>markTimelineItemDoneAction({cycleId:bigCycle,id:items[0].id,expectedRevision:items[0].revision,done:true}));
+  expect(done.result).toEqual({ok:true});
+  const order=[items[1].id,'step:bu','step:bg','step:gr','step:ctro','step:ec','step:payroll',items[0].id];
+  const moved=await measure('reorderTimelineAction','8 rows',()=>reorderTimelineAction({cycleId:bigCycle,order}));
+  expect(moved.result).toEqual({ok:true});
+  const gone=await measure('deleteTimelineItemAction','delete',()=>deleteTimelineItemAction({cycleId:bigCycle,id:items[1].id,expectedRevision:items[1].revision+1}));
+  expect(gone.result).toEqual({ok:true});
+  for(const format of ['pdf','xlsx'] as const){
+   const file=await measure('timelineExport',format,()=>timelineExport(new Request(`http://local.test/admin/rewards/organisation/timeline/export?cycle=${bigCycle}&format=${format}`)));
+   const response=file.result as Response;
+   expect(response.status).toBe(200);expect(response.headers.get('Content-Type')).toContain(format==='pdf'?'application/pdf':'spreadsheetml');
+   expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(500);
+  }
  },120_000);
 });

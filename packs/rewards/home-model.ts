@@ -1,6 +1,7 @@
 /** Reward Desk Home (board 2a0572ae, v42 stage 1): the client-safe shapes and pure rules of the role Home. The server
  * read is packs/rewards/home.ts; decisions are in docs/adr/2026-11-30-reward-desk-home.md. No money is worked out
  * here: the year-end table carries no amount, and the off-cycle shares divide database aggregates for display only. */
+import type {RewardTimelineReminder} from './timeline-model';
 import {rewardDaysUntil} from './calendar';
 import type {RewardRole} from './model';
 import type {RewardYearDataState} from './data-sync-model';
@@ -105,6 +106,9 @@ export type RewardHome={
  /** Board ab2ec873: the viewer may open Approvals › Promotions in these companies (Group Rewards with the Promotion
   *  nominations row), the same predicate as the nominations read. */
  promotions:boolean;
+ /** Board 0015f666: the cycle timeline's activities and milestones whose owner role the viewer holds, from 7 days
+  *  before they start until they are marked done (app.reward_timeline_reminders). */
+ reminders?:RewardTimelineReminder[];
 };
 
 /** 182c7136 — the reward year Home opens on: the one asked for (URL) when it is in view, else the current year (the

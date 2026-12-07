@@ -604,6 +604,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // Board 27025296 — the Organisation & route Companies grid: one new table (company bonus structure), the grid save,
  // and the Organisation & route / readiness readers restated (no data change).
  {idx:11970,when:1795495008570,tag:'8570_reward_org_companies_grid'},
+ // Board 0015f666 — the editable cycle timeline: one new table (timeline items), six nullable reward_calendar start
+ // columns, the step order relaxed to a warning, the timeline definers (no data change).
+ {idx:11980,when:1795495008580,tag:'8580_reward_cycle_timeline'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -686,6 +689,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
  '8570_reward_org_companies_grid':'a14552e71451ca3596a27e2bbb1124fc01827d076f51b311ec2e0158144e450d',
+ '8580_reward_cycle_timeline':'c4934207b2458bed6dfb95df954c58d7f72347f582f81ba94bcdc97045c90b9d',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
@@ -1139,6 +1143,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
  // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
  {tag:'8410_reward_er_cases',table:'reward_entry',columns:['case_effects']},
+ // 0015f666: a company's own planned start per approval step; NULL (the cycle's start, else the previous step's due
+ // date) on every calendar row that predates 8580.
+ {tag:'8580_reward_cycle_timeline',table:'reward_calendar',columns:['bu_start','bg_start','gr_start','ctro_start','ec_start','payroll_start']},
  // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
  {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},
  // b47378d2: the scope grant a projected Reward Desk seat came from; NULL on every seat that predates it (old access).
