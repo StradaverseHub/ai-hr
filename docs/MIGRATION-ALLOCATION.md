@@ -1,3 +1,19 @@
+# Board 6b85f06a: Rewards access has one owner, 8 December 2026
+
+Reserve `8610_reward_access_single_owner`, journal index `12010`, timestamp `1795495008610`, SQL SHA-256
+`6fb9275a226762a2b420a4644e1abb7c55023bfbbbd4c938fc3b3c1c823005a1`. Slot assigned by the board-round coordinator (8 December 2026; `8620` also held for this lane,
+unused). Built on main `9cb44fe8be`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8610 is
+applied would be silently skipped.
+
+Security Center roles stop giving Rewards access. Two new tenant tables (`reward_access_carryover`,
+`reward_access_review`; RLS forced, owner policy only, no application grant), `reward_scope_grant.cycle_id` becomes
+nullable for company HR Admin (Rewards) rows with a widened role CHECK and a shape CHECK (every existing row satisfies
+both), seven new functions and restated Rewards authority functions (owner, definer flags, search paths and grants kept;
+no policy text changes). A one-off set-based carry-over lists Security Center admins with no Rewards grant as pending
+(no access) for Group Rewards to keep or revoke. No Access-exclusive lock beyond the catalogue locks of the ALTERs on
+`reward_scope_grant`. This entry carries no deployment authority.
+
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
 Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256

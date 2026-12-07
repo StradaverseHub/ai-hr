@@ -382,6 +382,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ // Board 6b85f06a — Rewards access single owner (two tenant-keyed tables, no company key).
+ {idx:12010,version:'7',when:1795495008610,tag:'8610_reward_access_single_owner',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1876,6 +1878,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
    {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
    {fn:'app.reward_er_case_backfill()',app:false},
+   // 8610 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
+   // first set-up check, the company HR Admin (Rewards) writer, the carry-over decision, the list review and the owner
+   // state read are the application's.
+   {fn:'app.reward_grant_principal_current()',app:true},
+   {fn:'app.reward_hr_admin_company_ids()',app:true},
+   {fn:'app.reward_access_bootstrap_allowed()',app:true},
+   {fn:'app.reward_hr_admin_grant_save(uuid,integer,uuid,uuid[],date,date,text,text)',app:true},
+   {fn:'app.reward_access_carryover_decide(uuid,integer,boolean,boolean,uuid[],date,date,text)',app:true},
+   {fn:'app.reward_access_review_mark(text)',app:true},
+   {fn:'app.reward_access_owner_state()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
