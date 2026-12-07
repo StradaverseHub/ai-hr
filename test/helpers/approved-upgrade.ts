@@ -602,6 +602,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
  {idx:11810,when:1795495008410,tag:'8410_reward_er_cases'},
  {idx:11830,when:1795495008430,tag:'8430_reward_review_cancel_restore'},
+ // Board bdaae643 revision 2 — the Group structure page returns: the 2126 run functions regain their application grant,
+ // 8230's Business Unit commands and readers lose theirs, behind a cutover fence (no waiting change, owed or running re-tag).
+ {idx:11850,when:1795495008450,tag:'8450_group_structure_restore'},
  // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
  {idx:11950,when:1795495008550,tag:'8550_reward_activity_current_grade'},
  // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
@@ -689,6 +692,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
  '8560_reward_data_sync_route_requests':'320f924b7cb545a71d2eee4cafa183fa7441a33fb0cd5a63fe971fe23e3c56bb',
  '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
+ '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
  '8550_reward_activity_current_grade':'1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',

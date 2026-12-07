@@ -182,10 +182,12 @@ describe('Organization → Companies: reachable companies, and totals derived fr
     // match here cannot come from an i18n bundle the way a label match can.
     for (const name of Object.keys(ids)) expect(html, name).toContain(name);
 
-    // Board bdaae643 — no Parent column: the parent is stored and read by access, never shown here.
-    // The archived company must still be listed with a status.
+    // THE HIERARCHY IS ON THE ROW (defd4644). `listCompanies` does not select parentCompanyId, so a
+    // listing rebuilt from it alone would show every parent as blank and look perfectly fine. Beta
+    // East's parent must be NAMED, and the archived company must still be listed with a status.
     const east = rows.find((r) => r.id === ids['Beta East Sdn Bhd'])!;
-    expect(east).not.toHaveProperty('parentName');
+    expect(east.parentId).toBe(ids['Beta Sdn Bhd']);
+    expect(east.parentName).toBe('Beta Sdn Bhd');
     expect(rows.find((r) => r.id === ids['Zeta Sdn Bhd'])!.archived).toBe(true);
     expect(rows.find((r) => r.id === ids['Acme Sdn Bhd'])!.archived).toBe(false);
   });
@@ -229,9 +231,11 @@ describe('Organization → Companies: reachable companies, and totals derived fr
     expect(listIds).not.toContain(ids['Acme Sdn Bhd']);
     expect(listIds).not.toContain(ids['Gamma Sdn Bhd']);
 
-    expect(rows.find((row) => row.id === ids['Beta East Sdn Bhd'])).toBeTruthy();
+    const east = rows.find((row) => row.id === ids['Beta East Sdn Bhd']);
+    expect(east?.parentId).toBe(ids['Beta Sdn Bhd']);
 
-    // In the markup too.
+    // In the markup too. The parent PICKER moved to /admin/organization/[companyId] with the panel —
+    // that it offers only administrable companies is asserted in test/organization-list-detail.test.ts.
     expect(html).toContain('Beta Sdn Bhd');
     expect(html).toContain('Beta East Sdn Bhd');
     expect(html).not.toContain('Gamma Sdn Bhd');
@@ -247,8 +251,11 @@ describe('Organization → Companies: reachable companies, and totals derived fr
 
     expect(listIds).toEqual([ids['Beta East Sdn Bhd']]);
     expect(total).toBe(1);
-    // Board bdaae643 — no Parent column at all, so the out-of-scope parent can never be named.
-    expect(rows[0]).not.toHaveProperty('parentName');
+    // The Parent column obeys the same rule for the same reason: a parent this admin cannot
+    // administer is not named, so the column can never disclose a company the listing itself refuses
+    // to show. Blank parent + one row, not "Beta Sdn Bhd" leaking through a join.
+    expect(rows[0].parentId).toBeNull();
+    expect(rows[0].parentName).toBeNull();
     expect(html).not.toContain('Beta Sdn Bhd');
     expect(html).toContain('Beta East Sdn Bhd');
   });

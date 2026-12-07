@@ -81,8 +81,7 @@ describe('r419v scope probe', () => {
     const r = await toastOf(() => removeCompanyBankProfileAction(fd({ id: otherBpId, companyId: b.companyId, tab: 'bank' })));
     expect(await stillThere()).toBe(1);
     expect(r.toast).toBe('Removed');
-    // Only the query string can carry a leaked account tail; the path holds a random company UUID that may itself contain "4321".
-    expect(new URL(r.raw, 'http://local').search).not.toContain('4321');
+    expect(r.raw).not.toContain('4321');
   });
   it('admin scoped to base company cannot remove it posting the other companyId either', async () => {
     ADMIN = scoped(b.companyId);

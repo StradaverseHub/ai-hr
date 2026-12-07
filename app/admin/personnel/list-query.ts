@@ -56,9 +56,7 @@ export type PersonnelSearchParams = {
   bucket?: string | string[];
   /** Explicit column list for the export, comma-separated (lib/employee-columns.columnsFromParam). */
   cols?: string;
-  companies?:string|string[]; bu?:string|string[];
-  /** bdaae643: the Parent company and Business group filters are removed; old links that carry them are accepted and ignored. */
-  parent?:string|string[]; group?:string|string[];
+  companies?:string|string[]; bu?:string|string[]; parent?:string|string[]; group?:string|string[];
   grade?:string|string[]; position?:string|string[]; quality?:string|string[];
   confirmation?:string; joinedFrom?:string; joinedTo?:string; probationFrom?:string; probationTo?:string;
   hiredFrom?:string; hiredTo?:string; confirmedFrom?:string; confirmedTo?:string;
@@ -119,12 +117,12 @@ export function parsePersonnelListQuery(sp: PersonnelSearchParams): PersonnelLis
     buckets,
     includeDrafts,
     draftOnly,
-    hasFilters: !!(q || company || sp.status || sp.search || [sp.dept,sp.type,sp.bucket,sp.companies,sp.bu,sp.grade,sp.position,sp.quality,sp.confirmation,sp.joinedFrom,sp.joinedTo,sp.probationFrom,sp.probationTo,sp.hiredFrom,sp.hiredTo,sp.confirmedFrom,sp.confirmedTo].some(value=>Array.isArray(value)?value.length:!!value)),
+    hasFilters: !!(q || company || sp.status || sp.search || [sp.dept,sp.type,sp.bucket,sp.companies,sp.bu,sp.parent,sp.group,sp.grade,sp.position,sp.quality,sp.confirmation,sp.joinedFrom,sp.joinedTo,sp.probationFrom,sp.probationTo,sp.hiredFrom,sp.hiredTo,sp.confirmedFrom,sp.confirmedTo].some(value=>Array.isArray(value)?value.length:!!value)),
     filters: {
       q,
       columnSort:isEmployeeColumnKey(sp.sort)?sp.sort:undefined,sortDirection:sp.direction==='desc'?'desc':'asc',
       privateSearch: sp.search&&/^[A-Za-z0-9_-]{43}$/.test(sp.search)?sp.search:sp.search?'invalid':undefined,
-      filterCompanyIds:uuidValues(sp.companies),businessUnitIds:uuidValues(sp.bu),
+      filterCompanyIds:uuidValues(sp.companies),businessUnitIds:uuidValues(sp.bu),parentCompanyIds:uuidValues(sp.parent),businessGroupIds:uuidValues(sp.group),
       jobGrades:values(sp.grade).filter(value=>value==='H'||/^(1[2-9]|2[0-3])$/.test(value)),positionIds:uuidValues(sp.position),
       qualityFlags:values(sp.quality).filter((value):value is PersonnelQualityFlag=>(PERSONNEL_QUALITY_FLAGS as readonly string[]).includes(value)),
       confirmationState:sp.confirmation==='confirmed'||sp.confirmation==='unconfirmed'?sp.confirmation:undefined,
@@ -158,7 +156,7 @@ export function draftFiltersPermitRows(query: PersonnelListQuery): boolean {
   // aa045103: Status is multi-select. Drafts survive a Status choice only when Draft is one of its values.
   return !(filters.departmentIds?.length || filters.employmentTypes?.length || filters.blankChoices?.length
     || query.legacyStatus || (query.bucket && !query.includeDrafts) || filters.privateSearch
-    || filters.businessUnitIds?.length
+    || filters.businessUnitIds?.length || filters.parentCompanyIds?.length || filters.businessGroupIds?.length
     || filters.jobGrades?.length || filters.positionIds?.length || filters.qualityFlags?.length
     || filters.confirmationState || filters.joinedFrom || filters.joinedTo || filters.probationEndFrom || filters.probationEndTo
     || filters.hiredFrom || filters.hiredTo || filters.confirmationFrom || filters.confirmationTo);
@@ -223,6 +221,6 @@ export function personnelQueryParams(sp:PersonnelSearchParams):URLSearchParams{
  // aa045103: a dropped value here is an unfiltered export, so every multi param (and its Blank) is re-emitted.
  const blank=(field:PersonnelBlankChoice)=>f.blankChoices?.includes(field)?[PERSONNEL_BLANK_VALUE]:[];
  const buckets=[...parsed.buckets,...(parsed.includeDrafts?[DRAFT_BUCKET]:[])];
- for(const [key,value] of Object.entries({companies:f.filterCompanyIds,bu:[...f.businessUnitIds??[],...blank('businessUnit')],grade:[...f.jobGrades??[],...blank('jobGrade')],position:[...f.positionIds??[],...blank('position')],quality:f.qualityFlags,dept:[...f.departmentIds??[],...blank('department')],type:[...f.employmentTypes??[],...blank('employmentType')],bucket:buckets}))if(value?.length)out.set(key,value.join(','));
+ for(const [key,value] of Object.entries({companies:f.filterCompanyIds,bu:[...f.businessUnitIds??[],...blank('businessUnit')],parent:f.parentCompanyIds,group:f.businessGroupIds,grade:[...f.jobGrades??[],...blank('jobGrade')],position:[...f.positionIds??[],...blank('position')],quality:f.qualityFlags,dept:[...f.departmentIds??[],...blank('department')],type:[...f.employmentTypes??[],...blank('employmentType')],bucket:buckets}))if(value?.length)out.set(key,value.join(','));
  return out;
 }

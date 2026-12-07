@@ -175,6 +175,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review.
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
  {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
+ // Board bdaae643 revision 2 — the Group structure page returns (2126 run grants back, 8230 Business Unit grants retired; grants only).
+ {idx:11850,version:'7',when:1795495008450,tag:'8450_group_structure_restore',breakpoints:true},
  // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
  {idx:11950,version:'7',when:1795495008550,tag:'8550_reward_activity_current_grade',breakpoints:true},
  // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.

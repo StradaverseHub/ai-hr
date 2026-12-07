@@ -78,8 +78,9 @@ describe('i18n — the view’s new captions in all six locales', () => {
   const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
   const KEYS = [
     'viewAddress',
-    'viewSectionPayroll',
+    'viewSectionPayrollGroup',
     'viewNoBankProfiles',
+    'viewNoParent',
     'viewNoStatutoryPack',
     'viewCycleInactive',
     'viewReadOnlyNote',

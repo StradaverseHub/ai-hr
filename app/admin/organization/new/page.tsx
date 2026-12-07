@@ -137,7 +137,14 @@ export default async function NewCompanyPage({
               ))}
             </select>
           </Field>
-          <CompanyDisplayGroupFields options={groupOptions} />
+          <CompanyDisplayGroupFields options={groupOptions}>
+            <Field label={t('parentCompany')}>
+              <select name="parentCompanyId" className={inputCls} defaultValue="">
+                <option value="">{t('noneGroupRoot')}</option>
+                {companies.map(company=><option key={company.id} value={company.id}>{company.name}</option>)}
+              </select>
+            </Field>
+          </CompanyDisplayGroupFields>
           <div className="flex items-center gap-2 pt-1">
             <ActionButton type="submit" className={btnPrimary}>
               {t('addCompany')}
