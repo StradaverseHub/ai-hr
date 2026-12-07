@@ -24,7 +24,7 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {rewardDataSyncJobHandler} from '../packs/rewards/data-sync-job';
-import {applyRewardDataCorrection,confirmRewardDataChange,setRewardMember,previewRewardDataCorrection,requestRewardDataRefresh,rewardDataRefreshStatus} from '../packs/rewards/service';
+import {applyRewardDataCorrection,confirmRewardDataChange,previewRewardDataCorrection,requestRewardDataRefresh,rewardDataRefreshStatus} from '../packs/rewards/service';
 import {rewardReviewSyncLine} from '../packs/rewards/data-sync-model';
 import {rewardDataChangeUnchecked,type RewardFacts} from '../packs/rewards/model';
 import {pgSqlState} from '../lib/db-error';
@@ -35,7 +35,7 @@ import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 const kl=(day:string,time='02:30')=>`${day}T${time}:00+08:00`;
 type Key='A'|'B'|'C';
-let b:Base,admin:SessionContext,gr:SessionContext,ctro:SessionContext,ceoB:SessionContext,outsider:SessionContext,grade13:string,cycleId:string;
+let b:Base,admin:SessionContext,gr:SessionContext,ctro:SessionContext,grSeatB:SessionContext,outsider:SessionContext,grade13:string,cycleId:string;
 const units:Record<Key,string>={A:'',B:'',C:''},staff:Record<Key,string[]>={A:[],B:[],C:[]};
 
 async function admit(at:string):Promise<string|null>{
@@ -98,13 +98,12 @@ beforeAll(async()=>{
   const userId=await createAppUser(b.tenantId,h.personId,'employee');
   return {...adminCtx(b),userId,personId:h.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]} as SessionContext;
  };
- gr=await person('Group Rewards lead');ctro=await person('CTRO');ceoB=await person('Company CEO of B');outsider=await person('employee');
+ gr=await person('Group Rewards lead');ctro=await person('CTRO');grSeatB=await person('Group Rewards reviewer of B');outsider=await person('employee');
  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason) values(${b.tenantId}::uuid,${gr.userId}::uuid,'gr','2000-01-01',${b.adminUserId}::uuid,'Fictional whole-group Group Rewards editor')`);
  await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${gr.userId}::uuid,'gr',true,1)`);
  await owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role) values(${b.tenantId}::uuid,${units.C}::uuid,${ctro.userId}::uuid,'ctro')`);
- // B's Company CEO is seated through the service, as the Reward Desk fixtures seat theirs.
- const [rev]=await owner.client<{revision:number}[]>`select revision from reward_unit where id=${units.B}::uuid`;
- await setRewardMember(admin,units.B,rev.revision,ceoB.userId!,'bu');
+ // B's own Group Rewards seat (a reviewer of this review only, not whole-group Group Rewards).
+ await owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role) values(${b.tenantId}::uuid,${units.B}::uuid,${grSeatB.userId}::uuid,'gr')`);
 },600_000);
 afterAll(closeAll);
 
@@ -145,19 +144,19 @@ describe('Team Review Employee Core sync, Refresh and the 31 December cut-off (f
  it('lets the reviewer keep a recommendation after checking the change, and nobody else',async()=>{
   const target=await entry(units.B,staff.B[0]),before=await unitRow(units.B);
   await expect(confirmRewardDataChange(outsider,units.B,before.revision,target.id)).rejects.toThrow();
-  await expect(confirmRewardDataChange(ceoB,units.B,before.revision,(await entry(units.B,staff.B[1])).id)).rejects.toThrow(/no data change to check/);
-  await expect(confirmRewardDataChange(ceoB,units.B,before.revision+5,target.id)).rejects.toThrow();
+  await expect(confirmRewardDataChange(grSeatB,units.B,before.revision,(await entry(units.B,staff.B[1])).id)).rejects.toThrow(/no data change to check/);
+  await expect(confirmRewardDataChange(grSeatB,units.B,before.revision+5,target.id)).rejects.toThrow();
   // Whole-group Group Rewards does not edit a draft's figures (its write policy): refused, nothing written.
   await expect(confirmRewardDataChange(gr,units.B,before.revision,target.id)).rejects.toThrow(/Only the reviewer at this step/);
   expect(await unitRow(units.B)).toEqual(before);
-  const done=await confirmRewardDataChange(ceoB,units.B,before.revision,target.id);
+  const done=await confirmRewardDataChange(grSeatB,units.B,before.revision,target.id);
   expect(done.revision).toBe(before.revision+1);
   const after=await entry(units.B,staff.B[0]);
-  expect(after.facts.dataUpdate).toMatchObject({checkedHow:'kept',checkedBy:ceoB.userId});
+  expect(after.facts.dataUpdate).toMatchObject({checkedHow:'kept',checkedBy:grSeatB.userId});
   expect(rewardDataChangeUnchecked(after.facts)).toBe(false);
   expect(await owner.client`select 1 from domain_event where aggregate_id=${units.B}::uuid and event_type='reward-unit.data-change-checked'`).toHaveLength(1);
   // Checked once: there is nothing left to check.
-  await expect(confirmRewardDataChange(ceoB,units.B,done.revision,target.id)).rejects.toThrow(/no data change to check/);
+  await expect(confirmRewardDataChange(grSeatB,units.B,done.revision,target.id)).rejects.toThrow(/no data change to check/);
  },120_000);
 
  it('takes "Refresh data" only for a viewer of a review at draft or the BU CEO, one open request per review',async()=>{
