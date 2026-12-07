@@ -138,7 +138,7 @@ describe('activation refuses an incomplete or unsafe range table (board 948d1662
   ['more than 24 hours in one day',{...settings(),dayHours:'25'}],
   ['a range without a Pay Item',{...settings(),rows:[{...rows[0],earningItemId:''},rows[1],rows[2]]}],
   ['a remark over 500 characters',{...settings(),rows:[{...rows[0],remark:'x'.repeat(501)},rows[1],rows[2]]}],
- ] as const)('%s',(_label,value)=>{expect(refuse(value)).toThrow();});
+ ] as [string,OvertimeSettings][])('%s',(_label,value)=>{expect(refuse(value)).toThrow();});
  it('refuses mixing money and quantity tiers, pattern rounding and caps',()=>{
   const base=overtimeSettingsToDefinition(workdays(),settings());
   const money={...base,rates:[{...base.rates[0],tiers:[{...base.rates[0].tiers[0],payment:{method:'flat' as const,basis:'day' as const,chargeId:'day',amount:{id:'amount',type:'literal' as const,unit:'money' as const,currency:'MYR',value:'10'}}},...base.rates[0].tiers.slice(1)]}]};

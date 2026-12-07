@@ -29,7 +29,8 @@ async function payItem(ctx:Awaited<ReturnType<typeof entitledCtx>>,rule:PayRule)
  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(x=>x.code===pack.payComponents.backfillCodes.overtime)!;
  return createPayComponent(ctx,{...seed,code:'OTQ_'+randomUUID().slice(0,8),name:'Fictional overtime by quantity',label:'Fictional overtime by quantity',prorates:false,rule});
 }
-/** 09:00-19:00 against a 09:00-17:00 day: 120 minutes of overtime. */
+/** 09:00-19:00. A range table carries no eligible-minutes formula (refused for ranges), so the canonical source's
+ * whole recorded duration (600 minutes) is the day's overtime, as for the earlier 4197534a table. */
 async function fixture(rule:PayRule,settings:(itemId:string)=>OvertimeSettings){
  const ctx=await entitledCtx(b);
  const e=await hireEmployee(ctx,{person:{fullName:'Fictional range worker',primaryEmail:'fictional-range-worker@example.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:'2024-01-01'});
@@ -49,7 +50,7 @@ async function activateAndCalculate(f:Awaited<ReturnType<typeof fixture>>){
  await saveOvertimePatternAssignment(f.ctx,{versionId:f.saved.versionId,target:{type:'individual',employmentIds:[f.e.employmentId]},priority:1,from:day(),to:null});
  const api=createOvertimeCalculationOwner(canonicalOvertimeInputTx);
  const calculation=await withTenant(f.ctx,async tx=>{const prepared=await api.prepareTx(tx,f.ctx,{employmentId:f.e.employmentId,date:day()});const read=await readOvertimeCalculationTx(tx,f.ctx,{employmentId:f.e.employmentId,date:day()});return api.recordTx(tx,f.ctx,{prepared,expectedCurrentRevision:read!.source.revision});});
- if(calculation.status!=='recorded'||!calculation.evaluation||calculation.evaluation.status!=='ready')throw new Error('The range fixture must produce a ready calculation: '+JSON.stringify(calculation.evaluation));
+ if(calculation.status!=='recorded'||!calculation.evaluation||calculation.evaluation.status!=='ready')throw new Error('The range fixture must produce a ready calculation: '+JSON.stringify(calculation));
  return {calculation,transfer:{employmentId:f.e.employmentId,date:day(),expectedCalculationId:calculation.calculationId,expectedSourceRevision:calculation.revision,batchId:f.batch.batchId,reason:'Fictional verified transfer'}};
 }
 const hoursRanges=(itemId:string):OvertimeSettings=>({rows:[
@@ -59,27 +60,27 @@ const hoursRanges=(itemId:string):OvertimeSettings=>({rows:[
 async function slip(batchId:string){return (await owner.db.select().from(s.payslip).where(eq(s.payslip.batchId,batchId)))[0];}
 
 describe('Overtime Settings ranges priced by the Pay Item (board 948d1662)',()=>{
- it('records 2 hours with no money, and Payroll prices them once at the Pay Item rate (2 x 40.00 = 80.00)',async()=>{
+ it('records 10 hours with no money, and Payroll prices them once at the Pay Item rate (10 x 40.00 = 400.00)',async()=>{
   const f=await fixture({kind:'per_hour',rate:40},hoursRanges);
   const {calculation,transfer}=await activateAndCalculate(f);
-  expect(calculation.evaluation).toMatchObject({amountMinorUnits:'0',payableMinutes:{numerator:'120',denominator:'1'}});
+  expect(calculation.evaluation).toMatchObject({amountMinorUnits:'0',payableMinutes:{numerator:'600',denominator:'1'}});
   const lines=await owner.db.select().from(s.attendanceOvertimeLine).where(eq(s.attendanceOvertimeLine.calculationId,calculation.calculationId));
   expect(lines).toHaveLength(1);
-  expect(lines[0]).toMatchObject({amountMinorUnits:'0',quantityUnit:'hours',quantityNumerator:'2',quantityDenominator:'1',componentId:f.item.id});
+  expect(lines[0]).toMatchObject({amountMinorUnits:'0',quantityUnit:'hours',quantityNumerator:'10',quantityDenominator:'1',componentId:f.item.id});
   const options=await overtimePatternTransferOptions(f.ctx,{employmentId:f.e.employmentId,date:day()});
   expect(options.runs.find(run=>run.id===f.batch.batchId)).toMatchObject({transferable:true,refusal:null});
   const first=await transferOvertimePatternToPayroll(f.ctx,transfer);expect(first.status).toBe('transferred');
   expect(await transferOvertimePatternToPayroll(f.ctx,transfer)).toMatchObject({status:'unchanged',settlementId:first.settlementId});
   await generatePayslips(f.ctx,{batchId:f.batch.batchId});
-  expect((await slip(f.batch.batchId)).overtimePay).toBe('80.00');
+  expect((await slip(f.batch.batchId)).overtimePay).toBe('400.00');
  });
- it('converts to days with the entered hours in one day and prices them by the day (120 / 480 = 0.25 x 200.00 = 50.00)',async()=>{
+ it('converts to days with the entered hours in one day and prices them by the day (600 / 480 = 1.25 x 200.00 = 250.00)',async()=>{
   const f=await fixture({kind:'per_day',rate:200},itemId=>({rows:[{from:'0',to:'',rounding:'none',roundTo:'',unit:'days',earningItemId:itemId,remark:''}],dayHours:'8'}));
   const {calculation,transfer}=await activateAndCalculate(f);
   const lines=await owner.db.select().from(s.attendanceOvertimeLine).where(eq(s.attendanceOvertimeLine.calculationId,calculation.calculationId));
-  expect(lines[0]).toMatchObject({amountMinorUnits:'0',quantityUnit:'days',quantityNumerator:'1',quantityDenominator:'4'});
+  expect(lines[0]).toMatchObject({amountMinorUnits:'0',quantityUnit:'days',quantityNumerator:'5',quantityDenominator:'4'});
   await transferOvertimePatternToPayroll(f.ctx,transfer);await generatePayslips(f.ctx,{batchId:f.batch.batchId});
-  expect((await slip(f.batch.batchId)).overtimePay).toBe('50.00');
+  expect((await slip(f.batch.batchId)).overtimePay).toBe('250.00');
  });
  it('refuses activation when the Pay Item does not price the range unit (a day-priced item for Hours)',async()=>{
   const f=await fixture({kind:'per_day',rate:200},hoursRanges);
