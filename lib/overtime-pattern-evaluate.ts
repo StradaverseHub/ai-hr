@@ -888,7 +888,7 @@ export function evaluateOvertimePolicyAllocatedParentPrice(parentRaw:OvertimeInp
    facts:p.stage.input.facts,segments:p.stage.input.segments,validationTrace:p.stage.e.trace,
    ...(formulaScope==='datedRateExpressions'?{rateDefinition:p.pattern.rates}:{})})),parentFacts:parent.facts,resources:parent.resources});
   const stage={pattern:first.stage.pattern,input:parent,identity:{source:parent.source,patternVersionId:parent.patternVersionId,...overtimePolicyBinding.read(parent,parent.source.date)},
-   e,work,rawTotal:physicalTotal,eligibleTotal:physicalTotal,canonicalApproved:total,dayApproval:total,setComputed,deductions};
+   e,work,rawTotal:physicalTotal,eligibleTotal:physicalTotal,canonicalApproved:total,dayApproval:total,setComputed,deductions,bracket:undefined as {tierId:string}|undefined};
   const roundedBySegment=new Map(parts.flatMap(part=>[...part.roundedBySegment]));
   const datedPatterns=formulaScope==='datedRateExpressions'?new Map(parts.flatMap(p=>p.stage.work.map(w=>[w.id,p.pattern] as const))):undefined;
   const result=priceOvertimeStage(stage,dated,roundedBySegment,datedPatterns);if(result.status==='refused')return refuse('formulaUnavailable');

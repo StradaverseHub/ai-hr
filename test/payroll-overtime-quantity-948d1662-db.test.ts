@@ -16,6 +16,7 @@ import {createBatch,createPayComponent,prefillOvertimeFromAttendance,generatePay
 import {checkIn,checkOut,setAttendancePolicy,saveOvertimePatternDraft,validateOvertimePatternActivation,activateOvertimePattern,saveOvertimePatternAssignment,createOvertimeCalculationOwner,canonicalOvertimeInputTx,readOvertimeCalculationTx} from '../packs/attendance/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {blankOvertimePattern} from '../lib/overtime-pattern-editor-scope';
+import {withOvertimeDayTypes} from '../lib/overtime-pattern-guided';
 import {overtimeSettingsToDefinition,type OvertimeSettings} from '../lib/overtime-pattern-settings';
 
 let b:Base;const day=()=>todayInKualaLumpur();
@@ -38,7 +39,7 @@ async function fixture(rule:PayRule,settings:(itemId:string)=>OvertimeSettings){
  await checkIn(ctx,{employmentId:e.employmentId,date:day(),time:'09:00'});await checkOut(ctx,{employmentId:e.employmentId,date:day(),time:'19:00'});
  const batch=await createBatch(ctx,{companyId:b.companyId,payPeriod:day().slice(0,7)});await prefillOvertimeFromAttendance(ctx,{batchId:batch.batchId});
  const item=await payItem(ctx,rule);
- const definition=overtimeSettingsToDefinition(blankOvertimePattern({code:'MYR',minorScale:2}),settings(item.id));
+ const definition=overtimeSettingsToDefinition(withOvertimeDayTypes(blankOvertimePattern({code:'MYR',minorScale:2}),['workday','off_day','rest_day','holiday']),settings(item.id));
  const saved=await saveOvertimePatternDraft(ctx,{draft:{code:'OTR_'+randomUUID().slice(0,8),creationCompanyId:b.companyId,companyIds:[b.companyId],name:'Fictional ranges',description:'Fictional',definition}});
  return {ctx,e,batch,item,saved};
 }

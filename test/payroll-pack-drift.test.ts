@@ -151,6 +151,8 @@ const ALWAYS_ALLOWED = [
   'core/pay-formula-runtime.ts',
   'core/payroll-formula-inputs.ts',
   'core/pay-rule.ts',
+  // 948d1662 — which Pay Items an Overtime Settings range may post to (pack implementation over pay-rule; outsiders use the service).
+  'core/overtime-pattern-pay-item.ts',
   'core/pay-rule-ai.ts',
   'core/cp38.ts',
   'core/ea-override.ts',

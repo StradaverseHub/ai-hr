@@ -43,9 +43,8 @@ import {PERSONNEL_EMPLOYMENT_TYPES} from '../../lib/personnel-choice-vocabulary'
 import {validateOvertimePattern,validateOvertimePatternDraft,analyzeOvertimePattern,validateOvertimeAssignmentTarget} from '../../lib/overtime-pattern-schema';
 import {resolveOvertimePattern,evaluateOvertimePattern,evaluateOvertimePatternDuration} from '../../lib/overtime-pattern-evaluate';
 import {overtimeDurationProofInput} from '../../lib/overtime-duration-input';
-import {overtimePayItemFits,overtimePayItemQuantityUnit} from '../../core/overtime-pattern-pay-item';
-import type {PayRule} from '../../core/pay-rule';
-import {OVERTIME_LIMITS,OvertimePatternError,overtimeQuantityPattern,type OvertimePattern,type OvertimeAssignmentTarget,type OvertimeCandidate,type OvertimeFacts,type OvertimeInput,type OvertimeEvaluation,type OvertimeDurationEvaluation,type OvertimeField,type OvertimeResolution,type OvertimeIssue} from '../../lib/overtime-pattern-model';
+import {overtimePayItemFits,overtimePayItemQuantityUnit,type PayRule} from '../payroll/service';
+import {OVERTIME_LIMITS,OvertimePatternError,overtimeQuantityPattern,type OvertimePattern,type OvertimeAssignmentTarget,type OvertimeCandidate,type OvertimeFacts,type OvertimeInput,type OvertimeEvaluation,type OvertimeDurationEvaluation,type OvertimeField,type OvertimeResolution,type OvertimeIssue,type OvertimeQuantity} from '../../lib/overtime-pattern-model';
 
 /** companyIds may be empty for a draft (board 4197534a: Save Draft needs only the Code and Name); activation needs them. */
 export type OvertimePatternDraft={code:string;creationCompanyId:string;name:string;description?:string;companyIds:string[];definition:OvertimePattern;plannedEligibility?:unknown};
@@ -404,7 +403,7 @@ async function selectedInput(tx:Tx,ctx:SessionContext,snapshot:CanonicalOvertime
 export type OvertimeRecordOutcome={status:'legacy';sourceId:string;revision:number;resolution:Extract<StoredOvertimeResolution,{status:'legacy'}>}|{status:'recorded';sourceId:string;calculationId:string;revision:number;policyRevisionId?:string;policyFinancialContract?:PolicyFinancialContract;policyFinancialDurationContract?:PolicyFinancialDurationContract;policyLatenessAfterOffset?:{lateMinutes:number;offsetMinutes:number;remainingMinutes:number}|null;evaluation:OvertimeEvaluation|null;duration:OvertimeDurationEvaluation|null;resolution:Exclude<StoredOvertimeResolution,{status:'legacy'}>};
 /** Bind ONCE in trusted server integration. No action accepts a reader, result, role flags or handle JSON. */
 /** Board 948d1662 — a quantity line stores its exact converted quantity beside the (zero) amount; a money line stores none. */
-const lineQuantity=(line:{quantity?:{unit:string;numerator:string;denominator:string}})=>line.quantity?{quantityUnit:line.quantity.unit,quantityNumerator:line.quantity.numerator,quantityDenominator:line.quantity.denominator}:{};
+const lineQuantity=(line:{quantity?:OvertimeQuantity})=>line.quantity?{quantityUnit:line.quantity.unit,quantityNumerator:line.quantity.numerator,quantityDenominator:line.quantity.denominator}:{};
 export function createOvertimeCalculationOwner(readCanonicalInputsTx:CanonicalOvertimeReader){
  const handles=new WeakMap<object,{tx:Tx;principal:string;p:{employmentId:string;date:string};snapshotDigest:string;sourceId:string;resolutionDigest:string}>();const principal=(ctx:SessionContext)=>ctx.tenantId+':'+(ctx.userId??'');
  return {
