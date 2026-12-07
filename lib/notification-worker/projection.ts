@@ -37,6 +37,7 @@ const nativeReaders:NotificationRecipientReaders<Reader>={
  // Configuration notices have no native fact owner yet.
  rewardPlanCompanyAdded:unsupported,
  rewardPlanRebound:unsupported,
+ rewardReviewCancelled:unsupported,
  rewardConfigChanged:unsupported,
  rewardLimitsReapplied:unsupported,
  rewardBranchInputsChanged:unsupported,
@@ -89,6 +90,7 @@ export const nativeNotificationReaderSupport:Readonly<Record<keyof NotificationR
  rewardApproved:true,
  rewardPlanCompanyAdded:false,
  rewardPlanRebound:false,
+ rewardReviewCancelled:false,
  rewardConfigChanged:false,
  rewardLimitsReapplied:false,
  rewardBranchInputsChanged:false,

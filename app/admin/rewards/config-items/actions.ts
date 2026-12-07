@@ -18,13 +18,15 @@ function back(data:FormData,feedback:Record<string,string>){
  return `${url.pathname}?${url.searchParams.toString()}${url.hash}`;
 }
 const input=(data:FormData)=>({kind:String(data.get('kind')??''),itemId:String(data.get('itemId')??''),reason:String(data.get('reason')??'')});
-const ERRORS={forbidden:'errorForbidden',missing:'errorMissing',reason:'errorReason',changed:'errorChanged'} as const;
+const ERRORS={forbidden:'errorForbidden',missing:'errorMissing',reason:'errorReason',changed:'errorChanged',reviews:'errorReviews'} as const;
 
 export async function removeConfigItemAction(data:FormData):Promise<ActionNavigation>{
  const t=await getTranslations('rewardSetup.removal');
  try{
-  const result=await removeRewardConfigItem(await getBrowserCommandSession(),input(data));
-  return go(data,back(data,{toast:result.state==='archived'?t('archived',{count:result.usedBy}):t('deleted',{name:result.label})}));
+  // 6ea6a6fc: "Remove the plan and cancel these reviews" sends cancelReviews=1 (the service refuses live reviews otherwise).
+  const result=await removeRewardConfigItem(await getBrowserCommandSession(),{...input(data),...(data.get('cancelReviews')==='1'?{cancelReviews:true}:{})});
+  const outcome=result.state==='archived'?t('archived',{count:result.usedBy}):t('deleted',{name:result.label});
+  return go(data,back(data,{toast:(result.cancelled??0)>0?`${outcome} ${t('reviewsCancelled',{count:result.cancelled??0})}`:outcome}));
  }catch(error){
   if(error instanceof RewardConfigItemError)return go(data,back(data,{error:t(ERRORS[error.code])}));
   throw error;

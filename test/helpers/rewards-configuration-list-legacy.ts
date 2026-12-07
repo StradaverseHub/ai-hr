@@ -29,7 +29,8 @@ export async function legacyRewardConfigurationListTx(tx:Tx,companyIds:string[])
       // 56595838: the shared configuration version the review started from, and whether its own settings changed since.
       policyOrigin: sql<{ versionId: string; revision: number; name: string; changed: boolean } | null>`app.reward_policy_unit_origin(${rewardUnit.id})`,
       // 62e743ed: cancelRewardReview's guard, projected for the row actions (the service still decides).
-      canCancel: sql<boolean>`${rewardUnit.status} not in ('posted','withdrawn','rejected') and (app.reward_admin(${rewardUnit.companyId}) or 'gr' in (select app.reward_roles(${rewardUnit.id})))` })
+      // 6ea6a6fc: the production cancel rule (cancelRewardReview's one decider), not part of the frozen 6f8b shape.
+      canCancel: sql<boolean>`${rewardUnit.status} not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(${rewardUnit.id})` })
       .from(rewardUnit).innerJoin(rewardCycle, eq(rewardCycle.id, rewardUnit.cycleId)).innerJoin(company, eq(company.id, rewardUnit.companyId)).innerJoin(businessUnit, eq(businessUnit.id, rewardUnit.businessUnitId))
       .where(and(inArray(rewardUnit.companyId, companyIds),isNull(rewardUnit.deletedAt))).orderBy(desc(rewardCycle.year), asc(rewardCycle.name), asc(businessUnitDisplayName), asc(rewardUnit.id));
     if (!rows.length) return [];

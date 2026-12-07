@@ -57,6 +57,7 @@ describe('7710 owner-only creation policies at group scale (71 companies, 1,000 
   }
   // The new rule text is owner-only: no application or purpose role is a target of any 7710 policy.
   const roles=await owner.db.execute<{roles:string[]}>(sql`select array(select rolname::text from pg_roles where oid=any(polroles)) as roles from pg_policy where polname like 'reward\\_config\\_creat%'`);
-  expect(roles.length).toBe(6);expect(roles.every(r=>r.roles.length===1&&r.roles[0]==='ai_hr_owner')).toBe(true);
+  // 8430 (6ea6a6fc) adds the seventh, reward_config_creation_year_repoint (UPDATE, also owner-only).
+  expect(roles.length).toBe(7);expect(roles.every(r=>r.roles.length===1&&r.roles[0]==='ai_hr_owner')).toBe(true);
  },CASE_TIMEOUT);
 });

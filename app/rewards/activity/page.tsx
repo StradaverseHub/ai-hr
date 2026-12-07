@@ -41,7 +41,9 @@ export default async function RewardActivityPage({searchParams}:{searchParams:Pr
  const headline=(row:RewardActivityRow)=>{
   const role=rewardActivityActorRole(row);
   const who=[role?roles(`roles.${role}`):null,row.actorName].filter(Boolean).join(' · ')||(row.config?.system?t('system'):t('someone'));
-  const what=row.kind==='configuration'||row.kind==='access'?t(row.config?.system?'what.system':'what.config',{item:row.subjectName??''})
+  // 6ea6a6fc: a review cancelled or restored (by itself or with its plan's removal) is a change-log row of its own.
+  const what=row.kind==='configuration'&&(row.action==='review-cancelled'||row.action==='review-restored')?t(row.action==='review-cancelled'?'what.reviewCancelled':'what.reviewRestored',{item:row.subjectName??''})
+   :row.kind==='configuration'||row.kind==='access'?t(row.config?.system?'what.system':'what.config',{item:row.subjectName??''})
    :row.kind==='override'?t('what.override',{person:row.subjectName??''})
    :row.kind==='figures'?t('what.figures',{person:row.subjectName??''})
    :row.action==='return'||row.action==='reject'||row.action==='withdraw'?t(`what.return.${row.toStage==='bg'?'bg':'bu'}`)

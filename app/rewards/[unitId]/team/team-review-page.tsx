@@ -31,6 +31,7 @@ import {TeamPeopleTable,type TeamSortKey} from './people-table';
 import {TeamPersonCard} from './person-card';
 import {BonusDetail,SalaryDetail} from './sections';
 import {BonusPoolTable,BonusTypeTable,TileLumpSum,type PoolPat} from './detail-tables';
+import {RewardCancelReview} from '@/app/admin/rewards/review-actions';
 
 /** 37f82412 kept: large reviews show 50 people per page; filters and search look across the whole review. */
 const PAGE_SIZE=50;
@@ -150,6 +151,8 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
     {iconLinks.length>0&&<nav aria-label={r('sections')} className="flex items-center gap-1">{iconLinks.map(({href:to,label,icon:Icon})=><Link key={to} href={to} aria-label={label} title={label} className="inline-flex size-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground"><Icon aria-hidden className="size-4"/></Link>)}</nav>}
     <TeamFlagsButton caseLinesHidden={caseLinesHidden}/>
     <TeamDecisionActions forward={forward} returnTargets={returnTargets} open={sp.decide==='return'?'return':sp.decide==='approve'||sp.decide==='submit'?'forward':null}/>
+    {/* 6ea6a6fc: Cancel review, for Group Rewards, CTRO and HR Admin before Approved (cancelRewardReview decides). */}
+    {v.canCancel&&<RewardCancelReview unitId={unitId} revision={unit.revision} subtitle={`${v.cycle?.name??String(policy.year)} · ${v.companyName} / ${v.name}`} from="review" variant="outline"/>}
    </div>
   </header>
   {tabs.length>1&&<nav aria-label={t('tabs.label')} className="flex flex-wrap gap-2">{tabs.map(tab=>{const active=tab.id===unitId;

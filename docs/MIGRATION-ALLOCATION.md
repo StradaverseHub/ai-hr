@@ -11,6 +11,25 @@ One function body: `app.reward_activity_page` (7950) appends a `currentGrade` de
 Visibility, signature, grants and owner unchanged; no table, column, policy or data change; no lock beyond the catalogue
 lock of CREATE OR REPLACE. This entry carries no deployment authority.
 
+# Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
+
+Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256
+`abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8430 is
+applied would be silently skipped. Applies as the restricted owner. Decision record:
+[ADR 2026-12-07](adr/2026-12-07-reward-review-cancel-restore.md).
+
+Swaps the annual one-review unique index for `reward_annual_unit_live_unique` (excludes `withdrawn`; built before the
+old index is dropped, so the rule never lapses; the build holds a SHARE lock on `reward_unit` for the build and the
+drop a brief Access-exclusive lock, so install it in a release window, not under load).
+Adds one owner-only UPDATE policy on `reward_company_year_review` (`reward_config_creation_year_repoint`, timing evidence
+`test/reward-review-cancel-8430-policy-timing.test.ts`). New owner definers: `reward_review_cancel_allowed`,
+`reward_review_cancel_rows`, `reward_review_cancel_apply`, `reward_review_restore_apply`, `reward_config_item_reviews`,
+`reward_config_item_remove_reviews`, `reward_review_archive`, `reward_review_cancel_recipients`. Restates 3701's
+preparation decision guard, the 8170 planned-review creator and `reward_preparation_notices_v2`, each from its exact
+current source. No table, column or data change. This entry carries no deployment authority.
+
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
 Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256

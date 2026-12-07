@@ -55,7 +55,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='team'|'approvals'|'approvalsList'|'promotions'|'activity'|'changeLog'|'decide'|'cell'|'successors'|'accept'|'lumpPlan';
+type Key='team'|'approvals'|'approvalsList'|'promotions'|'archived'|'activity'|'changeLog'|'decide'|'cell'|'successors'|'accept'|'lumpPlan';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -83,6 +83,10 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // facts that refuse it. Measured on the CI runner (run 46579896882): Group Rewards 3 transactions and 256 statements;
  // a refused PBP 4 and 8.
  promotions:{transactions:4,statements:256},
+ // Board 6ea6a6fc: Approvals › Archived reviews: the scope, then one transaction with one set-based statement
+ // (app.reward_review_archive: the cancelled reviews and the data check, at most 200 of each) whatever the number of
+ // companies; a viewer outside Group Rewards, CTRO and EC gets the refusal from the same read. First ceiling.
+ archived:{transactions:4,statements:10},
  // Activity: 2 transactions and 8 statements for every persona, filtered or not.
  activity:{transactions:2,statements:8},
  changeLog:{transactions:0,statements:0},
@@ -200,6 +204,11 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   // A PBP cannot open Promotions: refused, no nominations read beyond the empty company list.
   const refused=await measure('promotions','refused','single','all',()=>route({view:'promotions'}));
   expect(JSON.stringify(refused.result)).toContain('approvals-promotions-refused');
+  // Board 6ea6a6fc: Archived reviews for Group Rewards (whole-group grant) and the refusal for one company's PBP.
+  const archived=await measure('archived','page','group','all',()=>route({view:'archived'}));
+  expect(JSON.stringify(archived.result)).toContain('approvals-archived-list');
+  const archivedRefused=await measure('archived','refused','single','all',()=>route({view:'archived'}));
+  expect(JSON.stringify(archivedRefused.result)).toContain('approvals-archived-refused');
  },600_000);
 
  it('renders Activity within its budget, no wider for 71 companies than for one',async()=>{
