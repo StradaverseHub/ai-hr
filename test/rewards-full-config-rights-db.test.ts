@@ -28,11 +28,14 @@ import {rewardRulesPage} from '../packs/rewards/limit-controls';
 import {rewardMenuDestinations,rewardNavigation} from '../packs/rewards/access-policy';
 import {pgSqlState} from '../lib/db-error';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 let b:Base;
 beforeAll(migrateRewardMembershipFixture,600_000);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');});
+// Board 6b85f06a (8610): Security Center roles give no Rewards access. The "group administrator" and "company HR Admin"
+// actors below hold the HR Admin (Rewards) grants the 8610 carry-over keeps for them (test/helpers/rewards-owner.ts).
+beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await keepCarriedRewardsAdmin(adminCtx(b));});
 
 type Actor=SessionContext&{personId:string;employmentId:string};
 async function person(name:string,base=b):Promise<Actor>{
@@ -44,7 +47,8 @@ const groupGrant=(base:Base,userId:string,role:'gr'|'ctro'|'ec')=>owner.db.execu
 async function wholeGroup(role:'gr'|'ctro'|'ec',name=`Fictional whole-group ${role}`,base=b){const a=await person(name,base);await groupGrant(base,a.userId!,role);return a;}
 async function companyHrAdmin(companyId:string,name='Fictional company HR Admin'){
  const a=await person(name);await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:a.userId!,companyId,role:'hr_admin'});
- return{...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]} as Actor;
+ const ctx={...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]} as Actor;
+ await keepCarriedRewardsAdmin(ctx);return ctx;
 }
 const one=async<T>(ctx:SessionContext,statement:ReturnType<typeof sql>)=>(await withTenant(ctx,tx=>tx.execute<{v:T}>(statement)))[0].v;
 const full=(ctx:SessionContext)=>withTenant(ctx,rewardFullConfigAdminTx);

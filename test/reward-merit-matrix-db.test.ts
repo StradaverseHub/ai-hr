@@ -24,6 +24,7 @@ import {rewardMatricesView,saveRewardMeritMatrix,RewardMatrixError} from '../pac
 import {DEFAULT_MERIT_MATRIX,MERIT_POSITIONS,type MeritMatrix} from '../packs/rewards/matrices-model';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
@@ -51,6 +52,7 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
   await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);people.length=0;
   const [adminPerson]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional Group Rewards editor',primaryEmail:'editor@merit-matrix.test'}).returning();
   await owner.db.update(schema.appUser).set({personId:adminPerson.id}).where(eq(schema.appUser.id,admin.userId!));admin={...admin,personId:adminPerson.id};
+  await keepCarriedRewardsAdmin(admin); // 6b85f06a (8610): the administrator acts as the kept HR Admin (Rewards)
   const [unit]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'MM',name:'Merit matrix unit'}).returning();bu=unit.id;
   const [grade]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Grade 12'}).returning();
   // RM 4,000 is below CR 0.90 of the fixture's grade 12 midpoint (RM 5,000); RM 5,000 is at it.
@@ -162,6 +164,7 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
   await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${ctro.userId}::uuid,'ctro',true,1)`);
   const scoped={...await person('Fictional scoped HR Admin'),roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:b.companyId}]} as SessionContext;
   await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:scoped.userId!,companyId:b.companyId,role:'hr_admin'});
+  await keepCarriedRewardsAdmin(scoped); // 6b85f06a: HR Admin (Rewards) for the company
   const employee=await person('Fictional employee');
   expect((await rewardMatricesView(ctro,year))?.canManage.merit).toBe(true);
   expect(await saveRewardMeritMatrix(ctro,{year,matrix:M1,mode:'active',reason})).toMatchObject({revision:1,state:'active'});

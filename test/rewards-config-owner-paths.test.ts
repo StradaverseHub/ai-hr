@@ -16,10 +16,13 @@ import {rewardConfigChangeLog} from '../packs/rewards/config-change';
 import {rolePermission} from '../packs/rewards/access-policy-model';
 import {rewardNavigation} from '../packs/rewards/access-policy';
 import {setupGrades} from './rewards-setup-fixture';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');});
+// Board 6b85f06a (8610): Security Center roles give no Rewards access; administrator actors hold the HR Admin (Rewards)
+// grants the 8610 carry-over keeps for them (test/helpers/rewards-owner.ts).
+beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await keepCarriedRewardsAdmin(adminCtx(b));});
 
 type Actor=SessionContext&{personId:string};
 async function hired(base:Base,name:string){
@@ -36,7 +39,8 @@ async function ctro(base:Base,name='Fictional CTRO'):Promise<Actor>{
 async function hrAdmin(base:Base,companyId:string|null,name:string):Promise<Actor>{
  const h=await hired(base,name),userId=await createAppUser(base.tenantId,h.personId,'employee');
  await owner.db.insert(schema.roleAssignment).values({tenantId:base.tenantId,appUserId:userId,companyId,role:'hr_admin'});
- return{...adminCtx(base),userId,personId:h.personId,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]};
+ const ctx:Actor={...adminCtx(base),userId,personId:h.personId,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]};
+ await keepCarriedRewardsAdmin(ctx);return ctx;
 }
 async function employee(base:Base,name:string):Promise<Actor>{
  const h=await hired(base,name),userId=await createAppUser(base.tenantId,h.personId,'employee');
