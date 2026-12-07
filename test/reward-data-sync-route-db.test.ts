@@ -24,7 +24,7 @@ import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {rewardDataSyncJobHandler} from '../packs/rewards/data-sync-job';
-import {applyRewardDataCorrection,confirmRewardDataChange,previewRewardDataCorrection,requestRewardDataRefresh,rewardDataRefreshStatus} from '../packs/rewards/service';
+import {applyRewardDataCorrection,confirmRewardDataChange,setRewardMember,previewRewardDataCorrection,requestRewardDataRefresh,rewardDataRefreshStatus} from '../packs/rewards/service';
 import {rewardReviewSyncLine} from '../packs/rewards/data-sync-model';
 import {rewardDataChangeUnchecked,type RewardFacts} from '../packs/rewards/model';
 import {pgSqlState} from '../lib/db-error';
@@ -102,7 +102,9 @@ beforeAll(async()=>{
  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason) values(${b.tenantId}::uuid,${gr.userId}::uuid,'gr','2000-01-01',${b.adminUserId}::uuid,'Fictional whole-group Group Rewards editor')`);
  await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${gr.userId}::uuid,'gr',true,1)`);
  await owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role) values(${b.tenantId}::uuid,${units.C}::uuid,${ctro.userId}::uuid,'ctro')`);
- await owner.db.execute(sql`insert into reward_member(tenant_id,unit_id,user_id,role) values(${b.tenantId}::uuid,${units.B}::uuid,${ceoB.userId}::uuid,'bu')`);
+ // B's Company CEO is seated through the service, as the Reward Desk fixtures seat theirs.
+ const [rev]=await owner.client<{revision:number}[]>`select revision from reward_unit where id=${units.B}::uuid`;
+ await setRewardMember(admin,units.B,rev.revision,ceoB.userId!,'bu');
 },600_000);
 afterAll(closeAll);
 

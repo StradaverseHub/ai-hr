@@ -103,10 +103,10 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // the number of companies.
  // Measured on the CI runner (alpha-focused-checks run 47923110346, 71 companies / 1,000 employments): the request 1 and
  // 2, the poll 1 and 2, the Group Rewards correction of a review approved for payroll 1 and 16 (38 differences listed);
- // "keep" 1 and 14 there for a draft seat (now measured for the BU CEO at their step, which also re-pins the inputs).
+ // "keep" by the BU CEO at their step, re-pinning the inputs, 1 and 16 (run 47928293216).
  syncRequest:{transactions:1,statements:2},
  syncStatus:{transactions:1,statements:2},
- dataCheck:{transactions:1,statements:20},
+ dataCheck:{transactions:1,statements:16},
  dataCorrect:{transactions:1,statements:16},
 };
 type Persona='group'|'multi'|'single';
