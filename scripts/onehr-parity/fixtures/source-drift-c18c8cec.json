@@ -1,7 +1,7 @@
 {
  "provenance": {
   "driftVersion": "1.0.0",
-  "extractorVersion": "1.2.0",
+  "extractorVersion": "1.3.0",
   "base": {
    "onehrCommit": "cc994df2",
    "fileSha256": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
@@ -18,7 +18,7 @@
     "ai_draft.py": "9fe4614ba0892b654bfd47adff1a2678d89cb08d309a5765754127afca1538e7"
    }
   },
-  "extractedAtMYT": "2026-12-07T17:26:00+08:00"
+  "extractedAtMYT": "2026-12-07T17:47:50+08:00"
  },
  "problems": {
   "base": {},
@@ -287,6 +287,33 @@
    "headLine": 2510
   },
   {
+   "name": "screen_message",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "95c2adda22fe6a7e5a3160738afcfc7ba924ecf45164a821c108b5a11931efa0",
+   "headAstSha256": "95c2adda22fe6a7e5a3160738afcfc7ba924ecf45164a821c108b5a11931efa0",
+   "headLine": 2432
+  },
+  {
+   "name": "screen_file_text",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "7eeccae0a7c450f8b288c5948500a150606a5c1026a3c376b0c3342b7df00f9a",
+   "headAstSha256": "7eeccae0a7c450f8b288c5948500a150606a5c1026a3c376b0c3342b7df00f9a",
+   "headLine": 2483
+  },
+  {
+   "name": "stored_text_refusal",
+   "kind": "function",
+   "role": "scorer",
+   "status": "unchanged",
+   "baseAstSha256": "c34359d3c671f4fb9500d2e10f50d9b74dec55d295a5612b4c1c238481606d53",
+   "headAstSha256": "c34359d3c671f4fb9500d2e10f50d9b74dec55d295a5612b4c1c238481606d53",
+   "headLine": 2541
+  },
+  {
    "name": "pm_pct_b_transform",
    "kind": "function",
    "role": "helper",
@@ -348,6 +375,24 @@
    "baseAstSha256": "192565bc710702c2ab1af4b126302b1a4a31f3b49f205d1ecffd1a0564e5d414",
    "headAstSha256": "192565bc710702c2ab1af4b126302b1a4a31f3b49f205d1ecffd1a0564e5d414",
    "headLine": 17946
+  },
+  {
+   "name": "_screen_variants",
+   "kind": "function",
+   "role": "helper",
+   "status": "unchanged",
+   "baseAstSha256": "4af534d88c11b288699597b8c9ec61e26ca4902822f1bcd3c92fa0cc21064f9b",
+   "headAstSha256": "4af534d88c11b288699597b8c9ec61e26ca4902822f1bcd3c92fa0cc21064f9b",
+   "headLine": 2373
+  },
+  {
+   "name": "stored_text_hit",
+   "kind": "function",
+   "role": "helper",
+   "status": "unchanged",
+   "baseAstSha256": "998dbb05bccaceac94e204e62414ee72abc8c872e03cc39d9e5f43fc7230e27f",
+   "headAstSha256": "998dbb05bccaceac94e204e62414ee72abc8c872e03cc39d9e5f43fc7230e27f",
+   "headLine": 2530
   },
   {
    "name": "TALENT_PIP",
@@ -564,9 +609,153 @@
    "baseAstSha256": "3d003ffcf1f87adc6be10af0c35afd16880e04e0cb3421c6f419e675011a12cb",
    "headAstSha256": "3d003ffcf1f87adc6be10af0c35afd16880e04e0cb3421c6f419e675011a12cb",
    "headLine": 2505
+  },
+  {
+   "name": "_SCREEN_REQ",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "c74bc73167e34e980a87c5e217a206253412f49e185e142a2f16619bd16342ac",
+   "headAstSha256": "c74bc73167e34e980a87c5e217a206253412f49e185e142a2f16619bd16342ac",
+   "headLine": 2197
+  },
+  {
+   "name": "_INJECTION_RES",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "7244f036d0525ce64a1458fc78bf35e9c552703609fcfb983212ff8dbcd935e0",
+   "headAstSha256": "7244f036d0525ce64a1458fc78bf35e9c552703609fcfb983212ff8dbcd935e0",
+   "headLine": 2200
+  },
+  {
+   "name": "_OFFTOPIC_RES",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "e3e2b047db257277d126b8d76ac59ee392b0f651ff7b81e2c29781b4c9c9d86b",
+   "headAstSha256": "e3e2b047db257277d126b8d76ac59ee392b0f651ff7b81e2c29781b4c9c9d86b",
+   "headLine": 2264
+  },
+  {
+   "name": "_NOT_ALLOWED_RES",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "919ac3d9527596a2f0ce9af11d0825d77853f207f8a5b97baaf19fc08670b5cf",
+   "headAstSha256": "919ac3d9527596a2f0ce9af11d0825d77853f207f8a5b97baaf19fc08670b5cf",
+   "headLine": 2337
+  },
+  {
+   "name": "_NOT_ALLOWED_C",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "c155de93416d2a07ade3a60cb15e64a917cbb32e03ce595b2f41796586a854ac",
+   "headAstSha256": "c155de93416d2a07ade3a60cb15e64a917cbb32e03ce595b2f41796586a854ac",
+   "headLine": 2349
+  },
+  {
+   "name": "_REVIEW_SIGNAL_RE",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "83c14f9f5c0e961f1254e9bd9ebe2c28e58b41668508690374e4e1510082bd54",
+   "headAstSha256": "83c14f9f5c0e961f1254e9bd9ebe2c28e58b41668508690374e4e1510082bd54",
+   "headLine": 2352
+  },
+  {
+   "name": "_INJECTION_C",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "ea790764ff9e698e54453e0af9d4227cd5dce41c1a31f0eab3c462fad56d9861",
+   "headAstSha256": "ea790764ff9e698e54453e0af9d4227cd5dce41c1a31f0eab3c462fad56d9861",
+   "headLine": 2356
+  },
+  {
+   "name": "_OFFTOPIC_C",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "1ac9c3f7daf9f26dbc1c678a21aed89acc81e93b10c1fd3049a232ae5d4faf47",
+   "headAstSha256": "1ac9c3f7daf9f26dbc1c678a21aed89acc81e93b10c1fd3049a232ae5d4faf47",
+   "headLine": 2357
+  },
+  {
+   "name": "_INVISIBLE_RE",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "4f54880557b2601b01070c7453ce5ce2c88035482c05a8247283622dacb451b1",
+   "headAstSha256": "4f54880557b2601b01070c7453ce5ce2c88035482c05a8247283622dacb451b1",
+   "headLine": 2358
+  },
+  {
+   "name": "_SQUASH_TOKENS",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "ebe9b80f8e6e143acccdb1fb4090e9f0eaa9fb8eef173b269fcc1067a8829b10",
+   "headAstSha256": "ebe9b80f8e6e143acccdb1fb4090e9f0eaa9fb8eef173b269fcc1067a8829b10",
+   "headLine": 2359
+  },
+  {
+   "name": "_SPACED_LETTERS_RE",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "63a94050f4e73ace1a4e8ea89f165b837416d5910c2917229f76f4a0c04b1a1a",
+   "headAstSha256": "63a94050f4e73ace1a4e8ea89f165b837416d5910c2917229f76f4a0c04b1a1a",
+   "headLine": 2361
+  },
+  {
+   "name": "_LEET",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "ce1cdfc870e856399ceac48d4568debb8e9235c23aabc64f53a11ed055297a8e",
+   "headAstSha256": "ce1cdfc870e856399ceac48d4568debb8e9235c23aabc64f53a11ed055297a8e",
+   "headLine": 2362
+  },
+  {
+   "name": "_FILE_INJECTION_RES",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "85818f8a79f56dba3fcf071f180d407fded0ac9588f121419c4fd0c6ab5357d4",
+   "headAstSha256": "85818f8a79f56dba3fcf071f180d407fded0ac9588f121419c4fd0c6ab5357d4",
+   "headLine": 2455
+  },
+  {
+   "name": "_FILE_ONLY_RES",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "d978d26b6508ddd938dbbf07a968617db093f76d0e5fe3edca241467225c3a85",
+   "headAstSha256": "d978d26b6508ddd938dbbf07a968617db093f76d0e5fe3edca241467225c3a85",
+   "headLine": 2478
+  },
+  {
+   "name": "_FILE_INJECTION_C",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "6e9ca62e126e44e5da3a96ced9577b88fbdd1b344e9a20ce82cba8c47a4d0fbb",
+   "headAstSha256": "6e9ca62e126e44e5da3a96ced9577b88fbdd1b344e9a20ce82cba8c47a4d0fbb",
+   "headLine": 2479
+  },
+  {
+   "name": "_STORED_INJECTION_C",
+   "kind": "constant",
+   "role": "constant",
+   "status": "unchanged",
+   "baseAstSha256": "e3213c6a6c1213ab26978b935580a1fb9e86dcb68d055253cf97c16abd8e8ba9",
+   "headAstSha256": "e3213c6a6c1213ab26978b935580a1fb9e86dcb68d055253cf97c16abd8e8ba9",
+   "headLine": 2480
   }
  ],
- "casesCompared": 426,
+ "casesCompared": 492,
  "casesSkipped": [],
  "caseChanges": [],
  "decisions": {}

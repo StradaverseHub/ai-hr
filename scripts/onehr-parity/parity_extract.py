@@ -22,7 +22,7 @@ import os
 import subprocess
 import sys
 
-EXTRACTOR_VERSION = "1.2.0"
+EXTRACTOR_VERSION = "1.3.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 TARGETS_PATH = os.path.join(HERE, "targets.json")
 
@@ -31,7 +31,7 @@ TARGETS_PATH = os.path.join(HERE, "targets.json")
 ALLOWED_BUILTINS = frozenset({
     "abs", "all", "any", "bool", "dict", "enumerate", "float", "format", "frozenset", "int", "isinstance", "len",
     "list", "max", "min", "next", "range", "reversed", "round", "set", "sorted", "str", "sum", "tuple", "zip",
-    "ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError", "None", "True", "False",
+    "ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError", "Exception", "None", "True", "False",
 })
 
 
@@ -39,6 +39,24 @@ def declared_modules(targets):
     """targets.json "modules": {module: [attribute, ...]}. A target may read only those attributes of those modules
     (math.floor, json.loads: pure, no I/O); the sandbox binds a namespace holding exactly them."""
     return {m: list(a) for m, a in (targets.get("modules") or {}).items()}
+
+
+def declared_aliases(targets):
+    """targets.json "aliases": {name: module}: a module-level `import re as _re_screen` in OneHR. The alias is read
+    exactly like the module (only its declared attributes) and the sandbox binds the same restricted namespace."""
+    out = dict(targets.get("aliases") or {})
+    mods = declared_modules(targets)
+    for a, m in out.items():
+        if m not in mods:
+            raise ExtractError("alias %s names %s, which is not a declared module" % (a, m))
+    return out
+
+
+def module_map(targets):
+    """{name a target may read as a module: the declared module}: each declared module and each alias."""
+    out = {m: m for m in declared_modules(targets)}
+    out.update(declared_aliases(targets))
+    return out
 
 
 def declared_stubs(targets):
@@ -71,38 +89,66 @@ def source_files(targets):
 _CONST_BUILTIN_CALLS = frozenset({"frozenset", "set", "tuple"})
 
 
-def _literal_ok(node, modules):
+def _literal_ok(node, modules, mmap=None):
     """A constant's value may be literals, other target constants, `frozenset(...)` / `set` / `tuple` of literals,
     `"words".split()`, and `re.compile(<literal pattern>, <re flags>)` when `re` declares compile and the flags. No
     comprehension, lambda, subscript or any other call or attribute."""
+    mmap = mmap if mmap is not None else {m: m for m in modules}
     if isinstance(node, (ast.Constant, ast.Name)):
         return True
+    if isinstance(node, ast.ListComp):
+        # `[re.compile(p_, <flags>) for p_ in A + B]`: a pattern list compiled from literal pattern constants. One
+        # generator, no condition, the element is re.compile of the loop name and literal flags, nothing else.
+        if len(node.generators) != 1:
+            return False
+        g = node.generators[0]
+        e = node.elt
+        return not g.ifs and not g.is_async and isinstance(g.target, ast.Name) \
+            and _names_sum(g.iter) and isinstance(e, ast.Call) and not e.keywords and _is_re_compile(e.func, modules, mmap) \
+            and e.args and isinstance(e.args[0], ast.Name) and e.args[0].id == g.target.id \
+            and all(_literal_ok(a, modules, mmap) for a in e.args[1:])
     if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
-        return all(_literal_ok(e, modules) for e in node.elts)
+        return all(_literal_ok(e, modules, mmap) for e in node.elts)
     if isinstance(node, ast.Dict):
-        return all(k is not None and _literal_ok(k, modules) for k in node.keys) and \
-            all(_literal_ok(v, modules) for v in node.values)
+        return all(k is not None and _literal_ok(k, modules, mmap) for k in node.keys) and \
+            all(_literal_ok(v, modules, mmap) for v in node.values)
     if isinstance(node, ast.UnaryOp):
-        return _literal_ok(node.operand, modules)
+        return _literal_ok(node.operand, modules, mmap)
     if isinstance(node, ast.BinOp):
-        return _literal_ok(node.left, modules) and _literal_ok(node.right, modules)
+        return _literal_ok(node.left, modules, mmap) and _literal_ok(node.right, modules, mmap)
     if isinstance(node, ast.Attribute):
         # re.I, re.S: a declared attribute of a declared module.
-        return isinstance(node.value, ast.Name) and node.attr in modules.get(node.value.id, ())
+        return isinstance(node.value, ast.Name) and node.attr in modules.get(mmap.get(node.value.id), ())
     if isinstance(node, ast.Call):
         if node.keywords:
             return False
         f = node.func
         if isinstance(f, ast.Name) and f.id in _CONST_BUILTIN_CALLS:
-            return all(_literal_ok(a, modules) for a in node.args)
+            return all(_literal_ok(a, modules, mmap) for a in node.args)
         if isinstance(f, ast.Attribute) and f.attr == "split" and isinstance(f.value, ast.Constant) \
                 and isinstance(f.value.value, str):
             return all(isinstance(a, ast.Constant) for a in node.args)
-        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "re" \
-                and f.attr == "compile" and "compile" in modules.get("re", ()) and node.args \
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "str" \
+                and f.attr == "maketrans" and len(node.args) == 1 and isinstance(node.args[0], ast.Dict):
+            # str.maketrans({literal: literal}): a translate table, built from literals only.
+            return _literal_ok(node.args[0], modules, mmap)
+        if _is_re_compile(f, modules, mmap) and node.args \
                 and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
-            return all(_literal_ok(a, modules) for a in node.args[1:])
+            return all(_literal_ok(a, modules, mmap) for a in node.args[1:])
     return False
+
+
+def _is_re_compile(f, modules, mmap):
+    return isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and mmap.get(f.value.id) == "re" \
+        and f.attr == "compile" and "compile" in modules.get("re", ())
+
+
+def _names_sum(node):
+    """A Name, or Names joined with +: the iterable of a compiled pattern list."""
+    if isinstance(node, ast.Name):
+        return True
+    return isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add) and _names_sum(node.left) \
+        and _names_sum(node.right)
 
 
 class ExtractError(Exception):
@@ -142,7 +188,7 @@ def ast_sha256(node):
     return hashlib.sha256(ast.dump(node, include_attributes=False).encode("utf-8")).hexdigest()
 
 
-def free_names(node):
+def free_names(node, modules=None):
     """Names a definition reads that it does not bind itself (arguments, assignments, loop targets, comprehensions)."""
     bound, read = set(), set()
     if isinstance(node, ast.FunctionDef):
@@ -153,8 +199,13 @@ def free_names(node):
     for sub in ast.walk(node):
         if isinstance(sub, (ast.Global, ast.Nonlocal)):
             raise ExtractError("global / nonlocal statement: not pure")
-        if isinstance(sub, (ast.Import, ast.ImportFrom)):
-            raise ExtractError("import inside a target: not pure")
+        if isinstance(sub, ast.ImportFrom) or (isinstance(sub, ast.Import) and any(
+                a.name not in (modules or {}) for a in sub.names)):
+            raise ExtractError("import inside a target: not pure (only a declared module may be imported)")
+        if isinstance(sub, ast.Import):
+            # `import unicodedata as _ud` of a declared module binds a local module name (checked like the module).
+            for a in sub.names:
+                bound.add(a.asname or a.name)
         if isinstance(sub, (ast.FunctionDef, ast.Lambda)) and sub is not node:
             # A nested def (e.g. a local clean() helper) binds its own name; its body is walked like the rest.
             if isinstance(sub, ast.FunctionDef):
@@ -206,7 +257,8 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
 
     fn_names = targets["scorers"] + targets["helpers"]
     modules, stubs, names = declared_modules(targets), declared_stubs(targets), declared_names(targets)
-    known = set(fn_names) | set(targets["constants"]) | set(modules) | set(stubs) | set(names)
+    aliases, mmap = declared_aliases(targets), module_map(targets)
+    known = set(fn_names) | set(targets["constants"]) | set(mmap) | set(stubs) | set(names)
     entries = []
 
     def where(name):
@@ -217,18 +269,23 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
 
     def record(kind, name, node, role, fname):
         text = texts[fname]
-        names = free_names(node)
+        names = free_names(node, modules)
+        local = dict(mmap)
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Import):
+                local.update({a.asname or a.name: a.name for a in sub.names})
         unknown = [n for n in names if n not in known and n not in ALLOWED_BUILTINS]
         if unknown:
             raise ExtractError("%s reads %s, which is neither a target nor an allowed builtin" % (name, unknown))
         for sub in ast.walk(node):
-            if isinstance(sub, ast.Name) and sub.id in modules:
-                # A module may only be read as module.<declared attribute>; never passed around whole.
-                parent_ok = any(isinstance(p, ast.Attribute) and p.value is sub and p.attr in modules[sub.id]
+            if isinstance(sub, ast.Name) and sub.id in local:
+                # A module (or its alias) may only be read as module.<declared attribute>; never passed around whole.
+                attrs = modules[local[sub.id]]
+                parent_ok = any(isinstance(p, ast.Attribute) and p.value is sub and p.attr in attrs
                                 for p in ast.walk(node))
                 if not parent_ok:
                     raise ExtractError("%s reads %s other than through its declared attributes %s"
-                                       % (name, sub.id, modules[sub.id]))
+                                       % (name, sub.id, attrs))
         entries.append({
             "name": name, "kind": kind, "role": role, "file": fname,
             "line": node.lineno, "endLine": node.end_lineno,
@@ -258,7 +315,7 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
         node = found[0]
         # A constant must be a literal table (other target constants allowed, plus the few pure builders
         # _literal_ok lists): no comprehension, no other call or attribute.
-        if not _literal_ok(node.value, modules):
+        if not _literal_ok(node.value, modules, mmap):
             bad = next((type(sub).__name__ for sub in ast.walk(node.value)
                         if isinstance(sub, (ast.Call, ast.Lambda, ast.ListComp, ast.DictComp, ast.SetComp,
                                             ast.GeneratorExp, ast.Attribute, ast.Subscript))), "expression")
@@ -279,7 +336,7 @@ def extract(src_bytes, sha, file="app.py", targets=None, only=None):
             "extractedAtMYT": now_myt.replace(microsecond=0).isoformat(),
             "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run.",
         },
-        "declared": {"modules": modules, "stubs": stubs, "names": names},
+        "declared": {"modules": modules, "aliases": aliases, "stubs": stubs, "names": names},
         "entries": entries,
     }
 

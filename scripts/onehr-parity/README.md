@@ -149,10 +149,44 @@ turns 1e21 and over into an exponent.
 Drift: both records cover all 60 targets. 209efb7f -> cc994df2: `PROPER_KEEP_UPPER` changed (SDSB, SMSB added), no case
 changed, decided `port` under D1. cc994df2 -> c18c8cec: nothing changed, 426 cases equal.
 
-## Next (slice 2c)
+## Slice 2c: the AI screening guards (7 Dec 2026)
 
-`screen_message`, `screen_file_text`, `stored_text_refusal` (`ai_draft.py`). Their `_screen_variants` runs
-`import codecs` inside the function and reads `unicodedata`, `base64`, the `_LEET` translate table and pattern lists
-built by comprehension (`_INJECTION_C`, `_FILE_INJECTION_C`): each needs a declared module or a literal-table form
-first. Also still open from 2a: `_tb_limits_parse` (re, Decimal, a generator-built constant, four helpers) and
-`tb_limit_full_msg` (not in `app.py` at `cc994df2`).
+3 scorers from `ai_draft.py` at `cc994df2`: `screen_message`, `screen_file_text`, `stored_text_refusal`; 2 helpers
+(`_screen_variants`, `stored_text_hit`) and 16 constants (the five pattern lists, their compiled forms, `_REVIEW_SIGNAL_RE`,
+`_INVISIBLE_RE`, `_SPACED_LETTERS_RE`, `_SQUASH_TOKENS`, `_LEET`, `_SCREEN_REQ`). 66 new cases (492 in all), each screened
+copy pinned by its own tag; 20 Python mutations and 19 TypeScript mutants, each caught on its tagged case.
+
+Extractor 1.3.0:
+- `aliases` in `targets.json` ({`_re_screen`: `re`, `_b64`: `base64`}): a module-level `import re as _re_screen`. The
+  alias is read only through the module's declared attributes; the sandbox binds the same restricted namespace.
+- A target may `import X as Y` inside itself only when X is a declared module (`unicodedata`, `codecs`); `from ... import`
+  and any other module are still refused. The sandbox's `__import__` hands back the restricted namespace, never the
+  module. `encodings.rot_13` is loaded before the guard goes on (`codecs.decode` looks it up lazily).
+- Constants may be `[re.compile(p_, <flags>) for p_ in A + B]` (one generator, no condition, the element exactly
+  re.compile of the loop name) and `str.maketrans({literal})`. `Exception` joins ALLOWED_BUILTINS (an `except` clause).
+- `re` now declares `sub`, `split`, `fullmatch`, `M` too; `base64.b64decode`, `unicodedata.normalize`, `codecs.decode`.
+
+TS port: `packs/performance/onehr/source-screen.ts`, held by `test/onehr-parity-screen-cc994df2.test.ts`. The pattern text is
+generated, never typed: `gen_screen_patterns.py` writes `source-screen-patterns.ts` from the sandboxed constants, and a
+Python test fails when the committed file is stale. `pyRe` translates a Python pattern to a JavaScript RegExp with
+Python's meaning: Unicode `\w` (`[\p{L}\p{N}_]`), `\b`, `\d` (`\p{Nd}`), Python's `\s` set (`\x1c`-`\x1f`, `\x85`, not
+the BOM), `.` and multiline `^` / `$` keyed on `\n` only, `{,n}`; it throws on anything else (`(?P<`, inline flags).
+`pyB64decode` follows CPython's non-strict binascii (skip non-alphabet characters, a completed pad ends the input, a
+dangling character or missing pad is an error); UTF-8 is decoded strictly with the BOM kept. A one-off differential run of
+1,500 generated strings (fragments, invisibles, line separators, leet, rot13, base64, CJK) agreed on all three guards.
+
+Not falsifiable by behaviour (recorded, not tested): `screen_message`'s blank check (whitespace finds no pattern
+anyway), and `screen_file_text`'s 80-character cut (the longest any file pattern can match, joined, is 74).
+Known gaps no case covers: Python's `\w` is `str.isalnum()`, which `[\p{L}\p{N}_]` matches except for rare numeric
+letters; NFKC and case mapping follow each runtime's Unicode version; JSON lone surrogates are not cased.
+
+Drift: both records cover all 81 targets. 209efb7f -> cc994df2 and cc994df2 -> c18c8cec: the screening is unchanged,
+492 cases equal.
+
+## Next
+
+P1 is complete (slices 1, 2a, 2b, 2c, 3). Still open from 2a, outside P1's ranked list: `_tb_limits_parse` (re, Decimal,
+a generator-built constant, four helpers) and `tb_limit_full_msg` (not in `app.py` at `cc994df2`). P2 is the plan's next
+phase, Foundations (`OneHR/ai-hr rewrite plan 2026-11-16.md`, about 5 weeks, 7.5 at x1.5): participation,
+line-change and profile-change handlers, the scale check, per-cycle bands, remark and file limits, notification waves
+and templates, and the interim admin-access mapping, built on these fixtures.

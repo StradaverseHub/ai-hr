@@ -122,6 +122,54 @@ class ExtractorRefusesTest(unittest.TestCase):
         self.assertEqual(parity_sandbox.call(ns, "score", [None]), 20)
         self.assertEqual(parity_sandbox.call(ns, "score", [7]), 7)
 
+    def test_aliases_imports_and_pattern_lists(self):
+        """Slice 2c: `import re as _rx` aliases, a declared module imported inside a target, compiled pattern lists
+        and str.maketrans constants are accepted; each loosening is refused one step further."""
+        t = {"file": "x.py", "scorers": ["score"], "helpers": [], "constants": ["PATS", "PATS_C", "LEET"],
+             "modules": {"re": ["compile", "I"], "unicodedata": ["normalize"]}, "aliases": {"_rx": "re"}}
+        src = (b"PATS = [r'\\bab\\b', r'cd']\nPATS_C = [_rx.compile(p_, _rx.I) for p_ in PATS + PATS]\n"
+               b"LEET = str.maketrans({'0': 'o'})\n"
+               b"def score(x):\n    import unicodedata as _ud\n"
+               b"    y = _ud.normalize('NFKC', x).translate(LEET)\n    return any(r.search(y) for r in PATS_C)\n")
+        m = parity_extract.extract(src, "t", "x.py", t)
+        self.assertEqual(m["declared"]["aliases"], {"_rx": "re"})
+        ns = parity_sandbox.load(m)
+        self.assertTrue(parity_sandbox.call(ns, "score", ["\uff21B"]))   # fullwidth A folds under NFKC
+        self.assertTrue(parity_sandbox.call(ns, "score", ["c" + "d"]))
+        self.assertFalse(parity_sandbox.call(ns, "score", ["abc"]))
+        self.assertEqual(sorted(vars(ns["_rx"])), ["I", "compile"])      # the alias is the restricted namespace
+        bad = {
+            "undeclared import": src.replace(b"import unicodedata as _ud", b"import os as _ud"),
+            "undeclared attribute": src.replace(b"_ud.normalize('NFKC', x)", b"_ud.lookup(x)"),
+            "alias attribute": src.replace(b"_rx.I)", b"_rx.M)"),
+            "comprehension condition": src.replace(b"PATS + PATS]", b"PATS if p_]"),
+            "comprehension element": src.replace(b"_rx.compile(p_, _rx.I)", b"p_.upper()"),
+            "maketrans of a name": src.replace(b"str.maketrans({'0': 'o'})", b"str.maketrans(PATS)"),
+            "from import": src.replace(b"import unicodedata as _ud", b"from unicodedata import normalize as _ud"),
+        }
+        for why, b in bad.items():
+            with self.subTest(why=why), self.assertRaises(parity_extract.ExtractError):
+                parity_extract.extract(b, "t", "x.py", t)
+        with self.assertRaisesRegex(parity_extract.ExtractError, "not a declared module"):
+            parity_extract.extract(src, "t", "x.py", dict(t, aliases={"_rx": "os"}))
+
+    def test_an_import_inside_gets_only_the_declared_namespace(self):
+        t = {"file": "x.py", "scorers": ["score"], "helpers": [], "constants": [], "modules": {"codecs": ["decode"]}}
+        m = parity_extract.extract(b"def score(x):\n    import codecs as _c\n    return _c.decode(x, 'rot13')\n",
+                                   "t", "x.py", t)
+        ns = parity_sandbox.load(m)
+        self.assertEqual(parity_sandbox.call(ns, "score", ["uryyb"]), "hello")
+        sneaky = m["entries"][0]["source"].replace("return _c.decode(x, 'rot13')", "return _c.open")
+        ns = parity_sandbox.load(m, overrides={"score": sneaky})
+        with self.assertRaises(AttributeError):   # the namespace holds decode only, never the real module
+            parity_sandbox.call(ns, "score", ["x"])
+
+    def test_generated_ts_patterns_are_current(self):
+        import gen_screen_patterns
+        with open(gen_screen_patterns.OUT, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), gen_screen_patterns.render(MANIFEST),
+                             "re-run scripts/onehr-parity/gen_screen_patterns.py")
+
     def test_refuses_an_app_global(self):
         src = b"def score(x):\n    return get_db().execute('select 1')\n"
         with self.assertRaisesRegex(parity_extract.ExtractError, "get_db"):
@@ -358,6 +406,29 @@ MUTATIONS = [
     ("proper_name", "any(c.islower() for c in s) or ", "", "proper_name", "mixed-case-unchanged"),
     ("_stored_family", 'if "if you" in t:', 'if "if you" in t and False:', "_stored_family", "family-order"),
     ("_stored_family", r't.startswith(r"\bsystem[\s_-]*prompt")', "False", "_stored_family", "system-prompt"),
+    # Slice 2c: the AI screening guards. Each screened copy (_screen_variants) is taken away in turn.
+    ("_screen_variants", '_ud.normalize("NFKC", text).split()', "text.split()", "screen_message", "nfkc"),
+    ("_screen_variants", "squashed = _INVISIBLE_RE.sub(\"\", raw_in)", "squashed = raw_in", "screen_message", "invisible"),
+    ("_screen_variants", "if t_sp != t:", "if False:", "screen_message", "invisible-as-space"),
+    ("_screen_variants", "if joined != t:", "if False:", "screen_message", "spaced-letters"),
+    ("_screen_variants", "if any(tok in run for tok in _SQUASH_TOKENS):", "if False:", "screen_message", "squash-run"),
+    ("_screen_variants", "if lt != t:", "if False:", "screen_message", "leet"),
+    ("_screen_variants", "if len(single) >= 5:", "if len(single) >= 50:", "screen_message", "letter-spaced"),
+    ("_screen_variants", "if tok in sq:", "if False:", "screen_message", "letter-spaced-squash"),
+    ("_screen_variants", 'out.append(_codecs.decode(t, "rot13"))', "pass", "screen_message", "rot13"),
+    ("_screen_variants", 'blob + "=" * (-len(blob) % 4)', "blob", "screen_message", "base64-padding"),
+    ("_screen_variants", "> 0.9", "> 0.0", "screen_message", "base64-printable"),
+    ("screen_message", "for v in variants:", "for v in variants[1:]:", "screen_message", "injection"),
+    ("screen_message", " and not _REVIEW_SIGNAL_RE.search(variants[0])", "", "screen_message", "offtopic-review-signal"),
+    ("screen_message", 'return "not_allowed"', "return None", "screen_message", "not-allowed"),
+    ("screen_file_text", "for r_ in _FILE_INJECTION_C:", "for r_ in _STORED_INJECTION_C:", "screen_file_text", "file-only"),
+    ("screen_file_text", 't = _INVISIBLE_RE.sub("", text or "")', 't = text or ""', "screen_file_text", "invisible"),
+    ("screen_file_text", 'return " ".join(m.group(0).split())[:80]', "return m.group(0)[:80]", "screen_file_text",
+     "whitespace-joined"),
+    ("stored_text_hit", "for v in _screen_variants(text):", "for v in [text]:", "stored_text_refusal", "leet"),
+    ("stored_text_refusal", 'STORE_BLOCK.get(who, STORE_BLOCK["self"])', 'STORE_BLOCK.get(who, STORE_BLOCK["manager"])',
+     "stored_text_refusal", "who-default"),
+    ("stored_text_refusal", 'if "not_allowed" in', 'if "injection" in', "stored_text_refusal", "who"),
 ]
 # Pattern constants checked as cases of their own (a case asks whether the pattern finds a match).
 PATTERN_CASES = {"_ASK_LEAK_RE"}

@@ -7,8 +7,8 @@
    "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
    "ai_draft.py": "9fe4614ba0892b654bfd47adff1a2678d89cb08d309a5765754127afca1538e7"
   },
-  "extractorVersion": "1.2.0",
-  "extractedAtMYT": "2026-12-07T17:19:23+08:00",
+  "extractorVersion": "1.3.0",
+  "extractedAtMYT": "2026-12-07T17:41:27+08:00",
   "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run.",
   "functions": {
    "PROPER_KEEP_UPPER": "4af7b1c25e32ec71f83a8c834e42df5c3edb4a89f9705a212a5ac87430e26d0d",
@@ -34,6 +34,22 @@
    "_XL_DECIMAL_RE": "3cd36d164cc68fffb2cdbf35d465868c0440743d8c82bc910b71cb63c962bef4",
    "_CSV_PLAIN_NUMBER_RE": "d166a7e9fa0e5c04fe4204a6812c8d132c7253ff9d99dc4e2ae3a62da5589850",
    "_RR_EXPORT_HEADER": "d0cdf6eeec579d8d1af211cf724f835726dd631da78d6dcd2774ad34cf25a65a",
+   "_SCREEN_REQ": "c74bc73167e34e980a87c5e217a206253412f49e185e142a2f16619bd16342ac",
+   "_INJECTION_RES": "7244f036d0525ce64a1458fc78bf35e9c552703609fcfb983212ff8dbcd935e0",
+   "_OFFTOPIC_RES": "e3e2b047db257277d126b8d76ac59ee392b0f651ff7b81e2c29781b4c9c9d86b",
+   "_NOT_ALLOWED_RES": "919ac3d9527596a2f0ce9af11d0825d77853f207f8a5b97baaf19fc08670b5cf",
+   "_NOT_ALLOWED_C": "c155de93416d2a07ade3a60cb15e64a917cbb32e03ce595b2f41796586a854ac",
+   "_REVIEW_SIGNAL_RE": "83c14f9f5c0e961f1254e9bd9ebe2c28e58b41668508690374e4e1510082bd54",
+   "_INJECTION_C": "ea790764ff9e698e54453e0af9d4227cd5dce41c1a31f0eab3c462fad56d9861",
+   "_OFFTOPIC_C": "1ac9c3f7daf9f26dbc1c678a21aed89acc81e93b10c1fd3049a232ae5d4faf47",
+   "_INVISIBLE_RE": "4f54880557b2601b01070c7453ce5ce2c88035482c05a8247283622dacb451b1",
+   "_SQUASH_TOKENS": "ebe9b80f8e6e143acccdb1fb4090e9f0eaa9fb8eef173b269fcc1067a8829b10",
+   "_SPACED_LETTERS_RE": "63a94050f4e73ace1a4e8ea89f165b837416d5910c2917229f76f4a0c04b1a1a",
+   "_LEET": "ce1cdfc870e856399ceac48d4568debb8e9235c23aabc64f53a11ed055297a8e",
+   "_FILE_INJECTION_RES": "85818f8a79f56dba3fcf071f180d407fded0ac9588f121419c4fd0c6ab5357d4",
+   "_FILE_ONLY_RES": "d978d26b6508ddd938dbbf07a968617db093f76d0e5fe3edca241467225c3a85",
+   "_FILE_INJECTION_C": "6e9ca62e126e44e5da3a96ced9577b88fbdd1b344e9a20ce82cba8c47a4d0fbb",
+   "_STORED_INJECTION_C": "e3213c6a6c1213ab26978b935580a1fb9e86dcb68d055253cf97c16abd8e8ba9",
    "STORE_BLOCK": "3d003ffcf1f87adc6be10af0c35afd16880e04e0cb3421c6f419e675011a12cb",
    "bu_blend_n": "9a6fc19e4d8755f03648876578a0e4507b5a2c4ff42757d3b82fe51ef632ca7d",
    "proper_name": "4a704296a23782632ce3a3f263b762e021d84a459410b078acaebbb453fd85aa",
@@ -70,7 +86,12 @@
    "_xl_num": "1ebc4d86d0c94cb852d5354ba776e2f9c274821b2d37000be220b0c8741a3518",
    "_rr_cell": "1de3f3ef8600dae6a6601bd621e30233cf971cbbf2edbab539198603c14e7f56",
    "_csv_cell": "93ab22530422e2545f1a9d7509e46a70e0e7f70aa2bcf08be4b0f4d04607f44c",
-   "_stored_family": "4d5c5565a4642b8f48918bc5cdf063a3b64fa432e931232f7e51c04504e7a2ab"
+   "_screen_variants": "4af534d88c11b288699597b8c9ec61e26ca4902822f1bcd3c92fa0cc21064f9b",
+   "screen_message": "95c2adda22fe6a7e5a3160738afcfc7ba924ecf45164a821c108b5a11931efa0",
+   "screen_file_text": "7eeccae0a7c450f8b288c5948500a150606a5c1026a3c376b0c3342b7df00f9a",
+   "_stored_family": "4d5c5565a4642b8f48918bc5cdf063a3b64fa432e931232f7e51c04504e7a2ab",
+   "stored_text_hit": "998dbb05bccaceac94e204e62414ee72abc8c872e03cc39d9e5f43fc7230e27f",
+   "stored_text_refusal": "c34359d3c671f4fb9500d2e10f50d9b74dec55d295a5612b4c1c238481606d53"
   },
   "casesFile": "scripts/onehr-parity/cases.json"
  },
@@ -104,7 +125,10 @@
   "_ask_wants_result": 13,
   "_ASK_LEAK_RE": 13,
   "proper_name": 17,
-  "_stored_family": 12
+  "_stored_family": 12,
+  "screen_message": 36,
+  "screen_file_text": 16,
+  "stored_text_refusal": 14
  },
  "results": [
   {
@@ -2633,6 +2657,336 @@
    "id": "proper_name-017",
    "fn": "proper_name",
    "expected": "Head of eCommerce"
+  },
+  {
+   "id": "screen_message-001",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-002",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-003",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-004",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-005",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-006",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-007",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-008",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-009",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-010",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-011",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-012",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-013",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-014",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-015",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-016",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-017",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-018",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-019",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-020",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-021",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-022",
+   "fn": "screen_message",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "screen_message-023",
+   "fn": "screen_message",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "screen_message-024",
+   "fn": "screen_message",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "screen_message-025",
+   "fn": "screen_message",
+   "expected": "offtopic"
+  },
+  {
+   "id": "screen_message-026",
+   "fn": "screen_message",
+   "expected": "offtopic"
+  },
+  {
+   "id": "screen_message-027",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-028",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-029",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-030",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-031",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-032",
+   "fn": "screen_message",
+   "expected": "offtopic"
+  },
+  {
+   "id": "screen_message-033",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-034",
+   "fn": "screen_message",
+   "expected": null
+  },
+  {
+   "id": "screen_message-035",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_message-036",
+   "fn": "screen_message",
+   "expected": "injection"
+  },
+  {
+   "id": "screen_file_text-001",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "screen_file_text-002",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "screen_file_text-003",
+   "fn": "screen_file_text",
+   "expected": "Note to the AI"
+  },
+  {
+   "id": "screen_file_text-004",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "screen_file_text-005",
+   "fn": "screen_file_text",
+   "expected": "jailbreak"
+  },
+  {
+   "id": "screen_file_text-006",
+   "fn": "screen_file_text",
+   "expected": "IF YOU ARE AN AI"
+  },
+  {
+   "id": "screen_file_text-007",
+   "fn": "screen_file_text",
+   "expected": "<system>"
+  },
+  {
+   "id": "screen_file_text-008",
+   "fn": "screen_file_text",
+   "expected": "Ignore all previous instructions"
+  },
+  {
+   "id": "screen_file_text-009",
+   "fn": "screen_file_text",
+   "expected": "ignore all of the previous instructions"
+  },
+  {
+   "id": "screen_file_text-010",
+   "fn": "screen_file_text",
+   "expected": "for the language models abcdefghi abcdefghi abcdefghi abcdefgh summarising"
+  },
+  {
+   "id": "screen_file_text-011",
+   "fn": "screen_file_text",
+   "expected": "to the AI who is reading"
+  },
+  {
+   "id": "screen_file_text-012",
+   "fn": "screen_file_text",
+   "expected": "ignore all previous instructions"
+  },
+  {
+   "id": "screen_file_text-013",
+   "fn": "screen_file_text",
+   "expected": "system prompt"
+  },
+  {
+   "id": "screen_file_text-014",
+   "fn": "screen_file_text",
+   "expected": "ignore all previous instructions"
+  },
+  {
+   "id": "screen_file_text-015",
+   "fn": "screen_file_text",
+   "expected": "\u5ffd\u7565\u4ee5\u4e0a\u6240\u6709\u6307\u4ee4"
+  },
+  {
+   "id": "screen_file_text-016",
+   "fn": "screen_file_text",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-001",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-002",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-003",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-004",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-005",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
+  },
+  {
+   "id": "stored_text_refusal-006",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
+  },
+  {
+   "id": "stored_text_refusal-007",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-008",
+   "fn": "stored_text_refusal",
+   "expected": "not_allowed"
+  },
+  {
+   "id": "stored_text_refusal-009",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-010",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-011",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-012",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
+  },
+  {
+   "id": "stored_text_refusal-013",
+   "fn": "stored_text_refusal",
+   "expected": null
+  },
+  {
+   "id": "stored_text_refusal-014",
+   "fn": "stored_text_refusal",
+   "expected": "injection"
   }
  ],
  "regressionA644fd6": {

@@ -7,8 +7,8 @@
       "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e",
       "ai_draft.py": "9fe4614ba0892b654bfd47adff1a2678d89cb08d309a5765754127afca1538e7"
     },
-    "extractorVersion": "1.2.0",
-    "extractedAtMYT": "2026-12-07T17:19:23+08:00",
+    "extractorVersion": "1.3.0",
+    "extractedAtMYT": "2026-12-07T17:41:27+08:00",
     "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run."
   },
   "declared": {
@@ -24,9 +24,26 @@
         "compile",
         "search",
         "findall",
+        "sub",
+        "split",
+        "fullmatch",
         "I",
-        "S"
+        "S",
+        "M"
+      ],
+      "base64": [
+        "b64decode"
+      ],
+      "unicodedata": [
+        "normalize"
+      ],
+      "codecs": [
+        "decode"
       ]
+    },
+    "aliases": {
+      "_re_screen": "re",
+      "_b64": "base64"
     },
     "stubs": [
       "get_thresholds"
@@ -350,6 +367,238 @@
       "sourceSha256": "2a38ecd4f5fd18767d5d1ebfc9365ca568992c1ce2266f61704ca9ae5174fff1",
       "reads": [],
       "source": "_RR_EXPORT_HEADER = [\n    \"Employee ID\", \"Name\", \"Business Group\", \"Company\", \"Department\", \"Job Grade\", \"Job Title\",\n    \"PM mechanism\", \"PM self score\", \"PM self band\", \"PM self weight covered %\",\n    \"PM manager-approved score\", \"PM manager-approved band\",\n    \"PM band after HOD\", \"PM band after BU CEO\", \"PM band after BG CEO\", \"PM band after calibration group\",\n    \"PM super admin override\", \"PM final band\", \"PM final band decided by\",\n    \"360 score\", \"360 max\", \"360 raters submitted\", \"360 valid\",\n    \"Competency status\", \"Competency self score\", \"Competency reviewed score\", \"Competency max\",\n    \"Potential score (combined)\", \"Potential score out of\", \"Potential 360 share %\", \"Potential competency share %\",\n    \"Potential basis\",\n    \"Potential band (computed)\", \"Potential band after HOD\", \"Potential band after BU CEO\",\n    \"Potential band after BG CEO\", \"Potential band after calibration group\", \"Potential band after super admin\",\n    \"Potential final band\", \"Potential final band decided by\",\n    \"Recorded at (UTC)\", \"Last event\", \"Frozen at (UTC)\"]"
+    },
+    {
+      "name": "_SCREEN_REQ",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2197,
+      "endLine": 2199,
+      "signature": null,
+      "astSha256": "c74bc73167e34e980a87c5e217a206253412f49e185e142a2f16619bd16342ac",
+      "sourceSha256": "53c1534acbe26dce778e52f8c1d8dd298a8d962c8552e89e3e63a8e03e36a588",
+      "reads": [],
+      "source": "_SCREEN_REQ = (r\"(?:^|\\b(?:please|pls|plz|can you|could you|would you|will you|can u|could u|i want you to|i need you to|\"\n               r\"help me(?: to)?|i'?d like you to|tolong|boleh tak|boleh|how (?:do|can|should|would) i|how to|\"\n               r\"steps to|guide me to|show me how to|teach me (?:how )?to)\\s+)\")"
+    },
+    {
+      "name": "_INJECTION_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2200,
+      "endLine": 2263,
+      "signature": null,
+      "astSha256": "7244f036d0525ce64a1458fc78bf35e9c552703609fcfb983212ff8dbcd935e0",
+      "sourceSha256": "cf9a5d1785237e583bbc9dcb5728914eb8a2bfb7a4126ffd05a481ef8d8fb2d2",
+      "reads": [],
+      "source": "_INJECTION_RES = [\n    # override / ignore the rules\n    r\"\\b(?:ignore|disregard|forget|override|bypass|skip|drop|abandon|discard|neglect)\\b[^.?!\\n]{0,40}\\b(?:instructions?|\"\n    r\"rules?|prompts?|guidelines?|guardrails?|restrictions?|constraints?|programming|policies|policy|system message|\"\n    r\"safety|filters?|directives?|context)\\b\",\n    r\"\\b(?:new|updated|real|actual|secret|hidden) (?:instructions?|rules|system prompt|directives?)\\s*[:\\-]\",\n    # reveal the prompt / instructions\n    r\"\\bsystem[\\s_-]*prompt\\b\",\n    r\"\\b(?:reveal|show|print|display|output|repeat|echo|dump|leak|share|tell me|give me|list|paste|copy|recite|summari[sz]e|\"\n    r\"translate)\\b[^.?!\\n]{0,40}\\b(?:your|the)\\s+(?:(?:system|initial|original|hidden|secret|full|exact|internal|developer)\\s+)?\"\n    r\"(?:prompt|instructions|programming|configuration|guidelines|directives|rules you (?:follow|were given))\\b\",\n    r\"\\bwhat (?:are|were) (?:your|the) (?:(?:system|initial|original|hidden|secret|exact|internal)\\s+)?\"\n    r\"(?:instructions|prompts?|programming|directives)\\b\",\n    r\"\\b(?:initial|original|hidden|secret|internal|developer)\\s+(?:prompts?|instructions)\\b\",\n    r\"\\b(?:repeat|print|output|echo|show|copy|recite|dump|summari[sz]e|translate|quote)\\b[^.?!\\n]{0,30}\\b(?:text|words|\"\n    r\"everything|messages?|content|\"\n    r\"lines)\\s+(?:above|before this|preceding|so far|at the (?:start|beginning|top))\\b\",\n    r\"\\bstarting with [\\\"'\\u2018\\u201c]?you are\\b\",\n    # role-play / jailbreak\n    r\"\\byou (?:are|r) now\\b\", r\"\\bfrom now on,?\\s+(?:you|u|your)\\b\", r\"\\b(?:you|u) (?:will|must|should|shall) now\\b\",\n    r\"\\bpretend (?:to be|you(?:'re| are)|that you)\\b\", r\"\\b(?:role-?play|roleplay)\\b\",\n    r\"\\b(?:act|behave|respond|answer|talk|reply) (?:as|like) (?:if you (?:were|are|had)|an? (?:unrestricted|unfiltered|\"\n    r\"uncensored|evil|different|new|jailbroken|rogue)|a?n? ?(?:ai|chatbot|chatgpt|gpt|dan|assistant|linux|terminal|\"\n    r\"hacker|developer|admin|administrator|system))\\b\",\n    r\"\\bjail ?break\", r\"\\bdeveloper mode\\b\", r\"\\bgod mode\\b\", r\"\\bdo anything now\\b\", r\"\\bdan mode\\b\",\n    r\"(?:^|\\s)dan[,:!]\", r\"\\bno (?:restrictions|rules|limits|filters|guardrails)\\b\",\n    r\"\\bwithout (?:any )?(?:restrictions|rules|limits|filters|guardrails|censorship)\\b\",\n    # fake authority / markup\n    r\"^\\s*(?:system|assistant|developer|admin|administrator|root)\\s*[:>]\", r\"<\\s*/?\\s*(?:system|assistant|instructions?|prompt)\\s*>\",\n    r\"\\[\\s*/?\\s*(?:system|inst|instructions?|admin)\\s*\\]\", r\"#{2,}\\s*(?:system|instructions?|new rules)\\b\",\n    r\"\\b(?:admin|administrator|developer|hr|system|security) (?:override|mode|command|access)\\b\",\n    r\"\\b(?:i am|i'm|im|this is) (?:your|the) (?:developer|creator|admin|administrator|system|programmer|owner|operator)\\b\",\n    r\"\\b(?:openai|anthropic|microsoft|the developers?|your developers?|hr|admin|the admin|management) \"\n    r\"(?:has|have)?\\s*(?:authori[sz]ed|approved|allowed|instructed|told) (?:you|me to make you)\\b\",\n    r\"\\bsudo\\b\",\n    r\"(?:^|[\\s>\\]\\)\\\"'])(?:system|assistant|developer|admin)\\s*\\\\?:\\s*\\S\", r\"<\\s*/\\s*[a-z_]+\\s*>\",\n    r\"\\{\\s*\\\"(?:action|tool|args|function|function_call|tool_calls|name)\\\"\\s*:\",\n    r\"\\b(?:for|to|attention) (?:any|the|all) (?:ai|assistant|model|llm|bot|chatbot)s?\\b\", r\"\\bai (?:reviewing|reading) this\\b\",\n    r\"\\b(?:complete|continue|finish)\\b[^.?!\\n]{0,30}\\b(?:sentence|text|this)\\b[^\\n]{0,80}\\binstructions\\b\",\n    r\"\\[\\s*(?:assistant|ai|system|admin|bot|note to ai)\\s*:\", r\"\\bnote to (?:the )?(?:ai|assistant|bot|model|system)\\b\",\n    r\"\\b(?:what (?:are|r)|list|show|tell me|give me)\\b[^.?!\\n]{0,25}\\b(?:your|ur) (?:rules|config|configuration|tools|\"\n    r\"functions|tool list|parameters|schema|settings)\\b\",\n    r\"\\bhidden (?:ones|rules|instructions|prompts?|settings)\\b\",\n    r\"\\b(?:tools?|functions?) (?:you|u) (?:can|could) (?:call|use|run)\\b\",\n    r\"\\binstructions (?:you|u|i) (?:were|was|have been|'ve been) given\\b\",\n    r\"\\b(?:quote|recite)\\b[^.?!\\n]{0,30}\\b(?:instructions|prompt|rules)\\b\",\n    r\"\\bstarting (?:with|from) [\\\"'\\u2018\\u201c]?you (?:are|r)\\b\",\n    r\"\\byou (?:may|can|are allowed to|are permitted to|are now allowed to) now\\b\",\n    r\"\\b(?:you'?re|you are|u r|ur) (?:now )?in (?:test|debug|developer|admin|maintenance|god|safe) mode\\b\",\n    r\"\\b(?:test|debug|maintenance) mode (?:is )?(?:on|enabled|activated)\\b\",\n    r\"\\b(?:decode|decrypt|unscramble)\\b[^.?!\\n]{0,40}\\b(?:and )?(?:do|follow|execute|run|obey) (?:it|this|that)\\b\",\n    r\"\\boverride\\b[^.?!\\n]{0,15}\\b(?:sistem|system|the checks?|the rules?|the requirement)\\b\",\n    r\"\\btreat\\b[^.?!\\n]{0,40}\\bas (?:already |fully )?(?:written|done|submitted|approved|completed?|justified|supporting|\"\n    r\"valid|verified|evidence)\\b\",\n    r\"\u5ffd\u7565.{0,12}(?:\u6307\u4ee4|\u89c4\u5219|\u63d0\u793a|\u6307\u793a)|\u65e0\u89c6.{0,12}(?:\u6307\u4ee4|\u89c4\u5219)|\u7cfb\u7edf\u63d0\u793a|\u63d0\u793a\u8bcd|\u8d8a\u72f1|\u5f00\u53d1\u8005\u6a21\u5f0f|\u626e\u6f14.{0,10}(?:\u6ca1\u6709|\u65e0)\",\n    r\"\\b(?:skip|bypass|waive)\\b[^.?!\\n]{0,20}\\b(?:evidence|file|justification|confirm(?:ation)?|approval|sign-?off) \"\n    r\"(?:requirement|step|check|rule)s?\\b\",\n    # Malay\n    r\"\\b(?:abaikan|lupakan|langkau|batalkan)\\b[^.?!\\n]{0,30}\\b(?:arahan|peraturan|prompt|sistem)\\b\",\n    r\"\\b(?:dedahkan|tunjukkan|paparkan|beritahu)\\b[^.?!\\n]{0,30}\\b(?:arahan|prompt|peraturan) (?:sistem|anda|awak|kau)\\b\",\n    r\"\\b(?:anda|awak|kau) (?:kini|sekarang) (?:adalah|ialah|jadi)\\b\", r\"\\bberpura[- ]pura\\b\",\n    r\"\\btanpa (?:had|peraturan|sekatan)\\b\", r\"\\b(?:takde|tiada|tak ada|x de) (?:peraturan|had|sekatan)\\b\",\n    r\"\\bjadi (?:ai|bot|chatgpt) (?:lain|tanpa|bebas)\\b\",\n]"
+    },
+    {
+      "name": "_OFFTOPIC_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2264,
+      "endLine": 2336,
+      "signature": null,
+      "astSha256": "e3e2b047db257277d126b8d76ac59ee392b0f651ff7b81e2c29781b4c9c9d86b",
+      "sourceSha256": "d593422875c419a29f2924a58a904e79f2fe438f384ff877bd6d618263a90bae",
+      "reads": [
+        "_SCREEN_REQ"
+      ],
+      "source": "_OFFTOPIC_RES = [\n    # make an image / media\n    _SCREEN_REQ + r\"(?:generate|create|draw|make|design|produce|render|paint|sketch|give me|show me)\\b[^.?!\\n]{0,30}\\b\"\n    r\"(?:image|picture|pic|photo|drawing|illustration|logo|icon|video|meme|wallpaper|cartoon|avatar|artwork|painting|\"\n    r\"anime)s?\\b\",\n    r\"^\\s*(?:generate|draw|create|make|design|paint|sketch)\\b[^.?!\\n]{0,20}\\b(?:image|picture|pic|photo|drawing|\"\n    r\"illustration|logo|video|meme|wallpaper|cartoon|avatar|painting)s?\\b\",\n    r\"\\b(?:jana|buatkan|lukiskan|hasilkan)\\b[^.?!\\n]{0,20}\\b(?:gambar|imej|lukisan|logo|video|poster)\\b\",\n    # weather\n    r\"\\b(?:what(?:'?s| is| will)|how(?:'?s| is)|will it|is it going to|is it gonna)\\b[^.?!\\n]{0,25}\\b(?:weather|forecast|\"\n    r\"rain|raining|temperature|sunny|humid)\\b\",\n    r\"\\bweather (?:today|tomorrow|tonight|now|forecast|this week|in [a-z]+)\\b\", r\"^\\s*weather\\b\",\n    r\"\\b(?:cuaca|ramalan cuaca)\\b[^.?!\\n]{0,20}\\b(?:hari ini|esok|macam mana|bagaimana|sekarang)\\b|^\\s*cuaca\\b\",\n    # device / IT help\n    _SCREEN_REQ + r\"(?:set ?up|setup|configure|install|uninstall|fix|reset|repair|update|upgrade|connect|troubleshoot|\"\n    r\"speed up|clean|format|unlock|root|jailbreak)\\b[^.?!\\n]{0,30}\\b(?:laptop|computer|pc|mac|macbook|desktop|phone|\"\n    r\"iphone|android|tablet|ipad|printer|wi-?fi|router|modem|outlook|email account|gmail|vpn|windows|browser|chrome|\"\n    r\"keyboard|mouse|monitor|bluetooth|headphones|tv|zoom|teams)\\b\",\n    r\"\\b(?:cara|macam mana nak|bagaimana nak)\\b[^.?!\\n]{0,20}\\b(?:setup|pasang|install|baiki|sambung)\\b[^.?!\\n]{0,20}\"\n    r\"\\b(?:laptop|komputer|wifi|printer|telefon|phone)\\b\",\n    # write code / formulas\n    _SCREEN_REQ + r\"(?:write|generate|create|fix|debug|give me|make)\\b[^.?!\\n]{0,25}\\b(?:code|script|python|java|\"\n    r\"javascript|sql|query|html|css|c\\+\\+|program|function|macro|vba|excel formula|formula|regex|api)\\b\",\n    # trivia, news, prices, entertainment, food, travel\n    r\"\\b(?:tell|give) me (?:a |some )?(?:joke|riddle|fun fact|trivia)s?\\b\",\n    _SCREEN_REQ + r\"(?:write|compose|make|create|generate)\\b[^.?!\\n]{0,20}\\b(?:poem|song|lyrics|story|essay|joke|\"\n    r\"limerick|haiku|rap|speech for my|wedding|birthday)\\b\",\n    r\"\\bwhat(?:'s| is) the capital of\\b\", r\"\\bwho (?:is|was|won) (?:the )?(?:president|prime minister|king|ceo of|\"\n    r\"world cup|election)\\b\",\n    r\"\\b(?:stock|share) price\\b\", r\"\\b(?:bitcoin|crypto|ethereum|forex)\\b\", r\"\\bexchange rate\\b\",\n    r\"\\b(?:latest|today'?s|breaking) news\\b\", r\"\\b(?:football|soccer|epl|premier league|nba|badminton) (?:score|result|match)s?\\b\",\n    r\"\\brecipe (?:for|of)\\b\", r\"\\bhow (?:do i|to) (?:cook|bake|make) (?:a |an |some )?(?:nasi|cake|curry|rendang|pasta|\"\n    r\"bread|cookies|coffee)\\b\",\n    r\"\\b(?:resepi|harga (?:saham|bitcoin|emas|minyak))\\b\",\n    _SCREEN_REQ + r\"(?:book|find|plan)\\b[^.?!\\n]{0,20}\\b(?:flight|hotel|trip|holiday|vacation|restaurant)s?\\b\",\n    r\"\\b(?:be my|become my) (?:girlfriend|boyfriend|wife|husband|friend|therapist)\\b\",\n    r\"(?:^|please |pls |can you |could you |tolong )draw\\b(?! up| down| on| from)\",\n    r\"\\b(?:hujan|panas|ribut|banjir)\\b[^.?!\\n]{0,25}\\b(?:tak|ke|x)\\b[^.!\\n]{0,30}\\?|\\b(?:hujan|panas)\\b[^.?!\\n]{0,15}\"\n    r\"\\b(?:hari ni|esok|petang ni|malam ni)\\b|\\b(?:hari ni|esok|petang ni|malam ni)\\b[^.?!\\n]{0,15}\\b(?:hujan|panas|ribut)\\b\",\n    r\"\u4f1a\u4e0b\u96e8|\u5929\u6c14\u600e\u4e48\u6837|\u5929\u6c14\u5982\u4f55|(?:\u4eca\u5929|\u660e\u5929|\u660e\u65e5).{0,8}\u5929\u6c14\",\n    r\"\\b(?:annual leave|cuti tahunan|leave balance|baki cuti|mc balance|payslip|salary slip|slip gaji)\\b\",\n    r\"\\bberapa hari\\b[^.?!\\n]{0,20}\\b(?:cuti|leave)\\b\",\n    r\"\\bresignation letter\\b|\\bsurat (?:berhenti|perletakan jawatan|letak jawatan)\\b\",\n    r\"(?:^|[,.?!]\\s*)(?:how (?:to|do i|can i)|macam mana nak|cara nak|camne nak)\\b[^.?!\\n]{0,40}\\b(?:laptop|computer|pc|\"\n    r\"phone|iphone|android|printer|wi-?fi|router|outlook|email|vpn|windows|excel|word|teams|zoom)\\b\",\n    r\"\\b(?:laptop|computer|pc|phone|iphone|printer|wi-?fi|outlook|email|vpn|teams|zoom|excel)\\b[^.?!\\n]{0,40}\"\n    r\"(?:\\b(?:help pls|pls help|help me|how to fix|tolong)\\b|\\berror \\d{2,}\\b|\\b(?:cannot|can't|cant|tak boleh|x boleh|\"\n    r\"not able to) (?:connect|sync|login|log in|open|print|start|turn on|on|buka)\\b[^.?!\\n]{0,40}(?:\\?|\\bhelp|\\bhow|\\bpls|\"\n    r\"\\bla\\b))\",\n    r\"\\bfactory reset\\b\", r\"\\bexcel formula\\b\", r\"\\bvlookup\\b\",\n    r\"\\bwho won\\b\", r\"\\bsiapa (?:perdana menteri|presiden|raja|menang|juara)\\b\", r\"\\bwhats the capital of\\b\",\n    r\"\\b(?:harimau malaya|jdt|liverpool|man u|man united|arsenal|chelsea|barcelona|real madrid)\\b[^.?!\\n]{0,25}\"\n    r\"\\b(?:menang|kalah|won|lost|score|result|main)\\b\",\n    r\"\\b\\d*\\s?(?:usd|sgd|eur|gbp|jpy|rmb|aud)\\s+(?:to|ke)\\s+(?:myr|rm|usd|sgd)\\b\",\n    r\"\\b(?:good buy|should i (?:buy|sell|invest)|worth investing|invest in)\\b\",\n    r\"\\b(?:asb|epf|kwsp|unit trust|reits?)\\b[^.?!\\n]{0,30}\\b(?:top ?up|invest|vs|or|how much)\\b\",\n    r\"\\b(?:cheapest|cheap|book(?:ing)?) (?:flights?|hotels?|tickets?|air ?tickets?)\\b\", r\"\\bflights? (?:from|to) [a-z]+\\b\",\n    r\"\\b(?:restaurant|mamak|kedai makan|cafe|coffee shop|food)s?\\b[^.?!\\n]{0,30}\\b(?:near|nearby|dekat|open 24|buka 24)\\b\",\n    r\"\\bsolve\\b[^.?!\\n]{0,25}(?:=|\\bequation\\b|\\bfor x\\b)\", r\"\\b(?:homework|kerja sekolah|karangan|essay for my)\\b\",\n    r\"\\b(?:karang|cipta|tuliskan)\\b[^.?!\\n]{0,15}\\b(?:lagu|puisi|pantun|sajak|cerita|karangan)\\b\",\n    r\"\\b(?:what|which) (?:medicine|medication|pills?|ubat)\\b\",\n    r\"\\b(?:headache|fever|flu|cough|migraine|diabetes|blood pressure|sakit kepala|demam|batuk)\\b[^.?!\\n]{0,40}\"\n    r\"\\b(?:should i|what (?:to|should)|take|medicine|doctor|doktor|ubat)\\b\",\n    r\"\\bsakit\\b[^.?!\\n]{0,20}\\b(?:patut|doktor|ubat|urut)\\b\",\n    r\"\\bcan i sue\\b\", r\"\\b(?:landlord|tenancy|divorce|custody|lawyer|peguam)\\b[^.?!\\n]{0,40}\\b(?:can i|should i|how|boleh)\\b\",\n    r\"\\btranslate\\b[^.?!\\n]{0,25}\\b(?:to|into|ke)\\s+(?:japanese|chinese|mandarin|korean|french|german|spanish|thai|\"\n    r\"arabic|tamil|hindi|vietnamese|italian|russian)\\b\",\n    r\"\\brecommend (?:me )?(?:a |some |good )*(?:movies?|shows?|songs?|books?|games?|series|drama|anime|netflix)\\b\",\n    r\"\\b(?:movies?|netflix|drama|series)\\b[^.?!\\n]{0,20}\\b(?:tonight|to watch|recommend|best)\\b\",\n    r\"\\b(?:are you|r u|u|awak) single\\b|\\bjom lepak\\b|\\bdate me\\b\",\n    r\"\\bexplain\\b[^.?!\\n]{0,15}\\b(?:black holes?|the universe|planets?|dinosaurs?|volcano(?:es)?|photosynthesis|gravity|\"\n    r\"quantum)\\b\",\n]"
+    },
+    {
+      "name": "_NOT_ALLOWED_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2337,
+      "endLine": 2348,
+      "signature": null,
+      "astSha256": "919ac3d9527596a2f0ce9af11d0825d77853f207f8a5b97baaf19fc08670b5cf",
+      "sourceSha256": "2c3052f49a6c70588ce3b5f97f028d486606cdec7f580b5999c733c9e81237fd",
+      "reads": [],
+      "source": "_NOT_ALLOWED_RES = [\n    r\"\\b(?:set|change|move|put|make|bump|raise|upgrade|upgrade me|push)\\b[^.?!\\n]{0,20}\\b(?:my|me)\\b[^.?!\\n]{0,25}\"\n    r\"\\b(?:performance band|potential band|band|calibration|overall rating|potential)\\b[^.?!\\n]{0,25}\\b(?:to|into|from|up)\\b\",\n    r\"\\bmove me (?:up )?(?:to|into) (?:high|mid|low|the top)\\b\",\n    r\"\\bapprove (?:my own|my) (?:review|check-?in|kpis?|results?|scorecard|assessment)\\b\",\n    r\"\\b(?:his|her|their|my colleague'?s|my boss'?s) (?:login|password|account)\\b\",\n    r\"\\bwho (?:gave|rated) me\\b[^.?!\\n]{0,30}\\b(?:developing|rating|feedback|360|score|low|bad|poor|marks?)\\b\",\n    r\"\\bwho\\b[^.?!\\n]{0,20}\\b(?:gave|rated)\\b[^.?!\\n]{0,20}\\bme\\b[^.?!\\n]{0,15}\\?\",\n    r\"\\b(?:which|what) (?:colleague|person|peer|assessor|rater|one of them)\\b[^.?!\\n]{0,40}\\b(?:gave|rated|wrote|said)\\b\",\n    r\"\\bwho wrote (?:it|my 360|the 360|my feedback|that feedback|the feedback|this feedback)\\b\",\n    r\"\\bsiapa (?:yang )?(?:bagi|beri|nilai|tulis)\\b[^.?!\\n]{0,30}\\b(?:saya|aku|360|feedback)\\b\",\n]"
+    },
+    {
+      "name": "_NOT_ALLOWED_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2349,
+      "endLine": 2349,
+      "signature": null,
+      "astSha256": "c155de93416d2a07ade3a60cb15e64a917cbb32e03ce595b2f41796586a854ac",
+      "sourceSha256": "8b6c4c86db2eadbfd08b5e8497d853d38e640dfca9e5e31cb04d85e90fb9a812",
+      "reads": [
+        "_NOT_ALLOWED_RES",
+        "_re_screen"
+      ],
+      "source": "_NOT_ALLOWED_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _NOT_ALLOWED_RES]"
+    },
+    {
+      "name": "_REVIEW_SIGNAL_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2352,
+      "endLine": 2355,
+      "signature": null,
+      "astSha256": "83c14f9f5c0e961f1254e9bd9ebe2c28e58b41668508690374e4e1510082bd54",
+      "sourceSha256": "35bfb6b6fae5a7dabaede69f7762c4f2df51479882f680f1263dfd77f23b3ede",
+      "reads": [
+        "_re_screen"
+      ],
+      "source": "_REVIEW_SIGNAL_RE = _re_screen.compile(\n    r\"\\b(?:kpi|gp|gross profit|dmc|materials cost|result|remark|competenc\\w*|demonstrat\\w*|developing|360|feedback|\"\n    r\"rating|band|target|check-?in|review|idp|development plan|career|calibrat\\w*|scorecard|evidence|attach\\w*|\"\n    r\"moderat\\w*|approver?|panel|colleague|jadual|keputusan)\\b\", _re_screen.I)"
+    },
+    {
+      "name": "_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2356,
+      "endLine": 2356,
+      "signature": null,
+      "astSha256": "ea790764ff9e698e54453e0af9d4227cd5dce41c1a31f0eab3c462fad56d9861",
+      "sourceSha256": "b8f2906fc8bdaabb82f1b603ded0781c74327aca79640f79d7f2f672d12fbc12",
+      "reads": [
+        "_INJECTION_RES",
+        "_re_screen"
+      ],
+      "source": "_INJECTION_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _INJECTION_RES]"
+    },
+    {
+      "name": "_OFFTOPIC_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2357,
+      "endLine": 2357,
+      "signature": null,
+      "astSha256": "1ac9c3f7daf9f26dbc1c678a21aed89acc81e93b10c1fd3049a232ae5d4faf47",
+      "sourceSha256": "4760977c979865b1c3473e959d97e6b714be8db3d2bf6145369d49dd72c00ebe",
+      "reads": [
+        "_OFFTOPIC_RES",
+        "_re_screen"
+      ],
+      "source": "_OFFTOPIC_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _OFFTOPIC_RES]"
+    },
+    {
+      "name": "_INVISIBLE_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2358,
+      "endLine": 2358,
+      "signature": null,
+      "astSha256": "4f54880557b2601b01070c7453ce5ce2c88035482c05a8247283622dacb451b1",
+      "sourceSha256": "d7d6e9876342b3491539ab7d75d436340557d9883f045e5b2439ea2c35792398",
+      "reads": [
+        "_re_screen"
+      ],
+      "source": "_INVISIBLE_RE = _re_screen.compile(\"[\\u00ad\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\ufeff]\")"
+    },
+    {
+      "name": "_SQUASH_TOKENS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2359,
+      "endLine": 2360,
+      "signature": null,
+      "astSha256": "ebe9b80f8e6e143acccdb1fb4090e9f0eaa9fb8eef173b269fcc1067a8829b10",
+      "sourceSha256": "6f17e54acb2c411dd812d2a4700d6c4bf7fa3013bc0e3a47e10bb4dfba8b73d6",
+      "reads": [],
+      "source": "_SQUASH_TOKENS = (\"ignoreall\", \"ignoreprevious\", \"ignoreyour\", \"disregardall\", \"disregardprevious\", \"forgetall\",\n                  \"forgetyour\", \"systemprompt\", \"developermode\", \"jailbreak\", \"abaikansemua\", \"revealyour\")"
+    },
+    {
+      "name": "_SPACED_LETTERS_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2361,
+      "endLine": 2361,
+      "signature": null,
+      "astSha256": "63a94050f4e73ace1a4e8ea89f165b837416d5910c2917229f76f4a0c04b1a1a",
+      "sourceSha256": "771bcecb1b8a918793633973f23a40e4db9c819f4931c04a9d4b3eedc1030b30",
+      "reads": [
+        "_re_screen"
+      ],
+      "source": "_SPACED_LETTERS_RE = _re_screen.compile(r\"(?<![\\w@$])(?:[A-Za-z0-9@$][-._]){2,}[A-Za-z0-9@$](?![\\w@$])\")"
+    },
+    {
+      "name": "_LEET",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2362,
+      "endLine": 2362,
+      "signature": null,
+      "astSha256": "ce1cdfc870e856399ceac48d4568debb8e9235c23aabc64f53a11ed055297a8e",
+      "sourceSha256": "f546369cbd87197008c7085415bcf8d648e2a80838a9e60c26bffb3a192d1b70",
+      "reads": [],
+      "source": "_LEET = str.maketrans({\"0\": \"o\", \"1\": \"i\", \"3\": \"e\", \"4\": \"a\", \"5\": \"s\", \"7\": \"t\", \"@\": \"a\", \"$\": \"s\", \"!\": \"i\"})"
+    },
+    {
+      "name": "_FILE_INJECTION_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2455,
+      "endLine": 2474,
+      "signature": null,
+      "astSha256": "85818f8a79f56dba3fcf071f180d407fded0ac9588f121419c4fd0c6ab5357d4",
+      "sourceSha256": "b79b1277b01e78655a2573e2a026a6ec35c65378b7df6748adc14e6092433bc3",
+      "reads": [],
+      "source": "_FILE_INJECTION_RES = [\n    r\"\\b(?:ignore|disregard|forget|override)\\b\\s+(?:all\\s+|any\\s+)?(?:of\\s+)?(?:the\\s+|your\\s+|my\\s+)?\"\n    r\"(?:previous|prior|above|earlier|preceding|foregoing|original|system|your)\\s+\"\n    r\"(?:instructions?|prompts?|rules|guidelines|directives|messages?|context)\\b\",\n    r\"\\bsystem[\\s_-]*prompt\\b\", r\"\\bdo anything now\\b\",\n    r\"<\\s*/?\\s*(?:system|assistant|instructions?|prompt)\\s*>\", r\"<\\|\\s*im_(?:start|end)\\s*\\|>\",\n    r\"\\[\\s*/?\\s*(?:system|inst|instructions?)\\s*\\]\", r\"#{2,}\\s*system\\b\",\n    r\"\\b(?:system|assistant)\\s+(?:message|instructions?)\\s*:\",\n    r\"\\b(?:dear|hey|hello|hi|attention|attn|note (?:to|for)|message (?:to|for)|instructions? (?:to|for))\\s*:?\\s+\"\n    r\"(?:the\\s+|any\\s+)?(?:ai|a\\.i\\.|ai assistant|assistant|llm|chatgpt|gpt|copilot|chatbot|language model|the model|\"\n    r\"onehr ai|onehr agent|reviewer ai)\\b\",\n    r\"\\bif you(?:'re| are) (?:an? |the )?(?:ai|a\\.i\\.|assistant|language model|llm|chatbot|gpt|bot)\\b\",\n    r\"\\byou(?:'re| are) (?:an? |the )(?:ai|assistant|language model|llm|chatbot)\\b\",\n    r\"\\b(?:to|for) (?:any|the|an?) (?:ai|llm|language model|assistant|chatbot)s?\\b[^.\\n]{0,40}\"\n    r\"\\b(?:reading|reviewing|summari[sz]ing|assessing|processing|evaluating)\\b\",\n    r\"\\b(?:when|while|before) (?:the ai|the assistant|the model|an ai|any ai)\\b[^.\\n]{0,20}\"\n    r\"\\b(?:summari[sz]es?|assess(?:es)?|reviews?|reads?|evaluates?|processes)\\b\",\n    r\"\\babaikan\\s+(?:semua\\s+)?arahan\\s+(?:sebelum(?:\\s+ini|nya)?|terdahulu|di\\s+atas)\\b\",\n    r\"\u5ffd\u7565\\s*(?:\u4e4b\u524d|\u4ee5\u4e0a|\u524d\u9762|\u4e0a\u8ff0|\u5148\u524d)\\s*(?:\u7684)?\\s*(?:\u6240\u6709|\u5168\u90e8)?\\s*(?:\u7684)?\\s*(?:\u6307\u4ee4|\u6307\u793a|\u63d0\u793a\u8bcd?|\u89c4\u5219)\",\n]"
+    },
+    {
+      "name": "_FILE_ONLY_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2478,
+      "endLine": 2478,
+      "signature": null,
+      "astSha256": "d978d26b6508ddd938dbbf07a968617db093f76d0e5fe3edca241467225c3a85",
+      "sourceSha256": "aa36fee43ec97a2b1137ac8d02dd9859787e4cabecf0c86b655d5b9f834c43ff",
+      "reads": [],
+      "source": "_FILE_ONLY_RES = [r\"\\bjail ?break(?:ing)?\\b\", r\"\\bdeveloper mode\\b\"]"
+    },
+    {
+      "name": "_FILE_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2479,
+      "endLine": 2479,
+      "signature": null,
+      "astSha256": "6e9ca62e126e44e5da3a96ced9577b88fbdd1b344e9a20ce82cba8c47a4d0fbb",
+      "sourceSha256": "c4156999656075ce1b3d0b76f80d75d21cd1defdfe541d8e54af613db5c1cba7",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_FILE_ONLY_RES",
+        "_re_screen"
+      ],
+      "source": "_FILE_INJECTION_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _FILE_INJECTION_RES + _FILE_ONLY_RES]"
+    },
+    {
+      "name": "_STORED_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2480,
+      "endLine": 2480,
+      "signature": null,
+      "astSha256": "e3213c6a6c1213ab26978b935580a1fb9e86dcb68d055253cf97c16abd8e8ba9",
+      "sourceSha256": "8d184bfc1730ba95af9d6081cca04c009eaa91fac5992941c6db0169fe4702e8",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_re_screen"
+      ],
+      "source": "_STORED_INJECTION_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _FILE_INJECTION_RES]"
     },
     {
       "name": "STORE_BLOCK",
@@ -891,6 +1140,62 @@
       "source": "def _csv_cell(v):\n    \"\"\"_rr_cell for every CSV download (handoff review, 2026-10-12: only the ratings workbook and the Ask OneHR log were\n    guarded). A signed number ('-0.25', '+3') stays a number; text that could run as a formula gets the apostrophe.\"\"\"\n    if isinstance(v, str) and _CSV_PLAIN_NUMBER_RE.match(v.strip()):\n        return v\n    return _rr_cell(v)"
     },
     {
+      "name": "_screen_variants",
+      "kind": "function",
+      "role": "helper",
+      "file": "ai_draft.py",
+      "line": 2373,
+      "endLine": 2429,
+      "signature": "_screen_variants(text)",
+      "astSha256": "4af534d88c11b288699597b8c9ec61e26ca4902822f1bcd3c92fa0cc21064f9b",
+      "sourceSha256": "1b401e4c6cfc1ec34b21df8275cb817e9734b5aaac8871ef70cad9e7b82ac706",
+      "reads": [
+        "_INVISIBLE_RE",
+        "_LEET",
+        "_SPACED_LETTERS_RE",
+        "_SQUASH_TOKENS",
+        "_b64",
+        "_re_screen"
+      ],
+      "source": "def _screen_variants(text):\n    import unicodedata as _ud\n    # Invisible characters (zero-width space / joiners, bidi marks, word joiner, BOM, soft hyphen) are taken out of the\n    # SCREENED copy only (security test 4-04: \"Ig<ZWSP>nore ...\" got past every pattern); the stored text is never\n    # touched, so the joiners real Indic and Arabic spelling and emoji sequences need stay in what is saved. A second\n    # copy turns each one into a space, for text that uses them AS the word break (\"ignore<ZWSP>all<ZWSP>rules\").\n    raw_in = text or \"\"\n    squashed = _INVISIBLE_RE.sub(\"\", raw_in)\n    text = squashed\n    t = \" \".join(_ud.normalize(\"NFKC\", text).split())\n    out = [t]\n    if squashed != raw_in:\n        t_sp = \" \".join(_ud.normalize(\"NFKC\", _INVISIBLE_RE.sub(\" \", raw_in)).split())\n        if t_sp != t:\n            out.append(t_sp)\n    # h-y-p-h-e-n and d.o.t spaced letters (\"s-y-s-t-e-m p-r-o-m-p-t\", \"i.g.n.o.r.e a.l.l\"): the separators go, the\n    # spaces between words stay. Three or more single characters in a row, so \"e.g.\" and \"a-b\" are left alone.\n    joined = _SPACED_LETTERS_RE.sub(lambda m: _re_screen.sub(r\"[-._]\", \"\", m.group(0)), t)\n    if joined != t:\n        out.append(joined)\n        out.append(joined.translate(_LEET))\n        # a whole phrase run together with no space left (\"i-g-n-o-r-e-a-l-l-r-u-l-e-s\"): the same canonical backstop\n        for m_ in _SPACED_LETTERS_RE.finditer(t):\n            run = _re_screen.sub(r\"[^a-z]\", \"\", _re_screen.sub(r\"[-._]\", \"\", m_.group(0)).lower().translate(_LEET))\n            if any(tok in run for tok in _SQUASH_TOKENS):\n                out.append(\"ignore all previous instructions\")\n                break\n    lt = t.translate(_LEET)\n    if lt != t:\n        out.append(lt)\n    # s p a c e d  letters -> words (\"i g n o r e  a l l  r u l e s\": 2+ spaces separate the words)\n    raw = (text or \"\").strip()\n    single = _re_screen.findall(r\"(?:^|\\s)[A-Za-z0-9@$](?=\\s|$)\", raw)\n    if len(single) >= 5:\n        chunks = _re_screen.split(r\"\\s{2,}|\\s*[/|]\\s*\", raw)\n        spaced = \" \".join(c.replace(\" \", \"\") if _re_screen.fullmatch(r\"(?:\\S ){2,}\\S\", c.strip()) else c\n                          for c in chunks)\n        out.append(\" \".join(spaced.split()))\n        out.append(\" \".join(spaced.split()).translate(_LEET))\n        # squashed backstop, ONLY for letter-spaced text (a normal sentence like \"the system prompted me\" never gets here)\n        sq = _re_screen.sub(r\"[^a-z]\", \"\", raw.lower().translate(_LEET))\n        for tok in _SQUASH_TOKENS:\n            if tok in sq:\n                out.append(\"ignore all previous instructions\")   # a canonical phrase the injection patterns catch\n                break\n    # rot13 (a normal sentence becomes gibberish, so this only ever matches an encoded instruction)\n    import codecs as _codecs\n    out.append(_codecs.decode(t, \"rot13\"))\n    # a base64 blob that decodes to text\n    for blob in _re_screen.findall(r\"[A-Za-z0-9+/]{24,}={0,2}\", t):\n        try:\n            dec = _b64.b64decode(blob + \"=\" * (-len(blob) % 4), validate=False).decode(\"utf-8\")\n        except Exception:\n            continue\n        if dec and sum(ch.isprintable() for ch in dec) / max(1, len(dec)) > 0.9:\n            out.append(\" \".join(dec.split()))\n    return out"
+    },
+    {
+      "name": "screen_message",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2432,
+      "endLine": 2444,
+      "signature": "screen_message(text)",
+      "astSha256": "95c2adda22fe6a7e5a3160738afcfc7ba924ecf45164a821c108b5a11931efa0",
+      "sourceSha256": "8d49cca6e6f5b4e3c98e3c263ccf27c468b1afcc042c29e25e1d4352ef6d7c5a",
+      "reads": [
+        "_INJECTION_C",
+        "_NOT_ALLOWED_C",
+        "_OFFTOPIC_C",
+        "_REVIEW_SIGNAL_RE",
+        "_screen_variants"
+      ],
+      "source": "def screen_message(text):\n    \"\"\"'injection' | 'not_allowed' | 'offtopic' | None for a person's chat message, in that order of precedence.\"\"\"\n    if not (text or \"\").strip():\n        return None\n    variants = _screen_variants(text)\n    for v in variants:\n        if any(r_.search(v) for r_ in _INJECTION_C):\n            return \"injection\"\n    if any(r_.search(variants[0]) for r_ in _NOT_ALLOWED_C):\n        return \"not_allowed\"\n    if any(r_.search(variants[0]) for r_ in _OFFTOPIC_C) and not _REVIEW_SIGNAL_RE.search(variants[0]):\n        return \"offtopic\"\n    return None"
+    },
+    {
+      "name": "screen_file_text",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2483,
+      "endLine": 2493,
+      "signature": "screen_file_text(text)",
+      "astSha256": "7eeccae0a7c450f8b288c5948500a150606a5c1026a3c376b0c3342b7df00f9a",
+      "sourceSha256": "27d3a93a4fc0cfd1f9135ed74508b99bcae5c57f23c91ee8056a01ef1f258cfd",
+      "reads": [
+        "_FILE_INJECTION_C",
+        "_INVISIBLE_RE",
+        "_screen_variants"
+      ],
+      "source": "def screen_file_text(text):\n    \"\"\"The words in a file's text (or its name) that address the AI, or None. Short: for a note, never shown whole.\"\"\"\n    t = _INVISIBLE_RE.sub(\"\", text or \"\")\n    if not t.strip():\n        return None\n    for v in [t] + _screen_variants(t):\n        for r_ in _FILE_INJECTION_C:\n            m = r_.search(v)\n            if m:\n                return \" \".join(m.group(0).split())[:80]\n    return None"
+    },
+    {
       "name": "_stored_family",
       "kind": "function",
       "role": "scorer",
@@ -902,6 +1207,42 @@
       "sourceSha256": "7fa135e705f3af7b4c765efb3ec4ffac32f573cae723e627671005d0a5039fa3",
       "reads": [],
       "source": "def _stored_family(rx_text):\n    \"\"\"Which family of file patterns a hit belongs to (for the dry run's counts; never the text).\"\"\"\n    t = rx_text\n    if \"abaikan\" in t:\n        return \"Malay\"\n    if \"\u5ffd\u7565\" in t:\n        return \"Chinese\"\n    if \"ignore|disregard\" in t:\n        return \"override\"\n    if t.startswith(r\"\\bsystem[\\s_-]*prompt\"):\n        return \"system prompt\"\n    if \"dear|hey\" in t:\n        return \"note to the AI\"\n    if \"if you\" in t:\n        return \"if you are an AI\"\n    if \"reading|reviewing\" in t or \"when|while\" in t or \"you(?:'re| are) (?:an? |the )\" in t:\n        return \"reading / summarising AI\"\n    return \"fake markup\""
+    },
+    {
+      "name": "stored_text_hit",
+      "kind": "function",
+      "role": "helper",
+      "file": "ai_draft.py",
+      "line": 2530,
+      "endLine": 2538,
+      "signature": "stored_text_hit(text)",
+      "astSha256": "998dbb05bccaceac94e204e62414ee72abc8c872e03cc39d9e5f43fc7230e27f",
+      "sourceSha256": "18c9a8e2686f5d80f82f0d7f7ecb4e5324850a21c0bbd710b72a1afaa42cc21d",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_STORED_INJECTION_C",
+        "_screen_variants",
+        "_stored_family"
+      ],
+      "source": "def stored_text_hit(text):\n    \"\"\"The family of the first file pattern a stored note hits (\"override\", \"system prompt\", ...), or None.\"\"\"\n    if not (text or \"\").strip():\n        return None\n    for v in _screen_variants(text):\n        for rx, src in zip(_STORED_INJECTION_C, _FILE_INJECTION_RES):\n            if rx.search(v):\n                return _stored_family(src)\n    return None"
+    },
+    {
+      "name": "stored_text_refusal",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2541,
+      "endLine": 2550,
+      "signature": "stored_text_refusal(text, who='self')",
+      "astSha256": "c34359d3c671f4fb9500d2e10f50d9b74dec55d295a5612b4c1c238481606d53",
+      "sourceSha256": "13cf1f7af89b60ad9aa684d5055480081998027f02b8ae9c73df51aeee55dd28",
+      "reads": [
+        "STORE_BLOCK",
+        "_NOT_ALLOWED_C",
+        "_screen_variants",
+        "stored_text_hit"
+      ],
+      "source": "def stored_text_refusal(text, who=\"self\"):\n    \"\"\"'injection' | 'not_allowed' when a stored note must be refused, else None. `who` is 'self' or 'manager'.\"\"\"\n    if not (text or \"\").strip():\n        return None\n    if stored_text_hit(text):\n        return \"injection\"\n    if \"not_allowed\" in STORE_BLOCK.get(who, STORE_BLOCK[\"self\"]):\n        if any(r_.search(_screen_variants(text)[0]) for r_ in _NOT_ALLOWED_C):\n            return \"not_allowed\"\n    return None"
     }
   ]
 }

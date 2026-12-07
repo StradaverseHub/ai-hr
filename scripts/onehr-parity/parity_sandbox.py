@@ -15,11 +15,15 @@ import sys
 
 import types
 
+import base64  # noqa: F401  (declared modules are imported here, before the guard is on)
+import codecs  # noqa: F401
 import datetime
+import encodings.rot_13  # noqa: F401  (codecs.decode(t, "rot13") looks the codec up lazily: load it outside the guard)
 import re
 import time  # noqa: F401  (imported here so _cached_import can hand it to datetime.strftime)
+import unicodedata  # noqa: F401
 
-from parity_extract import ALLOWED_BUILTINS, declared_modules, declared_names, load_targets
+from parity_extract import ALLOWED_BUILTINS, declared_aliases, declared_modules, declared_names, load_targets
 
 _GUARD = {"on": False}
 _REFUSED_EVENTS = ("sqlite3.connect", "open", "socket.connect", "socket.__new__", "subprocess.Popen", "os.system",
@@ -65,10 +69,19 @@ def _stub(name):
 _CACHED_IMPORTS = frozenset({"time"})
 
 
-def _cached_import(name, *_a, **_k):
-    if name in _CACHED_IMPORTS and name in sys.modules:
-        return sys.modules[name]
-    raise OutsideWorldRefused("import of %r refused in the sandbox" % (name,))
+def _import_for(declared):
+    """The sandbox's __import__: `import unicodedata as _ud` inside a target gets the restricted namespace of a
+    declared module (only its declared attributes); C code's lookup of `time` gets that module; nothing else."""
+    def _imp(name, *_a, **_k):
+        if name in declared:
+            return declared[name]
+        if name in _CACHED_IMPORTS and name in sys.modules:
+            return sys.modules[name]
+        raise OutsideWorldRefused("import of %r refused in the sandbox" % (name,))
+    return _imp
+
+
+_cached_import = _import_for({})
 
 
 def load(manifest, overrides=None):
@@ -78,14 +91,19 @@ def load(manifest, overrides=None):
     safe_builtins = {n: getattr(builtins, n) for n in ALLOWED_BUILTINS if hasattr(builtins, n)}
     # datetime.strftime looks up `time` through the frame's __import__ (C code, not the extracted source): hand back
     # only that already-imported module, refuse every other name.
-    safe_builtins["__import__"] = _cached_import
     ns = {"__builtins__": safe_builtins, "__name__": "onehr_extracted"}
     names = {e["name"] for e in manifest["entries"]}
     # Declared modules: a namespace holding ONLY the declared attributes of an already-imported pure module.
     modules = (manifest.get("declared") or {}).get("modules") or declared_modules(load_targets())
+    spaces = {}
     for mod, attrs in modules.items():
         real = sys.modules[mod] if mod in sys.modules else __import__(mod)
-        ns[mod] = types.SimpleNamespace(**{a: getattr(real, a) for a in attrs})
+        spaces[mod] = ns[mod] = types.SimpleNamespace(**{a: getattr(real, a) for a in attrs})
+    # Aliases (`import re as _re_screen`): the same restricted namespace under the alias name.
+    aliases = (manifest.get("declared") or {}).get("aliases")
+    for alias, mod in (aliases if aliases is not None else declared_aliases(load_targets())).items():
+        ns[alias] = spaces[mod]
+    safe_builtins["__import__"] = _import_for(spaces)
     # Declared bare names (`timedelta` from `from datetime import timedelta`): exactly that attribute, nothing else.
     for name, dotted in ((manifest.get("declared") or {}).get("names") or {}).items():
         mod, attr = dotted.rsplit(".", 1)

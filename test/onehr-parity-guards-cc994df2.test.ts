@@ -70,7 +70,7 @@ describe('OneHR parity cc994df2, slice 2b: coverage and provenance', () => {
   });
 
   it('reads ai_draft.py as a second source file, with its own SHA256', () => {
-    expect(targets.fileOf).toEqual({ _stored_family: 'ai_draft.py', STORE_BLOCK: 'ai_draft.py' });
+    expect(targets.fileOf).toMatchObject({ _stored_family: 'ai_draft.py', STORE_BLOCK: 'ai_draft.py' });
     expect(entry('_stored_family')?.file).toBe('ai_draft.py');
     expect(entry('proper_name')?.file).toBe('app.py');
     const files = manifest.provenance.files as Record<string, string>;
@@ -82,7 +82,12 @@ describe('OneHR parity cc994df2, slice 2b: coverage and provenance', () => {
   });
 
   it('declares re (pure attributes only) and timedelta, nothing that reaches out', () => {
-    expect(manifest.declared.modules).toEqual({ math: ['floor', 'isfinite'], json: ['loads'], re: ['compile', 'search', 'findall', 'I', 'S'] });
+    // The whole declaration, slice 2c's screening modules included: widening it must change this test.
+    expect(manifest.declared.modules).toEqual({
+      math: ['floor', 'isfinite'], json: ['loads'],
+      re: ['compile', 'search', 'findall', 'sub', 'split', 'fullmatch', 'I', 'S', 'M'],
+      base64: ['b64decode'], unicodedata: ['normalize'], codecs: ['decode'],
+    });
     expect(manifest.declared.names).toEqual({ timedelta: 'datetime.timedelta' });
   });
 
@@ -117,7 +122,7 @@ const mutants: { name: string; fn: string; guard: string; impl: Fn }[] = [
       remarkGroundingError(h, t, e, tool, ratio, strict, floor + 1)) as Fn },
   { name: 'approved draft not read', fn: '_remark_grounding_error', guard: 'approved-draft',
     impl: ((h: { role: string; content: string }[] | null, ...r: never[]) =>
-      remarkGroundingError((h ?? []).filter((m) => m.role !== 'agent'), ...(r as [string]))) as Fn },
+      remarkGroundingError((h ?? []).filter((m) => m.role !== 'agent'), ...(r as unknown as [string]))) as Fn },
   { name: 'rewrite ratio 25%', fn: '_rewrite_grounding_error', guard: 'rewrite-ratio',
     impl: ((d: string, i: string, c: string, t: string) => {
       if (!(d || '').trim()) return rewriteGroundingError(d, i, c, t);

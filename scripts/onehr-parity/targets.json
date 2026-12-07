@@ -1,5 +1,5 @@
 {
-  "comment": "What P1 extracts from OneHR. Slice 1: the four scorers the a644fd6 fixture covered, the helpers they call and the tables they read. Slice 2a: scoring and scale, bands and curves, talent and career pure functions. Every free name a target uses must be a target here, a declared module attribute, a declared stub, or a builtin in ALLOWED_BUILTINS, or the extractor refuses. Deferred from 2a: _tb_limits_parse (reads re, Decimal, a computed constant and four helpers: its own slice) and tb_limit_full_msg (not in app.py at cc994df2). Slice 2b: grounding, limits, email, export and guards, plus ai_draft.py as a second file (fileOf). Deferred to 2c: screen_message, screen_file_text, stored_text_refusal (their _screen_variants imports codecs inside the function and reads unicodedata, base64 and computed pattern lists).",
+  "comment": "What P1 extracts from OneHR. Slice 1: the four scorers the a644fd6 fixture covered, the helpers they call and the tables they read. Slice 2a: scoring and scale, bands and curves, talent and career pure functions. Every free name a target uses must be a target here, a declared module attribute, a declared stub, or a builtin in ALLOWED_BUILTINS, or the extractor refuses. Deferred from 2a: _tb_limits_parse (reads re, Decimal, a computed constant and four helpers: its own slice) and tb_limit_full_msg (not in app.py at cc994df2). Slice 2b: grounding, limits, email, export and guards, plus ai_draft.py as a second file (fileOf). Slice 2c: the AI screening functions screen_message, screen_file_text, stored_text_refusal (ai_draft.py), with module aliases (aliases), a declared module imported inside a target (_screen_variants: unicodedata, codecs), compiled pattern lists and str.maketrans as constants. Still deferred: _tb_limits_parse, tb_limit_full_msg.",
   "file": "app.py",
   "scorers": [
     "pm_rating_mechanism_a",
@@ -30,7 +30,10 @@
     "_csv_cell",
     "_ask_wants_result",
     "proper_name",
-    "_stored_family"
+    "_stored_family",
+    "screen_message",
+    "screen_file_text",
+    "stored_text_refusal"
   ],
   "helpers": [
     "pm_pct_b_transform",
@@ -39,7 +42,9 @@
     "_rg_norm",
     "_rg_words",
     "_rg_numbers",
-    "email_wave_minutes"
+    "email_wave_minutes",
+    "_screen_variants",
+    "stored_text_hit"
   ],
   "constants": [
     "TALENT_PIP",
@@ -65,7 +70,23 @@
     "PROPER_SMALL",
     "PROPER_ROMAN",
     "_PROPER_SPLIT",
-    "STORE_BLOCK"
+    "STORE_BLOCK",
+    "_SCREEN_REQ",
+    "_INJECTION_RES",
+    "_OFFTOPIC_RES",
+    "_NOT_ALLOWED_RES",
+    "_NOT_ALLOWED_C",
+    "_REVIEW_SIGNAL_RE",
+    "_INJECTION_C",
+    "_OFFTOPIC_C",
+    "_INVISIBLE_RE",
+    "_SQUASH_TOKENS",
+    "_SPACED_LETTERS_RE",
+    "_LEET",
+    "_FILE_INJECTION_RES",
+    "_FILE_ONLY_RES",
+    "_FILE_INJECTION_C",
+    "_STORED_INJECTION_C"
   ],
   "modules": {
     "math": [
@@ -79,8 +100,21 @@
       "compile",
       "search",
       "findall",
+      "sub",
+      "split",
+      "fullmatch",
       "I",
-      "S"
+      "S",
+      "M"
+    ],
+    "base64": [
+      "b64decode"
+    ],
+    "unicodedata": [
+      "normalize"
+    ],
+    "codecs": [
+      "decode"
     ]
   },
   "stubs": [
@@ -91,6 +125,31 @@
   },
   "fileOf": {
     "_stored_family": "ai_draft.py",
-    "STORE_BLOCK": "ai_draft.py"
+    "STORE_BLOCK": "ai_draft.py",
+    "screen_message": "ai_draft.py",
+    "screen_file_text": "ai_draft.py",
+    "stored_text_refusal": "ai_draft.py",
+    "_screen_variants": "ai_draft.py",
+    "stored_text_hit": "ai_draft.py",
+    "_SCREEN_REQ": "ai_draft.py",
+    "_INJECTION_RES": "ai_draft.py",
+    "_OFFTOPIC_RES": "ai_draft.py",
+    "_NOT_ALLOWED_RES": "ai_draft.py",
+    "_NOT_ALLOWED_C": "ai_draft.py",
+    "_REVIEW_SIGNAL_RE": "ai_draft.py",
+    "_INJECTION_C": "ai_draft.py",
+    "_OFFTOPIC_C": "ai_draft.py",
+    "_INVISIBLE_RE": "ai_draft.py",
+    "_SQUASH_TOKENS": "ai_draft.py",
+    "_SPACED_LETTERS_RE": "ai_draft.py",
+    "_LEET": "ai_draft.py",
+    "_FILE_INJECTION_RES": "ai_draft.py",
+    "_FILE_ONLY_RES": "ai_draft.py",
+    "_FILE_INJECTION_C": "ai_draft.py",
+    "_STORED_INJECTION_C": "ai_draft.py"
+  },
+  "aliases": {
+    "_re_screen": "re",
+    "_b64": "base64"
   }
 }
