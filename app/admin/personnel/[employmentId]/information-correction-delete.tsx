@@ -29,10 +29,13 @@ export type InformationCorrectionDeleteLabels = {
   cancel: string;
 };
 
-export function InformationCorrectionDeleteCard({ employmentId, preview, error, labels, fieldLabels, cancelHref, context, action }: {
+export function InformationCorrectionDeleteCard({ employmentId, preview, error, errorLink = null, labels, fieldLabels, cancelHref, context, action }: {
   employmentId: string;
   preview: InformationWithdrawalPreview | null;
   error: string | null;
+  /** Board 87938611 — the record the refusal names (a later movement, correction, salary record or date), already
+   *  translated; null when there is nothing to open. */
+  errorLink?: { href: string; label: string } | null;
   labels: InformationCorrectionDeleteLabels;
   fieldLabels: Record<string, string>;
   cancelHref: string;
@@ -41,7 +44,12 @@ export function InformationCorrectionDeleteCard({ employmentId, preview, error, 
 }) {
   return (
     <section id="section-information-correction-delete" className="space-y-4 p-4 text-sm" aria-label={labels.title}>
-      {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-destructive">{error}</p>}
+      {error && (
+        <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-destructive">
+          <p>{error}</p>
+          {errorLink && <Link href={errorLink.href} data-delete-dependent-link="" className="inline-block font-medium underline underline-offset-2">{errorLink.label}</Link>}
+        </div>
+      )}
       {preview && <>
         <p>{labels.intro}</p>
         {(labels.saved || preview.reason) && (

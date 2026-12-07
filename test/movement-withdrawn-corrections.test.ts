@@ -7,7 +7,7 @@
 import {describe,expect,it} from 'vitest';
 import {createTranslator,type AbstractIntlMessages} from 'next-intl';
 import {correctionCompanyConflictMessage} from '../lib/assignment-blocked-message';
-import {correctionActionsNote,correctionActionsUnavailable,correctionWithdrawalBlock} from '../lib/information-correction-withdrawal';
+import {alignedStartOf,correctionActionsNote,correctionActionsUnavailable,correctionWithdrawalBlock,isGroupJoinDateCorrection} from '../lib/information-correction-withdrawal';
 import {INFORMATION_SCREEN_FIELDS} from '../lib/information-correction';
 import {movementImportIssueText} from '../lib/movement-import-issues';
 import {movementKindLabel} from '../lib/movement-kind-label';
@@ -67,6 +67,38 @@ describe('the refusal for a movement dated before an active correction (board 43
  });
 });
 
+describe('Group Join Date corrections and lined-up history are edited and deleted (board 87938611)',()=>{
+ const none={sequences:new Set<number>(),ids:new Set<string>()};
+ const aligned={from:'2023-01-02',to:'2024-01-02'};
+ // The staging shapes: Excel gradeId+hiredOn+joinDate, Excel Business Unit only with the history lined up, manual
+ // hiredOn+joinDate with the history lined up; and the shapes without alignment.
+ const cases=[
+  {method:'excel',fields:['gradeId','hiredOn','joinDate'],alignedStart:aligned,gjd:true},
+  {method:'excel',fields:['gradeId','hiredOn','joinDate'],alignedStart:undefined,gjd:true},
+  {method:'excel',fields:['businessUnitId'],alignedStart:aligned,gjd:false},
+  {method:'excel',fields:['businessUnitId'],alignedStart:undefined,gjd:false},
+  {method:'manual',fields:['hiredOn','joinDate'],alignedStart:aligned,gjd:true},
+  {method:'manual',fields:['hiredOn','joinDate'],alignedStart:undefined,gjd:true},
+  {method:'manual',fields:['departmentId'],alignedStart:aligned,gjd:false},
+ ] as const;
+ it.each(cases)('$method $fields aligned=$alignedStart: Edit and Delete offered; Group Join Date restore only when hiredOn changed',({method,fields,alignedStart,gjd})=>{
+  const payload={method,fields,effectiveOn:'2024-01-02',reason:'Fictional import',...(alignedStart?{alignedStart}:{})};
+  const block=correctionWithdrawalBlock({id:'fictional-1',sequence:1,payload},none,new Set());
+  expect(block).toBeNull();
+  expect(correctionActionsUnavailable(block,payload,false,INFORMATION_SCREEN_FIELDS)).toBeNull();
+  expect(correctionActionsNote({unavailable:null,canCorrect:true,canDelete:true,editOffered:true,deleteOffered:true})).toBeNull();
+  expect(isGroupJoinDateCorrection(payload)).toBe(gjd);
+  expect(alignedStartOf(payload)).toEqual(alignedStart??null);
+ });
+ it('other owners, edited versions and deleted corrections keep their reasons',()=>{
+  const p={method:'excel',fields:['hiredOn'],effectiveOn:'2024-01-02',alignedStart:aligned};
+  expect(correctionWithdrawalBlock({sequence:3,payload:{...p,source:'original-hire'}},none,new Set())).toBe('otherOwner');
+  expect(correctionWithdrawalBlock({sequence:3,payload:p},none,new Set([3]))).toBe('edited');
+  expect(correctionWithdrawalBlock({sequence:3,payload:p},{sequences:new Set([3]),ids:new Set()},new Set())).toBe('withdrawn');
+  expect(alignedStartOf({alignedStart:{from:'not a date',to:'2024-01-02'}})).toBeNull();
+ });
+});
+
 describe('why an Information corrected line has no Edit or Delete (board 63a82cd0)',()=>{
  const none={sequences:new Set<number>(),ids:new Set<string>()};
  const event=(payload:Record<string,unknown>,sequence=7)=>({id:'fictional-'+sequence,sequence,payload});
@@ -78,7 +110,8 @@ describe('why an Information corrected line has no Edit or Delete (board 63a82cd
   expect(reasonOf({...manual,source:'original-hire'})).toEqual({reason:'otherOwner',owner:'hire'});
   expect(reasonOf({...manual,source:'direct-superior',fields:['managerEmploymentId']})).toEqual({reason:'otherOwner',owner:'directSuperior'});
   expect(reasonOf({...manual,method:'system'})).toEqual({reason:'otherOwner'});
-  expect(reasonOf({...manual,fields:['hiredOn']})).toEqual({reason:'groupJoinDate'});
+  // Board 87938611 — a Group Join Date correction is edited and deleted like any other.
+  expect(reasonOf({...manual,fields:['hiredOn']})).toBeNull();
   expect(reasonOf(manual,true)).toEqual({reason:'left'});
   expect(reasonOf({...manual,method:'excel',fields:['orgBranch']})).toEqual({reason:'fields'});
   expect(reasonOf(manual,false,new Set([7]))).toEqual({reason:'edited'});
@@ -94,18 +127,24 @@ describe('why an Information corrected line has no Edit or Delete (board 63a82cd
   expect(correctionActionsNote({...open,unavailable:{reason:'fields'},editOffered:false,canDelete:false})).toEqual({missing:'both',reasons:['fields','permissionDelete']});
   expect(correctionActionsNote({...open,unavailable:{reason:'fields'},editOffered:false,canCorrect:false})).toEqual({missing:'both',reasons:['permissionEdit']});
   for(const [unavailable,key] of [[{reason:'otherOwner',owner:'hire'},'otherOwnerHire'],[{reason:'otherOwner',owner:'directSuperior'},'otherOwnerDirectSuperior'],[{reason:'otherOwner'},'otherOwner'],
-   [{reason:'groupJoinDate'},'groupJoinDate'],[{reason:'left'},'left'],[{reason:'edited'},'edited']] as const)
+   [{reason:'left'},'left'],[{reason:'edited'},'edited']] as const)
    for(const access of [{canCorrect:true,canDelete:true},{canCorrect:true,canDelete:false},{canCorrect:false,canDelete:false}])
     expect(correctionActionsNote({unavailable,...access,editOffered:false,deleteOffered:false}),key).toEqual({missing:'both',reasons:[key]});
  });
  it('has every caption in all six locales, in plain words',()=>{
-  const keys=['otherOwner','otherOwnerHire','otherOwnerDirectSuperior','groupJoinDate','edited','left','fields','permissionEdit','permissionDelete'] as const;
+  const keys=['otherOwner','otherOwnerHire','otherOwnerDirectSuperior','edited','left','fields','permissionEdit','permissionDelete'] as const;
   for(const [locale,messages] of Object.entries(catalogues)){
    const r=messages.people.detail.movement.recordChange;
    for(const key of keys)expect(r.unavailable[key],`${locale} ${key}`).toMatch(/\S{3}/);
    for(const key of ['both','edit','delete'] as const)expect(r.why[key],`${locale} ${key}`).toMatch(/\S/);
    expect(r.reason,locale).toMatch(/\S/);
    if(locale!=='en')for(const key of keys)expect(r.unavailable[key],`${locale} ${key} is translated`).not.toBe(en.people.detail.movement.recordChange.unavailable[key]);
+   // Board 87938611 — the removed Group Join Date reason is gone; the new links and the Delete review's named record.
+   expect(Object.keys(r.unavailable),locale).not.toContain('groupJoinDate');
+   for(const value of [r.conflictEdit,r.conflictDelete,r.unavailableLink.hire,r.unavailableLink.directSuperior,r.deleteReview.historyStart,...Object.values(r.deleteReview.dependent)])expect(value,locale).toMatch(/\S{2}/);
+   const placeholders=(s:string)=>[...s.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort();
+   for(const [key,value] of Object.entries(r.deleteReview.dependent))expect(placeholders(value),`${locale} dependent.${key}`).toEqual(placeholders(en.people.detail.movement.recordChange.deleteReview.dependent[key as keyof typeof en.people.detail.movement.recordChange.deleteReview.dependent]));
+   if(locale!=='en')expect(r.deleteReview.dependent.lead,locale).not.toBe(en.people.detail.movement.recordChange.deleteReview.dependent.lead);
    for(const key of ['named','unnamed'] as const){
     const placeholders=(s:string)=>[...s.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort();
     expect(placeholders(messages.people.detail.correctionCompanyConflict[key]),`${locale} ${key}`).toEqual(placeholders(en.people.detail.correctionCompanyConflict[key]));

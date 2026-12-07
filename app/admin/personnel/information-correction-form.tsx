@@ -93,8 +93,9 @@ function InformationForm({employmentId,onPendingChange,returnHref,initialEffecti
 }
 /** Board eb01800b — Correct on an Employment History record line: the same Information-Only Correction (same server
  *  actions, same maintain authority in core/information-correction.ts), opened on that record's Effective Date. */
-export function InformationCorrectionDrawer({employmentId,effectiveOn,label,editsEventId}:{employmentId:string;effectiveOn:string;label:string;editsEventId?:string}){
- const t=useTranslations('people.informationCorrection'),[open,setOpen]=useState(false),[busy,setBusy]=useState(false);
+export function InformationCorrectionDrawer({employmentId,effectiveOn,label,editsEventId,initialOpen=false}:{employmentId:string;effectiveOn:string;label:string;editsEventId?:string;initialOpen?:boolean}){
+ // Board 87938611 — `initialOpen`: a refusal linked straight to this correction's Edit.
+ const t=useTranslations('people.informationCorrection'),[open,setOpen]=useState(initialOpen),[busy,setBusy]=useState(false);
  return <><button type="button" data-record-correct={effectiveOn} {...(editsEventId?{'data-record-edit':editsEventId}:{})} className="text-primary hover:underline" onClick={()=>setOpen(true)}>{label}</button>
   <Drawer open={open} onOpenChange={next=>{if(!busy)setOpen(next);}} title={t('title')}>{open&&<InformationForm employmentId={employmentId} onPendingChange={setBusy} initialEffectiveOn={effectiveOn} editsEventId={editsEventId}/>}</Drawer></>;
 }

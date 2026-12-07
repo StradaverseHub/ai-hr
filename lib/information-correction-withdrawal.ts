@@ -55,29 +55,42 @@ export function correctionChain<T extends {sequence:number;payload:unknown}>(cor
 }
 
 /** Why a correction cannot be edited or deleted from Employment History, or null when it can. Corrections made by
- * other owners (the Direct Superior amendment, Organisation Hire Correction) are changed on their own screens. */
-export type CorrectionWithdrawalBlock='withdrawn'|'edited'|'otherOwner'|'groupJoinDate';
+ * other owners (the Direct Superior amendment, Organisation Hire Correction) are changed on their own screens.
+ * Board 87938611 — a Group Join Date correction is edited and deleted like any other (the withdrawal puts back the
+ * earlier dates and history start, core/information-correction.ts), so it is no longer a reason here. */
+export type CorrectionWithdrawalBlock='withdrawn'|'edited'|'otherOwner';
 export function correctionWithdrawalBlock(event:{sequence:number;payload:unknown;id?:string},withdrawn:{sequences:Set<number>;ids:Set<string>},edited:ReadonlySet<number>):CorrectionWithdrawalBlock|null{
  if(isWithdrawnCorrection({...event,eventType:''},withdrawn))return 'withdrawn';
  if(edited.has(event.sequence))return 'edited';
  const p=object(event.payload);
  if(typeof p.source==='string'||(p.method!=='manual'&&p.method!=='excel')||typeof p.effectiveOn!=='string')return 'otherOwner';
- // A Group Join Date correction moved the start of every dated record (alignHistoryStartTx); it is corrected again,
- // not withdrawn.
- if((Array.isArray(p.fields)&&p.fields.includes('hiredOn'))||p.alignedStart!==undefined)return 'groupJoinDate';
  return null;
+}
+
+/** Board 87938611 — a Group Join Date correction is one that changed the Group Join Date (`hiredOn` in its fields).
+ * Lining up the start of the dated history alone (`alignedStart` with an unchanged Group Join Date) does not make one:
+ * withdrawing such a correction reverses only its own fields and keeps the alignment, which matches the Group Join
+ * Date it leaves in place. */
+export function isGroupJoinDateCorrection(payload:unknown){
+ const fields=object(payload).fields;
+ return Array.isArray(fields)&&fields.includes('hiredOn');
+}
+/** Board 87938611 — the start of the dated history a correction found when it was saved and moved: `from` is where it
+ * started before, `to` the Group Join Date it was lined up to. Null when the correction did not move it. */
+export function alignedStartOf(payload:unknown):{from:string;to:string}|null{
+ const a=object(object(payload).alignedStart),date=/^\d{4}-\d{2}-\d{2}$/;
+ return typeof a.from==='string'&&typeof a.to==='string'&&date.test(a.from)&&date.test(a.to)?{from:a.from,to:a.to}:null;
 }
 
 /** Board 63a82cd0 — why an Information corrected line offers no Edit or Delete, so the line can say so in plain words
  * and point to the right place. Permission is not here: the page adds it from the viewer's own access.
  *   - otherOwner: recorded through Correct hire details (`owner` 'hire') or the Direct Superior screen
  *     ('directSuperior'), or by an older process (no owner); changed there, not here;
- *   - groupJoinDate: a Group Join Date correction aligned every dated record; it is corrected again instead;
  *   - edited: an earlier version a later edit replaced (correction history only); the latest version is changed;
  *   - left: the employee has left;
  *   - fields: Edit only. It changed details the single-employee form does not carry (the Excel template's further
  *     details); Delete is still offered. */
-export type CorrectionUnavailableReason='otherOwner'|'groupJoinDate'|'edited'|'left'|'fields';
+export type CorrectionUnavailableReason='otherOwner'|'edited'|'left'|'fields';
 export type CorrectionActionsUnavailable={reason:CorrectionUnavailableReason;owner?:'hire'|'directSuperior'};
 export function correctionActionsUnavailable(block:CorrectionWithdrawalBlock|null,payload:unknown,left:boolean,screenFields:readonly string[]):CorrectionActionsUnavailable|null{
  if(block==='withdrawn')return null; // marked Deleted, with who, when and why
@@ -86,7 +99,6 @@ export function correctionActionsUnavailable(block:CorrectionWithdrawalBlock|nul
   const source=object(payload).source;
   return {reason:'otherOwner',...(source==='original-hire'?{owner:'hire' as const}:source==='direct-superior'?{owner:'directSuperior' as const}:{})};
  }
- if(block==='groupJoinDate')return {reason:'groupJoinDate'};
  if(left)return {reason:'left'};
  const fields=object(payload).fields;
  if(Array.isArray(fields)&&fields.some(f=>typeof f==='string'&&!screenFields.includes(f)))return {reason:'fields'};
@@ -114,8 +126,30 @@ export function correctionActionsNote(p:{unavailable:CorrectionActionsUnavailabl
 }
 
 /** Board f3d30999 — one line of the Delete review: the field, its value now and after the delete (display labels).
- * `kept`: a later change owns the field, so the delete leaves it as it is. */
-export type InformationWithdrawalRow={field:string;now:string|null;after:string|null;kept:boolean};
+ * `kept`: a later change owns the field, so the delete leaves it as it is. Board 87938611 — a Group Join Date
+ * correction also lists `hiredOn`, `joinDate` and `historyStart` (the first day of the employee's dated history);
+ * `date` marks a calendar date (YYYY-MM-DD) the page formats. */
+export type InformationWithdrawalRow={field:string;now:string|null;after:string|null;kept:boolean;date?:true};
+/** Board 87938611 — the review line for the start of the dated history. */
+export const HISTORY_START_ROW='historyStart';
+/** Board 87938611 — the record that keeps a Group Join Date correction from being deleted, named so the Delete review
+ * can say what it is and link to it, instead of a general refusal. `start` is the history start the delete would put
+ * back (the earlier Group Join Date's alignment):
+ *   - movement: a recorded movement dated before that start (open it, roll it back or re-date it);
+ *   - correction: another Information corrected event dated before that start, or one saved later that changed the
+ *     Group Join Date again (delete or edit it first);
+ *   - salary: a salary record that starts before that start (not the first one, which moves with the history);
+ *   - payroll: closed payroll for a month that ends before that start (closed payroll stays as issued);
+ *   - date: an employment date (Confirmation Date, contract dates and so on) before the Group Join Date put back;
+ *   - groupJoinDateChanged: the Group Join Date was changed after this correction by another route. */
+export type WithdrawalDependentRecord=
+ |{kind:'movement';id:string;code:string;label:string|null;date:string}
+ |{kind:'correction';id:string;date:string;fields:string[]}
+ |{kind:'salary';date:string}
+ |{kind:'payroll';periods:string[]}
+ |{kind:'date';field:string;date:string}
+ |{kind:'groupJoinDateChanged';date:string};
+export type WithdrawalDependent={start:string;groupJoinDate:string;record:WithdrawalDependentRecord};
 /** Board f3d30999 — what deleting a correction does, from the server (read-only review and the saved event). */
 export type InformationWithdrawalPreview={
  eventId:string;sequence:number;employmentId:string;employeeCode:string;name:string;

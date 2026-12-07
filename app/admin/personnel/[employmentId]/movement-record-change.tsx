@@ -46,6 +46,9 @@ export type MovementRecordChangeLabels = {
    *  formatted; empty when the line offers every action it can. */
   whyNoActions: string;
   unavailable: string;
+  /** Board 87938611 — the screen that changes a correction another screen recorded (Correct hire details, Direct
+   *  Superior), already translated; absent otherwise. */
+  unavailableLink?: { href: string; label: string };
 };
 
 export function MovementRecordChangeSummary({ record, fieldLabels, labels }: {
@@ -76,7 +79,7 @@ export function MovementRecordChangeSummary({ record, fieldLabels, labels }: {
   );
 }
 
-export function MovementRecordChangeActions({ employmentId, record, fieldLabels, labels, effectiveDateText, canCorrect, canEdit = false, deleteHref }: {
+export function MovementRecordChangeActions({ employmentId, record, fieldLabels, labels, effectiveDateText, canCorrect, canEdit = false, editOpen = false, deleteHref }: {
   employmentId: string;
   record: AssignmentRecordSource;
   fieldLabels: Record<string, string>;
@@ -85,6 +88,8 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
   canCorrect: boolean;
   /** Board f3d30999 — the projection's correctability of an Information corrected line (row.canEdit). */
   canEdit?: boolean;
+  /** Board 87938611 — open this correction's Edit on arrival (a refusal linked straight to it). */
+  editOpen?: boolean;
   /** Board f3d30999 — the Delete review's address, only when the viewer holds the movement delete permission and
    *  the correction can be deleted (row.canReverse). */
   deleteHref?: string;
@@ -130,7 +135,7 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
       </details>
       {!record.withdrawn && canCorrect && record.kind !== 'mapping' && (!correction
         ? <InformationCorrectionDrawer employmentId={employmentId} effectiveOn={record.effectiveDate} label={labels.correct} />
-        : canEdit && record.eventId && <InformationCorrectionDrawer employmentId={employmentId} effectiveOn={record.effectiveDate} label={labels.edit} editsEventId={record.eventId} />)}
+        : canEdit && record.eventId && <InformationCorrectionDrawer employmentId={employmentId} effectiveOn={record.effectiveDate} label={labels.edit} editsEventId={record.eventId} initialOpen={editOpen} />)}
       {!record.withdrawn && canCorrect && correction && deleteHref && (
         <Link href={deleteHref} data-record-delete={record.eventId ?? ''} className="text-destructive hover:underline">{labels.delete}</Link>
       )}
@@ -138,6 +143,7 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
         <details className="max-w-sm text-sm" data-record-unavailable={record.unavailable?.reason ?? 'permission'}>
           <summary className="cursor-pointer text-primary">{labels.whyNoActions}</summary>
           <p className="mt-2 text-muted-foreground">{labels.unavailable}</p>
+          {labels.unavailableLink && <Link href={labels.unavailableLink.href} data-record-unavailable-link="" className="mt-1 inline-block text-primary underline underline-offset-2">{labels.unavailableLink.label}</Link>}
         </details>
       )}
     </div>

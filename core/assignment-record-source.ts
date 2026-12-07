@@ -25,7 +25,8 @@
 import {and,asc,eq,inArray,isNull,or} from 'drizzle-orm';
 import type {Tx} from '../db/client';
 import {appUser,assignment,domainEvent,person} from '../db/schema';
-import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,editsSequenceOf,isWithdrawnCorrection,withdrawnCorrections,type CorrectionActionsUnavailable} from '../lib/information-correction-withdrawal';
+import {INFORMATION_CORRECTION_WITHDRAWN_EVENT,correctionWithdrawalBlock,editedCorrectionSequences,editsSequenceOf,isWithdrawnCorrection,withdrawnCorrections,type CorrectionActionsUnavailable} from '../lib/information-correction-withdrawal';
+import {INFORMATION_SCREEN_FIELDS} from '../lib/information-correction';
 
 /** The dated placement fields a record can change, in display order. */
 export const ASSIGNMENT_RECORD_FIELDS=['companyId','employmentType','businessUnitId','departmentId','positionId'] as const;
@@ -198,16 +199,30 @@ export async function nameActorsTx(tx:Tx,sources:readonly AssignmentRecordSource
  }
 }
 
-/** Board 43b22d5e — the Employment History line (its version id) of an information correction, or of the edit that
- * replaced it, for a refusal's "Go to this record" link. `liftedVersionIds`: the correction boundaries a movement's
- * comparison writer has just lifted in this transaction (core/movement-history.ts liftCorrectionBoundariesTx); the
- * refusal rolls the lift back, so the line keeps the lifted version's id. Null when the correction has no dated line. */
-export async function correctionRecordLineTx(tx:Tx,tenantId:string,employmentId:string,eventId:string,liftedVersionIds:readonly string[]=[]):Promise<string|null>{
+/** Board 87938611 — what a refusal naming an information correction can offer: its Employment History line, the
+ * latest version of its chain (the one Edit and Delete act on), that version's Effective Date, and whether the
+ * correction itself allows Edit (the single-employee form's fields only) and Delete. The viewer's own permission is
+ * added by the page; the correction owner repeats every check when the action is used. One read of the employee's
+ * versions and events (the refusal path only). Board 43b22d5e — `liftedVersionIds`: the correction boundaries a
+ * movement's comparison writer has just lifted in this transaction (liftCorrectionBoundariesTx); the refusal rolls the
+ * lift back, so the line keeps the lifted version's id. */
+export type CorrectionRecordTarget={versionId:string|null;eventId:string;effectiveOn:string;edit:boolean;delete:boolean};
+export async function correctionRecordTargetTx(tx:Tx,tenantId:string,employmentId:string,eventId:string,liftedVersionIds:readonly string[]=[]):Promise<CorrectionRecordTarget|null>{
  const {versions,events}=await readRecordFactsTx(tx,tenantId,employmentId,liftedVersionIds);
  const sources=resolveAssignmentRecordSources(versions,events);
+ let versionId:string|null=null,head=eventId;
  for(const source of sources.values())
-  if(source.kind==='correction'&&(source.eventId===eventId||!!source.earlier?.some(version=>version.eventId===eventId)))return source.versionId;
- return null;
+  if(source.kind==='correction'&&(source.eventId===eventId||!!source.earlier?.some(version=>version.eventId===eventId))){versionId=source.versionId;head=source.eventId??eventId;break;}
+ const corrections=events.filter(e=>e.eventType===INFORMATION_CORRECTED);
+ const withdrawn=withdrawnCorrections(events),edited=editedCorrectionSequences(corrections,withdrawn);
+ // Without a line, follow the live edits that replaced this version to the latest one.
+ if(versionId===null)for(let next=true;next;){next=false;const cur=corrections.find(c=>c.id===head);const by=cur&&corrections.find(c=>!isWithdrawnCorrection(c,withdrawn)&&editsSequenceOf(c.payload)===cur.sequence);if(by){head=by.id;next=true;}}
+ const target=corrections.find(c=>c.id===head);
+ if(!target)return null;
+ const p=(target.payload??{}) as {effectiveOn?:unknown;fields?:unknown};
+ const block=correctionWithdrawalBlock(target,withdrawn,edited);
+ const screen=Array.isArray(p.fields)&&p.fields.every(f=>(INFORMATION_SCREEN_FIELDS as readonly unknown[]).includes(f));
+ return {versionId,eventId:head,effectiveOn:typeof p.effectiveOn==='string'?p.effectiveOn:'',edit:block===null&&screen&&typeof p.effectiveOn==='string',delete:block===null};
 }
 /** Every live version (oldest first) with the creator of its start; the first version (the hire record) has none. */
 export async function assignmentRecordSourcesTx(tx:Tx,tenantId:string,employmentId:string){

@@ -2071,6 +2071,12 @@
         "informationNeedsReview": "Correction needs review",
         "historyBadge": "History",
         "recordChange": {
+          "conflictEdit": "Edit that correction",
+          "conflictDelete": "Delete that correction",
+          "unavailableLink": {
+            "hire": "Open Correct hire details",
+            "directSuperior": "Open Direct Superior"
+          },
           "kind": {
             "correction": "Information corrected",
             "mapping": "Organisation structure updated",
@@ -2091,6 +2097,21 @@
           "deletedBy": "Deleted by {name} on {date} · {reason}",
           "deletedOn": "Deleted on {date} · {reason}",
           "deleteReview": {
+            "historyStart": "History starts",
+            "dependent": {
+              "lead": "Deleting this correction puts back the Group Join Date {groupJoinDate} and starts the employee’s history on {start}.",
+              "movement": "The {event} on {date} is before that date. Roll back or re-date that event first.",
+              "correction": "The Information corrected event{fields} dated {date} depends on this correction. Delete or edit that correction first.",
+              "salary": "A salary record starts on {date}, before that date. Change that salary record first.",
+              "payroll": "Payroll for {periods} is closed for a month before that date and stays as issued, so this correction cannot be deleted. Correct the Group Join Date with a new correction instead.",
+              "date": "The {field} {date} is before that Group Join Date. Correct that date first.",
+              "groupJoinDateChanged": "The Group Join Date was changed to {date} after this correction. Correct the Group Join Date again instead of deleting this correction.",
+              "probationEndDate": "Probation End Date",
+              "openMovement": "Open that event",
+              "openCorrection": "Open that correction",
+              "openSalary": "Open Basic Salary",
+              "openDate": "Open Employment details"
+            },
             "title": "Delete this Information corrected event?",
             "intro": "The correction dated {date} will stop applying. From that date the employee’s record goes back to what the remaining history says.",
             "savedBy": "Saved by {name} on {date}",
@@ -2118,7 +2139,6 @@
             "otherOwner": "This correction was recorded by another screen or by an earlier version of the system, so it is not changed here. Record a new Information-Only Correction instead.",
             "otherOwnerHire": "This correction was recorded through Correct hire details. Change it there, on the Hired line.",
             "otherOwnerDirectSuperior": "This correction was recorded on the Direct Superior screen. Change it there, in the Direct Superior section of the Employment tab.",
-            "groupJoinDate": "This is a Group Join Date correction, which moved the start of every dated record. To change it, correct the Group Join Date again.",
             "edited": "A later edit replaced this version. Edit or delete the latest version instead.",
             "left": "The employee has left, so their corrections are no longer edited or deleted here.",
             "fields": "Edit is not offered because this correction changed details that are corrected through the Information-Only Correction Excel import. Correct them with the import.",
