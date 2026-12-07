@@ -11,14 +11,12 @@ export type RewardYearInput=z.infer<typeof rewardYearInputSchema>;
 export type RewardPlanSuggestion={versionId:string|null;source:'previous-year'|'business-unit'|'group-default'|'multiple-matches'|'none';reviewed:boolean};
 export type RewardReviewPlanRow={companyId:string;company:string;businessUnitId:string|null;businessUnit:string|null;revision:number;planVersionId:string|null;planType:RewardReviewPlanType;reason:string;salaryVersionId:string|null;bonusVersionId:string|null;salarySuggestion:RewardPlanSuggestion;bonusSuggestion:RewardPlanSuggestion;headcount:number;patEntered:boolean;/** 9f987772: 'own-pay', 'no-group-rewards' and 'uploaded-group-rewards' replace 'ready' for a creator without a seat who may not create it. */status:'draft'|'ready'|'own-pay'|'no-group-rewards'|'uploaded-group-rewards'|'reviews-created';canEdit:boolean;reviewUnitId:string|null;branchAcknowledged:boolean};
 /** 347ff415: why a company in the viewer's scope is not in the grid. Static reasons (archived, currency, grouping, test,
- * and the Rewards classification test_demo / alias) are fixed on the company; structure reasons come from the company's
- * dated Business Unit at the grid's day (app.reward_review_plan_members) and are fixed on the Organization page
- * (bdaae643: the Business Unit is set there; the Group structure page is removed). */
+ * and the Rewards classification test_demo / alias) are fixed on the company; Group structure reasons come from the
+ * published Group structure at the grid's day (app.reward_review_plan_members) and are fixed in People Management. */
 export const rewardLeftOutStructureReasons=['structure_not_published','no_business_unit','parent_unavailable','structure_cycle','structure'] as const;
 export type RewardLeftOutReason='archived'|'currency'|'grouping'|'test'|'test_demo'|'alias'|typeof rewardLeftOutStructureReasons[number];
-/** Where a structure reason is fixed (bdaae643: the Organization page with Unmapped only switched on); the label key is
- * under rewardsReviewPlans.leftOutFix. Static reasons have none. */
-export const REWARD_GROUP_STRUCTURE_HREF='/admin/organization?unmapped=1';
+/** Where a Group structure reason is fixed; the label key under rewardsReviewPlans.leftOutFix. Static reasons have none. */
+export const REWARD_GROUP_STRUCTURE_HREF='/admin/organization/organisation-tagging';
 export function rewardLeftOutFix(reason:string):'publish'|'setUp'|'check'|null{return reason==='structure_not_published'?'publish':reason==='no_business_unit'?'setUp':reason==='parent_unavailable'||reason==='structure_cycle'||reason==='structure'?'check':null;}
 export type RewardReviewPlanFilters={businessUnitId?:string;planType?:RewardReviewPlanType;missingSalary?:boolean;missingBonus?:boolean;unreviewed?:boolean};
 export type RewardReviewPlansQuery={year:number;filters?:RewardReviewPlanFilters;page?:number};

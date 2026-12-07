@@ -115,7 +115,7 @@ describe('staged System Labels import job',{timeout:240_000},()=>{
   expect(await visible('EQ')).toBe(0);
   const [definers]=await withTenant(ctx,tx=>tx.execute<{allowed:boolean;level:string|null;choices:number}>(sql`select app.profile_option_value_allowed('religion','EQ_REL_A','x') as allowed,
    app.approver_level((select id from employment where employee_code=${headCode}),${todayInKualaLumpur()}::date) as level,
-   (select count(*)::int from app.company_business_unit_choices(ARRAY[${b.companyId}]::uuid[])) as choices`));
+   jsonb_array_length(coalesce((app.company_organisation_options())->'companies'->0->'businessUnits','[]'::jsonb)) as choices`));
   expect(definers.level).not.toBe('department_head');
   // Release: one tick makes the whole import visible.
   const done=await ticks(started.id,row=>row.state==='completed'||row.state==='failed');

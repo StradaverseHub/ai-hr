@@ -1,9 +1,16 @@
-import {permanentRedirect} from 'next/navigation';
-/**
- * Board bdaae643 — the "Group structure and organisation tags" page is removed. A company's Business Unit is set on the
- * Organization page (core/company-business-unit.ts). Old links and bookmarks, including an old review link's runId,
- * open the Organization page with Unmapped only switched on; the runId is ignored (nothing of the old run is shown).
- */
-export default function OrganisationTaggingRemovedPage(){
- permanentRedirect('/admin/organization?unmapped=1');
+import {getSession} from '@/lib/session';
+import {companyOrganisationRunReport} from '@/core/company-organisation';
+import {OrganisationTaggingReview} from '../organisation-tagging-controls';
+import {decideOrganisationAction,processOrganisationAction} from '../organisation-tagging-actions';
+import {pageWideCls} from '@/components/ui';
+import {OrganisationTaggingWorkspace} from '../organisation-tagging-workspace';
+// Narrow run review deliberately precedes any HR catalogue guard. SQL admits an exact independent checker.
+export default async function OrganisationReviewPage({searchParams}:{searchParams:Promise<{runId?:string;offset?:string}>}){
+ const s=await getSession(),sp=await searchParams;
+ // 347ff415: without a run this is the Group structure workspace (prepare a dated proposal, list runs), the page the Review
+ // Plans "Companies left out" fixes and Rewards › Organisation & route link to. Every read and write is admitted in SQL.
+ if(!sp.runId)return <div className={pageWideCls}><OrganisationTaggingWorkspace session={s}/></div>;
+ if(!/^[0-9a-f-]{36}$/i.test(sp.runId))throw Error('Organisation run is unavailable.');
+ const offset=Math.max(0,Number.parseInt(sp.offset??'0',10)||0),report=await companyOrganisationRunReport(s,sp.runId,offset);
+ return <div className={pageWideCls}><OrganisationTaggingReview report={report} offset={offset} decideAction={decideOrganisationAction} processAction={processOrganisationAction}/></div>;
 }

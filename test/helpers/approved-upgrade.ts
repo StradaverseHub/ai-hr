@@ -601,6 +601,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review (one new table, one
  // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
  {idx:11810,when:1795495008410,tag:'8410_reward_er_cases'},
+ {idx:11830,when:1795495008430,tag:'8430_reward_review_cancel_restore'},
+ // Board bdaae643 revision 2 — the Group structure page returns: the 2126 run functions regain their application grant,
+ // 8230's Business Unit commands and readers lose theirs, behind a cutover fence (no waiting change, owed or running re-tag).
+ {idx:11850,when:1795495008450,tag:'8450_group_structure_restore'},
  // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables,
  // a nullable reward_scope_grant cycle for company HR Admin (Rewards) rows, functions and a one-off carry-over list).
  {idx:12010,when:1795495008610,tag:'8610_reward_access_single_owner'},
@@ -685,6 +689,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8330_payroll_exclusion_revoke_delete':'c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34',
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
+ '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
+ '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
  '8610_reward_access_single_owner':'5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',

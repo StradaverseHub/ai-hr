@@ -175,8 +175,11 @@ describe('Deleting safely (8080)',()=>{
   // The review moves past Draft: its library, plan and PAT are archived, not deleted.
   await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(sql`update reward_unit set status='bg' where id=${unitId}::uuid`);});
   expect(await rewardConfigItemUsage(ctro,'library',library)).toBe(1);
-  for(const [kind,itemId] of [['library',library],['plan',plan],['pat',pat]] as const)
-   expect(await removeRewardConfigItem(ctro,{kind,itemId,reason:'Fictional replaced by a revised item'})).toMatchObject({state:'archived',usedBy:1});
+  expect(await removeRewardConfigItem(ctro,{kind:'library',itemId:library,reason:'Fictional replaced by a revised item'})).toMatchObject({state:'archived',usedBy:1});
+  // 6ea6a6fc: the plan's review is live (BU CEO step), so the plan goes only together with cancelling it.
+  await expect(removeRewardConfigItem(ctro,{kind:'plan',itemId:plan,reason:'Fictional replaced by a revised item'})).rejects.toMatchObject({code:'reviews'});
+  expect(await removeRewardConfigItem(ctro,{kind:'plan',itemId:plan,reason:'Fictional replaced by a revised item',cancelReviews:true})).toMatchObject({state:'archived',usedBy:1,cancelled:1});
+  expect(await removeRewardConfigItem(ctro,{kind:'pat',itemId:pat,reason:'Fictional replaced by a revised item'})).toMatchObject({state:'archived',usedBy:1});
   // The review keeps the version it used.
   const [kept]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_unit_setup s join reward_library_version v on v.id=s.salary_version_id where s.unit_id=${unitId}::uuid and v.library_id=${library}::uuid`);
   expect(kept.n).toBe(1);

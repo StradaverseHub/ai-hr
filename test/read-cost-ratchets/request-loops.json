@@ -11,6 +11,7 @@
  "app/admin/leave-config/leave-credit/page.tsx": 1,
  "app/admin/lifecycle/page.tsx": 1,
  "app/admin/loans/page.tsx": 1,
+ "app/admin/organization/organisation-tagging/export/route.ts": 1,
  "app/admin/organization/statutory-tab-actions.ts": 1,
  "app/admin/personnel/[employmentId]/actions.ts": 1,
  "app/admin/personnel/import/bank-statutory/upload/route.ts": 1,

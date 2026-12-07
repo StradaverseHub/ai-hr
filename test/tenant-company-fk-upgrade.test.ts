@@ -382,6 +382,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11770,version:'7',when:1795495008370,tag:'8370_payroll_native_artifact_effective_inline',breakpoints:true},
  // Boards 5932fc04 + 8144aa3b — IR / ER cases (one table keyed (company_id,tenant_id) and (employment_id,tenant_id) to its owners).
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
+ {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
+ // Board bdaae643 revision 2 — the Group structure page returns (grants only; no key).
+ {idx:11850,version:'7',when:1795495008450,tag:'8450_group_structure_restore',breakpoints:true},
  // Board 6b85f06a — Rewards access single owner (two tenant-keyed tables, no company key).
  {idx:12010,version:'7',when:1795495008610,tag:'8610_reward_access_single_owner',breakpoints:true},
 ];
@@ -1776,8 +1779,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_org_delete_company(uuid)',app:true},
    // 8190 (c0d8f827): Cycle readiness's year picker (over 8170's app.reward_year_cycle_of) is internal (no grant).
    {fn:'app.reward_readiness_cycles(uuid)',app:false},
-   // 8230 (bdaae643): the Business Unit change commands and reads, and the re-tag admission/plan/start, are the
-   // application's; the company_bu_* helpers and the owner-only close-open-runs data step have no grant.
+   // 8230 (bdaae643): the Business Unit change commands and reads, and the re-tag admission/plan/start, were the
+   // application's until 8450 (bdaae643 revision 2) retired them; the company_bu_* helpers and the owner-only
+   // close-open-runs data step never had a grant. After the whole tail none of them is the application's.
    {fn:'app.company_bu_at(uuid,date)',app:false},
    {fn:'app.company_bu_doer_authorised(uuid,uuid[])',app:false},
    {fn:'app.company_bu_independent(uuid,uuid)',app:false},
@@ -1788,19 +1792,19 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.company_bu_population(uuid,date)',app:false},
    {fn:'app.company_bu_checker_recipients(uuid,uuid[])',app:false},
    {fn:'app.company_bu_notice_valid(notification)',app:false},
-   {fn:'app.company_business_unit_preview(jsonb)',app:true},
-   {fn:'app.request_company_business_unit(jsonb)',app:true},
-   {fn:'app.decide_company_business_unit(uuid,boolean,text)',app:true},
-   {fn:'app.withdraw_company_business_unit(uuid,uuid)',app:true},
-   {fn:'app.company_business_unit_retag_plan(uuid)',app:true},
-   {fn:'app.company_business_unit_retag_started(uuid,uuid)',app:true},
-   {fn:'app.company_business_unit_retag_admit(uuid)',app:true},
-   {fn:'app.company_business_unit_retag_authorised(uuid,uuid)',app:true},
-   {fn:'app.company_business_unit_list(uuid[])',app:true},
-   {fn:'app.company_business_unit_choices(uuid[])',app:true},
-   {fn:'app.company_business_unit_waiting_for_me()',app:true},
-   {fn:'app.company_business_unit_batch(uuid)',app:true},
-   {fn:'app.company_business_unit_history(uuid)',app:true},
+   {fn:'app.company_business_unit_preview(jsonb)',app:false},
+   {fn:'app.request_company_business_unit(jsonb)',app:false},
+   {fn:'app.decide_company_business_unit(uuid,boolean,text)',app:false},
+   {fn:'app.withdraw_company_business_unit(uuid,uuid)',app:false},
+   {fn:'app.company_business_unit_retag_plan(uuid)',app:false},
+   {fn:'app.company_business_unit_retag_started(uuid,uuid)',app:false},
+   {fn:'app.company_business_unit_retag_admit(uuid)',app:false},
+   {fn:'app.company_business_unit_retag_authorised(uuid,uuid)',app:false},
+   {fn:'app.company_business_unit_list(uuid[])',app:false},
+   {fn:'app.company_business_unit_choices(uuid[])',app:false},
+   {fn:'app.company_business_unit_waiting_for_me()',app:false},
+   {fn:'app.company_business_unit_batch(uuid)',app:false},
+   {fn:'app.company_business_unit_history(uuid)',app:false},
    {fn:'app.company_organisation_close_open_runs(uuid,boolean)',app:false},
    // 8270 (182c7136 + 88e26a6f): the nightly sync's admission, held proofs, runner and writer checks, run steps and the
    // legacy-year rule are owner only (the worker's fixed system kind); the roster (authorize-first: Group Rewards for
@@ -1878,6 +1882,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_er_case_upload_apply(jsonb,text,date)',app:true},
    {fn:'app.reward_er_case_upload_logged(uuid,text,text,integer,integer,integer,uuid[])',app:true},
    {fn:'app.reward_er_case_backfill()',app:false},
+   // 8430 (6ea6a6fc): Cancel review, Restore, the plan removal preview and command, Archived reviews and the
+   // cancelled-review recipients are the application's; the set-based cancel itself is owner only.
+   {fn:'app.reward_review_cancel_allowed(uuid)',app:true},
+   {fn:'app.reward_review_cancel_rows(uuid[],text,text,text,boolean)',app:false},
+   {fn:'app.reward_review_cancel_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_review_restore_apply(uuid,integer,text)',app:true},
+   {fn:'app.reward_config_item_reviews(text,uuid)',app:true},
+   {fn:'app.reward_config_item_remove_reviews(text,uuid,text,boolean)',app:true},
+   {fn:'app.reward_review_archive(uuid[])',app:true},
+   {fn:'app.reward_review_cancel_recipients(uuid)',app:true},
    // 8610 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
    // first set-up check, the company HR Admin (Rewards) writer, the carry-over decision, the list review and the owner
    // state read are the application's.
@@ -3406,6 +3420,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_unit_setup',name:'reward_data_sync_setup_read',cmd:'SELECT',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:null},
    {table:'reward_governance_public',name:'reward_data_sync_public_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
    {table:'reward_pat_basis',name:'reward_data_sync_pat_basis_write',cmd:'ALL',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())',check:'tenant_id=app.current_tenant_id() AND (SELECT app.reward_data_sync_writer())'},
+   // 8430 (6ea6a6fc): a new review takes over the company-year row of a cancelled one, owner only, bounded by the
+   // creation lease's company (7710's INSERT form).
+   {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -3766,16 +3783,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(beforeSetupGrant).toBeTruthy();
   expect(await storage.client`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as ins,has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as upd,
    has_table_privilege('ai_hr_app','public.reward_setup_grant','SELECT') as sel`).toEqual([{ins:false,upd:false,sel:true}]);
-  // 8230 (bdaae643) removes the old Group structure run workflow from application execution: the Organization page's
-  // Business Unit definers replace it. Each keeps its owner EXECUTE only; everything else about it is unchanged.
+  // 8230 (bdaae643) removed the old Group structure run workflow from application execution; 8450 (bdaae643 revision
+  // 2, the owner's reversal) gives each function back exactly the grant 2126 gave it, so after the whole tail its ACL is
+  // the one before the tail and the application executes it again. Everything else about it is unchanged.
   const revokedBy8230=['app.prepare_company_organisation_run(jsonb)','app.decide_company_organisation_run(uuid,text,boolean,text)','app.process_company_organisation_run(uuid,integer)',
    'app.begin_company_organisation_publication(uuid)','app.company_organisation_projection_rows(uuid)','app.finish_company_organisation_publication(uuid)','app.company_organisation_options()',
    'app.company_organisation_run_view(uuid)','app.company_organisation_run_report(uuid,integer,integer)'];
   const beforeAclOf=(fn:string)=>beforePerformancePrivileges.functions.find(row=>row.fn===fn)?.acl;
   for(const fn of revokedBy8230){
    expect(beforeAclOf(fn),fn).toBeTruthy();
-   const [revoked]=await storage.client`select has_function_privilege('ai_hr_app',to_regprocedure(${fn}),'EXECUTE') as app_execute`;
-   expect(revoked,fn).toEqual({app_execute:false});
+   const [restored]=await storage.client`select has_function_privilege('ai_hr_app',to_regprocedure(${fn}),'EXECUTE') as app_execute`;
+   expect(restored,fn).toEqual({app_execute:true});
+   expect(afterPerformancePrivileges.functions.find(row=>row.fn===fn)?.acl,fn).toBe(beforeAclOf(fn));
   }
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>

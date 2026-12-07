@@ -11,7 +11,9 @@
  * administrator (no Rewards access since 8610), a whole-group HR Admin (Rewards), an HR Admin (Rewards) for 36 companies,
  * a whole-group Group Rewards holder and a company-scoped Security Center administrator. Each read stays within the
  * recorded ceilings (the 8120 ceilings, unchanged). The measurements are printed as POLICY_TIMING_8610 lines. Fictional
- * data only. */
+ * data only. The two 2250 stage rules 8610 re-creates (reward_entry_group_stage_update,
+ * reward_decision_group_stage_insert) add only a role filter over the actor's own group roles; the entry and decision
+ * reads and a no-row entry update are timed with the rest. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
@@ -75,6 +77,11 @@ describe('8610 Rewards access has one owner, at group scale (71 companies, 1,000
    ['reward_config_change','select count(*) from reward_config_change'],
    ['reward_unit','select count(*) from reward_unit'],
    ['reward_governance','select count(*) from reward_governance'],
+   ['reward_entry','select count(*) from reward_entry'],
+   ['reward_decision','select count(*) from reward_decision'],
+   // The re-created stage rules: an entry update and a decision insert reach app.reward_current_group_roles() (one
+   // actor's own grants), now filtered to GR, CTRO and EC; neither statement writes a row.
+   ['reward_entry stage update','update reward_entry set updated_at=updated_at where id=\'00000000-0000-0000-0000-000000000000\'::uuid'],
   ] as const;
   for(const [persona,ctx] of [['Security Center group administrator',fixture.personas.group],['whole-group HR Admin (Rewards)',hrWhole],['HR Admin (Rewards) for 36 companies',hrCompanies],
    ['whole-group Group Rewards',gr],['Security Center single-company administrator',fixture.personas.single]] as const){

@@ -5,14 +5,13 @@ import { useTranslations } from 'next-intl';
 import { Field, inputCls } from '@/components/ui';
 import { companyDisplayGroupFields, type CompanyDisplayGroup, type CompanyDisplayGroupOption } from '@/lib/company-display-group';
 
-/** Display group for the Organization list. Board bdaae643: the parent company picker that used to sit under the
- *  "none" choice is gone (the parent is stored and read, never edited on screen), so "none" shows nothing more. */
-export function CompanyDisplayGroupFields({ options, saved }: {
+export function CompanyDisplayGroupFields({ options, saved, children }: {
   options: readonly CompanyDisplayGroupOption[];
   saved?: CompanyDisplayGroup | null;
+  children?: React.ReactNode;
 }) {
   const t = useTranslations('admin.organization');
-  const [method, setMethod] = useState(saved ? 'field' : 'none');
+  const [method, setMethod] = useState(saved ? 'field' : 'parent');
   const [field, setField] = useState(saved?.field ?? '');
   const [id, setId] = useState(saved?.id ?? '');
   const values = options.filter(option => option.field === field);
@@ -20,11 +19,11 @@ export function CompanyDisplayGroupFields({ options, saved }: {
   return <>
     <Field label={t('displayGrouping.method')}>
       <select name="displayGroupingMethod" value={method} onChange={e => setMethod(e.target.value)} className={inputCls}>
-        <option value="none">{t('displayGrouping.none')}</option>
+        <option value="parent">{t('parentCompany')}</option>
         <option value="field">{t('displayGrouping.byField')}</option>
       </select>
     </Field>
-    {method !== 'field' ? null : <>
+    {method === 'parent' ? children : <>
       <Field label={t('displayGrouping.field')}>
         <select name="displayGroupField" value={field} required className={inputCls} onChange={e => {
           setField(e.target.value as typeof field);

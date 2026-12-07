@@ -2,7 +2,7 @@
 
 Reserve `8610_reward_access_single_owner`, journal index `12010`, timestamp `1795495008610`, SQL SHA-256
 `5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5`. Slot assigned by the board-round coordinator (8 December 2026; `8620` also held for this lane,
-unused). Built on main `9cb44fe8be`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+unused). Built on main `9cb44fe8be` and merged with main `a4fae89cd7`, whose journal ends at `8450` (index `11850`). Admission must recheck both
 installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8610 is
 applied would be silently skipped.
 
@@ -10,9 +10,50 @@ Security Center roles stop giving Rewards access. Two new tenant tables (`reward
 `reward_access_review`; row security on with no policy and no application grant, as 8410), `reward_scope_grant.cycle_id` becomes
 nullable for company HR Admin (Rewards) rows with a widened role CHECK and a shape CHECK (every existing row satisfies
 both), seven new functions and restated Rewards authority functions (owner, definer flags, search paths and grants kept;
-no policy text changes). A one-off set-based carry-over lists Security Center admins with no Rewards grant as pending
-(no access) for Group Rewards to keep or revoke. No Access-exclusive lock beyond the catalogue locks of the ALTERs on
-`reward_scope_grant`. This entry carries no deployment authority.
+no other policy text changes). The two 2250 restrictive stage policies (`reward_entry_group_stage_update`,
+`reward_decision_group_stage_insert`) are re-created so that HR Admin (Rewards) alone does not confine its holder to a
+review stage (timing evidence `test/reward-access-8610-policy-timing.test.ts`). A one-off set-based carry-over lists Security Center admins with no Rewards grant as pending
+(no access) for Group Rewards to keep or revoke. Access-exclusive locks: the ALTERs on `reward_scope_grant` and the
+brief DROP/CREATE POLICY locks on `reward_entry` and `reward_decision`, so install it in a release window, not under load. This entry carries no deployment authority.
+
+# Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
+
+Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256
+`abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8430 is
+applied would be silently skipped. Applies as the restricted owner. Decision record:
+[ADR 2026-12-07](adr/2026-12-07-reward-review-cancel-restore.md).
+
+Swaps the annual one-review unique index for `reward_annual_unit_live_unique` (excludes `withdrawn`; built before the
+old index is dropped, so the rule never lapses; the build holds a SHARE lock on `reward_unit` for the build and the
+drop a brief Access-exclusive lock, so install it in a release window, not under load).
+Adds one owner-only UPDATE policy on `reward_company_year_review` (`reward_config_creation_year_repoint`, timing evidence
+`test/reward-review-cancel-8430-policy-timing.test.ts`). New owner definers: `reward_review_cancel_allowed`,
+`reward_review_cancel_rows`, `reward_review_cancel_apply`, `reward_review_restore_apply`, `reward_config_item_reviews`,
+`reward_config_item_remove_reviews`, `reward_review_archive`, `reward_review_cancel_recipients`. Restates 3701's
+preparation decision guard, the 8170 planned-review creator and `reward_preparation_notices_v2`, each from its exact
+current source. No table, column or data change. This entry carries no deployment authority.
+# Board bdaae643 revision 2: the Group structure page returns (reversal of 8230), 7 December 2026
+
+Reserve `8450_group_structure_restore`, journal index `11850`, timestamp `1795495008450`, SQL SHA-256
+`083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8450
+is applied would be silently skipped.
+
+The owner approved reversing board bdaae643 (plan revision 2). 8230 stays applied and unchanged; this forward migration
+only moves grants, behind a cutover fence. A `DO` block refuses (SQLSTATE 55000, nothing applied) while any tenant has a
+`business_unit` run waiting for its check, a confirmed `business_unit` run whose employee re-tag is owed, failed or
+stopped, or a `company_business_unit_retag` job queued or running. Then it gives `ai_hr_app` EXECUTE back on the nine
+2126 run functions 8230 revoked (prepare, decide, process, begin/finish publication, projection rows, options, run view,
+run report), with their installed bodies and authorization checks, and revokes it from the thirteen application-granted
+8230 functions (preview, request, decide, withdraw, the four re-tag entry points, list, choices, waiting-for-me, batch,
+history). No table, column, constraint, index, policy, function body, owner or row changes; no Access-exclusive lock.
+Runs closed by 8230's data step stay closed (the legacy decide and process refuse a `closed` run). Published
+`business_unit` runs and their mapping rows stay, ordered with the reviewed runs by effective date, publication time and
+id. The `company_business_unit_retag` job kind stays installed (its handler finishes with nothing to do) so the worker
+readiness check still finds it served. This entry carries no deployment authority.
 
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 

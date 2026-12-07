@@ -3,7 +3,7 @@ import {establishRewardMembership,migrateRewardMembershipFixture} from './reward
 import {configureRewardFixture,refreshRewardFixtureBudget,changeRewardFixtureInputs,completeRewardFixturePolicy} from './rewards-governance-fixture';
 import {setRewardMember} from './rewards-access-fixture';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
@@ -104,14 +104,19 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
     const rev = await submit();
     expect((await pendingRewardTasks(actors.bg!, undefined)).map(x => x.id)).toContain(unitId);
     await expect(cancelRewardReview(admin, unitId, rev, 'too short')).rejects.toThrow('at least 10 characters');
-    await expect(cancelRewardReview(actors.bu!, unitId, rev, 'Unit merged into another review')).rejects.toThrow('Only the company Rewards administrator or Group Rewards');
+    await expect(cancelRewardReview(actors.bu!, unitId, rev, 'Unit merged into another review')).rejects.toThrow('Only Group Rewards, CTRO or the company HR Admin');
     const receipt = await cancelRewardReview(admin, unitId, rev, 'Unit merged into another review');
     const v = await view();
     expect(v.unit.status).toBe('withdrawn'); expect(v.rows).toHaveLength(2);
-    expect(v.decisions[0]).toMatchObject({ action: 'withdraw', fromStage: 'bg', toStage: 'withdrawn', reason: 'Unit merged into another review' });
+    // 6ea6a6fc: the cancellation is recorded in Activity's change log (who, when, why), not as a route decision.
+    expect(v.decisions.filter(d => d.action === 'withdraw')).toEqual([]);
+    const logged = await owner.db.execute<{ area: string; actorId: string; reason: string; companyIds: string[] }>(sql`select area, actor_id::text as "actorId", reason, company_ids::text[] as "companyIds"
+      from reward_config_change where subject_unit_id = ${unitId}::uuid and action = 'review-cancelled'`);
+    expect([...logged]).toEqual([{ area: 'plan', actorId: admin.userId, reason: 'Unit merged into another review', companyIds: [b.companyId] }]);
     const [event] = await events('reward-unit.cancelled');
     expect(receipt).toEqual({ unitId, eventId: event.id, cancelledRevision: rev, currentRevision: rev + 1, status: 'withdrawn' });
-    expect(event.payload).toMatchObject({ fromStage: 'bg', reason: 'Unit merged into another review', before: { status: 'bg' }, after: { status: 'withdrawn' } });
+    // The administrator holds the fixture's Group Rewards seat on the review, so the cancel is by Group Rewards.
+    expect(event.payload).toMatchObject({ fromStage: 'bg', reason: 'Unit merged into another review', before: { status: 'bg' }, after: { status: 'withdrawn' }, companyId: b.companyId, year, by: 'gr', source: 'review' });
     expect(await pendingRewardTasks(actors.bg!, undefined)).toEqual([]);
     expect((await rewardApprovalsBoard(admin, [b.companyId])).map(x => x.id)).not.toContain(unitId);
     await expect(decideRewardUnit(actors.bg!, unitId, v.unit.revision, 'approve', 'Approving a cancelled review')).rejects.toThrow();
