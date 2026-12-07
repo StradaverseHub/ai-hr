@@ -27,18 +27,14 @@ import { listLeaveRequestsPage } from '../core/read';
 import { ownLeaveApprovalTrails, ownLeaveCancellations, ownLeaveRejectionReasons } from '../core/my-leave';
 import { pendingApprovalLine } from '../lib/my-leave-history';
 import { and, eq, sql } from 'drizzle-orm';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const MON = (() => {
-  let d = addDays(TODAY, 14);
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
-})();
+// A Monday at least 14 days out; nothing below books past MON + 7. APPLY_ON is the day the employee applies and
+// asks to cancel on — TODAY (the real HR day), or 1 January when those dates would fall in next year, so the flat
+// future-leave-year gate never refuses them (test/helpers/leave-booking-frame.ts).
+const { today: APPLY_ON, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 14, lastOffset: 7 });
 const WED = addDays(MON, 2);
 const FRI = addDays(MON, 4);
 
@@ -95,7 +91,7 @@ describe('STEP 1a · TODAY an employee cannot read their approver’s name (the 
       leaveTypeId: b.annualLeaveTypeId,
       startDate: MON,
       endDate: MON,
-      today: TODAY,
+      today: APPLY_ON,
     });
 
     const read = async (ctx: SessionContext) =>
@@ -155,7 +151,7 @@ async function world(levels: string[]) {
     });
   }
   const apply = (who: { ctx: SessionContext; employmentId: string }, start = MON, end = MON) =>
-    requestLeave(who.ctx, { employmentId: who.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: start, endDate: end, today: TODAY }).then(
+    requestLeave(who.ctx, { employmentId: who.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: start, endDate: end, today: APPLY_ON }).then(
       (r) => r.leaveRequestId,
     );
   return { emp, mgr, boss, head, colleague, hr, apply };
@@ -320,7 +316,7 @@ describe('the View panel’s rejection reason and cancellation detail', () => {
     const id = await w.apply(w.emp, MON, FRI);
     await decideLeave(w.mgr.ctx, { leaveRequestId: id, decision: 'approved', deciderEmploymentId: w.mgr.employmentId });
     await decideLeave(w.hr.ctx, { leaveRequestId: id, decision: 'approved', deciderEmploymentId: w.hr.employmentId });
-    const { cancellationRequestId } = await requestLeaveCancellation(w.emp.ctx, { leaveRequestId: id, cancelDates: [WED], reason: 'Trip moved', today: TODAY });
+    const { cancellationRequestId } = await requestLeaveCancellation(w.emp.ctx, { leaveRequestId: id, cancelDates: [WED], reason: 'Trip moved', today: APPLY_ON });
     await decideLeaveCancellation(w.mgr.ctx, { cancellationRequestId, decision: 'approved', deciderEmploymentId: w.mgr.employmentId });
     await decideLeaveCancellation(w.hr.ctx, { cancellationRequestId, decision: 'approved', deciderEmploymentId: w.hr.employmentId });
     const [cancelledRow] = await owner.db
@@ -344,7 +340,7 @@ describe('SECURITY DEFINER search_path — a caller cannot shadow a table the ow
     const mgr = await person('Secret Manager Name', 'manager');
     await setReportingLine(adminCtx(b), { subordinateEmploymentId: victim.employmentId, managerEmploymentId: mgr.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
     await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: victim.employmentId, leaveTypeId: b.annualLeaveTypeId, entryType: 'accrual', days: '30.00', effectiveOn: TODAY });
-    const { leaveRequestId: victimReq } = await requestLeave(victim.ctx, { employmentId: victim.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: MON, today: TODAY });
+    const { leaveRequestId: victimReq } = await requestLeave(victim.ctx, { employmentId: victim.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: MON, today: APPLY_ON });
     // Non-vacuous: the owner is told the name.
     const own = await withTenant(victim.ctx, (tx) => tx.execute(sql`SELECT approver_name FROM app.own_leave_request_approvals(${`{${victimReq}}`}::uuid[])`));
     expect((own as unknown as { approver_name: string | null }[]).map((r) => r.approver_name)).toContain('Secret Manager Name');

@@ -44,7 +44,7 @@ import {
   LeaveCancellationTooLateError,
 } from '../core/leave';
 import { employeeCancelOffers, listLeaveRequests, plannedAbsences } from '../core/read';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import {
   adminCtx,
   closeAll,
@@ -65,15 +65,13 @@ let subjectCtx: SessionContext;
 let manager: { personId: string; employmentId: string };
 let mgrCtx: SessionContext;
 
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-/** Monday of the first full week starting at least 21 days from today — every date below is future. */
-const MON = (() => {
-  let d = addDays(TODAY, 21);
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
-})();
+/**
+ * Monday of the first full week starting at least 21 days from the application day — every date below is future.
+ * APPLY_ON is the day the employee applies, asks to cancel and is offered dates on: TODAY (the real HR day), or
+ * 1 January when the week would fall in next year, so the flat future-leave-year gate never refuses it
+ * (test/helpers/leave-booking-frame.ts).
+ */
+const { today: APPLY_ON, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 21, lastOffset: 4 });
 const TUE = addDays(MON, 1);
 const WED = addDays(MON, 2);
 const THU = addDays(MON, 3);
@@ -116,7 +114,7 @@ async function approvedWeek() {
     leaveTypeId: b.annualLeaveTypeId,
     startDate: MON,
     endDate: FRI,
-    today: TODAY,
+    today: APPLY_ON,
   });
   await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' });
   return res.leaveRequestId;
@@ -132,7 +130,7 @@ const leaveStatus = async (id: string) =>
   (await owner.db.select({ s: schema.leaveRequest.status }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, id)))[0]?.s;
 
 /** The /leave button offer for one row, computed by the SAME server read the page calls. */
-async function offerOnLeavePage(leaveRequestId: string, today = TODAY) {
+async function offerOnLeavePage(leaveRequestId: string, today = APPLY_ON) {
   const rows = await listLeaveRequests(subjectCtx, [b.companyId]);
   const row = rows.find((r) => r.id === leaveRequestId)!;
   const offers = await employeeCancelOffers(subjectCtx, [row], today);
@@ -140,7 +138,7 @@ async function offerOnLeavePage(leaveRequestId: string, today = TODAY) {
 }
 
 /** The Team Leave Tracker's candidate dates for one row (plannedAbsences, as app/leave/tracker/page.tsx calls it). */
-async function offerOnTracker(leaveRequestId: string, today = TODAY) {
+async function offerOnTracker(leaveRequestId: string, today = APPLY_ON) {
   const pa = await plannedAbsences(subjectCtx, [b.companyId], { from: MON, to: FRI }, today, {
     personIds: [subject.personId],
   });
@@ -196,7 +194,7 @@ describe('SWITCHED OFF — no cancel option, the service refuses, HR can still c
     expect(await offerOnLeavePage(id)).toBeNull();
     expect(await offerOnTracker(id)).toEqual([]);
 
-    const refusal = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY }).catch(
+    const refusal = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON }).catch(
       (e) => e,
     );
     expect(refusal).toBeInstanceOf(LeaveCancellationNotAllowedError);
@@ -223,7 +221,7 @@ describe('SWITCHED OFF — no cancel option, the service refuses, HR can still c
       leaveTypeId: b.annualLeaveTypeId,
       startDate: MON,
       endDate: WED,
-      today: TODAY,
+      today: APPLY_ON,
     });
     await decideLeaveDate(mgrCtx, { leaveRequestId: res.leaveRequestId, leaveDate: MON, decision: 'approved' });
     await decideLeaveDate(mgrCtx, { leaveRequestId: res.leaveRequestId, leaveDate: TUE, decision: 'rejected', rejectReason: 'cover' });
@@ -297,7 +295,7 @@ describe('AUTO-APPROVE — cancelled and days back in the same request, as a sys
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
     const before = await ledgerBalance(subject.employmentId, b.annualLeaveTypeId);
 
-    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY });
+    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON });
     expect(out.status).toBe('approved');
     expect(out.restoredDays).toBe(1);
     expect(await ledgerBalance(subject.employmentId, b.annualLeaveTypeId)).toBeCloseTo(before + 1, 2);
@@ -367,7 +365,7 @@ describe('AUTO-APPROVE — cancelled and days back in the same request, as a sys
     const before = await ledgerBalance(subject.employmentId, b.annualLeaveTypeId);
     const beforePayslips=await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId,batch.id));
     await expect(
-      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY }),
+      requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON }),
     ).rejects.toBeInstanceOf(LeaveCancellationPeriodClosedError);
     expect(await cancellationRows(id)).toEqual([]);
     expect(await leaveStatus(id)).toBe('approved');
@@ -407,7 +405,7 @@ describe('UNPAID DAYS — refused at REQUEST time now, and never offered', () =>
 
   it('manual re-approval: refused when asked, with no pending card left for an approver', async () => {
     const id = await approvedWithUnpaidDays();
-    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY }).catch((x) => x);
+    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON }).catch((x) => x);
     expect(e).toBeInstanceOf(LeaveCancellationNotAllowedError);
     expect((e as LeaveCancellationNotAllowedError).refusal).toBe('unpaid_days');
     expect(await cancellationRows(id)).toEqual([]);
@@ -419,7 +417,7 @@ describe('UNPAID DAYS — refused at REQUEST time now, and never offered', () =>
     const id = await approvedWithUnpaidDays();
     await setRule({ employeeCancelApproved: true, cancelAutoApprove: true });
     const before = await ledgerBalance(subject.employmentId, b.annualLeaveTypeId);
-    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY }).catch((x) => x);
+    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON }).catch((x) => x);
     expect((e as LeaveCancellationNotAllowedError).refusal).toBe('unpaid_days');
     expect(await cancellationRows(id)).toEqual([]);
     expect(await ledgerBalance(subject.employmentId, b.annualLeaveTypeId)).toBeCloseTo(before, 2);
@@ -467,7 +465,7 @@ describe('EXISTING TYPES UNCHANGED, NEW TYPES OFF', () => {
   it('an existing type (on, 0 notice, re-approval, no notify) behaves exactly as before', async () => {
     const id = await approvedWeek();
     expect(await ruleRow()).toEqual({ allowed: true, notice: 0, auto: false, notify: false });
-    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: TODAY });
+    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [WED], today: APPLY_ON });
     expect(out.status).toBe('pending');
     // A single-level chain: nothing copied, and the manager decides as always.
     const steps = await owner.db
@@ -503,10 +501,10 @@ describe('EXISTING TYPES UNCHANGED, NEW TYPES OFF', () => {
       leaveTypeId: created.id,
       startDate: MON,
       endDate: TUE,
-      today: TODAY,
+      today: APPLY_ON,
     });
     await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' });
-    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: res.leaveRequestId, cancelDates: [TUE], today: TODAY }).catch(
+    const e = await requestLeaveCancellation(subjectCtx, { leaveRequestId: res.leaveRequestId, cancelDates: [TUE], today: APPLY_ON }).catch(
       (x) => x,
     );
     expect((e as LeaveCancellationNotAllowedError).refusal).toBe('type_off');
@@ -576,11 +574,11 @@ describe('leave_cancellation_step — GRANT and RLS (CLAUDE.md §6)', () => {
       leaveTypeId: b.annualLeaveTypeId,
       startDate: MON,
       endDate: FRI,
-      today: TODAY,
+      today: APPLY_ON,
     });
     await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' });
     await decideLeave(adminCtx(b), { leaveRequestId: res.leaveRequestId, decision: 'approved' });
-    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: res.leaveRequestId, cancelDates: [WED], today: TODAY });
+    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: res.leaveRequestId, cancelDates: [WED], today: APPLY_ON });
 
     const mine = await withTenant(subjectCtx, (tx) =>
       tx

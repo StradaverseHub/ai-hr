@@ -13,7 +13,10 @@
  *     register (migration 0469's RLS change).
  *
  * Dates come from todayInKualaLumpur(): credits are for rest days last month; the leave is taken in a week at
- * least two weeks ahead, so every cancellation date is in the future.
+ * least two weeks ahead, so every cancellation date is in the future. The employee applies and asks to cancel on
+ * APPLY_ON — today, or 1 January when that week falls in next year, so the flat future-leave-year gate never refuses
+ * it (test/helpers/leave-booking-frame.ts) — and each credit's expiry is counted from APPLY_ON, so a credit still
+ * outlives the leave that uses it on every run date.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
@@ -59,7 +62,7 @@ import {
   requestLeave,
   requestLeaveCancellation,
 } from '../core/leave';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { localizeLeaveError } from '../app/me/actions';
 import { ReplacementCreditCancellationBlockedError } from '../core/leave';
 import { grantLeaveCredit, setToilPolicy } from '../core/toil';
@@ -70,17 +73,11 @@ let subject: { personId: string; employmentId: string };
 let subjectCtx: SessionContext;
 let mgrCtx: SessionContext;
 
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Monday of the first full week starting at least 14 days from the application day; Mon–Wed is booked. */
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 14, lastOffset: 2 });
 const LAST_MONTH = (() => {
   const [y, m] = TODAY.split('-').map(Number);
   return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
-})();
-/** Monday of the first full week starting at least 14 days from today. */
-const MON = (() => {
-  let d = addDays(TODAY, 14);
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
 })();
 const TUE = addDays(MON, 1);
 const WED = addDays(MON, 2);
@@ -95,8 +92,9 @@ async function replacementTypeId() {
 const balance = async () =>
   owner.db.transaction(async (tx) => leaveBalance(tx as never, subject.employmentId, await replacementTypeId()));
 
-/** Credits for rest days last month, earliest expiry first. Returns the accrual ids in that order. */
-async function credits(days: number[], expiriesFromToday: number[]) {
+/** Credits for rest days last month, earliest expiry first (counted in days from APPLY_ON, so every expiry
+ *  used here falls after the booked week). Returns the accrual ids in that order. */
+async function credits(days: number[], expiriesFromApplyOn: number[]) {
   const ids: string[] = [];
   for (let i = 0; i < days.length; i++) {
     const workedDate = `${LAST_MONTH}-${String(i + 2).padStart(2, '0')}`;
@@ -106,7 +104,7 @@ async function credits(days: number[], expiriesFromToday: number[]) {
       workedDate,
       days: days[i],
       reason: `credit ${i + 1}`,
-      expiresOn: addDays(TODAY, expiriesFromToday[i]),
+      expiresOn: addDays(APPLY_ON, expiriesFromApplyOn[i]),
       today: TODAY,
     });
     ids.push(g.accrualId);
@@ -143,7 +141,7 @@ async function approvedReplacementLeave(from: string, to: string) {
     leaveTypeId: await replacementTypeId(),
     startDate: from,
     endDate: to,
-    today: TODAY,
+    today: APPLY_ON,
   });
   await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' });
   return res.leaveRequestId;
@@ -246,7 +244,7 @@ describe('Cancellation gives FIFO-split credits back exactly', () => {
     expect((await lots([A, B, C])).map((l) => l.status)).toEqual(['taken', 'taken', 'taken']);
 
     // Give back Monday. The original row is reused for Monday (cancelled); Tue–Wed survive as a NEW row.
-    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: leaveId, cancelDates: [MON], today: TODAY });
+    const c1 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: leaveId, cancelDates: [MON], today: APPLY_ON });
     await decideLeaveCancellation(mgrCtx, { cancellationRequestId: c1.cancellationRequestId, decision: 'approved' });
     expect(await lots([A, B, C])).toEqual([
       { status: 'taken', taken: 1, takenBy: leaveId },
@@ -262,7 +260,7 @@ describe('Cancellation gives FIFO-split credits back exactly', () => {
     expect(survivor.id, 'the survivor must be a NEW row, or the split lineage is not exercised').not.toBe(leaveId);
 
     // Give back Tuesday from the surviving segment: it finds the ORIGINAL request's consumption.
-    const c2 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: survivor.id, cancelDates: [TUE], today: TODAY });
+    const c2 = await requestLeaveCancellation(subjectCtx, { leaveRequestId: survivor.id, cancelDates: [TUE], today: APPLY_ON });
     await decideLeaveCancellation(mgrCtx, { cancellationRequestId: c2.cancellationRequestId, decision: 'approved' });
     expect(await lots([A, B, C])).toEqual([
       { status: 'taken', taken: 1, takenBy: leaveId },
@@ -295,7 +293,7 @@ describe('A role-classified Replacement Leave type (production’s shape) is use
       leaveTypeId: rl.id,
       startDate: MON,
       endDate: TUE,
-      today: TODAY,
+      today: APPLY_ON,
     });
     await decideLeave(mgrCtx, { leaveRequestId: res.leaveRequestId, decision: 'approved' });
     expect(await lots([A]), 'approval on a role-classified type must consume the register').toEqual([
@@ -319,7 +317,7 @@ describe('A credit that expired since the leave used it cannot come back', () =>
     await owner.db.update(schema.toilAccrual).set({ expiresOn: expiredOn }).where(eq(schema.toilAccrual.id, A));
     const [credit] = await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.id, A));
 
-    const asked = requestLeaveCancellation(subjectCtx, { leaveRequestId: leaveId, cancelDates: [TUE], today: TODAY });
+    const asked = requestLeaveCancellation(subjectCtx, { leaveRequestId: leaveId, cancelDates: [TUE], today: APPLY_ON });
     await expect(asked).rejects.toBeInstanceOf(LeaveCancellationNotAllowedError);
     await expect(asked).rejects.toThrow(new RegExp(`credit earned on ${credit.workedDate} expired on ${expiredOn}`));
     // …and THE SCREEN SAYS SO: the typed error carries the credit, and the localized sentence names it rather

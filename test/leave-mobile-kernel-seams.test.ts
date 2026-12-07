@@ -22,15 +22,16 @@ import {
   cancelOwnLeave, decideLeave, decideLeaveCancellation, decideLeaveDates, hourlyLeaveDays, hourlyLeaveWindow, hoursBetween,
   HourlyLeaveTimeRangeError, LeaveStaleStepError, previewLeaveDeduction, requestLeave, requestLeaveCancellation, DEFAULT_STANDARD_HOURS,
 } from '../packs/leave/service';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
 let subject: { personId: string; employmentId: string };
 let subjectCtx: SessionContext, mgrCtx: SessionContext, hrCtx: SessionContext;
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const MON = (() => { let d = addDays(TODAY, 8); while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1); return d; })();
+// The nearest Monday at least 8 days out; nothing below books past FRI + 7 (MON + 11). APPLY_ON is the day the
+// employee applies on — TODAY (the real HR day), or 1 January when those dates would fall in next year, so the flat
+// future-leave-year gate never refuses them (test/helpers/leave-booking-frame.ts).
+const { today: APPLY_ON, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 8, lastOffset: 11 });
 const FRI = addDays(MON, 4);
 const SENTINEL = new Error('caller rolls back');
 
@@ -41,7 +42,7 @@ const ctxOf = async (e: { personId: string }, role: Parameters<typeof createAppU
 const status = async (id: string) => (await owner.db.select({ s: schema.leaveRequest.status }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, id)))[0]?.s;
 const steps = (id: string) => owner.db.select({ stepIndex: schema.leaveApprovalStep.stepIndex, status: schema.leaveApprovalStep.status }).from(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId, id)).orderBy(schema.leaveApprovalStep.stepIndex);
 const cancellations = (id: string) => owner.db.select({ id: schema.leaveCancellationRequest.id, status: schema.leaveCancellationRequest.status }).from(schema.leaveCancellationRequest).where(eq(schema.leaveCancellationRequest.leaveRequestId, id));
-const apply = (startDate = MON, endDate = FRI) => requestLeave(subjectCtx, { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate, endDate, today: TODAY });
+const apply = (startDate = MON, endDate = FRI) => requestLeave(subjectCtx, { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate, endDate, today: APPLY_ON });
 async function policy(levels: string[]) { await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: levels as never }); }
 async function approved(startDate = MON, endDate = FRI) {
   const { leaveRequestId } = await apply(startDate, endDate);
@@ -81,9 +82,9 @@ describe('D5(a) existingTx: the work joins the caller’s transaction; omitted, 
 
   it('requestLeaveCancellation rolls back with the caller; the web call still records a pending cancellation', async () => {
     const id = await approved();
-    await expect(withTenant(subjectCtx, async (tx) => { await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: TODAY }, tx); throw SENTINEL; })).rejects.toBe(SENTINEL);
+    await expect(withTenant(subjectCtx, async (tx) => { await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: APPLY_ON }, tx); throw SENTINEL; })).rejects.toBe(SENTINEL);
     expect(await cancellations(id)).toEqual([]);
-    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: TODAY });
+    const out = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: APPLY_ON });
     expect(out.status).toBe('pending');
     expect(await cancellations(id)).toEqual([{ id: out.cancellationRequestId, status: 'pending' }]);
   });
@@ -93,7 +94,7 @@ describe('D5(a) existingTx: the work joins the caller’s transaction; omitted, 
     await expect(withTenant(mgrCtx, async (tx) => { await decideLeave(mgrCtx, { leaveRequestId, decision: 'approved' }, tx); throw SENTINEL; })).rejects.toBe(SENTINEL);
     expect((await steps(leaveRequestId)).map((s) => s.status)).toEqual(['pending', 'pending']);
     const id = await approved(addDays(MON, 7), addDays(FRI, 7));
-    const { cancellationRequestId } = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [addDays(FRI, 7)], today: TODAY });
+    const { cancellationRequestId } = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [addDays(FRI, 7)], today: APPLY_ON });
     await expect(withTenant(mgrCtx, async (tx) => { await decideLeaveCancellation(mgrCtx, { cancellationRequestId, decision: 'rejected' }, tx); throw SENTINEL; })).rejects.toBe(SENTINEL);
     expect((await cancellations(id))[0].status).toBe('pending');
     expect((await decideLeaveCancellation(mgrCtx, { cancellationRequestId, decision: 'rejected' })).status).toBe('rejected');
@@ -149,7 +150,7 @@ describe('D5(b) expectedStepIndex: a moved chain is stale_step and writes nothin
 
   it('decideLeaveCancellation walks its copied chain by the expected step', async () => {
     const id = await approved();
-    const { cancellationRequestId } = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: TODAY });
+    const { cancellationRequestId } = await requestLeaveCancellation(subjectCtx, { leaveRequestId: id, cancelDates: [FRI], today: APPLY_ON });
     const copied = await owner.db.select({ stepIndex: schema.leaveCancellationStep.stepIndex }).from(schema.leaveCancellationStep).where(eq(schema.leaveCancellationStep.cancellationRequestId, cancellationRequestId)).orderBy(schema.leaveCancellationStep.stepIndex);
     expect(copied.map((s) => s.stepIndex)).toEqual([0, 1]);
     await expect(decideLeaveCancellation(mgrCtx, { cancellationRequestId, decision: 'approved', expectedStepIndex: null })).rejects.toBeInstanceOf(LeaveStaleStepError);
@@ -182,14 +183,14 @@ describe('D5(c) hourly preview: the figure requestLeave deducts, by the same rul
       const windows = [['09:00', '11:00'], ['09:00', '18:00'], ['13:15', '17:40'], ['08:05', '08:30']] as const;
       for (const [i, [fromTime, toTime]] of windows.entries()) {
         const day = addDays(MON, i);
-        const p = { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: day, endDate: day, durationType: 'hourly' as const, fromTime, toTime, today: TODAY };
+        const p = { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: day, endDate: day, durationType: 'hourly' as const, fromTime, toTime, today: APPLY_ON };
         const preview = await previewLeaveDeduction(subjectCtx, p);
         const submitted = await requestLeave(subjectCtx, p);
         const [row] = await owner.db.select({ days: schema.leaveRequest.days }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, submitted.leaveRequestId));
         expect(preview.days, `${fromTime}–${toTime}`).toBe(submitted.days);
         expect(Number(row.days)).toBe(preview.days);
       }
-      const night = { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: addDays(MON, 7), endDate: addDays(MON, 7), durationType: 'hourly' as const, fromTime: '22:00', toTime: '02:00', today: TODAY };
+      const night = { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: addDays(MON, 7), endDate: addDays(MON, 7), durationType: 'hourly' as const, fromTime: '22:00', toTime: '02:00', today: APPLY_ON };
       await expect(previewLeaveDeduction(subjectCtx, night)).rejects.toBeInstanceOf(HourlyLeaveTimeRangeError);
       await expect(requestLeave(subjectCtx, night)).rejects.toBeInstanceOf(HourlyLeaveTimeRangeError);
       expect(await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(and(eq(schema.leaveRequest.employmentId, subject.employmentId), eq(schema.leaveRequest.startDate, addDays(MON, 7))))).toEqual([]);
@@ -198,7 +199,7 @@ describe('D5(c) hourly preview: the figure requestLeave deducts, by the same rul
 
   it('web regression: no window keeps the 0.5 placeholder; half days and full days are unchanged', async () => {
     await owner.db.update(schema.leaveType).set({ durations: ['half_day_am', 'half_day_pm', 'hourly'] }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    const p = { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: MON, today: TODAY };
+    const p = { employmentId: subject.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: MON, endDate: MON, today: APPLY_ON };
     expect((await previewLeaveDeduction(subjectCtx, { ...p, durationType: 'hourly' })).days).toBe(0.5);
     expect((await previewLeaveDeduction(subjectCtx, { ...p, durationType: 'half_day_am' })).days).toBe(0.5);
     expect((await previewLeaveDeduction(subjectCtx, { ...p, durationType: 'half_day_pm', fromTime: '09:00', toTime: '10:00' })).days, 'a window on a non-hourly duration is ignored').toBe(0.5);

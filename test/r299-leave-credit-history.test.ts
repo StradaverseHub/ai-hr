@@ -23,7 +23,7 @@ import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { adminCancelLeave, decideLeave, decideLeaveCancellation, leaveBalance, leaveTypeApplySummary, requestLeave, requestLeaveCancellation } from '../core/leave';
 import { applyLeaveAdjustmentBatch, LeaveAdjustmentError } from '../core/leave-adjustment';
 import { commitLeaveImport, validateLeaveImport } from '../core/leave-import';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import {
   EXPIRING_SOON_DAYS,
   grantLeaveCredit,
@@ -39,17 +39,20 @@ import { decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '..
 let b: Base;
 let admin: SessionContext;
 
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/**
+ * Replacement Leave is booked a few weeks ahead by an ordinary employee: one day at least 14 days out (SOON), or
+ * Mon–Wed at least 21 days out (LATER). Each frame's applyOn is the day the employee applies (and asks to cancel)
+ * on — today, or 1 January when the booking falls in next year, so the flat future-leave-year gate never refuses
+ * it (test/helpers/leave-booking-frame.ts). TODAY stays the real HR day: credits are earned, added, reversed,
+ * swept and listed on it.
+ */
+const SOON = leaveBookingFrame({ leadDays: 14, lastOffset: 0 });
+const LATER = leaveBookingFrame({ leadDays: 21, lastOffset: 2 });
+const TODAY = SOON.today;
 const LAST_MONTH = (() => {
   const [y, m] = TODAY.split('-').map(Number);
   return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
 })();
-const nextMonday = (from: string) => {
-  let d = from;
-  while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1);
-  return d;
-};
 
 async function hire(name: string) {
   const e = await hireEmployee(adminCtx(b), {
@@ -142,20 +145,21 @@ describe('Leave Credit history — derived, classified, and the running total is
       expiresOn: addDays(TODAY, -1), // already past: the sweep below expires it
       today: TODAY,
     });
-    await grantLeaveCredit(admin, { employmentId: emp.employmentId, workedDate: worked(5), days: 2, reason: 'Special approval', expiresOn: addDays(TODAY, 20), today: TODAY });
+    // Expires 20 days after the application day, so it outlives the leave below (at most 20 days after it).
+    await grantLeaveCredit(admin, { employmentId: emp.employmentId, workedDate: worked(5), days: 2, reason: 'Special approval', expiresOn: addDays(SOON.applyOn, 20), today: TODAY });
     // 3 · reversed
     await reverseLeaveCredit(admin, { accrualId: toReverse.accrualId, reason: 'Entered twice', today: TODAY });
     // 4 · expired (lapse policy)
     await runToilExpiry(admin, { today: TODAY });
     // 5 · used by Replacement Leave (approved by the manager), then 6 · returned by HR cancellation
-    const mon = nextMonday(addDays(TODAY, 14));
+    const mon = SOON.monday;
     const leave = await requestLeave(subCtx, {
       employmentId: emp.employmentId,
       leaveTypeId: await replacementTypeId(),
       startDate: mon,
       endDate: mon,
       reason: 'Personal',
-      today: TODAY,
+      today: SOON.applyOn,
     });
     await decideLeave(mgrCtx, { leaveRequestId: leave.leaveRequestId, decision: 'approved' });
     const beforeReturn = await listEarnedLeaveCredits(admin,{companyIds:[b.companyId],employmentId:emp.employmentId,today:TODAY,limit:1});
@@ -226,9 +230,9 @@ describe('Leave Credit history — derived, classified, and the running total is
     const workedDate=`${LAST_MONTH}-08`;
     await setRestDay(adminCtx(b),{employmentId:emp.employmentId,shiftDate:workedDate});
     const lot=await grantLeaveCredit(admin,{employmentId:emp.employmentId,workedDate,days:2,reason:'Frozen calendar source',expiresOn:addDays(TODAY,100),today:TODAY});
-    const mon=nextMonday(addDays(TODAY,21)),tue=addDays(mon,1),wed=addDays(mon,2),typeId=await replacementTypeId();
+    const mon=LATER.monday,tue=addDays(mon,1),wed=addDays(mon,2),typeId=await replacementTypeId();
     const [holiday]=await owner.db.insert(schema.holiday).values({tenantId:b.tenantId,companyId:b.companyId,country:'MY',holidayDate:tue,name:'Submitted excluded date'}).returning();
-    const leave=await requestLeave(employee,{employmentId:emp.employmentId,leaveTypeId:typeId,startDate:mon,endDate:wed,today:TODAY});
+    const leave=await requestLeave(employee,{employmentId:emp.employmentId,leaveTypeId:typeId,startDate:mon,endDate:wed,today:LATER.applyOn});
     await decideLeave(approver,{leaveRequestId:leave.leaveRequestId,decision:'approved'});
     const [snapshot]=await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,leave.leaveRequestId),eq(schema.domainEvent.eventType,'leave-request.credit-dates.frozen')));
     expect(snapshot.payload).toMatchObject({creditDates:{totalDays:2,dates:[{date:mon,days:1},{date:wed,days:1}]}});
@@ -250,8 +254,8 @@ describe('Leave Credit history — derived, classified, and the running total is
     const second=await grantLeaveCredit(admin,{employmentId:emp.employmentId,workedDate:worked2,days:1.25,reason:'Second lot',expiresOn:addDays(TODAY,100),today:TODAY});
     const typeId=await replacementTypeId();
     await updateLeaveType(admin,{id:typeId,name:'Replacement Leave',employeeCancelApproved:true,cancelNoticeDays:0,cancelAutoApprove:false});
-    const mon=nextMonday(addDays(TODAY,21)),tue=addDays(mon,1);
-    const leave=await requestLeave(employee,{employmentId:emp.employmentId,leaveTypeId:typeId,startDate:mon,endDate:tue,today:TODAY});
+    const mon=LATER.monday,tue=addDays(mon,1);
+    const leave=await requestLeave(employee,{employmentId:emp.employmentId,leaveTypeId:typeId,startDate:mon,endDate:tue,today:LATER.applyOn});
     await decideLeave(approver,{leaveRequestId:leave.leaveRequestId,decision:'approved'});
     const register=await listEarnedLeaveCredits(admin,{employmentId:emp.employmentId,today:TODAY});
     expect(await listOwnEarnedLeaveCredits(employee,{today:TODAY})).toEqual(register);
@@ -260,7 +264,7 @@ describe('Leave Credit history — derived, classified, and the running total is
     expect(register.rows.find(row=>row.accrualId===second.accrualId)?.usage).toEqual([{requestId:leave.leaveRequestId,date:mon,days:.25},{requestId:leave.leaveRequestId,date:tue,days:1}]);
     expect(register.rows.every(row=>row.status==='fully_used'&&row.unattributedUsed===0)).toBe(true);
     await expect(listEarnedLeaveCredits(employee,{employmentId:emp.employmentId,today:TODAY})).rejects.toThrow(/HR administrators/);
-    const cancel=await requestLeaveCancellation(employee,{leaveRequestId:leave.leaveRequestId,cancelDates:[mon],today:TODAY});
+    const cancel=await requestLeaveCancellation(employee,{leaveRequestId:leave.leaveRequestId,cancelDates:[mon],today:LATER.applyOn});
     await decideLeaveCancellation(approver,{cancellationRequestId:cancel.cancellationRequestId,decision:'approved'});
     const remaining=await listEarnedLeaveCredits(admin,{employmentId:emp.employmentId,today:TODAY});
     expect(await listOwnEarnedLeaveCredits(employee,{today:TODAY})).toEqual(remaining);
