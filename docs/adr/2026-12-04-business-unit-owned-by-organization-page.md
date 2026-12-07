@@ -116,3 +116,12 @@ reversal grants no deployment authority.
   SQL entry points have no application grant, so nothing can queue one.
 - **Closed proposals** stay closed: the legacy decide requires a prepared run and process an approved or staging one.
   The page shows them as "Closed — not published" with a plain explanation.
+- **Owner exception, 7 December 2026 ("Restore as-is").** Restoring the page restores three allowlist entries the
+  4 December change had removed, and the owner accepted them as they were before rather than rebuilding the page first:
+  the Group structure export's request loop (`test/read-cost-ratchets/request-loops.json`,
+  `app/admin/organization/organisation-tagging/export/route.ts`: 1), the unbudgeted mapping action
+  (`test/read-cost-ratchets/unbudgeted-routes.json`,
+  `organisation-tagging-actions.ts#processOrganisationAction`), and the definition-of-done gap
+  `page:/admin/organization` (semantic, corpus), with the registry ceiling back to 362/351/232/4/345. These are the
+  pre-8230 values, not new debt; the allowlists still only shrink from here. Follow-up raised to the board: move mapping
+  publication into a background job so the action no longer needs the unbudgeted entry.

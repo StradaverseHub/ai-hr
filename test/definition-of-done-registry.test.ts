@@ -49,6 +49,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // counts after it (ceilings 362/351/235/4/345 before, counts 361/350/232/4/344 after).
 // Board 6c833a14 (owner exception, 4 Dec 2026, "List like siblings"): page:/payroll/exclusion, +1 entry,
 // semantic+corpus (its guide gap is closed by admin-payroll-statutory), beside CP38 Deduction.
+// Board bdaae643 revision 2 (owner exception, 7 Dec 2026, "Restore as-is"): the Group structure page is restored, so
+// page:/admin/organization (semantic, corpus) is listed again and the ceilings return to the values before the 4 December
+// change (361/350/232/4/344 then). See docs/adr/2026-12-04-business-unit-owned-by-organization-page.md, "Reversed".
 const CEILING={entries:362,semantic:351,guide:232,readiness:4,corpus:345} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
