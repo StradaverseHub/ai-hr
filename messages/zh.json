@@ -609,6 +609,7 @@
     "attendanceRequestOnBehalf": "代为申请",
     "attendanceApproveOnBehalf": "代为审批",
     "moduleHrAutomation": "HR Automation",
+    "moduleEmployeeLifecycle": "员工生命周期",
     "automationWorkflows": "Workflows",
     "automationTemplates": "Templates",
     "automationGroups": "Assignment groups",
@@ -2071,6 +2072,12 @@
         "informationNeedsReview": "更正需要审核",
         "historyBadge": "历史",
         "recordChange": {
+          "conflictEdit": "编辑该更正",
+          "conflictDelete": "删除该更正",
+          "unavailableLink": {
+            "hire": "打开“更正入职信息”",
+            "directSuperior": "打开直属上级"
+          },
           "kind": {
             "correction": "资料已更正",
             "mapping": "组织架构已更新",
@@ -2091,6 +2098,21 @@
           "deletedBy": "由 {name} 于 {date} 删除 · {reason}",
           "deletedOn": "于 {date} 删除 · {reason}",
           "deleteReview": {
+            "historyStart": "历史起始日期",
+            "dependent": {
+              "lead": "删除此更正将恢复集团入职日期 {groupJoinDate}，员工的历史将从 {start} 开始。",
+              "movement": "{date} 的{event}早于该日期。请先撤销该事件或更改其日期。",
+              "correction": "日期为 {date} 的“资料已更正”事件{fields}依赖于此更正。请先删除或编辑该更正。",
+              "salary": "有一条薪资记录从 {date} 开始，早于该日期。请先更改该薪资记录。",
+              "payroll": "{periods} 的薪资已就该日期之前的月份结算，并按发出时保留，因此无法删除此更正。请改为用新的更正来更正集团入职日期。",
+              "date": "{field} {date} 早于该集团入职日期。请先更正该日期。",
+              "groupJoinDateChanged": "此更正之后，集团入职日期已改为 {date}。请再次更正集团入职日期，而不是删除此更正。",
+              "probationEndDate": "试用期结束日期",
+              "openMovement": "打开该事件",
+              "openCorrection": "打开该更正",
+              "openSalary": "打开基本薪资",
+              "openDate": "打开雇佣信息"
+            },
             "title": "删除此“资料已更正”事件？",
             "intro": "日期为 {date} 的更正将不再适用。自该日期起，员工记录将恢复为剩余历史所示的内容。",
             "savedBy": "由 {name} 于 {date} 保存",
@@ -2118,7 +2140,6 @@
             "otherOwner": "此更正由其他页面或系统的早期版本记录，因此不在此处更改。请改为记录一项新的仅信息更正。",
             "otherOwnerHire": "此更正通过“更正入职信息”记录。请在“入职”行中的该处更改。",
             "otherOwnerDirectSuperior": "此更正在直属上级页面记录。请在“任职信息”标签页的直属上级部分更改。",
-            "groupJoinDate": "这是集团入职日期更正，它移动了每条带日期记录的起始日期。如需更改，请再次更正集团入职日期。",
             "edited": "之后的一次编辑已取代此版本。请改为编辑或删除最新版本。",
             "left": "该员工已离职，因此其更正不再在此处编辑或删除。",
             "fields": "不提供编辑，因为此更正更改了通过仅信息更正 Excel 导入进行更正的资料。请使用该导入进行更正。",
@@ -38377,7 +38398,7 @@
       },
       "mineOnly": "Showing only cases with work waiting on you.",
       "mineClear": "Show all cases",
-      "breadcrumb": "Probation Confirmation / Probation tracker",
+      "breadcrumb": "Employee Lifecycle / Probation Confirmation / Probation tracker",
       "intro": "Track employees with Probation status in Personnel Management and their confirmation progress.",
       "synced": "Synced from Personnel Management. Every employee whose status is <b>Probation</b> gets a case here automatically, including records activated before their start date.",
       "tiles": {
@@ -39525,7 +39546,7 @@
     }
   },
   "probationConfig": {
-    "crumb": "Probation Confirmation / Configuration / {page}",
+    "crumb": "Employee Lifecycle / Probation Confirmation / Configuration / {page}",
     "live": "Live",
     "preparation": "Preparation",
     "settings": {
@@ -43980,7 +44001,7 @@
     }
   },
   "automation": {
-    "crumb": "HR Automation",
+    "crumb": "On/Off Boarding / Configuration / HR Automation",
     "filterLabel": "Module",
     "done": "Done",
     "none": "None",
@@ -44481,7 +44502,7 @@
     }
   },
   "personnelPostings": {
-    "breadcrumb": "Probation Confirmation / Personnel postings",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Personnel postings",
     "title": "Personnel postings",
     "intro": "Changes to Personnel Management created by Probation workflows wait here. Approve applies the change; Edit opens the event movement in Personnel Management.",
     "rule": "Only members of the group set in Probation settings › “Who approves Personnel postings” can approve, by Approve or by Save event. Anyone who can record events can Edit; their changes wait for an approver. Nothing reaches Personnel Management until approval.",
@@ -44679,7 +44700,7 @@
     "fallback": "Meant for {meantFor}; sent to the fallback group because nobody was found."
   },
   "probationAccess": {
-    "breadcrumb": "Probation Confirmation / Configuration / Access",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Configuration / Access",
     "title": "Access",
     "intro": "Same access model as Contract Management. Line Managers get access automatically through the Direct Superiors rule. Business Partners and everyone else aren’t given access automatically: create a role below and add them as members with the right scope. System Administrators manage this page and every Probation setting; to see or act on cases they add themselves to a role like anyone else.",
     "forbidden": "Only a System Administrator or someone who manages access can open Probation access.",
@@ -50249,28 +50270,40 @@
     },
     "salary": {
       "title": "加薪明细",
-      "planPeople": "{count, plural, other {# 人}}参与 · 薪资 {payroll}/月",
-      "ofBudgetUsed": "预算已使用",
-      "usedOf": "{used} / {pool}",
-      "left": "剩余 {amount}",
-      "over": "超出 {amount}",
-      "overCategory": "某类别超支",
       "category": "预算类别",
-      "amount": "金额",
-      "hc": "人数",
       "used": "使用率",
       "merit": "绩效加薪",
       "promotion": "晋升",
       "special": "特别调整",
       "total": "合计",
-      "ofPool": "共 {pool}",
-      "matrix": "绩效加薪矩阵 · 按评级和薪酬位置"
+      "matrix": "绩效加薪矩阵 · 按评级和薪酬位置",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "已用 / 资金池",
+      "headcount": "人数"
     },
     "bonus": {
       "title": "奖金明细",
       "branch": "分行系数结构",
-      "lump": "一次性奖励 · 感谢心意",
-      "lumpSummary": "{people, plural, other {# 人获得}}公司一次性奖励。"
+      "byType": "按类型划分使用情况",
+      "type": "类型",
+      "amount": "金额",
+      "share": "占资金池 %",
+      "total": "合计",
+      "changeLump": "更改一次性奖励",
+      "pool": {
+        "title": "资金池计算依据",
+        "column": "资金池计算",
+        "targetPat": "目标 PAT (MYR)",
+        "actualPat": "实际 PAT (MYR)",
+        "achievement": "PAT达成率",
+        "targetMonths": "目标奖金月数",
+        "multiplier": "资金池系数",
+        "eligiblePayroll": "符合资格的奖金工资基数",
+        "bonusPool": "奖金池",
+        "used": "已用",
+        "balance": "余额",
+        "patHidden": "PAT 数字仅向 Group Rewards 显示。"
+      }
     },
     "people": {
       "title": "人员",

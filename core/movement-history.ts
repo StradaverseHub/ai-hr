@@ -57,7 +57,10 @@ export class MovementHistoryError extends Error{constructor(code:string){super(c
  * differs from the company the movement records for that day (assertCompanyRecordAgreesTx). The message stays the
  * import code `movement_correction_company_record:<correction date>` (Movement import rows, receipts); New Event and
  * Edit show a plain sentence naming the correction and link to its line (`versionId`, when it has one). */
-export type CorrectionCompanyConflict={eventId:string;effectiveOn:string;fields:string[];companyId:string;companyName:string|null;versionId:string|null};
+export type CorrectionCompanyConflict={eventId:string;effectiveOn:string;fields:string[];companyId:string;companyName:string|null;versionId:string|null;
+ /** Board 87938611 — the correction's latest version, which Edit and Delete act on, and whether the correction itself
+  *  allows each (the page adds the viewer's own permission). Null when the correction cannot be resolved. */
+ actions?:{eventId:string;effectiveOn:string;edit:boolean;delete:boolean}|null};
 export class CorrectionCompanyConflictError extends MovementHistoryError{
  readonly movementDate:string;
  /** The movement's type code and the tenant's own name for it (null: the shipped translation). */

@@ -609,6 +609,7 @@
     "attendanceRequestOnBehalf": "Mohon Bagi Pihak",
     "attendanceApproveOnBehalf": "Lulus Bagi Pihak",
     "moduleHrAutomation": "HR Automation",
+    "moduleEmployeeLifecycle": "Kitaran Hayat Pekerja",
     "automationWorkflows": "Workflows",
     "automationTemplates": "Templates",
     "automationGroups": "Assignment groups",
@@ -2071,6 +2072,12 @@
         "informationNeedsReview": "Pembetulan perlu disemak",
         "historyBadge": "Sejarah",
         "recordChange": {
+          "conflictEdit": "Sunting pembetulan itu",
+          "conflictDelete": "Padam pembetulan itu",
+          "unavailableLink": {
+            "hire": "Buka Betulkan butiran pengambilan",
+            "directSuperior": "Buka Penyelia Langsung"
+          },
           "kind": {
             "correction": "Maklumat dibetulkan",
             "mapping": "Struktur organisasi dikemas kini",
@@ -2091,6 +2098,21 @@
           "deletedBy": "Dipadam oleh {name} pada {date} · {reason}",
           "deletedOn": "Dipadam pada {date} · {reason}",
           "deleteReview": {
+            "historyStart": "Sejarah bermula",
+            "dependent": {
+              "lead": "Memadam pembetulan ini mengembalikan Tarikh Menyertai Kumpulan {groupJoinDate} dan memulakan sejarah pekerja pada {start}.",
+              "movement": "{event} pada {date} adalah sebelum tarikh itu. Batalkan atau tukar tarikh peristiwa itu dahulu.",
+              "correction": "Peristiwa Maklumat dibetulkan{fields} bertarikh {date} bergantung pada pembetulan ini. Padam atau sunting pembetulan itu dahulu.",
+              "salary": "Satu rekod gaji bermula pada {date}, sebelum tarikh itu. Ubah rekod gaji itu dahulu.",
+              "payroll": "Gaji untuk {periods} telah ditutup bagi bulan sebelum tarikh itu dan kekal seperti yang dikeluarkan, jadi pembetulan ini tidak boleh dipadam. Sebaliknya, betulkan Tarikh Menyertai Kumpulan dengan pembetulan baharu.",
+              "date": "{field} {date} adalah sebelum Tarikh Menyertai Kumpulan itu. Betulkan tarikh itu dahulu.",
+              "groupJoinDateChanged": "Tarikh Menyertai Kumpulan telah diubah kepada {date} selepas pembetulan ini. Betulkan Tarikh Menyertai Kumpulan sekali lagi dan bukannya memadam pembetulan ini.",
+              "probationEndDate": "Tarikh Tamat Percubaan",
+              "openMovement": "Buka peristiwa itu",
+              "openCorrection": "Buka pembetulan itu",
+              "openSalary": "Buka Gaji Pokok",
+              "openDate": "Buka butiran Pekerjaan"
+            },
             "title": "Padam peristiwa Maklumat dibetulkan ini?",
             "intro": "Pembetulan bertarikh {date} tidak akan terpakai lagi. Mulai tarikh itu rekod pekerja kembali kepada apa yang dinyatakan oleh sejarah yang tinggal.",
             "savedBy": "Disimpan oleh {name} pada {date}",
@@ -2118,7 +2140,6 @@
             "otherOwner": "Pembetulan ini direkodkan oleh skrin lain atau oleh versi sistem yang terdahulu, jadi ia tidak diubah di sini. Sebaliknya, rekodkan Pembetulan Maklumat Sahaja yang baharu.",
             "otherOwnerHire": "Pembetulan ini direkodkan melalui Betulkan butiran pengambilan. Ubahnya di sana, pada baris Diambil Bekerja.",
             "otherOwnerDirectSuperior": "Pembetulan ini direkodkan pada skrin Penyelia Langsung. Ubahnya di sana, dalam bahagian Penyelia Langsung pada tab Pekerjaan.",
-            "groupJoinDate": "Ini ialah pembetulan Tarikh Menyertai Kumpulan, yang mengalihkan permulaan setiap rekod bertarikh. Untuk mengubahnya, betulkan Tarikh Menyertai Kumpulan sekali lagi.",
             "edited": "Suntingan yang kemudian telah menggantikan versi ini. Sunting atau padam versi terkini sebaliknya.",
             "left": "Pekerja ini telah berhenti, jadi pembetulannya tidak lagi disunting atau dipadam di sini.",
             "fields": "Sunting tidak ditawarkan kerana pembetulan ini mengubah butiran yang dibetulkan melalui import Excel Pembetulan Maklumat Sahaja. Betulkannya dengan import tersebut.",
@@ -38377,7 +38398,7 @@
       },
       "mineOnly": "Showing only cases with work waiting on you.",
       "mineClear": "Show all cases",
-      "breadcrumb": "Probation Confirmation / Probation tracker",
+      "breadcrumb": "Employee Lifecycle / Probation Confirmation / Probation tracker",
       "intro": "Track employees with Probation status in Personnel Management and their confirmation progress.",
       "synced": "Synced from Personnel Management. Every employee whose status is <b>Probation</b> gets a case here automatically, including records activated before their start date.",
       "tiles": {
@@ -39525,7 +39546,7 @@
     }
   },
   "probationConfig": {
-    "crumb": "Probation Confirmation / Configuration / {page}",
+    "crumb": "Employee Lifecycle / Probation Confirmation / Configuration / {page}",
     "live": "Live",
     "preparation": "Preparation",
     "settings": {
@@ -43980,7 +44001,7 @@
     }
   },
   "automation": {
-    "crumb": "HR Automation",
+    "crumb": "On/Off Boarding / Configuration / HR Automation",
     "filterLabel": "Module",
     "done": "Done",
     "none": "None",
@@ -44481,7 +44502,7 @@
     }
   },
   "personnelPostings": {
-    "breadcrumb": "Probation Confirmation / Personnel postings",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Personnel postings",
     "title": "Personnel postings",
     "intro": "Changes to Personnel Management created by Probation workflows wait here. Approve applies the change; Edit opens the event movement in Personnel Management.",
     "rule": "Only members of the group set in Probation settings › “Who approves Personnel postings” can approve, by Approve or by Save event. Anyone who can record events can Edit; their changes wait for an approver. Nothing reaches Personnel Management until approval.",
@@ -44679,7 +44700,7 @@
     "fallback": "Meant for {meantFor}; sent to the fallback group because nobody was found."
   },
   "probationAccess": {
-    "breadcrumb": "Probation Confirmation / Configuration / Access",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Configuration / Access",
     "title": "Access",
     "intro": "Same access model as Contract Management. Line Managers get access automatically through the Direct Superiors rule. Business Partners and everyone else aren’t given access automatically: create a role below and add them as members with the right scope. System Administrators manage this page and every Probation setting; to see or act on cases they add themselves to a role like anyone else.",
     "forbidden": "Only a System Administrator or someone who manages access can open Probation access.",
@@ -50249,28 +50270,40 @@
     },
     "salary": {
       "title": "Butiran kenaikan gaji",
-      "planPeople": "{count, plural, other {# orang}} dalam larian · gaji {payroll}/bln",
-      "ofBudgetUsed": "daripada bajet digunakan",
-      "usedOf": "{used} daripada {pool}",
-      "left": "Baki {amount}",
-      "over": "Lebih {amount}",
-      "overCategory": "Melebihi satu kategori",
       "category": "Kategori bajet",
-      "amount": "Jumlah",
-      "hc": "Bil.",
       "used": "% digunakan",
       "merit": "Merit",
       "promotion": "Kenaikan pangkat",
       "special": "Pelarasan khas",
       "total": "Jumlah",
-      "ofPool": "daripada {pool}",
-      "matrix": "Matriks merit · mengikut penarafan dan kedudukan gaji"
+      "matrix": "Matriks merit · mengikut penarafan dan kedudukan gaji",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "Digunakan / dana",
+      "headcount": "Bilangan orang"
     },
     "bonus": {
       "title": "Butiran bonus",
       "branch": "Struktur faktor cawangan",
-      "lump": "Bayaran sekaligus · tanda penghargaan",
-      "lumpSummary": "{people, plural, other {# orang menerima}} bayaran sekaligus syarikat."
+      "byType": "Penggunaan mengikut jenis",
+      "type": "Jenis",
+      "amount": "Jumlah",
+      "share": "% daripada dana",
+      "total": "Jumlah keseluruhan",
+      "changeLump": "Tukar bayaran sekaligus",
+      "pool": {
+        "title": "Cara dana dibentuk",
+        "column": "Pengiraan dana",
+        "targetPat": "Sasaran PAT (MYR)",
+        "actualPat": "PAT sebenar (MYR)",
+        "achievement": "Pencapaian PAT",
+        "targetMonths": "Bulan bonus sasaran",
+        "multiplier": "Pengganda dana",
+        "eligiblePayroll": "Gaji bonus yang layak",
+        "bonusPool": "Dana bonus",
+        "used": "Digunakan",
+        "balance": "Baki",
+        "patHidden": "Angka PAT hanya ditunjukkan kepada Group Rewards."
+      }
     },
     "people": {
       "title": "Orang",

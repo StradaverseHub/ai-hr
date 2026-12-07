@@ -33,13 +33,13 @@ import {
 // 4's nav filter is next. Each pack index stays client-safe by design, so this import pulls no
 // server-only code into the bundle. See that file's header.
 import '@/packs/register-all';
-import { NAVIGATION_MODULES, NAVIGATION_SECTIONS, placeNavigation, navigationPlacement, navigationRouteOwner, type NavigationWorkspace } from '@/lib/navigation-workspaces';
+import { NAVIGATION_MODULES, NAVIGATION_SECTIONS, placeNavigation, navigationPlacement, navigationRouteOwner, navigationSubmenu, type NavigationWorkspace } from '@/lib/navigation-workspaces';
 import { usePublishNavIndex, type NavIndexEntry } from '@/components/nav-index-context';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import {isSecurityDestination} from '@/lib/security-center-navigation';
 import { openCommandBar } from '@/lib/command-bar-events';
 import { V9_SHARED_NAVIGATION } from '@/lib/lifecycle-v9-navigation';
-import { NavigationSubmenus } from '@/components/navigation-submenus';
+import { NavigationSubmenus, submenuHeading } from '@/components/navigation-submenus';
 
 import { isCollapsible, type ChildItem, type CollapsibleGroupItem, type Row, type Group } from '@/lib/navigation/shell-inventory';
 import { resolveShellNavigation, type ShellNavigationFacts } from '@/lib/navigation/shell-resolver';
@@ -207,11 +207,13 @@ export function Sidebar({
   const selectedWorkspace = workspaceChoice && availableWorkspaces.includes(workspaceChoice) ? workspaceChoice
     : routeWorkspace === 'ops' || routeWorkspace === 'strata' ? routeWorkspace : availableWorkspaces[0];
   const moduleRows: Row[] = NAVIGATION_MODULES.filter(module => module.workspace === selectedWorkspace).flatMap<Row>(module => {
+    // Board 4c00b112: the placement owner also names the submenu (and caption) a row is shown in. Presentation only:
+    // the rows are the viewer's already-authorized destinations, so the set of pages cannot change here.
     const children = NAVIGATION_SECTIONS.flatMap(section => navigation.placed.filter(row =>
       'module' in row.placement && row.placement.module === module.id && row.placement.section === section,
-    ).map(row => row.destination));
+    ).map(row => { const submenu = navigationSubmenu(row.destination.href); return submenu ? {...row.destination, ...submenu} : row.destination; }));
     if (!children.length) return [];
-    if (children.length === 1 && !['onboarding','probation','contracts','automation','rewards','attendance'].includes(module.id)) return [{...children[0],labelKey:module.labelKey}];
+    if (children.length === 1 && !['onboarding','employeeLifecycle','rewards','attendance'].includes(module.id)) return [{...children[0],labelKey:module.labelKey}];
     return [{collapsible:true,activeMatch:'children',labelKey:module.labelKey,icon:children[0].icon,
       children,tour:children.some(child=>child.tour==='nav-admin')?'nav-admin':undefined} satisfies CollapsibleGroupItem];
   });
@@ -258,9 +260,10 @@ export function Sidebar({
     if (lifecycle) return lifecycle.submenuKey;
     const placement=navigationPlacement(href);
     if (placement && 'module' in placement && placement.module === 'rewards' && placement.section === 'mine') return 'sectionManagingRewards';
-    if (placement && 'module' in placement && ['probation','contracts'].includes(placement.module) && placement.section === 'hr') return undefined;
-    // The shared HR Automation section is configuration only, so its rows need no section caption.
-    if (placement && 'module' in placement && placement.module === 'automation') return undefined;
+    // Board 4c00b112: Employee Lifecycle and HR Automation rows sit in named submenus with their own captions
+    // (navigationSubmenu), so they take no section caption.
+    if (placement && 'module' in placement && placement.module === 'employeeLifecycle') return undefined;
+    if (placement && 'module' in placement && placement.module === 'onboarding' && placement.section === 'config') return undefined;
     return placement && 'section' in placement ? `section${placement.section==='hr'?'HR':placement.section==='ai'?'AiManagement':placement.section==='config'?'Configuration':placement.section==='mine'?'Mine':'Team'}` : undefined;
   };
 
@@ -452,10 +455,10 @@ export function Sidebar({
           <nav id={kidsId} aria-label={label} className="mt-0.5 mb-1.5 ml-2.5 flex flex-col border-l border-hairline">
             {(() => { const renderChild = (child: ChildItem, index: number) => {
               const current = child.href === currentHref;
-              const heading=sectionLabel(child.href);
+              const heading=child.submenuKey?submenuHeading(children,index):sectionLabel(child.href);
               return (
                 <Fragment key={child.href}>
-                {!child.submenuKey&&heading&&heading!==sectionLabel(children[index-1]?.href??'')&&<p className="mb-0 mt-2 px-3 text-xs text-muted-foreground">{t(heading)}</p>}
+                {heading&&(child.submenuKey||heading!==sectionLabel(children[index-1]?.href??''))&&<p className="mb-0 mt-2 px-3 text-xs text-muted-foreground">{t(heading)}</p>}
                 <Link prefetchOnIntentOnly
                   key={child.href}
                   href={child.navigationHref??child.href}

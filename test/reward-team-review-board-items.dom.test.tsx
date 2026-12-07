@@ -78,6 +78,9 @@ describe('4f76a39f Team Review fixes',()=>{
  });
  it('names the company, not the business unit, in the lump-sum choices',async()=>{
   await show();
+  // a96e7457: the company lump-sum choices open from the Lump sum tile's Change button.
+  expect(screen.queryByText(en.rewards.lumpChoice.withhold)).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:en.rewards.desk.tiles.change}));
   expect(screen.getByText(en.rewards.lumpChoice.withhold)).toBeTruthy();
   expect(en.rewards.lumpChoice.withhold).toBe('Withhold for this company');
   expect(screen.getByText(en.rewards.lumpChoice.setHelp)).toBeTruthy();

@@ -26,7 +26,7 @@ import { isPartiallyApproved } from '../lib/my-leave-history';
 import { decodeCursor } from '../lib/mobile-api/v2/common';
 import { LEAVE_REQUESTS_CURSOR, LeaveRequestsCursor } from '../lib/mobile-api/v2/leave';
 import { AuthRequiredError } from '../lib/auth-errors';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 let caller: SessionContext;
@@ -40,12 +40,12 @@ const preview = await import('../app/api/mobile/v1/leave-preview/route');
 const v1leave = await import('../app/api/mobile/v1/leave/route');
 
 let base: Base;
-const TODAY = todayInKualaLumpur();
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-// The nearest Monday at least 8 days out, and nothing below runs past it by more than 18 days: the flat
-// future-leave-year gate (core/leave.ts) refuses an employee's next-year dates, so a run in the last weeks of
-// December would be refused for that reason — the same exposure every leave suite that books ahead carries.
-const MON = (() => { let d = addDays(TODAY, 8); while ((new Date(`${d}T00:00:00Z`).getUTCDay() || 7) !== 1) d = addDays(d, 1); return d; })();
+// The nearest Monday at least 8 days out, and nothing below books past it by more than 18 days. The flat
+// future-leave-year gate (core/leave.ts) refuses an employee's next-year dates, so the frame keeps every booked
+// date in the leave year the application is judged in: APPLY_ON is TODAY, or 1 January when the span would
+// cross 31 December (test/helpers/leave-booking-frame.ts). TODAY stays the real HR day — the day the database
+// stamps (appliedOn) and the route handlers judge against.
+const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 8, lastOffset: 18 });
 const week = (n: number) => ({ start: addDays(MON, 7 * n), end: addDays(MON, 7 * n + 4) });
 const URL0 = 'https://hr.example.com/api/mobile/v2/leave/requests';
 
@@ -68,10 +68,10 @@ const receipts = () => owner.db.select({ id: schema.domainEvent.id }).from(schem
 
 let employee: Awaited<ReturnType<typeof hire>>, manager: Awaited<ReturnType<typeof hire>>, hr: Awaited<ReturnType<typeof hire>>;
 const apply = (n: number) =>
-  requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: week(n).start, endDate: week(n).end, today: TODAY }).then((r) => r.leaveRequestId);
+  requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: week(n).start, endDate: week(n).end, today: APPLY_ON }).then((r) => r.leaveRequestId);
 /** A one-day request on MON + n (paging needs many rows, and a short horizon). */
 const applyDay = (n: number) =>
-  requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: addDays(MON, n), endDate: addDays(MON, n), today: TODAY }).then((r) => r.leaveRequestId);
+  requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: addDays(MON, n), endDate: addDays(MON, n), today: APPLY_ON }).then((r) => r.leaveRequestId);
 async function approve(id: string) {
   while ((await statusOf(id)) === 'pending') {
     const [step] = await owner.db.select({ i: schema.leaveApprovalStep.stepIndex }).from(schema.leaveApprovalStep).where(and(eq(schema.leaveApprovalStep.leaveRequestId, id), eq(schema.leaveApprovalStep.status, 'pending'))).orderBy(schema.leaveApprovalStep.stepIndex).limit(1);
@@ -176,6 +176,7 @@ describe('detail', () => {
       { level: 2, kindLabel: expect.any(String), status: 'approved', names: ['Hana HR'], decidedAt: expect.any(String) },
     ]);
     const [row] = (await listLeaveRequestsPage(employee.ctx, { employmentIds: [employee.employmentId], ids: [approved], limit: 1, offset: 0 })).rows;
+    // Judged on the real day, as the route handler judges it.
     const offer = (await employeeCancelOffers(employee.ctx, [row], TODAY)).get(approved);
     expect(offer, 'the whole future approved week').toHaveLength(5);
     expect(a.body.request.actions).toEqual({ withdraw: false, cancelDates: offer });
@@ -273,7 +274,7 @@ describe('v1 additive: hourly preview and the entitlement notice text', () => {
       const day = addDays(MON, i);
       const command = { requestId: randomUUID(), leaveTypeId: base.annualLeaveTypeId, startDate: day, endDate: day, durationType: 'hourly', fromTime, toTime };
       const shown = await previewOf(command);
-      const submitted = await requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: day, endDate: day, durationType: 'hourly', fromTime, toTime, today: TODAY });
+      const submitted = await requestLeave(employee.ctx, { employmentId: employee.employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: day, endDate: day, durationType: 'hourly', fromTime, toTime, today: APPLY_ON });
       expect(shown.days, `${fromTime}–${toTime}`).toBe(submitted.days);
     }
     const day = addDays(MON, 7);

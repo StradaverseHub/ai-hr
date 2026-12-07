@@ -2,10 +2,8 @@
 import { useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Card } from '@/components/ui';
-import { formatMoney } from '@/lib/money';
 import { useReviewDesk } from './review-desk';
-
-const money = (cents: number, locale: string) => formatMoney(cents === 0 ? 0 : cents / 100, 'MYR', locale);
+import { deskMoney as money } from './salary-increase-table';
 const toneText: Record<BudgetTone, string> = { ok: 'text-emerald-800 dark:text-emerald-300', near: 'text-amber-800 dark:text-amber-200', over: 'text-destructive' };
 const toneBar: Record<BudgetTone, string> = { ok: 'bg-emerald-700 dark:bg-emerald-500', near: 'bg-amber-600', over: 'bg-destructive' };
 

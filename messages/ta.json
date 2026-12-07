@@ -609,6 +609,7 @@
     "attendanceRequestOnBehalf": "சார்பாக கோரிக்கை",
     "attendanceApproveOnBehalf": "சார்பாக ஒப்புதல்",
     "moduleHrAutomation": "HR Automation",
+    "moduleEmployeeLifecycle": "ஊழியர் வாழ்க்கைச் சுழற்சி",
     "automationWorkflows": "Workflows",
     "automationTemplates": "Templates",
     "automationGroups": "Assignment groups",
@@ -2071,6 +2072,12 @@
         "informationNeedsReview": "திருத்தத்திற்கு மதிப்பாய்வு தேவை",
         "historyBadge": "வரலாறு",
         "recordChange": {
+          "conflictEdit": "அந்தத் திருத்தத்தைத் திருத்து",
+          "conflictDelete": "அந்தத் திருத்தத்தை நீக்கு",
+          "unavailableLink": {
+            "hire": "பணியமர்த்தல் விவரங்களைத் திருத்து என்பதைத் திற",
+            "directSuperior": "நேரடி மேலதிகாரியைத் திற"
+          },
           "kind": {
             "correction": "தகவல் திருத்தப்பட்டது",
             "mapping": "நிறுவன அமைப்பு புதுப்பிக்கப்பட்டது",
@@ -2091,6 +2098,21 @@
           "deletedBy": "{name} {date} அன்று நீக்கினார் · {reason}",
           "deletedOn": "{date} அன்று நீக்கப்பட்டது · {reason}",
           "deleteReview": {
+            "historyStart": "வரலாறு தொடங்கும் தேதி",
+            "dependent": {
+              "lead": "இந்தத் திருத்தத்தை நீக்கினால், குழுமத்தில் சேர்ந்த தேதி {groupJoinDate} மீண்டும் வரும்; ஊழியரின் வரலாறு {start} அன்று தொடங்கும்.",
+              "movement": "{date} அன்று உள்ள {event} அந்தத் தேதிக்கு முன் உள்ளது. முதலில் அந்த நிகழ்வைத் திரும்பப் பெறவும் அல்லது அதன் தேதியை மாற்றவும்.",
+              "correction": "{date} தேதியிட்ட தகவல் திருத்தப்பட்டது நிகழ்வு{fields} இந்தத் திருத்தத்தைச் சார்ந்துள்ளது. முதலில் அந்தத் திருத்தத்தை நீக்கவும் அல்லது திருத்தவும்.",
+              "salary": "ஒரு சம்பளப் பதிவு {date} அன்று, அந்தத் தேதிக்கு முன் தொடங்குகிறது. முதலில் அந்தச் சம்பளப் பதிவை மாற்றவும்.",
+              "payroll": "அந்தத் தேதிக்கு முந்தைய மாதத்திற்கான {periods} சம்பளப் பட்டியல் மூடப்பட்டு, வழங்கப்பட்டபடியே இருக்கும்; எனவே இந்தத் திருத்தத்தை நீக்க முடியாது. அதற்குப் பதிலாக புதிய திருத்தத்தின் மூலம் குழுமத்தில் சேர்ந்த தேதியைத் திருத்தவும்.",
+              "date": "{field} {date} அந்தக் குழுமத்தில் சேர்ந்த தேதிக்கு முன் உள்ளது. முதலில் அந்தத் தேதியைத் திருத்தவும்.",
+              "groupJoinDateChanged": "இந்தத் திருத்தத்திற்குப் பிறகு குழுமத்தில் சேர்ந்த தேதி {date} ஆக மாற்றப்பட்டது. இந்தத் திருத்தத்தை நீக்குவதற்குப் பதிலாக குழுமத்தில் சேர்ந்த தேதியை மீண்டும் திருத்தவும்.",
+              "probationEndDate": "தகுதிகாண் முடிவுத் தேதி",
+              "openMovement": "அந்த நிகழ்வைத் திற",
+              "openCorrection": "அந்தத் திருத்தத்தைத் திற",
+              "openSalary": "அடிப்படைச் சம்பளத்தைத் திற",
+              "openDate": "வேலைவாய்ப்பு விவரங்களைத் திற"
+            },
             "title": "இந்த \"தகவல் திருத்தப்பட்டது\" நிகழ்வை நீக்கவா?",
             "intro": "{date} தேதியிட்ட திருத்தம் இனி பொருந்தாது. அந்தத் தேதியிலிருந்து பணியாளர் பதிவு மீதமுள்ள வரலாறு கூறுவதற்குத் திரும்பும்.",
             "savedBy": "{name} {date} அன்று சேமித்தார்",
@@ -2118,7 +2140,6 @@
             "otherOwner": "இந்தத் திருத்தம் வேறொரு திரையால் அல்லது அமைப்பின் முந்தைய பதிப்பால் பதிவு செய்யப்பட்டது, எனவே இங்கு மாற்றப்படாது. அதற்குப் பதிலாகப் புதிய தகவல் மட்டும் திருத்தத்தைப் பதிவு செய்யவும்.",
             "otherOwnerHire": "இந்தத் திருத்தம் பணியமர்த்தல் விவரங்களைத் திருத்து மூலம் பதிவு செய்யப்பட்டது. அதை அங்கே, பணியமர்த்தப்பட்டார் வரியில் மாற்றவும்.",
             "otherOwnerDirectSuperior": "இந்தத் திருத்தம் நேரடி மேலதிகாரி திரையில் பதிவு செய்யப்பட்டது. அதை அங்கே, வேலைவாய்ப்பு தாவலின் நேரடி மேலதிகாரி பகுதியில் மாற்றவும்.",
-            "groupJoinDate": "இது குழுமத்தில் சேர்ந்த தேதி திருத்தம்; இது தேதியிட்ட ஒவ்வொரு பதிவின் தொடக்கத்தையும் நகர்த்தியது. இதை மாற்ற, குழுமத்தில் சேர்ந்த தேதியை மீண்டும் திருத்தவும்.",
             "edited": "பிந்தைய திருத்தம் இந்தப் பதிப்பை மாற்றியமைத்தது. அதற்குப் பதிலாகச் சமீபத்திய பதிப்பைத் திருத்தவும் அல்லது நீக்கவும்.",
             "left": "இந்தப் பணியாளர் வெளியேறிவிட்டார், எனவே அவரது திருத்தங்கள் இனி இங்கு திருத்தப்படவோ நீக்கப்படவோ மாட்டாது.",
             "fields": "இந்தத் திருத்தம் தகவல் மட்டும் திருத்த Excel இறக்குமதி மூலம் திருத்தப்படும் விவரங்களை மாற்றியதால் திருத்து வழங்கப்படவில்லை. அவற்றை அந்த இறக்குமதி மூலம் திருத்தவும்.",
@@ -38377,7 +38398,7 @@
       },
       "mineOnly": "Showing only cases with work waiting on you.",
       "mineClear": "Show all cases",
-      "breadcrumb": "Probation Confirmation / Probation tracker",
+      "breadcrumb": "Employee Lifecycle / Probation Confirmation / Probation tracker",
       "intro": "Track employees with Probation status in Personnel Management and their confirmation progress.",
       "synced": "Synced from Personnel Management. Every employee whose status is <b>Probation</b> gets a case here automatically, including records activated before their start date.",
       "tiles": {
@@ -39525,7 +39546,7 @@
     }
   },
   "probationConfig": {
-    "crumb": "Probation Confirmation / Configuration / {page}",
+    "crumb": "Employee Lifecycle / Probation Confirmation / Configuration / {page}",
     "live": "Live",
     "preparation": "Preparation",
     "settings": {
@@ -43980,7 +44001,7 @@
     }
   },
   "automation": {
-    "crumb": "HR Automation",
+    "crumb": "On/Off Boarding / Configuration / HR Automation",
     "filterLabel": "Module",
     "done": "Done",
     "none": "None",
@@ -44481,7 +44502,7 @@
     }
   },
   "personnelPostings": {
-    "breadcrumb": "Probation Confirmation / Personnel postings",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Personnel postings",
     "title": "Personnel postings",
     "intro": "Changes to Personnel Management created by Probation workflows wait here. Approve applies the change; Edit opens the event movement in Personnel Management.",
     "rule": "Only members of the group set in Probation settings › “Who approves Personnel postings” can approve, by Approve or by Save event. Anyone who can record events can Edit; their changes wait for an approver. Nothing reaches Personnel Management until approval.",
@@ -44679,7 +44700,7 @@
     "fallback": "Meant for {meantFor}; sent to the fallback group because nobody was found."
   },
   "probationAccess": {
-    "breadcrumb": "Probation Confirmation / Configuration / Access",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Configuration / Access",
     "title": "Access",
     "intro": "Same access model as Contract Management. Line Managers get access automatically through the Direct Superiors rule. Business Partners and everyone else aren’t given access automatically: create a role below and add them as members with the right scope. System Administrators manage this page and every Probation setting; to see or act on cases they add themselves to a role like anyone else.",
     "forbidden": "Only a System Administrator or someone who manages access can open Probation access.",
@@ -50249,28 +50270,40 @@
     },
     "salary": {
       "title": "ஊதிய உயர்வு விவரம்",
-      "planPeople": "ஓட்டத்தில் {count, plural, one {# நபர்} other {# நபர்கள்}} · சம்பளம் {payroll}/மாதம்",
-      "ofBudgetUsed": "பட்ஜெட் பயன்படுத்தப்பட்டது",
-      "usedOf": "{pool} இல் {used}",
-      "left": "{amount} மீதம்",
-      "over": "{amount} அதிகம்",
-      "overCategory": "ஒரு வகையில் மீறியது",
       "category": "பட்ஜெட் வகை",
-      "amount": "தொகை",
-      "hc": "எண்ணிக்கை",
       "used": "% பயன்பாடு",
       "merit": "தகுதி",
       "promotion": "பதவி உயர்வு",
       "special": "சிறப்பு சரிசெய்தல்",
       "total": "மொத்தம்",
-      "ofPool": "{pool} இல்",
-      "matrix": "தகுதி அணி · மதிப்பீடு மற்றும் ஊதிய நிலை வாரியாக"
+      "matrix": "தகுதி அணி · மதிப்பீடு மற்றும் ஊதிய நிலை வாரியாக",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "பயன்படுத்தியது / நிதி",
+      "headcount": "நபர் எண்ணிக்கை"
     },
     "bonus": {
       "title": "போனஸ் விவரம்",
       "branch": "கிளைக் காரணி அமைப்பு",
-      "lump": "மொத்தத் தொகை · பாராட்டுச் சின்னம்",
-      "lumpSummary": "{people, plural, one {# நபர்} other {# நபர்கள்}} நிறுவன மொத்தத் தொகையைப் பெறுகின்றனர்."
+      "byType": "வகைப்படி பயன்பாடு",
+      "type": "வகை",
+      "amount": "தொகை",
+      "share": "நிதியில் %",
+      "total": "மொத்தம்",
+      "changeLump": "மொத்தத் தொகையை மாற்று",
+      "pool": {
+        "title": "நிதி உருவாகும் விதம்",
+        "column": "நிதிக் கணக்கீடு",
+        "targetPat": "இலக்கு PAT (MYR)",
+        "actualPat": "உண்மையான PAT (MYR)",
+        "achievement": "PAT அடைவு",
+        "targetMonths": "இலக்கு போனஸ் மாதங்கள்",
+        "multiplier": "நிதிப் பெருக்கி",
+        "eligiblePayroll": "போனஸ் தகுதியுள்ள ஊதிய அடிப்படை",
+        "bonusPool": "போனஸ் நிதி",
+        "used": "பயன்படுத்தியது",
+        "balance": "மீதம்",
+        "patHidden": "PAT எண்கள் Group Rewards-க்கு மட்டுமே காட்டப்படும்."
+      }
     },
     "people": {
       "title": "நபர்கள்",

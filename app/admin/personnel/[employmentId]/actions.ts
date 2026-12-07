@@ -14,7 +14,7 @@ import { correctDirectSuperiorPeriod } from '@/core/direct-superior-periods';
 import { DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError, ReportingCycleError } from '@/core/org';
 // Board eb01800b — a refusal that names the later assignment record and links to its line.
 import { AssignmentBeforeCurrentStartError, ReportingLineAfterTerminationError } from '@/core/org';
-import { assignmentBlockedMessage, correctionCompanyConflictMessage, withMovementRecordMarker } from '@/lib/assignment-blocked-message';
+import { assignmentBlockedMessage, correctionCompanyConflictMessage, withMovementRecordMarker, withMovementRefusalLink } from '@/lib/assignment-blocked-message';
 import { movementKindLabel } from '@/lib/movement-kind-label';
 import { reportingLineBlockedMessage, withReportingLineBlockedLink } from '@/lib/reporting-line-blocked-message';
 import { reportingLinesFor } from '@/core/read';
@@ -1048,8 +1048,12 @@ function withReportingLineLink(e: unknown, message: string): string {
   const lines = reportingLineBlockedSource(e);
   return lines ? withReportingLineBlockedLink(message, lines.blockers) : message;
 }
-/** Board 43b22d5e — "Go to this record" on the conflicting correction's Employment History line, when it has one. */
+/** Board 43b22d5e — "Go to this record" on the conflicting correction's Employment History line, when it has one.
+ *  Board 87938611 — the correction's own Edit and Delete instead, when the correction allows either (the refusal
+ *  text adds the viewer's permission), so HR can fix it in one step. */
 function withCorrectionConflictLink(conflict: NonNullable<ReturnType<typeof correctionConflictSource>>, message: string): string {
+  const actions = conflict.correction.actions;
+  if (actions && (actions.edit || actions.delete)) return withMovementRefusalLink(message, { kind: 'correction', id: actions.eventId, effectiveOn: actions.effectiveOn, edit: actions.edit, delete: actions.delete, versionId: conflict.correction.versionId });
   return conflict.correction.versionId ? withMovementRecordMarker(message, conflict.correction.versionId) : message;
 }
 /** Board 43b22d5e — the inline Edit refusal: a conflicting correction's line, else the reporting line (2f9404ea). */

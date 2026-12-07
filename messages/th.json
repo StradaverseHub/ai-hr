@@ -609,6 +609,7 @@
     "attendanceRequestOnBehalf": "ยื่นคำขอแทน",
     "attendanceApproveOnBehalf": "อนุมัติแทน",
     "moduleHrAutomation": "HR Automation",
+    "moduleEmployeeLifecycle": "วงจรชีวิตพนักงาน",
     "automationWorkflows": "Workflows",
     "automationTemplates": "Templates",
     "automationGroups": "Assignment groups",
@@ -2071,6 +2072,12 @@
         "informationNeedsReview": "ต้องตรวจสอบการแก้ไข",
         "historyBadge": "ประวัติ",
         "recordChange": {
+          "conflictEdit": "แก้ไขรายการแก้ไขนั้น",
+          "conflictDelete": "ลบรายการแก้ไขนั้น",
+          "unavailableLink": {
+            "hire": "เปิดแก้ไขรายละเอียดการเข้าทำงาน",
+            "directSuperior": "เปิดหัวหน้างานโดยตรง"
+          },
           "kind": {
             "correction": "แก้ไขข้อมูลแล้ว",
             "mapping": "ปรับปรุงโครงสร้างองค์กรแล้ว",
@@ -2091,6 +2098,21 @@
           "deletedBy": "ลบโดย {name} เมื่อ {date} · {reason}",
           "deletedOn": "ลบเมื่อ {date} · {reason}",
           "deleteReview": {
+            "historyStart": "ประวัติเริ่มต้น",
+            "dependent": {
+              "lead": "การลบรายการแก้ไขนี้จะคืนวันที่เริ่มงานในกลุ่มเป็น {groupJoinDate} และเริ่มประวัติของพนักงานในวันที่ {start}",
+              "movement": "{event} ในวันที่ {date} อยู่ก่อนวันที่ดังกล่าว โปรดยกเลิกหรือเปลี่ยนวันที่ของเหตุการณ์นั้นก่อน",
+              "correction": "เหตุการณ์แก้ไขข้อมูลแล้ว{fields} ลงวันที่ {date} ขึ้นอยู่กับรายการแก้ไขนี้ โปรดลบหรือแก้ไขรายการแก้ไขนั้นก่อน",
+              "salary": "มีรายการเงินเดือนที่เริ่มในวันที่ {date} ซึ่งอยู่ก่อนวันที่ดังกล่าว โปรดเปลี่ยนรายการเงินเดือนนั้นก่อน",
+              "payroll": "เงินเดือนสำหรับ {periods} ปิดแล้วสำหรับเดือนก่อนวันที่ดังกล่าวและคงไว้ตามที่ออก จึงไม่สามารถลบรายการแก้ไขนี้ได้ โปรดแก้ไขวันที่เริ่มงานในกลุ่มด้วยรายการแก้ไขใหม่แทน",
+              "date": "{field} {date} อยู่ก่อนวันที่เริ่มงานในกลุ่มดังกล่าว โปรดแก้ไขวันที่นั้นก่อน",
+              "groupJoinDateChanged": "วันที่เริ่มงานในกลุ่มถูกเปลี่ยนเป็น {date} หลังจากรายการแก้ไขนี้ โปรดแก้ไขวันที่เริ่มงานในกลุ่มอีกครั้งแทนการลบรายการแก้ไขนี้",
+              "probationEndDate": "วันที่สิ้นสุดทดลองงาน",
+              "openMovement": "เปิดเหตุการณ์นั้น",
+              "openCorrection": "เปิดรายการแก้ไขนั้น",
+              "openSalary": "เปิดเงินเดือนพื้นฐาน",
+              "openDate": "เปิดรายละเอียดการจ้างงาน"
+            },
             "title": "ลบเหตุการณ์ \"แก้ไขข้อมูลแล้ว\" นี้หรือไม่",
             "intro": "การแก้ไขข้อมูลลงวันที่ {date} จะไม่มีผลอีกต่อไป ตั้งแต่วันนั้นบันทึกของพนักงานจะกลับไปเป็นตามประวัติที่เหลืออยู่",
             "savedBy": "บันทึกโดย {name} เมื่อ {date}",
@@ -2118,7 +2140,6 @@
             "otherOwner": "การแก้ไขนี้บันทึกโดยหน้าจออื่นหรือโดยระบบเวอร์ชันก่อนหน้า จึงไม่เปลี่ยนแปลงที่นี่ โปรดบันทึกการแก้ไขเฉพาะข้อมูลรายการใหม่แทน",
             "otherOwnerHire": "การแก้ไขนี้บันทึกผ่านแก้ไขรายละเอียดการเข้าทำงาน โปรดเปลี่ยนที่นั่น ในบรรทัดเข้าทำงาน",
             "otherOwnerDirectSuperior": "การแก้ไขนี้บันทึกในหน้าจอหัวหน้างานโดยตรง โปรดเปลี่ยนที่นั่น ในส่วนหัวหน้างานโดยตรงของแท็บการจ้างงาน",
-            "groupJoinDate": "นี่คือการแก้ไขวันที่เข้าร่วมกลุ่ม ซึ่งได้ย้ายวันเริ่มต้นของทุกรายการที่มีวันที่ หากต้องการเปลี่ยน โปรดแก้ไขวันที่เข้าร่วมกลุ่มอีกครั้ง",
             "edited": "การแก้ไขภายหลังได้แทนที่เวอร์ชันนี้แล้ว โปรดแก้ไขหรือลบเวอร์ชันล่าสุดแทน",
             "left": "พนักงานลาออกแล้ว จึงไม่แก้ไขหรือลบการแก้ไขข้อมูลของพนักงานที่นี่อีก",
             "fields": "ไม่มีแก้ไขให้ใช้ เนื่องจากการแก้ไขนี้เปลี่ยนรายละเอียดที่แก้ไขผ่านการนำเข้า Excel การแก้ไขเฉพาะข้อมูล โปรดแก้ไขด้วยการนำเข้าดังกล่าว",
@@ -38377,7 +38398,7 @@
       },
       "mineOnly": "Showing only cases with work waiting on you.",
       "mineClear": "Show all cases",
-      "breadcrumb": "Probation Confirmation / Probation tracker",
+      "breadcrumb": "Employee Lifecycle / Probation Confirmation / Probation tracker",
       "intro": "Track employees with Probation status in Personnel Management and their confirmation progress.",
       "synced": "Synced from Personnel Management. Every employee whose status is <b>Probation</b> gets a case here automatically, including records activated before their start date.",
       "tiles": {
@@ -39525,7 +39546,7 @@
     }
   },
   "probationConfig": {
-    "crumb": "Probation Confirmation / Configuration / {page}",
+    "crumb": "Employee Lifecycle / Probation Confirmation / Configuration / {page}",
     "live": "Live",
     "preparation": "Preparation",
     "settings": {
@@ -43980,7 +44001,7 @@
     }
   },
   "automation": {
-    "crumb": "HR Automation",
+    "crumb": "On/Off Boarding / Configuration / HR Automation",
     "filterLabel": "Module",
     "done": "Done",
     "none": "None",
@@ -44481,7 +44502,7 @@
     }
   },
   "personnelPostings": {
-    "breadcrumb": "Probation Confirmation / Personnel postings",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Personnel postings",
     "title": "Personnel postings",
     "intro": "Changes to Personnel Management created by Probation workflows wait here. Approve applies the change; Edit opens the event movement in Personnel Management.",
     "rule": "Only members of the group set in Probation settings › “Who approves Personnel postings” can approve, by Approve or by Save event. Anyone who can record events can Edit; their changes wait for an approver. Nothing reaches Personnel Management until approval.",
@@ -44679,7 +44700,7 @@
     "fallback": "Meant for {meantFor}; sent to the fallback group because nobody was found."
   },
   "probationAccess": {
-    "breadcrumb": "Probation Confirmation / Configuration / Access",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Configuration / Access",
     "title": "Access",
     "intro": "Same access model as Contract Management. Line Managers get access automatically through the Direct Superiors rule. Business Partners and everyone else aren’t given access automatically: create a role below and add them as members with the right scope. System Administrators manage this page and every Probation setting; to see or act on cases they add themselves to a role like anyone else.",
     "forbidden": "Only a System Administrator or someone who manages access can open Probation access.",
@@ -50249,28 +50270,40 @@
     },
     "salary": {
       "title": "รายละเอียดการขึ้นเงินเดือน",
-      "planPeople": "{count, plural, other {# คน}}ในรอบ · เงินเดือน {payroll}/เดือน",
-      "ofBudgetUsed": "ของงบประมาณที่ใช้",
-      "usedOf": "{used} จาก {pool}",
-      "left": "เหลือ {amount}",
-      "over": "เกิน {amount}",
-      "overCategory": "เกินในบางหมวด",
       "category": "หมวดงบประมาณ",
-      "amount": "จำนวน",
-      "hc": "คน",
       "used": "% ที่ใช้",
       "merit": "ตามผลงาน",
       "promotion": "เลื่อนตำแหน่ง",
       "special": "ปรับพิเศษ",
       "total": "รวม",
-      "ofPool": "จาก {pool}",
-      "matrix": "เมทริกซ์ขึ้นตามผลงาน · ตามระดับประเมินและตำแหน่งค่าจ้าง"
+      "matrix": "เมทริกซ์ขึ้นตามผลงาน · ตามระดับประเมินและตำแหน่งค่าจ้าง",
+      "usedPool": "{used} / {pool}",
+      "usedOfPool": "ใช้ไป / วงเงิน",
+      "headcount": "จำนวนคน"
     },
     "bonus": {
       "title": "รายละเอียดโบนัส",
       "branch": "โครงสร้างปัจจัยสาขา",
-      "lump": "เงินก้อน · ของขวัญแสดงความขอบคุณ",
-      "lumpSummary": "{people, plural, other {# คนได้รับ}}เงินก้อนของบริษัท"
+      "byType": "การใช้วงเงินตามประเภท",
+      "type": "ประเภท",
+      "amount": "จำนวนเงิน",
+      "share": "% ของวงเงิน",
+      "total": "รวม",
+      "changeLump": "เปลี่ยนเงินก้อน",
+      "pool": {
+        "title": "ที่มาของวงเงิน",
+        "column": "การคำนวณวงเงิน",
+        "targetPat": "PAT เป้าหมาย (MYR)",
+        "actualPat": "PAT จริง (MYR)",
+        "achievement": "ผลสำเร็จ PAT",
+        "targetMonths": "เดือนโบนัสเป้าหมาย",
+        "multiplier": "ตัวคูณวงเงิน",
+        "eligiblePayroll": "ฐานเงินเดือนที่มีสิทธิ์โบนัส",
+        "bonusPool": "วงเงินโบนัส",
+        "used": "ใช้ไป",
+        "balance": "คงเหลือ",
+        "patHidden": "ตัวเลข PAT แสดงเฉพาะ Group Rewards"
+      }
     },
     "people": {
       "title": "บุคคล",

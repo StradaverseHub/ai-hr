@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {BookOpen,History,Settings,Sparkles,Upload} from 'lucide-react';
-import {getLocale,getTranslations} from 'next-intl/server';
+import {getTranslations} from 'next-intl/server';
 import type {SessionContext} from '@/db/client';
 import {ErrorBanner,Field,inputCls} from '@/components/ui';
 import {ScopedCommandIndex} from '@/components/scoped-command-index';
@@ -15,9 +15,6 @@ import {rewardTeamPeople,rewardTeamTabs,REWARD_TEAM_ACTION,rewardReturnTargets} 
 import {rewardVisibleCompanies} from '@/packs/rewards/access-policy';
 import {getScopeIds} from '@/lib/scope';
 import {DuePill,HomePill} from '../../home/pills';
-import {BonusBudgetCards} from '../bonus-budget';
-import {UnitLumpSum} from '../lump-sum';
-import {BonusPoolWorking} from '../desk/bonus-pool-working';
 import {changedRewardMatrixCells} from '../desk/reference-matrix';
 import {ReviewDeskProvider} from '../desk/review-desk';
 import {SaveStatus,StaleBanner} from '../desk/header-actions';
@@ -32,6 +29,7 @@ import {DataUpdateBanner} from './data-update-banner';
 import {TeamPeopleTable,type TeamSortKey} from './people-table';
 import {TeamPersonCard} from './person-card';
 import {BonusSection,SalarySection} from './sections';
+import {BonusPoolTable,BonusTypeTable,TileLumpSum,type PoolPat} from './detail-tables';
 
 /** 37f82412 kept: large reviews show 50 people per page; filters and search look across the whole review. */
 const PAGE_SIZE=50;
@@ -49,7 +47,7 @@ const SORTS:readonly TeamSortKey[]=['name','grade','basic','merit','total','newB
  */
 export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardView;sp:TeamSearch;s:SessionContext;scopeIds:string[];setupHref?:string|null}){
  const {unit}=v,unitId=unit.id;
- const t=await getTranslations('rewardTeamReview'),r=await getTranslations('rewards'),h=await getTranslations('rewardHome'),locale=await getLocale();
+ const t=await getTranslations('rewardTeamReview'),r=await getTranslations('rewards'),h=await getTranslations('rewardHome');
  const people=await rewardTeamPeople(s,unitId);
  // Tabs use the Home's scope (whole-group roles: every company; others: the companies chosen in the scope picker).
  const visible=await rewardVisibleCompanies(s),allowed=visible.map(c=>c.id);
@@ -111,6 +109,12 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
  const due=v.due&&unit.status!=='approved'&&unit.status!=='posted'?rewardHomeDue(v.due,today):null;
  const caseLinesHidden=!roles.some(role=>role==='gr'||role==='pbp'||role==='ctro'||role==='ec');
  const editable=unit.status==='draft'&&v.canEdit;
+ // a96e7457: the company lump sum is changed from the Lump sum tile, by the people the lump-sum owner lets change it.
+ const lumpEditable=editable&&!v.uploaded;
+ // a96e7457: "How the pool is built" for Group Rewards, the CTRO and EC (the projection's full view of this review);
+ // the PAT inputs only where the projection gives them (it withholds PAT from everyone but Group Rewards).
+ const poolVisible=v.fullView&&roles.some(role=>role==='gr'||role==='ctro'||role==='ec');
+ const pat:PoolPat=poolVisible&&roles.includes('gr')&&v.suggestion?{targetCents:unit.policy.patTarget,actualCents:unit.policy.patActual,achievementBp:v.suggestion.achievementBp,poolMultiplierBp:v.suggestion.poolMultiplierBp}:null;
  const fields=<><input type="hidden" name="unitId" value={unitId}/><input type="hidden" name="revision" value={unit.revision}/></>;
  const policy=unit.policy,defaults=defaultPolicy(policy.year);
  const scope=r('unitBonus.appliesOnlyTo',{company:v.companyName,unit:v.name});
@@ -157,7 +161,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
   {v.returned&&<p role="note" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{t('notes.returned',{reason:v.returned.reason})}</p>}
   <OverrideReason/>
   {viewOnly&&<p role="note" className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{roles.every(role=>role==='pbp'||role==='payroll')?t('notes.viewOnlyRole'):unit.status==='approved'||unit.status==='posted'?t('notes.locked'):t('notes.viewOnlyStep',{stage:stage?h(`stage.${stage}`):r(`stages.${unit.status}`)})}</p>}
-  <SummaryTiles lumpEditor={null}/>
+  <SummaryTiles lumpEditor={lumpEditable?<TileLumpSum value={{unitId,companyName:v.companyName,scope,editable:lumpEditable,suggestedLumpCents:v.suggestedLumpCents,lumpUnitCents:policy.lumpUnitCents,reason:policy.lumpReason??null,decision:v.lumpDecision}}/>:null}/>
   <div className="min-w-0 space-y-4">
     <section id="people" className="scroll-mt-6 space-y-3">
      <h2 className="text-lg font-semibold">{t('people.title')}</h2>
@@ -184,18 +188,14 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
     <div className="space-y-3" data-team-details>
      <SalarySection matrix={matrix} open={!!sp.open&&sp.open.split(',').includes('salary')}/>
      <BonusSection open={!!sp.open&&sp.open.split(',').includes('bonus')}>
-      <div className="space-y-4">
-       <BonusBudgetCards value={v} t={key=>r(key)} locale={locale} hideWorking={!v.fullView} hideSetupStates={!v.fullView}/>
+       <BonusTypeTable/>
        {policy.bonusStructure==='branch'&&<section className="space-y-2 overflow-x-auto"><h3 className="font-semibold">{t('bonus.branch')}</h3>
         <table className="w-full text-sm"><caption className="pb-2 text-left text-xs text-muted-foreground">{r('branchGrid.factors')}</caption><thead><tr><th scope="col" className="px-2 py-1 text-left text-xs">{r('branchGrid.segment')}</th>{performances.map(k=><th key={k} scope="col" className="px-2 py-1 text-center text-xs">{k}</th>)}</tr></thead>
          <tbody className="divide-y divide-border">{Object.entries(policy.branchFactors).map(([segment,values])=><tr key={segment}><th scope="row" className="px-2 py-1 text-left">{segment}</th>{values.map((n,i)=><td key={i} className="px-2 py-1 text-center tabular-nums">{(n/10000).toFixed(2)}</td>)}</tr>)}</tbody></table>
         <table className="w-full text-sm"><caption className="pb-2 text-left text-xs text-muted-foreground">{r('branchGrid.ratings')}</caption><tbody className="divide-y divide-border">{Object.entries(policy.branchRatings).map(([branch,rating])=><tr key={branch}><th scope="row" className="px-2 py-1 text-left">{branch}</th><td className="px-2 py-1">{rating}</td></tr>)}</tbody></table>
        </section>}
-       <section className="space-y-2 rounded-lg border border-border p-4"><h3 className="font-semibold">{t('bonus.lump')}</h3>
-        {editable?<UnitLumpSum value={{unitId,revision:unit.revision,companyName:v.companyName,scope,editable,suggestedLumpCents:v.suggestedLumpCents,lumpUnitCents:policy.lumpUnitCents,reason:policy.lumpReason??null,decision:v.lumpDecision}}/>
-         :<p className="text-sm">{t('bonus.lumpSummary',{people:v.budgets.standard.lumpCount+v.budgets.h.lumpCount})}</p>}</section>
-       {v.fullView&&<BonusPoolWorking value={v}/>}
-      </div>
+       {poolVisible&&<BonusPoolTable pat={pat} targetMonthsBp={policy.targetMonthsBp}/>}
+       {policy.exemptReason&&<p className="text-sm">{r('exemptionReason')}: {policy.exemptReason}</p>}
      </BonusSection>
     </div>
     {/* Payroll loads the approved pack (H1: Post appears only when postRewardUnit's own predicate says it would succeed). */}

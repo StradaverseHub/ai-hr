@@ -12,11 +12,12 @@ vi.mock('../components/intent-link',async()=>{
 });
 const {Sidebar}=await import('../components/sidebar');
 afterEach(async()=>{cleanup();document.documentElement.removeAttribute('data-ui-theme');document.documentElement.classList.remove('dark');document.body.style.margin='';await page.viewport(1280,720);});
-// The shared HR Automation area owns the three builders and native-authorized On/Off Boarding settings.
-// Module Access stays within On/Off Boarding; legacy builder URLs remain compatible.
+// The shared HR Automation area owns the three builders and native-authorized On/Off Boarding settings. Since board
+// 4c00b112 it is On/Off Boarding › Configuration, after Module Access; legacy builder URLs remain compatible.
+const configurationDestinations=['/automation/workflows','/automation/templates','/automation/groups','/lifecycle/v9?view=settings'];
 const expectedDestinations=[
  '/lifecycle/v9','/lifecycle/v9?view=onbChecklists','/lifecycle/v9?view=leavers',
- '/lifecycle/v9?view=offChecklists','/lifecycle/v9?view=access',
+ '/lifecycle/v9?view=offChecklists','/lifecycle/v9?view=access',...configurationDestinations,
 ];
 function mount(){
  document.documentElement.setAttribute('data-ui-theme','classic');document.body.style.margin='0';
@@ -35,7 +36,7 @@ describe('Classic V9 flyout is reachable within the real phone viewport',()=>{
   const panel=nav.parentElement!;
   const links=within(nav).getAllByRole('link');
   expect(links.map(link=>link.getAttribute('href'))).toEqual(expectedDestinations);
-  expect(within(nav).queryByRole('link',{name:en.nav.v9Settings})).toBeNull();
+  expect(within(nav).getAllByRole('link',{name:en.nav.v9Settings})).toHaveLength(1);
   await waitFor(()=>expect(document.activeElement).toBe(links[0]));
   const bounds=panel.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);
@@ -72,15 +73,17 @@ describe('Classic V9 flyout is reachable within the real phone viewport',()=>{
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole('link',{name:en.nav.newJoiners}));
   expect(screen.queryByRole('navigation',{name:en.nav.moduleOnboarding})).toBeNull();
-  // The same native administration fixture gets one settings link in the shared area, with no alias builders.
+  // The same native administration fixture gets one settings link in the shared area (On/Off Boarding › Configuration ›
+  // HR Automation), with no alias builders and no HR Automation module of its own.
   if(width<640){const mobileToggle=document.querySelector<HTMLButtonElement>('[data-mobile-navigation-toggle]')!;if(mobileToggle.getAttribute('aria-expanded')!=='true')fireEvent.click(mobileToggle);}
-  const automationTrigger=screen.getByRole('button',{name:en.nav.moduleHrAutomation});
-  automationTrigger.scrollIntoView({block:'nearest'});
-  fireEvent.click(automationTrigger);
-  const automation=screen.getByRole('navigation',{name:en.nav.moduleHrAutomation});
-  expect(within(automation).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual([
-   '/automation/workflows','/automation/templates','/automation/groups','/lifecycle/v9?view=settings',
-  ]);
+  expect(screen.queryByRole('button',{name:en.nav.moduleHrAutomation})).toBeNull();
+  const onboardingTrigger=screen.getByRole('button',{name:en.nav.moduleOnboarding});
+  onboardingTrigger.scrollIntoView({block:'nearest'});
+  fireEvent.click(onboardingTrigger);
+  const configurationTrigger=within(screen.getByRole('navigation',{name:en.nav.moduleOnboarding})).getByRole('button',{name:en.nav.sectionConfiguration});
+  const automation=document.getElementById(configurationTrigger.getAttribute('aria-controls')!)!;
+  expect(within(automation).getByText(en.nav.moduleHrAutomation)).toBeTruthy();
+  expect(within(automation).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(configurationDestinations);
   expect(within(automation).getAllByRole('link',{name:en.nav.v9Settings})).toHaveLength(1);
   for(const label of [en.nav.automationOnOffWorkflows,en.nav.automationOnOffTemplates,en.nav.automationOnOffGroups])expect(within(automation).queryByRole('link',{name:label})).toBeNull();
  });
