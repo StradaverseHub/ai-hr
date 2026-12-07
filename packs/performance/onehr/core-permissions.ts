@@ -53,7 +53,7 @@ export const CORE_ABILITIES: Readonly<Record<CoreAbility, { write: boolean; view
   'performance.people_history.view': { write: false, view: 'My team / Leader', onehr: 'leader_sees_final + leader_role_of (app.py 43466, 43493): their people\'s final bands and KPI totals, gated by leaderSeesFinal; never talent' },
   'performance.admin_kpis.view': { write: false, view: 'Admin KPI list', onehr: 'admin KPI list (view)' },
   'performance.admin_kpis.download': { write: false, view: 'Admin KPI list', onehr: 'admin KPI list Excel download' },
-  'performance.admin_history.view': { write: false, view: 'Admin person record', onehr: 'admin person page, released results only' },
+  'performance.admin_history.view': { write: false, view: 'Admin person record', onehr: "admin person page: a result in their scope at once, as OneHR's admin reads it (_LEADER_SEES_AT_ONCE, app.py 43292)" },
   'performance.kpi_record.correct': { write: true, view: 'Admin person record', onehr: 'super admin KPI correction with a reason and an audit line' },
   'performance.help.view': { write: false, view: 'Agent panel', onehr: 'HELP_QA fixed answers, no model' },
 };

@@ -245,3 +245,41 @@ Tables: `db/onehr-core-schema.ts`; their SQL with RLS and grants is the unapplie
 Findings: a released result reads its PIN, not the live tiers (a move after release never changes it; `b-pin-first`);
 a tier that LOCKED with no row for the person still counts as done for the stage words ("BU CEO locked — ...") while the
 band falls through (`b-locked-no-row`); a late pin with an empty band is filled by the LM's band.
+
+## Performance Core slice C (the three stand-ins, the read service, the downloads)
+
+`slice_c.py` runs OneHR's REAL code for the three rules slice B's oracle shimmed (21 definitions, 8 constants at
+`cc994df2`): the late-pin "still holds" check (`_late_pin_holds` over `_late_band_decided` and `_rr_tier_bands`'
+provenance), the 360 side of the potential result (`effective_band`, `pot_band_places`, `final_result`'s potential
+branch) and the Executive Chairman tier (`chair_on`, `_chair_tier_counts`, `_chair_locked_band`; `ONEHR_CHAIR` is set
+per case and off otherwise, as on production). The one remaining shim on this path is `subject_band`: the 360's own
+score is a later port, so its band and validity come from a `pot360` row (its late pin is OneHR's own `_late_pin_raw`).
+
+| File | What it is |
+|---|---|
+| `cases_slice_c.py` | Writes `cases-slice-c.json`: 18 late-pin, 24 potential and 8 Chairman cases, each tagged with its guard. |
+| `fixtures/slice-c-cc994df2.json` | Derived results and provenance. |
+| `tests/test_slice_c.py` | Exact re-derivation and 37 source mutants, each caught on its guard; every tag is falsified. |
+
+```bash
+python3 scripts/onehr-parity/slice_c.py [--check]
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-core-slice-c.test.ts test/onehr-core-slice-c-service.test.ts
+```
+
+TypeScript: `core-live-result.ts` (the three ports, and `liveSnapshots`, which builds every person's snapshots from ONE
+batched read: `holds` is worked out, never a flag; `potLive` is computed); `core-bands.ts` now takes the chair tier
+through `chairTierCounts` (any skipped tier but super hides it, as OneHR's `_chair_tier_counts`). The vitest runs 37
+TypeScript mutants (28 on the ports, 9 on the reader) and requires a tagged case to fail for each.
+
+Findings: a pin holds while ANY lock it was taken under stands with the SAME locked_at (a re-lock at a new time, or a
+reset, lets it go; no record, or one that will not parse, keeps it); a BG CEO's lock may come from the unit's own lock,
+a group's from the person's (their locked_at is what the pin compares); the super tier "locks" with an empty time; the
+chair's lock counts only outside a Mid-Year. A potential band from a 360 below its threshold places nothing unless a
+tier set one, and then the result says `score_valid: false`. A cycle marked "no potential" still reads the 360's band
+and, oddly, can read as Final when a tier above locked (`c-pot-no-potential`); ported as is. The Chairman's tier is
+hidden from any caller that skips a tier other than super (`c-chair-skip-hod`), which slice B's shim did not model.
+
+Service: `core-read-service.ts` (My KPIs, My team, Leader, admin KPI list, three downloads) over the `CoreReadStore`
+port; `core-read-store.ts` is its Postgres side (one `inArray` query a table; the people resolver comes with the HR
+master at the merge). `test/onehr-core-slice-c-service.test.ts` holds the call count fixed from 2 to 300 people and
+fails a per-person mutant.

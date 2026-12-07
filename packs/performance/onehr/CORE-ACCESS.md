@@ -47,3 +47,14 @@ released results as in OneHR; Group Chiefs and calibrators get no 2027-KPI view.
   required reason of at most 300 words, screened by `storedTextRefusal`, and one `onehr_kpi_correction` row.
 - 2026 history (`historyBandFor`): the person through `releasedFinalBand` only; a leader through `leaderSeesFinal`; an
   admin in scope as OneHR's 'admin' (at once, `_LEADER_SEES_AT_ONCE`). Never talent.
+
+## Slice C: the read service (core-read-service.ts)
+
+- My KPIs (own_kpis, self): the record, and their own 2026 bands only once released to them.
+- My team (team_kpis, reports): the reports' records; their bands once released to leaders (`leaderSeesFinal` 'lm').
+- Leader (people_status per seat reach): each unit's counts (people, with a 2027 record, with a plan), never a result;
+  the people's records only where the seat has people_kpis (HOD, BU CEO, BG CEO); bands through people_history.
+- Admin KPI list (admin_kpis, widest of tenant / business group / unit): records, and results in scope at once, as
+  OneHR's 'admin' (`_LEADER_SEES_AT_ONCE`, app.py 43292). Decided by Max on 8 Dec 2026 under the 7 Dec rule; slice A's
+  ability text, which said "released results only", now says this.
+- Downloads: own_kpis / team_kpis / admin_kpis `.download`, each through the matching view, cells through `safeCell`.

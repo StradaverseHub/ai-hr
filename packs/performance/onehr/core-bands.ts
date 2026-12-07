@@ -60,19 +60,23 @@ export interface BandSnapshot {
   /** OneHR result_pins: frozen at the first release of the part. */
   pins: Readonly<Partial<Record<ResultKind, { band: Band | null; stage: string | null; detail: string | null }>>>;
   sessions: readonly CalibrationSession[];
-  /** pm_group_locks: this person locked one by one in their calibration group. */
+  /** pm_group_locks (pot_group_locks on the potential axis): this person locked one by one in their calibration group. */
   groupPersonLocked: boolean;
+  /** That person lock's locked_at, read only by the late-pin check (core-live-result.ts `tierLocks`). */
+  groupPersonLockedAt?: string | null;
   /** talent_box_bu_locks rows of the period: a BG CEO box locked one business unit at a time. */
-  buLocks: readonly { businessGroup: string; company: string }[];
+  buLocks: readonly { businessGroup: string; company: string; lockedAt?: string | null }[];
   /** late_band_pins for the pm axis; `holds` is OneHR `_late_pin_holds` (a lock it was taken under still stands). */
   latePin: { band: Band | null; holds: boolean } | null;
   /** The line manager's approved overall label (OneHR `pm_final_overalls`), computed by the server, never the page. */
   lmOverall: Band | null;
-  /** The Executive Chairman's locked band (dark on production; null there). */
+  /** The Executive Chairman's locked band (core-live-result.ts `chairLockedBand`: null unless the flag is on, as on production). */
   chairBand: Band | null;
+  /** chair_locks.locked_at of that band, read only by the late-pin check. */
+  chairLockedAt?: string | null;
   /** `bu_panel_call`'s weighted call where buShared. */
-  buPanel: { band: Band; note: string | null } | null;
-  /** The potential side's live result (the 360 engine, a later slice); used only for kind 'pot' with no pin. */
+  buPanel: { band: Band; note: string | null; lockedAt?: string | null } | null;
+  /** The potential side's live result (core-live-result.ts `potLiveResult`); used only for kind 'pot' with no pin. */
   potLive?: FinalResult | null;
 }
 
@@ -87,7 +91,7 @@ export function latePinRaw(s: BandSnapshot, raw: Band | null): Band | null {
   return truthy(pin) ? pin : raw;
 }
 
-function scopeKeys(s: BandSnapshot): Record<Exclude<PmTier, 'chair'>, string | null> {
+export function scopeKeys(s: BandSnapshot): Record<Exclude<PmTier, 'chair'>, string | null> {
   const u = s.subject;
   return {
     super: SUPER_SCOPE_KEY,
@@ -98,7 +102,7 @@ function scopeKeys(s: BandSnapshot): Record<Exclude<PmTier, 'chair'>, string | n
   };
 }
 
-function sessionOf(s: BandSnapshot, tier: CalibrationSession['tier'], key: string): CalibrationSession | undefined {
+export function sessionOf(s: BandSnapshot, tier: CalibrationSession['tier'], key: string): CalibrationSession | undefined {
   return s.sessions.find((x) => x.tier === tier && x.scopeKey === key);
 }
 
@@ -111,6 +115,13 @@ function counts(s: BandSnapshot, ses: CalibrationSession): boolean {
   return false;
 }
 
+/** OneHR `_chair_tier_counts` (app.py 14417): the chair tier takes part only for the whole cascade or a caller that skips
+ * nothing but the super admin's tier (a Mid-Year skips it). The flag half (`chair_on`) is the service's: chairBand is null
+ * while ONEHR_CHAIR is off. */
+export function chairTierCounts(skip: ReadonlySet<PmTier>): boolean {
+  return ![...skip].some((t) => t !== 'super');
+}
+
 /** OneHR `pm_effective_band`: the highest LOCKED tier's move for this person, else the raw (line manager's) band. */
 export function pmEffectiveBand(s: BandSnapshot, rawBand: Band | null, skipTiers: readonly PmTier[] = []): EffectiveBand {
   const raw = latePinRaw(s, rawBand);
@@ -118,7 +129,7 @@ export function pmEffectiveBand(s: BandSnapshot, rawBand: Band | null, skipTiers
   const keys = scopeKeys(s);
   for (const tier of ['super', 'chair', 'group', 'bgceo', 'buceo', 'hod'] as const) {
     if (tier === 'chair') {
-      const cb = skip.has('chair') ? null : s.chairBand;
+      const cb = chairTierCounts(skip) ? s.chairBand : null;
       if (truthy(cb)) return { band: cb, source: CHAIR_SOURCE, note: '' };
       continue;
     }
