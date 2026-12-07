@@ -5,7 +5,7 @@
  *
  * OLD RULE TEXT: `tenant_id = app.current_tenant_id()` — no function call and no subquery, so it costs a plain filter on
  * every row of the tenant; it is not re-timed. The new text adds
- *   `company_id = ANY ((SELECT app.payroll_admin_company_ids())) OR id = ANY ((SELECT app.payroll_own_payslip_cycle_ids()))`,
+ *   `company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR id = ANY ((SELECT app.payroll_own_payslip_cycle_ids())::uuid[])`,
  * two owner definers with no row column argument, each read once per statement (an InitPlan), never once per row. The
  * new text is timed alone and held to absolute bounds, and every InitPlan must run exactly once.
  *

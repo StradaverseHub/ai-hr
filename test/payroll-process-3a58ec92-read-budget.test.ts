@@ -45,8 +45,11 @@ import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Recorded budgets: the largest (transactions, statements) measured over every persona and scope below. Budgets only go
- * down; raising one needs an ADR note. First recorded from alpha-focused-checks on this branch (see the PR). */
-const BUDGETS={page:{transactions:14,statements:60}};
+ * down; raising one needs an ADR note. `page` was first recorded by alpha-focused-checks run 47776150150 (11 / 23 for
+ * every persona, scope and the refused message); `resumeRefused` (reads the run, records the refusal, skips the
+ * catalogues) is first measured on this branch and then recorded. */
+const BUDGETS={page:{transactions:11,statements:23},resumeRefused:{transactions:14,statements:60}};
+type BudgetKey=keyof typeof BUDGETS;
 type Persona='group'|'multi'|'single';
 type Scope='all'|'one';
 let b:Base,fixture:ScaleFixture,employerRun:string;
@@ -73,19 +76,28 @@ beforeAll(async()=>{
 afterAll(async()=>{console.log('PAYROLL_PROCESS_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
 const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
-async function render(label:string,persona:Persona,scope:Scope,sp:Record<string,string>={}){
+async function render(label:string,persona:Persona,scope:Scope,sp:Record<string,string>={},key:BudgetKey='page'){
  state.session=personaCtx(persona);
  state.cookies=scope==='one'?{company_scope:fixture.singleCompanyId}:{};
  const observed=await observeStatements(()=>serverTreeSnapshot(createElement(PayrollProcessPage,{searchParams:Promise.resolve(sp)})));
- const row={label,persona,scope,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+ const row={key,label,persona,scope,transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
  console.log('PAYROLL_PROCESS_BUDGET '+JSON.stringify(row));
- measured[`${label}|${persona}|${scope}`]={transactions:row.transactions,statements:row.statements};
+ measured[`${key}|${label}|${persona}|${scope}`]={transactions:row.transactions,statements:row.statements};
  expect(row.transactions,`${label} ${persona} ${scope} transactions`).toBeGreaterThan(0);
- expect(row.transactions,`${label} ${persona} ${scope} transactions`).toBeLessThanOrEqual(BUDGETS.page.transactions);
- expect(row.statements,`${label} ${persona} ${scope} statements`).toBeLessThanOrEqual(BUDGETS.page.statements);
+ expect(row.transactions,`${label} ${persona} ${scope} transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);
+ expect(row.statements,`${label} ${persona} ${scope} statements`).toBeLessThanOrEqual(BUDGETS[key].statements);
  return {...observed,row};
 }
-/** The Wizard's props and every error banner message, read off the rendered tree. */
+/** The text a rendered subtree shows: its strings and its elements' children (class names and other props excluded). */
+function text(node:unknown):string[]{
+ if(typeof node==='string')return [node];
+ if(Array.isArray(node))return node.flatMap(text);
+ if(node===null||typeof node!=='object')return [];
+ const n=node as Record<string,unknown>;
+ return [...text(n.rendered),...text(((n.props??{}) as Record<string,unknown>).children)];
+}
+/** The Wizard's props (a client component, so a leaf with its props) and the text of every error banner that rendered
+ * one (a server-rendered component, so its rendered output; an empty banner renders nothing). */
 function read(tree:unknown){
  let wizard:Record<string,unknown>|null=null;const banners:string[]=[];
  const walk=(node:unknown)=>{
@@ -93,7 +105,7 @@ function read(tree:unknown){
   if(Array.isArray(node)){node.forEach(walk);return;}
   const n=node as Record<string,unknown>;const props=(n.props??{}) as Record<string,unknown>;
   if(n.type==='Wizard')wizard=props;
-  if(n.type==='ErrorBanner'&&typeof props.message==='string')banners.push(props.message);
+  if(n.type==='ErrorBanner'){const message=typeof props.message==='string'?props.message:text(n.rendered).join('');if(message)banners.push(message);}
   Object.values(n).forEach(walk);
  };
  walk(tree);
@@ -124,7 +136,9 @@ describe('board 3a58ec92: Payroll Process at group scale',()=>{
    expect(wizard,label).not.toBeNull();
    expect(banners,label).toEqual([]);
    expect(wizard!.companies.map(c=>c.id).sort(),label).toEqual([...companyIds].sort());
-   expect(wizard!.cyclesByCompany,label).toEqual(await cyclesOf(companyIds));
+   const cycleIds=Object.fromEntries(Object.entries(wizard!.cyclesByCompany).map(([companyId,cycles])=>[companyId,cycles.map(c=>({id:c.id}))]));
+   expect(cycleIds,label).toEqual(await cyclesOf(companyIds));
+   expect(Object.values(cycleIds).flat().length,`${label} non-vacuous`).toBeGreaterThan(0);
    expect(wizard!.existingRuns.every(r=>companyIds.includes(r.companyId)),label).toBe(true);
   }
   // The reported pattern: employed at the group company, administering one operating company.
@@ -140,7 +154,7 @@ describe('board 3a58ec92: Payroll Process at group scale',()=>{
   expect(read(denied.result).banners).toEqual(['payroll.process.reason.NOT_AUTHORIZED']);
   const userId=fixture.personas.single.userId!;
   expect(await refusals(userId)).toEqual([]);
-  const resumed=await render('resume employer run','single','all',{resume:employerRun});
+  const resumed=await render('resume employer run','single','all',{resume:employerRun},'resumeRefused');
   const {wizard,banners}=read(resumed.result);
   expect(wizard).toBeNull();
   expect(banners).toEqual(['payroll.process.reason.NOT_AUTHORIZED']);
