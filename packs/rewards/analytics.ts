@@ -30,6 +30,8 @@ export async function rewardAnalytics(
         join company c on c.id = u.company_id and c.tenant_id = u.tenant_id
         join business_unit b on b.id = u.business_unit_id and b.tenant_id = u.tenant_id
        where u.tenant_id = app.current_tenant_id() and u.deleted_at is null and u.kind = 'annual'
+         -- 6ea6a6fc: a cancelled (or rejected) review leaves Analytics.
+         and u.status not in ('withdrawn', 'rejected')
          and u.company_id in (${sql.join(companyIds.map(id => sql`${id}::uuid`), sql`, `)})
          and app.reward_capability(u.id, 'analytics.view')
          and ('gr' in (select app.reward_roles(u.id)) or exists(select 1 from app.reward_current_group_roles())

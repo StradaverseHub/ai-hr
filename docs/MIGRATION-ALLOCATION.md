@@ -3,7 +3,7 @@
 Reserve `8530_access_role_group_delete_guard`, journal index `11930`, timestamp `1795495008530`, SQL SHA-256
 `144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565`. Slot assigned by the board-round coordinator
 (8 December 2026; 8540 also held by this lane, unused). Built on main `9cb44fe8be`, whose journal ends at `8410`
-(index `11810`); a scan of the origin branches on 8 December 2026 found 8430, 8450, 8470, 8490 and 8510 held by other
+(index `11810`; main later added 8430 at `11830`); a scan of the origin branches on 8 December 2026 found 8430, 8450, 8470, 8490 and 8510 held by other
 branches and nothing at `8530`. Admission must recheck both installations' watermarks, ordered applied hashes and every
 competing reservation: a lower number arriving after 8530 is applied would be silently skipped.
 
@@ -13,6 +13,24 @@ configure-gated editor metadata, and `app.access_configuration_commit` refuses `
 (`access built in`) or a group with any current member, direct or derived from `role_assignment` (`access assigned`).
 No table, column, view, policy, grant, owner or data change; no Access-exclusive lock beyond the catalogue lock of
 CREATE OR REPLACE. Applies as the restricted owner. This entry carries no deployment authority.
+# Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
+
+Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256
+`abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8430 is
+applied would be silently skipped. Applies as the restricted owner. Decision record:
+[ADR 2026-12-07](adr/2026-12-07-reward-review-cancel-restore.md).
+
+Swaps the annual one-review unique index for `reward_annual_unit_live_unique` (excludes `withdrawn`; built before the
+old index is dropped, so the rule never lapses; the build holds a SHARE lock on `reward_unit` for the build and the
+drop a brief Access-exclusive lock, so install it in a release window, not under load).
+Adds one owner-only UPDATE policy on `reward_company_year_review` (`reward_config_creation_year_repoint`, timing evidence
+`test/reward-review-cancel-8430-policy-timing.test.ts`). New owner definers: `reward_review_cancel_allowed`,
+`reward_review_cancel_rows`, `reward_review_cancel_apply`, `reward_review_restore_apply`, `reward_config_item_reviews`,
+`reward_config_item_remove_reviews`, `reward_review_archive`, `reward_review_cancel_recipients`. Restates 3701's
+preparation decision guard, the 8170 planned-review creator and `reward_preparation_notices_v2`, each from its exact
+current source. No table, column or data change. This entry carries no deployment authority.
 
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 

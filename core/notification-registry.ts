@@ -34,6 +34,7 @@ export type NotificationRecipientReaders<Reader>={
  rewardConfigChanged:NotificationRecipientReader<Reader>;
  rewardPlanCompanyAdded:NotificationRecipientReader<Reader>;
  rewardPlanRebound:NotificationRecipientReader<Reader>;
+ rewardReviewCancelled:NotificationRecipientReader<Reader>;
  rewardLimitsReapplied:NotificationRecipientReader<Reader>;
  rewardBranchInputsChanged:NotificationRecipientReader<Reader>;
  rewardEligibilityChanged:NotificationRecipientReader<Reader>;
@@ -243,6 +244,11 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         linkPath:'/admin/rewards/data-centre'};
     }},
   'reward-unit.plan-rebound':{recipientAudience:'reader',kind:'rewards.plan-rebound',category:'rewards',recipientPort:'rewardPlanRebound',recipients:readers.rewardPlanRebound,render:(_payload,event)=>({severity:'action',title:'rewardsReviewPlans.rebindNotificationTitle',body:'rewardsReviewPlans.rebindNotificationBody',linkPath:`/rewards/${event.aggregateId}`})},
+  // 6ea6a6fc: the approvers waiting on a review when it was cancelled ("[Company] [year] review cancelled by Group Rewards").
+  // Title is a message key the notification centre fills from the body's company · year · role facts.
+  'reward-unit.cancelled':{recipientAudience:'reader',kind:'rewards.review-cancelled',category:'rewards',recipientPort:'rewardReviewCancelled',recipients:readers.rewardReviewCancelled,
+    render:(p,event)=>({severity:'info',title:'rewardsConfig.actions.cancelNotificationTitle',
+      body:`${typeof p?.company==='string'?p.company.slice(0,300):'Company'} · ${typeof p?.year==='number'?p.year:''} · ${p?.by==='ctro'||p?.by==='hr_admin'?p.by:'gr'}`,linkPath:`/rewards/${event.aggregateId}`})},
   'reward-plan.company-added':{recipientAudience:'reader',kind:'rewards.plan-company-added',category:'rewards',recipientPort:'rewardPlanCompanyAdded',recipients:readers.rewardPlanCompanyAdded,render:(p)=>({severity:'action',title:'rewardsReviewPlans.newCompanyTitle',body:`${typeof p?.company==='string'?p.company:'Company'} · ${typeof p?.year==='number'?p.year:''}`,linkPath:`/admin/rewards/review-plans?year=${typeof p?.year==='number'?p.year:''}`})},
   'rewards-config.changed': {recipientAudience:'reader',
     kind:'rewards.config-changed',category:'rewards',

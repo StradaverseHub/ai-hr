@@ -36507,7 +36507,19 @@
       "reason": "Sebab (wajib, sekurang-kurangnya 10 aksara)",
       "cancelledBy": "Dibatalkan {date} oleh {name}: {reason}",
       "cancelledOn": "Dibatalkan {date}: {reason}",
-      "cancelledSaved": "Semakan dibatalkan. Cadangan dan kelulusannya disimpan sebagai baca sahaja."
+      "cancelledSaved": "Semakan dibatalkan. Cadangan dan kelulusannya disimpan sebagai baca sahaja.",
+      "restore": "Pulihkan semakan",
+      "restoreTitle": "Pulihkan semakan ini?",
+      "restoreHelp": "Semakan kembali ke langkah semasa ia dibatalkan. Ia tidak boleh dipulihkan jika pelan semakannya telah dibuang atau semakan lain kini wujud untuk syarikat dan tahun ini.",
+      "keepCancelled": "Kekalkan dibatalkan",
+      "restoredSaved": "Semakan dipulihkan ke langkah semasa ia dibatalkan.",
+      "cancelNotificationTitle": "Semakan {company} {year} dibatalkan oleh {by}",
+      "cancelNotificationBody": "Ia tidak lagi memerlukan tindakan anda. Cadangan dan kelulusannya disimpan untuk dibaca sahaja.",
+      "cancelledByRole": {
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "hr_admin": "Pentadbir HR"
+      }
     }
   },
   "rewardsAdminTabs": {
@@ -40358,7 +40370,15 @@
       "errorForbidden": "Hanya Group Rewards, CTRO atau HR Admin untuk seluruh kumpulan boleh memadam, mengarkib atau memulihkan item persediaan.",
       "errorMissing": "Item ini tidak lagi wujud. Muat semula halaman.",
       "errorReason": "Berikan sebab sekurang-kurangnya 10 aksara.",
-      "errorChanged": "Seseorang telah mengubah item ini. Muat semula halaman dan cuba lagi."
+      "errorChanged": "Seseorang telah mengubah item ini. Muat semula halaman dan cuba lagi.",
+      "errorReviews": "Pelan ini masih mempunyai semakan aktif. Pilih Buang pelan dan batalkan semakan ini, atau kekalkan pelan.",
+      "reviewsCancelled": "Semakan dibatalkan: {count}.",
+      "reviewsHelp": "Semakan aktif yang dibuat daripada pelan ini: {count}. Membuang pelan akan membatalkannya dengan sebab di bawah. Setiap satu ditanda Dibatalkan dan kekal dalam Kelulusan › Arkib.",
+      "reviewsCancelTitle": "Semakan untuk dibatalkan",
+      "reviewsMore": "Dan {count} lagi.",
+      "reviewsStayTitle": "Semakan ini kekal seperti sedia ada (Diluluskan · ke gaji atau Dihantar):",
+      "removeAndCancel": "Buang pelan dan batalkan semakan ini ({count})",
+      "keepPlan": "Kekalkan pelan"
     },
     "patHelp": "Masukkan angka PAT syarikat dalam grid dan simpan bersama dengan sebab. Angka yang disimpan aktif serta-merta; semakan yang telah dilepaskan dikira semula dan pelulusnya dimaklumkan.",
     "noAccess": "Konfigurasi Ganjaran ini tidak tersedia untuk anda.",
@@ -43696,7 +43716,9 @@
       "moved": "Dipindahkan",
       "scope-granted": "Akses diberikan",
       "scope-changed": "Akses diubah",
-      "scope-revoked": "Akses dibatalkan"
+      "scope-revoked": "Akses dibatalkan",
+      "review-cancelled": "Semakan dibatalkan",
+      "review-restored": "Semakan dipulihkan"
     },
     "empty": "Tiada perubahan sepadan dengan penapis ini.",
     "pages": "Halaman",
@@ -50583,7 +50605,8 @@
     "views": {
       "matrix": "Matriks",
       "list": "Senarai",
-      "promotions": "Kenaikan pangkat"
+      "promotions": "Kenaikan pangkat",
+      "archived": "Arkib"
     },
     "businessUnit": "Unit perniagaan",
     "allBusinessUnits": "Semua unit perniagaan",
@@ -50683,7 +50706,21 @@
       "noAccessHelp": "Kenaikan pangkat dibuka kepada Group Rewards dengan baris Pencalonan kenaikan pangkat dalam Akses."
     },
     "yearColumn": "Tahun ganjaran",
-    "dataAsAtColumn": "Data setakat"
+    "dataAsAtColumn": "Data setakat",
+    "archived": {
+      "help": "Semakan yang dibatalkan, baca sahaja, dengan siapa yang membatalkannya, bila dan mengapa. Semakan yang dibatalkan secara tersilap boleh dipulihkan dengan sebab.",
+      "noAccess": "Semakan diarkibkan adalah untuk Group Rewards, CTRO dan Pengerusi Eksekutif.",
+      "title": "Semakan dibatalkan ({count})",
+      "atStep": "Status",
+      "cancelled": "Dibatalkan",
+      "reason": "Sebab",
+      "fromStep": "Sebelum ini: {step}",
+      "someone": "Seseorang",
+      "empty": "Tiada semakan dibatalkan.",
+      "orphansTitle": "Semakan data: semakan aktif yang pelannya telah dibuang ({count})",
+      "orphansHelp": "Semakan ini masih aktif walaupun pelan semakannya telah dibuang. Batalkan setiap satu dengan sebab.",
+      "orphansEmpty": "Tiada semakan aktif yang tinggal daripada pelan yang dibuang."
+    }
   },
   "rewardActivity": {
     "title": "Aktiviti",
@@ -50741,7 +50778,9 @@
       "figures": "mengubah satu cadangan · {person}",
       "config": "mengubah {item}",
       "system": "merekod {item}",
-      "decision": "merekod satu keputusan"
+      "decision": "merekod satu keputusan",
+      "reviewCancelled": "membatalkan semakan {item}",
+      "reviewRestored": "memulihkan semakan {item}"
     },
     "field": {
       "meritBp": "Merit",
