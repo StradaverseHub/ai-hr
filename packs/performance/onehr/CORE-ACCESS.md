@@ -13,8 +13,21 @@ Performance Core ability is granted. It is built so that moving onto ADR-0135 (c
 | (none yet) | An **individual override** (an explicit denial wins) | Not used at launch. When the table moves, a denial is added there, never here. |
 | `CoreScope` | The grant's scope, intersected with the membership's company scope | `self`, `reports`, `department`, `calibration_group` are relationship scopes; `unit`, `business_group`, `tenant` are company scopes. |
 
-Fixed rules (held by `test/onehr-core-slice-a.test.ts`): only the super admin writes; BG and BU admins are view only;
-leaders see status and their people's 2027 KPIs and plans, never another person's result; every role has Help.
+**Standing rule** (Chris, 7 Dec 2026: "Yes, everything follows our setting in OneHR"): every "who sees what" in this
+port mirrors OneHR's current setting, and each grant in `CORE_PERMISSIONS` carries a comment naming the OneHR code it
+mirrors (app.py at `cc994df2`).
+
+Fixed rules (held by `test/onehr-core-slice-a.test.ts`):
+
+- Only the super admin writes; BG and BU admins are view only.
+- Their people's final results (`performance.people_history.view`) go to every leader OneHR's `leader_role_of` names:
+  line manager (reports), HOD (department), BU CEO (unit), calibrator (calibration group; OneHR counts them as the BU
+  CEO), BG CEO (business group), Group Chief (calibration group). Each read goes through `leaderSeesFinal` (OneHR
+  `leader_sees_final`): the BG CEO and Group Chief at once, the others once released to leaders. Bands and KPI totals
+  only; past talent status is never shown.
+- 2027 KPIs and plans (`performance.people_kpis.view`): HOD, BU CEO, BG CEO only (OneHR `hod/bu/bg.kpi_view`). Group
+  Chiefs and calibrators get none: OneHR has no `gc.kpi_view` or `cg.kpi_view`.
+- Every role has Help.
 
 Where the roles come from:
 
@@ -24,6 +37,5 @@ Where the roles come from:
 - **Seats** (`core-seats.ts`): OneHR `_hod_seat_kinds`, `hod_has_role`, `gradeh_hod_has_role`, `calibration_tier_of`,
   `_review_bg_leader`, held to the same fixture.
 
-Open for Max/Chris (not decided here): whether a line manager sees a report's released 2026 result at launch (not
-granted), and whether a Group Chief or a Calibrator sees their people's 2027 KPIs (OneHR has no `gc.kpi_view` or
-`cg.kpi_view`, so not granted).
+Decided (Chris, 7 Dec 2026, "Yes, everything follows our setting in OneHR"): a line manager reads their reports'
+released results as in OneHR; Group Chiefs and calibrators get no 2027-KPI view.

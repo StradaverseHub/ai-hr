@@ -9,7 +9,8 @@ import {
   type CalibrationTier, type SeatRules, type SeatWorld,
 } from '../packs/performance/onehr/core-seats';
 import {
-  CORE_ABILITIES, CORE_PERMISSIONS, CORE_ROLES, ROLE_SOURCE, can, coreRolesOf, scopesFor, type CoreAbility,
+  CORE_ABILITIES, CORE_PERMISSIONS, CORE_ROLES, LEADER_SEES_AT_ONCE, ROLE_SOURCE, can, coreRolesOf, leaderSeesFinal, scopesFor,
+  type CoreAbility, type CoreRole, type CoreScope, type LeaderRelation, type LeaderResultKind,
 } from '../packs/performance/onehr/core-permissions';
 import casesDoc from '../scripts/onehr-parity/cases-slice-a.json';
 import fixture from '../scripts/onehr-parity/fixtures/slice-a-cc994df2.json';
@@ -228,10 +229,13 @@ describe('the permission table', () => {
     expect(scopesFor(['bu_admin'], 'performance.admin_history.view')).toEqual(['unit']);
     expect(can(['bg_admin', 'bu_admin', 'employee'], 'performance.kpi_record.correct')).toBe(false);
   });
-  it('a leader never reads another person\'s result; only admins read history beyond their own', () => {
+  it('history beyond their own: admins by grant, leaders only through people_history', () => {
     for (const r of CORE_ROLES) {
-      const hist = CORE_PERMISSIONS[r].filter(([a]) => a === 'performance.admin_history.view' || a === 'performance.own_history.view');
-      for (const [a, s] of hist) expect(a === 'performance.own_history.view' ? s : ROLE_SOURCE[r], `${r} ${a}`).toBe(a === 'performance.own_history.view' ? 'self' : 'grant');
+      for (const [a, sc] of CORE_PERMISSIONS[r]) {
+        if (a === 'performance.own_history.view') expect(sc, r).toBe('self');
+        if (a === 'performance.admin_history.view') expect(ROLE_SOURCE[r], r).toBe('grant');
+        if (a === 'performance.people_history.view') expect(ROLE_SOURCE[r], r).not.toBe('grant');
+      }
     }
   });
   it('every person has Help and their own KPIs; every row names a known ability; every ability is held', () => {
@@ -247,5 +251,76 @@ describe('the permission table', () => {
     expect(scopesFor(r, 'performance.people_kpis.view')).toEqual(['department']);
     expect(can(r, 'performance.team_kpis.view')).toBe(true);
     expect(can(['group_chief'], 'performance.people_kpis.view')).toBe(false);
+  });
+});
+
+// Chris 7 Dec 2026, "Yes, everything follows our setting in OneHR". The expected leader grants are written out here
+// from OneHR's code (app.py at cc994df2), independently of the table, so a table that drifts from OneHR fails.
+type Table = Readonly<Record<CoreRole, ReadonlyArray<readonly [CoreAbility, CoreScope]>>>;
+const ONEHR_LEADERS: { role: CoreRole; scope: CoreScope; kpiView: boolean; source: string }[] = [
+  { role: 'line_manager', scope: 'reports', kpiView: false, source: "leader_role_of 'lm' (43466)" },
+  { role: 'hod', scope: 'department', kpiView: true, source: "leader_role_of 'hod'; hod.kpi_view (13677)" },
+  { role: 'bu_ceo', scope: 'unit', kpiView: true, source: "leader_role_of 'buceo'; bu.kpi_view (13683)" },
+  { role: 'calibrator', scope: 'calibration_group', kpiView: false, source: "leader_role_of 'buceo' via bu_groups_of_person; no cg.kpi_view" },
+  { role: 'bg_ceo', scope: 'business_group', kpiView: true, source: "leader_role_of 'bgceo'; bg.kpi_view (13697)" },
+  { role: 'group_chief', scope: 'calibration_group', kpiView: false, source: "leader_role_of 'group'; no gc.kpi_view" },
+];
+function driftFromOneHR(t: Table): string[] {
+  const out: string[] = [];
+  const has = (r: CoreRole, a: CoreAbility, sc: CoreScope) => t[r].some(([x, y]) => x === a && y === sc);
+  const any = (r: CoreRole, a: CoreAbility) => t[r].some(([x]) => x === a);
+  for (const l of ONEHR_LEADERS) {
+    if (!has(l.role, 'performance.people_history.view', l.scope)) out.push(`${l.role} lacks people_history (${l.source})`);
+    if (l.kpiView !== any(l.role, 'performance.people_kpis.view')) out.push(`${l.role} people_kpis should be ${l.kpiView} (${l.source})`);
+  }
+  for (const r of ['employee', 'super_admin', 'bg_admin', 'bu_admin'] as CoreRole[]) {
+    if (any(r, 'performance.people_history.view') || any(r, 'performance.people_kpis.view')) out.push(`${r} holds a leader ability`);
+  }
+  return out;
+}
+const edit = (role: CoreRole, f: (rows: ReadonlyArray<readonly [CoreAbility, CoreScope]>) => ReadonlyArray<readonly [CoreAbility, CoreScope]>): Table =>
+  ({ ...CORE_PERMISSIONS, [role]: f(CORE_PERMISSIONS[role]) });
+const drop = (role: CoreRole, a: CoreAbility) => edit(role, (rows) => rows.filter(([x]) => x !== a));
+const add = (role: CoreRole, a: CoreAbility, sc: CoreScope) => edit(role, (rows) => [...rows, [a, sc] as const]);
+
+describe('leader grants follow OneHR (Chris 7 Dec 2026)', () => {
+  it('the table matches OneHR\'s leader settings', () => {
+    expect(driftFromOneHR(CORE_PERMISSIONS)).toEqual([]);
+    expect(scopesFor(['line_manager', 'employee'], 'performance.people_history.view')).toEqual(['reports']);
+    expect(can(['group_chief'], 'performance.people_kpis.view') || can(['calibrator'], 'performance.people_kpis.view')).toBe(false);
+  });
+  it.each([
+    ['line manager loses team history', drop('line_manager', 'performance.people_history.view')],
+    ['line manager history widened to the department', edit('line_manager', (rows) => rows.map(([a, sc]) => [a, a === 'performance.people_history.view' ? 'department' : sc] as const))],
+    ['Group Chief gets 2027 KPIs', add('group_chief', 'performance.people_kpis.view', 'calibration_group')],
+    ['calibrator gets 2027 KPIs', add('calibrator', 'performance.people_kpis.view', 'calibration_group')],
+    ['calibrator loses history', drop('calibrator', 'performance.people_history.view')],
+    ['HOD loses 2027 KPIs', drop('hod', 'performance.people_kpis.view')],
+    ['employee reads others\' history', add('employee', 'performance.people_history.view', 'department')],
+  ] as const)('falsified: %s', (_n, mutant) => {
+    expect(driftFromOneHR(mutant).length).toBeGreaterThan(0);
+  });
+});
+
+describe('leaderSeesFinal mirrors OneHR leader_sees_final', () => {
+  const rel: LeaderRelation[] = ['admin', 'bgceo', 'group', 'buceo', 'hod', 'lm'];
+  // app.py 43292 / 43493: admin, BG CEO, Group Chief at once; LM, HOD, BU CEO after release 1; no relation never
+  const want = (r: LeaderRelation | null, kind: LeaderResultKind, rel1: boolean) =>
+    kind !== 'talent' && r !== null && (['admin', 'bgceo', 'group'].includes(r) || rel1);
+  const grid = [...rel, null].flatMap((r) => (['pm', 'pot', 'talent'] as const).flatMap((k) => [true, false].map((x) => [r, k, x] as const)));
+  it('every relation, kind and release state', () => {
+    for (const [r, k, x] of grid) expect(leaderSeesFinal(r, k, x), `${r} ${k} ${x}`).toBe(want(r, k, x));
+    expect([...LEADER_SEES_AT_ONCE].sort()).toEqual(['admin', 'bgceo', 'group']);
+    expect(leaderSeesFinal('lm', 'pm', false)).toBe(false);
+    expect(leaderSeesFinal('lm', 'pm', true)).toBe(true);
+  });
+  const mutants: [string, typeof leaderSeesFinal][] = [
+    ['line manager sees at once', (r, k, x) => leaderSeesFinal(r, k, x) || (r === 'lm' && k !== 'talent')],
+    ['release ignored', (r, k) => leaderSeesFinal(r, k, false)],
+    ['talent shown', (r, k, x) => (k === 'talent' ? leaderSeesFinal(r, 'pm', x) : leaderSeesFinal(r, k, x))],
+    ['no relation reads after release', (r, k, x) => (r === null ? x && k !== 'talent' : leaderSeesFinal(r, k, x))],
+  ];
+  it.each(mutants)('falsified: %s', (_n, f) => {
+    expect(grid.some(([r, k, x]) => f(r, k, x) !== want(r, k, x))).toBe(true);
   });
 });
