@@ -2,8 +2,8 @@
  * A fixture that needs a Rewards administrator gives the login a Rewards grant, exactly as Access › Users does:
  * a whole-group reward_group_role_grant (HR Admin (Rewards) by default: the rights the Security Center group administrator
  * used to have in Rewards). The grant holder must be a current employee (app.reward_group_person_eligible), so a login
- * without a person is first linked to a fictional person, and a person without a current employment is given one in the
- * tenant's first company (no department or business unit, so no review population changes). All data is fictional. */
+ * without a person is first linked to a fictional person, and a person without a current employment is given one in an
+ * archived fictional office company (so no review population, company list or headcount changes). All data is fictional. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {owner,type Base} from '../harness';
@@ -27,8 +27,14 @@ export async function grantRewardsWholeGroup(b:Tenant,roles:readonly RewardsWhol
  const [current]=await owner.db.execute<{n:number}>(sql`select count(*)::int n from employment e where e.tenant_id=${b.tenantId}::uuid and e.person_id=${personId}::uuid
   and e.hired_on<=timezone('Asia/Kuala_Lumpur',now())::date and e.blacklisted_at is null
   and (least(e.resignation_date,e.last_working_date,e.terminated_on) is null or least(e.resignation_date,e.last_working_date,e.terminated_on)>=timezone('Asia/Kuala_Lumpur',now())::date)`);
- if(!current.n)await owner.db.execute(sql`insert into employment(tenant_id,person_id,company_id,hired_on,employee_code)
-  select ${b.tenantId}::uuid,${personId}::uuid,c.id,'2020-01-01',${'RWO-'+randomUUID().slice(0,8)} from company c where c.tenant_id=${b.tenantId}::uuid order by c.created_at,c.id limit 1`);
+ if(!current.n){
+  // In an archived fictional office (as the fixtures' whole-group Group Rewards holder), so no review roster, company
+  // list or headcount includes the administrator.
+  const [office]=await owner.db.execute<{id:string}>(sql`insert into company(tenant_id,legal_name,archived_at)
+   values(${b.tenantId}::uuid,${'Fictional Rewards administration office '+randomUUID().slice(0,8)},now()) returning id::text as id`);
+  await owner.db.execute(sql`insert into employment(tenant_id,person_id,company_id,hired_on,employee_code)
+   values(${b.tenantId}::uuid,${personId}::uuid,${office.id}::uuid,'2000-01-01',${'RWO-'+randomUUID().slice(0,8)})`);
+ }
  for(const role of roles)await owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision)
   values(${b.tenantId}::uuid,${userId}::uuid,${role},true,1)
   on conflict(tenant_id,user_id,role) do update set active=true,valid_from=null,valid_to=null`);
@@ -39,4 +45,24 @@ export async function grantRewardsWholeGroup(b:Tenant,roles:readonly RewardsWhol
 export async function grantRewardsToContext(ctx:{tenantId:string;userId?:string|null},roles:readonly RewardsWholeGroupRole[]=['hr_admin']){
  if(!ctx.userId)return;
  await grantRewardsWholeGroup({tenantId:ctx.tenantId},roles,ctx.userId);
+}
+
+/** The Security Center administrator a fixture acts as, as Access › Users would record it after the 8610 carry-over was
+ *  kept: a group-wide HR Admin or system administrator becomes HR Admin (Rewards) for the whole group; a company HR Admin
+ *  becomes HR Admin (Rewards) for those companies. Anyone else is left alone. Idempotent. */
+export async function keepCarriedRewardsAdmin(ctx:{tenantId:string;userId?:string|null;roles?:readonly string[];grants?:readonly {role:string;companyId:string|null}[]}){
+ if(!ctx.userId)return;
+ // Only where 8610 is installed: an upgrade test's older prefix keeps its own Security Center behaviour.
+ const [installed]=await owner.db.execute<{on:boolean}>(sql`select to_regclass('public.reward_access_carryover') is not null as on`);
+ if(!installed?.on)return;
+ const admin=(r:string)=>r==='hr_admin'||r==='super_admin';
+ const grants=(ctx.grants??[]).filter(g=>admin(g.role));
+ const wholeGroup=grants.some(g=>g.companyId===null)||(!ctx.grants?.length&&(ctx.roles??[]).some(admin));
+ if(wholeGroup){await grantRewardsWholeGroup({tenantId:ctx.tenantId},['hr_admin'],ctx.userId);return;}
+ const companies=[...new Set(grants.map(g=>g.companyId!).filter(Boolean))];
+ if(!companies.length)return;
+ await grantRewardsWholeGroup({tenantId:ctx.tenantId},[],ctx.userId);
+ await owner.db.execute(sql`insert into reward_scope_grant(tenant_id,cycle_id,user_id,role,whole_group,company_ids,valid_from,status,reason,updated_by)
+  select ${ctx.tenantId}::uuid,null,${ctx.userId}::uuid,'hr_admin',false,${`{${companies.join(',')}}`}::uuid[],'2000-01-01','active','Fictional HR Admin (Rewards) kept for the test',${ctx.userId}::uuid
+  where not exists(select 1 from reward_scope_grant where tenant_id=${ctx.tenantId}::uuid and user_id=${ctx.userId}::uuid and role='hr_admin' and status<>'revoked')`);
 }

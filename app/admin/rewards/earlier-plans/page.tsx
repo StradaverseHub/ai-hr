@@ -1,5 +1,5 @@
 import { rewardConfigEditorCompanies, rewardWholeGroupSetupCompanies } from '@/packs/rewards/group-roles';
-import { getSession } from '@/lib/session';
+import {scopedSession} from '@/lib/scope';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
@@ -12,7 +12,7 @@ import {ConfigItemRemovalPanel,RemovedConfigItems} from '../config-items/removal
 export default async function SharedRewardPolicyPage({searchParams}:{searchParams:Promise<{group?:string;versions?:string;version?:string;compare?:string|string[]}>}){
  await requireModule('rewards');
  // Board 6b85f06a: Rewards grants only decide the companies (no Security Center administrator fallback); nobody else sees it.
- const session=await getSession(),wholeGroup=await rewardWholeGroupSetupCompanies(session);
+ const {s:session}=await scopedSession(),wholeGroup=await rewardWholeGroupSetupCompanies(session);
  const editorCompanies=wholeGroup.length?wholeGroup:await rewardConfigEditorCompanies(session);
  if(!editorCompanies.length)notFound();
  const s=session,t=await getTranslations('rewards.sharedPolicy'),params=await searchParams,{group:groupId}=params;
