@@ -3140,6 +3140,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8570 (27025296): each company's bonus structure for a reward year; no application grant (8570 definers only).
+   'reward_company_bonus_structure':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8580 (0015f666): the cycle timeline's items and step names; no application grant (8580 definers only).
+   'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

@@ -141,7 +141,9 @@ describe('343ae9cf Cycle readiness at group scale',()=>{
   expect(page.reviews).toBe(staffedCompanies);expect(page.companies).toBe(listed.length);
   expect(listed.filter(r=>r.unitId)).toHaveLength(staffedCompanies);
   // c0d8f827: "x of n" — every staffed employment is eligible (confirmed long before the cut-off, none on notice).
-  expect(page.checks.D03).toEqual({status:'issue',count:expectedMissing,total:eligible,messages:[{key:'D03.issueOf',values:{count:expectedMissing,total:eligible,year:2026}}]});
+  expect(page.checks.D03).toEqual({status:'issue',count:expectedMissing,total:eligible,messages:[{key:'D03.issueOf',values:{count:expectedMissing,total:eligible,year:2026}},
+   // 27025296: the listed companies without a review are named as not covered.
+   {key:'coverage',values:{companies:listed.length,reviewed:staffedCompanies}}]});
   expect(page.reviewedCompanies).toBe(staffedCompanies);
   expect(page.checks.C01.status).toBe('ok');expect(page.checks.D07.status).toBe('issue');
   expect(card.result).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:0,total:34,liveIssues:page.summary.liveIssues,open:34});
