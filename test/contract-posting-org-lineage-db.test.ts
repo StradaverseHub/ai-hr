@@ -7,13 +7,13 @@ import {createBusinessUnit} from '../core/admin';
 import {setLabelGlobal} from '../core/system-labels';
 import * as org from '../core/org';
 import {createMovementEvent} from '../core/movement';
+import {prepareCompanyOrganisationRun,companyOrganisationRunReport,decideCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
 import {resolveOrganisationProjectionAssignmentTx,OrganisationProjectionLineageError} from '../core/organisation-projection-lineage';
 import {approveContractSharedPosting,readContractSharedPostingApprovalJob,readContractSharedPosting} from '../packs/contracts/service';
 import {readBulkJob} from '../core/bulk-job';
 import {todayInKualaLumpur,addCalendarMonths} from '../lib/hr-date';
 import {addDaysIso} from '../lib/roster-month';
 import {migrateTestDb,closeAll,owner,createAppUser} from './harness';
-import {drainBusinessUnitRetag,publishBusinessUnits} from './helpers/company-business-unit-fixture';
 import {contractPostingFixture,releaseContractPosting,finishContractPostingJob,type ContractPostingFixture} from './helpers/contract-posting-fixture';
 import {projectEmploymentOrganisationAssignmentTx as legacyProjection} from './fixtures/legacy-org-projection-owner';
 
@@ -29,12 +29,17 @@ async function fixture(mode:'single'|'split'|'legacy'){
   unitId=(await createBusinessUnit(admin,{companyId:b.companyId,code:'PROJECTION',name:'Fictional native projected unit'})).id;
   await setLabelGlobal(admin,{kind:'business_unit',labelId:unitId,isGlobal:true});
   const effectiveOn=mode==='split'?addDaysIso(newStart,7):start;
-  const {decision}=await publishBusinessUnits(admin,checkerCtx,{effectiveOn,changes:[{companyId:b.companyId,businessUnitId:unitId}],reason:'Fictional native Business Unit change',retag:false});
-  expect(decision).toMatchObject({retag:'queued'});expect(decision.published).toHaveLength(1);
+  const runId=await prepareCompanyOrganisationRun(admin,{kind:'mapping',companyIds:[b.companyId],effectiveOn,changes:[{companyId:b.companyId,businessUnitId:unitId,parentCompanyId:null}]});
+  const report=await companyOrganisationRunReport(checkerCtx,runId);
+  await decideCompanyOrganisationRun(checkerCtx,{id:runId,digest:report.run.digest,approve:true,reason:'Independent native publication review'});
   // Only the legacy case runs the byte-pinned PRE-proposal native delegate. It still uses the real
-  // ordinary Maintain checks inside the re-tag job's chunk transaction and writes its own immutable historical event.
+  // ordinary Maintain checks/publication transaction and writes its own immutable historical event.
   const old=mode==='legacy'?vi.spyOn(org,'projectEmploymentOrganisationAssignmentTx').mockImplementation(legacyProjection):null;
-  try{await drainBusinessUnitRetag();}finally{old?.mockRestore();}
+  try{
+   let published=await processCompanyOrganisationRun(admin,runId);
+   for(let i=0;i<30&&published.state==='staging';i++)published=await processCompanyOrganisationRun(admin,runId);
+   expect(published.state).toBe('published');
+  }finally{old?.mockRestore();}
  }});
  return {...f,unitId};
 }

@@ -7,6 +7,7 @@ import {Card,ErrorBanner,Field,PageHeader,inputCls} from '@/components/ui';
 import {REWARD_EC_GRADES,rewardOrgSeatAttention,rewardOrganisation,type RewardOrgCompany,type RewardOrgSeat} from '@/packs/rewards/organisation';
 import {AutoSelect,SubmitOnChange} from './controls';
 import {CycleTimeline} from './timeline';
+import {REWARD_GROUP_STRUCTURE_HREF} from '@/packs/rewards/review-plans-model';
 import {rewardTimelineScope} from '@/packs/rewards/timeline';
 import {OrgChangesNotice,OrgRowFlags} from './changes';
 import {OrgCompaniesGrid,type GridCompany,type GridSeat} from './grid';
@@ -72,7 +73,7 @@ export default async function OrganisationPage({searchParams}:{searchParams:Prom
     <p className="text-muted-foreground">{plan.companies.join(' · ')}</p></li>)}</ul>
   </details>}
   <OrgCompaniesGrid cycleId={data.cycle.id} year={data.cycle.year} canEdit={ed} patVisible={data.patVisible} companies={grid} extras={extras}
-   organizationHref="/admin/organization?unmapped=1" patHref={`/admin/rewards/pat-inputs?year=${data.cycle.year}`}/>
+   organizationHref={REWARD_GROUP_STRUCTURE_HREF} patHref={`/admin/rewards/pat-inputs?year=${data.cycle.year}`}/>
   {/* 3ce28eef: companies left out of this reward year, with the reason and date. */}
   {data.notListed.length>0&&<details id="org-not-listed" className="rounded-lg border border-border bg-card p-4" data-testid="org-not-listed">
    <summary className="cursor-pointer text-sm font-medium">{t('sync.notListed.title',{count:data.notListed.length})}</summary>

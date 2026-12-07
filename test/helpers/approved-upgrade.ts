@@ -602,6 +602,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
  {idx:11810,when:1795495008410,tag:'8410_reward_er_cases'},
  {idx:11830,when:1795495008430,tag:'8430_reward_review_cancel_restore'},
+ // Board bdaae643 revision 2 — the Group structure page returns: the 2126 run functions regain their application grant,
+ // 8230's Business Unit commands and readers lose theirs, behind a cutover fence (no waiting change, owed or running re-tag).
+ {idx:11850,when:1795495008450,tag:'8450_group_structure_restore'},
  // Board 27025296 — the Organisation & route Companies grid: one new table (company bonus structure), the grid save,
  // and the Organisation & route / readiness readers restated (no data change).
  {idx:11970,when:1795495008570,tag:'8570_reward_org_companies_grid'},
@@ -690,6 +693,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
  '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
+ '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
  '8570_reward_org_companies_grid':'390ad16d5ad60bfd5e8b93d0c3a978a991ffa3b6cca2d71933a7cbe197ff0859',
  '8580_reward_cycle_timeline':'d8c9d853fa40abf0e7b073d1591581339bbfa340d5325ac906cd637b1bbc4d07',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',

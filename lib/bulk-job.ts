@@ -70,7 +70,7 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  contract_posting_apply:{messages:'contractPosting',linkPath:'/lifecycle/contracts/postings'},
  // 0735d1b7 — Security Center › Users › By Batch Send Invitation.
  account_invitation_batch:{messages:'accountInvitationBatch',linkPath:'/admin/users/invitations/batch'},
- // bdaae643 — Organization › the employee re-tag after a confirmed Business Unit change.
+ // bdaae643 (8230; retired by 8450) — the installed re-tag kind's notices, kept for its finished jobs.
  company_business_unit_retag:{messages:'companyBusinessUnitRetag',linkPath:'/admin/organization'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){

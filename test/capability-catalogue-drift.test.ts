@@ -69,9 +69,6 @@ const SURFACES:Readonly<Record<string,Surface>>={
  'app/recruitment/actions.ts':support('Recruitment server actions; the candidate import actions call the recruitment service, which admits operators per company.'),
  'app/recruitment/candidates/import/page.tsx':support('Recruitment candidate import page (slice 16); the recruitment service admits operators per company.'),
  'app/recruitment/candidates/import/template/route.ts':support('Recruitment candidate import template download (slice 16); no data, operators per company.'),
- // Board bdaae643: the Organization page's Excel import previews rows and sends one doer/checker Business Unit change; it is
- // not an AI Centre import owner (no AI action or purpose was added).
- 'app/admin/organization/business-unit-actions.ts':support('Organization page Business Unit change commands; Import from Excel only previews rows and sends a doer/checker change through core/company-business-unit.ts, whose SQL admits the doer and the checker.'),
  'app/admin/pay-components/import/route.ts':'pay_codes',
  'app/admin/personnel/import/actions.ts':'employee_records',
  'app/admin/personnel/import/assistance-actions.ts':support('Header-mapping assistance of the employee import; its owner re-checks the caller.'),
