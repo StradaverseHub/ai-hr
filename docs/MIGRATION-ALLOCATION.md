@@ -3,7 +3,7 @@
 Reserve `8650_overtime_line_quantity`, journal index `12050`, timestamp `1795495008650`, SQL SHA-256
 `2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5`. Slot assigned by the board-round coordinator
 (8 December 2026; `8660` also reserved to this lane and unused). Built on main `9cb44fe8be` and merged with main
-`b4a4b40702`, whose journal ends at `8430` (index `11830`); a scan of the origin branches on 8 December 2026 found nothing
+`a4fae89cd7`, whose journal ends at `8450` (index `11850`); a scan of the origin branches on 8 December 2026 found nothing
 at `8650`. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation:
 a lower number arriving after 8650 is applied would be silently skipped.
 
