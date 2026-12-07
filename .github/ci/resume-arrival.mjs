@@ -5,7 +5,8 @@
  * failed at its final import-worker check, so the deploy record is failed at phase ci-build-health. Every later
  * route refuses that record (readyProductionBaseline, requireSuccessfulBuild, an expired installation grant), so this
  * versioned route re-proves the live facts, closes the deploy record through the lease guard and then runs the
- * normal post-build arrival steps. It never transfers source, migrates, activates, restarts or cleans anything.
+ * normal post-build arrival steps. It never transfers source, migrates, activates or restarts anything; the only removal
+ * is the separately versioned owned old-build sweep (resume-cleanup.mjs), which runs after arrival is recorded.
  * Pure policy and sequencing only; operator-release.mjs supplies the actual SSH/rsync ports. */
 import assert from 'node:assert/strict';
 import {existsSync,readdirSync,readFileSync,lstatSync} from 'node:fs';
@@ -183,7 +184,13 @@ export async function resumeArrival({execute,candidate,controller,runId,target,e
   const arrived=await check('arrival',async()=>{const value=await ports.arrive(status);return {arrival:value.arrival,ownedResourceCleanupVerified:value.ownedResourceCleanupVerified};});
   record.result='ARRIVED';record.remoteBuild=status;
   save('resume-arrival.json',{...record,arrival:arrived.arrival});
+  // aihr-cleanup-after-resume/v1 (resume-cleanup.mjs): arrival is complete and recorded above; the owned old-build
+  // sweep runs after it under the same lease. Its refusal never undoes or relabels the arrival.
+  if(ports.cleanup){
+   try{const cleanup=await check('ownedCleanup',async()=>{const value=await ports.cleanup();return {cleanupResult:value.result,planSha256:value.planSha256??null,removed:value.removed??[]};});record.ownedCleanup=cleanup;}
+   catch(error){record.result='ARRIVED_OWNED_CLEANUP_REFUSED';record.error=String(error?.message??error);throw error;}
+  }
   return {...record,arrival:arrived.arrival};
- }catch(error){record.result='REFUSED';record.error=String(error?.message??error);throw error;}
+ }catch(error){if(record.result!=='ARRIVED_OWNED_CLEANUP_REFUSED')record.result='REFUSED';record.error=String(error?.message??error);throw error;}
  finally{record.finishedAt=now().toISOString();save('resume-arrival-'+mode+'-'+startedAt.replace(/[^0-9]/g,'')+'.json',record);}
 }
