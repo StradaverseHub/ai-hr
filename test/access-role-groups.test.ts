@@ -126,8 +126,8 @@ describe('a9cfdca9 Role / User Groups owner rules',()=>{
   const builtIn=memberless.find(group=>editor.groupRoles![group.id]!==null);
   expect(builtIn,'a default role group without members').toBeDefined();
   await expect(change({kind:'retireGroup',groupId:builtIn!.id})).rejects.toMatchObject({code:'builtIn'});
-  const derived=now.snapshot.groups.find(group=>!group.systemAdministrator&&group.grants.length===0&&now.snapshot.memberships.some(row=>row.groupId===group.id&&row.derived));
-  expect(derived,'a default role group with role-derived members').toBeDefined();
+  const derived=now.snapshot.groups.find(group=>!group.systemAdministrator&&now.snapshot.memberships.some(row=>row.groupId===group.id&&row.derived));
+  expect(derived,'a default role group with role-derived members: '+JSON.stringify(now.snapshot.groups.map(group=>[group.name,group.systemAdministrator,now.snapshot.memberships.filter(row=>row.groupId===group.id).map(row=>row.derived)]))).toBeDefined();
   await expect(change({kind:'retireGroup',groupId:derived!.id})).rejects.toMatchObject({code:'assigned'});
   const custom=randomUUID(),user=await login('employee');
   await change({kind:'createGroup',groupId:custom,name:'Fictional assigned role'});

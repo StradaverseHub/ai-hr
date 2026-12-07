@@ -6,8 +6,9 @@ import {ROLE_MATRIX_EXCLUDED,roleGroupDeletable,roleGroupKind} from '@/lib/acces
 
 const capabilityKeys:Record<string,string>={'access.system_admin':'systemAdministrator','access.configure':'configure','workforce.view':'workforceView','workforce.maintain':'workforceMaintain','workforce.movement.delete':'movementDelete','profile.review':'profileReview','probation.module':'probationModule'};
 
-export async function readRoleGroups(){
- const {session,data}=await requireAccessConfiguration(),t=await getTranslations('accessConfiguration');
+/** The caller page runs requireAccessConfiguration() itself, so the route's guard is visible where the page is declared. */
+export async function readRoleGroups({session,data}:Awaited<ReturnType<typeof requireAccessConfiguration>>){
+ const t=await getTranslations('accessConfiguration');
  const active=new Set(data.snapshot.users.filter(user=>user.active).map(user=>user.id));
  const users=data.users.map(user=>({...user,active:active.has(user.id)}));
  const capabilityLabels=Object.fromEntries(data.capabilities.map(cap=>[cap.id,capabilityKeys[cap.id]?t(`capabilities.${capabilityKeys[cap.id]}`):t('unavailable')]));

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
+import {requireAccessConfiguration} from '@/lib/access-configuration-authz';
 import {pageWideCls} from '@/components/ui';
 import {SecurityPageHeader} from '@/app/admin/users/security-page';
 import {previewAccessConfigurationAction,saveAccessConfigurationAction} from '@/app/admin/users/access/actions';
@@ -12,7 +13,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function RoleGroupPage({params,searchParams}:{params:Promise<{groupId:string}>;searchParams?:Promise<{mode?:string}>}){
  const {groupId}=await params;
  if(!UUID.test(groupId))notFound();
- const {data,users,rows,capabilityLabels}=await readRoleGroups(),t=await getTranslations('accessRoles');
+ const {data,users,rows,capabilityLabels}=await readRoleGroups(await requireAccessConfiguration()),t=await getTranslations('accessRoles');
  const group=data.snapshot.groups.find(row=>row.id===groupId),row=rows.find(item=>item.id===groupId);
  if(!group||!row)notFound();
  const mode=(await searchParams)?.mode==='edit'?'edit':'view';
