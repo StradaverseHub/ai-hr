@@ -52,7 +52,7 @@ function table(locale:keyof typeof copies='en',canManage=true,shape:(v:RewardBra
 // 6035dd7a: the count from employee records (Provisional before 31 December), Bonus-eligible per row and the
 // reconciliation; `differs` adds a person whose Data Centre value names another company's branch.
 const counted=(differs=false)=>(v:RewardBranchRatingsView):RewardBranchRatingsView=>({...v,
- rows:v.rows.map(r=>({...r,bonusEligible:r.archived?null:{KLG:130,SAL:118,IPH:null,BTW:0}[r.code]??null})),
+ rows:v.rows.map(r=>({...r,bonusEligible:r.archived?null:({KLG:130,SAL:118,IPH:null,BTW:0} as Record<string,number|null>)[r.code]??null})),
  count:{refDate:'2026-12-08',finalOn:'2026-12-31',provisional:true,total:differs?371:370,untagged:14,crossCompany:differs?1:0,tagged:356,fromRecord:300,companies:1}});
 const row=(code:string)=>document.querySelector(`[data-branch-row="${code}"]`) as HTMLElement;
 
