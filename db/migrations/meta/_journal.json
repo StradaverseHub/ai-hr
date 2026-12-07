@@ -8534,6 +8534,13 @@
       "when": 1795495008430,
       "tag": "8430_reward_review_cancel_restore",
       "breakpoints": true
+    },
+    {
+      "idx": 11890,
+      "version": "7",
+      "when": 1795495008490,
+      "tag": "8490_reward_voided_employment",
+      "breakpoints": true
     }
   ]
 }

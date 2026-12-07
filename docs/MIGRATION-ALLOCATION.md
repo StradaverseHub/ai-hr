@@ -17,6 +17,30 @@ Adds one owner-only UPDATE policy on `reward_company_year_review` (`reward_confi
 preparation decision guard, the 8170 planned-review creator and `reward_preparation_notices_v2`, each from its exact
 current source. No table, column or data change. This entry carries no deployment authority.
 
+# Voided employments kept out of Rewards reviews and IR / ER cases, 8 December 2026
+
+Reserve `8490_reward_voided_employment`, journal index `11890`, timestamp `1795495008490`, SQL SHA-256
+`9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb`. First built on main `9cb44fe8be` (journal ending at `8410`), rebased onto main `b4a4b40702`, whose journal ends at `8430` (index `11830`). A scan of every origin branch and
+the local builder worktrees on 8 December 2026 found `8430` (PR 446, `claude/review-cancel-6ea6a6fc`), `8450` (PR 443,
+`claude/group-structure-restore-bdaae643`) and `8470` (`claude/admin-company-scope-3a58ec92`) reserved and nothing at
+or above `8480`. Staging's ledger then held 1,219 rows ending at `8430` (applied from the PR 446 candidate). Applies as
+the restricted owner.
+
+**Release order: after 8430 on every installation.** 8490 sorts above 8430; an installation that applied 8490 first
+would then skip 8430 (a lower timestamp below an applied watermark). Staging already has 8430, and main now carries it
+(PR 446). The creator guard accepts both its 8170 body and its 8430 body.
+
+Function bodies and one policy predicate; no table, column, view, grant, owner, signature or data change, no backfill.
+`app.reward_source_roster` (8270) is restated with `voided_at IS NULL` on its three employment references (guarded by the
+exact 8270 body). `app.reward_config_create_planned_unit` (8170 or 8430), `app.reward_er_case_save` and
+`app.reward_er_case_employees` (8410) get the same predicate inserted at exact, counted anchors in their installed
+definitions, each guarded by the exact installed body. The `reward_setup_employment_source` policy on employment (2205)
+adds `voided_at IS NULL`, so the two ai_hr_reward_setup_reader definers (uploaded-awards roster, bound creator) stop
+seeing voided rows with no function change; guarded by the exact 2205 expression. ALTER POLICY takes the table's
+catalogue lock for the statement only. Read-only audit on staging (8 December 2026): 1,985 voided employments, all with
+a live assignment and pay, none yet in a review. About 50 further Rewards definers that list, seat, grant or notify are
+left to a separate change (no money row). This entry carries no deployment authority.
+
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
 Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256

@@ -175,6 +175,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Boards 5932fc04 + 8144aa3b — IR / ER cases on one list, applied automatically in Team Review.
  {idx:11810,version:'7',when:1795495008410,tag:'8410_reward_er_cases',breakpoints:true},
  {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
+ // 8 Dec 2026 — Rewards never takes a voided employment into a review or an IR / ER case (function bodies, one policy predicate).
+ {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

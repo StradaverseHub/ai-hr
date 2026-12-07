@@ -602,6 +602,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // nullable reward_entry column, the Group ER contact role, functions and a one-off backfill of Data check marks).
  {idx:11810,when:1795495008410,tag:'8410_reward_er_cases'},
  {idx:11830,when:1795495008430,tag:'8430_reward_review_cancel_restore'},
+ // 8 Dec 2026 — Rewards never takes a voided employment into a review or an IR / ER case (function bodies, one policy predicate).
+ {idx:11890,when:1795495008490,tag:'8490_reward_voided_employment'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -684,6 +686,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
  '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
+ '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
