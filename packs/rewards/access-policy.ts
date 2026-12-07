@@ -91,7 +91,7 @@ export async function rewardVisibleCompanies(ctx: SessionContext) {
     union select n."companyId" as id,false as "wholeGroup" from app.reward_preparation_notices() n
   `));
 }
-export async function rewardSetupEntry(ctx:SessionContext){return withRewardsTenant(ctx,async tx=>{const [entry]=await tx.execute<{manage:boolean;libraries:boolean;bootstrap:boolean}>(sql`select (app.reward_setup_allowed(NULL,'manage') or exists(select 1 from company c where c.tenant_id=app.current_tenant_id() and app.reward_setup_allowed(c.id,'manage'))) as manage,(app.reward_setup_allowed(NULL,'library_view') or exists(select 1 from company c where c.tenant_id=app.current_tenant_id() and app.reward_setup_allowed(c.id,'library_view'))) as libraries,app.is_group_admin() as bootstrap`);return entry??{manage:false,libraries:false,bootstrap:false};});}
+export async function rewardSetupEntry(ctx:SessionContext){return withRewardsTenant(ctx,async tx=>{const [entry]=await tx.execute<{manage:boolean;libraries:boolean;bootstrap:boolean}>(sql`select (app.reward_setup_allowed(NULL,'manage') or exists(select 1 from company c where c.tenant_id=app.current_tenant_id() and app.reward_setup_allowed(c.id,'manage'))) as manage,(app.reward_setup_allowed(NULL,'library_view') or exists(select 1 from company c where c.tenant_id=app.current_tenant_id() and app.reward_setup_allowed(c.id,'library_view'))) as libraries,coalesce(app.reward_access_bootstrap_allowed(),false) as bootstrap`);return entry??{manage:false,libraries:false,bootstrap:false};});}
 
 /** One statement: every page fact and the seats the v42 menu is cut by. Shared by the page-access list and the menu. */
 function rewardPageFacts(ctx:SessionContext){
@@ -128,7 +128,8 @@ function rewardPageFacts(ctx:SessionContext){
         app.reward_config_editor_anywhere() and app.reward_level_rank(app.reward_actor_page_level('pat.manage')) >= 3 as pat,
         app.reward_config_page_allowed(null, 'salary.view', 'library_view') as salary,
         app.reward_config_page_allowed(null, 'bonus.view', 'library_view') as bonus,
-        app.is_group_admin() as bootstrap,
+        -- 6b85f06a: the first set-up door only (a group administrator while no current Group Rewards exists).
+        coalesce(app.reward_access_bootstrap_allowed(), false) as bootstrap,
         -- 70d5e7c5: Review Set-up for Group Rewards (edit), CTRO and EC (view) on an annual review.
         (exists(select 1 from visible_units u where u.kind = 'annual'
           and exists(select 1 from app.reward_roles(u.id) r where r in ('gr','ctro','ec')))

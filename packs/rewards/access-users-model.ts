@@ -17,25 +17,43 @@ export const rewardActiveAccessUserCount = (members: readonly AccessUserSeat[], 
 /** Board b47378d2 — the Access Users table. Pure: builds the one user table, in route order with revoked people last,
  *  and the company / Business Unit coverage banner from the one access read and the scope read. */
 export type ScopeGrantRow = {
-  id: string; userId: string; name: string | null; email: string | null; role: 'pbp' | 'payroll' | 'bg';
+  // 6b85f06a: 'hr_admin' is HR Admin (Rewards) for named companies (no cycle).
+  id: string; userId: string; name: string | null; email: string | null; role: 'pbp' | 'payroll' | 'bg' | 'hr_admin';
   coversUserId: string | null; coversName: string | null; wholeGroup: boolean;
   companies: { id: string; name: string }[]; units: { id: string; name: string }[];
   validFrom: string; validTo: string | null; status: 'active' | 'inactive' | 'revoked'; revision: number; reason: string; eligible: boolean;
 };
-export type OrgSeatRow = { seat: 'bu' | 'bg'; scopeId: string; scopeName: string | null; name: string; email: string | null; employed: boolean; since: string; userId: string | null; logins: number };
+export type OrgSeatRow = { seat: 'bu' | 'bg'; scopeId: string; scopeName: string | null; name: string; email: string | null; employed: boolean; since: string; userId: string | null; logins: number;
+  employmentId?: string | null };
 export type BackfillConflict = { kind: 'several-people' | 'named-differently' | 'no-employment'; seat: 'bu' | 'bg'; scopeId: string; scopeName: string | null; people: { name: string; organisation?: boolean }[] };
 export type RewardAccessScopeRows = { grants: ScopeGrantRow[]; org: OrgSeatRow[]; conflicts: BackfillConflict[] };
+/** Board 6b85f06a: one Pending confirmation row of the one-time carry-over (app.reward_access_owner_state). */
+export type CarryoverRow = { id: string; userId: string; name: string | null; email: string | null; sourceRole: 'super_admin' | 'hr_admin_group' | 'hr_admin_company';
+  sourceCompanies: { id: string; name: string }[]; proposedWholeGroup: boolean; proposedCompanies: { id: string; name: string }[]; revision: number; eligible: boolean };
+export type RewardAccessOwnerState = { allowed: boolean; canDecide: boolean; canReview: boolean; lastReview: { on: string; by: string | null } | null;
+  carryover: CarryoverRow[]; companies: { id: string; name: string }[] };
+/** The quarterly review: a reminder once 90 days have passed since the last one (or when the list was never reviewed). */
+export const ACCESS_REVIEW_DAYS = 90;
+export function accessReviewDue(lastReviewedOn: string | null, today: string): boolean {
+  if (!lastReviewedOn) return true;
+  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastReviewedOn}T00:00:00Z`)) / 86_400_000;
+  return days >= ACCESS_REVIEW_DAYS;
+}
 
 export type AccessUserRole = 'bu' | 'bg' | 'proxy_bg' | 'gr' | 'ctro' | 'hr_admin' | 'ec' | 'pbp' | 'payroll' | 'er_contact';
-export type AccessUserStatus = 'active' | 'inactive' | 'revoked';
-export type AccessUserNote = 'orgRoute' | 'left' | 'noLogin' | 'severalLogins' | 'oldSetup' | 'oldSetupGrant' | 'security' | 'notYet' | 'ended';
+export type AccessUserStatus = 'active' | 'inactive' | 'revoked' | 'pending';
+export type AccessUserNote = 'orgRoute' | 'left' | 'noLogin' | 'severalLogins' | 'oldSetup' | 'oldSetupGrant' | 'notYet' | 'ended';
 export type AccessUserRow = {
   key: string; userId: string | null; name: string; email: string | null; role: AccessUserRole;
-  source: 'org' | 'grant' | 'group' | 'seat' | 'security' | 'setup';
+  source: 'org' | 'grant' | 'group' | 'seat' | 'setup' | 'pending';
   wholeGroup: boolean; scope: string[]; extra: string[]; validFrom: string | null; validTo: string | null;
   status: AccessUserStatus; notes: AccessUserNote[]; coversName: string | null;
   grant?: ScopeGrantRow; group?: { revision: number; active: boolean; validFrom: string | null; validTo: string | null };
   setup?: { id: string; revision: number; companyId: string | null }; seats?: { unitId: string; role: string; locked: boolean }[];
+  /** Company CEO / BU CEO: each company or Business Unit seat of the row (Organisation & route's record). */
+  orgSeats?: { seat: 'bu' | 'bg'; scopeId: string; scopeName: string | null }[];
+  /** Pending confirmation: the carry-over row and the Security Center role it came from. */
+  carryover?: CarryoverRow;
 };
 export const ACCESS_ROUTE_ORDER: readonly AccessUserRole[] = ['bu', 'bg', 'proxy_bg', 'gr', 'ctro', 'hr_admin', 'ec', 'pbp', 'payroll', 'er_contact'];
 
@@ -43,10 +61,10 @@ type Review = { id: string; companyId: string; company: string; businessUnitId: 
   coverage?: { missing: readonly string[] } | null };
 type Member = { userId: string; unitId: string; role: string; coversUserId?: string | null; name: string | null; email: string | null; disabled: boolean;
   validFrom?: string | null; validTo?: string | null; source?: string };
-/** A whole-group holder (app.reward_access_group_holders). Board df0567ea adds HR Admin, each grant's dates and reason,
- *  platform group-wide HR Admins (source 'security') and old company-scoped set-up grants (source 'setup'). */
+/** A whole-group holder (app.reward_access_group_holders). Board df0567ea adds HR Admin, each grant's dates and reason and
+ *  old company-scoped set-up grants (source 'setup'). Board 6b85f06a: no Security Center rows. */
 type Holder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec' | 'hr_admin' | 'er_contact'; active: boolean; eligible: boolean; revision: number;
-  changedOn: string | null; validFrom?: string | null; validTo?: string | null; source?: 'grant' | 'security' | 'setup'; setupId?: string | null;
+  changedOn: string | null; validFrom?: string | null; validTo?: string | null; source?: 'grant' | 'setup'; setupId?: string | null;
   companyId?: string | null; companyName?: string | null };
 type Page = { userId: string; companyId: string; capability: string; active: boolean };
 
@@ -57,9 +75,9 @@ export function currentAccessCycle(reviews: readonly Review[]): string | null {
 
 export function buildAccessUserRows(input: {
   reviews: readonly Review[]; members: readonly Member[]; wholeGroup: readonly Holder[]; scope: RewardAccessScopeRows; pages: readonly Page[];
-  cycleId: string | null; today: string; pageLabel: (capability: string, company: string) => string;
+  cycleId: string | null; today: string; pageLabel: (capability: string, company: string) => string; carryover?: readonly CarryoverRow[];
 }): AccessUserRow[] {
-  const { reviews, members, wholeGroup, scope, pages, cycleId, today } = input;
+  const { reviews, members, wholeGroup, scope, pages, cycleId, today, carryover = [] } = input;
   const inCycle = new Map(reviews.filter(r => r.cycleId === cycleId).map(r => [r.id, r]));
   const companyName = new Map(reviews.map(r => [r.companyId, r.company]));
   const rows: AccessUserRow[] = [];
@@ -72,8 +90,9 @@ export function buildAccessUserRows(input: {
     const notes: AccessUserNote[] = ['orgRoute'];
     if (!seat.employed) notes.push('left'); else if (seat.logins === 0) notes.push('noLogin'); else if (seat.logins > 1) notes.push('severalLogins');
     const row: AccessUserRow = org.get(key) ?? { key, userId: seat.userId, name: seat.name, email: seat.email, role: seat.seat, source: 'org', wholeGroup: false, scope: [],
-      extra: [], validFrom: seat.since, validTo: null, status: seat.employed && seat.userId ? 'active' : 'inactive', notes, coversName: null };
+      extra: [], validFrom: seat.since, validTo: null, status: seat.employed && seat.userId ? 'active' : 'inactive', notes, coversName: null, orgSeats: [] };
     if (seat.scopeName && !row.scope.includes(seat.scopeName)) row.scope.push(seat.scopeName);
+    if (!row.orgSeats!.some(o => o.scopeId === seat.scopeId)) row.orgSeats!.push({ seat: seat.seat, scopeId: seat.scopeId, scopeName: seat.scopeName });
     if (seat.since < (row.validFrom ?? seat.since)) row.validFrom = seat.since;
     org.set(key, row);
   }
@@ -87,12 +106,6 @@ export function buildAccessUserRows(input: {
   }
   for (const h of wholeGroup) {
     const source = h.source ?? 'grant';
-    if (source === 'security') {
-      // df0567ea: a platform group-wide HR Admin keeps full Rewards rights; shown read only, changed in Security Center.
-      rows.push({ key: `security:${h.userId}`, userId: h.userId, name: h.name, email: h.email, role: 'hr_admin', source: 'security', wholeGroup: true, scope: [], extra: [],
-        validFrom: null, validTo: null, status: h.active && h.eligible ? 'active' : 'inactive', notes: h.active && !h.eligible ? ['security', 'left'] : ['security'], coversName: null });
-      continue;
-    }
     const validFrom = h.validFrom ?? null, validTo = h.validTo ?? null, dated = statusOf(validFrom, validTo);
     if (source === 'setup') {
       // df0567ea: an old company-scoped set-up grant, never widened on its own; Edit to Whole group or Revoke.
@@ -122,6 +135,13 @@ export function buildAccessUserRows(input: {
     old.set(key, row);
   }
   rows.push(...old.values());
+  // 6b85f06a: Pending confirmation (one-time carry-over). No access until Group Rewards keeps it; the proposed role is
+  // HR Admin (Rewards) with the scope the person effectively had.
+  for (const c of carryover) {
+    rows.push({ key: `pending:${c.id}`, userId: c.userId, name: c.name ?? c.email ?? '—', email: c.email, role: 'hr_admin', source: 'pending',
+      wholeGroup: c.proposedWholeGroup, scope: c.proposedCompanies.map(x => x.name), extra: [], validFrom: null, validTo: null, status: 'pending',
+      notes: c.eligible ? [] : ['left'], coversName: null, carryover: c });
+  }
   for (const row of rows) {
     if (!row.userId) continue;
     for (const p of pages) if (p.active && p.userId === row.userId) {
@@ -130,7 +150,8 @@ export function buildAccessUserRows(input: {
     }
     row.scope.sort((a, b) => a.localeCompare(b));
   }
-  const rank = (s: AccessUserStatus) => (s === 'revoked' ? 1 : 0);
+  // Pending confirmation first (it needs a decision), revoked last.
+  const rank = (s: AccessUserStatus) => (s === 'pending' ? -1 : s === 'revoked' ? 1 : 0);
   return rows.sort((a, b) => rank(a.status) - rank(b.status) || ACCESS_ROUTE_ORDER.indexOf(a.role) - ACCESS_ROUTE_ORDER.indexOf(b.role)
     || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
 }

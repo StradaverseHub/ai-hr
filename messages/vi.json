@@ -42358,7 +42358,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "Người được BU CEO ủy quyền",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42460,7 +42460,7 @@
       "viewAs": "Xem dưới vai trò",
       "viewAsFor": "Xem Reward Desk dưới vai trò {name}",
       "empty": "Chưa ai có quyền truy cập Reward Desk.",
-      "help": "Company CEO và BU CEO được thay đổi trong Tổ chức & quy trình. Không thể xóa người đang hoạt động cuối cùng của một vai trò bắt buộc: hãy thêm người thay thế trước. Quyền của người nghỉ việc tự chuyển sang Không hoạt động và lịch sử được giữ lại.",
+      "help": "Mọi vai trò Rewards đều được cấp, thay đổi hoặc thu hồi tại đây. Vai trò Security Center không cấp quyền Rewards. Không thể xóa người đang hoạt động cuối cùng trong một vai trò bắt buộc: hãy thêm người thay thế trước. Quyền của người nghỉ việc tự động chuyển sang Không hoạt động và lịch sử được giữ lại.",
       "noCompanyCeo": "{company} không có Company CEO đang hoạt động",
       "noBuCeo": "{unit} không có BU CEO đang hoạt động",
       "gaps": "{count, plural, one {# thiếu sót:} other {# thiếu sót:}}",
@@ -42485,7 +42485,6 @@
       "setInOrganisation": "Đặt trong Tổ chức & quy trình",
       "groupGap": "{role}: không có người đang hoạt động cho {count, plural, other {# đợt xét duyệt}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman và Payroll: đã bao quát toàn tập đoàn.",
-      "noCycle": "Chưa có chu kỳ xét duyệt hằng năm.",
       "conflicts": "{count, plural, other {# xung đột quyền truy cập}} cần xử lý sau khi chuyển sang phạm vi công ty",
       "conflict": {
         "several-people": "{role} của {scope}: nhiều người cùng giữ ({people})",
@@ -42512,6 +42511,7 @@
         "validFrom": "Hiệu lực từ",
         "validTo": "Hiệu lực đến (không bắt buộc)",
         "validToRequired": "Hiệu lực đến (bắt buộc với người thay thế)",
+        "validToEnd": "Hiệu lực đến (bắt buộc)",
         "extra": "Quyền truy cập trang bổ sung",
         "extraWholeGroup": "Vai trò toàn tập đoàn mở được mọi trang mà vai trò cho phép.",
         "extraGroupRewards": "Chỉ quyền thiết lập Group Rewards mới đổi được trang bổ sung.",
@@ -42530,13 +42530,23 @@
           "validFrom": "Hãy nhập ngày bắt đầu.",
           "dates": "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.",
           "reason": "Hãy nhập lý do để lưu.",
-          "roleAuthority": "Bạn không thể cấp vai trò này."
+          "roleAuthority": "Bạn không thể cấp vai trò này.",
+          "orgScope": "Chọn một công ty hoặc Business Unit.",
+          "employee": "Chọn một nhân viên.",
+          "decision": "Chọn Giữ lại hoặc Thu hồi.",
+          "endDate": "Nhập ngày kết thúc."
         },
         "wholeGroupFixedRole": "Toàn tập đoàn (cố định cho vai trò này)",
-        "groupOnly": "Chỉ Group Rewards, HR Admin, CTRO hoặc Quản trị viên tập đoàn mới có thể cấp vai trò này",
-        "ecOnly": "Chỉ Quản trị viên tập đoàn mới có thể cấp vai trò này",
+        "groupOnly": "Chỉ Group Rewards, HR Admin (Rewards) hoặc CTRO mới có thể cấp vai trò này",
+        "ecOnly": "Chỉ Group Rewards, HR Admin (Rewards) hoặc CTRO mới có thể cấp vai trò này",
         "convertOld": "Khi lưu, quyền này thành Toàn tập đoàn và quyền thiết lập công ty cũ kết thúc.",
-        "revokeOld": "Khi lưu, quyền thiết lập công ty cũ này kết thúc."
+        "revokeOld": "Khi lưu, quyền thiết lập công ty cũ này kết thúc.",
+        "endTitle": "Đặt ngày kết thúc",
+        "revokeTitle": "Thu hồi quyền",
+        "revokeNote": "Lưu sẽ thu hồi quyền Rewards của {name} trong vai trò này.",
+        "logged": "Đã ghi trong Hoạt động. Người này và Group Rewards được thông báo.",
+        "searchEmployee": "Tìm nhân viên đang làm việc theo tên hoặc mã nhân viên",
+        "employeeChosen": "Đã chọn: {name}"
       },
       "errors": {
         "self": "Bạn không thể tự thay đổi quyền của mình. Hãy nhờ quản trị viên khác.",
@@ -42565,12 +42575,49 @@
         "lastHolderGroup": "Bạn là người nắm giữ {role} đang hoạt động cuối cùng. Hãy thêm người nắm giữ khác trước."
       },
       "oldSetupGrant": "(thiết lập cũ)",
-      "fromSecurity": "từ Trung tâm bảo mật",
-      "changeInSecurity": "Thay đổi trong Trung tâm bảo mật",
       "revoke": "Thu hồi",
-      "revokeFor": "Thu hồi quyền thiết lập cũ của {name}"
+      "revokeFor": "Thu hồi quyền của {name}",
+      "pending": "Chờ xác nhận",
+      "actions": "Thao tác",
+      "actionsFor": "Thao tác cho {name}",
+      "setEnd": "Đặt ngày kết thúc",
+      "setEndFor": "Đặt ngày kết thúc quyền của {name}",
+      "keepFor": "Giữ quyền của {name}",
+      "carriedFrom": "Trước đây: {source} (Security Center)",
+      "waitingForGroupRewards": "Chờ Group Rewards",
+      "pendingBanner": "{count, plural, other {# người}} đang chờ xác nhận. Họ không có quyền Rewards cho đến khi Group Rewards giữ lại hoặc thu hồi.",
+      "showPending": "Chỉ hiện những người này",
+      "showAll": "Hiện tất cả",
+      "bootstrap": "Nhóm công ty này chưa có người Group Rewards. Với vai trò quản trị hệ thống, bạn có thể chỉ định người Group Rewards đầu tiên một lần (không phải chính bạn). Sau đó, Group Rewards, HR Admin (Rewards) và CTRO quản lý toàn bộ quyền Rewards.",
+      "review": {
+        "last": "Rà soát lần cuối ngày {date} bởi {name}",
+        "never": "Danh sách này chưa được rà soát.",
+        "due": "Đến hạn rà soát: đã qua 90 ngày.",
+        "mark": "Đánh dấu danh sách đã rà soát"
+      },
+      "confirm": {
+        "title": "Xác nhận quyền Rewards — {name}",
+        "source": "Quyền Rewards đến từ Security Center: {source}. Không có quyền nào cho đến khi bạn quyết định.",
+        "keep": "Giữ lại",
+        "revoke": "Thu hồi",
+        "role": "Vai trò Rewards",
+        "revokeNote": "{name} sẽ không có quyền Rewards. Vai trò Security Center của họ không thay đổi.",
+        "logged": "Đã ghi trong Hoạt động. {name} và Group Rewards được thông báo.",
+        "save": "Xác nhận",
+        "from": {
+          "super_admin": "Quản trị hệ thống",
+          "hr_admin_group": "HR Admin (toàn nhóm)",
+          "hr_admin_company": "HR Admin (công ty)"
+        }
+      }
     },
-    "approvalsOnly": "Chỉ phê duyệt"
+    "approvalsOnly": "Chỉ phê duyệt",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Cài đặt tệp thanh toán Maybank",

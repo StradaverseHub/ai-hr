@@ -1888,6 +1888,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_access_carryover_decide(uuid,integer,boolean,boolean,uuid[],date,date,text)',app:true},
    {fn:'app.reward_access_review_mark(text)',app:true},
    {fn:'app.reward_access_owner_state()',app:true},
+   // The one-time carry-over (run once by the migration, re-runnable, lists nobody twice) is owner only.
+   {fn:'app.reward_access_carryover_populate()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3121,6 +3123,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8610 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (8610 definers only).
+   'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

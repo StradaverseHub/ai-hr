@@ -34,7 +34,7 @@
 -- application's writes to reward_setup_grant).
 --
 -- Applies as the restricted ai_hr_owner: CREATE OR REPLACE of owner-owned functions only (owner, SECURITY DEFINER, pinned
--- search path and grants kept), two new tables with RLS and no direct application grant, one widened CHECK, one nullable
+-- search path and grants kept), two new tables with row security on, no policy and no application grant (the owner definers only, as 8410), one widened CHECK, one nullable
 -- column. No policy text changes. Rollback (manual, only if never relied upon): restate the 0524, 0681, 0947, 2250, 5580,
 -- 8050, 8070, 8100, 8110, 8120, 8170, 8270 and 8410 bodies named below, delete hr_admin reward_scope_grant rows, restore
 -- NOT NULL on reward_scope_grant.cycle_id and its role CHECK, and drop the two new tables and the new functions.
@@ -79,13 +79,8 @@ CREATE TABLE public.reward_access_carryover(
 --> statement-breakpoint
 ALTER TABLE public.reward_access_carryover ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-ALTER TABLE public.reward_access_carryover FORCE ROW LEVEL SECURITY;
---> statement-breakpoint
+-- No application grant and no policy: reached only through the owner's definers below (the 8410 reward_er_case pattern).
 REVOKE ALL ON public.reward_access_carryover FROM PUBLIC,ai_hr_app;
---> statement-breakpoint
--- Reached only through the owner's definers below, inside the session tenant.
-CREATE POLICY reward_access_carryover_owner ON public.reward_access_carryover FOR ALL TO ai_hr_owner
- USING (tenant_id=app.current_tenant_id()) WITH CHECK (tenant_id=app.current_tenant_id());
 --> statement-breakpoint
 
 -- 3. The quarterly review of the access list.
@@ -102,75 +97,81 @@ CREATE INDEX reward_access_review_latest ON public.reward_access_review(tenant_i
 --> statement-breakpoint
 ALTER TABLE public.reward_access_review ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-ALTER TABLE public.reward_access_review FORCE ROW LEVEL SECURITY;
---> statement-breakpoint
 REVOKE ALL ON public.reward_access_review FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
-CREATE POLICY reward_access_review_owner ON public.reward_access_review FOR ALL TO ai_hr_owner
- USING (tenant_id=app.current_tenant_id()) WITH CHECK (tenant_id=app.current_tenant_id());
---> statement-breakpoint
 
--- 4. The carry-over itself: one set-based statement. Several tables force row security, which hides their rows from the
---    restricted owner without a session tenant; lift it for this statement (the 8070 / 8120 pattern) and restore it after.
+-- 4. The carry-over itself: one set-based statement in an owner-only function (no application grant), run once below and
+--    re-runnable (a person already listed is skipped, so a second run lists nobody and logs nothing). Several tables
+--    force row security, which hides their rows from the restricted owner without a session tenant; the caller lifts it
+--    for the call (the 8070 / 8120 / 8410 pattern) and restores it after.
+CREATE FUNCTION app.reward_access_carryover_populate() RETURNS integer LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE listed integer;
+BEGIN
+ WITH hr AS (SELECT timezone('Asia/Kuala_Lumpur',now())::date AS today),
+  live AS (
+   SELECT u.tenant_id,u.id AS user_id FROM public.app_user u
+   WHERE u.archived_at IS NULL AND NOT app.login_blocked(u.id)
+    AND EXISTS(SELECT 1 FROM public.role_assignment r WHERE r.tenant_id=u.tenant_id AND r.app_user_id=u.id AND r.role::text IN ('hr_admin','super_admin'))
+  ), only_security AS (
+   SELECT l.* FROM live l CROSS JOIN hr
+   WHERE NOT EXISTS(SELECT 1 FROM public.reward_group_role_grant g WHERE g.tenant_id=l.tenant_id AND g.user_id=l.user_id AND g.active
+     AND (g.valid_from IS NULL OR g.valid_from<=hr.today) AND (g.valid_to IS NULL OR g.valid_to>=hr.today))
+    AND NOT EXISTS(SELECT 1 FROM public.reward_member m JOIN public.reward_unit ru ON ru.id=m.unit_id AND ru.tenant_id=m.tenant_id AND ru.deleted_at IS NULL
+     WHERE m.tenant_id=l.tenant_id AND m.user_id=l.user_id AND m.valid_from<=hr.today AND (m.valid_to IS NULL OR m.valid_to>=hr.today))
+    AND NOT EXISTS(SELECT 1 FROM public.reward_scope_grant s WHERE s.tenant_id=l.tenant_id AND s.user_id=l.user_id AND s.status='active')
+    AND NOT EXISTS(SELECT 1 FROM public.reward_setup_grant s WHERE s.tenant_id=l.tenant_id AND s.user_id=l.user_id AND s.active
+     AND s.valid_from<=hr.today AND (s.valid_to IS NULL OR s.valid_to>=hr.today))
+  ), source AS (
+   SELECT o.tenant_id,o.user_id,
+    bool_or(r.role::text='super_admin') AS super_admin,
+    bool_or(r.role::text='hr_admin' AND r.company_id IS NULL) AS group_hr,
+    coalesce(array_agg(DISTINCT r.company_id ORDER BY r.company_id) FILTER (WHERE r.role::text='hr_admin' AND r.company_id IS NOT NULL),'{}'::uuid[]) AS companies
+   FROM only_security o JOIN public.role_assignment r ON r.tenant_id=o.tenant_id AND r.app_user_id=o.user_id AND r.role::text IN ('hr_admin','super_admin')
+   GROUP BY o.tenant_id,o.user_id
+  ), reach AS (
+   -- A company HR Admin reached its companies and their descendants (app.reward_admin's 0524 rule); written out here.
+   SELECT s.tenant_id,s.user_id,coalesce(array_agg(DISTINCT c.id ORDER BY c.id),'{}'::uuid[]) AS companies
+   FROM source s JOIN public.company c ON c.tenant_id=s.tenant_id
+   WHERE NOT s.super_admin AND NOT s.group_hr
+    AND (c.id=ANY(s.companies) OR EXISTS(SELECT 1 FROM unnest(s.companies) a(id) WHERE app.company_org_descendant_for_tenant(s.tenant_id,c.id,a.id)))
+   GROUP BY s.tenant_id,s.user_id
+  ), inserted AS (
+   INSERT INTO public.reward_access_carryover(tenant_id,user_id,source_role,source_company_ids,proposed_whole_group,proposed_company_ids)
+   SELECT s.tenant_id,s.user_id,
+    CASE WHEN s.super_admin THEN 'super_admin' WHEN s.group_hr THEN 'hr_admin_group' ELSE 'hr_admin_company' END,
+    CASE WHEN s.super_admin OR s.group_hr THEN '{}'::uuid[] ELSE s.companies END,
+    s.super_admin OR s.group_hr,
+    CASE WHEN s.super_admin OR s.group_hr THEN '{}'::uuid[] ELSE r.companies END
+   FROM source s LEFT JOIN reach r ON r.tenant_id=s.tenant_id AND r.user_id=s.user_id
+   WHERE s.super_admin OR s.group_hr OR cardinality(coalesce(r.companies,'{}'))>0
+   ON CONFLICT (tenant_id,user_id) DO NOTHING
+   RETURNING tenant_id,user_id,source_role
+  ), logged AS (
+  INSERT INTO public.reward_config_change(tenant_id,area,action,item_id,item_label,company_ids,version_ref,actor_kind,reason,high_impact,changed_count,summary)
+  SELECT i.tenant_id,'access','carried-over',NULL,'Rewards access carried over from Security Center','{}',NULL,'system',
+   'Board 6b85f06a: Security Center roles no longer give Rewards access. Everyone who had Rewards access only through a Security Center role is listed as Pending confirmation, with no Rewards access until Group Rewards keeps or revokes it.',
+   true,count(*)::integer,
+   jsonb_build_object('area','access','itemLabel','Rewards access carried over from Security Center','changedCount',count(*),'affected','[]'::jsonb,
+    'highImpact','["remove-access"]'::jsonb,
+    'lines',jsonb_agg(jsonb_build_object('key','carryover:'||i.user_id,'label',i.user_id::text,
+     'before',CASE i.source_role WHEN 'super_admin' THEN 'Security Center system administrator' WHEN 'hr_admin_group' THEN 'Security Center HR Admin (whole group)' ELSE 'Security Center HR Admin (companies)' END,
+     'after','Pending confirmation · no Rewards access') ORDER BY i.user_id))
+  FROM inserted i GROUP BY i.tenant_id
+  RETURNING changed_count
+ ) SELECT coalesce(sum(changed_count),0)::integer INTO listed FROM logged;
+ RETURN listed;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_access_carryover_populate() FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
 ALTER TABLE public.reward_group_role_grant NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.reward_setup_grant NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.reward_config_change NO FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.reward_access_carryover NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.company_organisation_mapping NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.company_organisation_run NO FORCE ROW LEVEL SECURITY;
-WITH hr AS (SELECT timezone('Asia/Kuala_Lumpur',now())::date AS today),
-live AS (
- SELECT u.tenant_id,u.id AS user_id FROM public.app_user u
- WHERE u.archived_at IS NULL AND NOT app.login_blocked(u.id)
-  AND EXISTS(SELECT 1 FROM public.role_assignment r WHERE r.tenant_id=u.tenant_id AND r.app_user_id=u.id AND r.role::text IN ('hr_admin','super_admin'))
-), only_security AS (
- SELECT l.* FROM live l CROSS JOIN hr
- WHERE NOT EXISTS(SELECT 1 FROM public.reward_group_role_grant g WHERE g.tenant_id=l.tenant_id AND g.user_id=l.user_id AND g.active
-   AND (g.valid_from IS NULL OR g.valid_from<=hr.today) AND (g.valid_to IS NULL OR g.valid_to>=hr.today))
-  AND NOT EXISTS(SELECT 1 FROM public.reward_member m JOIN public.reward_unit ru ON ru.id=m.unit_id AND ru.tenant_id=m.tenant_id AND ru.deleted_at IS NULL
-   WHERE m.tenant_id=l.tenant_id AND m.user_id=l.user_id AND m.valid_from<=hr.today AND (m.valid_to IS NULL OR m.valid_to>=hr.today))
-  AND NOT EXISTS(SELECT 1 FROM public.reward_scope_grant s WHERE s.tenant_id=l.tenant_id AND s.user_id=l.user_id AND s.status='active')
-  AND NOT EXISTS(SELECT 1 FROM public.reward_setup_grant s WHERE s.tenant_id=l.tenant_id AND s.user_id=l.user_id AND s.active
-   AND s.valid_from<=hr.today AND (s.valid_to IS NULL OR s.valid_to>=hr.today))
-), source AS (
- SELECT o.tenant_id,o.user_id,
-  bool_or(r.role::text='super_admin') AS super_admin,
-  bool_or(r.role::text='hr_admin' AND r.company_id IS NULL) AS group_hr,
-  coalesce(array_agg(DISTINCT r.company_id ORDER BY r.company_id) FILTER (WHERE r.role::text='hr_admin' AND r.company_id IS NOT NULL),'{}'::uuid[]) AS companies
- FROM only_security o JOIN public.role_assignment r ON r.tenant_id=o.tenant_id AND r.app_user_id=o.user_id AND r.role::text IN ('hr_admin','super_admin')
- GROUP BY o.tenant_id,o.user_id
-), reach AS (
- -- A company HR Admin reached its companies and their descendants (app.reward_admin's 0524 rule); written out here.
- SELECT s.tenant_id,s.user_id,coalesce(array_agg(DISTINCT c.id ORDER BY c.id),'{}'::uuid[]) AS companies
- FROM source s JOIN public.company c ON c.tenant_id=s.tenant_id
- WHERE NOT s.super_admin AND NOT s.group_hr
-  AND (c.id=ANY(s.companies) OR EXISTS(SELECT 1 FROM unnest(s.companies) a(id) WHERE app.company_org_descendant_for_tenant(s.tenant_id,c.id,a.id)))
- GROUP BY s.tenant_id,s.user_id
-), inserted AS (
- INSERT INTO public.reward_access_carryover(tenant_id,user_id,source_role,source_company_ids,proposed_whole_group,proposed_company_ids)
- SELECT s.tenant_id,s.user_id,
-  CASE WHEN s.super_admin THEN 'super_admin' WHEN s.group_hr THEN 'hr_admin_group' ELSE 'hr_admin_company' END,
-  CASE WHEN s.super_admin OR s.group_hr THEN '{}'::uuid[] ELSE s.companies END,
-  s.super_admin OR s.group_hr,
-  CASE WHEN s.super_admin OR s.group_hr THEN '{}'::uuid[] ELSE r.companies END
- FROM source s LEFT JOIN reach r ON r.tenant_id=s.tenant_id AND r.user_id=s.user_id
- WHERE s.super_admin OR s.group_hr OR cardinality(coalesce(r.companies,'{}'))>0
- ON CONFLICT (tenant_id,user_id) DO NOTHING
- RETURNING tenant_id,user_id,source_role
-)
-INSERT INTO public.reward_config_change(tenant_id,area,action,item_id,item_label,company_ids,version_ref,actor_kind,reason,high_impact,changed_count,summary)
-SELECT i.tenant_id,'access','carried-over',NULL,'Rewards access carried over from Security Center','{}',NULL,'system',
- 'Board 6b85f06a: Security Center roles no longer give Rewards access. Everyone who had Rewards access only through a Security Center role is listed as Pending confirmation, with no Rewards access until Group Rewards keeps or revokes it.',
- true,count(*)::integer,
- jsonb_build_object('area','access','itemLabel','Rewards access carried over from Security Center','changedCount',count(*),'affected','[]'::jsonb,
-  'highImpact','["remove-access"]'::jsonb,
-  'lines',jsonb_agg(jsonb_build_object('key','carryover:'||i.user_id,'label',i.user_id::text,
-   'before',CASE i.source_role WHEN 'super_admin' THEN 'Security Center system administrator' WHEN 'hr_admin_group' THEN 'Security Center HR Admin (whole group)' ELSE 'Security Center HR Admin (companies)' END,
-   'after','Pending confirmation · no Rewards access') ORDER BY i.user_id))
-FROM inserted i GROUP BY i.tenant_id;
+SELECT app.reward_access_carryover_populate();
 ALTER TABLE public.company_organisation_run FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.company_organisation_mapping FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.reward_access_carryover FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.reward_config_change FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.reward_setup_grant FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.reward_group_role_grant FORCE ROW LEVEL SECURITY;
@@ -828,7 +829,7 @@ REVOKE ALL ON FUNCTION app.reward_access_review_mark(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.reward_access_review_mark(text) TO ai_hr_app;
 --> statement-breakpoint
 
--- 9. The page's one read of the carry-over list and the last review. Audience: full set-up rights, an eligible Group
+-- 9. The page's one read of the carry-over list, the last review and the companies HR Admin (Rewards) may be given for. Audience: full set-up rights, an eligible Group
 --    Rewards seat or the first set-up door (read only); canDecide / canReview: a current Group Rewards grant.
 CREATE FUNCTION app.reward_access_owner_state() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -838,7 +839,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     AND (coalesce(app.reward_full_config_admin(),false) OR coalesce(app.reward_access_bootstrap_allowed(),false)
      OR EXISTS(SELECT 1 FROM public.reward_member m JOIN public.reward_unit r ON r.id=m.unit_id AND r.tenant_id=m.tenant_id AND r.deleted_at IS NULL
       WHERE m.tenant_id=app.current_tenant_id() AND m.user_id=app.current_user_id() AND m.role='gr' AND app.reward_member_eligible_internal(m.id))) AS allowed,
-   EXISTS(SELECT 1 FROM app.reward_current_group_roles() g(role) WHERE g.role='gr') AS gr
+   EXISTS(SELECT 1 FROM app.reward_current_group_roles() g(role) WHERE g.role='gr') AS gr,
+   coalesce(app.reward_full_config_admin(),false) AS full
  ), last AS (
   SELECT r.reviewed_on,p.full_name AS by_name FROM public.reward_access_review r CROSS JOIN v
   LEFT JOIN public.app_user a ON a.id=r.reviewed_by AND a.tenant_id=r.tenant_id LEFT JOIN public.person p ON p.id=a.person_id AND p.tenant_id=a.tenant_id
@@ -846,6 +848,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  )
  SELECT jsonb_build_object(
   'allowed',v.allowed,'canDecide',v.allowed AND v.gr,'canReview',v.allowed AND v.gr,
+  -- The companies HR Admin (Rewards) may be given for (every company of the tenant), for a holder of full set-up rights.
+  'companies',CASE WHEN v.allowed AND v.full THEN coalesce((SELECT jsonb_agg(jsonb_build_object('id',x.id,'name',x.legal_name) ORDER BY x.legal_name,x.id)
+    FROM public.company x WHERE x.tenant_id=v.t),'[]') ELSE '[]' END,
   'lastReview',(SELECT jsonb_build_object('on',l.reviewed_on,'by',l.by_name) FROM last l),
   'carryover',coalesce((SELECT jsonb_agg(jsonb_build_object('id',c.id,'userId',c.user_id,'name',p.full_name,'email',p.primary_email,'sourceRole',c.source_role,
     'sourceCompanies',coalesce((SELECT jsonb_agg(jsonb_build_object('id',x.id,'name',x.legal_name) ORDER BY x.legal_name,x.id) FROM public.company x WHERE x.tenant_id=c.tenant_id AND x.id=ANY(c.source_company_ids)),'[]'),

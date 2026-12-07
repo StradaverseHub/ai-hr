@@ -68,6 +68,7 @@ vi.mock('next-intl/server', async () => {
 
 import * as schema from '../db/schema';
 import { createApprovedRewardUnit } from './rewards-setup-fixture';
+import { grantRewardsWholeGroup } from './helpers/rewards-owner';
 import {classifyRewardCompany} from '../packs/rewards/company-classification';
 import {decideBusinessUnitChange,requestBusinessUnitChange} from '../core/company-business-unit';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -1474,6 +1475,8 @@ describe('approved organisation and Rewards company retention',()=>{
  });
  it.each(['test_demo','alias'] as const)('retains native Rewards %s classification and canonical company without changing evidence',async disposition=>{
   await setModule(b.tenantId,'rewards','active');
+  // Board 6b85f06a (8610): classifying is HR Admin (Rewards) work; the Security Center administrator holds it as a Rewards grant.
+  await grantRewardsWholeGroup(b);
   const id=await bare(),canonical=disposition==='alias'?await bare():null;
   expect(await verdict(ADMIN(),id)).toBeNull();
   await classifyRewardCompany(ADMIN(),{companyId:id,disposition,canonicalCompanyId:canonical,reason:'Fictional verified designation retained for company deletion review'});

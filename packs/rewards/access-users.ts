@@ -1,26 +1,28 @@
 /** Board b47378d2 — Reward Desk › Access › Users: the one user table and its Add / Edit form.
  *
- * Owners (docs/adr/2026-11-30-reward-desk-limits-rules-access.md, amended for b47378d2):
- *  - Company CEO / BU CEO: Organisation & route (reward_org_seat). Shown here, changed there; their Reward Desk access is
- *    projected by the database (app.reward_access_project) whenever a seat changes.
+ * Owners (docs/adr/2026-12-08-rewards-access-single-owner.md, board 6b85f06a): Rewards access has one owner, this page.
+ * Security Center roles (role_assignment hr_admin / super_admin) give no Rewards access.
+ *  - Company CEO / BU CEO: the Organisation & route seat record (reward_org_seat), changed here or there through the one
+ *    writer (packs/rewards/organisation.ts setRewardOrgSeat); the database projects the Reward Desk access.
  *  - PBP, Payroll and the BU CEO's authorised proxy: reward_scope_grant, saved here through app.reward_scope_grant_save
  *    (authority, self rule, last-holder guard "Add a replacement first", projection, the Rewards change-log row (area
- *    access) and a domain event) plus the co-administrator notice, in one transaction.
- *  - Group Rewards, HR Admin, CTRO and Executive Chairman for the whole group: reward_group_role_grant, the one grant
- *    store (board df0567ea, migration 8120), saved here through app.reward_group_grant_save: Group Rewards, HR Admin and
- *    CTRO by a holder of any of the three or a group administrator, Executive Chairman by a group administrator; never
- *    oneself; start date, optional end date, Active and a reason. HR Admin here is a Rewards-only grant. The one
- *    last-holder guard (8070 trigger, per role since 8120) and the change-log row are in the database; this module maps
- *    the refusals and sends the co-administrator notice. Old company-scoped set-up grants ("(old set-up)") are edited to
- *    Whole group through the same save or revoked through app.reward_setup_grant_retire.
- * Group Rewards, HR Admin and CTRO apply changes directly (no second approval), within the companies they manage. */
+ *    access) and a domain event) plus the notice, in one transaction.
+ *  - HR Admin (Rewards) for named companies: reward_scope_grant role hr_admin (no cycle), app.reward_hr_admin_grant_save.
+ *  - Group Rewards, HR Admin (Rewards), CTRO, Executive Chairman and Group ER contact for the whole group:
+ *    reward_group_role_grant through app.reward_group_grant_save, by a holder of full set-up rights (Group Rewards, HR
+ *    Admin (Rewards) or CTRO for the whole group); Group Rewards also once through the first set-up door (a group
+ *    administrator while the company group has no current Group Rewards). Never oneself.
+ *  - Pending confirmation (the one-time carry-over of Security Center admins, 8610): Group Rewards keeps (the grant is
+ *    written by the writers above) or revokes each row with app.reward_access_carryover_decide.
+ * Each change writes one Activity row in the database; this module sends the notice (the person affected and the Rewards
+ * owners, app.reward_config_change_recipients). */
 import 'server-only';
 import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {actorOf,appendEvent} from '../../db/events';
-import type {RewardAccessScopeRows} from './access-users-model';
+import type {RewardAccessOwnerState,RewardAccessScopeRows} from './access-users-model';
 
 export type RewardAccessUserCode='self'|'scope'|'changed'|'lastHolder'|'lastHolderGroup'|'account'|'proxy'|'invalid'|'forbidden'|'reason'|'exists';
 export class RewardAccessUserError extends Error{
@@ -30,11 +32,32 @@ const uuid=z.uuid();
 
 /** One statement for the cycle's scope grants and Organisation & route seats, and one for its backfill conflicts. */
 export async function rewardAccessScopeRows(ctx:SessionContext,cycleId:string|null):Promise<RewardAccessScopeRows>{
- if(!cycleId||!uuid.safeParse(cycleId).success)return {grants:[],org:[],conflicts:[]};
+ // 6b85f06a: with no annual cycle the read still lists HR Admin (Rewards) for named companies (cycle NULL).
+ const cycle=cycleId&&uuid.safeParse(cycleId).success?cycleId:null;
  return withRewardsTenant(ctx,async tx=>{
   const [row]=await tx.execute<{rows:Omit<RewardAccessScopeRows,'conflicts'>;conflicts:RewardAccessScopeRows['conflicts']}>(sql`
-   select app.reward_access_scope_rows(${cycleId}::uuid) as rows,app.reward_access_backfill_conflicts(${cycleId}::uuid) as conflicts`);
+   select app.reward_access_scope_rows(${cycle}::uuid) as rows,app.reward_access_backfill_conflicts(${cycle}::uuid) as conflicts`);
   return {grants:row?.rows?.grants??[],org:row?.rows?.org??[],conflicts:row?.conflicts??[]};
+ });
+}
+
+/** Board 6b85f06a: the page's one read of the carry-over list, the last quarterly review and the companies HR Admin
+ *  (Rewards) may be given for. Empty for anyone the database does not admit. */
+export async function rewardAccessOwnerState(ctx:SessionContext):Promise<RewardAccessOwnerState>{
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{s:RewardAccessOwnerState|null}>(sql`select app.reward_access_owner_state() as s`);
+  const s=row?.s;
+  return {allowed:!!s?.allowed,canDecide:!!s?.canDecide,canReview:!!s?.canReview,lastReview:s?.lastReview??null,carryover:s?.carryover??[],companies:s?.companies??[]};
+ });
+}
+
+/** Board 6b85f06a: Group Rewards marks the access list as reviewed (quarterly). One Activity row in the database. */
+export async function markRewardAccessReviewed(ctx:SessionContext,raw:unknown){
+ const note=z.string().trim().max(2000).optional().safeParse(raw);
+ if(!note.success)throw new RewardAccessUserError('invalid');
+ return withRewardsTenant(ctx,async tx=>{
+  const [row]=await tx.execute<{r:{reviewedOn:string;changeId:string}}>(sql`select app.reward_access_review_mark(${note.data||null}) as r`).catch(mapError);
+  return {reviewedOn:row.r.reviewedOn};
  });
 }
 
@@ -56,7 +79,16 @@ const scopeSchema=z.object({kind:z.literal('scope'),id:uuid.nullable(),revision:
  .refine(v=>!v.validTo||v.validTo>=v.validFrom,'dates')
  .refine(v=>v.role==='proxy'?!!v.coversUserId&&!!v.validTo&&v.unitIds.length>0&&!v.wholeGroup&&!v.companyIds.length
   :!v.coversUserId&&!v.unitIds.length&&(v.wholeGroup!==(v.companyIds.length>0)),'scope');
-export const rewardAccessUserSchema=z.discriminatedUnion('kind',[groupSchema,scopeSchema,setupSchema]);
+/** 6b85f06a: HR Admin (Rewards) for named companies (reward_scope_grant role hr_admin, no cycle). */
+const hrAdminSchema=z.object({kind:z.literal('hr_admin'),id:uuid.nullable(),revision:z.number().int().nonnegative(),userId:uuid,companyIds:z.array(uuid).min(1).max(500),
+ validFrom:z.iso.date(),validTo:z.iso.date().nullable(),status:z.enum(['active','revoked']),reason}).strict()
+ .refine(v=>!v.validTo||v.validTo>=v.validFrom,'dates');
+/** 6b85f06a: Keep or Revoke one Pending confirmation row (Group Rewards). Keep names the scope and dates. */
+const carryoverSchema=z.object({kind:z.literal('carryover'),id:uuid,revision:z.number().int().nonnegative(),keep:z.boolean(),wholeGroup:z.boolean(),
+ companyIds:z.array(uuid).max(500),validFrom:z.iso.date().nullable(),validTo:z.iso.date().nullable(),reason}).strict()
+ .refine(v=>!v.keep||(!!v.validFrom&&(!v.validTo||v.validTo>=v.validFrom)),'dates')
+ .refine(v=>!v.keep||v.wholeGroup!==(v.companyIds.length>0),'scope');
+export const rewardAccessUserSchema=z.discriminatedUnion('kind',[groupSchema,scopeSchema,setupSchema,hrAdminSchema,carryoverSchema]);
 export type RewardAccessUserInput=z.infer<typeof rewardAccessUserSchema>;
 
 function pgText(error:unknown){const e=error as {code?:unknown;message?:unknown;cause?:{code?:unknown;message?:unknown}};
@@ -69,6 +101,7 @@ function mapError(error:unknown):never{
  if(/last-holder: (\w+)/.test(message))throw new RewardAccessUserError('lastHolder',/last-holder: (\w+)/.exec(message)![1]);
  // Board 44c00a5d's whole-group guard (app.reward_save_group_role): the last active holder of a whole-group role.
  if(/last active|replacement first/i.test(message))throw new RewardAccessUserError('lastHolder');
+ if(/Group Rewards decides|Group Rewards reviews/.test(message))throw new RewardAccessUserError('forbidden');
  if(/own Rewards access|independent group administrator/i.test(message))throw new RewardAccessUserError(/own Rewards access/.test(message)?'self':'forbidden');
  // One live grant per person, role and cycle (reward_scope_grant_live): edit the row instead.
  if(code==='23505')throw new RewardAccessUserError('exists');
@@ -82,9 +115,9 @@ function mapError(error:unknown):never{
 
 const actorNameSql=sql`(select p.full_name from app_user u left join person p on p.id=u.person_id and p.tenant_id=u.tenant_id where u.id=app.current_user_id() and u.tenant_id=app.current_tenant_id())`;
 /** The co-administrator notice for a whole-group role change (the definer wrote the one Activity row). */
-function notifyChange(ctx:SessionContext,tx:Tx,changeId:string,action:string,label:string,actor:string|null,reason:string,highImpact:boolean){
+function notifyChange(ctx:SessionContext,tx:Tx,changeId:string,action:string,label:string,actor:string|null,reason:string,highImpact:boolean,area:'group_role'|'access'='group_role'){
  return appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'rewards-config',aggregateId:changeId,eventType:'rewards-config.changed',actor:actorOf(ctx),
-  payload:{area:'group_role',action,itemLabel:label,changedCount:1,actorName:actor??null,reason:reason.slice(0,300),highImpact}});
+  payload:{area,action,itemLabel:label,changedCount:1,actorName:actor??null,reason:reason.slice(0,300),highImpact}});
 }
 
 /** Add or change one user's Reward Desk access from the Users table. Returns the next address for the in-app redraw. */
@@ -100,7 +133,25 @@ export async function saveRewardAccessUser(ctx:SessionContext,raw:unknown){
    return {saved:true,revision:row.r.revision};
   });
  }
+ if(input.kind==='carryover'){
+  return withRewardsTenant(ctx,async tx=>{
+   const [row]=await tx.execute<{r:{kept:boolean;changeId:string;label:string;highImpact:boolean;revision:number;area:'group_role'|'access';action:string};actor:string|null}>(sql`
+    select app.reward_access_carryover_decide(${input.id}::uuid,${input.revision},${input.keep},${input.wholeGroup},${`{${input.companyIds.join(',')}}`}::uuid[],
+     ${input.validFrom}::date,${input.validTo}::date,${input.reason}) as r,${actorNameSql} as actor`).catch(mapError);
+   await notifyChange(ctx,tx,row.r.changeId,row.r.action,row.r.label,row.actor,input.reason,!!row.r.highImpact,row.r.area);
+   return {saved:true,revision:row.r.revision};
+  });
+ }
  if(input.userId===ctx.userId)throw new RewardAccessUserError('self');
+ if(input.kind==='hr_admin'){
+  return withRewardsTenant(ctx,async tx=>{
+   const [row]=await tx.execute<{r:{id:string;revision:number;changeId:string;label:string;highImpact:boolean};actor:string|null}>(sql`
+    select app.reward_hr_admin_grant_save(${input.id}::uuid,${input.revision},${input.userId}::uuid,${`{${input.companyIds.join(',')}}`}::uuid[],
+     ${input.validFrom}::date,${input.validTo}::date,${input.status},${input.reason}) as r,${actorNameSql} as actor`).catch(mapError);
+   await notifyChange(ctx,tx,row.r.changeId,input.id?(input.status==='revoked'?'scope-revoked':'scope-changed'):'scope-granted',row.r.label,row.actor,input.reason,!!row.r.highImpact,'access');
+   return {saved:true,id:row.r.id,revision:row.r.revision};
+  });
+ }
  if(input.kind==='group'){
   return withRewardsTenant(ctx,async tx=>{
    const [row]=await tx.execute<{r:{revision:number;changed:boolean;changeId?:string;action?:string;label?:string;highImpact?:boolean};actor:string|null}>(sql`

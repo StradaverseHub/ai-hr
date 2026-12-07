@@ -124,18 +124,19 @@ function mapError(error:unknown):never{
 const AUTO_REASON={seat:'Organisation & route: named person changed.',dates:'Eligibility & dates: cycle dates changed.',route:'Organisation & route: approval route due date changed.',grade:'Organisation & route: off-cycle Executive Chairman threshold changed.',pat:'Organisation & route: PAT target or achieved changed.',reviewed:'Organisation & route: organisation changes marked reviewed.'} as const;
 const SEAT_LABEL={bu:'Company CEO',bg:'BU CEO',pbp:'PBP'} as const;
 
-const seatSchema=z.object({cycleId:uuid,seat:z.enum(['bu','bg','pbp']),scopeId:uuid,employmentId:uuid.nullable()}).strict();
+// 6b85f06a: Access › Users changes the same seat record and passes the person's own reason for Activity.
+const seatSchema=z.object({cycleId:uuid,seat:z.enum(['bu','bg','pbp']),scopeId:uuid,employmentId:uuid.nullable(),reason:z.string().trim().min(10).max(2000).optional()}).strict();
 /** Name (or clear) the Company CEO or PBP of a company, or the BU CEO of a business unit, for the cycle. Never creates,
  *  links or changes a sign-in account or an Access seat. One change-log row per change; an unchanged pick writes nothing. */
 export async function setRewardOrgSeat(ctx:SessionContext,raw:unknown){
  const p=seatSchema.safeParse(raw);if(!p.success)throw new RewardOrgError('invalid','Choose a seat and an employee.');
- const {cycleId,seat,scopeId,employmentId}=p.data;
+ const {cycleId,seat,scopeId,employmentId,reason}=p.data;
  return withRewardsTenant(ctx,async tx=>{
   const [row]=await tx.execute<{r:{changed:boolean;label:string|null;companies:string[];before:string|null;after:string|null};name:string|null}>(sql`select app.reward_org_seat_set(${cycleId}::uuid,${seat},${scopeId}::uuid,${employmentId}::uuid,${todayInKualaLumpur()}::date) as r,
    c.name from (select 1) one left join reward_cycle c on c.id=${cycleId}::uuid and c.tenant_id=app.current_tenant_id()`).catch(mapError);
   if(!row?.r?.changed)return{changed:false};
   const itemLabel=`Organisation & route · ${row.name??''} · ${row.r.label??''}`;
-  await recordRewardConfigChangeTx(tx,ctx,{area:'preparation',action:'changed',itemId:cycleId,itemLabel,companyIds:row.r.companies??[],reason:AUTO_REASON.seat,
+  await recordRewardConfigChangeTx(tx,ctx,{area:'preparation',action:'changed',itemId:cycleId,itemLabel,companyIds:row.r.companies??[],reason:reason??AUTO_REASON.seat,
    summary:rewardConfigSummary({area:'preparation',itemLabel,lines:[{key:`${seat}:${scopeId}`,label:`${SEAT_LABEL[seat]} · ${row.r.label??''}`,before:row.r.before,after:row.r.after}]})});
   return{changed:true};
  });

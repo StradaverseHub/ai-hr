@@ -42358,7 +42358,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "Proksi BU CEO",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42460,7 +42460,7 @@
       "viewAs": "Lihat sebagai",
       "viewAsFor": "Lihat Reward Desk sebagai {name}",
       "empty": "Belum ada sesiapa mempunyai akses Reward Desk.",
-      "help": "Company CEO dan BU CEO ditukar dalam Organisasi & laluan. Membuang orang aktif terakhir dalam peranan wajib disekat: tambah pengganti dahulu. Akses pekerja yang berhenti menjadi Tidak aktif secara automatik dan sejarahnya disimpan.",
+      "help": "Setiap peranan Rewards diberikan, ditukar atau dibatalkan di sini. Peranan Security Center tidak memberikan akses Rewards. Membuang orang aktif terakhir dalam peranan wajib disekat: tambah pengganti dahulu. Akses pekerja yang berhenti menjadi Tidak aktif secara automatik dan sejarahnya disimpan.",
       "noCompanyCeo": "{company} tiada Company CEO yang aktif",
       "noBuCeo": "{unit} tiada BU CEO yang aktif",
       "gaps": "{count, plural, one {# jurang:} other {# jurang:}}",
@@ -42485,7 +42485,6 @@
       "setInOrganisation": "Tetapkan dalam Organisasi & laluan",
       "groupGap": "{role}: tiada orang aktif untuk {count, plural, other {# semakan}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman dan Payroll: diliputi untuk seluruh kumpulan.",
-      "noCycle": "Belum ada kitaran semakan tahunan.",
       "conflicts": "{count, plural, other {# konflik akses}} perlu diselesaikan daripada perpindahan ke skop syarikat",
       "conflict": {
         "several-people": "{role} untuk {scope}: beberapa orang memegangnya ({people})",
@@ -42512,6 +42511,7 @@
         "validFrom": "Sah dari",
         "validTo": "Sah hingga (pilihan)",
         "validToRequired": "Sah hingga (wajib untuk proksi)",
+        "validToEnd": "Sah hingga (wajib)",
         "extra": "Akses halaman tambahan",
         "extraWholeGroup": "Peranan seluruh kumpulan membuka setiap halaman yang dibenarkan oleh peranannya.",
         "extraGroupRewards": "Hanya persediaan Group Rewards boleh menukar halaman tambahan.",
@@ -42530,13 +42530,23 @@
           "validFrom": "Masukkan tarikh mula.",
           "dates": "Tarikh tamat mesti pada atau selepas tarikh mula.",
           "reason": "Masukkan sebab untuk menyimpan.",
-          "roleAuthority": "Anda tidak boleh memberikan peranan ini."
+          "roleAuthority": "Anda tidak boleh memberikan peranan ini.",
+          "orgScope": "Pilih syarikat atau Business Unit.",
+          "employee": "Pilih pekerja.",
+          "decision": "Pilih Kekalkan atau Batalkan.",
+          "endDate": "Masukkan tarikh tamat."
         },
         "wholeGroupFixedRole": "Seluruh kumpulan (tetap untuk peranan ini)",
-        "groupOnly": "Hanya Group Rewards, HR Admin, CTRO atau Pentadbir Kumpulan boleh memberikan peranan ini",
-        "ecOnly": "Hanya Pentadbir Kumpulan boleh memberikan peranan ini",
+        "groupOnly": "Hanya Group Rewards, HR Admin (Rewards) atau CTRO boleh memberikan peranan ini",
+        "ecOnly": "Hanya Group Rewards, HR Admin (Rewards) atau CTRO boleh memberikan peranan ini",
         "convertOld": "Menyimpan menjadikan pemberian ini Seluruh kumpulan dan menamatkan pemberian persediaan syarikat yang lama.",
-        "revokeOld": "Menyimpan menamatkan pemberian persediaan syarikat yang lama ini."
+        "revokeOld": "Menyimpan menamatkan pemberian persediaan syarikat yang lama ini.",
+        "endTitle": "Tetapkan tarikh tamat",
+        "revokeTitle": "Batalkan akses",
+        "revokeNote": "Menyimpan akan membatalkan akses Rewards {name} dalam peranan ini.",
+        "logged": "Direkodkan dalam Aktiviti. Orang tersebut dan Group Rewards dimaklumkan.",
+        "searchEmployee": "Cari pekerja aktif mengikut nama atau kod pekerja",
+        "employeeChosen": "Dipilih: {name}"
       },
       "errors": {
         "self": "Anda tidak boleh menukar akses anda sendiri. Minta pentadbir lain.",
@@ -42565,12 +42575,49 @@
         "lastHolderGroup": "Anda pemegang {role} aktif yang terakhir. Tambah pemegang lain dahulu."
       },
       "oldSetupGrant": "(persediaan lama)",
-      "fromSecurity": "daripada Pusat Keselamatan",
-      "changeInSecurity": "Ubah di Pusat Keselamatan",
       "revoke": "Batalkan",
-      "revokeFor": "Batalkan akses persediaan lama {name}"
+      "revokeFor": "Batalkan akses {name}",
+      "pending": "Menunggu pengesahan",
+      "actions": "Tindakan",
+      "actionsFor": "Tindakan untuk {name}",
+      "setEnd": "Tetapkan tarikh tamat",
+      "setEndFor": "Tetapkan tarikh tamat akses {name}",
+      "keepFor": "Kekalkan akses {name}",
+      "carriedFrom": "Dahulu: {source} (Security Center)",
+      "waitingForGroupRewards": "Menunggu Group Rewards",
+      "pendingBanner": "{count, plural, other {# orang}} menunggu pengesahan. Mereka tiada akses Rewards sehingga Group Rewards mengekalkan atau membatalkannya.",
+      "showPending": "Tunjukkan ini sahaja",
+      "showAll": "Tunjukkan semua",
+      "bootstrap": "Kumpulan syarikat ini belum ada orang Group Rewards. Sebagai pentadbir sistem, anda boleh menamakan orang Group Rewards yang pertama sekali sahaja (bukan diri anda). Selepas itu, Group Rewards, HR Admin (Rewards) dan CTRO mengurus semua akses Rewards.",
+      "review": {
+        "last": "Kali terakhir disemak {date} oleh {name}",
+        "never": "Senarai ini belum pernah disemak.",
+        "due": "Semakan perlu dibuat: 90 hari telah berlalu.",
+        "mark": "Tandakan senarai sebagai disemak"
+      },
+      "confirm": {
+        "title": "Sahkan akses Rewards — {name}",
+        "source": "Akses Rewards datang daripada Security Center: {source}. Ia tidak memberikan akses sehingga anda membuat keputusan.",
+        "keep": "Kekalkan",
+        "revoke": "Batalkan",
+        "role": "Peranan Rewards",
+        "revokeNote": "{name} tidak akan mempunyai akses Rewards. Peranan Security Center mereka tidak berubah.",
+        "logged": "Direkodkan dalam Aktiviti. {name} dan Group Rewards dimaklumkan.",
+        "save": "Sahkan",
+        "from": {
+          "super_admin": "Pentadbir sistem",
+          "hr_admin_group": "HR Admin (seluruh kumpulan)",
+          "hr_admin_company": "HR Admin (syarikat)"
+        }
+      }
     },
-    "approvalsOnly": "Kelulusan sahaja"
+    "approvalsOnly": "Kelulusan sahaja",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Tetapan fail pembayaran Maybank",

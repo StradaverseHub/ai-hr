@@ -685,7 +685,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8330_payroll_exclusion_revoke_delete':'c7b9cba8710df2f558463bbc90d6d6e776b0de946db4e6609fe3c76bce863b34',
  '8370_payroll_native_artifact_effective_inline':'e6875fd817d0a7dcdacd01dc60a3319016012fe61f18dfba53a52c48daf0050a',
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
- '8610_reward_access_single_owner':'6fb9275a226762a2b420a4644e1abb7c55023bfbbbd4c938fc3b3c1c823005a1',
+ '8610_reward_access_single_owner':'9fd09ccf3825b4d7ba3a04cf84f0d14a4faf9f7ebed17d41a358de713924b1c8',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
