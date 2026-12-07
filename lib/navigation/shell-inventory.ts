@@ -46,6 +46,9 @@ export type Item = { navigationHref?: string; href: string; labelKey: string; ic
 // carries its own visibility flag so filtering is per-child (vs. whole-group gating).
 export type ChildItem = Item & {
   submenuKey?: string;
+  // Board 4c00b112 — a caption above this row inside its submenu (navigationSubmenu, lib/navigation-workspaces.ts).
+  // Not a level and never a gate.
+  submenuHeadingKey?: string;
   adminOnly?: boolean;
   identityEmailOnly?: boolean;
   loginPresentationOnly?: boolean;
@@ -532,12 +535,13 @@ export const SCOPED_LIFECYCLE_NAVIGATION: readonly ScopedLifecycleNavigationItem
   {module:'contracts',access:'page',href:'/lifecycle/contracts',labelKey:'contractManagement',icon:ScrollText,exactHref:true,ownedSubpaths:['/lifecycle/contracts']},
   {module:'contracts',access:'postings',href:'/lifecycle/contracts/postings',labelKey:'contractPersonnelPostings',icon:ScrollText,exactHref:true,ownedSubpaths:['/lifecycle/contracts/postings']},
   // Handoff B1: Probation Confirmation › Configuration › Probation settings (with Access inside), Form editor, Intake and
-  // activation. The Access row stays for access administrators who do not configure Probation.
-  {module:'probation',access:'configure',href:'/lifecycle/probation/settings',labelKey:'probationSettings',icon:Timer,submenuKey:'sectionConfiguration'},
-  {module:'probation',access:'configure',href:'/lifecycle/probation/forms',labelKey:'probationForms',icon:Timer,submenuKey:'sectionConfiguration'},
+  // activation. The Access row stays for access administrators who do not configure Probation. Since board 4c00b112 the
+  // submenu (Employee Lifecycle › Probation Confirmation) and its Configuration caption come from navigationSubmenu.
+  {module:'probation',access:'configure',href:'/lifecycle/probation/settings',labelKey:'probationSettings',icon:Timer},
+  {module:'probation',access:'configure',href:'/lifecycle/probation/forms',labelKey:'probationForms',icon:Timer},
   // The Routes page retired (lane E): approval routing is set on each form version; /lifecycle/probation/routes redirects to Forms.
-  {module:'probation',access:'configureOrIntake',href:'/lifecycle/probation/intake',labelKey:'probationIntake',icon:Timer,submenuKey:'sectionConfiguration'},
-  {module:'probation',access:'admin',href:'/lifecycle/probation/access',labelKey:'probationAccess',icon:Timer,submenuKey:'sectionConfiguration',ownedSubpaths:['/lifecycle/probation/access']},
+  {module:'probation',access:'configureOrIntake',href:'/lifecycle/probation/intake',labelKey:'probationIntake',icon:Timer},
+  {module:'probation',access:'admin',href:'/lifecycle/probation/access',labelKey:'probationAccess',icon:Timer,ownedSubpaths:['/lifecycle/probation/access']},
   {module:'contracts',access:'intake',href:'/lifecycle/contracts/intake',labelKey:'contractIntake',icon:ScrollText},
   {module:'contracts',access:'configure',href:'/lifecycle/contracts/settings',labelKey:'contractSettings',icon:ScrollText},
   {module:'contracts',access:'configure',href:'/lifecycle/contracts/workflows',labelKey:'contractWorkflows',icon:ScrollText},
@@ -548,6 +552,7 @@ export const SCOPED_LIFECYCLE_NAVIGATION: readonly ScopedLifecycleNavigationItem
  * ADR 2026-11-15-probation-shared-automation, decision 1: the shared "HR Automation" builders. Probation's own Workflows
  * and Templates rows moved here (their old pages keep their addresses). Shown when the viewer configures at least one
  * module, from each module's existing configure fact (shell-resolver.ts); every page and save checks again.
+ * Board 4c00b112 (amendment of decision 1, placement only): shown in On/Off Boarding › Configuration › HR Automation.
  */
 export const AUTOMATION_NAVIGATION: readonly ChildItem[] = [
   {href:'/automation/workflows',labelKey:'automationWorkflows',icon:Share2,ownedSubpaths:['/automation/workflows']},

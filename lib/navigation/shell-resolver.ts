@@ -196,7 +196,9 @@ export function resolveShellNavigation({
   });
   // ADR 2026-11-15-probation-shared-automation, decision 1: the shared builders, for anyone who configures at least one
   // module (existing facts: Probation and Contract staff configure, On/Off Boarding V9 administration).
-  // Settings keep their V9 gate; obsolete builder aliases are not mounted.
+  // Settings keep their V9 gate; obsolete builder aliases are not mounted. Board 4c00b112 moved where they are shown
+  // (On/Off Boarding › Configuration › HR Automation, lib/navigation-workspaces.ts), never who sees them: a viewer with
+  // only one of these facts sees On/Off Boarding holding just this submenu, and gains no other On/Off Boarding row.
   const v9Administration = onboardingV9Access && !!onboardingV9Navigation?.administration;
   const automationRows: ChildItem[] = [
     ...(probationAccess.configure || (contractStaffAccess.automation ?? contractStaffAccess.configure) || v9Administration ? AUTOMATION_NAVIGATION : []),

@@ -98,3 +98,26 @@ correction does not establish rendered or installed acceptance.
 The coordinator verified both direct owner decisions on 17 November: Contract explicitly names the area
 HR Automation; Resignation approves one shared configuration area. The exact top-level label is
 HR Automation (without the old “· Shared” suffix). Configuration remains the page purpose.
+
+## Amendment: Employee Lifecycle and HR Automation menu placement (7 December 2026)
+
+Owner decision 7 December 2026 ("Push as drafted"), board item 4c00b112. This amends **decision 1 for menu placement
+only**. The shared engine, the per-module catalogues and every page's existing visibility fact are unchanged.
+
+- Probation Confirmation and Contract Management are two submenus of one Ops module, **Employee Lifecycle**
+  (`nav.moduleEmployeeLifecycle`). Each keeps all of its current pages, including Personnel postings and its
+  Configuration pages. The menu supports one submenu level, so each module's Configuration pages appear under a
+  Configuration caption inside its submenu.
+- **HR Automation is no longer its own module.** It is On/Off Boarding › Configuration, with an HR Automation caption
+  holding the same rows as before: Workflows, Templates, Assignment groups and Onboarding & offboarding settings.
+  The existing On/Off Boarding entries are unchanged and come first.
+- No parent-level grant. Each row keeps its existing visibility fact (Probation and Contract staff configure,
+  On/Off Boarding V9 administration for settings); a parent is shown when at least one of its rows is. A viewer whose
+  only visible rows are the HR Automation builders sees On/Off Boarding holding only Configuration › HR Automation;
+  the owner accepted this. No On/Off Boarding page is offered to that viewer.
+- Addresses, durable navigation catalogue identities, routes, permissions, services and data are unchanged. Saved
+  links keep working and now light the new parent. Page trails name the new location.
+
+Placement and submenus are owned by `lib/navigation-workspaces.ts` (`navigationPlacement`, `navigationSubmenu`,
+`isHrAutomationHref`). `test/employee-lifecycle-menu.dom.test.tsx` pins, for five viewer types, that the menu offers
+the same destinations as before the move, each once, and that only the moved rows change parent.
