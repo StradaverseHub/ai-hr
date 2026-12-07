@@ -1,59 +1,22 @@
 'use client';
-/** Board ae15b9d4 — the Organisation & route controls that save on change (v42 data-chg): the Employee Core picker for
- * a named seat, the PAT cells, the auto-saving select and the approval-route timeline. Each one submits an
+/** Board ae15b9d4 — the Organisation & route controls that save on change (v42 data-chg): the auto-saving select and the
+ * approval-route timeline (27025296: the seat pickers and PAT cells moved into the Companies grid, ./grid.tsx). Each one submits an
  * <ActionNavigateForm>; the server action re-checks everything. */
-import {useEffect,useState,type MouseEvent,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
+import {useState,type MouseEvent,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
 import {useFormStatus} from 'react-dom';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
 import {inputCls} from '@/components/ui';
 import {REWARD_ROUTE_STEPS,rewardAddDays,rewardRouteTimeline,rewardShiftRouteDue,type RewardRouteStepKey} from '@/packs/rewards/organisation-model';
-import {moveRouteDueAction,savePatAction,searchOrgEmployeesAction,setEcGradeAction,setOrgSeatAction} from './actions';
+import {moveRouteDueAction,setEcGradeAction} from './actions';
 
 type Hidden=Record<string,string>;
 const HiddenFields=({fields}:{fields:Hidden})=><>{Object.entries(fields).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}</>;
-const selectCls='flex h-8 w-full min-w-[170px] items-center justify-between gap-2 rounded-md border border-input bg-background px-2.5 text-left text-[13px] shadow-xs hover:bg-muted/50 disabled:opacity-60';
 
-/** v42 empPick: "Select from Employee Core", searched among active employees (name or employee code). Picking saves. */
-export function SeatPicker({fields,current,label,placeholder,searchLabel,noMatches,clearLabel}:{fields:Hidden;current:{name:string;grade:string|null}|null;label:string;placeholder:string;searchLabel:string;noMatches:string;clearLabel:string}){
- const [q,setQ]=useState(''),[rows,setRows]=useState<{employmentId:string;name:string;code:string|null;grade:string|null;company:string|null}[]>([]),[busy,setBusy]=useState(false);
- useEffect(()=>{
-  if(q.trim().length<2){setRows([]);return;}
-  let live=true;setBusy(true);
-  const timer=setTimeout(()=>{void searchOrgEmployeesAction(q).then(r=>{if(live){setRows(r);setBusy(false);}});},250);
-  return()=>{live=false;clearTimeout(timer);};
- },[q]);
- return<ActionNavigateForm action={setOrgSeatAction}><HiddenFields fields={fields}/>
-  <details className="group relative">
-   <summary aria-label={label} className={`${selectCls} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-    <span className="truncate">{current?<>{current.name}{current.grade?<span className="text-muted-foreground"> · JG {current.grade}</span>:null}</>:placeholder}</span><span aria-hidden className="text-muted-foreground">▾</span>
-   </summary>
-   <div className="absolute z-20 mt-1 w-[280px] space-y-1 rounded-md border border-border bg-popover p-2 shadow-lg">
-    <input type="search" value={q} onChange={e=>setQ(e.currentTarget.value)} placeholder={searchLabel} aria-label={searchLabel} className={`${inputCls} h-8 text-[13px]`} autoComplete="off"/>
-    <div className="max-h-64 overflow-y-auto">
-     {rows.map(r=><PickButton key={r.employmentId} value={r.employmentId}><b className="font-medium">{r.name}</b><span className="text-muted-foreground">{[r.grade?`JG ${r.grade}`:null,r.company,r.code].filter(Boolean).join(' · ')}</span></PickButton>)}
-     {q.trim().length>=2&&!busy&&!rows.length&&<p className="px-2 py-1.5 text-xs text-muted-foreground">{noMatches}</p>}
-     {current&&<PickButton value=""><span className="text-muted-foreground">{clearLabel}</span></PickButton>}
-    </div>
-   </div>
-  </details>
- </ActionNavigateForm>;
-}
-function PickButton({value,children}:{value:string;children:ReactNode}){
- const {pending}=useFormStatus();
- return<button type="submit" name="employmentId" value={value} disabled={pending} className="flex w-full flex-col items-start rounded px-2 py-1.5 text-left text-[13px] hover:bg-muted disabled:opacity-60">{children}</button>;
-}
-
-/** A PAT cell (whole ringgit). Saves when the value changes and the field is left, or on Enter. */
-export function PatCell({fields,name,value,label}:{fields:Hidden;name:'target'|'achieved';value:string;label:string}){
- return<ActionNavigateForm action={savePatAction}><HiddenFields fields={fields}/>
-  <PatInput name={name} value={value} label={label}/>
- </ActionNavigateForm>;
-}
-function PatInput({name,value,label}:{name:string;value:string;label:string}){
- const {pending}=useFormStatus();
- return<input name={name} defaultValue={value} inputMode="decimal" aria-label={label} disabled={pending}
-  onBlur={e=>{if(e.currentTarget.value!==value)e.currentTarget.form?.requestSubmit();}}
-  className={`${inputCls} h-8 w-[120px] text-right tabular-nums`}/>;
+/** 27025296: a GET form's select that applies straight away (the Reward cycle picker; no Show button). */
+export function SubmitOnChange({name,defaultValue,className,options,label}:{name:string;defaultValue:string;className?:string;options:{value:string;label:string}[];label?:string}){
+ return<select name={name} defaultValue={defaultValue} aria-label={label} onChange={e=>e.currentTarget.form?.requestSubmit()} className={className}>
+  {options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+ </select>;
 }
 
 /** A select that saves when changed (the Executive Chairman threshold grade). */

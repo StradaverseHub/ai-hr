@@ -7,7 +7,8 @@ import {redirect} from 'next/navigation';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {RewardOrgError,decideRewardOrgChange,markRewardOrgChangesReviewed,rewardCycleSettingsSchema,rewardShiftRouteDue,saveRewardCompanyRoute,saveRewardCycleSettings,saveRewardOrgPat,searchRewardOrgEmployees,setRewardOrgSeat,
+import {RewardOrgError,decideRewardOrgChange,markRewardOrgChangesReviewed,rewardCycleSettingsSchema,rewardShiftRouteDue,saveRewardCompanyRoute,saveRewardCycleSettings,saveRewardOrgGrid,saveRewardOrgPat,searchRewardOrgEmployees,setRewardOrgSeat,
+ type RewardOrgGridReview,
  REWARD_ROUTE_STEPS,type RewardRouteStepKey} from '@/packs/rewards/organisation';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,4 +113,16 @@ export async function decideOrgChangeAction(data:FormData):Promise<ActionNavigat
  try{await decideRewardOrgChange(await getBrowserCommandSession(),{changeId:str(data,'changeId'),decision:str(data,'decision'),reason:str(data,'reason')});}
  catch(error){return failed(data,error,hash);}
  return go(data,page(data,{},hash));
+}
+
+/** Board 27025296: the Companies grid's "Save changes (n)" (an island action that answers with a value; the grid then
+ *  redraws the page keeping the frame). `review` asks for a reason before a PAT change that reaches a review already on
+ *  its approval route; `error` is the message to show (nothing was saved). */
+export async function saveOrgGridAction(payload:unknown):Promise<{saved:true;changed:number}|{review:RewardOrgGridReview}|{error:string}>{
+ try{return await saveRewardOrgGrid(await getBrowserCommandSession(),payload);}
+ catch(error){
+  if(!(error instanceof RewardOrgError))console.error('Organisation & route grid save failed',error);
+  const t=await getTranslations('rewardOrganisation');
+  return{error:t(`errors.${error instanceof RewardOrgError?error.code:'failed'}`)};
+ }
 }

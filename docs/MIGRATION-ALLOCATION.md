@@ -1,3 +1,19 @@
+# Board 27025296: Organisation & route Companies grid and company bonus structure, 8 December 2026
+
+Reserve `8570_reward_org_companies_grid`, journal index `11970`, timestamp `1795495008570`, SQL SHA-256
+`a14552e71451ca3596a27e2bbb1124fc01827d076f51b311ec2e0158144e450d`. Slot assigned by the board-round coordinator (8 December 2026; `8580` is reserved for the
+same branch, board 0015f666). Built on main `9cb44fe8be`, whose journal ends at `8410` (index `11810`). Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving
+after 8570 is applied would be silently skipped.
+
+One new table, `public.reward_company_bonus_structure` (RLS on, no policy, no application grant; definers only), one new
+definer `app.reward_org_grid_save` (EXECUTE to ai_hr_app) and one new helper `app.reward_org_listed`. CREATE OR REPLACE
+restates of `reward_org_employee_search` (7960), `reward_org_route`, `reward_org_seat_set` and
+`reward_config_create_planned_unit` (8170), `reward_org_readiness_facts`, `reward_cycle_company_facts` (8190),
+`reward_branch_ratings` (8290), `reward_cycle_readiness` (8410) and `reward_org_delete_company`, each from its latest body.
+`app.reward_year_companies` and Review Plans are unchanged. No data change; applies as the restricted owner. ADR
+`docs/adr/2026-12-08-reward-org-companies-grid.md`. This entry carries no deployment authority.
+
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 
 Reserve `8370_payroll_native_artifact_effective_inline`, journal index `11770`, timestamp `1795495008370`, SQL SHA-256

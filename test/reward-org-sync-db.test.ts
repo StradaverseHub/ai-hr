@@ -5,7 +5,7 @@
  * Review Plans company outbox and app.reward_review_plan_company_tick runs the sync. Fictional data only. It proves:
  *  - one cycle per reward year, recorded when the year starts, with a silent baseline (no change rows);
  *  - one change row and one batch notice per change: a new company under a new Business Unit (listed with no review,
- *    flagged New), a rename, a move, an archived company (under Not listed with its reason);
+ *    flagged New), a rename, a move, an archived company (dropped from the list; 27025296 no longer shows it under Not listed);
  *  - a Draft review follows a move at once (new Business Unit, BU CEO access re-projected); a review past Draft keeps
  *    its Business Unit until Group Rewards applies or keeps the move with a reason; a decided change cannot be decided
  *    again; only Group Rewards decides or marks reviewed;
@@ -153,14 +153,15 @@ describe('3ce28eef one list and one cycle per reward year',()=>{
   expect(due.n).toBeGreaterThanOrEqual(1);
  },180_000);
 
- it('shows an archived company under Not listed with its reason, never withdrawing anything',async()=>{
+ it('drops an archived company from the list with a not-listed change, never withdrawing anything',async()=>{
   await asTenant(tx=>tx.update(schema.company).set({archivedAt:new Date()}).where(eq(schema.company.id,company.E)));
   await event('company.archived',company.E);await drain();
   const gone=(await changesOf(company.E)).find(r=>r.kind==='not_listed')!;
   expect(gone.after.reason).toBe('archived');
   const v=await value();
   expect(v.companies.some(c=>c.companyId===company.E)).toBe(false);
-  expect(v.notListed.find(n=>n.companyId===company.E)).toMatchObject({reason:'archived',since:today});
+  // 27025296: archived, grouping and test records are no longer shown under Not listed (only currency and disposition).
+  expect(v.notListed.some(n=>n.companyId===company.E)).toBe(false);
  });
 
  it('flags a named person who left or changed position',async()=>{

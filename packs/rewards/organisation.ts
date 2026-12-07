@@ -5,7 +5,8 @@ import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {recordRewardConfigChangeTx,rewardConfigLines,rewardConfigSummary,type RewardConfigAffected} from './config-change';
-import {previewRewardPatBatch,saveRewardPatBatch} from './pat-inputs';
+import {previewRewardPatBatch,saveRewardPatBatch,saveRewardPatBatchTx} from './pat-inputs';
+import {lockAccessConfigurationWriteTx} from '../../core/access-configuration-lock';
 import {rewardPageRowSql} from './page-rows';
 import {rewardOffcycleSectionFrom,type RewardOffcycleSection,type RewardOffcycleSectionRaw} from './offcycle-section';
 import {REWARD_DATES_ROUTE_ROWS,REWARD_ROUTE_STEPS,REWARD_SETTING_DATE_KEYS,rewardCycleSettingsSchema,rewardEffectiveSettings,rewardSettingsIssues,
@@ -23,7 +24,8 @@ export * from './organisation-model';
  *
  * One owner per fact: named seats in reward_org_seat; cycle settings in reward_cycle_setting; per-company route dates in
  * reward_calendar; PAT in reward_pat_version through the PAT Inputs owner (saveRewardPatBatch, the same versions, checks
- * and change log); bonus structure in each review's policy (from the plan's bonus library, read only here); business
+ * and change log); bonus structure per company and reward year in reward_company_bonus_structure (board 27025296,
+ * migration 8570: absent = the Standard matrix; a company with a review keeps its bound library's structure); business
  * unit mapping in the review and Employee Core's Group structure (read only here); Access names in reward_member.
  *
  * Board 3ce28eef: the companies are the reward year's one list (app.reward_year_companies, migration 8170: the Group
@@ -33,10 +35,14 @@ export * from './organisation-model';
  *
  * Reads: the whole page is one statement (app.reward_org_route) for the cycle, whatever the number of companies.
  * Writes: one definer call and one change-log row (area "preparation", shown in Activity) per save. */
-export type RewardOrgSeat={employmentId:string;name:string;grade:string|null;company:string|null;active:boolean;moved?:boolean};
+export type RewardOrgSeat={employmentId:string;name:string;grade:string|null;company:string|null;active:boolean;moved?:boolean;
+ /** 27025296: employee code, today's position and the seat's revision (the grid's optimistic check). */
+ code?:string|null;position?:string|null;revision?:string|null};
 export type RewardOrgCompany={companyId:string;company:string;unitId:string|null;status:string|null;businessUnitId:string|null;businessUnit:string|null;reviewBusinessUnitId?:string|null;
  next?:{businessUnitId:string;businessUnit:string|null;effectiveOn:string}|null;flags?:RewardOrgChange[];
  coreStatus:string|null;coreBusinessUnitId:string|null;coreBusinessUnit:string|null;bonusStructure:'standard'|'branch'|null;
+ /** 27025296: the review's own structure (its bound bonus library) and the recorded structure's revision (0 = none). */
+ reviewStructure?:'standard'|'branch'|null;structureRevision?:number;
  seats:{bu:RewardOrgSeat|null;bg:RewardOrgSeat|null;pbp:RewardOrgSeat|null};access:{bu:string[];bg:string[]};
  pat:{revision:number;inputs:{targetCents:number|null;forecastCents:number|null;actualCents:number|null;targetMonthsBp:number}}|null;patRevision:number;
  calendar:{bu:string|null;returned:string|null;bg:string|null;gr:string|null;ctro:string|null;ec:string|null;payroll:string|null;caseDue:string|null;revision:number}|null};
@@ -60,7 +66,7 @@ type Raw={cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:str
  year?:number;changes?:Partial<RewardOrgChanges>|null;notListed?:RewardOrgNotListed[]|null};
 
 export class RewardOrgError extends Error{
- constructor(public code:'forbidden'|'invalid'|'changed'|'inactive'|'locked'|'replacement'|'unavailable',message:string,public issues:RewardSettingsIssue[]=[]){super(message);this.name='RewardOrgError';}
+ constructor(public code:'forbidden'|'invalid'|'changed'|'inactive'|'locked'|'replacement'|'unavailable'|'structure'|'self',message:string,public issues:RewardSettingsIssue[]=[]){super(message);this.name='RewardOrgError';}
 }
 const uuid=z.uuid();
 const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
@@ -117,11 +123,13 @@ function mapError(error:unknown):never{
   throw new RewardOrgError('invalid','A date check failed; nothing was saved.',[{...issue,values:{scope:message.includes('company-')?'company':'cycle'}}]);
  }
  // b47378d2: a named Company CEO / BU CEO becomes their Reward Desk access, so nobody names themselves.
- if(code==='22023'&&message.includes('self-seat'))throw new RewardOrgError('invalid','You cannot name yourself. Ask another Group Rewards administrator.');
+ if(code==='22023'&&message.includes('self-seat'))throw new RewardOrgError('self','You cannot name yourself. Ask another Group Rewards administrator.');
+ // 27025296: a company with a review keeps the structure of its bound bonus library (Review Plans).
+ if(code==='22023'&&message.includes('structure-library'))throw new RewardOrgError('structure','This company\'s review uses its bonus library\'s structure. Change the library on Review Plans first.');
  if(code==='22023')throw new RewardOrgError(message.includes('inactive-employee')?'inactive':'invalid','Choose an active employee and a company of this cycle.');
  throw error;
 }
-const AUTO_REASON={seat:'Organisation & route: named person changed.',dates:'Eligibility & dates: cycle dates changed.',route:'Organisation & route: approval route due date changed.',grade:'Organisation & route: off-cycle Executive Chairman threshold changed.',pat:'Organisation & route: PAT target or achieved changed.',reviewed:'Organisation & route: organisation changes marked reviewed.'} as const;
+const AUTO_REASON={grid:'Organisation & route: companies table changes saved.',seat:'Organisation & route: named person changed.',dates:'Eligibility & dates: cycle dates changed.',route:'Organisation & route: approval route due date changed.',grade:'Organisation & route: off-cycle Executive Chairman threshold changed.',pat:'Organisation & route: PAT target or achieved changed.',reviewed:'Organisation & route: organisation changes marked reviewed.'} as const;
 const SEAT_LABEL={bu:'Company CEO',bg:'BU CEO',pbp:'PBP'} as const;
 
 const seatSchema=z.object({cycleId:uuid,seat:z.enum(['bu','bg','pbp']),scopeId:uuid,employmentId:uuid.nullable()}).strict();
@@ -145,7 +153,7 @@ export async function setRewardOrgSeat(ctx:SessionContext,raw:unknown){
 export async function searchRewardOrgEmployees(ctx:SessionContext,query:string){
  const q=String(query??'').slice(0,80);
  return withRewardsTenant(ctx,async tx=>{
-  const [row]=await tx.execute<{value:{employmentId:string;name:string;code:string|null;grade:string|null;company:string|null}[]}>(sql`select app.reward_org_employee_search(${q},${todayInKualaLumpur()}::date) as value`).catch(mapError);
+  const [row]=await tx.execute<{value:{employmentId:string;name:string;code:string|null;grade:string|null;company:string|null;position?:string|null}[]}>(sql`select app.reward_org_employee_search(${q},${todayInKualaLumpur()}::date) as value`).catch(mapError);
   return row?.value??[];
  });
 }
@@ -221,11 +229,61 @@ export async function saveRewardOrgPat(ctx:SessionContext,raw:unknown):Promise<{
    await saveRewardPatBatch(ctx,{...batch,summaryDigest:preview.digest});
   }else await saveRewardPatBatch(ctx,{...batch,summaryDigest:d.summaryDigest});
  }catch(error){
-  const name=(error as {name?:string})?.name,code=(error as {code?:string})?.code;
-  if(name==='RewardSetupError'||name==='RewardConfigReviewError'||error instanceof z.ZodError)throw new RewardOrgError(code==='locked'?'locked':code==='changed'?'changed':code==='forbidden'?'forbidden':'invalid',(error as Error).message);
-  mapError(error);
+  patError(error);
  }
  return{saved:true};
+}
+
+function patError(error:unknown):never{
+ const name=(error as {name?:string})?.name,code=(error as {code?:string})?.code;
+ if(name==='RewardSetupError'||name==='RewardConfigReviewError'||error instanceof z.ZodError)throw new RewardOrgError(code==='locked'?'locked':code==='changed'?'changed':code==='forbidden'?'forbidden':'invalid',(error as Error).message);
+ return mapError(error);
+}
+
+const gridSchema=z.object({cycleId:uuid,year:z.number().int().min(2000).max(2200),
+ seats:z.array(z.object({seat:z.enum(['bu','bg']),scopeId:uuid,employmentId:uuid.nullable(),expected:z.string().max(40).nullable()}).strict()).max(500),
+ structures:z.array(z.object({companyId:uuid,structure:z.enum(['standard','branch']),expectedRevision:z.number().int().nonnegative()}).strict()).max(500),
+ pat:z.array(z.object({companyId:uuid,expectedRevision:z.number().int().nonnegative(),targetCents:z.number().int().positive().nullable(),achievedCents:z.number().int().nullable(),
+  forecastCents:z.number().int().nullable(),targetMonthsBp:z.number().int().min(0).max(1_000_000)}).strict()).max(500),
+ reason:z.string().trim().max(4000).optional(),summaryDigest:z.string().max(200).nullable().optional()}).strict()
+ .refine(p=>{const n=p.seats.length+p.structures.length+p.pat.length;return n>=1&&n<=500;});
+export type RewardOrgGridReview={digest:string;lines:{label:string;before:string|null;after:string|null}[];affected:{label:string;stage:string}[]};
+/** Board 27025296: the Companies grid's "Save changes (n)": every changed Company CEO, BU CEO, bonus structure and PAT
+ *  figure together, all or nothing. Seats and structures through app.reward_org_grid_save (authority, revisions, the
+ *  self and last-holder rules, the access projection, set-wise); PAT through the PAT Inputs owner in the same
+ *  transaction. A PAT change that reaches a review already on its approval route comes back first with its summary and
+ *  digest, for the editor to confirm with a reason (those reviews are then recalculated and their current holders told,
+ *  through the PAT owner's change log). One change-log row (area preparation) carries every old and new value. */
+export async function saveRewardOrgGrid(ctx:SessionContext,raw:unknown):Promise<{saved:true;changed:number}|{review:RewardOrgGridReview}>{
+ const p=gridSchema.safeParse(raw);if(!p.success)throw new RewardOrgError('invalid','Nothing to save, or a value is not valid.');
+ const d=p.data,confirmed=!!d.summaryDigest;
+ if(confirmed&&!(d.reason&&d.reason.length>=10))throw new RewardOrgError('invalid','Give a reason of at least 10 characters.');
+ const reason=confirmed?d.reason!:AUTO_REASON.grid;
+ const batch=d.pat.length?{year:d.year,mode:'active' as const,reason,
+  rows:d.pat.map(r=>({companyId:r.companyId,expectedRevision:r.expectedRevision,inputs:{targetCents:r.targetCents,forecastCents:r.forecastCents,actualCents:r.achievedCents,targetMonthsBp:r.targetMonthsBp}}))}:null;
+ let digest=d.summaryDigest??null;
+ if(batch&&!digest){
+  const preview=await previewRewardPatBatch(ctx,batch).catch(patError);
+  if(preview.summary.highImpact.length)return{review:{digest:preview.digest,lines:preview.summary.lines.map(l=>({label:l.label,before:l.before,after:l.after})),
+   affected:preview.summary.affected.filter(a=>a.stage!=='draft').map(a=>({label:a.label,stage:a.stage}))}};
+  digest=preview.digest;
+ }
+ return withRewardsTenant(ctx,async tx=>{
+  // The PAT owner's lock order (setupTenant): the Access configuration write lock before any other lock.
+  if(batch)await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
+  const [row]=await tx.execute<{r:{year:number;seats:number;structures:number;companies:string[];lines:{key:string;label:string;before:string|null;after:string|null}[]};name:string|null}>(
+   sql`select app.reward_org_grid_save(${d.cycleId}::uuid,${JSON.stringify({seats:d.seats,structures:d.structures})}::jsonb,${todayInKualaLumpur()}::date) as r,
+    c.name from (select 1) one left join reward_cycle c on c.id=${d.cycleId}::uuid and c.tenant_id=app.current_tenant_id()`).catch(mapError);
+  const r=row!.r;
+  if(batch&&r.year!==d.year)throw new RewardOrgError('invalid','PAT belongs to the cycle\'s reward year.');
+  if(batch)await saveRewardPatBatchTx(tx,ctx,{...batch,summaryDigest:digest}).catch(patError);
+  // PAT's own lines are in the PAT owner's change-log row (area pat), written above in this transaction.
+  const lines=r.lines??[];
+  const itemLabel=`Organisation & route · ${row?.name??''}`;
+  if(lines.length)await recordRewardConfigChangeTx(tx,ctx,{area:'preparation',action:'changed',itemId:d.cycleId,itemLabel,companyIds:r.companies??[],reason,
+   summary:rewardConfigSummary({area:'preparation',itemLabel,lines})});
+  return{saved:true as const,changed:r.seats+r.structures+d.pat.length};
+ });
 }
 
 const reviewedSchema=z.object({year:z.number().int().min(2000).max(2200),ids:z.array(uuid).min(1).max(500).nullable()}).strict();

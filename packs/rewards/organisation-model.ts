@@ -139,11 +139,79 @@ export function rewardRouteTimeline(due: Pick<RewardCycleSettings['due'], Reward
   return { start: windowStart, span, steps, months: months.map(v => ({ iso: v, left: pos(v) })), today: today >= windowStart && today <= stop ? pos(today) : null };
 }
 
-/** v42 PAT achievement %: achieved ÷ target, one decimal; null without a positive target. Display only. */
+/** PAT achievement % (board 27025296): achieved ÷ target × 100 to 2 decimal places, worked out on whole sen with integer
+ *  arithmetic (rounded half away from zero); null without a positive target or an achieved figure. Display only: the
+ *  bonus pool uses the exact ratio (engine.ts). */
 export function rewardPatAchievement(targetCents: number | null | undefined, achievedCents: number | null | undefined): { pct: string; met: boolean } | null {
-  if (!targetCents || targetCents <= 0 || achievedCents == null) return null;
-  const tenths = Math.round(achievedCents * 1000 / targetCents);
-  return { pct: `${(tenths / 10).toFixed(1)}%`, met: achievedCents >= targetCents };
+  if (!targetCents || targetCents <= 0 || achievedCents == null || !Number.isSafeInteger(targetCents) || !Number.isSafeInteger(achievedCents)) return null;
+  const Z = BigInt(0), target = BigInt(targetCents), achieved = BigInt(achievedCents), sign = achieved < Z ? BigInt(-1) : BigInt(1), abs = achieved * sign;
+  const hundredths = sign * ((abs * BigInt(20000) + target) / (BigInt(2) * target));
+  const whole = hundredths / BigInt(100), frac = (hundredths < Z ? -hundredths : hundredths) % BigInt(100);
+  const head = hundredths < Z && whole === Z ? '-0' : whole.toString();
+  return { pct: `${head}.${frac.toString().padStart(2, '0')}%`, met: achievedCents >= targetCents };
+}
+
+/** Board 27025296: ringgit and sen typed into a PAT cell ("12,000,000.00", "8500000", blank) as whole sen. null for
+ *  blank, 'invalid' for anything else than an amount with at most 2 decimals. */
+export function rewardParseRinggit(text: string | null | undefined): number | null | 'invalid' {
+  const v = String(text ?? '').replace(/[,\s]/g, '');
+  if (v === '') return null;
+  const m = /^(-?)(\d{1,13})(?:\.(\d{1,2}))?$/.exec(v);
+  if (!m) return 'invalid';
+  const cents = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0'));
+  return m[1] ? -cents : cents;
+}
+/** Whole sen shown as ringgit with 2 decimals and thousands separators ("12,000,000.00"); '' for null. */
+export function rewardFormatRinggit(cents: number | null | undefined): string {
+  if (cents == null || !Number.isFinite(cents)) return '';
+  const neg = cents < 0, abs = Math.abs(Math.trunc(cents)), whole = Math.floor(abs / 100), sen = abs % 100;
+  return `${neg ? '-' : ''}${whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${String(sen).padStart(2, '0')}`;
+}
+
+/** Board 27025296: one company row of the Companies grid as the editor sees it (saved values plus unsaved edits). */
+export type RewardOrgGridRow = {
+  companyId: string; businessUnitId: string | null;
+  bu: { employmentId: string | null; revision: string | null }; bg: { employmentId: string | null; revision: string | null };
+  targetCents: number | null; achievedCents: number | null; forecastCents: number | null; targetMonthsBp: number; patRevision: number;
+  structure: 'standard' | 'branch'; structureRevision: number;
+};
+export type RewardOrgGridEdit = { bu?: string | null; bg?: string | null; target?: number | null; achieved?: number | null; structure?: 'standard' | 'branch' };
+/** The grid's save payload from its saved rows and the cells changed (by company). A BU CEO picked on one row applies to
+ *  every company of that Business Unit, so it is sent once per Business Unit; unchanged cells are dropped. Pure. */
+export function rewardOrgGridPayload(rows: readonly RewardOrgGridRow[], edits: Readonly<Record<string, RewardOrgGridEdit>>) {
+  const seats: { seat: 'bu' | 'bg'; scopeId: string; employmentId: string | null; expected: string | null }[] = [];
+  const structures: { companyId: string; structure: 'standard' | 'branch'; expectedRevision: number }[] = [];
+  const pat: { companyId: string; expectedRevision: number; targetCents: number | null; achievedCents: number | null; forecastCents: number | null; targetMonthsBp: number }[] = [];
+  const units = new Set<string>();
+  for (const row of rows) {
+    const e = edits[row.companyId];
+    if (!e) continue;
+    if (e.bu !== undefined && e.bu !== row.bu.employmentId) seats.push({ seat: 'bu', scopeId: row.companyId, employmentId: e.bu, expected: row.bu.revision });
+    if (e.bg !== undefined && row.businessUnitId && e.bg !== row.bg.employmentId && !units.has(row.businessUnitId)) {
+      units.add(row.businessUnitId);
+      seats.push({ seat: 'bg', scopeId: row.businessUnitId, employmentId: e.bg, expected: row.bg.revision });
+    }
+    if (e.structure !== undefined && e.structure !== row.structure) structures.push({ companyId: row.companyId, structure: e.structure, expectedRevision: row.structureRevision });
+    const target = e.target !== undefined ? e.target : row.targetCents, achieved = e.achieved !== undefined ? e.achieved : row.achievedCents;
+    if (target !== row.targetCents || achieved !== row.achievedCents)
+      pat.push({ companyId: row.companyId, expectedRevision: row.patRevision, targetCents: target && target > 0 ? target : null, achievedCents: achieved, forecastCents: row.forecastCents, targetMonthsBp: row.targetMonthsBp });
+  }
+  return { seats, structures, pat, count: seats.length + structures.length + pat.length };
+}
+/** The number of changed cells the grid counts for "Save changes (n)": each edited cell once, a BU CEO on every row of
+ *  its Business Unit (the grid mirrors it there). */
+export function rewardOrgGridChangedCells(rows: readonly RewardOrgGridRow[], edits: Readonly<Record<string, RewardOrgGridEdit>>) {
+  let n = 0;
+  for (const row of rows) {
+    const e = edits[row.companyId];
+    if (!e) continue;
+    if (e.bu !== undefined && e.bu !== row.bu.employmentId) n++;
+    if (e.bg !== undefined && row.businessUnitId && e.bg !== row.bg.employmentId) n++;
+    if (e.target !== undefined && e.target !== row.targetCents) n++;
+    if (e.achieved !== undefined && e.achieved !== row.achievedCents) n++;
+    if (e.structure !== undefined && e.structure !== row.structure) n++;
+  }
+  return n;
 }
 
 /** Readiness facts these pages own (app.reward_org_readiness_facts): counts, null = manual check. */

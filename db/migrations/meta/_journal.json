@@ -8527,6 +8527,13 @@
       "when": 1795495008410,
       "tag": "8410_reward_er_cases",
       "breakpoints": true
+    },
+    {
+      "idx": 11970,
+      "version": "7",
+      "when": 1795495008570,
+      "tag": "8570_reward_org_companies_grid",
+      "breakpoints": true
     }
   ]
 }

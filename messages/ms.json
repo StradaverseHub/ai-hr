@@ -49696,7 +49696,8 @@
         "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
         "okOf": "{total, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} mempunyai YER Branch dan segmen",
         "issueOf": "{count, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
-        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini"
+        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini",
+        "ppchMissing": "{count, plural, other {# syarikat PPCH}} tiada muat naik Cawangan YER atau penarafan cawangan"
       },
       "D06": {
         "issue": "{count, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan",
@@ -49911,13 +49912,13 @@
     "forecastShown": "Ramalan 9+3 {value} sehingga angka sebenar dimasukkan",
     "achievedOverTarget": "dicapai ÷ sasaran",
     "structure": {
-      "standard": "Standard",
-      "branch": "Faktor cawangan"
+      "standard": "Matriks standard",
+      "branch": "Struktur PPCH"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "Tiada Unit Perniagaan ditetapkan",
     "coreLink": "Tetapkan Unit Perniagaan di halaman Organisasi",
-    "tableNote": "CEO Syarikat, CEO BU dan PBP dipilih daripada pekerja aktif dalam modul Employee Core. Hak log masuk masih datang daripada halaman Akses (ditunjukkan di bawah setiap pilihan). Memindahkan syarikat ke unit perniagaan lain memindahkan kelulusannya kepada CEO BU tersebut. Struktur bonus mengikut pustaka bonus dalam pelan semakan syarikat.",
+    "tableNote": "CEO Syarikat dan CEO BU dipilih daripada pekerja aktif dalam modul Employee Core dan menjadi pelulus laluan bagi syarikat itu. Syarikat dan Unit Perniagaan datang dari halaman Organisasi.",
     "route": {
       "title": "Laluan kelulusan akhir tahun · garis masa",
       "windowOpens": "Tetingkap dibuka {date}",
@@ -50000,7 +50001,9 @@
       "locked": "Angka PAT dikunci apabila semakan yang terjejas mencapai kelulusan Pengerusi Eksekutif.",
       "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
       "replacement": "Tambah pengganti dahulu: semakan yang terbuka akan ditinggalkan tanpa peranan ini. Namakan orang lain dan bukannya mengosongkan yang ini.",
-      "unavailable": "Semakan ini tidak lagi boleh dipindahkan ke Unit Perniagaan baharu."
+      "unavailable": "Semakan ini tidak lagi boleh dipindahkan ke Unit Perniagaan baharu.",
+      "structure": "Semakan syarikat ini dikira mengikut struktur perpustakaan bonusnya. Tukar perpustakaan di Pelan Semakan dahulu.",
+      "self": "Anda tidak boleh menamakan diri sendiri. Minta pentadbir Group Rewards yang lain."
     },
     "toast": {
       "saved": "Disimpan"
@@ -50056,6 +50059,39 @@
         "since": "sejak {date}"
       },
       "noBusinessUnit": "Tiada Unit Perniagaan"
+    },
+    "grid": {
+      "title": "Syarikat",
+      "count": "{companies, plural, other {# syarikat}} dalam {units, plural, other {# Unit Perniagaan}}",
+      "attention": "{count, plural, other {# perlu perhatian}}",
+      "search": "Cari syarikat, CEO atau ID pekerja",
+      "unitFilter": "Unit Perniagaan",
+      "allUnits": "Semua Unit Perniagaan",
+      "missingOnly": "Yang tiada sahaja",
+      "importExport": "Import / Eksport PAT",
+      "versions": "Versi",
+      "groupCount": "{count, plural, other {# syarikat}}",
+      "noRows": "Tiada syarikat yang sepadan dengan penapis.",
+      "note": "% pencapaian PAT = PAT dicapai ÷ sasaran PAT × 100, 2 perpuluhan, dikira oleh sistem. Angka PAT hanya ditunjukkan kepada Group Rewards, Pentadbir HR, CTRO dan Pengerusi Eksekutif. PBP diberi syarikat mereka di Akses › Pengguna.",
+      "discard": "Buang",
+      "save": "Simpan perubahan ({count})",
+      "confirmTitle": "Simpan {count, plural, other {# perubahan}}?",
+      "confirmHelp": "{count, plural, other {# semakan}} sudah berada di laluan kelulusan. Semakan itu akan dikira semula dan orang yang memegang setiap semakan akan dimaklumkan.",
+      "stage": "kini di {stage}",
+      "reason": "Sebab (direkodkan dalam Aktiviti)",
+      "back": "Kembali",
+      "confirm": "Simpan perubahan",
+      "enterTarget": "Masukkan sasaran",
+      "enterAchieved": "Masukkan pencapaian",
+      "targetMissing": "Sasaran PAT tiada",
+      "needsUnit": "Perlukan Unit Perniagaan dahulu",
+      "appliesToUnit": "Terpakai kepada semua syarikat dalam {unit}",
+      "notAssigned": "Belum ditetapkan",
+      "setOnOrganization": "tetapkan di halaman Organisasi",
+      "structureFor": "Struktur bonus untuk {company}",
+      "multiplierFixed": "Pengganda tetap pada 1.00",
+      "branchNeeded": "Cawangan YER dan penarafan cawangan diperlukan – lihat Kesediaan kitaran",
+      "pickerSearch": "Nama atau ID pekerja"
     }
   },
   "rewardEligibility": {
@@ -51624,10 +51660,10 @@
         "reason": "Sebab muat naik",
         "save": "Simpan {count, plural, one {# baris} other {# baris}}",
         "job": {
-         "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
-         "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
-         "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
-         "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
+          "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
+          "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
+          "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
+          "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
         }
       },
       "errors": {

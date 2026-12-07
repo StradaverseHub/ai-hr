@@ -49696,7 +49696,8 @@
         "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có YER Branch hoặc nhóm",
         "okOf": "{total, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} đã có YER Branch và nhóm",
         "issueOf": "{count, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có YER Branch hoặc nhóm",
-        "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này"
+        "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này",
+        "ppchMissing": "{count, plural, other {# công ty PPCH}} thiếu tải lên Chi nhánh YER hoặc xếp hạng chi nhánh"
       },
       "D06": {
         "issue": "{count, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc",
@@ -49911,13 +49912,13 @@
     "forecastShown": "Dự báo 9+3 {value} cho đến khi nhập số thực tế",
     "achievedOverTarget": "đạt được ÷ mục tiêu",
     "structure": {
-      "standard": "Tiêu chuẩn",
-      "branch": "Hệ số chi nhánh"
+      "standard": "Ma trận chuẩn",
+      "branch": "Cấu trúc PPCH"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "Chưa đặt Đơn vị kinh doanh",
     "coreLink": "Đặt Đơn vị kinh doanh trên trang Tổ chức",
-    "tableNote": "CEO công ty, BU CEO và PBP được chọn từ nhân viên đang làm việc trong mô-đun Employee Core. Quyền đăng nhập vẫn do trang Quyền truy cập cấp (hiển thị dưới mỗi lựa chọn). Chuyển một công ty sang đơn vị kinh doanh khác sẽ chuyển việc phê duyệt sang CEO của BU đó. Cơ cấu thưởng theo thư viện thưởng trong kế hoạch đánh giá của công ty.",
+    "tableNote": "CEO công ty và CEO đơn vị kinh doanh được chọn từ nhân viên đang làm việc trong mô-đun Employee Core và trở thành người phê duyệt trên quy trình của công ty đó. Công ty và Đơn vị kinh doanh lấy từ trang Tổ chức.",
     "route": {
       "title": "Quy trình phê duyệt cuối năm · dòng thời gian",
       "windowOpens": "Mở từ {date}",
@@ -50000,7 +50001,9 @@
       "locked": "Số liệu PAT bị khóa khi một bản đánh giá liên quan đến bước phê duyệt của Chủ tịch điều hành.",
       "failed": "Thay đổi chưa được lưu. Hãy thử lại.",
       "replacement": "Hãy thêm người thay thế trước: một đợt xét duyệt đang mở sẽ không còn vai trò này. Hãy chỉ định người khác thay vì xóa người này.",
-      "unavailable": "Đánh giá này không thể chuyển sang Đơn vị kinh doanh mới nữa."
+      "unavailable": "Đánh giá này không thể chuyển sang Đơn vị kinh doanh mới nữa.",
+      "structure": "Đợt xét của công ty này được tính theo cấu trúc của thư viện thưởng. Hãy đổi thư viện tại Kế hoạch xét trước.",
+      "self": "Bạn không thể tự chỉ định mình. Hãy nhờ một quản trị viên Group Rewards khác."
     },
     "toast": {
       "saved": "Đã lưu"
@@ -50056,6 +50059,39 @@
         "since": "từ {date}"
       },
       "noBusinessUnit": "Không có Đơn vị kinh doanh"
+    },
+    "grid": {
+      "title": "Công ty",
+      "count": "{companies, plural, other {# công ty}} trong {units, plural, other {# Đơn vị kinh doanh}}",
+      "attention": "{count, plural, other {# cần chú ý}}",
+      "search": "Tìm công ty, CEO hoặc mã nhân viên",
+      "unitFilter": "Đơn vị kinh doanh",
+      "allUnits": "Tất cả Đơn vị kinh doanh",
+      "missingOnly": "Chỉ mục còn thiếu",
+      "importExport": "Nhập / Xuất PAT",
+      "versions": "Phiên bản",
+      "groupCount": "{count, plural, other {# công ty}}",
+      "noRows": "Không có công ty nào khớp bộ lọc.",
+      "note": "% đạt PAT = PAT đạt được ÷ PAT mục tiêu × 100, 2 chữ số thập phân, do hệ thống tính. Số liệu PAT chỉ hiển thị cho Group Rewards, Quản trị HR, CTRO và Chủ tịch điều hành. PBP được giao công ty tại Truy cập › Người dùng.",
+      "discard": "Hủy bỏ",
+      "save": "Lưu thay đổi ({count})",
+      "confirmTitle": "Lưu {count, plural, other {# thay đổi}}?",
+      "confirmHelp": "{count, plural, other {# đợt xét}} đã ở trên quy trình phê duyệt. Chúng sẽ được tính lại và người đang giữ từng đợt xét sẽ được thông báo.",
+      "stage": "hiện ở {stage}",
+      "reason": "Lý do (ghi trong Hoạt động)",
+      "back": "Quay lại",
+      "confirm": "Lưu thay đổi",
+      "enterTarget": "Nhập mục tiêu",
+      "enterAchieved": "Nhập số đạt được",
+      "targetMissing": "Thiếu PAT mục tiêu",
+      "needsUnit": "Cần Đơn vị kinh doanh trước",
+      "appliesToUnit": "Áp dụng cho mọi công ty trong {unit}",
+      "notAssigned": "Chưa gán",
+      "setOnOrganization": "đặt tại trang Tổ chức",
+      "structureFor": "Cấu trúc thưởng của {company}",
+      "multiplierFixed": "Hệ số cố định 1.00",
+      "branchNeeded": "Cần Chi nhánh YER và xếp hạng chi nhánh – xem Mức sẵn sàng chu kỳ",
+      "pickerSearch": "Tên hoặc mã nhân viên"
     }
   },
   "rewardEligibility": {
@@ -51624,10 +51660,10 @@
         "reason": "Lý do tải lên",
         "save": "Lưu {count, plural, other {# dòng}}",
         "job": {
-         "running": "Đang lưu tệp tải lên {file}: đã lưu {done, number} trên {total, number} phần. Tải lại trang để xem tiến độ mới nhất.",
-         "completed": "Lần tải lên gần nhất ({file}) đã được lưu: thêm {added, number}, cập nhật {updated, number}, từ chối {rejected, number}.",
-         "failed": "Lần tải lên gần nhất ({file}) không thể hoàn tất: {error}",
-         "cancelled": "Lần tải lên gần nhất ({file}) đã dừng. Các dòng đã lưu được giữ lại."
+          "running": "Đang lưu tệp tải lên {file}: đã lưu {done, number} trên {total, number} phần. Tải lại trang để xem tiến độ mới nhất.",
+          "completed": "Lần tải lên gần nhất ({file}) đã được lưu: thêm {added, number}, cập nhật {updated, number}, từ chối {rejected, number}.",
+          "failed": "Lần tải lên gần nhất ({file}) không thể hoàn tất: {error}",
+          "cancelled": "Lần tải lên gần nhất ({file}) đã dừng. Các dòng đã lưu được giữ lại."
         }
       },
       "errors": {

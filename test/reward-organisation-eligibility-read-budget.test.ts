@@ -7,7 +7,9 @@
  *    savePatAction (PAT through the PAT Inputs owner), and eligibility/actions.ts saveEligibilityDateAction and
  *    resetEligibilityAction;
  *  - board 3ce28eef: organisation/actions.ts markOrgChangesReviewedAction and decideOrgChangeAction (the year's list
- *    replaces the cycle's reviews in the page read, still one statement).
+ *    replaces the cycle's reviews in the page read, still one statement);
+ *  - board 27025296: organisation/actions.ts saveOrgGridAction (the Companies grid's one save, set-wise: many companies
+ *    cost the statements of one).
  *
  * On the fictional 71-company / 1,000-employment group fixture (test/helpers/ai-centre-scale-fixture.ts) a 2026
  * year-end cycle holds one annual review for each of the 60 staffed companies with seats and calendars; a 2025 cycle
@@ -47,7 +49,7 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import OrganisationPage from '../app/admin/rewards/organisation/page';
 import EligibilityPage from '../app/admin/rewards/eligibility/page';
-import {decideOrgChangeAction,markOrgChangesReviewedAction,moveRouteDueAction,savePatAction,searchOrgEmployeesAction,setEcGradeAction,setOrgSeatAction} from '../app/admin/rewards/organisation/actions';
+import {decideOrgChangeAction,markOrgChangesReviewedAction,moveRouteDueAction,saveOrgGridAction,savePatAction,searchOrgEmployeesAction,setEcGradeAction,setOrgSeatAction} from '../app/admin/rewards/organisation/actions';
 import {resetEligibilityAction,saveEligibilityDateAction} from '../app/admin/rewards/eligibility/actions';
 import {rewardCycleSettingsDefaults,rewardOrganisation} from '../packs/rewards/organisation';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
@@ -58,7 +60,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='organisationPage'|'eligibilityPage'|'setOrgSeatAction'|'markOrgChangesReviewedAction'|'decideOrgChangeAction'|'searchOrgEmployeesAction'|'moveRouteDueAction'|'setEcGradeAction'|'savePatAction'|'saveEligibilityDateAction'|'resetEligibilityAction';
+type Key='organisationPage'|'eligibilityPage'|'setOrgSeatAction'|'markOrgChangesReviewedAction'|'decideOrgChangeAction'|'searchOrgEmployeesAction'|'moveRouteDueAction'|'setEcGradeAction'|'savePatAction'|'saveEligibilityDateAction'|'resetEligibilityAction'|'saveOrgGridAction';
 /** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
  * Set to the values measured on the CI runner (run 46376582531, RDORG_BUDGET lines). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -76,6 +78,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // 3ce28eef: mark organisation changes reviewed and Apply / Keep (one definer call, then the change-log row and notice).
  markOrgChangesReviewedAction:{transactions:1,statements:5},
  decideOrgChangeAction:{transactions:1,statements:5},
+ // 27025296: the grid save without PAT: one definer call (set-wise over every cell), then the change-log row.
+ saveOrgGridAction:{transactions:1,statements:6},
 };
 let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,companies:string[]=[],employment='';
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -146,7 +150,9 @@ describe('ae15b9d4 / 08405a0f at group scale',()=>{
   expect(JSON.stringify(dw.result)).toContain('"type":"OffcycleSection"');
   expect((await rewardOrganisation(gr,bigCycle,'eligibility')).value!.offcycle).toMatchObject({readiness:{total:companies.length,posted:0,inProgress:companies.length},balances:[],totalCents:0,canEdit:true,canOpen:false});
   const v=(await rewardOrganisation(gr,bigCycle)).value!;
-  expect(v.companies.length).toBe(companies.length);expect(v.businessUnits).toBe(companies.length);
+  // 27025296: every listed company, with or without a Business Unit; the 60 with one are all there.
+  expect(v.companies.length).toBeGreaterThanOrEqual(companies.length);expect(v.businessUnits).toBe(companies.length);
+  expect(companies.every(id=>v.companies.some(c=>c.companyId===id&&c.businessUnitId))).toBe(true);
  },300_000);
 
  it('saves settings for 60 companies in the statements of one, reaching every open review',async()=>{
@@ -184,5 +190,21 @@ describe('ae15b9d4 / 08405a0f at group scale',()=>{
   expect(navigate(none.result)).toMatch(/^\/admin\/rewards\/organisation\?/);expect(navigate(none.result)).not.toContain('error=');
   const unknown=await measure('decideOrgChangeAction','unknown change refused',()=>decideOrgChangeAction(form({cycleId:bigCycle,companyId:companies[1],changeId:randomUUID(),decision:'keep',reason:'Fictional reason to keep the released review'})));
   expect(navigate(unknown.result)).toContain('error=');
+ },120_000);
+ it('27025296: saves the grid for many companies in the statements of one',async()=>{
+  const v=(await rewardOrganisation(gr,bigCycle)).value!;
+  // Listed companies with no Business Unit and no review: their bonus structure can be set here.
+  const free=v.companies.filter(c=>!c.unitId&&!c.businessUnitId).map(c=>c.companyId);
+  expect(free.length).toBeGreaterThanOrEqual(3);
+  const save=(ids:string[])=>saveOrgGridAction({cycleId:bigCycle,year:2026,seats:[],pat:[],structures:ids.map(companyId=>({companyId,structure:'branch',expectedRevision:0}))});
+  const one=await measure('saveOrgGridAction','1 company',()=>save(free.slice(0,1)));
+  const many=await measure('saveOrgGridAction',`${free.length-1} companies`,()=>save(free.slice(1)));
+  expect(one.result).toEqual({saved:true,changed:1});expect(many.result).toEqual({saved:true,changed:free.length-1});
+  expect(many.row.statements).toBe(one.row.statements);
+  const after=(await rewardOrganisation(gr,bigCycle)).value!;
+  expect(after.companies.filter(c=>free.includes(c.companyId)).every(c=>c.bonusStructure==='branch'&&c.structureRevision===1)).toBe(true);
+  // A stale revision refuses, at no more cost.
+  const stale=await measure('saveOrgGridAction','stale refused',()=>save(free.slice(0,1)));
+  expect(stale.result).toHaveProperty('error');
  },120_000);
 });

@@ -49696,7 +49696,8 @@
         "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a YER Branch or segment",
         "okOf": "{total, number} of {total, plural, one {# PPCH bonus-eligible employee has} other {# PPCH bonus-eligible employees have}} a YER Branch and a segment",
         "issueOf": "{count, number} of {total, plural, one {# PPCH bonus-eligible employee is} other {# PPCH bonus-eligible employees are}} without a YER Branch or segment",
-        "na": "Not applicable – no PPCH companies in this cycle"
+        "na": "Not applicable – no PPCH companies in this cycle",
+        "ppchMissing": "{count, plural, one {# PPCH company is} other {# PPCH companies are}} missing the YER Branch upload or branch ratings"
       },
       "D06": {
         "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor",
@@ -49911,13 +49912,13 @@
     "forecastShown": "9+3 forecast {value} until the actual is entered",
     "achievedOverTarget": "achieved ÷ target",
     "structure": {
-      "standard": "Standard",
-      "branch": "Branch factors"
+      "standard": "Standard matrix",
+      "branch": "PPCH structure"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "No Business Unit set",
     "coreLink": "Set Business Units on the Organization page",
-    "tableNote": "Company CEO, BU CEO and PBP are picked from active employees in the Employee Core module. Sign-in rights still come from the Access page (shown under each pick). Moving a company to another business unit moves its approval to that BU's CEO. The bonus structure follows the bonus library of the company's review plan.",
+    "tableNote": "Company CEO and BU CEO are picked from active employees in the Employee Core module and become the approvers on the route for that company. Companies and Business Units come from the Organization page.",
     "route": {
       "title": "Year-end approval route · timeline",
       "windowOpens": "Window opens {date}",
@@ -50000,7 +50001,9 @@
       "locked": "PAT figures are locked once an affected review reaches Executive Chairman approval.",
       "failed": "That change was not saved. Try again.",
       "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one.",
-      "unavailable": "This review can no longer move to the new Business Unit."
+      "unavailable": "This review can no longer move to the new Business Unit.",
+      "structure": "This company's review is priced on its bonus library's structure. Change the library on Review Plans first.",
+      "self": "You cannot name yourself. Ask another Group Rewards administrator."
     },
     "toast": {
       "saved": "Saved"
@@ -50056,6 +50059,39 @@
         "since": "since {date}"
       },
       "noBusinessUnit": "No Business Unit"
+    },
+    "grid": {
+      "title": "Companies",
+      "count": "{companies, plural, one {# company} other {# companies}} in {units, plural, one {# Business Unit} other {# Business Units}}",
+      "attention": "{count, plural, one {# needs attention} other {# need attention}}",
+      "search": "Search company, CEO or employee ID",
+      "unitFilter": "Business Unit",
+      "allUnits": "All Business Units",
+      "missingOnly": "Missing only",
+      "importExport": "Import / Export PAT",
+      "versions": "Versions",
+      "groupCount": "{count, plural, one {# company} other {# companies}}",
+      "noRows": "No company matches the filters.",
+      "note": "PAT achievement % = PAT achieved ÷ PAT target × 100, 2 decimals, worked out by the system. PAT figures are shown only to Group Rewards, HR Admin, CTRO and the Executive Chairman. PBPs are given their companies in Access › Users.",
+      "discard": "Discard",
+      "save": "Save changes ({count})",
+      "confirmTitle": "Save {count, plural, one {# change} other {# changes}}?",
+      "confirmHelp": "{count, plural, one {# review is} other {# reviews are}} already on the approval route. They will be recalculated and the person currently holding each review is told.",
+      "stage": "now at {stage}",
+      "reason": "Reason (recorded in Activity)",
+      "back": "Back",
+      "confirm": "Save changes",
+      "enterTarget": "Enter target",
+      "enterAchieved": "Enter achieved",
+      "targetMissing": "PAT target missing",
+      "needsUnit": "Needs a Business Unit first",
+      "appliesToUnit": "Applies to all companies in {unit}",
+      "notAssigned": "Not assigned",
+      "setOnOrganization": "set on the Organization page",
+      "structureFor": "Bonus structure for {company}",
+      "multiplierFixed": "Multiplier fixed at 1.00",
+      "branchNeeded": "YER Branch and branch ratings needed – see Cycle readiness",
+      "pickerSearch": "Name or employee ID"
     }
   },
   "rewardEligibility": {
@@ -51624,10 +51660,10 @@
         "reason": "Reason for the upload",
         "save": "Save {count, plural, one {# row} other {# rows}}",
         "job": {
-         "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
-         "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
-         "failed": "Your last upload ({file}) could not finish: {error}",
-         "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
+          "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
+          "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
+          "failed": "Your last upload ({file}) could not finish: {error}",
+          "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
         }
       },
       "errors": {

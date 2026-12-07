@@ -97,11 +97,11 @@ describe('approval route timeline',()=>{
   expect(rewardShiftRouteDue(d.due,'2026-10-01','ec','2027-01-11')).toBeNull();
   expect(REWARD_ROUTE_STEPS).toEqual(['bu','bg','gr','ctro','ec','payroll']);
  });
- it('works PAT achievement out as achieved ÷ target, one decimal (v42 demo values)',()=>{
-  expect(rewardPatAchievement(4_800_000_000,4_560_000_000)).toEqual({pct:'95.0%',met:false});
-  expect(rewardPatAchievement(3_000_000_000,3_120_000_000)).toEqual({pct:'104.0%',met:true});
-  expect(rewardPatAchievement(2_600_000_000,2_650_000_000)).toEqual({pct:'101.9%',met:true});
-  expect(rewardPatAchievement(1_800_000_000,1_580_000_000)).toEqual({pct:'87.8%',met:false});
+ it('works PAT achievement out as achieved ÷ target, two decimals (v42 demo values, board 27025296)',()=>{
+  expect(rewardPatAchievement(4_800_000_000,4_560_000_000)).toEqual({pct:'95.00%',met:false});
+  expect(rewardPatAchievement(3_000_000_000,3_120_000_000)).toEqual({pct:'104.00%',met:true});
+  expect(rewardPatAchievement(2_600_000_000,2_650_000_000)).toEqual({pct:'101.92%',met:true});
+  expect(rewardPatAchievement(1_800_000_000,1_580_000_000)).toEqual({pct:'87.78%',met:false});
   expect(rewardPatAchievement(null,100)).toBeNull();expect(rewardPatAchievement(100,null)).toBeNull();
  });
 });

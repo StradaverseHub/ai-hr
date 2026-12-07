@@ -49696,7 +49696,8 @@
         "issue": "{count, plural, other {# 名符合奖金资格的 PPCH 员工}}没有 YER Branch 或类别",
         "okOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {total, number} 名已有 YER Branch 和类别",
         "issueOf": "{total, plural, other {# 名符合奖金资格的 PPCH 员工}}中有 {count, number} 名没有 YER Branch 或类别",
-        "na": "不适用 – 本周期没有 PPCH 公司"
+        "na": "不适用 – 本周期没有 PPCH 公司",
+        "ppchMissing": "{count, plural, other {# 家 PPCH 公司}}缺少 YER 分行上传或分行评级"
       },
       "D06": {
         "issue": "{count, plural, other {# 项提名}}缺少业务理由或所需继任者",
@@ -49911,13 +49912,13 @@
     "forecastShown": "录入实际数前显示 9+3 预测 {value}",
     "achievedOverTarget": "实际 ÷ 目标",
     "structure": {
-      "standard": "标准",
-      "branch": "分行系数"
+      "standard": "标准矩阵",
+      "branch": "PPCH 结构"
     },
     "coreMismatch": "员工核心：{unit}",
     "coreMissing": "未设置业务单元",
     "coreLink": "在组织页面设置业务单元",
-    "tableNote": "公司 CEO、BU CEO 和 PBP 从员工核心模块的在职员工中选择。登录权限仍来自访问权限页面（显示在每个选择下方）。将公司移至另一业务单元，其审批也随之转至该 BU 的 CEO。奖金结构沿用该公司评审计划中的奖金库。",
+    "tableNote": "公司 CEO 和业务单元 CEO 从 Employee Core 模块的在职员工中选择，并成为该公司审批流程中的审批人。公司和业务单元来自组织页面。",
     "route": {
       "title": "年终审批路线 · 时间线",
       "windowOpens": "窗口开启于 {date}",
@@ -50000,7 +50001,9 @@
       "locked": "受影响的评审到达执行主席审批后，PAT 数值即被锁定。",
       "failed": "该更改未保存。请重试。",
       "replacement": "请先添加替代人员：一个进行中的评审将缺少此角色。请指定另一人，而不是清空此人。",
-      "unavailable": "此审核已无法调至新的业务单位。"
+      "unavailable": "此审核已无法调至新的业务单位。",
+      "structure": "该公司的评审按其奖金库的结构计算。请先在评审计划中更改奖金库。",
+      "self": "您不能指定自己。请让另一位集团薪酬管理员操作。"
     },
     "toast": {
       "saved": "已保存"
@@ -50056,6 +50059,39 @@
         "since": "自 {date} 起"
       },
       "noBusinessUnit": "无业务单位"
+    },
+    "grid": {
+      "title": "公司",
+      "count": "{units, plural, other {# 个业务单元}}中的{companies, plural, other {# 家公司}}",
+      "attention": "{count, plural, other {# 项需要处理}}",
+      "search": "搜索公司、CEO 或员工编号",
+      "unitFilter": "业务单元",
+      "allUnits": "所有业务单元",
+      "missingOnly": "仅显示缺失项",
+      "importExport": "导入 / 导出 PAT",
+      "versions": "版本",
+      "groupCount": "{count, plural, other {# 家公司}}",
+      "noRows": "没有符合筛选条件的公司。",
+      "note": "PAT 达成率 = PAT 实际 ÷ PAT 目标 × 100，保留 2 位小数，由系统计算。PAT 数字仅向集团薪酬、HR 管理员、CTRO 和执行主席显示。PBP 在 访问权限 › 用户 中分配公司。",
+      "discard": "放弃",
+      "save": "保存更改（{count}）",
+      "confirmTitle": "保存 {count, plural, other {# 项更改}}？",
+      "confirmHelp": "{count, plural, other {# 份评审}}已在审批流程中。它们将被重新计算，并通知当前持有每份评审的人。",
+      "stage": "当前在 {stage}",
+      "reason": "原因（记录在活动中）",
+      "back": "返回",
+      "confirm": "保存更改",
+      "enterTarget": "输入目标",
+      "enterAchieved": "输入实际",
+      "targetMissing": "缺少 PAT 目标",
+      "needsUnit": "需先设置业务单元",
+      "appliesToUnit": "适用于 {unit} 的所有公司",
+      "notAssigned": "未分配",
+      "setOnOrganization": "在组织页面设置",
+      "structureFor": "{company} 的奖金结构",
+      "multiplierFixed": "乘数固定为 1.00",
+      "branchNeeded": "需要 YER 分行和分行评级 – 见周期准备",
+      "pickerSearch": "姓名或员工编号"
     }
   },
   "rewardEligibility": {
@@ -51624,10 +51660,10 @@
         "reason": "上传原因",
         "save": "保存 {count, plural, other {# 行}}",
         "job": {
-         "running": "正在保存您的上传 {file}：已保存 {done, number}/{total, number} 部分。重新加载以查看最新进度。",
-         "completed": "您上次的上传（{file}）已保存：新增 {added, number}，更新 {updated, number}，拒绝 {rejected, number}。",
-         "failed": "您上次的上传（{file}）未能完成：{error}",
-         "cancelled": "您上次的上传（{file}）已停止。已保存的行会保留。"
+          "running": "正在保存您的上传 {file}：已保存 {done, number}/{total, number} 部分。重新加载以查看最新进度。",
+          "completed": "您上次的上传（{file}）已保存：新增 {added, number}，更新 {updated, number}，拒绝 {rejected, number}。",
+          "failed": "您上次的上传（{file}）未能完成：{error}",
+          "cancelled": "您上次的上传（{file}）已停止。已保存的行会保留。"
         }
       },
       "errors": {
