@@ -40,6 +40,9 @@ beforeAll(async()=>{
  const standard=rows.find(r=>(r.facts as {confidentiality:string}).confidentiality==='standard'&&(r.source as {personId:string}).personId!==f.who.pbp.personId)!;
  const pbpOwn=rows.find(r=>(r.source as {personId:string}).personId===f.who.pbp.personId)!;
  await patchSource(standard.id,{grade:'16'});await patchSource(pbpOwn.id,{grade:'15'});
+ // 045cfc16 rev 2: the New grade ladder is the ranked System Labels grades above the current one, so JG 15 to 18 are
+ // active, ranked grades of the group (the fixture otherwise has only JG 12).
+ await owner.db.insert(schema.jobGrade).values(['15','16','17','18'].map(code=>({tenantId:f.b.tenantId,code,name:`Fictional grade ${code}`,rank:Number(code)})));
  // The review's plan library is consumed (read-only), so the extra salary ranges are written as the owner with triggers off.
  const range=[300000,500000,700000];
  await owner.db.transaction(async tx=>{

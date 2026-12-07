@@ -348,7 +348,8 @@ const normalisedGrade = rewardNormalisedGrade;
 export function rewardGradeLabelFor(list: readonly RewardGradeLabel[], source: Pick<RewardSource, 'grade' | 'gradeId'>): RewardGradeLabel | null {
   if (source.gradeId) return list.find(g => g.id === source.gradeId) ?? null;
   const code = normalisedGrade(source.grade ?? '');
-  return code ? list.find(g => g.active && normalisedGrade(g.code) === code) ?? null : null;
+  // An active grade first; otherwise an archived one of the same code, so the review can say "archived" (045cfc16).
+  return code ? list.find(g => g.active && normalisedGrade(g.code) === code) ?? list.find(g => normalisedGrade(g.code) === code) ?? null : null;
 }
 /** A grade is valid when it is an active System Labels grade available to the review's company. */
 /** 045cfc16 rev 2 — the System Labels name worth showing beside "JG {grade}": none when the name only repeats the code

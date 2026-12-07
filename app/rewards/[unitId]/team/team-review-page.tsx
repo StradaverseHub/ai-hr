@@ -197,8 +197,9 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
       {anyFilter&&<Link href={href({talent:null,perf:null,jg:null,dept:null,loc:null,cc:null,page:null,person:null})} className="text-sm text-primary hover:underline">{t('filters.clear')}</Link>}
       <span className="ml-auto text-xs text-muted-foreground">{t('filters.showing',{shown:rows.length,total:base.length})}</span>
      </div>
-     {/* 045cfc16 rev 2: without any salary range no New grade can be picked; say where ranges are set up. */}
-     {Object.keys(policy.ranges??{}).length===0&&<p role="note" data-no-ranges className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{t('people.noRanges')}</p>}
+     {/* 045cfc16 rev 2: without any salary range no New grade can be picked; say where ranges are set up (to the
+         reviewer who could pick one: a view-only viewer has no New grade to choose). */}
+     {v.canEdit&&Object.keys(policy.ranges??{}).length===0&&<p role="note" data-no-ranges className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{t('people.noRanges')}</p>}
      {flagCode&&<p className="text-sm">{r('desk.filters.flagCode',{code:flagCode})} <Link href={href({check:null,flag:null,page:null})} className="text-primary hover:underline">{r('showAllChecks')}</Link></p>}
      <TeamPeopleTable order={pageRows.map(row=>row.id)} personHrefs={Object.fromEntries(pageRows.map(row=>[row.id,personHref(row.id)]))} facts={people} year={policy.year} sortHrefs={sortHrefs} sort={sort} emptyText={r('noPeople')} lumpColumn={lumpColumn}/>
      {pageCount>1&&<nav aria-label={t('people.pages')} className="flex flex-wrap items-center gap-3 text-sm">
