@@ -79,7 +79,7 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  markOrgChangesReviewedAction:{transactions:1,statements:5},
  decideOrgChangeAction:{transactions:1,statements:5},
  // 27025296: the grid save without PAT: one definer call (set-wise over every cell), then the change-log row.
- saveOrgGridAction:{transactions:1,statements:6},
+ saveOrgGridAction:{transactions:1,statements:5},
 };
 let b:Base,fixture:ScaleFixture,gr:SessionContext,bigCycle:string,smallCycle:string,companies:string[]=[],employment='';
 const measured:Record<string,{transactions:number;statements:number}>={};

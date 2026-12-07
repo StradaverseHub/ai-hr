@@ -74,15 +74,18 @@ export function OrgCompaniesGrid({cycleId,year,canEdit,patVisible,companies,extr
  const groups:{id:string|null;name:string|null;companies:GridCompany[]}[]=[];
  for(const c of shown){const last=groups[groups.length-1];if(last&&last.id===c.businessUnitId)last.companies.push(c);else groups.push({id:c.businessUnitId,name:c.businessUnit,companies:[c]});}
  const discard=()=>{setEdits({});setTexts({});setPicked({});setError(null);setReview(null);setReason('');};
+ // After a save the edits stay shown until the redrawn page brings the saved values (no flash of the old ones).
+ const [redrawing,setRedrawing]=useState(false);
+ useEffect(()=>{if(redrawing){discard();setRedrawing(false);}},[companies]); // eslint-disable-line react-hooks/exhaustive-deps
  const save=async(confirm?:{digest:string;reason:string})=>{
-  if(busy||invalid||!count)return;
+  if(busy||redrawing||invalid||!count)return;
   setBusy(true);setError(null);
   try{
    const p=rewardOrgGridPayload(rows,edits);
    const result=await saveOrgGridAction({cycleId,year,seats:p.seats,structures:p.structures,pat:p.pat,...(confirm?{summaryDigest:confirm.digest,reason:confirm.reason}:{})});
    if('review' in result){setReview(result.review);return;}
    if('error' in result){setError(result.error);return;}
-   discard();dirtyRef.current=false;redrawPageKeepingFrame(router);
+   setReview(null);setReason('');dirtyRef.current=false;setRedrawing(true);redrawPageKeepingFrame(router);
   }catch{setError(t('errors.failed'));}
   finally{setBusy(false);}
  };
@@ -159,7 +162,7 @@ export function OrgCompaniesGrid({cycleId,year,canEdit,patVisible,companies,extr
    <p className="max-w-[880px] text-[12.5px] text-muted-foreground">{t('grid.note')}</p>
    {canEdit&&<div className="flex items-center gap-2">
     <Button type="button" variant="outline" size="sm" disabled={!dirty||busy} onClick={discard}>{t('grid.discard')}</Button>
-    <Button type="button" size="sm" disabled={!count||busy||invalid} onClick={()=>void save()}>{t('grid.save',{count})}</Button></div>}
+    <Button type="button" size="sm" disabled={!count||busy||redrawing||invalid} onClick={()=>void save()}>{t('grid.save',{count})}</Button></div>}
   </div>
   {error&&<p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
   {review&&<div role="dialog" aria-modal="true" aria-labelledby="org-grid-review" className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">

@@ -89,7 +89,11 @@ beforeAll(async()=>{
   await tx.insert(schema.rewardMember).values(reviewed.filter(c=>c.seated).flatMap(c=>(['bu','bg','pbp'] as const).map(role=>({tenantId:b.tenantId,unitId:c.unitId!,userId,role}))));
   await tx.execute(sql`insert into reward_org_seat(tenant_id,cycle_id,seat,scope_id,employment_id,updated_by)
    select ${b.tenantId}::uuid,${cycleNew}::uuid,s.seat,s.scope_id,${gr.employmentId}::uuid,${userId}::uuid from jsonb_to_recordset(${JSON.stringify(companies.filter(c=>!c.review&&c.seated)
-    .flatMap(c=>[{seat:'bu',scope_id:c.companyId},{seat:'bg',scope_id:c.businessUnitId},{seat:'pbp',scope_id:c.companyId}]))}::jsonb) s(seat text,scope_id uuid)`);
+    .flatMap(c=>[{seat:'bu',scope_id:c.companyId},{seat:'bg',scope_id:c.businessUnitId}]))}::jsonb) s(seat text,scope_id uuid)`);
+  // 27025296: a company without a review gets its PBP in Access › Users (an active PBP scope grant of the cycle).
+  await tx.execute(sql`insert into reward_scope_grant(tenant_id,cycle_id,user_id,role,company_ids,valid_from,reason,updated_by)
+   values(${b.tenantId}::uuid,${cycleNew}::uuid,${userId}::uuid,'pbp',${`{${companies.filter(c=>!c.review&&c.seated).map(c=>c.companyId).join(',')}}`}::uuid[],'2000-01-01',
+    'Fictional PBP for the companies without a review',${userId}::uuid)`);
   await tx.insert(schema.rewardEntry).values([...reviewed.map((c,i)=>({tenantId:b.tenantId,unitId:c.unitId!,employmentId:people[i].employmentId,source:source(people[i].employmentId,people[i].personId) as never,
    facts:{...emptyFacts(),talent:c.missingTalent?null:'STAR' as const,performance:'ME' as const,reviewed:true},recommendation:emptyRecommendation()})),
    {tenantId:b.tenantId,unitId:unit2025,employmentId:people[0].employmentId,source:source(people[0].employmentId,people[0].personId) as never,
