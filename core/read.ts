@@ -7755,7 +7755,7 @@ export function payrollAdminCompanies(ctx: SessionContext, existingTx?: Tx) {
   return withReadTx(ctx, existingTx, (tx): Promise<{ id: string; name: string }[]> => tx
     .select({ id: company.id, name: company.legalName })
     .from(company)
-    .where(sql`${company.id} = any((select app.payroll_admin_company_ids()))`)
+    .where(sql`${company.id} = any((select app.payroll_admin_company_ids())::uuid[])`)
     .orderBy(company.legalName, company.id));
 }
 

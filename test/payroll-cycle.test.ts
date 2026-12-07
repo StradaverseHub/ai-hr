@@ -1,6 +1,6 @@
 /**
  * ADR-0069 — Configurable Payroll Cycle master. CRUD + integrity, the DomainEvent substrate, the RLS split
- * (tenant-wide read, admin-for-payroll write via can_admin_payroll_for), the two app-level validations
+ * (read and write both admin-for-payroll since migration 8470, board 3a58ec92; write via can_admin_payroll_for), the two app-level validations
  * (case-insensitive duplicate name; only one active regular-mapped cycle), and the delete-guard that
  * blocks deleting a cycle matched against EXISTING payroll_batch rows by run_type — proving the historical-
  * data case, not just new-row tracing. Plus the wizard flag-filter rule (visibility gated by the
@@ -63,7 +63,7 @@ async function adminFor(companyId: string | null): Promise<SessionContext> {
   return { tenantId: b.tenantId, userId: u.id, grants: [{ role: 'hr_admin', companyId }] };
 }
 
-/** A non-admin employee — used to prove tenant-wide READ works and WRITE is blocked. */
+/** A non-admin employee with no payslip — used to prove READ and WRITE are both blocked (migration 8470). */
 async function employeeCtx(): Promise<SessionContext> {
   const [u] = await owner.db
     .insert(schema.appUser)
@@ -264,17 +264,20 @@ describe('payroll cycle master (ADR-0069)', () => {
     );
   });
 
-  it('RLS: read is TENANT-WIDE (a non-admin can SELECT cycles) but WRITE is admin-for-payroll only', async () => {
+  it('RLS: read and WRITE are admin-for-payroll only (migration 8470, board 3a58ec92)', async () => {
     const a = adminCtx(b);
     const { id } = await upsertPayrollCycle(a, { companyId: b.companyId, name: 'RlsCycle', runType: 'off_cycle' });
+    // Non-vacuous: the company's payroll administrator reads it.
+    expect((await listPayrollCycles(await adminFor(b.companyId), b.companyId)).map((c) => c.id)).toContain(id);
 
-    // Tenant-wide read: a plain employee can SEE the cycle (the wizard dropdown reads it under any session).
+    // Read: a plain employee with no payslip in a run of this cycle no longer sees it (it was tenant-wide before 8470).
     const emp = await employeeCtx();
-    expect((await listPayrollCycles(emp, b.companyId)).map((c) => c.id)).toContain(id);
+    expect((await listPayrollCycles(emp, b.companyId)).map((c) => c.id)).not.toContain(id);
 
-    // Write scoping: an admin scoped to ANOTHER company cannot create under company A, nor update A's row.
+    // An admin scoped to ANOTHER company neither reads A's cycle, nor creates under company A, nor updates A's row.
     const { id: coB } = await createCompany(a, { legalName: 'Rls Co B Sdn Bhd' });
     const adminB = await adminFor(coB);
+    expect((await listPayrollCycles(adminB, b.companyId)).map((c) => c.id)).not.toContain(id);
     await expect(upsertPayrollCycle(adminB, { companyId: b.companyId, name: 'Hack', runType: 'bonus' })).rejects.toThrow();
     await upsertPayrollCycle(adminB, { id, companyId: b.companyId, name: 'Hacked', runType: 'off_cycle' }).catch(() => {});
     const [row] = await owner.db.select().from(schema.payrollCycle).where(eq(schema.payrollCycle.id, id));

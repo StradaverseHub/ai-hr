@@ -142,7 +142,8 @@ describe('board 3a58ec92: admin company scope inventory',()=>{
   expect(isRoleCovered({id:'a',access:'role'})).toBe(true);
   expect(isRoleCovered({id:'b',access:'employment'})).toBe(false);
   // The pre-label shape, in which a role always covered the company.
-  expect(isRoleCovered({id:'c'})).toBe(true);
+  const unlabelled:{id:string;access?:string}={id:'c'};
+  expect(isRoleCovered(unlabelled)).toBe(true);
   const rows=[{id:'a',access:'role'},{id:'b',access:'employment'},{id:'c',access:'role'}];
   expect(rows.filter(isRoleCovered).map(row=>row.id)).toEqual(['a','c']);
  });
