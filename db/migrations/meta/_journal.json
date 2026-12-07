@@ -8541,6 +8541,13 @@
       "when": 1795495008450,
       "tag": "8450_group_structure_restore",
       "breakpoints": true
+    },
+    {
+      "idx": 12030,
+      "version": "7",
+      "when": 1795495008630,
+      "tag": "8630_group_structure_background_publish",
+      "breakpoints": true
     }
   ]
 }

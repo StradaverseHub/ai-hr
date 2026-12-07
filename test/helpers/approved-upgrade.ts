@@ -605,6 +605,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // Board bdaae643 revision 2 — the Group structure page returns: the 2126 run functions regain their application grant,
  // 8230's Business Unit commands and readers lose theirs, behind a cutover fence (no waiting change, owed or running re-tag).
  {idx:11850,when:1795495008450,tag:'8450_group_structure_restore'},
+ // Board 87757bca — Group structure publication in the background (one owner-only table, a bulk-job kind, definers;
+ // the 2126 run view and begin restated).
+ {idx:12030,when:1795495008630,tag:'8630_group_structure_background_publish'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -688,6 +691,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
  '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
  '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
+ '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

@@ -1,3 +1,21 @@
+# Board 87757bca: publish Group structure mapping changes in the background, 8 December 2026
+
+Reserve `8630_group_structure_background_publish`, journal index `12030`, timestamp `1795495008630`, SQL SHA-256
+`7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75`. Slot assigned by the board-round coordinator (8 December 2026; 8640 also held). Built on
+`claude/group-structure-restore-bdaae643` `a4fae89cd7` (8430 and 8450 not yet on main). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8630
+is applied would be silently skipped. Applies as the restricted owner. Decision record:
+[ADR 2026-12-08](adr/2026-12-08-group-structure-background-publish.md).
+
+Adds the owner-only table `company_organisation_publication` (RLS enabled, no application grant; one unfinished
+publication per tenant by a partial unique index) and the `company_organisation_publication` bulk-job kind (exclusive
+per tenant, default lane). New definers: `company_organisation_publication_start`, `_retry`, `_job`, `_plan`, `_step`,
+`_record`, `_finish`, `company_organisation_run_report_rows` (application) and the internal
+`company_org_publication_job_run`. Restates `company_organisation_run_view` (adds `publishing`, the publication's
+progress and `publishBlocked`) and `begin_company_organisation_publication` (refuses while a publication is updating
+employees) from their exact 2126 sources. No existing column, constraint, policy or row changes; no Access-exclusive
+lock. This entry carries no deployment authority.
+
 # Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
 
 Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256

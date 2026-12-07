@@ -177,6 +177,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
  // Board bdaae643 revision 2 — the Group structure page returns (2126 run grants back, 8230 Business Unit grants retired; grants only).
  {idx:11850,version:'7',when:1795495008450,tag:'8450_group_structure_restore',breakpoints:true},
+ // Board 87757bca — Group structure publication in the background (one owner-only table, a bulk-job kind, definers).
+ {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

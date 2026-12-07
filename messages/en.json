@@ -41339,8 +41339,9 @@
     "reason": "Decision reason",
     "approve": "Approve exact preview",
     "reject": "Reject proposal",
-    "processHint": "Continue a bounded staging checkpoint. When every row is staged, publication and native assignment projection commit together. A retry never publishes twice.",
-    "continue": "Continue approved run",
+    "publishHint": "Publish applies the new structure from its effective date at once. Each affected employee is then updated in the background in small batches; you can leave this page and the work carries on.",
+    "publishBlocked": "Another Group structure change is still updating employees. You can publish this one when it finishes.",
+    "publish": "Publish",
     "employee": "Employee",
     "before": "Before",
     "after": "After",
@@ -41349,6 +41350,28 @@
     "previous": "Previous",
     "next": "Next",
     "export": "Download complete report",
+    "publication": {
+      "title": "Employee updates",
+      "progress": "{updated, number} of {total, number} employees updated",
+      "failedCount": "{count, number} could not be updated",
+      "status": {
+        "queued": "The new structure applies from {date}. Waiting for the background service to start updating employees; this page refreshes by itself.",
+        "running": "The new structure applies from {date}. Employees are updated in the background in small batches; you can leave this page. It refreshes by itself.",
+        "stopped": "Updating employees stopped before everyone was done. Retry failed employees updates only the employees left; nobody is updated twice.",
+        "finished": "Every employee has been processed. The report and history are final."
+      },
+      "failuresTitle": "Employees not updated",
+      "employee": "Employee",
+      "company": "Company",
+      "reason": "Reason",
+      "retry": "Retry failed employees",
+      "refused": {
+        "worker": "The background service is not running, so nothing was published. Ask your administrator to start it, then publish again.",
+        "busy": "Another Group structure change is still updating employees. Nothing was changed; publish this one when it finishes.",
+        "nothing": "Every employee is already updated. Nothing was changed.",
+        "installing": "This feature is still being installed. Nothing was published. Try again in a few minutes."
+      }
+    },
     "counts": {
       "total": "Total",
       "changed": "Changed",
@@ -41361,6 +41384,7 @@
       "prepared": "Awaiting independent review",
       "approved": "Approved — ready to stage",
       "staging": "Staging — no visible changes",
+      "publishing": "Publishing — updating employees",
       "published": "Published",
       "stale": "Stale — prepare a new preview",
       "rejected": "Rejected",
@@ -43356,6 +43380,20 @@
         "cancelled": {
           "title": "Business Unit tagging cancelled",
           "body": "Open Organization to start the tagging again."
+        }
+      },
+      "companyOrganisationPublication": {
+        "completed": {
+          "title": "Group structure employees updated",
+          "body": "Every employee of the published Group structure change has been processed. Open Group structure to see the report."
+        },
+        "failed": {
+          "title": "Group structure update stopped",
+          "body": "Some employees were not updated. Open Group structure and use Retry failed employees."
+        },
+        "cancelled": {
+          "title": "Group structure update stopped",
+          "body": "Open Group structure and use Retry failed employees to update the rest."
         }
       },
       "rewardBranchRecalc": {

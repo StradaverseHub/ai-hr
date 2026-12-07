@@ -41339,8 +41339,9 @@
     "reason": "Lý do quyết định",
     "approve": "Duyệt đúng bản xem trước",
     "reject": "Từ chối đề xuất",
-    "processHint": "Tiếp tục điểm kiểm tra theo lô giới hạn. Khi mọi dòng đã chuẩn bị, công bố và chiếu phân công gốc cùng được ghi trong một giao dịch. Thử lại không công bố hai lần.",
-    "continue": "Tiếp tục thao tác đã duyệt",
+    "publishHint": "Khi công bố, cấu trúc mới áp dụng ngay từ ngày hiệu lực. Sau đó từng nhân viên bị ảnh hưởng được cập nhật ở chế độ nền theo từng lô nhỏ; bạn có thể rời trang này và công việc vẫn tiếp tục.",
+    "publishBlocked": "Một thay đổi cấu trúc Tập đoàn khác vẫn đang cập nhật nhân viên. Bạn có thể công bố thay đổi này khi việc đó hoàn tất.",
+    "publish": "Công bố",
     "employee": "Nhân viên",
     "before": "Trước",
     "after": "Sau",
@@ -41349,6 +41350,28 @@
     "previous": "Trước",
     "next": "Tiếp",
     "export": "Tải báo cáo đầy đủ",
+    "publication": {
+      "title": "Cập nhật nhân viên",
+      "progress": "Đã cập nhật {updated, number} / {total, number} nhân viên",
+      "failedCount": "{count, number} không thể cập nhật",
+      "status": {
+        "queued": "Cấu trúc mới áp dụng từ {date}. Đang chờ dịch vụ nền bắt đầu cập nhật nhân viên; trang này tự làm mới.",
+        "running": "Cấu trúc mới áp dụng từ {date}. Nhân viên được cập nhật ở chế độ nền theo từng lô nhỏ; bạn có thể rời trang này. Trang tự làm mới.",
+        "stopped": "Việc cập nhật nhân viên đã dừng trước khi hoàn tất. Thử lại nhân viên lỗi chỉ cập nhật những nhân viên còn lại; không ai bị cập nhật hai lần.",
+        "finished": "Mọi nhân viên đã được xử lý. Báo cáo và lịch sử đã hoàn tất."
+      },
+      "failuresTitle": "Nhân viên chưa được cập nhật",
+      "employee": "Nhân viên",
+      "company": "Công ty",
+      "reason": "Lý do",
+      "retry": "Thử lại nhân viên lỗi",
+      "refused": {
+        "worker": "Dịch vụ nền không chạy nên chưa có gì được công bố. Hãy nhờ quản trị viên khởi động dịch vụ, rồi công bố lại.",
+        "busy": "Một thay đổi cấu trúc Tập đoàn khác vẫn đang cập nhật nhân viên. Chưa có gì thay đổi; hãy công bố thay đổi này khi việc đó hoàn tất.",
+        "nothing": "Mọi nhân viên đã được cập nhật. Chưa có gì thay đổi.",
+        "installing": "Tính năng này vẫn đang được cài đặt. Chưa có gì được công bố. Hãy thử lại sau vài phút."
+      }
+    },
     "counts": {
       "total": "Tổng",
       "changed": "Đã đổi",
@@ -41361,6 +41384,7 @@
       "prepared": "Chờ duyệt độc lập",
       "approved": "Đã duyệt — sẵn sàng chuẩn bị",
       "staging": "Đang chuẩn bị — chưa đổi dữ liệu hiển thị",
+      "publishing": "Đang công bố — đang cập nhật nhân viên",
       "published": "Đã công bố",
       "stale": "Lỗi thời — tạo bản xem trước mới",
       "rejected": "Đã từ chối",
@@ -43356,6 +43380,20 @@
         "cancelled": {
           "title": "Đã hủy gắn nhãn Đơn vị kinh doanh",
           "body": "Mở Tổ chức để bắt đầu gắn nhãn lại."
+        }
+      },
+      "companyOrganisationPublication": {
+        "completed": {
+          "title": "Đã cập nhật nhân viên theo cấu trúc Tập đoàn",
+          "body": "Mọi nhân viên của thay đổi cấu trúc Tập đoàn đã công bố đã được xử lý. Mở Cấu trúc Tập đoàn để xem báo cáo."
+        },
+        "failed": {
+          "title": "Cập nhật cấu trúc Tập đoàn đã dừng",
+          "body": "Một số nhân viên chưa được cập nhật. Mở Cấu trúc Tập đoàn và dùng Thử lại nhân viên lỗi."
+        },
+        "cancelled": {
+          "title": "Cập nhật cấu trúc Tập đoàn đã dừng",
+          "body": "Mở Cấu trúc Tập đoàn và dùng Thử lại nhân viên lỗi để cập nhật số còn lại."
         }
       },
       "rewardBranchRecalc": {
