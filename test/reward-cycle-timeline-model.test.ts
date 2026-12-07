@@ -32,7 +32,7 @@ describe('0015f666 warnings instead of the order block',()=>{
  it('warns on a step ending before the one ahead of it, and on a step ending after the payroll date',()=>{
   expect(rewardRouteWarnings(due)).toEqual({});
   expect(rewardRouteWarnings({...due,gr:'2026-12-14'})).toEqual({gr:['beforePrevious']});
-  expect(rewardRouteWarnings({...due,ec:'2027-01-26'})).toEqual({ec:['afterPayroll']});
+  expect(rewardRouteWarnings({...due,ec:'2027-01-26'})).toEqual({ec:['afterPayroll'],payroll:['beforePrevious']});
   expect(rewardRouteWarnings({...due,ctro:'2026-12-01',ec:'2027-02-01'})).toEqual({ctro:['beforePrevious'],ec:['afterPayroll'],payroll:['beforePrevious']});
  });
 });

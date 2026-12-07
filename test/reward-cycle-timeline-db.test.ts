@@ -185,10 +185,7 @@ describe('0015f666 reminders',()=>{
   // The BU CEO of A's Business Unit sees the overdue item; the other BU CEO does not.
   expect(await reminders(f.who.buCeo)).toEqual(['Fictional overdue BU CEO task']);
   expect(await reminders(f.who.buCeo2)).toEqual([]);
-  // Without a Group Rewards grant the HR Admin is not reminded; a whole-group Group Rewards set-up grant reaches them.
-  expect(await reminders(gr)).not.toContain('Fictional Group Rewards task');
-  await owner.db.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
-   values(${tenant}::uuid,${gr.userId}::uuid,null,'gr','2000-01-01',${gr.userId}::uuid,'Fictional whole-group Group Rewards authority')`);
+  // The fixture's Group Rewards officer holds the whole-group Group Rewards role.
   expect(await reminders(gr)).toContain('Fictional Group Rewards task');
   expect(await reminders(gr)).not.toContain('Fictional no-owner task');
   // From 7 days before: the far task shows three days later.

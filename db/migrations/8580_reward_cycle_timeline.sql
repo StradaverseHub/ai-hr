@@ -298,7 +298,7 @@ GRANT EXECUTE ON FUNCTION app.reward_timeline_item_done(uuid,uuid,integer,boolea
 --     exactly once, the steps in route order. Positions are rewritten in one statement (10, 20, ...).
 CREATE FUNCTION app.reward_timeline_item_reorder(p_cycle uuid,p_order jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); n integer; s integer;
+DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); n integer; stepped integer;
 BEGIN
  IF t IS NULL OR actor IS NULL OR NOT coalesce(app.reward_org_edit_allowed(),false) THEN RAISE EXCEPTION 'Group Rewards configuration authority required' USING ERRCODE='42501'; END IF;
  PERFORM 1 FROM public.reward_cycle c WHERE c.id=p_cycle AND c.tenant_id=t FOR UPDATE;
@@ -316,12 +316,12 @@ BEGIN
  SELECT t,p_cycle,'step',substr(q.x,6),q.o*10,actor,actor FROM jsonb_array_elements_text(p_order) WITH ORDINALITY q(x,o) WHERE q.x LIKE 'step:%'
  ON CONFLICT(tenant_id,cycle_id,step_key) WHERE kind='step' DO UPDATE SET position=EXCLUDED.position,revision=public.reward_cycle_timeline_item.revision+1,updated_by=EXCLUDED.updated_by,updated_at=now()
   WHERE public.reward_cycle_timeline_item.position<>EXCLUDED.position;
- GET DIAGNOSTICS s=ROW_COUNT;
+ GET DIAGNOSTICS stepped=ROW_COUNT;
  UPDATE public.reward_cycle_timeline_item x SET position=q.o*10,revision=x.revision+1,updated_by=actor,updated_at=now()
  FROM jsonb_array_elements_text(p_order) WITH ORDINALITY q(x,o)
  WHERE q.x NOT LIKE 'step:%' AND x.id=q.x::uuid AND x.tenant_id=t AND x.cycle_id=p_cycle AND x.position<>q.o*10;
  GET DIAGNOSTICS n=ROW_COUNT;
- RETURN jsonb_build_object('moved',n+s);
+ RETURN jsonb_build_object('moved',n+stepped);
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_timeline_item_reorder(uuid,jsonb) FROM PUBLIC;

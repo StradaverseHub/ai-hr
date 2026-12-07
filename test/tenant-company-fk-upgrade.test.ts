@@ -1894,6 +1894,19 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_config_item_remove_reviews(text,uuid,text,boolean)',app:true},
    {fn:'app.reward_review_archive(uuid[])',app:true},
    {fn:'app.reward_review_cancel_recipients(uuid)',app:true},
+   // 8570 (27025296): the Companies grid save is the application's; the listed-company rule is a private helper.
+   {fn:'app.reward_org_grid_save(uuid,jsonb,date)',app:true},
+   {fn:'app.reward_org_listed(text)',app:false},
+   // 8580 (0015f666): the timeline commands and reads are the application's; the item JSON and applies-to helpers are private.
+   {fn:'app.reward_timeline_item_save(uuid,uuid,integer,jsonb)',app:true},
+   {fn:'app.reward_timeline_item_delete(uuid,uuid,integer)',app:true},
+   {fn:'app.reward_timeline_item_done(uuid,uuid,integer,boolean)',app:true},
+   {fn:'app.reward_timeline_item_reorder(uuid,jsonb)',app:true},
+   {fn:'app.reward_timeline_copy_previous_year(uuid)',app:true},
+   {fn:'app.reward_timeline_items(uuid)',app:true},
+   {fn:'app.reward_timeline_reminders(date)',app:true},
+   {fn:'app.reward_timeline_item_json(reward_cycle_timeline_item)',app:false},
+   {fn:'app.reward_timeline_applies(jsonb)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

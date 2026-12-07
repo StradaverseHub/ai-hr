@@ -1,7 +1,7 @@
 # Board 0015f666: Organisation & route editable cycle timeline, 8 December 2026
 
 Reserve `8580_reward_cycle_timeline`, journal index `11980`, timestamp `1795495008580`, SQL SHA-256
-`d8c9d853fa40abf0e7b073d1591581339bbfa340d5325ac906cd637b1bbc4d07`. Slot assigned by the board-round coordinator (8 December 2026), on the same branch
+`89a500b2a5d5c962a3b34b5aab088605205e75d4a2fcfa3dac8c0ab64cc9f448`. Slot assigned by the board-round coordinator (8 December 2026), on the same branch
 after `8570_reward_org_companies_grid` (board 27025296). Built on main `9cb44fe8be` and merged with main `a4fae89cd7`, whose journal ends at `8450` (index
 `11850`). Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation:
 a lower number arriving after 8580 is applied would be silently skipped.

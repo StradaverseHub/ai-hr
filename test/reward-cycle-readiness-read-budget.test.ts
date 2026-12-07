@@ -135,7 +135,11 @@ describe('343ae9cf Cycle readiness at group scale',()=>{
   const card=await measure('card','home',()=>rewardCycleReadinessCard(gr));
   const page=(await rewardCycleReadiness(gr,bigCycle)).value!;
   expect(expectedMissing).toBeGreaterThan(0);
-  expect([page.reviews,page.companies]).toEqual([staffedCompanies,staffedCompanies]);
+  // 27025296: the cycle lists every company Organisation & route lists, including the tenant's companies without a review
+  // (no Business Unit yet); the reviews are the 60 staffed companies'.
+  const listed=(await rewardCycleCompanies(gr,bigCycle)).value!.rows;
+  expect(page.reviews).toBe(staffedCompanies);expect(page.companies).toBe(listed.length);
+  expect(listed.filter(r=>r.unitId)).toHaveLength(staffedCompanies);
   // c0d8f827: "x of n" — every staffed employment is eligible (confirmed long before the cut-off, none on notice).
   expect(page.checks.D03).toEqual({status:'issue',count:expectedMissing,total:eligible,messages:[{key:'D03.issueOf',values:{count:expectedMissing,total:eligible,year:2026}}]});
   expect(page.reviewedCompanies).toBe(staffedCompanies);
@@ -168,16 +172,18 @@ describe('3d3b46d4 Cycle readiness › Companies at group scale',()=>{
   const wide=await measure('companies','60 companies',()=>render(bigCycle)),narrow=await measure('companies','1 company',()=>render(smallCycle));
   expect(wide.row.statements).toBe(narrow.row.statements);expect(wide.row.transactions).toBe(narrow.row.transactions);
   const rows=(await rewardCycleCompanies(gr,bigCycle)).value!.rows;
-  expect(rows).toHaveLength(staffedCompanies);
+  // 27025296: the 60 reviewed companies, and the tenant's listed companies without a review (never openable).
+  expect(rows.filter(r=>r.unitId)).toHaveLength(staffedCompanies);
+  expect(rows.filter(r=>!r.unitId).every(r=>!r.opened)).toBe(true);
   // Every review lacks Review Plans choices and a certified data check, so none is Ready (independent of the fixture's people).
-  expect(rows.every(r=>!r.opened&&r.failing.includes('salaryStructure')&&r.failing.includes('dataCertified'))).toBe(true);
+  expect(rows.filter(r=>r.unitId).every(r=>!r.opened&&r.failing.includes('salaryStructure')&&r.failing.includes('dataCertified'))).toBe(true);
   await owner.db.execute(sql`update reward_cycle set opened_at=coalesce(opened_at,now()),opened_by=coalesce(opened_by,${gr.userId}::uuid) where id in (${bigCycle}::uuid,${smallCycle}::uuid)`);
   const smallUnits=(await rewardCycleCompanies(gr,smallCycle)).value!.rows.flatMap(r=>r.unitId?[r.unitId]:[]);
   const one=await measure('openCompaniesAction','1 company',()=>openCompaniesAction({cycleId:smallCycle,unitIds:smallUnits,reason:'Fictional scale opening of one company'}));
   const all=await measure('openCompaniesAction','60 companies',()=>openCompaniesAction({cycleId:bigCycle,unitIds:rows.flatMap(r=>r.unitId?[r.unitId]:[]),reason:'Fictional scale opening of every company'}));
   expect(all.row.statements).toBe(one.row.statements);
   expect(one.result).toMatchObject({ok:true,opened:1,refused:[]});expect(all.result).toMatchObject({ok:true,opened:staffedCompanies,refused:[]});
-  expect((await rewardCycleCompanies(gr,bigCycle)).value!.rows.every(r=>r.opened&&r.openReason==='Fictional scale opening of every company')).toBe(true);
+  expect((await rewardCycleCompanies(gr,bigCycle)).value!.rows.filter(r=>r.unitId).every(r=>r.opened&&r.openReason==='Fictional scale opening of every company')).toBe(true);
   const [counted]=await owner.db.execute<{openings:number;activity:number}>(sql`select (select count(*)::int from reward_company_opening where cycle_id=${bigCycle}::uuid) as openings,
    (select count(*)::int from reward_config_change where item_id=${bigCycle}::uuid and action='released' and item_label like 'Open to Company CEO%') as activity`);
   expect(counted).toEqual({openings:staffedCompanies,activity:1});
