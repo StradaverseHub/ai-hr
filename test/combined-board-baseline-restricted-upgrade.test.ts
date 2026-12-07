@@ -177,6 +177,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11830,version:'7',when:1795495008430,tag:'8430_reward_review_cancel_restore',breakpoints:true},
  // Board bdaae643 revision 2 — the Group structure page returns (2126 run grants back, 8230 Business Unit grants retired; grants only).
  {idx:11850,version:'7',when:1795495008450,tag:'8450_group_structure_restore',breakpoints:true},
+ // Board 3a58ec92 — payroll cycles read only by their company's payroll administrators and the employee's own payslips' cycles.
+ {idx:11870,version:'7',when:1795495008470,tag:'8470_payroll_cycle_admin_read',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

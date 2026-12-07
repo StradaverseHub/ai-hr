@@ -1,3 +1,21 @@
+# Board 3a58ec92: employment never adds admin access; payroll_cycle reads for payroll administrators, 7 December 2026
+
+Reserve `8470_payroll_cycle_admin_read`, journal index `11870`, timestamp `1795495008470`, SQL SHA-256
+`4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`); `8430`
+(`claude/review-cancel-6ea6a6fc`) and `8450` (`claude/group-structure-restore-bdaae643`) are reserved by other open
+branches of the same round, and 8470 applies after both. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation: a lower number arriving after 8470 is applied would be silently skipped.
+Applies as the restricted owner. Decision record: [ADR 2026-12-07](adr/2026-12-07-admin-scope-role-covered.md).
+
+One policy and one function. `payroll_cycle_rls` keeps its write rule and gains a read rule: the companies the session
+administers payroll for (8210's `app.payroll_admin_company_ids()`, unchanged, guarded by its exact source) or the cycles
+of the session's own payslips (new owner definer `app.payroll_own_payslip_cycle_ids()`), each asked once per statement
+(timing evidence `test/payroll-cycle-admin-read-8470-policy-timing.test.ts`). EXECUTE on both goes to every grantee of
+`payroll_cycle` (the 7480 derivation). ALTER POLICY takes a brief Access-exclusive lock on `payroll_cycle` (a small
+catalogue); no Access configuration lock. No table, column, index or data change. This entry carries no deployment
+authority.
+
 # Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
 
 Reserve `8430_reward_review_cancel_restore`, journal index `11830`, timestamp `1795495008430`, SQL SHA-256
