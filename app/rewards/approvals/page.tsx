@@ -6,11 +6,11 @@ import {ErrorBanner} from '@/components/ui';
 import {formatMoney} from '@/lib/money';
 import {dateTimeFormatter} from '@/lib/date-time-formatter';
 import {rewardNavigation,rewardVisibleCompanies} from '@/packs/rewards/access-policy';
-import {rewardApprovalsOther,rewardApprovalsV42,REWARD_TEAM_ACTION,rewardReturnTargets,type RewardApprovalsOtherRow,type RewardApprovalsRow} from '@/packs/rewards/team-review';
+import {rewardApprovalsOther,rewardApprovalsV42,rewardReviewArchive,REWARD_TEAM_ACTION,rewardReturnTargets,type RewardApprovalsOtherRow,type RewardApprovalsRow} from '@/packs/rewards/team-review';
 import {rewardHomeDue,REWARD_HOME_STAGE_TONE,type RewardHomeTone} from '@/packs/rewards/home-model';
 import type {RewardRole} from '@/packs/rewards/model';
 import {rewardPromotionNominations} from '@/packs/rewards/service';
-import {RewardReviewActions} from '@/app/admin/rewards/review-actions';
+import {RewardCancelReview,RewardRestoreReview,RewardReviewActions} from '@/app/admin/rewards/review-actions';
 import {rewardDataAsAt} from '@/packs/rewards/data-sync-model';
 import {DuePill,HomePill} from '../home/pills';
 
@@ -18,7 +18,7 @@ import {DuePill,HomePill} from '../home/pills';
  *  reviews"), after (the next page of those), and the filters old All reviews links carry (stage, waiting, plan). The
  *  Promotions view: company, year, page. deleted / cancelled / deletionError come back from the row actions. */
 type Search={view?:string;bu?:string;co?:string;sort?:string;dir?:string;error?:string;toast?:string;cycle?:string;others?:string;after?:string;stage?:string;waiting?:string;plan?:string;
- company?:string;year?:string;page?:string;deleted?:string;cancelled?:string;deletionError?:string};
+ company?:string;year?:string;page?:string;deleted?:string;cancelled?:string;restored?:string;deletionError?:string};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id=(value:unknown)=>typeof value==='string'&&UUID.test(value)?value:null;
 const LIST_STAGES=['draft','returned','bg','gr','ctro','ec','approved','posted','rejected','withdrawn'] as const;
@@ -57,6 +57,8 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
  const companies=await rewardVisibleCompanies(s),allowedIds=companies.map(c=>c.id),scopeIds=companies.some(c=>c.wholeGroup)?allowedIds:await getScopeIds(allowedIds);
  // Board ab2ec873: Promotion nominations is a view of Approvals for whoever could open that page (Group Rewards by default).
  if(sp.view==='promotions')return <RewardApprovalsPromotions scopeIds={scopeIds} sp={sp} navigation={()=>rewardNavigation(s)} session={s}/>;
+ // Board 6ea6a6fc: cancelled reviews leave the route and the List; they are listed in Archived reviews (old stage links too).
+ if(sp.view==='archived'||(sp.view==='list'&&sp.stage==='withdrawn'))return <RewardApprovalsArchived scopeIds={scopeIds} sp={sp} session={s}/>;
  const board=await rewardApprovalsV42(s,scopeIds);
  const t=await getTranslations('rewardApprovals'),h=await getTranslations('rewardHome'),team=await getTranslations('rewardTeamReview'),locale=await getLocale();
  const [deletion,configuration]=await Promise.all([getTranslations('rewardsDeletion'),getTranslations('rewardsConfig')]);
@@ -86,8 +88,10 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
   ...(view==='list'?{cycle:id(sp.cycle),others:sp.others==='1'?'1':null,stage,waiting:waitingOnly?'1':null,plan}:{}),...over}).flatMap(([k,v])=>v?[[k,v]]:[])).toString();return `/rewards/approvals${q?`?${q}`:''}`;};
  // Group Rewards' row actions (View, Edit or Edit deadlines, Cancel, Delete an unused draft), gated as on All reviews by
  // the companies the viewer maintains; every action's service still decides.
- const manage=new Map((other?.actions??[]).filter(row=>row.maintain).map(row=>[row.id,row]));
- const manageCell=(row:RewardApprovalsOtherRow|undefined)=>row?.maintain?<RewardReviewActions review={row}/>:null;
+ // 6ea6a6fc: Group Rewards, CTRO or HR Admin without the company's maintenance still get Cancel review (canCancel).
+ const manage=new Map((other?.actions??[]).filter(row=>row.maintain||row.canCancel).map(row=>[row.id,row]));
+ const manageCell=(row:RewardApprovalsOtherRow|undefined)=>row?.maintain?<RewardReviewActions review={row}/>
+  :row?.canCancel?<RewardCancelReview unitId={row.id} revision={row.revision} subtitle={`${row.cycle} · ${row.company} / ${row.unit}`}/>:null;
  // The viewer's own step phrase (v42 "Your step: Send to CTRO or return to BU / company.").
  const seats=(board.roles as RewardRole[]).filter(role=>REWARD_TEAM_ACTION[role]);
  const stepPhrase=seats.length?t('yourStep',{action:seats.map(role=>team(`actions.${REWARD_TEAM_ACTION[role]}`)).join(' / '),returns:seats.some(role=>role!=='bu')?'yes':'no'}):t('followOnly');
@@ -156,8 +160,8 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
  return <div className="w-full space-y-5" data-reward-approvals>
   <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
    <div><h1 className="text-2xl font-semibold">{t('title')}</h1><p className="text-sm text-muted-foreground">{stepPhrase}</p></div>
-   <div role="tablist" aria-label={t('viewLabel')} className="inline-flex rounded-lg border border-border p-0.5">{(['matrix','list',...(board.promotions?['promotions'] as const:[])] as const).map(key=>
-    <Link key={key} role="tab" aria-selected={view===key} href={key==='promotions'?'/rewards/approvals?view=promotions':href({view:key==='list'?'list':null,...(key==='matrix'?{cycle:null,others:null,after:null,stage:null,waiting:null,plan:null}:{})})} className={`rounded-md px-3 py-1.5 text-sm font-medium ${view===key?'bg-primary text-primary-foreground':'text-muted-foreground hover:text-foreground'}`}>{t(`views.${key}`)}</Link>)}</div>
+   <div role="tablist" aria-label={t('viewLabel')} className="inline-flex rounded-lg border border-border p-0.5">{(['matrix','list',...(board.promotions?['promotions'] as const:[]),...(archiveTab(board.roles)?['archived'] as const:[])] as const).map(key=>
+    <Link key={key} role="tab" aria-selected={view===key} href={key==='promotions'||key==='archived'?`/rewards/approvals?view=${key}`:href({view:key==='list'?'list':null,...(key==='matrix'?{cycle:null,others:null,after:null,stage:null,waiting:null,plan:null}:{})})} className={`rounded-md px-3 py-1.5 text-sm font-medium ${view===key?'bg-primary text-primary-foreground':'text-muted-foreground hover:text-foreground'}`}>{t(`views.${key}`)}</Link>)}</div>
   </header>
   <ErrorBanner message={sp.error}/>
   <ErrorBanner message={sp.deletionError?deletion('error'):undefined}/>
@@ -207,6 +211,58 @@ export default async function RewardApprovalsPage({searchParams}:{searchParams:P
     {id(sp.after)&&<Link href={href({after:null})} className="text-primary underline">{t('others.first')}</Link>}
     {other.next&&<Link href={href({after:other.next})} className="text-primary underline">{t('others.next')}</Link>}</nav>}
   </section>}
+ </div>;
+}
+
+/** 6ea6a6fc: the Archived reviews tab is shown to Group Rewards, CTRO and the Executive Chairman (the read decides again). */
+const archiveTab=(roles:readonly string[])=>roles.some(role=>role==='gr'||role==='ctro'||role==='ec');
+
+/** Board 6ea6a6fc: Approvals › Archived reviews. Cancelled reviews, read-only (View opens the review), with who cancelled,
+ *  when and why and the step it was at, and Restore with a reason where the viewer may restore; then the data check: live
+ *  reviews whose review plan was removed, with Cancel review. One read (rewardReviewArchive); every action's service
+ *  still decides. Anyone else sees that the list is for Group Rewards, CTRO and the Executive Chairman. */
+async function RewardApprovalsArchived({scopeIds,sp,session}:{scopeIds:string[];sp:Search;session:Parameters<typeof rewardReviewArchive>[0]}){
+ const [t,configuration,locale]=await Promise.all([getTranslations('rewardApprovals'),getTranslations('rewardsConfig'),getLocale()]);
+ const read=await rewardReviewArchive(session,scopeIds);
+ const tag=locale==='en'?'en-GB':locale;
+ const when=(iso:string)=>dateTimeFormatter(tag,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(iso));
+ const stageName=(stage:string|null)=>stage&&['draft','bg','gr','ctro','ec','approved'].includes(stage)?t(`status.${stage}`):'—';
+ const tabs=(['matrix','list','archived'] as const).map(key=><Link key={key} role="tab" aria-selected={key==='archived'}
+  href={key==='archived'?'/rewards/approvals?view=archived':key==='list'?'/rewards/approvals?view=list':'/rewards/approvals'}
+  className={`rounded-md px-3 py-1.5 text-sm font-medium ${key==='archived'?'bg-primary text-primary-foreground':'text-muted-foreground hover:text-foreground'}`}>{t(`views.${key}`)}</Link>);
+ const th='px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground';
+ return <div className="w-full space-y-5" data-reward-approvals data-testid="approvals-archived">
+  <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+   <div><h1 className="text-2xl font-semibold">{t('title')}</h1><p className="text-sm text-muted-foreground">{t('archived.help')}</p></div>
+   <div role="tablist" aria-label={t('viewLabel')} className="inline-flex rounded-lg border border-border p-0.5">{tabs}</div></header>
+  <ErrorBanner message={sp.error}/>
+  {sp.cancelled==='1'&&<p role="status" className="text-sm">{configuration('actions.cancelledSaved')}</p>}
+  {sp.restored==='1'&&<p role="status" className="text-sm">{configuration('actions.restoredSaved')}</p>}
+  {!read.allowed?<p role="status" data-testid="approvals-archived-refused">{t('archived.noAccess')}</p>:<>
+  <section className="space-y-2"><h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('archived.title',{count:read.archived.length})}</h2>
+   <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[56rem] text-sm" data-testid="approvals-archived-list">
+    <thead><tr>{(['company','cycle','archived.atStep','archived.cancelled','archived.reason'] as const).map(k=><th key={k} scope="col" className={th}>{t(k)}</th>)}<th scope="col" className={th}>{t('others.manage')}</th></tr></thead>
+    <tbody className="divide-y divide-border">{read.archived.map(row=><tr key={row.id} className="align-top">
+     <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.businessUnit}</span></th>
+     <td className="px-2 py-2">{row.cycle}</td>
+     <td className="px-2 py-2"><HomePill tone="mute">{t('status.withdrawn')}</HomePill><span className="block text-xs text-muted-foreground">{t('archived.fromStep',{step:stageName(row.fromStage)})}</span></td>
+     <td className="px-2 py-2 whitespace-nowrap">{row.cancelledAt?when(row.cancelledAt):'—'}<span className="block text-xs text-muted-foreground">{row.cancelledBy??t('archived.someone')}</span></td>
+     <td className="px-2 py-2 max-w-xs break-words">{row.reason||'—'}</td>
+     <td className="px-2 py-2"><span className="inline-flex flex-wrap items-center gap-1"><Link href={`/rewards/${row.id}`} className="text-sm text-muted-foreground hover:text-primary">{t('open')}</Link>
+      {row.canRestore&&<RewardRestoreReview unitId={row.id} revision={row.revision} subtitle={`${row.cycle} · ${row.company} / ${row.businessUnit}`}/>}</span></td></tr>)}
+     {!read.archived.length&&<tr><td colSpan={6} className="px-2 py-3 text-sm text-muted-foreground">{t('archived.empty')}</td></tr>}</tbody></table></div></section>
+  <section className="space-y-2" data-testid="approvals-orphans"><h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('archived.orphansTitle',{count:read.orphans.length})}</h2>
+   <p className="text-xs text-muted-foreground">{t('archived.orphansHelp')}</p>
+   <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[44rem] text-sm">
+    <thead><tr>{(['company','cycle','stage'] as const).map(k=><th key={k} scope="col" className={th}>{t(k)}</th>)}<th scope="col" className={th}>{t('others.manage')}</th></tr></thead>
+    <tbody className="divide-y divide-border">{read.orphans.map(row=><tr key={row.id} className="align-top">
+     <th scope="row" className="px-2 py-2 text-left font-normal"><Link href={`/rewards/${row.id}`} className="font-semibold hover:text-primary hover:underline">{row.company}</Link><span className="block text-xs text-muted-foreground">{row.businessUnit}</span></th>
+     <td className="px-2 py-2">{row.cycle}</td>
+     <td className="px-2 py-2"><HomePill tone={REWARD_HOME_STAGE_TONE[row.status]}>{t(`status.${row.status}`)}</HomePill></td>
+     <td className="px-2 py-2">{row.canCancel?<RewardCancelReview unitId={row.id} revision={row.revision} subtitle={`${row.cycle} · ${row.company} / ${row.businessUnit}`} from="archived"/>
+      :<Link href={`/rewards/${row.id}`} className="text-sm text-muted-foreground hover:text-primary">{t('open')}</Link>}</td></tr>)}
+     {!read.orphans.length&&<tr><td colSpan={4} className="px-2 py-3 text-sm text-muted-foreground">{t('archived.orphansEmpty')}</td></tr>}</tbody></table></div></section>
+  </>}
  </div>;
 }
 

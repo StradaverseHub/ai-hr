@@ -8529,6 +8529,13 @@
       "breakpoints": true
     },
     {
+      "idx": 11830,
+      "version": "7",
+      "when": 1795495008430,
+      "tag": "8430_reward_review_cancel_restore",
+      "breakpoints": true
+    },
+    {
       "idx": 12050,
       "version": "7",
       "when": 1795495008650,

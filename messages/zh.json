@@ -36440,7 +36440,19 @@
       "reason": "原因（必填，至少 10 个字符）",
       "cancelledBy": "{date} 由 {name} 取消：{reason}",
       "cancelledOn": "{date} 已取消：{reason}",
-      "cancelledSaved": "评审已取消。其建议和审批以只读方式保留。"
+      "cancelledSaved": "评审已取消。其建议和审批以只读方式保留。",
+      "restore": "恢复评审",
+      "restoreTitle": "恢复此评审？",
+      "restoreHelp": "评审将回到被取消时所在的步骤。如果其评审计划已被移除，或该公司和年度现已有另一个评审，则无法恢复。",
+      "keepCancelled": "保持已取消",
+      "restoredSaved": "评审已恢复到被取消时所在的步骤。",
+      "cancelNotificationTitle": "{company} {year} 评审已被 {by} 取消",
+      "cancelNotificationBody": "无需您再处理。其建议和审批以只读方式保留。",
+      "cancelledByRole": {
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "hr_admin": "HR 管理员"
+      }
     }
   },
   "rewardsAdminTabs": {
@@ -40287,7 +40299,15 @@
       "errorForbidden": "只有全集团的 Group Rewards、CTRO 或 HR Admin 可以删除、归档或恢复设置项目。",
       "errorMissing": "此项目已不存在。请重新加载页面。",
       "errorReason": "请填写至少 10 个字符的原因。",
-      "errorChanged": "有人更改了此项目。请重新加载页面后重试。"
+      "errorChanged": "有人更改了此项目。请重新加载页面后重试。",
+      "errorReviews": "此计划仍有进行中的评审。请选择“移除计划并取消这些评审”，或保留计划。",
+      "reviewsCancelled": "已取消评审：{count}。",
+      "reviewsHelp": "由此计划创建且进行中的评审：{count}。移除计划将以下方原因取消这些评审。每个评审都会标记为已取消，并保留在 审批 › 已归档 中。",
+      "reviewsCancelTitle": "将取消的评审",
+      "reviewsMore": "另有 {count} 个。",
+      "reviewsStayTitle": "以下评审保持不变（已批准 · 待发薪 或 已过账）：",
+      "removeAndCancel": "移除计划并取消这些评审（{count}）",
+      "keepPlan": "保留计划"
     },
     "patHelp": "在表格中输入公司 PAT 数据，并附上原因一起保存。保存后的数据立即生效；已发布的评审将重新计算，并通知其审批人。",
     "noAccess": "您无权访问此奖励配置。",
@@ -43625,7 +43645,9 @@
       "moved": "已迁移",
       "scope-granted": "已授予权限",
       "scope-changed": "已更改权限",
-      "scope-revoked": "已撤销权限"
+      "scope-revoked": "已撤销权限",
+      "review-cancelled": "评审已取消",
+      "review-restored": "评审已恢复"
     },
     "empty": "没有符合这些筛选条件的变更。",
     "pages": "页面",
@@ -50512,7 +50534,8 @@
     "views": {
       "matrix": "矩阵",
       "list": "列表",
-      "promotions": "晋升"
+      "promotions": "晋升",
+      "archived": "已归档"
     },
     "businessUnit": "业务单位",
     "allBusinessUnits": "所有业务单位",
@@ -50612,7 +50635,21 @@
       "noAccessHelp": "晋升视图向在访问权限中拥有“晋升提名”行的 Group Rewards 开放。"
     },
     "yearColumn": "奖励年度",
-    "dataAsAtColumn": "数据截至"
+    "dataAsAtColumn": "数据截至",
+    "archived": {
+      "help": "已取消的评审（只读），并显示由谁、何时以及为何取消。误取消的评审可填写原因后恢复。",
+      "noAccess": "已归档评审仅供 Group Rewards、CTRO 和执行主席查看。",
+      "title": "已取消的评审（{count}）",
+      "atStep": "状态",
+      "cancelled": "取消时间",
+      "reason": "原因",
+      "fromStep": "原步骤：{step}",
+      "someone": "某用户",
+      "empty": "没有已取消的评审。",
+      "orphansTitle": "数据检查：计划已被移除但仍进行中的评审（{count}）",
+      "orphansHelp": "这些评审的评审计划已被移除，但仍在进行中。请逐一填写原因后取消。",
+      "orphansEmpty": "没有来自已移除计划且仍进行中的评审。"
+    }
   },
   "rewardActivity": {
     "title": "活动记录",
@@ -50670,7 +50707,9 @@
       "figures": "更改了一项建议 · {person}",
       "config": "更改了 {item}",
       "system": "记录了 {item}",
-      "decision": "记录了一个决定"
+      "decision": "记录了一个决定",
+      "reviewCancelled": "取消了评审 {item}",
+      "reviewRestored": "恢复了评审 {item}"
     },
     "field": {
       "meritBp": "绩效加薪",
