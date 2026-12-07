@@ -126,3 +126,23 @@ the person's position in their own salary range); a different % stays a POOL-05 
 floor are flagged as catch-up candidates (`CATCHUP-01`, shown in the Flags drawer) and no catch-up amount is added; the
 top-up to the range minimum is unchanged. Reviews released before this change keep their earlier catch-up amounts. See
 `docs/adr/2026-11-30-reward-desk-data-centre-matrices.md`, amendment of 2 December 2026.
+
+## Amendment, 8 December 2026 (board 251eb59b rev 2, layout and lump-sum plans)
+
+- Salary increase detail and Bonus detail live inside their budget tiles, closed by default ("+" / "−"); an opened tile
+  takes the full width. The section ids (`salary-increase`, `bonus`), the `?open=salary,bonus` links and the hash links
+  are kept. The detail block below People is gone. One "Bonus budget" frame holds the Bonus and Lump sum tiles.
+- Utilisation by type has three rows: Standard bonus (the calculated standard bonus plus individual increases less
+  reductions, so the rows add up), Lump sum and Total. Individual changes are still flagged on the person.
+- Lump-sum plan switches: `policy.lumpPlans {standard?, h?}` on the review (absent = on, no migration). A plan that is off
+  pays no lump sum: the engine makes nobody in it eligible, leaves it out of the suggestion and the pool use, and keeps
+  typed amounts stored so they return when the plan is switched on. `setRewardLumpPlan` (Team Review
+  `lumpPlanAction`) is allowed for Group Rewards or the CTRO on the review, or HR Admin (Rewards) for the company, who must
+  also edit that company's Rewards configuration; annual reviews from draft until approved, never uploaded ones. After
+  submission it re-pins the submitted inputs as an approval-step figure change does. Each switch writes one Rewards
+  configuration change row (area `plan`, action `lump-plan`, shown in Activity › Configuration with the plan and on / off)
+  and one `reward-unit.lump-plan-updated` event in the same transaction. The switches are unit-owned, so they leave the
+  set-up basis digest alone. Read budget: `lumpPlanAction` 1 transaction (test/reward-desk-team-read-budget.test.ts); the
+  review read gains no statement (the HR Admin and configuration-editor answers ride in its existing statement).
+- People: Lump sum is its own optional column (Columns menu) while a plan pays one and someone qualifies; the Bonus
+  column shows the bonus only.

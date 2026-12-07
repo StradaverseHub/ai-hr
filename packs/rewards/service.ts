@@ -69,7 +69,7 @@ export {rewardPolicyMemberships,rewardPolicyTaken,saveRewardPolicyGroup,listRewa
 export type {RewardPolicyTaken,RewardSharedChoice,RewardPolicySummary} from './policy-groups';
 import { calculateOffcycle, offcyclePayPosition, offcycleBudgetYear, offcycleMidyearOpen, offcycleReturnSeat, offcycleRoute, offcycleTransition, offcycleUnitYearEndExclusion, offcycleEntryEffectiveFrom, type OffcycleBalance } from './offcycle';
 import { rewardOffcycleBlockedWindow, rewardOffcycleEcGrade, type RewardOffcycleRules } from './organisation-offcycle';
-import { belowConfidentialityFloor, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
+import { belowConfidentialityFloor, rewardLumpPlanSwitchAllowed, rewardLumpPlanOn, REWARD_LUMP_PLAN_STAGES, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
 
 import { emptyRewardCalendar, rewardCalendarSchema, rewardDaysUntil, rewardNextSeat, rewardRouteProgress, rewardStageDue, rewardStageSeat, rewardStageStep, type RewardCalendarValues, type RewardRouteStep } from './calendar';
 export { rewardCalendarStages, rewardOffcycleSlaStages, emptyRewardCalendar, rewardDueWording, rewardNextSeat, rewardRouteProgress } from './calendar';
@@ -701,7 +701,10 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
       .leftJoin(appUser, eq(appUser.id, domainEvent.actorId)).leftJoin(person, and(eq(person.id, appUser.personId), visibleSeatHolder))
       .where(and(eq(domainEvent.aggregateType, 'reward-unit'), eq(domainEvent.aggregateId, unitId), eq(domainEvent.eventType, 'reward-unit.lump-updated'))).orderBy(desc(domainEvent.occurredAt)).limit(1) : [];
     // 182c7136: the review's latest 31 Dec data update rides in this statement (app.reward_data_update_view, migration 8270).
-    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate"`);
+    // 251eb59b rev 2: whether this viewer is HR Admin (Rewards) and a configuration editor for the company rides in the
+    // same statement (the lump-sum plan switches), so the review read gains no statement.
+    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null;rewardAdmin:boolean;configEditor:boolean}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate",
+      case when ${unit.kind}='annual' then coalesce(app.reward_admin(${unit.companyId}::uuid),false) else false end as "rewardAdmin",case when ${unit.kind}='annual' then coalesce(app.reward_config_editor(${unit.companyId}::uuid),false) else false end as "configEditor"`);
     const dataUpdate = rewardDataUpdateFrom(libraryBinding?.dataUpdate ?? null, { unit, entries, facts, visible, seniorAmounts });
     const fullView = rewardFullView(roles);
     const analytics = includeAnalytics ? await analyticsRowsTx(tx, ctx, {
@@ -736,6 +739,9 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
       // v42 note for the Company CEO: BU CEO direct reports (BG-confidential) not listed; company totals include them.
       bgHiddenCount: roles.every(role => role === 'bu' || role === 'pbp') ? entries.filter(e => !visibleIds.has(e.id) && e.facts.confidentiality === 'bg' && e.source.personId !== ctx.personId).length : 0,
       canEdit, canConfigure: roles.includes('gr') && unit.status === 'draft' && unit.kind === 'annual',
+      // 251eb59b rev 2: the Lump sum tile's Standard / JG H plan switches.
+      canSwitchLumpPlans: rewardLumpPlanSwitchAllowed({ kind: unit.kind, status: unit.status, uploaded: !!uploadedReview?.present, roles,
+        rewardAdmin: !!libraryBinding?.rewardAdmin, configEditor: !!libraryBinding?.configEditor }),
       posting: await rewardPostingAuthorityTx(tx, unit, roles),
     };
   }
@@ -1572,6 +1578,50 @@ export async function setRewardUnitLump(ctx: SessionContext, unitId: string, rev
     await tx.update(rewardUnit).set({ policy: { ...rest, lumpUnitCents: value, ...(choice.reason ? { lumpReason: choice.reason } : {}) } }).where(eq(rewardUnit.id, unitId));
     await touch(tx, unitId);
     await stamp(tx, ctx, unitId, 'lump-updated', { revision: unit.revision + 1, mode: choice.mode, before: unit.policy.lumpUnitCents, after: value, reason: choice.reason || null });
+  });
+}
+
+/**
+ * 251eb59b rev 2 — switch one plan's lump sum on or off (the Lump sum tile's "Standard plan" / "JG H plan" switches).
+ * Off: that plan pays no lump sum, its people's inputs are hidden and the suggestion and bonus pool use leave it out;
+ * amounts already typed stay stored and come back when the plan is switched on again (the engine reads policy.lumpPlans).
+ * Authority: Group Rewards or the CTRO on the review, or HR Admin (Rewards) for the company, who also edit the company's
+ * Rewards configuration; annual reviews from draft until approved, never an uploaded review. Command = authority +
+ * transition + audit in one transaction: the change log row (Activity › Configuration, who / when / plan / on or off)
+ * and the review event are written with the change. After submission the switch re-pins the submitted inputs, as a
+ * figure change at the approval step does, so the next approval reads the switched review.
+ */
+const lumpPlanSchema = z.object({ plan: z.enum(['standard', 'h']), on: z.boolean() }).strict();
+export type RewardLumpPlanSwitch = z.input<typeof lumpPlanSchema>;
+export async function setRewardLumpPlan(ctx: SessionContext, unitId: string, revision: number, raw: RewardLumpPlanSwitch) {
+  const { plan, on } = lumpPlanSchema.parse(raw);
+  return withRewardsTenant(ctx, async tx => {
+    const { unit, roles, entries } = await load(tx, unitId, true); assertRevision(unit, revision);
+    if (unit.kind !== 'annual') throw new RewardError('Off-cycle reviews have no lump sum.');
+    if (!(REWARD_LUMP_PLAN_STAGES as readonly string[]).includes(unit.status)) throw new RewardError('The lump sum plans can be changed only until the review is approved.');
+    const uploaded = (await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unit.id}::uuid`)).length > 0;
+    if (uploaded) throw new RewardError('Use the Uploaded awards page for recorded amounts.');
+    const [authority] = await tx.execute<{ rewardAdmin: boolean; configEditor: boolean; company: string | null }>(sql`select coalesce(app.reward_admin(${unit.companyId}::uuid),false) as "rewardAdmin",
+      coalesce(app.reward_config_editor(${unit.companyId}::uuid),false) as "configEditor",(select legal_name from company where id=${unit.companyId}::uuid and tenant_id=${ctx.tenantId}::uuid) as company`);
+    if (!rewardLumpPlanSwitchAllowed({ kind: unit.kind, status: unit.status, uploaded, roles, rewardAdmin: !!authority?.rewardAdmin, configEditor: !!authority?.configEditor }))
+      throw new RewardError('Only Group Rewards, the CTRO or HR Admin (Rewards) can switch a lump sum plan on or off.');
+    const before = rewardLumpPlanOn(unit.policy, plan);
+    if (before === on) return { changed: false, revision: unit.revision };
+    if (unit.status !== 'draft' && unit.approvedDigest !== digest(unit, entries)) throw new RewardError('The inputs changed after submission. Return this review to draft.');
+    await tx.update(rewardUnit).set({ policy: { ...unit.policy, lumpPlans: { ...unit.policy.lumpPlans, [plan]: on } } }).where(eq(rewardUnit.id, unitId));
+    if (unit.status === 'draft') await touch(tx, unitId);
+    else {
+      // Digest the policy as stored (jsonb reorders object keys), as the approval reads it back.
+      const [saved] = await tx.select().from(rewardUnit).where(eq(rewardUnit.id, unitId));
+      await tx.update(rewardUnit).set({ revision: unit.revision + 1, approvedDigest: digest(saved, entries), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
+    }
+    const planLabel = plan === 'h' ? 'JG H plan' : 'Standard plan', state = (value: boolean) => value ? 'On' : 'Off';
+    const itemLabel = `Lump sum · ${authority?.company ?? 'Review'} ${unit.policy.year}`;
+    await recordRewardConfigChangeTx(tx, ctx, { area: 'plan', action: 'lump-plan', itemId: unit.id, itemLabel, companyIds: [unit.companyId], versionRef: String(unit.revision + 1),
+      reason: `${planLabel} lump sum switched ${on ? 'on' : 'off'}.`,
+      summary: rewardConfigSummary({ area: 'plan', itemLabel, lines: [{ key: `lump.${plan}`, label: `Lump sum · ${planLabel}`, before: state(before), after: state(on) }] }) });
+    await stamp(tx, ctx, unitId, 'lump-plan-updated', { revision: unit.revision + 1, plan, before, after: on, stage: unit.status });
+    return { changed: true, revision: unit.revision + 1 };
   });
 }
 
@@ -2939,7 +2989,8 @@ export async function getRewardPreparationStatus(ctx:SessionContext,unitId:strin
 }
 
 function preparationBasis(unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],state:RewardGovernance){
- const {unitGovernanceDigest:_digest,lumpUnitCents:_lump,lumpReason:_reason,...policy}=unit.policy;
+ // 251eb59b rev 2: the lump-sum plan switches are unit-owned, like the unit lump sum, so they leave the set-up basis alone.
+ const {unitGovernanceDigest:_digest,lumpUnitCents:_lump,lumpReason:_reason,lumpPlans:_plans,...policy}=unit.policy;
  const canonical=(value:unknown):unknown=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'
   ?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,canonical(item)])):value;
  return createHash('sha256').update(JSON.stringify(canonical({snapshotDate:unit.snapshotDate,policy,

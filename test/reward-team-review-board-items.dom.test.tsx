@@ -22,7 +22,7 @@ vi.mock('../packs/rewards/service',async()=>({getRewardUnit:ports.read,getReward
 vi.mock('../packs/rewards/access-policy',()=>({rewardVisibleCompanies:async()=>[{id:'company',wholeGroup:false}]}));
 vi.mock('../packs/rewards/team-review',async()=>({...await vi.importActual<typeof import('../packs/rewards/team-review-model')>('../packs/rewards/team-review-model'),rewardTeamPeople:ports.people,rewardTeamTabs:async()=>[]}));
 vi.mock('../app/rewards/actions',()=>({entryAction:vi.fn(),importOnehrAction:vi.fn(),decideAction:vi.fn(),importFactsAction:vi.fn(),offcycleAction:vi.fn(),postAction:vi.fn(),saveRewardCell:ports.save,lumpAction:vi.fn(),previewRewardLumpAction:vi.fn(()=>new Promise(()=>{}))}));
-vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn(async()=>({ok:true,people:[]}))}));
+vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({lumpPlanAction:vi.fn(),decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn(async()=>({ok:true,people:[]}))}));
 vi.mock('../components/shell-approval-facts',()=>({useShellApprovalFacts:()=>null}));
 vi.mock('../components/ui/toast-trigger',()=>({useActionFeedbackToast:()=>()=>undefined}));
 vi.mock('../app/rewards/[unitId]/unit-multiplier',()=>({UnitMultiplier:()=> <div>Existing multiplier owner</div>}));
@@ -251,5 +251,44 @@ describe('045cfc16 rev 2: why the grade columns look empty, and plain grade name
   await show({},2026,{rows:invalid(),flags,roles:['gr'],fullView:true});
   const gr=personRow('Fictional Invalid');
   expect(gr.getByRole('link',{name:people.invalidGradeRefresh}).getAttribute('href')).toBe('/admin/rewards/review-setup/unit?step=data');
+ });
+});
+
+describe('251eb59b rev 2: Lump sum in its own People column',()=>{
+ const headers=()=>[...document.querySelectorAll('[data-team-people] thead th')].map(th=>th.textContent??'');
+ const lumpRows=()=>[row('l','Fictional Lump',{bonusEligible:false,lumpEligible:true,bonusCents:0,lumpCents:30000,suggestedLumpCents:30000}),row('b','Fictional Bonus')];
+ beforeEach(()=>window.localStorage.removeItem('aihr.rewards.team.columns.v1'));
+ it('shows a Lump sum column with an input for people who qualify, and the Bonus column shows the bonus only',async()=>{
+  await show({},2026,{rows:lumpRows(),flags:[]});
+  expect(headers()).toContain(t.people.lump);
+  const lump=personRow('Fictional Lump'),bonus=personRow('Fictional Bonus');
+  expect(lump.getByRole('textbox',{name:`${t.people.lump} · Fictional Lump`})).toBeTruthy();
+  // The bonus cell no longer carries the lump sum.
+  const cells=(name:string)=>[...table().getByRole('link',{name}).closest('tr')!.querySelectorAll('td')];
+  const bonusAt=headers().indexOf(t.people.bonus)-1,lumpAt=headers().indexOf(t.people.lump)-1;
+  expect(cells('Fictional Lump')[bonusAt].textContent).toBe('—');
+  expect(cells('Fictional Bonus')[lumpAt].textContent).toBe('—');
+  expect(bonus.queryByRole('textbox',{name:`${t.people.lump} · Fictional Bonus`})).toBeNull();
+  // The Total row still lines up, and the column can be hidden from Columns.
+  const span=()=>[...document.querySelector('[data-team-people] tfoot tr')!.children].reduce((n,cell)=>n+Number(cell.getAttribute('colspan')??1),0);
+  expect(span()).toBe(headers().length);
+  fireEvent.click(screen.getByRole('button',{name:t.people.columns}));
+  fireEvent.click(within(screen.getByRole('group',{name:t.people.columns})).getByLabelText(t.people.column.lump));
+  expect(headers()).not.toContain(t.people.lump);
+  expect(span()).toBe(headers().length);
+ });
+ it('shows the amount without an input to a viewer who may not change it',async()=>{
+  await show({},2026,{rows:lumpRows(),flags:[],roles:['pbp'],canEdit:false});
+  expect(headers()).toContain(t.people.lump);
+  expect(personRow('Fictional Lump').queryByRole('textbox')).toBeNull();
+  expect(personRow('Fictional Lump').getByText('MYR 300.00')).toBeTruthy();
+ });
+ it('has no Lump sum column, or Columns choice, when no plan pays a lump sum',async()=>{
+  // The engine leaves nobody eligible and no amount when both plans are switched off.
+  await show({},2026,{rows:[row('l','Fictional Lump',{bonusEligible:false,lumpEligible:false,bonusCents:0,lumpCents:0}),row('b','Fictional Bonus')],flags:[],
+   unit:{id:'unit',companyId:'company',businessUnitId:'bu',revision:4,kind:'annual',status:'draft',snapshotDate:'2026-12-10',policy:{...defaultPolicy(2026),ranges:{'14':[400000,526000,650000]},lumpPlans:{standard:false,h:false}}}});
+  expect(headers()).not.toContain(t.people.lump);
+  fireEvent.click(screen.getByRole('button',{name:t.people.columns}));
+  expect(within(screen.getByRole('group',{name:t.people.columns})).queryByLabelText(t.people.column.lump)).toBeNull();
  });
 });

@@ -14,8 +14,9 @@ export type TeamPersonFacts={title:string|null;department:string|null;location:s
 export type TeamSortKey='name'|'grade'|'basic'|'merit'|'total'|'newBasic'|'bonus';
 
 /** 251eb59b — optional columns a viewer may hide (Columns menu); the choice is kept in this browser only. Special
- *  adjustment starts hidden so the default table fits a laptop screen without scrolling sideways. */
-export const TEAM_OPTIONAL_COLUMNS=['history','currentBasic','promotion','special','bonus'] as const;
+ *  adjustment starts hidden so the default table fits a laptop screen without scrolling sideways. Rev 2: Lump sum is its
+ *  own column (the Bonus column shows the bonus only), offered while a plan pays a lump sum. */
+export const TEAM_OPTIONAL_COLUMNS=['history','currentBasic','promotion','special','bonus','lump'] as const;
 export type TeamOptionalColumn=typeof TEAM_OPTIONAL_COLUMNS[number];
 export const TEAM_DEFAULT_HIDDEN:readonly TeamOptionalColumn[]=['special'];
 export const TEAM_COLUMNS_KEY='aihr.rewards.team.columns.v1';
@@ -34,8 +35,10 @@ const ratio=(bp:number|null,locale:string)=>bp==null?'—':new Intl.NumberFormat
  * (with compa-ratio), merit, promotion, special adjustment, total, new basic and bonus (or lump sum), editable in the row
  * where the viewer may. Every figure is the server's calculated projection; a save returns the recalculated row.
  */
-export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emptyText}:{order:readonly string[];personHrefs:Readonly<Record<string,string>>;
- facts:Readonly<Record<string,TeamPersonFacts>>;year:number;sortHrefs:Readonly<Record<TeamSortKey,string>>;sort:{key:TeamSortKey;dir:1|-1}|null;emptyText:string}){
+export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emptyText,lumpColumn=false}:{order:readonly string[];personHrefs:Readonly<Record<string,string>>;
+ facts:Readonly<Record<string,TeamPersonFacts>>;year:number;sortHrefs:Readonly<Record<TeamSortKey,string>>;sort:{key:TeamSortKey;dir:1|-1}|null;emptyText:string;
+ /** 251eb59b rev 2: a plan pays a lump sum and someone in the review qualifies (the page decides). */
+ lumpColumn?:boolean}){
  const {rows,totals}=useReviewDesk();
  const t=useTranslations('rewardTeamReview'),r=useTranslations('rewards');
  const locale=useLocale(),optionText=usePromotionOptionText();
@@ -51,7 +54,8 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
   try{window.localStorage.setItem(TEAM_COLUMNS_KEY,JSON.stringify(next));}catch{/* per-viewer convenience only */}
   return next;
  });
- const show=(column:TeamOptionalColumn)=>!hidden.includes(column);
+ const show=(column:TeamOptionalColumn)=>!hidden.includes(column)&&(column!=='lump'||lumpColumn);
+ const columns=TEAM_OPTIONAL_COLUMNS.filter(column=>column!=='lump'||lumpColumn);
  // The Employee column stays in place while scrolling sideways (and the header row while scrolling down).
  const stickyCell='sticky left-0 z-10 bg-card';
  const head=(key:TeamSortKey,label:string,right=false,extra='')=><th scope="col" aria-sort={sort?.key===key?(sort.dir>0?'ascending':'descending'):undefined} className={`px-1.5 py-2 text-xs font-semibold text-muted-foreground ${right?'text-right':'text-left'} ${extra}`}>
@@ -61,7 +65,7 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
   <div className="relative flex justify-end">
    <button type="button" aria-expanded={menu} aria-controls="team-people-columns" onClick={()=>setMenu(open=>!open)} className="rounded-md border border-border px-3 py-1 text-sm font-medium hover:bg-accent">{t('people.columns')}</button>
    {menu&&<fieldset id="team-people-columns" className="absolute right-0 top-full z-40 mt-1 w-60 space-y-1 rounded-md border border-border bg-popover p-3 shadow-lg"><legend className="sr-only">{t('people.columns')}</legend>
-    {TEAM_OPTIONAL_COLUMNS.map(column=><label key={column} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show(column)} onChange={()=>toggle(column)}/>{t(`people.column.${column}`)}</label>)}
+    {columns.map(column=><label key={column} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show(column)} onChange={()=>toggle(column)}/>{t(`people.column.${column}`)}</label>)}
    </fieldset>}
   </div>
   <div data-team-people className="max-h-[75vh] overflow-auto rounded-lg border border-border bg-card">
@@ -73,7 +77,7 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
      {show('history')&&<th scope="col" className={th}><span className="text-primary">{t('people.talentPerf')}</span><span className="mt-0.5 grid grid-cols-3 gap-2 font-normal">{years.map(y=><span key={y} data-history-year={y}>’{String(y).slice(2)}{y===year&&<span className="block text-[10px] font-semibold text-primary">{t('people.thisReview')}</span>}</span>)}</span></th>}
      {show('currentBasic')&&head('basic',t('people.currentBasic'),true)}{head('merit',t('people.merit'),true)}
      {show('promotion')&&<th scope="col" className={`${th} text-right`}>{t('people.promotion')}</th>}{show('special')&&<th scope="col" className={`${th} text-right`}>{t('people.special')}</th>}
-     {head('total',t('people.total'),true)}{head('newBasic',t('people.newBasic'),true)}{show('bonus')&&head('bonus',t('people.bonus'),true)}
+     {head('total',t('people.total'),true)}{head('newBasic',t('people.newBasic'),true)}{show('bonus')&&head('bonus',t('people.bonus'),true)}{show('lump')&&<th scope="col" className={`${th} text-right`}>{t('people.lump')}</th>}
     </tr></thead>
     <tbody>{list.map(row=>{const f=facts[row.id],history=new Map((f?.ratings??[]).map(x=>[x.year,x]));
      return <tr key={row.id} className="align-top hover:bg-muted/30">
@@ -100,14 +104,17 @@ export function TeamPeopleTable({order,personHrefs,facts,year,sortHrefs,sort,emp
       {show('special')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.editable.increase?<EditCell row={row} field="specialBp" label={t('people.special')} placeholder={pct(row.specialBp,locale).replace('%','')} step="0.01"/>:row.specialBp?`+${pct(row.specialBp,locale)}`:'—'}</td>}
       <td className="border-t border-border px-1.5 py-2 text-right font-semibold tabular-nums">{row.withhold?.increase?t('people.withheld'):row.totalIncreaseBp?`+${pct(row.totalIncreaseBp,locale)}`:'—'}</td>
       <td className="border-t border-border px-1.5 py-2 text-right font-semibold tabular-nums">{money(row.newBasicCents,locale)}<span className="block text-[11px] font-normal text-muted-foreground">{t('people.cr',{value:ratio(row.crAfterBp,locale)})}</span></td>
-      {show('bonus')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.withhold?.bonus?t('people.withheld'):row.bonusCents?money(row.bonusCents,locale):row.lumpCents?<>{row.editable.lump?<EditCell row={row} field="lumpCents" label={t('people.lump')} placeholder={(row.lumpCents/100).toFixed(2)} step="0.01"/>:money(row.lumpCents,locale)}<span className="block text-[11px] text-muted-foreground">{t('people.lump')}</span></>:'—'}
+      {show('bonus')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums">{row.withhold?.bonus?t('people.withheld'):row.bonusCents?money(row.bonusCents,locale):'—'}
        {row.bonusCents!=null&&row.bonusCents>0&&row.multiplierBp!=null&&<span className="block text-[11px] text-muted-foreground">{t('people.months',{months:ratio(row.bonusMonthsBp,locale)})}</span>}</td>}
+      {/* 251eb59b rev 2: the lump sum in its own column; an input for people who qualify where the viewer may change it. */}
+      {show('lump')&&<td className="border-t border-border px-1.5 py-2 text-right tabular-nums" data-lump-cell>{row.withhold?.lump?t('people.withheld'):row.editable.lump?<EditCell row={row} field="lumpCents" label={t('people.lump')} placeholder={(row.lumpCents/100).toFixed(2)} step="0.01"/>:row.lumpCents?money(row.lumpCents,locale):'—'}</td>}
      </tr>;})}</tbody>
     {list.length>0&&<tfoot className="sticky bottom-0 z-20 bg-muted"><tr className="font-semibold">
      <th scope="row" colSpan={show('history')?4:3} className="sticky left-0 z-10 bg-muted px-1.5 py-2 text-left">{t('people.totalRow',{count:totals.people})}</th>
      {show('currentBasic')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.basicCents,locale)}</td>}<td colSpan={2+(show('promotion')?1:0)+(show('special')?1:0)}/>
      <td className="px-1.5 py-2 text-right tabular-nums">{money(totals.newBasicCents,locale)}</td>
-     {show('bonus')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.bonusCents+totals.lumpCents,locale)}</td>}
+     {show('bonus')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(lumpColumn?totals.bonusCents:totals.bonusCents+totals.lumpCents,locale)}</td>}
+     {show('lump')&&<td className="px-1.5 py-2 text-right tabular-nums">{money(totals.lumpCents,locale)}</td>}
     </tr></tfoot>}
    </table>
    {!list.length&&<p className="p-6 text-sm text-muted-foreground">{emptyText}</p>}

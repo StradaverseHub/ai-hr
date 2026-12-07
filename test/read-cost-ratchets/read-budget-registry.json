@@ -105,6 +105,7 @@
  "app/rewards/[unitId]/page.tsx": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/[unitId]/team/team-actions.ts#acceptDataUpdateAction": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/[unitId]/team/team-actions.ts#decideTeamAction": "test/reward-desk-team-read-budget.test.ts",
+ "app/rewards/[unitId]/team/team-actions.ts#lumpPlanAction": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/[unitId]/team/team-actions.ts#saveTeamCell": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/[unitId]/team/team-actions.ts#searchSuccessorsAction": "test/reward-desk-team-read-budget.test.ts",
  "app/rewards/activity/page.tsx": "test/reward-desk-team-read-budget.test.ts",

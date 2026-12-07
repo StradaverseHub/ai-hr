@@ -26350,7 +26350,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "Lump sum",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "Lump sum",
@@ -26438,7 +26438,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26945,7 +26945,12 @@
         "change": "Change",
         "perPerson": "Per person",
         "people": "People",
-        "total": "Total"
+        "total": "Total",
+        "bonusBudget": "Bonus budget",
+        "bonusBudgetHelp": "The lump sum is paid from the bonus pool.",
+        "lumpPlans": "Plan",
+        "planOff": "Off · no lump sum",
+        "lumpPlansLocked": "Only Group Rewards, the CTRO or HR Admin (Rewards) can switch a plan’s lump sum on or off."
       },
       "filters": {
         "label": "Quick filters",
@@ -50352,7 +50357,8 @@
         "currentBasic": "Current basic",
         "promotion": "Promotion %",
         "special": "Special adjustment",
-        "bonus": "Bonus"
+        "bonus": "Bonus",
+        "lump": "Lump sum"
       },
       "howToRead": "How to read this table",
       "invalidGradeArchived": "JG {grade} is archived in System Labels › Job Grade. Nothing is worked out for this person until the review takes their current grade (Refresh source records) or the grade is restored there.",

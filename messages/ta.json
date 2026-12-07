@@ -26350,7 +26350,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "ஒருமுறை தொகை",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "ஒருமுறை தொகை",
@@ -26438,7 +26438,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26945,7 +26945,12 @@
         "change": "மாற்று",
         "perPerson": "ஒருவருக்கு",
         "people": "நபர்கள்",
-        "total": "மொத்தம்"
+        "total": "மொத்தம்",
+        "bonusBudget": "போனஸ் வரவுசெலவு",
+        "bonusBudgetHelp": "ஒருமுறை தொகை போனஸ் நிதியிலிருந்து வழங்கப்படுகிறது.",
+        "lumpPlans": "திட்டம்",
+        "planOff": "முடக்கம் · ஒருமுறை தொகை இல்லை",
+        "lumpPlansLocked": "Group Rewards, CTRO அல்லது HR Admin (Rewards) மட்டுமே ஒரு திட்டத்தின் ஒருமுறை தொகையை இயக்கவோ நிறுத்தவோ முடியும்."
       },
       "filters": {
         "label": "விரைவு வடிகட்டிகள்",
@@ -50352,7 +50357,8 @@
         "currentBasic": "தற்போதைய அடிப்படைச் சம்பளம்",
         "promotion": "பதவி உயர்வு %",
         "special": "சிறப்புச் சரிசெய்தல்",
-        "bonus": "போனஸ்"
+        "bonus": "போனஸ்",
+        "lump": "மொத்தத் தொகை"
       },
       "howToRead": "இந்த அட்டவணையை எப்படிப் படிப்பது",
       "invalidGradeArchived": "JG {grade} System Labels › Job Grade இல் காப்பகப்படுத்தப்பட்டுள்ளது. மதிப்பாய்வு அவரது தற்போதைய தரத்தை எடுக்கும் வரை (மூலப் பதிவுகளைப் புதுப்பி) அல்லது அங்கே தரம் மீட்டமைக்கப்படும் வரை இவருக்கு எதுவும் கணக்கிடப்படாது.",

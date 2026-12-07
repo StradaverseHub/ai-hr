@@ -1,5 +1,5 @@
 import type { getRewardUnit } from '@/packs/rewards/service';
-import { isSeniorPlanMember, rewardCalibrationNominated, rewardSuccessorRequired, rewardUpgrading, type RewardFlag, type RewardPromotionOption, type Recommendation } from '@/packs/rewards/model';
+import { isSeniorPlanMember, rewardCalibrationNominated, rewardLumpPlanOn, rewardSuccessorRequired, rewardUpgrading, type RewardFlag, type RewardPromotionOption, type Recommendation } from '@/packs/rewards/model';
 import { rewardHistoryValues } from '@/packs/rewards/person-history-model';
 import { payWindowReasons, sum } from '@/packs/rewards/engine';
 
@@ -163,7 +163,12 @@ export type DeskSummary = {
   plans: Record<'standard' | 'h', DeskPlanBudget>;
   /** The unit multiplier applied (value only), or null under branch factors. */
   multiplierBp: number | null;
-  lump: { perPersonCents: number; people: number; totalCents: number; mode: 'auto' | 'set' | 'withhold' };
+  lump: { perPersonCents: number; people: number; totalCents: number; mode: 'auto' | 'set' | 'withhold';
+    /** 251eb59b rev 2 — people paid a lump sum and the total, per plan, from the calculated budgets. */
+    byPlan?: Record<'standard' | 'h', { people: number; totalCents: number }> };
+  /** 251eb59b rev 2 — which plans pay a lump sum (absent or a missing plan: on), and whether this viewer may switch them. */
+  lumpPlans?: Record<'standard' | 'h', boolean>;
+  canSwitchLumpPlans?: boolean;
   blocks: number; warnings: number; flags: number;
   /** 045cfc16 rev 2 — the review has salary ranges (Data Centre › Salary structure); without any, no New grade can be picked. */
   rangesConfigured?: boolean;
@@ -185,7 +190,10 @@ export function deskSummary(v: RewardView): DeskSummary {
     plans: { standard: plan('standard'), h: plan('h') },
     multiplierBp: policy.bonusStructure === 'branch' ? null : policy.multiplierBp ?? v.suggestedMultiplierBp,
     lump: { perPersonCents: v.lumpUnitCents ?? v.suggestedLumpCents, people: v.budgets.standard.lumpCount + v.budgets.h.lumpCount,
-      totalCents: v.budgets.standard.lumpCents + v.budgets.h.lumpCents, mode: policy.lumpUnitCents == null ? 'auto' : policy.lumpUnitCents === 0 ? 'withhold' : 'set' },
+      totalCents: v.budgets.standard.lumpCents + v.budgets.h.lumpCents, mode: policy.lumpUnitCents == null ? 'auto' : policy.lumpUnitCents === 0 ? 'withhold' : 'set',
+      byPlan: { standard: { people: v.budgets.standard.lumpCount, totalCents: v.budgets.standard.lumpCents }, h: { people: v.budgets.h.lumpCount, totalCents: v.budgets.h.lumpCents } } },
+    lumpPlans: { standard: rewardLumpPlanOn(policy, 'standard'), h: rewardLumpPlanOn(policy, 'h') },
+    canSwitchLumpPlans: !!(v as { canSwitchLumpPlans?: boolean }).canSwitchLumpPlans,
     blocks: v.flags.filter(f => f.severity === 'block').length,
     warnings: v.flags.filter(f => f.severity === 'exception' || f.severity === 'warning').length,
     flags: v.flags.length,

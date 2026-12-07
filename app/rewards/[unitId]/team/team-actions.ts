@@ -9,7 +9,7 @@ import {ZodError} from 'zod';
 import {getBrowserCommandSession,getSession} from '@/lib/session';
 import {publicErrorMessage} from '@/lib/public-error';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {acceptRewardDataUpdate,decideRewardUnit,saveRewardEntryCell} from '@/packs/rewards/service';
+import {acceptRewardDataUpdate,decideRewardUnit,saveRewardEntryCell,setRewardLumpPlan} from '@/packs/rewards/service';
 import {rewardSuccessorCandidates,type RewardSuccessorCandidate} from '@/packs/rewards/team-review';
 import {isSalaryReductionAttempt} from '@/packs/rewards/model';
 import {parseRewardCellValue,RewardCellInputError,type RewardCellField} from '@/packs/rewards/review-cell';
@@ -67,6 +67,16 @@ export async function saveTeamCell(unitId:string,revision:number,entryId:string,
   if(/changed in another session/.test(message))return {ok:false,stale:true,error:t('desk.cell.stale')};
   return {ok:false,stale:false,error:await errorText(error)};
  }
+}
+
+/** 251eb59b rev 2 — the Lump sum tile's plan switch. The owner (setRewardLumpPlan) authorizes first (Group Rewards, the
+ *  CTRO or HR Admin (Rewards); until approved) and records the change; the tile redraws the page below the frame. */
+export async function lumpPlanAction(unitId:string,revision:number,plan:'standard'|'h',on:boolean):Promise<{ok:true;revision:number}|{ok:false;error:string}>{
+ try{
+  if(!UUID.test(String(unitId)))throw new Error((await getTranslations('rewardTeamReview'))('errors.invalid'));
+  const result=await setRewardLumpPlan(await getBrowserCommandSession(),unitId,Number(revision),{plan,on});
+  return {ok:true,revision:result.revision};
+ }catch(error){return {ok:false,error:await errorText(error)};}
 }
 
 /** The successor picker's search: name, job title, grade and company of active staff in the review's business unit. */

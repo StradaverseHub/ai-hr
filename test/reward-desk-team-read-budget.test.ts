@@ -8,8 +8,8 @@
  *    than for one (docs/adr/2026-11-30-reward-desk-team-review.md decision 9; owner, 1 December 2026: "Until C").
  *  - app/rewards/activity/page.tsx: one page, the capped counts and the scope choices (three statements), no wider.
  *  - app/admin/rewards/change-log/page.tsx: a redirect to Activity, no read.
- *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell, searchSuccessorsAction and (182c7136)
- *    acceptDataUpdateAction.
+ *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell, searchSuccessorsAction, (182c7136)
+ *    acceptDataUpdateAction and (251eb59b rev 2) lumpPlanAction.
  * The fixture is the stage 1 interim pages' (test/reward-desk-interim-pages-read-budget.test.ts): 71 companies, 1,000
  * employments, one annual review per company at every stage, calendars and seats, written as the owner with triggers off.
  * Every measurement is printed as one `RD42_TEAM_BUDGET {json}` line. All names are invented. */
@@ -44,7 +44,7 @@ import TeamReviewRoute from '../app/rewards/[unitId]/page';
 import ApprovalsRoute from '../app/rewards/approvals/page';
 import ActivityRoute from '../app/rewards/activity/page';
 import ChangeLogRoute from '../app/admin/rewards/change-log/page';
-import {acceptDataUpdateAction,decideTeamAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
+import {acceptDataUpdateAction,decideTeamAction,lumpPlanAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {defaultPolicy,emptyFacts,emptyRecommendation,type RewardEntry} from '../packs/rewards/model';
 import {rewardReviewDigest} from '../packs/rewards/service';
@@ -55,7 +55,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='team'|'approvals'|'approvalsList'|'promotions'|'activity'|'changeLog'|'decide'|'cell'|'successors'|'accept';
+type Key='team'|'approvals'|'approvalsList'|'promotions'|'activity'|'changeLog'|'decide'|'cell'|'successors'|'accept'|'lumpPlan';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -89,6 +89,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  decide:{transactions:1,statements:30},
  cell:{transactions:1,statements:59},
  successors:{transactions:1,statements:3},
+ // 251eb59b rev 2: switching a plan's lump sum is one transaction (authority, the change, its change-log row and event),
+ // whatever the number of companies or people.
+ lumpPlan:{transactions:1,statements:40},
 };
 type Persona='group'|'multi'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;
@@ -234,6 +237,11 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   const [ec]=await owner.db.select({id:schema.rewardUnit.id,revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitAt('ec').id));
   const accepted=await measure('accept','nothing-to-accept','group','all',()=>acceptDataUpdateAction(form({unitId:ec.id,revision:String(ec.revision)})));
   expect(accepted.result.navigate).toContain('error=');
+  // 251eb59b rev 2: Group Rewards switches the JG H lump sum off on a draft review.
+  const [draft]=await owner.db.select({id:schema.rewardUnit.id,revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitAt('draft').id));
+  const switched=await measure('lumpPlan','switch-off','group','all',()=>lumpPlanAction(draft.id,draft.revision,'h',false));
+  console.log('RD42_TEAM_LUMP_PLAN_RESULT '+JSON.stringify(switched.result));
+  expect(switched.result.ok).toBe(true);
  },300_000);
 
  it('never takes a write on page load',async()=>{

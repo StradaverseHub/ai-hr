@@ -10,9 +10,9 @@ import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import en from '../messages/en.json';
 import zh from '../messages/zh.json';
 import {defaultPolicy} from '../packs/rewards/model';
-const ports=vi.hoisted(()=>({read:vi.fn(),lump:vi.fn()}));
+const ports=vi.hoisted(()=>({read:vi.fn(),lump:vi.fn(),lumpPlan:vi.fn(),refresh:vi.fn()}));
 vi.mock('next/link',()=>({default:({children,href,className,'aria-current':current,'aria-label':label,title}:{children?:React.ReactNode;href:string;className?:string;'aria-current'?:'page'|'true';'aria-label'?:string;title?:string})=><a href={href} className={className} aria-current={current} aria-label={label} title={title}>{children}</a>}));
-vi.mock('next/navigation',()=>({redirect:vi.fn((href:string)=>{throw new Error(href);}),usePathname:()=>'/rewards/unit',useRouter:()=>({replace:vi.fn(),refresh:vi.fn(),push:vi.fn()}),useSearchParams:()=>new URLSearchParams()}));
+vi.mock('next/navigation',()=>({redirect:vi.fn((href:string)=>{throw new Error(href);}),usePathname:()=>'/rewards/unit',useRouter:()=>({replace:ports.refresh,refresh:vi.fn(),push:vi.fn()}),useSearchParams:()=>new URLSearchParams()}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async(namespace:string)=>createTranslator({locale:'en',messages:en,namespace:namespace as 'rewards'})}));
 vi.mock('../lib/scope',()=>({scopedSession:async()=>({s:{tenantId:'t',userId:'actor'},scopeIds:['company']}),getScopeIds:async(ids:string[])=>ids}));
 vi.mock('../lib/authz',()=>({requireModule:vi.fn()}));
@@ -20,7 +20,7 @@ vi.mock('../packs/rewards/service',async()=>({getRewardUnit:ports.read,getReward
 vi.mock('../packs/rewards/access-policy',()=>({rewardVisibleCompanies:async()=>[{id:'company',wholeGroup:false}]}));
 vi.mock('../packs/rewards/team-review',async()=>({...await vi.importActual<typeof import('../packs/rewards/team-review-model')>('../packs/rewards/team-review-model'),rewardTeamPeople:async()=>({}),rewardTeamTabs:async()=>[]}));
 vi.mock('../app/rewards/actions',()=>({importOnehrAction:vi.fn(),decideAction:vi.fn(),importFactsAction:vi.fn(),offcycleAction:vi.fn(),postAction:vi.fn(),saveRewardCell:vi.fn()}));
-vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn()}));
+vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({lumpPlanAction:ports.lumpPlan,decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn()}));
 vi.mock('../components/shell-approval-facts',()=>({useShellApprovalFacts:()=>null}));
 vi.mock('../components/ui/toast-trigger',()=>({useActionFeedbackToast:()=>()=>undefined}));
 // The lump-sum owner itself (choices, preview, save) is tested in rewards-lump-sum.dom.test.tsx; here: what the tile hands it.
@@ -88,17 +88,30 @@ describe('a96e7457 Team Review detail sections',()=>{
   expect(screen.getAllByRole('heading',{name:t.bonus.pool.title})).toHaveLength(1);
   expect(screen.getAllByRole('heading',{name:t.bonus.byType})).toHaveLength(1);
   expect(screen.getAllByRole('heading',{name:r.lumpSum})).toHaveLength(1);
-  // One heading level between "Bonus detail" and the figures.
+  // One heading level between "Bonus detail" (inside the Bonus tile) and the figures.
   const bonus=details('bonus');
-  expect(within(bonus).getAllByRole('heading',{level:3}).map(h=>h.textContent)).toEqual([t.bonus.byType,t.bonus.pool.title]);
+  expect(within(bonus).getAllByRole('heading',{level:3}).map(h=>h.textContent)).toEqual([t.bonus.title]);
+  expect(within(bonus).getAllByRole('heading',{level:4}).map(h=>h.textContent)).toEqual([t.bonus.byType,t.bonus.pool.title]);
  });
 
- it('shows bonus utilisation by type per plan, reductions as MYR 0.00 and the Total that the Bonus tile shows',async()=>{
+ it('shows bonus utilisation by type per plan as Standard bonus, Lump sum and the Total that the Bonus tile shows',async()=>{
+  await show(view({budgets:{standard:{...standard,bonusUsedCents:190000,lumpCents:10000,lumpCount:2},h:blank},bonusCounts:{standard:{eligible:4,increases:1,reductions:0,lump:2},h:{eligible:0,increases:0,reductions:0,lump:0}}}),{open:'bonus'});
+  const table=within(details('bonus')).getAllByRole('table')[0];
+  // 251eb59b rev 2: Standard bonus includes the individual increase (1,700 + 100); three rows that add up to the Total.
+  expect(within(table).getAllByRole('rowheader').map(h=>h.textContent)).toEqual([r.standardBonusCents,r.lumpCents,t.bonus.total]);
+  expect(r.lumpCents).toBe('Lump sum');
+  for(const gone of [r.increasesCents,r.reductionsCents,'Lump-sum tokens'])expect(within(table).queryByText(gone)).toBeNull();
+  expect(cells(row(table,r.standardBonusCents))).toEqual(['MYR 1,800.00','4','90.0%','MYR 0.00','0','—']);
+  expect(cells(row(table,r.lumpCents))).toEqual(['MYR 100.00','2','5.0%','MYR 0.00','0','—']);
+  expect(cells(row(table,t.bonus.total))).toEqual(['MYR 1,900.00','','95.0%','MYR 0.00','','—']);
+  expect(within(screen.getByRole('heading',{name:r.desk.tiles.bonus}).parentElement!).getByText('MYR 1,900.00 of MYR 2,000.00')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/-\s?0\.00|−0\.00|-0\.0%/);
+ });
+
+ it('counts the individual increase in Standard bonus by default, so the rows still add up',async()=>{
   await show(view(),{open:'bonus'});
   const table=within(details('bonus')).getAllByRole('table')[0];
-  expect(cells(row(table,r.standardBonusCents))).toEqual(['MYR 1,700.00','4','85.0%','MYR 0.00','0','—']);
-  expect(cells(row(table,r.increasesCents))).toEqual(['MYR 100.00','1','5.0%','MYR 0.00','0','—']);
-  expect(cells(row(table,r.reductionsCents))).toEqual(['MYR 0.00','0','0.0%','MYR 0.00','0','—']);
+  expect(cells(row(table,r.standardBonusCents))).toEqual(['MYR 1,800.00','4','90.0%','MYR 0.00','0','—']);
   expect(cells(row(table,r.lumpCents))).toEqual(['MYR 0.00','0','0.0%','MYR 0.00','0','—']);
   expect(cells(row(table,t.bonus.total))).toEqual(['MYR 1,800.00','','90.0%','MYR 0.00','','—']);
   expect(within(screen.getByRole('heading',{name:r.desk.tiles.bonus}).parentElement!).getByText('MYR 1,800.00 of MYR 2,000.00')).toBeTruthy();
@@ -174,10 +187,10 @@ describe('a96e7457 detail tables read the review desk state',()=>{
   // Three distinct Standard people have an increase (one has both merit and promotion); JG H has one.
   expect(cells(row(table,t.salary.total))).toEqual(['MYR 440.00 / MYR 650.00','3','67.69%','MYR 1.50 / MYR 10.00','1','15.00%']);
  });
- it('shows a reduction as a negative amount, hides counts it may not show, and keeps zero pools as "—"',()=>{
+ it('takes a reduction off Standard bonus, hides counts it may not show, and keeps zero pools as "—"',()=>{
   desk(<BonusTypeTable/>);
   const table=screen.getByRole('table');
-  expect(cells(row(table,r.reductionsCents))).toEqual(['MYR 0.00','—','0.0%','MYR -25.00','1','—']);
+  expect(cells(row(table,r.standardBonusCents))).toEqual(['MYR 1,800.00','—','90.0%','MYR -25.00','1','—']);
   expect(screen.getByText(r.bonusPresentation.restrictedCount)).toBeTruthy();
  });
  it('formats MYR in the viewer language and never as negative zero',()=>{
@@ -188,3 +201,81 @@ describe('a96e7457 detail tables read the review desk state',()=>{
   expect(cells(row(screen.getByRole('table'),zh.rewardTeamReview.salary.total))[0]).toBe('MYR 440.00 / MYR 650.00');
  });
 });
+
+describe('251eb59b rev 2 budget tiles carry their own detail',()=>{
+ const tile=(id:string)=>document.querySelector(`[aria-labelledby="${id}"]`) as HTMLElement;
+ it('puts Salary increase detail and Bonus detail inside their tiles and removes the block below People',async()=>{
+  await show(view());
+  expect(tile('tile-salary').contains(details('salary-increase'))).toBe(true);
+  expect(tile('tile-bonus').contains(details('bonus'))).toBe(true);
+  expect(document.querySelector('[data-team-details]')).toBeNull();
+  // Closed by default with "+"; the summary names the detail.
+  for(const id of ['salary-increase','bonus']){const summary=details(id).querySelector('summary')!;expect(details(id).open).toBe(false);expect(summary.textContent).toContain('+');}
+  // Both details sit above the People table.
+  const people=screen.getByRole('heading',{name:t.people.title});
+  expect(details('bonus').compareDocumentPosition(people)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // An opened tile takes the full width (the tile and, for Bonus, its Bonus budget frame).
+  expect(tile('tile-salary').className).toContain('has-[details[data-tile-detail][open]]:col-span-full');
+  expect(tile('tile-bonus').className).toContain('has-[details[data-tile-detail][open]]:col-span-full');
+  expect((document.querySelector('[data-bonus-budget]') as HTMLElement).className).toContain('has-[details[data-tile-detail][open]]:col-span-full');
+ });
+ it('frames the Bonus and Lump sum tiles as one Bonus budget, without the Salary increase tile',async()=>{
+  await show(view());
+  const frame=document.querySelector('fieldset[data-bonus-budget]') as HTMLFieldSetElement;
+  expect(frame.querySelector('legend')!.textContent).toBe(r.desk.tiles.bonusBudget);
+  expect(within(frame).getByText(r.desk.tiles.bonusBudgetHelp)).toBeTruthy();
+  expect(frame.contains(tile('tile-bonus'))).toBe(true);expect(frame.contains(tile('tile-lump'))).toBe(true);
+  expect(frame.contains(tile('tile-salary'))).toBe(false);
+ });
+ it('opens a detail from its deep links: ?open= and the #bonus hash',async()=>{
+  await show(view(),{open:'bonus'});
+  expect(details('bonus').open).toBe(true);expect(details('salary-increase').open).toBe(false);
+  cleanup();window.location.hash='#salary-increase';
+  try{await show(view());expect(details('salary-increase').open).toBe(true);expect(details('bonus').open).toBe(false);}
+  finally{window.location.hash='';}
+ });
+});
+
+describe('251eb59b rev 2 lump-sum plan switches',()=>{
+ const lumpBudgets={standard:{...standard,lumpCents:60000,lumpCount:2},h:{...blank,lumpCents:30000,lumpCount:1}};
+ const lumpTile=()=>within(screen.getByRole('heading',{name:r.lumpSum}).closest('[aria-labelledby="tile-lump"]') as HTMLElement);
+ const planRow=(plan:'standard'|'h')=>document.querySelector(`[data-lump-plan-row="${plan}"]`) as HTMLTableRowElement;
+ it('shows both plans on by default with each plan\'s people and total, and lets Group Rewards switch one off',async()=>{
+  ports.lumpPlan.mockResolvedValue({ok:true,revision:5});
+  await show(view({roles:['gr'],fullView:true,canSwitchLumpPlans:true,budgets:lumpBudgets,lumpUnitCents:30000}));
+  const switches=lumpTile().getAllByRole('switch');
+  expect(switches.map(x=>[x.getAttribute('aria-label'),x.getAttribute('aria-checked')])).toEqual([[r.standard,'true'],[r.h,'true']]);
+  expect(cells(planRow('standard'))).toEqual(['MYR 300.00','2','MYR 600.00']);
+  expect(cells(planRow('h'))).toEqual(['MYR 300.00','1','MYR 300.00']);
+  expect(lumpTile().queryByText(r.desk.tiles.lumpPlansLocked)).toBeNull();
+  fireEvent.click(lumpTile().getByRole('switch',{name:r.h}));
+  await vi.waitFor(()=>expect(ports.lumpPlan).toHaveBeenCalledWith('unit',4,'h',false));
+  await vi.waitFor(()=>expect(ports.refresh).toHaveBeenCalled());
+ });
+ it('shows a plan that is off as paying no lump sum, and switching it back on sends on',async()=>{
+  ports.lumpPlan.mockResolvedValue({ok:true,revision:5});
+  await show(view({roles:['gr'],fullView:true,canSwitchLumpPlans:true,budgets:{...lumpBudgets,h:blank},unit:{...view().unit as object,policy:{...policy,lumpPlans:{h:false}}}}));
+  expect(planRow('h').textContent).toContain(r.desk.tiles.planOff);
+  expect(lumpTile().getByRole('switch',{name:r.h}).getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(lumpTile().getByRole('switch',{name:r.h}));
+  await vi.waitFor(()=>expect(ports.lumpPlan).toHaveBeenCalledWith('unit',4,'h',true));
+ });
+ it('shows the refusal when the switch is refused, and does not reload',async()=>{
+  ports.lumpPlan.mockResolvedValue({ok:false,error:'This review changed in another session. Reload before saving.'});
+  await show(view({roles:['gr'],fullView:true,canSwitchLumpPlans:true,budgets:lumpBudgets}));
+  fireEvent.click(lumpTile().getByRole('switch',{name:r.standard}));
+  expect(await lumpTile().findByRole('alert')).toBeTruthy();
+  expect(lumpTile().getByRole('alert').textContent).toBe('This review changed in another session. Reload before saving.');
+  expect(ports.refresh).not.toHaveBeenCalled();
+ });
+ it.each([['Company CEO','bu'],['BU CEO','bg'],['PBP','pbp']] as const)('shows the switches to the %s without letting them change',async(_label,role)=>{
+  await show(view({roles:[role],canSwitchLumpPlans:false,budgets:lumpBudgets,unit:{...view().unit as object,status:role==='bg'?'bg':'draft'}}));
+  const switches=lumpTile().getAllByRole('switch');
+  expect(switches).toHaveLength(2);
+  for(const x of switches){expect(x.getAttribute('aria-disabled')).toBe('true');expect(x.tagName).not.toBe('BUTTON');}
+  expect(lumpTile().getByText(r.desk.tiles.lumpPlansLocked)).toBeTruthy();
+  fireEvent.click(switches[0]);
+  expect(ports.lumpPlan).not.toHaveBeenCalled();
+ });
+});
+

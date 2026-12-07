@@ -31,6 +31,9 @@ export type RewardPolicy = {
   lumpStepCents: number; lumpShareBp: number; lumpCapCents: number | null; lumpUnitCents: number | null; exemptReason: string;
   /** 4e3e1af7 — why the unit lump sum was set or withheld (required to withhold). Absent on older reviews. */
   lumpReason?: string;
+  /** 251eb59b rev 2 — per plan, whether a lump sum is paid at all (Group Rewards, CTRO or HR Admin switch it on the Lump
+   *  sum tile). Absent, or a plan absent, means on: every review keeps today's figures until a plan is switched off. */
+  lumpPlans?: { standard?: boolean; h?: boolean };
   /** 8ad87ae8 — employments Group Rewards kept eligible despite a pay change in the exclusion window, with the reason.
    *  Unit-specific: never part of a shared configuration. */
   payWindowKeep?: Record<string, string>;
@@ -113,6 +116,7 @@ export const policySchema: z.ZodType<RewardPolicy> = z.object({
   lumpUnitCents: centsSchema.nullable(),
   exemptReason: z.string().trim().max(2000).refine(v => !v || v.length >= 10, 'Explain the exemption in at least 10 characters'),
   lumpReason: z.string().trim().max(1000).optional(),
+  lumpPlans: z.object({ standard: z.boolean().optional(), h: z.boolean().optional() }).strict().optional(),
   payWindowKeep: z.record(z.string().min(1).max(64), z.string().trim().min(10).max(1000)).optional(),
   confirmationPayChangeFrom: isoDateSchema.optional(), performanceYearFrom: isoDateSchema.optional(), performanceYearTo: isoDateSchema.optional(),
 }).strict().refine(p => p.blockedFrom <= p.blockedTo, 'Invalid off-cycle exclusion window')
@@ -365,3 +369,19 @@ export function rewardCalibrationPreselect(recommendation: Pick<Recommendation, 
 export const rewardCalibrationNominated = (source: Pick<RewardSource, 'onehr'>) => source.onehr?.promotion === true;
 /** v42 business case length for a nomination outside talent calibration. */
 export const REWARD_BUSINESS_CASE_MIN = 30;
+
+/** 251eb59b rev 2 — whether a plan pays a lump sum: on unless Group Rewards, the CTRO or HR Admin switched it off. */
+export function rewardLumpPlanOn(policy: Pick<RewardPolicy, 'lumpPlans'>, plan: string): boolean {
+  if (plan === 'standard') return policy.lumpPlans?.standard !== false;
+  if (plan === 'h') return policy.lumpPlans?.h !== false;
+  return true;
+}
+
+/** 251eb59b rev 2 — who may switch a plan's lump sum on or off: Group Rewards or the CTRO on the review, or HR Admin
+ *  (Rewards) for its company, who also edit that company's Rewards configuration (the switch is recorded in its change
+ *  log). Annual reviews only, from draft until approved, never an uploaded review. */
+export const REWARD_LUMP_PLAN_STAGES = ['draft', 'bg', 'gr', 'ctro', 'ec'] as const;
+export function rewardLumpPlanSwitchAllowed(input: { kind: string; status: string; uploaded: boolean; roles: readonly string[]; rewardAdmin: boolean; configEditor: boolean }): boolean {
+  return input.kind === 'annual' && (REWARD_LUMP_PLAN_STAGES as readonly string[]).includes(input.status) && !input.uploaded
+    && (input.roles.includes('gr') || input.roles.includes('ctro') || input.rewardAdmin) && input.configEditor;
+}
