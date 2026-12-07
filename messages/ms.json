@@ -609,6 +609,7 @@
     "attendanceRequestOnBehalf": "Mohon Bagi Pihak",
     "attendanceApproveOnBehalf": "Lulus Bagi Pihak",
     "moduleHrAutomation": "HR Automation",
+    "moduleEmployeeLifecycle": "Kitaran Hayat Pekerja",
     "automationWorkflows": "Workflows",
     "automationTemplates": "Templates",
     "automationGroups": "Assignment groups",
@@ -38377,7 +38378,7 @@
       },
       "mineOnly": "Showing only cases with work waiting on you.",
       "mineClear": "Show all cases",
-      "breadcrumb": "Probation Confirmation / Probation tracker",
+      "breadcrumb": "Employee Lifecycle / Probation Confirmation / Probation tracker",
       "intro": "Track employees with Probation status in Personnel Management and their confirmation progress.",
       "synced": "Synced from Personnel Management. Every employee whose status is <b>Probation</b> gets a case here automatically, including records activated before their start date.",
       "tiles": {
@@ -39525,7 +39526,7 @@
     }
   },
   "probationConfig": {
-    "crumb": "Probation Confirmation / Configuration / {page}",
+    "crumb": "Employee Lifecycle / Probation Confirmation / Configuration / {page}",
     "live": "Live",
     "preparation": "Preparation",
     "settings": {
@@ -43980,7 +43981,7 @@
     }
   },
   "automation": {
-    "crumb": "HR Automation",
+    "crumb": "On/Off Boarding / Configuration / HR Automation",
     "filterLabel": "Module",
     "done": "Done",
     "none": "None",
@@ -44481,7 +44482,7 @@
     }
   },
   "personnelPostings": {
-    "breadcrumb": "Probation Confirmation / Personnel postings",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Personnel postings",
     "title": "Personnel postings",
     "intro": "Changes to Personnel Management created by Probation workflows wait here. Approve applies the change; Edit opens the event movement in Personnel Management.",
     "rule": "Only members of the group set in Probation settings › “Who approves Personnel postings” can approve, by Approve or by Save event. Anyone who can record events can Edit; their changes wait for an approver. Nothing reaches Personnel Management until approval.",
@@ -44679,7 +44680,7 @@
     "fallback": "Meant for {meantFor}; sent to the fallback group because nobody was found."
   },
   "probationAccess": {
-    "breadcrumb": "Probation Confirmation / Configuration / Access",
+    "breadcrumb": "Employee Lifecycle / Probation Confirmation / Configuration / Access",
     "title": "Access",
     "intro": "Same access model as Contract Management. Line Managers get access automatically through the Direct Superiors rule. Business Partners and everyone else aren’t given access automatically: create a role below and add them as members with the right scope. System Administrators manage this page and every Probation setting; to see or act on cases they add themselves to a role like anyone else.",
     "forbidden": "Only a System Administrator or someone who manages access can open Probation access.",

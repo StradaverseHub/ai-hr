@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ApprovalCountBadge } from '@/components/approval-count-badge';
-import { NavigationSubmenus } from '@/components/navigation-submenus';
+import { NavigationSubmenus, submenuHeading } from '@/components/navigation-submenus';
 
 /**
  * Flyout navigation for modules with sub-items (fdc20776 — replaces the accordion in
@@ -30,6 +30,7 @@ import { NavigationSubmenus } from '@/components/navigation-submenus';
 
 export type FlyoutChild = {
   submenuKey?: string;
+  submenuHeadingKey?: string;
   pendingCount?: number;
   sectionKey?: string;
   navigationHref?: string;
@@ -238,9 +239,10 @@ export function NavFlyoutPanel({
             const active = isActive(child.href);
             const ChildIcon = child.icon;
             const childLabel = t(child.labelKey);
+            const caption = child.submenuKey ? submenuHeading(items, i) : child.sectionKey && child.sectionKey!==items[i-1]?.sectionKey ? child.sectionKey : undefined;
             return (
               <Fragment key={child.href}>
-              {!child.submenuKey && child.sectionKey && child.sectionKey!==items[i-1]?.sectionKey && (layout === 'atelier' ? <h3 className="atelier-subheading">{t(child.sectionKey)}</h3> : <p className="mb-0 mt-3 px-3 text-xs font-medium text-muted-foreground">{t(child.sectionKey)}</p>)}
+              {caption && (layout === 'atelier' ? <h3 className="atelier-subheading">{t(caption)}</h3> : <p className="mb-0 mt-3 px-3 text-xs font-medium text-muted-foreground">{t(caption)}</p>)}
               <Link
                 prefetchOnIntentOnly
                 key={child.href}

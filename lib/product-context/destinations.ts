@@ -107,7 +107,8 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/lifecycle/contracts/settings','contractSettings','admin','lifecycle'],
  ['/lifecycle/contracts/workflows','contractWorkflows','admin','lifecycle'],
  ['/lifecycle/contracts/templates','contractTemplates','admin','lifecycle'],
- // ADR 2026-11-15-probation-shared-automation, decision 1: the shared HR Automation builders.
+ // ADR 2026-11-15-probation-shared-automation, decision 1: the shared HR Automation builders (On/Off Boarding ›
+ // Configuration since board 4c00b112; Probation and Contract rows sit under Employee Lifecycle). Placement only.
  ['/automation/workflows','automationWorkflows','admin','lifecycle'],
  ['/automation/templates','automationTemplates','admin','lifecycle'],
  ['/automation/groups','automationGroups','admin','lifecycle'],

@@ -44,11 +44,17 @@ describe('stable shell metadata uses the canonical runtime policy',()=>{
    ['shell.automationWorkflows','/automation/workflows'],['shell.automationTemplates','/automation/templates'],['shell.automationGroups','/automation/groups'],
   ]);
   expect(automation.every((row,index)=>row.descriptor===AUTOMATION_NAVIGATION[index])).toBe(true);
+  // Board 4c00b112: same identities and addresses, placed in On/Off Boarding › Configuration; every Probation and
+  // Contract declaration in Employee Lifecycle. No identity was added or retired by the move.
+  expect(automation.map(row=>row.placement)).toEqual(Array(3).fill({area:'ops',module:'onboarding',section:'config'}));
+  const scoped=catalogue.declarations.filter(row=>row.selector.startsWith('scoped/'));
+  expect(scoped).toHaveLength(SCOPED_LIFECYCLE_NAVIGATION.length);
+  expect(scoped.every(row=>row.placement&&'module' in row.placement&&row.placement.module==='employeeLifecycle')).toBe(true);
   const moved=catalogue.declarations.filter(row=>['v9/v9Templates','v9/v9Workflows','v9/v9AssignmentGroups'].includes(row.selector));
   expect(moved.map(row=>[row.descriptor.labelKey,row.declaredHref,row.placement])).toEqual([
-   ['automationOnOffTemplates','/lifecycle/v9?view=templates',{area:'ops',module:'automation',section:'config'}],
-   ['automationOnOffWorkflows','/lifecycle/v9?view=workflows',{area:'ops',module:'automation',section:'config'}],
-   ['automationOnOffGroups','/lifecycle/v9?view=groups',{area:'ops',module:'automation',section:'config'}],
+   ['automationOnOffTemplates','/lifecycle/v9?view=templates',{area:'ops',module:'onboarding',section:'config'}],
+   ['automationOnOffWorkflows','/lifecycle/v9?view=workflows',{area:'ops',module:'onboarding',section:'config'}],
+   ['automationOnOffGroups','/lifecycle/v9?view=groups',{area:'ops',module:'onboarding',section:'config'}],
   ]);
   expect(catalogue.declarations.some(row=>['shell.probationWorkflows','shell.probationTemplates'].includes(row.id))).toBe(false);
  });
