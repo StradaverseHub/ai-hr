@@ -124,7 +124,7 @@ describe('bdaae643 revision 2: migration 8450 on a fresh installation',()=>{
   await refreshOrganisationAdmission(admin);
   const lines=JSON.stringify({lines:[{companyId:b.companyId,businessUnitId:unitA,effectiveOn:'2025-01-01'}],reason:'Retired Organization page change'});
   expect(pgSqlState(await refusal(withTenant(admin,tx=>tx.execute(sql`select app.request_company_business_unit(${lines}::jsonb)`))))).toBe('42501');
-  expect(pgSqlState(await refusal(withTenant(admin,tx=>tx.execute(sql`select * from app.company_business_unit_list(${[b.companyId]}::uuid[])`))))).toBe('42501');
+  expect(pgSqlState(await refusal(withTenant(admin,tx=>tx.execute(sql`select * from app.company_business_unit_waiting_for_me()`))))).toBe('42501');
   // The installed re-tag kind is still served, and a job of it changes nothing.
   expect(companyBusinessUnitRetagJobHandler.kind).toBe(COMPANY_BUSINESS_UNIT_RETAG_JOB);
   expect(await companyBusinessUnitRetagJobHandler.prepare(admin,{} as never)).toEqual({steps:[],plan:{retired:true},counters:{total:0}});

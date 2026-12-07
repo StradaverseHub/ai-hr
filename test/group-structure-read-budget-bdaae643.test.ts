@@ -48,12 +48,13 @@ import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,typ
 import {observeStatements} from './helpers/statement-observer';
 
 type Key='prepareOrganisationAction'|'decideOrganisationAction'|'setCompanyParentAction'|'setCompanyParentActionRefused';
-/** Initial ceilings (transactions, statements): tightened to the first CI measurement. */
+/** Budgets (transactions, statements): the values measured by alpha-focused-checks run 47742725885 (GS_BUDGET lines;
+ * prepare reads the same 2 / 4 for 3 and for 30 companies). Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- prepareOrganisationAction:{transactions:4,statements:24},
- decideOrganisationAction:{transactions:4,statements:24},
- setCompanyParentAction:{transactions:2,statements:24},
- setCompanyParentActionRefused:{transactions:2,statements:24},
+ prepareOrganisationAction:{transactions:2,statements:4},
+ decideOrganisationAction:{transactions:4,statements:8},
+ setCompanyParentAction:{transactions:1,statements:7},
+ setCompanyParentActionRefused:{transactions:1,statements:6},
 };
 
 let b:Base,admin:SessionContext,checker:SessionContext,unit:string;
