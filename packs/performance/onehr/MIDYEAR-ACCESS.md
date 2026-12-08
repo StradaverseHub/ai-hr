@@ -167,3 +167,61 @@ round, axis, at); remark (needed, tier, text), over (buceo, chars, words), keep 
 pass (tier, scope, cell); reedit (review, locked, closed, scope, stage); unassigned (self, super, pot, msg5, plural,
 potwords), rank; complete (locked, closed, unassigned, rows, self); after (notlocked, live, otherlocked, otherclosed,
 plural); person (stage, tier, int, mine); save (band, default, case, notmine, err, pot).
+
+## Slice 4: 360 panels (rater cap, panel size, rater privacy)
+
+Code: `midyear-panel-model.ts` (the rules and the five add paths), `midyear-permissions.ts` (who). Parity:
+`scripts/onehr-parity/slice_midyear_4.py`, `cases-midyear-4.json` (67 cases), `fixtures/midyear-4-cc994df2.json`; tests
+`test/onehr-midyear-4.test.ts` (parity plus the hand-cased route order), `scripts/onehr-parity/tests/test_midyear_4.py`
+(71 OneHR mutants, each caught; 67 mutants of the TS port, each caught).
+
+### Who may act
+
+| Role | Ability | Scope | OneHR |
+|---|---|---|---|
+| bu_admin | `performance.panel.view` | unit | `admin_subject_detail` 119155: who is on the panel and whether they submitted |
+| bg_admin | `performance.panel.view` | business_group | as above; BG and BU admins are view only on production |
+| super_admin | `performance.panel.view`, `.edit`, `.rater_names`, `.rules` | tenant | `admin_panel` 123511; `is_super` names raters; 360 Feedback › Settings › Rules (`_parse_cap_form` 22012) |
+| every other role | none | | |
+
+A rater's NAME beside what they wrote, answered or scored is the super admin's alone (`ratersNamedFor`). Every other
+admin reads "Rater N", N from `raterOrder` (`_rater_order` 159524: submitted, live, by submitted_at then id; drafts and
+archived ratings take no number), the one numbering the record's 360 block (`rf360Remarks`), the per-principle comments
+(`numberedComments`), the Results download's "Rater n remark" (`resultsRaterRemarks`) and the Responses download
+(`numberResponses`, no relationship) share. The panel table keeps who and whether they submitted, never when, score or
+answers (`maskedPanelRow`).
+
+### The two settings (each with No maximum)
+
+- **Panel size** (`defaultPanelSize` / `effectivePanelSize`): the cycle's own (`0` = No maximum) else the setting
+  (`"none"` = No maximum), else 5 (`PANEL_TARGET`). A letter grade's (H, GM) panel is 1 (`targetPanelSize`).
+- **Rater cap** (`defaultAssessorCap` / `effectiveAssessorCap`): the most people one person rates in the cycle, in any
+  role; same precedence, default 4 (`build_assignments.ASSESSOR_CAP`). Not the bulk build's `peerCap`
+  (`panel-build-model.ts`: peers only, default 10, counted within one build).
+- Quirk kept from OneHR: a stored setting of `"0"` reads as 0, not No maximum (only a cycle's own 0 means none).
+
+### The cap on every add path (`raterCapRefusal`, `_rater_cap_refusal` 123399; for every admin, the super admin too)
+
+1. `rated360Sync` (`_rated_360_sync` 120117): rows taken out for a rated-out reason come back, each within its rater's
+   cap read afresh; the rest are kept back and counted.
+2. `applyLineManagerChange` (`_apply_line_manager_change` 123414): the person is still made line manager, but a rater
+   the cap refuses is not put on the panel ("capped"); a pair already active adds no one.
+3. `panelAddOne` (`admin_panel` "add", 123545-123625): a pair already active skips the cap; the line manager bypasses
+   the panel size; then the panel size, then an archived pair is restored, else added.
+4. `panelAddTicked` ("add_suggested", 123632-123695): up to the free slots; a ticked person at the cap is counted in
+   `atCap`, never added.
+5. `panelRestore` ("restore", 123742-123765): Grade H, then the panel size, then the cap.
+
+The panel import (`importAssessmentPanels`, ai-hr's own) and the bulk build (`buildAssessmentPanels`) do not yet read
+`effectiveAssessorCap`: wiring the cap and No maximum into the cycle policy (`model.ts` `panelTarget` is 1-20 today) is
+an integration step, not done here.
+
+### Guards and how each is falsified
+
+Each guard has a OneHR mutant in `test_midyear_4.py` that a tagged case catches: panel (none, default, setting,
+invalid, cycle, cycle0, config), cap (the same seven), letter; parse (absent, none, ok, range, int); load (archived,
+cycle, anyrole, status, falsy); refusal (lt, msg, plural, none, load, who, nocycle); sync (out, back, reasons, cap,
+cycle, guard); lm (created, cap, addsone, updated, conflict, remove, gradeh, panel); order (submitted, archived, cycle,
+sort, tie); remarks (slots, trail, strip, drop); rf (named, order, more, count, numbered, blank, none, orphan). The TS port has
+its own sweep (each mutant of `midyear-panel-model.ts` fails a vitest case), which also covers the hand-cased route
+order and masking.

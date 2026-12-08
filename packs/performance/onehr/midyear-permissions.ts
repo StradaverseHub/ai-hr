@@ -24,6 +24,15 @@
  *     (app.py 13230) needs hod_has_role (13300), so a calibrator or CEO seat holder has no Department Review
  *     (_hod_review_skip_sql 13258); the seat's hod.view switch can hide it (dash_dept_review). Nobody reviews their own
  *     band (_calib_self_msg). Group People's Set on a row is the super admin's tool in OneHR's admin, not ported here.
+ *
+ * Slice 4, 360 panels (midyear-panel-model.ts):
+ *   - admins read a person's panel in their scope: who is on it and whether they submitted, never when
+ *     (admin_subject_detail, app.py 119155-119169); BU and BG admins are view only on production, so only the super
+ *     admin edits a panel (admin_panel 123511; ADMIN_ACCESS_MAP);
+ *   - a rater's NAME beside what they wrote is the super admin's alone; every other admin reads "Rater N" (_rater_order
+ *     159524; Chris, 2026-11-11, "Yes, super admin only");
+ *   - the rater cap and the panel size are the super admin's rules (360 Feedback › Settings › Rules, _parse_cap_form);
+ *     the cap holds for every admin, the super admin included (_rater_cap_refusal 123399).
  */
 import type { CoreRole, CoreScope } from './core-permissions';
 
@@ -32,7 +41,8 @@ export type MidYearAbility =
   | 'performance.team_checkin.view'
   | 'performance.admin_checkin.view'
   | 'performance.kpi_moderation.act' | 'performance.kpi_behalf.act' | 'performance.manager_remark.write'
-  | 'performance.dept_review.view' | 'performance.dept_review.act';
+  | 'performance.dept_review.view' | 'performance.dept_review.act'
+  | 'performance.panel.view' | 'performance.panel.edit' | 'performance.panel.rater_names' | 'performance.panel.rules';
 
 export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean; view: string; onehr: string }>> = {
   'performance.checkin.view': { write: false, view: 'My KPIs', onehr: 'review_state (app.py 32041): their own lines, figures and draft state' },
@@ -44,6 +54,10 @@ export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean
   'performance.kpi_behalf.act': { write: true, view: 'My team', onehr: '_pm_behalf_commit (app.py 99528): figures for someone who did not submit, once their part closed' },
   'performance.manager_remark.write': { write: true, view: 'My team', onehr: '_pm_manager_remark_write (app.py 99699): the approver\'s own overall remark, 300 words' },
   'performance.dept_review.view': { write: false, view: 'Dept review', onehr: 'dash_dept_review (app.py 32884) / hod_review_axes (32831): the HOD\'s parts, submitted or not' },
+  'performance.panel.view': { write: false, view: 'Admin person record', onehr: 'admin_subject_detail (app.py 119155): who is on the panel and whether they submitted, never when, score or answers' },
+  'performance.panel.edit': { write: true, view: 'Admin person record', onehr: 'admin_panel (app.py 123511): add, add ticked, restore, each within _rater_cap_refusal and the panel size' },
+  'performance.panel.rater_names': { write: false, view: '360 result, record, downloads', onehr: 'is_super: named raters (admin_subject_detail 119155, _rf_360_remarks 135179, admin_export_responses 159561); else "Rater N" (_rater_order 159524)' },
+  'performance.panel.rules': { write: true, view: '360 Feedback › Settings › Rules', onehr: '_parse_cap_form (app.py 22012) / effective_assessor_cap (21995) / effective_panel_size (21787): super admin only, None = No maximum' },
   'performance.dept_review.act': { write: true, view: 'Dept review', onehr: '_pm_calib_apply tier hod via _dept_review_save_remark (89787): a band and remark per person, saved once (_hod_saved_already 17571)' },
 };
 
@@ -66,9 +80,12 @@ export const MIDYEAR_PERMISSIONS: Readonly<Record<CoreRole, ReadonlyArray<readon
   hod: [['performance.dept_review.view', 'department'], ['performance.dept_review.act', 'department']],
   bu_ceo: [], calibrator: [], bg_ceo: [], group_chief: [],
   // admin_perms scope: unit / business group, view only
-  bu_admin: [['performance.admin_checkin.view', 'unit']],
-  bg_admin: [['performance.admin_checkin.view', 'business_group']],
-  super_admin: [['performance.admin_checkin.view', 'tenant']],
+  // admin_subject_detail: the panel, who and whether submitted (slice 4)
+  bu_admin: [['performance.admin_checkin.view', 'unit'], ['performance.panel.view', 'unit']],
+  bg_admin: [['performance.admin_checkin.view', 'business_group'], ['performance.panel.view', 'business_group']],
+  // is_super: the panel editor, named raters and the 360 rules (slice 4)
+  super_admin: [['performance.admin_checkin.view', 'tenant'], ['performance.panel.view', 'tenant'], ['performance.panel.edit', 'tenant'],
+    ['performance.panel.rater_names', 'tenant'], ['performance.panel.rules', 'tenant']],
 };
 
 export function midyearScopesFor(roles: readonly CoreRole[], ability: MidYearAbility): CoreScope[] {
