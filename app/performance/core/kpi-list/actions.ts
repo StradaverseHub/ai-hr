@@ -2,8 +2,8 @@
 /**
  * Performance Core slice E — the super admin's KPI record correction (OneHR `admin_person_kpi`, app.py:141998 at
  * cc994df2). The action only opens the tenant transaction; the ability, the reach, the reason and the audit row are
- * decided in `correctForViewer` (packs/performance/onehr/core-admin-correction.ts). Until slice F wires admin grants,
- * every live viewer is an employee, so this refuses everyone.
+ * decided in `correctForViewer` (packs/performance/onehr/core-admin-correction.ts); the viewer's roles come from slice F's
+ * intake (`core-views-runtime.ts`), so only a tenant-wide super admin gets past it.
  */
 import { revalidatePath } from 'next/cache';
 import { withTenant } from '@/db/client';

@@ -1,30 +1,23 @@
 /**
  * Performance Core slice D — the runtime seam between the pages / download routes and slice C's read service.
  *
- * What is wired today and what is not (re-scope §1; slice F wires the rest at the merge with the HR master):
+ * What is wired (slice F, at the merge with the HR master):
  *  - The viewer's employment comes from ai-hr's own `myEmploymentsTx` (the signed-in person's first employment).
- *  - The viewer's Core roles are `employee` only. Seats (HOD, BU CEO, calibrator, BG CEO, Group Chief), "manages
- *    someone" and admin grants come from slice F through `coreRolesOf`; until then My team, Leader and the admin list
- *    are refused by the service itself, never faked here.
- *  - `peopleInReach` is NOT YET WIRED: `notYetWiredPeopleInReach` returns an empty population, never invented people.
- *    Slice F replaces it with the HR-master resolver (OneHR `leader_role_of` app.py:43466 at cc994df2).
+ *  - The viewer's Core roles and `peopleInReach` come from `intakeForSession` (core-intake-store.ts): line manager
+ *    from the administrative reporting line, HOD / BU CEO / BG CEO / calibrator / Group Chief from the seat tables,
+ *    admin grants from the session (super = tenant, BG admin = business group, BU admin = unit, all view only).
+ *    The resolver mirrors OneHR `leader_role_of` (app.py:43466 at cc994df2); see core-intake.ts for each rule.
  * Pages and routes take a `CoreViewsRuntime` so tests inject a synthetic store and viewer; nothing here decides access:
  * every gate is slice A's table, applied inside slice C's functions.
  */
 import { myEmploymentsTx } from '@/core/read';
 import type { SessionContext, Tx } from '@/db/client';
-import type { CorePerson, CoreReadOptions, CoreReadStore, CoreViewer } from './core-read-service';
+import type { CoreReadOptions, CoreReadStore, CoreViewer } from './core-read-service';
 import { createDrizzleCoreStore } from './core-read-store';
-import type { CoreRole, CoreScope } from './core-permissions';
+import { intakeForSession } from './core-intake-store';
 
 /** The 2027 KPI record and the 2026 Year-End history the launch views read (re-scope §1 items 1-3). */
 export const CORE_VIEW_OPTIONS: CoreReadOptions = { year: 2027, historyLabel: '2026 Year-End' };
-
-/** NOT YET WIRED (slice F): the people a viewer reaches. An empty population, never fake people. */
-export const notYetWiredPeopleInReach: (viewerEmploymentId: string, reach: CoreScope) => Promise<CorePerson[]> = async () => [];
-
-/** Roles until slice F supplies seats, lines and admin grants: every signed-in person is an employee. */
-export const NOT_YET_WIRED_ROLES: readonly CoreRole[] = ['employee'];
 
 export interface CoreViewsRuntime { store: CoreReadStore; viewer: CoreViewer | null; options: CoreReadOptions }
 
@@ -32,9 +25,10 @@ export interface CoreViewsRuntime { store: CoreReadStore; viewer: CoreViewer | n
 export async function coreViewsRuntime(tx: Tx, s: SessionContext): Promise<CoreViewsRuntime> {
   const rows = await myEmploymentsTx(tx, s);
   const employmentId = rows[0]?.employmentId ?? null;
+  const intake = await intakeForSession(tx, s);
   return {
-    store: createDrizzleCoreStore(tx, notYetWiredPeopleInReach),
-    viewer: employmentId ? { employmentId, roles: NOT_YET_WIRED_ROLES } : null,
+    store: createDrizzleCoreStore(tx, intake.peopleInReach),
+    viewer: employmentId ? { employmentId, roles: intake.rolesOf(employmentId) } : null,
     options: CORE_VIEW_OPTIONS,
   };
 }

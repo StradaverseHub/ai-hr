@@ -44,13 +44,9 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
   `/admin/export/pm-status.xlsx` (157800) and `/admin/export/no-kpi-lines.xlsx` (157976) and its rule that every download
   is Excel with no formula cells.
 
-### Not yet wired (slice F)
-- `notYetWiredPeopleInReach` (`core-views-runtime.ts`) returns an **empty population** until slice F wires the real
-  `peopleInReach`. Every signed-in person is given the `employee` role only (`NOT_YET_WIRED_ROLES`).
-- So, until slice F:
-  - My KPIs works.
-  - My team, Leader and the admin download answer with the service's refusal.
-  - A team or leader view with the role would list no one.
+### Wired in slice F
+- `coreViewsRuntime` now takes the viewer's roles and `peopleInReach` from slice F's intake (`core-intake-store.ts`); see
+  "Slice F" below. My team, Leader and the admin list answer for the people who hold those roles.
 - The year and history label are fixed in `CORE_VIEW_OPTIONS` (2027; "2026 Year-End").
 - Page labels are English constants (`CORE_VIEW_LABELS`), not i18n catalogue keys. This avoids editing six locale files
   while three other branches run in parallel. Moving them into the catalogue is a follow-up.
@@ -129,4 +125,50 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 - OneHR locks a person's KPI record once their result is released; that lock is not ported, as the release lives in a
   later slice.
 - The Help hint keeps OneHR's "Ask OneHR Agent in the chat on this page", but the Core pages have no chat yet.
-- Until slice F, `coreViewsRuntime` gives only `employee`, so live admins are refused on the list.
+
+## Slice F: intake, line changes and the OneHR extract
+
+### Who a viewer reaches (`core-intake.ts`, `core-intake-store.ts`)
+- One snapshot a request: seven queries (companies, employments, live departments, administrative reporting lines, HOD
+  links, leader seats, calibration group members), each tenant filtered on top of RLS and live on today's MYT date.
+  Every reach is then worked out in memory, never a query a person.
+- Mirrors OneHR at cc994df2: `leader_role_of` (43466, order admin > bgceo > group > buceo > hod > lm, never oneself),
+  `hod_has_role` (a calibrator or CEO holds no HOD role and reaches no department), `is_buceo_of`, `is_bgceo_of`,
+  `calibration_group_of`, `bg_scope`. A line manager or HOD may sit in any business group (9 Nov).
+- Admin grants come from ai-hr's `role_assignment` the way `app.onehr_admin` (0529) reads them (`hr_admin`,
+  `super_admin`, `performance_comp_partner`): a tenant-wide `super_admin` = super admin; a grant on a group node = BG
+  admin; a grant on a unit = BU admin of it and the units under it. Admins are view only; the correction stays super only.
+- A business group is the top of the company tree (a unit under a unit still belongs to its group).
+- Identity is the exact Employee ID: case-sensitive, no trim, never a prefix; a code on two employments resolves to nobody.
+
+### Deviations and open questions (for Max / Chris)
+- **Tenant-wide `hr_admin` / `performance_comp_partner`** (no company): OneHR has no admin between the super admin and a
+  BG admin. Treated as a BG admin of every group, view only (the same rows ai-hr's own `app.onehr_admin` already lets
+  them read), with no correction. Confirm, or say they should get nothing in Core.
+- ai-hr's admin is also an employee, so `leader_role_of` answers 'admin' only inside the admin's grant; outside it the
+  leader relations apply. OneHR's admin is a separate login.
+- OneHR's BU calibration groups (`bu_groups_of_person`) have no ai-hr table yet: no Calibrator (CG) role comes from the
+  HR master.
+
+### Line changes (`core-line-follow.ts`)
+- Ports `_line_norm`, `_line_changed`, `_line_change_plan`, `LINE_FOLLOWERS` and `LINE_COPY_COLUMNS`. Core stores no
+  relationship (line manager, HOD and seats are read live), so there is no follower today and a line change moves
+  nothing stored. `lineChangesOfEvent` maps ai-hr's reporting-line, HOD and leader-seat events to OneHR change rows;
+  `followLineEvents` follows each event once per tenant. ai-hr has no event subscriber yet, so nothing calls it live.
+- The copy-column lint (`test/onehr-core-slice-f-line-follow.test.ts`) fails a new Core column holding an employment or
+  user id until it is registered.
+
+### The OneHR extract (`core-intake-import.ts`, `scripts/onehr-core-extract.ts`)
+- Reads a OneHR SQLite COPY read only (refuses a file named `leadership360.db`), one query a table, never a name, email
+  or remark. Writes slice B's import file: the 2026 released final bands from `result_pins` (Mid-Year and Year-End;
+  never talent; no KPI total) and the 2027 KPI lines of done settings (`approved`, `plan_saved`) in `PM_LINE_ORDER`.
+- The leader release date comes only from a `leader_releases` row; with none it is null, so a leader who needs that
+  release never sees the result.
+- A release with no pin (OneHR would work the band out live) is held and counted, never guessed.
+- Tested on synthetic SQLite files only. Running it on a OneHR `.backup` is a later step on Chris's go.
+
+### Tests
+- `test/onehr-core-slice-f-intake.test.ts`, `-line-follow.test.ts`, `-import.test.ts`, `-parity.test.ts` (the parity
+  cases come from `scripts/onehr-parity/slice_f.py`, OneHR's own code on synthetic rows).
+- `loadIntakeSnapshot` and `loadCoreImport` need a database: typechecked, not run in the no-DB suite.
+
