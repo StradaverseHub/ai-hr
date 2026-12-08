@@ -71,6 +71,11 @@
     "line": 105287,
     "sourceSha256": "40a125ef0f53d764d9df512c784a2db5b45268561af778f0272d211b70395e18"
    },
+   "LATE_REASON_MAX": {
+    "file": "app.py",
+    "line": 137264,
+    "sourceSha256": "0a4cfa30b38edf0404f60e7410855fd23cd914bba9d43d44a6e79a853c36578f"
+   },
    "LEADER_TIER_ROLE": {
     "file": "app.py",
     "line": 13805,
@@ -80,6 +85,11 @@
     "file": "app.py",
     "line": 40585,
     "sourceSha256": "e8dcbf587aa9f9684f101ad1832bdf157284a43952d2e649e3999b585cab08e8"
+   },
+   "R1_UNTICK_UNLOCK": {
+    "file": "app.py",
+    "line": 110610,
+    "sourceSha256": "1c4b6bb03696d5e4fbd4bdc784434880d3badfc64ff62ad222ee250eadeeb1dd"
    },
    "STORE_TEXT_REFUSAL": {
     "file": "app.py",
@@ -121,6 +131,26 @@
     "line": 46559,
     "sourceSha256": "144a63b328312c892c6753685c5fa22f739a9b0152dea992742f98df1a0fd474"
    },
+   "UNLOCK_CELLS": {
+    "file": "app.py",
+    "line": 101211,
+    "sourceSha256": "6ba84d04a2e5c6c80cccc801369a4df8f4722f09849ece008dfa4aa21123330b"
+   },
+   "UNLOCK_PARTS": {
+    "file": "app.py",
+    "line": 101397,
+    "sourceSha256": "002dbd09107e089a6042d071a1432f250f7fbd8076962efefd8fb909a957911d"
+   },
+   "UNLOCK_PART_ACTIONS": {
+    "file": "app.py",
+    "line": 101398,
+    "sourceSha256": "190e86d9b855e8b2e9ef88892d123257cb850c5214240f3b34cbd5293e11aa67"
+   },
+   "UNLOCK_TIERS": {
+    "file": "app.py",
+    "line": 101213,
+    "sourceSha256": "ba796c4354fa5b99c74e62e8606fd450b017868b9d56e26b423fa788e1b60a24"
+   },
    "_BUG_NO_COL": {
     "file": "app.py",
     "line": 11587,
@@ -140,6 +170,16 @@
     "file": "app.py",
     "line": 66576,
     "sourceSha256": "670a218ef56e190a58335b4323beb85a62e798ea481045172c1be93450f36ed3"
+   },
+   "_UNLOCK_PART_AXES": {
+    "file": "app.py",
+    "line": 43003,
+    "sourceSha256": "f0d2344f5fa83dae355dcf76dd14e4ce7f67a08b505d79ea5be910df0cce5bb0"
+   },
+   "_admin_next": {
+    "file": "app.py",
+    "line": 153497,
+    "sourceSha256": "2f53702b7389bfac0de5c0a8bdf09093534ceeaa4102b44ac765e86bcc1506c5"
    },
    "_bgceo_seats_by_bg": {
     "file": "app.py",
@@ -231,10 +271,25 @@
     "line": 14371,
     "sourceSha256": "8ccec4024fad56e670ae8260d369149ab79bb3dfc7d355e3a62b27432601ae31"
    },
+   "_days_clean": {
+    "file": "app.py",
+    "line": 135664,
+    "sourceSha256": "384440e363eb10ebd78a791acbb371dacabd7de3b3702a1d58cf5c4fe13854c1"
+   },
+   "_days_refusal": {
+    "file": "app.py",
+    "line": 135689,
+    "sourceSha256": "0ba0cb12237abcc32696333b13cb0a8e7acf3607e60692970ae695864ae4cdb0"
+   },
    "_form_int": {
     "file": "app.py",
     "line": 8985,
     "sourceSha256": "831e881372035b5a846ab5f42253ad955f069be3e506ba76c888d3aae114006c"
+   },
+   "_fresh_ids": {
+    "file": "app.py",
+    "line": 136344,
+    "sourceSha256": "80bbe146f61fb8afe68c9cea744eee6abe1bfa8bd8f229193e72aab7d219a5f7"
    },
    "_get_or_create_calibration_session": {
     "file": "app.py",
@@ -301,6 +356,31 @@
     "line": 13271,
     "sourceSha256": "ab98a6f46feabd5e9670c21ebe444262083956bd8e7abdc1f6b6064b6b51efaa"
    },
+   "_late_disp": {
+    "file": "app.py",
+    "line": 137347,
+    "sourceSha256": "c8f11a77e8e89e55552c10787f8eedcff9033017221dd9809108065f624b6670"
+   },
+   "_late_reason_error": {
+    "file": "app.py",
+    "line": 139397,
+    "sourceSha256": "0265e7c32d10e0df4da099197b52156e7cb65d431e895c55f3f478448577a2fd"
+   },
+   "_late_utc": {
+    "file": "app.py",
+    "line": 137336,
+    "sourceSha256": "67be8529320904cecc8fb0dc38a36fcbf8410184e13daa44c1eb79b6c08aeb89"
+   },
+   "_late_when": {
+    "file": "app.py",
+    "line": 137341,
+    "sourceSha256": "c75e12fe3e372bc7acd29f0abb1cd68c727ffae290710edef2072dae4aeb91b1"
+   },
+   "_leader_log": {
+    "file": "app.py",
+    "line": 128193,
+    "sourceSha256": "1d0d29ad435295aa3628ee5042989c6cf22aeb6ea6ffdc0e1c65e8a15556ba30"
+   },
    "_leader_off": {
     "file": "app.py",
     "line": 14646,
@@ -315,6 +395,16 @@
     "file": "app.py",
     "line": 101101,
     "sourceSha256": "971ce0fc412cec3b2a120bbfc4a3a2163774fadf8be30f92f3384426ea6abbe5"
+   },
+   "_myt": {
+    "file": "app.py",
+    "line": 9068,
+    "sourceSha256": "371bbd7e1c56cde2a7cc28e9101ab09942af372213f0a582a7987fb6c80378e2"
+   },
+   "_parse_when": {
+    "file": "app.py",
+    "line": 18488,
+    "sourceSha256": "4df809fc08989940378150463e613dc3a77ac5683f006585f323a47a53c0f64f"
    },
    "_pm_calib_get_or_create_session": {
     "file": "app.py",
@@ -380,6 +470,66 @@
     "file": "app.py",
     "line": 109150,
     "sourceSha256": "3f2ac14c99a03cdeada9033567f5c6dac35ed818edca9422e8c70d10cc8903fc"
+   },
+   "_tbox_writes_forget": {
+    "file": "app.py",
+    "line": 42049,
+    "sourceSha256": "cad2ecb8ac02f76db3dd226dbb82f2836e845f875fb05b22bda74a28e6668a34"
+   },
+   "_unlock_closed": {
+    "file": "app.py",
+    "line": 101289,
+    "sourceSha256": "9f7ca6d2d889afdb04c62f96214319a5a470c5227bb760bd7609bbecef1cb5f2"
+   },
+   "_unlock_facts": {
+    "file": "app.py",
+    "line": 101216,
+    "sourceSha256": "5253e89e548c3f180f0b9ca5f9f32d020905feec8d3e66d306e827f3cdeb73c2"
+   },
+   "_unlock_higher": {
+    "file": "app.py",
+    "line": 101294,
+    "sourceSha256": "99991d3c5102302963ddf5f2d6e4d0cb4ae98ae9227f867c2ad94f9388575fc5"
+   },
+   "_unlock_mail_words": {
+    "file": "app.py",
+    "line": 101802,
+    "sourceSha256": "a55d256c573a615b8d67632dabdace7f1fd2a33baf8600da0fb6a71bb35494b0"
+   },
+   "_unlock_parts_offer": {
+    "file": "app.py",
+    "line": 101402,
+    "sourceSha256": "0f62317511868a78c3ca02fb087d7709c4f69706deaa80c43d8d9c8eaa4ff693"
+   },
+   "_unlock_route": {
+    "file": "app.py",
+    "line": 102417,
+    "sourceSha256": "48f868991edaade055757097e64e1d749561e1c939ac4f0c7326d15c56c853f4"
+   },
+   "_unlock_running": {
+    "file": "app.py",
+    "line": 102090,
+    "sourceSha256": "c7850b4010c15dd5bc0298757b71b691d621265e11855df6c7689599895adab4"
+   },
+   "_unlock_scope": {
+    "file": "app.py",
+    "line": 101431,
+    "sourceSha256": "b38c6c59367fc212d321c3efbf2880328f86e6f9563f17c3b253bc3069a83a07"
+   },
+   "_unlock_sessions": {
+    "file": "app.py",
+    "line": 101324,
+    "sourceSha256": "c32ca4d51cd33fb8e53796737fc6b4943b817ed7560675a95815670a712aa98c"
+   },
+   "_unlock_tbox_locked": {
+    "file": "app.py",
+    "line": 101422,
+    "sourceSha256": "a3099310795afbcc697da6bfa444a9380ff15d67e5a08842d10b841ab5ca78b4"
+   },
+   "_when_disp": {
+    "file": "app.py",
+    "line": 18520,
+    "sourceSha256": "e5e132ab5a172e957d80b6091556da9f4a01c93bd07576ebcb6fad82758250c9"
    },
    "_with_super_remark": {
     "file": "app.py",
@@ -500,6 +650,11 @@
     "file": "app.py",
     "line": 111820,
     "sourceSha256": "1a008f27424368d0965ca689116443feb358a4d56360f40d59140444b749fe59"
+   },
+   "calibration_bugroup_unlock": {
+    "file": "app.py",
+    "line": 111877,
+    "sourceSha256": "049edbaff240a2503609b9c1be0c6e8083244772a1dce918fe6315792c0a8e52"
    },
    "calibration_group_of": {
     "file": "app.py",
@@ -2120,6 +2275,7839 @@
     "pot": [],
     "pm": [],
     "log": []
+   }
+  },
+  {
+   "id": "u-403",
+   "expected": {
+    "ret": {
+     "aborted": 403
+    },
+    "flash": [],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-403-cal",
+   "expected": {
+    "ret": {
+     "aborted": 403
+    },
+    "flash": [],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-403-bgadmin",
+   "expected": {
+    "ret": {
+     "aborted": 403
+    },
+    "flash": [],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-404",
+   "expected": {
+    "ret": {
+     "aborted": 404
+    },
+    "flash": [],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-nothing",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 isn't locked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [],
+    "pm": [],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [],
+    "tboxMoves": [],
+    "tboxWrites": []
+   }
+  },
+  {
+   "id": "u-ok",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       "2026-12-20 10:00:00",
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-ok-nodate",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-ok-pm-only",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-ok-pot-only",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       "2026-12-21 10:00:00",
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-ok-people",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 isn't locked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [],
+    "tboxMoves": [],
+    "tboxWrites": []
+   }
+  },
+  {
+   "id": "u-released",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Results are released to leaders for Group 1, so it can't be unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-higher",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Its BG CEO locked Group 1. The higher rank's lock wins, pass or not: unlock it first.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-higher-closed",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Its BG CEO locked Group 1. The higher rank's lock wins, pass or not: unlock it first.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-ok-remark-spaces",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "Open window note.",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-next",
+   "expected": {
+    "ret": {
+     "redirect": "/admin/calibration?x=1"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-next-bad",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-next-host",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-r1-bad",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "The AI pre-calibration tick didn't come through. Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-r1-notlist",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "The AI pre-calibration tick didn't come through. Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-r1-obj",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "The AI pre-calibration tick didn't come through. Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-r1-zero",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-r1-empty",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "u-r1-bad-403",
+   "expected": {
+    "ret": {
+     "aborted": 403
+    },
+    "flash": [],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-ok",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-ok-pm-only",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [],
+    "tboxMoves": [],
+    "tboxWrites": []
+   }
+  },
+  {
+   "id": "c-ok-pot-only",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-remark-spaces",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Late pass here."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-ok-1day",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 9 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 9 Dec 2026, 18:00 MYT (1 day) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-09 18:00",
+       "One."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-ok-plus",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "One."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-ok-14",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 22 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 22 Dec 2026, 18:00 MYT (14 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-22 18:00",
+       "Two weeks."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-no-days",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Say how many days it stays open, from 1 to 14: it closed on 01 Dec 2026, 18:00, so it needs an end.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-days-0",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Say how many days it stays open, from 1 to 14: it closed on 01 Dec 2026, 18:00, so it needs an end.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-days-15",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Say how many days it stays open, from 1 to 14: it closed on 01 Dec 2026, 18:00, so it needs an end.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-days-frac",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Say how many days it stays open, from 1 to 14: it closed on 01 Dec 2026, 18:00, so it needs an end.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-days-nodate",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Say how many days it stays open, from 1 to 14.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-days-when2",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Say how many days it stays open, from 1 to 14: it closed on 02 Dec 2026, 18:00, so it needs an end.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-no-remark",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Give your remark: the leader sees it.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-remark-instr",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Reword the reason: it reads like an instruction rather than a reason.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-remark-long",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Keep the reason under 500 characters.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-remark-500",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-days-before-remark",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Say how many days it stays open, from 1 to 14: it closed on 01 Dec 2026, 18:00, so it needs an end.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-no-leader",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 has nobody holding the seat, so there is nobody to give the time to. Seat someone first.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-check-fail",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "A late pass can't be given: nothing. Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-note-not",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-email-fixed",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR; the email may not have gone.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-running",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Their late pass is still open.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-running-remark-spaces",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Their late pass is still open.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-running-days-ignored",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Their late pass is still open.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-running-noremark",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Give your remark: the leader sees it.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-running-notlocked",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 isn't locked, and their late pass still runs.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [],
+    "pm": [],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [],
+    "tboxMoves": [],
+    "tboxWrites": []
+   }
+  },
+  {
+   "id": "c-running-notlocked-tbox",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's Talent Box isn't locked, and their late pass still runs.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ]
+     ]
+    },
+    "tboxLocks": [],
+    "tboxMoves": [],
+    "tboxWrites": []
+   }
+  },
+  {
+   "id": "c-notlocked",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is reopened. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [],
+    "pm": [],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group reopened with a late pass (nothing was locked): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [],
+    "tboxMoves": [],
+    "tboxWrites": []
+   }
+  },
+  {
+   "id": "c-notlocked-rows",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is reopened. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group reopened with a late pass (nothing was locked): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "c-notlocked-part",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is reopened. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [],
+    "pm": [],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group reopened with a late pass (nothing was locked): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [],
+    "tboxMoves": [],
+    "tboxWrites": []
+   }
+  },
+  {
+   "id": "c-released",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Results are released to leaders for Group 1, so it can't be unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-bad",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "That reopen choice didn't come through. Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-blank",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-notoffered",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's performance and Talent Box are unlocked; potential stays locked. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_perf_tbox",
+      "detail": "calibration group unlocked (performance and the Talent Box; potential stays locked): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "perf"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "perf"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-notoffered-tbox",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 reopens as a whole: only Everything applies here (Talent Box only needs both tables locked by Group People for a named calibrator). Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-notoffered-one-open",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 reopens as a whole: only Everything applies here (Talent Box only needs both tables locked by Group People for a named calibrator). Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-notoffered-nobody",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 reopens as a whole: only Everything applies here (Talent Box only needs both tables locked by Group People for a named calibrator). Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-notoffered-unnamed",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 reopens as a whole: only Everything applies here (Talent Box only needs both tables locked by Group People for a named calibrator). Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-perf",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's performance and Talent Box are unlocked; potential stays locked. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_perf_tbox",
+      "detail": "calibration group unlocked (performance and the Talent Box; potential stays locked): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "perf"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "perf"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-pot",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's potential and Talent Box are unlocked; performance stays locked. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_pot_tbox",
+      "detail": "calibration group unlocked (potential and the Talent Box; performance stays locked): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "pot"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "pot"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-tbox",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's Talent Box is reopened; performance and potential stay locked. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_tbox",
+      "detail": "calibration group unlocked (Talent Box only; performance and potential stay locked): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "tbox"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "tbox"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-tbox-nolock",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's Talent Box isn't locked: Calibrator Two can already move on it. Nothing was changed.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-tbox-other-scope",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's Talent Box isn't locked: Calibrator Two can already move on it. Nothing was changed.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-all",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 is unlocked, performance and potential together. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_both",
+      "detail": "calibration group unlocked (performance and potential): Group 1"
+     }
+    ],
+    "ul": {
+     "late_insert": [],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [
+      [
+       2,
+       null,
+       "",
+       false,
+       "all"
+      ]
+     ],
+     "emails": [
+      [
+       2,
+       "all"
+      ]
+     ],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-closed-tbox",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's Talent Box is reopened; performance and potential stay locked. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [
+     [
+      7,
+      [],
+      "calib_unlock_bugrp",
+      [
+       "pm",
+       "pot"
+      ]
+     ]
+    ],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_tbox",
+      "detail": "calibration group unlocked (Talent Box only; performance and potential stay locked): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "tbox"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-closed-perf-nolock",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1 reopens as a whole: only Everything applies here (Talent Box only needs both tables locked by Group People for a named calibrator). Nothing was unlocked.",
+      "error"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": null,
+      "locked_by": null
+     }
+    ],
+    "log": [],
+    "ul": {
+     "late_insert": [],
+     "marks": [],
+     "posts": [],
+     "emails": [],
+     "notes": [],
+     "checks": []
+    },
+    "tboxLocks": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 2
+     }
+    ],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
+   }
+  },
+  {
+   "id": "p-closed-tbox-notlocked",
+   "expected": {
+    "ret": {
+     "redirect": "/admin_calibration_locks"
+    },
+    "flash": [
+     [
+      "Group 1's Talent Box is reopened; performance and potential stay locked. Calibrator Two has until 11 Dec 2026, 18:00 MYT to finish it. Calibrator Two has a note in OneHR and was emailed.",
+      "ok"
+     ]
+    ],
+    "refresh": [],
+    "lateAfter": [],
+    "saved": [],
+    "calls": [
+     [
+      "population",
+      "buceo",
+      [
+       "BGA",
+       "CoA",
+       1
+      ]
+     ]
+    ],
+    "pot": [
+     {
+      "id": 2,
+      "cycle_id": 8,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "pm": [
+     {
+      "id": 1,
+      "cycle_id": 7,
+      "tier": "buceo",
+      "scope_key": "grp:1",
+      "business_group": "BGA",
+      "scope_label": "Group 1",
+      "locked_at": "2026-11-20 10:00:00",
+      "locked_by": 1
+     }
+    ],
+    "log": [
+     {
+      "user_id": 1,
+      "action": "calibration_unlock_tbox",
+      "detail": "calibration group reopened with a late pass (Talent Box only; performance and potential stay locked): Group 1; open until 11 Dec 2026, 18:00 MYT (3 days) for Calibrator Two"
+     }
+    ],
+    "ul": {
+     "late_insert": [
+      [
+       2,
+       "pm_buceo",
+       "2026-12-11 18:00",
+       "Needs a second look."
+      ]
+     ],
+     "marks": [
+      [
+       2,
+       8,
+       "bugrp",
+       "grp:1"
+      ]
+     ],
+     "posts": [],
+     "emails": [
+      [
+       2,
+       "tbox"
+      ]
+     ],
+     "notes": [],
+     "checks": [
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "held",
+       2,
+       "pm_buceo",
+       8,
+       [
+        "grp:1"
+       ]
+      ],
+      [
+       "check",
+       2,
+       "pm_buceo",
+       "grp:1",
+       true
+      ]
+     ]
+    },
+    "tboxLocks": [],
+    "tboxMoves": [
+     {
+      "cycle_id": 7,
+      "scope_key": "grp:1",
+      "subject_id": 3
+     },
+     {
+      "cycle_id": 8,
+      "scope_key": "grp:2",
+      "subject_id": 4
+     }
+    ],
+    "tboxWrites": [
+     {
+      "axis": "perf",
+      "session_id": 1
+     },
+     {
+      "axis": "pot",
+      "session_id": 2
+     },
+     {
+      "axis": "pot",
+      "session_id": 9
+     }
+    ]
    }
   }
  ]

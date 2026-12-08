@@ -79,3 +79,10 @@ Granted: `cg.lock` (Lock the group) and `cg.view`, in `yearend-permissions.ts`. 
 `yearend-calibration-lock-service.ts` (`groupLock`), gated by `cg.lock` (super exempt). `cg.fit`, `cg.progress` and `gc.progress` are NOT gated by
 any 2c code. Still to port: `calibration_bugroup_unlock` / `_unlock_route` / `_unlock_scope` (bugrp only), `_pm_calib_resolve` (group, buceo+grp)
 and `pm_calibration_group_lock_people`.
+
+## Year-End slice 2c-2: the BU calibration group unlock
+`calibration_bugroup_unlock` / `_unlock_route` / `_unlock_scope` (tier bugrp only) is ported in `yearend-calibration-unlock-service.ts`
+(`unlockRoute`, `unlockBugrp`, `unlockMailWords`). Super admin only: no `cg.*` ability gates it (403 before anything else, including the
+`unlockBugrp` throw). `fresh` and a non-empty `r1_undo` throw "arrives in slice 4"; a malformed `r1_undo` is refused here. Writes (unlock,
+Talent Box locks and moves, writes forgotten, refresh axes, section marks, late pass) sit in one begin/commit and roll back when a late-pass check fails.
+Still to port: `_pm_calib_resolve` (group, buceo+grp) and `pm_calibration_group_lock_people`.

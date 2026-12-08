@@ -346,3 +346,8 @@ unchanged; `cases_yearend_2.py` gained two tags. Still to port: the potential lo
 `fixtures/yearend-2c-cc994df2.json`; `test/onehr-yearend-2c.test.ts` holds the TS `groupLock` to it with 37 hand-written TS mutants.
 Ported as-is: already-locked check before the BG close; tbox "save" after the curve gate; strict mode drops the override; only the pot window is checked.
 Still to port: the unlock chain (bugrp), `_pm_calib_resolve`, `pm_calibration_group_lock_people`.
+
+## Year-End slice 2c-2
+`yearend_2c.py` now also runs OneHR's real unlock chain (`calibration_bugroup_unlock`, bugrp only; `cases_yearend_2c.py`, 71 unlock cases, 105 in
+all) into the same fixture. `test/onehr-yearend-2c.test.ts` holds `unlockRoute` to it and runs one hand-written TS mutant per `ul-*` guard tag
+(`HAND_UL`), each failing at least one case tagged with it. Not covered: `fresh` and a non-empty `r1_undo` (slice 4).
