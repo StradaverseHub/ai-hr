@@ -23,6 +23,7 @@ import {
   computeProvisionalEndOn,
   CrossCompanyError,
   hireEmployee,
+  setEmploymentInfo,
 } from '../core/org';
 import { deriveEmploymentStatus } from '../core/employment-status';
 import {
@@ -144,7 +145,9 @@ describe('hireEmployee — organization + employment info', () => {
     // status column (dropped in 0331). Before R81 the deriver read only the confirmation dates, which a
     // hire never writes, so this employee displayed "Active" throughout their probation.
     expect(deriveEmploymentStatus(emp, '2026-05-02')).toBe('probation');
-    expect(deriveEmploymentStatus(emp, '2026-06-01')).toBe('active');
+    // 7595a9c5 (8 Dec 2026): the probation end passing is not a confirmation; until one is recorded they stay on
+    // Probation (before, the passed provisional end read Active).
+    expect(deriveEmploymentStatus(emp, '2026-06-01')).toBe('probation');
 
     // an OPEN administrative reporting line to the manager exists
     const [rl] = await owner.db
@@ -208,7 +211,9 @@ describe('hireEmployee — organization + employment info', () => {
   // "Active" on every screen since then regardless of what the column said. Give an intern a provisional end
   // date — which the hire form does by default for anyone with a probation period — and they read Probation,
   // as the case below the next one shows.
-  it('an intern hire with NO provisional date is Active; a type alone no longer implies probation', async () => {
+  // 7595a9c5 (owner request, 8 Dec 2026) amends the paragraph above: Probation lasts until a Confirmation Date is
+  // RECORDED. Neither the type nor a provisional end date decides the status any more; the dates still do.
+  it('an intern hire is on Probation until a Confirmation Date is recorded; a type alone decides nothing', async () => {
     const intern = await hireEmployee(adminCtx(b), {
       person: { fullName: 'Intern Hire', primaryEmail: email() },
       companyId: b.companyId,
@@ -216,9 +221,9 @@ describe('hireEmployee — organization + employment info', () => {
       employmentType: 'intern',
       hiredOn: '2026-05-01',
     });
-    expect(deriveEmploymentStatus(await employmentRow(intern.employmentId), '2026-05-02')).toBe('active');
+    expect(deriveEmploymentStatus(await employmentRow(intern.employmentId), '2026-05-02')).toBe('probation');
 
-    // ...but WITH one, the same intern is on probation until it passes.
+    // WITH a provisional end, the same: on probation, and still on probation after it passes unconfirmed.
     const dated = await hireEmployee(adminCtx(b), {
       person: { fullName: 'Intern Dated', primaryEmail: email() },
       companyId: b.companyId,
@@ -228,7 +233,7 @@ describe('hireEmployee — organization + employment info', () => {
       provisionalEndOn: '2026-08-01',
     });
     expect(deriveEmploymentStatus(await employmentRow(dated.employmentId), '2026-05-02')).toBe('probation');
-    expect(deriveEmploymentStatus(await employmentRow(dated.employmentId), '2026-08-01')).toBe('active');
+    expect(deriveEmploymentStatus(await employmentRow(dated.employmentId), '2026-08-01')).toBe('probation');
 
     const ft = await hireEmployee(adminCtx(b), {
       person: { fullName: 'NoProbation Hire', primaryEmail: email() },
@@ -238,7 +243,9 @@ describe('hireEmployee — organization + employment info', () => {
       hiredOn: '2026-05-01',
       provisionalEndOn: null,
     });
-    // No provisional period at all ⇒ nothing to serve ⇒ Active from day one.
+    // A full-time hire with no provisional period reads exactly as the intern does: Probation until confirmed.
+    expect(deriveEmploymentStatus(await employmentRow(ft.employmentId), '2026-05-02')).toBe('probation');
+    await setEmploymentInfo(adminCtx(b), { employmentId: ft.employmentId, confirmationDate: '2026-05-01' });
     expect(deriveEmploymentStatus(await employmentRow(ft.employmentId), '2026-05-02')).toBe('active');
   });
 

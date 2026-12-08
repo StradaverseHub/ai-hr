@@ -151,9 +151,11 @@ describe('§2 impossible transitions — the priority ladder, pinned by counter-
     expect(deriveEmploymentStatus({ terminatedOn: '2026-01-01', resignationDate: '2026-12-01' }, TODAY)).toBe('resigned');
   });
 
-  it('an employee with no dates at all is Active — never null, never a retired value', () => {
+  // 7595a9c5 (owner request, 8 Dec 2026): Probation until a Confirmation Date is recorded, so no dates at all is
+  // Probation (it was Active).
+  it('an employee with no dates at all is on Probation — never null, never a retired value', () => {
     const st = deriveEmploymentStatus({}, TODAY);
-    expect(st).toBe('active');
+    expect(st).toBe('probation');
     expect(EMPLOYMENT_STATUSES).toContain(st);
   });
 });
@@ -205,6 +207,8 @@ describe('§3 no manual editing — there is no writer, no column, and no parame
   // its own audit record — which is the model the reporter asked for: record what happened, not the label.
   it('blacklist moves the status, and only through its own audited event', async () => {
     const h = await hire('Blacklist One');
+    // Confirmed, so the dates say Active (7595a9c5: a blank Confirmation Date reads Probation).
+    await setEmploymentInfo(adminCtx(b), { employmentId: h.employmentId, confirmationDate: '2026-04-05' });
     const detailBefore = await employeeDetail(adminCtx(b), h.employmentId);
     expect(deriveEmploymentStatus(detailBefore!, TODAY)).toBe('active');
 

@@ -172,9 +172,11 @@ describe('Employee Status sync — one derived status across every payload (5afc
   it('the analytics Employee Status chart tallies the same buckets (no retired stored values)', async () => {
     const d = await workforceDemographics(adminCtx(b), undefined, { asOf: TODAY });
     const counts = new Map(d.byEmploymentStatus.map((r) => [r.name, r.count]));
+    // One employee per bucket, except Probation's three vectors (7595a9c5 adds the unconfirmed and lapsed ones).
     for (const bucket of DB_REACHABLE_STATUSES) {
-      expect(counts.get(bucket), `chart bucket ${bucket}`).toBe(1);
+      expect(counts.get(bucket), `chart bucket ${bucket}`).toBe([...expected.values()].filter((value) => value === bucket).length);
     }
+    expect(counts.get('probation')).toBe(3);
     expect(counts.get('withhold')).toBeUndefined();
     // Nothing outside the derived buckets may reach the chart.
     expect(d.byEmploymentStatus.every((r) => (EMPLOYMENT_STATUSES as readonly string[]).includes(r.name))).toBe(true);
