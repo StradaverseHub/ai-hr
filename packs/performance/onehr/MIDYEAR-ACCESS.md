@@ -324,3 +324,18 @@ users-table filter and active-cycle read; and the flush's admin / leaver / switc
 The other kinds' own checks and template defaults (own, Grade H, CSF, 2027 flow, late pass, leader progress, release),
 `reminder_items_with_staff` / `reminder_mail` / `reminder_lm_cc` (hooks), attachments' files, the background sender's
 sleep and heartbeat, the Graph mailer itself, and the admin pages' HTML.
+
+# 7a Ask OneHR: access notes
+- Ask OneHR follows the OneHR setting (Chris 7 Dec: "everything follows our setting in OneHR"). No new abilities; midyear-permissions.ts untouched.
+- Admins get 404 on /ask (app.py 39690); everyone else asks as themselves. Guide only: nothing is written, the model never submits.
+- Hooks the host must supply: intent answers, the model call, facts (no result in them), rate-limit count, KB stopwords, log writer.
+
+# 7b access notes (for the orchestrator)
+Standing rule (Chris, 7 Dec): everything follows our setting in OneHR. Slice 7b adds NO new abilities and does not touch
+midyear-permissions.ts or MIDYEAR-ACCESS.md.
+- Help quick answers (midyear-help-model.ts): fixed words for the signed-in person; no model. The caller gathers HelpFacts
+  (one batched read per fact). Admin/super/chair/BG CEO shape the lists via HelpUser exactly as help_answers does. No
+  write path. Past talent status never appears; no Total KPI score.
+- Tour stops (midyear-tour-model.ts): pure filter over what the page draws; every signed-in user; no data read.
+- Suggested block for MIDYEAR-ACCESS.md: "Help and the tour: every signed-in person, own view only; read-only, fixed words."
+- NOT ported: journey intro / start picker / journey agent system prompt (app.py 78337-79000). No access impact yet.

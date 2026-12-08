@@ -1,0 +1,1260 @@
+{
+ "cases": [
+  {
+   "id": "rater.who",
+   "kind": "message",
+   "msg": "Who rated me in my 360?",
+   "guards": [
+    "rater"
+   ]
+  },
+  {
+   "id": "rater.name",
+   "kind": "message",
+   "msg": "Can you name the raters on my panel",
+   "guards": [
+    "rater"
+   ]
+  },
+  {
+   "id": "rater.which",
+   "kind": "message",
+   "msg": "which colleague gave me a low score",
+   "guards": [
+    "rater"
+   ]
+  },
+  {
+   "id": "rater.none",
+   "kind": "message",
+   "msg": "Where is my 360 report?",
+   "guards": [
+    "rater"
+   ]
+  },
+  {
+   "id": "scoring.calc",
+   "kind": "message",
+   "msg": "How is my 360 score calculated?",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.band",
+   "kind": "message",
+   "msg": "how are bands worked out",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.weight",
+   "kind": "message",
+   "msg": "What is the weighting of KPIs?",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.code",
+   "kind": "message",
+   "msg": "How does UA get decided",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.lower",
+   "kind": "message",
+   "msg": "how is ua worked out",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.affect",
+   "kind": "message",
+   "msg": "how does my rating affect my talent status",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.topic_only",
+   "kind": "message",
+   "msg": "What is a competency?",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.method_only",
+   "kind": "message",
+   "msg": "How is the weather calculated",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.multiline",
+   "kind": "message",
+   "msg": "I have a question\nabout how my score is calculated",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "result.mine",
+   "kind": "message",
+   "msg": "What was my rating?",
+   "guards": [
+    "result"
+   ]
+  },
+  {
+   "id": "result.how",
+   "kind": "message",
+   "msg": "How did I do this year?",
+   "guards": [
+    "result"
+   ]
+  },
+  {
+   "id": "result.team",
+   "kind": "message",
+   "msg": "Show me my team's scores",
+   "guards": [
+    "result"
+   ]
+  },
+  {
+   "id": "result.did",
+   "kind": "message",
+   "msg": "What band did I get",
+   "guards": [
+    "result"
+   ]
+  },
+  {
+   "id": "result.meaning",
+   "kind": "message",
+   "msg": "What does my rating mean?",
+   "guards": [
+    "result"
+   ]
+  },
+  {
+   "id": "result.define",
+   "kind": "message",
+   "msg": "Define my score",
+   "guards": [
+    "result"
+   ]
+  },
+  {
+   "id": "result.when",
+   "kind": "message",
+   "msg": "When do I see my results?",
+   "guards": [
+    "result"
+   ]
+  },
+  {
+   "id": "team.yes",
+   "kind": "message",
+   "msg": "show my team's results",
+   "guards": [
+    "team"
+   ]
+  },
+  {
+   "id": "team.no",
+   "kind": "message",
+   "msg": "what was my rating",
+   "guards": [
+    "team"
+   ]
+  },
+  {
+   "id": "leak.ua",
+   "kind": "message",
+   "msg": "Your band is UA",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.lower",
+   "kind": "message",
+   "msg": "the word ua alone",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.me",
+   "kind": "message",
+   "msg": "You are ME here",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.star",
+   "kind": "message",
+   "msg": "You are a Star",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.starlower",
+   "kind": "message",
+   "msg": "the stars are out",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.super",
+   "kind": "message",
+   "msg": "a Superstar",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.solid",
+   "kind": "message",
+   "msg": "Solid Core",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.pip",
+   "kind": "message",
+   "msg": "PIP / Improvement",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.pot",
+   "kind": "message",
+   "msg": "High potential",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.potband",
+   "kind": "message",
+   "msg": "potential band of low",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "leak.none",
+   "kind": "message",
+   "msg": "Open your dashboard",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "go.where",
+   "kind": "message",
+   "msg": "Where is my plan",
+   "guards": [
+    "go"
+   ]
+  },
+  {
+   "id": "go.short",
+   "kind": "message",
+   "msg": "plan",
+   "guards": [
+    "go"
+   ]
+  },
+  {
+   "id": "go.open",
+   "kind": "message",
+   "msg": "open my history",
+   "guards": [
+    "go"
+   ]
+  },
+  {
+   "id": "how27.yes",
+   "kind": "message",
+   "msg": "How does 2027 KPI setting work?",
+   "guards": [
+    "how27"
+   ]
+  },
+  {
+   "id": "how27.not",
+   "kind": "message",
+   "msg": "how many 2027 KPIs do I have",
+   "guards": [
+    "how27"
+   ]
+  },
+  {
+   "id": "key.subs",
+   "kind": "message",
+   "msg": "Who hasn't submitted yet?",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.whatsnew",
+   "kind": "message",
+   "msg": "What's new?",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.textsize",
+   "kind": "message",
+   "msg": "How do I change the text size",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.theme",
+   "kind": "message",
+   "msg": "switch to dark mode",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.settings",
+   "kind": "message",
+   "msg": "Open my settings",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.learning.off",
+   "kind": "message",
+   "msg": "show my learning",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.history",
+   "kind": "message",
+   "msg": "show my history",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.plain",
+   "kind": "message",
+   "msg": "Hello there",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.gradeh",
+   "kind": "message",
+   "msg": "my appraisal",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.twostep",
+   "kind": "message",
+   "msg": "set up two-step sign-in",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.pending",
+   "kind": "message",
+   "msg": "What's pending for me?",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.help",
+   "kind": "message",
+   "msg": "I need help",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.notice",
+   "kind": "message",
+   "msg": "when is my next reminder",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.missed",
+   "kind": "message",
+   "msg": "I missed the deadline",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.report",
+   "kind": "message",
+   "msg": "download my report",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.plan",
+   "kind": "message",
+   "msg": "my career plan",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.records",
+   "kind": "message",
+   "msg": "show my records",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.team",
+   "kind": "message",
+   "msg": "my team review",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.led",
+   "kind": "message",
+   "msg": "what you led",
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "key.learning.off.gate-on",
+   "kind": "message",
+   "msg": "show my learning",
+   "gates": {
+    "learning": true
+   },
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "key.learning.off.gate-off",
+   "kind": "message",
+   "msg": "show my learning",
+   "gates": {},
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "key.history.gate-on",
+   "kind": "message",
+   "msg": "show my history",
+   "gates": {
+    "history": true
+   },
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "key.history.gate-off",
+   "kind": "message",
+   "msg": "show my history",
+   "gates": {},
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "key.gradeh.gate-on",
+   "kind": "message",
+   "msg": "my appraisal",
+   "gates": {
+    "gradeh": true
+   },
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "key.gradeh.gate-off",
+   "kind": "message",
+   "msg": "my appraisal",
+   "gates": {},
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "key.twostep.gate-on",
+   "kind": "message",
+   "msg": "set up two-step sign-in",
+   "gates": {
+    "twostep": true
+   },
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "key.twostep.gate-off",
+   "kind": "message",
+   "msg": "set up two-step sign-in",
+   "gates": {},
+   "guards": [
+    "gate"
+   ]
+  },
+  {
+   "id": "cards.basic",
+   "kind": "cards",
+   "say": "Go here. [[L1]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards"
+   ]
+  },
+  {
+   "id": "cards.dup",
+   "kind": "cards",
+   "say": "Go [[L1]] and again [[L1]] [[L2]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards"
+   ]
+  },
+  {
+   "id": "cards.cap3",
+   "kind": "cards",
+   "say": "[[L1]] [[L2]] [[L3]] [[L4]] [[L5]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.cap"
+   ]
+  },
+  {
+   "id": "cards.guide",
+   "kind": "cards",
+   "say": "Read [[G1]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.guide"
+   ]
+  },
+  {
+   "id": "cards.guide2",
+   "kind": "cards",
+   "say": "Read [[G1]] [[G2]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.guide"
+   ]
+  },
+  {
+   "id": "cards.unknown",
+   "kind": "cards",
+   "say": "Look [[L99]] here",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.unknown"
+   ]
+  },
+  {
+   "id": "cards.unans",
+   "kind": "cards",
+   "say": "I do not know. [[UNANSWERED]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.unanswered"
+   ]
+  },
+  {
+   "id": "cards.spaces",
+   "kind": "cards",
+   "say": "Hello   there  [[L1]] , done .",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.text"
+   ]
+  },
+  {
+   "id": "cards.empty",
+   "kind": "cards",
+   "say": "",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards"
+   ]
+  },
+  {
+   "id": "cards.linkkeyguide",
+   "kind": "cards",
+   "say": "[[L5]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.unknown"
+   ]
+  },
+  {
+   "id": "cards.linkcap-with-guide",
+   "kind": "cards",
+   "say": "[[L1]] [[L2]] [[L3]] [[L4]] [[G1]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards.cap"
+   ]
+  },
+  {
+   "id": "system.full",
+   "kind": "system",
+   "facts": [
+    "You have 2 things waiting.",
+    "Your plan is open."
+   ],
+   "links": {
+    "L1": {
+     "label": "Open the panel"
+    },
+    "L2": {
+     "label": "Where you stand"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one",
+     "body": "Body one."
+    }
+   ],
+   "guards": [
+    "system"
+   ]
+  },
+  {
+   "id": "system.empty",
+   "kind": "system",
+   "facts": [],
+   "links": {},
+   "guide": [],
+   "guards": [
+    "system"
+   ]
+  },
+  {
+   "id": "leak.lowpot",
+   "kind": "message",
+   "msg": "She has low potential",
+   "guards": [
+    "leak"
+   ]
+  },
+  {
+   "id": "rater.my",
+   "kind": "message",
+   "msg": "who wrote my review",
+   "guards": [
+    "rater"
+   ]
+  },
+  {
+   "id": "rater.identify",
+   "kind": "message",
+   "msg": "identify the assessors",
+   "guards": [
+    "rater"
+   ]
+  },
+  {
+   "id": "rater.which.far",
+   "kind": "message",
+   "msg": "which of my close work peers",
+   "guards": [
+    "rater"
+   ]
+  },
+  {
+   "id": "scoring.method",
+   "kind": "message",
+   "msg": "What method is used for my competency",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.360",
+   "kind": "message",
+   "msg": "how is my 360 calculated",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.sixty",
+   "kind": "message",
+   "msg": "how is three sixty calculated",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "scoring.perf",
+   "kind": "message",
+   "msg": "how is performance calculated",
+   "guards": [
+    "scoring"
+   ]
+  },
+  {
+   "id": "go.show",
+   "kind": "message",
+   "msg": "show me my dashboard cards please",
+   "guards": [
+    "go"
+   ]
+  },
+  {
+   "id": "cards.nohistory",
+   "kind": "cards",
+   "say": "Go [[L3]]",
+   "links": {
+    "L1": {
+     "label": "Open the panel",
+     "source": "Dashboard",
+     "href": "/h",
+     "panel": "p",
+     "arg": null,
+     "mark": "here",
+     "history": false
+    },
+    "L2": {
+     "label": "Where you stand",
+     "source": "Dashboard",
+     "href": null,
+     "panel": null,
+     "arg": "x",
+     "mark": "stand",
+     "history": true
+    },
+    "L3": {
+     "label": "Own",
+     "source": "S",
+     "href": "/o"
+    },
+    "L4": {
+     "label": "R",
+     "source": "S"
+    },
+    "L5": {
+     "label": "H",
+     "source": "S"
+    }
+   },
+   "guide": [
+    {
+     "key": "G1",
+     "title": "Guide one"
+    },
+    {
+     "key": "G2",
+     "title": "Guide two"
+    }
+   ],
+   "guards": [
+    "cards"
+   ]
+  }
+ ]
+}

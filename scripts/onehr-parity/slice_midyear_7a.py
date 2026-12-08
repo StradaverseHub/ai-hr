@@ -1,0 +1,160 @@
+"""Mid-Year slice 7a: Ask OneHR, the dashboard guide, run as OneHR's REAL code.
+
+OneHR's definitions at the baseline (read with `git show <sha>:app.py`, never imported, never run against a database)
+run in a sandbox on synthetic messages. Cases cover the code-side guards of the /ask route (app.py 39690-39795):
+  - the refusal patterns: _ASK_RATER_RE, _ASK_SCORING_RE, _ASK_RESULT_RE / _ASK_MEANING_RE (_ask_wants_result),
+    _ASK_TEAM_RE, _ASK_LEAK_RE (the reply backstop), _ASK_GO_RE;
+  - _ask_cards / _ask_card (markers -> cards; unknown markers dropped);
+  - the intent key choice in _ask_intent (39347): the FIRST _ASK_INTENTS row whose pattern matches and whose gate is
+    open. That expression is mirrored here line for line (it is inline in a 350-line function, not a def of its own).
+It also GENERATES packs/performance/onehr/midyear-ask-regex.ts (every _ASK_* pattern source and the _ASK_INTENTS table,
+as the source's own strings), so the TS port never retypes a pattern.
+
+Run:
+  python3 scripts/onehr-parity/slice_midyear_7a.py [--repo <leadership-360-staging>] [--check]
+"""
+import argparse
+import ast
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import slice_a  # noqa: E402
+
+SHA = slice_a.SHA
+CASES_PATH = os.path.join(HERE, "cases-midyear-7a.json")
+FIXTURE_PATH = os.path.join(HERE, "fixtures", "midyear-7a-%s.json" % SHA)
+TS_PATH = os.path.join(HERE, "..", "..", "packs", "performance", "onehr", "midyear-ask-regex.ts")
+
+APP_DEFS = ("_ask_card", "_ask_cards", "_ask_wants_result", "_ask_system")
+APP_CONSTANTS = ("_ASK_RATER_RE", "_ASK_RATER_SAY", "_ASK_SCORING_RE", "_ASK_SCORING_SAY", "_ASK_DECLINE", "_ASK_MARK_RE",
+                 "_ASK_RESULT_RE", "_ASK_MEANING_RE", "_ASK_TEAM_RE", "_ASK_LEAK_RE", "_ASK_GO_RE", "_ASK_INTENTS",
+                 "ASK_MARKS", "_AGENT_SCOPE_GUARD", "_ASK_HOW27_NOT_RE", "_ASK_HOW27_RE", "_ASK_CHAIR_LEADERS_RE", "_ASK_CHAIR_360_RE",
+                 "_ASK_CHAIR_INSIGHT_RE", "_ASK_CHAIR_MOST_RE", "_ASK_CHAIR_GO_RE", "_ASK_CHAIR_GROUP_RE")
+# the patterns the TS port compiles (name -> flags are read from the source)
+RE_NAMES = tuple(n for n in APP_CONSTANTS if n.endswith("_RE") and n != "_ASK_INTENTS")
+
+
+def load(repo):
+    app = slice_a.git_show(repo, SHA, "app.py")
+    a, order = slice_a.pick(app, APP_DEFS, APP_CONSTANTS)
+    return {"app": a, "order": order, "fileSha256": {"app.py": slice_a.sha256(app)}}
+
+
+def namespace(src, mutate=None):
+    """Exec the picked definitions in source order. `mutate` = (name, old, new): one textual change to one definition
+    (falsification); refused unless `old` occurs exactly once in it."""
+    ns = {"re": re, "_today_myt": lambda: __import__("datetime").date(2026, 12, 8)}
+    for name in src["order"]:
+        seg = src["app"][name][1]
+        if mutate and mutate[0] == name:
+            if seg.count(mutate[1]) != 1:
+                raise SystemExit("mutation target not unique in %s: %r" % (name, mutate[1]))
+            seg = seg.replace(mutate[1], mutate[2])
+        exec(compile(seg, "<%s>" % name, "exec"), ns)
+    return ns
+
+
+def intent_key(ns, msg, gates):
+    """app.py 39347, mirrored: the first _ASK_INTENTS row that matches with its gate open."""
+    return next((k for k, rx in ns["_ASK_INTENTS"] if rx.search(msg) and (k != "learning" or gates.get("learning"))
+                 and (k != "history" or gates.get("history"))
+                 and (k != "twostep" or gates.get("twostep"))
+                 and (k != "gradeh" or gates.get("gradeh"))), None)
+
+
+def derive(src, cases, mutate=None):
+    ns = namespace(src, mutate)
+    out = {}
+    for c in cases["cases"]:
+        k = c["kind"]
+        if k == "message":
+            m = c["msg"]
+            out[c["id"]] = {
+                "rater": bool(ns["_ASK_RATER_RE"].search(m)), "scoring": bool(ns["_ASK_SCORING_RE"].search(m)),
+                "result": ns["_ask_wants_result"](m), "team": bool(ns["_ASK_TEAM_RE"].search(m)),
+                "leak": bool(ns["_ASK_LEAK_RE"].search(m)), "go": bool(ns["_ASK_GO_RE"].search(m)),
+                "how27": bool(ns["_ASK_HOW27_RE"].search(m)) and not ns["_ASK_HOW27_NOT_RE"].search(m),
+                "key": intent_key(ns, m, c.get("gates") or {})}
+        elif k == "cards":
+            text, cards, unanswered = ns["_ask_cards"](c["say"], c["links"], c["guide"])
+            out[c["id"]] = {"text": text, "cards": cards, "unanswered": unanswered}
+        elif k == "system":
+            out[c["id"]] = ns["_ask_system"](None, None, c["facts"], c["links"], c["guide"])
+        else:
+            raise SystemExit("unknown kind " + k)
+    out["__texts__"] = {"rater": ns["_ASK_RATER_SAY"], "scoring": ns["_ASK_SCORING_SAY"], "decline": ns["_ASK_DECLINE"],
+                        "marks": list(ns["ASK_MARKS"])}
+    return out
+
+
+def ts_regex_file(src):
+    """The pattern sources, as the source's own strings, for TypeScript."""
+    lines = ["// GENERATED by scripts/onehr-parity/slice_midyear_7a.py from OneHR %s app.py; never hand-edited." % SHA,
+             "// Each entry is [python pattern source, flags]; compile with pyRe (i = re.I, s = re.S).",
+             "export type PyPattern = readonly [src: string, flags: string];", ""]
+
+    def pat(call, seg):
+        s = ast.literal_eval(call.args[0])
+        fl = ast.get_source_segment(seg, call.args[1]) if len(call.args) > 1 else ""
+        return [s, "".join(f for f, t in (("i", "re.I"), ("s", "re.S")) if t in fl)]
+    lines.append("export const ASK_PATTERNS: Readonly<Record<string, PyPattern>> = {")
+    for n in RE_NAMES:
+        seg = src["app"][n][1]
+        call = ast.parse(seg).body[0].value
+        lines.append("  %s: %s," % (json.dumps(n), json.dumps(pat(call, seg))))
+    lines.append("};")
+    lines.append("")
+    seg = src["app"]["_ASK_INTENTS"][1]
+    tup = ast.parse(seg).body[0].value
+    lines.append("export const ASK_INTENTS: readonly (readonly [key: string, src: string, flags: string])[] = [")
+    for el in tup.elts:
+        key = ast.literal_eval(el.elts[0])
+        s, fl = pat(el.elts[1], seg)
+        lines.append("  [%s, %s, %s]," % (json.dumps(key), json.dumps(s), json.dumps(fl)))
+    lines.append("];")
+    return "\n".join(lines) + "\n"
+
+
+def provenance(src):
+    return {"onehrCommit": SHA, "fileSha256": src["fileSha256"],
+            "definitions": {"%s@%s" % (n, SHA): {"file": "app.py", "line": src["app"][n][0],
+                                                  "sourceSha256": slice_a.sha256(src["app"][n][1])} for n in src["order"]}}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", default=os.environ.get("ONEHR_REPO", slice_a.DEFAULT_REPO))
+    ap.add_argument("--check", action="store_true")
+    args = ap.parse_args(argv)
+    src = load(args.repo)
+    with open(CASES_PATH) as f:
+        cases = json.load(f)
+    res = derive(src, cases)
+    texts = res.pop("__texts__")
+    doc = {"comment": "Generated by slice_midyear_7a.py from OneHR's own code; never hand-edited.",
+           "provenance": provenance(src), "texts": texts,
+           "results": [{"id": c["id"], "expected": res[c["id"]]} for c in cases["cases"]]}
+    ts = ts_regex_file(src)
+    if args.check:
+        with open(FIXTURE_PATH) as f:
+            old = json.load(f)
+        if any(old.get(k) != doc[k] for k in ("results", "provenance", "texts")) or open(TS_PATH).read() != ts:
+            print("slice midyear 7a fixture or regex file differs from a fresh derive")
+            return 1
+        print("slice midyear 7a fixture matches (%d cases)" % len(doc["results"]))
+        return 0
+    with open(FIXTURE_PATH, "w") as f:
+        json.dump(doc, f, indent=1)
+        f.write("\n")
+    with open(TS_PATH, "w") as f:
+        f.write(ts)
+    print("wrote %s (%d cases) and %s" % (FIXTURE_PATH, len(doc["results"]), TS_PATH))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

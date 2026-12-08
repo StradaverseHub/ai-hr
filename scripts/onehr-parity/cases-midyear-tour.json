@@ -1,0 +1,274 @@
+{
+ "comment": "Synthetic pages: a node count per selector, phone, running, f27 and chat flags. No real data.",
+ "cases": [
+  {
+   "id": "staff_running",
+   "world": {
+    "running": true,
+    "present": {
+     ".topbar": 1,
+     ".od-rhd": 1,
+     ".od-here": 1,
+     ".od-res": 1,
+     ".od-stand": 1,
+     ".od-hist": 1,
+     "#acct-trigger": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "staff_idle",
+   "world": {
+    "running": false,
+    "present": {
+     ".topbar": 1,
+     ".od-rail": 1,
+     ".od-here": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "staff_flow27_off",
+   "world": {
+    "running": true,
+    "f27": "0",
+    "present": {
+     ".topbar": 1,
+     ".od-here": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "staff_flow27_on",
+   "world": {
+    "running": true,
+    "f27": "1",
+    "present": {
+     ".topbar": 1,
+     ".od-here": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "csf_signing_only",
+   "world": {
+    "csf": true,
+    "present": {
+     ".tb-sw": 1,
+     ".topbar": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "csf_both",
+   "world": {
+    "present": {
+     ".tb-sw": 1,
+     ".topbar": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "chair_page",
+   "world": {
+    "running": true,
+    "present": {
+     ".topbar": 1,
+     ".ec-top": 1,
+     "#ask-panel.ecp": 1,
+     "[data-chair-insight]": 1,
+     ".ec-bgs": 1,
+     "[data-chair-step=\"leaders\"]": 1,
+     ".od-rhd": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "chair_no_ec",
+   "world": {
+    "present": {
+     "#ask-panel.ecp": 1,
+     "[data-chair-insight]": 1,
+     ".ec-bgs": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "leader_strip",
+   "world": {
+    "running": true,
+    "present": {
+     ".od-sc": 1,
+     "[data-subs-strip]": 1,
+     "[data-subs-entry]": 1,
+     ".od-bu": 2,
+     ".od-bg": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "leader_od_sc_only_no_page",
+   "world": {
+    "present": {
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "tools_all",
+   "world": {
+    "present": {
+     ".od-trows:not(.od-bu-rows):not(.od-units4)": 3,
+     ".od-tools": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "tools_one_hidden",
+   "world": {
+    "present": {
+     ".od-trows:not(.od-bu-rows):not(.od-units4)": 3,
+     ".od-tools": 1,
+     "#ob-panel": 1
+    },
+    "hidden": {
+     ".od-trows:not(.od-bu-rows):not(.od-units4)#0": true
+    }
+   }
+  },
+  {
+   "id": "tools_all_hidden_first_sel",
+   "world": {
+    "present": {
+     ".od-trows:not(.od-bu-rows):not(.od-units4)": 1,
+     ".od-tools": 2,
+     "#ob-panel": 1
+    },
+    "hidden": {
+     ".od-trows:not(.od-bu-rows):not(.od-units4)#0": true
+    }
+   }
+  },
+  {
+   "id": "first_only_when_not_all",
+   "world": {
+    "present": {
+     ".od-bu": 2,
+     ".od-bg": 2,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "fallback_second_selector",
+   "world": {
+    "present": {
+     ".od-bg": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "planc_both",
+   "world": {
+    "present": {
+     ".od-planc:not(.is-ownref)": 1,
+     ".od-planc.is-ownref": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "csf_cards_all",
+   "world": {
+    "present": {
+     "#csf-dash-card": 1,
+     "#csf-review-card": 1,
+     "#csf-bg-card": 1,
+     "#csf-exco-card": 1,
+     "#csf-health-card": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "phone_foot",
+   "world": {
+    "phone": true,
+    "present": {
+     ".topbar": 1,
+     "#ob-panel": 1,
+     ".od-askfoot": 1
+    }
+   }
+  },
+  {
+   "id": "phone_foot_missing",
+   "world": {
+    "phone": true,
+    "present": {
+     ".topbar": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "desktop_with_foot",
+   "world": {
+    "present": {
+     "#ob-panel": 1,
+     ".od-askfoot": 1
+    }
+   }
+  },
+  {
+   "id": "chat_history_on",
+   "world": {
+    "chat": true,
+    "present": {
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "chat_history_off",
+   "world": {
+    "present": {
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "empty_page",
+   "world": {
+    "present": {}
+   }
+  },
+  {
+   "id": "gh_csf_rest",
+   "world": {
+    "present": {
+     "[data-gh]": 1,
+     ".ghl-card": 1,
+     "#csf-sb": 1,
+     ".vh-exb": 1,
+     "[data-ickin]": 1,
+     ".od-learn": 1,
+     ".od-notin": 1,
+     ".od-led": 1,
+     "#ob-panel": 1
+    }
+   }
+  }
+ ]
+}
