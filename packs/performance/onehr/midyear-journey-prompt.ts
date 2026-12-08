@@ -47,7 +47,7 @@ export function jsonDumps(v: Json): string {
 }
 
 /** `_S27_MAIL_OFF` (app.py 72856). */
-const MAIL_OFF = source.mailOff as ReadonlyArray<readonly [string, string]>;
+const MAIL_OFF = source.mailOff as unknown as ReadonlyArray<readonly [string, string]>;
 
 /** `s27_mail_words` (app.py 72871): unchanged while the 2027 email switch is on; with it off each email promise reads its no-email words.
  *  OneHR also returns the text as is outside an app context: here the switch is always a fact (`mailOn`). */

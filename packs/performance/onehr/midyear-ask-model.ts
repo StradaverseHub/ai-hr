@@ -51,7 +51,7 @@ export const leakHit = anyOf((ASK_PATTERNS['_ASK_LEAK_RE'] as readonly [string, 
 
 // `_ASK_SCORING_RE` (38072-38080) = (?=.*TOPIC)(?=.*METHOD) with S: topic anywhere AND method anywhere.
 const scoringParts = (() => {
-  const m = /^\(\?=\.\*\((.*)\)\)\(\?=\.\*\((.*)\)\)$/s.exec((ASK_PATTERNS['_ASK_SCORING_RE'] as readonly [string, string])[0]);
+  const m = /^\(\?=\.\*\(([\s\S]*)\)\)\(\?=\.\*\(([\s\S]*)\)\)$/.exec((ASK_PATTERNS['_ASK_SCORING_RE'] as readonly [string, string])[0]);
   if (!m) throw new Error('_ASK_SCORING_RE shape changed');
   return { topic: anyOf(m[1] as string), method: anyOf(m[2] as string) };
 })();
