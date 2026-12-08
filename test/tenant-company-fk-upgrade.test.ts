@@ -391,6 +391,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
  // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
  {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,version:'7',when:1795495008590,tag:'8590_reward_branch_headcount',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1899,6 +1901,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8470 (3a58ec92): payroll_cycle's read rule asks, once per statement, 8210's app.payroll_admin_company_ids() and the
    // cycles of the session's own payslips; the rule's role is the application's.
    {fn:'app.payroll_own_payslip_cycle_ids()',app:true},
+   {fn:'app.reward_branch_people(integer,date)',app:false},
+   {fn:'app.reward_branch_eligibility(integer,date)',app:false},
+   {fn:'app.reward_branch_ratings(integer,date)',app:true},
+   {fn:'app.reward_yer_scope(integer)',app:false},
+   {fn:'app.reward_branch_headcount_people(integer,date,text,uuid,text[],integer)',app:true},
+   {fn:'app.reward_branch_headcounts(integer)',app:false},
+   {fn:'app.reward_branch_headcount_moves(integer,jsonb,jsonb)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

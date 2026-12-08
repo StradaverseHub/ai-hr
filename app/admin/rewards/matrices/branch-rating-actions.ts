@@ -1,12 +1,14 @@
 'use server';
 /** Boards 36a2e10b + a40dcebd — Matrices › Branch factors › Branch performance rating table: save the edited rows,
- * copy the previous year's branch list, preview an upload and save its accepted rows. The page's client component
+ * copy the previous year's branch list, preview an upload and save its accepted rows. Board 6035dd7a: read one page of
+ * the people a headcount counts for the side panel (null when the viewer may see the numbers only). The page's client component
  * calls these and refreshes; the service and its database definers re-check authority, rows and locks every time, and
  * an upload is classified again on the server from the same file when it is saved (the preview is never trusted). */
 import {ZodError} from 'zod';
 import {getTranslations} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
-import {copyRewardBranchRatings,previewRewardBranchRatingUpload,saveRewardBranchRatings,RewardBranchError} from '@/packs/rewards/service';
+import {copyRewardBranchRatings,previewRewardBranchRatingUpload,rewardBranchHeadcountPeople,saveRewardBranchRatings,RewardBranchError,
+ type RewardBranchHeadcountKind,type RewardBranchHeadcountPage} from '@/packs/rewards/service';
 import type {BranchRatingUploadPreview} from '@/packs/rewards/branch-ratings-model';
 
 export type BranchActionResult<T>={ok:true;value:T}|{ok:false;error:string};
@@ -38,4 +40,8 @@ export async function saveBranchRatingUploadAction(year:number,csv:string,reason
   const saved=await saveRewardBranchRatings(s,{year,rows,source:'upload',reason});
   return{changed:saved.changed,queued:!!saved.jobId};
  });
+}
+export async function branchHeadcountPeopleAction(year:number,kind:RewardBranchHeadcountKind,branchId:string|null,after:[string,string,string]|null)
+ :Promise<BranchActionResult<RewardBranchHeadcountPage|null>>{
+ return run(async()=>rewardBranchHeadcountPeople(await getBrowserCommandSession(),{year,kind,branchId,after}));
 }
