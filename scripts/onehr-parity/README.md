@@ -283,3 +283,26 @@ Service: `core-read-service.ts` (My KPIs, My team, Leader, admin KPI list, three
 port; `core-read-store.ts` is its Postgres side (one `inArray` query a table; the people resolver comes with the HR
 master at the merge). `test/onehr-core-slice-c-service.test.ts` holds the call count fixed from 2 to 300 people and
 fails a per-person mutant.
+
+## Year-End slice 1: the Talent Box move and the super admin's band remark
+
+`yearend_1.py` runs OneHR's own `_talent_box_apply` (L108375), its writers, the Group People row rules, the leader
+ability check and `_super_band_remark_gate` (L46267) at cc994df2 on synthetic rows. Rules of later slices are named
+shims (listed in the script's docstring), each driven by the case's `stubs`.
+
+| File | What it is |
+|---|---|
+| `cases_yearend_1.py` | Writes `cases-yearend-1.json`: 73 move, 29 gate and 47 pure cases, each tagged with its guard. |
+| `fixtures/yearend-1-cc994df2.json` | Derived results and provenance. |
+| `tests/test_yearend_1.py` | Exact re-derivation and 68 source mutants, each caught on its guard; every tag is falsified. |
+
+```bash
+python3 scripts/onehr-parity/yearend_1.py [--check]
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-yearend-1.test.ts
+```
+
+TypeScript: `yearend-talent-move-model.ts`, `yearend-talent-move-service.ts`, `yearend-permissions.ts`. The vitest
+holds all 149 cases and runs 66 TypeScript mutants, one per guard tag.
+
+Finding: the paused WIP model mapped UA/BE x Low/Mid to "PIP"; OneHR's `TALENT_BOX_CATEGORIES` says "PIP/Improvement"
+for all five PIP cells (fixed). A Python `str.split()` / `len()` is ported as whitespace split and code-point length.
