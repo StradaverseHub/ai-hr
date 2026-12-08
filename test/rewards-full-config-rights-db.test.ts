@@ -283,8 +283,9 @@ describe('Data operations without a review seat (8080 sections 8 and 9)',()=>{
   // The Data Centre data check covers the review.
   const check=await rewardCycleDataCheck(hr);
   expect(check).not.toBeNull();
-  // Outside the opted-in operation the review stays closed to the seatless administrator's own reads.
-  expect(await withTenant(hr,tx=>tx.execute(sql`select id from reward_entry where unit_id=${unitId}::uuid`))).toEqual([]);
+  // 8610: the administrator is a whole-group HR Admin (Rewards), and that grant is itself a Rewards role (as it was for
+  // every holder before 8610), so the review's entries are readable to it; a Security Center role alone reads none.
+  expect((await withTenant(hr,tx=>tx.execute(sql`select id from reward_entry where unit_id=${unitId}::uuid`))).length).toBeGreaterThan(0);
  },300_000);
 
  it('keeps a company HR Admin outside its scope and anyone viewing as refused',async()=>{
