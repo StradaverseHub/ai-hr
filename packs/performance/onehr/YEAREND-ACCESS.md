@@ -97,3 +97,18 @@ and not super 403; nobody in scope 403. hod, plain buceo and bgceo throw "arrive
 Ported as-is: the `method == "POST"` test before the classic check never decides (a GET already answers "view"; tags `rs-post-only`,
 `rb-post-only` are equivalent mutants); the `calib_unit_live()` branch is dead, so the business group is the first person's; the window
 hook is recorded twice on a successful route (route, then `groupLockPeople`); `split` of the BU group is not ported.
+
+## Slice 3a-i: Talent Box limit settings (OneHR cc994df2)
+`yearend-tbox-limits-model.ts` (pure rules: allowance, rules norm/problem, scopes, resolve, parse, audit words) and
+`yearend-tbox-limits-service.ts` (the `TbSettingsStore` port over `app_settings`, one batched read per reader, and the writers). Enforcement
+and the `ratioRefusal` hook are slice 3a-ii. Held to `fixtures/yearend-3a-cc994df2.json` (293 cases from OneHR's own 27 defs).
+Quirks ported as-is: `TB_RATIO_DEFAULT_ON = true` (Chris 18 Nov, default on); `tb_limit_moves_on` / `tb_limit_stars_on` are written "0" and never
+read; `get_talent_move_cap()` always returns `(false, 10.0)`; only a missing tick throws (KeyError) in `set_tb_limits` / `set_tb_ratio_scope`;
+`_tb_ratio_pct_ok(true)` is 1.0 while `_tb_allow_pct_ok(true)` is null; `_tb_rules_norm` takes negative ints from JSON numbers but refuses negative
+strings, accepts 1-6 digit strings and refuses 7; `_tb_limit_figure(null)` says "must be a number", "NaN"/"Infinity" get the range message;
+`tb_rules_allow` is 0 for headcount <= 0, falls back to the last rule when none covers it, and is 1 with no rules; a gradeh save stores no `pct`
+and the gradeh kind always reads the code's default shares.
+Known divergences, untested: `round(x, 9)` ties (Python half-even vs JS) are unreachable in practice; a JSON `3.0` is an integer in JS, a float in Python.
+The older `talentMoveAllowance` in `talent-board-model.ts` agrees on ordinary inputs but lacks `round(..., 9)` and the `(pct or 0)` None guard; no older
+settings, rules or scopes port exists; the old files are not rewritten.
+Equivalent mutants (no TS mutant): `rn-row-len`, `rn-row-type`, `rs-scopes-read`, `sn-shape` (reasons in the test's `EQUIVALENT` table).

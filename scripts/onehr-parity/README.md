@@ -359,3 +359,10 @@ gates on synthetic in-memory SQLite worlds (`cases_yearend_2c3.py`, 91 cases: 49
 `test/onehr-yearend-2c3.test.ts` holds `calibResolve` and `groupLockPeopleRoute` to the fixture (a BU group's scalar columns only: OneHR's
 derived people and department maps and `split` are not ported) and runs hand-written TS mutants, each failing a case tagged with its guard.
 `rs-post-only` and `rb-post-only` are equivalent mutants (no TS mutant). hod, plain buceo and bgceo arrive in slice 4.
+
+## Slice 3a-i: Talent Box limit settings
+`yearend_3a.py` runs 27 real OneHR defs (settings, parse, audit words, `talent_move_allowance`) over sqlite `app_settings` worlds
+(`cases_yearend_3a.py`, 293 cases, all guard-tagged) into `fixtures/yearend-3a-cc994df2.json`; `--check` re-derives it.
+`tests/test_yearend_3a.py` runs 198 Python MUTANTS (each changes a tagged case) plus 2 equivalent ones.
+`test/onehr-yearend-3a.test.ts` holds the TS model and service to the fixture, proves one store read per reader, and runs hand-written TS mutants.
+Equivalent TS mutants: `rn-row-len`, `rn-row-type`, `rs-scopes-read`, `sn-shape`. Enforcement is slice 3a-ii.
