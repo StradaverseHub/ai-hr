@@ -1901,6 +1901,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8470 (3a58ec92): payroll_cycle's read rule asks, once per statement, 8210's app.payroll_admin_company_ids() and the
    // cycles of the session's own payslips; the rule's role is the application's.
    {fn:'app.payroll_own_payslip_cycle_ids()',app:true},
+   // 8710 (7595a9c5): Employee Status's recorded confirmation date and the probation review module's own ladder; both
+   // pure, and the application reads both (the status twin and the review intake count).
+   {fn:'app.employment_status_confirmation_date(date,date)',app:true},
+   {fn:'app.probation_review_status_on(timestamp with time zone,date,date,date,date,date,date,date,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
