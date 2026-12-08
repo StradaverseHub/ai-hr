@@ -46,6 +46,7 @@ import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule} from './harness';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {PROJECT_INSTALLED_OWNERSHIP} from './helpers/installed-owner-projection';
 import {assertRestrictedOwnerPayrollRuntime} from './helpers/restricted-owner-payroll-runtime';
+import {expectUploadReaderRefusal,migrateRestrictedWithUploadReaderStep} from './helpers/upload-reader-prerequisite';
 
 type Entry={idx:number;version:string;when:number;tag:string;breakpoints:boolean};
 type Notice={severity:string;code:string;message:string};
@@ -364,7 +365,11 @@ it('applies every migration above main as the restricted ai_hr_owner login on th
   const [login]=await restricted.unsafe<{session:string;current:string;role:string}[]>(`SELECT session_user::text AS session,current_user::text AS current,current_setting('role') AS role`);
   expect(login).toEqual({session:OWNER,current:OWNER,role:'none'});
   let refused:unknown;
-  try{await migrate(drizzle(restricted),{migrationsFolder:'db/migrations'});}catch(error){refused=error;}
+  // 8690 replaces a definer of the confined upload reader: without the installation DBA's prerequisite it refuses; with
+  // it (verbatim, inside 8690's own transaction, revoked before COMMIT) it applies as ai_hr_owner. Everything else runs
+  // through the literal restricted login.
+  await expectUploadReaderRefusal(observer);
+  try{await migrateRestrictedWithUploadReaderStep(restricted,observer,folder,journal);}catch(error){refused=error;}
   if(refused){
    // List every refusing migration: apply each one alone as the owner on a fresh copy, and where it is refused,
    // apply it as the superuser and hand its objects to the owner, so later migrations meet the installed shape.
