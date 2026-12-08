@@ -1,3 +1,62 @@
+# Rewards notice recipients and current-source grade join, 8 December 2026
+
+Reserve `8670_reward_recipient_rules`, journal index `12070`, timestamp `1795495008670`, SQL SHA-256
+`6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f`. Slot assigned by the board-round coordinator
+(8 December 2026). Built on main `9118c8f024`, whose journal ends at `8510` (index `11910`). `8530` to `8650` are
+reserved by other open branches; 8670 applies after all of them. `8610_reward_access_single_owner`
+(`claude/rewards-access-6b85f06a`) restates `app.reward_config_change_recipients` and `app.reward_data_sync_recipients`:
+if it lands first, this migration's body guard refuses and must be regenerated against 8610's bodies; if this lands
+first, 8610 must keep the new rules (`test/reward-recipient-rules-db.test.ts` fails otherwise). Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after
+8670 is applied would be silently skipped. Applies as the restricted owner.
+
+Function bodies only, each guarded by its exact installed source: four Rewards recipient functions use one
+still-employed rule (`terminated_on` empty or later than today in Kuala Lumpur), two of them also leave out users whose
+login is blocked, and `app.reward_current_source` binds its `job_grade` join to the employment's tenant.
+`app.reward_upload_checker_recipients` keeps the old rule: it belongs to the confined role
+`ai_hr_reward_upload_reader` (2208), which the restricted owner cannot replace without a role-membership change. No table,
+column, policy, grant, index or data change; no Access configuration lock. This entry carries no deployment authority.
+
+# Board 87757bca: publish Group structure mapping changes in the background, 8 December 2026
+
+Reserve `8630_group_structure_background_publish`, journal index `12030`, timestamp `1795495008630`, SQL SHA-256
+`7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75`. Slot assigned by the board-round coordinator (8 December 2026; 8640 also held). Built on
+`claude/group-structure-restore-bdaae643` `a4fae89cd7` (8430 and 8450 not yet on main). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8630
+is applied would be silently skipped. Applies as the restricted owner. Decision record:
+[ADR 2026-12-08](adr/2026-12-08-group-structure-background-publish.md).
+
+Adds the owner-only table `company_organisation_publication` (RLS enabled, no application grant; one unfinished
+publication per tenant by a partial unique index) and the `company_organisation_publication` bulk-job kind (exclusive
+per tenant, default lane). New definers: `company_organisation_publication_start`, `_retry`, `_job`, `_plan`, `_step`,
+`_record`, `_finish`, `company_organisation_run_report_rows` (application) and the internal
+`company_org_publication_job_run`. Restates `company_organisation_run_view` (adds `publishing`, the publication's
+progress and `publishBlocked`) and `begin_company_organisation_publication` (refuses while a publication is updating
+employees) from their exact 2126 sources. No existing column, constraint, policy or row changes; no Access-exclusive
+lock. This entry carries no deployment authority.
+
+# Board 6035dd7a: Branch performance rating headcount from employee records, 8 December 2026
+
+Reserve `8590_reward_branch_headcount`, journal index `11990`, timestamp `1795495008590`, SQL SHA-256
+`1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8`. Slot assigned by the board-round coordinator (8 December 2026; 8600 also reserved
+for this lane, unused). Built on main `9cb44fe8be` and merged with main `9118c8f024`, whose journal ends at `8510`
+(index `11910`). Every employment read in its functions filters voided rows (8490 + 8510), as
+`test/reward-voided-employment-inventory-db.test.ts` requires. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Function bodies only, each owned by the migration owner: new internal definers `app.reward_branch_people`,
+`app.reward_branch_eligibility`, `app.reward_yer_scope`, `app.reward_branch_headcounts`,
+`app.reward_branch_headcount_moves`; new application reads `app.reward_branch_ratings(integer,date)` and
+`app.reward_branch_headcount_people`; `CREATE OR REPLACE` of the 8290 `app.reward_branch_ratings(integer)`,
+`app.reward_yer_population`, `app.reward_yer_branches`, `app.reward_yer_branch_save`, `app.reward_yer_copy`,
+`app.reward_unit_branch_facts` and the 8410 `app.reward_cycle_readiness`. No table, column, index, policy, existing
+grant or data change; no backfill; no Access-exclusive lock.
+
+Ordering with 8510 (now on main, applied on staging): 8510 patches the installed
+`app.reward_cycle_readiness` behind a SHA-256 guard of its 8410 body. 8590 restates that function with 8510's one
+`voided_at IS NULL` anchor already in it, so 8510 must apply before 8590 (journal order does this); if 8510 were
+renumbered above 8590 its guard would refuse. This entry carries no deployment authority.
+
 # Board 3a58ec92: employment never adds admin access; payroll_cycle reads for payroll administrators, 7 December 2026
 
 Reserve `8470_payroll_cycle_admin_read`, journal index `11870`, timestamp `1795495008470`, SQL SHA-256

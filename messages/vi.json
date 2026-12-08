@@ -41339,8 +41339,9 @@
     "reason": "Lý do quyết định",
     "approve": "Duyệt đúng bản xem trước",
     "reject": "Từ chối đề xuất",
-    "processHint": "Tiếp tục điểm kiểm tra theo lô giới hạn. Khi mọi dòng đã chuẩn bị, công bố và chiếu phân công gốc cùng được ghi trong một giao dịch. Thử lại không công bố hai lần.",
-    "continue": "Tiếp tục thao tác đã duyệt",
+    "publishHint": "Khi công bố, cấu trúc mới áp dụng ngay từ ngày hiệu lực. Sau đó từng nhân viên bị ảnh hưởng được cập nhật ở chế độ nền theo từng lô nhỏ; bạn có thể rời trang này và công việc vẫn tiếp tục.",
+    "publishBlocked": "Một thay đổi cấu trúc Tập đoàn khác vẫn đang cập nhật nhân viên. Bạn có thể công bố thay đổi này khi việc đó hoàn tất.",
+    "publish": "Công bố",
     "employee": "Nhân viên",
     "before": "Trước",
     "after": "Sau",
@@ -41349,6 +41350,28 @@
     "previous": "Trước",
     "next": "Tiếp",
     "export": "Tải báo cáo đầy đủ",
+    "publication": {
+      "title": "Cập nhật nhân viên",
+      "progress": "Đã cập nhật {updated, number} / {total, number} nhân viên",
+      "failedCount": "{count, number} không thể cập nhật",
+      "status": {
+        "queued": "Cấu trúc mới áp dụng từ {date}. Đang chờ dịch vụ nền bắt đầu cập nhật nhân viên; trang này tự làm mới.",
+        "running": "Cấu trúc mới áp dụng từ {date}. Nhân viên được cập nhật ở chế độ nền theo từng lô nhỏ; bạn có thể rời trang này. Trang tự làm mới.",
+        "stopped": "Việc cập nhật nhân viên đã dừng trước khi hoàn tất. Thử lại nhân viên lỗi chỉ cập nhật những nhân viên còn lại; không ai bị cập nhật hai lần.",
+        "finished": "Mọi nhân viên đã được xử lý. Báo cáo và lịch sử đã hoàn tất."
+      },
+      "failuresTitle": "Nhân viên chưa được cập nhật",
+      "employee": "Nhân viên",
+      "company": "Công ty",
+      "reason": "Lý do",
+      "retry": "Thử lại nhân viên lỗi",
+      "refused": {
+        "worker": "Dịch vụ nền không chạy nên chưa có gì được công bố. Hãy nhờ quản trị viên khởi động dịch vụ, rồi công bố lại.",
+        "busy": "Một thay đổi cấu trúc Tập đoàn khác vẫn đang cập nhật nhân viên. Chưa có gì thay đổi; hãy công bố thay đổi này khi việc đó hoàn tất.",
+        "nothing": "Mọi nhân viên đã được cập nhật. Chưa có gì thay đổi.",
+        "installing": "Tính năng này vẫn đang được cài đặt. Chưa có gì được công bố. Hãy thử lại sau vài phút."
+      }
+    },
     "counts": {
       "total": "Tổng",
       "changed": "Đã đổi",
@@ -41361,6 +41384,7 @@
       "prepared": "Chờ duyệt độc lập",
       "approved": "Đã duyệt — sẵn sàng chuẩn bị",
       "staging": "Đang chuẩn bị — chưa đổi dữ liệu hiển thị",
+      "publishing": "Đang công bố — đang cập nhật nhân viên",
       "published": "Đã công bố",
       "stale": "Lỗi thời — tạo bản xem trước mới",
       "rejected": "Đã từ chối",
@@ -43356,6 +43380,20 @@
         "cancelled": {
           "title": "Đã hủy gắn nhãn Đơn vị kinh doanh",
           "body": "Mở Tổ chức để bắt đầu gắn nhãn lại."
+        }
+      },
+      "companyOrganisationPublication": {
+        "completed": {
+          "title": "Đã cập nhật nhân viên theo cấu trúc Tập đoàn",
+          "body": "Mọi nhân viên của thay đổi cấu trúc Tập đoàn đã công bố đã được xử lý. Mở Cấu trúc Tập đoàn để xem báo cáo."
+        },
+        "failed": {
+          "title": "Cập nhật cấu trúc Tập đoàn đã dừng",
+          "body": "Một số nhân viên chưa được cập nhật. Mở Cấu trúc Tập đoàn và dùng Thử lại nhân viên lỗi."
+        },
+        "cancelled": {
+          "title": "Cập nhật cấu trúc Tập đoàn đã dừng",
+          "body": "Mở Cấu trúc Tập đoàn và dùng Thử lại nhân viên lỗi để cập nhật số còn lại."
         }
       },
       "rewardBranchRecalc": {
@@ -51720,6 +51758,60 @@
     "ratingsOnly": "Xếp hạng hiệu suất chi nhánh, chỉ xem."
   },
   "rewardBranchRatings": {
+    "bonusEligible": "Đủ điều kiện thưởng",
+    "headcountFor": "Xem {count, number} người được tính cho {branch}",
+    "emptyHint": "Không có nhân viên: có thể lưu trữ",
+    "count": {
+      "provisional": "Tạm tính · tính đến {date}, chốt vào {final}",
+      "final": "Đã chốt · tính đến {date}",
+      "how": "Số nhân viên được tính từ hồ sơ nhân viên: nhân viên đang làm việc của công ty ở dòng này có YER Branch là chi nhánh này. YER Branch của một người là giá trị trong Data Centre, nếu không có thì là chi nhánh trên hồ sơ nhân viên."
+    },
+    "untagged": {
+      "title": "Nhân viên trong các công ty áp dụng hệ số chi nhánh chưa có YER Branch: {count, number}",
+      "seeWho": "Xem danh sách",
+      "tag": "Gán trong Data Centre",
+      "help": "Họ không thể nhận hệ số chi nhánh, nên bản xét duyệt của công ty không thể gửi cho đến khi họ được gán."
+    },
+    "check": {
+      "matches": "Đối chiếu: số theo chi nhánh {tagged, number} + chưa gán {untagged, number} = {total, number} nhân viên đang làm việc trong các công ty áp dụng hệ số chi nhánh",
+      "differs": "Đối chiếu: số theo chi nhánh {tagged, number} + chưa gán {untagged, number} = {sum, number}, nhưng có {total, number} nhân viên đang làm việc trong các công ty áp dụng hệ số chi nhánh",
+      "ok": "Khớp",
+      "bad": "Không khớp",
+      "cross": "{count, number} người có YER Branch trong Data Centre thuộc chi nhánh của công ty khác, nên không được tính ở bên nào",
+      "help": "Nếu hai bên khác nhau, dòng này chuyển sang màu đỏ và liệt kê những người chỉ được tính ở một bên (ví dụ: được gán cho chi nhánh của công ty khác)."
+    },
+    "panel": {
+      "title": "{branch} · {count, number} người",
+      "untaggedTitle": "Chưa có YER Branch · {count, number} người",
+      "crossTitle": "Chi nhánh của công ty khác · {count, number} người",
+      "asAt": "tính đến {date}",
+      "asAtProvisional": "tính đến {date} (tạm tính)",
+      "close": "Đóng",
+      "numbersOnly": "Bạn chỉ xem được số liệu. Tên chỉ hiển thị cho người được xem danh sách YER Branch trong Data Centre.",
+      "name": "Tên",
+      "grade": "Bậc",
+      "segment": "Nhóm",
+      "eligible": "Đủ điều kiện",
+      "yes": "Có",
+      "no": "Không",
+      "reasons": {
+        "not_in_review": "Không có trong bản xét duyệt của công ty",
+        "left": "Đã nghỉ việc",
+        "notice": "Đang trong thời gian báo trước",
+        "not_confirmed": "Chưa được xác nhận trước hạn chót",
+        "senior": "Chương trình cấp cao",
+        "ec": "Chương trình bảo mật",
+        "er_case": "Vụ việc IR / ER",
+        "no_review": "Chưa có bản xét duyệt cho năm nay"
+      },
+      "fromRecord": "YER Branch từ hồ sơ nhân viên",
+      "crossBranch": "YER Branch {code} trong Data Centre thuộc công ty khác",
+      "none": "Không có ai để liệt kê.",
+      "more": "Xem thêm",
+      "moreCount": "… còn {count, number} người",
+      "scoped": "Đang hiển thị {shown, number} trên {count, number} người bạn được xem trong Data Centre.",
+      "namesOnly": "Chỉ những người được phép xem danh sách YER Branch trong Data Centre mới thấy tên ở đây; người khác chỉ thấy số liệu."
+    },
     "title": "Xếp hạng hiệu suất chi nhánh · {year}",
     "description": "Xếp hạng được đặt sau kết quả 9+3, thống nhất với Company CEO và được CTRO phê duyệt. PBP có thể xem bảng này.",
     "copy": "Sao chép chi nhánh từ {year}",
@@ -51802,6 +51894,7 @@
       "failed": "Không thể lưu. Thử lại."
     },
     "yer": {
+      "fromRecord": "Từ hồ sơ nhân viên",
       "title": "YER Branch",
       "source": "Tải lên hoặc sửa",
       "description": "Chỉ hiển thị cho các công ty dùng thưởng theo hệ số chi nhánh. Chi nhánh có xếp hạng được áp dụng cho thưởng của mỗi người, đặt theo từng năm thưởng.",

@@ -391,6 +391,11 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
  // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
  {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,version:'7',when:1795495008590,tag:'8590_reward_branch_headcount',breakpoints:true},
+ // Board 87757bca — Group structure publication in the background (one owner-only table keyed (run_id,tenant_id) to its run).
+ {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
+ {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1899,6 +1904,24 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8470 (3a58ec92): payroll_cycle's read rule asks, once per statement, 8210's app.payroll_admin_company_ids() and the
    // cycles of the session's own payslips; the rule's role is the application's.
    {fn:'app.payroll_own_payslip_cycle_ids()',app:true},
+   {fn:'app.reward_branch_people(integer,date)',app:false},
+   {fn:'app.reward_branch_eligibility(integer,date)',app:false},
+   {fn:'app.reward_branch_ratings(integer,date)',app:true},
+   {fn:'app.reward_yer_scope(integer)',app:false},
+   {fn:'app.reward_branch_headcount_people(integer,date,text,uuid,text[],integer)',app:true},
+   {fn:'app.reward_branch_headcounts(integer)',app:false},
+   {fn:'app.reward_branch_headcount_moves(integer,jsonb,jsonb)',app:false},
+   // 8630 (87757bca): Publish, Retry, the job link, the job's plan / step / record / finish and the export rows are the
+   // application's (each re-checks its actor and job); the job-run check is internal.
+   {fn:'app.company_org_publication_job_run(uuid,uuid)',app:false},
+   {fn:'app.company_organisation_publication_start(uuid)',app:true},
+   {fn:'app.company_organisation_publication_retry(uuid)',app:true},
+   {fn:'app.company_organisation_publication_job(uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_plan(uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_step(uuid,uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_record(uuid,uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_finish(uuid,uuid,jsonb)',app:true},
+   {fn:'app.company_organisation_run_report_rows(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3132,6 +3155,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8630 (87757bca): a run's background publication; no application grant, reached only through the 8630 definers.
+   'company_organisation_publication':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
