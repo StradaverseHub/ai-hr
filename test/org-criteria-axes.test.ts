@@ -236,10 +236,11 @@ describe('18103ba4 · the DERIVED axes, computed as at the date rather than stor
     );
   });
 
-  it('an employment with NO confirmation date recorded reads as confirmed, matching deriveEmploymentStatus', async () => {
+  it('an employment with NO confirmation date recorded reads as probation, matching deriveEmploymentStatus (7595a9c5)', async () => {
     const e = await hire('NeverConfirmed');
-    expect(await resolve({ confirmationStatuses: ['confirmed'] })).toEqual([e]);
-    expect(await resolve({ confirmationStatuses: ['probation'] })).toEqual([]);
+    expect(await resolve({ confirmationStatuses: ['probation'] })).toEqual([e]);
+    expect(await resolve({ confirmationStatuses: ['confirmed'] })).toEqual([]);
+    expect(await resolve({ employmentStatuses: ['probation'] })).toEqual([e]);
   });
 });
 

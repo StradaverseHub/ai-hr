@@ -1,4 +1,4 @@
-import { employmentConfirmationDate } from '../lib/employment-confirmation';
+import { employmentStatusConfirmationDate } from '../lib/employment-confirmation';
 /**
  * Employee Status — System-Controlled Lifecycle Management (R43 c26c3ce5).
  *
@@ -28,8 +28,17 @@ import { employmentConfirmationDate } from '../lib/employment-confirmation';
  *                              (it is the stronger, person-level sanction; a hold is only about payment).
  *   3. resigned               — lifecycle ended: today >= resignationDate | lastWorkingDate | terminatedOn.
  *   4. active_serving_notice  — a resignation is recorded and today is still before its effective date.
- *   5. probation              — today is before the effective (final) confirmation date.
- *   6. active                 — past confirmation, no resignation recorded, no exception (the default).
+ *   5. probation              — no confirmation recorded, or today is before the effective (final) confirmation date.
+ *   6. active                 — on or after the recorded confirmation date, no resignation, no exception.
+ *
+ * 7595a9c5 (8 December 2026, owner request, amends R81's probation fallbacks below): Probation is decided by the
+ * RECORDED Confirmation Date only — `finalConfirmationDate` (the extended date when HR extended the probation) else
+ * `confirmationDate`. A blank Confirmation Date means Probation for every employee, whatever their probation end or
+ * hire-time dates say; today or a past date means Active; a future date means Probation until that day, with no job
+ * and no manual step. R81's fallback to `probationEndDate` / `provisionalEndOn` made an unconfirmed employee with
+ * neither date read Active, and a contract employee read Probation until the contract ended. Those dates still feed
+ * the probation REVIEW population (app.probation_review_status_on, 8710), which keeps whom it reviews, and the
+ * letters / V9 matching rules (lib/employment-confirmation.ts `employmentConfirmationDate`).
  *
  * WITHHOLD IS INERT TODAY, BY DESIGN. Payroll has no salary-hold field yet, so `payrollHoldAt` is modelled
  * as a derivation INPUT that no caller can currently populate — never a column, and never a box anyone can
@@ -65,6 +74,9 @@ export type EmploymentStatusInput = {
   finalConfirmationDate?: string | null;
   confirmationDate?: string | null;
   /**
+   * NOT READ BY THE STATUS LADDER SINCE 7595a9c5 — kept on the input type because the same rows feed the probation
+   * review population and the letter rules, which still use them. The R81 history follows.
+   *
    * R81 — THE PROBATION FALLBACKS, AND THE BUG THEY FIX. Rule 1 is "Probation until confirmed", but the
    * only inputs this deriver read were the two confirmation dates above, and NOTHING WRITES THOSE AT HIRE:
    * hireEmployee records `provisional_end_on` (probation end for a full-timer, contract/internship end for
@@ -134,11 +146,11 @@ export function deriveEmploymentStatus(
   // 4. Active — Serving Notice: a resignation/last-working/termination is on the books but still in the future.
   if (ended && today < ended) return 'active_serving_notice';
 
-  // 5. Probation — before the effective (extended ?? normal) confirmation date.
-  const confirmation = employmentConfirmationDate(emp);
-  if (confirmation && today < confirmation) return 'probation';
+  // 5. Probation — no recorded confirmation, or before the effective (extended ?? normal) confirmation date (7595a9c5).
+  const confirmation = employmentStatusConfirmationDate(emp);
+  if (!confirmation || today < confirmation) return 'probation';
 
-  // 6. Active — past confirmation (or no confirmation date recorded), no resignation, not blacklisted.
+  // 6. Active — on or after the recorded confirmation date, no resignation, not blacklisted.
   return 'active';
 }
 

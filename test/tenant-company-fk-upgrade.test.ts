@@ -391,6 +391,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
  // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
  {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only (function bodies; no key or table change).
+ {idx:12110,version:'7',when:1795495008710,tag:'8710_employment_status_confirmation',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1899,6 +1901,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8470 (3a58ec92): payroll_cycle's read rule asks, once per statement, 8210's app.payroll_admin_company_ids() and the
    // cycles of the session's own payslips; the rule's role is the application's.
    {fn:'app.payroll_own_payslip_cycle_ids()',app:true},
+   // 8710 (7595a9c5): Employee Status's recorded confirmation date and the probation review module's own ladder; both
+   // pure, and the application reads both (the status twin and the review intake count).
+   {fn:'app.employment_status_confirmation_date(date,date)',app:true},
+   {fn:'app.probation_review_status_on(timestamp with time zone,date,date,date,date,date,date,date,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
