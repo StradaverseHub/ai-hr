@@ -145,7 +145,8 @@ describe('343ae9cf Cycle readiness at group scale',()=>{
    // 27025296: the listed companies without a review are named as not covered.
    {key:'coverage',values:{companies:listed.length,reviewed:staffedCompanies}}]});
   expect(page.reviewedCompanies).toBe(staffedCompanies);
-  expect(page.checks.C01.status).toBe('ok');expect(page.checks.D07.status).toBe('issue');
+  // 27025296: C01 also counts the listed companies without a review; they have no route dates of their own yet.
+  expect(page.checks.C01).toMatchObject({status:'issue',count:listed.length-staffedCompanies});expect(page.checks.D07.status).toBe('issue');
   expect(card.result).toEqual({href:'/admin/rewards/cycle-readiness',signedOff:0,total:34,liveIssues:page.summary.liveIssues,open:34});
   // The default cycle is the latest year's.
   expect((await rewardCycleReadiness(gr,null)).value!.cycle.id).toBe(bigCycle);
