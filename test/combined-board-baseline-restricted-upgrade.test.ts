@@ -183,6 +183,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
  // 8 Dec 2026 — the other Rewards readers (lists, seats, grants, notices, checks) filter voided employments (function bodies, one policy predicate).
  {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only; the probation review population keeps its rule (function bodies).
+ {idx:12110,version:'7',when:1795495008710,tag:'8710_employment_status_confirmation',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

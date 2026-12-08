@@ -1,3 +1,23 @@
+# Board 7595a9c5: Employee Status reads the recorded Confirmation Date only, 8 December 2026
+
+Reserve `8710_employment_status_confirmation`, journal index `12110`, timestamp `1795495008710`, SQL SHA-256
+`001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770`. Self-allocated, not coordinator-assigned. Built on main
+`9118c8f024`, whose journal ends at `8510` (index `11910`). A scan of every origin branch on 8 December 2026 found
+reservations up to `8690` (`claude/reward-upload-checker-rule`) and nothing between `8690` and `8710`; the `9xxx` files on
+the November `codex/*` branches carry older timestamps. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation: a lower number arriving after 8710 is applied would be silently skipped.
+Applies as the restricted owner.
+
+Function bodies only. New immutable `app.employment_status_confirmation_date(date,date)` (final ?? confirmation) and
+`app.probation_review_status_on` (0698's `app.employment_status_on` body, unchanged), both executable by `ai_hr_app`.
+`app.probation_reconciliation_population(uuid,uuid)` and `app.probation_reconciliation_schedule_tick()` are repointed to
+the review function at one exact anchor each, guarded by the SHA-256 of their installed prosrc (6600, read from staging on
+8 December 2026), so the probation review population does not change. `app.employment_status_on` is replaced in place
+(guarded by its 0698 prosrc; same signature, owner and grants): Probation when the recorded confirmation is blank or in
+the future. No table, column, index, policy or data change; no Access-exclusive lock on a table. Before release, run
+`scripts/probation-status-impact.sql` read-only on the target and hand the result to the reporter. This entry carries no
+deployment authority.
+
 # Board 3a58ec92: employment never adds admin access; payroll_cycle reads for payroll administrators, 7 December 2026
 
 Reserve `8470_payroll_cycle_admin_read`, journal index `11870`, timestamp `1795495008470`, SQL SHA-256

@@ -611,6 +611,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11890,when:1795495008490,tag:'8490_reward_voided_employment'},
  // 8 Dec 2026 — the other Rewards readers (lists, seats, grants, notices, checks) filter voided employments (function bodies, one policy predicate).
  {idx:11910,when:1795495008510,tag:'8510_reward_voided_employment_reads'},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only; the probation review population keeps its rule (function bodies).
+ {idx:12110,when:1795495008710,tag:'8710_employment_status_confirmation'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -696,6 +698,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
+ '8710_employment_status_confirmation':'001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',

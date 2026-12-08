@@ -295,33 +295,34 @@ describe('§4 the three retired statuses are gone from every surface that could 
 
 describe('§5 Probation until confirmed — the rule that was not working', () => {
   // r75 pointed the screens at the deriver, but the deriver read only the confirmation dates and NOTHING
-  // writes one at hire — hireEmployee records provisional_end_on. So a new hire serving probation displayed
-  // "Active" from day one unless somebody typed a Confirmation Date. This is that defect, end to end.
-  it('a hire with a probation period reads Probation through the real read path, then Active', async () => {
+  // writes one at hire. R81 patched that with the probation end / provisional end fallbacks; 7595a9c5 (owner
+  // request, 8 December 2026) replaced them: Probation lasts until a Confirmation Date is RECORDED and reached.
+  it('a new hire reads Probation through the real read path until a Confirmation Date is recorded and reached', async () => {
     const h = await hire('Probation Real', '2026-04-01');
     const d = await employeeDetail(adminCtx(b), h.employmentId);
     expect(d, 'employeeDetail must project the probation inputs').not.toBeNull();
     expect(deriveEmploymentStatus(d!, '2026-02-01')).toBe('probation');
-    expect(deriveEmploymentStatus(d!, '2026-03-31')).toBe('probation');
-    expect(deriveEmploymentStatus(d!, '2026-04-01')).toBe('active');
+    // The probation END passing no longer confirms anyone.
+    expect(deriveEmploymentStatus(d!, '2026-04-01')).toBe('probation');
+    await setEmploymentInfo(adminCtx(b), { employmentId: h.employmentId, confirmationDate: '2026-04-01' });
+    const confirmed = await employeeDetail(adminCtx(b), h.employmentId);
+    expect(deriveEmploymentStatus(confirmed!, '2026-03-31')).toBe('probation');
+    expect(deriveEmploymentStatus(confirmed!, '2026-04-01')).toBe('active');
   });
 
-  it('the SQL twin agrees with TypeScript on that same hire — including the probation fallback', async () => {
+  it('the SQL twin agrees with TypeScript on that same hire, before and after the confirmation is recorded', async () => {
     const h = await hire('Probation Sql', '2026-04-01');
-    const rows = await withTenant(adminCtx(b), (tx) =>
+    const derive = async (day: string) => (await withTenant(adminCtx(b), (tx) =>
       tx
-        .select({ id: schema.employment.id, derived: employmentStatusSql('2026-02-01') })
+        .select({ derived: employmentStatusSql(day) })
         .from(schema.employment)
         .where(eq(schema.employment.id, h.employmentId)),
-    );
-    expect(rows[0].derived).toBe('probation');
-    const later = await withTenant(adminCtx(b), (tx) =>
-      tx
-        .select({ derived: employmentStatusSql('2026-04-01') })
-        .from(schema.employment)
-        .where(eq(schema.employment.id, h.employmentId)),
-    );
-    expect(later[0].derived).toBe('active');
+    ))[0].derived;
+    expect(await derive('2026-02-01')).toBe('probation');
+    expect(await derive('2026-04-01'), 'the probation end is not a confirmation').toBe('probation');
+    await setEmploymentInfo(adminCtx(b), { employmentId: h.employmentId, confirmationDate: '2026-04-01' });
+    expect(await derive('2026-03-31')).toBe('probation');
+    expect(await derive('2026-04-01')).toBe('active');
   });
 
   it('an explicitly recorded confirmation date always beats the probation end date', async () => {
@@ -335,10 +336,12 @@ describe('§5 Probation until confirmed — the rule that was not working', () =
     expect(deriveEmploymentStatus(d!, '2026-03-20')).toBe('active');
   });
 
-  it('a hire with NO probation period is Active from day one', async () => {
+  it('a hire with NO probation period and no Confirmation Date reads Probation until one is recorded (7595a9c5)', async () => {
     const h = await hire('No Probation', null);
     const d = await employeeDetail(adminCtx(b), h.employmentId);
-    expect(deriveEmploymentStatus(d!, '2026-01-05')).toBe('active');
+    expect(deriveEmploymentStatus(d!, '2026-01-05')).toBe('probation');
+    await setEmploymentInfo(adminCtx(b), { employmentId: h.employmentId, confirmationDate: '2026-01-05' });
+    expect(deriveEmploymentStatus((await employeeDetail(adminCtx(b), h.employmentId))!, '2026-01-05')).toBe('active');
   });
 });
 
