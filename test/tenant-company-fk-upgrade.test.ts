@@ -391,6 +391,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
  // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
  {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
