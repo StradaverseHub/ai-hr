@@ -297,3 +297,16 @@ describe('5932fc04 one-off backfill of Data check ER marks',()=>{
   expect((await owner.db.execute(sql`select 1 from reward_er_case where tenant_id=${b.tenantId}::uuid and source='data_check'`)).length).toBe(2);
  });
 });
+
+describe('8490 a voided employment is not a current employee for a case',()=>{
+ it('lists no voided person in the picker and refuses a new case for one',async()=>{
+  const reverted=await actor('Fictional Reverted Import');
+  expect((await rewardErCaseEmployees(erc.ctx,reverted.code)).map(p=>p.employmentId)).toEqual([reverted.employmentId]);
+  // As an employee-import revert does it: final, with the employee code moved aside.
+  await owner.db.execute(sql`update employment set voided_at=now(),voided_by=${b.adminUserId}::uuid,void_reason='Fictional reverted import',
+   voided_import_attempt_id=${randomUUID()}::uuid,voided_employee_code=employee_code,employee_code=null where id=${reverted.employmentId}::uuid`);
+  expect(await rewardErCaseEmployees(erc.ctx,'Fictional Reverted')).toEqual([]);
+  expect(await code(saveRewardErCase(erc.ctx,{...caseInput(reverted),caseRef:'IR-FICT-VOID'}))).toBe('invalid');
+  expect((await owner.db.execute(sql`select 1 from reward_er_case where employment_id=${reverted.employmentId}::uuid`)).length).toBe(0);
+ });
+});

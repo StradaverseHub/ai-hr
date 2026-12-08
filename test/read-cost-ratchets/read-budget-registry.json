@@ -39,6 +39,7 @@
  "app/page.tsx": "test/route-read-budget.test.ts",
  "app/payroll/[batchId]/page.tsx": "test/route-read-budget.test.ts",
  "app/payroll/[batchId]/unlock/page.tsx": "test/payroll-process-02e2e6f6-read-budget.test.ts",
+ "app/payroll/process/page.tsx": "test/payroll-process-3a58ec92-read-budget.test.ts",
  "app/payroll/history-import/group/[batchId]/page.tsx": "test/payroll-process-02e2e6f6-read-budget.test.ts",
  "app/payroll/page.tsx": "test/payroll-process-02e2e6f6-read-budget.test.ts",
  "app/payroll/borang-a/listing/page.tsx": "test/kwsp-detail-listing-scale-6bffcfc9.test.ts",

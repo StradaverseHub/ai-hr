@@ -1,10 +1,10 @@
 # Board 6035dd7a: Branch performance rating headcount from employee records, 8 December 2026
 
 Reserve `8590_reward_branch_headcount`, journal index `11990`, timestamp `1795495008590`, SQL SHA-256
-`3ad5cb07e9d8e0f561c812116a999636d2f7d36227dbade3e2446724a4c43a27`. Slot assigned by the board-round coordinator (8 December 2026; 8600 also reserved
-for this lane, unused). Built on main `9cb44fe8be` and merged with main `a4fae89cd7`, whose journal ends at `8450`
-(index `11850`). A scan of the origin branches on 8 December 2026 found 8470, 8490 and 8510 held by open branches and
-nothing at `8590`. Admission
+`1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8`. Slot assigned by the board-round coordinator (8 December 2026; 8600 also reserved
+for this lane, unused). Built on main `9cb44fe8be` and merged with main `9118c8f024`, whose journal ends at `8510`
+(index `11910`). Every employment read in its functions filters voided rows (8490 + 8510), as
+`test/reward-voided-employment-inventory-db.test.ts` requires. Admission
 must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
 
 Function bodies only, each owned by the migration owner: new internal definers `app.reward_branch_people`,
@@ -15,10 +15,28 @@ Function bodies only, each owned by the migration owner: new internal definers `
 `app.reward_unit_branch_facts` and the 8410 `app.reward_cycle_readiness`. No table, column, index, policy, existing
 grant or data change; no backfill; no Access-exclusive lock.
 
-Ordering with 8510 (branch `claude/reward-voided-employment-reads-8510`): 8510 patches the installed
+Ordering with 8510 (now on main, applied on staging): 8510 patches the installed
 `app.reward_cycle_readiness` behind a SHA-256 guard of its 8410 body. 8590 restates that function with 8510's one
 `voided_at IS NULL` anchor already in it, so 8510 must apply before 8590 (journal order does this); if 8510 were
 renumbered above 8590 its guard would refuse. This entry carries no deployment authority.
+
+# Board 3a58ec92: employment never adds admin access; payroll_cycle reads for payroll administrators, 7 December 2026
+
+Reserve `8470_payroll_cycle_admin_read`, journal index `11870`, timestamp `1795495008470`, SQL SHA-256
+`4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb`. Slot assigned by the board-round coordinator
+(7 December 2026). Built on main `af1634bd7f`, whose journal ends at `8410` (index `11810`); `8430`
+(`claude/review-cancel-6ea6a6fc`) and `8450` (`claude/group-structure-restore-bdaae643`) are reserved by other open
+branches of the same round, and 8470 applies after both. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation: a lower number arriving after 8470 is applied would be silently skipped.
+Applies as the restricted owner. Decision record: [ADR 2026-12-07](adr/2026-12-07-admin-scope-role-covered.md).
+
+One policy and one function. `payroll_cycle_rls` keeps its write rule and gains a read rule: the companies the session
+administers payroll for (8210's `app.payroll_admin_company_ids()`, unchanged, guarded by its exact source) or the cycles
+of the session's own payslips (new owner definer `app.payroll_own_payslip_cycle_ids()`), each asked once per statement
+(timing evidence `test/payroll-cycle-admin-read-8470-policy-timing.test.ts`). EXECUTE on both goes to every grantee of
+`payroll_cycle` (the 7480 derivation). ALTER POLICY takes a brief Access-exclusive lock on `payroll_cycle` (a small
+catalogue); no Access configuration lock. No table, column, index or data change. This entry carries no deployment
+authority.
 
 # Board 6ea6a6fc: cancel and restore a Rewards review, remove a review plan with its reviews, 7 December 2026
 
@@ -58,6 +76,47 @@ Runs closed by 8230's data step stay closed (the legacy decide and process refus
 `business_unit` runs and their mapping rows stay, ordered with the reviewed runs by effective date, publication time and
 id. The `company_business_unit_retag` job kind stays installed (its handler finishes with nothing to do) so the worker
 readiness check still finds it served. This entry carries no deployment authority.
+
+# Voided employments kept out of the other Rewards readers, 8 December 2026
+
+Reserve `8510_reward_voided_employment_reads`, journal index `11910`, timestamp `1795495008510`, SQL SHA-256
+`506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f`. Built on `8490_reward_voided_employment` (branch `claude/reward-voided-employment-8490`, PR 450), whose journal
+ends at `8490` on top of main `b4a4b40702` (with `8430`). Same reservation scan as 8490 (8430, 8450 and 8470 held; nothing at or above `8480` besides 8490).
+Applies as the restricted owner. **Release order: after 8430 and 8490 on every installation.**
+
+Function bodies and one policy predicate; no table, column, view, grant, owner, signature or data change, no backfill.
+42 Rewards functions (lists, pickers, seats, grants, access projection, notification recipients, readiness and upload
+checks) get `voided_at IS NULL` at 47 exact anchors inserted into their installed definitions, each guarded by the
+exact installed body (SHA-256 of prosrc, read from staging on 8 December 2026) and an exact anchor count, and checked
+after. `app.reward_review_cancel_recipients` is 8430's: patched where 8430 is installed, skipped where it is not. The
+`reward_upload_notice_employment` policy (2208) adds `voided_at IS NULL` for the upload reader's two definers; guarded
+by the exact 2208 expression. 16 functions that start from a stored row by id, or are fingerprints, are left unchanged
+with the reason recorded in the migration and in `test/reward-voided-employment-inventory-db.test.ts`, which fails any
+future Rewards function that reads employment without deciding. This entry carries no deployment authority.
+
+# Voided employments kept out of Rewards reviews and IR / ER cases, 8 December 2026
+
+Reserve `8490_reward_voided_employment`, journal index `11890`, timestamp `1795495008490`, SQL SHA-256
+`9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb`. First built on main `9cb44fe8be` (journal ending at `8410`), rebased onto main `b4a4b40702`, whose journal ends at `8430` (index `11830`). A scan of every origin branch and
+the local builder worktrees on 8 December 2026 found `8430` (PR 446, `claude/review-cancel-6ea6a6fc`), `8450` (PR 443,
+`claude/group-structure-restore-bdaae643`) and `8470` (`claude/admin-company-scope-3a58ec92`) reserved and nothing at
+or above `8480`. Staging's ledger then held 1,219 rows ending at `8430` (applied from the PR 446 candidate). Applies as
+the restricted owner.
+
+**Release order: after 8430 on every installation.** 8490 sorts above 8430; an installation that applied 8490 first
+would then skip 8430 (a lower timestamp below an applied watermark). Staging already has 8430, and main now carries it
+(PR 446). The creator guard accepts both its 8170 body and its 8430 body.
+
+Function bodies and one policy predicate; no table, column, view, grant, owner, signature or data change, no backfill.
+`app.reward_source_roster` (8270) is restated with `voided_at IS NULL` on its three employment references (guarded by the
+exact 8270 body). `app.reward_config_create_planned_unit` (8170 or 8430), `app.reward_er_case_save` and
+`app.reward_er_case_employees` (8410) get the same predicate inserted at exact, counted anchors in their installed
+definitions, each guarded by the exact installed body. The `reward_setup_employment_source` policy on employment (2205)
+adds `voided_at IS NULL`, so the two ai_hr_reward_setup_reader definers (uploaded-awards roster, bound creator) stop
+seeing voided rows with no function change; guarded by the exact 2205 expression. ALTER POLICY takes the table's
+catalogue lock for the statement only. Read-only audit on staging (8 December 2026): 1,985 voided employments, all with
+a live assignment and pay, none yet in a review. About 50 further Rewards definers that list, seat, grant or notify are
+left to a separate change (no money row). This entry carries no deployment authority.
 
 # Gate timeout reliability: the run register's native payslip filter, 5 December 2026
 

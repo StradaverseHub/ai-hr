@@ -1,10 +1,11 @@
 import { HR_LOCAL_TZ } from '@/lib/hr-date';
 import {DerivedOrganisationPayroll} from '@/components/derived-organisation-payroll';
 import { ExportDownloadLink } from '@/components/export-download-link';
-import { recordPayrollAccess } from '@/core/payroll-audit/access-log';
+import { recordPayrollAccess, recordPayrollAccessRefused } from '@/core/payroll-audit/access-log';
+import { PAYROLL_COMPANY_REFUSED_HREF } from '@/core/payroll-company-access';
 import Link from 'next/link';
 import { payrollCloseCycleLabel, payrollRunLabel } from '@/core/payslip-cycle-label';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { formatPayPeriodMonth } from '@/lib/hr-date';
 import { requireAdmin } from '@/lib/authz';
@@ -104,6 +105,12 @@ export default async function BatchPage({
   const searching = q.trim() !== '';
   const data = await payrollRunRegisterPage(s, batchId, parsePageQuery(sp), q);
   if (!data) notFound();
+  // Board 3a58ec92 — a run is visible to an employee through their own payslip; on this admin screen only a payroll
+  // administrator of the run's company may open it. Anyone else is refused with the generic message and recorded.
+  if (!data.payrollAdmin) {
+    await recordPayrollAccessRefused(s, { surface: 'register', companyIds: [data.batch.companyId], batchId: data.batch.id, payPeriod: data.batch.payPeriod });
+    redirect(PAYROLL_COMPANY_REFUSED_HREF);
+  }
   const { batch, closeCycleName, slipPage } = data;
   // The run's own payslip count, whatever is typed in the search: Close, Reprocess and Remove act on the run.
   const slipCount = data.runPayslipCount;

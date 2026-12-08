@@ -42,9 +42,11 @@ export const statutoryFormOf=(type:string):AuditStatutoryForm|null=>
  * month. One constant, so the screen, the status and the pack say the same date. */
 export const STATUTORY_DUE_DAY=15;
 
-/** Where payroll data was viewed or exported. Each is one access log entry (a domain event, through db/events.ts). */
+/** Where payroll data was viewed or exported. Each is one access log entry (a domain event, through db/events.ts).
+ * Board 3a58ec92: `payroll_process` (the Payroll Process wizard and its actions) and `transaction_view` only ever carry a
+ * refused attempt (action `refused`): those screens read no payroll figures of their own to log. */
 export const PAYROLL_ACCESS_SURFACES=Object.freeze(['register','payslip_admin','run_export','payslip_pdf','transaction_export',
- 'payment_summary','bank_file','statutory_file','statutory_export','audit_view','audit_pack'] as const);
+ 'payment_summary','bank_file','statutory_file','statutory_export','audit_view','audit_pack','payroll_process','transaction_view'] as const);
 export type PayrollAccessSurface=(typeof PAYROLL_ACCESS_SURFACES)[number];
 export const PAYROLL_ACCESS_EVENT='payroll-data.accessed';
 export const PAYSLIP_OPENED_EVENT='payslip.opened';

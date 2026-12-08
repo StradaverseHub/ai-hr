@@ -8,6 +8,7 @@ import {AiGatewayError} from '../lib/ai/types';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {isPayrollComparisonPeriod,previousPayrollComparisonPeriod} from '../lib/payroll-period-comparison';
 import {allowedCompanies,leaveAnalysisSourceTx} from './read';
+import {isRoleCovered} from './admin-company-scope';
 import {assertReportPrincipalTx,masterReportFieldsTx} from './employee-master-access';
 import {assertModuleEnabled,resolveEntitlementsTx} from './entitlements';
 import {attendanceAnalysisSourceTx} from '../packs/attendance/service';
@@ -55,7 +56,7 @@ async function authorizeSourceTx(tx:Tx,ctx:SessionContext,selected:DomainAnalysi
  if(!isAdmin(ctx)||!ctx.grants?.length||ctx.roles?.some(role=>!ctx.grants!.some(grant=>grant.role===role)))return unavailable();
  if(selected.month&&selected.month>=todayInKualaLumpur().slice(0,7))return unavailable();
  const fresh={...ctx,entitlements:await resolveEntitlementsTx(tx,ctx.tenantId),entitlementsExempt:undefined,entitlementsError:undefined};
- const allowed=new Set((await allowedCompanies(fresh,tx)).map(company=>company.id));
+ const allowed=new Set((await allowedCompanies(fresh,tx)).filter(isRoleCovered).map(company=>company.id));
  if(selected.companyIds.some(id=>!allowed.has(id)))return unavailable();
  for(const companyId of selected.companyIds){
   const [admin]=await tx.execute<{allowed:boolean}>(sql`select (app.has_role_for('hr_admin',${companyId}::uuid) or app.has_role_for('super_admin',${companyId}::uuid)) as allowed`);

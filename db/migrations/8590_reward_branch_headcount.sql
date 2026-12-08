@@ -133,7 +133,7 @@ BEGIN
   'companies',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.legal_name,'branchFactor',c.id IN(SELECT rvco.company_id FROM rvco)) ORDER BY c.legal_name,c.id),'[]'::jsonb)
    FROM public.company c WHERE c.tenant_id=t AND c.archived_at IS NULL),
   'pbps',(SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_object('personId',p.id,'name',p.full_name)),'[]'::jsonb) FROM public.reward_org_seat s
-   JOIN public.reward_cycle cy ON cy.id=s.cycle_id AND cy.tenant_id=t AND cy.year=p_year JOIN public.employment e ON e.id=s.employment_id AND e.tenant_id=t
+   JOIN public.reward_cycle cy ON cy.id=s.cycle_id AND cy.tenant_id=t AND cy.year=p_year JOIN public.employment e ON e.id=s.employment_id AND e.tenant_id=t AND e.voided_at IS NULL
    JOIN public.person p ON p.id=e.person_id AND p.tenant_id=t WHERE s.tenant_id=t AND s.seat='pbp'),
   'previous',jsonb_build_object('year',p_year-1,
    'branches',(SELECT count(*) FROM public.reward_branch_rating x WHERE x.tenant_id=t AND x.reward_year=p_year-1 AND x.archived_at IS NULL),
@@ -203,7 +203,7 @@ BEGIN
    WHERE CASE p_kind WHEN 'branch' THEN hp.branch_id=p_branch AND NOT hp.cross_company WHEN 'untagged' THEN hp.branch_id IS NULL ELSE hp.branch_id IS NOT NULL AND hp.cross_company END
     AND (s_manage OR hp.employment_id=ANY(s_seen) AND hp.company_id=ANY(s_companies))),
   j AS MATERIALIZED (SELECT hp.*,coalesce(p.full_name,'') AS name,coalesce(e.employee_code,'') AS employee_code,c.legal_name AS company,g.code AS grade,ob.code AS branch_code
-   FROM hp JOIN public.employment e ON e.id=hp.employment_id AND e.tenant_id=t LEFT JOIN public.person p ON p.id=e.person_id AND p.tenant_id=t
+   FROM hp JOIN public.employment e ON e.id=hp.employment_id AND e.tenant_id=t AND e.voided_at IS NULL LEFT JOIN public.person p ON p.id=e.person_id AND p.tenant_id=t
    LEFT JOIN public.company c ON c.id=hp.company_id AND c.tenant_id=t LEFT JOIN public.job_grade g ON g.id=e.grade_id AND g.tenant_id=t
    LEFT JOIN public.reward_branch_rating ob ON ob.id=hp.branch_id AND ob.tenant_id=t),
   pg AS (SELECT * FROM j WHERE p_after IS NULL OR (j.name,j.employee_code,j.employment_id::text)>(p_after[1],p_after[2],p_after[3])
@@ -426,7 +426,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   'people',(SELECT coalesce(jsonb_object_agg(e.employment_id::text,jsonb_build_array(coalesce(CASE WHEN br.archived_at IS NULL THEN br.code END,rec.code,''),coalesce(y.segment,''))),'{}'::jsonb)
    FROM public.reward_entry e LEFT JOIN public.reward_yer_branch y ON y.tenant_id=u.tenant_id AND y.employment_id=e.employment_id AND y.reward_year=(u.policy->>'year')::integer
    LEFT JOIN public.reward_branch_rating br ON br.id=y.branch_rating_id AND br.tenant_id=u.tenant_id
-   LEFT JOIN public.employment em ON em.id=e.employment_id AND em.tenant_id=u.tenant_id
+   LEFT JOIN public.employment em ON em.id=e.employment_id AND em.tenant_id=u.tenant_id AND em.voided_at IS NULL
    LEFT JOIN LATERAL (SELECT r.code FROM public.reward_branch_rating r LEFT JOIN public.profile_option o ON o.id=r.system_label_id AND o.tenant_id=r.tenant_id
     WHERE (br.id IS NULL OR br.archived_at IS NOT NULL) AND nullif(btrim(coalesce(em.org_branch,'')),'') IS NOT NULL
      AND r.tenant_id=u.tenant_id AND r.reward_year=(u.policy->>'year')::integer AND r.archived_at IS NULL AND r.company_id=u.company_id

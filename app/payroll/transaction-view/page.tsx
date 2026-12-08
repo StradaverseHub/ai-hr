@@ -13,6 +13,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
 import { listPayrollCyclesForCompanies, listReprocessEmployeeOutcomes } from '@/packs/payroll/service';
 import { listCompanies } from '@/core/read';
+import { recordPayrollAccessRefused } from '@/core/payroll-audit/access-log';
 import {readEmployeeChoices} from '@/core/employee-choice';
 import { listPayComponents } from '@/core/pay-components';
 import {
@@ -31,7 +32,7 @@ import {
   type PayslipSourceTxnRow,
 } from '@/core/payroll-view';
 import { TXN_KINDS } from '@/core/payroll-individual-txn';
-import { Badge, Button, Card, EmployeeName, Field, PageHeader, SectionHeader, inputCls, pageWideCls } from '@/components/ui';
+import { Badge, Button, Card, EmployeeName, ErrorBanner, Field, PageHeader, SectionHeader, inputCls, pageWideCls } from '@/components/ui';
 import { CollapsibleEmployeePanel, EmployeeScopePanel } from '@/components/collapsible-employee-panel';
 import { payrollProcessBack } from '../back';
 import { packFor } from '@/localization/registry';
@@ -219,6 +220,10 @@ export default async function TransactionViewPage({
   // SCOPE-GUARD every ?param (mirror fixed/page.tsx): an out-of-scope companyId/employmentId is
   // treated as "no selection", so URL tampering cannot cross the company fence.
   const companyId = sp.companyId && scopeIds.includes(sp.companyId) ? sp.companyId : undefined;
+  // Board 3a58ec92 — a company outside the admin scope (scopeIds holds only companies the person's role covers, never
+  // one they are merely employed at) is refused with the one generic message, and the attempt is recorded.
+  const companyRefused = !!sp.companyId && !companyId;
+  if (companyRefused) await recordPayrollAccessRefused(s, { surface: 'transaction_view', companyIds: [sp.companyId!] });
   const companyIds = companyId ? [companyId] : scopeIds;
   const employmentId=employeeChoices.selected?.employmentId;
   const componentId =
@@ -692,6 +697,7 @@ export default async function TransactionViewPage({
     // tab is still pageWideCls with the panel folding away to hand its width back to the table.
     <div className={pageWideCls}>
       <PageHeader back={await payrollProcessBack(sp.from)} title={t('view.title')} description={t('view.subtitle')} />
+      <ErrorBanner message={companyRefused ? (await getTranslations('payroll.process'))('reason.NOT_AUTHORIZED') : undefined} />
 
       {/* Sub-tab strip (Fixed | Individual | History | Transaction Detail | Outstanding). Switching tabs
           resets the filters on purpose — each view has its own filter set. The captions come off the

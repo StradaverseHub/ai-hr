@@ -11,7 +11,9 @@
  *  - the side panel's names follow the Data Centre YER Branch list (maintainers all, a PBP their released review's people,
  *    anyone else the numbers only); invalid requests are refused; another tenant sees nothing;
  *  - Activity records each branch's headcount before and after a Data Centre change; the review prices and the YER
- *    Branch list resolves an employee-record-only person the same way the table counts them. */
+ *    Branch list resolves an employee-record-only person the same way the table counts them;
+ *  - 8490 + 8510: a voided employment (a reverted import) is counted nowhere and listed in no panel. */
+import {randomUUID} from 'node:crypto';
 import {sql,eq} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {createPreparingRewardUnit} from './rewards-setup-fixture';
@@ -245,5 +247,20 @@ describe('6035dd7a Branch performance rating headcount from employee records',()
   expect([by.KLG.headcount,by.KLG.bonusEligible,by.IPH.headcount,by.IPH.bonusEligible,by.SBH.headcount,by.SBH.bonusEligible]).toEqual([1,1,1,0,1,null]);
   expect((await panel(admin,{kind:'branch',branchId:by.IPH.id}))!.rows.map(r=>[r.eligible,r.reason])).toEqual([[false,'er_case']]);
   expect((await panel(admin,{kind:'branch',branchId:by.SBH.id}))!.rows.map(r=>[r.employmentId,r.eligible,r.reason,r.company])).toEqual([[sabah,null,'no_review','Fictional Sabah Trading Sdn Bhd']]);
+ },180_000);
+ it('counts a voided employment nowhere: not in a branch, not untagged, not in any panel',async()=>{
+  await saveRewardBranchRatings(admin,{year,source:'edited',reason,rows:[row('KLG','ME')]});
+  await owner.db.execute(sql`update employment set org_branch='KLG' where id=${people[0]}::uuid`);
+  const kept=await hire('Fictional Kept Employee','KLG'),voided=await hire('Fictional Reverted Import','KLG'),voidedUntagged=await hire('Fictional Reverted Untagged',null);
+  let {view,by}=await branches();
+  expect([by.KLG.headcount,view.count!.total,view.count!.untagged]).toEqual([3,6,3]);
+  // As an employee-import revert does it: final, with the employee code moved aside.
+  for(const id of [voided,voidedUntagged])await owner.client`update employment set voided_at=now(),voided_by=${b.adminUserId}::uuid,void_reason='Fictional reverted import',
+   voided_import_attempt_id=${randomUUID()}::uuid,voided_employee_code=employee_code,employee_code=null where id=${id}::uuid`;
+  ({view,by}=await branches());
+  expect([by.KLG.headcount,view.count!.total,view.count!.untagged,view.count!.tagged]).toEqual([2,4,2,2]);
+  expect(who(await panel(admin,{kind:'branch',branchId:by.KLG.id})).sort()).toEqual([people[0],kept].sort());
+  expect(who(await panel(admin,{kind:'untagged'}))).not.toContain(voidedUntagged);
+  expect((await rewardYerBranchView(admin,year))!.rows.map(r=>r.employmentId)).not.toContain(voided);
  },180_000);
 });
