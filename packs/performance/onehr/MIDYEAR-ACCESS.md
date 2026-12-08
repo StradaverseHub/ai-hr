@@ -225,3 +225,45 @@ cycle, guard); lm (created, cap, addsone, updated, conflict, remove, gradeh, pan
 sort, tie); remarks (slots, trail, strip, drop); rf (named, order, more, count, numbered, blank, none, orphan). The TS port has
 its own sweep (each mutant of `midyear-panel-model.ts` fails a vitest case), which also covers the hand-cased route
 order and masking.
+
+## Slice 5: competencies (self-assessment, manager rating)
+
+Port of OneHR cc994df2 `tc_*` (app.py 23305-30000, 74059, 81200-81270), model `midyear-competency-model.ts`, oracle
+`scripts/onehr-parity/slice_midyear_5.py` (132 cases), vitest `test/onehr-midyear-5.test.ts`.
+
+### Who sees and does what (follows OneHR today)
+
+| Ability | Role | Scope | What |
+|---|---|---|---|
+| `performance.competency.view` / `.edit` / `.submit` | employee | self | Own card; answer Yes / No with a remark; submit once. |
+| `performance.team_competency.view` / `.act` | line_manager | reports | Report's card; moderate, approve, on behalf, overall remark. |
+
+- No admin role holds a competency ability (as in OneHR: admins reopen, never edit).
+- **BG CEOs do no competency self-assessment**: `bgCeoRoleModules` (core-participation) leaves `competency` out; no new rule.
+- **The person's card never names the level** (`personCardItems`: no level, number or current / next marker); two levels
+  of one competency show as two rows with the same title. **The manager's card reads Current level / Next level** with the
+  level number (`managerCardItems`).
+- A draft is private: the manager sees nothing until the person submits. On behalf (the person's window closed while
+  pending): the manager sees the saved answers as a starting point, never the person's remark.
+- Someone not taking part is refused on every manager write (`_report_part_refusal`).
+
+### Gates
+- 5 competencies a person, current and next level, ordered category (none last), current before next, seq, title.
+- **The overall remark is always required** before submit (`tcRemarkGate`), except when nothing is assigned or only
+  competencies added after submit are open.
+- **Ceilings refuse, never trim**: 300 words for the person's overall remark and the manager's remark. (OneHR also cuts the
+  stored self remark to 2,000 characters behind the 300-word refusal; kept for parity.)
+- **`tc_added_open`**: after submit, only a newly added competency opens (`tcRowOpen`); submitting it closes just that row.
+- Approve needs every competency to have a standing answer (the manager's, else the person's); a band move needs the
+  manager's overall remark; on behalf needs every moderated answer and the remark.
+- Every text store runs the refusal check (`hooks.refuses`); a stub note ("ok", "na", ...) is treated as empty.
+
+### Guards and how each is falsified
+`test_midyear_5.py` holds about 106 OneHR mutants, each caught by a tagged case. Two are equivalent and documented:
+`tc_added_open`'s `if not cid` and the demo branch, which only an unknown status ("draft") reaches. The TS sweep ran 88
+mutants of `midyear-competency-model.ts`. 86 fail a vitest case. The two equivalent survivors are noted in the code:
+`tcRowOpen`'s null guard and `tcRemarkGate`'s empty-rows guard.
+
+### Not ported (hooks or later slices)
+Section-remark autosave routes, AI drafts, `_tc_reports_for`'s SQL (`reportIds` hook), `_tc_manager_remark_required` /
+`_lm_potential_view` (`bandMove` hook), the overview pipeline, competency points settings (`points` hook).

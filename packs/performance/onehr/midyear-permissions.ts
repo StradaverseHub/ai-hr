@@ -33,6 +33,15 @@
  *     159524; Chris, 2026-11-11, "Yes, super admin only");
  *   - the rater cap and the panel size are the super admin's rules (360 Feedback › Settings › Rules, _parse_cap_form);
  *     the cap holds for every admin, the super admin included (_rater_cap_refusal 123399).
+ *
+ * Slice 5, competencies (midyear-competency-model.ts):
+ *   - the person reads, answers and submits their OWN self-assessment ('self'): every /technical and /review competency
+ *     route takes the signed-in user as the subject and 404s an admin (technical_autosave 30050, _tc_do_submit 74607);
+ *     a BG CEO's user role has no `competency`, so participation takes them out (core-participation.ts);
+ *   - their line manager reads and reviews their reports ('reports'): _tc_reports_for (29895) is the one list every
+ *     manager writer re-derives (_tc_override_one 30434, _tc_approve_assessment 30523, _tc_manager_remark_write 81167);
+ *     the seat's lm.competency / lm.behalf switch can take it away. No admin role writes a person's competency; Group
+ *     People's Reopen and adding a competency stay in OneHR's admin (only their effect, added_open, is honoured).
  */
 import type { CoreRole, CoreScope } from './core-permissions';
 
@@ -42,7 +51,9 @@ export type MidYearAbility =
   | 'performance.admin_checkin.view'
   | 'performance.kpi_moderation.act' | 'performance.kpi_behalf.act' | 'performance.manager_remark.write'
   | 'performance.dept_review.view' | 'performance.dept_review.act'
-  | 'performance.panel.view' | 'performance.panel.edit' | 'performance.panel.rater_names' | 'performance.panel.rules';
+  | 'performance.panel.view' | 'performance.panel.edit' | 'performance.panel.rater_names' | 'performance.panel.rules'
+  | 'performance.competency.view' | 'performance.competency.edit' | 'performance.competency.submit'
+  | 'performance.team_competency.view' | 'performance.team_competency.act';
 
 export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean; view: string; onehr: string }>> = {
   'performance.checkin.view': { write: false, view: 'My KPIs', onehr: 'review_state (app.py 32041): their own lines, figures and draft state' },
@@ -58,6 +69,11 @@ export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean
   'performance.panel.edit': { write: true, view: 'Admin person record', onehr: 'admin_panel (app.py 123511): add, add ticked, restore, each within _rater_cap_refusal and the panel size' },
   'performance.panel.rater_names': { write: false, view: '360 result, record, downloads', onehr: 'is_super: named raters (admin_subject_detail 119155, _rf_360_remarks 135179, admin_export_responses 159561); else "Rater N" (_rater_order 159524)' },
   'performance.panel.rules': { write: true, view: '360 Feedback › Settings › Rules', onehr: '_parse_cap_form (app.py 22012) / effective_assessor_cap (21995) / effective_panel_size (21787): super admin only, None = No maximum' },
+  'performance.competency.view': { write: false, view: 'My competencies', onehr: '_tc_context / _competency_overview (app.py 73445 / 73528): their own items; the card never names the level' },
+  'performance.competency.edit': { write: true, view: 'My competencies', onehr: '_tc_tool_set_competency (app.py 73797) and _tc_write_overall_note (73924): while pending, or a competency added since (tc_added_open)' },
+  'performance.competency.submit': { write: true, view: 'My competencies', onehr: '_tc_do_submit (app.py 74607): every competency answered and the overall remark written; the person\'s own act' },
+  'performance.team_competency.view': { write: false, view: 'My team', onehr: '_journey_team_tm_data (app.py 81204): a report\'s answers once submitted, each item Current / Next level' },
+  'performance.team_competency.act': { write: true, view: 'My team', onehr: '_tc_override_one / _tc_approve_assessment / _tc_manager_remark_write (app.py 30434 / 30523 / 81167)' },
   'performance.dept_review.act': { write: true, view: 'Dept review', onehr: '_pm_calib_apply tier hod via _dept_review_save_remark (89787): a band and remark per person, saved once (_hod_saved_already 17571)' },
 };
 
@@ -68,13 +84,16 @@ const OWN: [MidYearAbility, CoreScope][] = [
 /** The table. A role not listed for an ability does not have it; no admin role writes a person's check-in. */
 export const MIDYEAR_PERMISSIONS: Readonly<Record<CoreRole, ReadonlyArray<readonly [MidYearAbility, CoreScope]>>> = {
   // _review_record_one / _review_do_confirm: subject = the signed-in user
-  employee: OWN,
+  // slice 5: _tc_do_submit and the competency writers take the signed-in user as the subject
+  employee: [...OWN, ['performance.competency.view', 'self'], ['performance.competency.edit', 'self'], ['performance.competency.submit', 'self']],
   // leader_role_of 'lm' (subject.manager_id)
   line_manager: [
     ['performance.team_checkin.view', 'reports'],
     // _pm_default_moderators / _pm_line_actionable_by: the line manager is the chain's default step
     ['performance.kpi_moderation.act', 'reports'], ['performance.kpi_behalf.act', 'reports'],
     ['performance.manager_remark.write', 'reports'],
+    // _tc_reports_for: the line manager reviews their reports' competencies (slice 5)
+    ['performance.team_competency.view', 'reports'], ['performance.team_competency.act', 'reports'],
   ],
   // calibration_tier_of 'hod' with hod_has_role: their department's people, never their own band
   hod: [['performance.dept_review.view', 'department'], ['performance.dept_review.act', 'department']],
