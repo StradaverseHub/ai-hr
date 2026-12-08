@@ -18,7 +18,10 @@ import {compareRules,voidEmployments} from './helpers/voided-policy-timing';
 
 /** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_8490 lines. The old
  * text already calls the scope function once per row; 8490 adds a plain column filter in front of it. */
-const LIMITS={executionMs:4000,planningMs:300,buffers:60000};
+const LIMITS={executionMs:4000,planningMs:300,buffers:100000};
+/** The join also passes 2205's unchanged person and compensation rules, which re-check employment once per joined row
+ * (first CI run 47978265639: old 1,074 ms / 138,088 buffers / 724 loops, new 963 ms / 124,947 / 656). */
+const JOIN_LIMITS={executionMs:5000,planningMs:300,buffers:400000};
 const CASE_TIMEOUT=300_000;
 const POLICY='reward_setup_employment_source',ROLE='ai_hr_reward_setup_reader';
 const OLD_RULE='tenant_id=app.current_tenant_id() AND app.reward_source_employment_scope(id,company_id)';
@@ -48,13 +51,13 @@ describe('8490 reward_setup_employment_source old vs new rule text at group scal
    return {expectedOld:await count(''),expectedNew:await count(' and e.voided_at is null')};
   };
   const cases=[
-   ['employment','select count(*)::text as count from employment e',''],
+   ['employment','select count(*)::text as count from employment e','',LIMITS,false],
    ['employment / person / compensation','select count(distinct e.id)::text as count from employment e join person p on p.id=e.person_id join compensation c on c.employment_id=e.id',
-    'join person p on p.id=e.person_id join compensation c on c.employment_id=e.id'],
+    'join person p on p.id=e.person_id join compensation c on c.employment_id=e.id',JOIN_LIMITS,true],
   ] as const;
-  for(const [label,statement,join] of cases){
+  for(const [label,statement,join,limits,joinedRulesRecheck] of cases){
    await compareRules({tag:'8490',label,policy:POLICY,role:ROLE,ctx:fixture.personas.group,statement,oldRule:OLD_RULE,newRule:NEW_RULE,
-    ...await counts(join),limits:LIMITS});
+    ...await counts(join),limits,joinedRulesRecheck});
   }
  },CASE_TIMEOUT);
 });

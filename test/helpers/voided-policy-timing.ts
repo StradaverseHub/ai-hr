@@ -48,7 +48,10 @@ export async function timeUnderRule(o:{policy:string;rule:string;role:string;ctx
 /** Compares the old and new rule text on one statement: the profile, the exact visible populations, one employment scan,
  * the new text costing no more than the old one (plus measurement noise) and absolute ceilings. */
 export async function compareRules(o:{tag:string;label:string;policy:string;role:string;ctx:SessionContext;statement:string;
- oldRule:string;newRule:string;expectedOld:number;expectedNew:number;limits:{executionMs:number;planningMs:number;buffers:number}}){
+ oldRule:string;newRule:string;expectedOld:number;expectedNew:number;limits:{executionMs:number;planningMs:number;buffers:number};
+ /** Set when other, unchanged rules on the joined tables re-check employment per row (2205's person / compensation
+  * rules): then the new text may add no employment loops or buffers to the old text's, instead of one scan. */
+ joinedRulesRecheck?:boolean}){
  const before=await timeUnderRule({policy:o.policy,rule:o.oldRule,role:o.role,ctx:o.ctx,statement:o.statement});
  const after=await timeUnderRule({policy:o.policy,rule:o.newRule,role:o.role,ctx:o.ctx,statement:o.statement});
  const round=(n:number)=>Math.round(n*100)/100;
@@ -56,7 +59,7 @@ export async function compareRules(o:{tag:string;label:string;policy:string;role
   console.log(`POLICY_TIMING_${o.tag} `+JSON.stringify({label:o.label,rule,count:t.count,executionMs:round(t.executionMs),planningMs:round(t.planningMs),buffers:t.buffers,employmentLoops:t.employmentLoops}));
  for(const t of [before,after]){
   expect(t.profile,`${o.label}: runs as ${o.role} under row security`).toEqual({role:o.role,bypass:false,rowSecurity:'on',jit:'off'});
-  expect(t.employmentLoops,`${o.label}: employment is scanned once`).toBeLessThanOrEqual(1);
+  if(!o.joinedRulesRecheck)expect(t.employmentLoops,`${o.label}: employment is scanned once`).toBeLessThanOrEqual(1);
   expect(t.executionMs,`${o.label}: execution ms`).toBeLessThanOrEqual(o.limits.executionMs);
   expect(t.planningMs,`${o.label}: planning ms`).toBeLessThanOrEqual(o.limits.planningMs);
   expect(t.buffers,`${o.label}: shared buffers`).toBeLessThanOrEqual(o.limits.buffers);
@@ -66,4 +69,6 @@ export async function compareRules(o:{tag:string;label:string;policy:string;role
  expect(before.count,`${o.label}: the old text shows voided rows`).toBe(o.expectedOld);
  expect(after.count,`${o.label}: the new text hides exactly the voided rows`).toBe(o.expectedNew);
  expect(after.executionMs,`${o.label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
+ expect(after.employmentLoops,`${o.label}: the new text adds no employment loops`).toBeLessThanOrEqual(before.employmentLoops);
+ expect(after.buffers,`${o.label}: the new text reads no more buffers`).toBeLessThanOrEqual(before.buffers);
 }
