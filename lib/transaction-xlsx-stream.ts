@@ -10,14 +10,16 @@ const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const RELS = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const TYPES = 'http://schemas.openxmlformats.org/package/2006/content-types';
 
-function text(value: string) {
+/** Escape a string for an Open XML text node (also used by lib/report-xlsx.ts). */
+export function text(value: string) {
   return value.replace(/_x[\da-f]{4}_/gi, (match) => '_x005F_' + match.slice(1))
     .replace(/[\u0000-\u0008\u000B-\u001F\uFFFE\uFFFF]/g, (char) =>
       '_x' + char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + '_')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function columnName(index: number): string {
+/** Zero-based column index to its Excel letters (0 → A, 26 → AA). */
+export function columnName(index: number): string {
   return (index >= 26 ? columnName(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + index % 26);
 }
 

@@ -763,11 +763,15 @@ describe('970e4143 D — Transaction History: the breakdown panel, its export an
       return Number(data.rows[0][i]);
     };
     expect(at('CP38')).toBe(450);
-    expect(at('Other Deductions'), 'the column that did not exist').toBe(r2(Number(stored.otherDeductions) - 450));
+    // a74c4ba8 — the deduction block is every column between Total Earning and Total Deduction: the statutory
+    // columns, CP38, any named absence rows, and the rest of "Other deductions" (itemised, or one column).
+    const first = data.columns.indexOf('Total Earning') + 1, last = data.columns.indexOf('Total Deduction');
+    const deductionColumns = data.columns.slice(first, last);
+    expect(deductionColumns.slice(0, 7)).toEqual(['EPF', 'SOCSO', 'SKBBK', 'EIS', 'PCB', 'CP38', 'Zakat']);
     expect(
-      sum(['EPF', 'SOCSO', 'SKBBK', 'EIS', 'PCB', 'CP38', 'Zakat', 'Other Deductions'].map(at)),
-      'the sentence in this file’s header, checked',
-    ).toBe(at('Total Deductions'));
+      sum(deductionColumns.map((label) => Number(data.rows[0][data.columns.indexOf(label)] || 0))),
+      'the deduction columns reconcile against Total Deduction',
+    ).toBe(at('Total Deduction'));
   });
 
   it('THE GRID: a clamped instalment no longer prints the demand, nor a negative residual', async () => {

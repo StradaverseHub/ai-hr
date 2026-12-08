@@ -365,11 +365,11 @@ export function HistoryTable({
                               PAYSLIP, and the printed document and the two payslip screens now do that.
                               This panel is not a payslip: it is the operator's reconciliation grid for a
                               whole run, read column-wise against the neighbouring employees and against
-                              the CSV `history-export.ts` writes — and that export emits Allowance,
-                              Overtime and Bonus as FIXED columns. Hiding the rows here would make one
-                              employee's panel a different shape from the next and would put the screen out
-                              of step with its own download, which is a worse answer for this reader than a
-                              0.00. Revisit only if the operator asks. */}
+                              the workbook `history-export.ts` writes — and that workbook gives every
+                              employee the SAME columns (a74c4ba8: one per pay item, blank where an employee
+                              has none). Hiding the rows here would make one employee's panel a different
+                              shape from the next, which is a worse answer for this reader than a 0.00.
+                              Revisit only if the operator asks. */}
                           {payslipSkbbkLineShown(payslipSkbbkSubject(st), b.employerBorne.employee.skbbk) && (
                             <Row label={tSlip('skbbk')} value={rm(b.employerBorne.employee.skbbk)} />
                           )}
