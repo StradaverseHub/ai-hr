@@ -1,3 +1,22 @@
+# Board 5b6320fd: Personnel All Employee Details as a background export, 8 December 2026
+
+Reserve `8730_personnel_details_export`, journal index `12130`, timestamp `1795495008730`, SQL SHA-256
+`0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1`. Self-allocated, not coordinator-assigned. Built on main
+`9118c8f024`, whose journal ends at `8510` (index `11910`). A scan of every origin branch on 8 December 2026 found
+reservations up to `8710` (`claude/probation-confirmation-7595a9c5`) and nothing between `8710` and `8730`. The two
+branches are independent and apply in either order only if both are admitted together in number order; admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving
+after 8730 is applied would be silently skipped. Applies as the restricted owner.
+
+One `bulk_job_kind` row (`personnel_details_export`, creator-exclusive, finalize as the application role), one new table
+`app.personnel_details_export_part` (row security on, no policy, no application grant; 256 KiB parts that expire after one
+day, cascade-deleted with their job) and two definers executable by `ai_hr_app`: `app.personnel_details_export_store`
+(the job's lease holder while finalizing, every job company inside the creator's Workforce view) and
+`app.personnel_details_export_read` (completed job, its creator only, unexpired, every company still inside the reader's
+Workforce view), the 6980 payroll workbook pattern with `app.access_workforce_projection_company`. No existing table,
+column, policy or data change. The export lane now runs this kind beside `payroll_transaction_export`, so the export
+worker must be running the candidate before the kind is used. This entry carries no deployment authority.
+
 # Board 3a58ec92: employment never adds admin access; payroll_cycle reads for payroll administrators, 7 December 2026
 
 Reserve `8470_payroll_cycle_admin_read`, journal index `11870`, timestamp `1795495008470`, SQL SHA-256

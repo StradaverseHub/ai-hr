@@ -38,3 +38,26 @@ it('writes money cells as numbers shown with two decimals and names the sheets a
   expect(sheet.B2).toMatchObject({ t: 'n', v: 289.35, z: '#,##0.00' });
   expect(sheet.C2).toMatchObject({ t: 's', v: 'x' });
 });
+
+it('5b6320fd: names a single sheet without a number, uses the asked date format and writes TRUE/FALSE', async () => {
+  async function* source() { yield [{ date: '2026-12-08' }, true, false, ''] as TransactionCell[]; }
+  const buffers: Buffer[] = [];
+  for await (const chunk of transactionXlsxStream(['Date', 'Yes', 'No', 'Blank'], source(), 1, 'Personnel', {
+    dateFormat: 'dd/mm/yyyy', numberSingleSheet: false,
+  })) buffers.push(chunk as Buffer);
+  const file = XLSX.read(Buffer.concat(buffers), { type: 'buffer', cellNF: true });
+  expect(file.SheetNames).toEqual(['Personnel']);
+  const sheet = file.Sheets.Personnel;
+  expect(sheet.A2).toMatchObject({ t: 'n', z: 'dd/mm/yyyy' });
+  expect(XLSX.SSF.format('dd/mm/yyyy', sheet.A2.v as number)).toBe('08/12/2026');
+  expect(sheet.B2).toMatchObject({ t: 'b', v: true });
+  expect(sheet.C2).toMatchObject({ t: 'b', v: false });
+  expect(sheet.D2).toMatchObject({ t: 's', v: '' });
+  // The default stays numbered and yyyy-mm-dd, so the payroll workbooks are unchanged.
+  const plain: Buffer[] = [];
+  async function* one() { yield [{ date: '2026-12-08' }] as TransactionCell[]; }
+  for await (const chunk of transactionXlsxStream(['Date'], one(), 1, 'Personnel')) plain.push(chunk as Buffer);
+  const numbered = XLSX.read(Buffer.concat(plain), { type: 'buffer', cellNF: true });
+  expect(numbered.SheetNames).toEqual(['Personnel 1']);
+  expect(numbered.Sheets['Personnel 1'].A2).toMatchObject({ z: 'yyyy-mm-dd' });
+});

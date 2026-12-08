@@ -8562,6 +8562,13 @@
       "when": 1795495008510,
       "tag": "8510_reward_voided_employment_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 12130,
+      "version": "7",
+      "when": 1795495008730,
+      "tag": "8730_personnel_details_export",
+      "breakpoints": true
     }
   ]
 }

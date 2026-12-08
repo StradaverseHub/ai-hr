@@ -23,7 +23,7 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
  // their checks and reverts (they lock the same records as the import they belong to).
  import:Object.freeze(['employee_import','employee_import_revert','register_import','leave_ledger','movement_import','movement_check',
   'movement_import_revert','clocking_import','fixed_transaction_import','tp3_import']),
- export:Object.freeze(['payroll_transaction_export']),
+ export:Object.freeze(['payroll_transaction_export','personnel_details_export']),
  // Everything else: leave and TOIL sweeps, rosters, attendance recompute, lifecycle recovery, rewards, contracts, the
  // smaller imports and the Payroll Process list's outstanding-employee refresh.
  default:Object.freeze(['lifecycle_personnel_completion_preview','lifecycle_personnel_completion_recovery','lifecycle_manager_recovery',

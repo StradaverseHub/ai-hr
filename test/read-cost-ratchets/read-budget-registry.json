@@ -16,6 +16,8 @@
  "app/admin/organization/organisation-tagging-actions.ts#decideOrganisationAction": "test/group-structure-read-budget-bdaae643.test.ts",
  "app/admin/organization/organisation-tagging-actions.ts#prepareOrganisationAction": "test/group-structure-read-budget-bdaae643.test.ts",
  "app/admin/personnel/[employmentId]/cp38-actions.ts#deleteCp38Action": "test/cp38-read-budget-038c304b.test.ts",
+ "app/admin/personnel/export-actions.ts#startPersonnelDetailsExportAction": "test/personnel-details-export-5b6320fd.test.ts",
+ "app/admin/personnel/exports/page.tsx": "test/personnel-details-export-5b6320fd.test.ts",
  "app/admin/personnel/new/actions.ts#removeDraftPhotoAction": "test/employee-draft-photo-7610.test.ts",
  "app/admin/personnel/new/actions.ts#uploadDraftPhotoAction": "test/employee-draft-photo-7610.test.ts",
  "app/admin/rewards/access/users-actions.ts#saveRewardAccessUserAction": "test/reward-access-users-read-budget.test.ts",
