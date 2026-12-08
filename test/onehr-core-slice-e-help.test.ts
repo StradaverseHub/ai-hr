@@ -16,7 +16,7 @@ vi.mock('../lib/ai/provider-egress', () => egress);
 
 import * as egressModule from '../lib/ai/provider-egress';
 import {
-  CORE_HELP_QA, HELP_HINT_ADMIN, HELP_LIST_MAX, coreHelpItems, coreHelpList, mineKpiKeys,
+  CORE_HELP_HINT, CORE_HELP_QA, HELP_HINT_ADMIN, HELP_HINT_CHECKIN, HELP_LIST_MAX, coreHelpItems, coreHelpList, mineKpiKeys,
 } from '../packs/performance/onehr/core-help';
 
 const expected = new Map(fixture.results.map((r) => [r.id, r.expected as unknown]));
@@ -32,7 +32,17 @@ describe('Help parity with OneHR cc994df2', () => {
     ['team_kpi', () => coreHelpList('team')],
     ['admin', () => coreHelpList('kpi-list')],
   ])('%s: the same label, questions, answers and hint', (id, port) => {
-    expect(plain(port())).toEqual(expected.get(id));
+    // OneHR's check-in hint points to a chat these pages lack: the port shows CORE_HELP_HINT in its place (8 Dec 2026).
+    const want = expected.get(id) as { hint: string };
+    const swapped = want.hint === HELP_HINT_CHECKIN ? { ...want, hint: CORE_HELP_HINT } : want;
+    expect(plain(port())).toEqual(swapped);
+  });
+  it('the Core hint never points to a chat; the admin hint is OneHR\'s', () => {
+    for (const k of ['my-kpis', 'team'] as const) {
+      expect(coreHelpList(k).hint).toBe(CORE_HELP_HINT);
+      expect(coreHelpList(k).hint).not.toMatch(/chat/i);
+    }
+    expect((expected.get('mine_kpi') as { hint: string }).hint).toBe(HELP_HINT_CHECKIN);
   });
   it('items_dedupe_cap: a repeat dropped, an unknown key skipped, at most HELP_LIST_MAX kept', () => {
     const keys = ['kpi_who', 'kpi_who', 'no_such_key', 'kpi_wrong', 'kpi_agent', 'kpi_rating', 'kpi_file', 'kpi_nr'];

@@ -4,14 +4,14 @@
  * Performance Core slice E — the super admin's KPI record correction (OneHR `admin_person_kpi`, app.py:141998 at
  * cc994df2). The person and the line are PICKED from the list, never a typed ID (`_admin_list_choice`, app.py:142503).
  * The app's own ConfirmSubmit names who and what, its button repeats the verb ("Correct"), red because the change is
- * written at once (OneHR's admin double-confirm, test_admin_standard). The reason is required in the dialog; the server
- * action refuses without it and without the ability (`correctForViewer`). The result shows in place, never an alert.
+ * written at once (OneHR's admin double-confirm, test_admin_standard). The dialog asks a reason only for a method or unit
+ * change (`reasonRequired`, as OneHR asks it); the server action refuses such a change without one and without the ability (`correctForViewer`). The result shows in place, never an alert.
  */
 import { useActionState, useMemo, useState } from 'react';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { SectionHeader } from '@/components/ui';
 import type { PersonView } from '@/packs/performance/onehr/core-read-service';
-import { LINE_FIELDS, PLAN_FIELDS } from '@/packs/performance/onehr/core-kpi-record';
+import { LINE_FIELDS, PLAN_FIELDS, reasonRequired } from '@/packs/performance/onehr/core-kpi-record';
 import { correctKpiRecordAction, type CorrectionActionState } from './actions';
 
 export const CORRECTION_LABELS = {
@@ -82,9 +82,11 @@ export function CorrectionForm({ people }: { people: readonly PersonView[] }) {
             size="sm" disabled={pending || !item}
             title={`Correct ${person?.name ?? ''}'s KPI record?`}
             subtitle={item ? `${item.label}: ${fieldLabel}` : undefined}
-            description="The new value is saved straight away, with your reason in the record's audit."
+            description={reasonRequired(field)
+              ? "The new value is saved straight away, with your reason in the record's audit."
+              : "The new value is saved straight away and kept in the record's audit."}
             confirmLabel={L.verb}
-            reasonField={{ name: 'reason', label: L.reason, placeholder: L.reasonPlaceholder, required: true }}
+            reasonField={reasonRequired(field) ? { name: 'reason', label: L.reason, placeholder: L.reasonPlaceholder, required: true } : undefined}
           >{L.verb}</ConfirmSubmit>
         </div>
       </form>

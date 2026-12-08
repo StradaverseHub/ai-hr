@@ -7,9 +7,9 @@
  *  - the person is picked from the list, never a typed ID (`_admin_list_choice`, app.py:142503): the request names
  *    the picked employment and the line or plan, and the server checks the line belongs to that person and that
  *    person is in the admin's reach;
- *  - a weight stays 0-100 (the weight gate, app.py:134174 / 134217); a reason is always required here (OneHR asks it
- *    for a method / unit change; the re-scope makes every correction carry one, at most 300 words, screened by
- *    `storedTextRefusal`), and each correction writes ONE `onehr_kpi_correction` audit row in the same transaction.
+ *  - a weight stays 0-100 (the weight gate, app.py:134174 / 134217); a reason is required for a method or unit change,
+ *    as OneHR asks it (`reasonRequired`, decided 8 Dec 2026); any reason given is at most 300 words and screened by
+ *    `storedTextRefusal`, and each correction writes ONE `onehr_kpi_correction` audit row in the same transaction.
  * The value before is read from the database, never taken from the form. Nothing here computes a Total KPI score.
  */
 import { and, eq, ne } from 'drizzle-orm';

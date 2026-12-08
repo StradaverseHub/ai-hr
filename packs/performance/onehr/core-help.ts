@@ -47,6 +47,11 @@ export const CORE_HELP_LISTS: Readonly<Record<CoreHelpListKey, readonly [string,
 /** help_answers' hints (app.py:27527 for an admin page, 27615 for the AI+ check-in). */
 export const HELP_HINT_ADMIN = 'Not here? Ask the Admin Agent.';
 export const HELP_HINT_CHECKIN = 'Not here? Ask OneHR Agent in the chat on this page.';
+/**
+ * The hint the Core pages show in place of HELP_HINT_CHECKIN: these pages have no chat, so the hint must not point to one
+ * (decided for Chris on 8 Dec 2026). The admin hint is unchanged. Group People wording, never HR.
+ */
+export const CORE_HELP_HINT = 'Not here? Ask Group People.';
 
 export type CoreHelpItem = {readonly key: CoreHelpKey; readonly q: string; readonly a: string};
 export type CoreHelpList = {readonly label: string; readonly items: readonly CoreHelpItem[]; readonly hint: string};
@@ -83,8 +88,8 @@ export function coreHelpList(screen: CoreHelpScreen, o: {nrGate?: boolean} = {})
   }
   if (screen === 'team') {
     const [label, keys] = CORE_HELP_LISTS.team_kpi;
-    return {label: `Team · ${label}`, items: coreHelpItems(keys), hint: HELP_HINT_CHECKIN};
+    return {label: `Team · ${label}`, items: coreHelpItems(keys), hint: CORE_HELP_HINT};
   }
   const [label, keys] = CORE_HELP_LISTS.mine_kpi;
-  return {label, items: coreHelpItems(mineKpiKeys(keys, o.nrGate === true)), hint: HELP_HINT_CHECKIN};
+  return {label, items: coreHelpItems(mineKpiKeys(keys, o.nrGate === true)), hint: CORE_HELP_HINT};
 }

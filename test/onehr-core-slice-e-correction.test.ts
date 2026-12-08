@@ -49,14 +49,21 @@ describe('correctKpiRecord', () => {
       expect(log).toEqual([]);
     });
 
-  it('refuses an empty or blank reason and writes nothing; the same request with a reason passes', async () => {
-    for (const reason of ['', '   ']) {
-      const { store, log } = fakeStore();
-      expect(await correctKpiRecord(store, actor(), input({ reason }), reach, YEAR)).toEqual({ refused: 'A reason is required.' });
-      expect(log.some((l) => l.startsWith('apply') || l === 'audit')).toBe(false);
+  it('a method or unit change refuses an empty or blank reason and writes nothing; with a reason it passes', async () => {
+    for (const field of ['method', 'unit']) {
+      for (const reason of ['', '   ']) {
+        const { store, log } = fakeStore();
+        expect(await correctKpiRecord(store, actor(), input({ field, after: 'less', reason }), reach, YEAR)).toEqual({ refused: 'A reason is required for a method or unit change.' });
+        expect(log.some((l) => l.startsWith('apply') || l === 'audit')).toBe(false);
+      }
+      expect(await correctKpiRecord(fakeStore().store, actor(), input({ field, after: 'less', reason: 'x' }), reach, YEAR)).toHaveProperty('ok', true);
     }
-    const { store } = fakeStore();
-    expect(await correctKpiRecord(store, actor(), input({ reason: 'x' }), reach, YEAR)).toHaveProperty('ok', true);
+  });
+
+  it('any other field needs no reason (as OneHR); the audit row keeps an empty one', async () => {
+    const { store, audits } = fakeStore();
+    expect(await correctKpiRecord(store, actor(), input({ reason: '' }), reach, YEAR)).toHaveProperty('ok', true);
+    expect(audits[0]).toMatchObject({ field: 'kpiName', reason: '' });
   });
 
   it('refuses a reason over 300 words; 300 passes', async () => {

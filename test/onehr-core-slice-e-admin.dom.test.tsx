@@ -96,9 +96,10 @@ describe('Correction form', () => {
     expect((form.querySelector('select[name="target"]') as HTMLSelectElement).options.length).toBeGreaterThan(0);
   });
 
-  it('confirms in the app dialog: names who and what, "Correct" in red, Confirm disabled until a reason', async () => {
-    wrap(<KpiListScreen people={await people()} canCorrect={true} downloadHref={HREF} />);
+  it('confirms in the app dialog: names who and what, "Correct" in red; a method change disables Confirm until a reason', async () => {
+    const { container } = wrap(<KpiListScreen people={await people()} canCorrect={true} downloadHref={HREF} />);
     const u = userEvent.setup();
+    await u.selectOptions(container.querySelector('select[name="field"]') as HTMLSelectElement, 'method');
     const trigger = screen.getByRole('button', { name: CORRECTION_LABELS.verb });
     await u.click(trigger);
     const dialog = await screen.findByRole('alertdialog');
@@ -107,8 +108,17 @@ describe('Correction form', () => {
     const confirm = within(dialog).getByRole('button', { name: CORRECTION_LABELS.verb });
     expect(confirm.className).toMatch(/destructive/);
     expect(confirm).toBeDisabled();
-    await u.type(within(dialog).getByRole('textbox'), 'Typo in the KPI name');
+    await u.type(within(dialog).getByRole('textbox'), 'Method was filed wrong');
     expect(confirm).toBeEnabled();
+  });
+
+  it('a name change asks no reason: Confirm is ready at once', async () => {
+    wrap(<KpiListScreen people={await people()} canCorrect={true} downloadHref={HREF} />);
+    const u = userEvent.setup();
+    await u.click(screen.getByRole('button', { name: CORRECTION_LABELS.verb }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: CORRECTION_LABELS.verb })).toBeEnabled();
   });
 });
 

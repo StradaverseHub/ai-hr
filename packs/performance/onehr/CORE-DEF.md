@@ -86,7 +86,7 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
   only an employment in that list that has a record, and refuses a line or plan that is not that person's.
 - The value before is read from the database, never posted. A weight stays 0-100 (app.py:134174 / 134217). An order is
   a whole number from 1 not used by another line of the same year.
-- A reason is always required, at most 300 words, screened by `storedTextRefusal`. Each correction writes ONE
+- A reason is required for a method or unit change (as OneHR); any reason is at most 300 words, screened by `storedTextRefusal`. Each correction writes ONE
   `onehr_kpi_correction` row (`correctionAudit`) in the same transaction as the change.
 - The form confirms in the app's own dialog (`ConfirmSubmit`), naming the person and the field. Its button is
   "Correct", red, and stays disabled until a reason is typed.
@@ -120,11 +120,13 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 - Needs a database, not run here: `createDrizzleCorrectionStore`. The update and audit insert run in one tenant
   transaction under RLS.
 
-### Open questions for Chris
-- Who can use the list (super, BG and BU admins, view only) and the correction (super admin only): confirm before deploy.
-- OneHR locks a person's KPI record once their result is released; that lock is not ported, as the release lives in a
-  later slice.
-- The Help hint keeps OneHR's "Ask OneHR Agent in the chat on this page", but the Core pages have no chat yet.
+### Decided for Chris (8 Dec 2026, under "everything follows our setting in OneHR")
+- The admin KPI list is for super, BG and BU admins; BG and BU admins view only; the correction is super admin only.
+- A correction asks a reason only for a method or unit change (`reasonRequired`, as OneHR); any reason given is still
+  capped at 300 words and screened.
+- The Help hint on My KPIs and My team reads "Not here? Ask Group People." (`CORE_HELP_HINT`), since these pages have no
+  chat; the admin hint is OneHR's.
+- OneHR's lock on a person's KPI record once their result is released comes with the Year-End release slice.
 
 ## Slice F: intake, line changes and the OneHR extract
 
