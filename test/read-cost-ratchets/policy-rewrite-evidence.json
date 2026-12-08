@@ -22,5 +22,6 @@
  "8300_payroll_closed_run_change.sql": "test/payroll-closed-run-change-8300-policy-timing.test.ts",
  "8410_reward_er_cases.sql": "test/reward-er-cases-8410-policy-timing.test.ts",
  "8430_reward_review_cancel_restore.sql": "test/reward-review-cancel-8430-policy-timing.test.ts",
+ "8470_payroll_cycle_admin_read.sql": "test/payroll-cycle-admin-read-8470-policy-timing.test.ts",
  "8610_reward_access_single_owner.sql": "test/reward-access-8610-policy-timing.test.ts"
 }

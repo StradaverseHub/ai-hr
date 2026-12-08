@@ -14201,10 +14201,15 @@ export function payrollRunRegisterPage(ctx: SessionContext, batchId: string, pag
         .innerJoin(company,eq(company.id,batch.companyId))
         .where(eq(payrollCycle.id,batch.payrollCycleId)).limit(1)})`
       : sql<string|null>`null`;
+    // Board 3a58ec92 — whether this person administers payroll for the run's company, asked in this same statement
+    // (an InitPlan, once). The run row is also visible to an employee through their own payslip; the register page
+    // refuses that view on the admin side instead of showing the employer's run.
+    const payrollAdmin = sql<boolean>`(select app.can_admin_payroll_for(${batch.companyId}::uuid))`;
     const entries = await tx.with(visibleRegister).select({
       total: registerTotal.total,
       runTotal: registerTotal.runTotal,
       closeCycleName,
+      payrollAdmin,
       employmentId: registerPage.employmentId,
       name: registerPage.name,
       employeeCode: registerPage.employeeCode,
@@ -14224,7 +14229,7 @@ export function payrollRunRegisterPage(ctx: SessionContext, batchId: string, pag
       .orderBy(asc(registerPage.name), asc(registerPage.id));
     const rows = entries.flatMap(({ slip, employmentId, name, employeeCode }) =>
       slip === null || employmentId === null || name === null ? [] : [{ ...slip, employmentId, name, employeeCode }]);
-    return { batch, closeCycleName:entries[0].closeCycleName, runPayslipCount: entries[0].runTotal, slipPage: { rows, state: pageState(page, entries[0].total, rows.length) } };
+    return { batch, payrollAdmin: entries[0].payrollAdmin === true, closeCycleName:entries[0].closeCycleName, runPayslipCount: entries[0].runTotal, slipPage: { rows, state: pageState(page, entries[0].total, rows.length) } };
   });
 }
 
