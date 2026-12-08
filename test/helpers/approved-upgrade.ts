@@ -613,6 +613,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11910,when:1795495008510,tag:'8510_reward_voided_employment_reads'},
  // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
  {idx:11990,when:1795495008590,tag:'8590_reward_branch_headcount'},
+ // Board 87757bca — Group structure publication in the background (one owner-only table, a bulk-job kind, definers;
+ // the 2126 run view and begin restated).
+ {idx:12030,when:1795495008630,tag:'8630_group_structure_background_publish'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -700,6 +703,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'3ad5cb07e9d8e0f561c812116a999636d2f7d36227dbade3e2446724a4c43a27',
+ '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

@@ -41339,8 +41339,9 @@
     "reason": "Sebab keputusan",
     "approve": "Luluskan pratonton tepat",
     "reject": "Tolak cadangan",
-    "processHint": "Teruskan titik semak pementasan terhad. Apabila semua baris dipentaskan, penerbitan dan unjuran penugasan asal dikomit bersama. Percubaan semula tidak menerbitkan dua kali.",
-    "continue": "Teruskan operasi diluluskan",
+    "publishHint": "Terbitkan menggunakan struktur baharu mulai tarikh berkuat kuasanya serta-merta. Setiap pekerja yang terjejas kemudian dikemas kini di latar belakang dalam kumpulan kecil; anda boleh meninggalkan halaman ini dan kerja akan diteruskan.",
+    "publishBlocked": "Satu lagi perubahan struktur Kumpulan masih mengemas kini pekerja. Anda boleh menerbitkan perubahan ini apabila ia selesai.",
+    "publish": "Terbitkan",
     "employee": "Pekerja",
     "before": "Sebelum",
     "after": "Selepas",
@@ -41349,6 +41350,28 @@
     "previous": "Sebelumnya",
     "next": "Seterusnya",
     "export": "Muat turun laporan lengkap",
+    "publication": {
+      "title": "Kemas kini pekerja",
+      "progress": "{updated, number} daripada {total, number} pekerja dikemas kini",
+      "failedCount": "{count, number} tidak dapat dikemas kini",
+      "status": {
+        "queued": "Struktur baharu berkuat kuasa mulai {date}. Menunggu perkhidmatan latar belakang mula mengemas kini pekerja; halaman ini dimuat semula dengan sendirinya.",
+        "running": "Struktur baharu berkuat kuasa mulai {date}. Pekerja dikemas kini di latar belakang dalam kumpulan kecil; anda boleh meninggalkan halaman ini. Ia dimuat semula dengan sendirinya.",
+        "stopped": "Kemas kini pekerja berhenti sebelum semua selesai. Cuba semula pekerja yang gagal hanya mengemas kini pekerja yang tinggal; tiada sesiapa dikemas kini dua kali.",
+        "finished": "Setiap pekerja telah diproses. Laporan dan sejarah adalah muktamad."
+      },
+      "failuresTitle": "Pekerja yang tidak dikemas kini",
+      "employee": "Pekerja",
+      "company": "Syarikat",
+      "reason": "Sebab",
+      "retry": "Cuba semula pekerja yang gagal",
+      "refused": {
+        "worker": "Perkhidmatan latar belakang tidak berjalan, jadi tiada apa-apa diterbitkan. Minta pentadbir anda memulakannya, kemudian terbitkan semula.",
+        "busy": "Satu lagi perubahan struktur Kumpulan masih mengemas kini pekerja. Tiada apa-apa diubah; terbitkan perubahan ini apabila ia selesai.",
+        "nothing": "Setiap pekerja sudah dikemas kini. Tiada apa-apa diubah.",
+        "installing": "Ciri ini masih dipasang. Tiada apa-apa diterbitkan. Cuba lagi dalam beberapa minit."
+      }
+    },
     "counts": {
       "total": "Jumlah",
       "changed": "Diubah",
@@ -41361,6 +41384,7 @@
       "prepared": "Menunggu semakan bebas",
       "approved": "Diluluskan — sedia dipentaskan",
       "staging": "Pementasan — tiada perubahan kelihatan",
+      "publishing": "Sedang diterbitkan — mengemas kini pekerja",
       "published": "Diterbitkan",
       "stale": "Lapuk — sediakan pratonton baharu",
       "rejected": "Ditolak",
@@ -43356,6 +43380,20 @@
         "cancelled": {
           "title": "Penandaan Unit Perniagaan dibatalkan",
           "body": "Buka Organisasi untuk memulakan penandaan sekali lagi."
+        }
+      },
+      "companyOrganisationPublication": {
+        "completed": {
+          "title": "Pekerja struktur Kumpulan dikemas kini",
+          "body": "Setiap pekerja bagi perubahan struktur Kumpulan yang diterbitkan telah diproses. Buka Struktur Kumpulan untuk melihat laporan."
+        },
+        "failed": {
+          "title": "Kemas kini struktur Kumpulan berhenti",
+          "body": "Sesetengah pekerja tidak dikemas kini. Buka Struktur Kumpulan dan gunakan Cuba semula pekerja yang gagal."
+        },
+        "cancelled": {
+          "title": "Kemas kini struktur Kumpulan berhenti",
+          "body": "Buka Struktur Kumpulan dan gunakan Cuba semula pekerja yang gagal untuk mengemas kini yang selebihnya."
         }
       },
       "rewardBranchRecalc": {

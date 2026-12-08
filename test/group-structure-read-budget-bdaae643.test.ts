@@ -7,9 +7,9 @@
  *  - decideOrganisationAction: the independent checker approves the exact digest (from <ActionNavigateForm>);
  *  - setCompanyParentAction: the company settings' Parent company, for a group administrator, and the refusal for an
  *    administrator of an unrelated company (the 2126 company policy; nothing changes).
- * processOrganisationAction is not measured here: its publication projects every employee of the frozen run inside the
- * request (the 2126 design this revision restores), so one fixed budget would hide that it grows with the run. It stays
- * on the unbudgeted list as before 8230 (open item in the board report).
+ * Board 87757bca replaced processOrganisationAction (which projected every employee inside the request) with
+ * publishOrganisationAction and retryOrganisationPublicationAction: the employees are updated by a background job, and
+ * both commands are measured in test/group-structure-publish-87757bca.test.ts.
  * Every measurement is printed as one `GS_BUDGET {json}` line. Budgets only go down.
  * Fictional data only. */
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
