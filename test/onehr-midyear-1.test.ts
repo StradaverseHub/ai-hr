@@ -110,7 +110,8 @@ describe('Mid-Year slice 1: permissions', () => {
     expect(midyearScopesFor(['bu_admin', 'bg_admin'], 'performance.admin_checkin.view')).toEqual(['business_group', 'unit']);
     expect(midyearCan(['super_admin'], 'performance.checkin.edit')).toBe(false);
     for (const r of ['hod', 'bu_ceo', 'calibrator', 'bg_ceo', 'group_chief'] as const) {
-      expect(all.some((a) => midyearCan([r], a))).toBe(false);
+      // the check-in only: the HOD's Department Review (slice 3) is its own ability
+      expect(all.filter((a) => a.includes('checkin')).some((a) => midyearCan([r], a))).toBe(false);
     }
   });
 });

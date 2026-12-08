@@ -110,3 +110,60 @@ whose chain names them (`_pm_team_mine` 58500).
 
 Not ported (OneHR side effects after a write, owned by ai-hr's services): activity log, the rating record refresh,
 Reopen / late-pass close, KPI Not relevant, the paste-mark recount, the moderation previews and band jump.
+
+## Slice 3: the HOD's Department Review
+
+Code: `midyear-hod-review-model.ts` (when and what), `midyear-permissions.ts` (who); the seat read is slice A's
+(`core-seats.ts` `seatKinds`, fed in by `holdersFromSeats`). Parity: `scripts/onehr-parity/slice_midyear_3.py`,
+`cases-midyear-3.json` (93 cases), `fixtures/midyear-3-cc994df2.json`; tests `test/onehr-midyear-3.test.ts`,
+`scripts/onehr-parity/tests/test_midyear_3.py` (75 OneHR mutants, each caught; 53 mutants of the TS port, each caught).
+
+### Who may act
+
+| Role | Ability | Scope | OneHR |
+|---|---|---|---|
+| hod | `performance.dept_review.view` | department | `dash_dept_review` 32884, `hod_review_axes` 32831 |
+| hod | `performance.dept_review.act` | department | `_pm_calib_apply` tier hod through `_dept_review_save_remark` 89787 |
+| a BU CEO / BG CEO seat holder, a BU calibration group's or a Group Chief group's calibrator | none (normal review) | | `_hod_review_holders` 13287 / `hod_has_role` 13300: a calibrator is no HOD (Chris 2026-10-30); `_hod_review_skip_sql` leaves their whole department out |
+| Grade H | only a CEO seat takes it away | | `gradeh_hod_has_role` 13307 (`core-seats.ts` `gradeHHodHasRole`); no Grade H reader in this slice |
+| every admin role, line_manager, bu_ceo, calibrator, bg_ceo, group_chief | none | | Group People's Set (`gp_set`) is the super admin's OneHR admin tool; not ported |
+
+Nobody reviews their own band (`calibSelfMsg`, slice 2). The Remarks box takes a person only from the HOD's own list
+(`deptReviewPerson`: a crafted id is never one of theirs).
+
+### When, in order
+
+1. **Has a review** (`hodIdsWithReview`, `hodReviewAxes`): holds the HOD role; someone in the department in the
+   calibration population; per part null when its module is off, the cycle has no period, or (performance) nobody holds a
+   scorecard; else submitted = the HOD's own session (tier hod, scope = their id) locked. One pass over the population.
+   `hodReviewSubmitted`: every part that applies. `hodReviewsOpen` names the unsubmitted departments of a unit for the BU
+   CEO: information only, they never wait.
+2. **Closed** (`hodReviewClosed`): the HOD's window (`pm_hod` / `pot_hod`), lifted only by THAT HOD's late pass (a page
+   read with no HOD: any pass); Group People's Set skips the window. Then, pass or not, the locks above
+   (`hodHigherLockInfo`): a BU CEO's or a calibrator's lock on any of the people's BU-level scopes, then the BG CEO on the
+   Talent Box (`bgClosed`: a unit lock, an open Round 2, or the business group's BG session on that part), with when
+   (`bgLockAt`, the earliest).
+3. **The band and remark**: a change of band needs the HOD's remark (`hodRemarkNeeded`, `HOD_REMARK_MSG`); over 300 words
+   refused, never trimmed (1,000 characters for a BU CEO or calibration group's calibrator: `calibRemarkOver`); "keep this
+   remark" keeps the saved wording (`hodKeepSavedRemark`). The save goes through the one band writer with the band the
+   page holds, else the band they sit at; none (UA by default only) asks for a band first (`deptReviewSaveRemark`).
+4. **Saved once** (`hodSavedAlready`): the HOD's row for a person is final (Group People's own Set is not theirs), unless
+   the HOD holds their own late pass for that session (`hodPassReedit`, `deptReviewReedit` while not submitted or closed).
+5. **Submit**: blocked while anyone has no final result (`deptReviewUnassigned`, `deptReviewUnassignedMsg`: names five,
+   "and N more"; potential says the default band). Order: no final result, still to review, decided
+   (`deptReviewRank`). `deptReviewComplete` when every person is saved. After a submit the agent ASKS to go on to the
+   other part, never moves on its own (`deptReviewAfterSubmit`).
+
+Not ported (owned elsewhere): the band writers themselves (`_pm_calib_apply` / `_pot_calib_apply`, calibration),
+`_dept_review_record` (the agent's fenced data: Ask OneHR / agent, slice 7), the window dates and late-pass rows
+(callbacks: `windowClosed`, `latePass`), display names of units (`unitLabel`, `bgLabel`: the org-display port).
+
+### Guards and how each is falsified
+
+Each guard has a OneHR mutant in `test_midyear_3.py` that a tagged case catches, and a TS mutant of the same rule:
+holders (cal, ceo), hasrole.none, withreview.falsy, skip; open (calib, locked, admin, axis, args); axes (module, scored,
+locked, calib), submitted; closed (window, scope, skip, order); lock (buceo, bgnull, calibrator, cycle, bgceo, tbunit,
+round, axis, at); remark (needed, tier, text), over (buceo, chars, words), keep (re, saved); saved (row, gp, pass, msg),
+pass (tier, scope, cell); reedit (review, locked, closed, scope, stage); unassigned (self, super, pot, msg5, plural,
+potwords), rank; complete (locked, closed, unassigned, rows, self); after (notlocked, live, otherlocked, otherclosed,
+plural); person (stage, tier, int, mine); save (band, default, case, notmine, err, pot).

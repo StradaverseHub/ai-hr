@@ -18,6 +18,12 @@
  *     (_pm_default_moderators 14533); a matrix manager named in a chain acts through the chain alone (ability
  *     mx.moderate / mx.behalf, _pm_mod_ability 14775), which the model checks, not a role row. The seat's switch
  *     (leader_ability_off) and the Executive Chairman's rule (_pm_mod_off 14782) can take it away; no admin role writes it.
+ *
+ * Slice 3, the HOD's Department Review (midyear-hod-review-model.ts):
+ *   - only someone holding the HOD role reviews and submits their department ('department'): calibration_tier_of 'hod'
+ *     (app.py 13230) needs hod_has_role (13300), so a calibrator or CEO seat holder has no Department Review
+ *     (_hod_review_skip_sql 13258); the seat's hod.view switch can hide it (dash_dept_review). Nobody reviews their own
+ *     band (_calib_self_msg). Group People's Set on a row is the super admin's tool in OneHR's admin, not ported here.
  */
 import type { CoreRole, CoreScope } from './core-permissions';
 
@@ -25,7 +31,8 @@ export type MidYearAbility =
   | 'performance.checkin.view' | 'performance.checkin.edit' | 'performance.checkin.submit'
   | 'performance.team_checkin.view'
   | 'performance.admin_checkin.view'
-  | 'performance.kpi_moderation.act' | 'performance.kpi_behalf.act' | 'performance.manager_remark.write';
+  | 'performance.kpi_moderation.act' | 'performance.kpi_behalf.act' | 'performance.manager_remark.write'
+  | 'performance.dept_review.view' | 'performance.dept_review.act';
 
 export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean; view: string; onehr: string }>> = {
   'performance.checkin.view': { write: false, view: 'My KPIs', onehr: 'review_state (app.py 32041): their own lines, figures and draft state' },
@@ -36,6 +43,8 @@ export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean
   'performance.kpi_moderation.act': { write: true, view: 'My team', onehr: '_pm_moderate_commit (app.py 99255): the approver next in the chain confirms or adjusts and locks a line' },
   'performance.kpi_behalf.act': { write: true, view: 'My team', onehr: '_pm_behalf_commit (app.py 99528): figures for someone who did not submit, once their part closed' },
   'performance.manager_remark.write': { write: true, view: 'My team', onehr: '_pm_manager_remark_write (app.py 99699): the approver\'s own overall remark, 300 words' },
+  'performance.dept_review.view': { write: false, view: 'Dept review', onehr: 'dash_dept_review (app.py 32884) / hod_review_axes (32831): the HOD\'s parts, submitted or not' },
+  'performance.dept_review.act': { write: true, view: 'Dept review', onehr: '_pm_calib_apply tier hod via _dept_review_save_remark (89787): a band and remark per person, saved once (_hod_saved_already 17571)' },
 };
 
 const OWN: [MidYearAbility, CoreScope][] = [
@@ -53,7 +62,9 @@ export const MIDYEAR_PERMISSIONS: Readonly<Record<CoreRole, ReadonlyArray<readon
     ['performance.kpi_moderation.act', 'reports'], ['performance.kpi_behalf.act', 'reports'],
     ['performance.manager_remark.write', 'reports'],
   ],
-  hod: [], bu_ceo: [], calibrator: [], bg_ceo: [], group_chief: [],
+  // calibration_tier_of 'hod' with hod_has_role: their department's people, never their own band
+  hod: [['performance.dept_review.view', 'department'], ['performance.dept_review.act', 'department']],
+  bu_ceo: [], calibrator: [], bg_ceo: [], group_chief: [],
   // admin_perms scope: unit / business group, view only
   bu_admin: [['performance.admin_checkin.view', 'unit']],
   bg_admin: [['performance.admin_checkin.view', 'business_group']],

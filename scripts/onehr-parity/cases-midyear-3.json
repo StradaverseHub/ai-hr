@@ -1,0 +1,2482 @@
+{
+ "comment": "Mid-Year slice 3 cases (synthetic). slice_midyear_3.py runs OneHR's own code on them; the vitest file runs the TS port. A case's world is merged over defaults.world (top-level keys replace), each user over defaults.user.",
+ "defaults": {
+  "world": {
+   "ceo": [
+    30
+   ],
+   "cal": [
+    20
+   ],
+   "windowClosed": {},
+   "passes": {},
+   "scopeKeys": {},
+   "groups": {},
+   "roundOpen": [],
+   "pid": 1,
+   "cid": 2,
+   "modulesOn": [
+    "pm",
+    "calibration"
+   ],
+   "overview": {},
+   "liveStages": [],
+   "viewTier": "hod",
+   "reports": [],
+   "rows": {},
+   "applyErr": null,
+   "message": null,
+   "actor": 10,
+   "users": [
+    {
+     "id": 10,
+     "hod_id": null
+    },
+    {
+     "id": 11
+    },
+    {
+     "id": 12
+    },
+    {
+     "id": 13
+    },
+    {
+     "id": 20,
+     "hod_id": null
+    },
+    {
+     "id": 21,
+     "hod_id": 20
+    },
+    {
+     "id": 30,
+     "hod_id": null,
+     "company": "U2"
+    },
+    {
+     "id": 31,
+     "hod_id": 30,
+     "company": "U2"
+    },
+    {
+     "id": 40,
+     "hod_id": null
+    },
+    {
+     "id": 41,
+     "hod_id": 40,
+     "role": "admin"
+    },
+    {
+     "id": 50,
+     "hod_id": null
+    },
+    {
+     "id": 51,
+     "hod_id": 50,
+     "in_pm": 0
+    },
+    {
+     "id": 70,
+     "hod_id": null
+    },
+    {
+     "id": 71,
+     "hod_id": 70
+    }
+   ],
+   "sessions": [],
+   "adjustments": [],
+   "tbLocks": []
+  },
+  "user": {
+   "business_group": "BG1",
+   "company": "U1",
+   "role": "user",
+   "hod_id": 10,
+   "in_pm": 1,
+   "in_pop": 1
+  }
+ },
+ "cases": [
+  {
+   "id": "holders-mixed",
+   "kind": "holders",
+   "guards": [
+    "holders.cal",
+    "holders.ceo",
+    "hasrole.none",
+    "withreview.falsy",
+    "skip"
+   ],
+   "ids": [
+    0,
+    10,
+    20,
+    30,
+    40
+   ]
+  },
+  {
+   "id": "holders-none-held",
+   "kind": "holders",
+   "guards": [
+    "holders.cal"
+   ],
+   "ids": [
+    10,
+    20
+   ],
+   "world": {
+    "ceo": [],
+    "cal": []
+   }
+  },
+  {
+   "id": "open-pm",
+   "kind": "open",
+   "guards": [
+    "open.calib",
+    "open.locked",
+    "open.admin"
+   ],
+   "cycle": 1,
+   "bg": "BG1",
+   "company": "U1",
+   "axis": "pm",
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "70",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "open-pot-pm-lock-only",
+   "kind": "open",
+   "guards": [
+    "open.axis"
+   ],
+   "cycle": 2,
+   "bg": "BG1",
+   "company": "U1",
+   "axis": "pot",
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "70",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     },
+     {
+      "id": 9,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "70",
+      "cycle_id": 2,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "open-no-cycle",
+   "kind": "open",
+   "guards": [
+    "open.args"
+   ],
+   "cycle": 0,
+   "bg": "BG1",
+   "company": "U1",
+   "axis": "pm"
+  },
+  {
+   "id": "open-u2",
+   "kind": "open",
+   "guards": [
+    "open.calib"
+   ],
+   "cycle": 1,
+   "bg": "BG1",
+   "company": "U2",
+   "axis": "pm",
+   "world": {
+    "ceo": [],
+    "cal": []
+   }
+  },
+  {
+   "id": "axes-all",
+   "kind": "axes",
+   "guards": [
+    "axes.scored",
+    "axes.locked",
+    "axes.calib"
+   ],
+   "ids": [
+    10,
+    20,
+    30,
+    50,
+    70,
+    0
+   ],
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "70",
+      "cycle_id": 2,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "axes-pot-off",
+   "kind": "axes",
+   "guards": [
+    "axes.module"
+   ],
+   "ids": [
+    10,
+    70
+   ],
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "70",
+      "cycle_id": 2,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ],
+    "modulesOn": [
+     "pm"
+    ]
+   }
+  },
+  {
+   "id": "axes-no-period",
+   "kind": "axes",
+   "guards": [
+    "axes.module"
+   ],
+   "ids": [
+    10
+   ],
+   "world": {
+    "pid": null
+   }
+  },
+  {
+   "id": "submitted-pot-na",
+   "kind": "submitted",
+   "guards": [
+    "submitted"
+   ],
+   "axes": {
+    "pm": true,
+    "pot": null
+   }
+  },
+  {
+   "id": "submitted-pot-open",
+   "kind": "submitted",
+   "guards": [
+    "submitted"
+   ],
+   "axes": {
+    "pm": true,
+    "pot": false
+   }
+  },
+  {
+   "id": "submitted-none",
+   "kind": "submitted",
+   "guards": [
+    "submitted"
+   ],
+   "axes": null
+  },
+  {
+   "id": "closed-window",
+   "kind": "closed",
+   "guards": [
+    "closed.window"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "windowClosed": {
+     "pm_hod": "The performance review closed on 1 Dec 2026, 18:00.",
+     "pot_hod": "The potential review closed on 1 Dec 2026, 18:00."
+    }
+   }
+  },
+  {
+   "id": "closed-own-pass",
+   "kind": "closed",
+   "guards": [
+    "closed.window",
+    "closed.scope"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "windowClosed": {
+     "pm_hod": "The performance review closed on 1 Dec 2026, 18:00.",
+     "pot_hod": "The potential review closed on 1 Dec 2026, 18:00."
+    },
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "closed-other-hods-pass",
+   "kind": "closed",
+   "guards": [
+    "closed.scope"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "windowClosed": {
+     "pm_hod": "The performance review closed on 1 Dec 2026, 18:00.",
+     "pot_hod": "The potential review closed on 1 Dec 2026, 18:00."
+    },
+    "passes": {
+     "pm_hod": [
+      "20"
+     ]
+    }
+   }
+  },
+  {
+   "id": "closed-gp-skip-window",
+   "kind": "closed",
+   "guards": [
+    "closed.skip"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "skipWindow": true,
+   "world": {
+    "windowClosed": {
+     "pm_hod": "The performance review closed on 1 Dec 2026, 18:00.",
+     "pot_hod": "The potential review closed on 1 Dec 2026, 18:00."
+    }
+   }
+  },
+  {
+   "id": "closed-pass-but-bu-locked",
+   "kind": "closed",
+   "guards": [
+    "closed.order",
+    "lock.buceo"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "windowClosed": {
+     "pm_hod": "The performance review closed on 1 Dec 2026, 18:00.",
+     "pot_hod": "The potential review closed on 1 Dec 2026, 18:00."
+    },
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    },
+    "sessions": [
+     {
+      "id": 5,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "U1",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-bu-unlocked",
+   "kind": "closed",
+   "guards": [
+    "lock.buceo"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "sessions": [
+     {
+      "id": 5,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "U1",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-bu-lock-no-bg",
+   "kind": "closed",
+   "guards": [
+    "lock.bgnull"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "sessions": [
+     {
+      "id": 5,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "U1",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-bu-lock-other-bg",
+   "kind": "closed",
+   "guards": [
+    "lock.bgnull"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "sessions": [
+     {
+      "id": 5,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "U1",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG2"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-calibrator-lock",
+   "kind": "closed",
+   "guards": [
+    "lock.calibrator"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "scopeKeys": {
+     "11": [
+      "grp:5"
+     ]
+    },
+    "groups": {
+     "5": {
+      "name": "Group Five",
+      "units": [
+       "U1"
+      ]
+     }
+    },
+    "sessions": [
+     {
+      "id": 5,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "grp:5",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-bgceo-session",
+   "kind": "closed",
+   "guards": [
+    "lock.bgceo"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "sessions": [
+     {
+      "id": 6,
+      "axis": "pm",
+      "tier": "bgceo",
+      "scope_key": "BG1",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-bgceo-other-axis",
+   "kind": "closed",
+   "guards": [
+    "lock.axis"
+   ],
+   "axis": "pot",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "sessions": [
+     {
+      "id": 6,
+      "axis": "pm",
+      "tier": "bgceo",
+      "scope_key": "BG1",
+      "cycle_id": 1,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-tb-unit-lock",
+   "kind": "closed",
+   "guards": [
+    "lock.tbunit",
+    "lock.at"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "tbLocks": [
+     {
+      "period_id": 1,
+      "business_group": "BG1",
+      "company": "U1",
+      "locked_at": "2026-12-02 09:00:00"
+     },
+     {
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "U1",
+      "locked_at": "2026-12-01 09:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-round-open",
+   "kind": "closed",
+   "guards": [
+    "lock.round"
+   ],
+   "axis": "pm",
+   "cycle": 1,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "roundOpen": [
+     [
+      "BG1",
+      "U1"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "closed-no-cycle",
+   "kind": "closed",
+   "guards": [
+    "lock.cycle"
+   ],
+   "axis": "pm",
+   "cycle": 0,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "sessions": [
+     {
+      "id": 5,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "U1",
+      "cycle_id": 0,
+      "locked_at": "2026-12-01 10:00:00",
+      "business_group": "BG1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "closed-open",
+   "kind": "closed",
+   "guards": [
+    "closed.window"
+   ],
+   "axis": "pot",
+   "cycle": 2,
+   "population": [
+    11,
+    12
+   ],
+   "hod": 10,
+   "world": {
+    "windowClosed": {
+     "pm_hod": "x"
+    }
+   }
+  },
+  {
+   "id": "remark-changed-none",
+   "kind": "remarkNeeded",
+   "guards": [
+    "remark.needed"
+   ],
+   "tier": "hod",
+   "newBand": "ME",
+   "cameIn": "AE",
+   "justification": ""
+  },
+  {
+   "id": "remark-same-band",
+   "kind": "remarkNeeded",
+   "guards": [
+    "remark.needed"
+   ],
+   "tier": "hod",
+   "newBand": "AE",
+   "cameIn": "AE",
+   "justification": ""
+  },
+  {
+   "id": "remark-buceo",
+   "kind": "remarkNeeded",
+   "guards": [
+    "remark.tier"
+   ],
+   "tier": "buceo",
+   "newBand": "ME",
+   "cameIn": "AE",
+   "justification": null
+  },
+  {
+   "id": "remark-blank",
+   "kind": "remarkNeeded",
+   "guards": [
+    "remark.text"
+   ],
+   "tier": "hod",
+   "newBand": "ME",
+   "cameIn": "AE",
+   "justification": "   "
+  },
+  {
+   "id": "remark-given",
+   "kind": "remarkNeeded",
+   "guards": [
+    "remark.text"
+   ],
+   "tier": "hod",
+   "newBand": "ME",
+   "cameIn": null,
+   "justification": "Strong year"
+  },
+  {
+   "id": "over-bugrp",
+   "kind": "remarkOver",
+   "guards": [
+    "over.buceo"
+   ],
+   "tier": "bugrp",
+   "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+  },
+  {
+   "id": "over-buceo-1000",
+   "kind": "remarkOver",
+   "guards": [
+    "over.chars"
+   ],
+   "tier": "buceo",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "id": "over-buceo-1001",
+   "kind": "remarkOver",
+   "guards": [
+    "over.chars"
+   ],
+   "tier": "buceo",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "id": "over-hod-300",
+   "kind": "remarkOver",
+   "guards": [
+    "over.words"
+   ],
+   "tier": "hod",
+   "text": "w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w"
+  },
+  {
+   "id": "over-hod-301",
+   "kind": "remarkOver",
+   "guards": [
+    "over.words"
+   ],
+   "tier": "hod",
+   "text": "w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w"
+  },
+  {
+   "id": "keep-this-remark",
+   "kind": "keepSaved",
+   "guards": [
+    "keep.re"
+   ],
+   "justification": "new words",
+   "saved": " Saved words ",
+   "world": {
+    "message": "yes, keep this remark"
+   }
+  },
+  {
+   "id": "keep-other-msg",
+   "kind": "keepSaved",
+   "guards": [
+    "keep.re"
+   ],
+   "justification": "new words",
+   "saved": "Saved words",
+   "world": {
+    "message": "move them to ME"
+   }
+  },
+  {
+   "id": "keep-nothing-saved",
+   "kind": "keepSaved",
+   "guards": [
+    "keep.saved"
+   ],
+   "justification": "new words",
+   "saved": "",
+   "world": {
+    "message": "use the saved remark"
+   }
+  },
+  {
+   "id": "keep-no-request",
+   "kind": "keepSaved",
+   "guards": [
+    "keep.re"
+   ],
+   "justification": "new words",
+   "saved": "Saved words"
+  },
+  {
+   "id": "saved-yes",
+   "kind": "saved",
+   "guards": [
+    "saved.row"
+   ],
+   "axis": "pm",
+   "session": 1,
+   "subject": 11,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ]
+   }
+  },
+  {
+   "id": "saved-gp-row",
+   "kind": "saved",
+   "guards": [
+    "saved.gp"
+   ],
+   "axis": "pm",
+   "session": 1,
+   "subject": 12,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ]
+   }
+  },
+  {
+   "id": "saved-none",
+   "kind": "saved",
+   "guards": [
+    "saved.row"
+   ],
+   "axis": "pm",
+   "session": 1,
+   "subject": 13,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ]
+   }
+  },
+  {
+   "id": "saved-own-pass",
+   "kind": "saved",
+   "guards": [
+    "saved.pass"
+   ],
+   "axis": "pm",
+   "session": 1,
+   "subject": 11,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ],
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "saved-other-pass",
+   "kind": "saved",
+   "guards": [
+    "pass.scope"
+   ],
+   "axis": "pm",
+   "session": 1,
+   "subject": 11,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ],
+    "passes": {
+     "pm_hod": [
+      "20"
+     ]
+    }
+   }
+  },
+  {
+   "id": "saved-buceo-session",
+   "kind": "saved",
+   "guards": [
+    "pass.tier"
+   ],
+   "axis": "pm",
+   "session": 2,
+   "subject": 11,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ],
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "saved-pot-pm-pass",
+   "kind": "saved",
+   "guards": [
+    "pass.cell"
+   ],
+   "axis": "pot",
+   "session": 3,
+   "subject": 11,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ],
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "saved-no-session",
+   "kind": "saved",
+   "guards": [
+    "saved.row"
+   ],
+   "axis": "pm",
+   "session": null,
+   "subject": 11,
+   "world": {
+    "sessions": [
+     {
+      "id": 1,
+      "axis": "pm",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 2,
+      "axis": "pm",
+      "tier": "buceo",
+      "scope_key": "10",
+      "cycle_id": 1,
+      "locked_at": null,
+      "business_group": "BG1"
+     },
+     {
+      "id": 3,
+      "axis": "pot",
+      "tier": "hod",
+      "scope_key": "10",
+      "cycle_id": 2,
+      "locked_at": null,
+      "business_group": "BG1"
+     }
+    ],
+    "adjustments": [
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 11
+     },
+     {
+      "axis": "pm",
+      "session_id": 1,
+      "subject_id": 12,
+      "gp_set": 1
+     },
+     {
+      "axis": "pm",
+      "session_id": 2,
+      "subject_id": 11
+     },
+     {
+      "axis": "pot",
+      "session_id": 3,
+      "subject_id": 11
+     }
+    ]
+   }
+  },
+  {
+   "id": "saved-msg",
+   "kind": "savedMsg",
+   "guards": [
+    "saved.msg"
+   ],
+   "name": "Person 11"
+  },
+  {
+   "id": "saved-msg-noname",
+   "kind": "savedMsg",
+   "guards": [
+    "saved.msg"
+   ],
+   "name": null
+  },
+  {
+   "id": "reedit-pass",
+   "kind": "reedit",
+   "guards": [
+    "reedit.scope"
+   ],
+   "stage": "calibration",
+   "data": {
+    "review": true
+   },
+   "world": {
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "reedit-other-pass",
+   "kind": "reedit",
+   "guards": [
+    "reedit.scope"
+   ],
+   "stage": "calibration",
+   "data": {
+    "review": true
+   },
+   "world": {
+    "passes": {
+     "pm_hod": [
+      "20"
+     ]
+    }
+   }
+  },
+  {
+   "id": "reedit-pot-pm-pass",
+   "kind": "reedit",
+   "guards": [
+    "reedit.stage"
+   ],
+   "stage": "calibration_pot",
+   "data": {
+    "review": true
+   },
+   "world": {
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "reedit-closed",
+   "kind": "reedit",
+   "guards": [
+    "reedit.closed"
+   ],
+   "stage": "calibration",
+   "data": {
+    "review": true,
+    "closed": true
+   },
+   "world": {
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "reedit-locked",
+   "kind": "reedit",
+   "guards": [
+    "reedit.locked"
+   ],
+   "stage": "calibration",
+   "data": {
+    "review": true,
+    "locked": true
+   },
+   "world": {
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "reedit-no-review",
+   "kind": "reedit",
+   "guards": [
+    "reedit.review"
+   ],
+   "stage": "calibration",
+   "data": {
+    "review": false
+   },
+   "world": {
+    "passes": {
+     "pm_hod": [
+      "10"
+     ]
+    }
+   }
+  },
+  {
+   "id": "unassigned-pm",
+   "kind": "unassigned",
+   "guards": [
+    "unassigned.self",
+    "unassigned.super",
+    "unassigned.plural"
+   ],
+   "rows": [
+    {
+     "id": 11,
+     "name": "Person 11",
+     "band_default": true
+    },
+    {
+     "id": 12,
+     "name": "Person 12",
+     "band_default": true,
+     "is_self": true
+    },
+    {
+     "id": 13,
+     "name": "Person 13",
+     "band_default": true,
+     "super_override": true
+    },
+    {
+     "id": 14,
+     "name": "Person 14",
+     "current_band": "ME"
+    },
+    {
+     "id": 15,
+     "name": "Person 15",
+     "current_band": null,
+     "default_band": "Mid"
+    }
+   ],
+   "pot": false
+  },
+  {
+   "id": "unassigned-pot",
+   "kind": "unassigned",
+   "guards": [
+    "unassigned.pot",
+    "unassigned.potwords"
+   ],
+   "rows": [
+    {
+     "id": 11,
+     "name": "Person 11",
+     "band_default": true
+    },
+    {
+     "id": 12,
+     "name": "Person 12",
+     "band_default": true,
+     "is_self": true
+    },
+    {
+     "id": 13,
+     "name": "Person 13",
+     "band_default": true,
+     "super_override": true
+    },
+    {
+     "id": 14,
+     "name": "Person 14",
+     "current_band": "ME"
+    },
+    {
+     "id": 15,
+     "name": "Person 15",
+     "current_band": null,
+     "default_band": "Mid"
+    }
+   ],
+   "pot": true
+  },
+  {
+   "id": "unassigned-many",
+   "kind": "unassigned",
+   "guards": [
+    "unassigned.msg5"
+   ],
+   "rows": [
+    {
+     "id": 11,
+     "name": "Person 11",
+     "band_default": true
+    },
+    {
+     "id": 12,
+     "name": "Person 12",
+     "band_default": true
+    },
+    {
+     "id": 13,
+     "name": "Person 13",
+     "band_default": true
+    },
+    {
+     "id": 14,
+     "name": "Person 14",
+     "band_default": true
+    },
+    {
+     "id": 15,
+     "name": "Person 15",
+     "band_default": true
+    },
+    {
+     "id": 16,
+     "name": "Person 16",
+     "band_default": true
+    },
+    {
+     "id": 17,
+     "name": "Person 17",
+     "band_default": true
+    }
+   ],
+   "pot": false
+  },
+  {
+   "id": "unassigned-none",
+   "kind": "unassigned",
+   "guards": [
+    "unassigned.pot"
+   ],
+   "rows": [
+    {
+     "id": 14,
+     "name": "Person 14",
+     "current_band": "Low"
+    }
+   ],
+   "pot": true
+  },
+  {
+   "id": "rank-000",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": false,
+   "needsBand": false,
+   "notTheirs": false
+  },
+  {
+   "id": "rank-001",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": false,
+   "needsBand": false,
+   "notTheirs": true
+  },
+  {
+   "id": "rank-010",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": false,
+   "needsBand": true,
+   "notTheirs": false
+  },
+  {
+   "id": "rank-011",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": false,
+   "needsBand": true,
+   "notTheirs": true
+  },
+  {
+   "id": "rank-100",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": true,
+   "needsBand": false,
+   "notTheirs": false
+  },
+  {
+   "id": "rank-101",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": true,
+   "needsBand": false,
+   "notTheirs": true
+  },
+  {
+   "id": "rank-110",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": true,
+   "needsBand": true,
+   "notTheirs": false
+  },
+  {
+   "id": "rank-111",
+   "kind": "rank",
+   "guards": [
+    "rank"
+   ],
+   "adjusted": true,
+   "needsBand": true,
+   "notTheirs": true
+  },
+  {
+   "id": "complete-yes",
+   "kind": "complete",
+   "guards": [
+    "complete.self",
+    "complete.rows"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11,
+        "adjusted": true
+       },
+       {
+        "id": 12,
+        "is_self": true
+       },
+       {
+        "id": 13,
+        "super_override": true
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "complete-open-row",
+   "kind": "complete",
+   "guards": [
+    "complete.rows"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11,
+        "adjusted": true
+       },
+       {
+        "id": 12,
+        "is_self": true
+       },
+       {
+        "id": 13,
+        "super_override": true
+       },
+       {
+        "id": 14
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "complete-no-rows",
+   "kind": "complete",
+   "guards": [
+    "complete.rows"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": []
+     }
+    }
+   }
+  },
+  {
+   "id": "complete-locked",
+   "kind": "complete",
+   "guards": [
+    "complete.locked"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11,
+        "adjusted": true
+       },
+       {
+        "id": 12,
+        "is_self": true
+       },
+       {
+        "id": 13,
+        "super_override": true
+       }
+      ],
+      "locked": true
+     }
+    }
+   }
+  },
+  {
+   "id": "complete-closed",
+   "kind": "complete",
+   "guards": [
+    "complete.closed"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11,
+        "adjusted": true
+       },
+       {
+        "id": 12,
+        "is_self": true
+       },
+       {
+        "id": 13,
+        "super_override": true
+       }
+      ],
+      "closed": true
+     }
+    }
+   }
+  },
+  {
+   "id": "complete-unassigned",
+   "kind": "complete",
+   "guards": [
+    "complete.unassigned"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11,
+        "adjusted": true
+       },
+       {
+        "id": 12,
+        "is_self": true
+       },
+       {
+        "id": 13,
+        "super_override": true
+       }
+      ],
+      "unassigned": [
+       1
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "complete-no-overview",
+   "kind": "complete",
+   "guards": [
+    "complete.rows"
+   ],
+   "stage": "calibration_pot",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11,
+        "adjusted": true
+       },
+       {
+        "id": 12,
+        "is_self": true
+       },
+       {
+        "id": 13,
+        "super_override": true
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "after-not-submitted",
+   "kind": "afterSubmit",
+   "guards": [
+    "after.notlocked"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "after-offer-pot",
+   "kind": "afterSubmit",
+   "guards": [
+    "after.live",
+    "after.plural"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ],
+      "locked": true
+     },
+     "calibration_pot": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ]
+     }
+    },
+    "liveStages": [
+     "calibration",
+     "calibration_pot"
+    ]
+   }
+  },
+  {
+   "id": "after-offer-one",
+   "kind": "afterSubmit",
+   "guards": [
+    "after.plural"
+   ],
+   "stage": "calibration_pot",
+   "world": {
+    "overview": {
+     "calibration_pot": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ],
+      "locked": true
+     },
+     "calibration": {
+      "rows": [
+       {
+        "id": 11
+       }
+      ]
+     }
+    },
+    "liveStages": [
+     "calibration",
+     "calibration_pot"
+    ]
+   }
+  },
+  {
+   "id": "after-other-not-live",
+   "kind": "afterSubmit",
+   "guards": [
+    "after.live"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ],
+      "locked": true
+     },
+     "calibration_pot": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ]
+     }
+    },
+    "liveStages": [
+     "calibration"
+    ]
+   }
+  },
+  {
+   "id": "after-other-locked",
+   "kind": "afterSubmit",
+   "guards": [
+    "after.otherlocked"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ],
+      "locked": true
+     },
+     "calibration_pot": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ],
+      "locked": true
+     }
+    },
+    "liveStages": [
+     "calibration",
+     "calibration_pot"
+    ]
+   }
+  },
+  {
+   "id": "after-other-closed",
+   "kind": "afterSubmit",
+   "guards": [
+    "after.otherclosed"
+   ],
+   "stage": "calibration",
+   "world": {
+    "overview": {
+     "calibration": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ],
+      "locked": true
+     },
+     "calibration_pot": {
+      "rows": [
+       {
+        "id": 11
+       },
+       {
+        "id": 12
+       }
+      ],
+      "closed": true
+     }
+    },
+    "liveStages": [
+     "calibration",
+     "calibration_pot"
+    ]
+   }
+  },
+  {
+   "id": "person-mine",
+   "kind": "person",
+   "guards": [
+    "person.int",
+    "person.mine"
+   ],
+   "stage": "calibration",
+   "want": "12",
+   "world": {
+    "reports": [
+     {
+      "id": 11,
+      "name": "Person 11"
+     },
+     {
+      "id": 12,
+      "name": "Person 12"
+     }
+    ]
+   }
+  },
+  {
+   "id": "person-crafted",
+   "kind": "person",
+   "guards": [
+    "person.mine"
+   ],
+   "stage": "calibration",
+   "want": 99,
+   "world": {
+    "reports": [
+     {
+      "id": 11,
+      "name": "Person 11"
+     },
+     {
+      "id": 12,
+      "name": "Person 12"
+     }
+    ]
+   }
+  },
+  {
+   "id": "person-junk",
+   "kind": "person",
+   "guards": [
+    "person.int"
+   ],
+   "stage": "calibration",
+   "want": "abc",
+   "world": {
+    "reports": [
+     {
+      "id": 11,
+      "name": "Person 11"
+     },
+     {
+      "id": 12,
+      "name": "Person 12"
+     }
+    ]
+   }
+  },
+  {
+   "id": "person-wrong-stage",
+   "kind": "person",
+   "guards": [
+    "person.stage"
+   ],
+   "stage": "results",
+   "want": 11,
+   "world": {
+    "reports": [
+     {
+      "id": 11,
+      "name": "Person 11"
+     },
+     {
+      "id": 12,
+      "name": "Person 12"
+     }
+    ]
+   }
+  },
+  {
+   "id": "person-not-hod",
+   "kind": "person",
+   "guards": [
+    "person.tier"
+   ],
+   "stage": "calibration_pot",
+   "want": 11,
+   "world": {
+    "reports": [
+     {
+      "id": 11,
+      "name": "Person 11"
+     },
+     {
+      "id": 12,
+      "name": "Person 12"
+     }
+    ],
+    "viewTier": "buceo"
+   }
+  },
+  {
+   "id": "save-band",
+   "kind": "saveRemark",
+   "guards": [
+    "save.case"
+   ],
+   "stage": "calibration",
+   "pid": 11,
+   "text": "Why",
+   "band": " me ",
+   "world": {
+    "rows": {
+     "11": {
+      "id": 11,
+      "current_band": "AE",
+      "band_default": false
+     },
+     "12": {
+      "id": 12,
+      "current_band": "UA",
+      "band_default": true
+     },
+     "13": {
+      "id": 13,
+      "current_band": "Mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "save-junk-band",
+   "kind": "saveRemark",
+   "guards": [
+    "save.band"
+   ],
+   "stage": "calibration",
+   "pid": 11,
+   "text": "Why",
+   "band": "zz",
+   "world": {
+    "rows": {
+     "11": {
+      "id": 11,
+      "current_band": "AE",
+      "band_default": false
+     },
+     "12": {
+      "id": 12,
+      "current_band": "UA",
+      "band_default": true
+     },
+     "13": {
+      "id": 13,
+      "current_band": "Mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "save-default-no-band",
+   "kind": "saveRemark",
+   "guards": [
+    "save.default"
+   ],
+   "stage": "calibration",
+   "pid": 12,
+   "text": "Why",
+   "band": null,
+   "world": {
+    "rows": {
+     "11": {
+      "id": 11,
+      "current_band": "AE",
+      "band_default": false
+     },
+     "12": {
+      "id": 12,
+      "current_band": "UA",
+      "band_default": true
+     },
+     "13": {
+      "id": 13,
+      "current_band": "Mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "save-not-mine",
+   "kind": "saveRemark",
+   "guards": [
+    "save.notmine"
+   ],
+   "stage": "calibration",
+   "pid": 99,
+   "text": "Why",
+   "band": "ME",
+   "world": {
+    "rows": {
+     "11": {
+      "id": 11,
+      "current_band": "AE",
+      "band_default": false
+     },
+     "12": {
+      "id": 12,
+      "current_band": "UA",
+      "band_default": true
+     },
+     "13": {
+      "id": 13,
+      "current_band": "Mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "save-refused",
+   "kind": "saveRemark",
+   "guards": [
+    "save.err"
+   ],
+   "stage": "calibration",
+   "pid": 11,
+   "text": "Why",
+   "band": "ME",
+   "world": {
+    "rows": {
+     "11": {
+      "id": 11,
+      "current_band": "AE",
+      "band_default": false
+     },
+     "12": {
+      "id": 12,
+      "current_band": "UA",
+      "band_default": true
+     },
+     "13": {
+      "id": 13,
+      "current_band": "Mid"
+     }
+    },
+    "applyErr": "The department review is closed."
+   }
+  },
+  {
+   "id": "save-pot",
+   "kind": "saveRemark",
+   "guards": [
+    "save.pot",
+    "save.case"
+   ],
+   "stage": "calibration_pot",
+   "pid": 13,
+   "text": "Why",
+   "band": "high",
+   "world": {
+    "rows": {
+     "11": {
+      "id": 11,
+      "current_band": "AE",
+      "band_default": false
+     },
+     "12": {
+      "id": 12,
+      "current_band": "UA",
+      "band_default": true
+     },
+     "13": {
+      "id": 13,
+      "current_band": "Mid"
+     }
+    }
+   }
+  }
+ ]
+}
