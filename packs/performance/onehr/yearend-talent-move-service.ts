@@ -92,7 +92,7 @@ export class GPRowRemarkRequired extends Error {
 
 // ---- leader ability (leader_can L14682, leader_ability_off L14722) ----
 // The Chairman's tick (_chair_off_ability) is slice 7: with ONEHR_CHAIR off (as production) it never applies.
-async function leaderCan(store: TalentMoveStore, h: TalentMoveHooks, u: MoveUser, ability: string | null): Promise<boolean> {
+export async function leaderCan(store: TalentMoveStore, h: TalentMoveHooks, u: MoveUser, ability: string | null): Promise<boolean> {
   if (!ability || u.role === 'admin') return true;
   if (!ability.startsWith('ec.') && (await h.unitOut(u))) return false;
   return !(await store.leaderOff()).has(ability);

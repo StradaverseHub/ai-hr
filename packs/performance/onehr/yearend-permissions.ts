@@ -33,7 +33,8 @@ export const YEAREND_PERMISSIONS: Readonly<Record<YearendRole, ReadonlyArray<rea
   // LEADER_ABILITIES "bu.move": leader_tier_ability('buceo','move') on a plain unit scope.
   bu_ceo: [['bu.move', 'unit']],
   // LEADER_ABILITIES "cg.move": a BU calibration group's scope (_scope_is_group L14744) picks cg.* (_bu_tier_ability).
-  // Slice 2c: "cg.lock" (LEADER_ABILITIES, 'Lock the group': calibration_bugroup_lock L111820) and "cg.view" ("See the group's curve").
+  // Slice 2c: "cg.lock" (LEADER_ABILITIES, 'Lock the group': calibration_bugroup_lock L111820) and "cg.view" ("See the group's curve"): the view check of
+  // _pm_calib_resolve L100105 (leader_tier_ability(tier,'view',kw)), which a BU calibration group's scope answers with cg.view.
   // cg.fit / cg.progress / gc.progress (L13688-13701) are listed in OneHR but no 2c code gates on them: not granted here.
   calibrator: [['cg.move', 'calibration_group'], ['cg.lock', 'calibration_group'], ['cg.view', 'calibration_group']],
   // LEADER_ABILITIES "gc.move": leader_tier_ability('group','move') — a Group Chief's group.

@@ -86,3 +86,14 @@ and `pm_calibration_group_lock_people`.
 `unlockBugrp` throw). `fresh` and a non-empty `r1_undo` throw "arrives in slice 4"; a malformed `r1_undo` is refused here. Writes (unlock,
 Talent Box locks and moves, writes forgotten, refresh axes, section marks, late pass) sit in one begin/commit and roll back when a late-pass check fails.
 Still to port: `_pm_calib_resolve` (group, buceo+grp) and `pm_calibration_group_lock_people`.
+
+## Slice 2c-3
+`_pm_calib_resolve` (L100105) for tier "group" (a Group Chief's calibration group) and tier "buceo" with a `grp` scope (a BU calibration group)
+is ported in `yearend-calibration-resolve-service.ts` (`calibResolve`), with the route gates of `pm_calibration_group_lock_people`
+(L105231; `groupLockPeopleRoute`, calling the slice 2 `groupLockPeople`). `cg.view` is the resolver's view check for a calibration group
+(`leaderTierAbility(tier,'view',kw)`; no new grants: `cg.fit`, `cg.progress` and `gc.progress` stay out). Order: no active period 404; the
+view check, then for a classic POST (not a chat endpoint) the lock / move check; the group or BU group missing 404; not its calibrator
+and not super 403; nobody in scope 403. hod, plain buceo and bgceo throw "arrives in slice 4".
+Ported as-is: the `method == "POST"` test before the classic check never decides (a GET already answers "view"; tags `rs-post-only`,
+`rb-post-only` are equivalent mutants); the `calib_unit_live()` branch is dead, so the business group is the first person's; the window
+hook is recorded twice on a successful route (route, then `groupLockPeople`); `split` of the BU group is not ported.

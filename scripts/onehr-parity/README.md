@@ -351,3 +351,11 @@ Still to port: the unlock chain (bugrp), `_pm_calib_resolve`, `pm_calibration_gr
 `yearend_2c.py` now also runs OneHR's real unlock chain (`calibration_bugroup_unlock`, bugrp only; `cases_yearend_2c.py`, 71 unlock cases, 105 in
 all) into the same fixture. `test/onehr-yearend-2c.test.ts` holds `unlockRoute` to it and runs one hand-written TS mutant per `ul-*` guard tag
 (`HAND_UL`), each failing at least one case tagged with it. Not covered: `fresh` and a non-empty `r1_undo` (slice 4).
+
+## Slice 2c-3
+`yearend_2c3.py` runs OneHR's real `_pm_calib_resolve` (tier "group" and BU calibration group) and the `pm_calibration_group_lock_people` route
+gates on synthetic in-memory SQLite worlds (`cases_yearend_2c3.py`, 91 cases: 49 resolve, 42 lock-people, all tagged) into
+`fixtures/yearend-2c3-cc994df2.json`; `--check` re-derives it, `tests/test_yearend_2c3.py` runs the MUTANTS (each changes a tagged case).
+`test/onehr-yearend-2c3.test.ts` holds `calibResolve` and `groupLockPeopleRoute` to the fixture (a BU group's scalar columns only: OneHR's
+derived people and department maps and `split` are not ported) and runs hand-written TS mutants, each failing a case tagged with its guard.
+`rs-post-only` and `rb-post-only` are equivalent mutants (no TS mutant). hod, plain buceo and bgceo arrive in slice 4.
