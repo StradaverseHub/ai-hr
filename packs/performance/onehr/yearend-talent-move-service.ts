@@ -24,7 +24,7 @@ import { LEADER_ABILITY_LABEL, leaderTierAbility } from './yearend-permissions';
 
 export interface MoveUser { id: number; role: string | null; admin_bg: string | null; full_name: string | null; company: string | null }
 export type Axis = 'perf' | 'pot';
-export interface CalibSession { id: number; cycle_id: number; tier: string; scope_key: string; business_group: string | null; scope_label: string | null; locked_at: string | null }
+export interface CalibSession { id: number; cycle_id: number; tier: string; scope_key: string; business_group: string | null; scope_label: string | null; locked_at: string | null; locked_by?: number | null }
 export interface CalibAdjustment {
   id: number; session_id: number; subject_id: number; original_band: string | null; adjusted_band: string | null;
   justification: string | null; adjusted_by: number | null; adjusted_at: string | null; seen_band: string | null;
@@ -128,7 +128,7 @@ async function gpWriterCheck(store: TalentMoveStore, axis: Axis, rowId: number, 
 }
 
 // ---- the writers ----
-async function getOrCreateSession(store: TalentMoveStore, axis: Axis, cycleId: number, tier: string, scopeKey: string, bg: string | null, label: string): Promise<CalibSession> {
+export async function getOrCreateSession(store: TalentMoveStore, axis: Axis, cycleId: number, tier: string, scopeKey: string, bg: string | null, label: string): Promise<CalibSession> {
   const row = await store.session(axis, cycleId, tier, scopeKey);
   if (row) return row;
   await store.createSession(axis, { cycle_id: cycleId, tier, scope_key: scopeKey, business_group: bg, scope_label: label });
@@ -140,7 +140,7 @@ async function getOrCreateSession(store: TalentMoveStore, axis: Axis, cycleId: n
  * except that the performance writer's seen_band is `original_band` (no seen_band argument on this path) and the
  * potential writer's is always `original_band`. original_band is written once, on the first adjustment.
  */
-async function upsertAdjustment(store: TalentMoveStore, h: TalentMoveHooks, axis: Axis, sessionId: number, subjectId: number, original: string, adjusted: string, justification: string | null, actorId: number | null, gp: boolean): Promise<void> {
+export async function upsertAdjustment(store: TalentMoveStore, h: TalentMoveHooks, axis: Axis, sessionId: number, subjectId: number, original: string, adjusted: string, justification: string | null, actorId: number | null, gp: boolean): Promise<void> {
   const seen = original;
   if (!justification && h.superRemarkNow()) justification = h.superRemarkNow();
   const existing = await store.adjustment(axis, sessionId, subjectId);

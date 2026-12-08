@@ -306,3 +306,32 @@ holds all 149 cases and runs 66 TypeScript mutants, one per guard tag.
 
 Finding: the paused WIP model mapped UA/BE x Low/Mid to "PIP"; OneHR's `TALENT_BOX_CATEGORIES` says "PIP/Improvement"
 for all five PIP cells (fixed). A Python `str.split()` / `len()` is ported as whitespace split and code-point length.
+
+## Year-End slice 2: BU calibration groups, the Group Chief / BG CEO split, the Group Chief (OneHR cc994df2)
+
+Same oracle pattern as slice 1: `yearend_2.py` extracts OneHR's real definitions (group index, `hod_has_role`,
+`cg_tbox_state` / `_cg_tbox_move`, `_bu_group_reset`, `group_lock_people`, the split, `super_required` over
+`admin_pm_calibration_groups`, `_seat_scope_error`) and runs them on an in-memory SQLite with named shims; the fixture is derived, never edited.
+
+| File | What it is |
+|---|---|
+| `yearend_2.py` | Oracle and fixture writer (`--check` re-derives and compares). |
+| `cases_yearend_2.py`, `cases-yearend-2.json` | 142 synthetic cases, each tagged with the guards it exercises (161 tags). |
+| `fixtures/yearend-2-cc994df2.json` | OneHR's answers. |
+| `tests/test_yearend_2.py` | Exact re-derivation and source mutants, each caught on its guard; every tag is falsified. |
+
+```bash
+python3 scripts/onehr-parity/yearend_2.py [--check]
+python3 -m unittest scripts/onehr-parity/tests/test_yearend_2.py   # about 4 minutes
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-yearend-2.test.ts
+```
+
+TypeScript: `yearend-calibration-group-model.ts`, `yearend-calibration-group-service.ts`. The vitest replays all 142 cases,
+then falsifies the TypeScript with AST-generated mutants (an `if` forced either way, an operator swapped, a `!` dropped, a
+string or number changed) and requires every guard tag to be failed by some mutant. A mutant credits every tag of the case
+it fails, so this is looser than the Python test's one-mutant-per-tag.
+
+Oracle notes: the oracle's adjustment tables carry `DEFAULT CURRENT_TIMESTAMP` as OneHR's database does, so a new row's
+`adjusted_at` is masked to `NOW`. The mode setting is written with Python's `json.dumps` spacing. `calib_unit_live` is
+False (the Calibration BU is dark), as on 26 Nov. The `is_super` guard before `leader_ability_off` is redundant in OneHR
+(`leader_can` lets any admin through) and is ported as-is, with no mutant.

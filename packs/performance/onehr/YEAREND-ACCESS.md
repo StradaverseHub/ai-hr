@@ -34,3 +34,30 @@ remark is written as the justification where none was given and appended to the 
 
 Not in slice 1 (hooks in `TalentMoveHooks`, each naming its OneHR function): rounds and limits (slice 3), the late pass
 (slice 4), the Chairman's tick (slice 7, off by default), the calibration group's held-placement box (slice 2).
+
+## Slice 2: BU calibration groups, the Group Chief / BG CEO split, the Group Chief
+
+| Role | Ability | Scope | OneHR |
+|---|---|---|---|
+| Group Chief | `gc.view` (see the group's Talent Box) | calibration group | LEADER_ABILITIES L13698, checked L36958 |
+| Group Chief | `gc.lock` (lock a batch, one by one) | calibration group | L13700, `group_lock_people` L105396 |
+| Calibrator | `cg.move` (slice 1) also holds the box's moves | calibration group | `_cg_tbox_move` L41910 |
+| Super admin | set the split, set the "No BG CEO" tick, reset a group | tenant | `super_required` L16594, `admin_pm_calibration_groups` L107155, `_bu_group_reset` L111943 |
+| Super admin | seat a Group Chief | tenant | `_seat_scope_error` L128207 (kind `gc`: super admin only) |
+
+Who sees what, as ported:
+- A person's calibration group is found named, then by department, then by "everyone left" in their unit; people a holder
+  unticked go to their BU CEO and never to a left group (`_bu_groups_of_person` L11590). A calibrator is never in their own
+  group unless the group locked both axes before 23 Nov 2026 10:00 MYT (`BU_KEEP_SELF_LOCKED_BEFORE`).
+- A calibrator, Group Chief, BG CEO or BU CEO holds no HOD role (`hod_has_role` L13300); Grade H loses it only to a CEO seat
+  (`gradeh_hod_has_role`).
+- The calibrator's Talent Box moves are held in `calib_tbox_moves`, never on the locked sessions, and only once both axes
+  were locked by someone other than the calibrator, the calibrator is named, and the BG CEO has not locked the unit.
+- The split (`calib_group_mode`): replace and after give the Group Chief the whole call (100); blend weights the two. With
+  "No BG CEO" ticked, a blend becomes 100 : 0 for people whose business group has no other BG CEO. A person whose group gives
+  the Group Chief 100 is read only to the BG CEO (`gc_reads_only`).
+- A reset is `_bu_group_reset`'s own checks (who may, a released move, a closed unit, the late pass); Group People's kept rows stay unless a super admin resets.
+- Ready-for-you notices are for HOD, BU CEO and calibrator only: a Group Chief gets none (L7252).
+
+Not in slice 2: the BU group's potential lock (`calibration_bugroup_lock` L111820), unlock, the `pm_calibration_group_lock_people`
+route and its `_pm_calib_resolve`, the notice generator itself, and the Talent Box ratio, rounds and limits (slice 3 hooks).

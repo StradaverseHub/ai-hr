@@ -16,9 +16,9 @@ export const YEAREND_ROLES = ['super_admin', 'bg_admin', 'bu_admin', 'bg_ceo', '
 export type YearendRole = (typeof YEAREND_ROLES)[number];
 
 /** Slice 1: moving a band in a calibration tier (Talent Box move, HOD band move). */
-export type YearendAbility = 'hod.move' | 'bu.move' | 'cg.move' | 'bg.move' | 'gc.move' | 'yearend.band_move.super';
+export type YearendAbility = 'hod.move' | 'bu.move' | 'cg.move' | 'bg.move' | 'gc.move' | 'gc.view' | 'gc.lock' | 'yearend.band_move.super';
 
-export const YEAREND_ABILITIES: readonly YearendAbility[] = ['hod.move', 'bu.move', 'cg.move', 'bg.move', 'gc.move', 'yearend.band_move.super'];
+export const YEAREND_ABILITIES: readonly YearendAbility[] = ['hod.move', 'bu.move', 'cg.move', 'bg.move', 'gc.move', 'gc.view', 'gc.lock', 'yearend.band_move.super'];
 
 export const YEAREND_PERMISSIONS: Readonly<Record<YearendRole, ReadonlyArray<readonly [YearendAbility, CoreScope]>>> = {
   // is_super (L11231) passes every leader gate (leader_can L14682: role admin) and may move anyone in any tier, with
@@ -35,7 +35,9 @@ export const YEAREND_PERMISSIONS: Readonly<Record<YearendRole, ReadonlyArray<rea
   // LEADER_ABILITIES "cg.move": a BU calibration group's scope (_scope_is_group L14744) picks cg.* (_bu_tier_ability).
   calibrator: [['cg.move', 'calibration_group']],
   // LEADER_ABILITIES "gc.move": leader_tier_ability('group','move') — a Group Chief's group.
-  group_chief: [['gc.move', 'calibration_group']],
+  // Slice 2: "gc.view" (L13698; checked at L36958: the seat's view) and "gc.lock" (L13700, "Lock a batch": the Group Chief's
+  // one-by-one lock, group_lock_people L105396). A Group Chief gets no Ready-for-you notice (L7252: hod, buceo, cg only).
+  group_chief: [['gc.move', 'calibration_group'], ['gc.view', 'calibration_group'], ['gc.lock', 'calibration_group']],
   // LEADER_ABILITIES "hod.move" (Department Review band move; slice 2 covers its own gates).
   hod: [['hod.move', 'department']],
 };
@@ -54,6 +56,8 @@ export const LEADER_ABILITY_LABEL: Readonly<Record<string, string>> = {
   'cg.move': 'Move a band within the curve rule',
   'bg.move': 'Move someone in the Talent Box',
   'gc.move': 'Move someone in it',
+  'gc.view': "See the calibration group's Talent Box",
+  'gc.lock': 'Lock a batch',
 };
 
 /** LEADER_TIER_ROLE (L13805) and CHAIR_TIER_ROLE. */
