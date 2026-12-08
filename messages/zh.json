@@ -51720,6 +51720,60 @@
     "ratingsOnly": "分行绩效评级，只读。"
   },
   "rewardBranchRatings": {
+    "bonusEligible": "符合奖金资格",
+    "headcountFor": "查看 {branch} 计入的 {count, number} 人",
+    "emptyHint": "无员工：可以归档",
+    "count": {
+      "provisional": "暂定 · 截至 {date} 计算，于 {final} 定稿",
+      "final": "定稿 · 截至 {date} 计算",
+      "how": "人数根据员工记录计算：该行公司中 YER Branch 为此分行的在职员工。员工的 YER Branch 取自 Data Centre，否则取其员工记录上的分行。"
+    },
+    "untagged": {
+      "title": "分行系数公司中没有 YER Branch 的员工：{count, number}",
+      "seeWho": "查看名单",
+      "tag": "在 Data Centre 中设置",
+      "help": "他们无法获得分行系数，因此在设置之前，其公司的评审无法提交。"
+    },
+    "check": {
+      "matches": "核对：分行人数 {tagged, number} + 未设置 {untagged, number} = 分行系数公司在职员工 {total, number}",
+      "differs": "核对：分行人数 {tagged, number} + 未设置 {untagged, number} = {sum, number}，但分行系数公司有 {total, number} 名在职员工",
+      "ok": "一致",
+      "bad": "不一致",
+      "cross": "{count, number} 人的 Data Centre YER Branch 属于其他公司的分行，因此两边都未计入",
+      "help": "如果两边不一致，此行会变红并列出只在一边计入的人员（例如设置为其他公司的分行）。"
+    },
+    "panel": {
+      "title": "{branch} · {count, number} 人",
+      "untaggedTitle": "没有 YER Branch · {count, number} 人",
+      "crossTitle": "其他公司的分行 · {count, number} 人",
+      "asAt": "截至 {date}",
+      "asAtProvisional": "截至 {date}（暂定）",
+      "close": "关闭",
+      "numbersOnly": "您只能查看数字。姓名仅向可查看 Data Centre YER Branch 名单的人员显示。",
+      "name": "姓名",
+      "grade": "职级",
+      "segment": "类别",
+      "eligible": "资格",
+      "yes": "是",
+      "no": "否",
+      "reasons": {
+        "not_in_review": "不在公司评审中",
+        "left": "已离职",
+        "notice": "通知期内",
+        "not_confirmed": "截止日期前未转正",
+        "senior": "高层计划",
+        "ec": "保密计划",
+        "er_case": "IR / ER 案件",
+        "no_review": "今年尚无评审"
+      },
+      "fromRecord": "YER Branch 取自员工记录",
+      "crossBranch": "Data Centre YER Branch {code} 属于其他公司",
+      "none": "没有可列出的人员。",
+      "more": "显示更多",
+      "moreCount": "… 还有 {count, number} 人",
+      "scoped": "显示您在 Data Centre 中可查看的 {shown, number} 人（共 {count, number} 人）。",
+      "namesOnly": "只有可查看 Data Centre YER Branch 名单的人员能在此看到姓名；其他人只能看到数字。"
+    },
     "title": "分行绩效评级 · {year}",
     "description": "评级在 9+3 结果出来后设定，经 Company CEO 同意并由 CTRO 批准。PBP 可以查看此表。",
     "copy": "从 {year} 复制分行",
@@ -51802,6 +51856,7 @@
       "failed": "无法保存。请重试。"
     },
     "yer": {
+      "fromRecord": "取自员工记录",
       "title": "YER Branch",
       "source": "上传或编辑",
       "description": "仅对采用分行系数奖金的公司显示。每个人的奖金所适用评级的分行，按奖励年度设定。",
