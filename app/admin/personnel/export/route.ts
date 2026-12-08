@@ -31,7 +31,7 @@ import { deriveEmploymentStatus } from '@/core/employment-status';
 import { columnsFromParam, employeeColumnText, EMPLOYEE_COLUMN_KEYS, type EmployeeColumnKey } from '@/lib/employee-columns';
 import {
   PERSONNEL_EMPLOYMENT_TYPE_KEY, PERSONNEL_HEADER_KEY, personnelBaseCells, personnelDetailCell, personnelDetailColumns,
-  type PersonnelSheetCell, type PersonnelSheetText,
+  type PersonnelSheetText,
 } from '@/lib/personnel-export-sheet';
 import { toCsvReport, toXlsxReport, type ReportData } from '@/lib/report-export';
 import { parsePageQuery } from '@/lib/pagination';
@@ -190,23 +190,31 @@ async function personnelWorkbook(
   const messages = details ? await getTranslations() : null;
   const detailColumns = personnelDetailColumns(data.columns, details?.fields ?? [],
     (field) => personnelFieldLabel(field, (key, fallback) => messages?.has(key) ? messages(key) : fallback));
-  const sheetValue = (value: PersonnelSheetCell) =>
-    value !== null && typeof value === 'object' ? new Date(value.date + 'T00:00:00Z') : value;
+  // A date is its whole-day Excel serial shown dd/mm/yyyy, the value the background file writes
+  // (lib/transaction-xlsx-stream.ts). A JS Date here would be converted in the server's time zone: before 5b6320fd a
+  // UTC-midnight date was stored as that day plus the server's offset (08:00 in Malaysia).
+  const dates: [number, number][] = [];
   const draftCells = data.rows.slice(0, drafts.length);
   const cells = [
     ...draftCells,
-    ...rows.map((row) => {
+    ...rows.map((row, r) => {
       const extra = details?.cells.get(row.employmentId);
       return [
         ...personnelBaseCells(row, columns, text, today),
         ...detailColumns.map(({ field, index }) => personnelDetailCell(field, extra?.[index])),
-      ].map(sheetValue);
+      ].map((value, c) => {
+        if (value === null || typeof value !== 'object') return value;
+        dates.push([draftCells.length + r + 1, c]);
+        return (Date.parse(value.date + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 86_400_000;
+      });
     }),
   ];
   // AOA strings become text cells, including any value starting with =, +, - or @.
-  const sheet = XLSX.utils.aoa_to_sheet([[...data.columns, ...detailColumns.map(column => column.label)], ...cells], {
-    dateNF: 'dd/mm/yyyy',
-  });
+  const sheet = XLSX.utils.aoa_to_sheet([[...data.columns, ...detailColumns.map(column => column.label)], ...cells]);
+  for (const [r, c] of dates) {
+    const cell = sheet[XLSX.utils.encode_cell({ r, c })] as { z?: string } | undefined;
+    if (cell) cell.z = 'dd/mm/yyyy';
+  }
   XLSX.utils.book_append_sheet(workbook, sheet, 'Personnel');
   return {
     bytes: new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'xlsx', compression: true })),
