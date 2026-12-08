@@ -12,8 +12,9 @@
  *  - `calibration_group_of` (22860) + `pm_calibration_groups.calibrator_id`: the Group Chief leads their group's members.
  *  - `bg_scope` (13360): super admin = everything; a BG admin = their business group; a company sub-admin = their
  *    companies. Mapped from ai-hr's `role_assignment` grants the way `app.onehr_admin` (0529_onehr_native.sql) reads
- *    them: hr_admin / super_admin / performance_comp_partner, a NULL company = tenant wide, a company = it and the
- *    companies under it. Admin reach is view only (the table in core-permissions.ts gives no admin write but the super
+ *    them: hr_admin / super_admin / performance_comp_partner; only a tenant-wide super_admin is the super admin, a grant
+ *    on a group node a BG admin, a grant on a unit a BU admin of it and the units under it; a tenant-wide grant of any
+ *    other role gives nothing (no OneHR equivalent). Admin reach is view only (the table in core-permissions.ts gives no admin write but the super
  *    admin's correction).
  *  - `_hod_candidate_error` (9 Nov) and `max/same-bg-leaders` dropped (9 Nov): a line manager or HOD may sit in any
  *    business group, so neither reach is cut to the viewer's own group.
@@ -170,11 +171,11 @@ export function createIntake(snap: IntakeSnapshot): Intake {
     const bgs = new Set<string>();
     const units = new Set<string>();
     for (const g of admin) {
-      if (g.companyId === null) {
-        // A tenant-wide Group People grant that is not the super admin: a BG admin of every group, view only
-        // (question for Chris in CORE-DEF.md: OneHR has no tenant-wide admin below the super admin).
-        for (const c of companies.values()) if (!c.parentId) bgs.add(c.id);
-      } else if (companies.has(g.companyId)) {
+      // A tenant-wide grant that is not the super admin (no company) matches no OneHR admin, so it gives NO Core admin
+      // reach: least access where OneHR has no equivalent (decided for Chris 8 Dec under his 7 Dec rule "everything
+      // follows our setting in OneHR"; can be widened on his word).
+      if (g.companyId === null) continue;
+      if (companies.has(g.companyId)) {
         if (!companies.get(g.companyId)!.parentId) bgs.add(g.companyId);
         else for (const id of subtree(g.companyId)) units.add(id);
       }

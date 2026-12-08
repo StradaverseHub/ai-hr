@@ -5,6 +5,7 @@ import { createIntake, employeeIdIndex, employmentOfCode } from '../packs/perfor
 import type { CoreScope } from '../packs/performance/onehr/core-permissions';
 import type { CoreReadStore, CoreViewer } from '../packs/performance/onehr/core-read-service';
 import * as svc from '../packs/performance/onehr/core-read-service';
+import { canCorrectKpiRecord } from '../packs/performance/onehr/core-kpi-record';
 import { CORE_VIEW_OPTIONS } from '../packs/performance/onehr/core-views-runtime';
 
 const T = 'tenant-1';
@@ -176,5 +177,27 @@ describe('slice F: the views work through the real service with intake wired', (
     const bg = [{ role: 'hr_admin', companyId: 'BG2' }];
     expect((await svc.adminKpiList(store(bg), viewer('ADM', bg), CORE_VIEW_OPTIONS)).map((p) => p.employmentId)).toEqual(['A']);
     await expect(svc.adminKpiList(store([]), viewer('B'), CORE_VIEW_OPTIONS)).rejects.toThrow();
+  });
+});
+
+describe('slice F: a tenant-wide grant that is not the super admin gives nothing (8 Dec, least access)', () => {
+  const intake = createIntake(snap());
+  const store: CoreReadStore = {
+    peopleInReach: async (v, r) => intake.peopleInReach(v, r, wide),
+    kpiRecords: async (list) => list.map((employmentId) => ({ employmentId, year: 2027, lines: [], plan: null })),
+    history: async () => [],
+  };
+  const wide: IntakeGrant[] = [{ role: 'hr_admin', companyId: null }, { role: 'performance_comp_partner', companyId: null }];
+  it('no admin role, no admin reach, no rows, no correction', async () => {
+    expect(intake.adminGrantsOf(wide)).toEqual([]);
+    const roles = intake.viewerRolesOf('ADM', wide);
+    expect(roles).toEqual(['employee']);
+    expect(canCorrectKpiRecord(roles)).toBe(false);
+    for (const scope of ['tenant', 'business_group', 'unit'] as const) expect(reach('ADM', scope, wide)).toEqual([]);
+    expect(intake.leaderRelationOf('ADM', 'C', wide)).toBeNull();
+    await expect(svc.adminKpiList(store, { employmentId: 'ADM', roles }, CORE_VIEW_OPTIONS)).rejects.toThrow();
+  });
+  it('falsified: the same person with a grant on a group node is a BG admin', () => {
+    expect(intake.viewerRolesOf('ADM', [{ role: 'hr_admin', companyId: 'BG1' }])).toContain('bg_admin');
   });
 });

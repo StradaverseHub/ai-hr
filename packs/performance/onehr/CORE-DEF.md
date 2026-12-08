@@ -139,14 +139,16 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
   `calibration_group_of`, `bg_scope`. A line manager or HOD may sit in any business group (9 Nov).
 - Admin grants come from ai-hr's `role_assignment` the way `app.onehr_admin` (0529) reads them (`hr_admin`,
   `super_admin`, `performance_comp_partner`): a tenant-wide `super_admin` = super admin; a grant on a group node = BG
-  admin; a grant on a unit = BU admin of it and the units under it. Admins are view only; the correction stays super only.
+  admin; a grant on a unit = BU admin of it and the units under it; a tenant-wide grant of any other role = nothing.
+  Admins are view only; the correction stays super only.
 - A business group is the top of the company tree (a unit under a unit still belongs to its group).
 - Identity is the exact Employee ID: case-sensitive, no trim, never a prefix; a code on two employments resolves to nobody.
 
 ### Deviations and open questions (for Max / Chris)
 - **Tenant-wide `hr_admin` / `performance_comp_partner`** (no company): OneHR has no admin between the super admin and a
-  BG admin. Treated as a BG admin of every group, view only (the same rows ai-hr's own `app.onehr_admin` already lets
-  them read), with no correction. Confirm, or say they should get nothing in Core.
+  BG admin, so this grant gives **no Core admin reach**: no admin role, no rows, no correction. Decided for Chris 8 Dec
+  under his 7 Dec rule ("everything follows our setting in OneHR"; least access where OneHR has no equivalent); can be
+  widened on his word.
 - ai-hr's admin is also an employee, so `leader_role_of` answers 'admin' only inside the admin's grant; outside it the
   leader relations apply. OneHR's admin is a separate login.
 - OneHR's BU calibration groups (`bu_groups_of_person`) have no ai-hr table yet: no Calibrator (CG) role comes from the
