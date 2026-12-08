@@ -8,7 +8,8 @@
  *  - "left": last working day yesterday with no termination recorded yet, so their login is blocked and they are no
  *    longer addressed (before 8670 these two functions never asked app.login_blocked).
  * The data-sync run and the change are written and read inside one owner transaction that is rolled back, so the
- * deferred bulk-job reference is never checked. The installed definitions of all six functions carry the new rules.
+ * deferred bulk-job reference is never checked. The installed definitions of the five replaced functions carry the new
+ * rules; app.reward_upload_checker_recipients belongs to the confined upload reader and is left as it was.
  * All names are invented; no pay value is asserted or printed. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -84,7 +85,7 @@ describe('8670 Rewards recipient rules',()=>{
   const def=async(fn:string)=>(await owner.client<{d:string}[]>`select pg_get_functiondef(to_regprocedure(${fn})) as d`)[0].d;
   const still=/terminated_on IS NULL OR e\.terminated_on>/;
   for(const fn of ['app.reward_config_change_recipients(uuid)','app.reward_data_sync_recipients(uuid,boolean)','app.reward_notification_recipients(uuid,text)',
-   'app.reward_pool_notification_recipients(uuid)','app.reward_upload_checker_recipients(uuid)']){
+   'app.reward_pool_notification_recipients(uuid)']){
    const d=await def(fn);
    expect(d.length).toBeGreaterThan(200);
    expect(d,fn).toMatch(still);
