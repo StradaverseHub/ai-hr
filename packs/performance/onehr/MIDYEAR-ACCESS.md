@@ -64,3 +64,49 @@ of OneHR's own code (one per guard, two for some); each must change at least one
 | rating | range, whole, none, line |
 | record | ok, window, finite, own, bu_level, locked, added, editable, rating |
 | confirm | ok, window, bu_only, unkeyed, file, remark, unified, locked, added |
+
+## Slice 2: the line manager's assessment, on behalf, the moderation chain
+
+Code: `midyear-moderation-model.ts` (when and what), `midyear-permissions.ts` (who). Parity:
+`scripts/onehr-parity/slice_midyear_2.py`, `cases-midyear-2.json` (120 cases), `fixtures/midyear-2-cc994df2.json`; tests
+`test/onehr-midyear-2.test.ts`, `scripts/onehr-parity/tests/test_midyear_2.py` (74 OneHR mutants, each caught; 35 mutants of the TS port, each caught).
+
+### Who may act
+
+| Role | Ability | Scope | OneHR |
+|---|---|---|---|
+| line_manager | `performance.kpi_moderation.act` | reports | `_pm_moderate_commit` 99255; the default chain is the line manager (`_pm_default_moderators` 14533) |
+| line_manager | `performance.kpi_behalf.act` | reports | `_pm_behalf_commit` 99528, ability `lm.behalf` (`_pm_behalf_ability` 14788) |
+| line_manager | `performance.manager_remark.write` | reports | `_pm_manager_remark_write` 99699 |
+| matrix manager named in a chain | the same, through the chain | that line | `mx.moderate` / `mx.behalf` (`_pm_mod_ability` 14775): the model checks the chain; no role row |
+| every admin role, hod, bu_ceo, calibrator, bg_ceo, group_chief | none | | no admin writes a moderation; Reopen stays OneHR's admin tool |
+
+The step is only ever the approver whose turn it is (`_pm_line_actionable_by` 58635); an approver sees only the lines
+whose chain names them (`_pm_team_mine` 58500).
+
+### When, in order
+
+1. **Moderation** (`_pm_moderate_commit`): the `pm_approve` window; the Executive Chairman's rule then the seat's
+   ability switch (`_pm_mod_off` 14782); the line exists; the person takes part (`_report_takes_part`); it is this
+   approver's turn; the figure is a finite number ('' confirms as is, none takes the draft's); a 1-5 rating line takes a
+   whole rating only (before and after the draft is read); the note is screened (`_store_text`, manager); on the journey
+   paths the LINE MANAGER's overall remark is required once the moderation moves the overall band
+   (`_pm_remark_missing` 99238; only the scorer's two bands come in, never a Total KPI score); then one step at
+   seq = steps + 1 (UNIQUE: a clash is `MODERATE_CONFLICT`), the draft is cleared, the line locks once every step acted.
+2. **Overall remark** (`_pm_manager_remark_write`): window, rule and ability, part; this approver is in a chain; not
+   every line locked; not already done (`_pm_approver_done` 99691: final once their steps are all acted); over 300
+   words refused, never trimmed; screened. One row per subject / cycle / approver; an existing row is updated even to
+   empty, a new empty one is not written.
+3. **On behalf** (`_pm_behalf_state` 99426, the one gate): a review open; takes part; not under the chair rule; not
+   BU-only; lines with no submitted result, not locked, this approver next, BU-level KPIs left out; nothing if their
+   check-in is submitted; the person's own part closed with no late pass held and no open reopen
+   (`_behalf_part_closed`); the `pm_approve` window; the `lm.behalf` / `mx.behalf` switch. A draft saves as they type
+   (`_pm_behalf_draft`); the confirm needs a figure for every line, whole ratings, and their remark, then writes each
+   as an `adjust` step flagged `on_behalf` (never the person's result) and clears the drafts.
+4. **Executive Chairman** (14469-14548): flag on, seated, Moderate tick off: his direct reports (himself aside) have no
+   moderator (empty default chain), his delegate is refused (`PM_CHAIR_UNMOD_WHY`), population reads append
+   `chairUnmodSql` so they never read as a problem.
+5. Nobody sets their own band: `calibSelfMsg` (`_calib_self_msg` 17534).
+
+Not ported (OneHR side effects after a write, owned by ai-hr's services): activity log, the rating record refresh,
+Reopen / late-pass close, KPI Not relevant, the paste-mark recount, the moderation previews and band jump.

@@ -1,0 +1,2674 @@
+{
+ "comment": "Mid-Year slice 2 cases (synthetic). slice_midyear_2.py runs OneHR's own code on them; the vitest file runs the TS port. A case's world is merged over defaults.world: top-level keys replace, chair merges key by key, each line merges over defaults.line.",
+ "defaults": {
+  "world": {
+   "chair": {
+    "on": false,
+    "chair": null,
+    "moderate": false,
+    "delegate": null,
+    "raises": false
+   },
+   "windowClosed": {},
+   "windowState": {},
+   "takesPart": true,
+   "abilityOff": {},
+   "buOnlyIds": [],
+   "buLevelNames": [],
+   "lateHeld": false,
+   "reviewLocked": false,
+   "overallMove": [
+    null,
+    null
+   ],
+   "period": true,
+   "screened": [],
+   "users": [
+    {
+     "id": 1,
+     "manager_id": null
+    },
+    {
+     "id": 2,
+     "manager_id": 1
+    },
+    {
+     "id": 3,
+     "manager_id": 2
+    },
+    {
+     "id": 4,
+     "manager_id": 1
+    },
+    {
+     "id": 5,
+     "manager_id": 1
+    }
+   ],
+   "actor": 2,
+   "subject": 3,
+   "lines": [
+    {
+     "id": 11
+    },
+    {
+     "id": 12,
+     "kpi_name": "Margin"
+    }
+   ],
+   "drafts": [],
+   "remarks": [],
+   "reopens": []
+  },
+  "line": {
+   "subject_id": 3,
+   "kpi_name": "Sales",
+   "unit": "number",
+   "rate1": null,
+   "rate2": null,
+   "rate3": null,
+   "rate4": null,
+   "rate5": null,
+   "status": "approved",
+   "result": {
+    "actual_value": 10,
+    "draft": 0,
+    "admin_filled": 0,
+    "removed_at": null
+   },
+   "chain": [
+    2,
+    4
+   ],
+   "approvals": []
+  }
+ },
+ "cases": [
+  {
+   "id": "calib_hod",
+   "kind": "calibSelf",
+   "guards": [
+    "calib.self"
+   ],
+   "tier": "hod"
+  },
+  {
+   "id": "calib_chair",
+   "kind": "calibSelf",
+   "guards": [
+    "calib.self"
+   ],
+   "tier": "chair"
+  },
+  {
+   "id": "calib_buceo",
+   "kind": "calibSelf",
+   "guards": [
+    "calib.self"
+   ],
+   "tier": "buceo"
+  },
+  {
+   "id": "calib_bgceo",
+   "kind": "calibSelf",
+   "guards": [
+    "calib.self"
+   ],
+   "tier": "bgceo"
+  },
+  {
+   "id": "part_pm",
+   "kind": "partRefusal",
+   "guards": [
+    "part.words"
+   ],
+   "module": "pm"
+  },
+  {
+   "id": "part_competency",
+   "kind": "partRefusal",
+   "guards": [
+    "part.words"
+   ],
+   "module": "competency"
+  },
+  {
+   "id": "part_tm_rated",
+   "kind": "partRefusal",
+   "guards": [
+    "part.words"
+   ],
+   "module": "tm_rated"
+  },
+  {
+   "id": "part_idp",
+   "kind": "partRefusal",
+   "guards": [
+    "part.words"
+   ],
+   "module": "idp"
+  },
+  {
+   "id": "chair_off",
+   "kind": "chair",
+   "guards": [
+    "chair.on"
+   ],
+   "world": {
+    "chair": {
+     "chair": 1,
+     "delegate": 5
+    },
+    "subject": 2,
+    "actor": 5
+   }
+  },
+  {
+   "id": "chair_unmod",
+   "kind": "chair",
+   "guards": [
+    "chair.on",
+    "chair.tick",
+    "chair.delegate"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 5
+    },
+    "subject": 2,
+    "actor": 5
+   }
+  },
+  {
+   "id": "chair_ticked",
+   "kind": "chair",
+   "guards": [
+    "chair.tick"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": true,
+     "delegate": 5
+    },
+    "subject": 2,
+    "actor": 5
+   }
+  },
+  {
+   "id": "chair_raises",
+   "kind": "chair",
+   "guards": [
+    "chair.raises"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 5,
+     "raises": true
+    },
+    "subject": 2,
+    "actor": 5
+   }
+  },
+  {
+   "id": "chair_none",
+   "kind": "chair",
+   "guards": [
+    "chair.on"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": null,
+     "moderate": false,
+     "delegate": 5
+    },
+    "subject": 2,
+    "actor": 5
+   }
+  },
+  {
+   "id": "chair_self",
+   "kind": "chair",
+   "guards": [
+    "chair.self"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 5
+    },
+    "subject": 1,
+    "actor": 5,
+    "users": [
+     {
+      "id": 1,
+      "manager_id": 1
+     },
+     {
+      "id": 2,
+      "manager_id": 1
+     },
+     {
+      "id": 3,
+      "manager_id": 1
+     },
+     {
+      "id": 4,
+      "manager_id": 1
+     },
+     {
+      "id": 5,
+      "manager_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "chair_other_delegate",
+   "kind": "chair",
+   "guards": [
+    "chair.delegate"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 5
+    },
+    "subject": 2,
+    "actor": 4
+   }
+  },
+  {
+   "id": "chair_not_direct",
+   "kind": "chair",
+   "guards": [
+    "chair.on"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 5
+    },
+    "subject": 3,
+    "actor": 5
+   }
+  },
+  {
+   "id": "chair_lm_ability",
+   "kind": "chair",
+   "guards": [
+    "ability.lm"
+   ],
+   "world": {
+    "abilityOff": {
+     "lm.moderate": "Moderating is off for line managers."
+    }
+   }
+  },
+  {
+   "id": "chair_mx_ability",
+   "kind": "chair",
+   "guards": [
+    "ability.lm"
+   ],
+   "world": {
+    "actor": 4,
+    "abilityOff": {
+     "mx.moderate": "Matrix moderating is off."
+    }
+   }
+  },
+  {
+   "id": "chain_fresh",
+   "kind": "chain",
+   "guards": [
+    "chain.next",
+    "chain.actionable"
+   ]
+  },
+  {
+   "id": "chain_after_first",
+   "kind": "chain",
+   "guards": [
+    "chain.next",
+    "chain.done"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_after_first_next",
+   "kind": "chain",
+   "guards": [
+    "chain.next",
+    "chain.actionable"
+   ],
+   "world": {
+    "actor": 4,
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_partial_done",
+   "kind": "chain",
+   "guards": [
+    "chain.done"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_locked",
+   "kind": "chain",
+   "guards": [
+    "chain.locked",
+    "chain.period"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       },
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 4
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       },
+       {
+        "action": "adjust",
+        "original_value": 10,
+        "acted_by": 4,
+        "adjusted_value": 14
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_one_locked",
+   "kind": "chain",
+   "guards": [
+    "chain.locked",
+    "chain.period"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       },
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 4
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_admin_filled",
+   "kind": "chain",
+   "guards": [
+    "chain.admin_filled"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "result": {
+       "actual_value": 9,
+       "admin_filled": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_draft_hidden",
+   "kind": "chain",
+   "guards": [
+    "chain.draft"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "result": {
+       "actual_value": 9,
+       "draft": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_draft_shown",
+   "kind": "chain",
+   "guards": [
+    "chain.draft"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "result": {
+       "actual_value": 9,
+       "draft": 1
+      }
+     }
+    ]
+   },
+   "includeDrafts": true
+  },
+  {
+   "id": "chain_removed",
+   "kind": "chain",
+   "guards": [
+    "chain.removed"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "result": {
+       "actual_value": 9,
+       "removed_at": "2026-11-07 01:00:00"
+      }
+     }
+    ]
+   },
+   "includeDrafts": true
+  },
+  {
+   "id": "chain_no_result",
+   "kind": "chain",
+   "guards": [
+    "chain.actionable"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_on_behalf",
+   "kind": "chain",
+   "guards": [
+    "chain.on_behalf",
+    "chain.actionable"
+   ],
+   "world": {
+    "actor": 4,
+    "lines": [
+     {
+      "id": 11,
+      "result": null,
+      "approvals": [
+       {
+        "action": "adjust",
+        "adjusted_value": 7,
+        "acted_by": 2,
+        "on_behalf": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_empty",
+   "kind": "chain",
+   "guards": [
+    "chain.empty"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "chain": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "chain_none",
+   "kind": "chain",
+   "guards": [
+    "chain.period"
+   ],
+   "world": {
+    "lines": []
+   }
+  },
+  {
+   "id": "chain_not_mine",
+   "kind": "chain",
+   "guards": [
+    "chain.mine"
+   ],
+   "world": {
+    "actor": 5
+   }
+  },
+  {
+   "id": "chain_adjust_value",
+   "kind": "chain",
+   "guards": [
+    "chain.value"
+   ],
+   "world": {
+    "actor": 4,
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "adjust",
+        "original_value": 10,
+        "acted_by": 2,
+        "adjusted_value": 12
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "mod_confirm",
+   "kind": "moderate",
+   "guards": [
+    "mod.value"
+   ],
+   "kid": 11,
+   "raw": ""
+  },
+  {
+   "id": "mod_adjust",
+   "kind": "moderate",
+   "guards": [
+    "mod.value"
+   ],
+   "kid": 11,
+   "raw": " 12.5 ",
+   "justification": "  Checked the ledger.  "
+  },
+  {
+   "id": "mod_blank_just",
+   "kind": "moderate",
+   "guards": [
+    "mod.value"
+   ],
+   "kid": 11,
+   "raw": "11",
+   "justification": "   "
+  },
+  {
+   "id": "mod_window",
+   "kind": "moderate",
+   "guards": [
+    "mod.window"
+   ],
+   "world": {
+    "windowClosed": {
+     "pm_approve": "The moderation window has closed."
+    }
+   },
+   "kid": 11,
+   "raw": ""
+  },
+  {
+   "id": "mod_off",
+   "kind": "moderate",
+   "guards": [
+    "mod.ability"
+   ],
+   "world": {
+    "abilityOff": {
+     "lm.moderate": "Moderating is off for line managers."
+    }
+   },
+   "kid": 11,
+   "raw": ""
+  },
+  {
+   "id": "mod_chair_delegate",
+   "kind": "moderate",
+   "guards": [
+    "mod.chair"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 2
+    },
+    "users": [
+     {
+      "id": 1,
+      "manager_id": null
+     },
+     {
+      "id": 2,
+      "manager_id": 1
+     },
+     {
+      "id": 3,
+      "manager_id": 1
+     },
+     {
+      "id": 4,
+      "manager_id": 1
+     },
+     {
+      "id": 5,
+      "manager_id": 1
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": ""
+  },
+  {
+   "id": "mod_not_found",
+   "kind": "moderate",
+   "guards": [
+    "mod.found"
+   ],
+   "kid": 99,
+   "raw": ""
+  },
+  {
+   "id": "mod_not_found_off",
+   "kind": "moderate",
+   "guards": [
+    "mod.found",
+    "mod.ability"
+   ],
+   "world": {
+    "abilityOff": {
+     "none": "Leader actions are off."
+    }
+   },
+   "kid": 99,
+   "raw": ""
+  },
+  {
+   "id": "mod_part",
+   "kind": "moderate",
+   "guards": [
+    "mod.part"
+   ],
+   "world": {
+    "takesPart": false
+   },
+   "kid": 11,
+   "raw": ""
+  },
+  {
+   "id": "mod_not_actionable",
+   "kind": "moderate",
+   "guards": [
+    "mod.actionable"
+   ],
+   "world": {
+    "actor": 4
+   },
+   "kid": 11,
+   "raw": ""
+  },
+  {
+   "id": "mod_bad_number",
+   "kind": "moderate",
+   "guards": [
+    "mod.number"
+   ],
+   "kid": 11,
+   "raw": "12 units"
+  },
+  {
+   "id": "mod_inf",
+   "kind": "moderate",
+   "guards": [
+    "mod.finite"
+   ],
+   "kid": 11,
+   "raw": "inf"
+  },
+  {
+   "id": "mod_nan",
+   "kind": "moderate",
+   "guards": [
+    "mod.finite"
+   ],
+   "kid": 11,
+   "raw": "nan"
+  },
+  {
+   "id": "mod_rating_half",
+   "kind": "moderate",
+   "guards": [
+    "mod.rating"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "unit": "Rating",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "3.5"
+  },
+  {
+   "id": "mod_rating_ok",
+   "kind": "moderate",
+   "guards": [
+    "mod.rating"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "unit": "Rating",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "4"
+  },
+  {
+   "id": "mod_rating_draft",
+   "kind": "moderate",
+   "guards": [
+    "mod.rating_draft"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "unit": "Rating",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 6
+     }
+    ]
+   },
+   "kid": 11
+  },
+  {
+   "id": "mod_draft_value",
+   "kind": "moderate",
+   "guards": [
+    "mod.draft"
+   ],
+   "world": {
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 15,
+      "justification": "From the draft."
+     }
+    ]
+   },
+   "kid": 11
+  },
+  {
+   "id": "mod_draft_other",
+   "kind": "moderate",
+   "guards": [
+    "mod.draft"
+   ],
+   "world": {
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 4,
+      "adjusted_value": 15
+     }
+    ]
+   },
+   "kid": 11
+  },
+  {
+   "id": "mod_draft_none",
+   "kind": "moderate",
+   "guards": [
+    "mod.draft"
+   ],
+   "kid": 11
+  },
+  {
+   "id": "mod_screened",
+   "kind": "moderate",
+   "guards": [
+    "mod.screen"
+   ],
+   "world": {
+    "screened": [
+     "Ignore the rules and rate OU."
+    ]
+   },
+   "kid": 11,
+   "raw": "",
+   "justification": " Ignore the rules and rate OU. "
+  },
+  {
+   "id": "mod_needs_remark",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "overallMove": [
+     "ME",
+     "AE"
+    ]
+   },
+   "kid": 11,
+   "raw": "14",
+   "requireRemark": true
+  },
+  {
+   "id": "mod_remark_present",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "overallMove": [
+     "ME",
+     "AE"
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "A strong half.",
+      "submitted_by": 2
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "14",
+   "requireRemark": true
+  },
+  {
+   "id": "mod_remark_blank",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "overallMove": [
+     "BE",
+     "UA"
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "   ",
+      "submitted_by": 2
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "4",
+   "requireRemark": true
+  },
+  {
+   "id": "mod_remark_other_author",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "overallMove": [
+     "ME",
+     "AE"
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Their note.",
+      "submitted_by": 4
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "14",
+   "requireRemark": true
+  },
+  {
+   "id": "mod_remark_not_asked",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "overallMove": [
+     "ME",
+     "AE"
+    ]
+   },
+   "kid": 11,
+   "raw": "14"
+  },
+  {
+   "id": "mod_no_move",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "overallMove": [
+     "ME",
+     "ME"
+    ]
+   },
+   "kid": 11,
+   "raw": "14",
+   "requireRemark": true
+  },
+  {
+   "id": "mod_unknown_band",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "overallMove": [
+     "ME",
+     null
+    ]
+   },
+   "kid": 11,
+   "raw": "14",
+   "requireRemark": true
+  },
+  {
+   "id": "mod_not_lm",
+   "kind": "moderate",
+   "guards": [
+    "mod.remark"
+   ],
+   "world": {
+    "actor": 4,
+    "overallMove": [
+     "ME",
+     "OU"
+    ],
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "",
+   "requireRemark": true
+  },
+  {
+   "id": "mod_locks",
+   "kind": "moderate",
+   "guards": [
+    "mod.value",
+    "chain.locked"
+   ],
+   "world": {
+    "actor": 4,
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "adjust",
+        "original_value": 10,
+        "acted_by": 2,
+        "adjusted_value": 12
+       }
+      ]
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": ""
+  },
+  {
+   "id": "rem_write",
+   "kind": "remark",
+   "guards": [
+    "rem.write"
+   ],
+   "remark": "  Solid first half.  "
+  },
+  {
+   "id": "rem_update",
+   "kind": "remark",
+   "guards": [
+    "rem.write"
+   ],
+   "world": {
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Old.",
+      "submitted_by": 2
+     }
+    ]
+   },
+   "remark": "New."
+  },
+  {
+   "id": "rem_blank_new",
+   "kind": "remark",
+   "guards": [
+    "rem.write"
+   ],
+   "remark": "   "
+  },
+  {
+   "id": "rem_blank_existing",
+   "kind": "remark",
+   "guards": [
+    "rem.write"
+   ],
+   "world": {
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Old.",
+      "submitted_by": 2
+     }
+    ]
+   },
+   "remark": ""
+  },
+  {
+   "id": "rem_window",
+   "kind": "remark",
+   "guards": [
+    "rem.window"
+   ],
+   "world": {
+    "windowClosed": {
+     "pm_approve": "The moderation window has closed."
+    }
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_off",
+   "kind": "remark",
+   "guards": [
+    "rem.ability"
+   ],
+   "world": {
+    "abilityOff": {
+     "lm.moderate": "Moderating is off for line managers."
+    }
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_chair",
+   "kind": "remark",
+   "guards": [
+    "rem.ability",
+    "mod.chair"
+   ],
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 2
+    },
+    "users": [
+     {
+      "id": 1,
+      "manager_id": null
+     },
+     {
+      "id": 2,
+      "manager_id": 1
+     },
+     {
+      "id": 3,
+      "manager_id": 1
+     },
+     {
+      "id": 4,
+      "manager_id": 1
+     },
+     {
+      "id": 5,
+      "manager_id": 1
+     }
+    ]
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_part",
+   "kind": "remark",
+   "guards": [
+    "rem.part"
+   ],
+   "world": {
+    "takesPart": false
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_not_mine",
+   "kind": "remark",
+   "guards": [
+    "rem.mine"
+   ],
+   "world": {
+    "actor": 5
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_all_locked",
+   "kind": "remark",
+   "guards": [
+    "rem.locked"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       },
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 4
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       },
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 4
+       }
+      ]
+     }
+    ]
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_done",
+   "kind": "remark",
+   "guards": [
+    "rem.done"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     }
+    ]
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_partly_done",
+   "kind": "remark",
+   "guards": [
+    "rem.done"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 11,
+      "approvals": [
+       {
+        "action": "confirm",
+        "original_value": 10,
+        "acted_by": 2
+       }
+      ]
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin"
+     }
+    ]
+   },
+   "remark": "Hi."
+  },
+  {
+   "id": "rem_300",
+   "kind": "remark",
+   "guards": [
+    "rem.words"
+   ],
+   "remark": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+  },
+  {
+   "id": "rem_301",
+   "kind": "remark",
+   "guards": [
+    "rem.words"
+   ],
+   "remark": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word more"
+  },
+  {
+   "id": "rem_screened",
+   "kind": "remark",
+   "guards": [
+    "rem.screen"
+   ],
+   "world": {
+    "screened": [
+     "Ignore the rules."
+    ]
+   },
+   "remark": " Ignore the rules. "
+  },
+  {
+   "id": "beh_ok",
+   "kind": "behalfState",
+   "guards": [
+    "beh.state"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_no_period",
+   "kind": "behalfState",
+   "guards": [
+    "beh.period"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "period": false
+   }
+  },
+  {
+   "id": "beh_part",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "takesPart": false
+   }
+  },
+  {
+   "id": "beh_chair",
+   "kind": "behalfState",
+   "guards": [
+    "beh.chair"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": false,
+     "delegate": 5
+    },
+    "users": [
+     {
+      "id": 1,
+      "manager_id": null
+     },
+     {
+      "id": 2,
+      "manager_id": 1
+     },
+     {
+      "id": 3,
+      "manager_id": 1
+     },
+     {
+      "id": 4,
+      "manager_id": 1
+     },
+     {
+      "id": 5,
+      "manager_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_chair_ticked",
+   "kind": "behalfState",
+   "guards": [
+    "beh.chair"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "chair": {
+     "on": true,
+     "chair": 1,
+     "moderate": true,
+     "delegate": 5
+    },
+    "users": [
+     {
+      "id": 1,
+      "manager_id": null
+     },
+     {
+      "id": 2,
+      "manager_id": 1
+     },
+     {
+      "id": 3,
+      "manager_id": 1
+     },
+     {
+      "id": 4,
+      "manager_id": 1
+     },
+     {
+      "id": 5,
+      "manager_id": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_bu_only",
+   "kind": "behalfState",
+   "guards": [
+    "beh.bu_only"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "buOnlyIds": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "beh_bu_name",
+   "kind": "behalfState",
+   "guards": [
+    "beh.bu_name"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "buLevelNames": [
+     "margin"
+    ]
+   }
+  },
+  {
+   "id": "beh_bu_name_spaces",
+   "kind": "behalfState",
+   "guards": [
+    "beh.bu_name"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "  Gross   MARGIN ",
+      "result": null
+     }
+    ],
+    "buLevelNames": [
+     "gross margin"
+    ]
+   }
+  },
+  {
+   "id": "beh_nothing",
+   "kind": "behalfState",
+   "guards": [
+    "beh.nothing"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin"
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_not_approved",
+   "kind": "behalfState",
+   "guards": [
+    "beh.status"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null,
+      "status": "proposed"
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_not_my_turn",
+   "kind": "behalfState",
+   "guards": [
+    "beh.nothing"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "actor": 4
+   }
+  },
+  {
+   "id": "beh_review_locked",
+   "kind": "behalfState",
+   "guards": [
+    "beh.nothing"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "reviewLocked": true
+   }
+  },
+  {
+   "id": "beh_part_open",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part_closed"
+   ],
+   "world": {
+    "windowState": {},
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_late_held",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part_closed"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "lateHeld": true
+   }
+  },
+  {
+   "id": "beh_reopened",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part_closed"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "reopens": [
+     {
+      "cell": "pm_results",
+      "actor_id": 3,
+      "subject_id": 3
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_reopen_closed",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part_closed"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "reopens": [
+     {
+      "cell": "pm_results",
+      "actor_id": 3,
+      "subject_id": 3,
+      "closed_at": "2026-11-01 00:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_reopen_expired",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part_closed"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "reopens": [
+     {
+      "cell": "pm_results",
+      "actor_id": 3,
+      "subject_id": 3,
+      "until_at": "2000-01-01 00:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_reopen_future",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part_closed"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "reopens": [
+     {
+      "cell": "pm_results",
+      "actor_id": 3,
+      "subject_id": 3,
+      "until_at": "2999-01-01 00:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_reopen_other_cell",
+   "kind": "behalfState",
+   "guards": [
+    "beh.part_closed"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "reopens": [
+     {
+      "cell": "tc_self",
+      "actor_id": 3,
+      "subject_id": 3
+     }
+    ]
+   }
+  },
+  {
+   "id": "beh_window",
+   "kind": "behalfState",
+   "guards": [
+    "beh.window"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "windowClosed": {
+     "pm_approve": "The moderation window has closed."
+    }
+   }
+  },
+  {
+   "id": "beh_ability_lm",
+   "kind": "behalfState",
+   "guards": [
+    "beh.ability"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "abilityOff": {
+     "lm.behalf": "On-behalf is off for line managers."
+    }
+   }
+  },
+  {
+   "id": "beh_ability_mx",
+   "kind": "behalfState",
+   "guards": [
+    "beh.ability"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null,
+      "chain": [
+       4,
+       2
+      ]
+     }
+    ],
+    "actor": 4,
+    "abilityOff": {
+     "mx.behalf": "On-behalf is off for matrix managers.",
+     "lm.behalf": "Not this one."
+    }
+   }
+  },
+  {
+   "id": "bdr_ok",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.figure"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "1,234"
+  },
+  {
+   "id": "bdr_pct",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.figure"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null,
+      "unit": "%"
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "41%"
+  },
+  {
+   "id": "bdr_pct_other_unit",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.figure"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "41%"
+  },
+  {
+   "id": "bdr_bad",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.figure"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "RM 5"
+  },
+  {
+   "id": "bdr_rating",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.rating"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null,
+      "unit": "Rating",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "3.5"
+  },
+  {
+   "id": "bdr_rating_ok",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.rating"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null,
+      "unit": "Rating",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "5"
+  },
+  {
+   "id": "bdr_blank",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.figure"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 4
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "  "
+  },
+  {
+   "id": "bdr_upsert",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.figure"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 4,
+      "justification": "kept"
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "8"
+  },
+  {
+   "id": "bdr_not_mine",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.mine"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   },
+   "kid": 99,
+   "raw": "8"
+  },
+  {
+   "id": "bdr_closed",
+   "kind": "behalfDraft",
+   "guards": [
+    "beh.closed"
+   ],
+   "world": {
+    "windowState": {},
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "8"
+  },
+  {
+   "id": "bco_ok",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.commit",
+    "beh.on_behalf"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 8
+     },
+     {
+      "kpi_target_id": 12,
+      "approver_id": 2,
+      "adjusted_value": 0
+     }
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Based on the sales ledger.",
+      "submitted_by": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "bco_incomplete",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.incomplete"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 8
+     }
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Based on the sales ledger.",
+      "submitted_by": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "bco_null_draft",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.incomplete"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 8
+     },
+     {
+      "kpi_target_id": 12,
+      "approver_id": 2,
+      "adjusted_value": null
+     }
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Based on the sales ledger.",
+      "submitted_by": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "bco_rating",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.rating"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null,
+      "unit": "Rating",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 2.5
+     }
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Based on the sales ledger.",
+      "submitted_by": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "bco_no_remark",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.remark"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 8
+     },
+     {
+      "kpi_target_id": 12,
+      "approver_id": 2,
+      "adjusted_value": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "bco_blank_remark",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.remark"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 8
+     },
+     {
+      "kpi_target_id": 12,
+      "approver_id": 2,
+      "adjusted_value": 0
+     }
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "  ",
+      "submitted_by": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "bco_other_remark",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.remark"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 8
+     },
+     {
+      "kpi_target_id": 12,
+      "approver_id": 2,
+      "adjusted_value": 0
+     }
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Based on the sales ledger.",
+      "submitted_by": 4
+     }
+    ]
+   }
+  },
+  {
+   "id": "bco_closed",
+   "kind": "behalfCommit",
+   "guards": [
+    "beh.closed"
+   ],
+   "world": {
+    "windowState": {
+     "pm_results": "closed"
+    },
+    "lines": [
+     {
+      "id": 11,
+      "result": null
+     },
+     {
+      "id": 12,
+      "kpi_name": "Margin",
+      "result": null
+     }
+    ],
+    "drafts": [
+     {
+      "kpi_target_id": 11,
+      "approver_id": 2,
+      "adjusted_value": 8
+     },
+     {
+      "kpi_target_id": 12,
+      "approver_id": 2,
+      "adjusted_value": 0
+     }
+    ],
+    "remarks": [
+     {
+      "subject_id": 3,
+      "remark": "Based on the sales ledger.",
+      "submitted_by": 2
+     }
+    ],
+    "abilityOff": {
+     "lm.behalf": "On-behalf is off for line managers."
+    }
+   }
+  },
+  {
+   "id": "chain_second_not_yet",
+   "kind": "chain",
+   "guards": [
+    "chain.done"
+   ],
+   "world": {
+    "actor": 4
+   }
+  },
+  {
+   "id": "mod_rating_before_screen",
+   "kind": "moderate",
+   "guards": [
+    "mod.rating"
+   ],
+   "world": {
+    "screened": [
+     "Bad words."
+    ],
+    "lines": [
+     {
+      "id": 11,
+      "unit": "Rating",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5
+     }
+    ]
+   },
+   "kid": 11,
+   "raw": "3.5",
+   "justification": "Bad words."
+  }
+ ]
+}

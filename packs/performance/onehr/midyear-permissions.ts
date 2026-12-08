@@ -11,13 +11,21 @@
  *   - BU, BG and super admins read it in their scope; no admin write is ported in this slice. Group People's Reopen
  *     (_reopen_submission, the one writer, super admin) and an admin-filled result stay in OneHR's admin; the gates
  *     here only respect their effect (a reopen pass, admin_filled rows).
+ *
+ * Slice 2, moderation and on behalf (midyear-moderation-model.ts):
+ *   - a moderation step, an on-behalf assessment and the overall remark are an APPROVER's: whoever stands next in the
+ *     line's chain (_pm_line_actionable_by 58635, _pm_team_mine 58500). The line manager ('reports') by default
+ *     (_pm_default_moderators 14533); a matrix manager named in a chain acts through the chain alone (ability
+ *     mx.moderate / mx.behalf, _pm_mod_ability 14775), which the model checks, not a role row. The seat's switch
+ *     (leader_ability_off) and the Executive Chairman's rule (_pm_mod_off 14782) can take it away; no admin role writes it.
  */
 import type { CoreRole, CoreScope } from './core-permissions';
 
 export type MidYearAbility =
   | 'performance.checkin.view' | 'performance.checkin.edit' | 'performance.checkin.submit'
   | 'performance.team_checkin.view'
-  | 'performance.admin_checkin.view';
+  | 'performance.admin_checkin.view'
+  | 'performance.kpi_moderation.act' | 'performance.kpi_behalf.act' | 'performance.manager_remark.write';
 
 export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean; view: string; onehr: string }>> = {
   'performance.checkin.view': { write: false, view: 'My KPIs', onehr: 'review_state (app.py 32041): their own lines, figures and draft state' },
@@ -25,6 +33,9 @@ export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean
   'performance.checkin.submit': { write: true, view: 'My KPIs', onehr: '_review_do_confirm (app.py 67139): the person\'s own Confirm; the model never submits' },
   'performance.team_checkin.view': { write: false, view: 'My team', onehr: 'leader_role_of "lm" (app.py 43466): the line manager reads their reports\' check-in' },
   'performance.admin_checkin.view': { write: false, view: 'Admin person record', onehr: 'admin person page in scope (admin_perms; BG / BU admins are view only)' },
+  'performance.kpi_moderation.act': { write: true, view: 'My team', onehr: '_pm_moderate_commit (app.py 99255): the approver next in the chain confirms or adjusts and locks a line' },
+  'performance.kpi_behalf.act': { write: true, view: 'My team', onehr: '_pm_behalf_commit (app.py 99528): figures for someone who did not submit, once their part closed' },
+  'performance.manager_remark.write': { write: true, view: 'My team', onehr: '_pm_manager_remark_write (app.py 99699): the approver\'s own overall remark, 300 words' },
 };
 
 const OWN: [MidYearAbility, CoreScope][] = [
@@ -36,7 +47,12 @@ export const MIDYEAR_PERMISSIONS: Readonly<Record<CoreRole, ReadonlyArray<readon
   // _review_record_one / _review_do_confirm: subject = the signed-in user
   employee: OWN,
   // leader_role_of 'lm' (subject.manager_id)
-  line_manager: [['performance.team_checkin.view', 'reports']],
+  line_manager: [
+    ['performance.team_checkin.view', 'reports'],
+    // _pm_default_moderators / _pm_line_actionable_by: the line manager is the chain's default step
+    ['performance.kpi_moderation.act', 'reports'], ['performance.kpi_behalf.act', 'reports'],
+    ['performance.manager_remark.write', 'reports'],
+  ],
   hod: [], bu_ceo: [], calibrator: [], bg_ceo: [], group_chief: [],
   // admin_perms scope: unit / business group, view only
   bu_admin: [['performance.admin_checkin.view', 'unit']],

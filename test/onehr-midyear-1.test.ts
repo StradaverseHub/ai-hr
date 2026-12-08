@@ -98,7 +98,7 @@ describe('Mid-Year slice 1: guards flip their answer', () => {
 describe('Mid-Year slice 1: permissions', () => {
   const all = Object.keys(MIDYEAR_ABILITIES) as MidYearAbility[];
   it('only the person keys, saves and submits, and only their own', () => {
-    for (const a of all.filter((x) => MIDYEAR_ABILITIES[x].write)) {
+    for (const a of all.filter((x) => MIDYEAR_ABILITIES[x].write && x.startsWith('performance.checkin.'))) {
       for (const [role, rows] of Object.entries(MIDYEAR_PERMISSIONS)) {
         const scopes = rows.filter(([ab]) => ab === a).map(([, s]) => s);
         expect(scopes, `${role} ${a}`).toEqual(role === 'employee' ? ['self'] : []);
