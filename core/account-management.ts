@@ -5,7 +5,7 @@ import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {appendEvent,actorOf} from '../db/events';
 import {isAdmin} from '../lib/authz-model';
 import {internalSelected,internalIssuer} from '../lib/internal-auth/config';
-import {readRecord,writeRecord,revokeCredentialsSessions,type AuthSql} from '../lib/internal-auth/record-store';
+import {openStoredRecord,readRecord,writeRecord,revokeCredentialsSessions,type AuthSql} from '../lib/internal-auth/record-store';
 import type {Credential} from '../lib/internal-auth/credential';
 import {accountAvailable,recoveryExemptionActive,type RecoveryExemption} from '../lib/internal-auth/account-state';
 import {cancelRecoveryExemption,recoveryExemptionKey,settleRecoveryExemption,validRecoveryExemptionEnd,writeRecoveryExemption} from '../lib/internal-auth/recovery-exemption';
@@ -201,22 +201,25 @@ export async function readAccountOverview(ctx:SessionContext,userId:string):Prom
 
 export type ManagedDirectoryAccount=Pick<AccountSummary,'username'|'status'|'activeUntil'|'exemptionUntil'>;
 /** Batched directory projection. A denied identity has no metadata and no account action link.
+ * One read-only statement for the whole list (migration 8770, app.account_directory_records): 2106's scope predicate
+ * set-based, with each admitted login's sealed credential and recovery-exemption records. No Access configuration lock,
+ * no row lock and no per-login call; app.account_management_subject still admits every account action.
  * Read-only: an ended authenticator pause shows as required here and is settled by the next locked read. */
-export async function readManagedAccountDirectory(ctx:SessionContext,userIds:string[]){
- if(!internalSelected()||!ctx.userId||!isAdmin(ctx))return {};
- return withTenant(ctx,async tx=>{
-  const result:Record<string,ManagedDirectoryAccount>={};
-  const auth=authSql(tx),issuer=internalIssuer(ctx.tenantId),now=Date.now();
-  for(const id of [...new Set(userIds)].sort()){
-   const [identity]=await tx.execute(sql`select app.account_management_subject(${id}::uuid,${issuer}) subject`) as unknown as {subject:string|null}[];
-   if(!identity?.subject)continue;
-   const c=await readRecord<Credential>(auth,`credential:${identity.subject}`);
-   if(!c||c.subject!==identity.subject||c.tenantId!==ctx.tenantId||c.issuer!==issuer)continue;
-   const exemption=await readRecord<RecoveryExemption>(auth,recoveryExemptionKey(c.subject));
-   result[id]={username:c.username,status:accountStatus(c),activeUntil:c.accountActiveUntil??null,exemptionUntil:exemption&&recoveryExemptionActive(exemption,now)?exemption.expiresAt:null};
-  }
-  return result;
- });
+export async function readManagedAccountDirectory(ctx:SessionContext,userIds:readonly string[]){
+ const ids=[...new Set(userIds.filter(id=>/^[0-9a-f-]{36}$/i.test(id)).map(id=>id.toLowerCase()))].sort();
+ if(!internalSelected()||!ctx.userId||!isAdmin(ctx)||!ids.length)return {};
+ const issuer=internalIssuer(ctx.tenantId),now=Date.now();
+ const rows=await withTenant(ctx,tx=>tx.execute(sql`select app_user_id::text,subject,credential,exemption
+  from app.account_directory_records(${`{${ids.join(',')}}`}::uuid[],${issuer})`)) as unknown as
+  {app_user_id:string;subject:string;credential:string;exemption:string|null}[];
+ const result:Record<string,ManagedDirectoryAccount>={};
+ for(const row of rows){
+  const c=openStoredRecord<Credential>(row.credential,`credential:${row.subject}`);
+  if(!c||c.subject!==row.subject||c.tenantId!==ctx.tenantId||c.issuer!==issuer)continue;
+  const exemption=row.exemption===null?null:openStoredRecord<RecoveryExemption>(row.exemption,recoveryExemptionKey(c.subject));
+  result[row.app_user_id]={username:c.username,status:accountStatus(c),activeUntil:c.accountActiveUntil??null,exemptionUntil:exemption&&recoveryExemptionActive(exemption,now)?exemption.expiresAt:null};
+ }
+ return result;
 }
 /** Security history beyond the account-* commands. Payload fields are an allowlist (reason, expiresAt); no secret is ever read. */
 const HISTORY_EVENTS=['app-user.recovery-exemption-consumed','app-user.recovery-exemption-expired','app-user.logged-in','app-user.password-reset','app-user.mfa-enrolled','app-user.password-unlocked','app-user.merged','app-user.merge-undone',

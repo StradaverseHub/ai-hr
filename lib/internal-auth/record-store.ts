@@ -2,7 +2,8 @@
 import type { Sql } from 'postgres';
 import { AuthRecordExpiredError, decryptRecord, encryptRecord } from './crypto';
 export type AuthSql = Pick<Sql, 'unsafe'>;
-function openStoredRecord<T>(sealed: string, key: string): T | null {
+/** Opens a sealed record already read under `key` (null when its sealed expiry has passed). */
+export function openStoredRecord<T>(sealed: string, key: string): T | null {
   try { return decryptRecord<T>(sealed, key); }
   catch (error) { if (error instanceof AuthRecordExpiredError) return null; throw error; }
 }

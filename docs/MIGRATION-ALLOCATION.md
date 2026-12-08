@@ -1,3 +1,25 @@
+# Security Center > Users: one read-only account directory statement, 9 December 2026
+
+Reserve `8770_account_directory_records`, journal index `12170`, timestamp `1795495008770`, SQL SHA-256
+`9a845eacae397c9492e49cf561be7e7798da280f04d3d0e814defa7f120162d4`. Self-allocated on main `c19aa1838a`, whose journal
+ends at `8670` (index `12070`). A scan of every origin branch and the local builder worktrees on 9 December 2026 found
+`8610`, `8650`, `8690`, `8710`, `8730` and `8750` (`8750_account_access_reasons`, `claude/account-reason-b390f05c`) held
+by open branches and nothing between `8751` and `8999`. The `9001`-`9850` files on stale November branches are not on main
+or alpha and are not counted here (this document records staging's ledger maximum at `8330` on 6 December 2026).
+8770 applies after all the open reservations. Neither installation's ledger was readable from the allocating
+workstation, so admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation: a lower number arriving after 8770 is applied would be silently skipped. Applies as the restricted owner.
+Independent of 8750: neither restates an object the other creates.
+
+One new read-only definer, `app.account_directory_records(uuid[],text)` (application), for Security Center > Users and
+the duplicate-login tabs: 2106's scope predicate set-based over the listed logins, returning each admitted login's live
+HR sign-in subject with its unexpired sealed credential and recovery-exemption records (the rows
+`app.internal_auth_read` would return; decrypted and checked in the HR process). It replaces a per-login loop of
+`app.account_management_subject` calls, each taking the exclusive Access configuration lock and row locks, inside a page
+read. `app.account_management_subject` is unchanged and remains the only admission for account actions. No table,
+column, policy, index, data or grant change to existing objects; no Access configuration lock and no row locks. This
+entry carries no deployment authority.
+
 # Rewards notice recipients and current-source grade join, 8 December 2026
 
 Reserve `8670_reward_recipient_rules`, journal index `12070`, timestamp `1795495008670`, SQL SHA-256

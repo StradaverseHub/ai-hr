@@ -396,6 +396,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Board 87757bca — Group structure publication in the background (one owner-only table keyed (run_id,tenant_id) to its run).
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
+ // 9 Dec 2026 — Security Center > Users account directory: one read-only set-based definer, no table, no lock.
+ {idx:12170,version:'7',when:1795495008770,tag:'8770_account_directory_records',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1922,6 +1924,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.company_organisation_publication_record(uuid,uuid,uuid)',app:true},
    {fn:'app.company_organisation_publication_finish(uuid,uuid,jsonb)',app:true},
    {fn:'app.company_organisation_run_report_rows(uuid)',app:true},
+   // 8770: the Security Center > Users account directory, one read-only statement for the listed logins.
+   {fn:'app.account_directory_records(uuid[],text)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

@@ -8583,6 +8583,13 @@
       "when": 1795495008670,
       "tag": "8670_reward_recipient_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 12170,
+      "version": "7",
+      "when": 1795495008770,
+      "tag": "8770_account_directory_records",
+      "breakpoints": true
     }
   ]
 }

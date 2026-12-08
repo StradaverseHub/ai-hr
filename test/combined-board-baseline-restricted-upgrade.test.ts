@@ -188,6 +188,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Board 87757bca — Group structure publication in the background (one owner-only table, a bulk-job kind, definers).
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
+ // 9 Dec 2026 — Security Center > Users account directory: one read-only set-based definer, no table, no lock.
+ {idx:12170,version:'7',when:1795495008770,tag:'8770_account_directory_records',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
