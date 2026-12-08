@@ -387,6 +387,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11850,version:'7',when:1795495008450,tag:'8450_group_structure_restore',breakpoints:true},
  // Board 3a58ec92 — payroll_cycle's read rule asks payroll administration (and the employee's own payslips) once per statement.
  {idx:11870,version:'7',when:1795495008470,tag:'8470_payroll_cycle_admin_read',breakpoints:true},
+ // 8 Dec 2026 — Rewards never takes a voided employment into a review or an IR / ER case (no key or table change).
+ {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
+ // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
+ {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3778,6 +3782,31 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const beforePayrollCycleRead=beforePerformancePrivileges.policies.find(isPayrollCycleRead),afterPayrollCycleRead=afterPerformancePrivileges.policies.find(isPayrollCycleRead);
   expect(beforePayrollCycleRead?.qual).toBe('(tenant_id = app.current_tenant_id())');expect(afterPayrollCycleRead?.qual).toBe(renderedPayrollCycleRead);
   expect({...afterPayrollCycleRead,qual:beforePayrollCycleRead?.qual}).toEqual(beforePayrollCycleRead);
+  // 8490 and 8510 add voided_at IS NULL to two existing reader-role employment policies (ALTER POLICY, same name, role
+  // and command). Each is checked exactly against an independently parsed predicate and then compared as it was before.
+  const voidedAmended=[
+   {name:'reward_setup_employment_source',role:'ai_hr_reward_setup_reader',using:'tenant_id=app.current_tenant_id() AND voided_at IS NULL AND app.reward_source_employment_scope(id,company_id)'},
+   {name:'reward_upload_notice_employment',role:'ai_hr_reward_upload_reader',using:'tenant_id=app.current_tenant_id() AND voided_at IS NULL'},
+  ];
+  const isVoidedAmended=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='employment'&&voidedAmended.some(policy=>policy.name===row.policyname);
+  const renderedVoided=await storage.client.begin(async tx=>{
+   const quals=new Map<string,string>();
+   for(const policy of voidedAmended){
+    await tx.unsafe(`create policy approved_forward_reference on public.employment for select to ${policy.role} using (${policy.using})`);
+    const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='employment' and policyname='approved_forward_reference'`;
+    await tx.unsafe('drop policy approved_forward_reference on public.employment');quals.set(policy.name,row.qual);
+   }
+   return quals;
+  });
+  const beforeVoided=new Map(beforePerformancePrivileges.policies.filter(isVoidedAmended).map(row=>[String(row.policyname),row]));
+  const afterVoided=afterPerformancePrivileges.policies.filter(isVoidedAmended);
+  expect(beforeVoided.size).toBe(voidedAmended.length);expect(afterVoided).toHaveLength(voidedAmended.length);
+  for(const row of afterVoided){
+   const before=beforeVoided.get(String(row.policyname))!;
+   expect(before.qual,String(row.policyname)).not.toContain('voided_at');
+   expect(row.qual,String(row.policyname)).toBe(renderedVoided.get(String(row.policyname)));
+   expect({...row,qual:before.qual}).toEqual(before);
+  }
   const beforeSetupGrant=beforePerformancePrivileges.relations.find(row=>row.rel==='reward_setup_grant');
   expect(beforeSetupGrant).toBeTruthy();
   expect(await storage.client`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as ins,has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as upd,
@@ -3804,7 +3833,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
-     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:row),
+     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
   };
   expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
