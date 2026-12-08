@@ -154,7 +154,7 @@ function expectSameFile(label:string,background:ReturnType<typeof sheet>,direct:
  expect(differing,label+' cells').toEqual([]);
 }
 async function companyNames(ids:readonly string[]){
- return (await owner.client<{name:string}[]>`select coalesce(company_label,legal_name) as name from company where id=any(${ids as string[]}::uuid[])`).map(row=>row.name);
+ return (await owner.client<{name:string}[]>`select legal_name as name from company where id=any(${ids as string[]}::uuid[])`).map(row=>row.name);
 }
 async function measure<T>(key:Key,label:string,work:()=>Promise<T>){
  const observed=await observeStatements(work);
