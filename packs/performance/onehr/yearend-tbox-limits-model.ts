@@ -152,7 +152,7 @@ function decTwoPlaces(d: Dec): boolean {
   return k <= d.n.toString().length && d.n % pow10(k) === B0;
 }
 
-/** _tb_limit_figure (L20706): one posted share, "12.5" or "1,000"; [number, null] or [null, the message naming the field]. */
+/** _tb_limit_figure (L20976): one posted share, "12.5" or "1,000"; [number, null] or [null, the message naming the field]. */
 export function limitFigure(raw: string | null | undefined, what: string, zeroOk = false): [number, null] | [null, string] {
   const s = (raw ?? '').trim().replace(/,/g, '');
   const d = parseDecimal(s);
@@ -163,7 +163,7 @@ export function limitFigure(raw: string | null | undefined, what: string, zeroOk
 }
 
 // ---- shares and allowances ----
-/** talent_move_allowance (L20586): people a unit of `headcount` may re-categorise at `pct` %, rounded half up, at least 1; 0 for nobody. */
+/** talent_move_allowance (L21299): people a unit of `headcount` may re-categorise at `pct` %, rounded half up, at least 1; 0 for nobody. */
 export function talentMoveAllowance(headcount: number, pct: number | null | undefined): number {
   if (headcount <= 0) return 0;
   return Math.max(1, Math.floor(pyRound((headcount * (pct || 0)) / 100.0, 9) + 0.5));
@@ -222,7 +222,7 @@ export function tbRulesFromPct(pct: number | null | undefined): Rules {
 /** _tb_rule_span: "5 and above" or "1 to 4". */
 export function tbRuleSpan(r: Rule): string { return r[1] === null ? `${r[0]} and above` : `${r[0]} to ${r[1]}`; }
 
-/** _tb_rules_problem (L20740): why a list of rules can't be saved, in the card's words, else null. */
+/** _tb_rules_problem (L20692): why a list of rules can't be saved, in the card's words, else null. */
 export function tbRulesProblem(rules: Rules | null | undefined): string | null {
   if (!rules || rules.length === 0) return 'Add at least one allowance rule.';
   if (rules.length > TB_RULES_MAX_ROWS) return `At most ${TB_RULES_MAX_ROWS} allowance rules.`;
@@ -249,7 +249,7 @@ export function tbRulesProblem(rules: Rules | null | undefined): string | null {
   return null;
 }
 
-/** _tb_rules_norm (L20790): a posted or stored rules list (JSON text or a list) -> whole-number rows, else null. */
+/** _tb_rules_norm (L20731): a posted or stored rules list (JSON text or a list) -> whole-number rows, else null. */
 export function tbRulesNorm(raw: unknown): Rules | null {
   let v = raw;
   if (typeof v === 'string') {
@@ -277,7 +277,7 @@ export function tbRulesNorm(raw: unknown): Rules | null {
   return out;
 }
 
-/** tb_rules_allow (L20830): the allowance for a unit of `headcount`; 0 for nobody, the last rule's past the end, 1 with no rules. */
+/** tb_rules_allow (L20763): the allowance for a unit of `headcount`; 0 for nobody, the last rule's past the end, 1 with no rules. */
 export function tbRulesAllow(rules: Rules | null | undefined, headcount: number): number {
   if (headcount <= 0) return 0;
   for (const [lo, hi, a] of rules ?? []) if (lo <= headcount && (hi === null || headcount <= hi)) return a;
@@ -305,7 +305,7 @@ export function tbScopeNorm(raw: unknown): TbScope | null {
   return { on: v.on, ticks, allow, allow_pct: one, rules: rules as Rules, rules_set: rulesSet };
 }
 
-/** _tb_ratio_scopes (L20866), the reading half: every stored row of one kind (key, value) -> the scopes. */
+/** _tb_ratio_scopes (L20797), the reading half: every stored row of one kind (key, value) -> the scopes. */
 export function ratioScopesFrom(rows: readonly { key: string; value: string | null }[], kind: TbKind = 'bg'): TbScopes {
   const [kOn, kGrp, prefix] = TB_RATIO_KINDS[kind];
   const d = new Map<string, string | null>();
@@ -363,7 +363,7 @@ export function ratioScopesFrom(rows: readonly { key: string; value: string | nu
   };
 }
 
-/** tb_ratio_settings_for (L20925): the setting that applies to a business group and unit: its own, its group's, or All BG's. */
+/** tb_ratio_settings_for (L20857): the setting that applies to a business group and unit: its own, its group's, or All BG's. */
 export function ratioSettingsFor(sc: TbScopes, bgIn?: string | null, unitIn?: string | null, displayBg: (bg: string) => string = (b) => b): TbResolved {
   const bg = bgIn || '';
   const unit = unitIn || '';
@@ -389,7 +389,7 @@ export function ratioSettingsFor(sc: TbScopes, bgIn?: string | null, unitIn?: st
   };
 }
 
-/** get_tb_limits (L20957), the shaping half: the All BG setting for the card. */
+/** get_tb_limits (L20884), the shaping half: the All BG setting for the card. */
 export function limitsFrom(sc: TbScopes): {
   on: boolean; switch: boolean; ticks: TbTicks; pct: TbPct; allow: TbAllow; allow_pct: number; rules: Rules; stored: boolean;
 } {
@@ -397,7 +397,7 @@ export function limitsFrom(sc: TbScopes): {
   return { on: r.on, switch: sc.master, ticks: r.ticks, pct: r.pct, allow: r.allow, allow_pct: r.allow_pct, rules: r.rules, stored: sc.stored };
 }
 
-/** tb_ratio_allowance (L20973): the allowance for a unit of `headcount` at status `k`, from the setting's rules (or its %). */
+/** tb_ratio_allowance (L20894): the allowance for a unit of `headcount` at status `k`, from the setting's rules (or its %). */
 export function ratioAllowance(
   headcount: number, k: string, lim: { rules?: Rules | null; rules_set?: boolean; allow: Record<string, number> },
 ): number {
@@ -417,7 +417,7 @@ export interface TbLimitsParsed {
 }
 const OPEN: Pick<TbLimitsParsed, 'on' | 'ticks' | 'pct' | 'rules'> = { on: null, ticks: null, pct: null, rules: null };
 
-/** _tb_limits_parse (L21020): the card's POST (a string-valued form), checked whole: [the parsed save, null] or [null, the first problem]. */
+/** _tb_limits_parse (L20990): the card's POST (a string-valued form), checked whole: [the parsed save, null] or [null, the first problem]. */
 export function limitsParse(
   form: Readonly<Record<string, string | undefined>>, follow: readonly TbFollowGroup[] | null | undefined, kind: TbKind = 'bg',
 ): [TbLimitsParsed, null] | [null, string] {
