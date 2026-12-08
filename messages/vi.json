@@ -802,6 +802,27 @@
       "exportXlsx": "Xuất",
       "exportCurrentPage": "Xuất thông tin trang hiện tại",
       "exportAllDetails": "Xuất toàn bộ chi tiết nhân viên",
+      "exportAllDetailsHint": "Được chuẩn bị ở chế độ nền cho mọi số lượng nhân viên. Tải xuống từ Tệp xuất đã chuẩn bị.",
+      "exportPrepared": "Tệp xuất đã chuẩn bị",
+      "exportsPage": {
+        "title": "Tệp xuất đã chuẩn bị",
+        "back": "Nhân sự",
+        "intro": "Các tệp toàn bộ chi tiết nhân viên mà bạn đã bắt đầu. Chỉ bạn mới tải xuống được, trong một ngày sau khi tệp sẵn sàng.",
+        "empty": "Bạn chưa chuẩn bị tệp xuất nào. Dùng Xuất › Xuất toàn bộ chi tiết nhân viên trên trang Nhân sự.",
+        "file": "Toàn bộ chi tiết nhân viên",
+        "employees": "{count, plural, other {# nhân viên}}",
+        "preparing": "Đang chuẩn bị…",
+        "download": "Tải xuống",
+        "expired": "Đã hết hạn",
+        "failed": "Không thể chuẩn bị tệp này. Hãy bắt đầu lại; nếu vẫn lỗi, hãy thu hẹp bộ lọc.",
+        "failedEmpty": "Không có nhân viên nào khớp với các bộ lọc này.",
+        "failedAccess": "Quyền truy cập của bạn đã thay đổi nên tệp đã bị dừng.",
+        "failedChanged": "Các chi tiết bạn được xem đã thay đổi trong khi chuẩn bị. Hãy bắt đầu lại.",
+        "cancelled": "Đã hủy",
+        "unavailable": "Tệp xuất đó không khả dụng.",
+        "running": "Một tệp xuất đang được chuẩn bị. Hãy đợi hoàn tất trước khi bắt đầu tệp khác.",
+        "installing": "Chức năng xuất đang được cập nhật. Hãy thử lại sau vài phút."
+      },
       "exportEmpty": "Không có thông tin nhân viên để xuất",
       "exportAria": "Xuất danh sách nhân viên đã lọc ra Excel",
       "exportTitle": "Nhân viên",
@@ -42840,6 +42861,20 @@
   },
   "bulkJobs": {
     "notification": {
+      "personnelDetailsExport": {
+        "completed": {
+          "title": "Tệp xuất chi tiết nhân viên đã sẵn sàng",
+          "body": "Mở Tệp xuất đã chuẩn bị để tải xuống."
+        },
+        "failed": {
+          "title": "Xuất chi tiết nhân viên đã dừng",
+          "body": "Mở Tệp xuất đã chuẩn bị để xem lý do."
+        },
+        "cancelled": {
+          "title": "Đã hủy xuất chi tiết nhân viên",
+          "body": "Mở Tệp xuất đã chuẩn bị để xem chi tiết."
+        }
+      },
       "employeeImport": {
         "completed": {
           "title": "Đã nhập nhân viên xong",

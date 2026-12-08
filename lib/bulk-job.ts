@@ -28,6 +28,7 @@ export type BulkJobNoticeOutcome='completed'|'failed'|'cancelled';
 export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  reward_plan_reviews:{messages:'rewardPlanReviews',linkPath:'/admin/rewards/review-plans'},
  employee_import:{messages:'employeeImport',linkPath:'/admin/personnel/import/history'},
+ personnel_details_export:{messages:'personnelDetailsExport',linkPath:'/admin/personnel/exports'},
  leave_ledger:{messages:'leaveImport',linkPath:'/admin/leave-config/import'},
  leave_generation:{messages:'leaveGeneration',linkPath:'/admin/leave-config/generate'},
  leave_accrual:{messages:'leaveProcessing',linkPath:'/admin/leave-config/earned-accrual'},

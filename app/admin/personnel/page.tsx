@@ -5,6 +5,7 @@ import {personnelFieldLabel} from '@/lib/personnel-field-label';
 import {PERSONNEL_FIELDS} from '@/lib/personnel-field-registry';
 import {ResponsiveActions} from '@/components/responsive-actions';
 import { PersonnelExportOptions } from './export-options';
+import { startPersonnelDetailsExportAction } from './export-actions';
 import { PersonnelAutoFilters } from './auto-filter';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import Link from 'next/link';
@@ -262,8 +263,11 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
   // The Export link carries the SCREEN's resolved columns, not just the filters, so the file cannot
   // disagree with the table even if the preference changes in another tab between the two requests.
   const exportParams = personnelQueryParams(sp);
+  // 5b6320fd — All Employee Details is prepared in the background from the listing's filters; an identity search
+  // (its short-lived token) keeps the direct download of its small result.
+  const allExportParams = exportParams.has('search') ? null : exportParams.toString();
   exportParams.set('mode', 'all');
-  const allExportHref = '/admin/personnel/export?' + exportParams;
+  const allExportHref = allExportParams === null ? '/admin/personnel/export?' + exportParams : null;
   exportParams.set('mode', 'page');
   exportParams.set('page', String(pq.page));
   exportParams.set('size', String(pq.size));
@@ -363,8 +367,8 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
               saveAction={saveEmployeeColumnsAction}
               resetAction={resetEmployeeColumnsAction}
             />
-            <PersonnelExportOptions pageHref={pageExportHref} allHref={allExportHref}
-              hasPage={employees.length + drafts.length > 0} hasEmployees={total > 0}/>
+            <PersonnelExportOptions pageHref={pageExportHref} allHref={allExportHref} allParams={allExportParams}
+              startAll={startPersonnelDetailsExportAction} hasPage={employees.length + drafts.length > 0} hasEmployees={total > 0}/>
             </ResponsiveActions>
           </div>
         }

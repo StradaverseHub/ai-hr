@@ -802,6 +802,27 @@
       "exportXlsx": "导出",
       "exportCurrentPage": "导出当前页信息",
       "exportAllDetails": "导出所有员工详情",
+      "exportAllDetailsHint": "在后台准备，不限员工人数。请在“已准备的导出”中下载。",
+      "exportPrepared": "已准备的导出",
+      "exportsPage": {
+        "title": "已准备的导出",
+        "back": "人事管理",
+        "intro": "您发起的所有员工详情文件。文件就绪后一天内仅您本人可以下载。",
+        "empty": "您尚未准备任何导出。请在人事管理中使用“导出 › 导出所有员工详情”。",
+        "file": "所有员工详情",
+        "employees": "{count, plural, other {# 名员工}}",
+        "preparing": "正在准备…",
+        "download": "下载",
+        "expired": "已过期",
+        "failed": "无法准备此文件。请重新开始；如果再次失败，请缩小筛选范围。",
+        "failedEmpty": "没有符合这些筛选条件的员工。",
+        "failedAccess": "您的访问权限已更改，因此已停止。",
+        "failedChanged": "准备期间您可查看的详情发生了变化。请重新开始。",
+        "cancelled": "已取消",
+        "unavailable": "该导出不可用。",
+        "running": "已有一个导出正在准备。请等待其完成后再开始新的导出。",
+        "installing": "导出功能正在更新。请几分钟后重试。"
+      },
       "exportEmpty": "没有可导出的员工信息",
       "exportAria": "将筛选后的员工列表导出为 Excel",
       "exportTitle": "员工",
@@ -42840,6 +42861,20 @@
   },
   "bulkJobs": {
     "notification": {
+      "personnelDetailsExport": {
+        "completed": {
+          "title": "员工详情导出已就绪",
+          "body": "打开“已准备的导出”进行下载。"
+        },
+        "failed": {
+          "title": "员工详情导出已停止",
+          "body": "打开“已准备的导出”查看原因。"
+        },
+        "cancelled": {
+          "title": "员工详情导出已取消",
+          "body": "打开“已准备的导出”查看详情。"
+        }
+      },
       "employeeImport": {
         "completed": {
           "title": "员工导入已完成",

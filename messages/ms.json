@@ -802,6 +802,27 @@
       "exportXlsx": "Eksport",
       "exportCurrentPage": "Eksport Maklumat Halaman Semasa",
       "exportAllDetails": "Eksport Semua Butiran Pekerja",
+      "exportAllDetailsHint": "Disediakan di latar belakang untuk sebarang bilangan pekerja. Muat turun dari Eksport yang disediakan.",
+      "exportPrepared": "Eksport yang disediakan",
+      "exportsPage": {
+        "title": "Eksport yang disediakan",
+        "back": "Personel",
+        "intro": "Fail semua butiran pekerja yang anda mulakan. Hanya anda boleh memuat turunnya, selama satu hari selepas ia siap.",
+        "empty": "Anda belum menyediakan sebarang eksport. Gunakan Eksport › Eksport Semua Butiran Pekerja di Personel.",
+        "file": "Semua butiran pekerja",
+        "employees": "{count, plural, one {# pekerja} other {# pekerja}}",
+        "preparing": "Sedang disediakan…",
+        "download": "Muat turun",
+        "expired": "Tamat tempoh",
+        "failed": "Fail ini tidak dapat disediakan. Mulakan semula; jika gagal lagi, kecilkan penapis.",
+        "failedEmpty": "Tiada pekerja yang sepadan dengan penapis ini.",
+        "failedAccess": "Akses anda telah berubah, jadi ia dihentikan.",
+        "failedChanged": "Butiran yang boleh anda lihat berubah semasa ia disediakan. Mulakan semula.",
+        "cancelled": "Dibatalkan",
+        "unavailable": "Eksport itu tidak tersedia.",
+        "running": "Satu eksport sedang disediakan. Tunggu sehingga ia selesai sebelum memulakan yang lain.",
+        "installing": "Eksport sedang dikemas kini. Cuba lagi dalam beberapa minit."
+      },
       "exportEmpty": "Tiada maklumat pekerja untuk dieksport",
       "exportAria": "Eksport senarai pekerja yang ditapis ke Excel",
       "exportTitle": "Pekerja",
@@ -42840,6 +42861,20 @@
   },
   "bulkJobs": {
     "notification": {
+      "personnelDetailsExport": {
+        "completed": {
+          "title": "Eksport butiran pekerja sedia",
+          "body": "Buka Eksport yang disediakan untuk memuat turunnya."
+        },
+        "failed": {
+          "title": "Eksport butiran pekerja dihentikan",
+          "body": "Buka Eksport yang disediakan untuk melihat sebabnya."
+        },
+        "cancelled": {
+          "title": "Eksport butiran pekerja dibatalkan",
+          "body": "Buka Eksport yang disediakan untuk butiran."
+        }
+      },
       "employeeImport": {
         "completed": {
           "title": "Import pekerja selesai",

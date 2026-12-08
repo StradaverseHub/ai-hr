@@ -171,6 +171,8 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  '/payroll/statutory-forms/filing-history',
  // Export artifacts and import outcomes are scoped to the initiating user and current Payroll grants.
  '/payroll/transaction-view/workbooks',
+ // 5b6320fd: Personnel's prepared All Employee Details files, the initiating user's own, under current Workforce access.
+ '/admin/personnel/exports',
  '/payroll/transactions/fixed/imports',
  // 5084d02e: the Form TP3 Import Log shows an import only to an administrator of every one of its companies
  // (app.tp3_import_log); a coarse administrator role does not say which imports that is.

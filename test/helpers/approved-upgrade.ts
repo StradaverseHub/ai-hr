@@ -611,6 +611,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:11890,when:1795495008490,tag:'8490_reward_voided_employment'},
  // 8 Dec 2026 — the other Rewards readers (lists, seats, grants, notices, checks) filter voided employments (function bodies, one policy predicate).
  {idx:11910,when:1795495008510,tag:'8510_reward_voided_employment_reads'},
+ // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details as a background export (one job kind, a private parts table, two definers).
+ {idx:12130,when:1795495008730,tag:'8730_personnel_details_export'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -696,6 +698,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
+ '8730_personnel_details_export':'0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',

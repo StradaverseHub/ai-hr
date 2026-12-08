@@ -391,6 +391,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
  // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
  {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details export (a job kind and a private parts table; no key).
+ {idx:12130,version:'7',when:1795495008730,tag:'8730_personnel_details_export',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1899,6 +1901,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8470 (3a58ec92): payroll_cycle's read rule asks, once per statement, 8210's app.payroll_admin_company_ids() and the
    // cycles of the session's own payslips; the rule's role is the application's.
    {fn:'app.payroll_own_payslip_cycle_ids()',app:true},
+   // 8730 (5b6320fd): the Personnel export's parts, stored by the finalizing job and read by its creator only.
+   {fn:'app.personnel_details_export_read(uuid,integer)',app:true},
+   {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3132,6 +3137,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8730 (5b6320fd): the Personnel export's file parts; no application grant, reached only through the 8730 definers.
+   'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

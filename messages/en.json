@@ -802,6 +802,27 @@
       "exportXlsx": "Export",
       "exportCurrentPage": "Export Current Page Information",
       "exportAllDetails": "Export All Employee Details",
+      "exportAllDetailsHint": "Prepared in the background for any number of employees. Download it from Prepared exports.",
+      "exportPrepared": "Prepared exports",
+      "exportsPage": {
+        "title": "Prepared exports",
+        "back": "Personnel",
+        "intro": "Files of all employee details you started. Only you can download them, for one day after they are ready.",
+        "empty": "You have not prepared an export yet. Use Export › Export All Employee Details on Personnel.",
+        "file": "All employee details",
+        "employees": "{count, plural, one {# employee} other {# employees}}",
+        "preparing": "Preparing…",
+        "download": "Download",
+        "expired": "Expired",
+        "failed": "This file could not be prepared. Start it again; if it fails again, narrow the filters.",
+        "failedEmpty": "No employees matched these filters.",
+        "failedAccess": "Your access changed, so it was stopped.",
+        "failedChanged": "The details you may see changed while it was prepared. Start it again.",
+        "cancelled": "Cancelled",
+        "unavailable": "That export is not available.",
+        "running": "An export is already being prepared. Wait for it to finish before starting another.",
+        "installing": "Exports are being updated. Try again in a few minutes."
+      },
       "exportEmpty": "No employee information to export",
       "exportAria": "Export the filtered employee list to Excel",
       "exportTitle": "Employees",
@@ -42840,6 +42861,20 @@
   },
   "bulkJobs": {
     "notification": {
+      "personnelDetailsExport": {
+        "completed": {
+          "title": "Employee details export ready",
+          "body": "Open Prepared exports to download it."
+        },
+        "failed": {
+          "title": "Employee details export stopped",
+          "body": "Open Prepared exports to see why."
+        },
+        "cancelled": {
+          "title": "Employee details export cancelled",
+          "body": "Open Prepared exports for details."
+        }
+      },
       "employeeImport": {
         "completed": {
           "title": "Employee import finished",
