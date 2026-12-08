@@ -58,9 +58,9 @@ type Key='page'|'startPersonnelDetailsExportAction'|'preparing';
 /** Recorded budgets (transactions, statements): the largest measured over every persona and scope below. Budgets only
  * go down; raising one needs an ADR note (ADR 0181). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:3,statements:16},
- startPersonnelDetailsExportAction:{transactions:3,statements:24},
- preparing:{transactions:3,statements:16},
+ page:{transactions:2,statements:5},
+ startPersonnelDetailsExportAction:{transactions:2,statements:8},
+ preparing:{transactions:2,statements:5},
 };
 const measured:Record<string,{transactions:number;statements:number}>={};
 const EXTRA_COMPANIES=70,PER_EXTRA_COMPANY=4;
