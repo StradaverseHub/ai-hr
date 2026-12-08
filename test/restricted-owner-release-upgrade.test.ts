@@ -46,7 +46,7 @@ import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule} from './harness';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {PROJECT_INSTALLED_OWNERSHIP} from './helpers/installed-owner-projection';
 import {assertRestrictedOwnerPayrollRuntime} from './helpers/restricted-owner-payroll-runtime';
-import {expectUploadReaderRefusal,migrateRestrictedWithUploadReaderStep} from './helpers/upload-reader-prerequisite';
+import {expectOnlyUploadCheckerBodyChanged,expectPurposeOwnedAfterUploadChecker,expectUploadReaderRefusal,migrateRestrictedWithUploadReaderStep} from './helpers/upload-reader-prerequisite';
 
 type Entry={idx:number;version:string;when:number;tag:string;breakpoints:boolean};
 type Notice={severity:string;code:string;message:string};
@@ -335,13 +335,12 @@ it('applies every migration above main as the restricted ai_hr_owner login on th
   const readerBefore=await stageReaderExecute(bridgeOwner);expect(readerBefore).toEqual(BEFORE_STAGE_EXECUTE);
   const expectedUnion=[...new Set(readerBefore.map(row=>row.grantee))].sort();expect(expectedUnion).toEqual(['OWNER','ai_hr_app']);
   const purposeAtBridge=await purposeOwned(bridgeBuilder,superuser);
-  writeFileSync(join(folder,'meta/_journal.json'),JSON.stringify(journal));
-  await migrate(drizzle(bridgeOwner),{migrationsFolder:folder});
+  await migrateRestrictedWithUploadReaderStep(bridgeOwner,bridgeBuilder,folder,journal);
   const bridgeAcl=await bridgeOwner<{grantee:string;grantor:string;privilege:string;grantable:boolean}[]>`select case when a.grantee=0 then 'PUBLIC' when pg_get_userbyid(a.grantee)=current_user then 'OWNER' else pg_get_userbyid(a.grantee)::text end as grantee,case when pg_get_userbyid(a.grantor)=current_user then 'OWNER' else pg_get_userbyid(a.grantor)::text end as grantor,a.privilege_type as privilege,a.is_grantable as grantable from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where p.oid='app.payroll_history_stage_authorized(uuid)'::regprocedure`;
   expect([...bridgeAcl].sort((a,b)=>a.grantee<b.grantee?-1:1)).toEqual(expectedUnion.map(grantee=>({grantee,grantor:'OWNER',privilege:'EXECUTE',grantable:false})));
   expect(await stageReaderExecute(bridgeOwner)).toEqual(readerBefore);
   expect(await bridgeOwner`select has_table_privilege('ai_hr_app','app.bulk_job_seal','SELECT') as seal,has_table_privilege('ai_hr_app','app.bulk_job_step_seal','SELECT') as steps,has_table_privilege('ai_hr_app','app.payroll_history_stage','SELECT') as stage,has_table_privilege('ai_hr_app','app.payroll_history_staged_row','SELECT') as rows`).toEqual([{seal:false,steps:false,stage:false,rows:false}]);
-  expect(await purposeOwned(bridgeBuilder,superuser)).toEqual(purposeAtBridge);
+  expectOnlyUploadCheckerBodyChanged(await purposeOwned(bridgeBuilder,superuser),purposeAtBridge);
   const parsedEffective=await bridgeOwner.begin(async tx=>{
    await tx.unsafe('create temporary view expected_history_effective_batch with(security_invoker=true) as '+expectedEffective);
    const [row]=await tx<{definition:string}[]>`select pg_get_viewdef('pg_temp.expected_history_effective_batch'::regclass,true) as definition`;
@@ -394,7 +393,7 @@ it('applies every migration above main as the restricted ai_hr_owner login on th
   expect(warnings(ownerNotices)).toEqual(warnings(referenceNotices));
 
   // 6. Nothing about the purpose owners changed, nothing new belongs to anyone but the owner, and both upgrades agree.
-  expect(await purposeOwned(observer,superuser)).toEqual(purposeBefore);
+  expectPurposeOwnedAfterUploadChecker(await purposeOwned(observer,superuser),purposeBefore,await purposeOwned(reference,superuser));
   expect(await ownerRoleGraph(observer)).toEqual(graphBefore);
   expect(await ownerAttributes(observer)).toEqual([{login:true,inherit:true,super:false,createdb:false,createrole:false,replication:false,bypassrls:false}]);
   expect(await leftovers(observer)).toEqual([]);

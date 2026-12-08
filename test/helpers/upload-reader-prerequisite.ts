@@ -66,3 +66,22 @@ export async function expectUploadReaderRefusal(superuser:postgres.Sql){
  try{await superuser.begin(async tx=>{await tx`set local role ai_hr_owner`;await tx.unsafe(sql);});}catch(error){refusal=error;}
  expect(refusal).toMatchObject({code:'42501',message:expect.stringContaining('reward-upload-reader-prerequisite.sql')});
 }
+
+const UPLOAD_CHECKER='app.reward_upload_checker_recipients(uuid)';
+type PurposeRow={key:string;body?:unknown}&Record<string,unknown>;
+/** The purpose-owned definers after a journal that includes 8690: everything exactly as `before` except the upload
+ * checker's body, which must have changed and must equal the superuser-migrated twin's (`reference`); owner, grants,
+ * settings and security of that definer stay as they were. */
+export function expectPurposeOwnedAfterUploadChecker(actual:readonly PurposeRow[],before:readonly PurposeRow[],reference:readonly PurposeRow[]){
+ const old=before.find(row=>row.key===UPLOAD_CHECKER),twin=reference.find(row=>row.key===UPLOAD_CHECKER);
+ expect(old,'the upload checker is a purpose-owned definer before 8690').toBeDefined();expect(twin,'and after it').toBeDefined();
+ expect(twin!.body,'8690 changed the upload checker body').not.toEqual(old!.body);
+ expect({...twin!,body:old!.body},'only the upload checker body changed').toEqual(old);
+ expect([...actual]).toEqual(before.map(row=>row.key===UPLOAD_CHECKER?twin:row));
+}
+/** The same, for a copy without a superuser twin: only the upload checker body changed, and it changed. */
+export function expectOnlyUploadCheckerBodyChanged(actual:readonly PurposeRow[],before:readonly PurposeRow[]){
+ const now=actual.find(row=>row.key===UPLOAD_CHECKER),old=before.find(row=>row.key===UPLOAD_CHECKER);
+ expect(now?.body,'8690 changed the upload checker body').not.toEqual(old?.body);
+ expect(actual.map(row=>row.key===UPLOAD_CHECKER?{...row,body:old!.body}:row)).toEqual([...before]);
+}

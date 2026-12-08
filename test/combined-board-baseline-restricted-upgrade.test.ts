@@ -28,7 +28,7 @@ import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {PROJECT_INSTALLED_OWNERSHIP} from './helpers/installed-owner-projection';
 import {pgSqlState} from '../lib/db-error';
 import {snapshotCatalogue,catalogueDifferences,snapshotPublicRows,purposeOwned,ownerRoleGraph,ownerAttributes,ledger,leftovers} from './helpers/combined-board-baseline-observer';
-import {expectUploadReaderRefusal,migrateRestrictedWithUploadReaderStep} from './helpers/upload-reader-prerequisite';
+import {expectPurposeOwnedAfterUploadChecker,expectUploadReaderRefusal,migrateRestrictedWithUploadReaderStep} from './helpers/upload-reader-prerequisite';
 
 type Entry={idx:number;version:string;when:number;tag:string;breakpoints:boolean};
 type Journal={version:string;dialect:string;entries:Entry[]};
@@ -554,7 +554,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   const referenceBoardNotices=referenceNotices.slice(referenceNoticeOffset),ownerBoardNotices=ownerNotices.slice(ownerNoticeOffset);
   expect(warnings(referenceBoardNotices)).toEqual([]);expect(warnings(ownerBoardNotices)).toEqual([]);
   expect(ownerBoardNotices.filter(n=>n.code==='01006'||n.code==='01007')).toEqual([]);
-  expect(await purposeOwned(observer,superuser)).toEqual(combinedPurpose);
+  expectPurposeOwnedAfterUploadChecker(await purposeOwned(observer,superuser),combinedPurpose,await purposeOwned(reference,superuser));
   expect(await ownerRoleGraph(observer)).toEqual(combinedGraph);expect(await ownerAttributes(observer)).toEqual(ATTRIBUTES);expect(await leftovers(observer)).toEqual([]);
   expect(catalogueDifferences(await snapshotCatalogue(reference,superuser),await snapshotCatalogue(observer,superuser))).toEqual([]);
   for(const [client,name]of [[reference,names.ref],[observer,names.owner]] as const){
@@ -606,7 +606,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   expect(withoutMoveClock(await snapshotPublicRows(reference))).toEqual(withoutMoveClock(currentRows));expect(await snapshotPublicRows(observer)).toEqual(currentRows);
   expect(catalogueDifferences(await snapshotCatalogue(reference,superuser),currentCatalogue)).toEqual([]);
   expect(await snapshotCatalogue(observer,superuser)).toEqual(currentCatalogue);
-  expect(await purposeOwned(observer,superuser)).toEqual(combinedPurpose);expect(await ownerRoleGraph(observer)).toEqual(combinedGraph);
+  expectPurposeOwnedAfterUploadChecker(await purposeOwned(observer,superuser),combinedPurpose,await purposeOwned(reference,superuser));expect(await ownerRoleGraph(observer)).toEqual(combinedGraph);
   expect(await ownerAttributes(restricted)).toEqual(ATTRIBUTES);expect(await leftovers(observer)).toEqual([]);
   await verifyPayrollProcessFourGrants(observer,b.tenantId);
  }finally{
