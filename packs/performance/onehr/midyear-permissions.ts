@@ -42,6 +42,14 @@
  *     manager writer re-derives (_tc_override_one 30434, _tc_approve_assessment 30523, _tc_manager_remark_write 81167);
  *     the seat's lm.competency / lm.behalf switch can take it away. No admin role writes a person's competency; Group
  *     People's Reopen and adding a competency stay in OneHR's admin (only their effect, added_open, is honoured).
+ *
+ * Slice 6, the email outbox (midyear-outbox-model.ts):
+ *   - Email is the super admin's, every page: the outbox, the schedule and Sent (admin_email_schedule, app.py 168513),
+ *     the waves (_st_email_waves 152272), the "something changed" switch (REDO_SWITCH_KEY 167076), the templates
+ *     (EMAIL_TPL_KINDS 167557) and the switch for each email (admin_email_switch 160288) are all @super_required; no
+ *     other admin role reads or writes them ('tenant', super admin only);
+ *   - nobody "sends": a writer queues, the sender works each row out again just before it goes. A person's own email
+ *     goes only to them; a closed admin's task emails stop (ticket 574, production since 8 Dec 2026).
  */
 import type { CoreRole, CoreScope } from './core-permissions';
 
@@ -53,7 +61,8 @@ export type MidYearAbility =
   | 'performance.dept_review.view' | 'performance.dept_review.act'
   | 'performance.panel.view' | 'performance.panel.edit' | 'performance.panel.rater_names' | 'performance.panel.rules'
   | 'performance.competency.view' | 'performance.competency.edit' | 'performance.competency.submit'
-  | 'performance.team_competency.view' | 'performance.team_competency.act';
+  | 'performance.team_competency.view' | 'performance.team_competency.act'
+  | 'performance.outbox.view' | 'performance.email_settings.edit';
 
 export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean; view: string; onehr: string }>> = {
   'performance.checkin.view': { write: false, view: 'My KPIs', onehr: 'review_state (app.py 32041): their own lines, figures and draft state' },
@@ -74,6 +83,8 @@ export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean
   'performance.competency.submit': { write: true, view: 'My competencies', onehr: '_tc_do_submit (app.py 74607): every competency answered and the overall remark written; the person\'s own act' },
   'performance.team_competency.view': { write: false, view: 'My team', onehr: '_journey_team_tm_data (app.py 81204): a report\'s answers once submitted, each item Current / Next level' },
   'performance.team_competency.act': { write: true, view: 'My team', onehr: '_tc_override_one / _tc_approve_assessment / _tc_manager_remark_write (app.py 30434 / 30523 / 81167)' },
+  'performance.outbox.view': { write: false, view: 'Email › Schedule, Sent', onehr: 'admin_email_schedule (app.py 168513, @super_required): what is queued, sent, skipped or failed, and why' },
+  'performance.email_settings.edit': { write: true, view: 'Email › Settings, Templates', onehr: '@super_required: the waves (_st_email_waves 152272), the redo switch (REDO_SWITCH_KEY 167076), templates (email_tpl_words 167906) and each email\'s switch (admin_email_switch 160288)' },
   'performance.dept_review.act': { write: true, view: 'Dept review', onehr: '_pm_calib_apply tier hod via _dept_review_save_remark (89787): a band and remark per person, saved once (_hod_saved_already 17571)' },
 };
 
@@ -104,7 +115,9 @@ export const MIDYEAR_PERMISSIONS: Readonly<Record<CoreRole, ReadonlyArray<readon
   bg_admin: [['performance.admin_checkin.view', 'business_group'], ['performance.panel.view', 'business_group']],
   // is_super: the panel editor, named raters and the 360 rules (slice 4)
   super_admin: [['performance.admin_checkin.view', 'tenant'], ['performance.panel.view', 'tenant'], ['performance.panel.edit', 'tenant'],
-    ['performance.panel.rater_names', 'tenant'], ['performance.panel.rules', 'tenant']],
+    ['performance.panel.rater_names', 'tenant'], ['performance.panel.rules', 'tenant'],
+    // Email is the super admin's, every page (slice 6)
+    ['performance.outbox.view', 'tenant'], ['performance.email_settings.edit', 'tenant']],
 };
 
 export function midyearScopesFor(roles: readonly CoreRole[], ability: MidYearAbility): CoreScope[] {

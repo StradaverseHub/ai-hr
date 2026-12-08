@@ -267,3 +267,60 @@ mutants of `midyear-competency-model.ts`. 86 fail a vitest case. The two equival
 ### Not ported (hooks or later slices)
 Section-remark autosave routes, AI drafts, `_tc_reports_for`'s SQL (`reportIds` hook), `_tc_manager_remark_required` /
 `_lm_potential_view` (`bandMove` hook), the overview pipeline, competency points settings (`points` hook).
+
+## Slice 6: the email outbox
+
+Port of OneHR cc994df2's outbox, waves, re-check, "something changed" email and templates (app.py 17853-18320,
+167075-167965), plus the closed-admin rule from 8f104590 (production since 8 Dec 2026 11:12 MYT, ticket 574). Model
+`midyear-outbox-model.ts`, oracle `scripts/onehr-parity/slice_midyear_6.py` (162 cases), vitest `test/onehr-midyear-6.test.ts`.
+No email is sent anywhere in this slice: every send, token and clock is a hook.
+
+### Who sees and does what (follows OneHR today)
+
+| Ability | Role | Scope | What |
+|---|---|---|---|
+| `performance.outbox.view` | super_admin | tenant | Email › Schedule and Sent: what is queued, sent, skipped or failed, and why. |
+| `performance.email_settings.edit` | super_admin | tenant | Waves, the "something changed" switch, templates, each email's switch. |
+
+- **Email is the super admin's, every page** (`@super_required` on every `/admin/email` route): no BG, BU or custom
+  admin role reads or writes it.
+- Nobody sends by hand: a writer queues (`outboxAdd`) and the sender (`outboxDrain`) works each row out again just before
+  it goes. A person's email names only their own changes; no other person is in it.
+- **A closed admin gets no task emails**: `adminNotifyAddresses` returns nothing for an account with `left_at`, and
+  `adminTaskEmail` refuses again (defence in depth). The baseline cc994df2 lacks this; the fixture runs both commits and
+  the port follows production.
+
+### Rules
+- **Waves**: default 200 people every 30 minutes (`EMAIL_WAVE_DEFAULT`); a stored size outside 25-2,000 or gap outside
+  5-240 reads as the default. Row i of a mass email goes at start + (i // size) x gap; waves off = all due now.
+- **The re-check** (`outboxReminderRecheck`): the opt-out fails CLOSED (unreadable = not sent, logged). Everyone's
+  reminder is written again from what waits now, with the template of the day it was queued; nothing left = cancelled
+  and logged as skipped. A signed CSF copy ignores the opt-out but is dropped once a Reopen retired it. Leader progress,
+  ready notes, Grade H notes and "open early" follow their opt-outs. Own, Grade H reminder, CSF pending, 2027 flow and
+  late-pass emails go to their own checks (hooks, ported in their slices).
+- **The sender** (`outboxDrain`): due rows only, oldest first, each claimed first; a re-check that fails sends the row as
+  it was queued; a failed send is tried once more on a fresh token before the row is marked failed (error kept, 300
+  characters).
+- **"Something changed"** (`redoCollect` → `redoFlush`): a KPI line or competency added that makes the person do
+  something (started, taking part, not a BU-level KPI, no result yet; a swap always) emails them once, naming every
+  change; in waves when more than one person. Not for an admin, a leaver, no address, or with the switch off. The admin
+  can untick "Email them" (`redoWithhold`, logged). Just before it goes it is dropped when nothing it names still waits
+  or the switch was turned off.
+- **Templates**: `emailTplWords` picks the template whose dates cover the day, else the usual one, else the older
+  settings; `tplWordsFrom` refuses an empty required field, text over its ceiling (never trimmed) and an unknown
+  placeholder. `EMAIL_TPL_KINDS` (38 emails) matches the source's literals.
+
+### Guards and how each is falsified
+`test_midyear_6.py` holds about 120 OneHR mutants (both commits for the admin rule), each caught by a tagged case. Two
+are equivalent and documented: `_admin_task_email`'s `who["left_at"]` and `not who` checks, made redundant by the JOIN
+in `admin_notify_addresses`; both stay in the TS as defence in depth. The TS sweep ran 107 mutants of `midyear-outbox-model.ts`; the
+first run left 15 alive. Seven were real gaps: six oracle cases were added (a cc-only rewrite, a score on another person's
+assessment, a NULL assessment status, withholding for an admin, two overlapping dated templates, placeholder order), plus a
+hand-cased attachment test. All seven are now killed. The rest: one redundant line was removed (`waveSetting`'s NaN check),
+one mutant was a no-op, and six are equivalent and commented in the code: `outboxNextWait`'s max(); `redoFacts`' `need`,
+users-table filter and active-cycle read; and the flush's admin / leaver / switch skips, which `redoNotice` repeats.
+
+### Not ported (hooks or later slices)
+The other kinds' own checks and template defaults (own, Grade H, CSF, 2027 flow, late pass, leader progress, release),
+`reminder_items_with_staff` / `reminder_mail` / `reminder_lm_cc` (hooks), attachments' files, the background sender's
+sleep and heartbeat, the Graph mailer itself, and the admin pages' HTML.
