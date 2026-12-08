@@ -21,5 +21,6 @@
  "8270_reward_year_data_sync.sql": "test/reward-data-sync-8270-policy-timing.test.ts",
  "8300_payroll_closed_run_change.sql": "test/payroll-closed-run-change-8300-policy-timing.test.ts",
  "8410_reward_er_cases.sql": "test/reward-er-cases-8410-policy-timing.test.ts",
- "8430_reward_review_cancel_restore.sql": "test/reward-review-cancel-8430-policy-timing.test.ts"
+ "8430_reward_review_cancel_restore.sql": "test/reward-review-cancel-8430-policy-timing.test.ts",
+ "8490_reward_voided_employment.sql": "test/reward-voided-employment-8490-policy-timing.test.ts"
 }
