@@ -15,12 +15,11 @@ import { bulkJobTx, BulkJobError, enqueueBulkJobTx } from './bulk-job';
 import { bulkJobActive, type BulkJobState } from '../lib/bulk-job';
 import { BulkJobAuthorityLost, type BulkJobHandler } from './bulk-job-worker';
 import {
-  INDIVIDUAL_TXN_STATUS_FILTERS, listPayComponents, readProcessedPayslipsForExport, readTransactionExport, TXN_KINDS,
+  INDIVIDUAL_TXN_STATUS_FILTERS, listPayComponents, listPayrollCyclesForCompanies, readProcessedPayslipsForExport, readTransactionExport, TXN_KINDS,
   type FixedTransactionViewRow, type IndividualTxnViewRow, type TransactionExportQuery,
 } from '../packs/payroll/service';
 import { packFor } from '../localization/registry';
 import { toOpenXmlReport, XLSX_CONTENT_TYPE } from '../lib/report-xlsx';
-import { listPayrollCyclesForCompanies } from './payroll-cycle';
 // The History sheet's pure, i18n-free builder (no React, no DB). It lives beside the screen it mirrors so the screen,
 // the panel and this file share one column rule; the worker only calls it.
 import { buildHistoryExport } from '../app/payroll/transaction-view/history-export';
