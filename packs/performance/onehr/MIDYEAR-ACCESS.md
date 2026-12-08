@@ -353,3 +353,13 @@ Suggested MIDYEAR-ACCESS.md line: "Journey intro and start picker: own chat only
 - The prompt carries five facts about the person (name, current role, grade, department, business group). It never carries a past
   talent status, a band or a Total KPI score; tests prove an injected extra field never appears.
 - AGENT_SCOPE_GUARD is in every variant; the list-reply rule is in none.
+
+## Slice 8: KPI targets import
+
+
+KPI targets import (File, Quality, Changes, Apply): super admin only, as in OneHR (`_imp_answers` defaults to `is_super`;
+no spec here sets `answers`). A BG or BU admin and a system admin without super have no right. Decisions in step 3 are
+the super admin's; a database backup is taken first and Apply is refused if it fails.
+
+Ability rows (applied as two: `performance.kpi_import.view` for steps 1-3 read only, `performance.kpi_import.act` for stage, Quality acknowledgement, decisions and Apply; super_admin, tenant):
+Write routes to classify (ADMIN_ACCESS_MAP equivalent): stage, quality_ok, decide, apply: super only; unclassified = super.

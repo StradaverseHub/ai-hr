@@ -50,6 +50,11 @@
  *     other admin role reads or writes them ('tenant', super admin only);
  *   - nobody "sends": a writer queues, the sender works each row out again just before it goes. A person's own email
  *     goes only to them; a closed admin's task emails stop (ticket 574, production since 8 Dec 2026).
+ *
+ * Slice 8, the KPI targets import (midyear-kpi-import-model.ts):
+ *   - every import is the super admin's, in four steps (File, Quality, Changes, Apply) with a backup first
+ *     (admin_import_kpi_targets, app.py 48651; _imp_answers defaults to is_super). A line matching its unit's BU KPI is
+ *     the super admin's decision. No BG / BU admin or other role reads or writes it ('tenant', super admin only).
  */
 import type { CoreRole, CoreScope } from './core-permissions';
 
@@ -62,7 +67,8 @@ export type MidYearAbility =
   | 'performance.panel.view' | 'performance.panel.edit' | 'performance.panel.rater_names' | 'performance.panel.rules'
   | 'performance.competency.view' | 'performance.competency.edit' | 'performance.competency.submit'
   | 'performance.team_competency.view' | 'performance.team_competency.act'
-  | 'performance.outbox.view' | 'performance.email_settings.edit';
+  | 'performance.outbox.view' | 'performance.email_settings.edit'
+  | 'performance.kpi_import.view' | 'performance.kpi_import.act';
 
 export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean; view: string; onehr: string }>> = {
   'performance.checkin.view': { write: false, view: 'My KPIs', onehr: 'review_state (app.py 32041): their own lines, figures and draft state' },
@@ -84,6 +90,8 @@ export const MIDYEAR_ABILITIES: Readonly<Record<MidYearAbility, { write: boolean
   'performance.team_competency.view': { write: false, view: 'My team', onehr: '_journey_team_tm_data (app.py 81204): a report\'s answers once submitted, each item Current / Next level' },
   'performance.team_competency.act': { write: true, view: 'My team', onehr: '_tc_override_one / _tc_approve_assessment / _tc_manager_remark_write (app.py 30434 / 30523 / 81167)' },
   'performance.outbox.view': { write: false, view: 'Email › Schedule, Sent', onehr: 'admin_email_schedule (app.py 168513, @super_required): what is queued, sent, skipped or failed, and why' },
+  'performance.kpi_import.view': { write: false, view: 'Imports › KPI targets', onehr: 'admin_import_kpi_targets (app.py 48651, super only): the kept file, its Quality and Changes steps' },
+  'performance.kpi_import.act': { write: true, view: 'Imports › KPI targets', onehr: 'admin_import_kpi_targets POST (app.py 48563-48712): stage a file, the Quality acknowledgement, the Changes decisions, Apply after a backup (_import_backup)' },
   'performance.email_settings.edit': { write: true, view: 'Email › Settings, Templates', onehr: '@super_required: the waves (_st_email_waves 152272), the redo switch (REDO_SWITCH_KEY 167076), templates (email_tpl_words 167906) and each email\'s switch (admin_email_switch 160288)' },
   'performance.dept_review.act': { write: true, view: 'Dept review', onehr: '_pm_calib_apply tier hod via _dept_review_save_remark (89787): a band and remark per person, saved once (_hod_saved_already 17571)' },
 };
@@ -117,7 +125,9 @@ export const MIDYEAR_PERMISSIONS: Readonly<Record<CoreRole, ReadonlyArray<readon
   super_admin: [['performance.admin_checkin.view', 'tenant'], ['performance.panel.view', 'tenant'], ['performance.panel.edit', 'tenant'],
     ['performance.panel.rater_names', 'tenant'], ['performance.panel.rules', 'tenant'],
     // Email is the super admin's, every page (slice 6)
-    ['performance.outbox.view', 'tenant'], ['performance.email_settings.edit', 'tenant']],
+    ['performance.outbox.view', 'tenant'], ['performance.email_settings.edit', 'tenant'],
+    // every import is the super admin's, four steps, backup first (slice 8)
+    ['performance.kpi_import.view', 'tenant'], ['performance.kpi_import.act', 'tenant']],
 };
 
 export function midyearScopesFor(roles: readonly CoreRole[], ability: MidYearAbility): CoreScope[] {
