@@ -272,7 +272,7 @@ md("b-after", ["share-after"], [setting("calib_group_mode:5", json.dumps({"mode"
 md("b-blend", ["share-blend", "mode-word", "reads-blend", "reads-only"], [BLEND])
 md("b-blend-nobgceo", ["nobgceo-tick", "nobgceo-seat", "nobgceo-n", "nobgceo-words", "nobgceo-self"], [BLEND, NOBG])
 md("b-blend-tick-off", ["nobgceo-tick"], [BLEND, setting("calib_group_nobgceo:5", "0")])
-md("b-replace-nobgceo", ["nobgceo-blend-only"], [setting("calib_group_mode:5", json.dumps({"mode": "replace", "bg": 50})), NOBG])
+md("b-replace-nobgceo", ["nobgceo-blend-only", "reads-only"], [setting("calib_group_mode:5", json.dumps({"mode": "replace", "bg": 50})), NOBG])
 md("b-bad-mode", ["mode-valid"], [setting("calib_group_mode:5", json.dumps({"mode": "split", "bg": 20}))])
 md("b-bg-clamp", ["bg-clamp"], [setting("calib_group_mode:5", json.dumps({"mode": "blend", "bg": 400}))])
 md("b-bg-low", ["bg-clamp"], [setting("calib_group_mode:5", json.dumps({"mode": "blend", "bg": -5}))])
@@ -323,7 +323,7 @@ am("a-user", ["super-only"], {"action": "set_mode", "group_id": "5", "chief_shar
 am("a-signed-out", ["super-login"], {"action": "set_mode", "group_id": "5", "chief_share": "50"}, uid=None)
 am("a-nobgceo-on", ["nb-on", "nb-log", "nb-refresh", "nb-count"], {"action": "set_nobgceo", "group_id": "5", "nobgceo": "1"},
    w=gw(app_settings=[BLEND]))
-am("a-nobgceo-off", ["nb-off"], {"action": "set_nobgceo", "group_id": "5", "nobgceo": "0"}, w=gw(app_settings=[BLEND, NOBG]))
+am("a-nobgceo-off", ["nb-off", "nb-on"], {"action": "set_nobgceo", "group_id": "5", "nobgceo": "0"}, w=gw(app_settings=[BLEND, NOBG]))
 am("a-nobgceo-no-group", ["nb-404"], {"action": "set_nobgceo", "group_id": "99", "nobgceo": "1"})
 am("a-nobgceo-no-members", ["nb-no-members"], {"action": "set_nobgceo", "group_id": "5", "nobgceo": "1"},
    w=world(pm_calibration_groups=GC, app_settings=[BLEND]))

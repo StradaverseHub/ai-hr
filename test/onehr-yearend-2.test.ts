@@ -125,7 +125,8 @@ async function runGrouplock(m: Mods, c: Case) {
   const refresh: [number, number[], string][] = [];
   const hooks: gsvc.GroupLockHooks = {
     move: moveHooks(m, c), windowClosedGroup: async () => (st.window_group as string) ?? null,
-    incoming: async (sid) => c.incoming?.[String(sid)] ?? null, potEffective: async (sid) => c.pot_effective?.[String(sid)] ?? null,
+    incomings: async (ov) => new Map([...ov.keys()].map((sid) => [sid, c.incoming?.[String(sid)] ?? null] as const)),
+    potEffectives: async (ids) => new Map(ids.map((sid) => [sid, c.pot_effective?.[String(sid)] ?? null] as const)),
     recordRefresh: async (pid, ids, why) => { refresh.push([pid, [...ids].sort((a, b) => a - b), why]); },
   };
   const cx = c.ctx as { business_group: string | null; scope_label?: string };
@@ -147,10 +148,9 @@ async function runGrouplock(m: Mods, c: Case) {
 async function runMode(m: Mods, c: Case) {
   const store = m.gs.createMemoryGroupStore(c.world!, () => NOW, PERIOD_ID, CYCLE_ID); const s = store.mode; const gid = c.gid!;
   const mo = m.gm.calibGroupMode(await s.setting(m.gm.calibGroupModeKey(gid)));
-  const on = (await s.setting(m.gm.calibNobgceoKey(gid))) === '1';
+  const on = await m.gs.nobgceoOn(s, gid);
   const seats = await s.bgceoSeatsByBg();
-  const members = await s.members(gid);
-  const n = on && mo.mode === 'blend' ? members.filter((x) => m.gm.calibHasNoBgceo(seats, x.business_group ?? '', x.id)).length : 0;
+  const { n } = await m.gs.nobgceoPeople(s, gid, on);
   const people: Record<string, unknown> = {};
   for (const sid of c.subjects ?? []) {
     const subj = (await s.user(sid))!; const mf = await m.gs.modeFor(s, gid, subj);
@@ -233,15 +233,15 @@ function edits(file: string): Edit[] {
   return out;
 }
 type Req = (p: string) => unknown;
-function load(file: string, edit: Edit | null, req: Req): Record<string, unknown> {
+function load(file: string, edit: Edit | Edit[] | null, req: Req): Record<string, unknown> {
   let src = readFileSync(join(ROOT, file), 'utf8');
-  if (edit) src = src.slice(0, edit.start) + edit.text + src.slice(edit.end);
+  for (const e of [...(edit === null ? [] : Array.isArray(edit) ? edit : [edit])].sort((a, b) => b.start - a.start)) src = src.slice(0, e.start) + e.text + src.slice(e.end);
   const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const mod = { exports: {} as Record<string, unknown> };
   new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
   return mod.exports;
 }
-function build(which: 'gs' | 'gm', edit: Edit): Mods {
+function build(which: 'gs' | 'gm', edit: Edit | Edit[]): Mods {
   const gm = (which === 'gm' ? load('yearend-calibration-group-model.ts', edit, (q) => (q === './yearend-permissions' ? perms : (() => { throw new Error(q); })())) : gmodel) as GM;
   const gs = (which === 'gs' ? load('yearend-calibration-group-service.ts', edit, (q) => REQS(q, gm)) : which === 'gm' ? load('yearend-calibration-group-service.ts', null, (q) => REQS(q, gm)) : gsvc) as GS;
   return { gm, gs, tm: tmodel, ts: tsvc };
@@ -253,7 +253,7 @@ function REQS(q: string, gm: GM): unknown {
   if (q === './yearend-talent-move-service') return tsvc;
   throw new Error(`unexpected import ${q}`);
 }
-async function killedTags(which: 'gs' | 'gm', edit: Edit): Promise<Set<string>> {
+async function killedTags(which: 'gs' | 'gm', edit: Edit | Edit[]): Promise<Set<string>> {
   const out = new Set<string>(); let m: Mods;
   try { m = build(which, edit); } catch { return out; } // a mutant that does not load is not a falsification of any one rule
   for (const c of CASES) {
@@ -278,4 +278,140 @@ describe('Year-End slice 2 falsification', () => {
     expect([...tagged].filter((g) => !killed.has(g)).sort()).toEqual([]);
     killed = new Set();
   }, 280000);
+});
+
+// Hand-written mutants (as test/onehr-yearend-1.test.ts): every guard tag that touches a lock, an unlock, a reset or the split
+// (gc_reads_only, set_mode, set_nobgceo) has one named edit that removes or weakens that one rule, and it must fail a case TAGGED
+// with the guard (the generated mutants above credit every tag of a failed case; these are one rule each). An edit may change
+// several places when the rule is checked twice (the batched reads and the writer); each `from` must match exactly once.
+type Hand = [tag: string, file: 'gs' | 'gm', ...pairs: [from: string, to: string][]];
+const SVC = 'yearend-calibration-group-service.ts';
+const MOD = 'yearend-calibration-group-model.ts';
+const HAND: Hand[] = [
+  // the Group Chief's lock (group_lock_people L105396, _group_lock_pot L105449)
+  ['gl-window', 'gs', ['if (w) return [[], [w]];', '']],
+  ['gl-whole', 'gs', ["if (sess.locked_at) return [[], ['the whole group is locked already']];", '']],
+  ['gl-have', 'gs', ['if (!p || have.has(sid) || done.includes(sid)) continue;', 'if (!p || done.includes(sid)) continue;'], ['pop.has(sid) && !have.has(sid) &&', 'pop.has(sid) &&']],
+  ['gl-dup', 'gs', ['have.has(sid) || done.includes(sid)) continue;', 'have.has(sid)) continue;']],
+  ['gl-pop', 'gs', ['if (!p || have.has(sid)', 'if (have.has(sid)']],
+  ['gl-self', 'gs', ["if (sid === u.id) { skipped.push(", 'if (false) { skipped.push(']],
+  ['gl-rating', 'gs', ['if (!ov) { skipped.push(', 'if (false) { skipped.push(']],
+  ['gl-band', 'gs', ['if (!band) { skipped.push(`${p.full_name} has no band', 'if (false) { skipped.push(`${p.full_name} has no band']],
+  ['gl-adj-band', 'gs', ['let band = adj.get(sid) || null;', 'let band: string | null = null;']],
+  ['gl-kept-row', 'gs', ["await upsertAdjustment(s.base, h.move, 'perf', sess.id, sid, band, band, 'Kept as it came in', u.id, false);", '']],
+  ['gl-lock', 'gs', ["await s.insertGroupLock('perf', pid, gid, sid, band, u.id);", '']],
+  ['gl-pot', 'gs', ['await groupLockPot(s, h, u, ctx, gid, p.id, potHave, pot);', '']],
+  ['gl-log', 'gs', ["action: 'pm_group_lock',", "action: 'pm_group_lock_x',"]],
+  ['gl-refresh', 'gs', ["await h.recordRefresh(pid, done, 'pm_group_lock');", '']],
+  ['gl-session', 'gs', ["getOrCreateSession(s.base, 'perf', pid, 'group', String(gid)", "getOrCreateSession(s.base, 'perf', pid, 'zz', String(gid)"]],
+  ['gl-pot-adj', 'gs', ['let band = r.adj.get(subjectId) || null;', 'let band: string | null = null;']],
+  ['gl-pot-have', 'gs', ['if (locked.has(subjectId)) return;', ''], ['potCand.filter((sid) => !potHave.has(sid))', 'potCand']],
+  ['gl-pot-none', 'gs', ['if (!band) return;', '']],
+  // a calibration group's reset (_bu_group_reset L111943)
+  ['reset-404', 'gs', ['if (!old) throw new Abort(404);', '']],
+  ['reset-retired-403', 'gs', ['if (!(isSuper(me) || me.id === old.calibrator_id)) throw new Abort(403);', '']],
+  ['reset-retired', 'gs', ['has been removed from its panel', 'was removed']],
+  ['reset-403', 'gs', ['if (!(sup || me.id === grp.calibrator_id)) throw new Abort(403);', '']],
+  ['reset-leader', 'gs', ['if (lo) return [false, lo, none];', '']],
+  ['reset-locked', 'gs', ['if (pm?.locked_at || pot?.locked_at) return', 'if (false) return']],
+  ['reset-bg', 'gs', ['if (bgc) return [false, bgc, none];', '']],
+  ['reset-released', 'gs', ['if ((await h.lateLeaderOut(grp.id, bg)) ||', 'if (false ||']],
+  ['reset-moved-released', 'gs', ['|| (await s.movedReleased(pm?.id ?? null, pot?.id ?? null))) return', '|| false) return']],
+  ['reset-late', 'gs', ['if (w) return [false, w, none];', '']],
+  ['reset-late-pass', 'gs', ['if (w && sup && cal && (await h.lateHeld(cal.id, grp.id))) w = null;', '']],
+  ['reset-late-pass-super', 'gs', ['if (w && sup && cal &&', 'if (w && cal &&']],
+  ['reset-remark', 'gs', ['if (bad) return [false, bad, none];', '']],
+  ['reset-nothing', 'gs', ['if (!(n.pm || n.pot)) return [false,', 'if (false) return [false,']],
+  ['reset-delete', 'gs', ["if (pm) await s.clearAdjustments('perf', pm.id, !sup);", '']],
+  ['reset-gp-keep', 'gs', ["clearAdjustments('perf', pm.id, !sup)", "clearAdjustments('perf', pm.id, false)"]],
+  ['reset-forget', 'gs', ['a.gp_set === 1 && a.gp_prev !== null) a.gp_prev = null;', 'a.gp_set === 1 && a.gp_prev !== null) a.gp_prev = a.gp_prev;']],
+  ['reset-prev-forget', 'gs', ['a.gp_set === 1 && a.gp_prev !== null) a.gp_prev = null;', 'a.gp_set === 1 && a.gp_prev !== null) a.gp_prev = a.gp_prev;']],
+  ['reset-count', 'gs', ['detail: `Calibration group reset: ${label}, ${n[ax]} ', 'detail: `Calibration group reset: ${label}, ${n[ax] + 1} ']],
+  ['reset-log-both', 'gs', ['if (n[ax]) await s.base.log(', "if (ax === 'pm') await s.base.log("]],
+  // the split: set_mode, set_nobgceo, gc_reads_only, the share
+  ['set-404', 'gs', ["if (name === null) { out.aborted = 404; return out; }\n    const r = setModeFromForm(form);", 'const r = setModeFromForm(form);']],
+  ['set-store', 'gs', ['await s.putSetting(calibGroupModeKey(gid), `{', "await s.putSetting(calibGroupModeKey(gid) + 'x', `{"]],
+  ['set-log', 'gs', ['detail: `${name}: ${w}` });\n    out.flash', 'detail: `${name}` });\n    out.flash']],
+  ['set-word', 'gs', ["const w = 'chief_share' in form ? ", 'const w = false ? ']],
+  ['set-mode-valid', 'gm', ['if (!(GROUP_MODES as readonly (string | undefined)[]).includes(form.mode)) return { ok: false, abort: 400 };', '']],
+  ['set-mode-after', 'gm', ["bg: mode === 'blend' ? bgW : 50 }", 'bg: bgW }']],
+  ['set-mode-blend', 'gm', ["bg: mode === 'blend' ? bgW : 50 }", 'bg: 50 }']],
+  ['set-mode-bg-int', 'gm', ["form.bg_weight || '50') ?? -1", "form.bg_weight || '50') ?? 50"]],
+  ['set-mode-bg-range', 'gm', ['!(bgW > 0 && bgW < 100)', '!(bgW >= 0 && bgW <= 100)']],
+  ['set-share-int', 'gm', ["form.chief_share || '100') ?? -1", "form.chief_share || '100') ?? 100"]],
+  ['set-share-default', 'gm', ["form.chief_share || '100'", "form.chief_share || '50'"]],
+  ['set-share-range', 'gm', ['if (!(sh >= 1 && sh <= 100)) return', 'if (false) return']],
+  ['set-share-blend', 'gm', ["['blend', 100 - sh]", "['blend', sh]"]],
+  ['set-share-replace', 'gm', ['sh === 100 ?', 'sh === 101 ?']],
+  ['mode-valid', 'gm', ['const mode = (GROUP_MODES as readonly unknown[]).includes(m.mode) ? (m.mode as GroupModeName) : \'after\';', "const mode = (m.mode as GroupModeName) ?? 'after';"]],
+  ['mode-default', 'gm', [": 'after';\n  const raw", ": 'replace';\n  const raw"]],
+  ['mode-word', 'gm', ["if (m.mode === 'blend') return `Both count, BG CEO", "if (false) return `Both count, BG CEO"]],
+  ['share-replace', 'gm', ["return m.mode === 'replace' || m.mode === 'after' ? 100", "return false || m.mode === 'after' ? 100"]],
+  ['share-after', 'gm', ["return m.mode === 'replace' || m.mode === 'after' ? 100", "return m.mode === 'replace' || false ? 100"]],
+  ['share-blend', 'gm', [': m.chief;', ': m.bg;']],
+  ['nobgceo-tick', 'gs', ["return (await s.setting(calibNobgceoKey(gid))) === '1';", "return (await s.setting(calibNobgceoKey(gid))) !== null;"]],
+  ['nobgceo-words', 'gm', ['(n ? ` · 100 : 0 for ${n} with no BG CEO` : \'\')', "''"]],
+  ['nobgceo-n', 'gs', ['calibHasNoBgceo(seats, p.business_group ?? \'\', p.id)).length : 0;', 'calibHasNoBgceo(seats, p.business_group ?? \'\', p.id)).length + 1 : 0;']],
+  ['nobgceo-blend-only', 'gs', ["const n = on && m.mode === 'blend' ?", 'const n = on ?']],
+  // set_nobgceo, the admin's action (L107155)
+  ['nb-on', 'gs', ["const on = form.nobgceo === '1';", 'const on = true;']],
+  ['nb-off', 'gs', ["await s.putSetting(calibNobgceoKey(gid), on ? '1' : '0');", "await s.putSetting(calibNobgceoKey(gid), '1');"]],
+  ['nb-404', 'gs', ["if (name === null) { out.aborted = 404; return out; }\n    const on = form.nobgceo", 'const on = form.nobgceo']],
+  ['nb-log', 'gs', ["detail: `${name}: ${w}` });\n    if (members.length)", "detail: `${name}` });\n    if (members.length)"]],
+  ['nb-refresh', 'gs', ["out.refresh.push([periodId, members.map((p) => p.id).sort((a, b) => a - b), 'pm_calib_group_mode']);", '']],
+  ['nb-count', 'gs', ["const w = on ? `No BG CEO: the Group Chief has 100%, on (${n} ", "const w = on ? `No BG CEO: the Group Chief has 100%, on (${n + 1} "]],
+  ['nb-no-members', 'gs', ['if (members.length) out.refresh.push(', 'out.refresh.push(']],
+  // super_required (L16594) on the whole admin action
+  ['super-only', 'gs', ['if (!isSuper(me)) { out.aborted = 403; return out; }', '']],
+  ['super-login', 'gs', ["if (!me) { out.redirect = '/login'; return out; }", 'if (!me) { out.aborted = 403; return out; }']],
+  ['nobgceo-seat', 'gm', ['if (!s) return true;', 'if (!s) return false;']],
+  ['nobgceo-self', 'gm', ['.every((x) => x === personId)', '.every(() => false)']],
+  ['nobgceo-admin', 'gs', ["if ((u.bgceo_bg ?? '').trim() && !u.left_at && u.role !== 'admin')", "if ((u.bgceo_bg ?? '').trim() && !u.left_at)"]],
+  ['nobgceo-left', 'gs', ["if ((u.bgceo_bg ?? '').trim() && !u.left_at && u.role !== 'admin')", "if ((u.bgceo_bg ?? '').trim() && u.role !== 'admin')"]],
+  ['reads-group', 'gs', ['if (!gid) return null;', "if (!gid) return 'zz';"]],
+  ['reads-row', 'gs', ['return s.groupName(gid);', "return (await s.groupName(gid)) ?? 'gone';"]],
+  ['reads-only', 'gs', ['gcChiefShare(await modeFor(s, gid, subj)) < 100) return null', 'gcChiefShare(await modeFor(s, gid, subj)) < 101) return null']],
+  ['reads-blend', 'gs', ['gcChiefShare(await modeFor(s, gid, subj)) < 100) return null', 'gcChiefShare(await modeFor(s, gid, subj)) < 1) return null']],
+  // the calibrator's own box: its lock and window (cg_tbox_state L41754, cg_tbox_window_refusal L41898)
+  ['state-tier', 'gs', ["if (ctx.tier !== 'buceo' || !g) return null;", 'if (!g) return null;']],
+  ['state-grp', 'gs', ["if (ctx.tier !== 'buceo' || !g) return null;", "if (ctx.tier !== 'buceo') return null;"]],
+  ['state-locked', 'gs', ['if (!(pm && pot && pm.locked_at && pot.locked_at)) return null;', 'if (!(pm && pot)) return null;']],
+  ['state-box-lock', 'gs', ['if (lk) return { open: false, locked_at: lk.locked_at, locked_by: lk.locked_by };', '']],
+  ['state-named', 'gs', ['if (!cal || !(await s.calibTboxNamed(cal))) return null;', 'if (!cal) return null;']],
+  ['state-no-locker', 'gs', ['if (!by.every(Boolean) || by.includes(cal)) return null;', 'if (by.includes(cal)) return null;']],
+  ['state-own-lock', 'gs', ['if (!by.every(Boolean) || by.includes(cal)) return null;', 'if (!by.every(Boolean)) return null;']],
+  ['state-bg', 'gs', ['if (await h.bgClosed(ctx, null)) return', 'if (false) return']],
+  ['state-open', 'gs', ['return { open: true, locked_at: null, locked_by: null };', 'return { open: false, locked_at: null, locked_by: null };']],
+  ['cg-closed', 'gs', ["if (!(ctx.tbx && ctx.tbx.open)) return [false, 'Your Talent Box is locked.'];", '']],
+  ['cg-window', 'gs', ['if (w) return [false, w];', '']],
+  ['cg-window-either', 'gs', ["return (await h.windowClosed('pot')) && pmW;", 'return pmW;']],
+  ['cg-window-super', 'gs', ['if (isSuper(u)) return null;\n  const pmW', 'const pmW']],
+  ['cg-bgclosed', 'gs', ['if (bgc) return [false, bgc];', '']],
+  ['cg-leader-off', 'gs', ['if (lo) return [false, lo];', '']],
+];
+const HAND_TAGS = /^(gl-|reset-|set-|nobgceo-|nb-|super-|mode-|reads-|share-|state-|cg-(closed|window|bgclosed|leader-off))/;
+function handEdits(file: string, pairs: [string, string][]): Edit[] {
+  const src = readFileSync(join(ROOT, file), 'utf8');
+  return pairs.map(([from, to]) => {
+    const at = src.indexOf(from);
+    expect(at, `not found: ${from}`).toBeGreaterThanOrEqual(0);
+    expect(src.indexOf(from, at + 1), `matches twice: ${from}`).toBe(-1);
+    return { start: at, end: at + from.length, text: to, what: from.slice(0, 40) };
+  });
+}
+describe('Year-End slice 2b hand-written mutants', () => {
+  it('every lock, unlock, reset and split tag has a hand-written mutant', () => {
+    const tagged = new Set(CASES.flatMap((c) => c.guards).filter((g) => HAND_TAGS.test(g)));
+    expect([...tagged].filter((g) => !HAND.some((h) => h[0] === g)).sort()).toEqual([]);
+  });
+  it.each(HAND.map((h) => [h[0], h] as const))('without %s a case tagged with it fails', async (tag, h) => {
+    expect(CASES.some((c) => c.guards.includes(tag)), `no case tagged ${tag}`).toBe(true);
+    const which = h[1]; const edit = handEdits(which === 'gs' ? SVC : MOD, h.slice(2) as [string, string][]);
+    const m = build(which, edit);
+    let failed = false;
+    for (const c of CASES.filter((x) => x.guards.includes(tag))) {
+      try { if (JSON.stringify(norm(await run(m, c))) !== JSON.stringify(EXPECTED.get(c.id))) failed = true; } catch { failed = true; }
+    }
+    expect(failed).toBe(true);
+  }, 30000);
 });

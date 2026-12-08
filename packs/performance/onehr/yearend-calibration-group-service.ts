@@ -290,20 +290,27 @@ export async function buGroupReset(s: ResetStore, h: ResetHooks, me: MoveUser, g
 // ---- the Group Chief's one-by-one lock (L105396) ----
 export interface GroupLockStore {
   base: TalentMoveStore;
+  /** group_locks (L105380): who is locked on this axis, ONE read for the whole group. */
   groupLocks(axis: 'perf' | 'pot', periodId: number, gid: number): Promise<Set<number>>;
   insertGroupLock(axis: 'perf' | 'pot', periodId: number, gid: number, subjectId: number, band: string, by: number): Promise<void>;
-  /** The group tier's adjusted band for the person on this axis, else null. */
-  adjustedBand(axis: 'perf' | 'pot', sessionId: number, subjectId: number): Promise<string | null>;
+  /** The group tier's adjusted band on this axis for each of these people (a person with none is left out): ONE read for the id set. */
+  adjustedBands(axis: 'perf' | 'pot', sessionId: number, ids: readonly number[]): Promise<ReadonlyMap<number, string>>;
 }
 export interface GroupLockHooks {
   move: TalentMoveHooks;
   windowClosedGroup(gid: number): Promise<string | null>; // window_closed_tier("group", "both", pid, scope=[str(gid)])
-  incoming(subjectId: number, overall: string): Promise<string | null>; // _pm_calib_incoming_fn(db, "group", pid)(p, ov)["band"]
-  potEffective(subjectId: number): Promise<string | null>; // effective_band(db, p, cid, skip_tiers=("super", "group"))["band"]
+  /** _pm_calib_incoming_fn(db, "group", pid)(p, ov)["band"] for each person with their overall: ONE call for the set (a person with none maps to null). */
+  incomings(overalls: ReadonlyMap<number, string>): Promise<ReadonlyMap<number, string | null>>;
+  /** effective_band(db, p, cid, skip_tiers=("super", "group"))["band"] for each person: ONE call for the set. */
+  potEffectives(ids: readonly number[]): Promise<ReadonlyMap<number, string | null>>;
   recordRefresh(periodId: number, ids: number[], why: string): Promise<void>; // _rating_record_refresh
 }
 export interface GroupLockCtx { period: { id: number }; business_group: string | null; scope_label: string; session: CalibSession | null; overalls: ReadonlyMap<number, string>; population: readonly { id: number; full_name: string | null; company: string | null }[] }
-/** group_lock_people: lock the Group Chief's call for these people: their group-tier band as it stands, written as a kept row. Own band, no final rating, a second time: skipped. */
+/**
+ * group_lock_people (L105396): lock the Group Chief's call for these people: their group-tier band as it stands, written as a kept
+ * row. Own band, no final rating, a second time: skipped. The reads for the whole id set come first, each in ONE call (the
+ * performance bands, the incoming bands, the potential locks, the potential bands); the writes stay one per person, in OneHR's order.
+ */
 export async function groupLockPeople(s: GroupLockStore, h: GroupLockHooks, u: MoveUser, ctx: GroupLockCtx, gid: number, sids: readonly number[]): Promise<[number[], string[]]> {
   const pid = ctx.period.id;
   const w = await h.windowClosedGroup(gid);
@@ -312,6 +319,15 @@ export async function groupLockPeople(s: GroupLockStore, h: GroupLockHooks, u: M
   if (sess.locked_at) return [[], ['the whole group is locked already']];
   const have = await s.groupLocks('perf', pid, gid);
   const pop = new Map(ctx.population.map((p) => [p.id, p]));
+  // reads, once for the whole set: who could reach a band (in the group, not locked, not me, with a final rating)
+  const cand = [...new Set(sids)].filter((sid) => pop.has(sid) && !have.has(sid) && sid !== u.id && ctx.overalls.get(sid));
+  const adj = cand.length ? await s.adjustedBands('perf', sess.id, cand) : new Map<number, string>();
+  const needIn = new Map(cand.filter((sid) => !adj.get(sid)).map((sid) => [sid, ctx.overalls.get(sid)!] as const));
+  const inc = needIn.size ? await h.incomings(needIn) : new Map<number, string | null>();
+  const bandOf = (sid: number) => adj.get(sid) || inc.get(sid) || null;
+  const potCand = cand.filter((sid) => bandOf(sid));
+  const potHave = potCand.length ? await s.groupLocks('pot', pid, gid) : new Set<number>();
+  const pot = await potReads(s, h, pid, gid, potCand.filter((sid) => !potHave.has(sid)));
   const done: number[] = []; const skipped: string[] = [];
   for (const sid of sids) {
     const p = pop.get(sid);
@@ -319,14 +335,14 @@ export async function groupLockPeople(s: GroupLockStore, h: GroupLockHooks, u: M
     if (sid === u.id) { skipped.push('your own band is the super admin\'s'); continue; }
     const ov = ctx.overalls.get(sid);
     if (!ov) { skipped.push(`${p.full_name}'s rating isn't final yet`); continue; }
-    let band = await s.adjustedBand('perf', sess.id, sid);
+    let band = adj.get(sid) || null;
     if (!band) {
-      band = await h.incoming(sid, ov);
+      band = inc.get(sid) || null;
       if (!band) { skipped.push(`${p.full_name} has no band to lock`); continue; }
       await upsertAdjustment(s.base, h.move, 'perf', sess.id, sid, band, band, 'Kept as it came in', u.id, false);
     }
     await s.insertGroupLock('perf', pid, gid, sid, band, u.id);
-    await groupLockPot(s, h, u, ctx, gid, p.id); // both axes lock together (row 7)
+    await groupLockPot(s, h, u, ctx, gid, p.id, potHave, pot); // both axes lock together (row 7)
     done.push(sid);
   }
   if (done.length) {
@@ -335,16 +351,25 @@ export async function groupLockPeople(s: GroupLockStore, h: GroupLockHooks, u: M
   }
   return [done, skipped];
 }
-/** _group_lock_pot (L105449): the potential call beside the performance one; nothing when there is no potential band at all. */
-async function groupLockPot(s: GroupLockStore, h: GroupLockHooks, u: MoveUser, ctx: GroupLockCtx, gid: number, subjectId: number): Promise<void> {
+interface PotReads { sess: CalibSession | null; adj: ReadonlyMap<number, string>; eff: ReadonlyMap<number, string | null> }
+/** The potential side's reads for the people still to lock: the group's potential session as it stands (none yet means no adjustment), their bands, their effective bands. */
+async function potReads(s: GroupLockStore, h: GroupLockHooks, pid: number, gid: number, ids: readonly number[]): Promise<PotReads> {
+  if (!ids.length) return { sess: null, adj: new Map(), eff: new Map() };
+  const sess = await s.base.session('pot', pid, 'group', String(gid));
+  const adj = sess ? await s.adjustedBands('pot', sess.id, ids) : new Map<number, string>();
+  const need = ids.filter((sid) => !adj.get(sid));
+  return { sess, adj, eff: need.length ? await h.potEffectives(need) : new Map() };
+}
+/** _group_lock_pot (L105449): the potential call beside the performance one; nothing when there is no potential band at all. Reads come in `r`; the session is made on first use. */
+async function groupLockPot(s: GroupLockStore, h: GroupLockHooks, u: MoveUser, ctx: GroupLockCtx, gid: number, subjectId: number, locked: ReadonlySet<number>, r: PotReads): Promise<void> {
   const cid = ctx.period.id;
-  if ((await s.groupLocks('pot', cid, gid)).has(subjectId)) return;
-  const sess = await getOrCreateSession(s.base, 'pot', cid, 'group', String(gid), ctx.business_group, ctx.scope_label);
-  let band = await s.adjustedBand('pot', sess.id, subjectId);
+  if (locked.has(subjectId)) return;
+  r.sess = r.sess ?? (await getOrCreateSession(s.base, 'pot', cid, 'group', String(gid), ctx.business_group, ctx.scope_label));
+  let band = r.adj.get(subjectId) || null;
   if (!band) {
-    band = await h.potEffective(subjectId);
+    band = r.eff.get(subjectId) || null;
     if (!band) return;
-    await upsertAdjustment(s.base, h.move, 'pot', sess.id, subjectId, band, band, 'Kept as it came in', u.id, false);
+    await upsertAdjustment(s.base, h.move, 'pot', r.sess.id, subjectId, band, band, 'Kept as it came in', u.id, false);
   }
   await s.insertGroupLock('pot', cid, gid, subjectId, band, u.id);
 }
@@ -362,8 +387,20 @@ export interface ModeStore {
 /** calib_group_mode_for (L105363): the person-level reader (calibration BU off: their unit on file). */
 export async function modeFor(s: ModeStore, gid: number, subject: { id: number; business_group: string | null }): Promise<GroupMode> {
   const m = calibGroupMode(await s.setting(calibGroupModeKey(gid)));
-  const on = (await s.setting(calibNobgceoKey(gid))) === '1';
+  const on = await nobgceoOn(s, gid);
   return calibGroupModeFor(gid, m, on, calibHasNoBgceo(await s.bgceoSeatsByBg(), subject.business_group ?? '', subject.id));
+}
+/** calib_group_nobgceo_on (L105352): the group's "No BG CEO: the Group Chief has 100%" tick as stored. */
+export async function nobgceoOn(s: ModeStore, gid: number): Promise<boolean> {
+  return (await s.setting(calibNobgceoKey(gid))) === '1';
+}
+/** calib_group_nobgceo_n (L105384): how many of the group's members the tick moves to 100 : 0 (only a blend; ONE read of members and seats), with the members. */
+export async function nobgceoPeople(s: ModeStore, gid: number, on: boolean): Promise<{ n: number; members: { id: number; business_group: string | null; company: string | null }[] }> {
+  const members = await s.members(gid);
+  const m = calibGroupMode(await s.setting(calibGroupModeKey(gid)));
+  const seats = await s.bgceoSeatsByBg();
+  const n = on && m.mode === 'blend' ? members.filter((p) => calibHasNoBgceo(seats, p.business_group ?? '', p.id)).length : 0;
+  return { n, members };
 }
 /** gc_reads_only (L107104): the group's name when its split gives the whole call to the Group Chief (100 : 0), else null. */
 export async function gcReadsOnly(s: ModeStore, subjectId: number): Promise<string | null> {
@@ -388,10 +425,7 @@ export async function adminCalibrationGroupAction(s: ModeStore, me: MoveUser | n
     if (name === null) { out.aborted = 404; return out; }
     const on = form.nobgceo === '1';
     await s.putSetting(calibNobgceoKey(gid), on ? '1' : '0');
-    const members = await s.members(gid);
-    const m = calibGroupMode(await s.setting(calibGroupModeKey(gid)));
-    const seats = await s.bgceoSeatsByBg();
-    const n = on && m.mode === 'blend' ? members.filter((p) => calibHasNoBgceo(seats, p.business_group ?? '', p.id)).length : 0;
+    const { n, members } = await nobgceoPeople(s, gid, on);
     const w = on ? `No BG CEO: the Group Chief has 100%, on (${n} ${n === 1 ? 'person' : 'people'})` : 'No BG CEO: the Group Chief has 100%, off';
     out.log.push({ user_id: me.id, action: 'pm_calib_group_mode', detail: `${name}: ${w}` });
     if (members.length) out.refresh.push([periodId, members.map((p) => p.id).sort((a, b) => a - b), 'pm_calib_group_mode']);
@@ -466,7 +500,11 @@ export function createMemoryGroupStore(world: GroupWorld, now: () => string, per
     base,
     async groupLocks(axis, pid, gid) { return new Set(locks[axis].filter((l) => l.cycle_id === pid && l.group_id === gid).map((l) => l.subject_id)); },
     async insertGroupLock(axis, pid, gid, sid, band, by) { locks[axis].push({ cycle_id: pid, group_id: gid, subject_id: sid, band, locked_by: by }); },
-    async adjustedBand(axis, sessionId, sid) { return t.adj[axis].find((a) => a.session_id === sessionId && a.subject_id === sid)?.adjusted_band ?? null; },
+    async adjustedBands(axis, sessionId, ids) {
+      const out = new Map<number, string>();
+      for (const a of t.adj[axis]) if (a.session_id === sessionId && ids.includes(a.subject_id) && !out.has(a.subject_id) && a.adjusted_band) out.set(a.subject_id, a.adjusted_band);
+      return out;
+    },
   };
   const mode: ModeStore = {
     async setting(k) { return settings.get(k) ?? null; },

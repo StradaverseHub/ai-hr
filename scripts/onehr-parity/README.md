@@ -335,3 +335,8 @@ Oracle notes: the oracle's adjustment tables carry `DEFAULT CURRENT_TIMESTAMP` a
 `adjusted_at` is masked to `NOW`. The mode setting is written with Python's `json.dumps` spacing. `calib_unit_live` is
 False (the Calibration BU is dark), as on 26 Nov. The `is_super` guard before `leader_ability_off` is redundant in OneHR
 (`leader_can` lets any admin through) and is ported as-is, with no mutant.
+
+## Year-End slice 2b
+Batched reads for the Group Chief's one-by-one lock (`test/onehr-yearend-2-batch.test.ts`: same store calls for 2 and 50 people) and
+hand-written TS mutants for every lock / reset / split guard tag (`HAND` in `test/onehr-yearend-2.test.ts`). The parity fixture is
+unchanged; `cases_yearend_2.py` gained two tags. Still to port: the potential lock, unlock and the lock-people route (see YEAREND-ACCESS.md).

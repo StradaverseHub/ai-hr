@@ -61,3 +61,15 @@ Who sees what, as ported:
 
 Not in slice 2: the BU group's potential lock (`calibration_bugroup_lock` L111820), unlock, the `pm_calibration_group_lock_people`
 route and its `_pm_calib_resolve`, the notice generator itself, and the Talent Box ratio, rounds and limits (slice 3 hooks).
+
+## Slice 2b (batched Group Chief lock, hand-written falsification)
+- `groupLockPeople` reads for the whole id set before its loop, each in ONE call: `groupLocks('perf')`, `adjustedBands('perf', …)`,
+  `incomings(…)`, then `groupLocks('pot')`, the potential session, `adjustedBands('pot', …)` and `potEffectives(…)`. The writes stay one per
+  person, in OneHR's order, and the potential session is made on first use (as `_group_lock_pot` L105449 does). `test/onehr-yearend-2-batch.test.ts`
+  holds the call list the same for 2 and 50 people. Store/hook names changed: `adjustedBand` -> `adjustedBands`, `incoming` -> `incomings`, `potEffective` -> `potEffectives`.
+- The No BG CEO count is one shared reader (`nobgceoOn`, `nobgceoPeople`; `calib_group_nobgceo_on` / `_n`) used by the admin action and the
+  mode cases, so the fixture now exercises the real code. Fixture unchanged; case tags `nb-on` and `reads-only` added to cases that exercise them.
+- Every lock, unlock, reset and split tag has a hand-written TS mutant (`HAND` in `test/onehr-yearend-2.test.ts`) that must fail a case tagged with it.
+- Not yet ported: `calibration_bugroup_lock` (L111820, gated by `cg.lock` L13654+), `_unlock_scope` (L101431) / `calibration_bugroup_unlock`
+  (L111877), the `pm_calibration_group_lock_people` route (L105231) and `_pm_calib_resolve` (L100105). Abilities `cg.view`, `cg.fit`, `cg.progress`,
+  `gc.progress` exist in LEADER_ABILITIES but no code in this slice gates them.

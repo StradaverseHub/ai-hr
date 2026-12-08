@@ -26175,7 +26175,8 @@
    "id": "b-replace-nobgceo",
    "kind": "mode",
    "guards": [
-    "nobgceo-blend-only"
+    "nobgceo-blend-only",
+    "reads-only"
    ],
    "gid": 5,
    "subjects": [
@@ -32785,7 +32786,8 @@
    "id": "a-nobgceo-off",
    "kind": "adminmode",
    "guards": [
-    "nb-off"
+    "nb-off",
+    "nb-on"
    ],
    "request": {
     "uid": 1,
