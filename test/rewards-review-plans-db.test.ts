@@ -287,5 +287,5 @@ it('shows a scoped administrator only their own companies in both lists, never a
  const view=await rewardReviewPlans(scoped,{year:2026});expect(view.rows.map(r=>r.companyId)).toEqual([b.companyId]);expect(view.excludedCompanies).toEqual([]);
  const admin=await rewardReviewPlans(adminCtx(b),{year:2026});expect(admin.excludedCompanies.find(c=>c.id===unplaced)?.reason).toBe('no_business_unit');
  expect([...admin.rows.map(r=>r.companyId),...admin.excludedCompanies.map(c=>c.id)]).not.toContain(foreign.companyId);
- await setModule(foreign.tenantId,'rewards','active');const own=await rewardReviewPlans(adminCtx(foreign),{year:2026});expect([...own.rows.map(r=>r.companyId),...own.excludedCompanies.map(c=>c.id)]).not.toContain(b.companyId);
+ await setModule(foreign.tenantId,'rewards','active');await keepCarriedRewardsAdmin(adminCtx(foreign));const own=await rewardReviewPlans(adminCtx(foreign),{year:2026});expect([...own.rows.map(r=>r.companyId),...own.excludedCompanies.map(c=>c.id)]).not.toContain(b.companyId);
 },90_000);

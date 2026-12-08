@@ -77,7 +77,7 @@ it('keeps every Rewards role holder\'s access, removes Security Center access wi
    await tx`insert into reward_cycle(id,tenant_id,name,year,created_by) values(${cycle},${t1},'Fictional 8610 cycle',2026,${by})`;
    await tx`insert into reward_unit(id,tenant_id,cycle_id,company_id,business_unit_id,policy,snapshot_date,created_by,preparation_required) values(${unit},${t1},${cycle},${c1},${bu},'{}'::jsonb,'2026-10-31',${by},false)`;
    for(const k of ['seat','seatAndSc'] as const)
-    await tx`insert into reward_member(tenant_id,unit_id,user_id,role,valid_from) values(${t1},${unit},${u[k]},'bu','2020-01-01')`;
+    await tx`insert into reward_member(tenant_id,unit_id,user_id,role,valid_from) values(${t1},${unit},${u[k]},'payroll','2020-01-01')`;
    await tx`insert into reward_scope_grant(tenant_id,cycle_id,user_id,role,whole_group,company_ids,valid_from,status,reason,updated_by) values(${t1},${cycle},${u.payroll},'payroll',true,'{}','2020-01-01','active','Fictional 8610 Payroll grant',${by})`;
    await tx`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,active,reason,created_by) values(${t1},${u.setup},${c3},'gr','2020-01-01',true,'Fictional 8610 company set-up grant',${by})`;
   });

@@ -192,7 +192,8 @@ describe('unit inputs SQL custody, independent checks and stale snapshots',()=>{
   const postingActor:SessionContext={...gr,userId:postingUser,personId:postingPerson.id,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
   await keepCarriedRewardsAdmin(postingActor);
   await setRewardMember(gr,unitId,(await view()).unit.revision,postingUser,'payroll');
-  expect((await getRewardUnit(postingActor,unitId)).roles).toEqual(['payroll']);
+  // The payroll seat beside the whole-group HR Admin (Rewards) grant the administrator holds (8610).
+  expect((await getRewardUnit(postingActor,unitId)).roles).toEqual(['hr_admin','payroll']);
   let v=await view();await configureRewardFixture(gr,unitId,v.unit.revision,{...v.unit.policy,effectiveFrom:today,patActual:1000000,patTarget:1000000});
   v=await view();const selection={employmentIds:[employeeId],adoptLegacy:false},preview=await previewRewardSeniorMembership(gr,unitId,v.unit.revision,selection);
   await saveRewardSeniorMembership(gr,unitId,v.unit.revision,selection,preview.digest);await confirmRewardGovernance(checker,unitId,(await view()).unit.revision,'selection');

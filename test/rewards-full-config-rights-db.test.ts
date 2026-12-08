@@ -245,7 +245,9 @@ describe('Data operations without a review seat (8080 sections 8 and 9)',()=>{
  /** A whole-group HR Admin (group administrator) who holds no seat on any review. */
  async function groupHrAdmin(name='Fictional group HR Admin without a seat'){
   const a=await person(name);await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:a.userId!,companyId:null,role:'hr_admin'});
-  return{...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:null}]} as Actor;
+  const r={...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:null}]} as Actor;
+  await keepCarriedRewardsAdmin(r);
+  return r;
  }
  async function draftUnit(){
   const gr=await entitledCtx(b),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'DATA',name:'Fictional data unit'}).returning();
@@ -261,7 +263,8 @@ describe('Data operations without a review seat (8080 sections 8 and 9)',()=>{
 
  it('lets a group HR Admin without a seat refresh the snapshot, set the Senior plan list and run the data check',async()=>{
   const unitId=await draftUnit(),hr=await groupHrAdmin();
-  expect(await one<string[]>(hr,sql`select array(select app.reward_roles(${unitId}::uuid)) as v`)).toEqual([]);
+  // No review seat: the only role is the whole-group HR Admin (Rewards) grant itself (8610).
+  expect(await one<string[]>(hr,sql`select array(select app.reward_roles(${unitId}::uuid)) as v`)).toEqual(['hr_admin']);
   // Snapshot refresh: preview and apply, as the Data Centre cycle refresh does for each review.
   const revision=await revisionOf(unitId);
   const preview=await previewRewardSourceRefresh(hr,unitId,revision);

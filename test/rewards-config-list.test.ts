@@ -71,8 +71,10 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
   it('withholds counts from a viewer without a seat rather than showing a partial total', async () => {
     const [p] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional seatless administrator', primaryEmail: 'seatless@rewards-config.test' }).returning();
     const userId = await createAppUser(b.tenantId, p.id, 'hr_admin');
-    await keepCarriedRewardsAdmin({ ...admin, userId, personId: p.id });
-    const r = await row({ ...admin, userId, personId: p.id });
+    // A company HR Admin (Rewards) without a seat: a whole-group grant would itself be a Rewards role (8610).
+    const viewer = { ...admin, userId, personId: p.id, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+    await keepCarriedRewardsAdmin(viewer);
+    const r = await row(viewer);
     expect(r.people).toBeNull(); expect(r.verified).toBeNull();
     expect(r.seat).toBe('bu');
   });

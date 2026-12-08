@@ -3798,7 +3798,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   }
   // 8610 (6b85f06a): the two 2250 stage rules are re-created so that HR Admin (Rewards) alone does not confine its holder
   // to a review stage; GR, CTRO and EC stay confined. Same names, commands, roles and restrictive form.
-  const isStage8610=(row:{schemaname:string;tablename:string;policyname:string})=>row.schemaname==='public'&&(row.tablename==='reward_entry'&&row.policyname==='reward_entry_group_stage_update'||row.tablename==='reward_decision'&&row.policyname==='reward_decision_group_stage_insert');
+  const isStage8610=(row:Record<string,unknown>)=>row.schemaname==='public'&&(row.tablename==='reward_entry'&&row.policyname==='reward_entry_group_stage_update'||row.tablename==='reward_decision'&&row.policyname==='reward_decision_group_stage_insert');
   expect(beforePerformancePrivileges.policies.filter(isStage8610)).toHaveLength(2);
   const stageAfter8610=afterPerformancePrivileges.policies.filter(isStage8610);
   expect(stageAfter8610.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
