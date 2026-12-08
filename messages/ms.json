@@ -13231,8 +13231,17 @@
         "edit": "Edit",
         "setUsernamePassword": "Tetapkan Nama Pengguna dan Kata Laluan",
         "sendInvitation": "Hantar Jemputan",
-        "unavailableScope": "Tetapkan Semula Kata Laluan dan Kawalan Pengesah tidak tersedia: akaun ini di luar syarikat yang anda urus, atau tiada akaun log masuk HR.",
         "unavailableProvider": "Tetapkan Semula Kata Laluan dan Kawalan Pengesah tidak tersedia: log masuk untuk pemasangan ini diurus oleh pembekal lain.",
+        "signIn": {
+          "noLogin": "Pengguna ini belum mempunyai akaun log masuk HR, jadi tiada kata laluan untuk ditetapkan semula dan tiada pengesah untuk dikawal. Cipta satu untuk memberi mereka akses.",
+          "createLogin": "Cipta akaun log masuk",
+          "noLoginGroupOnly": "Pengguna ini belum mempunyai akaun log masuk HR. Pentadbir peringkat kumpulan boleh menciptanya.",
+          "noLoginBlocked": "Pengguna ini belum mempunyai akaun log masuk HR, dan akaun tidak boleh dicipta di sini: pekerjaan mereka telah tamat, log masuk mereka disekat, atau orang ini mempunyai lebih daripada satu log masuk. Semak rekod Personel mereka dahulu.",
+          "otherProvider": "Pengguna ini log masuk melalui penyedia log masuk terdahulu, jadi tindakan log masuk HR tidak tersedia.",
+          "outOfScope": "Pengguna ini di luar syarikat yang anda urus: {companies}.",
+          "groupOnly": "Hanya pentadbir peringkat kumpulan boleh mengurus akaun ini.",
+          "loadFailed": "Akaun ini tidak dapat dimuatkan. Cuba lagi."
+        },
         "accountControls": "Kawalan akaun",
         "securityHistory": "Sejarah keselamatan",
         "userTypeColumn": "Jenis Pengguna",
@@ -13438,7 +13447,8 @@
         "invited": "Dijemput",
         "archived": "Diarkibkan",
         "preparing": "Persediaan belum selesai",
-        "pending": "Menunggu pengaktifan"
+        "pending": "Menunggu pengaktifan",
+        "noLogin": "Tiada akaun log masuk"
       },
       "statusColumn": "Status",
       "title": "Pengguna & peranan",

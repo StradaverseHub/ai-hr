@@ -1,4 +1,4 @@
-import {readManagedAccountDirectory} from '@/core/account-management';
+import {readAccountAccessReasons,readManagedAccountDirectory} from '@/core/account-management';
 import {readLastSignIns} from '@/core/last-sign-in';
 import {getTranslations} from 'next-intl/server';
 import {redirect} from 'next/navigation';
@@ -22,7 +22,10 @@ export default async function UsersPage({searchParams}:{searchParams:Promise<{er
  if(legacy.size)redirect(`/admin/users/create?${legacy}`);
  const {rows,groupAdmin,companies}=await loadUsersData(s);
  const appUserIds=rows.flatMap(row=>row.appUserId?[row.appUserId]:[]);
- const [accounts,lastSignIns]=await Promise.all([readManagedAccountDirectory(s,appUserIds),readLastSignIns(s,appUserIds)]);
+ const [accounts,lastSignIns,access]=await Promise.all([readManagedAccountDirectory(s,appUserIds),readLastSignIns(s,appUserIds),
+  // Board b390f05c: which logins have no sign-in identity at all; one statement for the whole list (migration 8750).
+  readAccountAccessReasons(s,appUserIds)]);
+ const noLogin=Object.entries(access).flatMap(([id,row])=>row.reason==='no_login'?[id]:[]);
  const target=params.activate&&/^[0-9a-f-]{36}$/i.test(params.activate)?`?activate=${encodeURIComponent(params.activate)}`:'';
  return <div className="mx-auto w-full space-y-6">
   <SecurityPageHeader title={center('users.title')} actions={<div className="flex flex-wrap items-center justify-end gap-3"><span className="text-sm text-muted-foreground">{t('userCount',{count:rows.length})}</span>
@@ -31,6 +34,6 @@ export default async function UsersPage({searchParams}:{searchParams:Promise<{er
   <div data-tour="admin-provisioning" className="rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{t.rich('provisioningNote',{strong:chunks=><span className="font-medium">{chunks}</span>,em:chunks=><em>{chunks}</em>})}</div>
   {isGroupAdmin(s)&&<><LegacySecurityNavigation/><noscript><p>{center('legacyHelp')}</p><Link href={`/admin/users/create${target}`} className={btnGhost}>{center('create.title')}</Link><Link href={`/admin/users/invite${target}`} className={btnGhost}>{center('invite.title')}</Link></noscript></>}
   <UsersTabs active="all" session={s}/>
-  <UsersDirectory accounts={accounts} lastSignIns={lastSignIns} rows={rows} groupAdmin={groupAdmin} includeArchived={params.archived==='1'} companies={companies}/>
+  <UsersDirectory accounts={accounts} lastSignIns={lastSignIns} noLogin={noLogin} rows={rows} groupAdmin={groupAdmin} includeArchived={params.archived==='1'} companies={companies}/>
  </div>;
 }

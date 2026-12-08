@@ -4,7 +4,7 @@ import {notFound} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
 import {X} from 'lucide-react';
 import {requireAdmin,isGroupAdmin} from '@/lib/authz';
-import {readAccountOverview,readManagedAccount,readManagedAccountHistory,type AccountSummary} from '@/core/account-management';
+import {readAccountAccessReasons,readAccountOverview,readManagedAccount,readManagedAccountHistory,type AccountAccessReason,type AccountSummary} from '@/core/account-management';
 import {readLastSignIns} from '@/core/last-sign-in';
 import {readLoginMergeState} from '@/core/login-merge';
 import {adminCompanies,listCompanies} from '@/core/read';
@@ -40,14 +40,17 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
  const ctx=await requireAdmin(),{userId}=await params;
  const overview=await readAccountOverview(ctx,userId).catch(()=>null);if(!overview)notFound();
  const groupAdmin=isGroupAdmin(ctx),internal=internalSelected();
- const [t,h,u,d,account,history,lastSignIns,mergeState,companies]=await Promise.all([
+ const [t,h,u,d,accountRead,history,lastSignIns,mergeState,companies]=await Promise.all([
   getTranslations('accountManagement'),getTranslations('accountManagement.historyEvent'),getTranslations('admin.users'),getTranslations('admin.users.directory'),
-  readManagedAccount(ctx,userId).catch(()=>null),
+  // Board b390f05c: keep why the read failed. 'forbidden' means this login's credential is not one the administrator may
+  // manage (the reason is read below); anything else is a load failure, never a restriction message.
+  readManagedAccount(ctx,userId).then(value=>({value,failed:false}),(error:unknown)=>({value:null,failed:!(error instanceof Error&&error.message==='forbidden')})),
   readManagedAccountHistory(ctx,userId).catch(()=>null),
   readLastSignIns(ctx,[userId]),
   groupAdmin?readLoginMergeState(ctx,userId).catch(()=>null):Promise.resolve(null),
   groupAdmin?listCompanies(ctx):adminCompanies(ctx),
  ]);
+ const account=accountRead.value;
  const mergedAway=Boolean(mergeState?.mergedInto);
  const deletion=overview.deletion??null;
  const status:Status=overview.archivedAt?'archived':overview.leftEmployment?'left':account?.status??'active';
@@ -71,7 +74,14 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
  const firstLogin=status==='pending'&&account&&groupAdmin&&internal&&!mergedAway&&overview.id.toLowerCase()!==String(ctx.userId??'').toLowerCase()
   &&rank(overview.roles.map(r=>({role:r.role,companyId:r.companyId})))<rank(ctx.grants??(ctx.roles??[]).map(role=>({role,companyId:null})))
   ?await readFirstLoginSettings(ctx).catch(()=>null):null;
- const unavailable=!account&&tier!=='inactive'?d(internal?'unavailableScope':'unavailableProvider'):null;
+ // Board b390f05c: the actual reason the credential actions are unavailable, from one read-only statement (migration
+ // 8750). It never admits an action: every command still goes through app.account_management_subject.
+ const access=!account&&tier!=='inactive'&&internal&&!accountRead.failed?(await readAccountAccessReasons(ctx,[overview.id]).catch(():Record<string,AccountAccessReason>=>({})))[overview.id.toLowerCase()]??null:null;
+ const noLogin=access?.reason==='no_login';
+ const createHref=noLogin&&access?.canCreate&&access.personId?`/admin/users/create?activate=${encodeURIComponent(access.personId)}`:null;
+ const unavailable=account||tier==='inactive'?null:!internal?d('unavailableProvider'):accountRead.failed||!access||access.reason==='ok'?d('signIn.loadFailed')
+  :noLogin?d(createHref?'signIn.noLogin':groupAdmin?'signIn.noLoginBlocked':'signIn.noLoginGroupOnly')
+  :access.reason==='other_provider'?d('signIn.otherProvider'):access.companies.length?d('signIn.outOfScope',{companies:access.companies.join(', ')}):d('signIn.groupOnly');
  const roleOptions:readonly string[]=groupAdmin?ROLES:['hr_admin'];
  const canEditRoles=status==='active'&&!mergedAway;
  const info:[string,ReactNode][]=[
@@ -79,7 +89,8 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
   [t('username'),<span key="u" className="break-all font-mono text-sm">{account?.username??'—'}</span>],
   [d('email'),<span key="e" className="break-all">{account?.email??overview.email??'—'}</span>],
   ...(groupAdmin?[[d('userTypeColumn'),d(`userTypeValue.${kind}`)] as [string,ReactNode]]:[]),
-  [d('accountStatus'),<span key="s">{d(`tier.${deletion?'inactive':tier}`)}{deletion?<span className="block text-sm text-muted-foreground">{t('external.statusDeleted')}</span>
+  [d('accountStatus'),<span key="s">{d(`tier.${deletion?'inactive':noLogin?'pending':tier}`)}{deletion?<span className="block text-sm text-muted-foreground">{t('external.statusDeleted')}</span>
+   :noLogin?<span className="block text-sm text-muted-foreground">{u('status.noLogin')}</span>
    :status!==tier&&<span className="block text-sm text-muted-foreground">{t(`statusDetail.${status}`)}</span>}</span>],
   [d('lastLogin'),signedIn?formatDmyTime(signedIn):d('neverLoggedIn')],
   [t('activeUntil'),account?.activeUntil?formatDmy(account.activeUntil):'—'],
@@ -97,7 +108,8 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
    <p className="text-muted-foreground">{t('external.deletedHelp')}</p></div></section>}
  {!deletion&&<>
  <section aria-labelledby="account-actions" className="space-y-3"><h2 id="account-actions" className="font-medium">{t('section.actions')}</h2>
-  {unavailable&&<p className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">{unavailable}</p>}
+  {unavailable&&<div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4"><p role="status" className="text-sm text-muted-foreground">{unavailable}</p>
+   {createHref&&<Link href={createHref} className={action}>{d('signIn.createLogin')}</Link>}</div>}
   {status==='active'&&account&&<div className="flex flex-wrap gap-2"><ResetPasswordDialog userId={userId} name={name} username={account.username} triggerClassName={action}/><AuthenticatorControlDialog userId={userId} name={name} exemptionUntil={account.exemptionUntil} triggerClassName={action}/></div>}
   {accountCommands.length>0&&<AccountControls userId={userId} allowed={accountCommands}/>}
   {status==='active'&&account?.lockedAt&&groupAdmin&&internal&&<PasswordUnlock userId={userId} lockedAt={account.lockedAt}/>}

@@ -13231,8 +13231,17 @@
         "edit": "Edit",
         "setUsernamePassword": "Set Username and Password",
         "sendInvitation": "Send Invitation",
-        "unavailableScope": "Reset Password and Authenticator Control are not available: this account is outside the companies you manage, or it has no HR sign-in account.",
         "unavailableProvider": "Reset Password and Authenticator Control are not available: sign-in for this installation is managed by another provider.",
+        "signIn": {
+          "noLogin": "This user has no HR sign-in account yet, so there is no password to reset and no authenticator to control. Create one to give them access.",
+          "createLogin": "Create sign-in account",
+          "noLoginGroupOnly": "This user has no HR sign-in account yet. A group-wide administrator can create one.",
+          "noLoginBlocked": "This user has no HR sign-in account yet, and one cannot be created here: their employment has ended, their login is blocked, or the person has more than one login. Check their Personnel record first.",
+          "otherProvider": "This user signs in through the previous sign-in provider, so HR sign-in actions are not available.",
+          "outOfScope": "This user is outside the companies you manage: {companies}.",
+          "groupOnly": "Only group-wide administrators can manage this account.",
+          "loadFailed": "This account could not be loaded. Try again."
+        },
         "accountControls": "Account controls",
         "securityHistory": "Security history",
         "userTypeColumn": "User Type",
@@ -13438,7 +13447,8 @@
         "invited": "Invited",
         "archived": "Archived",
         "preparing": "Setup pending",
-        "pending": "Pending activation"
+        "pending": "Pending activation",
+        "noLogin": "No sign-in account"
       },
       "statusColumn": "Status",
       "title": "Users & roles",

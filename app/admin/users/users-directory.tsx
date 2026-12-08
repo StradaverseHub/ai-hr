@@ -25,13 +25,15 @@ type Props = {
   accounts?:Record<string,{username:string;status:string;activeUntil:string|null;exemptionUntil?:number|null}>;
   /** Latest successful sign-in per app user (ISO instant), from the app-user.logged-in audit events. */
   lastSignIns?:Record<string,string>;
+  /** Board b390f05c: logins with no sign-in identity at all (lowercase app user ids), from one read (migration 8750). */
+  noLogin?:readonly string[];
 };
 type Tier = 'pending' | 'active' | 'inactive';
-const statusOrder = ['active', 'pending', 'preparing', 'invited', 'archived'];
+const statusOrder = ['active', 'pending', 'preparing', 'noLogin', 'invited', 'archived'];
 const cell = 'min-w-0 px-3 py-3 align-top md:py-1 md:align-middle';
 const rowAction = `${styles.rowAction} inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring`;
 
-export function UsersDirectory({ rows, groupAdmin, includeArchived, companies, accounts={}, lastSignIns={} }: Props) {
+export function UsersDirectory({ rows, groupAdmin, includeArchived, companies, accounts={}, lastSignIns={}, noLogin=[] }: Props) {
   const accountT=useTranslations('accountManagement');
   const t = useTranslations('admin.users'), d = useTranslations('admin.users.directory'), locale = useLocale();
   const [search, setSearch] = useState(''), [status, setStatus] = useState(includeArchived ? 'all' : 'current');
@@ -41,10 +43,13 @@ export function UsersDirectory({ rows, groupAdmin, includeArchived, companies, a
   const pageSize = 20;
   const companyName = (id: string | null) => id ? companies.find(c => c.id === id)?.name ?? d('unknownCompany') : t('groupWide');
   const name = (u: UserDirectoryRow) => u.name ?? (u.appUserId ? t('unlinkedLogin', { id: u.loginSuffix ?? '' }) : u.email ?? d('unnamed'));
-  const accountStatus=(u:UserDirectoryRow)=>u.status==='active'&&u.appUserId&&accounts[u.appUserId]?accounts[u.appUserId].status:u.status;
+  const withoutLogin=useMemo(()=>new Set(noLogin),[noLogin]);
+  // A current login with no sign-in identity is "No sign-in account" (board b390f05c), never Active.
+  const accountStatus=(u:UserDirectoryRow)=>u.status==='active'&&u.appUserId&&withoutLogin.has(u.appUserId.toLowerCase())?'noLogin'
+    :u.status==='active'&&u.appUserId&&accounts[u.appUserId]?accounts[u.appUserId].status:u.status;
   const statusLabel=(value:string)=>['suspended','expired'].includes(value)?accountT(value):t(`status.${value}`);
   // Account Status (board 07c98c36): three states, with the finer status kept as the detail line and filter.
-  const tier=(u:UserDirectoryRow):Tier=>{const value=accountStatus(u);return ['pending','invited','preparing'].includes(value)?'pending':value==='active'?'active':'inactive';};
+  const tier=(u:UserDirectoryRow):Tier=>{const value=accountStatus(u);return ['pending','invited','preparing','noLogin'].includes(value)?'pending':value==='active'?'active':'inactive';};
   const managed=(u:UserDirectoryRow)=>u.appUserId?accounts[u.appUserId]:undefined;
   const availableRoles = [...new Set(rows.flatMap(u => directoryGrants(u).map(g => g.role)))].sort((a,b) => t(`role.${a}`).localeCompare(t(`role.${b}`),locale));
   const filtered = useMemo(() => rows.filter(u => {
@@ -54,7 +59,7 @@ export function UsersDirectory({ rows, groupAdmin, includeArchived, companies, a
       && (type === 'all' || userType(u) === type)
       && (role === 'all' || grants.some(g => g.role === role))
       && (company === 'all' || grants.some(g => (g.companyId ?? 'group') === company && (role === 'all' || g.role === role)));
-  }).sort((a,b) => (a.name ?? a.email ?? '').localeCompare(b.name ?? b.email ?? '',locale) || a.key.localeCompare(b.key)), [rows,accounts,search,status,type,role,company,locale]);
+  }).sort((a,b) => (a.name ?? a.email ?? '').localeCompare(b.name ?? b.email ?? '',locale) || a.key.localeCompare(b.key)), [rows,accounts,withoutLogin,search,status,type,role,company,locale]);
   const groups = new Map<string, DirectoryGroup>();
   for (const u of filtered) {
     const grants = directoryGrants(u).filter(g => (role === 'all' || g.role === role) && (company === 'all' || (g.companyId ?? 'group') === company));
@@ -112,7 +117,7 @@ export function UsersDirectory({ rows, groupAdmin, includeArchived, companies, a
     <div className="space-y-3 border-b border-border p-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_1fr_1fr]">
         <label className="min-w-0 space-y-1 text-xs font-medium"><span>{d('search')}</span><div className="relative"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true"/><input type="search" className={`${inputCls} min-h-11 pl-9`} placeholder={d('searchPlaceholder')} value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></div></label>
-        <Field label={t('statusColumn')}><select className={`${inputCls} min-h-11`} value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}><option value="current">{d('current')}</option><option value="all">{d('allStatuses')}</option>{(groupAdmin?[...statusOrder,'suspended','expired']:['active','suspended','expired','archived']).map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></Field>
+        <Field label={t('statusColumn')}><select className={`${inputCls} min-h-11`} value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}><option value="current">{d('current')}</option><option value="all">{d('allStatuses')}</option>{(groupAdmin?[...statusOrder,'suspended','expired']:['active','suspended','expired','noLogin','archived']).map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></Field>
         <Field label={d('roleFilter')}><select className={`${inputCls} min-h-11`} value={role} onChange={e=>{setRole(e.target.value);setPage(1);}}><option value="all">{d('allRoles')}</option>{availableRoles.map(r=><option key={r} value={r}>{t(`role.${r}`)}</option>)}</select></Field>
         <Field label={t('inviteScope')}><select className={`${inputCls} min-h-11`} value={company} onChange={e=>{setCompany(e.target.value);setPage(1);}}><option value="all">{d('allCompanies')}</option><option value="group">{t('groupWide')}</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         {groupAdmin&&<Field label={d('userType')}><select className={`${inputCls} min-h-11`} value={type} onChange={e=>{setType(e.target.value);setPage(1);}}><option value="all">{d('allTypes')}</option>{['internal','external'].map(k=><option key={k} value={k}>{d(`userTypeValue.${k}`)}</option>)}</select></Field>}

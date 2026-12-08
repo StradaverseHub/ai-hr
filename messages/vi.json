@@ -13231,8 +13231,17 @@
         "edit": "Chỉnh sửa",
         "setUsernamePassword": "Đặt tên đăng nhập và mật khẩu",
         "sendInvitation": "Gửi lời mời",
-        "unavailableScope": "Không thể dùng Đặt lại mật khẩu và Kiểm soát trình xác thực: tài khoản này nằm ngoài các công ty bạn quản lý hoặc không có tài khoản đăng nhập HR.",
         "unavailableProvider": "Không thể dùng Đặt lại mật khẩu và Kiểm soát trình xác thực: việc đăng nhập của hệ thống này do một nhà cung cấp khác quản lý.",
+        "signIn": {
+          "noLogin": "Người dùng này chưa có tài khoản đăng nhập HR, nên không có mật khẩu để đặt lại và không có trình xác thực để kiểm soát. Hãy tạo một tài khoản để cấp quyền truy cập.",
+          "createLogin": "Tạo tài khoản đăng nhập",
+          "noLoginGroupOnly": "Người dùng này chưa có tài khoản đăng nhập HR. Quản trị viên cấp tập đoàn có thể tạo tài khoản.",
+          "noLoginBlocked": "Người dùng này chưa có tài khoản đăng nhập HR và không thể tạo tại đây: việc làm của họ đã kết thúc, đăng nhập của họ bị chặn, hoặc người này có nhiều hơn một tài khoản đăng nhập. Hãy kiểm tra hồ sơ Nhân sự của họ trước.",
+          "otherProvider": "Người dùng này đăng nhập qua nhà cung cấp đăng nhập trước đây, nên không dùng được các thao tác đăng nhập HR.",
+          "outOfScope": "Người dùng này nằm ngoài các công ty bạn quản lý: {companies}.",
+          "groupOnly": "Chỉ quản trị viên cấp tập đoàn mới quản lý được tài khoản này.",
+          "loadFailed": "Không tải được tài khoản này. Hãy thử lại."
+        },
         "accountControls": "Kiểm soát tài khoản",
         "securityHistory": "Lịch sử bảo mật",
         "userTypeColumn": "Loại người dùng",
@@ -13438,7 +13447,8 @@
         "invited": "Đã mời",
         "archived": "Đã lưu trữ",
         "preparing": "Chờ thiết lập",
-        "pending": "Chờ kích hoạt"
+        "pending": "Chờ kích hoạt",
+        "noLogin": "Chưa có tài khoản đăng nhập"
       },
       "statusColumn": "Trạng thái",
       "title": "Người dùng & vai trò",

@@ -218,6 +218,19 @@ export async function readManagedAccountDirectory(ctx:SessionContext,userIds:str
   return result;
  });
 }
+/** Board b390f05c — why a login's account actions are or are not available, for the account page and the Users list.
+ * One read-only statement for any number of logins (migration 8750): no Access configuration lock, no row lock and no
+ * per-login call. It never admits an action; every command still goes through app.account_management_subject. Callers
+ * pass only logins they have already read under row security. Empty unless sign-in is the embedded HR login. */
+export type AccountAccessReason={reason:'ok'|'out_of_scope'|'other_provider'|'no_login';personId:string|null;canCreate:boolean;companies:string[]};
+export async function readAccountAccessReasons(ctx:SessionContext,userIds:readonly string[]):Promise<Record<string,AccountAccessReason>>{
+ const ids=[...new Set(userIds.filter(id=>/^[0-9a-f-]{36}$/i.test(id)).map(id=>id.toLowerCase()))].sort();
+ if(!internalSelected()||!ctx.userId||!isAdmin(ctx)||!ids.length)return {};
+ const rows=await withTenant(ctx,tx=>tx.execute(sql`select app_user_id::text,reason,person_id::text,can_create,companies
+  from app.account_access_reasons(${`{${ids.join(',')}}`}::uuid[],${internalIssuer(ctx.tenantId)})`)) as unknown as
+  {app_user_id:string;reason:AccountAccessReason['reason'];person_id:string|null;can_create:boolean;companies:string[]|null}[];
+ return Object.fromEntries(rows.map(row=>[row.app_user_id,{reason:row.reason,personId:row.person_id,canCreate:Boolean(row.can_create),companies:row.companies??[]}]));
+}
 /** Security history beyond the account-* commands. Payload fields are an allowlist (reason, expiresAt); no secret is ever read. */
 const HISTORY_EVENTS=['app-user.recovery-exemption-consumed','app-user.recovery-exemption-expired','app-user.logged-in','app-user.password-reset','app-user.mfa-enrolled','app-user.password-unlocked','app-user.merged','app-user.merge-undone',
  // Board 179689a3: the first session after a first-time login temporary password, and an invitation withdrawing it.
