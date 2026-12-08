@@ -1,3 +1,22 @@
+# Rewards notice recipients and current-source grade join, 8 December 2026
+
+Reserve `8670_reward_recipient_rules`, journal index `12070`, timestamp `1795495008670`, SQL SHA-256
+`6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f`. Slot assigned by the board-round coordinator
+(8 December 2026). Built on main `9118c8f024`, whose journal ends at `8510` (index `11910`). `8530` to `8650` are
+reserved by other open branches; 8670 applies after all of them. `8610_reward_access_single_owner`
+(`claude/rewards-access-6b85f06a`) restates `app.reward_config_change_recipients` and `app.reward_data_sync_recipients`:
+if it lands first, this migration's body guard refuses and must be regenerated against 8610's bodies; if this lands
+first, 8610 must keep the new rules (`test/reward-recipient-rules-db.test.ts` fails otherwise). Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after
+8670 is applied would be silently skipped. Applies as the restricted owner.
+
+Function bodies only, each guarded by its exact installed source: four Rewards recipient functions use one
+still-employed rule (`terminated_on` empty or later than today in Kuala Lumpur), two of them also leave out users whose
+login is blocked, and `app.reward_current_source` binds its `job_grade` join to the employment's tenant.
+`app.reward_upload_checker_recipients` keeps the old rule: it belongs to the confined role
+`ai_hr_reward_upload_reader` (2208), which the restricted owner cannot replace without a role-membership change. No table,
+column, policy, grant, index or data change; no Access configuration lock. This entry carries no deployment authority.
+
 # Board 87757bca: publish Group structure mapping changes in the background, 8 December 2026
 
 Reserve `8630_group_structure_background_publish`, journal index `12030`, timestamp `1795495008630`, SQL SHA-256

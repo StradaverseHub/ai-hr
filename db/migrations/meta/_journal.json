@@ -8576,6 +8576,13 @@
       "when": 1795495008630,
       "tag": "8630_group_structure_background_publish",
       "breakpoints": true
+    },
+    {
+      "idx": 12070,
+      "version": "7",
+      "when": 1795495008670,
+      "tag": "8670_reward_recipient_rules",
+      "breakpoints": true
     }
   ]
 }
