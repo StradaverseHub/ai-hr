@@ -339,3 +339,17 @@ midyear-permissions.ts or MIDYEAR-ACCESS.md.
 - Tour stops (midyear-tour-model.ts): pure filter over what the page draws; every signed-in user; no data read.
 - Suggested block for MIDYEAR-ACCESS.md: "Help and the tour: every signed-in person, own view only; read-only, fixed words."
 - NOT ported: journey intro / start picker / journey agent system prompt (app.py 78337-79000). No access impact yet.
+
+# Slice 7c access notes
+No new ability. The intro steps and start picker are the signed-in person's own journey chat: they read only the caller's
+own transcript and facts (OneHR app.py _journey_intro_* at cc994df2). Follows OneHR's setting; no role gate beyond sign-in.
+Past talent status never shown; the model never submits; the Total KPI score is never computed.
+Suggested MIDYEAR-ACCESS.md line: "Journey intro and start picker: own chat only, no ability row."
+
+## Slice 7d, journey agent system prompt (words only)
+- No new ability and no new route: the prompt is text the existing journey chat already sends; access follows OneHR's setting.
+- Which paragraphs a person gets is decided by facts the caller passes in (their stage, seats, Grade H audiences, leader views);
+  the port decides nothing about who may see a stage.
+- The prompt carries five facts about the person (name, current role, grade, department, business group). It never carries a past
+  talent status, a band or a Total KPI score; tests prove an injected extra field never appears.
+- AGENT_SCOPE_GUARD is in every variant; the list-reply rule is in none.
