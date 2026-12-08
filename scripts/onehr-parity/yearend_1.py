@@ -58,7 +58,7 @@ APP_CONSTANTS = ("GP_ROW_REMARK_MSG", "_GP_SUPER_SQL", "_CALIB_AXIS_TIERS", "CAL
                  "TB_ROUND_REMARK_ENDPOINTS", "GRADEH_PATHS", "BU_GROUP_PREFIX")
 LEADER_ABILITY_LABEL = {"hod.move": "Move a band with a remark, and submit", "bu.move": "Move a band within the curve rule",
                         "cg.move": "Move a band within the curve rule", "bg.move": "Move someone in the Talent Box",
-                        "gc.move": "Move someone in it"}
+                        "gc.move": "Move someone in it", "cg.lock": "Lock the group"}
 PERIOD_ID, CYCLE_ID = 7, 8
 
 SCHEMA = """

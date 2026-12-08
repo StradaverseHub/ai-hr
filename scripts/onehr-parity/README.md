@@ -340,3 +340,9 @@ False (the Calibration BU is dark), as on 26 Nov. The `is_super` guard before `l
 Batched reads for the Group Chief's one-by-one lock (`test/onehr-yearend-2-batch.test.ts`: same store calls for 2 and 50 people) and
 hand-written TS mutants for every lock / reset / split guard tag (`HAND` in `test/onehr-yearend-2.test.ts`). The parity fixture is
 unchanged; `cases_yearend_2.py` gained two tags. Still to port: the potential lock, unlock and the lock-people route (see YEAREND-ACCESS.md).
+
+## Year-End slice 2c
+`yearend_2c.py` runs OneHR's real `calibration_bugroup_lock` (L111820) against synthetic worlds (`cases_yearend_2c.py`, 34 cases) and writes
+`fixtures/yearend-2c-cc994df2.json`; `test/onehr-yearend-2c.test.ts` holds the TS `groupLock` to it with 37 hand-written TS mutants.
+Ported as-is: already-locked check before the BG close; tbox "save" after the curve gate; strict mode drops the override; only the pot window is checked.
+Still to port: the unlock chain (bugrp), `_pm_calib_resolve`, `pm_calibration_group_lock_people`.

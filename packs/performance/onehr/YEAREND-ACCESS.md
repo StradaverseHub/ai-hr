@@ -73,3 +73,9 @@ route and its `_pm_calib_resolve`, the notice generator itself, and the Talent B
 - Not yet ported: `calibration_bugroup_lock` (L111820, gated by `cg.lock` L13654+), `_unlock_scope` (L101431) / `calibration_bugroup_unlock`
   (L111877), the `pm_calibration_group_lock_people` route (L105231) and `_pm_calib_resolve` (L100105). Abilities `cg.view`, `cg.fit`, `cg.progress`,
   `gc.progress` exist in LEADER_ABILITIES but no code in this slice gates them.
+
+## Year-End slice 2c
+Granted: `cg.lock` (Lock the group) and `cg.view`, in `yearend-permissions.ts`. `calibration_bugroup_lock` (L111820) is ported in
+`yearend-calibration-lock-service.ts` (`groupLock`), gated by `cg.lock` (super exempt). `cg.fit`, `cg.progress` and `gc.progress` are NOT gated by
+any 2c code. Still to port: `calibration_bugroup_unlock` / `_unlock_route` / `_unlock_scope` (bugrp only), `_pm_calib_resolve` (group, buceo+grp)
+and `pm_calibration_group_lock_people`.
