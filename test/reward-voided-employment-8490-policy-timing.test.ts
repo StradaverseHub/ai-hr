@@ -7,7 +7,7 @@
  * It is evaluated only inside that role's two definers (the uploaded-awards roster and the bound review creator). This
  * case builds the 71-company / 1,000-employment scale fixture, voids 100 employments the way an import revert does, gives
  * the group administrator a whole-group Group Rewards set-up grant, and, as ai_hr_reward_setup_reader under row
- * security with JIT off, EXPLAIN ANALYZEs the employment read and the employment / person / assignment join under the
+ * security with JIT off, EXPLAIN ANALYZEs the employment read and the employment / person / compensation join under the
  * old and the new rule text. Both are held to absolute ceilings with one employment scan; the new text may not cost more
  * than the old one, and it hides exactly the voided rows (independent owner counts). Every measurement is printed as a
  * POLICY_TIMING_8490 line. Fictional data only. */
@@ -31,7 +31,7 @@ beforeAll(async()=>{
  await voidEmployments(b,fixture.activeEmploymentIds.slice(0,100));
  await owner.client`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
   values(${b.tenantId}::uuid,${fixture.personas.group.userId!}::uuid,null,'gr','2000-01-01',${b.adminUserId}::uuid,'Fictional whole-group set-up grant for the 8490 timing fixture')`;
- await owner.client.unsafe('analyze public.employment, public.person, public.assignment, public.reward_setup_grant');
+ await owner.client.unsafe('analyze public.employment, public.person, public.compensation, public.reward_setup_grant');
 },300_000);
 afterAll(closeAll);
 
@@ -41,7 +41,7 @@ describe('8490 reward_setup_employment_source old vs new rule text at group scal
   expect(row.qual).toContain('voided_at IS NULL');expect(row.qual).toContain('reward_source_employment_scope(id, company_id)');
  });
 
- it('the employment read and the employment / person / assignment join stay bounded and hide exactly the voided rows',async()=>{
+ it('the employment read and the employment / person / compensation join stay bounded and hide exactly the voided rows',async()=>{
   expect(fixture.companyIds).toHaveLength(71);
   const counts=async(join:string)=>{
    const count=async(extra:string)=>((await owner.client.unsafe(`select count(distinct e.id)::int as n from employment e ${join} where e.tenant_id=$1::uuid${extra}`,[b.tenantId])) as unknown as {n:number}[])[0].n;
@@ -49,8 +49,8 @@ describe('8490 reward_setup_employment_source old vs new rule text at group scal
   };
   const cases=[
    ['employment','select count(*)::text as count from employment e',''],
-   ['employment / person / assignment','select count(distinct e.id)::text as count from employment e join person p on p.id=e.person_id join assignment a on a.employment_id=e.id',
-    'join person p on p.id=e.person_id join assignment a on a.employment_id=e.id'],
+   ['employment / person / compensation','select count(distinct e.id)::text as count from employment e join person p on p.id=e.person_id join compensation c on c.employment_id=e.id',
+    'join person p on p.id=e.person_id join compensation c on c.employment_id=e.id'],
   ] as const;
   for(const [label,statement,join] of cases){
    await compareRules({tag:'8490',label,policy:POLICY,role:ROLE,ctx:fixture.personas.group,statement,oldRule:OLD_RULE,newRule:NEW_RULE,
