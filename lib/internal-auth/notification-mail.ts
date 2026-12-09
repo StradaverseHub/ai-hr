@@ -27,6 +27,11 @@ export async function internalNotificationEmailRequest<T>(input: NotificationEma
       start:async(id,token,target)=>(await withSystemWork(()=>client`select app.internal_auth_start_attendance_cc(${id}::uuid,${token}::uuid,${origin},${JSON.stringify(target)}::jsonb) as started`))[0]?.started===true,
       finish:async(id,token,outcome,error)=>(await withSystemWork(()=>client`select app.internal_auth_finish_attendance_cc(${id}::uuid,${token}::uuid,${outcome},${error}) as finished`))[0]?.finished===true,
     },
+    leaveCc:{
+      target:async(id,token)=>(await withSystemWork(()=>client`select app.internal_auth_leave_cc_target(${id}::uuid,${token}::uuid,${origin}) as target`))[0]?.target,
+      start:async(id,token,target)=>(await withSystemWork(()=>client`select app.internal_auth_start_leave_cc(${id}::uuid,${token}::uuid,${origin},${JSON.stringify(target)}::jsonb) as started`))[0]?.started===true,
+      finish:async(id,token,outcome,error)=>(await withSystemWork(()=>client`select app.internal_auth_finish_leave_cc(${id}::uuid,${token}::uuid,${outcome},${error}) as finished`))[0]?.finished===true,
+    },
     async verifyRecipient(target) {
       const c = await readRecord<Credential>(admittedAuthSql, `credential:${target.subject}`);
       if (!c || c.issuer !== internalIssuer(c.tenantId) || c.email.toLowerCase() !== target.email.toLowerCase()) return 'changed';

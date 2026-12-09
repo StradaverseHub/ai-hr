@@ -253,7 +253,8 @@ describe('9a65f808 · …off the Leave Approval screen too, now that BOTH sides 
   it('KEEPS the approval surfaces the item does not touch', () => {
     // Stated positively so an over-eager follow-up cleanup fails here rather than in production: the item
     // removed one card, and approval routing is untouched by design.
-    expect(approvalCode).toContain('<ApprovalTemplateManager');
+    // d2736b4c — the template drawer manager became the template list (pages under this route).
+    expect(approvalCode).toContain("p('list.title')");
     expect(approvalCode).toContain('<ApprovalAssignmentManager');
     expect(approvalCode).toContain('<LeaveEscalationEditor');
   });

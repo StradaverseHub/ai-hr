@@ -8,6 +8,7 @@ import ta from '../../messages/ta.json';
 import th from '../../messages/th.json';
 import {privateWorkflowMessageSchema,type WorkflowMail} from './notifications';
 import {attendanceCcMessage} from '../../lib/attendance-cc-mail';
+import {leaveCcMessage} from '../../lib/leave-approval-cc';
 import {assessmentReminderMessage,assessmentReminderSystemMessage} from '../../lib/assessment-reminder-message';
 const catalogues={en:en.workflowEmail,ms:ms.workflowEmail,zh:zh.workflowEmail,vi:vi.workflowEmail,ta:ta.workflowEmail,th:th.workflowEmail};
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -20,6 +21,15 @@ export function workflowEmailSystemMessage(mail:WorkflowMail,openingInDesign=fal
     const date=new Intl.DateTimeFormat(mail.locale,{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(message.occurredAt));
     const lines=[`${labels.reference}: ${message.reference}`,`${labels.applicant}: ${message.applicant}`,`${labels.level}: ${message.level}`,`${labels.action}: ${labels.actions[message.action]}`,`${labels.actor}: ${message.actor}`,`${labels.when}: ${date}`,labels.notice];
     return{subject:copy.subject.replace('{category}',label),text:lines.join('\n')+`\n\n${copy.openApp}: ${mail.link}\n`,html:`<!doctype html><html lang="${mail.locale}"><body>${lines.map(line=>`<p>${escape(line)}</p>`).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p></body></html>`};
+  }
+  if(mail.leaveCc){
+    // d2736b4c — the fixed leave CC lines. Never the reason, remarks or attachments (the message schema has none).
+    const message=leaveCcMessage.parse(mail.leaveCc),labels=copy.leaveCc;
+    const date=new Intl.DateTimeFormat(mail.locale,{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(message.occurredAt));
+    const dates=message.startDate===message.endDate?message.startDate:`${message.startDate} – ${message.endDate}`;
+    const lines=[`${labels.applicant}: ${message.applicant}`,`${labels.leaveType}: ${message.leaveType}`,`${labels.dates}: ${dates}`,
+      ...(message.level!==null?[`${labels.level}: ${message.level}`]:[]),`${labels.action}: ${labels.actions[message.action]}`,`${labels.actor}: ${message.actor}`,`${labels.when}: ${date}`,labels.notice];
+    return{subject:labels.subject.replace('{action}',labels.actions[message.action]),text:lines.join('\n')+`\n\n${copy.openApp}: ${mail.link}\n`,html:`<!doctype html><html lang="${mail.locale}"><body>${lines.map(line=>`<p>${escape(line)}</p>`).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p></body></html>`};
   }
   if(mail.assessmentTasks){
     return assessmentReminderSystemMessage({tasks:mail.assessmentTasks,words:mail.assessmentWords},mail.locale,mail.link,openingInDesign);

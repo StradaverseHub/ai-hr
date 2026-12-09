@@ -37,13 +37,14 @@ const RETIRED_ACTIONS: readonly [string, string][] = [
   ['archiveLeaveApprovalRuleFromEntitlementsAction', 'e4238594 — the workspace sub-step wrapper'],
   ['saveLeaveApprovalRuleAction', '706d34e8 — the Approval Workflows matrix, its only caller'],
   ['archiveLeaveApprovalRuleAction', '706d34e8 — the Approval Workflows matrix, its only caller'],
+  ['duplicateApprovalTemplateAction', "d2736b4c — the template drawer's Duplicate button; Copy opens the Add page prefilled"],
 ];
 
 /** The writers that MUST survive: the approval screen still configures templates, assignments, escalation. */
 const LIVE_ACTIONS: readonly string[] = [
   'saveLeaveEscalationPolicyAction',
   'saveApprovalTemplateAction',
-  'duplicateApprovalTemplateAction',
+  'previewApprovalTemplateAction',
   'setApprovalTemplateActiveAction',
   'deleteApprovalTemplateAction',
   'setTenantDefaultTemplateAction',

@@ -2634,6 +2634,9 @@ export const leaveRequest = pgTable(
      *  that must exclude migrated history can do it by construction, rather than inferring it from a
      *  missing row in another table. */
     importedHistory: boolean('imported_history').notNull().default(false),
+    /** d2736b4c (migration 8810) — the CC recipients resolved from the approval template at submission,
+     *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
+    approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
   },
   (t) => [index('leave_request_employment_idx').on(t.employmentId)],
 );
@@ -2971,6 +2974,8 @@ export const leaveApprovalTemplate = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     levels: jsonb('levels').notNull().default(sql`'[]'::jsonb`),
+    /** d2736b4c (migration 8810) — CC sources: [{kind:'direct_manager'} | {kind:'specific_employee', employmentId}]. */
+    cc: jsonb('cc').notNull().default(sql`'[]'::jsonb`),
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
     isTenantDefault: boolean('is_tenant_default').notNull().default(false),

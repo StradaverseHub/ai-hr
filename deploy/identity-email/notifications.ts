@@ -3,6 +3,8 @@ import {emailDesignEnvelope,type EmailDesignEnvelope,type EmailKind,type EmailLo
 import { z } from 'zod';
 import {deliverAttendanceCc,type AttendanceCcDeliveryPorts} from './attendance-cc';
 import type {AttendanceCcMessage} from '../../lib/attendance-cc-mail';
+import {deliverLeaveCc,type LeaveCcDeliveryPorts} from './leave-cc';
+import type {LeaveCcMessage} from '../../lib/leave-approval-cc';
 import { notificationEmailRequest, notificationEmailCategory, notificationEmailLink, notificationSmtpFailure,
   type NotificationEmailCategory, type NotificationEmailLocale, type NotificationEmailOutcome, type NotificationEmailError } from '../../lib/notification-email-model';
 import { emailConfigSchema, type EmailConfig } from '../../lib/identity/email-model';
@@ -11,7 +13,7 @@ import { assessmentReminderMailSchema,type AssessmentReminderTask,type Assessmen
 export const privateWorkflowMessageSchema=z.object({subject:z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),body:z.string().trim().min(1).max(20000)}).strict();
 export type PrivateWorkflowMessage=z.infer<typeof privateWorkflowMessageSchema>;
 export type WorkflowMailTarget={user_id:string;subject:string;email:string;category:string;link_path:string|null;severity:string;locale:string};
-export type WorkflowMail={category:NotificationEmailCategory;locale:NotificationEmailLocale;link:string;action:boolean;messageId:string;assessmentTasks?:AssessmentReminderTask[];assessmentWords?:AssessmentReminderWords|null;attendanceCc?:AttendanceCcMessage;design?:EmailDesignEnvelope;privateMessage?:PrivateWorkflowMessage};
+export type WorkflowMail={category:NotificationEmailCategory;locale:NotificationEmailLocale;link:string;action:boolean;messageId:string;assessmentTasks?:AssessmentReminderTask[];assessmentWords?:AssessmentReminderWords|null;attendanceCc?:AttendanceCcMessage;leaveCc?:LeaveCcMessage;design?:EmailDesignEnvelope;privateMessage?:PrivateWorkflowMessage};
 export interface WorkflowEmailDependencies {
   ready():Promise<boolean>;
   design?(id:string,token:string,kind:EmailKind,locale:EmailLocale,cc?:boolean):Promise<unknown>;
@@ -25,6 +27,8 @@ export interface WorkflowEmailDependencies {
   send(target:WorkflowMailTarget,mail:WorkflowMail):Promise<void>;
   origin:string;
   cc?:AttendanceCcDeliveryPorts;
+  /** d2736b4c — leave approval CC; absent on an agent installed before it, which then reports no leaveCc. */
+  leaveCc?:LeaveCcDeliveryPorts;
 }
 /** Compare the secret reference as well as the public SMTP fields; a changed realm is not managed. */
 export function activeWorkflowRelay(state:EmailState,realm:{smtpServer?:Record<string,string>}):{config:EmailConfig;vaultKey:string|null}|null {
@@ -42,10 +46,11 @@ export function createNotificationEmailService(d:WorkflowEmailDependencies) {
     if(request.op==='status') {
       // Validate the configured origin even before there is a queued job.
       notificationEmailLink(d.origin,'/');
-      return {version:1 as const,ready:await d.ready(),assessmentReminders:!!d.assessmentTasks,assessmentReminderWords:!!d.assessmentTasks,attendanceCc:!!d.cc,letters:d.lettersReady?await d.lettersReady():false};
+      return {version:1 as const,ready:await d.ready(),assessmentReminders:!!d.assessmentTasks,assessmentReminderWords:!!d.assessmentTasks,attendanceCc:!!d.cc,leaveCc:!!d.leaveCc,letters:d.lettersReady?await d.lettersReady():false};
     }
     const {deliveryId:id,leaseToken:token}=request;
     if(request.op==='attendanceCcSend')return d.cc?deliverAttendanceCc(id,token,{...d,cc:d.cc}):{outcome:'unavailable' as const};
+    if(request.op==='leaveCcSend')return d.leaveCc?deliverLeaveCc(id,token,{...d,leaveCc:d.leaveCc}):{outcome:'unavailable' as const};
     if(!await d.ready())return {outcome:'unavailable'};
     const target=await d.target(id,token);
     if(target?.category==='letters'&&(!d.lettersReady||!await d.lettersReady()))return {outcome:'unavailable'};

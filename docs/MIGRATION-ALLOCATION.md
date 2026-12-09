@@ -1,3 +1,23 @@
+# Board d2736b4c: leave approval CC, 9 December 2026
+
+Reserve `8810_leave_approval_cc`, journal index `12210`, timestamp `1795495008810`, SQL SHA-256
+`bb9c53bfd6e1f1d382d48b4aea8d37505b7092045b2271bca32121907e3a118b`. Self-allocated on main `5b8d1ef6a2`, whose journal ends at `8690` (index `12090`).
+Open branches hold `8710`, `8730`, `8750`, `8770` and `8790`, so 8810 applies after all of them. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after
+8810 is applied would be silently skipped. Applies as the restricted owner.
+
+Two columns with constant defaults (no table rewrite): `leave_approval_template.cc` and `leave_request.approval_cc`
+(jsonb arrays, default `'[]'`), each with a plain shape CHECK that scans its table once inside the migration (every
+existing row holds the default). Their only writers are `core/leave-approval-template.ts` (template CC sources) and
+`core/leave.ts` (the recipients frozen at submission, copied on edit and split). Brief locks, bounded by a 5-second lock
+timeout. One new table, `leave_approval_cc_delivery`, with RLS on, no grant but SELECT to `ai_hr_app`, and an admin read
+rule that reads the administrator's companies once per statement (`admin_company_ids()` InitPlan; timing test
+registered in `test/read-cost-ratchets/policy-rewrite-evidence.json`). An AFTER INSERT trigger on `domain_event` queues
+rows for six leave decision events; it writes nothing for any other event. New owner functions: the claim, and the
+relay's target/start/finish with `internal_auth_*` wrappers for the embedded login. The standalone identity-email agent
+needs its installation grant step re-run before it reports the capability; until then rows stay pending. No data
+change. This entry carries no deployment authority.
+
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 
 Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256

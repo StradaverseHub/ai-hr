@@ -25,7 +25,6 @@
  "app/admin/claims/reimbursements/actions.ts | page revalidatePath": 1,
  "app/admin/holidays/holiday-dialog.tsx | router refresh": 1,
  "app/admin/holidays/replacements/actions.ts | page revalidatePath": 2,
- "app/admin/leave-approval/template-manager.tsx | router refresh": 1,
  "app/admin/leave-config/bf-import/actions.ts | page revalidatePath": 4,
  "app/admin/leave-config/bf-import/leave-bf-import.tsx | router refresh": 2,
  "app/admin/leave-config/history-import/actions.ts | page revalidatePath": 7,

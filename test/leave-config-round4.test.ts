@@ -91,20 +91,23 @@ describe('a6fe37fc R4 · the route is registered, and it is registered on the RI
     ).toBe(true);
   });
 
-  it('hangs off leaveApproval / scopedSession — NOT leaveConfig / requireAdmin (IA §6.4)', () => {
+  // d2736b4c — the guard moved from scopedSession to scopedAdmin (approved plan): every write already needed
+  // an HR admin, and the template pages read employees. It is still company-scoped, which is what this
+  // screen key stays separate from `leaveConfig` for.
+  it('hangs off leaveApproval / scopedAdmin — NOT leaveConfig / requireAdmin (IA §6.4)', () => {
     const leaveApproval = SCREENS.find((s) => s.screenKey === 'leaveApproval')!;
     const leaveConfig = SCREENS.find((s) => s.screenKey === 'leaveConfig')!;
     expect(
       leaveApproval.routes,
       'Approval chains must be registered on the leaveApproval screen key: it is the one screen of the ' +
-        'new module whose guard is scopedSession, because a company-scoped admin must keep seeing only ' +
+        'new module whose guard is company-scoped (scopedAdmin), because a company-scoped admin must keep seeing only ' +
         'their own companies (IA §6.4)',
     ).toContain(ROUTE);
-    expect(leaveApproval.guard).toBe('scopedSession');
+    expect(leaveApproval.guard).toBe('scopedAdmin');
     expect(
       leaveConfig.routes,
       'Approval chains on the leaveConfig key would put a requireAdmin column in front of a ' +
-        'scopedSession page — "no merging of screens that are gated differently" (IA §6.4)',
+        'scopedAdmin page — "no merging of screens that are gated differently" (IA §6.4)',
     ).not.toContain(ROUTE);
     // The key itself is never renamed (lib/permissions.ts: a key "may key stored role configs").
     expect(leaveApproval.screenKey).toBe('leaveApproval');
@@ -119,7 +122,7 @@ describe('a6fe37fc R4 · the route is registered, and it is registered on the RI
   it('calls the page guard the registry describes, and no other', () => {
     // function-access.test.ts finds a page by grepping for a guard call; a page whose guard disagrees
     // with its column reports access it does not enforce.
-    expect(pageCode).toContain('await scopedSession()');
+    expect(pageCode).toContain('await scopedAdmin()');
     expect(pageCode, 'requireAdmin() here would widen a company-scoped admin to the whole tenant').not.toContain(
       'requireAdmin',
     );
@@ -129,7 +132,7 @@ describe('a6fe37fc R4 · the route is registered, and it is registered on the RI
     // `leave_approval_policy` is readable TENANT-WIDE (the requester resolves their own chain in their
     // own transaction), so RLS alone does not scope this page — the company filter does. Three lists
     // hang off it: the assignment rows, the escalation rows and the new read-only rule list.
-    expect(pageCode).toContain('const { s, scopeIds } = await scopedSession();');
+    expect(pageCode).toContain('const { s, scopeIds } = await scopedAdmin();');
     expect(pageCode).toContain('const companies = all.filter((c) => scopeIds.includes(c.id));');
     expect(pageCode).toContain('assignments = allAssignments.filter((a) => companyIds.includes(a.companyId))');
     // The read-out is handed the SAME already-trimmed list, never `all`.
@@ -214,8 +217,9 @@ describe('a6fe37fc R4 · the route is registered, and it is registered on the RI
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not rebuilt', () => {
+  // d2736b4c — the template drawer manager became the template list; its pages live under this route.
   it.each([
-    ['the template manager', '<ApprovalTemplateManager'],
+    ['the template list', "p('list.title')"],
     ['the assignment manager', '<ApprovalAssignmentManager'],
     ['the per-company escalation editor', '<LeaveEscalationEditor'],
   ])('%s is mounted on the new page', (_what, mount) => {
@@ -239,6 +243,11 @@ describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not 
     // a refused save's edits on screen. The old screen that rule protected is a redirect stub now, and the
     // template manager is the action's only caller. Pinned both ways below, so a second signature change —
     // or this one quietly reverting to a redirect — is a visible decision rather than drift.
+    //
+    // d2736b4c — two deliberate changes, both in the approved plan. `duplicateApprovalTemplateAction` is
+    // RETIRED with the drawer's Duplicate button (Copy opens the Add page prefilled, saved through the one
+    // save action). `previewApprovalTemplateAction` is NEW: a read-only Preview for the template pages behind
+    // requireAdmin. The save action's caller moved to the shared form page (form-page.tsx).
     expect(page.includes("'use server'"), `${NEW_PAGE} must not declare server actions`).toBe(false);
     const actions = read('app/admin/leave-approval/actions.ts');
     const fnBody = (name: string) => {
@@ -252,7 +261,6 @@ describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not 
       'redirect(',
     );
     for (const action of [
-      'duplicateApprovalTemplateAction',
       'setApprovalTemplateActiveAction',
       'deleteApprovalTemplateAction',
       'setTenantDefaultTemplateAction',
@@ -262,9 +270,14 @@ describe('a6fe37fc R4 · the approval editor is MOUNTED at the new address, not 
     ]) {
       expect(fnBody(action), `${action} stopped redirecting to PAGE`).toContain('redirect(`${PAGE}?toast=');
     }
+    expect(actions).not.toContain('export async function duplicateApprovalTemplateAction(');
+    const formPage = read('app/admin/leave-config/approval-chains/form-page.tsx');
+    expect(formPage).toContain('saveAction={saveApprovalTemplateAction}');
+    expect(formPage).toContain('previewAction={previewApprovalTemplateAction}');
+    const preview = fnBody('previewApprovalTemplateAction');
+    expect(preview).toContain('await requireAdmin()');
+    expect(preview).not.toContain('redirect(');
     for (const action of [
-      'saveApprovalTemplateAction',
-      'duplicateApprovalTemplateAction',
       'setApprovalTemplateActiveAction',
       'deleteApprovalTemplateAction',
       'setTenantDefaultTemplateAction',
@@ -492,7 +505,7 @@ describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () 
 
 describe('a6fe37fc R5 · the editor exists at exactly ONE address, and the other one still answers', () => {
   it.each([
-    ['the template manager', '<ApprovalTemplateManager'],
+    ['the template list', "p('list.title')"],
     ['the assignment manager', '<ApprovalAssignmentManager'],
     ['the escalation editor', '<LeaveEscalationEditor'],
     ['the area map', '<LeaveConfigMap current="approvalChain" />'],
