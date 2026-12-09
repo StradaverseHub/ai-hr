@@ -27,11 +27,13 @@ const jobWithAttempt = sql`payroll_individual_import_job job
 const selection = (ids: string[]) => sql`job.company_ids <@ ${JSON.stringify(ids)}::jsonb`;
 
 export async function submitIndividualImportJob(ctx: SessionContext, input: {
-  id: string; name: string; content: Buffer; method: IndividualImportMethod; scopeIds: string[];
+  id: string; name: string; content: Buffer; scopeIds: string[];
 }) {
+  // 6e53dd5f — one template: the layout is read from the file by the worker, which records it on the job. Until then the
+  // job is recorded as One Total for the Month, the template offered.
+  const method: IndividualImportMethod = 'monthly';
   if (!uuid.safeParse(input.id).success) throw new IndividualImportError('operationChanged');
   if (!ctx.userId || ctx.agent || !isAdmin(ctx) || !input.scopeIds.length) throw new IndividualImportError('importAccessDenied');
-  if (input.method !== 'monthly' && input.method !== 'daily') throw new IndividualImportError('templateMismatch');
   if (!input.name.toLowerCase().endsWith('.xlsx') || input.name.length > 255) throw new IndividualImportError('invalidFormat');
   if (input.content.length > INDIVIDUAL_IMPORT_MAX_BYTES) throw new IndividualImportError('fileTooLarge');
   if (!input.content.length) throw new IndividualImportError('emptyFile');
@@ -40,7 +42,7 @@ export async function submitIndividualImportJob(ctx: SessionContext, input: {
   return withTenant(ctx, async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'individual-import:' + ctx.tenantId + ':' + ctx.userId}, 0))`);
     const [existing] = await tx.execute<{same: boolean}>(sql`
-      select created_by = ${ctx.userId}::uuid and source_hash = ${hash} and method = ${input.method}
+      select created_by = ${ctx.userId}::uuid and source_hash = ${hash}
         and company_ids = ${JSON.stringify(companyIds)}::jsonb as same
       from payroll_individual_import_job where id = ${input.id}::uuid`);
     if (existing) {
@@ -56,7 +58,7 @@ export async function submitIndividualImportJob(ctx: SessionContext, input: {
         (id, tenant_id, created_by, company_ids, context, source_name, source_hash, source, method, template_version)
       values (${input.id}::uuid, ${ctx.tenantId}::uuid, ${ctx.userId}::uuid, ${JSON.stringify(companyIds)}::jsonb,
         ${JSON.stringify({tenantId: ctx.tenantId, userId: ctx.userId, personId: ctx.personId, grants: ctx.grants, roles: ctx.roles})}::jsonb,
-        ${input.name}, ${hash}, ${input.content}, ${input.method}, 2)`);
+        ${input.name}, ${hash}, ${input.content}, ${method}, 2)`);
     return input.id;
   });
 }

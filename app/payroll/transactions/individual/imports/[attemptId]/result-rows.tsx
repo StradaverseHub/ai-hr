@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {getTranslations} from 'next-intl/server';
 import {scopedAdmin} from '@/lib/scope';
 import {listIndividualImportRows} from '@/packs/payroll/service';
+import {withDmyDate} from '@/lib/date-display';
 
 /**
  * 0ec0ee00 — one page of a batch's rows, read and paged in SQL (docs/SCALE-AND-RELEASE-RULES.md rule 2), so a
@@ -23,7 +24,7 @@ export async function IndividualImportRows({attemptId, page, pageHref}: {attempt
    <td className="p-3">{input?.__pay_period}</td><td className="p-3">{input?.__configured_cycle}</td><td className="p-3">{row?.effectiveFrom}</td>
    <td className="p-3">{type?t('inputTypeName',{type}):''}</td><td className="p-3">{row?.calculationMethod==='amount'?'':row?.inputValue??input?.quantity}</td><td className="p-3">{input?.amount}</td>
    <td className="p-3">{row?.ok&&row.amount?t('willPayAmount',{amount:row.amount}):'—'}</td><td className="p-3">{input?.notes}</td>
-   <td className="p-3"><p>{status(item.outcome)}</p>{row?.ok&&row.calculationMethod&&<p>{t(row.calculationMethod==='amount'?'methodAmountNote':'methodFormulaNote')}</p>}{row&&!row.ok&&<p>{old.has(`reason.${row.reason}`)?old(`reason.${row.reason}` as never,(row.detail??{}) as never):t('failed')}</p>}{row?.warnings?.map((w,i)=><p key={i}>{old(`warning.${w.reason}` as never,(w.detail??{}) as never)}</p>)}</td>
+   <td className="p-3"><p>{status(item.outcome)}</p>{row?.ok&&row.calculationMethod&&<p>{t(row.calculationMethod==='amount'?'methodAmountNote':'methodFormulaNote')}</p>}{row&&!row.ok&&<p>{old.has(`reason.${row.reason}`)?old(`reason.${row.reason}` as never,withDmyDate(row.detail) as never):t('failed')}</p>}{row?.warnings?.map((w,i)=><p key={i}>{old(`warning.${w.reason}` as never,withDmyDate(w.detail) as never)}</p>)}</td>
   </tr>;})}</tbody></table></div>
   {result.pages > 1 && first != null && last != null && <nav className="flex flex-wrap items-center gap-4 text-sm">
    <span className="text-muted-foreground">{t('pageRows', {from: first - 1, to: last - 1, total: result.total})}</span>

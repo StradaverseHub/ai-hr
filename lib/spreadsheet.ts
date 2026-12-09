@@ -100,7 +100,7 @@ export async function workbookToCsvTexts(
   /** `sheet` (board 0ec0ee00): bound ONLY this worksheet (the import sheet; the first sheet when it is absent), by the
    *  rows that hold a value, and decode it as `first`. Reference sheets in the same workbook are never measured or
    *  decoded. A filled-row count above `maxRows` throws TOO_MANY_ROWS rather than FILE_TOO_LARGE. */
-  bounds?:{maxRows:number;maxCells:number;literalCells?:boolean;sheet?:string},
+  bounds?:{maxRows:number;maxCells:number;literalCells?:boolean;sheet?:string|readonly string[]},
 ): Promise<{ first: string; extra: Record<string, string>; source?:PersonnelWorksheetSource;preparation?:PersonnelWorkbookSource }> {
   const XLSX = await import('xlsx');
   // Normalise to a Uint8Array view: SheetJS accepts either, but being explicit keeps us robust to
@@ -110,7 +110,8 @@ export async function workbookToCsvTexts(
   // date lands as the engine's YYYY-MM-DD (DATE_RE) instead of an Excel serial number or locale string.
   const wb = XLSX.read(bytes, { type: 'array', cellDates: true,...bounds?{sheetRows:bounds.maxRows+1}:{} });
   const boundedSheet=bounds?.sheet===undefined?undefined
-    :wb.SheetNames.find(name=>name.trim().toLowerCase()===bounds.sheet!.trim().toLowerCase())??wb.SheetNames[0];
+    // 6e53dd5f — several names: the first of them the workbook has, in the order given.
+    :[bounds.sheet].flat().map(wanted=>wb.SheetNames.find(name=>name.trim().toLowerCase()===wanted.trim().toLowerCase())).find(Boolean)??wb.SheetNames[0];
   if(bounds&&bounds.sheet!==undefined){
     // sheetRows already stopped the parser after maxRows+1 rows of every sheet, so memory is bounded however large the
     // reference sheets or the import sheet's declared (formatted) range are. Measure what the import sheet holds.

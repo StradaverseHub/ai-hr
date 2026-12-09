@@ -58,7 +58,7 @@ describe('0ec0ee00 — Individual Transaction import written in steps',()=>{
  const duplicates=async()=>owner.client`select source_ref,count(*)::int as n from payroll_individual_txn where tenant_id=${base.tenantId} and source_ref is not null group by source_ref having count(*)>1`;
  async function upload(data:string[][],id=randomUUID()){
   const ctx=adminCtx(base);
-  await submitIndividualImportJob(ctx,{id,name:'individual-monthly.xlsx',content:await workbook(data),method:'monthly',scopeIds:scopeIds()});
+  await submitIndividualImportJob(ctx,{id,name:'individual-monthly.xlsx',content:await workbook(data),scopeIds:scopeIds()});
   return id;
  }
  async function untilState(id:string,states:string[],options?:IndividualImportTickOptions,limit=200){
@@ -110,7 +110,7 @@ describe('0ec0ee00 — Individual Transaction import written in steps',()=>{
 
  it('refuses 10,001 rows as too many, and keeps the Fixed import at 2,000',async()=>{
   const csv=toCsv([[...INDIVIDUAL_IMPORT_HEADERS.monthly],...rows(INDIVIDUAL_IMPORT_MAX_RECORDS+1)]);
-  const attempt=await validateIndividualImport(adminCtx(base),{operationId:randomUUID(),sourceName:'too-many.xlsx',csv,method:'monthly',scopeIds:scopeIds()});
+  const attempt=await validateIndividualImport(adminCtx(base),{operationId:randomUUID(),sourceName:'too-many.xlsx',csv,scopeIds:scopeIds()});
   expect(attempt.preview).toMatchObject({fileError:'tooManyRows',total:0});
   const fixed=Array.from({length:2001},()=>({employee_id:codes[0],pay_item_code:'BONUS'}));
   expect((await analyzeTxnImport(adminCtx(base),{kind:'fixed',scopeIds:scopeIds(),records:fixed})).preview.fileError).toBe('tooManyRows');
@@ -138,7 +138,7 @@ describe('0ec0ee00 — Individual Transaction import written in steps',()=>{
   expect(await imported()).toBe(600);
   // The same operation key is one job.
   const [{source}]=await owner.client<{source:Buffer}[]>`select source from payroll_individual_import_job where id=${id}`;
-  expect(await submitIndividualImportJob(adminCtx(base),{id,name:'individual-monthly.xlsx',content:Buffer.from(source),method:'monthly',scopeIds:scopeIds()})).toBe(id);
+  expect(await submitIndividualImportJob(adminCtx(base),{id,name:'individual-monthly.xlsx',content:Buffer.from(source),scopeIds:scopeIds()})).toBe(id);
   expect(await owner.client`select id from payroll_individual_import_job where id=${id}`).toHaveLength(1);
   expect(await owner.client`select id from payroll_individual_import_job where tenant_id=${base.tenantId}`).toHaveLength(2);
  },300_000);
@@ -185,7 +185,7 @@ describe('0ec0ee00 — Individual Transaction import written in steps',()=>{
  it('keeps step outcomes append-only and refuses a transition the import did not make',async()=>{
   const a=adminCtx(base);
   const csv=toCsv([[...INDIVIDUAL_IMPORT_HEADERS.monthly],...rows(3)]);
-  const input=await validateIndividualImport(a,{operationId:randomUUID(),sourceName:'small.xlsx',csv,method:'monthly',scopeIds:scopeIds()});
+  const input=await validateIndividualImport(a,{operationId:randomUUID(),sourceName:'small.xlsx',csv,scopeIds:scopeIds()});
   const saved=await confirmIndividualImport(a,{id:input.id,scopeIds:scopeIds()});
   expect(saved).toMatchObject({state:'completed',written:3,processed:3});expect(saved.outcomes.map(o=>o.row.rowNum)).toEqual([2,3,4]);
   const denied=(statement:ReturnType<typeof sql>)=>withTenant(a,tx=>tx.execute(statement)).then(()=>'allowed',(e:{code?:string;cause?:{code?:string}})=>e.code??e.cause?.code??'error');

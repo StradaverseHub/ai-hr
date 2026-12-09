@@ -135,11 +135,12 @@ describe('One Total for the Month on a Formula Builder Pay Item', () => {
       monthly('ONOR', 'hours', '2', ''),
     ]);
     expect(second.preview.rows.map((r) => [r.ok, r.reason, r.amount])).toEqual([
-      [false, 'duplicateInRunTyped', '105.40'], [true, '', '2635.00'], [true, '', '50.00'], [false, 'duplicateInFileTyped', '50.00'],
+      [false, 'duplicateInRunDated', '105.40'], [true, '', '2635.00'], [true, '', '50.00'], [false, 'duplicateInFileDated', '50.00'],
     ]);
-    expect(second.preview.rows[0].detail).toEqual({ code: 'ONOR', type: 'amount', value: '105.40', pays: '105.40' });
-    expect(t('duplicateInRunTyped', second.preview.rows[0].detail as never)).toBe('The pay run already has ONOR as Amount 105.40 for this employee (pays MYR 105.40) — it is already there');
-    expect(t('duplicateInFileTyped', second.preview.rows[3].detail as never)).toBe('Row 4 of this file already has ONOR as Hours 2.00 for this employee');
+    // 6e53dd5f — a One Total for the Month row is an exact duplicate only with every field equal, the Effective Date included.
+    expect(second.preview.rows[0].detail).toEqual({ code: 'ONOR', type: 'amount', value: '105.40', date: DATE });
+    expect(t('duplicateInRunDated', second.preview.rows[0].detail as never)).toBe('The pay run already has ONOR as Amount 105.40 for this employee on 2026-05-10: every field matches a saved transaction');
+    expect(t('duplicateInFileDated', second.preview.rows[3].detail as never)).toBe('Exact duplicate of row 4 of this file: every field matches, including the Effective Date');
   });
 
   it('refuses a new row of the same value as an earlier method-less import, so the employee is not paid twice', async () => {

@@ -9997,12 +9997,15 @@
         "dailyItemAmountUseMonthly": "此工资项目不支持逐日录入。如需导入金额，请使用每月总额。",
         "cycleAmbiguous": "员工公司的薪资周期缺失或不明确。请选择准确的周期代码或名称。",
         "runAmbiguous": "该周期和月份存在多个可修改的薪资批次，请先解决歧义。",
-        "previewChanged": "预览后薪资项目或计算金额已变更。请重新验证新导入后再确认。"
+        "previewChanged": "预览后薪资项目或计算金额已变更。请重新验证新导入后再确认。",
+        "duplicateInRunDated": "薪资批次中已有该员工于 {date} 按{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} other {{type}}} {value} 录入的 {code}：所有字段都与已保存的交易相同",
+        "duplicateInFileDated": "与本文件第 {row} 行完全重复：所有字段（包括生效日期）都相同"
       },
       "warning": {
         "runAlreadyProcessed": "{period} 的薪资批次已经生成过工资单。此行会被加入，批次将标记为需重新处理 — 在你重新处理之前它不会被发放。",
         "bonusRunExists": "本月存在奖金批次，而 {code} 正被送往工资批次。在“发薪周期”列填写 “bonus” 可将其送往奖金批次。",
-        "employeeNameMismatch": "所填员工姓名与员工编号不符，将以员工编号为准。"
+        "employeeNameMismatch": "所填员工姓名与员工编号不符，将以员工编号为准。",
+        "sameValueOtherDate": "该员工在本批次中已于 {date} 保存了按{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} other {{type}}} {value} 录入的 {code}。请确认此文件未曾导入过。"
       }
     },
     "borang8a": {
@@ -11359,16 +11362,12 @@
       "logHint": "查看个人交易导入批次及各行的原始处理结果。",
       "back": "个人交易",
       "close": "关闭",
-      "workflow": "下载对应模板，验证文件，检查各行，然后确认有效交易。",
-      "choose": "1. 选择输入方式和文件",
+      "workflow": "下载模板，验证文件，检查各行，然后确认有效交易。",
+      "choose": "1. 下载模板并选择文件",
       "method": "输入方式",
       "monthly": "每月总额",
       "daily": "逐日输入",
-      "monthlyTemplate": "下载月度模板",
-      "dailyTemplate": "下载逐日模板",
-      "dailyHint": "每日记录需要输入类型。请在薪资项目工作表中查看所需类型。",
-      "dailyInstructions": "选择工资项目要求的输入类型。按小时或天计算的项目，请在数量中填写小时数或天数。直接输入金额的项目，请选择 amount 并在数量中填写金额。",
-      "downloadNewDailyTemplate": "这是旧版逐日模板。请下载最新版并为每行添加输入类型。",
+      "downloadNewDailyTemplate": "这是没有“输入类型”列的旧版逐日文件。请下载当前模板，并为每个日期填写一行。",
       "file": "文件",
       "working": "处理中…",
       "validate": "验证文件",
@@ -11408,7 +11407,7 @@
       "revertFailed": "无法撤销该批次。请检查记录是否变更或薪资批次是否已关闭。",
       "importAccessDenied": "当前公司权限范围内无法访问此导入。",
       "operationChanged": "上传内容已变更，请重新选择文件并作为新导入进行验证。",
-      "templateMismatch": "列标题与所选输入方式不符。请使用对应模板，且不要修改标题。",
+      "templateMismatch": "列标题与个人交易模板不符。请下载模板，且不要修改列标题。",
       "fileTooLarge": "此文件超过 10 MB，即单次上传的上限。请拆分为较小的文件分别上传。",
       "emptyFile": "数据工作表中没有数据行。",
       "tooManyRows": "此文件包含超过 10,000 笔交易。单次上传最多 10,000 笔。请拆分为较小的文件分别上传。",
@@ -11416,7 +11415,7 @@
       "revertUnavailable": "此批次没有可撤销的已完成导入记录。",
       "importRowsChanged": "导入记录已变更或删除，未撤销任何记录。",
       "confirmProcessedRevert": "请先确认撤销后需要重新计算已处理薪资。",
-      "instructions": "只填写第一个工作表，不要修改列标题。Month with Year 使用 YYYY-MM，Effective Date 使用 YYYY-MM-DD；薪资月份与生效日期独立。Employee ID 和 Pay Item 使用参考表中的代码。Pay Cycle 使用员工所属公司的有效周期代码或完整名称；仅在恰好存在一个有效周期时可留空。员工姓名可选。月度 Input Type 使用 amount、qty、hours、days 或 units，并须符合薪资项目规则。公式金额由系统计算。逐日项目必须按数量计算，每个生效日期保留为独立交易。现有重复检查及薪资控制继续适用。",
+      "instructions": "只填写第一个工作表，不要修改列标题。“月份及年份”使用 YYYY-MM；“生效日期”使用 YYYY-MM-DD，与处理月份无关。员工编号和薪资项目使用参考工作表中的代码。薪资周期可填写员工所属公司已配置的有效周期代码或准确名称；只有在恰好只有一个有效周期时才可留空。员工姓名为选填。输入类型可填写 amount、qty、hours、days 或 units，并须符合薪资项目规则。由公式决定的金额由系统计算。月度总额请为该月填写一行。逐日输入请每个日期填写一行，并填写各自的生效日期；每行都会保存为单独的交易，不会与其他行合并。只有当员工编号、月份及年份、薪资周期、薪资项目、生效日期、输入类型、数量和金额全部相同时，该行才属于完全重复。现有薪资控制依然适用。",
       "downloadErrors": "下载行错误",
       "older": "更早的导入",
       "audit": "导入及撤销历史",
@@ -11453,7 +11452,11 @@
       "pageRows": "第 {from}–{to} 行，共 {total} 行",
       "previousPage": "上一页",
       "nextPage": "下一页",
-      "pending": "尚未导入"
+      "pending": "尚未导入",
+      "template": "下载模板",
+      "templateMonthly": "月度总额：每月一行，填写当月总额。",
+      "templateDaily": "逐日输入：每个日期一行，各有自己的生效日期。每一行都会成为单独的交易。",
+      "oldDailyFiles": "已按“逐日输入”模板准备的文件仍可上传，并按原方式处理。"
     },
     "kwspValidation": {
       "title": "验证警告",
@@ -51604,10 +51607,10 @@
         "reason": "上传原因",
         "save": "保存 {count, plural, other {# 行}}",
         "job": {
-         "running": "正在保存您的上传 {file}：已保存 {done, number}/{total, number} 部分。重新加载以查看最新进度。",
-         "completed": "您上次的上传（{file}）已保存：新增 {added, number}，更新 {updated, number}，拒绝 {rejected, number}。",
-         "failed": "您上次的上传（{file}）未能完成：{error}",
-         "cancelled": "您上次的上传（{file}）已停止。已保存的行会保留。"
+          "running": "正在保存您的上传 {file}：已保存 {done, number}/{total, number} 部分。重新加载以查看最新进度。",
+          "completed": "您上次的上传（{file}）已保存：新增 {added, number}，更新 {updated, number}，拒绝 {rejected, number}。",
+          "failed": "您上次的上传（{file}）未能完成：{error}",
+          "cancelled": "您上次的上传（{file}）已停止。已保存的行会保留。"
         }
       },
       "errors": {

@@ -364,6 +364,7 @@ type LedgerRow = {
   sourceRef: string | null;
   quantity: string | null;
   unit: string | null;
+  intendedCycleId: string | null;
 };
 async function loadLedgerRows(ctx: SessionContext, employmentIds: string[]): Promise<LedgerRow[]> {
   if (employmentIds.length === 0) return [];
@@ -382,6 +383,7 @@ async function loadLedgerRows(ctx: SessionContext, employmentIds: string[]): Pro
         sourceRef: payrollIndividualTxn.sourceRef,
         quantity: payrollIndividualTxn.quantity,
         unit: payrollIndividualTxn.unit,
+        intendedCycleId: payrollIndividualTxn.intendedCycleId,
       })
       .from(payrollIndividualTxn)
       .where(
@@ -428,6 +430,47 @@ const dupKey = (p: {
   quantity: string | number | null;
 }): string =>
   [runKey(p), p.employmentId, p.componentId ?? '', p.calculationMethod ?? '', entryValueOf(p)].join('|');
+/*
+ * 6e53dd5f — ONE TEMPLATE, AND THE DATE IS PART OF AN EXACT DUPLICATE. One Total for the Month rows ('monthly', which is
+ * now the single Individual Transaction template) carry an Effective Date each, and day-by-day entry is one row per
+ * date. The reporter's exact-duplicate fields are Employee ID, Month and Year, Pay Cycle, Pay Item, Effective Date,
+ * Input Type, Quantity and Amount; `datedKey` is those, on the same run identity as `dupKey`:
+ *   - Pay Cycle: the run (a run belongs to one cycle); an unattached row's cycle is compared by `sameCycle`, because
+ *     most unattached saved rows recorded none (staging 2026-12-09), and an unknown cycle must not let a row through.
+ *   - Input Type: the method, and the unit only where a quantity was entered. A row with no quantity is an amount entry
+ *     whether its unit was saved as 'amount' or left empty (both shapes are on staging), so those two cannot differ.
+ *   - Amount: the entered or derived figure, except for a 'formula' row, whose figure is the formula's price of the
+ *     quantity (a later rate change must not make the same entry look new, which dupKey never allowed either).
+ * The January safeguard (a re-uploaded file with nudged dates) becomes the non-blocking `sameValueOtherDate` warning:
+ * `undatedKey` is the same fields without the date, compared against SAVED rows only. Old Day by Day files keep
+ * `dailyKey`, and method-less (older template) rows keep `dupKey`, both unchanged.
+ */
+const inputTypeOf = (p: { calculationMethod?: string | null; quantity: string | number | null; unit: string | null }) =>
+  [p.calculationMethod ?? '', p.quantity == null || !p.unit || p.unit === 'amount' ? '' : p.unit].join('|');
+const undatedKey = (p: {
+  batchId: string | null;
+  companyId: string | null;
+  payPeriod: string | null;
+  employmentId: string;
+  componentId: string | null;
+  calculationMethod?: string | null;
+  amount: string | number;
+  quantity: string | number | null;
+  unit: string | null;
+}): string =>
+  [runKey(p), p.employmentId, p.componentId ?? '', inputTypeOf(p), p.quantity == null ? '' : Number(p.quantity).toFixed(2),
+    p.calculationMethod === 'formula' ? '' : Number(p.amount).toFixed(2)].join('|');
+const datedKey = (p: Parameters<typeof undatedKey>[0] & { txnDate: string }): string => [undatedKey(p), p.txnDate].join('|');
+/** An unattached row's Pay Cycle: two rows differ only when BOTH recorded a cycle and the cycles differ. */
+const sameCycle = (saved: { batchId: string | null; intendedCycleId: string | null }, row: { intendedCycleId?: string | null }) =>
+  saved.batchId != null || !saved.intendedCycleId || !row.intendedCycleId || saved.intendedCycleId === row.intendedCycleId;
+/** The value and Input Type a dated row names in its warning: the quantity when one was entered, else the amount. */
+const enteredOf = (p: { quantity: string | number | null; unit: string | null; amount: string | number }) =>
+  p.quantity == null
+    ? { type: 'amount', value: Number(p.amount).toFixed(2) }
+    : { type: p.unit && p.unit !== 'amount' ? p.unit : 'qty', value: Number(p.quantity).toFixed(2) };
+const pushTo = <K, V>(map: Map<K, V[]>, key: K, value: V) => { const list = map.get(key); if (list) list.push(value); else map.set(key, [value]); };
+
 /** The Input Type a saved or new row was entered as, for the refusal message. */
 const entryType = (p: { calculationMethod?: string | null; unit: string | null }) =>
   p.calculationMethod === 'amount' ? 'amount' : p.unit && p.unit !== 'amount' ? p.unit : 'qty';
@@ -987,6 +1030,9 @@ async function analyzeIndividual(
   const onFileKeys = new Map(ledger.map((l) => [dupKey(l), l] as const));
   const dailyKey = (r:{txnDate:string;quantity:string|number|null;unit:string|null}, key:string) => [key,r.txnDate,r.quantity==null?'':Number(r.quantity).toFixed(2),r.unit??''].join('|');
   const onFileDailyKeys=new Set(ledger.map(l=>dailyKey(l,dupKey(l))));
+  // 6e53dd5f — the saved rows by their dated and undated keys, for One Total for the Month rows (see datedKey).
+  const onFileDated = new Map<string, LedgerRow[]>(), onFileUndated = new Map<string, LedgerRow[]>();
+  for (const l of ledger) { pushTo(onFileDated, datedKey(l), l); pushTo(onFileUndated, undatedKey(l), l); }
   // 7b5b1665 — THE LEGACY EXCEPTION. A Formula Builder row saved by an older import has no method: payroll feeds its
   // stored amount to the formula as {#Input}, so "105.40" pays the formula of 105.40 (the Edit screen shows it as
   // Qty). A new row of the same item, employee, run and value — as Amount or as Qty — would pay on top of it, so it
@@ -1103,8 +1149,17 @@ async function analyzeIndividual(
       amount: r.amount,
       quantity: r.quantity,
     });
-    const key=r.method==='daily'?dailyKey(r,baseKey):baseKey;
-    const onFile = r.method==='daily' ? onFileDailyKeys.has(key) : onFileKeys.get(key);
+    const keyed = { ...r, batchId: target?.id ?? null, calculationMethod: r.calculationMethod ?? null };
+    const dated = r.method === 'monthly';
+    // In the file every dated row names its cycle, so an unattached row's cycle is part of its in-file key.
+    const key = r.method === 'daily' ? dailyKey(r, baseKey) : dated ? [datedKey(keyed), target ? '' : r.intendedCycleId ?? ''].join('|') : baseKey;
+    const onFile = r.method === 'daily' ? onFileDailyKeys.has(key)
+      : dated ? onFileDated.get(datedKey(keyed))?.find((l) => sameCycle(l, r)) : onFileKeys.get(key);
+    if (onFile && dated) {
+      // 6e53dd5f — every field matches a saved transaction, the Effective Date included.
+      rows.push(fail(s.base, 'duplicateInRunDated', { code: s.base.payItemCode, ...enteredOf(r), date: r.txnDate }));
+      continue;
+    }
     if (onFile) {
       // 7b5b1665 — a typed row names the type, the value and what the saved line pays.
       rows.push(r.calculationMethod && onFile !== true
@@ -1118,6 +1173,10 @@ async function analyzeIndividual(
       continue;
     }
     const earlier = seenInFile.get(key);
+    if (earlier != null && dated) {
+      rows.push(fail(s.base, 'duplicateInFileDated', { row: earlier, code: s.base.payItemCode }));
+      continue;
+    }
     if (earlier != null) {
       rows.push(r.calculationMethod
         ? fail(s.base, 'duplicateInFileTyped', { row: earlier, code: s.base.payItemCode, type: entryType(r), value })
@@ -1131,6 +1190,13 @@ async function analyzeIndividual(
     const enteredName=records[s.rowNum-2]?.employee_name;
     const canonicalEmployee=cat.employeeByCode.get(s.base.employeeId.trim().toUpperCase());
     if(r.method&&enteredName&&canonicalEmployee&&canonicalEmployee!=='ambiguous'&&enteredName.trim().toLocaleLowerCase()!==canonicalEmployee.name.trim().toLocaleLowerCase())warnings.push({reason:'employeeNameMismatch'});
+    // 6e53dd5f — the old safeguard as a warning: a SAVED transaction matches everything but the Effective Date. Rows of
+    // the same file are ordinary day-by-day entry and are never compared for it. The earliest such date is named.
+    if (dated) {
+      const other = (onFileUndated.get(undatedKey(keyed)) ?? []).filter((l) => l.txnDate !== r.txnDate && sameCycle(l, r))
+        .sort((a, b) => a.txnDate.localeCompare(b.txnDate))[0];
+      if (other) warnings.push({ reason: 'sameValueOtherDate', detail: { code: s.base.payItemCode, ...enteredOf(r), date: other.txnDate } });
+    }
     // The run has already produced payslips. Refusing here was considered and rejected: 5c65367d's
     // approved behaviour is that an imported row lands exactly as a typed one does and marks the run for
     // recalculation (the service's own `markBatchNeedsRecalc`), and test/payroll-txn-import.test.ts pins
