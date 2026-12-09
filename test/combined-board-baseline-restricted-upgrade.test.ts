@@ -28,6 +28,7 @@ import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {PROJECT_INSTALLED_OWNERSHIP} from './helpers/installed-owner-projection';
 import {pgSqlState} from '../lib/db-error';
 import {snapshotCatalogue,catalogueDifferences,snapshotPublicRows,purposeOwned,ownerRoleGraph,ownerAttributes,ledger,leftovers} from './helpers/combined-board-baseline-observer';
+import {expectPurposeOwnedAfterUploadChecker,expectUploadReaderRefusal,migrateRestrictedWithUploadReaderStep} from './helpers/upload-reader-prerequisite';
 
 type Entry={idx:number;version:string;when:number;tag:string;breakpoints:boolean};
 type Journal={version:string;dialect:string;entries:Entry[]};
@@ -188,6 +189,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  // Board 87757bca — Group structure publication in the background (one owner-only table, a bulk-job kind, definers).
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
+ {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -543,12 +545,16 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   const referenceNoticeOffset=referenceNotices.length,ownerNoticeOffset=ownerNotices.length;
   writeFileSync(join(migrations,'meta/_journal.json'),JSON.stringify(currentJournal));
   await migrate(drizzle(reference),{migrationsFolder:migrations});
-  await migrate(drizzle(restricted),{migrationsFolder:migrations}); // A restricted refusal fails; never repair from the twin.
+  // 8690 replaces a definer of the confined upload reader: without the installation DBA's prerequisite it refuses; with
+  // it (verbatim, inside 8690's own transaction, revoked before COMMIT) it applies as ai_hr_owner. Everything else runs
+  // through the literal restricted login. A restricted refusal fails; never repair from the twin.
+  await expectUploadReaderRefusal(observer);
+  await migrateRestrictedWithUploadReaderStep(restricted,observer,migrations,currentJournal);
   for(const client of [reference,restricted])expect(await ledger(client)).toEqual(expectedCurrentLedger);
   const referenceBoardNotices=referenceNotices.slice(referenceNoticeOffset),ownerBoardNotices=ownerNotices.slice(ownerNoticeOffset);
   expect(warnings(referenceBoardNotices)).toEqual([]);expect(warnings(ownerBoardNotices)).toEqual([]);
   expect(ownerBoardNotices.filter(n=>n.code==='01006'||n.code==='01007')).toEqual([]);
-  expect(await purposeOwned(observer,superuser)).toEqual(combinedPurpose);
+  expectPurposeOwnedAfterUploadChecker(await purposeOwned(observer,superuser),combinedPurpose,await purposeOwned(reference,superuser));
   expect(await ownerRoleGraph(observer)).toEqual(combinedGraph);expect(await ownerAttributes(observer)).toEqual(ATTRIBUTES);expect(await leftovers(observer)).toEqual([]);
   expect(catalogueDifferences(await snapshotCatalogue(reference,superuser),await snapshotCatalogue(observer,superuser))).toEqual([]);
   for(const [client,name]of [[reference,names.ref],[observer,names.owner]] as const){
@@ -600,7 +606,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   expect(withoutMoveClock(await snapshotPublicRows(reference))).toEqual(withoutMoveClock(currentRows));expect(await snapshotPublicRows(observer)).toEqual(currentRows);
   expect(catalogueDifferences(await snapshotCatalogue(reference,superuser),currentCatalogue)).toEqual([]);
   expect(await snapshotCatalogue(observer,superuser)).toEqual(currentCatalogue);
-  expect(await purposeOwned(observer,superuser)).toEqual(combinedPurpose);expect(await ownerRoleGraph(observer)).toEqual(combinedGraph);
+  expectPurposeOwnedAfterUploadChecker(await purposeOwned(observer,superuser),combinedPurpose,await purposeOwned(reference,superuser));expect(await ownerRoleGraph(observer)).toEqual(combinedGraph);
   expect(await ownerAttributes(restricted)).toEqual(ATTRIBUTES);expect(await leftovers(observer)).toEqual([]);
   await verifyPayrollProcessFourGrants(observer,b.tenantId);
  }finally{
