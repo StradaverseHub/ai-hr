@@ -11,6 +11,9 @@
  * is the pre-existing whole-request decideLeave shape, not a one-element chain. That last point is the
  * behaviour this file pins hardest, because it is what every company currently running single-step
  * approval falls onto.
+ *
+ * d2736b4c — narrowed: only a one-level PLAIN Direct Superior chain keeps the no-step shape. Any other
+ * one level writes its single step so that the approver it names is the one who decides it.
  */
 import { and, eq, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -109,11 +112,13 @@ describe('ADR-0039 2B-2 — configurable approval policy', () => {
    * collapsing) this expects [] and receives ['hr_admin'], and the decide below then runs through the
    * step machinery rather than the whole-request path.
    */
-  it('a ONE-step chain generates NO step rows — the existing single-step whole-request shape', async () => {
+  /** d2736b4c (approved plan, part 1 item 5) — a ONE-level chain is enforced exactly as written. A level
+   *  that is not a plain Direct Superior writes its one step row, so only that approver (or an HR admin, as
+   *  on every step) can decide it; it is still settled by ONE decision. */
+  it('a ONE-step chain naming another approver writes that one step, settled by one decision', async () => {
     await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['hr_admin'] });
     const { leaveRequestId } = await request();
-    expect(await kindsFor(leaveRequestId)).toEqual([]);
-    // ...and it is settled by ONE whole-request decision, not step-by-step.
+    expect(await kindsFor(leaveRequestId)).toEqual(['hr_admin']);
     const decided = await decideLeave(adminCtx(b), { leaveRequestId, decision: 'approved' });
     expect(decided).toEqual({ status: 'approved' });
   });

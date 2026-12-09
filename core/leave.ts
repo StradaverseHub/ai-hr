@@ -4101,7 +4101,7 @@ export async function requestLeave(
     // precisely because rows are only ever created for single-approver requests. EL was already routed above.
     //
     // r79 0322 — "single-step" is no longer a COMPANY flag, it is this request's RESOLVED CHAIN having at
-    // most one level: the same gate prepareApprovalSteps uses (isMultiStepChain), resolved from the same
+    // most one level: the same LENGTH prepareApprovalSteps branches on (isMultiStepChain), resolved from the same
     // helper with the same day count, so the per-date rows and the step rows can never disagree about the
     // request's shape. An unresolvable employment stays ineligible, exactly as `multi === false` did.
     const canUsePerDateApproval =
@@ -4119,6 +4119,9 @@ export async function requestLeave(
     const resolvedChain = canUsePerDateApproval
       ? await resolveRequestApprovalChain(tx, p.employmentId, p.leaveTypeId, days)
       : undefined;
+    // d2736b4c: still the configured LENGTH. A one-level chain keeps per-date approval; when that level is not
+    // a plain Direct Superior it also gets its one step row, and the per-date decide paths check it
+    // (assertCanDecidePerDateTx), so per-date approval and the configured approver now agree.
     const perDateEligible = resolvedChain != null && !isMultiStepChain(resolvedChain.chain);
 
     if (reviewedOwnLeave) {
@@ -4928,9 +4931,22 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
 /** r79 0322 — a request is MULTI-STEP when its resolved chain has two or more levels. One level is a
  *  single-approver request: it produces NO leave_approval_step rows, i.e. the existing whole-request
  *  decideLeave path (`/approvals` and the decide path route on `steps.length > 0`), NOT a one-element
- *  chain. Assigning a one-step template is therefore how a company keeps plain single-step approval. */
+ *  chain. Assigning a one-step template is therefore how a company keeps plain single-step approval.
+ *  d2736b4c: still the LENGTH test (per-date eligibility), but whether steps are written is now
+ *  requiresApprovalSteps — a one-level chain naming anyone other than the Direct Superior writes its step. */
 export function isMultiStepChain(chain: readonly string[]): boolean {
   return chain.length > 1;
+}
+
+/** d2736b4c — whether a request's RESOLVED chain writes leave_approval_step rows, so that each level is
+ *  decided only by the approver it names. Two or more levels always do (isMultiStepChain). A ONE-level chain
+ *  now does too unless it is a plain Direct Superior level: the no-step path decides through the generic
+ *  gate (the subject's administrative manager, a delegate or an HR admin), which is exactly what a plain
+ *  Direct Superior level means, but would let the superior decide a level configured for, say, a selected
+ *  employee or the department head. Like isMultiStepChain, it reads the chain BEFORE the drop rules. */
+export function requiresApprovalSteps(levels: readonly ApprovalLevel[]): boolean {
+  if (levels.length !== 1) return levels.length > 1;
+  return levels[0].kind !== 'direct_manager' || levels[0].alternates.length > 0;
 }
 
 /** r293 — the org facts the chain's DROP RULES consult, read once per request. Nothing else decides
@@ -5138,7 +5154,7 @@ export type ApprovalChainPreview = {
   /** The winning rule's id when `source === 'rule'`. */
   ruleId: string | null;
   /** True when the surviving chain is multi-step and so writes leave_approval_step rows. A one-level
-   *  survivor is the single-approver path (no step rows) — see isMultiStepChain. */
+   *  survivor is the single-approver path (no step rows) — see requiresApprovalSteps (d2736b4c: a one-level chain other than a plain Direct Superior also writes its step). */
   multiStep: boolean;
   facts: ChainResolutionFacts;
 };
@@ -5171,7 +5187,7 @@ export async function previewApprovalChain(
       // The gate generateApprovalSteps applies: it branches on the RESOLVED chain BEFORE the drop rules,
       // so a two-level template whose manager level is dropped still takes the multi-step path (one step
       // row) rather than collapsing to the single-approver path.
-      multiStep: isMultiStepChain(resolved.chain),
+      multiStep: requiresApprovalSteps(resolved.decision.resolvedLevels),
       facts,
     };
   });
@@ -5198,11 +5214,11 @@ async function prepareApprovalSteps(
     ? await resolveRequestApprovalChain(tx, employmentId, leaveTypeId, days)
     : preResolved;
   if (!resolved) return [];
-  const { chain, attr } = resolved;
+  const { attr } = resolved;
   // The gate. Branching on the chain BEFORE the drop rules below is deliberate: a two-step template whose
   // manager step is dropped (no reporting line) has always produced ONE step row, and still does. Only a
   // chain that is one level BY CONFIGURATION collapses to the single-approver path.
-  if (!isMultiStepChain(chain)) return [];
+  if (!requiresApprovalSteps(resolved.decision.resolvedLevels)) return [];
 
   const facts = await resolveChainFacts(tx, employmentId, attr, resolved.decision.resolvedLevels);
   const kept = applyChainDropRules(resolved.decision.resolvedLevels, facts).filter((l) => l.kept);
@@ -5397,6 +5413,17 @@ async function assertCanDecideLeaveStep(
     }
   }
   throw refusals[0];
+}
+
+/** d2736b4c — who may decide a per-date request. Per-date rows exist only for one-level chains. A plain
+ *  Direct Superior level writes no step and keeps the whole-request gate; any other one-level chain wrote its
+ *  single step at submission, and that step's snapshot names who decides, exactly as on the step path. */
+async function assertCanDecidePerDateTx(tx: Tx, ctx: SessionContext, req: { id: string; employmentId: string }) {
+  const [step] = await tx.select().from(leaveApprovalStep)
+    .where(and(eq(leaveApprovalStep.leaveRequestId, req.id), eq(leaveApprovalStep.status, 'pending')))
+    .orderBy(asc(leaveApprovalStep.stepIndex)).limit(1).for('update');
+  if (!step) return assertCanDecide(tx, ctx, req.employmentId, 'leave request', scopeOf('leave.application'));
+  await assertCanDecideLeaveStep(tx, ctx, req.employmentId, step.approverKind, 'leave request', step.approverEmploymentId, step.approverAlternates);
 }
 
 /** The gate for ONE approver of a step — the per-kind decider authority. Unchanged by phase 4 except
@@ -6425,9 +6452,9 @@ export async function decideLeaveDate(
     const [req] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1).for('update');
     if (!req) throw new Error('leave request not found (or not visible)');
     if (req.status !== 'pending') throw new Error(`leave request is already ${req.status}`);
-    // Single-step authority (§4C): per-date rows only exist for single-step companies, so the whole-request
-    // assertCanDecide (manager/admin, no self-approval) is the correct gate — no chain-step logic here.
-    await assertCanDecide(tx, ctx, req.employmentId, 'leave request', scopeOf('leave.application'));
+    // Single-step authority (§4C): per-date rows only exist for one-level chains. d2736b4c: that one level's
+    // own approver decides when it is not a plain Direct Superior (assertCanDecidePerDateTx).
+    await assertCanDecidePerDateTx(tx, ctx, req);
 
     const [row] = await tx
       .select()
@@ -6492,6 +6519,10 @@ async function finalizePerDateIfComplete(
 
   const approved = remaining.filter((d) => d.status === 'approved');
   const rejected = remaining.filter((d) => d.status === 'rejected');
+  // d2736b4c — a one-level request that names its approver carries one step; it closes with the request.
+  await tx.update(leaveApprovalStep)
+    .set({ status: approved.length ? 'approved' : 'rejected', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()` })
+    .where(and(eq(leaveApprovalStep.leaveRequestId, req.id), eq(leaveApprovalStep.status, 'pending')));
   if (approved.length === 0) {
     // All rejected → terminal rejection, no debit. Collect the per-date reasons for the audit trail.
     await finalizeLeaveRejection(tx, ctx, req, deciderEmploymentId, {
@@ -6563,8 +6594,8 @@ export async function decideLeaveDates(
       assertExpectedLeaveStep(req.status, steps, p.expectedStepIndex);
     }
     if (req.status !== 'pending') throw new Error(`leave request is already ${req.status}`);
-    // Single-step authority (§4C): per-date rows only exist for single-step companies.
-    await assertCanDecide(tx, ctx, req.employmentId, 'leave request', scopeOf('leave.application'));
+    // Single-step authority (§4C): per-date rows only exist for one-level chains (assertCanDecidePerDateTx).
+    await assertCanDecidePerDateTx(tx, ctx, req);
 
     for (const d of decisions) {
       const [row] = await tx
