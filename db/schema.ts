@@ -3793,6 +3793,8 @@ export const companyBankProfile = pgTable(
     // At most one primary per company (partial unique index below). The default account a payment run
     // debits when nothing more specific is chosen.
     maybankPaymentSettings: jsonb('maybank_payment_settings').$type<import('../lib/maybank-payment-settings').MaybankPaymentSettings|null>(),
+    // 6b7f4edf (8790): Alliance BizSmart file settings; only on an alliance_bank account, NULL = not configured.
+    alliancePaymentSettings: jsonb('alliance_payment_settings').$type<import('../lib/alliance-payment-settings').AlliancePaymentSettings|null>(),
     fileContactName: text('file_contact_name'),
     fileContactPhone: text('file_contact_phone'),
     fileStateCode: text('file_state_code'),

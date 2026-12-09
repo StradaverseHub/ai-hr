@@ -11088,7 +11088,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · 所得税",
       "maybankLhdnDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。",
       "maybankZakat": "Maybank2E-RC V7.4 · 天课",
-      "maybankZakatDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。"
+      "maybankZakatDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。",
+      "allianceSalaryBp": "Alliance BizSmart · 薪资（薪资 / 批量付款，文本）",
+      "allianceSalaryBpDesc": "根据已保存的薪资生成 BP_ 文本文件，使用本公司的 Alliance Bank 账户及其文件设置。",
+      "allianceSalarySbp": "Alliance BizSmart · 薪资（批量单笔付款，文本）",
+      "allianceSalarySbpDesc": "根据已保存的薪资生成 SBP_ 文本文件，使用本公司的 Alliance Bank 账户及其文件设置。",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB（文本）",
+      "allianceLhdnDesc": "根据已保存的薪资生成 PCB 和 CP38 上传文件，使用为 LHDN 选择的账户。"
     },
     "payslipInformation": {
       "employee": "员工姓名",
@@ -42536,6 +42542,28 @@
     "resident": "居民",
     "nonResident": "非居民",
     "residencyHelp": "请记录收款人的居民身份以供付款申报，包括自定义账户持有人。此资料与员工税务居民身份分开。"
+  },
+  "alliancePayment": {
+    "settings": "Alliance Bank 文件设置",
+    "settingsHelp": "用于从此账户生成的 Alliance BizSmart 文件。每个类别单独设置；更改其中一个不会影响其他类别。",
+    "salaryFileType": "薪资付款文件类型",
+    "fileTypeBp": "薪资 / 批量付款",
+    "fileTypeSbp": "批量单笔付款",
+    "category_salary": "薪资",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "文本",
+    "output_excel": "Excel",
+    "output_off": "不生成",
+    "waitingLayout": "等待银行提供格式",
+    "description": "薪资付款说明",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "最多 20 个字符，显示在每位员工的银行对账单上。留空则使用 SALARY 加付款月份，例如 SALARY JAN 2027。",
+    "idCheck": "将每位员工的身份证或护照号码发送给银行进行身份核对",
+    "downloadNotice": "使用本公司配置的类别账户。正式使用前请先在 Alliance BizSmart 中测试上传；下载不会记录付款。"
   },
   "attendanceFormula": {
     "retiredHistory": "考勤公式历史记录",

@@ -11088,7 +11088,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · LHDN",
       "maybankLhdnDesc": "Tệp V7.4 phân tách bằng dấu gạch đứng từ bảng lương đã lưu, dùng tài khoản thanh toán đã cấu hình của công ty này.",
       "maybankZakat": "Maybank2E-RC V7.4 · Zakat",
-      "maybankZakatDesc": "Tệp V7.4 phân tách bằng dấu gạch đứng từ bảng lương đã lưu, dùng tài khoản thanh toán đã cấu hình của công ty này."
+      "maybankZakatDesc": "Tệp V7.4 phân tách bằng dấu gạch đứng từ bảng lương đã lưu, dùng tài khoản thanh toán đã cấu hình của công ty này.",
+      "allianceSalaryBp": "Alliance BizSmart · Lương (Lương / Thanh toán hàng loạt, văn bản)",
+      "allianceSalaryBpDesc": "Tệp văn bản BP_ từ bảng lương đã lưu, dùng tài khoản Alliance Bank của công ty này và cài đặt tệp của nó.",
+      "allianceSalarySbp": "Alliance BizSmart · Lương (Thanh toán đơn lẻ hàng loạt, văn bản)",
+      "allianceSalarySbpDesc": "Tệp văn bản SBP_ từ bảng lương đã lưu, dùng tài khoản Alliance Bank của công ty này và cài đặt tệp của nó.",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB (văn bản)",
+      "allianceLhdnDesc": "Tệp tải lên PCB và CP38 từ bảng lương đã lưu, dùng tài khoản đã chọn cho LHDN."
     },
     "payslipInformation": {
       "employee": "Tên nhân viên",
@@ -42536,6 +42542,28 @@
     "resident": "Cư trú",
     "nonResident": "Không cư trú",
     "residencyHelp": "Ghi nhận tình trạng cư trú của người nhận để báo cáo thanh toán, gồm cả chủ tài khoản tùy chỉnh. Thông tin này tách biệt với tình trạng cư trú thuế của nhân viên."
+  },
+  "alliancePayment": {
+    "settings": "Cài đặt tệp Alliance Bank",
+    "settingsHelp": "Dùng cho các tệp Alliance BizSmart tạo từ tài khoản này. Mỗi hạng mục được đặt riêng; thay đổi một hạng mục không thay đổi hạng mục khác.",
+    "salaryFileType": "Loại tệp thanh toán lương",
+    "fileTypeBp": "Lương / Thanh toán hàng loạt",
+    "fileTypeSbp": "Thanh toán đơn lẻ hàng loạt",
+    "category_salary": "Lương",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "Văn bản",
+    "output_excel": "Excel",
+    "output_off": "Không tạo",
+    "waitingLayout": "Đang chờ định dạng của ngân hàng",
+    "description": "Nội dung thanh toán lương",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "Tối đa 20 ký tự, hiển thị trên sao kê ngân hàng của từng nhân viên. Để trống để dùng SALARY và tháng được trả, ví dụ SALARY JAN 2027.",
+    "idCheck": "Gửi số CMND/IC hoặc hộ chiếu của từng nhân viên cho ngân hàng để kiểm tra danh tính",
+    "downloadNotice": "Sử dụng tài khoản hạng mục đã cấu hình của công ty này. Hãy tải lên thử trong Alliance BizSmart trước khi dùng thực tế; việc tải xuống không ghi nhận thanh toán."
   },
   "attendanceFormula": {
     "retiredHistory": "Lịch sử công thức chấm công",

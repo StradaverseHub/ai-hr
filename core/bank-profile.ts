@@ -22,6 +22,7 @@ import { isMyBankKey, myBankLabel, disbursementFormatFor } from '../lib/my-banks
 
 /** A bank key from the shared master (lib/my-banks.ts). Plain string — the master is the gate, not the type. */
 import {maybankPaymentSettingsSchema,type MaybankPaymentSettings} from '../lib/maybank-payment-settings';
+import {alliancePaymentSettingsSchema,type AlliancePaymentSettings} from '../lib/alliance-payment-settings';
 export type DisbursementBank = string;
 
 export type CompanyBankProfileInput = {
@@ -45,7 +46,20 @@ export type CompanyBankProfileInput = {
   fileStateCode?:string|null;
   requirePayeeIdCheck?:boolean;
   maybankPaymentSettings?:MaybankPaymentSettings|null;
+  alliancePaymentSettings?:AlliancePaymentSettings|null;
 };
+
+/** 6b7f4edf — validated Alliance settings, or a message the admin can act on. A category whose layout is not built
+ *  cannot be saved: the form never offers it, so a post that names one is refused rather than silently dropped. */
+function allianceSettings(value:AlliancePaymentSettings|null):AlliancePaymentSettings|null{
+  if(!value)return null;
+  const parsed=alliancePaymentSettingsSchema.safeParse(value);
+  if(parsed.success)return parsed.data;
+  const issue=parsed.error.issues[0];
+  if(issue?.message==='layoutUnavailable')throw new Error(`The Alliance ${String(issue.path[1]).toUpperCase()} file is not available in that output yet. Choose another output or leave it off.`);
+  if(issue?.path[0]==='description')throw new Error('Payment Description: use at most 20 printable English characters, without | or ".');
+  throw new Error('Alliance file settings are incomplete. Review the Alliance settings and save again.');
+}
 
 const clean = (v: string | null | undefined): string | null => v?.trim() || null;
 
@@ -70,6 +84,8 @@ export async function upsertCompanyBankProfile(ctx: SessionContext, p: CompanyBa
   const isPrimary = p.isPrimary === true;
   const fields = {
     ...(p.bank!=='maybank'?{maybankPaymentSettings:null}:p.maybankPaymentSettings!==undefined?{maybankPaymentSettings:p.maybankPaymentSettings?maybankPaymentSettingsSchema.parse(p.maybankPaymentSettings):null}:{}),
+    // 6b7f4edf: the shape check (8790) admits Alliance settings only on an Alliance account, so a bank change clears them.
+    ...(p.bank!=='alliance_bank'?{alliancePaymentSettings:null}:p.alliancePaymentSettings!==undefined?{alliancePaymentSettings:allianceSettings(p.alliancePaymentSettings)}:{}),
     bank: p.bank,
     corporateId,
     debitAccountNo,
@@ -131,6 +147,7 @@ export async function upsertCompanyBankProfile(ctx: SessionContext, p: CompanyBa
         companyBankProfileId: rowId,
         companyId: p.companyId,
         bank: p.bank,
+        ...(p.bank==='alliance_bank'&&p.alliancePaymentSettings!==undefined?{allianceSalaryFileType:p.alliancePaymentSettings?.salaryFileType??null,allianceFormats:p.alliancePaymentSettings?.formats??null}:{}),
         ...(p.maybankPaymentSettings!==undefined?{maybankFileVersion:p.maybankPaymentSettings?.version??null,maybankHashArrangement:p.maybankPaymentSettings?.hashMode??null,zakatClassification:p.maybankPaymentSettings?.zakatClassification??null}:{}),
         txnType,
         currency,
@@ -202,6 +219,7 @@ const PROFILE_COLUMNS = {
   currency: companyBankProfile.currency,
   isPrimary: companyBankProfile.isPrimary,
   maybankPaymentSettings:companyBankProfile.maybankPaymentSettings,
+  alliancePaymentSettings:companyBankProfile.alliancePaymentSettings,
   fileContactName:companyBankProfile.fileContactName,fileContactPhone:companyBankProfile.fileContactPhone,fileStateCode:companyBankProfile.fileStateCode,requirePayeeIdCheck:companyBankProfile.requirePayeeIdCheck,
 };
 

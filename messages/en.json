@@ -11088,7 +11088,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · LHDN",
       "maybankLhdnDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account.",
       "maybankZakat": "Maybank2E-RC V7.4 · Zakat",
-      "maybankZakatDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account."
+      "maybankZakatDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account.",
+      "allianceSalaryBp": "Alliance BizSmart · Salary (Payroll / Bulk Payment, text)",
+      "allianceSalaryBpDesc": "BP_ text file from saved payroll, using this company’s Alliance Bank account and its file settings.",
+      "allianceSalarySbp": "Alliance BizSmart · Salary (Bulk Single Payment, text)",
+      "allianceSalarySbpDesc": "SBP_ text file from saved payroll, using this company’s Alliance Bank account and its file settings.",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB (text)",
+      "allianceLhdnDesc": "PCB and CP38 upload file from saved payroll, using the account chosen for LHDN."
     },
     "payslipInformation": {
       "employee": "Employee Name",
@@ -42536,6 +42542,28 @@
     "resident": "Resident",
     "nonResident": "Non-resident",
     "residencyHelp": "Record the bank payee’s residency for payment reporting, including a custom account holder. This is separate from employee tax residency."
+  },
+  "alliancePayment": {
+    "settings": "Alliance Bank file settings",
+    "settingsHelp": "Used for Alliance BizSmart files made from this account. Each category is set separately; changing one never changes another.",
+    "salaryFileType": "Salary payment file type",
+    "fileTypeBp": "Payroll / Bulk Payment",
+    "fileTypeSbp": "Bulk Single Payment",
+    "category_salary": "Salary",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "Text",
+    "output_excel": "Excel",
+    "output_off": "Not produced",
+    "waitingLayout": "Waiting for the bank's layout",
+    "description": "Salary payment description",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "Up to 20 characters, shown on each employee's bank statement. Leave it blank to use SALARY and the paid month, for example SALARY JAN 2027.",
+    "idCheck": "Send each employee's IC or passport number to the bank for ID checking",
+    "downloadNotice": "Uses this company’s configured category account. Do a test upload in Alliance BizSmart before live use; downloading records no payment."
   },
   "attendanceFormula": {
     "retiredHistory": "Attendance formula history",

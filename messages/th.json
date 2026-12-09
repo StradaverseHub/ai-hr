@@ -11088,7 +11088,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · LHDN",
       "maybankLhdnDesc": "ไฟล์ V7.4 คั่นด้วยขีดตั้งจากข้อมูลเงินเดือนที่บันทึก โดยใช้บัญชีชำระเงินที่กำหนดของบริษัทนี้",
       "maybankZakat": "Maybank2E-RC V7.4 · Zakat",
-      "maybankZakatDesc": "ไฟล์ V7.4 คั่นด้วยขีดตั้งจากข้อมูลเงินเดือนที่บันทึก โดยใช้บัญชีชำระเงินที่กำหนดของบริษัทนี้"
+      "maybankZakatDesc": "ไฟล์ V7.4 คั่นด้วยขีดตั้งจากข้อมูลเงินเดือนที่บันทึก โดยใช้บัญชีชำระเงินที่กำหนดของบริษัทนี้",
+      "allianceSalaryBp": "Alliance BizSmart · เงินเดือน (เงินเดือน / การจ่ายเงินแบบกลุ่ม, ข้อความ)",
+      "allianceSalaryBpDesc": "ไฟล์ข้อความ BP_ จากเงินเดือนที่บันทึกไว้ ใช้บัญชี Alliance Bank ของบริษัทนี้และการตั้งค่าไฟล์",
+      "allianceSalarySbp": "Alliance BizSmart · เงินเดือน (การจ่ายเงินรายการเดียวแบบกลุ่ม, ข้อความ)",
+      "allianceSalarySbpDesc": "ไฟล์ข้อความ SBP_ จากเงินเดือนที่บันทึกไว้ ใช้บัญชี Alliance Bank ของบริษัทนี้และการตั้งค่าไฟล์",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB (ข้อความ)",
+      "allianceLhdnDesc": "ไฟล์อัปโหลด PCB และ CP38 จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ LHDN"
     },
     "payslipInformation": {
       "employee": "ชื่อพนักงาน",
@@ -42536,6 +42542,28 @@
     "resident": "ผู้มีถิ่นที่อยู่",
     "nonResident": "ผู้ไม่มีถิ่นที่อยู่",
     "residencyHelp": "บันทึกสถานะถิ่นที่อยู่ของผู้รับเงินเพื่อรายงานการชำระ รวมถึงเจ้าของบัญชีที่กำหนดเอง ข้อมูลนี้แยกจากสถานะถิ่นที่อยู่ทางภาษีของพนักงาน"
+  },
+  "alliancePayment": {
+    "settings": "การตั้งค่าไฟล์ Alliance Bank",
+    "settingsHelp": "ใช้กับไฟล์ Alliance BizSmart ที่สร้างจากบัญชีนี้ แต่ละหมวดตั้งค่าแยกกัน การเปลี่ยนหมวดหนึ่งไม่เปลี่ยนหมวดอื่น",
+    "salaryFileType": "ประเภทไฟล์การจ่ายเงินเดือน",
+    "fileTypeBp": "เงินเดือน / การจ่ายเงินแบบกลุ่ม",
+    "fileTypeSbp": "การจ่ายเงินรายการเดียวแบบกลุ่ม",
+    "category_salary": "เงินเดือน",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "ข้อความ",
+    "output_excel": "Excel",
+    "output_off": "ไม่สร้าง",
+    "waitingLayout": "รอรูปแบบไฟล์จากธนาคาร",
+    "description": "คำอธิบายการจ่ายเงินเดือน",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "ไม่เกิน 20 ตัวอักษร แสดงในรายการเดินบัญชีของพนักงานแต่ละคน เว้นว่างไว้เพื่อใช้ SALARY และเดือนที่จ่าย เช่น SALARY JAN 2027",
+    "idCheck": "ส่งหมายเลขบัตรประชาชนหรือหนังสือเดินทางของพนักงานแต่ละคนให้ธนาคารตรวจสอบตัวตน",
+    "downloadNotice": "ใช้บัญชีตามหมวดที่ตั้งค่าไว้ของบริษัทนี้ ทดสอบอัปโหลดใน Alliance BizSmart ก่อนใช้งานจริง การดาวน์โหลดไม่ได้บันทึกการจ่ายเงิน"
   },
   "attendanceFormula": {
     "retiredHistory": "ประวัติสูตรเวลาทำงาน",

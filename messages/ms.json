@@ -11088,7 +11088,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · LHDN",
       "maybankLhdnDesc": "Fail V7.4 dipisahkan paip daripada gaji tersimpan, menggunakan akaun pembayaran syarikat ini.",
       "maybankZakat": "Maybank2E-RC V7.4 · Zakat",
-      "maybankZakatDesc": "Fail V7.4 dipisahkan paip daripada gaji tersimpan, menggunakan akaun pembayaran syarikat ini."
+      "maybankZakatDesc": "Fail V7.4 dipisahkan paip daripada gaji tersimpan, menggunakan akaun pembayaran syarikat ini.",
+      "allianceSalaryBp": "Alliance BizSmart · Gaji (Gaji / Pembayaran Pukal, teks)",
+      "allianceSalaryBpDesc": "Fail teks BP_ daripada gaji yang disimpan, menggunakan akaun Alliance Bank syarikat ini dan tetapan failnya.",
+      "allianceSalarySbp": "Alliance BizSmart · Gaji (Pembayaran Tunggal Pukal, teks)",
+      "allianceSalarySbpDesc": "Fail teks SBP_ daripada gaji yang disimpan, menggunakan akaun Alliance Bank syarikat ini dan tetapan failnya.",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB (teks)",
+      "allianceLhdnDesc": "Fail muat naik PCB dan CP38 daripada gaji yang disimpan, menggunakan akaun yang dipilih untuk LHDN."
     },
     "payslipInformation": {
       "employee": "Nama Pekerja",
@@ -42536,6 +42542,28 @@
     "resident": "Pemastautin",
     "nonResident": "Bukan pemastautin",
     "residencyHelp": "Rekod pemastautinan penerima untuk pelaporan pembayaran, termasuk pemegang akaun tersuai. Ini berasingan daripada pemastautinan cukai pekerja."
+  },
+  "alliancePayment": {
+    "settings": "Tetapan fail Alliance Bank",
+    "settingsHelp": "Digunakan untuk fail Alliance BizSmart yang dibuat daripada akaun ini. Setiap kategori ditetapkan secara berasingan; menukar satu tidak menukar yang lain.",
+    "salaryFileType": "Jenis fail pembayaran gaji",
+    "fileTypeBp": "Gaji / Pembayaran Pukal",
+    "fileTypeSbp": "Pembayaran Tunggal Pukal",
+    "category_salary": "Gaji",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "Teks",
+    "output_excel": "Excel",
+    "output_off": "Tidak dihasilkan",
+    "waitingLayout": "Menunggu susun atur bank",
+    "description": "Keterangan pembayaran gaji",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "Sehingga 20 aksara, dipaparkan pada penyata bank setiap pekerja. Biarkan kosong untuk menggunakan SALARY dan bulan dibayar, contohnya SALARY JAN 2027.",
+    "idCheck": "Hantar nombor IC atau pasport setiap pekerja kepada bank untuk semakan ID",
+    "downloadNotice": "Menggunakan akaun kategori syarikat ini. Buat muat naik ujian dalam Alliance BizSmart sebelum penggunaan sebenar; muat turun tidak merekodkan pembayaran."
   },
   "attendanceFormula": {
     "retiredHistory": "Sejarah formula kehadiran",

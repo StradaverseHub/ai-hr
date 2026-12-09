@@ -96,7 +96,7 @@ it('preserves existing EPF elections and pending profile custody through the ord
   expect(before.requests.map(row=>row.id).sort()).toEqual([assignedId,blockedUnassignedId,malformedId,legacyId].sort());
   expect(before.requests.find(row=>row.id===assignedId)).toMatchObject({status:'pending',proposed,route_history:history,route_approver_user_id:enabled.hrUser});
   const [originalMode]=await storage.client`select count(*)::integer as count from pg_enum e join pg_type t on t.oid=e.enumtypid where t.typname='epf_mode' and e.enumlabel='manual_percentage'`;expect(originalMode.count).toBe(0);
-  const expectedRetained={...before,statutory:before.statutory.map(row=>({...row,bank_payee_residency:null})),banks:before.banks.map(row=>({...row,legacy:{...row.legacy as Record<string,unknown>,maybank_payment_settings:null}}))};
+  const expectedRetained={...before,statutory:before.statutory.map(row=>({...row,bank_payee_residency:null})),banks:before.banks.map(row=>({...row,legacy:{...row.legacy as Record<string,unknown>,maybank_payment_settings:null,alliance_payment_settings:null}}))};
   const approvedUpgrade=await migrateApprovedUpgrade(storage);
   expect(retainedUpgradeSnapshot(await unchangedRows(),approvedUpgrade)).toEqual(retainedUpgradeSnapshot(expectedRetained));
   const elections=await storage.client`select id,epf_mode::text as mode,epf_employee_rate::text as employee_rate,epf_employer_rate::text as employer_rate from employee_statutory_my where tenant_id in (${enabled.tenant},${legacy.tenant}) order by id`;

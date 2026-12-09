@@ -190,6 +190,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
  {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
+ // 9 Dec 2026 (6b7f4edf) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12190,version:'7',when:1795495008790,tag:'8790_alliance_payment_settings',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

@@ -1,3 +1,18 @@
+# Board 6b7f4edf: Alliance Bank file settings, 9 December 2026
+
+Reserve `8790_alliance_payment_settings`, journal index `12190`, timestamp `1795495008790`, SQL SHA-256
+`aaa27e91bc1a4ae8811f84b28a3bcf5dea4ce5274a8666024c6433584f8ec562`. Self-allocated on main `5b8d1ef6a2`, whose journal ends at `8690` (index `12090`).
+Open branches hold `8710`, `8730`, `8750` and `8770`, so 8790 applies after all of them. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 8790
+is applied would be silently skipped. Applies as the restricted owner.
+
+One nullable column, `company_bank_profile.alliance_payment_settings` (jsonb), and its shape check
+`alliance_payment_settings_shape`, which admits a value only on an `alliance_bank` account, mirroring 3702's Maybank
+settings. Existing rows stay NULL (not configured); no data change, no new grant (0072's table grant covers the column),
+no policy or index change. Brief lock on a small configuration table, bounded by a 5-second lock timeout. The only
+writer, `core/bank-profile.ts`, clears the value whenever the account's bank is not Alliance. This entry carries no
+deployment authority.
+
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 
 Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256

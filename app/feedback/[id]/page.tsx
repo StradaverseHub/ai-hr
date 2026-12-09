@@ -415,7 +415,7 @@ export default async function FeedbackDetailPage({
                 name="attachments"
                 multiple
                 className={inputCls}
-                accept="image/*,.pdf,.doc,.docx,.txt"
+                accept="image/*,.pdf,.doc,.docx,.txt,.xls,.xlsx"
               />
             </Field>
             <Button type="submit" size="sm" variant="outline">
@@ -446,7 +446,7 @@ export default async function FeedbackDetailPage({
                     name="attachments"
                     multiple
                     className={inputCls}
-                    accept="image/*,.pdf,.doc,.docx,.txt"
+                    accept="image/*,.pdf,.doc,.docx,.txt,.xls,.xlsx"
                   />
                 </Field>
                 <Button type="submit" size="sm" variant="outline">

@@ -1,0 +1,103 @@
+/** Board 6b7f4edf stage 1 — Alliance Bank files through the payment owner, against the database: the account's own
+ * settings choose the file, saved payroll is written as saved, a refusal is recorded without a file, and settings stay
+ * with their account and company. All names and numbers are fictional. */
+import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {randomUUID} from 'node:crypto';
+import {and, eq} from 'drizzle-orm';
+import {adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base} from './harness';
+import {hireEmployee, setEmploymentPaymentMethod} from '../core/org';
+import {setCompensation} from '../core/comp';
+import {createCompany} from '../core/admin';
+import {createBatch, generatePayslips} from '../packs/payroll/service';
+import {upsertCompanyBankProfile} from '../core/bank-profile';
+import {setBankProfileMY, setStatutoryProfileMY} from '../localization/my/statutory';
+import {ocbcBankPaymentFiles} from '../localization/my/ocbc-payment';
+import {AllianceFileError} from '../localization/my/alliance-file';
+import {bankPaymentExport, companyBankProfile, domainEvent, payslip} from '../db/schema';
+import {todayInKualaLumpur} from '../lib/hr-date';
+import type {AlliancePaymentSettings} from '../lib/alliance-payment-settings';
+import type {BankPaymentRequest} from '../localization/country-pack';
+
+const settings = (over: Partial<AlliancePaymentSettings> = {}): AlliancePaymentSettings =>
+  ({version: 1, salaryFileType: 'bp', description: null, formats: {salary: 'text', kwsp: null, socso: null, eis: null, lhdn: 'text', zakat: null}, ...over});
+
+describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
+  let b: Base;
+  const day = todayInKualaLumpur(), period = day.slice(0, 7), start = day.slice(0, 4) + '-01-01';
+  const month = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][Number(period.slice(5, 7)) - 1];
+  beforeAll(migrateTestDb); beforeEach(async () => { await resetDb(); b = await seedBase(); }); afterAll(closeAll);
+
+  async function payee(ctx: ReturnType<typeof adminCtx>, name: string, bankName: string, bankAccountNo: string) {
+    const employee = await hireEmployee(ctx, {person: {fullName: name, primaryEmail: randomUUID() + '@example.invalid'}, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: start});
+    await setCompensation(ctx, {employmentId: employee.employmentId, basicSalary: 1000, monthlyAllowance: 0, effectiveFrom: start});
+    await setStatutoryProfileMY(ctx, {personId: employee.personId, icNumber: '900101011234', epfNumber: '12345678', taxNumber: 'SG12345678900', bankName, bankAccountNo});
+    await setBankProfileMY(ctx, {personId: employee.personId, employmentId: employee.employmentId, bankName, bankAccountNo, bankPayeeResidency: 'resident'});
+    await setEmploymentPaymentMethod(ctx, {employmentId: employee.employmentId, paymentMethod: 'bank_transfer'});
+    return employee;
+  }
+  async function fixture(extra?: {name: string; bankName: string; account: string}) {
+    const ctx = adminCtx(b);
+    const employee = await payee(ctx, 'FICTIONAL ALLIANCE PAYEE', 'Maybank', '512345678901');
+    if (extra) await payee(ctx, extra.name, extra.bankName, extra.account);
+    const {batchId} = await createBatch(ctx, {companyId: b.companyId, payPeriod: period}); await generatePayslips(ctx, {batchId});
+    const profile = await upsertCompanyBankProfile(ctx, {companyId: b.companyId, bank: 'alliance_bank', corporateId: 'ALLIANCECORP', debitAccountNo: '142081213456789', orgName: 'FICTIONAL COMPANY', isPrimary: true, alliancePaymentSettings: settings()});
+    const request: BankPaymentRequest = {companyId: b.companyId, bankProfileId: profile.id, formatId: 'my.alliance.salary_bp', periodKey: period, paymentDate: day, runSeq: 1, testFile: false, reference: 'PAYROLL'};
+    return {ctx, request, batchId, employee, profile};
+  }
+
+  it('writes the saved net pay into a BP file chosen by the account settings, and records it', async () => {
+    const {ctx, request, batchId, employee} = await fixture();
+    const [slip] = await owner.db.select({net: payslip.netPay}).from(payslip).where(and(eq(payslip.batchId, batchId), eq(payslip.employmentId, employee.employmentId)));
+    const net = Number(slip.net).toFixed(2);
+    const preview = await ocbcBankPaymentFiles.preview(ctx, request);
+    expect(preview).toMatchObject({recordCount: 1, totalCents: Math.round(Number(slip.net) * 100)});
+    expect(await owner.db.select().from(bankPaymentExport)).toHaveLength(0);
+    const file = await ocbcBankPaymentFiles.download(ctx, {...request, expectedDigest: preview.digest, requestKey: randomUUID()});
+    const [code] = file.content.split('|').slice(6, 7);
+    expect(code).not.toBe(' ');
+    expect(file.content).toBe(`LGP|FICTIONAL ALLIANCE PAYEE|512345678901|MBBEMYKL|${net}|SALARY ${month} ${period.slice(0, 4)}|${code}| | | | |N|`);
+    expect(file.filename).toMatch(new RegExp(`^BP_${day.replace(/-/g, '')}\\d{3}\\.txt$`));
+    const events = await owner.db.select({payload: domainEvent.payload}).from(domainEvent).where(eq(domainEvent.eventType, 'bank-payment-file.generated'));
+    expect(events.map(event => (event.payload as {format: string}).format)).toEqual(['my.alliance.salary_bp']);
+  });
+
+  it('offers exactly the file each category is set to, and nothing for a category without a built layout', async () => {
+    const {ctx, profile} = await fixture();
+    const offered = async (category: 'salary' | 'lhdn' | 'kwsp') => (await ocbcBankPaymentFiles.submissionOptions(ctx, {companyId: b.companyId, category})).accounts.map(account => account.formatId);
+    expect(await offered('salary')).toEqual(['my.alliance.salary_bp']);
+    expect(await offered('lhdn')).toEqual(['my.alliance.lhdn']);
+    expect(await offered('kwsp')).toEqual([]);
+    await upsertCompanyBankProfile(ctx, {id: profile.id, companyId: b.companyId, bank: 'alliance_bank', corporateId: 'ALLIANCECORP', debitAccountNo: '142081213456789', isPrimary: true,
+      alliancePaymentSettings: settings({salaryFileType: 'sbp', formats: {salary: 'text', kwsp: null, socso: null, eis: null, lhdn: null, zakat: null}})});
+    expect(await offered('salary')).toEqual(['my.alliance.salary_sbp']);
+    expect(await offered('lhdn')).toEqual([]);
+  });
+
+  it('keeps settings with their own account and company, and clears them when the account leaves Alliance', async () => {
+    const {ctx, profile} = await fixture();
+    const other = (await createCompany(ctx, {legalName: 'Fictional Second Sdn Bhd', country: 'MY', currency: 'MYR'})).id;
+    const second = await upsertCompanyBankProfile(ctx, {companyId: other, bank: 'alliance_bank', corporateId: 'SECOND', debitAccountNo: '142081299999999', isPrimary: true, alliancePaymentSettings: settings({salaryFileType: 'sbp', description: 'WAGES'})});
+    const read = async (id: string) => (await owner.db.select({value: companyBankProfile.alliancePaymentSettings}).from(companyBankProfile).where(eq(companyBankProfile.id, id)))[0].value;
+    expect(await read(profile.id)).toEqual(settings());
+    expect(await read(second.id)).toEqual(settings({salaryFileType: 'sbp', description: 'WAGES'}));
+    await upsertCompanyBankProfile(ctx, {id: profile.id, companyId: b.companyId, bank: 'maybank', corporateId: 'ALLIANCECORP', debitAccountNo: '142081213456789', isPrimary: true});
+    expect(await read(profile.id)).toBeNull();
+    expect(await read(second.id)).toEqual(settings({salaryFileType: 'sbp', description: 'WAGES'}));
+    // The shape check (8790) refuses Alliance settings on any other bank, whoever writes them.
+    await expect(owner.db.update(companyBankProfile).set({alliancePaymentSettings: settings()}).where(eq(companyBankProfile.id, profile.id))).rejects.toThrow(/alliance_payment_settings_shape/);
+    await expect(upsertCompanyBankProfile(ctx, {id: second.id, companyId: other, bank: 'alliance_bank', corporateId: 'SECOND', debitAccountNo: '142081299999999', isPrimary: true,
+      alliancePaymentSettings: settings({formats: {salary: 'excel', kwsp: null, socso: null, eis: null, lhdn: null, zakat: null}})})).rejects.toThrow(/not available in that output/);
+  });
+
+  it('refuses with every problem named, stores no file, and records the refusal with its count only', async () => {
+    const {ctx, request} = await fixture({name: 'FICTIONAL UNROUTABLE PAYEE', bankName: 'Royal Bank of Scotland', account: ''});
+    const refusal = await ocbcBankPaymentFiles.preview(ctx, request).catch(error => error);
+    expect(refusal).toBeInstanceOf(AllianceFileError);
+    expect((refusal as AllianceFileError).problems).toHaveLength(2);
+    expect((refusal as AllianceFileError).problems.join('\n')).toMatch(/: Bank account number is missing\.\n.*: Receiving bank has no Alliance BizSmart bank code/);
+    expect(await owner.db.select().from(bankPaymentExport)).toHaveLength(0);
+    const events = await owner.db.select({payload: domainEvent.payload, aggregateId: domainEvent.aggregateId}).from(domainEvent).where(eq(domainEvent.eventType, 'bank-payment-file.refused'));
+    expect(events).toEqual([{aggregateId: request.bankProfileId, payload: {companyId: b.companyId, bankProfileId: request.bankProfileId, format: 'my.alliance.salary_bp', periodKey: period, runSeq: 1, problemCount: 2}}]);
+    expect(JSON.stringify(events)).not.toContain('UNROUTABLE');
+  });
+});
