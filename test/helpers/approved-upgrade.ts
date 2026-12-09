@@ -618,6 +618,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12030,when:1795495008630,tag:'8630_group_structure_background_publish'},
  // 8 Dec 2026 — Rewards notice recipients: one blocked-login and still-employed rule; current-source grade join bound to the tenant (function bodies only).
  {idx:12070,when:1795495008670,tag:'8670_reward_recipient_rules'},
+ // 8 Dec 2026 — the upload checker recipients use the same still-employed rule (function body; DBA prerequisite for the upload reader).
+ {idx:12090,when:1795495008690,tag:'8690_reward_upload_checker_rule'},
  // 9 Dec 2026 — Security Center > Users account directory: one read-only set-based definer, no table, no lock.
  {idx:12170,when:1795495008770,tag:'8770_account_directory_records'},
 ] as const;
@@ -706,6 +708,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
+ '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8770_account_directory_records':'9a845eacae397c9492e49cf561be7e7798da280f04d3d0e814defa7f120162d4',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',

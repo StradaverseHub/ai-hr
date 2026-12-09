@@ -9,7 +9,7 @@ or alpha and are not counted here (this document records staging's ledger maximu
 8770 applies after all the open reservations. Neither installation's ledger was readable from the allocating
 workstation, so admission must recheck both installations' watermarks, ordered applied hashes and every competing
 reservation: a lower number arriving after 8770 is applied would be silently skipped. Applies as the restricted owner.
-Independent of 8750: neither restates an object the other creates.
+Independent of 8750: neither restates an object the other creates. Merged with main `5b8d1ef6a2` on 9 December 2026, which had gained `8690_reward_upload_checker_rule` (index `12090`); 8770 stays above it and every other reservation, and its SQL bytes and SHA-256 are unchanged.
 
 One new read-only definer, `app.account_directory_records(uuid[],text)` (application), for Security Center > Users and
 the duplicate-login tabs: 2106's scope predicate set-based over the listed logins, returning each admitted login's live
@@ -19,6 +19,27 @@ HR sign-in subject with its unexpired sealed credential and recovery-exemption r
 read. `app.account_management_subject` is unchanged and remains the only admission for account actions. No table,
 column, policy, index, data or grant change to existing objects; no Access configuration lock and no row locks. This
 entry carries no deployment authority.
+
+# Rewards upload checker recipients use the still-employed rule, 8 December 2026
+
+Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256
+`5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9`. Slot assigned by the board-round coordinator
+(8 December 2026). Built on the release batch `c19aa1838a` (`claude/release-8630-batch-b`), whose journal ends at `8670`
+(index `12070`). The gated reservations `8530`, `8550`/`8560`, `8570`/`8580` and `8610` are renumbered above whatever has
+landed when they are released (owner decision, 8 December 2026). Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation: a lower number arriving after 8690 is applied would be silently
+skipped. Applies as the restricted owner.
+
+One function body, guarded by its exact installed source: `app.reward_upload_checker_recipients` treats a person serving
+notice (termination recorded for a later day) as still employed, as 8430 and 8670 do. Owner, grants and signature are
+kept and checked. No table, column, policy, grant, index or data change.
+
+**Owner-gated release prerequisite.** The function belongs to the confined role `ai_hr_reward_upload_reader` (2208), so the
+installation DBA (`sudo -u postgres`) must run `deploy/runner-control/reward-upload-reader-prerequisite.sql` immediately
+before `pnpm db:migrate` and `deploy/runner-control/reward-upload-reader-cleanup.sql` immediately after, pass or fail. The
+prerequisite grants `ai_hr_owner` a temporary INHERIT-only membership (no SET, no ADMIN); the cleanup revokes it. Without
+it the migration refuses with a message naming the file, and nothing of the release is applied. Each installation's
+privileged step needs the owner's approval. This entry carries no deployment authority.
 
 # Rewards notice recipients and current-source grade join, 8 December 2026
 

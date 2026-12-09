@@ -396,6 +396,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // Board 87757bca — Group structure publication in the background (one owner-only table keyed (run_id,tenant_id) to its run).
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
+ {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
  // 9 Dec 2026 — Security Center > Users account directory: one read-only set-based definer, no table, no lock.
  {idx:12170,version:'7',when:1795495008770,tag:'8770_account_directory_records',breakpoints:true},
 ];
