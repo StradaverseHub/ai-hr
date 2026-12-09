@@ -73,7 +73,7 @@ describe('first-party authentication with real private storage and existing HR b
     expect((await readManagedAccount(ctx,base.adminUserId)).status).toBe('suspended');
     expect(await readSession(signedIn.access_token,true)).toBeNull();
     await expect(rotateRefresh(signedIn.refresh_token!)).rejects.toMatchObject({code:'invalidLogin'});
-    await expect(startLogin({organization:'alpha',username:'owner',password:final,native:false})).rejects.toMatchObject({code:'invalidLogin'});
+    await expect(startLogin({organization:'alpha',username:'owner',password:final,native:false})).rejects.toMatchObject({code:'accountUnavailable'});
     await manageAccount(ctx,base.adminUserId,{type:'expiry',reason:'Contract access end',activeUntil:'2000-01-01'});
     await expect(manageAccount(ctx,base.adminUserId,{type:'reactivate',reason:'Reviewed restoration'})).rejects.toThrow('expired');
     await manageAccount(ctx,base.adminUserId,{type:'expiry',reason:'Approved extension',activeUntil:null});
@@ -109,7 +109,7 @@ describe('first-party authentication with real private storage and existing HR b
     c.accountActiveUntil='2000-01-01';await writeRecord(client,`credential:${c.subject}`,c,c.subject);
     expect(await readSession(signedIn.access_token,true)).toBeNull();
     await expect(rotateRefresh(signedIn.refresh_token!)).rejects.toMatchObject({code:'invalidLogin'});
-    await expect(startLogin({organization:'alpha',username:'owner',password:final,native:false})).rejects.toMatchObject({code:'invalidLogin'});
+    await expect(startLogin({organization:'alpha',username:'owner',password:final,native:false})).rejects.toMatchObject({code:'accountUnavailable'});
   });
   it('consumes a bounded exemption only for password recovery and requires MFA for subsequent HR access',async()=>{
     await enroll();const ctx={...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]};
@@ -118,7 +118,7 @@ describe('first-party authentication with real private storage and existing HR b
     let text='';await requestRecovery('alpha','owner',async(_relay,mail)=>{text=mail.text;});
     const token=text.match(/#token=([A-Za-z0-9_-]{43})/)![1];
     const before=(await credentialByLogin('alpha','owner'))!;
-    await expect(completeRecovery(token,final,'')).rejects.toMatchObject({code:'passwordPolicy'});
+    await expect(completeRecovery(token,final,'')).rejects.toMatchObject({code:'historyReused'});
     expect(await readRecord(client,`recovery-exemption:${before.subject}`)).not.toBeNull();
     const resets=await Promise.allSettled(['Recovered new private passphrase 636!','Recovered new private passphrase 637!'].map(async password=>{await completeRecovery(token,password,'');return password;}));
     expect(resets.filter(result=>result.status==='fulfilled')).toHaveLength(1);
@@ -138,7 +138,7 @@ describe('first-party authentication with real private storage and existing HR b
     await writeRecord(client,'email-state',{active:{config:{host:'smtp.invalid'}},revision:'test',drafts:{}},null);
     let text='';await requestRecovery('alpha','owner',async(_relay,mail)=>{text=mail.text;});
     const token=text.match(/#token=([A-Za-z0-9_-]{43})/)![1],before=(await credentialByLogin('alpha','owner'))!;
-    await expect(completeRecovery(token,final,'')).rejects.toMatchObject({code:'passwordPolicy'});
+    await expect(completeRecovery(token,final,'')).rejects.toMatchObject({code:'historyReused'});
     expect((await credentialByLogin('alpha','owner'))?.totpSecret).toBe(before.totpSecret);
     const now=Date.now();vi.spyOn(Date,'now').mockReturnValue(now+11*60_000);
     await expect(completeRecovery(token,'Expired exemption replacement 738!','')).rejects.toMatchObject({code:'invalidCode'});
@@ -286,7 +286,7 @@ describe('first-party authentication with real private storage and existing HR b
     await expect(changeInitialPassword(challenge(login), 'Unused secure replacement 901!', true)).rejects.toMatchObject({ code: 'invalidChallenge' });
     const required = await verifyMfa(challenge(login), signedIn.recoveryCodes![0], true);
     expect(required.step).toBe('password');
-    for (const previous of [temp, final]) await expect(changeInitialPassword(challenge(required), previous, true)).rejects.toMatchObject({ code: 'passwordPolicy' });
+    for (const previous of [temp, final]) await expect(changeInitialPassword(challenge(required), previous, true)).rejects.toMatchObject({ code: 'historyReused' });
     const replacement = 'Unused secure replacement 901!';
     const next = completed(await changeInitialPassword(challenge(required), replacement, true));
     expect(await readSession(next.access_token, true)).not.toBeNull();
@@ -298,7 +298,7 @@ describe('first-party authentication with real private storage and existing HR b
     const web = await startLogin({ organization: 'alpha', username: 'owner', password: replacement, native: false });
     const again = await verifyMfa(challenge(web), signedIn.recoveryCodes![1]);
     expect(again.step).toBe('password');
-    await expect(changeInitialPassword(challenge(again), final)).rejects.toMatchObject({ code: 'passwordPolicy' });
+    await expect(changeInitialPassword(challenge(again), final)).rejects.toMatchObject({ code: 'historyReused' });
     const done = completed(await changeInitialPassword(challenge(again), 'Another unused secret phrase 902!'));
     expect(await readSession(done.access_token)).not.toBeNull();
   });
@@ -306,7 +306,7 @@ describe('first-party authentication with real private storage and existing HR b
     const ctx={...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]};
     await savePasswordPolicy(ctx,{enabled:false,interval:90,unit:'days',requirements:{...NEW_PASSWORD_REQUIREMENTS,lockoutEnabled:true,failedAttempts:2}},0);
     for(let i=0;i<2;i++)await expect(startLogin({organization:'alpha',username:'owner',password:'wrong',native:false})).rejects.toMatchObject({code:'invalidLogin'});
-    await expect(startLogin({organization:'alpha',username:'owner',password:temp,native:false})).rejects.toMatchObject({code:'invalidLogin'});
+    await expect(startLogin({organization:'alpha',username:'owner',password:temp,native:false})).rejects.toMatchObject({code:'accountUnavailable'});
     await expect(unlockPasswordAccount({...ctx,tenantId:randomUUID()},base.adminUserId)).rejects.toThrow();
     await expect(unlockPasswordAccount({...ctx,roles:['employee'],grants:[{role:'employee',companyId:null}]},base.adminUserId)).rejects.toThrow();
     // Board 0735d1b7: the account page reads the lock under the same subject lock and offers Unlock only while it holds;
@@ -871,14 +871,14 @@ describe('first-party authentication with real private storage and existing HR b
     expect((await owner.client`select count(*)::int n from app_internal_auth_record where record_key like 'mail:%'`)[0].n).toBe(0);
     await expect(completeRecovery(token, 'A replacement secure phrase 556!', 'bad-code')).rejects.toMatchObject({ code: 'invalidCode' });
     expect(await readSession(signedIn.access_token)).not.toBeNull();
-    for (const previous of [temp, final]) await expect(completeRecovery(token, previous, signedIn.recoveryCodes![0])).rejects.toMatchObject({ code: 'passwordPolicy' });
+    for (const previous of [temp, final]) await expect(completeRecovery(token, previous, signedIn.recoveryCodes![0])).rejects.toMatchObject({ code: 'historyReused' });
     const ctx={...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]};
     await savePasswordPolicy(ctx,{enabled:false,interval:90,unit:'days',requirements:{...NEW_PASSWORD_REQUIREMENTS,lockoutEnabled:true,failedAttempts:1}},0);
     await expect(startLogin({organization:'alpha',username:'owner',password:'wrong',native:false})).rejects.toMatchObject({code:'invalidLogin'});
     await completeRecovery(token, 'A replacement secure phrase 556!', signedIn.recoveryCodes![0]);
     expect(await readSession(signedIn.access_token)).toBeNull(); expect((await credentialByLogin('alpha', 'owner'))?.totpSecret).toBe(c.totpSecret);
     await expect(completeRecovery(token, 'Yet another secure phrase 337!', signedIn.recoveryCodes![1])).rejects.toMatchObject({ code: 'invalidChallenge' });
-    await expect(startLogin({organization:'alpha',username:'owner',password:'A replacement secure phrase 556!',native:false,rememberedDevice:signedIn.remembered_device_token})).rejects.toMatchObject({code:'invalidLogin'});
+    await expect(startLogin({organization:'alpha',username:'owner',password:'A replacement secure phrase 556!',native:false,rememberedDevice:signedIn.remembered_device_token})).rejects.toMatchObject({code:'accountUnavailable'});
     await unlockPasswordAccount(ctx,base.adminUserId);
     const login = await startLogin({ organization: 'alpha', username: 'owner', password: 'A replacement secure phrase 556!', native: false, rememberedDevice: signedIn.remembered_device_token }); expect(login.step).toBe('mfa');
     expect(await readRecord(client, `recovery:${digest(token)}`)).toBeNull();
@@ -1044,7 +1044,7 @@ describe('remembered authenticator verification — server-owned device proofs',
     const input = { organization: 'alpha', username: 'owner', password: final, native, rememberedDevice: signedIn.remembered_device_token };
     await savePasswordPolicy(ctx(), { enabled: false, interval: 90, unit: 'days', requirements: { ...NEW_PASSWORD_REQUIREMENTS, lockoutEnabled: true, failedAttempts: 2 } }, 0);
     for (let i = 0; i < 2; i++) await expect(startLogin({ ...input, password: 'Wrong password despite remembered proof' })).rejects.toMatchObject({ code: 'invalidLogin' });
-    await expect(startLogin(input)).rejects.toMatchObject({ code: 'invalidLogin' });
+    await expect(startLogin(input)).rejects.toMatchObject({ code: 'accountUnavailable' });
     await unlockPasswordAccount(ctx(), base.adminUserId);
     expect((await startLogin(input)).step).toBe('complete');
   });

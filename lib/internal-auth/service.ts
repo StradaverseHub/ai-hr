@@ -3,6 +3,7 @@ import {accountAvailable,temporaryPasswordAvailable} from './account-state';
 import {settleRecoveryExemption,consumeRecoveryExemption} from './recovery-exemption';
 import { readRememberedMfaPolicy, rememberedFactorValid, rememberVerifiedFactor } from './remembered-mfa';
 import { passwordChangeRequired, replacePassword, effectivePasswordPolicy } from './password-policy';
+import { passwordRulesView, type PasswordRulesView } from '../password-policy';
 import {admitPasswordAttempt} from './login-lockout';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -25,8 +26,10 @@ type Challenge = { subject: string; version: string; phase: 'password' | 'enroll
 type Session = { subject: string; version: string; family: string; native: boolean; absoluteExpiry: number; lastActivity?: number };
 type Refresh = Session & { used: boolean };
 export type Organization = { code: string; tenantId: string; name: string };
-export type AuthReply = { step: 'password' | 'enroll' | 'mfa'; challenge: string; secret?: string; account?: string; rememberDays?: number } |
-  { step: 'complete'; access_token: string; refresh_token?: string; expires_in: number; recoveryCodes?: string[]; remembered_device_token?: string; remembered_device_expires_in?: number } |
+/** passwordRules (board 9a318f96): on the 'password' step, the organisation's rules for the new password, for the live
+ * checklist. passwordSaved: the reply that follows a saved new password, so the next screen can say so. */
+export type AuthReply = { step: 'password' | 'enroll' | 'mfa'; challenge: string; secret?: string; account?: string; rememberDays?: number; passwordRules?: PasswordRulesView; passwordSaved?: boolean } |
+  { step: 'complete'; access_token: string; refresh_token?: string; expires_in: number; recoveryCodes?: string[]; remembered_device_token?: string; remembered_device_expires_in?: number; passwordSaved?: boolean } |
   { step: 'activated'; organization: string; recoveryCodes?: string[] };
 const SESSION_LIFE = 8 * 3600_000, ACCESS_LIFE = 15 * 60_000, CHALLENGE_LIFE = 10 * 60_000;
 const credentialKey = (subject: string) => `credential:${subject}`;
@@ -109,8 +112,10 @@ async function makeSession(tx: AuthSql, c: Credential, native: boolean, recovery
     ...(refresh ? { refresh_token: `aihr_refresh_${refresh}` } : {}), expires_in: native ? ACCESS_LIFE / 1000 : SESSION_LIFE / 1000,
     ...(recoveryCodes ? { recoveryCodes } : {}) };
 }
-function reply(raw: string, c: Credential, challenge: Challenge): AuthReply {
-  return { step: challenge.phase, challenge: raw, ...(challenge.phase !== 'password' && challenge.rememberDays ? { rememberDays: challenge.rememberDays } : {}), ...(challenge.phase === 'enroll' ? { secret: challenge.secret, account: `${c.organization}:${c.username}` } : {}) };
+async function reply(tx: AuthSql, raw: string, c: Credential, challenge: Challenge): Promise<AuthReply> {
+  return { step: challenge.phase, challenge: raw, ...(challenge.phase !== 'password' && challenge.rememberDays ? { rememberDays: challenge.rememberDays } : {}), ...(challenge.phase === 'enroll' ? { secret: challenge.secret, account: `${c.organization}:${c.username}` } : {}),
+    // The person is identified here (password matched, and the authenticator when one is set): their own rules only.
+    ...(challenge.phase === 'password' ? { passwordRules: passwordRulesView(await effectivePasswordPolicy(tx, c.tenantId), c.username, c.email) } : {}) };
 }
 export async function startLogin(input: { organization: string; username: string; password: string; native: boolean; sourceBudgeted?: boolean; rememberedDevice?: string }): Promise<AuthReply> {
   const org = canonicalOrg(input.organization), username = canonicalUsername(input.username);
@@ -129,14 +134,16 @@ export async function startLogin(input: { organization: string; username: string
   if (!c || !accountAvailable(c) || !temporaryPasswordAvailable(c) || c.temporaryPasswordUsed || !matched) {
     await withPoolWork('authentication',()=>client.unsafe("select app.append_auth_event(NULL,'internal-login',$1::uuid,'app-user.login-refused','external',NULL,$2::jsonb)",
       [randomUUID(), JSON.stringify({ loginHash: digest(`${org}\0${username}`), reason: 'invalidCredentials' })]));
-    throw new InternalAuthError('invalidLogin');
+    // Board 9a318f96: only the holder of the correct password learns why. An unknown username, a wrong password and a
+    // malformed login stay one invalidLogin (same message, same password-hash work), so usernames cannot be probed.
+    throw new InternalAuthError(!c || !matched ? 'invalidLogin' : !accountAvailable(c) ? 'accountUnavailable' : 'temporaryExpired');
   }
   const outcome = await authTransaction(c.subject, async tx => {
     const current = await readRecord<Credential>(tx, credentialKey(c.subject), true);
     if (!current || !accountAvailable(current) || !temporaryPasswordAvailable(current) || current.temporaryPasswordUsed || current.version !== c.version || current.password !== c.password) throw new InternalAuthError('invalidLogin');
     const principal = await tx.unsafe('select tenant_id from app.principal_by_identity($1,$2)', [current.issuer, current.subject]);
     if (!principal[0] || principal[0].tenant_id !== current.tenantId) throw new InternalAuthError('invalidLogin');
-    if (!await admitPasswordAttempt(tx, current, true)) return null;
+    if (!await admitPasswordAttempt(tx, current, true)) return null;  // locked by failed attempts: the password matched
     const requirements = (await effectivePasswordPolicy(tx, current.tenantId)).requirements;
     if (current.totpSecret && !await passwordChangeRequired(tx, current) && await rememberedFactorValid(tx, current, input.native, input.rememberedDevice)) {
       await audit(tx, current, 'app-user.mfa-remembered');
@@ -162,9 +169,10 @@ export async function startLogin(input: { organization: string; username: string
     const challenge: Challenge = { subject: current.subject, version: current.version, phase, attempts: 0, native: input.native, rememberDays, expiresAt: Date.now() + CHALLENGE_LIFE,
       ...(phase === 'enroll' ? { secret: generateSecret() } : {}) };
     await writeRecord(tx, `challenge:${digest(raw)}`, challenge, c.subject, challenge.expiresAt);
-    return reply(raw, current, challenge);
+    return reply(tx, raw, current, challenge);
   });
-  if(!outcome)throw new InternalAuthError('invalidLogin');
+  // Board 9a318f96: the password matched, but the account is locked after failed attempts (Security Center lockout).
+  if(!outcome)throw new InternalAuthError('accountUnavailable');
   return outcome;
 }
 const auditAdmissionMiss = Symbol('audit admission miss');
@@ -237,10 +245,10 @@ export async function changeInitialPassword(raw: string, password: string, nativ
     await revokeCredentialsSessions(tx, c.subject);
     await writeRecord(tx, credentialKey(c.subject), c, c.subject);
     await audit(tx, c, 'app-user.password-reset');
-    if (c.totpSecret && ch.mfaPassed) return makeSession(tx, c, ch.native, ch.recoveryCodes);
+    if (c.totpSecret && ch.mfaPassed) return { ...await makeSession(tx, c, ch.native, ch.recoveryCodes), passwordSaved: true } as AuthReply;
     ch.version = c.version; ch.phase = 'enroll'; ch.secret = generateSecret();
     await writeRecord(tx, key, ch, c.subject, ch.expiresAt);
-    return reply(raw, c, ch);
+    return { ...await reply(tx, raw, c, ch), passwordSaved: true };
   });
 }
 async function checkFactor(c: Credential, code: string, secret = c.totpSecret, epoch?: number): Promise<{ step?: number; recovery?: number } | null> {
@@ -306,7 +314,7 @@ export async function verifyMfa(raw: string, code: string, native = false, remem
     if (needsPassword ?? await passwordChangeRequired(tx, c)) {
       ch.phase = 'password'; ch.mfaPassed = true; if(codes)ch.recoveryCodes=codes;
       await writeRecord(tx, key, ch, c.subject, ch.expiresAt);
-      return reply(raw, c, ch);
+      return reply(tx, raw, c, ch);
     }
     await deleteRecord(tx, key);
     if (ch.invitation && !ch.native) {

@@ -17,3 +17,8 @@ export function rememberWorkspace(value: unknown): void {
   if (!code) return;
   try { window.localStorage.setItem(REMEMBERED_WORKSPACE_KEY, code); } catch { /* storage unavailable */ }
 }
+
+/** Board 9a318f96: "Remember Organization Code on this browser" unticked, or "Forget this code". */
+export function forgetWorkspace(): void {
+  try { window.localStorage.removeItem(REMEMBERED_WORKSPACE_KEY); } catch { /* storage unavailable */ }
+}

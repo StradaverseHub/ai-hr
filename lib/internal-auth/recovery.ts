@@ -1,6 +1,7 @@
 import {accountAvailable} from './account-state';
 import {settleRecoveryExemption,consumeRecoveryExemption} from './recovery-exemption';
 import { replacePassword,effectivePasswordPolicy } from './password-policy';
+import { passwordRulesView, type PasswordRulesView } from '../password-policy';
 import { randomUUID } from 'node:crypto';
 import {emailLocale,type EmailLocale} from '../email-design/model';
 import {recoveryEmailDesign} from '../email-design/delivery';
@@ -67,6 +68,15 @@ export async function sendInternalRecovery(email: string, context?: { deliveryId
   if(principal?.tenant_id!==binding.tenantId||!principal.app_user_id)throw new AccountEmailDeliveryError('notEligible');
   const design=await recoveryEmailDesign({tenantId:binding.tenantId,userId:principal.app_user_id},binding.locale??'en'),link=`${internalConfig().origin}/reset-password#token=${token}`;
   await sendInternalMail({to:email,...renderEmailDesign(design.document,'recovery',design.locale,{...recoveryEmailContent(link,design.locale),link,buttonLabel:accountEmailAction('recovery',design.locale)},{...design.data,expiry_minutes:'30'})},transport);
+}
+/** Board 9a318f96: the rules for the new password, for the reset page's checklist. A read only: the link is neither
+ * consumed nor rate-charged beyond the route's source budget, and an invalid or used link learns nothing. */
+export async function recoveryPasswordRules(raw: string): Promise<PasswordRulesView> {
+  if (!validOpaque(raw)) throw new InternalAuthError('invalidChallenge');
+  const value = await readRecord<Recovery>(admittedAuthSql, `recovery:${digest(raw)}`);
+  const c = value ? await readRecord<Credential>(admittedAuthSql, `credential:${value.subject}`) : null;
+  if (!value || !c || !accountAvailable(c) || c.version !== value.version) throw new InternalAuthError('invalidChallenge');
+  return passwordRulesView(await effectivePasswordPolicy(admittedAuthSql, c.tenantId), c.username, c.email);
 }
 export async function completeRecovery(raw: string, password: string, code: string) {
   if (!validOpaque(raw)) throw new InternalAuthError('invalidChallenge');

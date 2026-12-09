@@ -16,7 +16,7 @@ describe('Microsoft login choice',()=>{
   fireEvent.change(screen.getByLabelText(en.loginEditorial.workspaceLabel),{target:{value:'second-company'}});
   fireEvent.click(screen.getByRole('button',{name:en.loginEditorial.continueLabel}));
   expect(screen.queryByRole('button',{name:en.internalAuth.microsoft})).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText(en.internalAuth.password),{target:{value:'private-local-password'}});
+  fireEvent.change(await screen.findByLabelText(en.internalAuth.password),{target:{value:'private-local-password'}});
   const button=await screen.findByRole('button',{name:en.internalAuth.microsoft}),form=button.closest('form')!;
   expect(form).toHaveAttribute('action','/login/entra/start');expect(form).toHaveAttribute('method','get');
   expect(Object.fromEntries(new FormData(form))).toEqual({organization:'second-company',returnTo:'/me'});

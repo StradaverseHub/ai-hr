@@ -68,7 +68,7 @@ function usernameOf(value:unknown){
 /** A stable refusal code. Unknown errors keep propagating unchanged (and are redacted by the action). */
 function refusal(error:unknown):never{
  if(error instanceof FirstLoginPasswordError)throw error;
- if(error instanceof InternalAuthError)throw new FirstLoginPasswordError(error.code==='passwordPolicy'?'password-policy':error.code==='conflict'?'conflict':'unavailable');
+ if(error instanceof InternalAuthError)throw new FirstLoginPasswordError(error.code==='passwordPolicy'||error.code==='historyReused'?'password-policy':error.code==='conflict'?'conflict':'unavailable');
  if(error instanceof ManualIdentityError)throw new FirstLoginPasswordError(error.code==='forbidden'?'forbidden':error.code==='conflict'?'conflict':
   error.code==='invalid'?'password-policy':error.code==='target'?'forbidden':'unavailable');
  const text=pgErrorChain(error).map(link=>link.message??'').join(' | ');

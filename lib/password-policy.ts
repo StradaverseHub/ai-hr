@@ -17,13 +17,33 @@ export const NEW_PASSWORD_REQUIREMENTS: PasswordRequirements = {
 };
 /** No requirements means the installed legacy contract remains authoritative until explicit save. */
 export const LEGACY_PASSWORD_REQUIREMENTS: PasswordRequirements = {...NEW_PASSWORD_REQUIREMENTS, minLength:14, maxLength:128, historyEnabled:true, historyCount:100};
-export function passwordMeetsRequirements(password:string, requirements:PasswordRequirements, username='',email='') {
+/** Board 9a318f96: each rule a new password must meet, one owner for the server check below and the sign-in page's
+ * live checklist. `characters` covers what the page cannot list (128 UTF-16 units, 512 bytes, no NUL). */
+export type PasswordRule='minLength'|'maxLength'|'uppercase'|'lowercase'|'numbers'|'special'|'notIdentifier'|'characters';
+export function passwordRuleResults(password:string, requirements:PasswordRequirements, username='',email=''):{rule:PasswordRule;met:boolean}[] {
  const length=Array.from(password).length,lower=password.toLowerCase();
- return length>=requirements.minLength && length<=requirements.maxLength && password.length<=128 &&
-  new TextEncoder().encode(password).length<=512 && !password.includes('\u0000') &&
-  !(username&&lower.includes(username.toLowerCase())) && !(email&&lower.includes(email.toLowerCase())) &&
-  (!requirements.uppercase||/[A-Z]/.test(password)) && (!requirements.lowercase||/[a-z]/.test(password)) &&
-  (!requirements.numbers||/[0-9]/.test(password)) && (!requirements.special||/[^A-Za-z0-9\s]/.test(password));
+ const rules:{rule:PasswordRule;met:boolean}[]=[
+  {rule:'minLength',met:length>=requirements.minLength},{rule:'maxLength',met:length<=requirements.maxLength},
+ ];
+ if(requirements.uppercase)rules.push({rule:'uppercase',met:/[A-Z]/.test(password)});
+ if(requirements.lowercase)rules.push({rule:'lowercase',met:/[a-z]/.test(password)});
+ if(requirements.numbers)rules.push({rule:'numbers',met:/[0-9]/.test(password)});
+ if(requirements.special)rules.push({rule:'special',met:/[^A-Za-z0-9\s]/.test(password)});
+ rules.push({rule:'notIdentifier',met:!(username&&lower.includes(username.toLowerCase()))&&!(email&&lower.includes(email.toLowerCase()))});
+ rules.push({rule:'characters',met:password.length<=128&&new TextEncoder().encode(password).length<=512&&!password.includes('\u0000')});
+ return rules;
+}
+export function passwordMeetsRequirements(password:string, requirements:PasswordRequirements, username='',email='') {
+ return passwordRuleResults(password,requirements,username,email).every(r=>r.met);
+}
+/** What the sign-in page shows a person choosing a new password (board 9a318f96). Sent only once the person is
+ * identified (a matched password, a valid recovery link or invitation), for their own organisation. `history` is the
+ * number of earlier passwords that cannot be reused, 'all' under the legacy contract, or null when history is off. */
+export type PasswordRulesView={requirements:PasswordRequirements;history:number|'all'|null;expiry:{interval:number;unit:'days'|'months'}|null;username:string;email:string};
+export function passwordRulesView(policy:PasswordPolicy,username:string,email:string):PasswordRulesView {
+ const requirements=policy.requirements??LEGACY_PASSWORD_REQUIREMENTS;
+ return {requirements,history:policy.requirements?(policy.requirements.historyEnabled?policy.requirements.historyCount:null):'all',
+  expiry:policy.enabled?{interval:policy.interval,unit:policy.unit}:null,username,email};
 }
 const policySchema = z.object({
   enabled: z.boolean(),

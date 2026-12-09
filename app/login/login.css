@@ -50,6 +50,12 @@
 .login-workspace-entry button { display: grid; place-items: center; width: 3.0625rem; height: 3.0625rem; flex-shrink: 0; border-radius: 50%; background: var(--login-ink); color: #fff; transition: background-color 140ms ease; }
 .login-workspace-entry button:hover:not(:disabled) { background: #47415d; }
 .login-workspace-note { margin: .875rem 0 0; color: #6f6e80; font-size: .6875rem; line-height: 1.6; }
+/* Board 9a318f96: remember / forget the Organization Code, and a wrong-code notice under the entry. */
+.login-workspace-form .login-notice { margin: 1rem 0 0; }
+.login-workspace-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; margin-top: .75rem; }
+.login-workspace-remember { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; color: var(--login-ink); font-size: .8125rem; }
+.login-workspace-remember input { width: 1.125rem; height: 1.125rem; flex-shrink: 0; accent-color: var(--login-ink); }
+.login-workspace-forget { min-height: 2.75rem; color: #37354c; font-size: .8125rem; text-decoration: underline; text-underline-offset: .25rem; }
 .login-next-step { margin-top: 1.9375rem; padding-block: .75rem; color: #656475; font-size: .6875rem; line-height: 1.6; }
 .login-editorial-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-shrink: 0; padding: 1.1875rem 0 2.25rem; border-top: 1px solid #e1e2e7; color: #6b6a7b; font-size: .6875rem; line-height: 1.7; }
 .login-editorial-footer > p { margin: 0; }

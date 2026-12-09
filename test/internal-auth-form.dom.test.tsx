@@ -15,15 +15,19 @@ vi.mock('next/image', () => ({ default: (props: Record<string, unknown>) => <img
 const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => navigation }));
 const fetcher = vi.fn<typeof fetch>();
+// Board 9a318f96: the Organization Code check and the reset page's rules read are their own ports here.
+const resetRules = vi.fn<typeof fetch>(async () => Response.json({ error: 'invalidChallenge' }, { status: 400 }));
+const sideRead = (input: RequestInfo | URL, init?: RequestInit) => String(input).startsWith('/login/entra/options?') ? Promise.resolve(Response.json({ microsoft: false }))
+  : String(input) === '/login/api/organization' ? Promise.resolve(Response.json({ known: true }))
+  : String(input) === '/login/api/reset-rules' ? resetRules(input, init) : null;
 async function view(props: Parameters<typeof InternalAuthForm>[0] = {},locale='en') {
   // Public availability has its own response; auth assertions still observe every credential request.
-  vi.stubGlobal('fetch', (input:RequestInfo|URL,init?:RequestInit)=>String(input).startsWith('/login/entra/options?')
-    ?Promise.resolve(Response.json({microsoft:false})):fetcher(input,init));
+  vi.stubGlobal('fetch', (input:RequestInfo|URL,init?:RequestInit)=>sideRead(input,init)??fetcher(input,init));
   const result = render(<NextIntlClientProvider locale={locale} messages={enBase}><InternalAuthForm organization="alpha" {...props}/></NextIntlClientProvider>);
-  if (!props.mode || props.mode === 'login') await userEvent.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel }));
+  if (!props.mode || props.mode === 'login') { await userEvent.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel })); await screen.findByLabelText(en.internalAuth.username); }
   return result;
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetcher.mockReset(); navigation.replace.mockReset(); window.history.replaceState(null, '', '/'); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetcher.mockReset(); resetRules.mockClear(); navigation.replace.mockReset(); window.history.replaceState(null, '', '/'); window.localStorage.clear(); });
 describe('embedded browser forms', () => {
   it('submits organization + username without exposing credentials in the URL and renders a safe refusal', async () => {
     fetcher.mockResolvedValue(Response.json({ error: 'invalidLogin' }, { status: 401 }));
@@ -140,6 +144,9 @@ describe('embedded browser forms', () => {
     const [url, init] = fetcher.mock.calls[0]; expect(url).toBe('/login/api/reset');
     expect(JSON.parse(String(init?.body))).toMatchObject({ token, code: 'RECOVERY-CODE' });
     expect(window.location.href).not.toContain(token);
+    // Board 9a318f96: the rules read sends the token in a POST body only, never a URL.
+    expect(resetRules).toHaveBeenCalledOnce();expect(resetRules.mock.calls[0][0]).toBe('/login/api/reset-rules');
+    expect(JSON.parse(String(resetRules.mock.calls[0][1]?.body))).toEqual({ token });
   });
   it('a successful sign-in opens AIHR without the browser "Leave site?" prompt', async () => {
     // The shared ActionFeedbackProvider guards beforeunload while an important action is pending. The login
@@ -147,13 +154,12 @@ describe('embedded browser forms', () => {
     const prevented: boolean[] = [];
     const assign = vi.fn(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); prevented.push(event.defaultPrevented); });
     vi.stubGlobal('location', { ...window.location, assign });
-    vi.stubGlobal('fetch', (input:RequestInfo|URL,init?:RequestInit)=>String(input).startsWith('/login/entra/options?')
-      ?Promise.resolve(Response.json({microsoft:false})):fetcher(input,init));
+    vi.stubGlobal('fetch', (input:RequestInfo|URL,init?:RequestInit)=>sideRead(input,init)??fetcher(input,init));
     fetcher.mockResolvedValueOnce(Response.json({ step: 'complete' }));
     render(<NextIntlClientProvider locale="en" messages={enBase}><ActionFeedbackProvider><InternalAuthForm organization="alpha" returnTo="/home"/></ActionFeedbackProvider></NextIntlClientProvider>);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel }));
-    await user.type(screen.getByLabelText(en.internalAuth.username), 'employee');
+    await user.type(await screen.findByLabelText(en.internalAuth.username), 'employee');
     await user.type(screen.getByLabelText(en.internalAuth.password), 'Private fixture password');
     await user.click(screen.getByRole('button', { name: en.internalAuth.signIn }));
     await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/home'));

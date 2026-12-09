@@ -121,7 +121,7 @@ describe('first-time login temporary password (board 179689a3)',()=>{
   await expect(startLogin({organization:'alpha',username:'emp-1042',password:P1,native:false})).rejects.toMatchObject({code:'invalidLogin'});
   // P2 starts a sign-in, which uses it up; the employee stops before finishing.
   const halfway=await startLogin({organization:'alpha',username:'emp-1042',password:P2,native:false});
-  await expect(startLogin({organization:'alpha',username:'emp-1042',password:P2,native:false})).rejects.toMatchObject({code:'invalidLogin'});
+  await expect(startLogin({organization:'alpha',username:'emp-1042',password:P2,native:false})).rejects.toMatchObject({code:'temporaryExpired'});
   expect(await readManagedAccount(group(),userId)).toMatchObject({status:'pending',temporaryPasswordUsed:true});
   await replaceFirstLoginPassword(group(),userId,{password:P3,confirmPassword:P3,hours:168});
   await expect(changeInitialPassword(challenge(halfway),FINAL)).rejects.toMatchObject({code:'invalidChallenge'});
@@ -129,7 +129,7 @@ describe('first-time login temporary password (board 179689a3)',()=>{
   // Expiry: the same password after its end is refused.
   const c=(await credentialByLogin('alpha','emp-1042'))!;
   await writeRecord(client,`credential:${c.subject}`,{...c,temporaryPasswordExpiresAt:Date.now()-1000},c.subject);
-  await expect(startLogin({organization:'alpha',username:'emp-1042',password:P3,native:false})).rejects.toMatchObject({code:'invalidLogin'});
+  await expect(startLogin({organization:'alpha',username:'emp-1042',password:P3,native:false})).rejects.toMatchObject({code:'temporaryExpired'});
   // Mismatch, unsupported lifetimes and policy are refused before anything changes.
   await expectCode(replaceFirstLoginPassword(group(),userId,{password:P1,confirmPassword:P2,hours:24}),'mismatch');
   await expectCode(replaceFirstLoginPassword(group(),userId,{password:P1,confirmPassword:P1,hours:48}),'invalid');
@@ -263,7 +263,7 @@ describe('first-time login temporary password (board 179689a3)',()=>{
   await savePasswordPolicy(group(),{enabled:false,interval:90,unit:'days',requirements:{...NEW_PASSWORD_REQUIREMENTS,lockoutEnabled:true,failedAttempts:2}},0);
   const {personId}=await pendingPerson();await setFirst(personId);
   for(let i=0;i<2;i++)await expect(startLogin({organization:'alpha',username:'emp-1042',password:'wrong guess',native:false})).rejects.toMatchObject({code:'invalidLogin'});
-  await expect(startLogin({organization:'alpha',username:'emp-1042',password:P1,native:false})).rejects.toMatchObject({code:'invalidLogin'});
+  await expect(startLogin({organization:'alpha',username:'emp-1042',password:P1,native:false})).rejects.toMatchObject({code:'accountUnavailable'});
   expect(typeof (await readManagedAccount(group(),await loginOf(personId))).lockedAt).toBe('number');
   const second=await pendingPerson('EMP-1060');await setFirst(second.personId,'emp-1060');
   await savePasswordPolicy(group(),{enabled:false,interval:90,unit:'days',requirements:{...NEW_PASSWORD_REQUIREMENTS,lockoutEnabled:false}},1);
