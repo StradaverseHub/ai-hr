@@ -151,7 +151,8 @@ describe('Security Center > Users account directory at group scale (migration 87
   // Some of the region's people also work elsewhere, or hold a role elsewhere, and are left out for its administrator.
   expect(Object.keys(cross).length).toBeGreaterThan(0);
   expect(logins.filter(l=>l.expected&&l.companies.some(c=>regionCompanies.includes(c))&&!(l.id in cross)).length).toBeGreaterThan(0);
- },180_000);
+  // 9.7 s in focused run 48116770069, almost all of it the previous per-login reader (4 x 1,002 locking calls); about 3x.
+ },30_000);
 
  it('reads the whole list in one statement, the same for 25 logins as for every login',async()=>{
   const small=await observeStatements(()=>readManagedAccountDirectory(fixture.personas.group,ids().slice(0,25)));
@@ -164,7 +165,7 @@ describe('Security Center > Users account directory at group scale (migration 87
   expect(large.statements.length).toBe(small.statements.length);
   expect(Object.keys(large.result).length).toBeGreaterThan(800);
   console.log('ACCOUNT_DIRECTORY '+JSON.stringify({logins:logins.length,returned:Object.keys(large.result).length,statements:large.statements.length,ms:Math.round(large.ms)}));
- },60_000);
+ });
 
  it('takes no advisory or row lock, and is not blocked by an Access configuration editor',async()=>{
   const lockProbe=(read:(tx:Tx)=>Promise<unknown>)=>withTenant(fixture.personas.group,async tx=>{
@@ -188,7 +189,7 @@ describe('Security Center > Users account directory at group scale (migration 87
     new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('directory read waited on the Access configuration lock')),15_000);})]).finally(()=>clearTimeout(timer));
    expect(Object.keys(read).length).toBeGreaterThan(800);
   });
- },60_000);
+ });
 
  it('returns nothing to a non-administrator, another provider or an empty or malformed list',async()=>{
   const login=logins.find(l=>l.expected&&l.personId)!;
