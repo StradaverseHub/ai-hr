@@ -429,7 +429,7 @@
     "attendanceClock": "இணைய நேரப் பதிவு",
     "attendanceRecords": "பதிவுகள்",
     "myRecords": "வருகை கண்ணோட்டம்",
-    "attendanceRequest": "வருகை முரண்பாடு",
+    "attendanceRequest": "விதிவிலக்கு கோரிக்கை",
     "planOvertime": "சுய கூடுதல் நேரம்",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
     "myAttendanceRequestStatus": "எனது கோரிக்கை",
@@ -4903,7 +4903,7 @@
       "cancel": "ரத்து",
       "reject": "நிராகரி",
       "rejectedSaved": "கோரிக்கை நிராகரிக்கப்பட்டது.",
-      "noApplications": "இந்த ஊழியருக்கும் தேதிக்கும் வருகை முரண்பாட்டுக் கோரிக்கைகள் இல்லை.",
+      "noApplications": "இந்த ஊழியருக்கும் தேதிக்கும் விதிவிலக்கு கோரிக்கைகள் இல்லை.",
       "detected": "கண்டறியப்பட்டது: {type}. இது கணக்கிடப்பட்ட நிலை; சமர்ப்பித்த கோரிக்கைகளிலிருந்து தனியானது.",
       "saveFailed": "சேமிப்பை உறுதிப்படுத்த முடியவில்லை. மீண்டும் முயலும் முன் நாளைப் புதுப்பிக்கவும்."
     },
@@ -4925,7 +4925,7 @@
     "daySecClock": "நேரப் பதிவுத் தரவு",
     "daySecClockBreak": "பதிவு தேதி மற்றும் இடைவேளை நேரம்",
     "daySecEmployee": "ஊழியர் தகவல்",
-    "daySecIrregular": "வருகை முரண்பாடு",
+    "daySecIrregular": "விதிவிலக்கு கோரிக்கை",
     "daySecOt": "கூடுதல் நேரம்",
     "daySecShift": "பணிமுறை விவரங்கள்",
     "dayShiftLabel": "பணிமுறை",
@@ -5812,7 +5812,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "வருகை முரண்பாடு",
+    "attendanceRequest": "விதிவிலக்கு கோரிக்கை",
     "requestsDescription": "வருகைத் திருத்தம் அல்லது கூடுதல் நேரக் கோரிக்கையைச் சமர்ப்பிக்கவும். ஒவ்வொன்றும் உங்கள் அனுமதியாளரிடம் செல்லும்.",
     "overtimeRequest": "கூடுதல் நேரக் கோரிக்கை",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -29577,7 +29577,7 @@
   },
   "attendanceWorkflow": {
     "title": "ஒப்புதல் பணிப்பாய்வு",
-    "subtitle": "வருகை முறைகேடு மற்றும் சொந்த கூடுதல் நேரத்திற்குத் தனித்தனி ஒப்புதல் வார்ப்புருக்களை அமைக்கவும்.",
+    "subtitle": "விதிவிலக்கு கோரிக்கை மற்றும் சொந்த கூடுதல் நேரத்திற்குத் தனித்தனி ஒப்புதல் வார்ப்புருக்களை அமைக்கவும்.",
     "backSettings": "வருகை அமைப்புகளுக்குத் திரும்பு",
     "back": "பணிப்பாய்வுகளுக்குத் திரும்பு",
     "create": "பணிப்பாய்வை உருவாக்கு",
@@ -29634,7 +29634,7 @@
     "all": "அனைத்தும்",
     "or": "அல்லது",
     "types": {
-      "irregularity": "வருகை முரண்பாடு",
+      "irregularity": "விதிவிலக்கு கோரிக்கை",
       "self_overtime": "சுய கூடுதல் நேரம்"
     },
     "alternativeHelp": "தகுதியுள்ள எந்த ஒப்புதலாளரும் இந்தக் கட்டத்தை முடிக்கலாம். தகுதியுள்ளவர் இல்லையென்றால், மனிதவளப் பிரிவு பணிப்பாய்வைச் சேமிக்கலாம். பாதிக்கப்பட்ட பணியாளர்கள் செல்லுபடியான வழி கிடைத்த பிறகு கோரிக்கையைச் சமர்ப்பிக்கலாம்.",
@@ -29878,7 +29878,7 @@
   },
   "attendanceHistory": {
     "title": "விண்ணப்ப வரலாறு",
-    "subtitle": "உங்கள் அணுகல் வரம்பில் உள்ள வருகை முறைகேடு மற்றும் சொந்த கூடுதல் நேர விண்ணப்பங்களைப் பார்க்கவும்.",
+    "subtitle": "உங்கள் அணுகல் வரம்பில் உள்ள விதிவிலக்கு கோரிக்கை மற்றும் சொந்த கூடுதல் நேர விண்ணப்பங்களைப் பார்க்கவும்.",
     "company": "நிறுவனம்",
     "department": "துறை",
     "businessUnit": "வணிக அலகு",
@@ -29943,7 +29943,7 @@
     "assigned": "நியமிக்கப்பட்ட ஒப்புதல் வழங்குநர்",
     "actualActor": "உண்மையான செயற்பாட்டாளர்",
     "types": {
-      "irregularity": "வருகை முரண்பாடு",
+      "irregularity": "விதிவிலக்கு கோரிக்கை",
       "self_overtime": "சுய கூடுதல் நேரம்"
     },
     "statuses": {
@@ -43758,7 +43758,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "சார்பாக கோரிக்கை",
-    "requestHelp": "ஊழியரைத் தேர்ந்தெடுத்து, வழக்கமான திரைகளில் அவருக்காக வருகை முறைகேடு அல்லது சுய கூடுதல் நேரத்தைச் சமர்ப்பிக்கவும். கோரிக்கை அவரது சொந்த பணிப்பாய்வு மற்றும் ஒப்புதலாளர்களைப் பின்பற்றும்.",
+    "requestHelp": "ஊழியரைத் தேர்ந்தெடுத்து, வழக்கமான திரைகளில் அவருக்காக விதிவிலக்கு கோரிக்கை அல்லது சுய கூடுதல் நேரத்தைச் சமர்ப்பிக்கவும். கோரிக்கை அவரது சொந்த பணிப்பாய்வு மற்றும் ஒப்புதலாளர்களைப் பின்பற்றும்.",
     "approveTitle": "சார்பாக ஒப்புதல்",
     "approveHelp": "நிலுவையில் உள்ள வருகைக் கோரிக்கைகளை நீங்கள் கையாள வேண்டிய நியமிக்கப்பட்ட ஒப்புதலாளரைத் தேர்ந்தெடுக்கவும்.",
     "approveListHelp": "{name} அவர்களுக்காகக் காத்திருக்கும், அவர் சார்பாக நீங்கள் முடிவெடுக்கக்கூடிய கோரிக்கைகள்.",
@@ -43775,7 +43775,7 @@
     "department": "துறை",
     "changeEmployee": "ஊழியரை மாற்று",
     "chooseCategory": "நீங்கள் எதைச் சமர்ப்பிக்க விரும்புகிறீர்கள்?",
-    "irregularity": "வருகை முறைகேடு",
+    "irregularity": "விதிவிலக்கு கோரிக்கை",
     "irregularityHelp": "ஊழியரின் சொந்த நாட்களுக்கான விடுபட்ட அல்லது தவறான நேரப் பதிவுகள், குறைந்த மணிநேரம் அல்லது வருகையின்மை.",
     "selfOvertime": "சுய கூடுதல் நேரம்",
     "selfOvertimeHelp": "ஊழியரின் சொந்த அட்டவணைக் குழு மற்றும் கூடுதல் நேர விதிகளின் கீழ் கூடுதல் நேரத்தைத் திட்டமிடவும் அல்லது கோரவும்.",

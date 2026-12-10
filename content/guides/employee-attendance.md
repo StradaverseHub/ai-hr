@@ -15,7 +15,7 @@ The mobile live experience can also offer clocking. A design preview demonstrate
 
 ## Missed punch or correction
 
-1. Open [Attendance requests](/attendance/requests).
+1. Open [Exception Request](/attendance/requests).
 2. Select the request type offered, the date and the correct times or details.
 3. Explain the change and submit.
 4. Follow it under [Request status](/attendance/request-status). Your request does not immediately replace the attendance record; approval is required where configured.

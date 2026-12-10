@@ -429,7 +429,7 @@
     "attendanceClock": "网页打卡",
     "attendanceRecords": "记录",
     "myRecords": "考勤概览",
-    "attendanceRequest": "考勤异常",
+    "attendanceRequest": "例外申请",
     "planOvertime": "自助加班",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
     "myAttendanceRequestStatus": "我的申请",
@@ -4903,7 +4903,7 @@
       "cancel": "取消",
       "reject": "拒绝",
       "rejectedSaved": "申请已拒绝。",
-      "noApplications": "此员工在该日期没有异常申请。",
+      "noApplications": "此员工在该日期没有例外申请。",
       "detected": "检测到：{type}。这是计算出的情况，与已提交的申请不同。",
       "saveFailed": "无法确认保存。请刷新该日期后重试。"
     },
@@ -4925,7 +4925,7 @@
     "daySecClock": "打卡数据",
     "daySecClockBreak": "打卡日期与休息时间",
     "daySecEmployee": "员工信息",
-    "daySecIrregular": "考勤异常",
+    "daySecIrregular": "例外申请",
     "daySecOt": "加班",
     "daySecShift": "班次详情",
     "dayShiftLabel": "班次",
@@ -5812,7 +5812,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "考勤异常",
+    "attendanceRequest": "例外申请",
     "requestsDescription": "提交考勤更正或加班申请。每项申请都会送交您的审批人。",
     "overtimeRequest": "加班申请",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -29577,7 +29577,7 @@
   },
   "attendanceWorkflow": {
     "title": "审批流程",
-    "subtitle": "分别为考勤异常和个人加班配置独立的审批模板。",
+    "subtitle": "分别为例外申请和个人加班配置独立的审批模板。",
     "backSettings": "返回考勤设置",
     "back": "返回审批流程",
     "create": "创建审批流程",
@@ -29634,7 +29634,7 @@
     "all": "全部",
     "or": "或",
     "types": {
-      "irregularity": "考勤异常",
+      "irregularity": "例外申请",
       "self_overtime": "自助加班"
     },
     "alternativeHelp": "任一符合条件的审批人都可以完成此阶段。如果没有符合条件的审批人，人力资源部门仍可保存流程，受影响的员工需等到审批路径有效后才能提交。",
@@ -29878,7 +29878,7 @@
   },
   "attendanceHistory": {
     "title": "申请历史",
-    "subtitle": "查看访问范围内的考勤异常和个人加班申请。",
+    "subtitle": "查看访问范围内的例外申请和个人加班申请。",
     "company": "公司",
     "department": "部门",
     "businessUnit": "业务单位",
@@ -29943,7 +29943,7 @@
     "assigned": "指定审批人",
     "actualActor": "实际操作人",
     "types": {
-      "irregularity": "考勤异常",
+      "irregularity": "例外申请",
       "self_overtime": "自助加班"
     },
     "statuses": {
@@ -43758,7 +43758,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "代为申请",
-    "requestHelp": "选择员工，然后在常用页面为其提交考勤异常或自报加班。申请将遵循该员工自己的工作流程和审批人。",
+    "requestHelp": "选择员工，然后在常用页面为其提交例外申请或自报加班。申请将遵循该员工自己的工作流程和审批人。",
     "approveTitle": "代为审批",
     "approveHelp": "选择您需要代为处理其待审批考勤申请的指定审批人。",
     "approveListHelp": "等待 {name} 审批、您可代为决定的申请。",
@@ -43775,7 +43775,7 @@
     "department": "部门",
     "changeEmployee": "更换员工",
     "chooseCategory": "您要提交哪类申请？",
-    "irregularity": "考勤异常",
+    "irregularity": "例外申请",
     "irregularityHelp": "员工本人日期的缺失或错误打卡、工时不足或缺勤。",
     "selfOvertime": "自报加班",
     "selfOvertimeHelp": "按员工本人的排班组和加班规则计划或申报加班。",

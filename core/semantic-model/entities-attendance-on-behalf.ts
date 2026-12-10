@@ -35,12 +35,12 @@ const owners=['core/attendance-on-behalf.ts#canActOnBehalf','core/attendance-on-
 
 export const ATTENDANCE_ON_BEHALF_ENTITIES:readonly SemanticEntity[]=freeze([
  {id:'attendance_on_behalf_subject',label:'Request On Behalf employees',
-  meaning:'For people who may file attendance requests for others: the employees listed on Attendance › Request On Behalf, the ones this person may file an Attendance Irregularity or Self Overtime request for. They are employees of companies the person administers as HR, or people beneath them in their own reporting line, and only where the person holds the request-on-behalf permission. A request filed for someone follows that employee\'s own approval workflow.',
+  meaning:'For people who may file attendance requests for others: the employees listed on Attendance › Request On Behalf, the ones this person may file an Exception Request or Self Overtime request for. They are employees of companies the person administers as HR, or people beneath them in their own reporting line, and only where the person holds the request-on-behalf permission. A request filed for someone follows that employee\'s own approval workflow.',
   module:'attendance',sensitivity:'ordinary',audience:'admin',rls:'visible_employments',owners:[...owners],
   ruleVersion:null,relations:[],page:ATTENDANCE_REQUEST_ON_BEHALF_PAGE,
   fields:[people('One row per employee, in the page\'s own order (Employee ID, then name). Empty when there is nobody to list.'),more,provenanceField]},
  {id:'attendance_on_behalf_approver',label:'Approve On Behalf approvers',
-  meaning:'For people who may decide attendance requests for others: the designated approvers listed on Attendance › Approve On Behalf, the ones whose waiting Attendance Irregularity and Self Overtime requests this person may approve or reject for them. They are approvers in companies the person administers as HR, or people beneath them in their own reporting line, and only where the person holds the approve-on-behalf permission. A decision made for someone is recorded as made on their behalf.',
+  meaning:'For people who may decide attendance requests for others: the designated approvers listed on Attendance › Approve On Behalf, the ones whose waiting Exception Request and Self Overtime requests this person may approve or reject for them. They are approvers in companies the person administers as HR, or people beneath them in their own reporting line, and only where the person holds the approve-on-behalf permission. A decision made for someone is recorded as made on their behalf.',
   module:'attendance',sensitivity:'ordinary',audience:'admin',rls:'visible_employments',owners:[...owners],
   ruleVersion:null,relations:[],page:ATTENDANCE_APPROVE_ON_BEHALF_PAGE,
   fields:[people('One row per designated approver, in the page\'s own order (Employee ID, then name). Empty when there is nobody to list.'),more,provenanceField]},
@@ -48,7 +48,7 @@ export const ATTENDANCE_ON_BEHALF_ENTITIES:readonly SemanticEntity[]=freeze([
 
 export const ATTENDANCE_ON_BEHALF_READS:readonly SemanticRead[]=freeze([
  {name:'attendance_on_behalf_subjects',entity:'attendance_on_behalf_subject',
-  purpose:'Only for people who may file attendance requests for others: the employees this person may file an Attendance Irregularity or Self Overtime request for, as the first page of Attendance › Request On Behalf lists them, with each one\'s company, department and position. Read only: requests are filed on that page, by the person, never here.',
+  purpose:'Only for people who may file attendance requests for others: the employees this person may file an Exception Request or Self Overtime request for, as the first page of Attendance › Request On Behalf lists them, with each one\'s company, department and position. Read only: requests are filed on that page, by the person, never here.',
   input:[]},
  {name:'attendance_on_behalf_approvers',entity:'attendance_on_behalf_approver',
   purpose:'Only for people who may decide attendance requests for others: the designated approvers this person may approve or reject waiting attendance requests for, as the first page of Attendance › Approve On Behalf lists them, with each one\'s company, department and position. Read only: decisions are made on that page, by the person, never here.',

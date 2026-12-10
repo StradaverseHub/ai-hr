@@ -109,7 +109,7 @@ export function validateAttendanceWorkflow(input: AttendanceWorkflowInput): Atte
     if(!/^[A-Za-z0-9_-]{1,40}$/.test(code))throw new AttendanceWorkflowError('invalid','Workflow Code must contain 1 to 40 letters, digits, underscores or hyphens.');
     if(!name||name.length>120)throw new AttendanceWorkflowError('invalid','Enter a Workflow Name up to 120 characters.');
     if((input.description?.length??0)>1000)throw new AttendanceWorkflowError('invalid','Description must be 1000 characters or fewer.');
-    if(!ATTENDANCE_APPLICATION_TYPES.includes(input.applicationType))throw new AttendanceWorkflowError('invalid','Select Attendance Irregularity or Self Overtime.');
+    if(!ATTENDANCE_APPLICATION_TYPES.includes(input.applicationType))throw new AttendanceWorkflowError('invalid','Select Exception Request or Self Overtime.');
     if(!Number.isInteger(input.priority)||input.priority<0||input.priority>9999)throw new AttendanceWorkflowError('invalid','Priority must be a whole number from 0 to 9999.');
     input={...input,code,name};
     const routingVersion = input.routingVersion ?? 1;

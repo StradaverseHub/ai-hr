@@ -429,7 +429,7 @@
     "attendanceClock": "Web Clocking",
     "attendanceRecords": "Records",
     "myRecords": "Attendance Overview",
-    "attendanceRequest": "Attendance Irregularity",
+    "attendanceRequest": "Exception Request",
     "planOvertime": "Self Overtime",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
     "myAttendanceRequestStatus": "My Request",
@@ -4903,7 +4903,7 @@
       "cancel": "Cancel",
       "reject": "Reject",
       "rejectedSaved": "Request rejected.",
-      "noApplications": "No irregularity requests for this employee and date.",
+      "noApplications": "No exception requests for this employee and date.",
       "detected": "Detected: {type}. This is a calculated condition, separate from submitted requests.",
       "saveFailed": "The save could not be confirmed. Reload the day before trying again."
     },
@@ -4925,7 +4925,7 @@
     "daySecClock": "Clock data",
     "daySecClockBreak": "Clock date and break time",
     "daySecEmployee": "Employee information",
-    "daySecIrregular": "Attendance irregularity",
+    "daySecIrregular": "Exception Request",
     "daySecOt": "Overtime",
     "daySecShift": "Shift details",
     "dayShiftLabel": "Shift",
@@ -5812,7 +5812,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "Attendance Irregularity",
+    "attendanceRequest": "Exception Request",
     "requestsDescription": "File an attendance correction or overtime request. Each one goes to your approver.",
     "overtimeRequest": "Overtime Request",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -29577,7 +29577,7 @@
   },
   "attendanceWorkflow": {
     "title": "Approval Workflow",
-    "subtitle": "Configure independent approval templates for Attendance Irregularity and Self Overtime.",
+    "subtitle": "Configure independent approval templates for Exception Request and Self Overtime.",
     "backSettings": "Back to Attendance Settings",
     "back": "Back to workflows",
     "create": "Create workflow",
@@ -29634,7 +29634,7 @@
     "all": "All",
     "or": "or",
     "types": {
-      "irregularity": "Attendance Irregularity",
+      "irregularity": "Exception Request",
       "self_overtime": "Self Overtime"
     },
     "alternativeHelp": "Any eligible approver can complete an any-one stage. If no eligible approver is available, HR can still save the workflow and affected employees must wait for a valid route before submitting.",
@@ -29878,7 +29878,7 @@
   },
   "attendanceHistory": {
     "title": "Application History",
-    "subtitle": "Review Attendance Irregularity and Self Overtime applications within your access.",
+    "subtitle": "Review Exception Request and Self Overtime applications within your access.",
     "company": "Company",
     "department": "Department",
     "businessUnit": "Business Unit",
@@ -29943,7 +29943,7 @@
     "assigned": "Assigned approver",
     "actualActor": "Actual actor",
     "types": {
-      "irregularity": "Attendance Irregularity",
+      "irregularity": "Exception Request",
       "self_overtime": "Self Overtime"
     },
     "statuses": {
@@ -43758,7 +43758,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "Request On Behalf",
-    "requestHelp": "Choose the employee, then file Attendance Irregularity or Self Overtime for them on the usual screens. The request follows their own workflow and approvers.",
+    "requestHelp": "Choose the employee, then file an Exception Request or Self Overtime for them on the usual screens. The request follows their own workflow and approvers.",
     "approveTitle": "Approve On Behalf",
     "approveHelp": "Choose the designated approver whose pending attendance requests you need to handle.",
     "approveListHelp": "Requests waiting for {name} that you may decide on their behalf.",
@@ -43775,7 +43775,7 @@
     "department": "Department",
     "changeEmployee": "Change employee",
     "chooseCategory": "What would you like to file?",
-    "irregularity": "Attendance Irregularity",
+    "irregularity": "Exception Request",
     "irregularityHelp": "Missing or wrong clock times, short hours or absence, for the employee's own days.",
     "selfOvertime": "Self Overtime",
     "selfOvertimeHelp": "Plan or claim overtime under the employee's own Schedule Group and overtime rules.",

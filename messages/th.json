@@ -429,7 +429,7 @@
     "attendanceClock": "ลงเวลาผ่านเว็บ",
     "attendanceRecords": "บันทึก",
     "myRecords": "ภาพรวมการลงเวลา",
-    "attendanceRequest": "ความผิดปกติของการเข้างาน",
+    "attendanceRequest": "คำขอข้อยกเว้น",
     "planOvertime": "ล่วงเวลาด้วยตนเอง",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
     "myAttendanceRequestStatus": "คำขอของฉัน",
@@ -4903,7 +4903,7 @@
       "cancel": "ยกเลิก",
       "reject": "ปฏิเสธ",
       "rejectedSaved": "ปฏิเสธคำขอแล้ว",
-      "noApplications": "ไม่มีคำขอแก้ไขความผิดปกติของพนักงานในวันนี้",
+      "noApplications": "ไม่มีคำขอข้อยกเว้นของพนักงานในวันนี้",
       "detected": "ตรวจพบ: {type} เป็นผลการคำนวณแยกจากคำขอที่ส่ง",
       "saveFailed": "ยืนยันการบันทึกไม่ได้ โปรดโหลดวันนี้ใหม่ก่อนลองอีกครั้ง"
     },
@@ -4925,7 +4925,7 @@
     "daySecClock": "ข้อมูลการลงเวลา",
     "daySecClockBreak": "วันที่ลงเวลาและเวลาพัก",
     "daySecEmployee": "ข้อมูลพนักงาน",
-    "daySecIrregular": "ความผิดปกติของการลงเวลา",
+    "daySecIrregular": "คำขอข้อยกเว้น",
     "daySecOt": "ล่วงเวลา",
     "daySecShift": "รายละเอียดกะ",
     "dayShiftLabel": "กะ",
@@ -5812,7 +5812,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "ความผิดปกติของการเข้างาน",
+    "attendanceRequest": "คำขอข้อยกเว้น",
     "requestsDescription": "ยื่นคำขอแก้ไขเวลาทำงานหรือคำขอทำงานล่วงเวลา แต่ละคำขอจะส่งไปยังผู้อนุมัติของคุณ",
     "overtimeRequest": "คำขอทำงานล่วงเวลา",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -29577,7 +29577,7 @@
   },
   "attendanceWorkflow": {
     "title": "เวิร์กโฟลว์การอนุมัติ",
-    "subtitle": "ตั้งค่าแม่แบบการอนุมัติแยกสำหรับความผิดปกติในการลงเวลาและการทำงานล่วงเวลาของตนเอง",
+    "subtitle": "ตั้งค่าแม่แบบการอนุมัติแยกสำหรับคำขอข้อยกเว้นและการทำงานล่วงเวลาของตนเอง",
     "backSettings": "กลับไปการตั้งค่าการลงเวลา",
     "back": "กลับไปเวิร์กโฟลว์",
     "create": "สร้างเวิร์กโฟลว์",
@@ -29634,7 +29634,7 @@
     "all": "ทั้งหมด",
     "or": "หรือ",
     "types": {
-      "irregularity": "ความผิดปกติของการเข้างาน",
+      "irregularity": "คำขอข้อยกเว้น",
       "self_overtime": "ล่วงเวลาด้วยตนเอง"
     },
     "alternativeHelp": "ผู้อนุมัติที่มีสิทธิ์คนใดก็ได้สามารถดำเนินการขั้นตอนนี้ให้เสร็จสิ้น หากไม่มีผู้อนุมัติที่มีสิทธิ์ HR ยังบันทึกขั้นตอนได้ และพนักงานที่ได้รับผลกระทบต้องรอให้เส้นทางอนุมัติใช้งานได้ก่อนส่งคำขอ",
@@ -29878,7 +29878,7 @@
   },
   "attendanceHistory": {
     "title": "ประวัติคำขอ",
-    "subtitle": "ตรวจสอบคำขอความผิดปกติในการลงเวลาและการทำงานล่วงเวลาของตนเองภายในสิทธิ์ของคุณ",
+    "subtitle": "ตรวจสอบคำขอข้อยกเว้นและคำขอทำงานล่วงเวลาของตนเองภายในสิทธิ์ของคุณ",
     "company": "บริษัท",
     "department": "แผนก",
     "businessUnit": "หน่วยธุรกิจ",
@@ -29943,7 +29943,7 @@
     "assigned": "ผู้อนุมัติที่กำหนด",
     "actualActor": "ผู้ดำเนินการจริง",
     "types": {
-      "irregularity": "ความผิดปกติของการเข้างาน",
+      "irregularity": "คำขอข้อยกเว้น",
       "self_overtime": "ล่วงเวลาด้วยตนเอง"
     },
     "statuses": {
@@ -43758,7 +43758,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "ยื่นคำขอแทน",
-    "requestHelp": "เลือกพนักงาน แล้วยื่นความผิดปกติของการเข้างานหรือการทำงานล่วงเวลาให้เขาบนหน้าจอเดิม คำขอจะเป็นไปตามเวิร์กโฟลว์และผู้อนุมัติของพนักงานผู้นั้น",
+    "requestHelp": "เลือกพนักงาน แล้วยื่นคำขอข้อยกเว้นหรือการทำงานล่วงเวลาให้เขาบนหน้าจอเดิม คำขอจะเป็นไปตามเวิร์กโฟลว์และผู้อนุมัติของพนักงานผู้นั้น",
     "approveTitle": "อนุมัติแทน",
     "approveHelp": "เลือกผู้อนุมัติที่กำหนดซึ่งคุณต้องจัดการคำขอการเข้างานที่รออยู่",
     "approveListHelp": "คำขอที่รอ {name} ซึ่งคุณสามารถตัดสินใจแทนได้",
@@ -43775,7 +43775,7 @@
     "department": "แผนก",
     "changeEmployee": "เปลี่ยนพนักงาน",
     "chooseCategory": "คุณต้องการยื่นคำขอประเภทใด",
-    "irregularity": "ความผิดปกติของการเข้างาน",
+    "irregularity": "คำขอข้อยกเว้น",
     "irregularityHelp": "เวลาเข้าออกที่ขาดหายหรือผิด ชั่วโมงไม่ครบ หรือการขาดงาน ในวันของพนักงานเอง",
     "selfOvertime": "การทำงานล่วงเวลาด้วยตนเอง",
     "selfOvertimeHelp": "วางแผนหรือขอการทำงานล่วงเวลาตามกลุ่มตารางงานและกฎการทำงานล่วงเวลาของพนักงานเอง",

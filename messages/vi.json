@@ -429,7 +429,7 @@
     "attendanceClock": "Chấm công trên web",
     "attendanceRecords": "Hồ sơ",
     "myRecords": "Tổng quan chấm công",
-    "attendanceRequest": "Bất thường chấm công",
+    "attendanceRequest": "Yêu cầu ngoại lệ",
     "planOvertime": "Tự đăng ký làm thêm giờ",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
     "myAttendanceRequestStatus": "Đề nghị của tôi",
@@ -4903,7 +4903,7 @@
       "cancel": "Hủy",
       "reject": "Từ chối",
       "rejectedSaved": "Đã từ chối yêu cầu.",
-      "noApplications": "Không có yêu cầu bất thường cho nhân viên và ngày này.",
+      "noApplications": "Không có yêu cầu ngoại lệ cho nhân viên và ngày này.",
       "detected": "Phát hiện: {type}. Đây là trạng thái tính toán, tách biệt với yêu cầu đã gửi.",
       "saveFailed": "Không thể xác nhận lưu. Tải lại ngày trước khi thử lại."
     },
@@ -4925,7 +4925,7 @@
     "daySecClock": "Dữ liệu chấm công",
     "daySecClockBreak": "Ngày chấm công và thời gian nghỉ",
     "daySecEmployee": "Thông tin nhân viên",
-    "daySecIrregular": "Bất thường chấm công",
+    "daySecIrregular": "Yêu cầu ngoại lệ",
     "daySecOt": "Tăng ca",
     "daySecShift": "Chi tiết ca",
     "dayShiftLabel": "Ca",
@@ -5812,7 +5812,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "Bất thường chấm công",
+    "attendanceRequest": "Yêu cầu ngoại lệ",
     "requestsDescription": "Gửi yêu cầu điều chỉnh chấm công hoặc tăng ca. Mỗi yêu cầu sẽ được chuyển đến người phê duyệt của bạn.",
     "overtimeRequest": "Yêu cầu tăng ca",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -29577,7 +29577,7 @@
   },
   "attendanceWorkflow": {
     "title": "Quy trình phê duyệt",
-    "subtitle": "Cấu hình mẫu phê duyệt riêng cho Bất thường chấm công và Làm thêm giờ cá nhân.",
+    "subtitle": "Cấu hình mẫu phê duyệt riêng cho Yêu cầu ngoại lệ và Làm thêm giờ cá nhân.",
     "backSettings": "Quay lại Cài đặt chấm công",
     "back": "Quay lại quy trình",
     "create": "Tạo quy trình",
@@ -29634,7 +29634,7 @@
     "all": "Tất cả",
     "or": "hoặc",
     "types": {
-      "irregularity": "Bất thường chấm công",
+      "irregularity": "Yêu cầu ngoại lệ",
       "self_overtime": "Tự đăng ký làm thêm giờ"
     },
     "alternativeHelp": "Bất kỳ người phê duyệt đủ điều kiện nào cũng có thể hoàn tất bước này. Nếu không có người phù hợp, nhân sự vẫn có thể lưu quy trình và nhân viên bị ảnh hưởng cần chờ đến khi có tuyến phê duyệt hợp lệ mới gửi yêu cầu.",
@@ -29878,7 +29878,7 @@
   },
   "attendanceHistory": {
     "title": "Lịch sử đơn",
-    "subtitle": "Xem đơn Bất thường chấm công và Làm thêm giờ cá nhân trong phạm vi truy cập của bạn.",
+    "subtitle": "Xem Yêu cầu ngoại lệ và đơn Làm thêm giờ cá nhân trong phạm vi truy cập của bạn.",
     "company": "Công ty",
     "department": "Phòng ban",
     "businessUnit": "Đơn vị kinh doanh",
@@ -29943,7 +29943,7 @@
     "assigned": "Người phê duyệt được chỉ định",
     "actualActor": "Người thực hiện thực tế",
     "types": {
-      "irregularity": "Bất thường chấm công",
+      "irregularity": "Yêu cầu ngoại lệ",
       "self_overtime": "Tự đăng ký làm thêm giờ"
     },
     "statuses": {
@@ -43758,7 +43758,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "Gửi yêu cầu thay",
-    "requestHelp": "Chọn nhân viên, sau đó gửi Bất thường chấm công hoặc Tự khai làm thêm giờ cho họ trên các màn hình thông thường. Yêu cầu theo quy trình và người phê duyệt của chính họ.",
+    "requestHelp": "Chọn nhân viên, sau đó gửi Yêu cầu ngoại lệ hoặc Tự khai làm thêm giờ cho họ trên các màn hình thông thường. Yêu cầu theo quy trình và người phê duyệt của chính họ.",
     "approveTitle": "Phê duyệt thay",
     "approveHelp": "Chọn người phê duyệt được chỉ định có các yêu cầu chấm công đang chờ mà bạn cần xử lý.",
     "approveListHelp": "Các yêu cầu đang chờ {name} mà bạn có thể quyết định thay họ.",
@@ -43775,7 +43775,7 @@
     "department": "Phòng ban",
     "changeEmployee": "Đổi nhân viên",
     "chooseCategory": "Bạn muốn gửi loại yêu cầu nào?",
-    "irregularity": "Bất thường chấm công",
+    "irregularity": "Yêu cầu ngoại lệ",
     "irregularityHelp": "Giờ chấm công thiếu hoặc sai, thiếu giờ hoặc vắng mặt, trong các ngày của chính nhân viên.",
     "selfOvertime": "Tự khai làm thêm giờ",
     "selfOvertimeHelp": "Lập kế hoạch hoặc khai làm thêm giờ theo Nhóm lịch và quy tắc làm thêm giờ của chính nhân viên.",

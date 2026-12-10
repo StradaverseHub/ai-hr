@@ -429,7 +429,7 @@
     "attendanceClock": "Pendaftaran Masa Web",
     "attendanceRecords": "Rekod",
     "myRecords": "Ringkasan Kehadiran",
-    "attendanceRequest": "Ketidakteraturan Kehadiran",
+    "attendanceRequest": "Permohonan Pengecualian",
     "planOvertime": "Kerja Lebih Masa Sendiri",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
     "myAttendanceRequestStatus": "Permohonan Saya",
@@ -4903,7 +4903,7 @@
       "cancel": "Batal",
       "reject": "Tolak",
       "rejectedSaved": "Permohonan ditolak.",
-      "noApplications": "Tiada permohonan ketidakaturan bagi pekerja dan tarikh ini.",
+      "noApplications": "Tiada permohonan pengecualian bagi pekerja dan tarikh ini.",
       "detected": "Dikesan: {type}. Ini keadaan yang dikira, berasingan daripada permohonan dihantar.",
       "saveFailed": "Simpanan tidak dapat disahkan. Muat semula hari sebelum mencuba lagi."
     },
@@ -4925,7 +4925,7 @@
     "daySecClock": "Data pendaftaran masa",
     "daySecClockBreak": "Tarikh jam dan waktu rehat",
     "daySecEmployee": "Maklumat pekerja",
-    "daySecIrregular": "Ketidakteraturan kehadiran",
+    "daySecIrregular": "Permohonan Pengecualian",
     "daySecOt": "Kerja lebih masa",
     "daySecShift": "Butiran syif",
     "dayShiftLabel": "Syif",
@@ -5812,7 +5812,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "Ketidakteraturan Kehadiran",
+    "attendanceRequest": "Permohonan Pengecualian",
     "requestsDescription": "Hantar permohonan pembetulan kehadiran atau kerja lebih masa. Setiap satu dihantar kepada pelulus anda.",
     "overtimeRequest": "Permohonan Kerja Lebih Masa",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -29577,7 +29577,7 @@
   },
   "attendanceWorkflow": {
     "title": "Aliran Kerja Kelulusan",
-    "subtitle": "Konfigurasikan templat kelulusan berasingan untuk Ketidakaturan Kehadiran dan Kerja Lebih Masa Sendiri.",
+    "subtitle": "Konfigurasikan templat kelulusan berasingan untuk Permohonan Pengecualian dan Kerja Lebih Masa Sendiri.",
     "backSettings": "Kembali ke Tetapan Kehadiran",
     "back": "Kembali ke aliran kerja",
     "create": "Cipta aliran kerja",
@@ -29634,7 +29634,7 @@
     "all": "Semua",
     "or": "atau",
     "types": {
-      "irregularity": "Ketidakteraturan Kehadiran",
+      "irregularity": "Permohonan Pengecualian",
       "self_overtime": "Kerja Lebih Masa Sendiri"
     },
     "alternativeHelp": "Mana-mana pelulus yang layak boleh menyelesaikan peringkat ini. Jika tiada pelulus yang layak, HR masih boleh menyimpan aliran kerja dan pekerja yang terjejas perlu menunggu laluan yang sah sebelum menghantar permohonan.",
@@ -29878,7 +29878,7 @@
   },
   "attendanceHistory": {
     "title": "Sejarah Permohonan",
-    "subtitle": "Semak permohonan Ketidakaturan Kehadiran dan Kerja Lebih Masa Sendiri dalam skop akses anda.",
+    "subtitle": "Semak Permohonan Pengecualian dan permohonan Kerja Lebih Masa Sendiri dalam skop akses anda.",
     "company": "Syarikat",
     "department": "Jabatan",
     "businessUnit": "Unit Perniagaan",
@@ -29943,7 +29943,7 @@
     "assigned": "Pelulus ditetapkan",
     "actualActor": "Pelaku sebenar",
     "types": {
-      "irregularity": "Ketidakteraturan Kehadiran",
+      "irregularity": "Permohonan Pengecualian",
       "self_overtime": "Kerja Lebih Masa Sendiri"
     },
     "statuses": {
@@ -43758,7 +43758,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "Mohon Bagi Pihak",
-    "requestHelp": "Pilih pekerja, kemudian failkan Ketidakaturan Kehadiran atau Lebih Masa Sendiri untuk mereka pada skrin biasa. Permohonan mengikut aliran kerja dan pelulus mereka sendiri.",
+    "requestHelp": "Pilih pekerja, kemudian failkan Permohonan Pengecualian atau Lebih Masa Sendiri untuk mereka pada skrin biasa. Permohonan mengikut aliran kerja dan pelulus mereka sendiri.",
     "approveTitle": "Lulus Bagi Pihak",
     "approveHelp": "Pilih pelulus yang ditetapkan yang permohonan kehadiran belum selesainya perlu anda uruskan.",
     "approveListHelp": "Permohonan yang menunggu {name} yang boleh anda putuskan bagi pihak mereka.",
@@ -43775,7 +43775,7 @@
     "department": "Jabatan",
     "changeEmployee": "Tukar pekerja",
     "chooseCategory": "Apakah yang ingin anda failkan?",
-    "irregularity": "Ketidakaturan Kehadiran",
+    "irregularity": "Permohonan Pengecualian",
     "irregularityHelp": "Waktu jam yang tiada atau salah, jam kurang atau ketidakhadiran, untuk hari pekerja itu sendiri.",
     "selfOvertime": "Lebih Masa Sendiri",
     "selfOvertimeHelp": "Rancang atau tuntut lebih masa di bawah Kumpulan Jadual dan peraturan lebih masa pekerja itu sendiri.",
