@@ -95,6 +95,9 @@ export function applyAccessConfigurationCommand(
       const same=(row:AccessSnapshot['memberships'][number])=>row.userId===command.userId&&row.groupId===command.groupId&&row.companyId===command.companyId;
       after.memberships=[...after.memberships.filter(row=>!same(row)),...(command.enabled?[{userId:command.userId,groupId:command.groupId,companyId:command.companyId}]:[])];
     }else{
+      // Board a9cfdca9: a role that still has members is refused as `assigned` before the grant ceiling, so the
+      // answer names the reason the person can act on, whatever capabilities the group carries. Nothing is written.
+      if(command.kind==='retireGroup'&&!group.systemAdministrator&&before.memberships.some(row=>row.groupId===group.id))throw new AccessPermissionError('assigned');
       ceiling(group.grants);
       if(command.kind==='replaceGroupGrants'){
         if(!group.systemAdministrator&&command.grants.some(grant=>grant.capabilityId==='access.system_admin'))throw new AccessPermissionError('invalid');
