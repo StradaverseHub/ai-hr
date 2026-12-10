@@ -270,7 +270,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/claims/reimbursements','admin',null],['/admin/holidays','admin',null],['/admin/holidays/groups','admin',null],
  ['/admin/holidays/groups/new','admin',null],['/admin/holidays/replacements','admin',null],['/admin/job-descriptions','admin',null],
  ['/admin/job-descriptions/configuration','admin',null],['/admin/job-descriptions/new','admin',null],['/admin/leave','admin',null],
- ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/approval-chains','admin',null],
+ ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],
  ['/admin/leave-config/balance-health','admin',null],['/admin/leave-config/bf-import','admin',null],
  ['/admin/leave-config/company-rules','admin',null],['/admin/leave-config/data-import','admin',null],
  ['/admin/leave-config/earned-accrual','admin',null],['/admin/leave-config/entitlement-tables','admin',null],
