@@ -170,7 +170,7 @@ describe('Mid-Year slice 5: the cards (hand-cased)', () => {
   it('within a category the current level comes before the next level, whatever the seq (app.py 23305)', () => {
     const w = worldOf(base());
     const a11 = w.assignments.find((a) => Number(a.id) === 11)!, a12 = w.assignments.find((a) => Number(a.id) === 12)!;
-    a11.seq = 9; a12.seq = 0;
+    (a11 as { seq: unknown }).seq = 9; (a12 as { seq: unknown }).seq = 0;
     const ids = m.tcAssignmentsFor(w, 5, 1).map((r) => Number(r.assignment.id));
     expect(ids.indexOf(11)).toBeLessThan(ids.indexOf(12));
   });

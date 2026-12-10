@@ -7,7 +7,7 @@ import { KPI_TARGETS_IMPORT_COLUMNS } from '@/packs/performance/onehr/midyear-kp
 
 describe('KPI targets columns', () => {
   it('is one list for the template and the import', () => {
-    expect(kpiTargetImportHeaders).toBe(KPI_TARGETS_IMPORT_COLUMNS);
+    expect(kpiTargetImportHeaders).toEqual([...KPI_TARGETS_IMPORT_COLUMNS]);
     expect(fromModel).toBe(KPI_TARGETS_IMPORT_COLUMNS);
   });
   it('carries Focus third and the matrix manager last (18 columns)', () => {

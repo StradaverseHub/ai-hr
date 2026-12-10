@@ -363,3 +363,19 @@ the super admin's; a database backup is taken first and Apply is refused if it f
 
 Ability rows (applied as two: `performance.kpi_import.view` for steps 1-3 read only, `performance.kpi_import.act` for stage, Quality acknowledgement, decisions and Apply; super_admin, tenant):
 Write routes to classify (ADMIN_ACCESS_MAP equivalent): stage, quality_ok, decide, apply: super only; unclassified = super.
+
+## Slice 9: the leader agents' system prompts (words only)
+No new route, tool, ability, role or `UROLE_MODULES` row: the prompts are pure functions of typed facts and read no database.
+- `midyear-team-prompt.ts`: the line manager / leader team chat (`_journey_team_agent_system` app.py 86747,
+  `_journey_team_stage_task` 86352, `_journey_team_next_stage`, `_team_all_done`, and `_journey_team_profiles`' projection 86561).
+  One prompt serves the line manager, HOD, BU CEO, BG CEO and Group Chief views; the caller passes the view and tier.
+- `midyear-leader-prompt.ts`: HOD Department Review (`_dept_review_system` 102879), the calibration assistant
+  (`_pm_calib_assist_system` 103017), Grade H (`_gh_agent_system` 196292) and their pure helpers.
+- Who is in a roster or profile list is the caller's ONE batched, already-scoped read (OneHR: the review's people, plus a
+  line manager's direct reports only on `TEAM_DIRECT_STAGES`; a BU CEO sees their unit only). The prompt only words it.
+- Privacy by construction: no input type has a past-talent-status or Total-KPI-score field; rows (reports, profiles,
+  rosters) are copied by named field, and a test injects a stray field on every row and shows it never reaches the prompt.
+  The BU / BG CEO's `past_talent` tool line is words only, as `test_past_talent` allows. 360 rater data is never an input.
+- The model never submits, locks or moves a band unasked: lock / approve stay "only on an explicit ask", as OneHR.
+- `AGENT_SCOPE_GUARD` and `LIST_REPLY_RULE` end every chat prompt; the journey variants of the leader prompts omit them, as OneHR.
+- The KPI targets template now reads OneHR's 18 columns (Focus third) from one list, `midyear-kpi-import-columns.ts`.
