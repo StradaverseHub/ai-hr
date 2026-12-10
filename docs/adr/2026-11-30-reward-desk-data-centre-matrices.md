@@ -392,3 +392,47 @@ save or close is one statement after the writable check; the upload preview is o
 upload's Save admits a job (the writes run in the worker's chunk transactions). Recorded in
 `test/reward-data-centre-read-budget.test.ts`. The change-log read rule asks the case-list question for `er_case` rows once
 per statement (ADR 0181 per-statement form; `test/reward-er-cases-8410-policy-timing.test.ts`); its library-viewer question goes through `app.reward_config_change_library_reader()`, so `app.reward_config_library_viewer()` stays an application call in no policy (5620). Tests: `test/reward-er-cases-db.test.ts`, `test/reward-er-cases-model.test.ts`.
+
+## Amendment, 8 December 2026: headcount from employee records (board 6035dd7a)
+
+Owner-approved plan (board 6035dd7a, revision 1), migration `8590_reward_branch_headcount`. It amends point 1 of the
+5 December amendment (boards 36a2e10b + a40dcebd): Data Centre is no longer the only source of a person's YER Branch.
+
+1. **A person's YER Branch.** Their live Data Centre value for the reward year first; else the live row of their own
+   company in that year's Branch performance rating table whose code (or System Labels value) is the Branch on their
+   employee record (`employment.org_branch`); a code match wins over a System Labels match. Nothing is stored: the
+   default is read at every count and price. Data Centre stays the place to set or override it, and segments stay Data
+   Centre's alone. `app.reward_branch_people(year, date)` is the one set-based reader of this rule.
+2. **Who is counted.** "Branch-factor companies" are the companies with at least one live row in the year's table.
+   Headcount counts, per row, the employments of the row's company that are active on the count date (hired by then, not
+   voided or import-pending, no resignation, last working or termination date before it), the company being the one on
+   that date (`assignment.company_id`, else `employment.company_id`: the employment-company rule), whose YER Branch is
+   the row. The count date is 31 December of the reward year, or today in Kuala Lumpur (the HR date owner) before then,
+   shown as "Provisional"; from 31 December it is "Final".
+3. **Bonus-eligible** is headcount minus the people outside their company's branch-factor review of the year, or who
+   fail its basics (the YER population rule: left, serving notice, not confirmed by the review's cut-off, senior plan,
+   EC confidential), or who have an active IR / ER case for the year. It is blank while the company has no branch-factor
+   review for the year (the dates come from the review). No second copy of the engine's eligibility is made.
+4. **Reconciliation.** Branch headcount + untagged people = every active employee of the branch-factor companies. A
+   Data Centre value naming another company's branch counts on neither side, so the line turns red and lists them.
+   "Branches with no employees" counts only rows whose computed headcount is 0.
+5. **One rule everywhere.** The YER Branch section of Data Centre lists every active employee of the branch-factor
+   companies (no review needed to tag people), shows the default from the employee record and counts as missing only a
+   person with neither value (or no segment); the review's pricing (`app.reward_unit_branch_facts`) and the Cycle
+   readiness D05 and M05 use the same YER Branch.
+6. **Names in the side panel** follow the YER Branch section exactly (`app.reward_yer_scope`): maintainers see everyone,
+   a PBP only the people of their released reviews' companies (the Data check rule); anyone else who can open the table
+   sees the numbers only. No new role or right.
+7. **Activity.** A YER Branch save or copy records, with the changed people, each branch whose headcount it moved
+   (before and after), read in the same transaction before and after the write.
+8. **Accepted gap.** A change of the Branch on an employee record (New Event, Information correction, a scheduled
+   movement) is not an Activity event here and does not move an open review's revision: its figures are read from the
+   tables each time, so they follow the record, but a form opened before the change is not refused. After 31 December
+   such a change can still move a "Final" number unless that person's YER Branch is set in Data Centre, which fixes it
+   for the year. Hooking the movement writers is out of scope.
+
+Read budgets: the Branch factors tab stays one read for the table (the count is in the same statement; budget
+unchanged). The side panel's action (`branchHeadcountPeopleAction`) has its own budget: one statement after the session.
+The YER Branch save and copy read the headcount inside their definer (no extra statement). Tests:
+`test/reward-branch-headcount-db.test.ts`, `test/reward-branch-rating-table.dom.test.tsx`,
+`test/reward-yer-branch-card.dom.test.tsx`, `test/reward-cycle-readiness.test.ts`, `test/reward-data-centre-read-budget.test.ts`.

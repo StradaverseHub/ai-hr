@@ -1,6 +1,6 @@
 /** Board a9cfdca9 — Security Center › Role / User Groups (first slice) against the real restricted runtime.
  *
- * Proves, with the actual access owner (migration 8530) and the real pages:
+ * Proves, with the actual access owner (migration 8830) and the real pages:
  *  - delete refusal: a default role group ('builtIn') and a group with a direct or role-derived member ('assigned') are
  *    refused by the reducer and independently by raw SQL; an unassigned custom group is retired and audited;
  *  - hierarchy: Edit without View for the same scope is refused ('requiresView'); the pair saves;

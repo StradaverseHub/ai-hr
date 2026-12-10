@@ -82,7 +82,7 @@ describe('delete refusal',()=>{
   expect(roleGroupDeletable({...group,systemAdministrator:true},null,[])).toBe(false);
   expect(roleGroupKind(group,undefined)).toBe('unknown');expect(roleGroupKind({systemAdministrator:true},'system_administrator')).toBe('protected');
  });
- it('parses the owner role keys strictly and tolerates their absence before migration 8530',()=>{
+ it('parses the owner role keys strictly and tolerates their absence before migration 8830',()=>{
   const s=snapshot(),base={users:s.users.map(u=>({id:u.id,label:'Fictional'})),companies:[...evidence.knownCompanyIds].map(c=>({id:c,label:'Fictional company'})),history:[]};
   const ids=evidence.knownCompanyIds;
   expect(parseAccessEditorMetadata(base,s,ids).groupRoles).toBeUndefined();

@@ -4,7 +4,7 @@ import {ROLE_GROUP_KEYS,type RoleGroupKey} from './access-role-matrix';
 export const accessEditorOperations=['initialized','createGroup','renameGroup','retireGroup','replaceGroupGrants','setMembership','setOverride'] as const;
 export type AccessEditorOperation=(typeof accessEditorOperations)[number];
 export type AccessEditorChoice={id:string;label:string};
-/** groupRoles is absent before migration 8530: callers then treat every group kind as unknown and offer no Delete. */
+/** groupRoles is absent before migration 8830: callers then treat every group kind as unknown and offer no Delete. */
 export type AccessEditorMetadata={users:AccessEditorChoice[];companies:AccessEditorChoice[];history:{id:string;at:string;actorId:string|null;operation:AccessEditorOperation}[];groupRoles?:Record<string,RoleGroupKey|null>};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);

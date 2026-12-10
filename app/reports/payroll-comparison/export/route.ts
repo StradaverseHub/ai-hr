@@ -2,6 +2,7 @@ import {getTranslations} from 'next-intl/server';
 import {getSession} from '@/lib/session';
 import {isAdmin} from '@/lib/authz';
 import {allowedCompanies} from '@/core/read';
+import {isRoleCovered} from '@/core/admin-company-scope';
 import {getScopeIds} from '@/lib/scope';
 import {runPayrollComparisonReport,recordPayrollComparisonRun,ReportAccessError} from '@/core/custom-reports';
 import {MasterReportAccessError} from '@/core/employee-master-access';
@@ -11,7 +12,7 @@ export async function GET(request:Request){
   const s=await getSession();if(!isAdmin(s))return new Response('Forbidden',{status:403});
   const url=new URL(request.url),id=url.searchParams.get('id'),format=url.searchParams.get('format');
   if(!id||!['pdf','xlsx'].includes(format??''))return new Response('Choose a payroll comparison and PDF or Excel.',{status:400});
-  const allowed=await allowedCompanies(s),scope=id==='reconciliation'?allowed.map(company=>company.id):await getScopeIds(allowed.map(company=>company.id));
+  const allowed=(await allowedCompanies(s)).filter(isRoleCovered),scope=id==='reconciliation'?allowed.map(company=>company.id):await getScopeIds(allowed.map(company=>company.id));
   const filters=Object.fromEntries([...url.searchParams].filter(([key])=>key!=='id'&&key!=='format'));
   try{
     const run=await runPayrollComparisonReport(s,scope,{id,filters,verb:'export'});
