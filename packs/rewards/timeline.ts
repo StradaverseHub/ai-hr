@@ -17,7 +17,7 @@ export * from './timeline-model';
  * One owner per fact: the six approval steps' due (end) dates stay in reward_cycle_setting.settings.due (the cycle) and
  * reward_calendar (one company), their planned starts in settings.start and reward_calendar.*_start (saved through the
  * existing setting / company route owners in packs/rewards/organisation.ts); a step's display name and place, and every
- * added activity and milestone, in reward_cycle_timeline_item (migration 8580, definers only).
+ * added activity and milestone, in reward_cycle_timeline_item (migration 8880, definers only).
  *
  * Authority: reading as Organisation & route (app.reward_org_view_allowed) or Cycle readiness; every command Group
  * Rewards configuration (app.reward_org_edit_allowed: not while viewing as someone else), re-checked by the definer,

@@ -1,6 +1,6 @@
 # Organisation & route: an editable cycle timeline (board 0015f666)
 
-Status: accepted (owner-approved plan, 8 December 2026). Migration `8580_reward_cycle_timeline`.
+Status: accepted (owner-approved plan, 8 December 2026). Migration `8880_reward_cycle_timeline`.
 
 ## Context
 

@@ -1,6 +1,7 @@
 -- Board 0015f666 — Organisation & route: an editable cycle timeline (docs/adr/2026-12-08-reward-cycle-timeline.md).
 -- Applies as the restricted ai_hr_owner. Builds on 7960 (cycle settings, company route dates), 8270 (the settings
--- check) and 8570 (the Companies grid).
+-- check) and 8870 (the Companies grid). Renumbered from 8580 on 10 December 2026 (owner decision of 8 December 2026);
+-- its restated bodies are unchanged on main 897b778ff8.
 --  1. reward_calendar gains nullable planned start dates per step (bu_start .. payroll_start): a company's own start,
 --     NULL = the cycle's start (settings.start), else the previous step's due date. No existing row is written.
 --  2. reward_cycle_timeline_item: the cycle's own activities and milestones, and the display name and place of the six

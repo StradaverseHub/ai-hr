@@ -1,4 +1,4 @@
-/** Board 27025296 — the Organisation & route Companies grid against the database (migration 8570,
+/** Board 27025296 — the Organisation & route Companies grid against the database (migration 8870,
  * packs/rewards/organisation.ts saveRewardOrgGrid), on the v42 fixture (test/helpers/reward-desk-v42-fixture.ts: four
  * companies, each in its own Business Unit, reviews returned to the Company CEO (A), with the BU CEO (B), approved (C)
  * and with Group Rewards (D)). Fictional data only. It proves:

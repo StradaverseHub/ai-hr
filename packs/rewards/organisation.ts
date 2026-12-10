@@ -26,7 +26,7 @@ export * from './organisation-model';
  * One owner per fact: named seats in reward_org_seat; cycle settings in reward_cycle_setting; per-company route dates in
  * reward_calendar; PAT in reward_pat_version through the PAT Inputs owner (saveRewardPatBatch, the same versions, checks
  * and change log); bonus structure per company and reward year in reward_company_bonus_structure (board 27025296,
- * migration 8570: absent = the Standard matrix; a company with a review keeps its bound library's structure); business
+ * migration 8870: absent = the Standard matrix; a company with a review keeps its bound library's structure); business
  * unit mapping in the review and Employee Core's Group structure (read only here); Access names in reward_member.
  *
  * Board 3ce28eef: the companies are the reward year's one list (app.reward_year_companies, migration 8170: the Group

@@ -9,7 +9,9 @@ import {copyYerAction,saveYerRowAction} from './yer-actions';
 import {YerUpload} from './yer-upload';
 import {dataCentreHref,type DataCentreSearch} from './href';
 
-/** Board a40dcebd — Data Centre › Data sets › YER Branch, shown only when the reward year has branch-factor reviews.
+/** Board a40dcebd — Data Centre › Data sets › YER Branch, shown when the reward year has branch-factor reviews or rows
+ * in the Branch performance rating table (6035dd7a: every active employee of those companies is listed, review or not,
+ * and a person without a Data Centre value shows the branch on their employee record when it is a live row).
  * The summary ("YER Branch for 2026: 412 of 418 bonus-eligible employees assigned · 6 missing"), the filters (company,
  * YER Branch, segment, missing only, name or ID), one keyset page of people with their HR branch (Employee Core, for
  * reference), YER Branch, bonus segment, source and last change, a row edit (a reason once the company form has
@@ -57,7 +59,9 @@ export async function YerBranchCard({view,sp,year,tag,tab='up'}:{view:RewardYerV
    <thead><tr className="border-b border-border text-left text-xs uppercase tracking-[0.08em] text-muted-foreground">
     {['employee','company','hrBranch','branch','segment','sourceCol','updated',...(manage?['']:[])].map((c,i)=><th key={i} scope="col" className="px-2 py-2">{c?t(`yer.${c}`):''}</th>)}</tr></thead>
    <tbody className="divide-y divide-border">{view.rows.map(r=>{
-    const missingRow=!r.branchId||r.branchArchived||!r.segment;
+    // 6035dd7a: without a Data Centre value, the branch on the employee record (when it is a live row of the person's
+    // company) is the YER Branch, shown as such; only a person with neither (or without a segment) is missing.
+    const dcBranch=!!r.branchId&&!r.branchArchived,missingRow=(!dcBranch&&!r.defaultBranchId)||!r.segment;
     if(manage&&sp.yedit===r.employmentId)return<tr key={r.employmentId} className="bg-primary/5"><td colSpan={8} className="px-2 py-3">
      <ActionNavigateForm action={saveYerRowAction} className="flex flex-wrap items-end gap-2" data-yer-edit>
       <input type="hidden" name="back" value={back}/><input type="hidden" name="year" value={year}/><input type="hidden" name="employmentId" value={r.employmentId}/>
@@ -71,7 +75,8 @@ export async function YerBranchCard({view,sp,year,tag,tab='up'}:{view:RewardYerV
     return<tr key={r.employmentId} className={missingRow?'bg-red-50/40 dark:bg-red-500/5':''} data-yer-row={r.employeeCode??r.employmentId}>
      <td className="px-2 py-2"><span className="block">{r.name}</span><span className="text-xs text-muted-foreground">{r.employeeCode}</span></td>
      <td className="px-2 py-2">{r.company}</td><td className="px-2 py-2 text-muted-foreground">{r.hrBranch??'—'}</td>
-     <td className="px-2 py-2">{r.branchId&&!r.branchArchived?`${r.branchCode} · ${r.branchName}`:missing(r.branchArchived?t('yer.archivedBranch',{code:r.branchCode??''}):t('yer.missingValue'))}</td>
+     <td className="px-2 py-2">{dcBranch?`${r.branchCode} · ${r.branchName}`:r.defaultBranchId?<><span className="block">{r.defaultBranchCode} · {r.defaultBranchName}</span><span className="text-xs text-muted-foreground" data-yer-default>{t('yer.fromRecord')}</span></>
+      :missing(r.branchArchived?t('yer.archivedBranch',{code:r.branchCode??''}):t('yer.missingValue'))}</td>
      <td className="px-2 py-2">{r.segment?t(`yer.segments.${r.segment as typeof BRANCH_SEGMENTS[number]}`):missing(t('yer.missingValue'))}</td>
      <td className="px-2 py-2">{source(r)}</td>
      <td className="px-2 py-2 text-xs text-muted-foreground">{r.updatedAt?`${r.updatedByName??t('yer.someone')} · ${day(r.updatedAt)}`:'—'}</td>

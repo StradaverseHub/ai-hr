@@ -1,6 +1,8 @@
 /** One dated company-to-organisation owner. SQL owns approval, snapshots, staging and publication. */
 import {sql} from 'drizzle-orm';
+import {randomUUID} from 'node:crypto';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
+import {BULK_JOB_BEING_INSTALLED,BulkJobError,bulkJobAdmissionReadinessTx,enqueueBulkJobTx} from './bulk-job';
 import {refreshOrganisationAdmission} from '../lib/internal-auth/organisation-admission';
 import {isCalendarDate} from '../lib/calendar-date';
 import {contractPostingHistorySourceTx,assertContractPostingHistoryWriteTx} from './contract-posting-history-source';
@@ -11,7 +13,12 @@ export type CompanyOrganisationRunInput={kind:'mapping'|'restructure'|'retag';co
 /** A run as the 2126 run view shows it. Board bdaae643: 8230 added the retired Organization page change ('business_unit',
  * one company per run) and 'closed' (a proposal closed without publication, e.g. when the page was removed); both stay
  * as history and the legacy decide/process refuse a closed run. */
-export type CompanyOrganisationRun={id:string;kind:CompanyOrganisationRunInput['kind']|'business_unit';effectiveOn:string;state:'prepared'|'approved'|'staging'|'published'|'stale'|'rejected'|'closed';digest:string;requestedBy:string;checkedBy:string|null;counts:{total:number;changed:number;unchanged:number;skipped:number;failed:number;staged:number};companyIds:string[];structure?:{companyId:string;company:string;before:CompanyOrganisationTags;after:CompanyOrganisationTags;beforeDisplay:Record<string,string|null>;afterDisplay:Record<string,string|null>}[];failure:string|null;canApprove:boolean;canProcess:boolean};
+export type CompanyOrganisationRun={id:string;kind:CompanyOrganisationRunInput['kind']|'business_unit';effectiveOn:string;state:'prepared'|'approved'|'staging'|'publishing'|'published'|'stale'|'rejected'|'closed';digest:string;requestedBy:string;checkedBy:string|null;counts:{total:number;changed:number;unchanged:number;skipped:number;failed:number;staged:number};companyIds:string[];structure?:{companyId:string;company:string;before:CompanyOrganisationTags;after:CompanyOrganisationTags;beforeDisplay:Record<string,string|null>;afterDisplay:Record<string,string|null>}[];failure:string|null;canApprove:boolean;canProcess:boolean;
+ /** Board 87757bca (8630): the background publication, when Publish started one. 'publishing' while it updates employees. */
+ publication?:CompanyOrganisationPublication|null;publishBlocked?:boolean};
+/** Progress of a background publication (migration 8630). total/updated/failed count the employees whose tags change. */
+export type CompanyOrganisationPublication={status:'queued'|'running'|'stopped'|'finished';attempt:number;startedAt:string;finishedAt:string|null;total:number;updated:number;failed:number;canRetry:boolean;
+ failures:{employmentId:string;employee:string;employeeCode:string|null;company:string;reason:string|null}[]};
 function day(value:string){if(!isCalendarDate(value))throw Error('Choose a valid organisation effective date.');return value;}
 export async function deriveCompanyOrganisationTx(tx:Tx,_ctx:SessionContext,p:{companyId:string;asOf:string}):Promise<CompanyOrganisationTags>{
  const source=contractPostingHistorySourceTx(tx);
@@ -56,11 +63,56 @@ export async function processCompanyOrganisationRun(ctx:SessionContext,id:string
  for(const item of rows)await projectEmploymentOrganisationAssignmentTx(tx,ctx,{employmentId:item.employment_id,effectiveOn:item.effective_on,trigger:'restructure'});
  const [published]=await tx.execute<{run:CompanyOrganisationRun}>(sql`select app.finish_company_organisation_publication(${id}::uuid) run`);return published.run;
 });}
+/** Board 87757bca — the background publication kind (migration 8630, core/company-organisation-publication-job.ts, default lane). */
+export const COMPANY_ORGANISATION_PUBLICATION_JOB='company_organisation_publication';
+/** A Publish or Retry the database refused without changing anything: 'worker' (no background worker is running),
+ * 'busy' (another Group structure publication is still updating employees), 'stale' (the source changed, so the run is
+ * now stale) or 'nothing' (no employee is left to update). */
+export class CompanyOrganisationPublishError extends Error{constructor(readonly code:'worker'|'busy'|'stale'|'nothing'){super(`company-organisation-publish:${code}`);this.name='CompanyOrganisationPublishError';}}
+/** Queue the background job in the caller's transaction and link it to the publication the definer started or reopened.
+ * Refused before any write when no live worker serves the kind (nothing is queued that nothing can run). */
+async function publicationReadyTx(tx:Tx){
+ const readiness=await bulkJobAdmissionReadinessTx(tx,COMPANY_ORGANISATION_PUBLICATION_JOB);
+ if(readiness==='installing')throw new BulkJobError(BULK_JOB_BEING_INSTALLED,503);
+ if(readiness==='waiting')throw new CompanyOrganisationPublishError('worker');
+}
+async function queuePublicationTx(tx:Tx,ctx:SessionContext,id:string,companyIds:readonly string[]){
+ const {row}=await enqueueBulkJobTx(tx,ctx,{kind:COMPANY_ORGANISATION_PUBLICATION_JOB,operationKey:randomUUID(),companyIds,input:{runId:id}});
+ await tx.execute(sql`select app.company_organisation_publication_job(${id}::uuid,${row.id}::uuid)`);
+ return row.id;
+}
+/** Board 87757bca — Publish: one command. The doer's authority, the checker and the frozen source are checked as the old
+ * Continue checked them; the dated mapping applies from its effective date at once, and each changed employee is
+ * brought in line by the background job queued in the same transaction. Returns at once. */
+export async function publishCompanyOrganisationRun(ctx:SessionContext,id:string):Promise<'started'|'stale'|'published'>{await refreshOrganisationAdmission(ctx,id);return withTenant(ctx,async tx=>{
+ await publicationReadyTx(tx);
+ const [row]=await tx.execute<{started:{outcome:'started'|'stale'|'busy'|'published';companyIds?:string[]}}>(sql`select app.company_organisation_publication_start(${id}::uuid) as started`);
+ const {outcome,companyIds}=row.started;
+ if(outcome==='busy')throw new CompanyOrganisationPublishError('busy');
+ // 'stale': the stale marking commits, as the old Continue's did, and the run shows it. 'published': nothing to do.
+ if(outcome==='started')await queuePublicationTx(tx,ctx,id,companyIds??[]);
+ return outcome;
+});}
+/** Board 87757bca — Retry failed employees (or a stopped job's remaining employees): a new job for only those. */
+export async function retryCompanyOrganisationPublication(ctx:SessionContext,id:string):Promise<void>{await refreshOrganisationAdmission(ctx,id);return withTenant(ctx,async tx=>{
+ await publicationReadyTx(tx);
+ const [row]=await tx.execute<{retry:{outcome:'retry'|'busy'|'nothing';companyIds?:string[]}}>(sql`select app.company_organisation_publication_retry(${id}::uuid) as retry`);
+ if(row.retry.outcome!=='retry')throw new CompanyOrganisationPublishError(row.retry.outcome);
+ await queuePublicationTx(tx,ctx,id,row.retry.companyIds??[]);
+});}
 export async function companyOrganisationRuns(ctx:SessionContext){await refreshOrganisationAdmission(ctx);
  const ids=await withTenant(ctx,tx=>tx.execute<{id:string}>(sql`select id from company_organisation_run where tenant_id=app.current_tenant_id() order by created_at desc,id limit 30`));
  for(const {id} of ids)await refreshOrganisationAdmission(ctx,id);
  return withTenant(ctx,async tx=>{
  const rows=await tx.execute<{run:CompanyOrganisationRun}>(sql`select app.company_organisation_run_view(id) run from company_organisation_run where tenant_id=app.current_tenant_id() order by created_at desc,id limit 30`);return rows.map(row=>row.run);
+});}
+export type CompanyOrganisationExportRow={employment_id:string;employee:string;employee_code:string|null;company_id:string;company:string;status:string;before_tags:CompanyOrganisationTags;after_tags:CompanyOrganisationTags;before_labels:Record<string,string|null>;after_labels:Record<string,string|null>;outcome:string;reason:string|null};
+/** Board 87757bca — Download complete report: the run and every frozen row, admitted once, the rows in one statement
+ * (no OFFSET pages, no per-page admission). Same rows and order as the paged report. */
+export async function companyOrganisationRunExport(ctx:SessionContext,id:string){await refreshOrganisationAdmission(ctx,id);return withTenant(ctx,async tx=>{
+ const [head]=await tx.execute<{run:CompanyOrganisationRun}>(sql`select app.company_organisation_run_view(${id}::uuid) as run`);
+ const rows=await tx.execute<CompanyOrganisationExportRow>(sql`select * from app.company_organisation_run_report_rows(${id}::uuid)`);
+ return {run:head.run,rows:[...rows]};
 });}
 export async function companyOrganisationRunReport(ctx:SessionContext,id:string,offset=0){await refreshOrganisationAdmission(ctx,id);return withTenant(ctx,async tx=>{
  const [row]=await tx.execute<{report:{run:CompanyOrganisationRun;rows:{employmentId:string;employee:string;employeeCode:string|null;companyId:string;company:string;projectionOn:string|null;beforeDisplay:Record<string,string|null>;afterDisplay:Record<string,string|null>;status:string;before:CompanyOrganisationTags;after:CompanyOrganisationTags;outcome:string;reason:string|null}[];hasMore:boolean}}>(sql`select app.company_organisation_run_report(${id}::uuid,${Math.max(0,Math.floor(offset))},100) report`);return row.report;

@@ -2,9 +2,13 @@
 -- Organization page (docs/adr/2026-12-08-reward-org-companies-grid.md). Applies as the restricted ai_hr_owner.
 -- New: one table (RLS on, no policy, no application grant: definers only, the 7630 pattern), two functions. Restated with
 -- CREATE OR REPLACE, each with only its marked changes (signatures, SECURITY, search paths and grants kept):
--- app.reward_org_employee_search (7960), app.reward_org_route, app.reward_org_seat_set, app.reward_org_readiness_facts,
--- app.reward_org_delete_company (8170), app.reward_config_create_planned_unit (8430), app.reward_cycle_company_facts (8190),
--- app.reward_branch_ratings (8290) and app.reward_cycle_readiness (8410). Purpose-owned functions are not replaced.
+-- app.reward_org_employee_search (7960 + 8510), app.reward_org_route, app.reward_org_seat_set (8170 + 8510),
+-- app.reward_org_readiness_facts, app.reward_org_delete_company (8170), app.reward_config_create_planned_unit (8430 + 8490),
+-- app.reward_cycle_company_facts (8190 + 8510), app.reward_branch_ratings(integer,date) (8590) and
+-- app.reward_cycle_readiness (8590). Each is main's current body (renumbered from 8570 on 10 December 2026 and
+-- regenerated on main 897b778ff8): every 8490 / 8510 voided-employment filter and the 8590 branch headcount reads are
+-- kept; 8590's one-argument app.reward_branch_ratings(integer) is not restated (it still answers with the two-argument
+-- read). Purpose-owned functions are not replaced.
 -- No existing row changes and no backfill: a company without a bonus structure row is on the Standard matrix (or, with a
 -- review, its review's own structure, which the grid refuses to contradict).
 --
@@ -38,7 +42,7 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.reward_org_listed(text) FROM PUBLIC;
 --> statement-breakpoint
--- 3. The pickers: 7960 body with the position each person holds today (27025296). Matching by name or employee code
+-- 3. The pickers: 7960 body (with 8510's voided filter) with the position each person holds today (27025296). Matching by name or employee code
 --    is unchanged.
 CREATE OR REPLACE FUNCTION app.reward_org_employee_search(p_query text,p_today date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -55,7 +59,7 @@ BEGIN
    JOIN public.employment e ON e.person_id=p.id AND e.tenant_id=t LEFT JOIN public.job_grade g ON g.id=e.grade_id AND g.tenant_id=t
    LEFT JOIN public.company c ON c.id=e.company_id AND c.tenant_id=t
    WHERE p.tenant_id=t AND (lower(p.full_name COLLATE "C") LIKE '%'||q||'%' OR lower(coalesce(e.employee_code,'')) LIKE q||'%')
-    AND e.hired_on<=p_today AND e.blacklisted_at IS NULL AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on))
+    AND e.voided_at IS NULL AND e.hired_on<=p_today AND e.blacklisted_at IS NULL AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on))
    ORDER BY p.full_name,e.id LIMIT 20) x;
  RETURN result;
 END $$;
@@ -169,7 +173,7 @@ BEGIN
  RETURN result;
 END $$;
 --> statement-breakpoint
--- 5. Naming one seat: 8170 body; 27025296: any listed company (a BU CEO still needs a Business Unit).
+-- 5. Naming one seat: 8170 body (with 8510's voided filter); 27025296: any listed company (a BU CEO still needs a Business Unit).
 CREATE OR REPLACE FUNCTION app.reward_org_seat_set(p_cycle uuid,p_seat text,p_scope uuid,p_employment uuid,p_today date) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id(); actor uuid:=app.current_user_id(); before_id uuid; before_name text; after_name text; label text; companies uuid[]; changed integer:=0;
@@ -188,7 +192,7 @@ BEGIN
  label:=CASE WHEN p_seat='bg' THEN (SELECT b.name FROM public.business_unit b WHERE b.id=p_scope AND b.tenant_id=t) ELSE (SELECT c.legal_name FROM public.company c WHERE c.id=p_scope AND c.tenant_id=t) END;
  IF p_employment IS NOT NULL THEN
   SELECT p.full_name INTO after_name FROM public.employment e JOIN public.person p ON p.id=e.person_id AND p.tenant_id=t
-   WHERE e.id=p_employment AND e.tenant_id=t AND e.hired_on<=p_today AND e.blacklisted_at IS NULL
+   WHERE e.id=p_employment AND e.tenant_id=t AND e.voided_at IS NULL AND e.hired_on<=p_today AND e.blacklisted_at IS NULL
     AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on));
   IF NOT FOUND THEN RAISE EXCEPTION 'inactive-employee' USING ERRCODE='22023'; END IF;
   -- b47378d2: a Company CEO or BU CEO named here becomes that person's Reward Desk access (projection below), so nobody
@@ -261,7 +265,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     AND coalesce(cs.settings->>'offcycleBlockedFrom'<=cs.settings->>'offcycleBlockedTo',true),false)))
 $$;
 --> statement-breakpoint
--- 7. Per-company readiness facts: 8190 body with the marked 27025296 changes (every listed company; PBP from Access).
+-- 7. Per-company readiness facts: 8190 body (with 8510's voided filters) with the marked 27025296 changes (every listed company; PBP from Access).
 CREATE OR REPLACE FUNCTION app.reward_cycle_company_facts(p_cycle uuid,p_today date,p_units uuid[],p_data boolean)
 RETURNS TABLE(unit_id uuid,company_id uuid,business_unit_id uuid,status text,snapshot_date date,uploaded boolean,preparation_required boolean,
  released boolean,released_at timestamp with time zone,released_by_person uuid,plan_type text,pat boolean,salary_structure boolean,bonus_matrix boolean,
@@ -284,13 +288,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    UNION SELECT sg.user_id FROM cy JOIN public.reward_setup_grant sg ON sg.tenant_id=cy.tenant_id AND sg.active),
  actu AS (SELECT cand.user_id FROM cand CROSS JOIN cy JOIN public.app_user au ON au.id=cand.user_id AND au.tenant_id=cy.tenant_id
    WHERE au.archived_at IS NULL AND au.person_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=cy.tenant_id AND e.person_id=au.person_id
-    AND e.hired_on<=p_today AND e.blacklisted_at IS NULL AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on)))),
+    AND e.voided_at IS NULL AND e.hired_on<=p_today AND e.blacklisted_at IS NULL AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on)))),
  seat AS (SELECT DISTINCT m.unit_id,m.role::text AS role FROM public.reward_member m JOIN u ON u.id=m.unit_id AND m.tenant_id=u.t JOIN actu ON actu.user_id=m.user_id
    WHERE m.valid_from<=p_today AND (m.valid_to IS NULL OR m.valid_to>=p_today)),
  -- c0d8f827: Organisation & route's named people of the cycle (held by an active employment), for companies without a review.
  os AS (SELECT DISTINCT s.seat,s.scope_id FROM cy JOIN public.reward_org_seat s ON s.tenant_id=cy.tenant_id AND s.cycle_id=cy.id
    JOIN public.employment e ON e.id=s.employment_id AND e.tenant_id=cy.tenant_id
-   WHERE EXISTS(SELECT 1 FROM nr) AND e.hired_on<=p_today AND e.blacklisted_at IS NULL
+   WHERE EXISTS(SELECT 1 FROM nr) AND e.voided_at IS NULL AND e.hired_on<=p_today AND e.blacklisted_at IS NULL
     AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on))),
  grp AS (SELECT r.role FROM cy CROSS JOIN unnest(ARRAY['gr','ctro','ec']) r(role)
    WHERE EXISTS(SELECT 1 FROM public.reward_group_role_grant gg JOIN actu ON actu.user_id=gg.user_id WHERE gg.tenant_id=cy.tenant_id AND gg.active AND gg.role::text=r.role)
@@ -343,7 +347,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  FROM nr LEFT JOIN pat ON pat.company_id=nr.company_id LEFT JOIN plan ON plan.company_id=nr.company_id
 $$;
 --> statement-breakpoint
--- 8. Cycle readiness: 8410 body with the marked 27025296 facts (PPCH companies, and those missing the YER Branch upload or
+-- 8. Cycle readiness: 8590 body (8410, 8510's voided filter, the 6035dd7a branch headcount) with the marked 27025296 facts (PPCH companies, and those missing the YER Branch upload or
 --    branch rating rows).
 CREATE OR REPLACE FUNCTION app.reward_cycle_readiness(p_cycle uuid,p_today date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -391,7 +395,7 @@ BEGIN
    UNION SELECT gg.user_id FROM public.reward_group_role_grant gg WHERE gg.tenant_id=t AND gg.active
    UNION SELECT sg.user_id FROM public.reward_setup_grant sg WHERE sg.tenant_id=t AND sg.active),
  actu AS (SELECT cand.user_id FROM cand JOIN public.app_user au ON au.id=cand.user_id AND au.tenant_id=t
-   WHERE au.archived_at IS NULL AND au.person_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=t AND e.person_id=au.person_id
+   WHERE au.archived_at IS NULL AND au.person_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=t AND e.person_id=au.person_id AND e.voided_at IS NULL
     AND e.hired_on<=p_today AND e.blacklisted_at IS NULL AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on)))),
  seat AS (SELECT m.unit_id,m.role,m.user_id,EXISTS(SELECT 1 FROM actu WHERE actu.user_id=m.user_id) AS active
    FROM public.reward_member m JOIN u ON u.id=m.unit_id WHERE m.tenant_id=t AND m.valid_from<=p_today AND (m.valid_to IS NULL OR m.valid_to>=p_today)),
@@ -426,8 +430,12 @@ BEGIN
  -- table (Matrices, reward_branch_rating) replace each review's own branch names, ratings and segments.
  yer AS (SELECT y.employment_id,y.segment,br.id AS branch_id FROM cy JOIN public.reward_yer_branch y ON y.tenant_id=t AND y.reward_year=cy.year
    LEFT JOIN public.reward_branch_rating br ON br.id=y.branch_rating_id AND br.tenant_id=t AND br.archived_at IS NULL),
- rated AS (SELECT br.id,br.rating,(SELECT count(*) FROM public.reward_yer_branch y WHERE y.tenant_id=t AND y.branch_rating_id=br.id) AS headcount
-   FROM cy JOIN public.reward_branch_rating br ON br.tenant_id=t AND br.reward_year=cy.year AND br.archived_at IS NULL)
+ -- 6035dd7a: the year's people with their resolved YER Branch (Data Centre, else the employee record), as at the cycle
+ -- day (31 December of the year at the latest); M05 counts a branch's people from it (one grouped read).
+ bp AS MATERIALIZED (SELECT x.* FROM cy CROSS JOIN LATERAL app.reward_branch_people(cy.year,least(p_today,make_date(cy.year,12,31))) x),
+ hc AS (SELECT bp.branch_id,count(*) AS n FROM bp WHERE bp.branch_id IS NOT NULL AND NOT bp.cross_company GROUP BY bp.branch_id),
+ rated AS (SELECT br.id,br.rating,coalesce(hc.n,0) AS headcount
+   FROM cy JOIN public.reward_branch_rating br ON br.tenant_id=t AND br.reward_year=cy.year AND br.archived_at IS NULL LEFT JOIN hc ON hc.branch_id=br.id)
  SELECT jsonb_build_object(
   'cycles',cycles,
   'cycle',(SELECT jsonb_build_object('id',cy.id,'name',cy.name,'year',cy.year,'openedAt',cy.opened_at,'openedByName',cy.opened_by_name,'openReason',cy.open_reason,
@@ -455,14 +463,14 @@ BEGIN
    'd02Total',(SELECT count(DISTINCT placed.employment_id) FROM placed),
    'd03',(SELECT count(DISTINCT elig.employment_id) FROM elig WHERE coalesce(elig.facts->>'talent','')='' OR coalesce(elig.facts->>'performance','')=''),
    'd03Total',(SELECT count(DISTINCT elig.employment_id) FROM elig),
-   'd05',(SELECT count(DISTINCT elig.employment_id) FROM elig LEFT JOIN yer ON yer.employment_id=elig.employment_id
-     WHERE elig.policy->>'bonusStructure'='branch' AND (yer.branch_id IS NULL OR yer.segment IS NULL)),
+   'd05',(SELECT count(DISTINCT elig.employment_id) FROM elig LEFT JOIN yer ON yer.employment_id=elig.employment_id LEFT JOIN bp ON bp.employment_id=elig.employment_id
+     WHERE elig.policy->>'bonusStructure'='branch' AND (coalesce(yer.branch_id,bp.branch_id) IS NULL OR yer.segment IS NULL)),
    'd05Total',(SELECT count(DISTINCT elig.employment_id) FROM elig WHERE elig.policy->>'bonusStructure'='branch'),
    'branchCompanies',(SELECT count(*) FROM (SELECT u.company_id FROM u WHERE u.policy->>'bonusStructure'='branch' UNION SELECT bsx.company_id FROM bsx) z),
    -- 27025296: a PPCH company needs its YER Branch upload and branch rating rows for the year.
    'ppch',(SELECT count(*) FROM bsx),
    'ppchMissing',(SELECT count(*) FROM bsx WHERE NOT EXISTS(SELECT 1 FROM cy JOIN public.reward_branch_rating br ON br.tenant_id=t AND br.reward_year=cy.year AND br.company_id=bsx.company_id AND br.archived_at IS NULL AND br.rating IS NOT NULL)
-     OR NOT EXISTS(SELECT 1 FROM cy JOIN public.reward_yer_branch y ON y.tenant_id=t AND y.reward_year=cy.year JOIN public.employment e ON e.id=y.employment_id AND e.tenant_id=t AND e.company_id=bsx.company_id)),
+     OR NOT EXISTS(SELECT 1 FROM cy JOIN public.reward_yer_branch y ON y.tenant_id=t AND y.reward_year=cy.year JOIN public.employment e ON e.id=y.employment_id AND e.tenant_id=t AND e.voided_at IS NULL AND e.company_id=bsx.company_id)),
    'd04',(SELECT count(DISTINCT erc.employment_id) FROM erc),
    'd04Late',(SELECT count(DISTINCT erc.employment_id) FROM erc WHERE erc.recorded_on>(SELECT sd.case_due FROM sd)),'d04Due',(SELECT sd.case_due FROM sd),
    'd06',(SELECT count(*) FROM nom WHERE char_length(btrim(coalesce(nom.recommendation->>'reason','')))<30),'d06Total',(SELECT count(*) FROM nom),
@@ -497,32 +505,49 @@ BEGIN
  RETURN result;
 END $$;
 --> statement-breakpoint
--- 9. The Matrices branch read: 8290 body with the marked 27025296 changes.
-CREATE OR REPLACE FUNCTION app.reward_branch_ratings(p_year integer) RETURNS jsonb
+-- 9. The Matrices branch read: 8590 body (two arguments; 8590's one-argument read still answers with it) with the marked
+--    27025296 changes.
+CREATE OR REPLACE FUNCTION app.reward_branch_ratings(p_year integer,p_today date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id();
+DECLARE t uuid:=app.current_tenant_id(); final_on date; ref date;
 BEGIN
- IF t IS NULL OR p_year IS NULL OR p_year NOT BETWEEN 2000 AND 2200 OR NOT coalesce(app.reward_branch_rating_viewer(),false) THEN RETURN NULL; END IF;
- RETURN (WITH rows AS (SELECT br.*,c.legal_name AS company,o.value AS label_value,o.label AS label_name,sp.full_name AS supplied_name,
-    (SELECT count(*) FROM public.reward_yer_branch y WHERE y.tenant_id=t AND y.branch_rating_id=br.id)::integer AS headcount
+ IF t IS NULL OR p_year IS NULL OR p_year NOT BETWEEN 2000 AND 2200 OR p_today IS NULL OR NOT coalesce(app.reward_branch_rating_viewer(),false) THEN RETURN NULL; END IF;
+ final_on:=make_date(p_year,12,31); ref:=least(p_today,final_on);
+ RETURN (WITH hp AS MATERIALIZED (SELECT * FROM app.reward_branch_eligibility(p_year,ref)),
+  -- 6035dd7a: per branch, the people of its own company whose YER Branch it is.
+  hc AS (SELECT hp.branch_id,count(*)::integer AS headcount,count(*) FILTER (WHERE hp.eligible)::integer AS eligible
+   FROM hp WHERE hp.branch_id IS NOT NULL AND NOT hp.cross_company GROUP BY hp.branch_id),
+  rvco AS (SELECT DISTINCT u.company_id FROM public.reward_unit u WHERE u.tenant_id=t AND u.kind='annual' AND u.deleted_at IS NULL AND u.status NOT IN('withdrawn','rejected')
+   AND u.policy->>'year'=p_year::text AND u.policy->>'bonusStructure'='branch'),
+  rows AS (SELECT br.*,c.legal_name AS company,o.value AS label_value,o.label AS label_name,sp.full_name AS supplied_name,
+    CASE WHEN br.archived_at IS NULL THEN coalesce(hc.headcount,0) ELSE 0 END AS headcount,
+    CASE WHEN br.archived_at IS NULL AND br.company_id IN (SELECT rvco.company_id FROM rvco) THEN coalesce(hc.eligible,0) END AS bonus_eligible
    FROM public.reward_branch_rating br JOIN public.company c ON c.id=br.company_id AND c.tenant_id=t
    LEFT JOIN public.profile_option o ON o.id=br.system_label_id AND o.tenant_id=t LEFT JOIN public.person sp ON sp.id=br.supplied_by_person_id AND sp.tenant_id=t
+   LEFT JOIN hc ON hc.branch_id=br.id
    WHERE br.tenant_id=t AND br.reward_year=p_year ORDER BY br.archived_at IS NOT NULL,lower(br.code),br.id LIMIT 2000),
   used AS (SELECT DISTINCT y.branch_rating_id FROM public.reward_yer_branch y JOIN public.reward_branch_rating br ON br.id=y.branch_rating_id AND br.tenant_id=t
    WHERE y.tenant_id=t AND y.reward_year=p_year AND br.archived_at IS NOT NULL)
  SELECT jsonb_build_object('year',p_year,'canManage',coalesce(app.reward_merit_matrix_manage(),false),
   'rows',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',r.id,'code',r.code,'name',r.name,'companyId',r.company_id,'company',r.company,
     'systemLabelId',r.system_label_id,'systemLabel',r.label_value,'rating',r.rating,'suppliedByPersonId',r.supplied_by_person_id,'suppliedByName',r.supplied_name,
-    'suppliedOn',r.supplied_on,'note',r.note,'archived',r.archived_at IS NOT NULL,'revision',r.revision,'headcount',r.headcount)),'[]'::jsonb) FROM rows r),
+    'suppliedOn',r.supplied_on,'note',r.note,'archived',r.archived_at IS NOT NULL,'revision',r.revision,'headcount',r.headcount,'bonusEligible',r.bonus_eligible)),'[]'::jsonb) FROM rows r),
   'checks',jsonb_build_object(
    'unrated',(SELECT count(*) FROM rows r WHERE r.archived_at IS NULL AND r.rating IS NULL),
    'unratedWithStaff',(SELECT count(*) FROM rows r WHERE r.archived_at IS NULL AND r.rating IS NULL AND r.headcount>0),
    'missing',(SELECT count(*) FROM used),
    'empty',(SELECT count(*) FROM rows r WHERE r.archived_at IS NULL AND r.headcount=0)),
+  -- 6035dd7a: the count and its reconciliation (branch headcount + untagged = every active person of the branch-factor
+  -- companies; a Data Centre value naming another company's branch is counted on neither side, so the two differ).
+  'count',jsonb_build_object('refDate',ref,'finalOn',final_on,'provisional',p_today<final_on,
+   'total',(SELECT count(*) FROM hp),'untagged',(SELECT count(*) FROM hp WHERE hp.branch_id IS NULL),
+   'crossCompany',(SELECT count(*) FROM hp WHERE hp.branch_id IS NOT NULL AND hp.cross_company),
+   'tagged',(SELECT coalesce(sum(hc.headcount),0) FROM hc),
+   'fromRecord',(SELECT count(*) FROM hp WHERE hp.source='employee_record'),
+   'companies',(SELECT count(DISTINCT hp.company_id) FROM hp)),
   'labels',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',o.id,'value',o.value,'label',o.label) ORDER BY o.sort_order,o.label,o.id),'[]'::jsonb)
    FROM (SELECT * FROM public.profile_option o WHERE o.tenant_id=t AND o.category='branch' AND o.is_active ORDER BY o.sort_order,o.label,o.id LIMIT 500) o),
-  'companies',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.legal_name,'branchFactor',c.id IN(SELECT u.company_id FROM public.reward_unit u
-     WHERE u.tenant_id=t AND u.kind='annual' AND u.deleted_at IS NULL AND u.policy->>'year'=p_year::text AND u.policy->>'bonusStructure'='branch')
+  'companies',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.legal_name,'branchFactor',c.id IN(SELECT rvco.company_id FROM rvco)
      -- 27025296: or set to PPCH on Organisation & route.
      OR c.id IN(SELECT b.company_id FROM public.reward_company_bonus_structure b WHERE b.tenant_id=t AND b.year=p_year AND b.structure='branch')) ORDER BY c.legal_name,c.id),'[]'::jsonb)
    FROM public.company c WHERE c.tenant_id=t AND c.archived_at IS NULL),
@@ -537,7 +562,7 @@ BEGIN
       AND btrim(coalesce(e.facts->>'branch',''))<>''))));
 END $$;
 --> statement-breakpoint
--- 10. Creating a planned review: 8430 body (8170 with the 6ea6a6fc cancelled-review takeover) with one marked 27025296 check.
+-- 10. Creating a planned review: 8430 body (8170 with the 6ea6a6fc cancelled-review takeover; 8490's voided filters) with one marked 27025296 check.
 CREATE OR REPLACE FUNCTION app.reward_config_create_planned_unit(wanted_version uuid,wanted_company uuid,wanted_business_unit uuid) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,app AS $$
 DECLARE t uuid:=app.current_tenant_id();actor uuid:=app.current_user_id();p reward_plan_setup%ROWTYPE;b jsonb;s jsonb;v jsonb;pat reward_pat_version%ROWTYPE;policy jsonb;cycle uuid;existing_cycle_name text;unit uuid:=gen_random_uuid();source jsonb;row record;overlap boolean;pending_names text;company_tags jsonb;plan_year integer;seated boolean;
 BEGIN
@@ -593,16 +618,16 @@ BEGIN
  INSERT INTO reward_unit_setup(unit_id,tenant_id,plan_version_id,salary_version_id,bonus_version_id,pat_version_id) VALUES(unit,t,wanted_version,(b->>'salaryVersionId')::uuid,(b->>'bonusVersionId')::uuid,pat.id);
  -- 5785648f: no per-review Group Rewards seat for the creator (Group Rewards cannot be per-review). The creation lease
  -- admits the completion in this transaction; afterwards the creator reaches the review through their own grants.
- SELECT string_agg(coalesce(e.employee_code,e.id::text)||' · '||pe.full_name,'; ' ORDER BY e.employee_code,e.id) INTO pending_names FROM employment e JOIN person pe ON pe.id=e.person_id AND pe.tenant_id=e.tenant_id AND pe.import_pending_attempt_id IS NULL WHERE e.tenant_id=t AND e.import_pending_attempt_id IS NULL AND e.hired_on<=p.snapshot_date AND(e.terminated_on IS NULL OR e.terminated_on>p.snapshot_date) AND app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'companyId'=wanted_company::text AND coalesce(app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'status','pending') NOT IN('legacy','ready');
+ SELECT string_agg(coalesce(e.employee_code,e.id::text)||' · '||pe.full_name,'; ' ORDER BY e.employee_code,e.id) INTO pending_names FROM employment e JOIN person pe ON pe.id=e.person_id AND pe.tenant_id=e.tenant_id AND pe.import_pending_attempt_id IS NULL WHERE e.tenant_id=t AND e.import_pending_attempt_id IS NULL AND e.voided_at IS NULL AND e.hired_on<=p.snapshot_date AND(e.terminated_on IS NULL OR e.terminated_on>p.snapshot_date) AND app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'companyId'=wanted_company::text AND coalesce(app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'status','pending') NOT IN('legacy','ready');
  IF pending_names IS NOT NULL THEN RAISE EXCEPTION 'Group structure tagging is pending: %',pending_names;END IF;
- SELECT EXISTS(SELECT 1 FROM employment e JOIN assignment a ON a.employment_id=e.id AND a.tenant_id=e.tenant_id WHERE e.tenant_id=t AND e.import_pending_attempt_id IS NULL AND app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'companyId'=wanted_company::text AND e.hired_on<=p.snapshot_date AND(e.terminated_on IS NULL OR e.terminated_on>p.snapshot_date) AND (CASE WHEN app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'status'='legacy' THEN a.business_unit_id ELSE nullif(app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'businessUnitId','')::uuid END)=wanted_business_unit AND a.valid_from<=p.snapshot_date AND(a.valid_to IS NULL OR a.valid_to>p.snapshot_date) AND a.superseded_at IS NULL GROUP BY e.id HAVING count(*)>1) INTO overlap;
+ SELECT EXISTS(SELECT 1 FROM employment e JOIN assignment a ON a.employment_id=e.id AND a.tenant_id=e.tenant_id WHERE e.tenant_id=t AND e.import_pending_attempt_id IS NULL AND e.voided_at IS NULL AND app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'companyId'=wanted_company::text AND e.hired_on<=p.snapshot_date AND(e.terminated_on IS NULL OR e.terminated_on>p.snapshot_date) AND (CASE WHEN app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'status'='legacy' THEN a.business_unit_id ELSE nullif(app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'businessUnitId','')::uuid END)=wanted_business_unit AND a.valid_from<=p.snapshot_date AND(a.valid_to IS NULL OR a.valid_to>p.snapshot_date) AND a.superseded_at IS NULL GROUP BY e.id HAVING count(*)>1) INTO overlap;
  IF overlap THEN RAISE EXCEPTION 'An employee has overlapping assignments; correct Personnel before creating reviews';END IF;
  FOR row IN SELECT e.*,a.id AS assignment_id,a.position_id AS assignment_position_id,j.code AS grade_code,pe.full_name,comp.id AS compensation_id,comp.basic_salary,comp.currency AS comp_currency,comp.pay_mode,comp.valid_from AS pay_from,pr.id AS review_id,pr.overall_rating
  FROM employment e JOIN person pe ON pe.id=e.person_id AND pe.tenant_id=e.tenant_id AND pe.import_pending_attempt_id IS NULL JOIN assignment a ON a.employment_id=e.id AND a.tenant_id=e.tenant_id
  LEFT JOIN job_grade j ON j.id=e.grade_id AND j.tenant_id=e.tenant_id
  LEFT JOIN LATERAL(SELECT * FROM compensation c WHERE c.employment_id=e.id AND c.tenant_id=e.tenant_id AND c.valid_from<=p.snapshot_date AND(c.valid_to IS NULL OR c.valid_to>p.snapshot_date) AND c.superseded_at IS NULL ORDER BY c.valid_from DESC,c.id DESC LIMIT 1)comp ON true
  LEFT JOIN LATERAL(SELECT r.id,r.overall_rating FROM performance_review r JOIN review_cycle c ON c.id=r.cycle_id AND c.tenant_id=r.tenant_id WHERE r.employment_id=e.id AND r.tenant_id=e.tenant_id AND r.closed_at IS NOT NULL AND c.period_start<=make_date(p.year,12,31) AND c.period_end>=make_date(p.year,1,1) ORDER BY r.closed_at DESC,r.id DESC LIMIT 1)pr ON true
- WHERE e.tenant_id=t AND e.import_pending_attempt_id IS NULL AND app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'companyId'=wanted_company::text AND e.hired_on<=p.snapshot_date AND(e.terminated_on IS NULL OR e.terminated_on>p.snapshot_date) AND (CASE WHEN app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'status'='legacy' THEN a.business_unit_id ELSE nullif(app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'businessUnitId','')::uuid END)=wanted_business_unit AND a.valid_from<=p.snapshot_date AND(a.valid_to IS NULL OR a.valid_to>p.snapshot_date) AND a.superseded_at IS NULL
+ WHERE e.tenant_id=t AND e.import_pending_attempt_id IS NULL AND e.voided_at IS NULL AND app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'companyId'=wanted_company::text AND e.hired_on<=p.snapshot_date AND(e.terminated_on IS NULL OR e.terminated_on>p.snapshot_date) AND (CASE WHEN app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'status'='legacy' THEN a.business_unit_id ELSE nullif(app.reward_config_source_org_tags(e.id,p.snapshot_date)->>'businessUnitId','')::uuid END)=wanted_business_unit AND a.valid_from<=p.snapshot_date AND(a.valid_to IS NULL OR a.valid_to>p.snapshot_date) AND a.superseded_at IS NULL
  LOOP
  INSERT INTO reward_entry(tenant_id,unit_id,employment_id,source,facts,recommendation) VALUES(t,unit,row.id,jsonb_build_object('employmentId',row.id,'assignmentId',row.assignment_id,'positionId',row.assignment_position_id,'personId',row.person_id,'compensationId',row.compensation_id,'employeeCode',coalesce(row.employee_code,row.id::text),'name',row.full_name,'grade',regexp_replace(coalesce(row.grade_code,''),'^JG[[:space:]]*','','i'),'gradeId',row.grade_id,'basicCents',coalesce(round(row.basic_salary*100),0),'currency',coalesce(row.comp_currency,'MYR'),'payMode',coalesce(row.pay_mode,'monthly'),'hiredOn',row.hired_on,'confirmedOn',row.confirmation_date,'notice',(row.tender_resignation_date IS NOT NULL AND row.tender_resignation_date<=p.snapshot_date) OR(row.resignation_date IS NOT NULL AND row.resignation_date<=p.snapshot_date),'lastPayChange',CASE WHEN row.pay_from>row.hired_on THEN row.pay_from ELSE NULL END,'confirmationPayChange',coalesce(row.pay_from=row.confirmation_date AND row.pay_from>row.hired_on,false),'performanceReviewId',row.review_id,'performanceRating',row.overall_rating,'architecture',app.reward_config_architecture_for_source(unit,row.id,row.assignment_position_id,p.snapshot_date),'payChanges',coalesce((SELECT jsonb_agg(jsonb_build_object('on',x.valid_from,'basicCents',round(x.basic_salary*100),'kind',app.reward_config_snapshot_pay_change_kind(x.id)) ORDER BY x.valid_from,x.id) FROM(SELECT c.*,lag(c.basic_salary)over(ORDER BY c.valid_from,c.id) AS prior_basic FROM compensation c WHERE c.employment_id=row.id AND c.tenant_id=t AND c.superseded_at IS NULL)x WHERE x.prior_basic IS NOT NULL AND x.basic_salary<>x.prior_basic AND x.valid_from>row.hired_on AND x.valid_from BETWEEN make_date(p.year,1,1) AND make_date(p.year+1,12,31)),'[]'::jsonb)),
  '{"talent":null,"performance":null,"confidentiality":"standard","seniorPlan":false,"erCase":false,"pipCase":false,"erDecision":"pending","pipDecision":"pending","caseReason":"","segment":"","branch":"","reviewed":false}'::jsonb,
@@ -641,7 +666,7 @@ END $$;
 --     set-wise over at most 500 cells in one transaction (PAT goes through the PAT Inputs owner in the caller's same
 --     transaction). Authority: Group Rewards configuration, not viewing as someone else (app.reward_org_edit_allowed).
 --     Serialised per cycle (the cycle row lock). A stale cell (seat revision or structure revision) refuses the whole
---     save ('changed'). A seat names an active employment of the tenant (never the editor's own person), for a listed
+--     save ('changed'). A seat names an active, not voided employment of the tenant (never the editor's own person), for a listed
 --     company (Company CEO) or a Business Unit of a listed company (BU CEO); Reward Desk access is projected once for the
 --     cycle's open reviews of the changed scopes, and an open review that had a Company CEO / BU CEO keeps one. A
 --     structure is refused when the company already has a live review priced on a different structure (its bound bonus
@@ -670,7 +695,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(seats) x LEFT JOIN public.reward_org_seat s ON s.tenant_id=t AND s.cycle_id=p_cycle AND s.seat=x->>'seat' AND s.scope_id=(x->>'scopeId')::uuid
    WHERE coalesce((extract(epoch FROM s.updated_at)*1000000)::bigint::text,'') IS DISTINCT FROM coalesce(x->>'expected','')) THEN RAISE EXCEPTION 'changed' USING ERRCODE='55000'; END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(seats) x WHERE x->>'employmentId' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.employment e
-   WHERE e.id=(x->>'employmentId')::uuid AND e.tenant_id=t AND e.hired_on<=p_today AND e.blacklisted_at IS NULL
+   WHERE e.id=(x->>'employmentId')::uuid AND e.tenant_id=t AND e.voided_at IS NULL AND e.hired_on<=p_today AND e.blacklisted_at IS NULL
     AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR p_today<=least(e.resignation_date,e.last_working_date,e.terminated_on)))) THEN
   RAISE EXCEPTION 'inactive-employee' USING ERRCODE='22023'; END IF;
  -- b47378d2: a named Company CEO or BU CEO becomes that person's Reward Desk access, so nobody names themselves.

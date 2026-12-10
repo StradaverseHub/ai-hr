@@ -1,4 +1,4 @@
-/** Board 0015f666 — the editable cycle timeline against the database (migration 8580, packs/rewards/timeline.ts and the
+/** Board 0015f666 — the editable cycle timeline against the database (migration 8880, packs/rewards/timeline.ts and the
  * relaxed route owners in packs/rewards/organisation.ts), on the v42 fixture (test/helpers/reward-desk-v42-fixture.ts:
  * four companies A–D with reviews and Reward Desk seats). Fictional data only. It proves:
  *  - the new table is closed to the application role; viewers (CTRO, Executive Chairman) and anyone else cannot change

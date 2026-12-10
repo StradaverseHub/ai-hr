@@ -72,6 +72,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  account_invitation_batch:{messages:'accountInvitationBatch',linkPath:'/admin/users/invitations/batch'},
  // bdaae643 (8230; retired by 8450) — the installed re-tag kind's notices, kept for its finished jobs.
  company_business_unit_retag:{messages:'companyBusinessUnitRetag',linkPath:'/admin/organization'},
+ // 87757bca (8630) — a Group structure publication finished updating employees.
+ company_organisation_publication:{messages:'companyOrganisationPublication',linkPath:'/admin/organization/organisation-tagging'},
 };
 export function bulkJobNoticeKeys(kind:string,outcome:string){
  const notice=BULK_JOB_NOTICES[kind];

@@ -133,7 +133,7 @@ export type RewardReadinessFacts = {
   c01Total?: number; c02Total?: number; c04Total?: number; o02Total?: number; d02Total?: number; d03Total?: number; d05Total?: number;
   d06Total?: number; d07Total?: number; m01Total?: number; m05Total?: number; b02Total?: number; b06Total?: number; e01Total?: number;
   e02Total?: number; g01Total?: number; branchCompanies?: number; companies?: number; reviewedCompanies?: number;
-  /** 27025296 (migration 8570): companies set to the PPCH structure on Organisation & route, and those still missing
+  /** 27025296 (migration 8870): companies set to the PPCH structure on Organisation & route, and those still missing
    *  the YER Branch upload or branch ratings. */
   ppch?: number; ppchMissing?: number;
 };

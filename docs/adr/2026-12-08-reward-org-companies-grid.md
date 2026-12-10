@@ -1,6 +1,6 @@
 # Organisation & route Companies grid: one list, one save, the company bonus structure (board 27025296)
 
-Status: accepted (owner-approved plan, 8 December 2026). Migration `8570_reward_org_companies_grid`.
+Status: accepted (owner-approved plan, 8 December 2026). Migration `8870_reward_org_companies_grid`.
 
 ## Context
 

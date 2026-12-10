@@ -7745,6 +7745,21 @@ export function allowedCompanies(ctx: SessionContext, existingTx?: Tx) {
 }
 
 /**
+ * Board 3a58ec92 — the companies this session administers PAYROLL for (app.can_admin_payroll_for: hr_admin, super_admin
+ * or payroll_partner on the company, an ancestor of it, or group-wide), read once as a set through
+ * app.payroll_admin_company_ids() (migration 8210), the same answer payroll_cycle's read rule asks since migration 8470.
+ * Ordered by name.
+ */
+export function payrollAdminCompanies(ctx: SessionContext, existingTx?: Tx) {
+  ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
+  return withReadTx(ctx, existingTx, (tx): Promise<{ id: string; name: string }[]> => tx
+    .select({ id: company.id, name: company.legalName })
+    .from(company)
+    .where(sql`${company.id} = any((select app.payroll_admin_company_ids())::uuid[])`)
+    .orderBy(company.legalName, company.id));
+}
+
+/**
  * Companies the current actor can ADMINISTER — self + subtree, via app.is_admin_for (distinct from
  * allowedCompanies, which also includes companies the user merely works at). Drives the company
  * picker when a delegated admin assigns a scoped role. Group admins get every company.
