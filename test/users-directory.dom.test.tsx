@@ -120,4 +120,20 @@ describe('user directory filtering, grouping, User Type and View/Edit (board 073
   expect(names()).toHaveLength(20);fireEvent.click(screen.getByRole('button',{name:'Next'}));expect(names()[0]).toContain('Person 20');
   fireEvent.change(screen.getByRole('searchbox',{name:'Search users'}),{target:{value:'Person 44'}});expect(names()).toHaveLength(1);expect(screen.getByText('Page 1 of 1')).toBeTruthy();
  });
+ it('shows a login with no sign-in account as No sign-in account, filters by it, and opens its account page (board b390f05c)',()=>{
+  const rows=[user('Aisyah'),user('Arjun'),user('Pending',{appUserId:null,status:'pending'})];
+  for(const groupAdmin of [true,false]){
+   render(<NextIntlClientProvider locale="en" messages={en}><UsersDirectory rows={rows} groupAdmin={groupAdmin} includeArchived={false} companies={[]}
+    accounts={{'user-Arjun':{username:'arjun',status:'active',activeUntil:null}}} noLogin={['user-aisyah']}/></NextIntlClientProvider>);
+   const aisyah=byName('Aisyah');
+   expect(within(aisyah).getByText(en.admin.users.directory.tier.pending)).toBeTruthy();
+   expect(within(aisyah).getByText(en.admin.users.status.noLogin)).toBeTruthy();
+   expect(within(aisyah).getByRole('link',{name:'View or edit Aisyah'})).toHaveAttribute('href','/admin/users/user-Aisyah/account');
+   expect(within(byName('Arjun')).queryByText(en.admin.users.status.noLogin)).toBeNull();
+   expect([...screen.getByRole('combobox',{name:'Status'}).querySelectorAll('option')].map(o=>o.textContent)).toContain(en.admin.users.status.noLogin);
+   select('Status','noLogin');expect(names()).toHaveLength(1);expect(names()[0]).toContain('Aisyah');
+   select('Status','active');expect(names()).toHaveLength(1);expect(names()[0]).toContain('Arjun');
+   cleanup();
+  }
+ });
 });

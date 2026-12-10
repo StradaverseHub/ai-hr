@@ -620,6 +620,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12070,when:1795495008670,tag:'8670_reward_recipient_rules'},
  // 8 Dec 2026 — the upload checker recipients use the same still-employed rule (function body; DBA prerequisite for the upload reader).
  {idx:12090,when:1795495008690,tag:'8690_reward_upload_checker_rule'},
+ // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable: one read-only definer, no table.
+ {idx:12150,when:1795495008750,tag:'8750_account_access_reasons'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -705,6 +707,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
+ '8750_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',

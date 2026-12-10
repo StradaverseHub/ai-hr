@@ -13231,8 +13231,17 @@
         "edit": "编辑",
         "setUsernamePassword": "设置用户名和密码",
         "sendInvitation": "发送邀请",
-        "unavailableScope": "无法使用重置密码和验证器控制：此账户不在您管理的公司范围内，或没有 HR 登录账户。",
         "unavailableProvider": "无法使用重置密码和验证器控制：本系统的登录由其他提供方管理。",
+        "signIn": {
+          "noLogin": "此用户尚无 HR 登录账户，因此没有可重置的密码，也没有可控制的验证器。请创建一个账户以授予访问权限。",
+          "createLogin": "创建登录账户",
+          "noLoginGroupOnly": "此用户尚无 HR 登录账户。集团级管理员可以为其创建。",
+          "noLoginBlocked": "此用户尚无 HR 登录账户，且无法在此创建：其雇佣已结束、登录已被阻止，或此人有多个登录账户。请先检查其人事记录。",
+          "otherProvider": "此用户通过之前的登录服务商登录，因此无法使用 HR 登录操作。",
+          "outOfScope": "此用户不在您管理的公司范围内：{companies}。",
+          "groupOnly": "只有集团级管理员可以管理此账户。",
+          "loadFailed": "无法加载此账户。请重试。"
+        },
         "accountControls": "账户控制",
         "securityHistory": "安全记录",
         "userTypeColumn": "用户类型",
@@ -13438,7 +13447,8 @@
         "invited": "已邀请",
         "archived": "已归档",
         "preparing": "设置待完成",
-        "pending": "待激活"
+        "pending": "待激活",
+        "noLogin": "无登录账户"
       },
       "statusColumn": "状态",
       "title": "用户与角色",

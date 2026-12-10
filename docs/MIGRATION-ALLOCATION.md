@@ -1,3 +1,17 @@
+# Board b390f05c: why a login's account actions are unavailable, 9 December 2026
+
+Reserve `8750_account_access_reasons`, journal index `12150`, timestamp `1795495008750`, SQL SHA-256
+`67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1`. Self-allocated on main `c19aa1838a`; rebased onto main `5b8d1ef6a2`, whose journal ends at `8690` (index `12090`).
+Open branches hold `8610`, `8650`, `8710` and `8730`, so 8750 applies after all of them. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation: a lower number arriving after 8750 is applied would be silently skipped. Applies as the restricted owner.
+
+One new read-only definer, `app.account_access_reasons(uuid[],text)` (application), set-based over the requested
+logins: `ok`, `out_of_scope` (with the legal names of the companies the caller does not administer), `other_provider`
+or `no_login`, and whether `app.manual_identity_target` would admit creating that person's login. It uses 2106's scope
+predicate without changing `app.account_management_subject`, which remains the only admission for account actions.
+No table, column, policy, grant change to existing objects, index or data change; no Access configuration lock and no
+row locks. This entry carries no deployment authority.
+
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 
 Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256
