@@ -112,3 +112,7 @@ Known divergences, untested: `round(x, 9)` ties (Python half-even vs JS) are unr
 The older `talentMoveAllowance` in `talent-board-model.ts` agrees on ordinary inputs but lacks `round(..., 9)` and the `(pct or 0)` None guard; no older
 settings, rules or scopes port exists; the old files are not rewritten.
 Equivalent mutants (no TS mutant): `rn-row-len`, `rn-row-type`, `rs-scopes-read`, `sn-shape` (reasons in the test's `EQUIVALENT` table).
+
+## Slice 3a-ii: Talent Box limits enforcement
+
+`yearend-tbox-enforce-model.ts` and `yearend-tbox-enforce-service.ts` port OneHR (app.py @ cc994df2) `_tb_ratio_*`, `tb_ratio_check`, `tb_status_full`, `tb_limit_lock_refusal`, `tb_ratio_bg_lock_refusal`, `tb_limit` and `tb_ratio_move_refusal`. Limits are off until switched on and hard when on; only the `bgceo` tier is gated; the super and chair tiers are exempt. Target arithmetic is half-up (BigInt). Quirks ported as-is: a null period raises in the lock refusal; an unknown curve key raises KeyError. Reads the settings store once per refusal.

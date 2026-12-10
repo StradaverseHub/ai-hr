@@ -366,3 +366,7 @@ derived people and department maps and `split` are not ported) and runs hand-wri
 `tests/test_yearend_3a.py` runs 198 Python MUTANTS (each changes a tagged case) plus 2 equivalent ones.
 `test/onehr-yearend-3a.test.ts` holds the TS model and service to the fixture, proves one store read per reader, and runs hand-written TS mutants.
 Equivalent TS mutants: `rn-row-len`, `rn-row-type`, `rs-scopes-read`, `sn-shape`. Enforcement is slice 3a-ii.
+
+## Slice 3a-ii (Talent Box limits enforcement)
+
+`yearend_3a2.py` runs the real OneHR defs (cc994df2) on synthetic stubs; `cases-yearend-3a2.json` holds 206 cases, `fixtures/yearend-3a2-cc994df2.json` the derived expected output (`--check`). `tests/test_yearend_3a2.py` mutates the Python defs; a mutant must change at least one case. Guards with no catching mutant are listed in `EQUIVALENT` / `PY_UNMUTATED` there, and as parity-only in `test/onehr-yearend-3a2.test.ts`.
