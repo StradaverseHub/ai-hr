@@ -1,7 +1,7 @@
 import {overtimeAssignmentBinding,overtimePolicyBinding,type OvertimeBinding,type OvertimePolicyBinding,type OvertimeBindingAdapter} from './overtime-pattern-binding';
 import {ATTENDANCE_POLICY_MONEY_DAY} from './attendance-policy-calendar';
 /** Deterministic OT arithmetic only. No database, current profile, jurisdiction or settlement mutation. */
-import { OVERTIME_LIMITS as L, OVERTIME_NUMERIC_FIELDS, OVERTIME_SELECTION_FIELDS, OVERTIME_INPUT_FACT_FIELDS, OvertimePatternError, type OvertimeCandidate, type OvertimeClockSpan, type OvertimeCondition, type OvertimeEvaluation, type OvertimeDurationEvaluation, type OvertimeDurationAllocation, type OvertimeExact, type OvertimeExpression, type OvertimeFact, type OvertimeFacts, type OvertimeInput, type OvertimeInputData, type OvertimeIssue, type OvertimeLine, type OvertimePattern, type OvertimeProvenance, type OvertimeRate, type OvertimeResolution, type OvertimeRoundingMode, type OvertimeSource, type OvertimeTrace, type OvertimeUnit, type OvertimeValue } from './overtime-pattern-model';
+import { OVERTIME_LIMITS as L, OVERTIME_NUMERIC_FIELDS, OVERTIME_SELECTION_FIELDS, OVERTIME_INPUT_FACT_FIELDS, OvertimePatternError, type OvertimeCandidate, type OvertimeClockSpan, type OvertimeCondition, type OvertimeEvaluation, type OvertimeDurationEvaluation, type OvertimeDurationAllocation, type OvertimeExact, type OvertimeExpression, type OvertimeFact, type OvertimeFacts, type OvertimeInput, type OvertimeInputData, type OvertimeIssue, type OvertimeLine, type OvertimePattern, type OvertimeProvenance, type OvertimeRate, type OvertimeResolution, type OvertimeRoundingMode, type OvertimeSource, type OvertimeTrace, type OvertimeUnit, type OvertimeValue, type OvertimeQuantity, type OvertimeQuantityUnit, overtimeQuantityPattern } from './overtime-pattern-model';
 import { overtimeCurrency, overtimeDate, overtimeDecimal, overtimeId, overtimeInteger, overtimeKeys, overtimeList, overtimeObject, overtimeRefuse as fail, overtimeUuid, overtimeSourceId, validateOvertimeAssignmentTarget, validateOvertimePattern } from './overtime-pattern-schema';
 type Q = {
     n: bigint;
@@ -500,6 +500,9 @@ function runDurationStage<B extends OvertimeBinding>(rawPattern:OvertimePattern,
     if (input.sessionGranularity === 'dayAggregate' && (pattern.eligibilityBasis === 'session' || pattern.deductions.some(d => d.unit === 'minutes' && d.basis === 'session')))
         fail('source', 'sessionGranularity', 'A day aggregate cannot establish actual session eligibility, accumulation, charges or deductions.');
     if(Object.hasOwn(input,'policyBinding')&&input.layer!=='raw')fail('source','layer','A policy part requires canonical raw evidence.');
+    // Board 948d1662: a range-table pattern rounds the day's own eligible minutes. A Schedule Group policy owns its
+    // duration (and its own rounding), so applying range rounding there would round twice; refused until the owner decides.
+    if(Object.hasOwn(input,'policyBinding')&&overtimeQuantityPattern(pattern))fail('invalid','pattern','Overtime Settings ranges are not yet available through a Schedule Group policy.');
     if(input.policyBinding){
         const day=input.facts.dayType;
         if(day?.state!=='known'||day.value!==ATTENDANCE_POLICY_MONEY_DAY[input.policyBinding.dayClass])
@@ -597,6 +600,25 @@ function runDurationStage<B extends OvertimeBinding>(rawPattern:OvertimePattern,
             e.emit('rounding', 'duration-' + group[0].id, { basis: pattern.eligibilityBasis, before: exact(before, 'minutes'), step: exact(step, 'minutes'), mode: pattern.durationRounding.mode, rounded: exact(rounded, 'minutes'), bounded: exact(bounded, 'minutes') });
         }
     }
+    // Board 948d1662: the day's whole eligible minutes select exactly one range, and that range's rounding decides
+    // the final minutes once, here, so duration (TOIL) and cash agree. The range is kept for pricing; it is never
+    // selected again from the rounded value.
+    let bracket: {tierId: string} | undefined;
+    if (overtimeQuantityPattern(pattern)) {
+        setComputed(work);
+        const rate = pattern.rates[0], before = sum(work.map(w => w.payable));
+        const tier = rate.tiers.find(t => compare(before, decimal(t.from)) >= 0 && (t.to === null || compare(before, decimal(t.to)) < 0));
+        if (!tier)
+            fail('uncovered', rate.id, 'Payable duration exceeds configured range coverage.');
+        let after = before;
+        if (tier.rounding) {
+            const step = decimal(tier.rounding.step);
+            after = min(before, mul(q(roundInteger(div(before, step), tier.rounding.mode)), step));
+            allocate(work, after, w => w.payable, (w, v) => { w.payable = v; }, pattern.durationAllocation);
+        }
+        bracket = { tierId: tier.id };
+        e.emit('rounding', 'range-' + tier.id, { tierId: tier.id, from: tier.from, to: tier.to, before: exact(before, 'minutes'), step: tier.rounding ? tier.rounding.step : null, mode: tier.rounding ? tier.rounding.mode : null, after: exact(after, 'minutes'), approvalBounded: true });
+    }
     const roundedTotal = sum(work.map(w => w.payable));
     allocate(work, min(roundedTotal, dayApproval), w => w.payable, (w, v) => { w.payable = v; }, pattern.durationAllocation);
     e.emit('duration', 'finalApprovalBound', { bound: exact(dayApproval, 'minutes'), after: exact(sum(work.map(w => w.payable)), 'minutes') });
@@ -609,7 +631,7 @@ function runDurationStage<B extends OvertimeBinding>(rawPattern:OvertimePattern,
         unusedApproval = sub(unusedApproval, extra);
     }
     e.emit('duration', 'lineApprovalAllocation', { policy: 'payableBoundFirstThen' + pattern.durationAllocation + 'Remainder', physicalApproval: false, allocation: work.map(w => ({ segmentId: w.id, minutes: exact(w.approvalAllocated, 'minutes') })) });
-    return { pattern, input, identity, e, work, rawTotal, eligibleTotal, canonicalApproved, dayApproval, setComputed, deductions };
+    return { pattern, input, identity, e, work, rawTotal, eligibleTotal, canonicalApproved, dayApproval, setComputed, deductions, bracket };
 }
 function durationAllocations(stage:{work:Work[];pattern:OvertimePattern;input:{layer:OvertimeInputData['layer']}}):OvertimeDurationAllocation[]{
     return stage.work.map(w => {
@@ -866,7 +888,7 @@ export function evaluateOvertimePolicyAllocatedParentPrice(parentRaw:OvertimeInp
    facts:p.stage.input.facts,segments:p.stage.input.segments,validationTrace:p.stage.e.trace,
    ...(formulaScope==='datedRateExpressions'?{rateDefinition:p.pattern.rates}:{})})),parentFacts:parent.facts,resources:parent.resources});
   const stage={pattern:first.stage.pattern,input:parent,identity:{source:parent.source,patternVersionId:parent.patternVersionId,...overtimePolicyBinding.read(parent,parent.source.date)},
-   e,work,rawTotal:physicalTotal,eligibleTotal:physicalTotal,canonicalApproved:total,dayApproval:total,setComputed,deductions};
+   e,work,rawTotal:physicalTotal,eligibleTotal:physicalTotal,canonicalApproved:total,dayApproval:total,setComputed,deductions,bracket:undefined as {tierId:string}|undefined};
   const roundedBySegment=new Map(parts.flatMap(part=>[...part.roundedBySegment]));
   const datedPatterns=formulaScope==='datedRateExpressions'?new Map(parts.flatMap(p=>p.stage.work.map(w=>[w.id,p.pattern] as const))):undefined;
   const result=priceOvertimeStage(stage,dated,roundedBySegment,datedPatterns);if(result.status==='refused')return refuse('formulaUnavailable');
@@ -901,8 +923,19 @@ function evaluateMoney<B extends OvertimeBinding>(rawPattern:OvertimePattern,raw
  * Private extraction only: no caller-supplied stage, new policy authority or settlement API. */
 function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof runDurationStage<B>>,datedFacts?:ReadonlyMap<string,OvertimeFacts>,roundedCounts?:ReadonlyMap<string,Q>,datedPatterns?:ReadonlyMap<string,OvertimePattern>):OvertimeEvaluation<B>{
         const { pattern, input, e, work, rawTotal, eligibleTotal, canonicalApproved, dayApproval, setComputed, deductions } = stage;
+        const bracket = (stage as {bracket?: {tierId: string}}).bracket;
+        const forced = (rate: OvertimeRate) => bracket ? rate.tiers.find(t => t.id === bracket.tierId) : undefined;
+        const quantityOf = (unit: OvertimeQuantityUnit, minutes: Q): OvertimeQuantity => {
+            let value = minutes;
+            if (unit === 'hours') value = div(minutes, SIXTY);
+            else if (unit === 'days') {
+                if (!pattern.dayMinutes) fail('invalid', 'dayMinutes', 'Enter the hours in one working day.');
+                value = div(minutes, decimal(pattern.dayMinutes, 'dayMinutes'));
+            }
+            return { unit, numerator: value.n.toString(), denominator: value.d.toString() };
+        };
         const identity = stage.identity;
-        if (input.sessionGranularity === 'dayAggregate' && (pattern.deductions.some(d => d.unit === 'money' && d.basis === 'session') || pattern.rates.some(r => r.accumulation === 'session' || r.tiers.some(t => t.payment.method !== 'hourly' && t.payment.basis === 'session'))))
+        if (input.sessionGranularity === 'dayAggregate' && (pattern.deductions.some(d => d.unit === 'money' && d.basis === 'session') || pattern.rates.some(r => r.accumulation === 'session' || r.tiers.some(t => t.payment.method !== 'hourly' && t.payment.method !== 'quantity' && t.payment.basis === 'session'))))
             fail('source', 'sessionGranularity', 'A day aggregate cannot establish session-based pricing or money deductions.');
         const lines: OvertimeLine[] = [], counters = new Map<string, Q>(), charges = new Map<string, {
             amount: Q;
@@ -1024,7 +1057,7 @@ function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof r
             const key = slice.rate.id + (slice.rate.accumulation === 'session' ? '/' + slice.w.sessionId : '/day');
             let position = allocationCounters.get(key) ?? ZERO, remaining = slice.minutes;
             while (remaining.n > BigInt('0')) {
-                const whole = rateTotals.get(key)!, tier = slice.rate.tiers.find(t => { const at = slice.rate.tierMode === 'whole' ? whole : position; return compare(at, decimal(t.from)) >= 0 && (t.to === null || compare(at, decimal(t.to)) < 0); });
+                const whole = rateTotals.get(key)!, tier = forced(slice.rate) ?? slice.rate.tiers.find(t => { const at = slice.rate.tierMode === 'whole' ? whole : position; return compare(at, decimal(t.from)) >= 0 && (t.to === null || compare(at, decimal(t.to)) < 0); });
                 if (!tier) fail('uncovered', slice.rate.id, 'Payable duration exceeds configured tier coverage.');
                 const count = slice.rate.tierMode === 'whole' || tier.to === null ? remaining : min(remaining, sub(decimal(tier.to), position));
                 if (count.n <= BigInt('0')) fail('uncovered', tier.id, 'Tier cannot consume this payable range.');
@@ -1037,7 +1070,7 @@ function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof r
         }
         const rowFactors = new Map<string, Q>();
         for (const [key, row] of rowTotals) {
-            if (!row.rounding) continue;
+            if (!row.rounding || bracket) continue;
             if (input.layer === 'finalLegacy') fail('legacyLayer', key, 'Final legacy minutes cannot be rounded again.');
             const step = decimal(row.rounding.step), rounded = mul(q(roundInteger(div(row.minutes, step), row.rounding.mode)), step);
             const bounded = min(row.minutes, rounded);
@@ -1050,7 +1083,7 @@ function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof r
             const { w, rate } = slice, key = rate.id + (rate.accumulation === 'session' ? '/' + w.sessionId : '/day');
             let position = counters.get(key) ?? ZERO, remaining = slice.minutes, part = 0;
             while (remaining.n > BigInt('0')) {
-                const whole = rateTotals.get(key)!, tier = rate.tiers.find(t => { const from = decimal(t.from), to = t.to === null ? null : decimal(t.to), at = rate.tierMode === 'whole' ? whole : position; return compare(at, from) >= 0 && (to === null || compare(at, to) < 0); });
+                const whole = rateTotals.get(key)!, tier = forced(rate) ?? rate.tiers.find(t => { const from = decimal(t.from), to = t.to === null ? null : decimal(t.to), at = rate.tierMode === 'whole' ? whole : position; return compare(at, from) >= 0 && (to === null || compare(at, to) < 0); });
                 if (!tier)
                     fail('uncovered', rate.id, 'Payable duration exceeds configured tier coverage.');
                 const amountMinutes = rate.tierMode === 'whole' || tier.to === null ? remaining : min(remaining, sub(decimal(tier.to), position));
@@ -1064,6 +1097,10 @@ function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof r
                 if (payment.method === 'hourly') {
                     const rateValue = nonnegative(e.expression(payment.rate, { ...datedFacts?.get(w.id), dayType: w.dayType }), tier.id), multiplier = nonnegative(e.expression(payment.multiplier, { ...datedFacts?.get(w.id), dayType: w.dayType }), tier.id);
                     gross = div(mul(mul(rateValue, multiplier), pricedMinutes), SIXTY);
+                }
+                else if (payment.method === 'quantity') {
+                    // No money here: Payroll prices the converted quantity with the Pay Item's own setting.
+                    gross = ZERO;
                 }
                 else {
                     e.computed.payableMinutes = payment.basis === 'day' ? sum(work.map(w => chargedWork.get(w.id) ?? w.payable)) : payment.basis === 'session' ? sum(work.filter(x => x.sessionId === w.sessionId).map(x => chargedWork.get(x.id) ?? x.payable)) : payment.basis === 'tier' ? mul(rowTotals.get(rowKey(rate, tier.id, w.sessionId))!.minutes, rowFactors.get(rowKey(rate, tier.id, w.sessionId)) ?? q(BigInt(1))) : pricedMinutes;
@@ -1084,7 +1121,7 @@ function priceOvertimeStage<B extends OvertimeBinding>(stage:ReturnType<typeof r
                     }
                 }
                 const id = [w.id, rate.id, tier.id, slice.ordinal, part].join('/');
-                if (pricedMinutes.n > BigInt('0')) lines.push({ id, source: input.source, sessionId: w.sessionId, segmentId: w.id, rateId: rate.id, tierId: tier.id, mapping: { ...tier.mapping }, rawMinutes: w.raw ? known(mul(w.raw, div(amountMinutes, w.payable)), 'minutes') : unknown('unrecordedLegacyRaw'), eligibleMinutes: w.eligible ? known(mul(w.eligible, div(amountMinutes, w.payable)), 'minutes') : unknown('unrecordedLegacyEligibility'), approvedMinutes: known(mul(w.approvalAllocated, div(amountMinutes, w.payable)), 'minutes'), payableMinutes: exact(pricedMinutes, 'minutes'), gross: exact(gross, 'money'), adjusted: exact(gross, 'money'), amountMinorUnits: '0' });
+                if (pricedMinutes.n > BigInt('0')) lines.push({ id, source: input.source, sessionId: w.sessionId, segmentId: w.id, rateId: rate.id, tierId: tier.id, mapping: { ...tier.mapping }, rawMinutes: w.raw ? known(mul(w.raw, div(amountMinutes, w.payable)), 'minutes') : unknown('unrecordedLegacyRaw'), eligibleMinutes: w.eligible ? known(mul(w.eligible, div(amountMinutes, w.payable)), 'minutes') : unknown('unrecordedLegacyEligibility'), approvedMinutes: known(mul(w.approvalAllocated, div(amountMinutes, w.payable)), 'minutes'), payableMinutes: exact(pricedMinutes, 'minutes'), gross: exact(gross, 'money'), adjusted: exact(gross, 'money'), amountMinorUnits: '0', ...(payment.method === 'quantity' ? { quantity: quantityOf(payment.unit, pricedMinutes) } : {}) });
                 e.emit('rate', 'selected-' + id, { rateId: rate.id, tierId: tier.id, method: payment.method, from: exact(position, 'minutes'), to: exact(add(position, amountMinutes), 'minutes'), tierMode: rate.tierMode, accumulation: rate.accumulation, minutes: exact(amountMinutes, 'minutes'), gross: exact(gross, 'money'), mapping: tier.mapping, layerAttribution: 'proportionalByPayableCount' });
                 position = add(position, amountMinutes);
                 remaining = sub(remaining, amountMinutes);

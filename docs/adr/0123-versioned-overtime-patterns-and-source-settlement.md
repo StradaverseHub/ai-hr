@@ -104,6 +104,38 @@ the decision below is taken from the approved plan text, not from a separate own
 - Schedule Group Overtime Settings (`attendance_group_policy_revision`) keep precedence over assignments for their
   employees in this phase.
 
+### Addendum — 948d1662 The Payroll Pay Item owns quantity pricing (8 December 2026; owner to confirm)
+
+Recorded from the reporter-approved plan of board item 948d1662 (Attendance > Settings > Overtime Patterns, Improve
+Overtime Settings Configuration). It replaces, for patterns saved from the editor's table from now on, the 4197534a
+rate table above (OT Rate, rest/off day rate, PH rate, monthly hours and the single "Paid in Payroll as" item).
+**The owner should confirm this addendum**: it is taken from the approved plan text.
+
+- The table is a list of contiguous ranges of a day's overtime minutes (whole minutes; the first starts at 0; each
+  starts one minute after the previous ends; only the last may be open-ended). Each day's overtime falls into exactly
+  one range (bracket, not marginal: tier mode `whole`), and that range's rounding (none, down or up to a step in
+  minutes, with the existing semantics that rounding never exceeds the actual minutes) decides the payable minutes.
+  The same ranges apply to every ticked day type; a day type that is not ticked is not paid by the pattern.
+- Each range has a Convert unit (minutes, hours or days; days divide by the minutes in one day HR enters on the
+  pattern, never chosen by the system), a Pay Item and an optional remark. The Overtime Pattern no longer prices
+  money for these ranges: the calculation records an exact rational **quantity** on the overtime line
+  (`attendance_overtime_line.quantity_unit/_numerator/_denominator`, migration 8910, renumbered from 8650) with an amount of zero, and the
+  range's rounding is applied in the duration stage so payable minutes and the settled duration stay equal.
+- **The Payroll Pay Item owns quantity pricing.** At payroll transfer the lines are grouped by employment, Pay Item
+  and run; the exact quantities are summed and priced once through the Pay Item's own quantity pricing
+  (`deriveIndividualTxnAmountTx`: per hour, per day, or a formula reading hours or days), and the cents are allocated
+  back to the lines by largest remainder in a stable order. The existing statutory floor and caps then run unchanged.
+  A Pay Item that is archived, non-payable, a deduction, priced by a formula builder, does not price the range's unit
+  or does not apply to the company is refused with `mapping`, both at activation and at transfer. LLMs never take
+  part in the amount.
+- Activated earlier versions (the three-rate table, or any other definition) keep paying exactly as before; a saved
+  draft of the earlier table is shown as ranges with its rounding kept and the unit and (unless it pays by hours)
+  Pay Item to choose again. Closed payroll is not changed.
+- A pattern using quantity ranges is refused (`invalid`) when selected through a Schedule Group Overtime Setting,
+  because that policy owns its own duration and rounding; an owner decision is needed before that path is opened.
+- Permissions are unchanged: the Attendance module and company administration for the editor, and the Payroll
+  financial scope at transfer.
+
 ## Options considered
 
 | Option | Consequence |

@@ -632,6 +632,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // Board 0015f666 — the editable cycle timeline: one new table (timeline items), six nullable reward_calendar start
  // columns, the step order relaxed to a warning, the timeline definers (no data change).
  {idx:12280,when:1795495008880,tag:'8880_reward_cycle_timeline'},
+ // Board 948d1662 — a quantity-priced overtime line (three nullable attendance_overtime_line columns and their CHECK).
+ {idx:12310,when:1795495008910,tag:'8910_overtime_line_quantity'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -727,6 +729,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8850_reward_activity_current_grade':'1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45',
  '8870_reward_org_companies_grid':'d1592f130e5f47dfdb0d6fa2ae93609ac58c1708114e74bf3f539f3d4393356b',
  '8880_reward_cycle_timeline':'b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879',
+ '8910_overtime_line_quantity':'2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
@@ -1183,6 +1186,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // predates 8860 (earlier rows keep only the source they replaced; nightly, final and correction runs name no requester).
  {tag:'8860_reward_data_sync_route_requests',table:'reward_entry_source_prior',columns:['after_source']},
  {tag:'8860_reward_data_sync_route_requests',table:'reward_data_sync_run',columns:['requested_by']},
+ // 948d1662: a quantity-priced overtime line's converted quantity; NULL (a money line) on every line that predates 8910.
+ {tag:'8910_overtime_line_quantity',table:'attendance_overtime_line',columns:['quantity_unit','quantity_numerator','quantity_denominator']},
  {tag:'8410_reward_er_cases',table:'reward_entry',columns:['case_effects']},
  // 0015f666: a company's own planned start per approval step; NULL (the cycle's start, else the previous step's due
  // date) on every calendar row that predates 8880.

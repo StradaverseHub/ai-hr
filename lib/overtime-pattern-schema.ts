@@ -1,4 +1,4 @@
-import { OVERTIME_LIMITS as L, OVERTIME_NUMERIC_FIELDS, OVERTIME_SELECTION_FIELDS, OVERTIME_ASSIGNMENT_SELECTION_FIELDS, OvertimePatternError, type OvertimeAnalysis, type OvertimeAssignmentTarget, type OvertimeCondition, type OvertimeCurrency, type OvertimeExpression, type OvertimeField, type OvertimeIssue, type OvertimePattern, type OvertimePayment, type OvertimeRoundingMode, type OvertimeSelectionField, type OvertimeUnit } from './overtime-pattern-model';
+import { OVERTIME_LIMITS as L, OVERTIME_NUMERIC_FIELDS, OVERTIME_SELECTION_FIELDS, OVERTIME_ASSIGNMENT_SELECTION_FIELDS, OvertimePatternError, type OvertimeAnalysis, type OvertimeAssignmentTarget, type OvertimeCondition, type OvertimeCurrency, type OvertimeExpression, type OvertimeField, type OvertimeIssue, type OvertimePattern, type OvertimePayment, type OvertimeRoundingMode, type OvertimeSelectionField, type OvertimeUnit, OVERTIME_QUANTITY_UNITS, type OvertimeQuantityUnit } from './overtime-pattern-model';
 export function overtimeRefuse(code: OvertimeIssue['code'], path: string, detail: string): never { throw new OvertimePatternError({ code, path, severity: 'error', detail }); }
 export function overtimeObject(raw: unknown, path: string): Record<string, unknown> {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) || ![Object.prototype, null].includes(Object.getPrototypeOf(raw)))
@@ -228,7 +228,7 @@ function state(currency: OvertimeCurrency, definitionUnits: Map<string, Overtime
 /** Strict whole-tree validation; inactive branches and unused definitions are still checked. */
 function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
     const r = overtimeObject(raw, 'pattern');
-    overtimeKeys(r, ['v', 'currency', 'definitions', 'eligibilityBasis', 'durationAllocation', 'eligibility', 'eligibleMinutes', 'durationCap', 'durationRounding', 'deductions', 'rates', 'paymentCap', 'moneyRounding'], 'pattern');
+    overtimeKeys(r, ['v', 'currency', 'definitions', 'eligibilityBasis', 'durationAllocation', 'eligibility', 'eligibleMinutes', 'durationCap', 'durationRounding', 'deductions', 'rates', 'paymentCap', 'moneyRounding', 'dayMinutes'], 'pattern');
     if (r.v !== 1)
         overtimeRefuse('invalid', 'pattern.v', 'Unsupported overtime schema version.');
     const currencyRaw = overtimeObject(r.currency, 'currency');
@@ -301,7 +301,8 @@ function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
         }
         const tiers = overtimeList(rate.tiers, L.tiers, path + '.tiers').map((raw, j) => {
             const p = `${path}.tiers.${j}`, tier = overtimeObject(raw, p);
-            overtimeKeys(tier, ['id', 'from', 'to', 'payment', 'mapping', 'rounding'], p);
+            overtimeKeys(tier, ['id', 'from', 'to', 'payment', 'mapping', 'rounding', 'remark'], p);
+            if (tier.remark !== undefined && (typeof tier.remark !== 'string' || tier.remark.length > 500)) overtimeRefuse('invalid', p + '.remark', 'Keep the remark to at most 500 characters.');
             let tierRounding: import('./overtime-pattern-model').OvertimeTier['rounding'];
             if (tier.rounding != null) {
                 const rowRound = overtimeObject(tier.rounding, p + '.rounding');
@@ -324,6 +325,12 @@ function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
                 if (!draft && [rate, multiplier].some(value => value.type === 'literal' && value.value.startsWith('-') && !/^-0(?:\.0+)?$/.test(value.value))) overtimeRefuse('invalid', p + '.payment', 'Overtime rates and multipliers cannot be negative.');
                 payment = { method: 'hourly', rate, multiplier };
             }
+            else if (pay.method === 'quantity') {
+                overtimeKeys(pay, ['method', 'unit'], p + '.payment');
+                if (!OVERTIME_QUANTITY_UNITS.includes(pay.unit as OvertimeQuantityUnit) && !(draft && pay.unit === ''))
+                    overtimeRefuse('invalid', p + '.payment.unit', 'Choose Minutes, Hours or Days as the convert unit.');
+                payment = { method: 'quantity', unit: pay.unit as OvertimeQuantityUnit };
+            }
             else {
                 overtimeKeys(pay, ['method', 'amount', 'basis', 'chargeId'], p + '.payment');
                 if (!['flat', 'formula'].includes(pay.method as string) || !['day', 'session', 'tier', 'slice'].includes(pay.basis as string) || !draft && pay.method === 'flat' && pay.basis === 'slice')
@@ -337,7 +344,7 @@ function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
             overtimeKeys(m, ['earningItemId', 'currency'], p + '.mapping');
             if (!draft && m.currency !== currency.code)
                 overtimeRefuse('currency', p, 'Every mapping must use the declared currency.');
-            return { id: tierId, from, to, payment, ...(tierRounding ? {rounding: tierRounding} : {}), mapping: { earningItemId: draft ? controlString(m.earningItemId, p + '.mapping.earningItemId') : overtimeUuid(m.earningItemId, p + '.mapping.earningItemId'), currency: draft ? controlString(m.currency, p + '.mapping.currency', 16) : currency.code } };
+            return { id: tierId, from, to, payment, ...(tierRounding ? {rounding: tierRounding} : {}), ...(typeof tier.remark === 'string' ? {remark: tier.remark} : {}), mapping: { earningItemId: draft ? controlString(m.earningItemId, p + '.mapping.earningItemId') : overtimeUuid(m.earningItemId, p + '.mapping.earningItemId'), currency: draft ? controlString(m.currency, p + '.mapping.currency', 16) : currency.code } };
         });
         if (!draft && (!tiers.length || decimalCompare(tiers[0].from, '0') !== 0))
             overtimeRefuse('invalid', path, 'Tier coverage starts at zero.');
@@ -356,13 +363,48 @@ function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
         overtimeRefuse('invalid', 'eligibilityBasis', 'Choose day or session eligibility explicitly.');
     if (r.durationAllocation !== 'earliest' && r.durationAllocation !== 'latest')
         overtimeRefuse('invalid', 'durationAllocation', 'Choose earliest or latest policy count allocation explicitly.');
-    const pattern: OvertimePattern = { v: 1, currency, definitions, eligibilityBasis: r.eligibilityBasis, durationAllocation: r.durationAllocation, eligibility: s.condition(r.eligibility, 'eligibility'), eligibleMinutes: minutes(r.eligibleMinutes, 'eligibleMinutes'), durationCap: minutes(r.durationCap, 'durationCap'), durationRounding, deductions, rates, paymentCap: money(r.paymentCap, 'paymentCap'), moneyRounding: { stage: round.stage as 'line' | 'dayMapping', mode: round.mode as OvertimeRoundingMode } };
+    let dayMinutes: string | null | undefined;
+    if (r.dayMinutes !== undefined)
+        dayMinutes = r.dayMinutes === null ? null : draft ? controlString(r.dayMinutes, 'dayMinutes', 16) : overtimeDecimal(r.dayMinutes, 'dayMinutes', true);
+    const pattern: OvertimePattern = { v: 1, currency, definitions, eligibilityBasis: r.eligibilityBasis, durationAllocation: r.durationAllocation, eligibility: s.condition(r.eligibility, 'eligibility'), eligibleMinutes: minutes(r.eligibleMinutes, 'eligibleMinutes'), durationCap: minutes(r.durationCap, 'durationCap'), durationRounding, deductions, rates, paymentCap: money(r.paymentCap, 'paymentCap'), moneyRounding: { stage: round.stage as 'line' | 'dayMapping', mode: round.mode as OvertimeRoundingMode }, ...(dayMinutes !== undefined ? { dayMinutes } : {}) };
+    if (!draft)
+        validateQuantityShape(pattern);
     const error = draft ? undefined : analyzeValidatedPattern(pattern).issues.find(i => i.severity === 'error');
     if (error)
         throw new OvertimePatternError(error);
     if (new TextEncoder().encode(JSON.stringify(pattern)).length > L.jsonBytes)
         overtimeRefuse('limit', 'pattern', 'Configuration exceeds the serialized size limit.');
     return pattern;
+}
+const wholeMinutes = (value: string) => /^\d{1,6}$/.test(value);
+/** Board 948d1662 — a quantity (range table) pattern: one rate whose whole-day minutes select exactly one range;
+ * ranges start at 0, are whole minutes, contiguous and non-overlapping, and only the last may be open-ended; every
+ * range posts a quantity (no money in the pattern); rounding steps are whole minutes above 0; the minutes in one
+ * day are required when any range converts to days. Mixed money and quantity tiers, caps, time bands, pattern
+ * rounding and money deductions are refused: the Pay Item owns the money. */
+function validateQuantityShape(pattern: OvertimePattern) {
+    const tiers = pattern.rates.flatMap(rate => rate.tiers);
+    if (!tiers.some(tier => tier.payment.method === 'quantity'))
+        return;
+    if (tiers.some(tier => tier.payment.method !== 'quantity'))
+        overtimeRefuse('conflict', 'rates', 'A pattern posts either quantities to Pay Items or money, not both.');
+    const [rate] = pattern.rates;
+    if (pattern.rates.length !== 1 || rate.timeBand !== null || rate.accumulation !== 'day' || rate.tierMode !== 'whole' || pattern.eligibilityBasis !== 'day')
+        overtimeRefuse('invalid', 'rates', 'Overtime Settings ranges use one whole-day range table.');
+    if (pattern.durationRounding || pattern.paymentCap || pattern.eligibleMinutes || pattern.durationCap || pattern.deductions.some(rule => rule.unit === 'money'))
+        overtimeRefuse('invalid', 'pattern', 'Overtime Settings ranges cannot carry pattern rounding, caps or money deductions.');
+    rate.tiers.forEach((tier, j) => {
+        const path = `rates.0.tiers.${j}`;
+        if (!wholeMinutes(tier.from) || tier.to !== null && !wholeMinutes(tier.to))
+            overtimeRefuse('invalid', path, 'Range minutes are whole numbers of 0 or more.');
+        if (tier.rounding && (!wholeMinutes(tier.rounding.step) || Number(tier.rounding.step) <= 0 || !['down', 'up'].includes(tier.rounding.mode)))
+            overtimeRefuse('invalid', path + '.rounding', 'Round to is a whole number of minutes above 0.');
+    });
+    if (rate.tiers.some(tier => tier.payment.method === 'quantity' && tier.payment.unit === 'days')) {
+        const day = pattern.dayMinutes;
+        if (!day || !wholeMinutes(day) || Number(day) <= 0 || Number(day) > 1440)
+            overtimeRefuse('invalid', 'dayMinutes', 'Enter the hours in one working day (whole minutes, at most 24 hours) when a range converts to days.');
+    }
 }
 /** Activation remains the only semantic validation authority. */
 export function validateOvertimePattern(raw: unknown): OvertimePattern { return parseOvertimePattern(raw, false); }
@@ -478,7 +520,7 @@ function analyzeValidatedPattern(pattern: OvertimePattern): OvertimeAnalysis {
                 expr(t.payment.rate);
                 expr(t.payment.multiplier);
             }
-            else
+            else if (t.payment.method !== 'quantity')
                 expr(t.payment.amount);
         }
     }

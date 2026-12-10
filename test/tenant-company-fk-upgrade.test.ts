@@ -406,6 +406,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12270,version:'7',when:1795495008870,tag:'8870_reward_org_companies_grid',breakpoints:true},
  // Board 0015f666 — the cycle timeline (one table keyed (tenant_id,cycle_id) to its cycle; no company key).
  {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
+ // Board 948d1662 — a quantity-priced overtime line (no company or tenant key).
+ {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

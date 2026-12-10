@@ -1,171 +1,156 @@
-/** Board 4197534a — Overtime Settings: the Schedule Group > Overtime hour-range table (From, To, OT Rate, PH Rate,
- * Rounding, Round To) plus a rest/off day rate, the hourly basis and the payroll item, projected onto the canonical
+/** Board 948d1662 (amends 4197534a) — Overtime Settings: a range table of overtime MINUTES projected onto the canonical
  * formula definition the evaluator already runs.
  *
- * Owner decision recorded by the approved plan (ADR-0123 amendment, 4197534a): overtime is counted once per working
- * day (eligibilityBasis 'day'), counts are allocated earliest-first ('earliest'), and no time-of-day bands are
- * offered, so the allocation cannot change an amount. The hourly rate is the recorded calculation base (basic salary
- * plus fixed monthly allowance) divided by the monthly hours HR enters; the system never picks that number.
+ * Each row: From and To in whole minutes (To blank = no limit), Rounding and Round To (minutes), Convert unit
+ * (Minutes, Hours or Days), the Pay Item the result is posted to, and an optional Remark. The pattern holds one rate
+ * that applies to every ticked day type (the Day Types Included stay in the pattern eligibility; no copy per day type).
  *
- * Mapping (three rates, one per kind of day, all with the same rows):
- *   ot_normal   when dayType in [workday]            multiplier = OT Rate
- *   ot_rest     when dayType in [off_day, rest_day]  multiplier = rest/off day rate, or OT Rate when blank
- *   ot_holiday  when dayType in [holiday]            multiplier = PH Rate, or OT Rate when blank
- * Each row is a marginal tier from..to (minutes), with its own rounding, paid hourly at
- * calculationBase / (monthly hours x 60 minutes) x multiplier, mapped to one earning item.
+ * Mapping: one rate 'ot_ranges', accumulation 'day', tierMode 'whole' (the day's whole eligible minutes select exactly
+ * one range), each row a tier [from, To + 1) whose payment is {method:'quantity', unit} with no money, the row's own
+ * rounding and Pay Item, and the row remark. Days convert by the pattern's dayMinutes (Hours in one day x 60), which HR
+ * enters; the system never guesses it. The Pay Item's own quantity pricing turns hours or days into money in Payroll.
  *
- * A saved definition that does not fit this table (formula or flat payments, time bands, pattern-level rounding,
- * deductions, caps, other rates) projects to null: the editor shows it read-only and never rewrites it.
+ * Owner decisions kept from 4197534a: overtime is counted once per working day (eligibilityBasis 'day'), allocated
+ * earliest-first, no time-of-day bands. A saved definition that does not fit (formula or flat payments, time bands,
+ * pattern-level rounding, deductions, caps) projects to null: the editor shows it read-only and never rewrites it.
+ * Earlier rate-table drafts (three hourly rates) project into this table: ranges and rounding are kept, the rates and
+ * monthly hours are dropped, and the old payroll item is kept only when it can pay by hours.
  * Pure and client-safe. It never calculates money. */
-import type {OvertimeCondition,OvertimeExpression,OvertimePattern,OvertimeRate,OvertimeTier} from './overtime-pattern-model';
-import {overtimeClockInput,overtimeClockToMinutes} from './overtime-pattern-guided';
+import type {OvertimeCondition,OvertimePattern,OvertimeQuantityUnit,OvertimeRate,OvertimeTier} from './overtime-pattern-model';
 import {OVERTIME_STARTERS} from './overtime-pattern-starters';
 
 export type OvertimeSettingsRounding='none'|'down'|'up';
-/** Clock text as typed (h:mm); blank To = no limit; blank rest/PH rate = the OT Rate. */
-export type OvertimeSettingsRow={from:string;to:string;rate:string;restRate:string;phRate:string;rounding:OvertimeSettingsRounding;roundTo:string};
-export type OvertimeSettings={rows:OvertimeSettingsRow[];monthlyHours:string;earningItemId:string};
+export type OvertimeSettingsUnit=''|OvertimeQuantityUnit;
+/** Values as typed: whole minutes; blank To = no limit; blank unit/Pay Item = not chosen yet. */
+export type OvertimeSettingsRow={from:string;to:string;rounding:OvertimeSettingsRounding;roundTo:string;unit:OvertimeSettingsUnit;earningItemId:string;remark:string};
+export type OvertimeSettings={rows:OvertimeSettingsRow[];dayHours:string};
 
-export const OVERTIME_SETTINGS_RATES=[
- {id:'ot_normal',days:['workday'],column:'rate'},
- {id:'ot_rest',days:['off_day','rest_day'],column:'restRate'},
- {id:'ot_holiday',days:['holiday'],column:'phRate'},
-] as const;
+export const OVERTIME_SETTINGS_RATE_ID='ot_ranges';
 export const OVERTIME_SETTINGS_ROUNDING:readonly OvertimeSettingsRounding[]=['none','down','up'];
+export const OVERTIME_SETTINGS_UNITS:readonly OvertimeQuantityUnit[]=['minutes','hours','days'];
+export const OVERTIME_REMARK_MAX=500;
+/** The Pay Item pricing a unit needs: Minutes and Hours post to an item that pays by hours, Days to one that pays by days. */
+export function overtimePayItemUnitFor(unit:OvertimeQuantityUnit):'hours'|'days' {return unit==='days'?'days':'hours';}
 
-export function blankOvertimeSettingsRow(from=''):OvertimeSettingsRow {return {from,to:'',rate:'',restRate:'',phRate:'',rounding:'none',roundTo:''};}
-export function blankOvertimeSettings():OvertimeSettings {return {rows:[blankOvertimeSettingsRow('0:00')],monthlyHours:'',earningItemId:''};}
+export function blankOvertimeSettingsRow(from=''):OvertimeSettingsRow {return {from,to:'',rounding:'none',roundTo:'',unit:'',earningItemId:'',remark:''};}
+export function blankOvertimeSettings():OvertimeSettings {return {rows:[blankOvertimeSettingsRow('0')],dayHours:''};}
 
-/** Monthly hours (up to 2 decimals) <-> divisor minutes, exactly. Anything else is kept as typed so draft validation
- * keeps it visible and activation refuses it. */
-export function overtimeHoursToMinutes(hours:string):string {
- const text=hours.trim();
- const match=/^(\d{1,4})(?:\.(\d{1,2}))?$/.exec(text);
- if(!match)return text;
- const hundredths=BigInt(match[1])*BigInt(100)+BigInt((match[2]??'').padEnd(2,'0'));
- const scaled=hundredths*BigInt(60);
- return decimalFromHundredths(scaled);
+const WHOLE=/^\d{1,6}$/;
+const shift=(text:string,by:1|-1)=>WHOLE.test(text)&&Number(text)+by>=0?String(Number(text)+by):text;
+/** Hours in one day (up to 2 decimals) -> whole minutes, exactly; anything else is kept as typed so activation refuses it. */
+export function overtimeDayHoursToMinutes(hours:string):string {
+ const match=/^(\d{1,2})(?:\.(\d{1,2}))?$/.exec(hours.trim());
+ if(!match)return hours.trim();
+ const hundredths=Number(match[1])*100+Number((match[2]??'').padEnd(2,'0'));
+ return (hundredths*60)%100===0?String(hundredths*60/100):hours.trim();
 }
-export function overtimeMinutesToHours(minutes:string):string {
- const match=/^(\d{1,8})(?:\.(\d{1,2}))?$/.exec(minutes);
- if(!match)return minutes;
- const hundredths=BigInt(match[1])*BigInt(100)+BigInt((match[2]??'').padEnd(2,'0'));
- if(hundredths%BigInt(60)!==BigInt(0))return minutes;
- return decimalFromHundredths(hundredths/BigInt(60));
-}
-function decimalFromHundredths(value:bigint):string {
- const whole=value/BigInt(100),fraction=String(value%BigInt(100)).padStart(2,'0').replace(/0+$/,'');
+export function overtimeDayMinutesToHours(minutes:string):string {
+ if(!WHOLE.test(minutes))return '';
+ const hundredths=Number(minutes)*100/60;
+ if(!Number.isInteger(hundredths))return '';
+ const whole=Math.floor(hundredths/100),fraction=String(hundredths%100).padStart(2,'0').replace(/0+$/,'');
  return fraction?`${whole}.${fraction}`:String(whole);
 }
 
-const dayCondition=(id:string,days:readonly string[]):OvertimeCondition=>({id:id+'_days',type:'group',logic:'and',children:[{id:id+'_day_type',type:'selection',field:'dayType',operator:'in',values:[...days]}]});
-/** Every node id in a definition is unique, so each tier's expressions carry the tier id. */
-function hourlyRate(tierId:string,divisorMinutes:string):OvertimeExpression {
- return {id:tierId+'_rate',unit:'moneyPerHour',type:'hourlyRate',base:{id:tierId+'_base',unit:'money',type:'field',field:'calculationBase'},divisorMinutes:{id:tierId+'_divisor',unit:'minutes',type:'literal',value:divisorMinutes}};
-}
-
-/** Replace only the rates of `base` with the table; currency, eligibility (day types) and the owner-decided duration
- * policies are kept or set as the owner decided. */
+/** Replace only the rates (and the minutes in one day) of `base` with the table; currency and eligibility (day types)
+ * are kept, and the owner-decided duration policies are set. */
 export function overtimeSettingsToDefinition(base:OvertimePattern,settings:OvertimeSettings):OvertimePattern {
- const divisor=overtimeHoursToMinutes(settings.monthlyHours);
  const currency=base.currency.code;
- const rates:OvertimeRate[]=OVERTIME_SETTINGS_RATES.map((rate,index)=>({
-  id:rate.id,name:rate.id,description:'',priority:index,when:dayCondition(rate.id,rate.days),timeBand:null,accumulation:'day',tierMode:'marginal',
-  tiers:settings.rows.map((row,i):OvertimeTier=>{
-   const multiplier=(rate.column==='rate'?row.rate:row[rate.column].trim()||row.rate).trim();
-   const tierId=`${rate.id}_${i}`;
-   return {id:tierId,from:overtimeClockToMinutes(row.from.trim()),to:row.to.trim()===''?null:overtimeClockToMinutes(row.to.trim()),
-    payment:{method:'hourly',rate:hourlyRate(tierId,divisor),multiplier:{id:tierId+'_multiplier',unit:'scalar',type:'literal',value:multiplier}},
-    mapping:{earningItemId:settings.earningItemId,currency},
-    ...(row.rounding==='none'?{}:{rounding:{step:overtimeClockToMinutes(row.roundTo.trim()),mode:row.rounding}})};
-  }),
- }));
- return {...base,eligibilityBasis:'day',durationAllocation:'earliest',definitions:[],eligibleMinutes:null,durationCap:null,durationRounding:null,deductions:[],paymentCap:null,rates};
+ const tiers=settings.rows.map((row,i):OvertimeTier=>{
+  const id=`${OVERTIME_SETTINGS_RATE_ID}_${i}`,remark=row.remark.trim();
+  return {id,from:row.from.trim(),to:row.to.trim()===''?null:shift(row.to.trim(),1),
+   payment:{method:'quantity',unit:row.unit as OvertimeQuantityUnit},
+   mapping:{earningItemId:row.earningItemId,currency},
+   ...(row.rounding==='none'?{}:{rounding:{step:row.roundTo.trim(),mode:row.rounding}}),
+   ...(remark?{remark}:{})};
+ });
+ const rate:OvertimeRate={id:OVERTIME_SETTINGS_RATE_ID,name:'Overtime Settings',description:'',priority:0,when:{id:`${OVERTIME_SETTINGS_RATE_ID}_all`,type:'constant',value:true},timeBand:null,accumulation:'day',tierMode:'whole',tiers};
+ const hours=settings.dayHours.trim();
+ return {...base,eligibilityBasis:'day',durationAllocation:'earliest',definitions:[],eligibleMinutes:null,durationCap:null,durationRounding:null,deductions:[],paymentCap:null,rates:[rate],dayMinutes:hours?overtimeDayHoursToMinutes(hours):null};
 }
 
-function literal(expression:OvertimeExpression,unit:OvertimeExpression['unit']):string|null {return expression.type==='literal'&&expression.unit===unit&&!expression.currency?expression.value:null;}
-function divisorOf(tier:OvertimeTier):string|null {
- const payment=tier.payment;
- if(payment.method!=='hourly'||payment.rate.type!=='hourlyRate'||payment.rate.unit!=='moneyPerHour')return null;
- const {base,divisorMinutes}=payment.rate;
- if(base.type!=='field'||base.field!=='calculationBase'||base.unit!=='money')return null;
- return literal(divisorMinutes,'minutes');
-}
 function daysOf(condition:OvertimeCondition):string[]|null {
  if(condition.type==='group'&&condition.logic==='and'&&condition.children.length===1)return daysOf(condition.children[0]);
  if(condition.type==='selection'&&condition.field==='dayType'&&condition.operator==='in')return [...condition.values].sort();
  return null;
 }
 const allDays=(condition:OvertimeCondition)=>condition.type==='group'&&condition.logic==='and'&&condition.children.length===0||condition.type==='constant'&&condition.value;
+const LEGACY_RATES=[['ot_normal',['workday']],['ot_rest',['off_day','rest_day']],['ot_holiday',['holiday']]] as const;
+const roundingOf=(tier:OvertimeTier):Pick<OvertimeSettingsRow,'rounding'|'roundTo'>|null=>{
+ if(!tier.rounding)return {rounding:'none',roundTo:''};
+ return tier.rounding.mode==='down'||tier.rounding.mode==='up'?{rounding:tier.rounding.mode,roundTo:tier.rounding.step}:null;
+};
 
 /** The table a definition expresses, or null when it does not fit (shown read-only and kept byte-for-byte). A blank
- * definition and an unchanged starting template project to an editable table. */
-export function definitionToOvertimeSettings(pattern:OvertimePattern):OvertimeSettings|null {
+ * definition, an unchanged starting template and an earlier rate-table draft project to an editable table.
+ * `paysByHours` says whether an earlier payroll item can be kept (it can pay by hours); without it, it is dropped. */
+export function definitionToOvertimeSettings(pattern:OvertimePattern,paysByHours:(earningItemId:string)=>boolean=()=>false):OvertimeSettings|null {
  if(pattern.definitions.length||pattern.eligibleMinutes||pattern.durationCap||pattern.durationRounding||pattern.deductions.length||pattern.paymentCap)return null;
  if(!pattern.rates.length)return blankOvertimeSettings();
- const tiersFit=(rate:OvertimeRate)=>rate.timeBand===null&&rate.accumulation==='day'&&rate.tierMode==='marginal'&&rate.tiers.length>0;
- // A starting template: one rate for every day, one open tier.
+ const fits=(rate:OvertimeRate)=>rate.timeBand===null&&rate.accumulation==='day'&&rate.tiers.length>0;
+ const keep=(id:string)=>id&&paysByHours(id)?id:'';
+ // The range table itself.
+ if(pattern.rates.length===1&&pattern.rates[0].tiers.every(tier=>tier.payment.method==='quantity')){
+  const rate=pattern.rates[0];
+  if(!fits(rate)||rate.tierMode!=='whole'||!allDays(rate.when))return null;
+  const rows:OvertimeSettingsRow[]=[];
+  for(const tier of rate.tiers){
+   const round=roundingOf(tier);if(!round||tier.payment.method!=='quantity')return null;
+   rows.push({from:tier.from,to:tier.to===null?'':shift(tier.to,-1),...round,unit:tier.payment.unit,earningItemId:tier.mapping.earningItemId,remark:tier.remark??''});
+  }
+  return {rows,dayHours:pattern.dayMinutes?overtimeDayMinutesToHours(pattern.dayMinutes):''};
+ }
+ // A starting template: one rate for every day, one open hourly tier.
  if(pattern.rates.length===1&&OVERTIME_STARTERS.some(starter=>starter.name===pattern.rates[0].name)){
   const rate=pattern.rates[0],tier=rate.tiers[0];
-  if(!tiersFit(rate)||!allDays(rate.when)||rate.tiers.length!==1||tier.to!==null||tier.rounding||tier.payment.method!=='hourly')return null;
-  const divisor=divisorOf(tier),multiplier=literal(tier.payment.multiplier,'scalar');
-  if(divisor===null||multiplier===null)return null;
-  return {rows:[{...blankOvertimeSettingsRow(overtimeClockInput(tier.from)),rate:multiplier}],monthlyHours:overtimeMinutesToHours(divisor),earningItemId:tier.mapping.earningItemId};
+  if(!fits(rate)||rate.tierMode!=='marginal'||!allDays(rate.when)||rate.tiers.length!==1||tier.to!==null||tier.rounding||tier.payment.method!=='hourly')return null;
+  return {rows:[{...blankOvertimeSettingsRow(tier.from),earningItemId:keep(tier.mapping.earningItemId)}],dayHours:''};
  }
- if(pattern.rates.length!==OVERTIME_SETTINGS_RATES.length)return null;
+ // An earlier rate-table draft: three hourly rates (normal, rest/off, holiday) sharing the same rows.
+ if(pattern.rates.length!==LEGACY_RATES.length)return null;
  const byId=new Map(pattern.rates.map(rate=>[rate.id,rate]));
- const rates=OVERTIME_SETTINGS_RATES.map(item=>byId.get(item.id));
- if(rates.some(rate=>!rate||!tiersFit(rate)))return null;
+ const rates=LEGACY_RATES.map(([id])=>byId.get(id));
+ if(rates.some(rate=>!rate||!fits(rate)||rate.tierMode!=='marginal'||rate.tiers.some(tier=>tier.payment.method!=='hourly')))return null;
+ if(LEGACY_RATES.some(([,days],i)=>JSON.stringify(daysOf(rates[i]!.when))!==JSON.stringify([...days].sort())))return null;
  const [normal,rest,holiday]=rates as OvertimeRate[];
- if(OVERTIME_SETTINGS_RATES.some((item,i)=>JSON.stringify(daysOf(rates[i]!.when))!==JSON.stringify([...item.days].sort())))return null;
- const count=normal.tiers.length;
- if(rest.tiers.length!==count||holiday.tiers.length!==count)return null;
- let divisor:string|null=null,earningItemId:string|null=null;
+ if(rest.tiers.length!==normal.tiers.length||holiday.tiers.length!==normal.tiers.length)return null;
  const rows:OvertimeSettingsRow[]=[];
- for(let i=0;i<count;i++){
+ for(let i=0;i<normal.tiers.length;i++){
   const tiers=[normal.tiers[i],rest.tiers[i],holiday.tiers[i]];
-  for(const tier of tiers){
-   const own=divisorOf(tier);
-   if(own===null||divisor!==null&&own!==divisor)return null;
-   divisor=own;
-   if(earningItemId!==null&&tier.mapping.earningItemId!==earningItemId)return null;
-   earningItemId=tier.mapping.earningItemId;
-   if(tier.from!==tiers[0].from||tier.to!==tiers[0].to||JSON.stringify(tier.rounding??null)!==JSON.stringify(tiers[0].rounding??null))return null;
-  }
-  const rounding=tiers[0].rounding;
-  if(rounding&&rounding.mode!=='down'&&rounding.mode!=='up')return null;
-  const [rate,restRate,phRate]=tiers.map(tier=>tier.payment.method==='hourly'?literal(tier.payment.multiplier,'scalar'):null);
-  if(rate===null||restRate===null||phRate===null)return null;
-  rows.push({from:overtimeClockInput(tiers[0].from),to:tiers[0].to===null?'':overtimeClockInput(tiers[0].to),rate,
-   restRate:restRate===rate?'':restRate,phRate:phRate===rate?'':phRate,
-   rounding:rounding?rounding.mode as OvertimeSettingsRounding:'none',roundTo:rounding?overtimeClockInput(rounding.step):''});
+  if(tiers.some(tier=>tier.from!==tiers[0].from||tier.to!==tiers[0].to||tier.mapping.earningItemId!==tiers[0].mapping.earningItemId||JSON.stringify(tier.rounding??null)!==JSON.stringify(tiers[0].rounding??null)))return null;
+  const round=roundingOf(tiers[0]);if(!round)return null;
+  rows.push({from:tiers[0].from,to:tiers[0].to===null?'':shift(tiers[0].to,-1),...round,unit:'',earningItemId:keep(tiers[0].mapping.earningItemId),remark:''});
  }
- return {rows,monthlyHours:overtimeMinutesToHours(divisor??''),earningItemId:earningItemId??''};
+ return {rows,dayHours:''};
 }
 
 /** Editor-side checks shown next to the table (the activation validator remains the authority). */
-export type OvertimeSettingsProblem='rowsRequired'|'firstFrom'|'gap'|'openEnded'|'rate'|'roundTo'|'monthlyHours'|'earningItem';
+export type OvertimeSettingsProblem='rowsRequired'|'whole'|'firstFrom'|'gap'|'order'|'openEnded'|'roundTo'|'unit'|'earningItem'|'dayHours'|'remark';
 export function overtimeSettingsProblems(settings:OvertimeSettings):OvertimeSettingsProblem[] {
  const problems=new Set<OvertimeSettingsProblem>();
- const minutes=(clock:string)=>{const value=overtimeClockToMinutes(clock.trim());return /^\d+(\.\d+)?$/.test(value)?Number(value):null;};
- const rate=(text:string)=>/^\d{1,2}(\.\d{1,2})?$/.test(text.trim());
+ const whole=(text:string)=>WHOLE.test(text.trim())?Number(text.trim()):null;
  if(!settings.rows.length)problems.add('rowsRequired');
  settings.rows.forEach((row,i)=>{
-  const from=minutes(row.from),to=row.to.trim()===''?null:minutes(row.to);
+  const from=whole(row.from),to=row.to.trim()===''?null:whole(row.to);
+  if(from===null||row.to.trim()!==''&&to===null||row.rounding!=='none'&&whole(row.roundTo)===null)problems.add('whole');
   if(i===0&&from!==0)problems.add('firstFrom');
-  if(i>0){const previous=settings.rows[i-1];if(previous.to.trim()===''||minutes(previous.to)!==from)problems.add('gap');}
-  if(to!==null&&from!==null&&to<=from||row.to.trim()!==''&&to===null)problems.add('gap');
-  if(!rate(row.rate)||row.restRate.trim()&&!rate(row.restRate)||row.phRate.trim()&&!rate(row.phRate))problems.add('rate');
-  if(row.rounding!=='none'&&(minutes(row.roundTo)??0)<=0)problems.add('roundTo');
+  if(i>0){const previous=settings.rows[i-1],end=whole(previous.to);if(previous.to.trim()===''||end===null||from!==end+1)problems.add('gap');}
+  if(from!==null&&to!==null&&to<from)problems.add('order');
+  if(row.rounding!=='none'&&!((whole(row.roundTo)??0)>0))problems.add('roundTo');
+  if(!row.unit)problems.add('unit');
+  if(!row.earningItemId)problems.add('earningItem');
+  if(row.remark.length>OVERTIME_REMARK_MAX)problems.add('remark');
  });
  if(settings.rows.length&&settings.rows.at(-1)!.to.trim()!=='')problems.add('openEnded');
- if(!/^\d{1,4}(\.\d{1,2})?$/.test(settings.monthlyHours.trim())||Number(settings.monthlyHours)<=0)problems.add('monthlyHours');
- if(!settings.earningItemId)problems.add('earningItem');
+ if(settings.rows.some(row=>row.unit==='days')){
+  const minutes=overtimeDayHoursToMinutes(settings.dayHours);
+  if(!WHOLE.test(minutes)||Number(minutes)<=0||Number(minutes)>1440)problems.add('dayHours');
+ }
  return [...problems];
 }
 
 /** Structural check of a posted table (strings within bounds, at most 64 rows). Values stay as typed: the draft
- * validator keeps them, and activation refuses what is not a valid number. */
+ * validator keeps them, and activation refuses what is not valid. */
 export function parseOvertimeSettings(raw:unknown):OvertimeSettings {
  const invalid=():never=>{throw new RangeError('Invalid overtime settings');};
  if(!raw||typeof raw!=='object'||Array.isArray(raw))invalid();
@@ -173,12 +158,36 @@ export function parseOvertimeSettings(raw:unknown):OvertimeSettings {
  const str=(value:unknown,max=32)=>{if(typeof value!=='string'||value.length>max)invalid();return value as string;};
  if(!Array.isArray(r.rows)||r.rows.length>64)invalid();
  const rows=(r.rows as unknown[]).map(item=>{
-  if(!item||typeof item!=='object')invalid();
+  if(!item||typeof item!=='object'||Array.isArray(item))invalid();
   const row=item as Record<string,unknown>;
+  if(Object.keys(row).some(key=>!['from','to','rounding','roundTo','unit','earningItemId','remark'].includes(key)))invalid();
   if(!OVERTIME_SETTINGS_ROUNDING.includes(row.rounding as OvertimeSettingsRounding))invalid();
-  return {from:str(row.from),to:str(row.to),rate:str(row.rate),restRate:str(row.restRate),phRate:str(row.phRate),rounding:row.rounding as OvertimeSettingsRounding,roundTo:str(row.roundTo)};
+  if(row.unit!==''&&!OVERTIME_SETTINGS_UNITS.includes(row.unit as OvertimeQuantityUnit))invalid();
+  const earningItemId=str(row.earningItemId,64);
+  if(earningItemId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(earningItemId))invalid();
+  return {from:str(row.from),to:str(row.to),rounding:row.rounding as OvertimeSettingsRounding,roundTo:str(row.roundTo),unit:row.unit as OvertimeSettingsUnit,earningItemId,remark:str(row.remark,OVERTIME_REMARK_MAX)};
  });
- const earningItemId=str(r.earningItemId,64);
- if(earningItemId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(earningItemId))invalid();
- return {rows,monthlyHours:str(r.monthlyHours),earningItemId};
+ return {rows,dayHours:str(r.dayHours,8)};
+}
+
+/** Preview (no money, no writes): which range a day's overtime minutes fall into, the minutes after that range's
+ * rounding, the converted quantity and the Pay Item it goes to — the same order the calculation uses. Rounding never
+ * pays more minutes than worked (a rounded-up value is held to the actual minutes, as in the calculation). */
+export type OvertimeSettingsPreview=
+ |{state:'notIncluded'}
+ |{state:'incomplete'}
+ |{state:'ready';row:number;from:string;to:string;rounded:number;unit:OvertimeQuantityUnit;quantity:string;earningItemId:string};
+export function overtimeSettingsPreview(settings:OvertimeSettings,minutes:number,dayType:string,includedDayTypes:readonly string[]|null):OvertimeSettingsPreview {
+ if(includedDayTypes&&!includedDayTypes.includes(dayType))return {state:'notIncluded'};
+ if(!Number.isInteger(minutes)||minutes<0||overtimeSettingsProblems(settings).some(problem=>problem!=='earningItem'&&problem!=='remark'))return {state:'incomplete'};
+ const index=settings.rows.findIndex(row=>minutes>=Number(row.from)&&(row.to.trim()===''||minutes<=Number(row.to)));
+ if(index<0)return {state:'incomplete'};
+ const row=settings.rows[index],step=Number(row.roundTo);
+ const rounded=row.rounding==='none'?minutes:Math.min(minutes,(row.rounding==='down'?Math.floor(minutes/step):Math.ceil(minutes/step))*step);
+ const unit=row.unit as OvertimeQuantityUnit;
+ const divisor=unit==='minutes'?1:unit==='hours'?60:Number(overtimeDayHoursToMinutes(settings.dayHours));
+ // Display only, to two decimals (half away from zero on the exact integer ratio); Payroll prices the exact value.
+ const hundredths=Math.round(rounded*100/divisor);
+ const quantity=unit==='minutes'?String(rounded):`${Math.floor(hundredths/100)}.${String(hundredths%100).padStart(2,'0')}`;
+ return {state:'ready',row:index,from:row.from,to:row.to,rounded,unit,quantity,earningItemId:row.earningItemId};
 }

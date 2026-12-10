@@ -31158,12 +31158,15 @@
     "reasonHistoricalSchedule": "Historical work-schedule policy is unavailable for this company/date. HR must confirm the schedule; the current employer’s weekdays cannot be substituted."
   },
   "overtimePatterns": {
+    "quantityPricedInPayroll": "Priced in Payroll by the Pay Item",
     "noActiveAdminScope": "Select an active company you can administer in the company switcher to view and maintain Overtime Patterns.",
     "loadFailureTitle": "Overtime Patterns could not load",
     "loadFailureHelp": "Try again. If the problem continues, give support the reference below.",
     "retryLoad": "Try again",
     "supportReference": "Support reference: {reference}",
     "guided": {
+      "dayTypesNotPaid": "Overtime on a day type that is not ticked is not paid by this pattern.",
+      "quantityPayment": "Paid by quantity: the Pay Item's own setting in Payroll decides the money.",
       "comparisonAmount": "Comparison amount",
       "eligibilityConditions": "Eligibility Conditions",
       "advancedCondition": "Advanced condition formula",
@@ -31447,6 +31450,7 @@
       "moneyPerHour": "Money per hour"
     },
     "methods": {
+      "quantity": "Quantity to a Pay Item",
       "hourly": "Hourly rate",
       "flat": "Flat amount",
       "formula": "Configured formula"
@@ -31763,51 +31767,80 @@
     "legacyGroupGone": "The Schedule Group behind this pattern no longer exists, so its overtime bands cannot be edited. Earlier versions are kept.",
     "settingsTable": {
       "title": "Overtime Settings",
-      "help": "The same hour range table as Schedule Group > Overtime. Rows start at 0:00 and join up; a blank \"To\" has no limit. A blank rest/off day or public holiday rate uses the OT Rate.",
+      "help": "Ranges of a day's overtime minutes. The first range starts at 0, each range starts one minute after the previous range ends, and a blank \"To\" on the last range has no limit. Each day's overtime falls into exactly one range, and that range decides the rounding, the unit posted and the Pay Item. The same ranges apply to every day type ticked above.",
       "columns": {
-        "from": "From",
-        "to": "To",
-        "rate": "OT Rate",
-        "restRate": "Rest / off day rate",
-        "phRate": "PH rate",
+        "from": "From (minutes)",
+        "to": "To (minutes)",
         "rounding": "Rounding",
-        "roundTo": "Round to",
+        "roundTo": "Round to (minutes)",
+        "unit": "Convert unit",
+        "payItem": "Pay Item",
+        "remark": "Remark",
         "remove": "Remove row"
       },
       "aria": {
-        "from": "Row {row} from",
-        "to": "Row {row} to",
-        "rate": "Row {row} OT rate",
-        "restRate": "Row {row} rest or off day rate",
-        "phRate": "Row {row} public holiday rate",
+        "from": "Row {row} from minutes",
+        "to": "Row {row} to minutes",
         "rounding": "Row {row} rounding",
-        "roundTo": "Row {row} round to"
+        "roundTo": "Row {row} round to minutes",
+        "unit": "Row {row} convert unit",
+        "payItem": "Row {row} Pay Item",
+        "remark": "Row {row} remark"
       },
       "noLimit": "No limit",
-      "sameAsRate": "Same as OT Rate",
       "roundingModes": {
         "none": "No rounding",
         "down": "Round down",
         "up": "Round up"
       },
+      "units": {
+        "minutes": "Minutes",
+        "hours": "Hours",
+        "days": "Days"
+      },
+      "chooseUnit": "Choose a unit",
+      "choosePayItem": "Choose a Pay Item",
+      "unavailablePayItem": "Saved Pay Item (no longer offered)",
+      "optional": "Optional",
       "remove": "Remove",
       "addRow": "+ Add row",
-      "monthlyHours": "Hourly rate",
-      "hourlyBasis": "(Basic salary + fixed monthly allowance) ÷",
-      "hoursAMonth": "hours a month",
-      "earningItem": "Paid in Payroll as",
-      "chooseEarningItem": "Choose a payroll item",
+      "dayHours": "Hours in one day (only when a range uses Days)",
+      "hoursInADay": "hours",
+      "dayHoursHelp": "Days = rounded minutes ÷ (these hours × 60). The system never picks this number for you.",
+      "moneyFromPayItem": "The money comes from each Pay Item's own setting in Payroll (for example its rate per hour or per day). This table only decides how much time is posted, and in which unit.",
+      "noPayItems": "No active overtime Pay Item that pays by hours or by days applies to these companies yet. Set one up in Payroll > Pay Items first.",
       "problems": {
-        "rowsRequired": "Add at least one row.",
-        "firstFrom": "The first row starts at 0:00.",
-        "gap": "Each row starts where the previous row ends, and ends after it starts (h:mm).",
-        "openEnded": "The last row has a \"To\" time; overtime beyond it is held for review. Leave the last \"To\" blank for no limit.",
-        "rate": "Rates are numbers from 0 to 99.99 with at most two decimals.",
-        "roundTo": "Enter a Round to time (h:mm) for rows that round.",
-        "monthlyHours": "Enter the monthly hours the hourly rate divides by (for example 208). The system never picks it for you.",
-        "earningItem": "Choose the payroll item the overtime is paid as."
+        "rowsRequired": "Add at least one range.",
+        "whole": "From, To and Round to are whole numbers of minutes.",
+        "firstFrom": "The first range starts at 0.",
+        "gap": "Each range starts one minute after the previous range ends, with no gaps or overlaps.",
+        "order": "A range's To is not less than its From.",
+        "openEnded": "The last range has a \"To\" value; overtime beyond it is held for review. Leave the last \"To\" blank for no limit.",
+        "roundTo": "Enter a Round to of more than 0 minutes for ranges that round.",
+        "unit": "Choose a Convert unit for every range.",
+        "earningItem": "Choose the Pay Item for every range.",
+        "dayHours": "Enter the hours in one day (more than 0 and at most 24) when a range uses Days.",
+        "remark": "A remark has at most 500 characters."
       },
-      "custom": "These saved settings use options the table cannot show (for example a formula, flat amount, time bands or caps). They are kept exactly as saved and shown read-only."
+      "custom": "These saved settings use options the table cannot show (for example a formula, flat amount, time bands or caps). They are kept exactly as saved and shown read-only.",
+      "posting": {
+        "title": "How a day's overtime is posted",
+        "help": "Try a day's overtime minutes and day type to see which range applies, the minutes after rounding, the quantity posted and the Pay Item. Payroll prices the exact quantity with the Pay Item's own setting.",
+        "minutes": "Overtime minutes",
+        "dayType": "Day type",
+        "notIncluded": "This day type is not ticked, so this pattern does not pay its overtime.",
+        "incomplete": "Complete the Overtime Settings table to see the result.",
+        "range": "Range",
+        "rangeValue": "{from} to {to}",
+        "noLimit": "no limit",
+        "rounded": "Minutes after rounding",
+        "roundedValue": "{minutes} minutes",
+        "quantity": "Quantity posted",
+        "payItem": "Pay Item",
+        "nothingPosted": "Nothing posted",
+        "unavailablePayItem": "Saved Pay Item (no longer offered)",
+        "noPayItem": "No Pay Item chosen"
+      }
     },
     "eligibilityStep": {
       "companies": "Companies *",
@@ -31871,8 +31904,8 @@
       "noEmployees": "No employees match yet.",
       "nextPage": "Next page",
       "customSettings": "Saved settings (read-only)",
-      "settingsRow": "{from}-{to} at {rate} (rest/off {rest}, PH {ph})",
-      "hourlyBasis": "hourly rate ÷ {hours} hours a month",
+      "settingsRow": "{from}-{to} minutes: {unit} to {item}",
+      "dayBasis": "one day = {hours} hours",
       "unsaved": "There are unsaved changes. Save the draft before switching it on.",
       "noCompanies": "Choose at least one company in Eligibility.",
       "noFrom": "Choose the Applies from date in Eligibility.",

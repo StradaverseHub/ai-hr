@@ -25,7 +25,7 @@ const patternId='00000000-0000-4000-8000-000000000002';
 const versionId='00000000-0000-4000-8000-000000000003';
 const employeeId='00000000-0000-4000-8000-000000000004';
 const pattern:OvertimePattern={v:1,currency:{code:'MYR',minorScale:2},eligibilityBasis:'day',durationAllocation:'earliest',definitions:[],eligibility:{id:'eligibility',type:'constant',value:true},eligibleMinutes:null,durationCap:null,durationRounding:null,deductions:[],rates:[{id:'fixture_rate',name:'Configured rate',description:'',priority:0,when:{id:'fixture_when',type:'constant',value:true},timeBand:null,accumulation:'day',tierMode:'marginal',tiers:[{id:'fixture_tier',from:'0',to:null,payment:{method:'hourly',rate:{id:'fixture_hourly',type:'literal',unit:'moneyPerHour',value:'12',currency:'MYR'},multiplier:{id:'fixture_mult',type:'literal',unit:'scalar',value:'1.5'}},mapping:{earningItemId:'00000000-0000-4000-8000-000000000099',currency:'MYR'}}]}],paymentCap:null,moneyRounding:{stage:'line',mode:'halfUp'}};
-const setup:OvertimePatternSetup={companies:[{id:companyId,name:'Fictional Company',currency:'MYR',minorScale:2}],employees:[{id:employeeId,companyId,name:'Fictional Employee',employeeCode:'SYNTH-01'}],employeeNextCursor:null,earningItems:[],choices:{companyId:[{id:companyId,label:'Fictional Company'}]},readerLimitations:[]};
+const setup:OvertimePatternSetup={companies:[{id:companyId,name:'Fictional Company',currency:'MYR',minorScale:2}],employees:[{id:employeeId,companyId,name:'Fictional Employee',employeeCode:'SYNTH-01'}],employeeNextCursor:null,earningItems:[],payItems:[],choices:{companyId:[{id:companyId,label:'Fictional Company'}]},readerLimitations:[]};
 function detail(activated=false):OvertimePatternDetail {
  const createdAt=new Date();
  return {pattern:{id:patternId,tenantId:companyId,kind:'formula',code:'SYNTH-OT',creationCompanyId:companyId,legacyRuleRef:null,legacyRuleId:null,revision:3,archivedAt:null,createdAt},versions:[{id:versionId,tenantId:companyId,patternId,kind:'formula',creationCompanyId:companyId,ordinal:1,revision:7,name:'Fictional Overtime',description:'',definition:{...pattern},digest:'fixture-digest',activatedAt:activated?createdAt:null,activatedBy:null,createdAt,companyIds:[companyId],status:activated?'active':'draft',effectiveFrom:null,states:[]}],assignments:[],writable:true};
@@ -41,7 +41,8 @@ const posted=()=>JSON.parse((document.querySelector('input[name="overtimeDraft"]
 beforeEach(()=>{cleanup();__resetUnsavedGuards();vi.clearAllMocks();mocks.preview.mockResolvedValue(readyPreview());mocks.save.mockResolvedValue({ok:true,value:{patternId,versionId,revision:8}});mocks.assign.mockResolvedValue({ok:true,value:{assignmentId:'assignment'}});mocks.choices.mockResolvedValue({ok:true,value:setup});});
 
 const gradeA='00000000-0000-4000-8000-0000000000c1',gradeB='00000000-0000-4000-8000-0000000000c2',earning='00000000-0000-4000-8000-0000000000e1';
-const richSetup:OvertimePatternSetup={...setup,earningItems:[{id:earning,label:'Overtime Pay'}],choices:{...setup.choices,dayType:[{id:'workday',label:'Workday'}],gradeId:[{id:gradeA,label:'Executive'},{id:gradeB,label:'Non-Executive'}]}};
+const dayEarning='00000000-0000-4000-8000-0000000000e2';
+const richSetup:OvertimePatternSetup={...setup,earningItems:[{id:earning,label:'Overtime Pay'}],payItems:[{id:earning,label:'OT15 · Overtime 1.5',unit:'hours',appliedCompanyIds:null},{id:dayEarning,label:'OTD · Overtime by day',unit:'days',appliedCompanyIds:[companyId]}],choices:{...setup.choices,dayType:[{id:'workday',label:'Workday'}],gradeId:[{id:gradeA,label:'Executive'},{id:gradeB,label:'Non-Executive'}]}};
 const futureDate='2099-12-01';
 function readyPreview(overrides:Record<string,unknown>={}) {return {ok:true,value:{asOf:todayInKualaLumpur(),matched:{count:2,capped:false},unmatched:{count:5,capped:false},scheduleGroup:{employees:{count:0,capped:false},groups:[]},conflicts:[],mayOverlap:[],rows:[{employmentId:employeeId,employeeCode:'SYNTH-01',name:'Fictional Employee',companyId,companyName:'Fictional Company',gradeName:'Executive',employmentType:'permanent'}],nextCursor:null,issues:[],ready:true,...overrides}};}
 function draftDetail(planned:unknown=null) {const item=detail();item.versions[0]={...item.versions[0],definition:{...pattern,rates:[]},plannedEligibility:planned};return item;}
@@ -74,18 +75,53 @@ describe('Overtime Pattern editor (board 4197534a)',()=>{
   expect(input.draft).toMatchObject({code:'OT001',name:'Standard Overtime',companyIds:[],plannedEligibility:{v:1,criteria:{},employmentIds:[],priority:100,from:null}});
   expect(input.draft.settings.rows).toHaveLength(1);
  });
- it('shows a starting template as an editable Overtime Settings row with its rate',()=>{
+ it('shows a starting template as one editable minute range and offers only Pay Items that price the chosen unit (948d1662)',()=>{
   wrap(<OvertimeWorkspace detail={null} setup={richSetup} starterKey="ot20" newPatternCompany={single}/>);
-  expect(screen.getByRole('heading',{name:words.settingsTable.title})).toBeVisible();
-  expect(screen.getByLabelText(words.settingsTable.aria.rate.replace('{row}','1'))).toHaveValue('2');
+  const table=words.settingsTable,row=(key:keyof typeof table.aria,n:number)=>screen.getByLabelText(table.aria[key].replace('{row}',String(n)));
+  expect(screen.getByRole('heading',{name:table.title})).toBeVisible();
   expect(screen.getByLabelText(words.guided.patternName)).toHaveValue('OT 2.0');
-  fireEvent.click(screen.getByRole('button',{name:words.settingsTable.addRow}));
-  expect(screen.getByLabelText(words.settingsTable.aria.rate.replace('{row}','2'))).toHaveValue('');
+  for(const column of Object.values(table.columns).filter(text=>text!==table.columns.remove))expect(screen.getByRole('columnheader',{name:column})).toBeInTheDocument();
+  for(const removed of ['OT Rate','PH rate','Hourly rate','Paid in Payroll as'])expect(screen.queryByText(removed)).toBeNull();
+  expect(row('from',1)).toHaveValue('0');expect(row('unit',1)).toHaveValue('');
+  fireEvent.change(row('unit',1),{target:{value:'hours'}});
+  const hourOptions=within(row('payItem',1) as HTMLElement).getAllByRole('option').map(option=>option.textContent);
+  expect(hourOptions).toContain('OT15 · Overtime 1.5');expect(hourOptions).not.toContain('OTD · Overtime by day');
+  fireEvent.change(row('payItem',1),{target:{value:earning}});
+  // A unit the chosen item cannot price clears it; the day-priced item is offered instead, with Hours in one day.
+  fireEvent.change(row('unit',1),{target:{value:'days'}});
+  expect(row('payItem',1)).toHaveValue('');
+  expect(within(row('payItem',1) as HTMLElement).getAllByRole('option').map(option=>option.textContent)).toContain('OTD · Overtime by day');
+  expect(screen.getByText(table.dayHours)).toBeVisible();
+  fireEvent.change(row('to',1),{target:{value:'59'}});
+  fireEvent.click(screen.getByRole('button',{name:table.addRow}));
+  expect(row('from',2)).toHaveValue('60');expect(row('to',2)).toHaveValue('');
+  fireEvent.change(row('remark',2),{target:{value:'Paid in hours'}});
+  const draft=posted();
+  expect(draft.settings.rows[1]).toEqual({from:'60',to:'',rounding:'none',roundTo:'',unit:'',earningItemId:'',remark:'Paid in hours'});
+  expect(screen.getByText(table.problems.dayHours)).toBeInTheDocument();
+ });
+ it('previews how one day of overtime is posted: range, rounded minutes, quantity and Pay Item (948d1662)',async()=>{
+  const item=detail();
+  item.versions[0]={...item.versions[0],definition:{...pattern,eligibility:{id:'days',type:'group',logic:'and',children:[{id:'day_type',type:'selection',field:'dayType',operator:'in',values:['workday']}]},rates:[{id:'ot_ranges',name:'Overtime Settings',description:'',priority:0,when:{id:'ot_ranges_all',type:'constant',value:true},timeBand:null,accumulation:'day',tierMode:'whole',tiers:[
+   {id:'ot_ranges_0',from:'0',to:'60',payment:{method:'quantity',unit:'hours'},mapping:{earningItemId:earning,currency:'MYR'},rounding:{step:'60',mode:'down'}},
+   {id:'ot_ranges_1',from:'60',to:null,payment:{method:'quantity',unit:'hours'},mapping:{earningItemId:earning,currency:'MYR'},rounding:{step:'30',mode:'down'}},
+  ]}]}};
+  wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
+  const panel=tab('preview'),posting=words.settingsTable.posting;
+  await waitFor(()=>expect(mocks.preview).toHaveBeenCalled());
+  const section=within(panel).getByRole('region',{name:posting.title});
+  // 45 minutes falls into 0 to 59 and rounds down to nothing.
+  expect(within(section).getByText(posting.nothingPosted)).toBeInTheDocument();
+  fireEvent.change(within(section).getByLabelText(posting.minutes),{target:{value:'119'}});
+  expect(within(section).getByText('60 to '+posting.noLimit)).toBeInTheDocument();
+  expect(within(section).getByText('90 minutes')).toBeInTheDocument();
+  expect(within(section).getByText('1.50 '+words.settingsTable.units.hours)).toBeInTheDocument();
+  expect(within(section).getByText('OT15 · Overtime 1.5')).toBeInTheDocument();
  });
  it('shows a saved definition the table cannot express read-only instead of rewriting it',()=>{
   const item=detail();wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
   expect(screen.getByText(words.settingsTable.custom)).toBeVisible();
-  expect(screen.queryByLabelText(words.settingsTable.aria.rate.replace('{row}','1'))).toBeNull();
+  expect(screen.queryByLabelText(words.settingsTable.aria.from.replace('{row}','1'))).toBeNull();
  });
  it('summarises Eligibility in plain words and posts the chosen companies and criteria',async()=>{
   const item=draftDetail({v:1,criteria:{gradeId:[gradeA,gradeB]},employmentIds:[],priority:100,from:futureDate});

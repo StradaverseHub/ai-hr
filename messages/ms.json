@@ -31158,12 +31158,15 @@
     "reasonHistoricalSchedule": "Polisi jadual kerja sejarah tidak tersedia untuk syarikat/tarikh ini. HR mesti mengesahkan jadual; hari kerja majikan semasa tidak boleh digunakan sebagai ganti."
   },
   "overtimePatterns": {
+    "quantityPricedInPayroll": "Dinilai dalam Gaji oleh Item Gaji",
     "noActiveAdminScope": "Pilih syarikat aktif yang boleh anda tadbir dalam pemilih syarikat untuk melihat dan menyelenggara Corak Kerja Lebih Masa.",
     "loadFailureTitle": "Corak Kerja Lebih Masa tidak dapat dimuatkan",
     "loadFailureHelp": "Cuba lagi. Jika masalah berterusan, berikan rujukan di bawah kepada sokongan.",
     "retryLoad": "Cuba lagi",
     "supportReference": "Rujukan sokongan: {reference}",
     "guided": {
+      "dayTypesNotPaid": "Kerja lebih masa pada jenis hari yang tidak ditanda tidak dibayar oleh corak ini.",
+      "quantityPayment": "Dibayar mengikut kuantiti: tetapan Item Gaji dalam Gaji menentukan jumlah wang.",
       "comparisonAmount": "Amaun perbandingan",
       "eligibilityConditions": "Syarat Kelayakan",
       "advancedCondition": "Formula syarat lanjutan",
@@ -31447,6 +31450,7 @@
       "moneyPerHour": "Wang sejam"
     },
     "methods": {
+      "quantity": "Kuantiti ke Item Gaji",
       "hourly": "Kadar sejam",
       "flat": "Amaun tetap",
       "formula": "Formula dikonfigurasi"
@@ -31763,51 +31767,80 @@
     "legacyGroupGone": "Kumpulan Jadual bagi corak ini tidak lagi wujud, jadi jalur kerja lebih masanya tidak boleh disunting. Versi terdahulu disimpan.",
     "settingsTable": {
       "title": "Tetapan Kerja Lebih Masa",
-      "help": "Jadual julat jam yang sama seperti Kumpulan Jadual > Kerja Lebih Masa. Baris bermula pada 0:00 dan bersambung; \"Hingga\" yang kosong bermakna tiada had. Kadar hari rehat/cuti atau cuti umum yang kosong menggunakan Kadar OT.",
+      "help": "Julat minit kerja lebih masa sehari. Julat pertama bermula pada 0, setiap julat bermula satu minit selepas julat sebelumnya tamat, dan \"Hingga\" yang kosong pada julat terakhir tiada had. Kerja lebih masa setiap hari jatuh ke dalam satu julat sahaja, dan julat itu menentukan pembundaran, unit yang dipos dan Item Gaji. Julat yang sama digunakan untuk setiap jenis hari yang ditanda di atas.",
       "columns": {
-        "from": "Dari",
-        "to": "Hingga",
-        "rate": "Kadar OT",
-        "restRate": "Kadar hari rehat / cuti",
-        "phRate": "Kadar PH",
+        "from": "Dari (minit)",
+        "to": "Hingga (minit)",
         "rounding": "Pembundaran",
-        "roundTo": "Bundarkan kepada",
+        "roundTo": "Bundarkan kepada (minit)",
+        "unit": "Tukar unit",
+        "payItem": "Item Gaji",
+        "remark": "Catatan",
         "remove": "Buang baris"
       },
       "aria": {
-        "from": "Baris {row} dari",
-        "to": "Baris {row} hingga",
-        "rate": "Baris {row} kadar OT",
-        "restRate": "Baris {row} kadar hari rehat atau cuti",
-        "phRate": "Baris {row} kadar cuti umum",
+        "from": "Baris {row} dari minit",
+        "to": "Baris {row} hingga minit",
         "rounding": "Baris {row} pembundaran",
-        "roundTo": "Baris {row} bundarkan kepada"
+        "roundTo": "Baris {row} bundarkan kepada minit",
+        "unit": "Baris {row} tukar unit",
+        "payItem": "Baris {row} Item Gaji",
+        "remark": "Baris {row} catatan"
       },
       "noLimit": "Tiada had",
-      "sameAsRate": "Sama seperti Kadar OT",
       "roundingModes": {
         "none": "Tiada pembundaran",
         "down": "Bundar ke bawah",
         "up": "Bundar ke atas"
       },
+      "units": {
+        "minutes": "Minit",
+        "hours": "Jam",
+        "days": "Hari"
+      },
+      "chooseUnit": "Pilih unit",
+      "choosePayItem": "Pilih Item Gaji",
+      "unavailablePayItem": "Item Gaji tersimpan (tidak lagi ditawarkan)",
+      "optional": "Pilihan",
       "remove": "Buang",
       "addRow": "+ Tambah baris",
-      "monthlyHours": "Kadar sejam",
-      "hourlyBasis": "(Gaji pokok + elaun bulanan tetap) ÷",
-      "hoursAMonth": "jam sebulan",
-      "earningItem": "Dibayar dalam Gaji sebagai",
-      "chooseEarningItem": "Pilih item gaji",
+      "dayHours": "Jam dalam sehari (hanya apabila julat menggunakan Hari)",
+      "hoursInADay": "jam",
+      "dayHoursHelp": "Hari = minit dibundarkan ÷ (jam ini × 60). Sistem tidak sekali-kali memilih nombor ini untuk anda.",
+      "moneyFromPayItem": "Jumlah wang datang daripada tetapan setiap Item Gaji dalam Gaji (contohnya kadar sejam atau sehari). Jadual ini hanya menentukan berapa banyak masa dipos, dan dalam unit apa.",
+      "noPayItems": "Belum ada Item Gaji kerja lebih masa aktif yang membayar mengikut jam atau hari untuk syarikat ini. Sediakan satu dalam Gaji > Item Gaji dahulu.",
       "problems": {
-        "rowsRequired": "Tambah sekurang-kurangnya satu baris.",
-        "firstFrom": "Baris pertama bermula pada 0:00.",
-        "gap": "Setiap baris bermula di mana baris sebelumnya berakhir, dan berakhir selepas ia bermula (h:mm).",
-        "openEnded": "Baris terakhir mempunyai masa \"Hingga\"; kerja lebih masa selepasnya ditahan untuk semakan. Biarkan \"Hingga\" terakhir kosong jika tiada had.",
-        "rate": "Kadar ialah nombor dari 0 hingga 99.99 dengan paling banyak dua tempat perpuluhan.",
-        "roundTo": "Masukkan masa Bundarkan kepada (h:mm) untuk baris yang dibundarkan.",
-        "monthlyHours": "Masukkan jam bulanan yang menjadi pembahagi kadar sejam (contohnya 208). Sistem tidak akan memilihnya untuk anda.",
-        "earningItem": "Pilih item gaji yang digunakan untuk membayar kerja lebih masa."
+        "rowsRequired": "Tambah sekurang-kurangnya satu julat.",
+        "whole": "Dari, Hingga dan Bundarkan kepada ialah nombor bulat minit.",
+        "firstFrom": "Julat pertama bermula pada 0.",
+        "gap": "Setiap julat bermula satu minit selepas julat sebelumnya tamat, tanpa jurang atau pertindihan.",
+        "order": "Nilai Hingga sesuatu julat tidak kurang daripada Dari.",
+        "openEnded": "Julat terakhir mempunyai nilai \"Hingga\"; kerja lebih masa melebihinya ditahan untuk semakan. Biarkan \"Hingga\" terakhir kosong untuk tiada had.",
+        "roundTo": "Masukkan Bundarkan kepada lebih daripada 0 minit bagi julat yang dibundarkan.",
+        "unit": "Pilih Tukar unit bagi setiap julat.",
+        "earningItem": "Pilih Item Gaji bagi setiap julat.",
+        "dayHours": "Masukkan jam dalam sehari (lebih daripada 0 dan paling banyak 24) apabila julat menggunakan Hari.",
+        "remark": "Catatan paling banyak 500 aksara."
       },
-      "custom": "Tetapan tersimpan ini menggunakan pilihan yang tidak dapat dipaparkan dalam jadual (contohnya formula, jumlah tetap, jalur masa atau had). Ia disimpan seperti asal dan dipaparkan untuk dibaca sahaja."
+      "custom": "Tetapan tersimpan ini menggunakan pilihan yang tidak dapat ditunjukkan oleh jadual (contohnya formula, amaun tetap, jalur masa atau had). Ia dikekalkan tepat seperti disimpan dan ditunjukkan secara baca sahaja.",
+      "posting": {
+        "title": "Bagaimana kerja lebih masa sehari dipos",
+        "help": "Cuba minit kerja lebih masa dan jenis hari untuk melihat julat yang digunakan, minit selepas pembundaran, kuantiti yang dipos dan Item Gaji. Gaji menilai kuantiti tepat dengan tetapan Item Gaji itu sendiri.",
+        "minutes": "Minit kerja lebih masa",
+        "dayType": "Jenis hari",
+        "notIncluded": "Jenis hari ini tidak ditanda, jadi corak ini tidak membayar kerja lebih masanya.",
+        "incomplete": "Lengkapkan jadual Tetapan Kerja Lebih Masa untuk melihat hasilnya.",
+        "range": "Julat",
+        "rangeValue": "{from} hingga {to}",
+        "noLimit": "tiada had",
+        "rounded": "Minit selepas pembundaran",
+        "roundedValue": "{minutes} minit",
+        "quantity": "Kuantiti dipos",
+        "payItem": "Item Gaji",
+        "nothingPosted": "Tiada yang dipos",
+        "unavailablePayItem": "Item Gaji tersimpan (tidak lagi ditawarkan)",
+        "noPayItem": "Tiada Item Gaji dipilih"
+      }
     },
     "eligibilityStep": {
       "companies": "Syarikat *",
@@ -31871,8 +31904,8 @@
       "noEmployees": "Belum ada pekerja yang sepadan.",
       "nextPage": "Halaman seterusnya",
       "customSettings": "Tetapan tersimpan (baca sahaja)",
-      "settingsRow": "{from}-{to} pada {rate} (rehat/cuti {rest}, PH {ph})",
-      "hourlyBasis": "kadar sejam ÷ {hours} jam sebulan",
+      "settingsRow": "{from}-{to} minit: {unit} ke {item}",
+      "dayBasis": "satu hari = {hours} jam",
       "unsaved": "Terdapat perubahan yang belum disimpan. Simpan draf sebelum menghidupkannya.",
       "noCompanies": "Pilih sekurang-kurangnya satu syarikat dalam Kelayakan.",
       "noFrom": "Pilih tarikh Terpakai mulai dalam Kelayakan.",

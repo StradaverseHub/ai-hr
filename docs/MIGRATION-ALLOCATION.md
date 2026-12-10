@@ -90,6 +90,27 @@ definers with EXECUTE to ai_hr_app and two revoked helpers. No data change. ADRs
 `docs/adr/2026-12-08-reward-org-companies-grid.md` and `docs/adr/2026-12-08-reward-cycle-timeline.md`. This entry
 carries no deployment authority.
 
+# Board 948d1662: Overtime Settings post a quantity to a Pay Item (renumbered from 8650), 10 December 2026
+
+Reserve `8910_overtime_line_quantity`, journal index `12310`, timestamp `1795495008910`, SQL SHA-256
+`2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5` (bytes unchanged from the 8650 reservation; only the
+file name moved). Renumbered from `8650_overtime_line_quantity` (index `12050`, reserved 8 December 2026 and never
+applied) under the owner's decision of 8 December 2026 recorded in the 8690 entry: reservations below the landed
+watermark are renumbered above it. Slot assigned by the board-round coordinator (10 December 2026). Built on main
+`897b778ff8`, whose journal ends at `8690_reward_upload_checker_rule` (index `12090`). Competing reservations held by
+other open branches: `8710`, `8730`, `8750`, `8770`, `8790`, `8810`, and the parallel refreshes `8830`, `8850`, `8860`,
+`8870`, `8880`, `8890`; 8910 applies after all of them. No migration in 8470 to 8690 touches
+`public.attendance_overtime_line`, so the SQL was not regenerated. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation: a lower number arriving after 8910 is applied would be silently
+skipped. Applies as the restricted owner.
+
+Three nullable columns on `public.attendance_overtime_line` (`quantity_unit`, `quantity_numerator`,
+`quantity_denominator`) and one CHECK, `attendance_overtime_line_money_or_quantity`, added NOT VALID and then validated:
+either all three are null (every existing and every money line), or the unit is minutes, hours or days, the numerator and
+denominator are canonical non-negative/positive integers and the line amount is `0` (the Payroll Pay Item prices the
+quantity at transfer, ADR-0123 addendum). No new table, grant, policy, function or data change; every existing writer
+leaves the columns null. This entry carries no deployment authority.
+
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 
 Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256
