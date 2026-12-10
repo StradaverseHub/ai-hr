@@ -18,6 +18,50 @@ bodies need no regeneration): `app.access_configuration_editor_metadata` adds `g
 lock beyond the catalogue lock of CREATE OR REPLACE. Applies as the restricted owner. This entry carries no deployment
 authority.
 
+# Boards fc1ce5ce and 045cfc16 rev 2: Team Review migrations renumbered above 8690, 10 December 2026
+
+Supersedes the 8 December reservations `8550_reward_activity_current_grade` (index `11950`) and
+`8560_reward_data_sync_route_requests` (index `11960`), which are withdrawn and must not be installed under those numbers.
+Renumbered under the owner decision of 8 December 2026 (recorded in the `8690` entry below): a gated reservation lower
+than what has landed would be silently skipped, so it is renumbered above it. Slots assigned by the board-round
+coordinator (10 December 2026, lane Team Review fc1ce5ce / 251eb59b / 045cfc16). Built on main `897b778ff8`, whose
+journal ends at `8690_reward_upload_checker_rule` (index `12090`); staging has `8690` applied.
+
+- `8850_reward_activity_current_grade`, journal index `12250`, timestamp `1795495008850`, SQL SHA-256
+  `1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45` (bytes unchanged from 8550).
+- `8860_reward_data_sync_route_requests`, journal index `12260`, timestamp `1795495008860`, SQL SHA-256
+  `3f3f82202b61711c6ff51568a8664fb6a00897920dddee0c37e77fbf68e66a0e` (was `320f924b7cb545a71d2eee4cafa183fa7441a33fb0cd5a63fe971fe23e3c56bb`
+  as 8560). Regenerated: `app.reward_source_roster` is now restated from 8490's body (8490 added `voided_at IS NULL` to
+  the confidentiality floor's manager and subject, which the 8560 text predated and would have reverted) and guarded by
+  that exact installed source (prosrc SHA-256 `2292bbd49a488235604e5c129bf8f6fd5bc73a13bab85de16b2f115c32f0da65`). No
+  other function it restates was changed by 8470–8690; the recipient functions 8670 / 8690 rewrote are called, not restated.
+
+Competing reservations on other open branches: `8710`, `8730`, `8750`, `8770`, `8790`, `8810`, `8830`, `8870`, `8880`,
+`8890` and `8910`. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation: a lower number arriving after 8850 / 8860 is applied would be silently skipped. Both apply as the restricted
+owner.
+
+8850: one function body, `app.reward_activity_page` (7950), appends a `currentGrade` detail element to a figures row when
+the `reward-unit.recommendation-updated` payload carries one (stamped by the service for New grade changes from this
+release). Visibility, signature, grants and owner unchanged; no table, column, policy or data change; no lock beyond the
+catalogue lock of CREATE OR REPLACE.
+
+8860: `reward_data_sync_run` (8270): nullable `requested_by`; its mode CHECKs are replaced by named ones (modes `nightly`,
+`final`, `correction`, `catchup`, `request`; `as_of` never after 31 December of the year) and the one-system-run-a-night
+unique index is rebuilt to leave requested runs out. The CHECKs validate the existing rows and the index build holds a
+SHARE lock on the run table (small: one row per tenant and night), each under a brief Access-exclusive lock; no other
+table is rewritten. `reward_entry_source_prior` gains nullable `after_source` (catalogue-only). New owner-only tables
+`reward_data_sync_request` (one open request per review) and `reward_unit_data_check` (one latest check per review),
+RLS on with no policy and no application grant. New definers granted to the application: `reward_data_correction_allowed`,
+`reward_unit_sync_state`, `reward_data_sync_request`, `reward_cycle_headcount_check`; owner-only
+`reward_unit_data_check_put`. Restates `reward_source_roster_allowed`, `reward_data_sync_admit`,
+`reward_data_sync_begin`, `reward_source_roster`, `reward_data_sync_record`, `reward_data_sync_finish`,
+`reward_data_sync_status`, `reward_data_update_view` and `reward_data_correction_begin`. No data step: the first nightly
+run after install also updates reviews released to the Company CEO or with the BU CEO (decision (a)). Decision records:
+[Data Centre ADR](adr/2026-11-30-reward-desk-data-centre-matrices.md) and
+[Team Review ADR](adr/2026-11-30-reward-desk-team-review.md) (fc1ce5ce sections; owner decisions (a)-(c) still open).
+This entry carries no deployment authority.
+
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 
 Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256

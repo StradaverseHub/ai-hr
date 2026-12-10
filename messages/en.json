@@ -26190,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "Lump sum",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "Lump sum",
@@ -26278,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26785,7 +26785,12 @@
         "change": "Change",
         "perPerson": "Per person",
         "people": "People",
-        "total": "Total"
+        "total": "Total",
+        "bonusBudget": "Bonus budget",
+        "bonusBudgetHelp": "The lump sum is paid from the bonus pool.",
+        "lumpPlans": "Plan",
+        "planOff": "Off · no lump sum",
+        "lumpPlansLocked": "Only Group Rewards, the CTRO or HR Admin (Rewards) can switch a plan’s lump sum on or off."
       },
       "filters": {
         "label": "Quick filters",
@@ -27129,7 +27134,7 @@
       "noBonusMonths": "No bonus months are set up for this job grade.",
       "caseDecision": "Record the Group Rewards and PBP decision on this person’s PIP or ER mark.",
       "caseReason": "Give a reason for the PIP or ER mark decision.",
-      "promotionSteps": "A promotion must move up one to three job grades.",
+      "promotionSteps": "This promotion moves more grades up than Budgets & limits allows, or above its highest grade. Group Rewards checks it.",
       "promotionCase": "Write a business case of at least 30 characters for this promotion.",
       "promotionIneligible": "This person is not eligible for a promotion in the annual review.",
       "meritChanged": "Merit differs from the merit matrix.",
@@ -27158,7 +27163,10 @@
       "invalidGrade": "This person's job grade is not an active System Labels › Job Grade for this company. Fix it there; nothing is worked out for the person until then.",
       "outsideCalibration": "This promotion was nominated outside talent calibration. It travels with the pack as an exception.",
       "irErNotEligible": "Not eligible – IR / ER case",
-      "irErNominationRemoved": "Nomination removed – IR / ER case"
+      "irErNominationRemoved": "Nomination removed – IR / ER case",
+      "crossPlan": "Cross-plan promotion: a JG H person is nominated into a numbered grade. This year their increase comes from the JG H budget.",
+      "dataChanged": "Data changed since recommendation: check it (keep or edit) before submitting.",
+      "leftReview": "Left the review on {reason}"
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -42122,7 +42130,7 @@
       },
       "promotion": {
         "title": "Promotion pool · {promotion}%",
-        "what": "Standard {increment}% of own salary on top of merit. Moves 1 to {maxGrades} grades up; JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded. An employee with an active IR / ER case can’t be nominated; any calibration nomination is removed and flagged.",
+        "what": "Standard {increment}% of own salary on top of merit. Any higher active grade in System Labels › Job Grade can be chosen, in rank order; JG H staff can be nominated into executive grades (a cross-plan exception, paid from the JG H budget this year). More than {maxGrades} grades up is an exception for Group Rewards. JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded. An employee with an active IR / ER case can’t be nominated; any calibration nomination is removed and flagged.",
         "limit": "Cannot exceed {promotion}% of payroll"
       },
       "adhoc": {
@@ -49824,6 +49832,11 @@
       "D04": {
         "ok": "{count, plural, one {# IR / ER case} other {# IR / ER cases}} recorded for {year}, all before the PIP / IR / ER decision date",
         "late": "{count, number} of {total, plural, one {# IR / ER case was} other {# IR / ER cases were}} recorded after the PIP / IR / ER decision date ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} of {total, plural, one {# review differs} other {# reviews differ}} from Employee Core at the last check, or not checked yet",
+        "okOf": "{total, number} of {total, plural, one {# review matches} other {# reviews match}} Employee Core headcount at the last check",
+        "issue": "{count, plural, one {# review differs} other {# reviews differ}} from Employee Core headcount at the last check, or not checked yet"
       }
     },
     "roles": {
@@ -50418,9 +50431,14 @@
         "currentBasic": "Current basic",
         "promotion": "Promotion %",
         "special": "Special adjustment",
-        "bonus": "Bonus"
+        "bonus": "Bonus",
+        "lump": "Lump sum"
       },
-      "howToRead": "How to read this table"
+      "howToRead": "How to read this table",
+      "invalidGradeArchived": "JG {grade} is archived in System Labels › Job Grade. Nothing is worked out for this person until the review takes their current grade (Refresh source records) or the grade is restored there.",
+      "invalidGradeScope": "JG {grade} is not available for this company in System Labels › Job Grade. Nothing is worked out for this person until it is made available there or the review takes another grade.",
+      "invalidGradeRefresh": "Refresh source records",
+      "noRanges": "This review has no salary ranges, so no New grade can be picked yet. Group Rewards sets them up in Data Centre › Salary structure."
     },
     "chips": {
       "all": "All",
@@ -50534,8 +50552,45 @@
       "joined": "joined",
       "left": "left",
       "hidden": "{count, plural, one {# more person} other {# more people}} changed whom you cannot see on this review.",
-      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Changed in 31 Dec data\".",
-      "personTag": "Changed in 31 Dec data"
+      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Updated from Employee Core\".",
+      "personTag": "Updated from Employee Core",
+      "titleSync": "Employee data updated – {added} added · {updated} updated · {left} left the review",
+      "lineNightly": "Nightly update from Employee Core, data as at {date}, on {at}. Recommendations already entered are kept.",
+      "lineRequest": "Refresh data brought in the data as at {date} on {at}. Recommendations already entered are kept.",
+      "lineCatchup": "Back-dated corrections up to {date} came in on {at}. Recommendations already entered are kept.",
+      "lineCorrectionToday": "A correction with a reason brought in the data as at {date} on {at} (see Activity). The earlier data is kept.",
+      "uncheckedTag": "Data changed since recommendation",
+      "uncheckedHelp": "The grade, salary or company changed after the recommendation was entered. Check it and keep it, or edit it, before the review is submitted.",
+      "keep": "Checked – keep recommendation",
+      "newTag": "New"
+    },
+    "sync": {
+      "lastSynced": "Last synced: {at} (Malaysia time)",
+      "notSynced": "Not synced from Employee Core yet",
+      "provisional": "Provisional (as at {date})",
+      "final": "Final snapshot – {date}",
+      "legacy": "Data as reviewed",
+      "refresh": "Refresh data",
+      "updating": "Updating…",
+      "busyHelp": "Bringing this company up to date from Employee Core. This usually takes about a minute.",
+      "fresh": "Already up to date (checked {at}).",
+      "failed": "The last refresh could not finish. Try again.",
+      "correctTitle": "Correct this review's data",
+      "correctAsOf": "Changes from Employee Core, data as at {date}:",
+      "correctNothing": "No changes: the review already matches Employee Core.",
+      "correctApply": "Apply the changes",
+      "cancel": "Cancel",
+      "correctedToast": "{count, plural, one {# person} other {# people}} updated from Employee Core.",
+      "listedToast": "Approved for payroll, so nothing was changed: {count, plural, one {# difference} other {# differences}} listed in Data Centre."
+    },
+    "left": {
+      "title": "Left the review ({count})",
+      "help": "Nothing is paid or counted in the budget for these people. Their earlier recommendation stays on record.",
+      "reason": {
+        "terminated": "Left the company on {date}",
+        "moved": "Moved out on {date}",
+        "deleted": "Record deleted in Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {
@@ -50736,7 +50791,8 @@
       "reason": "Business case",
       "note": "Note",
       "erDecision": "ER mark decision",
-      "pipDecision": "PIP case"
+      "pipDecision": "PIP case",
+      "currentGrade": "Current grade"
     },
     "case": {
       "erDecision": {

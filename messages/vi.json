@@ -26190,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "Thưởng một lần",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "Thưởng một lần",
@@ -26278,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26785,7 +26785,12 @@
         "change": "Thay đổi",
         "perPerson": "Mỗi người",
         "people": "Số người",
-        "total": "Tổng"
+        "total": "Tổng",
+        "bonusBudget": "Ngân sách thưởng",
+        "bonusBudgetHelp": "Thưởng một lần được trả từ quỹ thưởng.",
+        "lumpPlans": "Gói",
+        "planOff": "Tắt · không có thưởng một lần",
+        "lumpPlansLocked": "Chỉ Group Rewards, CTRO hoặc HR Admin (Rewards) mới có thể bật hoặc tắt thưởng một lần của một gói."
       },
       "filters": {
         "label": "Bộ lọc nhanh",
@@ -27129,7 +27134,7 @@
       "noBonusMonths": "Chưa thiết lập số tháng thưởng cho bậc công việc này.",
       "caseDecision": "Ghi nhận quyết định của Group Rewards và PBP về PIP hoặc dấu ER của người này.",
       "caseReason": "Nêu lý do cho quyết định PIP hoặc dấu ER.",
-      "promotionSteps": "Thăng chức phải tăng từ một đến ba bậc công việc.",
+      "promotionSteps": "Lần thăng chức này tăng nhiều bậc hơn mức Ngân sách & giới hạn cho phép, hoặc vượt bậc cao nhất. Group Rewards sẽ kiểm tra.",
       "promotionCase": "Viết lý do kinh doanh ít nhất 30 ký tự cho lần thăng chức này.",
       "promotionIneligible": "Người này không đủ điều kiện thăng chức trong đánh giá thường niên.",
       "meritChanged": "Mức tăng theo thành tích khác với ma trận thành tích.",
@@ -27158,7 +27163,10 @@
       "invalidGrade": "Bậc công việc của người này không phải là bậc đang hoạt động trong System Labels › Job Grade của công ty này. Hãy sửa ở đó; cho đến lúc đó không có khoản nào được tính cho người này.",
       "outsideCalibration": "Việc thăng chức này được đề cử ngoài hiệu chỉnh nhân tài. Nó đi kèm hồ sơ như một ngoại lệ.",
       "irErNotEligible": "Không đủ điều kiện – vụ việc IR / ER",
-      "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER"
+      "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER",
+      "crossPlan": "Thăng chức khác chương trình: một người JG H được đề cử vào bậc có số. Năm nay mức tăng của họ lấy từ ngân sách JG H.",
+      "dataChanged": "Dữ liệu đã đổi sau đề xuất: kiểm tra (giữ hoặc sửa) trước khi gửi.",
+      "leftReview": "Rời đợt xét duyệt ngày {reason}"
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -42122,7 +42130,7 @@
       },
       "promotion": {
         "title": "Quỹ thăng chức · {promotion}%",
-        "what": "Tiêu chuẩn {increment}% lương của chính người đó, cộng thêm vào mức thành tích. Lên 1 đến {maxGrades} ngạch; JG 12→13 và 16→17 là Nâng ngạch. Mọi % khác {increment}% là ngoại lệ. Đề cử được thực hiện trên thẻ của người đó trong Xét duyệt nhóm, không tải lên. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử; mọi đề cử từ hiệu chuẩn sẽ bị gỡ và gắn cờ.",
+        "what": "Tiêu chuẩn {increment}% lương của chính mình, cộng thêm vào tăng theo thành tích. Có thể chọn bất kỳ bậc cao hơn đang hoạt động trong System Labels › Job Grade, theo thứ tự xếp hạng; nhân viên JG H có thể được đề cử vào bậc điều hành (ngoại lệ khác chương trình, trả từ ngân sách JG H năm nay). Tăng hơn {maxGrades} bậc là ngoại lệ cho Group Rewards. JG 12→13 và 16→17 là Nâng cấp. Bất kỳ % nào khác {increment}% đều là ngoại lệ. Đề cử được thực hiện trên thẻ của từng người trong Team Review, không tải lên. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử; mọi đề cử từ hiệu chỉnh sẽ bị gỡ và đánh dấu.",
         "limit": "Không được vượt {promotion}% tổng lương"
       },
       "adhoc": {
@@ -49824,6 +49832,11 @@
       "D04": {
         "ok": "Đã ghi nhận {count, plural, other {# vụ việc IR / ER}} cho năm {year}, tất cả trước ngày quyết định PIP / IR / ER",
         "late": "{count, number} trong {total, plural, other {# vụ việc IR / ER}} được ghi nhận sau ngày quyết định PIP / IR / ER ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} trong {total, plural, other {# đợt xét duyệt}} khác Employee Core ở lần kiểm tra gần nhất, hoặc chưa được kiểm tra",
+        "okOf": "{total, number} trong {total, plural, other {# đợt xét duyệt}} khớp số nhân sự Employee Core ở lần kiểm tra gần nhất",
+        "issue": "{count, plural, other {# đợt xét duyệt}} khác số nhân sự Employee Core ở lần kiểm tra gần nhất, hoặc chưa được kiểm tra"
       }
     },
     "roles": {
@@ -50418,9 +50431,14 @@
         "currentBasic": "Lương cơ bản hiện tại",
         "promotion": "% thăng chức",
         "special": "Điều chỉnh đặc biệt",
-        "bonus": "Thưởng"
+        "bonus": "Thưởng",
+        "lump": "Khoản một lần"
       },
-      "howToRead": "Cách đọc bảng này"
+      "howToRead": "Cách đọc bảng này",
+      "invalidGradeArchived": "JG {grade} đã được lưu trữ trong System Labels › Job Grade. Không có khoản nào được tính cho người này cho đến khi bản xét lấy bậc hiện tại của họ (Làm mới hồ sơ nguồn) hoặc bậc được khôi phục ở đó.",
+      "invalidGradeScope": "JG {grade} không khả dụng cho công ty này trong System Labels › Job Grade. Không có khoản nào được tính cho người này cho đến khi bậc được mở ở đó hoặc bản xét lấy bậc khác.",
+      "invalidGradeRefresh": "Làm mới hồ sơ nguồn",
+      "noRanges": "Bản xét này chưa có khung lương, nên chưa thể chọn Bậc mới. Group Rewards thiết lập khung lương trong Data Centre › Salary structure."
     },
     "chips": {
       "all": "Tất cả",
@@ -50534,8 +50552,45 @@
       "joined": "mới vào",
       "left": "đã nghỉ",
       "hidden": "Thêm {count, plural, other {# người}} mà bạn không xem được trong đợt xét này cũng thay đổi.",
-      "help": "Số liệu được tính bằng cùng phép tính như đợt xét. Những người thay đổi vẫn được đánh dấu \"Thay đổi theo dữ liệu 31/12\".",
-      "personTag": "Thay đổi theo dữ liệu 31/12"
+      "help": "Số liệu được tính bằng cùng phép tính như đợt xét. Những người thay đổi vẫn được đánh dấu \"Đã cập nhật từ Employee Core\".",
+      "personTag": "Đã cập nhật từ Employee Core",
+      "titleSync": "Đã cập nhật dữ liệu nhân viên – thêm {added} · cập nhật {updated} · rời {left}",
+      "lineNightly": "Cập nhật hằng đêm từ Employee Core, dữ liệu tính đến {date}, lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineRequest": "Làm mới dữ liệu đã đưa dữ liệu tính đến {date} vào lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineCatchup": "Các chỉnh sửa hồi tố đến {date} được đưa vào lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineCorrectionToday": "Một chỉnh sửa có lý do đã đưa dữ liệu tính đến {date} vào lúc {at} (xem Hoạt động). Dữ liệu trước đó được giữ lại.",
+      "uncheckedTag": "Dữ liệu đã đổi sau đề xuất",
+      "uncheckedHelp": "Ngạch, lương hoặc công ty đã thay đổi sau khi nhập đề xuất. Hãy kiểm tra và giữ nguyên, hoặc chỉnh sửa, trước khi gửi đợt xét duyệt.",
+      "keep": "Đã kiểm tra – giữ đề xuất",
+      "newTag": "Mới"
+    },
+    "sync": {
+      "lastSynced": "Đồng bộ lần cuối: {at} (giờ Malaysia)",
+      "notSynced": "Chưa đồng bộ từ Employee Core",
+      "provisional": "Tạm thời (tính đến {date})",
+      "final": "Ảnh chụp cuối cùng – {date}",
+      "legacy": "Dữ liệu như khi xét duyệt",
+      "refresh": "Làm mới dữ liệu",
+      "updating": "Đang cập nhật…",
+      "busyHelp": "Đang cập nhật công ty này từ Employee Core. Thường mất khoảng một phút.",
+      "fresh": "Đã cập nhật (kiểm tra lúc {at}).",
+      "failed": "Lần làm mới gần nhất không hoàn tất. Hãy thử lại.",
+      "correctTitle": "Sửa dữ liệu của đợt xét duyệt này",
+      "correctAsOf": "Thay đổi từ Employee Core, dữ liệu tính đến {date}:",
+      "correctNothing": "Không có thay đổi: đợt xét duyệt đã khớp với Employee Core.",
+      "correctApply": "Áp dụng thay đổi",
+      "cancel": "Hủy",
+      "correctedToast": "Đã cập nhật {count, plural, other {# người}} từ Employee Core.",
+      "listedToast": "Đã duyệt cho bảng lương nên không thay đổi gì: {count, plural, other {# khác biệt}} được liệt kê trong Data Centre."
+    },
+    "left": {
+      "title": "Đã rời đợt xét duyệt ({count})",
+      "help": "Không chi trả hay tính vào ngân sách cho những người này. Đề xuất trước đó vẫn được lưu.",
+      "reason": {
+        "terminated": "Nghỉ việc tại công ty ngày {date}",
+        "moved": "Chuyển đi ngày {date}",
+        "deleted": "Hồ sơ đã bị xóa trong Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {
@@ -50736,7 +50791,8 @@
       "reason": "Lý do kinh doanh",
       "note": "Ghi chú",
       "erDecision": "Quyết định dấu ER",
-      "pipDecision": "Trường hợp PIP"
+      "pipDecision": "Trường hợp PIP",
+      "currentGrade": "Bậc hiện tại"
     },
     "case": {
       "erDecision": {

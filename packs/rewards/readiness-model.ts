@@ -108,8 +108,8 @@ export const REWARD_READINESS_WHERE_PAGES: Readonly<Record<RewardReadinessWhere,
 export const REWARD_READINESS_WHERE_INTERIM: Readonly<Record<string, string | null>> = Object.freeze(
   Object.fromEntries(REWARD_READINESS_ITEMS.map(item => [item.code, REWARD_READINESS_WHERE_PAGES[item.where]])));
 
-/** The 17 v42 live checks (rdChecks). */
-export const REWARD_READINESS_LIVE = ['C01', 'C02', 'C04', 'O02', 'O04', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'M01', 'M05', 'B02', 'B06', 'E01', 'E02', 'G01'] as const;
+/** The v42 live checks (rdChecks), with D01 (fc1ce5ce: headcount against Employee Core at each review's last sync check). */
+export const REWARD_READINESS_LIVE = ['C01', 'C02', 'C04', 'O02', 'O04', 'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'M01', 'M05', 'B02', 'B06', 'E01', 'E02', 'G01'] as const;
 export type RewardReadinessLiveCode = typeof REWARD_READINESS_LIVE[number];
 
 /** The facts app.reward_cycle_readiness returns for one reward year: counts and dates only. c0d8f827 (migration 8190):
@@ -128,6 +128,9 @@ export type RewardReadinessFacts = {
   /** 5932fc04 (migration 8410): D04, the reward year's people with an active IR / ER case on the case list, those
    *  recorded after the cycle's PIP / ER decision date, and that date. */
   d04?: number; d04Late?: number; d04Due?: string | null;
+  /** fc1ce5ce (migration 8860): D01, the cycle's reviews whose last sync check found a headcount different from
+   *  Employee Core (or that no run has checked yet), of its reviews. */
+  d01?: number; d01Total?: number;
   /** c0d8f827: companies whose Company CEO due date is before the window opens (route otherwise in order). */
   c01Early?: number; c01Window?: string | null;
   c01Total?: number; c02Total?: number; c04Total?: number; o02Total?: number; d02Total?: number; d03Total?: number; d05Total?: number;
@@ -221,7 +224,7 @@ export function rewardReadinessChecks(facts: Partial<RewardReadinessFacts> | nul
   return {
     C01: c01, C02: dated('C02', f.c02Bad, f.c02Total, f.c02CaseDue), C04: c04,
     O02: counted('O02', f.o02, f.o02Total), O04: o04,
-    D02: counted('D02', f.d02, f.d02Total), D03: counted('D03', f.d03, f.d03Total, { year }), D04: d04, D05: branch('D05', f.d05, f.d05Total), D06: counted('D06', f.d06, f.d06Total), D07: d07,
+    D01: counted('D01', f.d01, f.d01Total), D02: counted('D02', f.d02, f.d02Total), D03: counted('D03', f.d03, f.d03Total, { year }), D04: d04, D05: branch('D05', f.d05, f.d05Total), D06: counted('D06', f.d06, f.d06Total), D07: d07,
     M01: counted('M01', f.m01, f.m01Total), M05: branch('M05', f.m05, f.m05Total), B02: counted('B02', f.b02, f.b02Total), B06: counted('B06', f.b06, f.b06Total),
     E01: plain('E01', f.e01, f.e01Total), E02: plain('E02', f.e02, f.e02Total), G01: counted('G01', f.g01, f.g01Total),
   };

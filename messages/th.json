@@ -26190,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "เงินก้อน",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "เงินก้อน",
@@ -26278,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26785,7 +26785,12 @@
         "change": "เปลี่ยน",
         "perPerson": "ต่อคน",
         "people": "จำนวนคน",
-        "total": "รวม"
+        "total": "รวม",
+        "bonusBudget": "งบโบนัส",
+        "bonusBudgetHelp": "เงินก้อนจ่ายจากกองโบนัส",
+        "lumpPlans": "แผน",
+        "planOff": "ปิด · ไม่มีเงินก้อน",
+        "lumpPlansLocked": "เฉพาะ Group Rewards, CTRO หรือ HR Admin (Rewards) เท่านั้นที่เปิดหรือปิดเงินก้อนของแผนได้"
       },
       "filters": {
         "label": "ตัวกรองด่วน",
@@ -27129,7 +27134,7 @@
       "noBonusMonths": "ยังไม่ได้ตั้งจำนวนเดือนโบนัสสำหรับระดับงานนี้",
       "caseDecision": "บันทึกการตัดสินของ Group Rewards และ PBP สำหรับ PIP หรือเครื่องหมาย ER ของบุคคลนี้",
       "caseReason": "ระบุเหตุผลของการตัดสิน PIP หรือเครื่องหมาย ER",
-      "promotionSteps": "การเลื่อนตำแหน่งต้องขึ้นหนึ่งถึงสามระดับงาน",
+      "promotionSteps": "การเลื่อนตำแหน่งนี้ขึ้นหลายระดับเกินกว่าที่งบประมาณและขีดจำกัดอนุญาต หรือสูงกว่าระดับสูงสุด Group Rewards จะตรวจสอบ",
       "promotionCase": "เขียนเหตุผลทางธุรกิจอย่างน้อย 30 ตัวอักษรสำหรับการเลื่อนตำแหน่งนี้",
       "promotionIneligible": "บุคคลนี้ไม่มีสิทธิ์เลื่อนตำแหน่งในการพิจารณาประจำปี",
       "meritChanged": "การขึ้นตามผลงานต่างจากตารางผลงาน",
@@ -27158,7 +27163,10 @@
       "invalidGrade": "ระดับงานของบุคคลนี้ไม่ใช่ระดับงานที่ใช้งานอยู่ใน System Labels › Job Grade ของบริษัทนี้ แก้ไขที่นั่น จนกว่าจะแก้ไขจะไม่มีการคำนวณใดๆ สำหรับบุคคลนี้",
       "outsideCalibration": "การเลื่อนตำแหน่งนี้ได้รับการเสนอชื่อนอกการปรับเทียบผู้มีความสามารถ จะแนบไปกับชุดเอกสารเป็นข้อยกเว้น",
       "irErNotEligible": "ไม่มีสิทธิ์ – กรณี IR / ER",
-      "irErNominationRemoved": "ยกเลิกการเสนอชื่อ – กรณี IR / ER"
+      "irErNominationRemoved": "ยกเลิกการเสนอชื่อ – กรณี IR / ER",
+      "crossPlan": "การเลื่อนตำแหน่งข้ามแผน: บุคคล JG H ได้รับการเสนอชื่อเข้าสู่ระดับที่มีหมายเลข ปีนี้การขึ้นเงินเดือนมาจากงบประมาณ JG H",
+      "dataChanged": "ข้อมูลเปลี่ยนหลังข้อเสนอ: ตรวจสอบ (คงไว้หรือแก้ไข) ก่อนส่ง",
+      "leftReview": "ออกจากการทบทวนเมื่อ {reason}"
     },
     "limitControlsOwned": "ค่าเหล่านี้ของปีรางวัลนี้กำหนดโดยการควบคุมขีดจำกัด ที่นี่เป็นแบบอ่านอย่างเดียว และการพิจารณาใช้เวอร์ชันการควบคุมขีดจำกัด",
     "offcycle": {
@@ -42122,7 +42130,7 @@
       },
       "promotion": {
         "title": "วงเงินเลื่อนตำแหน่ง · {promotion}%",
-        "what": "มาตรฐาน {increment}% ของเงินเดือนตนเอง เพิ่มจากการขึ้นตามผลงาน เลื่อนขึ้น 1 ถึง {maxGrades} ระดับ JG 12→13 และ 16→17 ถือเป็นการยกระดับ % อื่นใดนอกจาก {increment}% ถือเป็นข้อยกเว้น การเสนอชื่อทำบนการ์ดของบุคคลในการทบทวนทีม ไม่ใช่การอัปโหลด พนักงานที่มีกรณี IR / ER ที่มีผลอยู่ไม่สามารถถูกเสนอชื่อได้ การเสนอชื่อจากการปรับเทียบจะถูกยกเลิกและแจ้งเตือน",
+        "what": "มาตรฐาน {increment}% ของเงินเดือนตนเองเพิ่มจากเมริต เลือกระดับที่สูงกว่าซึ่งใช้งานอยู่ใน System Labels › Job Grade ได้ทุกระดับตามลำดับ พนักงาน JG H สามารถได้รับการเสนอชื่อเข้าสู่ระดับผู้บริหาร (เป็นข้อยกเว้นข้ามแผน จ่ายจากงบประมาณ JG H ในปีนี้) การขึ้นเกิน {maxGrades} ระดับเป็นข้อยกเว้นสำหรับ Group Rewards JG 12→13 และ 16→17 คือการอัปเกรด % อื่นที่ไม่ใช่ {increment}% ถือเป็นข้อยกเว้น การเสนอชื่อทำบนการ์ดของบุคคลใน Team Review ไม่ใช่การอัปโหลด พนักงานที่มีกรณี IR / ER ที่ยังมีผลไม่สามารถได้รับการเสนอชื่อ การเสนอชื่อจากการปรับเทียบจะถูกนำออกและทำเครื่องหมาย",
         "limit": "ต้องไม่เกิน {promotion}% ของฐานเงินเดือน"
       },
       "adhoc": {
@@ -49824,6 +49832,11 @@
       "D04": {
         "ok": "บันทึก {count, plural, other {# กรณี IR / ER}} สำหรับปี {year} ทั้งหมดก่อนวันตัดสิน PIP / IR / ER",
         "late": "{count, number} จาก {total, plural, other {# กรณี IR / ER}} ถูกบันทึกหลังวันตัดสิน PIP / IR / ER ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} จาก {total, plural, other {# การทบทวน}} ไม่ตรงกับ Employee Core ในการตรวจครั้งล่าสุด หรือยังไม่ได้ตรวจ",
+        "okOf": "{total, number} จาก {total, plural, other {# การทบทวน}} ตรงกับจำนวนพนักงานใน Employee Core ในการตรวจครั้งล่าสุด",
+        "issue": "{count, plural, other {# การทบทวน}} ไม่ตรงกับจำนวนพนักงานใน Employee Core ในการตรวจครั้งล่าสุด หรือยังไม่ได้ตรวจ"
       }
     },
     "roles": {
@@ -50418,9 +50431,14 @@
         "currentBasic": "เงินเดือนฐานปัจจุบัน",
         "promotion": "% การเลื่อนตำแหน่ง",
         "special": "การปรับพิเศษ",
-        "bonus": "โบนัส"
+        "bonus": "โบนัส",
+        "lump": "เงินก้อน"
       },
-      "howToRead": "วิธีอ่านตารางนี้"
+      "howToRead": "วิธีอ่านตารางนี้",
+      "invalidGradeArchived": "JG {grade} ถูกเก็บถาวรใน System Labels › Job Grade จะไม่มีการคำนวณใดๆ สำหรับบุคคลนี้จนกว่าการทบทวนจะใช้ระดับปัจจุบันของเขา (รีเฟรชระเบียนต้นทาง) หรือกู้คืนระดับนั้นที่นั่น",
+      "invalidGradeScope": "JG {grade} ไม่มีให้สำหรับบริษัทนี้ใน System Labels › Job Grade จะไม่มีการคำนวณใดๆ สำหรับบุคคลนี้จนกว่าจะเปิดให้ใช้ที่นั่นหรือการทบทวนใช้ระดับอื่น",
+      "invalidGradeRefresh": "รีเฟรชระเบียนต้นทาง",
+      "noRanges": "การทบทวนนี้ไม่มีช่วงเงินเดือน จึงยังเลือกระดับใหม่ไม่ได้ Group Rewards จะตั้งค่าใน Data Centre › Salary structure"
     },
     "chips": {
       "all": "ทั้งหมด",
@@ -50534,8 +50552,45 @@
       "joined": "เข้าร่วม",
       "left": "ออกแล้ว",
       "hidden": "มีอีก {count, plural, other {# คน}} ที่คุณมองไม่เห็นในรีวิวนี้เปลี่ยนแปลงด้วย",
-      "help": "ตัวเลขคำนวณด้วยวิธีเดียวกับรีวิว คนที่เปลี่ยนยังคงมีเครื่องหมาย \"เปลี่ยนในข้อมูล 31 ธ.ค.\"",
-      "personTag": "เปลี่ยนในข้อมูล 31 ธ.ค."
+      "help": "ตัวเลขคำนวณด้วยวิธีเดียวกับรีวิว คนที่เปลี่ยนยังคงมีเครื่องหมาย \"อัปเดตจาก Employee Core\"",
+      "personTag": "อัปเดตจาก Employee Core",
+      "titleSync": "อัปเดตข้อมูลพนักงานแล้ว – เพิ่ม {added} · อัปเดต {updated} · ออก {left}",
+      "lineNightly": "อัปเดตประจำคืนจาก Employee Core ข้อมูล ณ {date} เมื่อ {at} ข้อเสนอที่ป้อนไว้จะคงอยู่",
+      "lineRequest": "รีเฟรชข้อมูลนำข้อมูล ณ {date} เข้ามาเมื่อ {at} ข้อเสนอที่ป้อนไว้จะคงอยู่",
+      "lineCatchup": "การแก้ไขย้อนหลังถึง {date} เข้ามาเมื่อ {at} ข้อเสนอที่ป้อนไว้จะคงอยู่",
+      "lineCorrectionToday": "การแก้ไขพร้อมเหตุผลนำข้อมูล ณ {date} เข้ามาเมื่อ {at} (ดูกิจกรรม) ข้อมูลเดิมยังคงอยู่",
+      "uncheckedTag": "ข้อมูลเปลี่ยนหลังข้อเสนอ",
+      "uncheckedHelp": "เกรด เงินเดือน หรือบริษัทเปลี่ยนหลังจากป้อนข้อเสนอแล้ว โปรดตรวจสอบและคงไว้ หรือแก้ไขก่อนส่งการทบทวน",
+      "keep": "ตรวจแล้ว – คงข้อเสนอไว้",
+      "newTag": "ใหม่"
+    },
+    "sync": {
+      "lastSynced": "ซิงก์ล่าสุด: {at} (เวลามาเลเซีย)",
+      "notSynced": "ยังไม่ได้ซิงก์จาก Employee Core",
+      "provisional": "ชั่วคราว (ณ {date})",
+      "final": "ข้อมูลสุดท้าย – {date}",
+      "legacy": "ข้อมูลตามที่ทบทวน",
+      "refresh": "รีเฟรชข้อมูล",
+      "updating": "กำลังอัปเดต…",
+      "busyHelp": "กำลังอัปเดตบริษัทนี้จาก Employee Core โดยปกติใช้เวลาประมาณหนึ่งนาที",
+      "fresh": "เป็นข้อมูลล่าสุดแล้ว (ตรวจสอบ {at})",
+      "failed": "การรีเฟรชครั้งล่าสุดไม่สำเร็จ โปรดลองอีกครั้ง",
+      "correctTitle": "แก้ไขข้อมูลของการทบทวนนี้",
+      "correctAsOf": "การเปลี่ยนแปลงจาก Employee Core ข้อมูล ณ {date}:",
+      "correctNothing": "ไม่มีการเปลี่ยนแปลง: การทบทวนตรงกับ Employee Core แล้ว",
+      "correctApply": "ใช้การเปลี่ยนแปลง",
+      "cancel": "ยกเลิก",
+      "correctedToast": "อัปเดต {count, plural, other {# คน}} จาก Employee Core แล้ว",
+      "listedToast": "อนุมัติสำหรับเงินเดือนแล้ว จึงไม่มีการเปลี่ยนแปลง: แสดง {count, plural, other {# ความแตกต่าง}} ใน Data Centre"
+    },
+    "left": {
+      "title": "ออกจากการทบทวน ({count})",
+      "help": "ไม่มีการจ่ายหรือนับรวมในงบประมาณสำหรับบุคคลเหล่านี้ ข้อเสนอเดิมยังคงอยู่ในบันทึก",
+      "reason": {
+        "terminated": "ลาออกจากบริษัทเมื่อ {date}",
+        "moved": "ย้ายออกเมื่อ {date}",
+        "deleted": "ลบระเบียนใน Employee Core แล้ว ({date})"
+      }
     }
   },
   "rewardApprovals": {
@@ -50736,7 +50791,8 @@
       "reason": "เหตุผลทางธุรกิจ",
       "note": "หมายเหตุ",
       "erDecision": "การตัดสินเครื่องหมาย ER",
-      "pipDecision": "กรณี PIP"
+      "pipDecision": "กรณี PIP",
+      "currentGrade": "ระดับปัจจุบัน"
     },
     "case": {
       "erDecision": {

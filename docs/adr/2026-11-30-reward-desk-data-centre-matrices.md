@@ -436,3 +436,39 @@ unchanged). The side panel's action (`branchHeadcountPeopleAction`) has its own 
 The YER Branch save and copy read the headcount inside their definer (no extra statement). Tests:
 `test/reward-branch-headcount-db.test.ts`, `test/reward-branch-rating-table.dom.test.tsx`,
 `test/reward-yer-branch-card.dom.test.tsx`, `test/reward-cycle-readiness.test.ts`, `test/reward-data-centre-read-budget.test.ts`.
+
+## Amendment, 8 December 2026: the sync reaches reviews on the route, Refresh data and corrections before the final data (board fc1ce5ce)
+
+Built with the plan's recommended defaults for three owner decisions that are **still open** and gate the release:
+(a) widening the 4 December approval of the `reward_data_sync` system kind (same kind, lane and worker list; no new kind)
+to route-before-Group Rewards nightly runs, post-final catch-up runs and on-request runs; (b) correction authority for
+the CTRO and HR Admin (Rewards) besides Group Rewards; (c) the read budgets of the Team Review sync line and its status
+poll (below). If the owner refuses one, the matching part is reverted before release.
+
+1. **Scope of the automatic runs (migration 8860, renumbered from 8560).** Nightly, catch-up and requested runs update annual reviews at draft
+   (being prepared or with the Company CEO) or with the BU CEO; Group Rewards, the CTRO, the Executive Chairman and
+   approved reviews are never touched automatically (`app.reward_data_sync_record` refuses them as `review_changed`; the
+   job skips them). Recommendations and facts already entered are kept; a person whose grade, salary, company or exclusion
+   changed after a recommendation is flagged DATA-06 "Data changed since recommendation" (block) until the reviewer
+   keeps it ("Checked – keep recommendation", `confirmRewardDataChange`) or edits a recommendation figure. The final run
+   is unchanged.
+2. **Catch-up.** After the final data, the night's run for a final year is a `catchup` run (data as at 31 December) while
+   a live annual review of that year is still at draft or with the BU CEO; it stops by itself when none remain.
+3. **Refresh data.** `app.reward_data_sync_request(unit)`: anyone who can view the review (not viewing as someone else),
+   at draft or with the BU CEO, not uploaded, not a legacy year. One open request per review
+   (`reward_data_sync_request`); within 10 minutes of the review's last check it answers "already up to date". The
+   worker admits one pending request per call at any hour, before the nightly admission, as a `request` run for that
+   review only, as at today (never after 31 December; 31 December once the year is final), and records it in Activity
+   under the person who asked (`data-request`). A failed request ends without a failure notice; the review shows it.
+4. **Corrections before the final data.** `app.reward_data_correction_allowed(unit)`: whole-group Group Rewards,
+   the Matrices maintainers (HR Admin (Rewards)) or a Group Rewards / CTRO seat on the review. Before the final data the
+   correction reads the data as at today; afterwards as at 31 December. A reason of at least 10 characters, as before.
+5. **Last check per review.** `reward_unit_data_check` keeps one row per review (mode, data date, outcome, the people
+   Employee Core lists and the review's own count) for the Team Review sync line and readiness D01 "Reconcile headcount
+   per company" (`app.reward_cycle_headcount_check`, read in the readiness statement). A deleted (voided) employment
+   record now leaves the review with reason `deleted`; `reward_entry_source_prior.after_source` keeps the source each
+   changed person got.
+
+Read budgets: the review read gains no statement (`app.reward_unit_sync_state` rides in its existing statement); the
+four new Team Review actions have their own budgets in `test/reward-desk-team-read-budget.test.ts` (first ceilings,
+lowered to the CI measurements).

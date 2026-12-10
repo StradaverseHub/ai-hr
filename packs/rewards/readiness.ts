@@ -71,11 +71,14 @@ export class RewardReadinessError extends Error{constructor(public code:'forbidd
 
 async function readTx(tx:Tx,cycleId:string|null,today:string){
  // e19d105a: the same statement also reads the cycle's Data check certification (migration 7970) for D07.
- const [row]=await tx.execute<{value:Raw|null;cert:{blockers:number;certified:boolean}|null}>(sql`select x.v as value,
-  case when x.v->'cycle'->>'id' is not null then app.reward_data_certification_state((x.v->'cycle'->>'id')::uuid) end as cert
+ // fc1ce5ce: and D01, each review's headcount at its last sync check against Employee Core (migration 8860).
+ const [row]=await tx.execute<{value:Raw|null;cert:{blockers:number;certified:boolean}|null;headcount:{d01:number;d01Total:number}|null}>(sql`select x.v as value,
+  case when x.v->'cycle'->>'id' is not null then app.reward_data_certification_state((x.v->'cycle'->>'id')::uuid) end as cert,
+  case when x.v->'cycle'->>'id' is not null then app.reward_cycle_headcount_check((x.v->'cycle'->>'id')::uuid) end as headcount
   from (select app.reward_cycle_readiness(${cycleId}::uuid,${today}::date) as v) x`);
  const value=row?.value??null;
  if(value&&row?.cert)value.facts={...value.facts,d07Blockers:row.cert.blockers,d07Certified:row.cert.certified};
+ if(value&&row?.headcount)value.facts={...value.facts,d01:row.headcount.d01,d01Total:row.headcount.d01Total};
  return value;
 }
 const isoDay=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null;

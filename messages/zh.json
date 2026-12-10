@@ -26190,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "一次性奖励",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "一次性奖励",
@@ -26278,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26785,7 +26785,12 @@
         "change": "更改",
         "perPerson": "每人",
         "people": "人数",
-        "total": "合计"
+        "total": "合计",
+        "bonusBudget": "奖金预算",
+        "bonusBudgetHelp": "一次性奖励从奖金池中支付。",
+        "lumpPlans": "计划",
+        "planOff": "关闭 · 不发放一次性奖励",
+        "lumpPlansLocked": "只有 Group Rewards、CTRO 或 HR Admin (Rewards) 可以开启或关闭某个计划的一次性奖励。"
       },
       "filters": {
         "label": "快速筛选",
@@ -27129,7 +27134,7 @@
       "noBonusMonths": "此职级尚未设置奖金月数。",
       "caseDecision": "记录 Group Rewards 与 PBP 对此人 PIP 或 ER 标记的决定。",
       "caseReason": "请填写 PIP 或 ER 标记决定的原因。",
-      "promotionSteps": "晋升必须提升一至三个职级。",
+      "promotionSteps": "此次晋升提升的职级数超过“预算与限额”允许的范围，或高于其最高职级。由 Group Rewards 检查。",
       "promotionCase": "请为此晋升填写至少 30 个字符的业务理由。",
       "promotionIneligible": "此人不符合年度审核的晋升资格。",
       "meritChanged": "绩效加薪与绩效矩阵不同。",
@@ -27158,7 +27163,10 @@
       "invalidGrade": "此人的职级不是本公司 System Labels › Job Grade 中的有效职级。请在那里更正；更正前不会为此人计算任何金额。",
       "outsideCalibration": "此晋升提名不在人才校准范围内，将作为例外随审批包一同提交。",
       "irErNotEligible": "不符合资格 – IR / ER 案例",
-      "irErNominationRemoved": "已撤销提名 – IR / ER 案例"
+      "irErNominationRemoved": "已撤销提名 – IR / ER 案例",
+      "crossPlan": "跨计划晋升：一名 JG H 员工被提名至数字职级。今年其加薪来自 JG H 预算。",
+      "dataChanged": "建议后数据已变更：提交前请核对（保留或修改）。",
+      "leftReview": "于 {reason} 离开本次审核"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -42122,7 +42130,7 @@
       },
       "promotion": {
         "title": "晋升资金池 · {promotion}%",
-        "what": "在绩效加薪之外，标准为本人薪资的 {increment}%。上调 1 至 {maxGrades} 个职级；JG 12→13 和 16→17 属于升级。{increment}% 以外的任何 % 均为例外。提名在团队审核中的个人卡片上进行，而不是上传。有生效 IR / ER 案例的员工不能被提名；任何校准提名都会被撤销并标记。",
+        "what": "在绩效加薪之外，标准为本人薪资的 {increment}%。可按排名顺序选择 System Labels › Job Grade 中任何更高的有效职级；JG H 员工可被提名至管理职级（跨计划例外，今年由 JG H 预算支付）。上调超过 {maxGrades} 个职级为 Group Rewards 的例外。JG 12→13 和 16→17 属于升级。{increment}% 以外的任何 % 均为例外。提名在团队审核中的个人卡片上进行，而不是上传。有生效 IR / ER 案例的员工不能被提名；任何校准提名都会被撤销并标记。",
         "limit": "不得超过薪资的 {promotion}%"
       },
       "adhoc": {
@@ -49824,6 +49832,11 @@
       "D04": {
         "ok": "{year} 年已记录 {count, plural, other {# 个 IR / ER 案例}}，均在 PIP / IR / ER 决定日期之前",
         "late": "{total, plural, other {# 个 IR / ER 案例}}中有 {count, number} 个在 PIP / IR / ER 决定日期（{date}）之后记录"
+      },
+      "D01": {
+        "issueOf": "{total, plural, other {# 项审核}}中有 {count, number} 项在上次检查时与 Employee Core 不一致，或尚未检查",
+        "okOf": "{total, plural, other {# 项审核}}中有 {total, number} 项在上次检查时与 Employee Core 人数一致",
+        "issue": "{count, plural, other {# 项审核}}在上次检查时与 Employee Core 人数不一致，或尚未检查"
       }
     },
     "roles": {
@@ -50418,9 +50431,14 @@
         "currentBasic": "当前基本工资",
         "promotion": "晋升 %",
         "special": "特别调整",
-        "bonus": "奖金"
+        "bonus": "奖金",
+        "lump": "一次性奖励"
       },
-      "howToRead": "如何阅读此表"
+      "howToRead": "如何阅读此表",
+      "invalidGradeArchived": "JG {grade} 已在 System Labels › Job Grade 中归档。在审核采用此人的当前职级（刷新来源记录）或在那里恢复该职级之前，不会为此人计算任何金额。",
+      "invalidGradeScope": "JG {grade} 在 System Labels › Job Grade 中不适用于本公司。在那里开放该职级或审核采用其他职级之前，不会为此人计算任何金额。",
+      "invalidGradeRefresh": "刷新来源记录",
+      "noRanges": "此审核没有薪资范围，因此暂时无法选择新职级。由 Group Rewards 在 Data Centre › Salary structure 中设置。"
     },
     "chips": {
       "all": "全部",
@@ -50534,8 +50552,45 @@
       "joined": "新加入",
       "left": "已离开",
       "hidden": "另有 {count, plural, other {# 人}}（您在此评审中无权查看）发生变动。",
-      "help": "数字采用与评审相同的计算方式。变动人员保持“在 12 月 31 日数据中变动”标记。",
-      "personTag": "在 12 月 31 日数据中变动"
+      "help": "数字采用与评审相同的计算方式。变动人员保持“已从 Employee Core 更新”标记。",
+      "personTag": "已从 Employee Core 更新",
+      "titleSync": "员工数据已更新 – 新增 {added} · 更新 {updated} · 离开 {left}",
+      "lineNightly": "Employee Core 夜间更新，数据截至 {date}，于 {at}。已录入的建议保持不变。",
+      "lineRequest": "刷新数据已于 {at} 导入截至 {date} 的数据。已录入的建议保持不变。",
+      "lineCatchup": "截至 {date} 的追溯更正已于 {at} 导入。已录入的建议保持不变。",
+      "lineCorrectionToday": "一项附理由的更正已于 {at} 导入截至 {date} 的数据（见活动记录）。先前数据保留。",
+      "uncheckedTag": "建议后数据已变更",
+      "uncheckedHelp": "录入建议后，职级、薪资或公司已变更。提交审核前请核对并保留，或进行修改。",
+      "keep": "已核对 – 保留建议",
+      "newTag": "新"
+    },
+    "sync": {
+      "lastSynced": "上次同步：{at}（马来西亚时间）",
+      "notSynced": "尚未从 Employee Core 同步",
+      "provisional": "暂定（截至 {date}）",
+      "final": "最终快照 – {date}",
+      "legacy": "按审核时的数据",
+      "refresh": "刷新数据",
+      "updating": "正在更新…",
+      "busyHelp": "正在从 Employee Core 更新本公司，通常约需一分钟。",
+      "fresh": "已是最新（{at} 已检查）。",
+      "failed": "上次刷新未能完成，请重试。",
+      "correctTitle": "更正本次审核的数据",
+      "correctAsOf": "来自 Employee Core 的变更，数据截至 {date}：",
+      "correctNothing": "无变更：本次审核已与 Employee Core 一致。",
+      "correctApply": "应用变更",
+      "cancel": "取消",
+      "correctedToast": "已从 Employee Core 更新 {count, plural, other {# 人}}。",
+      "listedToast": "已批准发薪，因此未作更改：{count, plural, other {# 项差异}}已列于 Data Centre。"
+    },
+    "left": {
+      "title": "已离开本次审核（{count}）",
+      "help": "这些人员不获发放，也不计入预算；其先前建议仍保留在记录中。",
+      "reason": {
+        "terminated": "于 {date} 离职",
+        "moved": "于 {date} 调出",
+        "deleted": "记录已在 Employee Core 中删除（{date}）"
+      }
     }
   },
   "rewardApprovals": {
@@ -50736,7 +50791,8 @@
       "reason": "业务理由",
       "note": "备注",
       "erDecision": "ER 标记决定",
-      "pipDecision": "PIP 个案"
+      "pipDecision": "PIP 个案",
+      "currentGrade": "当前职级"
     },
     "case": {
       "erDecision": {

@@ -106,6 +106,15 @@ describe('Reward Desk deterministic calculation and confidentiality', () => {
     expect(historical.rows[0].bonusReason).toBe('Senior leadership plan');
     expect(calculateRewards([row], { ...saved, seniorMembershipMode: 'named-members' }).rows[0].bonusEligible).toBe(true);
   });
+  it('fc1ce5ce: a data change after a recommendation blocks (DATA-06) until it is checked or edited', () => {
+    const changed = entry('changed'), checked = entry('checked'), plain = entry('plain');
+    const update = { runId: '00000000-0000-4000-8000-000000000001', asOf: '2026-12-06', categories: ['grade'] as string[], recommended: true };
+    changed.facts.dataUpdate = update as never;
+    checked.facts.dataUpdate = { ...update, checkedAt: '2026-12-06T03:00:00Z', checkedHow: 'kept' } as never;
+    plain.facts.dataUpdate = { ...update, recommended: undefined } as never;
+    const r = calculateRewards([changed, checked, plain], policy());
+    expect(r.flags.filter(f => f.code === 'DATA-06').map(f => [f.entryId, f.severity])).toEqual([['changed', 'block']]);
+  });
   it('40bf44f7: a leaver keeps the recommendation but gets no increase, bonus or lump and leaves every pool', () => {
     const stay = entry('stay'), left = entry('left'), ec = entry('ec');
     left.source.leftOn = '2026-11-01'; left.source.leftReason = 'moved';
@@ -120,7 +129,8 @@ describe('Reward Desk deterministic calculation and confidentiality', () => {
     expect(r.rows.find(x => x.id === 'left')!.recommendation.meritBp).toBe(800);
     expect(r.budgets.standard.payrollCents).toBe(alone.budgets.standard.payrollCents);
     expect(r.budgets.standard.bonusPayrollCents).toBe(alone.budgets.standard.bonusPayrollCents);
-    expect(r.flags.filter(f => f.entryId === 'left' || f.entryId === 'ec')).toEqual([]);
+    // fc1ce5ce: a leaver raises only the DATA-07 "Left the review" note (review, never a block).
+    expect(r.flags.filter(f => f.entryId === 'left' || f.entryId === 'ec').map(f => [f.entryId, f.code, f.severity, f.message])).toEqual([['left', 'DATA-07', 'review', 'Left on 2026-11-01'], ['ec', 'DATA-07', 'review', 'Left on 2026-11-01']]);
   });
   it('keeps ER, senior leadership and EC out of the ordinary lump sum', () => {
     const er = entry('er'); er.facts.erCase = true;

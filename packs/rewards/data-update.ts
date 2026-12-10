@@ -8,14 +8,14 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {governanceProjection} from './governance-projection';
 import type {RewardGovernance,RewardPublicGovernance} from './governance-model';
-import {emptyRecommendation,type RewardEntry,type RewardPolicy,type RewardSource} from './model';
+import {emptyRecommendation,rewardRecommendationEntered,type RewardEntry,type RewardPolicy,type RewardSource} from './model';
 import {rewardRefreshedFacts,rewardSourceChangeCounts,rewardSourceChanges,type RewardSourceChange,type RewardSourceChangeEntry,type RewardSourceLeaver} from './source-changes';
 
 /** The roster as at a date, or the data reason the review keeps its data for (with up to 50 people to fix at source). */
 export const rewardSourceRosterSchema=z.union([
  z.object({blocked:z.enum(['structure_pending','overlapping_assignment','review_changed']),people:z.array(z.object({employeeCode:z.string(),name:z.string(),reason:z.string()})).optional()}),
  z.object({roster:z.record(z.string(),z.custom<RewardSource>(value=>!!value&&typeof value==='object')),
-  left:z.record(z.string(),z.object({terminatedOn:z.string().nullable(),movedOn:z.string().nullable()}))})]);
+  left:z.record(z.string(),z.object({terminatedOn:z.string().nullable(),movedOn:z.string().nullable(),deletedOn:z.string().nullable().optional()}))})]);
 export type RewardSourceRoster=z.infer<typeof rewardSourceRosterSchema>;
 
 /** Where a review stands for a data update: 'open' (an unreleased draft still being prepared: updated, verification
@@ -28,6 +28,11 @@ export function rewardDataStage(unit:{kind:string;status:string;preparationRequi
  if(!['draft','bg','gr','ctro','ec'].includes(unit.status))return null;
  return unit.status==='draft'&&unit.preparationRequired&&!preparation?.released?'open':'route';
 }
+
+/** fc1ce5ce: the reviews the nightly, catch-up and requested runs update: at draft (being prepared or with the Company
+ *  CEO) or with the BU CEO. Group Rewards, the CTRO, the Executive Chairman and approved reviews are left to the final
+ *  run and to a correction with a reason. Mirrors app.reward_data_sync_begin / _record (migration 8860). */
+export const rewardDataSyncInScope=(status:string)=>status==='draft'||status==='bg';
 
 type PlanEntry=RewardSourceChangeEntry&Pick<RewardEntry,'recommendation'>;
 export type RewardDataPlanChange={entry_id:string;fresh:boolean;employment_id:string;source:RewardSource;facts:RewardEntry['facts'];recommendation:RewardEntry['recommendation']|null;categories:string[]};
@@ -44,7 +49,9 @@ export function planRewardDataUpdate<E extends PlanEntry>(input:{entries:readonl
  const payload=changes.map((change):RewardDataPlanChange=>{
   const base=rewardRefreshedFacts(change);
   // On a review already released or with an approver the facts (and verification) are kept, marked "Changed in 31 Dec data".
-  const facts=input.stage==='route'&&change.categories.length?{...(change.entry?change.entry.facts:base),dataUpdate:{runId:input.runId,asOf:input.asOf,categories:[...change.categories]}}:base;
+  // fc1ce5ce: it also notes whether the person already had a recommendation (DATA-06 asks the reviewer to check it).
+  const facts=input.stage==='route'&&change.categories.length?{...(change.entry?change.entry.facts:base),dataUpdate:{runId:input.runId,asOf:input.asOf,categories:[...change.categories],
+   ...(change.entry&&rewardRecommendationEntered(change.entry.recommendation)?{recommended:true}:{})}}:base;
   return {entry_id:change.entry?.id??randomUUID(),fresh:!change.entry,employment_id:change.employmentId,source:change.source,facts,recommendation:change.entry?null:emptyRecommendation(),categories:[...change.categories]};
  });
  const byId=new Map(payload.map(p=>[p.employment_id,p]));

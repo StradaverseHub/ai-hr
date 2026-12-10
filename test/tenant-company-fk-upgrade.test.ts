@@ -398,6 +398,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
  {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
  {idx:12230,version:'7',when:1795495008830,tag:'8830_access_role_group_delete_guard',breakpoints:true},
+ // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
+ {idx:12250,version:'7',when:1795495008850,tag:'8850_reward_activity_current_grade',breakpoints:true},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:12260,version:'7',when:1795495008860,tag:'8860_reward_data_sync_route_requests',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1924,6 +1928,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.company_organisation_publication_record(uuid,uuid,uuid)',app:true},
    {fn:'app.company_organisation_publication_finish(uuid,uuid,jsonb)',app:true},
    {fn:'app.company_organisation_run_report_rows(uuid)',app:true},
+   // 8860 (fc1ce5ce, renumbered from 8560): the correction authority, the Team Review sync state, the Refresh data request and the D01
+   // headcount check are the application's; the last-check writer is owner only (the recorder calls it).
+   {fn:'app.reward_data_correction_allowed(uuid)',app:true},
+   {fn:'app.reward_unit_data_check_put(reward_data_sync_run,uuid,uuid,text,integer,integer)',app:false},
+   {fn:'app.reward_unit_sync_state(uuid)',app:true},
+   {fn:'app.reward_data_sync_request(uuid)',app:true},
+   {fn:'app.reward_cycle_headcount_check(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3149,6 +3160,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_data_sync_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_unit_data_update':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_entry_source_prior':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8860 (fc1ce5ce, renumbered from 8560): Refresh data requests and each review's last check; no application grant (8860 definers only).
+   'reward_data_sync_request':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_unit_data_check':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8290 (36a2e10b + a40dcebd): the rating table, the YER Branch values and the legacy list; no application grant (8290 definers only).
    'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},

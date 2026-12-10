@@ -5,7 +5,7 @@
  * the confirmed grade. Pure: the deterministic engine, the cell rules and the desk model on fictional fixtures; no database. */
 import { describe, expect, it } from 'vitest';
 import { calculateRewards } from '../packs/rewards/engine';
-import { defaultPolicy, emptyFacts, emptyRecommendation, rewardCalibrationPreselect, rewardUpgrading, type RewardEntry, type RewardGradeLabel } from '../packs/rewards/model';
+import { defaultPolicy, emptyFacts, emptyRecommendation, rewardCalibrationPreselect, rewardGradeLabelShown, rewardUpgrading, type RewardEntry, type RewardGradeLabel } from '../packs/rewards/model';
 import { applyRewardCell } from '../packs/rewards/review-cell';
 import { baselineRewardLimits } from '../packs/rewards/limit-controls-model';
 import { flagText } from '../app/rewards/[unitId]/desk/flag-text';
@@ -78,23 +78,76 @@ describe('045cfc16 current grade from System Labels', () => {
 });
 
 describe('045cfc16 New grade ladder', () => {
-  it('lists active company grades 1 to 3 above, in order, with names, Upgrading steps and whether a range exists', () => {
-    const at = (code: string, grades = list) => run([entry('p', code)], false, grades).rows[0];
-    expect(at('14').promotionOptions).toEqual([
-      { grade: '15', label: 'Fictional Senior Executive', upgrading: false, hasRange: true },
-      { grade: '16', label: 'Fictional Assistant Manager', upgrading: false, hasRange: true },
-      { grade: '17', label: 'Fictional Manager', upgrading: true, hasRange: true },
+  // Rev 2 (8 December 2026): the ladder is System Labels' rank order (rank > 0), whatever the code's number or the plan.
+  const ranked: RewardGradeLabel[] = [
+    grade('H', 'Fictional H grade', { rank: 11 }), grade('12', '12', { rank: 40 }), grade('13', 'Fictional Senior Officer', { rank: 41 }),
+    grade('14', 'Fictional Executive', { rank: 42 }), grade('15', 'Fictional Senior Executive', { rank: 43 }), grade('16', 'Fictional Assistant Manager', { rank: 44 }),
+    grade('17', 'Fictional Manager', { rank: 45 }), grade('18', 'Fictional Senior Manager', { rank: 46 }), grade('19', 'Fictional Head', { rank: 47 }),
+    // Ranked below JG 12 on purpose (as on staging): rank order, not the number, decides.
+    grade('21', 'Fictional Low-ranked', { rank: 39 }),
+    // No rank: left out of the ladder until one is set.
+    grade('22', 'Fictional Director'), grade('23', 'Fictional Senior Director'),
+    grade('AM', 'Fictional retired grade', { active: false, rank: 41 }), grade('20', 'Fictional other company grade', { scope: ['company-b'], rank: 48 }),
+  ];
+  it('lists every active, ranked company grade above the current one, in rank order, with the steps up', () => {
+    const at = (code: string, grades = ranked) => run([entry('p', code)], false, grades).rows[0];
+    expect(at('17').promotionOptions).toEqual([
+      { grade: '18', label: 'Fictional Senior Manager', upgrading: false, hasRange: false, steps: 1, crossPlan: false },
+      { grade: '19', label: 'Fictional Head', upgrading: false, hasRange: true, steps: 2, crossPlan: false },
     ]);
-    // JG 18 has no range: listed, not allowed; JG 20 belongs to another company; JG 21 does not exist.
-    const sixteen = at('16');
-    expect(sixteen.promotionOptions.map(o => [o.grade, o.hasRange])).toEqual([['17', true], ['18', false], ['19', true]]);
-    expect(sixteen.allowedPromotionGrades).toEqual(['17', '19']);
-    expect(at('12').promotionOptions.find(o => o.grade === '13')!.upgrading).toBe(true);
-    // The highest grade is Limit Controls' promotion.maxGrade (JG 23): JG 24 is never offered.
-    expect(at('22').promotionOptions.map(o => o.grade)).toEqual(['23']);
-    // JG H and other unnumbered grades have no promotion option here.
-    expect(at('H', [...list, grade('H', 'Fictional H grade')]).promotionOptions).toEqual([]);
+    // Not limited to three grades: JG 12 sees every ranked grade above it; JG 21 (rank 39) is below it; unranked and
+    // archived grades and another company's grade are never offered.
+    const twelve = at('12');
+    expect(twelve.promotionOptions.map(o => [o.grade, o.steps])).toEqual([['13', 1], ['14', 2], ['15', 3], ['16', 4], ['17', 5], ['18', 6], ['19', 7]]);
+    expect(twelve.allowedPromotionGrades).toEqual(['13', '14', '15', '16', '17', '19']);
+    expect(twelve.promotionOptions.find(o => o.grade === '13')!.upgrading).toBe(true);
+    expect(at('21').promotionOptions[0]).toMatchObject({ grade: '12', steps: 1 });
+    // JG H staff can be nominated into executive grades: every option is cross-plan.
+    const h = at('H');
+    expect(h.promotionOptions.map(o => o.grade)).toEqual(['21', '12', '13', '14', '15', '16', '17', '18', '19']);
+    expect(h.promotionOptions.every(o => o.crossPlan)).toBe(true);
+    // An unranked or invalid current grade has no choices.
+    expect(at('22').promotionOptions).toEqual([]);
+    expect(at('AM').promotionOptions).toEqual([]);
+    expect(at('ZZ').promotionOptions).toEqual([]);
     expect(rewardUpgrading('16', '18')).toBe(true); expect(rewardUpgrading('13', '15')).toBe(false); expect(rewardUpgrading('H', '13')).toBe(false);
+  });
+  it('flags more than promotion.maxGrades ranked steps as PRO-01, an exception by default, measured by rank not by number', () => {
+    const reason = 'Fictional business case of more than thirty characters.';
+    const base = baselineRewardLimits(policy());
+    expect(base.values['promotion.maxGrades'].type).toBe('exception'); expect(base.values['promotion.maxGrade'].type).toBe('exception');
+    const three = run([entry('a', '12', { promotionGrade: '15', reason })], false, ranked);
+    expect(codes(three, 'a')).not.toContain('PRO-01');
+    const four = run([entry('b', '12', { promotionGrade: '16', reason })], false, ranked);
+    expect(four.flags.find(f => f.code === 'PRO-01' && f.entryId === 'b')).toMatchObject({ severity: 'exception' });
+    // JG 21 → JG 12 is one ranked step although the number goes down.
+    expect(codes(run([entry('c', '21', { promotionGrade: '12', reason })], false, ranked), 'c')).not.toContain('PRO-01');
+    // Above promotion.maxGrade (a Limit Controls value) is PRO-01 too; Group Rewards can still choose to block.
+    const capped = { ...base, values: { ...base.values, 'promotion.maxGrade': { value: 18, type: 'block' as const } } };
+    expect(run([entry('d', '17', { promotionGrade: '19', reason })], false, ranked, capped).flags.find(f => f.code === 'PRO-01')).toMatchObject({ severity: 'block', entryId: 'd' });
+    expect(flagText({ code: 'PRO-01', message: '' })).toEqual({ key: 'promotionSteps' });
+  });
+  it('a JG H person nominated into a numbered grade is a cross-plan exception (PRO-06) funded by the JG H plan', () => {
+    const reason = 'Fictional business case of more than thirty characters.';
+    const calc = run([entry('h', 'H', { promotionGrade: '13', reason }), entry('s', '14', { promotionGrade: '15', reason })], false, ranked);
+    expect(calc.flags.filter(f => f.code === 'PRO-06').map(f => [f.entryId, f.severity])).toEqual([['h', 'exception']]);
+    const row = calc.rows.find(r => r.id === 'h')!;
+    expect(row.plan).toBe('h');
+    expect(row.promotionCents).toBeGreaterThan(0);
+    expect(calc.budgets.h.used[1]).toBe(row.promotionCents);
+    expect(flagText({ code: 'PRO-06', message: '' })).toEqual({ key: 'crossPlan' });
+  });
+  it('says why a grade is invalid: archived, limited to another company or unknown', () => {
+    const calc = run([entry('a', 'AM'), entry('s', '20'), entry('u', 'ZZ'), entry('ok', '14')], false, ranked);
+    expect(Object.fromEntries(calc.rows.map(r => [r.id, r.gradeInvalidReason]))).toEqual({ a: 'archived', s: 'scope', u: 'unknown', ok: null });
+    const v = view([entry('a', 'AM')], calc);
+    expect(deskRow(v, v.rows[0], v.flags).gradeInvalidReason).toBe('archived');
+  });
+  it('shows a System Labels name only when it says more than the code', () => {
+    expect(rewardGradeLabelShown('15', '15')).toBeNull();
+    expect(rewardGradeLabelShown('15', 'JG 15')).toBeNull();
+    expect(rewardGradeLabelShown('15', ' Senior Executive ')).toBe('Senior Executive');
+    expect(rewardGradeLabelShown('15', null)).toBeNull();
   });
   it('a grade chosen outside calibration is an exception (PRO-05); one from calibration is not', () => {
     const reason = 'Fictional business case of more than thirty characters.';

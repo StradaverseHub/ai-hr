@@ -26190,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "Bayaran sekali gus",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "Bayaran sekali gus",
@@ -26278,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26785,7 +26785,12 @@
         "change": "Ubah",
         "perPerson": "Setiap orang",
         "people": "Orang",
-        "total": "Jumlah"
+        "total": "Jumlah",
+        "bonusBudget": "Bajet bonus",
+        "bonusBudgetHelp": "Bayaran sekali gus dibayar daripada kumpulan bonus.",
+        "lumpPlans": "Pelan",
+        "planOff": "Tutup · tiada bayaran sekali gus",
+        "lumpPlansLocked": "Hanya Group Rewards, CTRO atau HR Admin (Rewards) boleh menghidupkan atau mematikan bayaran sekali gus sesuatu pelan."
       },
       "filters": {
         "label": "Penapis pantas",
@@ -27129,7 +27134,7 @@
       "noBonusMonths": "Tiada bulan bonus ditetapkan untuk gred jawatan ini.",
       "caseDecision": "Rekodkan keputusan Group Rewards dan PBP tentang PIP atau tanda ER orang ini.",
       "caseReason": "Berikan sebab bagi keputusan PIP atau tanda ER.",
-      "promotionSteps": "Kenaikan pangkat mesti naik satu hingga tiga gred jawatan.",
+      "promotionSteps": "Kenaikan pangkat ini naik lebih banyak gred daripada yang dibenarkan oleh Bajet & had, atau melebihi gred tertingginya. Group Rewards menyemaknya.",
       "promotionCase": "Tulis kes perniagaan sekurang-kurangnya 30 aksara untuk kenaikan pangkat ini.",
       "promotionIneligible": "Orang ini tidak layak untuk kenaikan pangkat dalam semakan tahunan.",
       "meritChanged": "Merit berbeza daripada matriks merit.",
@@ -27158,7 +27163,10 @@
       "invalidGrade": "Gred kerja orang ini bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Betulkan di sana; tiada apa-apa dikira untuk orang ini sehingga itu.",
       "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian.",
       "irErNotEligible": "Tidak layak – kes IR / ER",
-      "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER"
+      "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER",
+      "crossPlan": "Kenaikan pangkat merentas pelan: individu JG H dicalonkan ke gred bernombor. Tahun ini kenaikan mereka datang daripada bajet JG H.",
+      "dataChanged": "Data berubah sejak cadangan: semak (kekalkan atau sunting) sebelum menghantar.",
+      "leftReview": "Keluar daripada semakan pada {reason}"
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -42122,7 +42130,7 @@
       },
       "promotion": {
         "title": "Kumpulan wang kenaikan pangkat · {promotion}%",
-        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Naik 1 hingga {maxGrades} gred; JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan; sebarang pencalonan kalibrasi dibuang dan ditandakan.",
+        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Mana-mana gred aktif yang lebih tinggi dalam System Labels › Job Grade boleh dipilih, mengikut susunan kedudukan; kakitangan JG H boleh dicalonkan ke gred eksekutif (pengecualian merentas pelan, dibayar daripada bajet JG H tahun ini). Naik lebih daripada {maxGrades} gred ialah pengecualian untuk Group Rewards. JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan; sebarang pencalonan kalibrasi dibuang dan ditandakan.",
         "limit": "Tidak boleh melebihi {promotion}% daripada gaji"
       },
       "adhoc": {
@@ -49824,6 +49832,11 @@
       "D04": {
         "ok": "{count, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod untuk {year}, semuanya sebelum tarikh keputusan PIP / IR / ER",
         "late": "{count, number} daripada {total, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod selepas tarikh keputusan PIP / IR / ER ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} daripada {total, plural, other {# semakan}} berbeza daripada Employee Core pada semakan terakhir, atau belum disemak",
+        "okOf": "{total, number} daripada {total, plural, other {# semakan}} sepadan dengan bilangan pekerja Employee Core pada semakan terakhir",
+        "issue": "{count, plural, other {# semakan}} berbeza daripada bilangan pekerja Employee Core pada semakan terakhir, atau belum disemak"
       }
     },
     "roles": {
@@ -50418,9 +50431,14 @@
         "currentBasic": "Gaji pokok semasa",
         "promotion": "% kenaikan pangkat",
         "special": "Pelarasan khas",
-        "bonus": "Bonus"
+        "bonus": "Bonus",
+        "lump": "Bayaran sekaligus"
       },
-      "howToRead": "Cara membaca jadual ini"
+      "howToRead": "Cara membaca jadual ini",
+      "invalidGradeArchived": "JG {grade} telah diarkibkan dalam System Labels › Job Grade. Tiada apa-apa dikira untuk orang ini sehingga semakan mengambil gred semasa mereka (Muat semula rekod sumber) atau gred itu dipulihkan di sana.",
+      "invalidGradeScope": "JG {grade} tidak tersedia untuk syarikat ini dalam System Labels › Job Grade. Tiada apa-apa dikira untuk orang ini sehingga ia disediakan di sana atau semakan mengambil gred lain.",
+      "invalidGradeRefresh": "Muat semula rekod sumber",
+      "noRanges": "Semakan ini tiada julat gaji, jadi tiada Gred baharu boleh dipilih lagi. Group Rewards menyediakannya dalam Data Centre › Salary structure."
     },
     "chips": {
       "all": "Semua",
@@ -50534,8 +50552,45 @@
       "joined": "menyertai",
       "left": "keluar",
       "hidden": "{count, plural, other {# lagi orang}} yang anda tidak boleh lihat pada semakan ini turut berubah.",
-      "help": "Angka dikira dengan pengiraan yang sama seperti semakan. Orang yang berubah kekal ditanda \"Berubah dalam data 31 Dis\".",
-      "personTag": "Berubah dalam data 31 Dis"
+      "help": "Angka dikira dengan pengiraan yang sama seperti semakan. Orang yang berubah kekal ditanda \"Dikemas kini daripada Employee Core\".",
+      "personTag": "Dikemas kini daripada Employee Core",
+      "titleSync": "Data pekerja dikemas kini – {added} ditambah · {updated} dikemas kini · {left} keluar daripada semakan",
+      "lineNightly": "Kemas kini malam daripada Employee Core, data setakat {date}, pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineRequest": "Muat semula data membawa masuk data setakat {date} pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineCatchup": "Pembetulan terdahulu sehingga {date} dibawa masuk pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineCorrectionToday": "Pembetulan dengan sebab membawa masuk data setakat {date} pada {at} (lihat Aktiviti). Data terdahulu disimpan.",
+      "uncheckedTag": "Data berubah sejak cadangan",
+      "uncheckedHelp": "Gred, gaji atau syarikat berubah selepas cadangan dimasukkan. Semak dan kekalkan, atau sunting, sebelum semakan dihantar.",
+      "keep": "Disemak – kekalkan cadangan",
+      "newTag": "Baharu"
+    },
+    "sync": {
+      "lastSynced": "Disegerak terakhir: {at} (waktu Malaysia)",
+      "notSynced": "Belum disegerak daripada Employee Core",
+      "provisional": "Sementara (setakat {date})",
+      "final": "Petikan muktamad – {date}",
+      "legacy": "Data seperti yang disemak",
+      "refresh": "Muat semula data",
+      "updating": "Sedang dikemas kini…",
+      "busyHelp": "Mengemas kini syarikat ini daripada Employee Core. Biasanya mengambil masa kira-kira seminit.",
+      "fresh": "Sudah terkini (disemak {at}).",
+      "failed": "Muat semula terakhir tidak dapat diselesaikan. Cuba lagi.",
+      "correctTitle": "Betulkan data semakan ini",
+      "correctAsOf": "Perubahan daripada Employee Core, data setakat {date}:",
+      "correctNothing": "Tiada perubahan: semakan sudah sepadan dengan Employee Core.",
+      "correctApply": "Guna pakai perubahan",
+      "cancel": "Batal",
+      "correctedToast": "{count, plural, other {# orang}} dikemas kini daripada Employee Core.",
+      "listedToast": "Diluluskan untuk gaji, jadi tiada yang diubah: {count, plural, other {# perbezaan}} disenaraikan dalam Data Centre."
+    },
+    "left": {
+      "title": "Keluar daripada semakan ({count})",
+      "help": "Tiada apa yang dibayar atau dikira dalam bajet untuk mereka. Cadangan terdahulu mereka kekal dalam rekod.",
+      "reason": {
+        "terminated": "Meninggalkan syarikat pada {date}",
+        "moved": "Berpindah keluar pada {date}",
+        "deleted": "Rekod dipadam dalam Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {
@@ -50736,7 +50791,8 @@
       "reason": "Justifikasi perniagaan",
       "note": "Nota",
       "erDecision": "Keputusan tanda ER",
-      "pipDecision": "Kes PIP"
+      "pipDecision": "Kes PIP",
+      "currentGrade": "Gred semasa"
     },
     "case": {
       "erDecision": {

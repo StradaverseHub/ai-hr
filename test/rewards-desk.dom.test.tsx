@@ -38,7 +38,8 @@ describe('Reward Desk step 1',()=>{
   expect(screen.getByText('1.25')).toBeTruthy();
   // The suggested-multiplier working (PAT achievement, target months) is not part of the tile.
   expect(screen.queryByText(en.rewards.unitBonus.suggestedTitle)).toBeNull();
-  expect(screen.getByText('MYR 500.00')).toBeTruthy();expect(screen.getByText('3')).toBeTruthy();expect(screen.getByText('MYR 1,500.00')).toBeTruthy();
+  // 251eb59b rev 2: the amount per person for each plan that is on (both, by default), and the total row.
+  expect(screen.getAllByText('MYR 500.00')).toHaveLength(2);expect(screen.getByText('3')).toBeTruthy();expect(screen.getByText('MYR 1,500.00')).toBeTruthy();
   expect(screen.queryByRole('button',{name:en.rewards.desk.tiles.change})).toBeNull();
   expect(budgetTone(70000,65000,'salary')).toBe('over');expect(budgetTone(62000,65000,'salary')).toBe('near');expect(budgetTone(10000,65000,'salary')).toBe('ok');
   expect(budgetTone(150000,200000,'bonus')).toBe('near');expect(budgetTone(180000,200000,'bonus')).toBe('ok');

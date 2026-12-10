@@ -8597,6 +8597,20 @@
       "when": 1795495008830,
       "tag": "8830_access_role_group_delete_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 12250,
+      "version": "7",
+      "when": 1795495008850,
+      "tag": "8850_reward_activity_current_grade",
+      "breakpoints": true
+    },
+    {
+      "idx": 12260,
+      "version": "7",
+      "when": 1795495008860,
+      "tag": "8860_reward_data_sync_route_requests",
+      "breakpoints": true
     }
   ]
 }

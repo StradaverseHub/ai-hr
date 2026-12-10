@@ -60,19 +60,19 @@ import {pinRewardLimitsOnSubmitTx,pinRewardOffcycleLimitsOnSubmitTx,rewardLimits
 import { emptyGovernance, effectiveRewardPolicy, poolStatus, unitInputSchema, confirmedSeniorAwards, seniorGrade, maySeeSeniorAmounts, redactPatPolicy, seniorAwardSchema, governanceBasis,governanceHistoryProjection,seniorSourceFingerprint,type RewardPublicGovernance,type RewardGovernance, type SeniorAward } from './governance-model';
 import { assertRewardPolicyGrids } from './policy-grid-validation';
 import { onehrRewardResultTx, onehrRewardResultsTx } from '../performance/service';
-import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, rewardCalibrationPreselect, rewardCaseUndecided, type RewardReturnTarget, type RewardGradeLabel, type RewardGradeCheck } from './model';
+import { decisionActorRole, exclusionWindowOutsideYear, factsFromOnehr, isSeniorPlanMember, returnedState, rewardCalibrationPreselect, rewardCaseUndecided, rewardNormalisedGrade, type RewardReturnTarget, type RewardGradeLabel, type RewardGradeCheck } from './model';
 import {rewardPolicyForReviewTx} from './policy-groups';
 import { deriveConfidentialityTx, sourceWithFloor } from './confidentiality';
 import {governanceProjection} from './governance-projection';
 import {planRewardDataUpdate,rewardDataStage,rewardRosterBlockedMessage,rewardSourceRosterSchema} from './data-update';
-import {rewardDataAsAt,type RewardYearDataState} from './data-sync-model';
+import {rewardDataAsAt,type RewardUnitSyncState,type RewardYearDataState} from './data-sync-model';
 export {rewardCompanyExclusions,changeRewardCompanyExclusion,rewardPolicyHistory,rewardPolicyHiddenCount} from './shared-governance';
 export type {RewardCompanyExclusion,RewardPolicyHistory} from './shared-governance';
 export {rewardPolicyMemberships,rewardPolicyTaken,saveRewardPolicyGroup,listRewardPolicyGroups,rewardSharedPolicyChoices,rewardPolicyGroupUsage,RewardPolicyGroupError} from './policy-groups';
 export type {RewardPolicyTaken,RewardSharedChoice,RewardPolicySummary} from './policy-groups';
 import { calculateOffcycle, offcyclePayPosition, offcycleBudgetYear, offcycleMidyearOpen, offcycleReturnSeat, offcycleRoute, offcycleTransition, offcycleUnitYearEndExclusion, offcycleEntryEffectiveFrom, type OffcycleBalance } from './offcycle';
 import { rewardOffcycleBlockedWindow, rewardOffcycleEcGrade, type RewardOffcycleRules } from './organisation-offcycle';
-import { belowConfidentialityFloor, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
+import { belowConfidentialityFloor, rewardDataChangeUnchecked, REWARD_DATA_CHECK_FIGURES, rewardLumpPlanSwitchAllowed, rewardLumpPlanOn, REWARD_LUMP_PLAN_STAGES, bpSchema, canEditStage, defaultPolicy, emptyFacts, emptyRecommendation, factsSchema, isoDateSchema, offcycleReasonCategories, policySchema, recommendationSchema, rewardRoles, roleChangeSchema, transition, visibleEntry, type Recommendation, type RewardEntry, type RewardFacts, type RewardPolicy, type RewardRole, type RewardSource } from './model';
 
 import { emptyRewardCalendar, rewardCalendarSchema, rewardDaysUntil, rewardNextSeat, rewardRouteProgress, rewardStageDue, rewardStageSeat, rewardStageStep, type RewardCalendarValues, type RewardRouteStep } from './calendar';
 export { rewardCalendarStages, rewardOffcycleSlaStages, emptyRewardCalendar, rewardDueWording, rewardNextSeat, rewardRouteProgress } from './calendar';
@@ -651,7 +651,7 @@ async function reviewFinancialProjectionsTx(tx:Tx,ctx:SessionContext,unitIds:rea
  * applied, whether this step must still accept it, and each changed person the viewer may see with their figures before
  * and after, both worked out by the same engine over the same calculation facts (the earlier sources kept by the update
  * against the current ones). Senior plan amounts stay hidden where the review hides them. No statement of its own. */
-type RewardDataUpdateRaw={runId:string;mode:'final'|'correction';asOf:string;at:string;changed:number;counts:Record<string,number>;stage:string;needsAccept:boolean;acceptedAt:string|null;
+type RewardDataUpdateRaw={runId:string;mode:'final'|'correction'|'nightly'|'catchup'|'request';asOf:string;at:string;changed:number;counts:Record<string,number>;stage:string;needsAccept:boolean;acceptedAt:string|null;
   acceptedBy:string|null;pendingAccept:boolean;people:{employmentId:string;entryId:string|null;categories:string[];prior:RewardSource|null}[]};
 export type RewardDataUpdateFigures={grade:string;basicCents:number;meritBp:number|null;newBasicCents:number|null;bonusCents:number|null;bonusEligible:boolean|null;left:boolean};
 export type RewardDataUpdateView=Omit<RewardDataUpdateRaw,'people'>&{people:{entryId:string;name:string;employeeCode:string;categories:string[];before:RewardDataUpdateFigures|null;after:RewardDataUpdateFigures}[];hidden:number};
@@ -704,15 +704,20 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
       .leftJoin(appUser, eq(appUser.id, domainEvent.actorId)).leftJoin(person, and(eq(person.id, appUser.personId), visibleSeatHolder))
       .where(and(eq(domainEvent.aggregateType, 'reward-unit'), eq(domainEvent.aggregateId, unitId), eq(domainEvent.eventType, 'reward-unit.lump-updated'))).orderBy(desc(domainEvent.occurredAt)).limit(1) : [];
     // 182c7136: the review's latest 31 Dec data update rides in this statement (app.reward_data_update_view, migration 8270).
+    // 251eb59b rev 2: whether this viewer is HR Admin (Rewards) and a configuration editor for the company rides in the
+    // same statement (the lump-sum plan switches), so the review read gains no statement.
     // 6ea6a6fc: canCancel is cancelRewardReview's one decider, projected for the header's Cancel review (the service decides).
-    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null;canCancel:boolean}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate",
-      (${unit.status} not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(${unitId}::uuid)) as "canCancel"`);
+    // fc1ce5ce: the Team Review sync line (app.reward_unit_sync_state, migration 8860) rides in the same statement.
+    const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null;rewardAdmin:boolean;configEditor:boolean;canCancel:boolean;sync:RewardUnitSyncState|null}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate",
+      case when ${unit.kind}='annual' then coalesce(app.reward_admin(${unit.companyId}::uuid),false) else false end as "rewardAdmin",case when ${unit.kind}='annual' then coalesce(app.reward_config_editor(${unit.companyId}::uuid),false) else false end as "configEditor",
+      (${unit.status} not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(${unitId}::uuid)) as "canCancel",
+      case when ${unit.kind}='annual' then app.reward_unit_sync_state(${unitId}::uuid) end as sync`);
     const dataUpdate = rewardDataUpdateFrom(libraryBinding?.dataUpdate ?? null, { unit, entries, facts, visible, seniorAmounts });
     const fullView = rewardFullView(roles);
     const analytics = includeAnalytics ? await analyticsRowsTx(tx, ctx, {
       unit, roles, rows: calculated.rows, flags, state, effectivePolicy, publicState, uploaded: !!uploadedReview?.present, seniorAmounts,
     }) : null;
-    return { ...(analytics ? { analytics } : {}), dataUpdate, libraryBound:libraryBinding?.bound??false,canCancel:libraryBinding?.canCancel===true,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectivePolicy,libraryBinding?.merit),roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
+    return { ...(analytics ? { analytics } : {}), dataUpdate, libraryBound:libraryBinding?.bound??false,canCancel:libraryBinding?.canCancel===true,sync:libraryBinding?.sync??null,...(caps?{capabilities:{...caps.value,snapshotRefresh:!uploadedReview?.present&&caps.value.snapshotRefresh}}:{}),uploaded:uploadedReview?.present??false,uploadedSummary:uploadedReview?.present?{people:visible.filter(row=>entries.some(e=>e.id===row.id&&e.uploadedAward!==null)).length,incrementCents:visible.reduce((n,e)=>n+e.newBasicCents-e.source.basicCents,0),bonusCents:visible.reduce((n,e)=>n+e.bonusCents,0),lumpCents:visible.reduce((n,e)=>n+e.lumpCents,0)}:null,meritBinding:rewardMeritBinding(libraryBinding?.merit),unit:{...unit,policy:redactPatPolicy(withBoundMerit(effectivePolicy,libraryBinding?.merit),roles)}, poolStatus:publicState?.status??'legacy',seniorAmountsVisible:seniorAmounts, cycle, route, due, payrollDue, name: bu?.name ?? 'Business unit', companyName: co?.name ?? '', roles, members, decisions, returned,
       // 37f82412: pay position before and after (basis points of the approved midpoint), worked out here so
       // the screen never does pay arithmetic. Null where the figures are hidden or no midpoint is configured.
       rows: visible.map(e=>{const {uploadedAward:_award,groupEcDirectReport:_groupEc,restrictedHidden:_hidden,restrictedReadOnly:_readOnly,...safe}=e as typeof e&{uploadedAward?:unknown;groupEcDirectReport?:boolean;restrictedHidden?:boolean;restrictedReadOnly?:boolean};
@@ -741,6 +746,9 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
       // v42 note for the Company CEO: BU CEO direct reports (BG-confidential) not listed; company totals include them.
       bgHiddenCount: roles.every(role => role === 'bu' || role === 'pbp') ? entries.filter(e => !visibleIds.has(e.id) && e.facts.confidentiality === 'bg' && e.source.personId !== ctx.personId).length : 0,
       canEdit, canConfigure: roles.includes('gr') && unit.status === 'draft' && unit.kind === 'annual',
+      // 251eb59b rev 2: the Lump sum tile's Standard / JG H plan switches.
+      canSwitchLumpPlans: rewardLumpPlanSwitchAllowed({ kind: unit.kind, status: unit.status, uploaded: !!uploadedReview?.present, roles,
+        rewardAdmin: !!libraryBinding?.rewardAdmin, configEditor: !!libraryBinding?.configEditor }),
       posting: await rewardPostingAuthorityTx(tx, unit, roles),
     };
   }
@@ -1235,6 +1243,10 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
     if (validatedFacts && belowConfidentialityFloor(validatedFacts, entry.source)) throw new RewardError(confidentialityFloorMessage);
     const [advice]=await tx.execute<{id:string;sourceDigest:string;recommendation:typeof rec}>(sql`select id,source_digest as "sourceDigest",recommendation from reward_advisor_suggestion where unit_id=${unitId}::uuid and entry_id=${entryId}::uuid and status='pending' and unit_revision=${unit.revision} order by created_at desc,id desc limit 1`);
     if(advice){const {rewardAdvisorSettingTx,advisorFingerprintTx}=await import('./advisor');const setting=await rewardAdvisorSettingTx(tx,unitId);if(setting.settings.enabled&&unit.status==='draft'&&advice.sourceDigest===await advisorFingerprintTx(tx,unitId)){if(advisorNeedsOverrideReason(rec,advice.recommendation,setting.settings.overrideThresholdBp)&&rec.reason.trim().length<10)throw new RewardError('Explain the difference from the advisor suggestion in at least 10 characters.');await tx.execute(sql`update reward_advisor_suggestion set status='adjusted',decided_by=app.current_user_id(),decided_at=now(),decision_reason=${rec.reason},final_recommendation=${JSON.stringify(rec)}::jsonb where id=${advice.id}::uuid`);}}
+    // fc1ce5ce: editing a figure of a person flagged "Data changed since recommendation" (DATA-06) checks the change.
+    const factsNow = validatedFacts ?? entry.facts;
+    if (rewardDataChangeUnchecked(factsNow) && REWARD_DATA_CHECK_FIGURES.some(key => !isDeepStrictEqual(entry.recommendation[key] ?? null, rec[key] ?? null)))
+      validatedFacts = { ...factsNow, dataUpdate: { ...factsNow.dataUpdate!, checkedAt: new Date().toISOString(), ...(ctx.userId ? { checkedBy: ctx.userId } : {}), checkedHow: 'edited' } };
     await tx.update(rewardEntry).set({ recommendation: rec, ...(validatedFacts ? { facts: validatedFacts } : {}), updatedAt: new Date() }).where(eq(rewardEntry.id, entryId));
     if (approvalStageEdit) {
       // Digest the entries as stored: jsonb reorders object keys, so the in-memory recommendation would not
@@ -1259,7 +1271,9 @@ export async function saveRewardEntry(ctx: SessionContext, unitId: string, revis
       const [override] = await tx.insert(rewardDecision).values({ tenantId: ctx.tenantId, unitId, actorId: ctx.userId!, revision: unit.revision, action: 'override', fromStage: 'ctro', toStage: 'ctro', reason: overrideReason, digest: approvalStageEdit ? digest(unit, await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id))) : '' }).returning({ id: rewardDecision.id });
       await tx.execute(sql`select app.reward_override_record(${override.id}::uuid,${entryId}::uuid,${JSON.stringify(overrideChanges)}::jsonb)`);
     }
-    await stamp(tx, ctx, unitId, 'recommendation-updated', { entryId, revision: unit.revision + 1, stage: unit.status, changes, reason: Object.values(rec.withhold ?? {}).join('; ') || rec.reason || null });
+    // 045cfc16 rev 2: every nomination, change and removal also records the person's current grade.
+    const currentGrade = changes.some(change => change.field === 'promotionGrade') ? rewardNormalisedGrade(entry.source.grade ?? '') || null : undefined;
+    await stamp(tx, ctx, unitId, 'recommendation-updated', { entryId, revision: unit.revision + 1, stage: unit.status, changes, ...(currentGrade !== undefined ? { currentGrade } : {}), reason: Object.values(rec.withhold ?? {}).join('; ') || rec.reason || null });
     if (returnProjection) return reviewProjectionTx(tx, ctx, unitId);
   });
 }
@@ -1506,14 +1520,18 @@ export async function acceptRewardDataUpdate(ctx: SessionContext, unitId: string
 export type RewardDataCorrectionPreview = { unitId: string; revision: number; asOf: string; stage: 'open' | 'route' | 'settled'; digest: string;
   counts: Record<string, number>; people: (RewardRefreshPerson & { categories: RewardRefreshCategory[] })[]; hidden: number };
 async function correctionPlanTx(tx: Tx, ctx: SessionContext, unitId: string, lock: boolean, runId: string | null) {
-  const [auth] = await tx.execute<{ ok: boolean }>(sql`select app.principal_snapshot_current() and app.reward_not_viewing_as() and coalesce(app.reward_cycle_readiness_allowed(),false) as ok`);
-  if (!auth?.ok) throw new RewardError('Only Group Rewards for the whole group can refresh the 31 Dec data.');
+  // fc1ce5ce: Group Rewards, the CTRO or HR Admin (Rewards) (app.reward_data_correction_allowed, migration 8860).
+  const [auth] = await tx.execute<{ ok: boolean }>(sql`select app.principal_snapshot_current() and app.reward_not_viewing_as() and coalesce(app.reward_data_correction_allowed(${unitId}::uuid),false) as ok`);
+  if (!auth?.ok) throw new RewardError('Only Group Rewards, the CTRO or HR Admin (Rewards) can correct this review\'s data.');
   const { unit, roles, entries } = await load(tx, unitId, lock);
-  const asOf = `${unit.policy.year}-12-31`;
+  const [yearState] = await tx.execute<{ state: string | null }>(sql`select app.reward_year_data_states()->${String(unit.policy.year)}->>'state' as state`);
+  // Before the 31 Dec data is final the correction reads today's data (never past 31 December); after, 31 December.
+  const yearEnd = `${unit.policy.year}-12-31`, today = todayInKualaLumpur();
+  const asOf = yearState?.state === 'final' || today > yearEnd ? yearEnd : today;
   const [meta] = await tx.execute<{ prep: RewardPreparationView | null; required: boolean; state: string | null; roster: unknown }>(sql`select app.reward_preparation_view(${unitId}::uuid) as prep,
    coalesce((select preparation_required from reward_unit where id=${unitId}::uuid),false) as required,
    app.reward_year_data_states()->${String(unit.policy.year)}->>'state' as state,app.reward_source_roster(${unitId}::uuid,${asOf}::date) as roster`);
-  if (meta?.state !== 'final') throw new RewardError(`The ${unit.policy.year} data is not final yet; the nightly sync still updates this review.`);
+  if (meta?.state === 'legacy') throw new RewardError('This year\'s data is kept as it was reviewed.');
   const stage = rewardDataStage({ kind: unit.kind, status: unit.status, preparationRequired: meta.required }, meta.prep);
   if (!stage) throw new RewardError('This review cannot be refreshed from Employee Core.');
   const roster = rewardSourceRosterSchema.parse(meta.roster);
@@ -1522,7 +1540,7 @@ async function correctionPlanTx(tx: Tx, ctx: SessionContext, unitId: string, loc
   const plan = planRewardDataUpdate({ entries, roster, asOf, policy: unit.policy, stage, runId: runId ?? '00000000-0000-4000-8000-000000000000', governance });
   const token = createHash('sha256').update(JSON.stringify({ actor: { userId: ctx.userId, personId: ctx.personId }, unitId, revision: unit.revision, stage, asOf,
     changes: plan.changes.map(c => [c.employmentId, c.categories, c.source]) })).digest('hex');
-  return { unit, roles, entries, asOf, stage, plan, token };
+  return { unit, roles, entries, asOf, stage, plan: { ...plan, rosterCount: Object.keys(roster.roster).length }, token };
 }
 export async function previewRewardDataCorrection(ctx: SessionContext, unitId: string): Promise<RewardDataCorrectionPreview> {
   idSchema.parse(unitId);
@@ -1545,10 +1563,59 @@ export async function applyRewardDataCorrection(ctx: SessionContext, unitId: str
     assertRevision(unit, revision);
     if (token !== previewDigest) throw new RewardError('The source records or the review changed. Preview the refresh again before confirming.');
     await tx.execute(sql`select app.reward_data_sync_record(${runId}::uuid,${unitId}::uuid,${unit.revision}::integer,${stage},null,${JSON.stringify(plan.payload)}::text::jsonb,
-     ${JSON.stringify(plan.counts)}::text::jsonb,${plan.projection ? JSON.stringify(plan.projection) : null}::text::jsonb)`);
+     ${JSON.stringify({ ...plan.counts, _roster: plan.rosterCount })}::text::jsonb,${plan.projection ? JSON.stringify(plan.projection) : null}::text::jsonb)`);
     const [done] = await tx.execute<{ value: { state: string; changedRecords: number; pendingReviews: number } }>(sql`select app.reward_data_sync_finish(${runId}::uuid,1) as value`);
     return { stage, changed: plan.changes.length, applied: stage !== 'settled', state: done?.value.state ?? 'done' };
   }));
+}
+
+/** fc1ce5ce — "Refresh data" on Team Review: anyone who can view the annual review asks for one update of it from
+ *  Employee Core (app.reward_data_sync_request, migration 8860). The update itself runs in the worker as the Rewards
+ *  sync's system kind, never in this request. Returns the request's state ('pending' or 'running', or 'fresh' when the
+ *  review was checked in the last 10 minutes). */
+export type RewardDataRefreshRequest = { state: 'pending' | 'running' | 'fresh'; requestedAt?: string; checkedAt?: string };
+export async function requestRewardDataRefresh(ctx: SessionContext, unitId: string): Promise<RewardDataRefreshRequest> {
+  idSchema.parse(unitId);
+  return dataUpdateRefusals(() => withRewardsTenant(ctx, async tx => {
+    const [row] = await tx.execute<{ value: RewardDataRefreshRequest }>(sql`select app.reward_data_sync_request(${unitId}::uuid) as value`);
+    return row!.value;
+  }));
+}
+/** fc1ce5ce — the Team Review sync line and the Refresh status poll: one statement (app.reward_unit_sync_state). */
+export async function rewardDataRefreshStatus(ctx: SessionContext, unitId: string): Promise<RewardUnitSyncState | null> {
+  idSchema.parse(unitId);
+  return withRewardsTenant(ctx, async tx => {
+    const [row] = await tx.execute<{ value: RewardUnitSyncState | null }>(sql`select app.reward_unit_sync_state(${unitId}::uuid) as value`);
+    return row?.value ?? null;
+  });
+}
+/** fc1ce5ce — "Checked – keep recommendation" on a person flagged "Data changed since recommendation" (DATA-06): the
+ *  reviewer at draft (the seat that edits figures) or the BU CEO at their step keeps the recommendation as it is. The
+ *  check is recorded on the entry and on the review's Activity; at the BU CEO step the approval pin follows. */
+export async function confirmRewardDataChange(ctx: SessionContext, unitId: string, revision: number, entryId: string) {
+  idSchema.parse(unitId); idSchema.parse(entryId);
+  return withRewardsTenant(ctx, async tx => {
+    const { unit, roles, entries } = await load(tx, unitId, true); assertRevision(unit, revision);
+    const entry = entries.find(e => e.id === entryId);
+    if (!entry || !visibleEntry(entry, roles, ctx.personId)) throw new RewardError('This reward record is not available to you.');
+    if (!rewardDataChangeUnchecked(entry.facts)) throw new RewardError('There is no data change to check for this person.');
+    const draftSeat = unit.status === 'draft' && canEditStage(unit.status, roles), bgSeat = unit.status === 'bg' && roles.includes('bg');
+    if (!draftSeat && !bgSeat) throw new RewardError('Only the reviewer at this step can check this change.');
+    await assertRewardCapabilityTx(tx, unitId, draftSeat ? 'figures.edit' : 'review.decide');
+    if (bgSeat && unit.approvedDigest !== digest(unit, entries)) throw new RewardError('The inputs changed after submission. Return this review to draft.');
+    const facts: RewardFacts = { ...entry.facts, dataUpdate: { ...entry.facts.dataUpdate!, checkedAt: new Date().toISOString(), ...(ctx.userId ? { checkedBy: ctx.userId } : {}), checkedHow: 'kept' } };
+    // The entry's write policies decide too (a whole-group Group Rewards role edits figures only at its own step): a
+    // refused write is a refusal, never a silent success.
+    const written = await tx.update(rewardEntry).set({ facts: factsSchema.parse(facts), updatedAt: new Date() }).where(eq(rewardEntry.id, entryId)).returning({ id: rewardEntry.id });
+    if (!written.length) throw new RewardError('Only the reviewer at this step can check this change.');
+    if (draftSeat) await touch(tx, unitId);
+    else {
+      const revised = await tx.select().from(rewardEntry).where(eq(rewardEntry.unitId, unitId)).orderBy(asc(rewardEntry.id));
+      await tx.update(rewardUnit).set({ revision: unit.revision + 1, approvedDigest: digest(unit, revised), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
+    }
+    await stamp(tx, ctx, unitId, 'data-change-checked', { entryId, revision: unit.revision + 1, stage: unit.status, runId: entry.facts.dataUpdate!.runId, categories: entry.facts.dataUpdate!.categories });
+    return { revision: unit.revision + 1 };
+  });
 }
 
 /**
@@ -1575,6 +1642,50 @@ export async function setRewardUnitLump(ctx: SessionContext, unitId: string, rev
     await tx.update(rewardUnit).set({ policy: { ...rest, lumpUnitCents: value, ...(choice.reason ? { lumpReason: choice.reason } : {}) } }).where(eq(rewardUnit.id, unitId));
     await touch(tx, unitId);
     await stamp(tx, ctx, unitId, 'lump-updated', { revision: unit.revision + 1, mode: choice.mode, before: unit.policy.lumpUnitCents, after: value, reason: choice.reason || null });
+  });
+}
+
+/**
+ * 251eb59b rev 2 — switch one plan's lump sum on or off (the Lump sum tile's "Standard plan" / "JG H plan" switches).
+ * Off: that plan pays no lump sum, its people's inputs are hidden and the suggestion and bonus pool use leave it out;
+ * amounts already typed stay stored and come back when the plan is switched on again (the engine reads policy.lumpPlans).
+ * Authority: Group Rewards or the CTRO on the review, or HR Admin (Rewards) for the company, who also edit the company's
+ * Rewards configuration; annual reviews from draft until approved, never an uploaded review. Command = authority +
+ * transition + audit in one transaction: the change log row (Activity › Configuration, who / when / plan / on or off)
+ * and the review event are written with the change. After submission the switch re-pins the submitted inputs, as a
+ * figure change at the approval step does, so the next approval reads the switched review.
+ */
+const lumpPlanSchema = z.object({ plan: z.enum(['standard', 'h']), on: z.boolean() }).strict();
+export type RewardLumpPlanSwitch = z.input<typeof lumpPlanSchema>;
+export async function setRewardLumpPlan(ctx: SessionContext, unitId: string, revision: number, raw: RewardLumpPlanSwitch) {
+  const { plan, on } = lumpPlanSchema.parse(raw);
+  return withRewardsTenant(ctx, async tx => {
+    const { unit, roles, entries } = await load(tx, unitId, true); assertRevision(unit, revision);
+    if (unit.kind !== 'annual') throw new RewardError('Off-cycle reviews have no lump sum.');
+    if (!(REWARD_LUMP_PLAN_STAGES as readonly string[]).includes(unit.status)) throw new RewardError('The lump sum plans can be changed only until the review is approved.');
+    const uploaded = (await tx.execute(sql`select 1 from reward_uploaded_review where unit_id=${unit.id}::uuid`)).length > 0;
+    if (uploaded) throw new RewardError('Use the Uploaded awards page for recorded amounts.');
+    const [authority] = await tx.execute<{ rewardAdmin: boolean; configEditor: boolean; company: string | null }>(sql`select coalesce(app.reward_admin(${unit.companyId}::uuid),false) as "rewardAdmin",
+      coalesce(app.reward_config_editor(${unit.companyId}::uuid),false) as "configEditor",(select legal_name from company where id=${unit.companyId}::uuid and tenant_id=${ctx.tenantId}::uuid) as company`);
+    if (!rewardLumpPlanSwitchAllowed({ kind: unit.kind, status: unit.status, uploaded, roles, rewardAdmin: !!authority?.rewardAdmin, configEditor: !!authority?.configEditor }))
+      throw new RewardError('Only Group Rewards, the CTRO or HR Admin (Rewards) can switch a lump sum plan on or off.');
+    const before = rewardLumpPlanOn(unit.policy, plan);
+    if (before === on) return { changed: false, revision: unit.revision };
+    if (unit.status !== 'draft' && unit.approvedDigest !== digest(unit, entries)) throw new RewardError('The inputs changed after submission. Return this review to draft.');
+    await tx.update(rewardUnit).set({ policy: { ...unit.policy, lumpPlans: { ...unit.policy.lumpPlans, [plan]: on } } }).where(eq(rewardUnit.id, unitId));
+    if (unit.status === 'draft') await touch(tx, unitId);
+    else {
+      // Digest the policy as stored (jsonb reorders object keys), as the approval reads it back.
+      const [saved] = await tx.select().from(rewardUnit).where(eq(rewardUnit.id, unitId));
+      await tx.update(rewardUnit).set({ revision: unit.revision + 1, approvedDigest: digest(saved, entries), updatedAt: new Date() }).where(eq(rewardUnit.id, unitId));
+    }
+    const planLabel = plan === 'h' ? 'JG H plan' : 'Standard plan', state = (value: boolean) => value ? 'On' : 'Off';
+    const itemLabel = `Lump sum · ${authority?.company ?? 'Review'} ${unit.policy.year}`;
+    await recordRewardConfigChangeTx(tx, ctx, { area: 'plan', action: 'lump-plan', itemId: unit.id, itemLabel, companyIds: [unit.companyId], versionRef: String(unit.revision + 1),
+      reason: `${planLabel} lump sum switched ${on ? 'on' : 'off'}.`,
+      summary: rewardConfigSummary({ area: 'plan', itemLabel, lines: [{ key: `lump.${plan}`, label: `Lump sum · ${planLabel}`, before: state(before), after: state(on) }] }) });
+    await stamp(tx, ctx, unitId, 'lump-plan-updated', { revision: unit.revision + 1, plan, before, after: on, stage: unit.status });
+    return { changed: true, revision: unit.revision + 1 };
   });
 }
 
@@ -2259,7 +2370,7 @@ export async function importOnehrRewardResults(ctx: SessionContext, unitId: stri
     // 045cfc16: the allowed New grades come from the calculation (System Labels, Limit Controls, salary ranges).
     const allowed = new Map((await calculateUnit(tx, unit, entries)).rows.map(row => [row.id, row.allowedPromotionGrades]));
     let imported = 0;
-    const preselected: { entryId: string; grade: string }[] = [];
+    const preselected: { entryId: string; grade: string; currentGrade: string | null }[] = [];
     for (const entry of visible) {
       const onehr = results.get(entry.source.employmentId);
       if (!onehr) continue;
@@ -2267,7 +2378,7 @@ export async function importOnehrRewardResults(ctx: SessionContext, unitId: stri
       // when it is allowed and no reviewer has chosen a grade or "No promotion". Written in the same update.
       const confirmed = rewardCalibrationPreselect(entry.recommendation, onehr, allowed.get(entry.id) ?? []);
       const recommendation = confirmed ? { ...entry.recommendation, promotionGrade: confirmed, promotionBp: null, promotionSource: 'calibration' as const } : entry.recommendation;
-      if (confirmed) preselected.push({ entryId: entry.id, grade: confirmed });
+      if (confirmed) preselected.push({ entryId: entry.id, grade: confirmed, currentGrade: rewardNormalisedGrade(entry.source.grade ?? '') || null });
       await tx.update(rewardEntry).set({ source: {...entry.source, onehr, onehrFactImport:{resultId:onehr.id,digest:onehr.digest,importedAt:new Date().toISOString()}, performanceReviewId:onehr.reviewId, performanceRating:null}, facts:factsFromOnehr(onehr,entry.facts), recommendation, updatedAt:new Date() }).where(eq(rewardEntry.id,entry.id));
       imported++;
     }
@@ -2275,7 +2386,7 @@ export async function importOnehrRewardResults(ctx: SessionContext, unitId: stri
     await touch(tx,unitId); await stamp(tx,ctx,unitId,'onehr-results-imported',{count:imported,preselected:preselected.length});
     // Every calibration pre-selection is in Activity as a recommendation change, all in one statement.
     if (preselected.length) await appendEvents(tx, preselected.map(p => ({ tenantId: ctx.tenantId, aggregateType: 'reward-unit', aggregateId: unitId, eventType: 'reward-unit.recommendation-updated', actor: actorOf(ctx),
-      payload: { entryId: p.entryId, revision: unit.revision + 1, stage: unit.status, changes: [{ field: 'promotionGrade', before: null, after: p.grade }], reason: 'From talent calibration' } })));
+      payload: { entryId: p.entryId, revision: unit.revision + 1, stage: unit.status, changes: [{ field: 'promotionGrade', before: null, after: p.grade }], currentGrade: p.currentGrade, reason: 'From talent calibration' } })));
     return { imported };
   });
 }
@@ -2983,7 +3094,8 @@ export async function getRewardPreparationStatus(ctx:SessionContext,unitId:strin
 }
 
 function preparationBasis(unit:typeof rewardUnit.$inferSelect,entries:RewardEntry[],state:RewardGovernance){
- const {unitGovernanceDigest:_digest,lumpUnitCents:_lump,lumpReason:_reason,...policy}=unit.policy;
+ // 251eb59b rev 2: the lump-sum plan switches are unit-owned, like the unit lump sum, so they leave the set-up basis alone.
+ const {unitGovernanceDigest:_digest,lumpUnitCents:_lump,lumpReason:_reason,lumpPlans:_plans,...policy}=unit.policy;
  const canonical=(value:unknown):unknown=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'
   ?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,canonical(item)])):value;
  return createHash('sha256').update(JSON.stringify(canonical({snapshotDate:unit.snapshotDate,policy,

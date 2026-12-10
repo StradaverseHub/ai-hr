@@ -15,7 +15,7 @@ export type RewardSourceChangeEntry={id:string;employmentId:string;source:Reward
 export type RewardSourceChange<E extends RewardSourceChangeEntry=RewardSourceChangeEntry>={entry:E|null;employmentId:string;source:RewardSource;categories:RewardRefreshCategory[]};
 /** Why a person on the review is no longer in the roster: terminated on or before the data date, else the last day of
  *  their assignment to the review's business unit (moved out). */
-export type RewardSourceLeaver={terminatedOn:string|null;movedOn:string|null};
+export type RewardSourceLeaver={terminatedOn:string|null;movedOn:string|null;deletedOn?:string|null};
 
 /** The facts a refresh writes: verification cleared, confidentiality moved with the derived floor (6fd08f37). */
 export const rewardRefreshedFacts=(c:RewardSourceChange):RewardFacts=>c.entry&&!c.categories.length?c.entry.facts:c.entry
@@ -34,7 +34,7 @@ export function rewardSourceChanges<E extends RewardSourceChangeEntry>(entries:r
   if(!next){
    if(old.leftOn)continue;
    const gone=leaver(entry.employmentId);
-   changes.push({entry,employmentId:entry.employmentId,source:{...old,leftOn:gone.terminatedOn??gone.movedOn??asOf,leftReason:gone.terminatedOn?'terminated':'moved'},categories:['left']});
+   changes.push({entry,employmentId:entry.employmentId,source:{...old,leftOn:gone.deletedOn??gone.terminatedOn??gone.movedOn??asOf,leftReason:gone.deletedOn?'deleted':gone.terminatedOn?'terminated':'moved'},categories:['left']});
    continue;
   }
   const source:RewardSource={...next,...(old.onehrFactImport?{onehrFactImport:old.onehrFactImport}:{})};
