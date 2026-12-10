@@ -23,6 +23,7 @@
  */
 import { createHash } from 'node:crypto';
 import { kpiUnitNormalise } from './kpi-unit-model';
+import { KPI_TARGETS_IMPORT_COLUMNS } from './midyear-kpi-import-columns';
 import { pyRe, storedTextRefusal } from './source-screen';
 import { pyFloat, pyRound2, pyTruthy } from './source-rules';
 
@@ -383,9 +384,8 @@ export const KTI_BU_WHY: Record<string, string> = {
   clash: 'They already carry the unit\'s KPI by its own name, so this one goes in as their own line.',
   locked: 'Someone has already acted on this line, so it stays as it is.',
 };
-/** 48754: the file's columns (18: the Focus column is third). */
-export const KPI_TARGETS_IMPORT_COLUMNS = ['Employee ID', 'KPI', 'Focus', 'Strategic Thrust / Category', 'KPI Description', 'Unit of Measure',
-  'Weightage', 'Method', 'Rate 1', 'Rate 2', 'Rate 3', 'Rate 4', 'Rate 5', 'Threshold', 'Target', 'Multiple', 'Excellence', 'Matrix manager ID'];
+/** 48754: the file's columns (18: the Focus column is third); defined in midyear-kpi-import-columns.ts. */
+export { KPI_TARGETS_IMPORT_COLUMNS };
 /** 54153. */
 export const BU_SCALE_COLS = ['rate1', 'rate2', 'rate3', 'rate4', 'rate5', 'threshold', 'target', 'multiple', 'excellence'] as const;
 

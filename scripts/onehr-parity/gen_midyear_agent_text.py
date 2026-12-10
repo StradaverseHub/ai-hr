@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write OneHR's shared agent prompt rules (app.py at cc994df2) as TypeScript data (Mid-Year slice 7).
 
-`_AGENT_SCOPE_GUARD` (app.py 65761, appended to EVERY agent system prompt) and `_LIST_REPLY_RULE` (every leader agent's
-prompt) are read from OneHR's own source with ast.literal_eval, never typed by hand.
+`_AGENT_SCOPE_GUARD` (app.py 65761, appended to EVERY agent system prompt), `_LIST_REPLY_RULE` (every leader agent's
+prompt) and, from slice 9, `_STAR_COACH`, `_MGR_BEHALF_RULE`, `_CALIB_OPEN_PERSON_LINE` are read from OneHR's own source with ast.literal_eval, never typed by hand.
 `--check` fails when the committed file is not what this script writes.
 
 Usage: gen_midyear_agent_text.py [--check]
@@ -17,7 +17,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "packs", "performance", "onehr", "midyear-agent-text.ts")
 SHA = "cc994df2"
 ONEHR = os.environ.get("ONEHR_CHECKOUT", os.path.join(HERE, "..", "..", "..", "..", "leadership-360-staging"))
-NAMES = (("_AGENT_SCOPE_GUARD", "AGENT_SCOPE_GUARD"), ("_LIST_REPLY_RULE", "LIST_REPLY_RULE"))
+NAMES = (("_AGENT_SCOPE_GUARD", "AGENT_SCOPE_GUARD"), ("_LIST_REPLY_RULE", "LIST_REPLY_RULE"),
+         # slice 9: the leader agents' shared lines
+         ("_STAR_COACH", "STAR_COACH"), ("_MGR_BEHALF_RULE", "MGR_BEHALF_RULE"),
+         ("_CALIB_OPEN_PERSON_LINE", "CALIB_OPEN_PERSON_LINE"))
 
 
 def source():
